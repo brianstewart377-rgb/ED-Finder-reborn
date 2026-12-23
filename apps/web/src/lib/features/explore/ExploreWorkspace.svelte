@@ -1332,7 +1332,7 @@
   h3.says-what {
     font-size: 1.4rem;
   }
-  .results :global(.says[role='status']) > h3 {
+  .results :global(.says[role='status'] h3) {
     color: var(--heading);
   }
   .first-choice {

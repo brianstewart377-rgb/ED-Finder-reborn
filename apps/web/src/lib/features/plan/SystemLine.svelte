@@ -280,6 +280,12 @@
     grid-column: 4;
   }
   /* A moon has less room: its slots have the whole row under its name. */
+  .line-moon > .plate {
+    column-gap: 0.15rem;
+  }
+  .line-moon > .plate :global(.body-features) {
+    gap: 0.15rem;
+  }
   .line-moon > .plate :global(.body-slots) {
     grid-column: 2 / -1;
   }

@@ -142,7 +142,7 @@
   const across = $derived(
     fullSizes.slice(1).reduce((sum, size) => sum + share(size), 0),
   );
-  /** Smaller planets where there is less room, down to six tenths; with less
+  /** Smaller planets where there is less room, down to just over half; with less
    * than that, the drawing scrolls sideways. */
   const scale = $derived(
     across ? Math.max(0.55, Math.min(1, (shownWidth - ROOM) / across)) : 1,
