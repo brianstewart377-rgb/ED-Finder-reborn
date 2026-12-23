@@ -4,10 +4,12 @@
 // Offered to the app through ./client, like everything in this folder.
 import type {
   ExobiologyFind,
+  ExobiologyFlownPast,
   ExobiologyHolding,
   ExobiologyIncome,
   ExobiologyLastSeen,
   ExobiologyMySamples,
+  ExobiologyPassed,
   ExobiologySample,
   ExobiologySellingPlaces,
   ExobiologySellingStation,
@@ -17,6 +19,7 @@ import type {
   ExobiologyWhereToSell,
 } from './generated';
 import {
+  getExobiologyFlownPast as getExobiologyFlownPastCall,
   getExobiologyLastSeen as getExobiologyLastSeenCall,
   getExobiologyMySamples as getExobiologyMySamplesCall,
   getExobiologyTargets as getExobiologyTargetsCall,
@@ -25,10 +28,12 @@ import {
 
 export type {
   ExobiologyFind,
+  ExobiologyFlownPast,
   ExobiologyHolding,
   ExobiologyIncome,
   ExobiologyLastSeen,
   ExobiologyMySamples,
+  ExobiologyPassed,
   ExobiologySample,
   ExobiologySellingPlaces,
   ExobiologySellingStation,
@@ -83,3 +88,9 @@ export const getExobiologyWhereToSell = async (
   signal?: AbortSignal,
 ): Promise<ExobiologyWhereToSell> =>
   (await getExobiologyWhereToSellCall({ throwOnError: true, signal })).data;
+
+/** Planets in the member's own journals with life they never sampled. */
+export const getExobiologyFlownPast = async (
+  signal?: AbortSignal,
+): Promise<ExobiologyFlownPast> =>
+  (await getExobiologyFlownPastCall({ throwOnError: true, signal })).data;
