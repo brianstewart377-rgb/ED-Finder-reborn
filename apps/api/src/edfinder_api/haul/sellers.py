@@ -33,6 +33,12 @@ For one of a member's builds, and each good still to buy there:
   Yokeshi/Elit-Dangerous-colony-sourcing (MIT; see THIRD_PARTY_NOTICES.md),
   which picks by the number of goods a station covers; Haul picks by tonnes,
   as its design says. A good answer, not a perfect one.
+* **The flight in from the star.** Of two sets of stops that cover as much in
+  as few stops, the one with less flying in is given, unless its goods come
+  from further away (``WORTH_SAVING_LS``, ``FURTHER_FOR_IT_LY``). When a long
+  flight in could still be avoided, by one stop more or by stations further
+  away, the answer says so (``ShorterFlights``) and the member decides. A
+  distance that is not known is never taken for a short one.
 * **Every good is accounted for.** Picking by tonnes leaves out the goods a
   build needs little of: five stops go to the steel and the titanium, and the
   19 t of something sold at one small port is "not covered". So for each good
@@ -85,6 +91,38 @@ STATION_ROWS = 60
 OLD_AFTER = timedelta(days=30)
 # The furthest from the arrival star a member can ask for, in light seconds.
 MAX_ARRIVAL_LS = 1_000_000
+# A longer flight in than this is said to be long, in light seconds. It is one
+# of the distances the page can leave stations out by (ARRIVAL_CHOICES in
+# haul.ts), so "a long flight in" and "up to 10,000 ls" are the same line; and
+# of the times players give for it none is over four minutes.
+#
+# How long a flight takes is not said anywhere on the page, because the times
+# players give do not agree. For 100,000 ls without Supercruise Overcharge:
+#   6 min 25 s  the Fuel Rats' table, from a standing start at full throttle;
+#               it does not say whether slowing down to arrive is counted
+#               (1,000 ls is 1 min, 10,000 ls 2 min 50 s):
+#               confluence.fuelrats.com/display/FRKB/Supercruise+Travel+Times
+#   8 min       a Python's (10,000 ls is 4 min), and
+#   10 min      another player's, both in "Long Distance Supercruise times -
+#               Anyone got rough numbers?", thread 151459 of
+#               forums.frontier.co.uk
+# and "about 15" for 125,000 ls on Steam (steamcommunity.com/app/359320/
+# discussions/0/1749023631421274099). With Overcharge we found top speeds, 2,000c
+# to 6,500c by ship (steamcommunity.com/sharedfiles/filedetails/?id=3445518261),
+# and no flight that somebody had timed.
+LONG_FLIGHT_LS = 10_000
+# A stop is changed for another station only when that saves this much flying
+# in, and the other is at most this much further away: about one jump of a
+# loaded freighter. Without the second, a port in the build's own system was
+# given up for one 139 ly away, to save 12,000 ls on each of fifteen trips.
+WORTH_SAVING_LS = 5_000
+FURTHER_FOR_IT_LY = 10
+# Only for a flight longer than this are other stops offered that would avoid
+# it: for a shorter one, going further or once more costs as much time.
+VERY_LONG_FLIGHT_LS = 50_000
+# The distances those other stops are looked for within, the shortest first:
+# the page can leave stations out by each of them.
+NEARER_LIMITS = (LONG_FLIGHT_LS, VERY_LONG_FLIGHT_LS)
 # Spansh's names for ports on a body's surface: "Planetary Port", "Planetary
 # Outpost", "Settlement", "Odyssey Settlement". A station whose kind is not
 # known counts as not on a surface.
@@ -145,6 +183,16 @@ class Stop:
     @property
     def tonnes(self) -> int:
         return sum(good.tonnes for good in self.goods)
+
+
+@dataclass(frozen=True)
+class ShorterFlights:
+    """Stops that cover as much with no flight in longer than
+    ``max_arrival_ls``: one more of them, or as many but further away."""
+    max_arrival_ls: int
+    stops: int
+    # The furthest of them, in light years.
+    furthest_ly: float
 
 
 @dataclass
@@ -239,6 +287,8 @@ class Sellers:
     # Where each system of the answer is, for the map: the stations', the
     # build's and the one distances are measured from.
     places: dict[int, tuple[float, float, float]] = field(default_factory=dict)
+    # Set when a stop is a very long flight from its star and other stops would avoid it.
+    shorter_flights: Optional[ShorterFlights] = None
 
 
 class NoSuchBuild(LookupError):
@@ -260,8 +310,13 @@ def ranked(offers: Sequence[Offer], to_buy: int, cheapest_first: bool) -> list[O
     return sorted(offers, key=key)
 
 
-def fewest_stops(offers: Sequence[Offer], to_buy: Mapping[str, int],
-                 names: Mapping[str, Optional[str]], now: datetime) -> tuple[list[Stop], list[StopGood]]:
+def _nearness(offer: Offer) -> tuple:
+    arrival = offer.distance_to_arrival_ls if offer.distance_to_arrival_ls is not None else float("inf")
+    return (offer.distance_ly, arrival, offer.market_id)
+
+
+def _biggest_covers(offers: Sequence[Offer], to_buy: Mapping[str, int],
+                    names: Mapping[str, Optional[str]], now: datetime) -> tuple[list[Stop], list[StopGood]]:
     """Up to five stations that cover the most tonnes still to buy, picked one
     at a time, then listed nearest first; and what they leave uncovered.
 
@@ -280,18 +335,16 @@ def fewest_stops(offers: Sequence[Offer], to_buy: Mapping[str, int],
         stations.setdefault(offer.market_id, offer)
         stock.setdefault(offer.market_id, {})[offer.symbol] = offer.supply
 
-    def nearness(market_id: int) -> tuple:
-        offer = stations[market_id]
-        arrival = offer.distance_to_arrival_ls if offer.distance_to_arrival_ls is not None else float("inf")
-        return (offer.distance_ly, arrival, market_id)
-
+    # A market not read for a month is kept for last: it only wins a round
+    # when it covers more than every fresh one.
+    in_turn = sorted(stock, key=lambda found: (is_old(stations[found].market_updated_at, now),
+                                               _nearness(stations[found])))
     stops: list[Stop] = []
     while remaining and len(stops) < STOPS:
         best, best_tonnes = None, 0
-        # A market not read for a month is kept for last: it only wins a round
-        # when it covers more than every fresh one.
-        for market_id in sorted(stock, key=lambda found: (is_old(stations[found].market_updated_at, now),
-                                                          nearness(found))):
+        for market_id in in_turn:
+            if market_id not in stock:
+                continue
             tonnes = sum(min(supply, remaining.get(symbol, 0)) for symbol, supply in stock[market_id].items())
             if tonnes > best_tonnes:
                 best, best_tonnes = market_id, tonnes
@@ -311,10 +364,148 @@ def fewest_stops(offers: Sequence[Offer], to_buy: Mapping[str, int],
         goods.sort(key=lambda good: (-good.tonnes, good.name or good.symbol))
         offer = stations[best]
         stops.append(Stop(offer, is_old(offer.market_updated_at, now), goods))
-    stops.sort(key=lambda stop: nearness(stop.offer.market_id))
+    stops.sort(key=lambda stop: _nearness(stop.offer))
     left = [StopGood(symbol, names.get(symbol), tonnes, True) for symbol, tonnes in remaining.items()]
     left.sort(key=lambda good: (-good.tonnes, good.name or good.symbol))
     return stops, left
+
+
+def flight_in(offer: Offer) -> float:
+    """A station's flight in from the star, in light seconds, to compare it
+    by. One that is not known counts as just short of long, never as near."""
+    return LONG_FLIGHT_LS if offer.distance_to_arrival_ls is None else offer.distance_to_arrival_ls
+
+
+def _covers_as_much(left: Sequence[StopGood], than: Sequence[StopGood]) -> bool:
+    """Whether no good has more of it left uncovered in ``left`` than in ``than``."""
+    before = {good.symbol: good.tonnes for good in than}
+    return all(good.tonnes <= before.get(good.symbol, 0) for good in left)
+
+
+def _less_flying(stops: Sequence[Stop], offers: Sequence[Offer], to_buy: Mapping[str, int],
+                 now: datetime) -> list[int]:
+    """The same stops, by market number, with a stop changed for another
+    station, one at a time, where that saves WORTH_SAVING_LS or more of
+    flying in, is no more than FURTHER_FOR_IT_LY further away, and still has
+    all of each good that only that stop has. A station whose distance is not
+    known is never changed to, nor is a market that may be out of date in
+    place of one read lately. A stop the others have made needless is dropped."""
+    stations: dict[int, Offer] = {}
+    stock: dict[int, dict[str, int]] = {}
+    for offer in offers:
+        if to_buy.get(offer.symbol, 0) > 0:
+            stations.setdefault(offer.market_id, offer)
+            stock.setdefault(offer.market_id, {})[offer.symbol] = offer.supply
+    chosen = [stop.offer.market_id for stop in stops]
+    # The furthest each may be, from where it was first: a stop that is changed
+    # twice does not go further twice.
+    at_most_ly = {stop.offer.market_id: stop.offer.distance_ly + FURTHER_FOR_IT_LY for stop in stops}
+
+    def only_at(market_id: int) -> dict[str, int]:
+        """What would be left uncovered without this stop."""
+        alone = {}
+        for symbol, supply in stock[market_id].items():
+            others = sum(stock[other].get(symbol, 0) for other in chosen if other != market_id)
+            missing = min(to_buy[symbol] - others, supply)
+            if missing > 0:
+                alone[symbol] = missing
+        return alone
+
+    def changed(market_id: int) -> bool:
+        """Change this stop, or drop it, if that is better."""
+        needed, before = only_at(market_id), stations[market_id]
+        if not needed:
+            chosen.remove(market_id)
+            return True
+        others = [offer for other, offer in stations.items()
+                  if other not in chosen and offer.distance_to_arrival_ls is not None
+                  and flight_in(before) - flight_in(offer) >= WORTH_SAVING_LS
+                  and offer.distance_ly <= at_most_ly[market_id]
+                  and not (is_old(offer.market_updated_at, now) and not is_old(before.market_updated_at, now))
+                  and all(stock[other].get(symbol, 0) >= tonnes for symbol, tonnes in needed.items())]
+        if not others:
+            return False
+        # Of those, the nearest that has about as short a flight as any.
+        shortest = min(flight_in(offer) for offer in others)
+        best = min((offer for offer in others if flight_in(offer) - shortest < WORTH_SAVING_LS), key=_nearness)
+        chosen[chosen.index(market_id)] = best.market_id
+        at_most_ly[best.market_id] = at_most_ly[market_id]
+        return True
+
+    # The longest flight first. Each change saves flying in or a stop, so this
+    # ends by itself; the limit is there so that it is always quick.
+    for _ in range(4 * STOPS):
+        longest_first = sorted(chosen, key=lambda found: (-flight_in(stations[found]), found))
+        if not any(changed(market_id) for market_id in longest_first):
+            break
+    return chosen
+
+
+def fewest_stops(offers: Sequence[Offer], to_buy: Mapping[str, int],
+                 names: Mapping[str, Optional[str]], now: datetime) -> tuple[list[Stop], list[StopGood]]:
+    """Up to five stations that cover the most tonnes still to buy, listed
+    nearest first, and what they leave uncovered. Of the sets found that cover
+    as much of every good in no more stops, the one with less flying in."""
+    def stops_from(some: Sequence[Offer]) -> tuple[list[Stop], list[StopGood]]:
+        stops, left = _biggest_covers(some, to_buy, names, now)
+        markets = _less_flying(stops, some, to_buy, now)
+        if markets == [stop.offer.market_id for stop in stops]:
+            return stops, left
+        # The same rule shares the goods out among the stops now chosen.
+        return _biggest_covers([offer for offer in some if offer.market_id in markets], to_buy, names, now)
+
+    stops, left = stops_from(offers)
+    # Changing one stop at a time cannot find two that take the place of two:
+    # so also choose from the stations with no long flight, if any was chosen.
+    for limit in NEARER_LIMITS:
+        if not any(flight_in(stop.offer) > limit for stop in stops):
+            break
+        nearer, nearer_left = stops_from(_within(offers, limit))
+        if (len(nearer) <= len(stops) and _covers_as_much(nearer_left, left)
+                and sum(stop.old for stop in nearer) <= sum(stop.old for stop in stops)
+                and _all_flights(stops) - _all_flights(nearer) >= WORTH_SAVING_LS
+                and _furthest_ly(nearer) <= _furthest_ly(stops) + FURTHER_FOR_IT_LY
+                and _carried_ly(nearer) <= _carried_ly(stops) + FURTHER_FOR_IT_LY):
+            return nearer, nearer_left
+    return stops, left
+
+
+def _all_flights(stops: Sequence[Stop]) -> float:
+    return sum(flight_in(stop.offer) for stop in stops)
+
+
+def _furthest_ly(stops: Sequence[Stop]) -> float:
+    return max((stop.offer.distance_ly for stop in stops), default=0.0)
+
+
+def _carried_ly(stops: Sequence[Stop]) -> float:
+    """How far a tonne is carried, on average: a big load from far away
+    weighs more than a small one, as it is more trips."""
+    return sum(stop.offer.distance_ly * stop.tonnes for stop in stops) / max(1, sum(stop.tonnes for stop in stops))
+
+
+def _within(offers: Sequence[Offer], limit: int) -> list[Offer]:
+    """The offers the page's "up to so many ls" would leave: a station whose
+    distance is not known is left out."""
+    return [offer for offer in offers
+            if offer.distance_to_arrival_ls is not None and offer.distance_to_arrival_ls <= limit]
+
+
+def shorter_flights(offers: Sequence[Offer], to_buy: Mapping[str, int], stops: Sequence[Stop],
+                    left: Sequence[StopGood], now: datetime) -> Optional[ShorterFlights]:
+    """When a stop is a very long flight in: whether other stops, one more at
+    most, would do away with it and still cover as much, with the shortest
+    limit the page has that does it. Worked out from the offers already read:
+    the database is asked nothing more. When a good has more than
+    OFFERS_PER_GOOD of them, looking again with the limit has more to choose
+    from than this had."""
+    if not any(flight_in(stop.offer) > VERY_LONG_FLIGHT_LS for stop in stops):
+        return None
+    for limit in NEARER_LIMITS:
+        nearer, nearer_left = fewest_stops(_within(offers, limit), to_buy, {}, now)
+        if len(nearer) <= len(stops) + 1 and _covers_as_much(nearer_left, left):
+            return ShorterFlights(limit, len(nearer), _furthest_ly(nearer))
+    return None
 
 
 def elsewhere_in_reach(not_covered: Sequence[StopGood], offers: Sequence[Offer], stops: Sequence[Stop],
@@ -535,6 +726,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
                                  [Seller(offer, offer.supply >= good.to_buy, is_old(offer.market_updated_at, now))
                                   for offer in best]))
     stops, not_covered = fewest_stops(offers, to_buy, names, now) if position is not None else ([], [])
+    shorter = shorter_flights(offers, to_buy, stops, not_covered, now)
 
     # Where the rest of each good the stops leave uncovered can be had: in the
     # searched reach if any other station has some, else further out, a step
@@ -571,7 +763,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
     return Sellers(market_id, system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
                    no_surface, max_arrival_ls, near_id64, near_name, markets_as_of,
                    position is not None, goods, stops, not_covered, stations, system_names, elsewhere,
-                   system_id64, places)
+                   system_id64, places, shorter)
 
 
 def _offers(rows: Sequence[Mapping[str, Any]]) -> list[Offer]:

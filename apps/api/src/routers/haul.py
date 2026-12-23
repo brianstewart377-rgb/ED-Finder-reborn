@@ -543,6 +543,17 @@ class HaulStop(BaseModel):
     goods: list[HaulStopGood]
 
 
+class HaulShorterFlights(BaseModel):
+    """Stops that cover as much of every good with no flight in from the star longer than max_arrival_ls:
+    one more of them, or as many but further away. "arrival" of that much finds them."""
+    model_config = ConfigDict(extra="forbid")
+
+    max_arrival_ls: int
+    stops: int
+    # The furthest of them, in light years.
+    furthest_ly: float
+
+
 class HaulElsewhere(BaseModel):
     """Where the rest of a good can be had, when the stops do not cover it."""
     model_config = ConfigDict(extra="forbid")
@@ -613,6 +624,8 @@ class HaulSellersAnswer(BaseModel):
     goods: list[HaulGoodSellers]
     # Up to five stations that cover the most tonnes, nearest first.
     stops: list[HaulStop]
+    # Set when a stop is a very long flight from its star (over 50,000 ls) and other stops, one more at most, would avoid it.
+    shorter_flights: Optional[HaulShorterFlights] = None
     # Tonnes still to buy that the stops do not cover.
     not_covered: list[HaulStopGood]
     # One for each good in not_covered, in the same order: where the rest of it can be had.
@@ -708,6 +721,9 @@ def sellers_said(found: sellers.Sellers) -> HaulSellersAnswer:
                         goods=[HaulStopGood(symbol=good.symbol, name=good.name, tonnes=good.tonnes, short=good.short)
                                for good in stop.goods])
                for stop in found.stops],
+        shorter_flights=None if found.shorter_flights is None else HaulShorterFlights(
+            max_arrival_ls=found.shorter_flights.max_arrival_ls, stops=found.shorter_flights.stops,
+            furthest_ly=round(found.shorter_flights.furthest_ly, 2)),
         not_covered=[HaulStopGood(symbol=good.symbol, name=good.name, tonnes=good.tonnes, short=good.short)
                      for good in found.not_covered],
         elsewhere=[HaulElsewhere(symbol=one.symbol, name=one.name, tonnes=one.tonnes, within_ly=one.within_ly,

@@ -19,7 +19,11 @@ cover, then the nearest, with each of its goods; counted over every offer in
 reach, not only the five a good lists. And the fewest stops: up to five stations, each time the one
 that covers the most tonnes still uncovered (on a tie, a market read in the
 last 30 days before one that may be out of date, then the nearer), listed
-nearest first, with what they leave uncovered. The address answers 401
+nearest first, with what they leave uncovered. Then the flight in from the
+star: a stop gives way to another station when as much is still covered, the
+flight is 5,000 ls shorter or more and the other is not much further away; and
+when a stop is over 50,000 ls out and other stops would avoid it, the answer
+says so and leaves the choice to the member. The address answers 401
 without a sign-in, 404 for a build that is not the member's, and 503 until
 the tables exist.
 
@@ -35,6 +39,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import csv
+import dataclasses
 import json
 import math
 import os
@@ -266,6 +271,214 @@ def test_the_stations_list_puts_a_market_read_lately_before_one_that_may_be_out_
     assert [station.offer.market_id for station in listed] == [market for market, *_ in plain]
 
 
+# -- the flight in from the star ----------------------------------------------------------------
+
+# A real system with stations near its star and others round a second star 125,000 ls out.
+TWO_STARS = 2037701937507
+# A real system whose outposts are 12,556 ls and more from its star.
+FAR_FROM_ITS_STAR = 164098653
+
+
+def flights(stops) -> list[int]:
+    return [round(stop.offer.distance_to_arrival_ls) for stop in stops]
+
+
+def covered_by(offers, markets, to_buy) -> dict[str, int]:
+    """What the markets have of each good together, up to what is to buy."""
+    return {symbol: min(tonnes, sum(offer.supply for offer in offers
+                                    if offer.symbol == symbol and offer.market_id in markets))
+            for symbol, tonnes in to_buy.items()}
+
+
+def covered_at(stops, to_buy) -> dict[str, int]:
+    return {symbol: sum(good.tonnes for stop in stops for good in stop.goods if good.symbol == symbol)
+            for symbol in to_buy}
+
+
+def test_whatever_is_built_wherever_the_stops_cover_as_much_with_no_more_stops_or_flying_or_distance():
+    """Every real inhabited system as the place to build, both real depot lists, both reaches."""
+    looked = 0
+    for record in records():
+        if not record.get("population"):
+            continue
+        for reach in sellers.RADII:
+            offers = offers_near(position(record), reach)
+            for depot in depot_lists():
+                to_buy = to_buy_of(depot)
+                stops, left = sellers.fewest_stops(offers, to_buy, {}, NOW)
+                plain, _ = plain_stops(offers, to_buy)
+                markets = {market for market, _ in plain}
+                known = {offer.market_id: offer for offer in offers}
+                before = [known[market] for market in markets]
+                covered = covered_at(stops, to_buy)
+                assert covered == covered_by(offers, {stop.offer.market_id for stop in stops}, to_buy)
+                assert all(covered[symbol] >= tonnes for symbol, tonnes in covered_by(offers, markets, to_buy).items())
+                assert {good.symbol: good.tonnes for good in left} == {
+                    symbol: to_buy[symbol] - tonnes for symbol, tonnes in covered.items() if to_buy[symbol] > tonnes}
+                assert all(stop.goods for stop in stops)
+                assert len(stops) <= len(before)
+                assert sum(flights(stops)) <= sum(round(offer.distance_to_arrival_ls) for offer in before)
+                if stops:
+                    assert max(stop.offer.distance_ly for stop in stops) <= max(
+                        offer.distance_ly for offer in before) + sellers.FURTHER_FOR_IT_LY
+                    looked += 1
+    assert looked >= 20
+
+
+def test_of_two_sets_of_as_many_stops_the_one_with_less_flying_in_is_given():
+    offers = offers_near(position(record_of(TWO_STARS)), 150)
+    to_buy = {symbol: tonnes for symbol, tonnes in to_buy_of(depot_lists()[0]).items()
+              if symbol in ("steel", "fruitandvegetables")}
+    assert len(to_buy) == 2
+    plain, _ = plain_stops(offers, to_buy, ASKED)
+    known = {offer.market_id: offer for offer in offers}
+    assert sorted(round(known[market].distance_to_arrival_ls) for market, _ in plain) == [186, 124855]
+    stops, left = sellers.fewest_stops(offers, to_buy, {}, ASKED)
+    assert left == [] and sorted(flights(stops)) == [186, 1647]
+
+
+def test_one_stop_is_changed_for_a_station_nearer_the_star_in_the_same_system():
+    record = next(one for one in records() if one["id64"] == 1109989017963)
+    offers = offers_near(position(record), 50)
+    to_buy = {"liquor": 2, "pesticides": 42233, "fruitandvegetables": 134}
+    plain, _ = plain_stops(offers, to_buy, ASKED)
+    known = {offer.market_id: offer for offer in offers}
+    before = sorted(round(known[market].distance_to_arrival_ls) for market, _ in plain)
+    stops, left = sellers.fewest_stops(offers, to_buy, {}, ASKED)
+    assert before == [4812, 7782, 7784] and sorted(flights(stops)) == [1647, 4812, 7784] and left == []
+    assert covered_at(stops, to_buy) == to_buy
+    # With the nearer stations' distances not known they are not taken for near ones, and nothing is changed.
+    unsaid = [dataclasses.replace(offer, distance_to_arrival_ls=None)
+              if offer.distance_to_arrival_ls < 2_800 else offer for offer in offers]
+    stops, _ = sellers.fewest_stops(unsaid, to_buy, {}, ASKED)
+    assert sorted(flights(stops)) == before
+
+
+def with_distances_unsaid(offers, markets):
+    return [dataclasses.replace(offer, distance_to_arrival_ls=None) if offer.market_id in markets else offer
+            for offer in offers]
+
+
+def test_one_far_stop_gives_way_though_another_cannot_and_never_to_a_station_whose_distance_is_not_known():
+    offers = offers_near(position(record_of(TWO_STARS)), 50)
+    to_buy = {"liquor": 239, "mineralextractors": 348}
+    plain, _ = plain_stops(offers, to_buy, ASKED)
+    known = {offer.market_id: offer for offer in offers}
+    assert sorted(round(known[market].distance_to_arrival_ls) for market, _ in plain) == [124828, 124855]
+    # Only the station 124,855 ls out has the liquor; the other good is sold near the star too.
+    stops, left = sellers.fewest_stops(offers, to_buy, {}, ASKED)
+    assert sorted(flights(stops)) == [1803, 124855] and left == []
+    near = {offer.market_id for offer in offers if offer.distance_to_arrival_ls <= 50_000}
+    stops, left = sellers.fewest_stops(with_distances_unsaid(offers, near), to_buy, {}, ASKED)
+    assert sorted(flights(stops)) == [124828, 124855] and left == []
+
+
+def test_a_stop_whose_distance_is_not_known_is_not_taken_for_a_near_one():
+    record = next(one for one in records() if one["id64"] == 1109989017963)
+    offers = offers_near(position(record), 50)
+    to_buy = {"liquor": 2, "pesticides": 42233, "fruitandvegetables": 134}
+    plain, _ = plain_stops(offers, to_buy, ASKED)
+    unsaid = next(offer.market_id for offer in offers if offer.market_id in {market for market, _ in plain}
+                  and round(offer.distance_to_arrival_ls) == 7782)
+    # It gives way to a station known to be 1,647 ls from the star.
+    stops, _ = sellers.fewest_stops(with_distances_unsaid(offers, {unsaid}), to_buy, {}, ASKED)
+    assert unsaid not in {stop.offer.market_id for stop in stops}
+    assert sorted(flights(stops)) == [1647, 4812, 7784]
+
+
+def test_a_stop_the_others_have_made_needless_is_dropped():
+    offers = offers_near(position(record_of(TWO_STARS)), 150)
+    to_buy = {"basicmedicines": 15481, "foodcartridges": 2832, "structuralregulators": 16606}
+    plain, left = plain_stops(offers, to_buy, ASKED)
+    assert len(plain) == 3 and left == {}
+    stops, not_covered = sellers.fewest_stops(offers, to_buy, {}, ASKED)
+    assert len(stops) == 2 and not_covered == [] and covered_at(stops, to_buy) == to_buy
+
+
+def test_a_port_in_the_builds_own_system_is_not_given_up_for_one_far_away_to_save_a_flight():
+    offers = offers_near(position(record_of(FAR_FROM_ITS_STAR)), 150)
+    to_buy = to_buy_of(depot_lists()[0])
+    stops, left = sellers.fewest_stops(offers, to_buy, {}, NOW)
+    # As many stops, as much covered and 12,000 ls less to fly, but 139 ly away.
+    others, other_left = sellers.fewest_stops([offer for offer in offers if offer.distance_to_arrival_ls <= 10_000],
+                                              to_buy, {}, NOW)
+    assert len(others) == len(stops) and other_left == left
+    home = next(stop for stop in stops if stop.offer.system_id64 == FAR_FROM_ITS_STAR)
+    assert flights([home]) == [12556] and home.tonnes == max(stop.tonnes for stop in stops)
+    # Nor is it talked about: that flight is long, not very long.
+    assert sellers.shorter_flights(offers, to_buy, stops, left, NOW) is None
+
+
+def test_a_market_read_lately_is_not_given_up_for_an_old_one_nearer_the_star():
+    offers = offers_near(position(record_of(TWO_STARS)), 150)
+    to_buy = {"steel": 4302, "fruitandvegetables": 51}
+    far = next(offer for offer in offers if offer.symbol == "fruitandvegetables"
+               and round(offer.distance_to_arrival_ls) == 124855)
+    nearer = {offer.market_id for offer in offers if offer.symbol == "fruitandvegetables"
+              and offer.distance_to_arrival_ls <= 10_000 and offer.market_updated_at < far.market_updated_at}
+    # Only the far market and older ones nearer the star, on the last day the far one is not old; the steel is
+    # from one station that is 186 ls from its star.
+    only = [offer for offer in offers if offer.market_id in nearer | {far.market_id}
+            or (offer.symbol == "steel" and round(offer.distance_to_arrival_ls) == 186)]
+    now = far.market_updated_at + sellers.OLD_AFTER
+    stops, _ = sellers.fewest_stops(only, to_buy, {}, now)
+    assert far.market_id in {stop.offer.market_id for stop in stops}
+    # The day after, both are old, and the flight decides.
+    stops, _ = sellers.fewest_stops(only, to_buy, {}, now + timedelta(days=1))
+    assert far.market_id not in {stop.offer.market_id for stop in stops}
+
+
+def the_water():
+    """Near Sol, as much water as the smallest of the markets over 50,000 ls from their star has: the nearest
+    station with all of it is 124,855 ls out, and two in Sol itself have as much between them."""
+    offers = offers_near(position(record_of(SOL)), 150, "L")
+    tonnes = min(offer.supply for offer in offers
+                 if offer.symbol == "water" and offer.distance_to_arrival_ls > 50_000)
+    return offers, {"water": tonnes}
+
+
+def test_when_one_stop_more_avoids_a_very_long_flight_the_answer_says_so_and_leaves_the_choice():
+    offers, to_buy = the_water()
+    stops, left = sellers.fewest_stops(offers, to_buy, {}, ASKED)
+    assert flights(stops) == [124855] and left == []
+    said = sellers.shorter_flights(offers, to_buy, stops, left, ASKED)
+    assert (said.max_arrival_ls, said.stops, said.furthest_ly) == (10_000, 2, 0.0)
+    # Looking again with that limit gives what was said.
+    again, still_left = sellers.fewest_stops([offer for offer in offers if offer.distance_to_arrival_ls <= 10_000],
+                                             to_buy, {}, ASKED)
+    assert len(again) == 2 and still_left == [] and max(flights(again)) <= 10_000
+    assert sellers.shorter_flights(offers, to_buy, again, still_left, ASKED) is None
+
+
+def test_stations_whose_distance_is_not_known_are_no_way_round_a_long_flight():
+    offers, to_buy = the_water()
+    unsaid = [dataclasses.replace(offer, distance_to_arrival_ls=None)
+              if offer.distance_to_arrival_ls <= 50_000 else offer for offer in offers]
+    stops, left = sellers.fewest_stops(unsaid, to_buy, {}, ASKED)
+    assert flights(stops) == [124855]
+    assert sellers.shorter_flights(unsaid, to_buy, stops, left, ASKED) is None
+
+
+def test_nothing_is_said_when_avoiding_the_flight_would_leave_goods_uncovered():
+    """The journeys' own build near Sol: one market 124,809 ls out has most of its steel and titanium, and
+    without it 3,868 t could not be had."""
+    offers = offers_near(position(record_of(SOL)), 150, "L")
+    to_buy = to_buy_of(depot_lists()[0])
+    stops, left = sellers.fewest_stops(offers, to_buy, {}, ASKED)
+    assert max(flights(stops)) > sellers.VERY_LONG_FLIGHT_LS and left == []
+    _, without = sellers.fewest_stops([offer for offer in offers if offer.distance_to_arrival_ls <= 50_000],
+                                      to_buy, {}, ASKED)
+    assert without
+    assert sellers.shorter_flights(offers, to_buy, stops, left, ASKED) is None
+
+
+def test_the_distances_it_offers_are_ones_the_page_can_ask_for():
+    page = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/features/haul/haul.ts").read_text(encoding="utf-8")
+    choices = page.split("export const ARRIVAL_CHOICES", 1)[1].split("];", 1)[0].replace("_", "")
+    assert all(str(limit) in choices for limit in sellers.NEARER_LIMITS)
+    assert "export const LONG_FLIGHT_LS = 10_000;" in page and sellers.LONG_FLIGHT_LS == 10_000
+
+
 def test_with_nothing_to_buy_there_are_no_stops():
     offers = offers_near(busiest(), 150)
     assert sellers.fewest_stops(offers, {}, {}, NOW) == ([], [])
@@ -288,46 +501,52 @@ STORY = FIXTURES / "where-to-buy.json"
 ASKED = datetime(2026, 9, 20, 12, 0, tzinfo=timezone.utc)
 
 
-def the_story() -> dict:
-    """What the site's own code answers for the first build of the journeys' haul.json, looked for
-    around Sol (the "Search near" box) within 50 and within 150 ly: the real stations and places."""
+def an_answer(build: dict, wanted: list[tuple[str, str, int]], reach: int, arrival: int | None = None) -> dict:
+    """What the site's own code answers for these goods of the build (symbol, name, tonnes to buy), looked
+    for around Sol (the "Search near" box): the real stations and places."""
     os.environ.setdefault("CORS_ORIGINS", "https://haul-sellers-test.invalid")
     from routers.haul import sellers_said
-    build = json.loads((FIXTURES / "haul.json").read_text(encoding="utf-8"))["builds"][0]
-    wanted = [good for good in build["needs"]["goods"] if good["to_buy"] > 0]
-    to_buy = {good["symbol"]: good["to_buy"] for good in wanted}
-    names = {good["symbol"]: good["name"] for good in wanted}
+    to_buy = {symbol: tonnes for symbol, _, tonnes in wanted}
+    names = {symbol: name for symbol, name, _ in wanted}
     sol, site = record_of(SOL), record_of(int(build["system_id64"]))
-    told = {}
-    for reach in (50, 150):
-        offers = [offer for offer in offers_near(position(sol), reach, "L") if offer.symbol in to_buy]
-        goods = []
-        for symbol, tonnes in to_buy.items():
-            best = sellers.ranked([offer for offer in offers if offer.symbol == symbol], tonnes, False)
-            goods.append(sellers.GoodSellers(symbol, names[symbol], tonnes, [
-                sellers.Seller(offer, offer.supply >= tonnes, sellers.is_old(offer.market_updated_at, ASKED))
-                for offer in best[:sellers.PER_GOOD]]))
-        stops, left = sellers.fewest_stops(offers, to_buy, names, ASKED)
-        elsewhere = sellers.elsewhere_in_reach(left, offers, stops, reach, False, ASKED)
-        for wider in sellers.FURTHER:
-            for one in elsewhere:
-                if wider > reach and not one.sellers:
-                    sellers.further_afield(one, offers_near(position(sol), wider, "L"), reach, wider, False, ASKED)
-        rows = [{"market_id": offer.market_id, "station_name": offer.station_name,
-                 "station_type": offer.station_type, "system_id64": offer.system_id64, "ly": offer.distance_ly,
-                 "distance_to_arrival_ls": offer.distance_to_arrival_ls, "largest_pad": offer.largest_pad,
-                 "market_updated_at": offer.market_updated_at, "symbol": offer.symbol, "buy_price": offer.price,
-                 "supply": offer.supply, "to_buy": to_buy[offer.symbol]} for offer in offers]
-        stations = sellers.stations_of(rows, names, ASKED, False)
-        shown = {SOL, site["id64"]} | {row["system_id64"] for row in rows} | {
-            seller.offer.system_id64 for one in elsewhere for seller in one.sellers}
-        found = sellers.Sellers(
-            build["market_id"], build["system_name"], reach, "L", False, False, False, False, None, SOL, "Sol",
-            ASKED - timedelta(hours=10), True, goods, stops, left, stations,
-            {id64: record_of(id64)["name"] for id64 in shown}, elsewhere, site["id64"],
-            {id64: position(record_of(id64)) for id64 in shown})
-        told["within_%d" % reach] = sellers_said(found).model_dump(mode="json")
-    return told
+    offers = [offer for offer in offers_near(position(sol), reach, "L", arrival=arrival) if offer.symbol in to_buy]
+    goods = []
+    for symbol, tonnes in to_buy.items():
+        best = sellers.ranked([offer for offer in offers if offer.symbol == symbol], tonnes, False)
+        goods.append(sellers.GoodSellers(symbol, names[symbol], tonnes, [
+            sellers.Seller(offer, offer.supply >= tonnes, sellers.is_old(offer.market_updated_at, ASKED))
+            for offer in best[:sellers.PER_GOOD]]))
+    stops, left = sellers.fewest_stops(offers, to_buy, names, ASKED)
+    elsewhere = sellers.elsewhere_in_reach(left, offers, stops, reach, False, ASKED)
+    for wider in sellers.FURTHER:
+        for one in elsewhere:
+            if wider > reach and not one.sellers:
+                sellers.further_afield(one, offers_near(position(sol), wider, "L"), reach, wider, False, ASKED)
+    rows = [{"market_id": offer.market_id, "station_name": offer.station_name,
+             "station_type": offer.station_type, "system_id64": offer.system_id64, "ly": offer.distance_ly,
+             "distance_to_arrival_ls": offer.distance_to_arrival_ls, "largest_pad": offer.largest_pad,
+             "market_updated_at": offer.market_updated_at, "symbol": offer.symbol, "buy_price": offer.price,
+             "supply": offer.supply, "to_buy": to_buy[offer.symbol]} for offer in offers]
+    stations = sellers.stations_of(rows, names, ASKED, False)
+    shown = {SOL, site["id64"]} | {row["system_id64"] for row in rows} | {
+        seller.offer.system_id64 for one in elsewhere for seller in one.sellers}
+    found = sellers.Sellers(
+        build["market_id"], build["system_name"], reach, "L", False, False, False, False, arrival, SOL, "Sol",
+        ASKED - timedelta(hours=10), True, goods, stops, left, stations,
+        {id64: record_of(id64)["name"] for id64 in shown}, elsewhere, site["id64"],
+        {id64: position(record_of(id64)) for id64 in shown},
+        sellers.shorter_flights(offers, to_buy, stops, left, ASKED))
+    return sellers_said(found).model_dump(mode="json")
+
+
+def the_story() -> dict:
+    """The answers for the first build of the journeys' haul.json within 50 and within 150 ly, and for a load
+    of water that one stop more buys without the long flight, before and after leaving that flight out."""
+    build = json.loads((FIXTURES / "haul.json").read_text(encoding="utf-8"))["builds"][0]
+    wanted = [(good["symbol"], good["name"], good["to_buy"]) for good in build["needs"]["goods"] if good["to_buy"] > 0]
+    water = [("water", "Water", the_water()[1]["water"])]
+    return {"within_50": an_answer(build, wanted, 50), "within_150": an_answer(build, wanted, 150),
+            "one_stop_more": an_answer(build, water, 150), "one_stop_more_taken": an_answer(build, water, 150, 10_000)}
 
 
 def test_the_maps_story_is_what_the_site_answers():

@@ -7,6 +7,7 @@ import type {
   HaulCarrier,
   HaulCommanderHold,
   HaulGood,
+  HaulSellersAnswer,
   HaulTable,
 } from '$lib/api/client';
 
@@ -339,10 +340,23 @@ export function lightYears(distance: number): string {
   return `${distance.toLocaleString(undefined, { maximumFractionDigits: 1 })} ly`;
 }
 
-/** "1,234 ls from the star", or empty when not known. */
+/** "1,234 ls from the star", or that it is not known: a player must not take
+ * a distance nobody has reported for a short one. */
 export function fromArrival(distance: number | null | undefined): string {
-  if (distance === null || distance === undefined) return '';
+  if (distance === null || distance === undefined)
+    return 'distance from the star not known';
   return `${Math.round(distance).toLocaleString()} ls from the star`;
+}
+
+/** Further than this from the arrival star is a long flight in. The site uses
+ * the same distance when it picks stops, and says there why it is this one and
+ * why no time is given (LONG_FLIGHT_LS in edfinder_api/haul/sellers.py). */
+export const LONG_FLIGHT_LS = 10_000;
+
+/** Whether a station is a long flight from its star. One whose distance is not
+ * known is not said to be, nor to be near. */
+export function isLongFlight(distance: number | null | undefined): boolean {
+  return (distance ?? 0) > LONG_FLIGHT_LS;
 }
 
 /** "1,234 ls" for a column of distances from the arrival star. */
@@ -779,6 +793,33 @@ export function needsChanged(
   const current = now.filter((good) => good.to_buy > 0);
   if (current.length !== then.size) return true;
   return current.some((good) => then.get(good.symbol) !== good.to_buy);
+}
+
+/** What other stops would do about a very long flight in, when the site found
+ * some: "One more stop would avoid the 124,855 ls flight in, and all of them
+ * would be in Sol." Null when it found none. */
+export function shorterFlightsText(answer: HaulSellersAnswer): string | null {
+  const { shorter_flights: other, stops } = answer;
+  if (!other) return null;
+  const long = stops
+    .map(({ station }) => station.distance_to_arrival_ls ?? 0)
+    .filter((distance) => distance > other.max_arrival_ls);
+  const how =
+    other.stops > stops.length
+      ? 'One more stop'
+      : other.stops === stops.length
+        ? 'As many stops elsewhere'
+        : 'Fewer stops elsewhere';
+  const flights =
+    long.length === 1
+      ? `the ${lightSeconds(long[0])} flight in`
+      : `the ${long.length} long flights in`;
+  const middle = answer.near_name ?? answer.system_name;
+  const where =
+    other.furthest_ly < 0.05 && middle
+      ? `all of them would be in ${middle}`
+      : `the furthest would be ${lightYears(other.furthest_ly)} away`;
+  return `${how} would avoid ${flights}, and ${where}.`;
 }
 
 /** "within 1,000 ls of the star", or empty for no limit. */

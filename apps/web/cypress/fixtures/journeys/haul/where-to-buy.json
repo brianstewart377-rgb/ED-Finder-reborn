@@ -954,6 +954,7 @@
         ]
       }
     ],
+    "shorter_flights": null,
     "not_covered": [
       {
         "symbol": "cmmcomposite",
@@ -2939,6 +2940,7 @@
         ]
       }
     ],
+    "shorter_flights": null,
     "not_covered": [],
     "elsewhere": [],
     "stations": [
@@ -4745,6 +4747,1095 @@
         "x": 0.0,
         "y": 0.0,
         "z": 0.0
+      },
+      "164098653": {
+        "x": 67.5,
+        "y": -119.46875,
+        "z": 24.84375
+      }
+    }
+  },
+  "one_stop_more": {
+    "market_id": 3954301442,
+    "system_name": "Wregoe ZN-X c28-28",
+    "radius_ly": 150,
+    "pad": "L",
+    "cheapest_first": false,
+    "hide_old": false,
+    "only_enough": false,
+    "no_surface": false,
+    "max_arrival_ls": null,
+    "near_id64": "10477373803",
+    "near_name": "Sol",
+    "markets_as_of": "2026-09-20T02:00:00Z",
+    "position_known": true,
+    "goods": [
+      {
+        "symbol": "water",
+        "name": "Water",
+        "to_buy": 20764,
+        "sellers": [
+          {
+            "station": {
+              "market_id": 3227946496,
+              "station_name": "Thomas Gateway",
+              "station_type": "Orbis Starport",
+              "system_id64": "2037701937507",
+              "system_name": "Deriv-Dar",
+              "distance_ly": 83.57,
+              "distance_to_arrival_ls": 124855.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-05-19T16:03:40Z",
+              "old": true
+            },
+            "price": 58,
+            "supply": 435140,
+            "enough": true
+          },
+          {
+            "station": {
+              "market_id": 3227946240,
+              "station_name": "Sharman Orbital",
+              "station_type": "Orbis Starport",
+              "system_id64": "2037701937507",
+              "system_name": "Deriv-Dar",
+              "distance_ly": 83.57,
+              "distance_to_arrival_ls": 124994.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-07-25T12:00:46Z",
+              "old": true
+            },
+            "price": 27,
+            "supply": 223131,
+            "enough": true
+          },
+          {
+            "station": {
+              "market_id": 3898221312,
+              "station_name": "Markey Drilling Territory",
+              "station_type": "Settlement",
+              "system_id64": "5070611621289",
+              "system_name": "Borann",
+              "distance_ly": 123.06,
+              "distance_to_arrival_ls": 102400.0,
+              "largest_pad": "L",
+              "market_updated_at": "2024-04-02T21:57:53Z",
+              "old": true
+            },
+            "price": 16,
+            "supply": 20764,
+            "enough": true
+          },
+          {
+            "station": {
+              "market_id": 3802404096,
+              "station_name": "Vadamootoo Mining Base",
+              "station_type": "Settlement",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 2621.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-08-09T17:26:45Z",
+              "old": true
+            },
+            "price": 48,
+            "supply": 11484,
+            "enough": false
+          },
+          {
+            "station": {
+              "market_id": 3802408960,
+              "station_name": "Grebby Prospecting",
+              "station_type": "Settlement",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 2625.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-08-30T02:08:10Z",
+              "old": false
+            },
+            "price": 38,
+            "supply": 15960,
+            "enough": false
+          }
+        ]
+      }
+    ],
+    "stops": [
+      {
+        "station": {
+          "market_id": 3227946496,
+          "station_name": "Thomas Gateway",
+          "station_type": "Orbis Starport",
+          "system_id64": "2037701937507",
+          "system_name": "Deriv-Dar",
+          "distance_ly": 83.57,
+          "distance_to_arrival_ls": 124855.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-05-19T16:03:40Z",
+          "old": true
+        },
+        "tonnes": 20764,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "tonnes": 20764,
+            "short": false
+          }
+        ]
+      }
+    ],
+    "shorter_flights": {
+      "max_arrival_ls": 10000,
+      "stops": 2,
+      "furthest_ly": 0.0
+    },
+    "not_covered": [],
+    "elsewhere": [],
+    "stations": [
+      {
+        "station": {
+          "market_id": 3227946496,
+          "station_name": "Thomas Gateway",
+          "station_type": "Orbis Starport",
+          "system_id64": "2037701937507",
+          "system_name": "Deriv-Dar",
+          "distance_ly": 83.57,
+          "distance_to_arrival_ls": 124855.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-05-19T16:03:40Z",
+          "old": true
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 20764,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 58,
+            "supply": 435140,
+            "to_buy": 20764,
+            "enough": true,
+            "tonnes": 20764
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3227946240,
+          "station_name": "Sharman Orbital",
+          "station_type": "Orbis Starport",
+          "system_id64": "2037701937507",
+          "system_name": "Deriv-Dar",
+          "distance_ly": 83.57,
+          "distance_to_arrival_ls": 124994.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-07-25T12:00:46Z",
+          "old": true
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 20764,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 27,
+            "supply": 223131,
+            "to_buy": 20764,
+            "enough": true,
+            "tonnes": 20764
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3898221312,
+          "station_name": "Markey Drilling Territory",
+          "station_type": "Settlement",
+          "system_id64": "5070611621289",
+          "system_name": "Borann",
+          "distance_ly": 123.06,
+          "distance_to_arrival_ls": 102400.0,
+          "largest_pad": "L",
+          "market_updated_at": "2024-04-02T21:57:53Z",
+          "old": true
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 20764,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 16,
+            "supply": 20764,
+            "to_buy": 20764,
+            "enough": true,
+            "tonnes": 20764
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802408960,
+          "station_name": "Grebby Prospecting",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 2625.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-30T02:08:10Z",
+          "old": false
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 15960,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 38,
+            "supply": 15960,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 15960
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3807124480,
+          "station_name": "Florianz Mining Prospect",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 18615.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-19T19:29:59Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 12058,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 46,
+            "supply": 12058,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 12058
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802404352,
+          "station_name": "Dewsnap Prospecting Station",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 2626.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-01T13:50:45Z",
+          "old": false
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802407424,
+          "station_name": "Mathibeli Excavation Station",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 4730.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-06T05:01:56Z",
+          "old": false
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802400000,
+          "station_name": "Navarrete's Prospect",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 9142.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-06T04:59:11Z",
+          "old": false
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802404096,
+          "station_name": "Vadamootoo Mining Base",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 2621.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-09T17:26:45Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802400256,
+          "station_name": "Amos Mining Hub",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 9142.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-07-11T17:01:35Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802401536,
+          "station_name": "Abimbola Metallurgic Reserve",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 9143.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-04T05:41:59Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3807124736,
+          "station_name": "Awolowo Mineralogic Base",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 18615.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-07-21T02:34:36Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802405888,
+          "station_name": "Ponomarenko's Drilling",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 21084.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-16T04:14:34Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802400512,
+          "station_name": "Shen Extraction Rigs",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 9142.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-15T17:24:13Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 9377,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 9377,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 9377
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3867305728,
+          "station_name": "Mowatt Cultivation Site",
+          "station_type": "Settlement",
+          "system_id64": "1109989017963",
+          "system_name": "Alioth",
+          "distance_ly": 82.53,
+          "distance_to_arrival_ls": 2298.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-07-22T19:43:47Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 4191,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 47,
+            "supply": 4191,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 4191
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3805222656,
+          "station_name": "Arba Botanical Estate",
+          "station_type": "Settlement",
+          "system_id64": "164098653",
+          "system_name": "Achenar",
+          "distance_ly": 139.45,
+          "distance_to_arrival_ls": 5834.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-07-25T23:31:42Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 3428,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 58,
+            "supply": 3428,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 3428
+          }
+        ]
+      }
+    ],
+    "system_id64": "7780836610810",
+    "places": {
+      "2037701937507": {
+        "x": -4.46875,
+        "y": 11.0,
+        "z": -82.71875
+      },
+      "1109989017963": {
+        "x": -33.65625,
+        "y": 72.46875,
+        "z": -20.65625
+      },
+      "5070611621289": {
+        "x": 123.03125,
+        "y": -0.25,
+        "z": 2.84375
+      },
+      "7780836610810": {
+        "x": 233.875,
+        "y": 30.53125,
+        "z": 181.28125
+      },
+      "10477373803": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "164098653": {
+        "x": 67.5,
+        "y": -119.46875,
+        "z": 24.84375
+      }
+    }
+  },
+  "one_stop_more_taken": {
+    "market_id": 3954301442,
+    "system_name": "Wregoe ZN-X c28-28",
+    "radius_ly": 150,
+    "pad": "L",
+    "cheapest_first": false,
+    "hide_old": false,
+    "only_enough": false,
+    "no_surface": false,
+    "max_arrival_ls": 10000,
+    "near_id64": "10477373803",
+    "near_name": "Sol",
+    "markets_as_of": "2026-09-20T02:00:00Z",
+    "position_known": true,
+    "goods": [
+      {
+        "symbol": "water",
+        "name": "Water",
+        "to_buy": 20764,
+        "sellers": [
+          {
+            "station": {
+              "market_id": 3802404096,
+              "station_name": "Vadamootoo Mining Base",
+              "station_type": "Settlement",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 2621.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-08-09T17:26:45Z",
+              "old": true
+            },
+            "price": 48,
+            "supply": 11484,
+            "enough": false
+          },
+          {
+            "station": {
+              "market_id": 3802408960,
+              "station_name": "Grebby Prospecting",
+              "station_type": "Settlement",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 2625.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-08-30T02:08:10Z",
+              "old": false
+            },
+            "price": 38,
+            "supply": 15960,
+            "enough": false
+          },
+          {
+            "station": {
+              "market_id": 3802404352,
+              "station_name": "Dewsnap Prospecting Station",
+              "station_type": "Settlement",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 2626.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-01T13:50:45Z",
+              "old": false
+            },
+            "price": 48,
+            "supply": 11484,
+            "enough": false
+          },
+          {
+            "station": {
+              "market_id": 3802407424,
+              "station_name": "Mathibeli Excavation Station",
+              "station_type": "Settlement",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 4730.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-06T05:01:56Z",
+              "old": false
+            },
+            "price": 48,
+            "supply": 11484,
+            "enough": false
+          },
+          {
+            "station": {
+              "market_id": 3802400512,
+              "station_name": "Shen Extraction Rigs",
+              "station_type": "Settlement",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 9142.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-08-15T17:24:13Z",
+              "old": true
+            },
+            "price": 48,
+            "supply": 9377,
+            "enough": false
+          }
+        ]
+      }
+    ],
+    "stops": [
+      {
+        "station": {
+          "market_id": 3802408960,
+          "station_name": "Grebby Prospecting",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 2625.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-30T02:08:10Z",
+          "old": false
+        },
+        "tonnes": 15960,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "tonnes": 15960,
+            "short": true
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802404352,
+          "station_name": "Dewsnap Prospecting Station",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 2626.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-01T13:50:45Z",
+          "old": false
+        },
+        "tonnes": 4804,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "tonnes": 4804,
+            "short": false
+          }
+        ]
+      }
+    ],
+    "shorter_flights": null,
+    "not_covered": [],
+    "elsewhere": [],
+    "stations": [
+      {
+        "station": {
+          "market_id": 3802408960,
+          "station_name": "Grebby Prospecting",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 2625.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-30T02:08:10Z",
+          "old": false
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 15960,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 38,
+            "supply": 15960,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 15960
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802404352,
+          "station_name": "Dewsnap Prospecting Station",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 2626.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-01T13:50:45Z",
+          "old": false
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802407424,
+          "station_name": "Mathibeli Excavation Station",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 4730.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-06T05:01:56Z",
+          "old": false
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802400000,
+          "station_name": "Navarrete's Prospect",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 9142.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-06T04:59:11Z",
+          "old": false
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802404096,
+          "station_name": "Vadamootoo Mining Base",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 2621.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-09T17:26:45Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802400256,
+          "station_name": "Amos Mining Hub",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 9142.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-07-11T17:01:35Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802401536,
+          "station_name": "Abimbola Metallurgic Reserve",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 9143.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-04T05:41:59Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 11484,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 11484,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 11484
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3802400512,
+          "station_name": "Shen Extraction Rigs",
+          "station_type": "Settlement",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 9142.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-08-15T17:24:13Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 9377,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 48,
+            "supply": 9377,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 9377
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3867305728,
+          "station_name": "Mowatt Cultivation Site",
+          "station_type": "Settlement",
+          "system_id64": "1109989017963",
+          "system_name": "Alioth",
+          "distance_ly": 82.53,
+          "distance_to_arrival_ls": 2298.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-07-22T19:43:47Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 4191,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 47,
+            "supply": 4191,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 4191
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3805222656,
+          "station_name": "Arba Botanical Estate",
+          "station_type": "Settlement",
+          "system_id64": "164098653",
+          "system_name": "Achenar",
+          "distance_ly": 139.45,
+          "distance_to_arrival_ls": 5834.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-07-25T23:31:42Z",
+          "old": true
+        },
+        "matches": 0,
+        "partial": 1,
+        "covered_t": 3428,
+        "goods": [
+          {
+            "symbol": "water",
+            "name": "Water",
+            "price": 58,
+            "supply": 3428,
+            "to_buy": 20764,
+            "enough": false,
+            "tonnes": 3428
+          }
+        ]
+      }
+    ],
+    "system_id64": "7780836610810",
+    "places": {
+      "10477373803": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "7780836610810": {
+        "x": 233.875,
+        "y": 30.53125,
+        "z": 181.28125
+      },
+      "1109989017963": {
+        "x": -33.65625,
+        "y": 72.46875,
+        "z": -20.65625
       },
       "164098653": {
         "x": 67.5,

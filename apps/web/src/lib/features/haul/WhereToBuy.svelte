@@ -6,8 +6,7 @@
   // member presses Find stations, and the last answer for each build (and for
   // the ticked builds) is kept on the browser. Nothing is asked of another
   // site.
-  import { untrack } from 'svelte';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { Map as MapIcon } from '@lucide/svelte';
   import { ApiError } from '@ed-finder/api-client/core';
@@ -27,9 +26,11 @@
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import { parseId64 } from '$lib/domain/id64';
   import { mapHref } from '$lib/features/map/map-href';
-  import { whereToBuyFrom } from '$lib/galaxy-map/where-to-buy';
+  import { marketAge, whereToBuyFrom } from '$lib/galaxy-map/where-to-buy';
   import { carrierName, carrierSystem } from './carrier-where';
+  import GoodsToBuy from './GoodsToBuy.svelte';
   import { keepStations } from './kept-stations';
+  import LongFlight from './LongFlight.svelte';
   import {
     ARRIVAL_CHOICES,
     ageText,
@@ -48,6 +49,7 @@
     rememberSearch,
     rememberedOptions,
     rememberedSearch,
+    shorterFlightsText,
     tonnes,
     type SearchMemory,
     type SearchOptions,
@@ -125,6 +127,13 @@
     );
   }
 
+  // What other stops would do about a very long flight in; not once the needs
+  // it was worked out for have changed.
+  const shorter = $derived(
+    answer?.shorter_flights && !stale ? shorterFlightsText(answer) : null,
+  );
+  let stopsHeading = $state<HTMLElement>();
+
   // The answer as the map takes it; null when there is nothing to show there.
   const forMap = $derived(
     answer && searchedAt && Array.isArray(answer.stations)
@@ -160,10 +169,38 @@
     nearPicks += 1;
   }
 
-  async function find(): Promise<void> {
+  /** Looks again as the answer on screen was looked for, but with no station
+   *  further than `limit` from its star. It is for this one search: the
+   *  options kept for the next are the member's own. */
+  async function findWithin(limit: number): Promise<void> {
+    if (!answer) return;
+    const { near_id64: id, near_name: name, places } = answer;
+    options = {
+      pad: answer.pad as HaulPad,
+      reach: answer.radius_ly === 150 ? 150 : 50,
+      cheapestFirst: answer.cheapest_first,
+      hideOld: answer.hide_old,
+      onlyEnough: answer.only_enough,
+      noSurface: answer.no_surface,
+      maxArrivalLs: limit,
+    };
+    // An answer kept from an earlier visit was measured from a system that
+    // the box no longer names.
+    if (String(near?.id64 ?? '') !== (id ?? '')) {
+      const at = id ? places?.[id] : undefined;
+      near = id && name && at ? { id64: parseId64(id), name, ...at } : null;
+      nearPicks += 1;
+    }
+    await find(false);
+    await tick();
+    // The button that was pressed is gone with the flight it was about.
+    if (!shorter) stopsHeading?.focus();
+  }
+
+  async function find(remember = true): Promise<void> {
     const mine = ++generation;
     const chosen = { ...options };
-    rememberOptions(chosen);
+    if (remember) rememberOptions(chosen);
     loading = true;
     problem = null;
     try {
@@ -206,11 +243,10 @@
       .join(' · ');
   }
 
-  function stationTitle(station: HaulOffer): string {
-    return station.system_name
-      ? `${station.station_name}, ${station.system_name}`
-      : station.station_name;
-  }
+  const ageOf = ({ market_updated_at, old }: HaulOffer): string =>
+    marketAge({ updatedAt: market_updated_at, old });
+  /** "14:02 today", where "as of" would not read. */
+  const when = (stamp: string): string => asOf(stamp).replace(/^as of /u, '');
 
   /** What the answer was searched with, in words. */
   function searchedWith(found: HaulSellersAnswer): string {
@@ -402,13 +438,18 @@
           : "this build's system"} is yet, so it cannot find stations near it.
     </p>
   {:else}
-    <p class="state-copy" aria-live="polite" data-testid="haul-where-summary">
-      {searchedWith(answer)} Markets from
-      <a href="https://spansh.co.uk" target="_blank" rel="noopener noreferrer"
-        >Spansh</a
-      >{#if answer.markets_as_of}, read {asOf(answer.markets_as_of)}{/if}; each
-      one's age is shown.
-      {#if searchedAt}You searched {asOf(searchedAt)}.{/if}
+    <p class="summary" aria-live="polite" data-testid="haul-where-summary">
+      {searchedWith(answer)}
+      <small
+        >Markets from
+        <a href="https://spansh.co.uk" target="_blank" rel="noopener noreferrer"
+          >Spansh</a
+        >{#if answer.markets_as_of}, read {when(
+            answer.markets_as_of,
+          )}{/if}.{searchedAt
+          ? ` You searched ${when(searchedAt)}.`
+          : ''}</small
+      >
     </p>
     {#if stale}
       <p role="status" data-testid="haul-where-stale">
@@ -446,13 +487,29 @@
           pad, fewer limits, or showing old markets.
         </p>
       {:else}
-        <h3 class="result-heading">Fewest stops</h3>
-        <p class="state-copy">
+        <h3 class="result-heading" tabindex="-1" bind:this={stopsHeading}>
+          Fewest stops
+        </h3>
+        <p class="about">
           These stations, nearest first, cover the most of what is still to buy.
         </p>
+        {#if shorter && answer.shorter_flights}
+          {@const limit = answer.shorter_flights.max_arrival_ls}
+          <div class="shorter" data-testid="haul-shorter-flights">
+            <p>{shorter}</p>
+            <Key
+              disabled={loading}
+              onclick={() => void findWithin(limit)}
+              data-testid="haul-shorter-find"
+              >{loading
+                ? 'Looking…'
+                : `Show stops up to ${lightSeconds(limit)}`}</Key
+            >
+          </div>
+        {/if}
         <ol class="haul-stops" data-testid="haul-stops">
           {#each answer.stops as stop (stop.station.market_id)}
-            <li class:old={stop.station.old}>
+            <li>
               <div class="stop-head">
                 <strong>{stop.station.station_name}</strong>
                 <span
@@ -462,16 +519,19 @@
                     />{/if}</span
                 >
                 <span>{place(stop.station)}</span>
-                {#if stop.station.old}<small>may be out of date</small>{/if}
+                <LongFlight ls={stop.station.distance_to_arrival_ls} />
+                <small class:careful={stop.station.old}
+                  >{ageOf(stop.station)}</small
+                >
               </div>
-              <ul class="chips">
-                {#each stop.goods as good (good.symbol)}
-                  <li class="chip" class:short={good.short}>
-                    <span>{good.name ?? good.symbol}</span>
-                    <strong>{tonnes(good.tonnes)}</strong>
-                  </li>
-                {/each}
-              </ul>
+              <GoodsToBuy
+                goods={stop.goods.map((good) => ({
+                  name: good.name ?? good.symbol,
+                  tonnes: good.tonnes,
+                  short: good.short,
+                }))}
+                label={`Buy at ${stop.station.station_name}`}
+              />
             </li>
           {/each}
         </ol>
@@ -514,19 +574,25 @@
                 {/if}
               </div>
               {#if one.sellers.length > 0}
-                <ul class="chips">
+                <ul class="sellers">
                   {#each one.sellers as seller (seller.station.market_id)}
-                    <li class="chip" class:short={!seller.enough}>
-                      <span
-                        >{stationTitle(
-                          seller.station,
-                        )}{#if seller.station.system_name}<CopyText
+                    <li class="seller" class:short={!seller.enough}>
+                      <strong>{seller.station.station_name}</strong>
+                      {#if seller.station.system_name}<span
+                          >{seller.station.system_name}<CopyText
                             text={seller.station.system_name}
-                          />{/if} · {place(seller.station)}</span
-                      >
-                      <strong>{tonnes(seller.supply)} in stock</strong>
-                      {#if seller.station.old}<small>may be out of date</small
+                          /></span
                         >{/if}
+                      <span>{place(seller.station)}</span>
+                      <LongFlight ls={seller.station.distance_to_arrival_ls} />
+                      <b
+                        >{tonnes(seller.supply)} in stock{seller.enough
+                          ? ''
+                          : ' (not enough)'}</b
+                      >
+                      <small class:careful={seller.station.old}
+                        >{ageOf(seller.station)}</small
+                      >
                     </li>
                   {/each}
                 </ul>
@@ -539,7 +605,7 @@
       {#if stations.length > 0}
         <div class="stations-head">
           <h3 class="result-heading">Stations</h3>
-          <div role="group" aria-label="Order the stations">
+          <div class="keys" role="group" aria-label="Order the stations">
             <button
               type="button"
               class="secondary-button"
@@ -563,9 +629,9 @@
             >{everyOpen ? 'Collapse all' : 'Expand all'}</button
           >
         </div>
-        <p class="state-copy">
-          Each station lists what it has of what you still need, and how much.
-          Goods it has enough of are bright; goods it only has some of are dim.
+        <p class="about">
+          What each has of what you still need. Bright: enough for all of it.
+          Dim: only some.
         </p>
         <div class="haul-table-scroll">
           <table
@@ -587,11 +653,7 @@
             <tbody>
               {#each stations as row (row.station.market_id)}
                 {@const id = row.station.market_id}
-                <tr
-                  class="station-row"
-                  class:old={row.station.old}
-                  data-testid={`haul-station-${id}`}
-                >
+                <tr class="station-row" data-testid={`haul-station-${id}`}>
                   <th scope="row">
                     <button
                       type="button"
@@ -605,11 +667,11 @@
                       {row.station.station_name}
                     </button>
                   </th>
-                  <td title={padText(row.station.largest_pad)}
+                  <td data-head="Pad" title={padText(row.station.largest_pad)}
                     ><span class="pad">{row.station.largest_pad ?? '?'}</span
                     ></td
                   >
-                  <td
+                  <td data-head="Enough of"
                     >{matchesText(
                       row.matches,
                       answer.goods.length,
@@ -617,25 +679,30 @@
                         >and {row.partial} with some</small
                       >{/if}</td
                   >
-                  <td
+                  <td data-head="System"
                     >{row.station.system_name ??
                       ''}{#if row.station.system_name}<CopyText
                         text={row.station.system_name}
                       />{/if}</td
                   >
-                  <td>{lightYears(row.station.distance_ly)}</td>
-                  <td>{lightSeconds(row.station.distance_to_arrival_ls)}</td>
-                  <td
-                    >{ageText(
-                      row.station.market_updated_at,
-                    )}{#if row.station.old}<small>may be out of date</small
+                  <td data-head="Distance"
+                    >{lightYears(row.station.distance_ly)}</td
+                  >
+                  <td data-head="From the star"
+                    >{lightSeconds(row.station.distance_to_arrival_ls)}
+                    <LongFlight ls={row.station.distance_to_arrival_ls} /></td
+                  >
+                  <td data-head="Market"
+                    ><span class="age"
+                      >{ageText(row.station.market_updated_at)}</span
+                    >{#if row.station.old}<small class="careful"
+                        >may be out of date</small
                       >{/if}</td
                   >
                 </tr>
                 {#if open[id] !== false}
                   <tr
                     class="station-goods"
-                    class:old={row.station.old}
                     data-testid={`haul-station-goods-${id}`}
                   >
                     <td colspan="7">
@@ -688,7 +755,7 @@
                   </tr>
                 {:else}
                   {#each good.sellers as seller, index (seller.station.market_id)}
-                    <tr class:old={seller.station.old}>
+                    <tr>
                       {#if index === 0}
                         <th scope="row" rowspan={good.sellers.length}
                           >{good.name ?? good.symbol}<small
@@ -696,22 +763,29 @@
                           ></th
                         >
                       {/if}
-                      <td
-                        >{stationTitle(seller.station)}<small
+                      <td data-head="Station"
+                        >{seller.station
+                          .station_name}{#if seller.station.system_name},
+                          {seller.station.system_name}{/if}<small
                           >{padText(seller.station.largest_pad)}</small
                         ></td
                       >
-                      <td>{place(seller.station)}</td>
-                      <td>{credits(seller.price)}</td>
-                      <td
+                      <td data-head="Distance"
+                        >{place(seller.station)}
+                        <LongFlight
+                          ls={seller.station.distance_to_arrival_ls}
+                        /></td
+                      >
+                      <td data-head="Price">{credits(seller.price)}</td>
+                      <td data-head="In stock"
                         >{tonnes(seller.supply)}{seller.enough
                           ? ''
                           : ' (not enough)'}</td
                       >
-                      <td
-                        >{ageText(
-                          seller.station.market_updated_at,
-                        )}{#if seller.station.old}<small
+                      <td data-head="Market"
+                        ><span class="age"
+                          >{ageText(seller.station.market_updated_at)}</span
+                        >{#if seller.station.old}<small class="careful"
                             >may be out of date</small
                           >{/if}</td
                       >
@@ -738,6 +812,47 @@
      level is skipped; they keep the size they had as level-four headings. */
   .where-to-buy .result-heading {
     margin-top: 1.4rem;
+  }
+  .result-heading:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .summary {
+    margin: 0 0 0.75rem;
+    line-height: 1.5;
+  }
+  .summary small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+  .about {
+    margin: 0 0 0.6rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  .careful {
+    color: var(--warn);
+  }
+  /* Other stops, when one is a very long flight in: said once, with the key
+     that looks for them. */
+  .shorter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.6rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--warn);
+    border-radius: var(--radius);
+    background: var(--well-face);
+  }
+  .shorter p {
+    flex: 1 1 16rem;
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
   }
   .buying {
     margin-bottom: 1rem;
@@ -905,11 +1020,59 @@
     gap: 0.1rem 0.75rem;
     margin-bottom: 0.3rem;
   }
-  .stop-head span,
+  .stop-head > span:not([data-long-flight]),
   .stop-head small,
   .elsewhere-head span,
   .haul-sellers small,
   .haul-stations small {
+    color: var(--text-muted);
+  }
+  .stop-head > span:not([data-long-flight]) {
+    font-size: 0.92rem;
+  }
+  .stop-head small {
+    font-size: 0.82rem;
+  }
+  .stop-head small.careful,
+  .haul-sellers small.careful,
+  .haul-stations small.careful {
+    color: var(--warn);
+  }
+  /* Somewhere else to buy one good: a station to a line, or over a few on a
+     phone, never wider than the panel. */
+  .sellers {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .seller {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.75rem;
+    padding: 0.45rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--row-face);
+    font-size: 0.88rem;
+  }
+  .seller > span:not([data-long-flight]),
+  .seller small {
+    color: var(--text-muted);
+  }
+  .seller small {
+    font-size: 0.8rem;
+  }
+  .seller small.careful {
+    color: var(--warn);
+  }
+  .seller b {
+    color: var(--number);
+    font-variant-numeric: tabular-nums;
+  }
+  .seller.short b {
     color: var(--text-muted);
   }
   .haul-sellers small,
@@ -927,9 +1090,18 @@
   .stations-head .result-heading {
     margin: 0;
   }
-  .stations-head [role='group'] {
+  .stations-head .keys {
     display: flex;
     gap: 0.35rem;
+  }
+  .stations-head button {
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.82rem;
+  }
+  .stations-head + .about {
+    margin-top: 0.5rem;
   }
   .haul-stations {
     width: 100%;
@@ -957,6 +1129,16 @@
     padding-top: 0.15rem;
     padding-left: 1.5rem;
   }
+  .age,
+  .haul-sellers td[data-head='Price'] {
+    white-space: nowrap;
+  }
+  /* Under its distance, so that the column is no wider than the mark. */
+  :is(.haul-stations, .haul-sellers) td :global([data-long-flight]) {
+    display: block;
+    width: fit-content;
+    margin-top: 0.1rem;
+  }
   .station-toggle {
     padding: 0;
     border: none;
@@ -983,9 +1165,6 @@
     cursor: pointer;
     font-weight: 600;
   }
-  .old {
-    opacity: 0.78;
-  }
   .haul-sellers {
     width: 100%;
     border-collapse: collapse;
@@ -1005,5 +1184,66 @@
   }
   .haul-sellers .none {
     color: var(--text-muted);
+  }
+  /* Where seven columns do not fit, each station is a card: its name, then its
+     figures in twos, each under the heading of its column. */
+  @media (max-width: 760px) {
+    .haul-stations,
+    .haul-stations tbody,
+    .haul-sellers,
+    .haul-sellers tbody {
+      display: block;
+    }
+    .haul-stations thead,
+    .haul-sellers thead {
+      display: none;
+    }
+    .haul-stations .station-row,
+    .haul-sellers tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.35rem 0.6rem;
+      padding: 0.6rem 0 0.35rem;
+    }
+    .haul-stations tbody :is(th, td),
+    .haul-sellers tbody :is(th, td),
+    .haul-stations .station-goods td {
+      min-width: 0;
+      padding: 0;
+      border-bottom: none;
+      overflow-wrap: anywhere;
+    }
+    .haul-stations .station-row :is(th, td) {
+      padding: 0;
+    }
+    :is(.haul-stations, .haul-sellers) th[scope='row'] {
+      grid-column: 1 / -1;
+      font-size: 0.95rem;
+    }
+    :is(.haul-stations, .haul-sellers) td[data-head]::before {
+      content: attr(data-head);
+      display: block;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+    .haul-stations .station-goods {
+      display: block;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .haul-stations .station-goods td,
+    .haul-sellers .none {
+      display: block;
+    }
+    .haul-sellers .none {
+      grid-column: 1 / -1;
+    }
+    .haul-sellers tbody tr {
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .haul-sellers td[data-head='Station'] {
+      grid-column: 1 / -1;
+    }
   }
 </style>

@@ -13,6 +13,7 @@ import {
   ageText,
   asOf,
   fromArrival,
+  isLongFlight,
   lightSeconds,
   lightYears,
   matchesText,
@@ -303,11 +304,11 @@ export function marketAge(
 export const whereItIs = (station: StationToBuyAt): string =>
   [
     lightYears(station.distanceLy),
-    station.arrivalLs === null ? '' : lightSeconds(station.arrivalLs),
+    station.arrivalLs === null
+      ? fromArrival(null)
+      : lightSeconds(station.arrivalLs),
     padText(station.pad),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ].join(' · ');
 
 /** "Steel 2,000 t", and "all it has" when that is less than is wanted. */
 export const goodInWords = (good: ToBuy): string =>
@@ -319,35 +320,22 @@ export const goodFor = (station: StationToBuyAt, buying: WhereToBuy): string =>
     ? `For ${station.goods.map(goodInWords).join(', ')}`
     : `Enough of ${matchesText(station.enoughOf, buying.goods)} goods`;
 
-/** How many goods the card names at one stop: the list has them all. */
-const GOODS_ON_CARD = 8;
+/** The stops in one system, for its card. */
+export const stopsAt = (buying: WhereToBuy, id64: string): StationToBuyAt[] =>
+  stopsOf(buying).filter((one) => one.id64 === id64);
 
-/** What a system's card says of buying there: two lines for each stop, and one
- *  for the rest of its stations. */
+/** What a system's card says of buying there besides its stops: a line for the
+ *  rest of its stations, and that the build is there. */
 export function buyingOnCard(
   buying: WhereToBuy,
   id64: string,
   now = new Date(),
 ): string[] {
-  const here = buying.stations.filter((one) => one.id64 === id64);
-  const others = here.filter((one) => one.stop === null);
+  const others = othersOf(buying).filter((one) => one.id64 === id64);
   return [
-    ...here.flatMap((station) =>
-      station.stop === null
-        ? []
-        : [
-            `Stop ${station.stop}: ${station.name} · ${[fromArrival(station.arrivalLs), padText(station.pad), marketAge(station, now)].filter(Boolean).join(' · ')}`,
-            `At stop ${station.stop} buy ${station.goods
-              .slice(0, GOODS_ON_CARD)
-              .map(goodInWords)
-              .join(
-                ', ',
-              )}${station.goods.length > GOODS_ON_CARD ? ` and ${howMany(station.goods.length - GOODS_ON_CARD, 'more good', 'more goods')}` : ''}`,
-          ],
-    ),
     ...(others.length === 1
       ? [
-          `${others[0].name}: ${goodFor(others[0], buying)} · ${marketAge(others[0], now)}`,
+          `${others[0].name}: ${goodFor(others[0], buying)} · ${fromArrival(others[0].arrivalLs)}${isLongFlight(others[0].arrivalLs) ? ', a long flight in' : ''} · ${marketAge(others[0], now)}`,
         ]
       : others.length
         ? [`${others.length} other stations here sell some of what you need`]

@@ -1858,6 +1858,34 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=haul-where-open]').click();
         cy.get('[data-testid=haul-find]').click();
         cy.wait('@sellers');
+
+        // The one stop that is a long flight from its star says so.
+        cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
+        cy.get('[data-testid=haul-stops] [data-long-flight]').should(
+          'have.length',
+          1,
+        );
+        cy.contains(
+          '[data-testid=haul-stops] > li',
+          last.station.station_name,
+        ).should('contain.text', 'A long flight in');
+        // Nothing in the panel is wider than it is, with every list open.
+        cy.get('[data-testid=haul-by-good] > summary').click();
+        for (const wide of width < 900
+          ? [360, 390, 640, 760]
+          : [768, 901, 1568]) {
+          cy.viewport(wide, height);
+          cy.get('#haul-where-panel .side-panel-body').should(([body]) =>
+            expect(
+              body.scrollWidth,
+              `the panel's width at ${wide}`,
+            ).to.be.at.most(body.clientWidth),
+          );
+        }
+        cy.viewport(width, height);
+        cy.injectAxe();
+        cy.checkA11y('#haul-where-panel');
+
         cy.contains('button', 'Show on map').click();
         cy.location().should((now) =>
           expect(now.pathname + now.search).to.eq(
@@ -1890,6 +1918,25 @@ describe('What a member does on the Haul page', () => {
         itFits();
         cy.checkA11y('#map-tools');
 
+        // The far stop's card: five goods to a line each, then the rest, and
+        // where to go from it still in view however much is open.
+        cy.get('[data-buying-stop=4] [data-map-pick]').click();
+        cy.get('[data-card-stop=4]')
+          .should('contain.text', 'A long flight in')
+          .find('li')
+          .should('have.length', 5);
+        cy.contains('[data-card-stop=4] button', 'and 4 more').click();
+        cy.get('[data-card-stop=4] li').should('have.length', 9);
+        cy.get('[data-map-card]').should(([card]) => {
+          const box = card.getBoundingClientRect();
+          expect(box.top, 'top of the card').to.be.at.least(0);
+          expect(box.bottom, 'foot of the card').to.be.at.most(height);
+          expect(card.scrollWidth).to.be.at.most(card.clientWidth);
+        });
+        cy.contains('[data-map-card] a', 'System page').should('be.visible');
+        itFits();
+        cy.checkA11y('[data-map-card]');
+
         // Asked for once, and Haul has it open again on the way back.
         cy.contains('a', 'Back to Where to buy').click();
         cy.get('[data-testid=haul-where-panel]').should('be.visible');
@@ -1905,6 +1952,15 @@ describe('What a member does on the Haul page', () => {
     cy.get('[data-testid=haul-fit-open]').click();
     cy.get('[data-testid=haul-fit-panel]').should('be.visible');
     cy.get('[data-testid=haul-fit-result]').should('contain.text', 'Load');
+    // Nothing in it is wider than the panel, on a phone either.
+    for (const wide of [390, 1280]) {
+      cy.viewport(wide, 800);
+      cy.get('#haul-fit-panel .side-panel-body').should(([body]) =>
+        expect(body.scrollWidth, `the panel's width at ${wide}`).to.be.at.most(
+          body.clientWidth,
+        ),
+      );
+    }
     cy.get('[data-testid=haul-fit-where]').click();
     cy.get('[data-testid=haul-fit-panel]').should('not.be.visible');
     cy.get('[data-testid=haul-where-panel]').should('be.visible');
