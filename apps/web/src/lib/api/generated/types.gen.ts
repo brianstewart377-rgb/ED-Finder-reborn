@@ -2864,6 +2864,10 @@ export type HaulBuild = {
      * Bringing
      */
     bringing?: Array<HaulBringing>;
+    /**
+     * Becomes Port
+     */
+    becomes_port?: boolean | null;
 };
 
 /**
@@ -3222,6 +3226,10 @@ export type HaulFinishedBuild = {
      */
     bringing?: Array<HaulBringing>;
     /**
+     * Becomes Port
+     */
+    becomes_port?: boolean | null;
+    /**
      * Standing At
      */
     standing_at: string;
@@ -3554,6 +3562,10 @@ export type HaulSharedBuild = {
      */
     bringing?: Array<HaulBringing>;
     /**
+     * Becomes Port
+     */
+    becomes_port?: boolean | null;
+    /**
      * Owner Name
      */
     owner_name: string;
@@ -3648,6 +3660,10 @@ export type HaulSite = {
      * Journal Fid
      */
     journal_fid?: string | null;
+    /**
+     * Becomes Port
+     */
+    becomes_port?: boolean | null;
 };
 
 /**

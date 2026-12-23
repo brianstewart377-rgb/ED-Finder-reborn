@@ -40,6 +40,7 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.haul import keys, sharing, tracker  # noqa: E402
+from edfinder_api.haul.becomes import becomes_port  # noqa: E402
 from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
 from edfinder_api.routers import haul as haul_route  # noqa: E402
 from edfinder_api.routers import haul_sharing as sharing_route  # noqa: E402
@@ -296,10 +297,13 @@ def test_a_build_shared_with_one_member_is_seen_by_that_member_alone_and_says_no
     assert build["market_id"] == market and build["owner_name"] == NAMES["mine"] == build["read_by"]
     assert build["helping"] is False
     assert build["needs"]["left_t"] == by_market[market]["needs"]["left_t"] > 0
-    # Exactly these are said, and nothing of whom else it is shared with.
+    # Exactly these are said, and nothing of whom else it is shared with. That
+    # it will be a port is worked out from the goods, which they see too.
     assert {name for name, value in build.items() if value not in (None, [], False)} == {
         "market_id", "read_at", "system_id64", "system_name", "site_name", "site_type", "progress", "needs",
-        "owner_name", "read_by"}
+        "owner_name", "read_by", "becomes_port"}
+    assert build["becomes_port"] == becomes_port(
+        [*build["needs"]["goods"], *build["needs"]["delivered"]]) is True
     said = json.dumps(friend)
     for private in (MY_FID, str(MINE), "ABC-123", "3700000011", str(UNSHARED)):
         assert private not in said

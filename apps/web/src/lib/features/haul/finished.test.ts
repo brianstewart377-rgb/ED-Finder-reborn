@@ -76,6 +76,24 @@ describe('sites finished lately', () => {
     expect([line.at, line.markets]).toEqual(['2026-12-14T10:00:00Z', [1]]);
   });
 
+  it('wait for a member who was away, when it is a port', () => {
+    const done = { finished_at: '2026-11-25T10:00:00Z' };
+    const port = site(1, 'Judson Depot', '2026-11-01T10:00:00Z', {
+      ...done,
+      becomes_port: true,
+    });
+    const other = site(2, 'Womack Landing', '2026-11-01T10:00:00Z', done);
+    const left = new Date('2026-11-20T12:00:00Z');
+    expect(finishedLately([port, other], {}, null, NOW)).toEqual([]);
+    expect(names(finishedLately([port, other], {}, null, NOW, left))).toEqual([
+      ['10477373803', ['Judson Depot']],
+    ]);
+    // Finished before they left: they had their fortnight.
+    expect(
+      finishedLately([port], {}, null, NOW, new Date('2026-11-26T12:00:00Z')),
+    ).toEqual([]);
+  });
+
   it('are said in words', () => {
     expect(finishedText({ names: ['A'] })).toBe('A is finished.');
     expect(finishedText({ names: ['A', 'B'] })).toBe('A and B are finished.');

@@ -383,7 +383,8 @@ export function padText(pad: string | null | undefined): string {
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The game says nothing when a site is finished unless the member is docked
- * there at the time, so a build last read this long ago is probably done. */
+ * there at the time, so a build last read this long ago is probably done
+ * (`isForgotten` says of which builds that holds). */
 export const STALE_AFTER_DAYS = 14;
 
 /** Whether a build's newest reading is older than a fortnight. */
@@ -397,12 +398,21 @@ export function isStale(
   return now.valueOf() - date.valueOf() > STALE_AFTER_DAYS * DAY;
 }
 
+/** Whether a build has been left so long that it no longer counts by itself. A
+ * port never is: once it stands and anybody has docked there, it leaves the
+ * list. Nobody docks at an installation, so one not read for a fortnight may
+ * well be finished. */
+export const isForgotten = (
+  build: Pick<HaulBuild, 'read_at' | 'becomes_port'>,
+  now: Date = new Date(),
+): boolean => build.becomes_port !== true && isStale(build.read_at, now);
+
 /** What the member has ticked or unticked, by market id. A build with no entry
- * counts unless it is stale. */
+ * counts unless it is forgotten. */
 export type CountChoices = Record<string, boolean>;
 
 /** The market ids of the builds that count: the member's own tick where there
- * is one, otherwise every build that is not stale. (The site lists only the
+ * is one, otherwise every build that is not forgotten. (The site lists only the
  * builds in systems the member has claimed, once it knows any claim.) */
 export function countedIds(
   builds: readonly HaulBuild[],
@@ -411,8 +421,7 @@ export function countedIds(
 ): number[] {
   return builds
     .filter(
-      (build) =>
-        choices[String(build.market_id)] ?? !isStale(build.read_at, now),
+      (build) => choices[String(build.market_id)] ?? !isForgotten(build, now),
     )
     .map((build) => build.market_id);
 }

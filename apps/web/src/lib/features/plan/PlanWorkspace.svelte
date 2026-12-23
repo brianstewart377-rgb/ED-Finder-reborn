@@ -16,7 +16,11 @@
     type PlanInvalidV1,
     type PlanIssueV1,
   } from '$lib/api';
-  import { getHaulSites, removeHaulBuild } from '$lib/api/client';
+  import {
+    getHaulSites,
+    getSystemFactions,
+    removeHaulBuild,
+  } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
   import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
@@ -91,6 +95,7 @@
   import { createSnapshots } from './snapshots';
   import SystemPane from './SystemPane.svelte';
   import BuildOrder from './BuildOrder.svelte';
+  import { mayBeCriminal } from './security-note';
   import SummaryPane from './SummaryPane.svelte';
   import { siteCardTitle } from './site-card';
   import { bodyCardHeading } from './body-card';
@@ -160,6 +165,12 @@
     queryKey: ['ed-finder', 'plan-system', systemId],
     queryFn: ({ signal }) => getPlanSystem(systemId, signal),
     staleTime: Infinity,
+    retry: false,
+  }));
+  // Who runs the system, for the line beside the Summary's Security.
+  const factions = createQuery(() => ({
+    queryKey: queryKeys.systemFactions(systemId),
+    queryFn: ({ signal }) => getSystemFactions(systemId, signal),
     retry: false,
   }));
   // The member's real construction sites, from Haul: the same question "Your
@@ -1810,6 +1821,7 @@
     {realSites}
     joined={siteLinks.joined}
     {snapshots}
+    criminal={factions.data ? mayBeCriminal(factions.data.factions) : false}
     onimprove={(stat) => void improveStat(stat)}
   />
 {/snippet}

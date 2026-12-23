@@ -46,6 +46,11 @@ export function aSignedOutVisitor(): void {
   }).as('session');
   claimsAnswer();
   marksStayInTheBrowser();
+  // Who runs a system, which Plan asks too: 32 Lyncis's, wherever a journey is
+  // not about it. A corporation runs it, so Plan has nothing to add.
+  cy.intercept('GET', '/api/v1/systems/*/factions', {
+    fixture: 'journeys/factions/32-lyncis.json',
+  });
 }
 
 /**
