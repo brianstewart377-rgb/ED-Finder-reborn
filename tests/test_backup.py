@@ -595,8 +595,8 @@ def test_a_backup_that_is_not_what_was_written_is_no_backup(kit, capsys, monkeyp
     and does not notice."""
     really, noticed = tool.dump, []
 
-    def dump_to_a_bad_drive(settings, target, *more):
-        whole = really(settings, target, *more)
+    def dump_to_a_bad_drive(settings, target, *more, **named):
+        whole = really(settings, target, *more, **named)
         listed = tool.tables_in_file(settings, target)
         target.write_bytes(damaged(how, target.read_bytes()))
         noticed.append(tool.tables_in_file(settings, target) != listed)
@@ -615,7 +615,7 @@ def test_a_dump_that_ends_early_without_an_error_is_no_backup(kit, capsys, monke
     the drive is what was sent, and still not a whole backup."""
     really = tool.dump
 
-    def cut_on_the_way(settings, target, *more):
+    def cut_on_the_way(settings, target, *more, **named):
         really(settings, target, *more)
         target.write_bytes(damaged("cut short", target.read_bytes()))
         return tool.fingerprint(target)
