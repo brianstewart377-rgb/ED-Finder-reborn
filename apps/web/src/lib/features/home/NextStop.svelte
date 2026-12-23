@@ -12,6 +12,7 @@
   import { onDay } from '$lib/features/exobiology/exobiology';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
   import RouteKeys from '$lib/features/route/RouteKeys.svelte';
+  import SoldOut from '$lib/features/route/SoldOut.svelte';
   import type { Trips } from '$lib/features/map/trips.svelte';
   import EndTrip from '$lib/features/trips-ahead/EndTrip.svelte';
   import { PLANNED } from '$lib/galaxy-map/trip-ahead';
@@ -86,6 +87,7 @@
   </div>
   {#if stop?.goods?.length}
     <div class="goods">
+      <SoldOut {stop} soldOut={route.soldOut} />
       <GoodsToBuy
         goods={stop.goods.map((good) => ({ ...good, short: false }))}
         label={`Buy at ${stop.station ?? stop.system}`}

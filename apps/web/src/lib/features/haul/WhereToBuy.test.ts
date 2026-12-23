@@ -26,6 +26,7 @@ import {
   type SpanshStation,
 } from './__fixtures__/real-sites';
 import { goto } from '$app/navigation';
+import { stopsOf } from '$lib/features/route/my-route.svelte';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import { rememberedOptions } from './haul';
 import { forgetStations, keptStations } from './kept-stations';
@@ -316,6 +317,39 @@ describe('where to buy', () => {
     expect(
       screen.getByTestId('haul-stops').querySelector('li'),
     ).toHaveTextContent('Next');
+  });
+
+  it('says at a stop that was sent what has sold out there since the market it goes by', async () => {
+    const found = told.within_150 as unknown as HaulSellersAnswer;
+    vi.mocked(api.getHaulSellers).mockResolvedValue(found);
+    const sent = stopsOf(found);
+    const gone = (at: number, minutes: number) => ({
+      market_id: sent[at].market_id!,
+      symbol: sent[at].goods![0].symbol,
+      seen_at: new Date(
+        Date.parse(found.stops[at].station.market_updated_at) +
+          minutes * 60_000,
+      ).toISOString(),
+    });
+    vi.mocked(api.getMyRoute).mockResolvedValue({
+      routes: [
+        {
+          route_id: '00000000-0000-4000-8000-000000000056',
+          kind: 'buying',
+          stops: sent,
+          done: 0,
+          sent_at: NOW.toISOString(),
+        },
+      ],
+      commanders: [],
+      // The shelf of the first was filled again before the search.
+      soldOut: [gone(0, -5), gone(1, 5)],
+    });
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const said = await screen.findByTestId('route-sold-out');
+    expect(said).toHaveTextContent(`${sent[1].goods![0].name} sold out`);
+    expect(said.closest('li')).toHaveTextContent(sent[1].station!);
   });
 
   it('offers no sending to a site that has no place for the stops yet', async () => {

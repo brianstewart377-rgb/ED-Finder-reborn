@@ -542,6 +542,26 @@ describe('the front page of a member', () => {
       expect((await axe.run(document.body)).violations).toEqual([]);
     });
 
+    it('says what has sold out there since, as Haul does', async () => {
+      const [{ market_id, goods }] = stops;
+      theRoutes.has({ stops });
+      theRoutes.soldOut = [
+        {
+          market_id: market_id!,
+          symbol: goods![0].symbol,
+          seen_at: new Date(NOW.valueOf() - 20 * 60_000).toISOString(),
+        },
+      ];
+      render(HomeNow);
+      const next = await screen.findByTestId('now-next-stop');
+      expect(within(next).getByTestId('route-sold-out')).toHaveTextContent(
+        `${goods![0].name} sold out 20 minutes ago`,
+      );
+      await fireEvent.click(within(next).getByTestId('route-next'));
+      await waitFor(() => expect(next).toHaveTextContent(stops[1].station!));
+      expect(within(next).queryByTestId('route-sold-out')).toBeNull();
+    });
+
     it('is a system of a trip, with what to do there, and the last one can be taken back', async () => {
       const trip = stops.map(({ system, system_id64 }, place) => ({
         system,

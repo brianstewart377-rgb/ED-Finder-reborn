@@ -1,7 +1,12 @@
 // The stops a member has sent to EDMC, for the tests of the pages that send and
 // show them: it keeps a list for each commander as the site does
 // (tests/test_my_route.py holds the site to it).
-import type { HaulCommander, MyRoute, MyRoutes } from '$lib/api/client';
+import type {
+  HaulCommander,
+  MyRoute,
+  MyRoutes,
+  RouteSoldOut,
+} from '$lib/api/client';
 import type { TripStarted } from '$lib/api/generated/types.gen';
 import type { RouteToSend } from '$lib/api/route';
 
@@ -19,6 +24,8 @@ export const theRoutes = {
   routes: [] as MyRoute[],
   /** The one who flew last first; none for a site with one list for all. */
   commanders: [] as HaulCommander[],
+  /** What was gone from the shelf at a stop still ahead. */
+  soldOut: [] as RouteSoldOut[],
   /** False: the site has no place for stops yet. */
   ready: true,
   sent: 0,
@@ -27,6 +34,7 @@ export const theRoutes = {
   clear(): void {
     this.routes = [];
     this.commanders = [];
+    this.soldOut = [];
     this.ready = true;
     this.sent = 0;
     this.started = [];
@@ -56,6 +64,7 @@ export const theRoutes = {
     return structuredClone({
       routes: this.routes,
       commanders: this.commanders,
+      soldOut: this.soldOut,
     });
   },
 };

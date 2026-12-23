@@ -152,6 +152,23 @@ describe('the stops sent to EDMC', () => {
     }
   });
 
+  it('says when a list was sent, once that is long ago, as the front page does', async () => {
+    const days = (count: number) =>
+      new Date(Date.now() - count * 86_400_000).toISOString();
+    vi.mocked(api.getMyRoute).mockResolvedValue(
+      only(
+        at(1, { sent_at: days(3) }),
+        at(1, { route_id: 'old', sent_at: days(300) }),
+      ),
+    );
+    render(RouteTestHost);
+    const places = await screen.findAllByTestId('route-place');
+    expect(places[0].textContent).toBe('Stop 2 of 4');
+    expect(places[1].textContent).toMatch(
+      /^Stop 2 of 4, sent on \d+ \w+ \d{4}$/u,
+    );
+  });
+
   it('names a few goods that sold out, and counts the rest', () => {
     const goods = ['Steel', 'Titanium', 'Copper', 'Polymers'].map((name) => ({
       symbol: name.toLowerCase(),
