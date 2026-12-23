@@ -14,8 +14,12 @@
   ] as const;
   type View = (typeof VIEWS)[number]['id'];
 
-  let view = $state<View>('targets');
-  let opened = $state<readonly View[]>([]);
+  /** The view the address asks for (?view=mine). */
+  let { first = 'targets' }: { first?: string | null } = $props();
+  const mineFirst = untrack(() => first) === 'mine';
+
+  let view = $state<View>(mineFirst ? 'mine' : 'targets');
+  let opened = $state<readonly View[]>(mineFirst ? ['mine'] : []);
   const member = $derived(!$auth.loading && $auth.authenticated);
   // Read once, when the page opens: what is not sold is said above the targets
   // too.
@@ -23,7 +27,7 @@
 
   $effect(() => {
     if (member) void untrack(carried.ask);
-    else {
+    else if (!$auth.loading) {
       view = 'targets';
       opened = [];
       untrack(carried.forget);

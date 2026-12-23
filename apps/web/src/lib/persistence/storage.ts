@@ -40,6 +40,8 @@ export const PERSISTENCE_KEYS = {
   broughtOver: 'ed-finder:brought-over:v1',
   commanderShown: 'ed-finder:commander-shown:v1',
   oldJournalsNote: 'ed-finder:old-journals-note:v1',
+  claimMarks: 'ed-finder:claim-marks:v1',
+  nextTargets: 'ed-finder:next-targets:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -76,6 +78,8 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.broughtOver,
   PERSISTENCE_KEYS.commanderShown,
   PERSISTENCE_KEYS.oldJournalsNote,
+  PERSISTENCE_KEYS.claimMarks,
+  PERSISTENCE_KEYS.nextTargets,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1391,6 +1395,105 @@ export const exobiologyCodec = jsonCodec<ExobiologyChoices>((value) => {
     distance: finiteNumberOrNull(value.distance),
     marks,
   };
+});
+
+/** What the member said of a system they claimed. It goes with that claim: one
+ * made later starts afresh. */
+export interface ClaimMark {
+  /** When the claim was made, as the site gave it. */
+  claimed_at: string;
+  /** The last day for the first port, as the game shows it: "2027-01-17". */
+  due?: string;
+  /** "No longer mine". */
+  gone?: true;
+}
+/** By the system's number. */
+export type ClaimMarks = Record<string, ClaimMark>;
+
+export const claimMarksCodec = jsonCodec<ClaimMarks>((value) => {
+  if (!isRecord(value)) return null;
+  const marks: ClaimMarks = {};
+  for (const [id64, mark] of Object.entries(value))
+    if (
+      /^\d{1,20}$/u.test(id64) &&
+      isRecord(mark) &&
+      typeof mark.claimed_at === 'string'
+    )
+      marks[id64] = {
+        claimed_at: mark.claimed_at,
+        ...(typeof mark.due === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/u.test(mark.due) &&
+        !Number.isNaN(Date.parse(mark.due))
+          ? { due: mark.due }
+          : {}),
+        ...(mark.gone === true ? { gone: true as const } : {}),
+      };
+  return marks;
+});
+
+/** The systems the last exobiology search found, best first, with only what
+ * the front page says of one. */
+export interface NextTargets {
+  /** When it was searched, and around which system. */
+  found_at: string;
+  start: string;
+  stops: NextTargetStop[];
+}
+export interface NextTargetStop {
+  id64: string;
+  name: string;
+  jumps: number;
+  distance_ly: number;
+  star: string | null;
+  /** Whether what it is worth is known to be there, or only can be. */
+  known: boolean;
+  planets: { id: string; name: string; check: string; worth_cr: number }[];
+}
+
+export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
+  if (
+    !isRecord(value) ||
+    typeof value.found_at !== 'string' ||
+    typeof value.start !== 'string' ||
+    !Array.isArray(value.stops)
+  )
+    return null;
+  const stops = value.stops.flatMap((stop): NextTargetStop[] =>
+    isRecord(stop) &&
+    typeof stop.id64 === 'string' &&
+    typeof stop.name === 'string' &&
+    typeof stop.jumps === 'number' &&
+    typeof stop.distance_ly === 'number' &&
+    Array.isArray(stop.planets)
+      ? [
+          {
+            id64: stop.id64,
+            name: stop.name,
+            jumps: stop.jumps,
+            distance_ly: stop.distance_ly,
+            star: typeof stop.star === 'string' ? stop.star : null,
+            known: stop.known === true,
+            planets: stop.planets.flatMap((planet) =>
+              isRecord(planet) &&
+              typeof planet.id === 'string' &&
+              typeof planet.name === 'string' &&
+              typeof planet.check === 'string' &&
+              typeof planet.worth_cr === 'number'
+                ? [
+                    {
+                      id: planet.id,
+                      name: planet.name,
+                      check: planet.check,
+                      worth_cr: planet.worth_cr,
+                    },
+                  ]
+                : [],
+            ),
+          },
+        ]
+      : [],
+  );
+  return { found_at: value.found_at, start: value.start, stops };
 });
 
 export const id64StringCodec: Codec<Id64> = {

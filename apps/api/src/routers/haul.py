@@ -8,7 +8,11 @@ added up. Only the member's own readings are read: a build
 is private until a later step lets a member share one.
 
 ``GET /api/v1/haul/sites``: every construction site the member has a reading
-of, finished ones too, for Plan to list beside a system's plan.
+of, finished ones too, for Plan to list beside a system's plan; and every system
+they have claimed, with how its first port stands (``edfinder_api.haul.first_port``).
+
+``GET /api/v1/haul/builds/{market_id}/pace``: the deliveries of the last weeks to
+one of those builds, from its older readings (``edfinder_api.haul.pace``).
 
 ``GET /api/v1/haul/colonies``: every system the member has claimed, where it
 is, and how its builds stand, for the Map page (``edfinder_api.haul.colonies``).
@@ -51,7 +55,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import builds, carrier, carrier_place, claims, colonies, removed, sellers
+from edfinder_api.haul import (
+    builds, carrier, carrier_place, claims, colonies, first_port, pace, removed, sellers)
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.v3_schema import current_generation_schema
@@ -138,6 +143,27 @@ class HaulBuild(BaseModel):
     journal_fid: Optional[str] = None
 
 
+class HaulClaim(BaseModel):
+    """A system the member has claimed, and how its first port stands."""
+    model_config = ConfigDict(extra="forbid")
+
+    system_id64: str
+    # The member's commander who claimed it; empty when not known.
+    journal_fid: Optional[str] = None
+    system_name: Optional[str] = None
+    claimed_at: Optional[datetime] = None
+    # "waiting": the site has read no construction site there since the claim.
+    first_port: Literal["waiting", "building", "finished", "failed"] = "finished"
+    # Four weeks after the claim, which is players' count and not Frontier's;
+    # empty once the first port is finished or has failed.
+    due_at: Optional[datetime] = None
+
+
+def _claim(one: first_port.FirstPort) -> HaulClaim:
+    return HaulClaim(system_id64=str(one.system_id64), journal_fid=one.journal_fid, system_name=one.system_name,
+                     claimed_at=one.claimed_at, first_port=one.standing, due_at=one.due_at)
+
+
 class HaulCarrier(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -205,6 +231,9 @@ class HaulAnswer(BaseModel):
     # The member's commanders, by name, to show one's builds alone. Empty until
     # the site keeps whose each build is (migration 044).
     my_commanders: list[HaulCommander] = Field(default_factory=list)
+    # The claims whose first port is not finished yet, as far as the site
+    # knows, the newest first.
+    first_ports: list[HaulClaim] = Field(default_factory=list)
 
 
 def _good(good: builds.Good) -> HaulGood:
@@ -265,7 +294,7 @@ async def get_haul(
                                       hold_size_t=holds[c["journal_fid"]].hold_size_t,
                                       hold_size_at=holds[c["journal_fid"]].hold_size_at)
                     for c in _in_order(linked) if c["journal_fid"] in holds],
-        my_commanders=my_commanders)
+        my_commanders=my_commanders, first_ports=[_claim(one) for one in found.first_ports])
 
 
 class HaulSite(BaseModel):
@@ -286,15 +315,6 @@ class HaulSite(BaseModel):
     left_t: int
     # The member's commander it is listed under: who claimed the system, or
     # with no claim of it known who docked there. Empty when not known.
-    journal_fid: Optional[str] = None
-
-
-class HaulClaim(BaseModel):
-    """A system the member has claimed, and which of their commanders did."""
-    model_config = ConfigDict(extra="forbid")
-
-    system_id64: str
-    # Empty when not known.
     journal_fid: Optional[str] = None
 
 
@@ -320,8 +340,9 @@ async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool
     async with pool.acquire() as conn:
         if not await builds.ready(conn):
             raise HTTPException(503, NOT_READY)
-        found = await builds.sites(conn, user.account_id, galaxy)
-        claimed = await claims.claimed(conn, user.account_id) or {}
+        readings = await builds.newest_readings(conn, user.account_id)
+        found = await builds.sites(conn, user.account_id, galaxy, readings)
+        claimed = await first_port.load(conn, user.account_id, readings)
         my_commanders = await _to_choose(conn, await verified_commanders(conn, user.account_id))
     return HaulSitesAnswer(sites=[
         HaulSite(market_id=site.market_id, read_at=site.read_at,
@@ -329,7 +350,7 @@ async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool
                  system_name=site.system_name, site_name=site.site_name, site_type=site.site_type,
                  progress=site.progress, state=site.state, left_t=site.left_t, journal_fid=site.journal_fid)
         for site in found],
-        claims=[HaulClaim(system_id64=str(system), journal_fid=fid) for system, fid in sorted(claimed.items())],
+        claims=[_claim(one) for one in claimed],
         my_commanders=my_commanders)
 
 
@@ -844,6 +865,38 @@ async def delete_haul_build(
     if when is None:
         raise HTTPException(404, "That is not one of your builds.")
     return HaulBuildRemoved(market_id=market_id, removed_at=when)
+
+
+class HaulDelivery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    at: datetime
+    # The rise of the game's own share done, from 0 to 1.
+    share: float
+
+
+class HaulPace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_id: int
+    # Whoever brought them, oldest first. None for a build that is not the
+    # member's.
+    deliveries: list[HaulDelivery]
+
+
+@router.get("/builds/{market_id}/pace", response_model=HaulPace, operation_id="getHaulPace")
+async def get_haul_pace(
+    request: Request, market_id: int = Path(gt=0, le=9223372036854775807), pool: asyncpg.Pool = Depends(get_pool),
+) -> HaulPace:
+    """The deliveries of the last weeks to one of the member's builds."""
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, "Sign-in required")
+    async with pool.acquire() as conn:
+        if not await builds.ready(conn):
+            raise HTTPException(503, NOT_READY)
+        found = await pace.load(conn, user.account_id, market_id)
+    return HaulPace(market_id=market_id, deliveries=[HaulDelivery(at=one.at, share=one.share) for one in found])
 
 
 @router.put("/carrier/stock", response_model=CarrierFiguresSaved, operation_id="putHaulCarrierStock")

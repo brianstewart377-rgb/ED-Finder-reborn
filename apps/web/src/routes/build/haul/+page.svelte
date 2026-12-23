@@ -31,6 +31,7 @@
   <HaulBoard
     {system}
     buy={page.url.searchParams.get('buy')}
+    open={page.url.searchParams.get('open')}
     {switches}
     onpick={follow}
   />

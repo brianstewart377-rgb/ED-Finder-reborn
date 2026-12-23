@@ -1,6 +1,7 @@
 import {
   DEFAULT_FC_CONFIG,
   PERSISTENCE_KEYS,
+  claimMarksCodec,
   colonyProjectsCodec,
   compareCodec,
   createPersistedStore,
@@ -25,6 +26,7 @@ import {
   id64StringCodec,
   lookCodec,
   myWorkCodec,
+  nextTargetsCodec,
   nullableCodec,
   opaqueJsonCodec,
   pinnedCodec,
@@ -32,6 +34,7 @@ import {
   rawStringCodec,
   selectedRouteCodec,
   syncKeyCodec,
+  type ClaimMarks,
   type ColonyProjectCollection,
   type CompareEntry,
   type ExobiologyChoices,
@@ -39,6 +42,7 @@ import {
   type FcState,
   type Look,
   type MyWorkCollection,
+  type NextTargets,
   type PinnedEntry,
   type PlanAccountBook,
   type PlanFavourites,
@@ -309,6 +313,27 @@ export const createOldJournalsNote = (of: () => string | undefined) =>
     key: PERSISTENCE_KEYS.oldJournalsNote,
     initial: () => 'shown',
     codec: oldJournalsNoteCodec,
+    of,
+  });
+/** What the member said of the systems they claimed: the day the game shows for
+ * the first port, and "No longer mine". Apart for each account that uses this
+ * browser, as the search below is. */
+export const createClaimMarks = (of: () => string | undefined) =>
+  createPersistedStore<ClaimMarks>({
+    key: PERSISTENCE_KEYS.claimMarks,
+    initial: () => ({}),
+    codec: claimMarksCodec,
+    crossTab: CROSS_TAB,
+    of,
+  });
+/** What the last exobiology search found, for the front page: the search is a
+ * large one for the site, and is not made again just to show the next stop. */
+export const createNextTargets = (of: () => string | undefined) =>
+  createPersistedStore<NextTargets | null>({
+    key: PERSISTENCE_KEYS.nextTargets,
+    initial: () => null,
+    codec: nullableCodec(nextTargetsCodec),
+    crossTab: CROSS_TAB,
     of,
   });
 /** What the member opened and shut in the Map page's panel. */

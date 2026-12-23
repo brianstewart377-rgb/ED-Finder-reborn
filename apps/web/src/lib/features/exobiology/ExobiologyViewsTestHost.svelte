@@ -4,6 +4,7 @@
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
   import ExobiologyViews from './ExobiologyViews.svelte';
 
+  let { first = null }: { first?: string | null } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -11,6 +12,6 @@
 
 <QueryClientProvider {client}>
   <main>
-    <ExobiologyViews />
+    <ExobiologyViews {first} />
   </main>
 </QueryClientProvider>

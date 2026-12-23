@@ -1,7 +1,7 @@
 // Plan's opening page: one card for each system the member is colonising,
 // made from the construction sites Haul knows of and the member's plans,
 // joined by the system's number.
-import type { HaulSite } from '$lib/api/client';
+import type { HaulClaim, HaulSite } from '$lib/api/client';
 import type { Id64 } from '$lib/domain/id64';
 import type {
   ColonyProjectRecord,
@@ -47,8 +47,11 @@ export interface SystemOverview {
   building: BuildingSite[];
   /** Real sites that are no step of the plan: its points leave them out. */
   notInPlan: number;
-  /** The newest of the sites' readings and the plan's last change. */
+  /** The newest of the sites' readings, the plan's last change and, where
+   * there is neither yet, the claim. */
   changedAt: string | null;
+  /** The member's claim of it, while its first port is still due. */
+  claim: HaulClaim | null;
 }
 
 function hasPlannerSites(project: ColonyProjectRecord): boolean {
@@ -74,18 +77,23 @@ function timeOf(value: unknown): number {
 
 /** One entry for each system, the most recently changed first. ``follow`` is
  * the member's own choice, on a plan's page, that a plan moves on by itself
- * with the game: the counts then say what the plan will when it is opened. */
+ * with the game: the counts then say what the plan will when it is opened.
+ * ``due`` are the claims whose first port is still due: each has its entry at
+ * once, before the member has docked anywhere in it. */
 export function systemOverviews(
   projects: Record<string, ColonyProjectRecord>,
   haulSites: readonly HaulSite[],
   joined: JoinedSites = {},
   follow = true,
+  due: readonly HaulClaim[] = [],
 ): SystemOverview[] {
   const inHaul = new Map(
     sitesBySystem(haulSites).map((system) => [system.system_id64, system]),
   );
+  const claims = new Map(due.map((claim) => [claim.system_id64, claim]));
   const ids = new Set<string>([
     ...inHaul.keys(),
+    ...claims.keys(),
     ...Object.values(projects)
       .filter(hasPlannerSites)
       .map((project) => project.system_id64),
@@ -124,7 +132,10 @@ export function systemOverviews(
       );
       return {
         id64,
-        name: inHaul.get(id64)?.system_name || savedName(project),
+        name:
+          inHaul.get(id64)?.system_name ||
+          savedName(project) ||
+          (claims.get(id64)?.system_name ?? null),
         plan: kept && { ...kept, sites: steps },
         counts,
         building: sites
@@ -136,7 +147,11 @@ export function systemOverviews(
           }))
           .sort((a, b) => b.progress - a.progress),
         notInPlan,
-        changedAt: typeof newest === 'string' ? newest : null,
+        changedAt:
+          typeof newest === 'string'
+            ? newest
+            : (claims.get(id64)?.claimed_at ?? null),
+        claim: claims.get(id64) ?? null,
       };
     })
     .sort(

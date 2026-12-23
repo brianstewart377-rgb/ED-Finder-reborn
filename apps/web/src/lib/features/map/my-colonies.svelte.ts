@@ -14,6 +14,7 @@ import {
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
+import { claimMarks, isGone } from '$lib/features/build/claim-marks';
 import {
   isShown,
   pickedCommander,
@@ -35,6 +36,7 @@ export function createMyColonies(
   colonyProjects.hydrate();
   commanderShown.hydrate();
   const kept = fromStore(commanderShown);
+  const marks = fromStore(claimMarks);
   const accountId = $derived(
     session.current.loading ? null : (session.current.user?.account_id ?? null),
   );
@@ -77,27 +79,30 @@ export function createMyColonies(
   const commanders = $derived(data?.my_commanders ?? []);
   const picked = $derived(pickedCommander(kept.current.value, commanders));
   const every = $derived(
-    data?.colonies.map((one): Colony & { fids: readonly string[] } => {
-      const name = one.system_name ?? `System ${one.system_id64}`;
-      return {
-        id64: one.system_id64,
-        name,
-        place: chosenFromFind({
+    data?.colonies
+      // "No longer mine", said on its card on Build.
+      .filter((one) => !isGone(marks.current.value, one))
+      .map((one): Colony & { fids: readonly string[] } => {
+        const name = one.system_name ?? `System ${one.system_id64}`;
+        return {
           id64: one.system_id64,
           name,
-          coords: one.place,
-        }),
-        claimedAt: one.claimed_at ?? null,
-        building: one.building,
-        finished: one.complete,
-        left: one.left_t,
-        fids: one.journal_fids ?? [],
-        whose: whoseText(
-          { fids: one.journal_fids ?? [], claimed: data.claims_known },
-          commanders,
-        ),
-      };
-    }) ?? null,
+          place: chosenFromFind({
+            id64: one.system_id64,
+            name,
+            coords: one.place,
+          }),
+          claimedAt: one.claimed_at ?? null,
+          building: one.building,
+          finished: one.complete,
+          left: one.left_t,
+          fids: one.journal_fids ?? [],
+          whose: whoseText(
+            { fids: one.journal_fids ?? [], claimed: data.claims_known },
+            commanders,
+          ),
+        };
+      }) ?? null,
   );
   /** Everyone's, or the picked commander's. */
   const colonies = $derived(
