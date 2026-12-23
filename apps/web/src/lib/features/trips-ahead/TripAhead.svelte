@@ -535,18 +535,6 @@
                 ><Pencil aria-hidden="true" size={15} /></button
               >
             </div>
-            {#if writing === stop.system_id64}
-              <textarea
-                bind:this={noteBox}
-                rows="3"
-                maxlength={WORDS_MAX}
-                aria-label={`Note for ${stop.system}`}
-                placeholder="What to do here. EDMC shows it at this stop."
-                value={stop.words ?? ''}
-                data-planned-note
-                onkeydown={noteKey}
-                onblur={() => void written(true)}></textarea>
-            {:else if stop.words}<p class="words">{stop.words}</p>{/if}
             <p>
               {#if at < done}<Badge tone="good">Done</Badge>
               {:else}
@@ -587,6 +575,18 @@
               ><X aria-hidden="true" size={16} /></button
             >
           </div>
+          {#if writing === stop.system_id64}
+            <textarea
+              bind:this={noteBox}
+              rows="3"
+              maxlength={WORDS_MAX}
+              aria-label={`Note for ${stop.system}`}
+              placeholder="What to do here. EDMC shows it at this stop."
+              value={stop.words ?? ''}
+              data-planned-note
+              onkeydown={noteKey}
+              onblur={() => void written(true)}></textarea>
+          {:else if stop.words}<p class="words">{stop.words}</p>{/if}
         </li>
       {/each}
     </ol>
@@ -844,16 +844,24 @@
     border-color: var(--accent);
     color: var(--accent);
   }
-  .what textarea {
+  /* Under the name and the keys beside it: they are longer than either. */
+  .stops textarea,
+  .stops .words {
+    grid-column: 2 / -1;
+    min-width: 0;
+  }
+  .stops textarea {
     width: 100%;
-    margin: 0.2rem 0;
     padding: 0.45rem 0.6rem;
     font-size: 0.88rem;
     line-height: 1.45;
     resize: none;
   }
-  .what .words {
-    color: var(--text);
+  .stops .words {
+    margin-top: -0.3rem;
+    padding-right: 0.6rem;
+    font-size: 0.82rem;
+    line-height: 1.45;
     overflow-wrap: anywhere;
   }
   .done .name {
