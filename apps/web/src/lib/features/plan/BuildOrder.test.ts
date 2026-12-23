@@ -596,6 +596,33 @@ describe('build order drag and keyboard moves', () => {
     );
   });
 
+  it('goes on with the step when its row has moved and the handle has lost the pointer', async () => {
+    layOutRows();
+    const { container, onmoveto } = renderReal();
+    const before = rowOrder(container);
+    await fireEvent.pointerDown(grip('site-17'), {
+      ...pointer,
+      button: 0,
+      clientY: middleOf(16),
+    });
+    await fireEvent.pointerMove(grip('site-17'), {
+      ...pointer,
+      clientY: middleOf(24),
+    });
+    const first = rowOrder(container);
+    expect(first).not.toEqual(before);
+    // What Chrome and Firefox do as the row is put in its new place.
+    await fireEvent(grip('site-17'), new Event('lostpointercapture'));
+    expect(rowOrder(container)).toEqual(first);
+    await fireEvent.pointerMove(document.body, {
+      ...pointer,
+      clientY: middleOf(40),
+    });
+    expect(rowOrder(container)).not.toEqual(first);
+    await fireEvent.pointerUp(document.body, pointer);
+    expect(onmoveto).toHaveBeenCalledOnce();
+  });
+
   it('puts the step back when a drag is cancelled', async () => {
     layOutRows();
     const { container, onmoveto } = renderReal();

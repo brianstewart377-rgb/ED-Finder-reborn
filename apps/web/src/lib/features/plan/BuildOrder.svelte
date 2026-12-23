@@ -560,7 +560,6 @@
       (event.pointerType === 'mouse' && event.button !== 0)
     )
       return;
-    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     drag = {
       id: site.site_id,
       pointerId: event.pointerId,
@@ -758,10 +757,6 @@
                 title="Drag to change the order, use the arrow keys, or press for Move up and Move down"
                 disabled={places.length < 2}
                 onpointerdown={(event) => startDrag(event, site, index)}
-                onpointermove={dragMove}
-                onpointerup={drop}
-                onpointercancel={cancelDrag}
-                onlostpointercapture={cancelDrag}
                 onkeydown={(event) => gripKey(event, site)}
                 onclick={() => gripClick(site)}
                 ><svg
@@ -933,9 +928,15 @@
   {/if}
 </div>
 
-<!-- Before the side panel hears it, so that Escape puts the step back and
-     the panel stays open. -->
+<!-- The pointer is followed from the window, not from the handle: the step's
+     row goes to another place in the page as it is dragged, and a browser
+     then takes the pointer away from anything in it. Escape is heard before
+     the side panel hears it, so that it puts the step back and the panel stays
+     open. -->
 <svelte:window
+  onpointermove={dragMove}
+  onpointerup={drop}
+  onpointercancel={cancelDrag}
   onkeydowncapture={(event) => {
     if (drag && event.key === 'Escape') {
       event.preventDefault();

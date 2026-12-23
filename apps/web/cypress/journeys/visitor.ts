@@ -173,23 +173,25 @@ describe('What a visitor does', () => {
     /** How far down the page the header, its menu and switch, and Home's
      *  heading, form and cards stand. */
     const places = () =>
-      cy
-        .window()
-        .then((win) =>
-          [
-            '.workspace-header',
-            '.workspace-header nav',
-            '.look-switch',
-            'h1',
-            '.home-find-form',
-            '.home-steps',
-          ].map((one) =>
+      cy.window().then((win) =>
+        [
+          '.workspace-header',
+          '.workspace-header nav',
+          '.look-switch',
+          'h1',
+          '.home-find-form',
+          '.home-steps',
+        ].map((one) =>
+          // (A hair under nothing rounds to "-0", which is not 0 here.)
+          Math.max(
+            0,
             Math.round(
               win.document.querySelector(one)!.getBoundingClientRect().top +
                 win.scrollY,
             ),
           ),
-        );
+        ),
+      );
     cy.viewport(1568, 1000);
     visit('/');
     cy.wait('@session');
