@@ -6,6 +6,7 @@
   import BodyCard from './BodyCard.svelte';
   import type { CouldHave } from './body-could-have';
   import type { PlannerLocation } from './locations';
+  import { setKeptFree } from './kept-free';
   import { setSlotCount, type PlannerModel } from './model';
 
   let {
@@ -47,6 +48,10 @@
     {onclose}
     onslot={(ref, kind, value) => {
       model = setSlotCount(model, ref, kind, value);
+      onchange(model);
+    }}
+    onkeep={(ref, change) => {
+      model = setKeptFree(model, bodies, ref, change);
       onchange(model);
     }}
     {onaddbuild}

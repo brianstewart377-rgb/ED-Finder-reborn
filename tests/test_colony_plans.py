@@ -253,6 +253,14 @@ def test_the_largest_plan_the_planner_can_hold_fits():
     assert len(json.dumps(route._to_keep(plan, a_copy=False), ensure_ascii=False).encode()) < plans.MAX_PLAN_BYTES * 0.6
 
 
+def test_slots_to_leave_empty_are_kept_as_slot_counts_are():
+    """The page keeps such marks among the counts, as "keep:" and the body
+    (apps/web/src/lib/features/plan/kept-free.ts), so that this check, also as
+    it was before there were any, takes them and gives them back."""
+    marked = a_plan(slots={**_real["slots"], "keep:1152926581393139225": {"orbital_slots": 64, "surface_slots": 1}})
+    assert route._to_keep(route.ColonyPlanContent.model_validate(marked), a_copy=False) == marked
+
+
 def test_what_is_kept_says_what_is_not_known():
     plan = a_plan(1, slots={"1": {"orbital_slots": None, "surface_slots": 2}})
     plan["sites"][0]["body_ref"] = None

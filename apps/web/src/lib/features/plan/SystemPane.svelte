@@ -48,6 +48,7 @@
   } from '$lib/persistence/stores';
   import PlanIcon from './PlanIcon.svelte';
   import SlotEditor from './SlotEditor.svelte';
+  import { keptFree, type KeptFree } from './kept-free';
   import FacilityPicker from './FacilityPicker.svelte';
   import SitesTable from './SitesTable.svelte';
   import SystemSchematic, { type DrawnBuild } from './SystemSchematic.svelte';
@@ -74,6 +75,7 @@
     onopenbody,
     onselectsite,
     onslot,
+    onkeep,
     onadd,
     onupdate = () => {},
     onremove = () => {},
@@ -102,6 +104,8 @@
       kind: 'orbital' | 'surface',
       value: number | null,
     ) => void;
+    /** How many of a body's free slots to leave empty. */
+    onkeep?: (ref: string, change: Partial<KeptFree>) => void;
     onadd: (
       facility: PlanFacilityV1,
       ref: string,
@@ -585,6 +589,7 @@
 {#snippet bodyControls(location: PlannerLocation)}
   {@const used = countLocationSlots(model, bodies, location.body_ref)}
   {@const slots = locationSlots(model, bodies, location.body_ref)}
+  {@const keep = keptFree(model, bodies, location.body_ref)}
   <div class="body-controls" data-body-controls>
     <div class="body-slots">
       <SlotEditor
@@ -594,6 +599,9 @@
         used={used.orbital_slots}
         value={slots?.orbital_slots ?? null}
         onchange={(value) => onslot(location.body_ref, 'orbital', value)}
+        keep={keep.orbital}
+        onkeep={onkeep &&
+          ((count) => onkeep(location.body_ref, { orbital: count }))}
       />
       {#if location.kind !== 'belt'}<SlotEditor
           {hidden}
@@ -607,6 +615,9 @@
           prediction={surfaceSlotPrediction(location.body)}
           disabled={location.is_landable === false}
           onchange={(value) => onslot(location.body_ref, 'surface', value)}
+          keep={keep.surface}
+          onkeep={onkeep &&
+            ((count) => onkeep(location.body_ref, { surface: count }))}
         />{/if}
     </div>
     <button

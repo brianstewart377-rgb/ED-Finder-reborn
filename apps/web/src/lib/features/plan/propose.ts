@@ -10,6 +10,7 @@ import type {
   PlanProposeRequestV1,
   PlanRequestV1,
 } from '$lib/api';
+import type { PlanKeepFreeV1 } from '$lib/api/client';
 import { ratingEconomyLabel } from '$lib/components/system-detail-format';
 import { facilityFitsLocation, type PlannerLocation } from './locations';
 import {
@@ -23,16 +24,13 @@ import { STAT_ROWS, type PlanStats } from './stats-presentation';
 /** What the whole thing is called, wherever a member meets it. */
 export const PROPOSE_NAME = 'Work it out for me';
 
-/** A fleet carrier's whole capacity in tonnes: what it carries with nothing
- * else aboard. Haul does not know a member's own carrier's free space yet
- * (Haul's step 7), so carrier loads are counted at this. */
-export const CARRIER_TONNES = 25_000;
-
 /** One market asked for: the port that leads at a body (one is founded
  * where the body has none), its first economy and, if wanted, its second.
- * `first` is empty until it is chosen. */
+ * `first` is empty until it is chosen. `ground`: the port on the ground, where
+ * another leads the body from orbit. */
 export interface Ask {
   body_ref: string;
+  ground?: true;
   first: string;
   second: string;
 }
@@ -242,6 +240,7 @@ export function toProposeRequest(
   switches: ProposeSwitches,
   goals: readonly Goal[] = [],
   weighted = false,
+  keepFree: readonly PlanKeepFreeV1[] = [],
 ): PlanProposeRequestV1 {
   const floors = goals.flatMap((goal) =>
     goal.at_least === null || !Number.isFinite(goal.at_least)
@@ -253,6 +252,7 @@ export function toProposeRequest(
     predicted_surface_slots: [...predicted],
     targets: asks.filter(isComplete).map((ask) => ({
       body_ref: ask.body_ref,
+      ...(ask.ground ? { port: 'surface' as const } : {}),
       first: ask.first,
       ...(ask.second ? { second: ask.second } : {}),
     })),
@@ -260,6 +260,7 @@ export function toProposeRequest(
     keep_planned: switches.keepPlanned,
     use_predicted_slots: switches.usePredicted,
     ...(floors.length ? { floors, weighted_stats: weighted } : {}),
+    ...(keepFree.length ? { keep_free: [...keepFree] } : {}),
   };
 }
 
@@ -288,11 +289,6 @@ export function takeProposal(
       })),
     ],
   };
-}
-
-/** Whole carrier loads to move that much cargo. */
-export function carrierLoads(tonnes: number): number {
-  return Math.ceil(tonnes / CARRIER_TONNES);
 }
 
 /** A strength as the page shows economies: 1 is 100%. */
@@ -390,11 +386,11 @@ function readAll(): { system: string; kept: Record<string, unknown> }[] {
 
 function asAsk(value: unknown): Ask | null {
   if (value === null || typeof value !== 'object') return null;
-  const { body_ref, first, second } = value as Record<string, unknown>;
+  const { body_ref, first, second, ground } = value as Record<string, unknown>;
   return typeof body_ref === 'string' &&
     typeof first === 'string' &&
     typeof second === 'string'
-    ? { body_ref, first, second }
+    ? { body_ref, first, second, ...(ground === true ? { ground } : {}) }
     : null;
 }
 

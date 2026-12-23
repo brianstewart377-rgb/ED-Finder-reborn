@@ -15,6 +15,12 @@
   import Term from '$lib/features/explore/Term.svelte';
   import { tonnes } from '$lib/features/haul/haul';
   import { tripsPhrase, tripsShort, type Ships } from './cargo';
+  import {
+    loadsPhrase,
+    loadsShort,
+    roomHelp,
+    type Carriers,
+  } from './carrier-loads';
   import { facilityName as nameOf } from './facility-names';
   import { signedPoints } from './header';
   import { locationLabel, type PlannerLocation } from './locations';
@@ -23,8 +29,6 @@
   import { systemPeople } from './population';
   import { PLAN_WORDS } from './presentation';
   import {
-    CARRIER_TONNES,
-    carrierLoads,
     marketText,
     percent,
     statLabel,
@@ -58,8 +62,9 @@
     facilities: PlanFacilityV1[];
     locations: PlannerLocation[];
     systemName: string;
-    /** What Haul knows of the member's ships, for counting trips. */
-    ships: Ships | null;
+    /** What Haul knows of the member's ships and carriers, for counting trips
+     * and loads. */
+    ships: (Ships & Carriers) | null;
     shipsLoading: boolean;
     /** The stats of the whole plan as it was when this was worked out. */
     stats: PlanStatsV1 | null;
@@ -138,10 +143,6 @@
   }
   function builds(count: number): string {
     return `${count.toLocaleString('en')} new build${count === 1 ? '' : 's'}`;
-  }
-  function loads(amount: number): string {
-    const count = carrierLoads(amount);
-    return `${count.toLocaleString('en')} carrier load${count === 1 ? '' : 's'}`;
   }
   // Whether there is any hold to count trips by.
   const counts = $derived(tripsPhrase(1, ships) !== null);
@@ -253,7 +254,7 @@
     </h3>
     <p class="haul" data-testid="plan-propose-haul">
       {#if counts}About {tripsPhrase(stop.tonnes, ships)}, or{:else}About{/if}
-      {loads(stop.tonnes)}: {tonnes(stop.tonnes)} of cargo.
+      {loadsPhrase(stop.tonnes, ships)}: {tonnes(stop.tonnes)} of cargo.
       {#if !counts && !shipsLoading}Trips are counted once Haul knows your
         ship's hold size.{/if}
     </p>
@@ -454,7 +455,7 @@
                   >
                 {/each}
                 <td>{tripsShort(item.tonnes, ships) ?? 'not known'}</td>
-                <td>{carrierLoads(item.tonnes).toLocaleString('en')}</td>
+                <td>{loadsShort(item.tonnes, ships)}</td>
                 <td>{tonnes(item.tonnes)}</td>
               </tr>
             {/each}
@@ -480,7 +481,7 @@
   <p class="plan-muted small-print" data-testid="plan-propose-small-print">
     <Term
       label={`Worked out in ${result.seconds.toFixed(1)} s`}
-      help={`A maths solver tried every layout your slots, points and links allow, and Plan checked each one it shows. Cargo figures are estimates, as under Cargo for planned builds. Carrier loads are counted at a fleet carrier's whole ${tonnes(CARRIER_TONNES)}; yours holds less with services aboard.`}
+      help={`A maths solver tried every layout your slots, points and links allow, and Plan checked each one it shows. Cargo figures are estimates, as under Cargo for planned builds. ${roomHelp(ships)}`}
     />
   </p>
 </div>

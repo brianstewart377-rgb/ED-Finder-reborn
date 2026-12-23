@@ -25,6 +25,7 @@ from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.routers.plan import (
     PlanInvalidV1,
     PlanIssueV1,
+    PlanKeepFreeV1,
     PlanModel,
     PlanRequestV1,
     engine_inputs,
@@ -35,13 +36,15 @@ router = APIRouter(prefix="/api/v1/plan", tags=["v3-plan"])
 
 class PlanSellRequestV1(BaseModel):
     """``plan`` is what the page sends to be checked; ``site_id`` a port in
-    it; ``good`` the game's own name for one of the 55 goods."""
+    it; ``good`` the game's own name for one of the 55 goods; ``keep_free``
+    the slots the member wants left empty."""
 
     model_config = ConfigDict(extra="forbid")
 
     plan: PlanRequestV1
     site_id: str = Field(min_length=1, max_length=64, strict=True)
     good: str = Field(min_length=1, max_length=64, strict=True)
+    keep_free: list[PlanKeepFreeV1] = Field(default_factory=list, max_length=1000)
 
 
 class PlanSellBuildV1(PlanModel):
@@ -135,8 +138,10 @@ def _refused(issues: list[PlanIssueV1]) -> JSONResponse:
 @limiter.limit("30/minute")
 async def sell(request: Request, body: PlanSellRequestV1) -> PlanSellV1 | JSONResponse:
     plan, bodies, system = engine_inputs(body.plan)
+    keep_free = {(one.body_ref, kind): count for one in body.keep_free
+                 for kind, count in (("orbital", one.orbital), ("surface", one.surface))}
     try:
-        found = await run_cpu_bound(ways_to_sell, plan, bodies, system, body.site_id, body.good)
+        found = await run_cpu_bound(ways_to_sell, plan, bodies, system, body.site_id, body.good, keep_free)
     except CpuWorkBusy as error:
         raise HTTPException(503, "Server busy, try again shortly", headers={"Retry-After": "2"}) from error
     except PlanInvalid as error:

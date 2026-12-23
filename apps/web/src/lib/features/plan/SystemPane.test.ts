@@ -118,6 +118,7 @@ describe('the key to the marks', () => {
       '0/3',
       '0/2',
       'Pencil',
+      'Lock',
       '0/~2',
       'Arrow down to the ground',
       'A',

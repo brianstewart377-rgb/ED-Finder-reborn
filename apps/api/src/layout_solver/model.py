@@ -339,7 +339,8 @@ class _Builder:
                         body.body_ref in self.problem.predicted_surface
                         and not self.options.use_predicted_slots)):
                     continue
-                room = slots - self.kept.occupied.get((body.body_ref, kind), 0)
+                room = (slots - self.kept.occupied.get((body.body_ref, kind), 0)
+                        - self.options.keep_free.get((body.body_ref, kind), 0))
                 if room > 0:
                     free[(body.body_ref, kind)] = room
         return free

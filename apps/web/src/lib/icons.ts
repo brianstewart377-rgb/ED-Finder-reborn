@@ -27,6 +27,7 @@ export { default as House } from '@lucide/svelte/icons/house';
 export { default as Layers } from '@lucide/svelte/icons/layers';
 export { default as Lightbulb } from '@lucide/svelte/icons/lightbulb';
 export { default as ListOrdered } from '@lucide/svelte/icons/list-ordered';
+export { default as Lock } from '@lucide/svelte/icons/lock';
 export { default as LogIn } from '@lucide/svelte/icons/log-in';
 export { default as LogOut } from '@lucide/svelte/icons/log-out';
 export { default as Map } from '@lucide/svelte/icons/map';
