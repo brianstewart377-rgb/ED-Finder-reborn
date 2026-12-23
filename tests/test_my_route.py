@@ -345,9 +345,10 @@ def test_the_commander_who_flew_last_is_offered_first(database):
 BEFORE = uuid.UUID(int=0x56)
 
 
-def kept_before(database, done=1) -> None:
-    database.execute("INSERT INTO v3_private.route (owner_account_id, route_id, kind, stops, stops_done) "
-                     "VALUES (%s, %s, 'buying', %s::jsonb, %s)", (MINE, BEFORE, json.dumps(STOPS), done))
+def kept_before(database, done=1, days_ago=0) -> None:
+    database.execute("INSERT INTO v3_private.route (owner_account_id, route_id, kind, stops, stops_done, sent_at) "
+                     "VALUES (%s, %s, 'buying', %s::jsonb, %s, now() - make_interval(days => %s))",
+                     (MINE, BEFORE, json.dumps(STOPS), done, days_ago))
 
 
 def rows(database, table) -> int:
@@ -372,10 +373,10 @@ def test_a_list_from_before_stays_and_is_the_first_commanders_who_asks(database)
     assert (rows(database, "route"), rows(database, "commander_route")) == (0, 1)
 
 
-def test_it_goes_when_new_stops_are_sent_and_not_when_a_commander_with_their_own_asks(database):
+def test_it_goes_when_new_stops_are_sent_and_not_when_a_commander_with_newer_ones_asks(database):
     async def scenario(me, _):
         own = await me.sent(TRIP, kind="trip", commander=ONE)
-        kept_before(database)
+        kept_before(database, days_ago=1)
         mine = (await me.plugin({"fid": ONE})).json()["route"]
         both = (await me.ask("GET")).json()["routes"]
         # An open page, or the plugin, moves it as before.
@@ -383,9 +384,52 @@ def test_it_goes_when_new_stops_are_sent_and_not_when_a_commander_with_their_own
         return own, mine, both, moved, (await me.send(STOPS[:1], commander=TWO)).json()["routes"]
 
     own, mine, both, moved, after = through(database, scenario)
-    assert mine == own and [one["commander"] for one in both] == [None, ONE] and moved["done"] == 2
+    assert mine == own and [one["commander"] for one in both] == [ONE, None] and moved["done"] == 2
     assert [one["commander"] for one in after] == [TWO, ONE]
     assert (rows(database, "route"), rows(database, "commander_route")) == (0, 2)
+
+
+def test_stops_sent_under_an_earlier_build_take_the_place_of_older_ones(database):
+    """The site went back to a build from before 060 for a day, and forward again: EDMC
+    must not go on with the stops from before that day."""
+    async def scenario(me, _):
+        await me.sent(TRIP, kind="trip", commander=ONE)
+        other = await me.sent(STOPS[:1], commander=TWO)
+        kept_before(database)
+        # Whoever asks first has them; one of an account that is not theirs never.
+        stranger = (await me.plugin({"fid": STRANGER})).json()["route"]
+        one, two = [(await me.plugin({"fid": fid})).json()["route"] for fid in (ONE, TWO)]
+        return other, stranger, one, two, (await me.ask("GET")).json()["routes"]
+
+    other, stranger, one, two, both = through(database, scenario)
+    assert stranger is None and two == other
+    assert (one["route_id"], one["commander"], one["done"]) == (str(BEFORE), ONE, 1)
+    assert both == [one, two]
+    assert (rows(database, "route"), rows(database, "commander_route")) == (0, 2)
+
+
+def test_two_lists_sent_to_one_commander_at_once_leave_the_later_one(database):
+    async def scenario():
+        pool = await the_apis_own_pool(database)
+        try:
+            async with pool.acquire() as first, pool.acquire() as second:
+                where = await my_route.kept(first)
+
+                async def send(conn, stops):
+                    async with conn.transaction():
+                        await my_route.send(conn, where, MINE, my_route.RouteToSend(stops=stops), ONE)
+                async with first.transaction():
+                    await my_route.send(first, where, MINE, my_route.RouteToSend(stops=STOPS), ONE)
+                    later = asyncio.create_task(send(second, STOPS[:1]))
+                    # It waits for the first.
+                    assert await asyncio.wait({later}, timeout=0.5) == (set(), {later})
+                await later
+                return await my_route.load(first, where, MINE)
+        finally:
+            await pool.close()
+
+    kept, = asyncio.run(scenario())
+    assert len(kept.stops) == 1 and kept.commander == ONE
 
 
 def test_before_migration_060_there_is_one_list_for_the_member(database):

@@ -8,8 +8,9 @@ takes the place of the other: a commander has one next stop at a time.
 
 Whose a list is: the commander's the page sent it to. A list can be nobody's in
 particular, from a build that kept one for an account (``v3_private.route``,
-migration 056) or an account without a commander. It becomes that of the first
-commander whose plugin asks, and goes when the member sends new ones.
+migration 056), a page left open from before this one, or an account without a
+commander. It becomes that of the first commander whose plugin asks, in the place
+of an older one of theirs, and goes when the member sends new ones.
 
 The page and the plugin both move on, and either may be behind the other. So a
 move says where it was made from, and is taken only when that is still so;
@@ -184,22 +185,27 @@ async def of_commander(conn: Any, where: Kept, account_id: uuid.UUID, fid: Optio
                        theirs: Callable[[], Awaitable[Container[str]]]) -> Optional[MyRoute]:
     """What a commander's plugin is to show. One that does not say who is flying
     (before 0.11.0) gets the list sent last. ``theirs`` gives the member's own
-    commanders: only one of those takes a list that is nobody's yet."""
+    commanders: only one of those takes a list that is nobody's yet. When that was
+    sent after their own it takes its place, as it would have where it was sent."""
     lists = await load(conn, where, account_id)
     if fid is None or not where.each:
         return lists[0] if lists else None
     own = next((one for one in lists if one.commander == fid), None)
     free = next((one for one in lists if one.commander is None), None)
-    if own is not None or free is None or fid not in await theirs():
+    if free is None or (own is not None and own.sent_at >= free.sent_at) or fid not in await theirs():
         return own
-    return _route(await conn.fetchrow(
-        """
-        UPDATE v3_private.commander_route SET journal_fid = $3
-         WHERE owner_account_id = $1 AND journal_fid = $2
-           AND NOT EXISTS (SELECT 1 FROM v3_private.commander_route own
-                            WHERE own.owner_account_id = $1 AND own.journal_fid = $3)
-        RETURNING journal_fid, route_id, kind, stops, stops_done, sent_at
-        """, account_id, NOBODY, fid))
+    async with conn.transaction():
+        if own is not None:
+            await conn.execute("DELETE FROM v3_private.commander_route WHERE owner_account_id = $1 AND route_id = $2",
+                               account_id, own.route_id)
+        return _route(await conn.fetchrow(
+            """
+            UPDATE v3_private.commander_route SET journal_fid = $3
+             WHERE owner_account_id = $1 AND journal_fid = $2
+               AND NOT EXISTS (SELECT 1 FROM v3_private.commander_route own
+                                WHERE own.owner_account_id = $1 AND own.journal_fid = $3)
+            RETURNING journal_fid, route_id, kind, stops, stops_done, sent_at
+            """, account_id, NOBODY, fid))
 
 
 async def send(conn: Any, where: Kept, account_id: uuid.UUID, route: RouteToSend, fid: str = NOBODY) -> None:
@@ -218,11 +224,17 @@ async def send(conn: Any, where: Kept, account_id: uuid.UUID, route: RouteToSend
         return
     if where.one:
         await conn.execute("DELETE FROM v3_private.route WHERE owner_account_id = $1", account_id)
-    await conn.execute("DELETE FROM v3_private.commander_route WHERE owner_account_id = $1 AND journal_fid = ANY($2::text[])",
-                       account_id, [NOBODY, fid])
+    if fid != NOBODY:
+        await conn.execute("DELETE FROM v3_private.commander_route WHERE owner_account_id = $1 AND journal_fid = $2",
+                           account_id, NOBODY)
     await conn.execute(
-        "INSERT INTO v3_private.commander_route (owner_account_id, journal_fid, route_id, kind, stops, stops_done) "
-        "VALUES ($1, $2, $3, $4, $5::jsonb, $6)", account_id, fid, *told)
+        """
+        INSERT INTO v3_private.commander_route (owner_account_id, journal_fid, route_id, kind, stops, stops_done)
+        VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+        ON CONFLICT (owner_account_id, journal_fid) DO UPDATE
+           SET route_id = excluded.route_id, kind = excluded.kind, stops = excluded.stops,
+               stops_done = excluded.stops_done, sent_at = excluded.sent_at
+        """, account_id, fid, *told)
 
 
 async def move(conn: Any, where: Kept, account_id: uuid.UUID, asked: RouteMove) -> bool:
