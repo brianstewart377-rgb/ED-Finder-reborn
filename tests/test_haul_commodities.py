@@ -76,7 +76,7 @@ def test_a_construction_list_with_a_good_the_list_of_goods_lacks_is_refused(pi, 
     bad = tmp_path / "construction_goods.txt"
     bad.write_text("steel\nnot_a_good\n")
     report = commodities.keep(pi.connection, construction_path=bad)
-    assert report.skipped == "the construction list names goods the list of goods does not have: not_a_good"
+    assert report.failed == "the construction list names goods the list of goods does not have: not_a_good"
 
 
 def test_the_list_holds_the_games_goods_once_each():

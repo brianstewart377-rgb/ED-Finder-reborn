@@ -238,6 +238,15 @@ def test_with_scoring_on_a_run_updates_the_galaxy_then_scores_the_waiting_list(s
     assert spansh.downloads() == [FILE]
 
 
+def test_the_find_row_update_may_keep_a_note_in_the_folder_and_the_update_may_not(spansh, docker, tmp_path):
+    spansh.publish(FILE, b"night one", MONDAY)
+    chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="on")
+    assert tool.cmd_apply(chosen, "run", None) == 0
+    applying, scoring = docker.calls("run")
+    assert "%s:/data:ro" % chosen.directory in applying and "EDFINDER_GALAXY_NOTES=/data" not in applying
+    assert "%s:/data" % chosen.directory in scoring and "EDFINDER_GALAXY_NOTES=/data" in scoring
+
+
 def test_if_the_update_fails_nothing_is_scored(spansh, docker, tmp_path):
     spansh.publish(FILE, b"night one", MONDAY)
     chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="on")

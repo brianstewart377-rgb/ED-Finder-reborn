@@ -12,9 +12,11 @@ Description=ED-Finder: bring the galaxy up to date from Spansh
 # edfinder-backup-full.service).
 After=docker.service network-online.target edfinder-state-refresh.service edfinder-backup-full.service
 Wants=network-online.target
-# When a run has ended well, run Find's usual first searches once, so they
-# are quick again (edfinder-find-warmup.service).
+# When a run has ended, run Find's usual first searches once, so they are
+# quick again (edfinder-find-warmup.service). After a failed run too: it has
+# read just as much, and most often only one part of it went wrong.
 OnSuccess=edfinder-find-warmup.service
+OnFailure=edfinder-find-warmup.service
 
 [Service]
 Type=oneshot

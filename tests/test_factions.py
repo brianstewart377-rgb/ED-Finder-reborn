@@ -181,6 +181,8 @@ def test_the_markets_are_kept_whether_or_not_the_history_is_and_a_failure_is_hea
     assert kept == [True] and "The whole file was read." in said
     if goes_wrong:
         assert code == 1 and "Faction history: FAILED: canceling statement" in said and "\nDONE" not in said
+        # Named last, where the email about a failed run has it.
+        assert said.rstrip().splitlines()[-1].startswith("  The factions' history is not up to date: canceling")
         assert "1797859222" not in said
     else:
         assert code == 0 and "9 systems on the lists of 2 members; 4 had a new reading (17 rows" in said

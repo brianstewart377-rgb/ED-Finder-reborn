@@ -678,9 +678,11 @@ JOBS = {
     # Haul's markets, from the state refresh's stations file.
     "markets": ("spansh_delta.haul_markets", "apply", True),
 }
-# Jobs that read the file as it downloads, and the one that writes here.
+# Jobs that read the file as it downloads, and the ones that write here: the
+# Find-row update keeps a small note from one night to the next, of a count
+# it does not trust yet (spansh_delta/claim_sellers.py).
 FROM_ADDRESS = ("spansh_delta.parents", "spansh_delta.recent")
-WRITES_HERE = ("catch-up-save",)
+WRITES_HERE = ("catch-up-save", "score")
 # Jobs that read the state refresh's folder rather than this update's.
 FROM_STATE_FOLDER = ("markets",)
 
@@ -711,6 +713,8 @@ def job_command(settings: Settings, route: str, image: str, command_name: str,
             "--network", settings.network, "--env-file", settings.api_env_file,
             "--env", "EDFINDER_GALAXY_USE_DATABASE_URL=1",
         ]
+    if command_name == "score":
+        command += ["--env", "EDFINDER_GALAXY_NOTES=/data"]
     command += [
         "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONUNBUFFERED=1",
         "--volume", "%s:/data%s" % (

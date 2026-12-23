@@ -162,6 +162,13 @@ def vocabulary_code(token: str) -> str:
 MAX_SET_ASIDE = 25
 MAX_SET_ASIDE_SHARE = 0.02
 
+
+def too_many(set_aside: int, read: int) -> bool:
+    """Whether so many of the systems read went wrong that it is not a matter
+    of odd systems. The nightly work after the update goes by it too."""
+    return set_aside > max(MAX_SET_ASIDE, int(read * MAX_SET_ASIDE_SHARE))
+
+
 _SCHEMA = re.compile(r"^v3_gen_[a-z][a-z0-9_]{0,55}$")
 _KEY_INDEX = {table: COPY_COLUMNS[table].index(key) for table, key in PARENT_KEY.items()}
 
@@ -176,6 +183,20 @@ class Refused(UpdateError):
 
 def say(message: str = "") -> None:
     print(message, flush=True)
+
+
+def ended(failures: Sequence[str]) -> int:
+    """The last words of a nightly run and its exit code. Parts that failed
+    are named last, because the email about a failed run holds the last lines
+    it printed; the code is what sends the email (deploy/report_in.py)."""
+    if not failures:
+        say("DONE")
+        return 0
+    say("Everything else is done and kept. This part went wrong:" if len(failures) == 1
+        else f"Everything else is done and kept. These {len(failures)} parts went wrong:")
+    for line in failures:
+        say("  " + line)
+    return 1
 
 
 # -- what a run found -------------------------------------------------------
@@ -1026,8 +1047,7 @@ def _run_batches(connection: psycopg.Connection[Any], target: Target, path: Path
             if records is None:
                 break
             process_batch(connection, target, records, report, run=run, writer=writer)
-            allowed = max(MAX_SET_ASIDE, int(report.systems_read * MAX_SET_ASIDE_SHARE))
-            if len(report.set_aside) > allowed:
+            if too_many(len(report.set_aside), report.systems_read):
                 raise UpdateError(
                     f"{len(report.set_aside)} systems could not be applied; stopping. "
                     "What was applied so far is complete and stays.")

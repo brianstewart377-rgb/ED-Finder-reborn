@@ -194,8 +194,8 @@ Find galaxy-wide, for Any and for each colony type, at 250 and 500 ly. It
 prints how long each took. A nightly job that reads a lot of the database
 pushes what those searches need out of memory, so
 `deploy/edfinder-find-warmup.service` runs `warm` whenever the galaxy update
-or the weekly full backup has ended well (the `OnSuccess=` line in their
-units), and `deploy/edfinder-find-warmup.timer` runs it ten minutes after the
+has ended, well or badly, or the weekly full backup has ended well (the
+`OnSuccess=` and `OnFailure=` lines in their units), and `deploy/edfinder-find-warmup.timer` runs it ten minutes after the
 machine has started. To run it by hand:
 
 ```bash
@@ -419,6 +419,17 @@ only the systems within a claim's reach (15 ly) of one of those that nobody has
 taken: about 660,000 systems, not 41 million. If that part fails, the first 36
 are still written and Find says that the switch is not ready. Without migration
 `054` it does neither and says so.
+
+A night that counts far fewer systems that sell claims (under nine tenths of
+before) leaves them as they were and fails: the stations are probably damaged.
+It notes the number down (`claim-sellers-refused.json` in the galaxy update's
+folder), and when the next two nights count about the same, within 5%, it is
+taken as true and the run says so. None at all is never taken as true.
+
+A part of the Find-row update that fails does not stop the others: they are
+finished first. The run then ends with a failure all the same, so that the
+email is sent, and its last lines name what went wrong. A few odd systems that
+could not be worked out are no failure; more than 25 and more than 2% are.
 
 The API reads the table for `POST /api/find/economy`
 (`apps/api/src/edfinder_api/find_economy.py`; build step 5): the systems within a distance
@@ -808,7 +819,7 @@ well". It is kept in a file that only root can read, and is never printed:
 | System state refresh (03:30 UTC) | `/etc/edfinder/report/state-refresh.url` | 1 day, then 3 hours |
 | Small backup (02:30 UTC) | `/etc/edfinder/report/backup-small.url` | 1 day, then 2 hours |
 | Full backup (Sundays, 07:00 UTC) | `/etc/edfinder/report/backup-full.url` | 1 week, then 12 hours |
-| Find warm-up (after each galaxy update and full backup) | `/etc/edfinder/report/find-warmup.url` | 12 hours, then 14 hours (so one failed galaxy update, which it follows, does not raise this one too) |
+| Find warm-up (after each galaxy update and full backup) | `/etc/edfinder/report/find-warmup.url` | 12 hours, then 14 hours (so one galaxy update that never ran, which it follows, does not raise this one too) |
 | EDDN listener check (every half hour) | `/etc/edfinder/report/eddn-check.url` | 30 minutes, then 1 hour |
 
 A job reports when it ends, not when it starts, so the grace time has to

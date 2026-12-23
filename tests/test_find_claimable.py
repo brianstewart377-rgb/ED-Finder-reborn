@@ -18,7 +18,7 @@ RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import math
 import os
@@ -203,6 +203,22 @@ def test_damaged_stations_leave_everything_as_it_was(tonight):
     assert kept(tonight) == selling()
     # The lists are made from what was known, and say how old that is.
     assert claim_sellers.last_time(tonight.connection) == before[0]
+
+
+@pytest.mark.db
+def test_far_fewer_that_stay_are_taken_as_true_on_the_third_night(tonight, tmp_path, monkeypatch):
+    monkeypatch.setenv(claim_sellers.NOTES_FOLDER, str(tmp_path))
+    left = set(sorted(selling())[:2])
+    assert 0 < len(left) < claim_sellers.SHRINK_LIMIT * len(selling())
+    tonight.connection.execute(
+        f"DELETE FROM {tonight.schema}.station_service_current WHERE station_pk IN "
+        f"(SELECT station_pk FROM {tonight.schema}.stations WHERE system_id64 <> ALL(%s))", (list(left),))
+    for day in (24, 24, 25):
+        report = claim_sellers.update(tonight.connection, tonight.schema, date(2026, 12, day))
+        assert "something is wrong" in report.failed and kept(tonight) == selling()
+    report = claim_sellers.update(tonight.connection, tonight.schema, date(2026, 12, 26))
+    assert (report.failed, report.sellers, report.down_from) == (None, 2, len(selling())) and kept(tonight) == left
+    assert "taken as true" in "\n".join(report.lines()) and list(tmp_path.iterdir()) == []
 
 
 # -- the search ---------------------------------------------------------------------------------
