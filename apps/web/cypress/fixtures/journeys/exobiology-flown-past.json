@@ -1,0 +1,245 @@
+{
+  "read_to": "2026-12-20T19:00:00Z",
+  "last_seen": {
+    "system": {
+      "id64": "11304103",
+      "name": "Eta Carinae"
+    },
+    "seen_at": "2026-12-21T20:00:00Z",
+    "source": "journal",
+    "longest_jump": null
+  },
+  "with_life": 5,
+  "total": 4,
+  "planets": [
+    {
+      "system": {
+        "id64": "646023419050",
+        "name": "Bleia Eork YR-U c19-2"
+      },
+      "distance_ly": 42.1,
+      "passed_at": "2026-03-02T19:00:00Z",
+      "target": {
+        "body_id": "36029443042383018",
+        "body_name": "Bleia Eork YR-U c19-2 1",
+        "distance_to_arrival_ls": 409.545933,
+        "evidence": "known",
+        "finds": [
+          {
+            "species_id": "stratum-tectonicas",
+            "name": "Stratum Tectonicas",
+            "genus": "Stratum",
+            "value_cr": 19010800,
+            "value_with_bonus_cr": 95054000,
+            "sample_spacing_m": 500,
+            "grows_on": null,
+            "chance": 0.95,
+            "basis": "signals",
+            "sightings": null,
+            "seen_at": null,
+            "counted": true,
+            "sampled_at": null
+          }
+        ],
+        "biological_signals": 3,
+        "geological_signals": null,
+        "walked": {
+          "state": "unknown",
+          "seen_at": null,
+          "visited_since": false
+        },
+        "bonus": {
+          "chance": 0.604,
+          "basis": "signals",
+          "measured_walked": 18,
+          "measured": 34
+        },
+        "pay_cr": 61705888,
+        "gravity_g": 0.38972988681554,
+        "temperature_k": 205.98822,
+        "atmosphere": "Thin Sulphur dioxide",
+        "pressure_atm": 0.00205358874907476,
+        "star": {
+          "state": "fits",
+          "star_class": "K"
+        },
+        "landing": "old_record",
+        "record_at": "2021-01-31T09:40:33Z",
+        "record_before_odyssey": true,
+        "sampled_at": null
+      }
+    },
+    {
+      "system": {
+        "id64": "920834184362",
+        "name": "Bleia Eork ZM-U c19-3"
+      },
+      "distance_ly": 52.3,
+      "passed_at": "2026-05-10T19:00:00Z",
+      "target": {
+        "body_id": "396317688042788010",
+        "body_name": "Bleia Eork ZM-U c19-3 ABC 3",
+        "distance_to_arrival_ls": 634.671142,
+        "evidence": "known",
+        "finds": [
+          {
+            "species_id": "stratum-tectonicas",
+            "name": "Stratum Tectonicas",
+            "genus": "Stratum",
+            "value_cr": 19010800,
+            "value_with_bonus_cr": 95054000,
+            "sample_spacing_m": 500,
+            "grows_on": null,
+            "chance": 0.95,
+            "basis": "signals",
+            "sightings": null,
+            "seen_at": null,
+            "counted": true,
+            "sampled_at": null
+          }
+        ],
+        "biological_signals": 3,
+        "geological_signals": null,
+        "walked": {
+          "state": "unknown",
+          "seen_at": null,
+          "visited_since": false
+        },
+        "bonus": {
+          "chance": 0.604,
+          "basis": "signals",
+          "measured_walked": 18,
+          "measured": 34
+        },
+        "pay_cr": 61705888,
+        "gravity_g": 0.152534210257979,
+        "temperature_k": 179.025482,
+        "atmosphere": "Thin Carbon dioxide",
+        "pressure_atm": 0.031226541297804104,
+        "star": {
+          "state": "fits",
+          "star_class": "K or L or M"
+        },
+        "landing": "yes",
+        "record_at": "2022-11-10T00:15:57Z",
+        "record_before_odyssey": false,
+        "sampled_at": null
+      }
+    },
+    {
+      "system": {
+        "id64": "630496135763",
+        "name": "NGC 3324 Sector YU-P d5-18"
+      },
+      "distance_ly": 35.7,
+      "passed_at": "2026-12-18T19:01:00Z",
+      "target": {
+        "body_id": "1405123714235730515",
+        "body_name": "NGC 3324 Sector YU-P d5-18 D 6",
+        "distance_to_arrival_ls": 36433.910156,
+        "evidence": "known",
+        "finds": [
+          {
+            "species_id": "stratum-tectonicas",
+            "name": "Stratum Tectonicas",
+            "genus": "Stratum",
+            "value_cr": 19010800,
+            "value_with_bonus_cr": 95054000,
+            "sample_spacing_m": 500,
+            "grows_on": null,
+            "chance": 0.95,
+            "basis": "signals",
+            "sightings": null,
+            "seen_at": null,
+            "counted": true,
+            "sampled_at": null
+          }
+        ],
+        "biological_signals": 3,
+        "geological_signals": null,
+        "walked": {
+          "state": "unknown",
+          "seen_at": null,
+          "visited_since": false
+        },
+        "bonus": {
+          "chance": 0.604,
+          "basis": "signals",
+          "measured_walked": 18,
+          "measured": 34
+        },
+        "pay_cr": 61705888,
+        "gravity_g": 0.197940246762517,
+        "temperature_k": 177.205444,
+        "atmosphere": "Thin Carbon dioxide",
+        "pressure_atm": 0.0535788738712065,
+        "star": {
+          "state": "fits",
+          "star_class": "K"
+        },
+        "landing": "old_record",
+        "record_at": "2019-07-20T04:45:07Z",
+        "record_before_odyssey": true,
+        "sampled_at": null
+      }
+    },
+    {
+      "system": {
+        "id64": "1745467937962",
+        "name": "Bleia Eork XR-U c19-6"
+      },
+      "distance_ly": 40.3,
+      "passed_at": "2026-12-19T19:10:00Z",
+      "target": {
+        "body_id": "288232121619649706",
+        "body_name": "Bleia Eork XR-U c19-6 A 5",
+        "distance_to_arrival_ls": 877.677521,
+        "evidence": "known",
+        "finds": [
+          {
+            "species_id": "stratum-tectonicas",
+            "name": "Stratum Tectonicas",
+            "genus": "Stratum",
+            "value_cr": 19010800,
+            "value_with_bonus_cr": 95054000,
+            "sample_spacing_m": 500,
+            "grows_on": null,
+            "chance": 1.0,
+            "basis": "genus_list",
+            "sightings": null,
+            "seen_at": null,
+            "counted": true,
+            "sampled_at": null
+          }
+        ],
+        "biological_signals": 2,
+        "geological_signals": 0,
+        "walked": {
+          "state": "unknown",
+          "seen_at": null,
+          "visited_since": false
+        },
+        "bonus": {
+          "chance": 0.538,
+          "basis": "genus_list",
+          "measured_walked": 7,
+          "measured": 11
+        },
+        "pay_cr": 59957138,
+        "gravity_g": 0.193616090547568,
+        "temperature_k": 169.18985,
+        "atmosphere": "Thin Ammonia",
+        "pressure_atm": 0.00171162757463607,
+        "star": {
+          "state": "fits",
+          "star_class": "K"
+        },
+        "landing": "yes",
+        "record_at": "2023-10-08T13:58:01Z",
+        "record_before_odyssey": false,
+        "sampled_at": null
+      }
+    }
+  ],
+  "complete": true
+}

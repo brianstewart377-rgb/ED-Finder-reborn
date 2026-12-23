@@ -272,6 +272,14 @@ SELECT planet.*
  LIMIT $3
 """
 
+# The same for planets that are known by their own numbers: $13, the game's
+# number for each in its system, beside $1.
+PLANETS_BY_NUMBER_SQL = PLANETS_SQL.replace(
+    "unnest($1::bigint[]) WITH ORDINALITY AS wanted(system_id64, place)",
+    "unnest($1::bigint[], $13::bigint[]) WITH ORDINALITY AS wanted(system_id64, body_id, place)").replace(
+    "WHERE b.system_id64 = wanted.system_id64",
+    "WHERE b.system_id64 = wanted.system_id64\n       AND b.frontier_body_id = wanted.body_id")
+
 SIGNALS_SQL = """
 SELECT signal.body_pk, kind.display_name AS signal, signal.signal_count, signal.observed_at
   FROM {schema}.body_signal_current signal
@@ -376,34 +384,50 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
             searched, rows = float(rows[SYSTEMS_MAX]["distance"]), rows[:SYSTEMS_MAX]
         systems = {row["id64"]: System(row["id64"], row["name"], float(row["distance"]),
                                        (row["x_ly"], row["y_ly"], row["z_ly"])) for row in rows}
-        atmospheres = {row["atmosphere_classification_id"]: row["display_name"]
-                       for row in await connection.fetch(ATMOSPHERES_SQL)}
-        volcanism = {row["volcanism_type_id"]: row["display_name"] for row in await connection.fetch(VOLCANISM_SQL)}
-        quiet = next(number for number, name in volcanism.items()
-                     if cells.volcanism_kind(name) == cells.NO_VOLCANISM)
+        atmospheres, volcanism, quiet = await words(connection)
         planets = await connection.fetch(
             PLANETS_SQL.format(schema=schema), list(systems), rules.ODYSSEY, PLANETS_MAX + 1, quiet,
             *map(list, zip(*windows(species, atmospheres), strict=True)))
         if len(planets) > PLANETS_MAX:
             searched = systems[planets[PLANETS_MAX]["system_id64"]].distance_ly
             planets = planets[:PLANETS_MAX]
-        bodies = [row["body_pk"] for row in planets]
-        homes = list(dict.fromkeys(row["system_id64"] for row in planets))
-        signals = await connection.fetch(SIGNALS_SQL.format(schema=schema), bodies)
-        genera = await connection.fetch(GENERA_SQL.format(schema=schema), bodies)
-        sulphur_dioxide = (await connection.fetch(SULPHUR_DIOXIDE_SQL.format(schema=schema), bodies)
-                           if asks_for_sulphur_dioxide(species) else ())
-        neighbours = await connection.fetch(NEIGHBOURS_SQL.format(schema=schema), homes)
-        recorded = await sightings.ready(connection)
-        seen = await sightings.read(connection, homes) if recorded else sightings.Sightings()
-        mine = await my_samples.sampled_in(connection, account_id, homes)
-    known, walked = sightings.apply(
-        planets_from(planets, atmospheres, volcanism, signals, genera, sulphur_dioxide), seen)
+        parts = await about(connection, schema, species, planets, atmospheres, volcanism, account_id)
     return Found(centre=(centre[0], centre[1], centre[2]), systems_looked_at=len(systems), searched_ly=searched,
-                 systems=systems, planets=known,
-                 neighbours=neighbours_from(neighbours), walked=walked, walks_recorded=recorded,
-                 sampled={one.body_pk: mine[place] for one in known
-                          if (place := (one.system_id64, one.frontier_body_id)) in mine})
+                 systems=systems, **parts)
+
+
+async def words(connection: asyncpg.Connection) -> tuple[dict[int, str], dict[int, str], int]:
+    """The database's words for atmospheres and for volcanism, by number, and
+    the number of "No volcanism"."""
+    atmospheres = {row["atmosphere_classification_id"]: row["display_name"]
+                   for row in await connection.fetch(ATMOSPHERES_SQL)}
+    volcanism = {row["volcanism_type_id"]: row["display_name"] for row in await connection.fetch(VOLCANISM_SQL)}
+    return atmospheres, volcanism, next(number for number, name in volcanism.items()
+                                        if cells.volcanism_kind(name) == cells.NO_VOLCANISM)
+
+
+async def about(connection: asyncpg.Connection, schema: str, species: Sequence[Mapping[str, Any]],
+                rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str], volcanism: Mapping[int, str],
+                account_id: uuid.UUID, own_life: sightings.Rows = ()) -> dict[str, Any]:
+    """All else that is read of the planets in ``rows``, as ``Found`` has it.
+    ``own_life`` is what the member's own journals count there, as the
+    listener's rows are."""
+    bodies = [row["body_pk"] for row in rows]
+    homes = list(dict.fromkeys(row["system_id64"] for row in rows))
+    signals = await connection.fetch(SIGNALS_SQL.format(schema=schema), bodies)
+    genera = await connection.fetch(GENERA_SQL.format(schema=schema), bodies)
+    sulphur_dioxide = (await connection.fetch(SULPHUR_DIOXIDE_SQL.format(schema=schema), bodies)
+                       if asks_for_sulphur_dioxide(species) else ())
+    neighbours = await connection.fetch(NEIGHBOURS_SQL.format(schema=schema), homes)
+    recorded = await sightings.ready(connection)
+    seen = await sightings.read(connection, homes) if recorded else sightings.Sightings()
+    mine = await my_samples.sampled_in(connection, account_id, homes)
+    known, walked = sightings.apply(
+        planets_from(rows, atmospheres, volcanism, signals, genera, sulphur_dioxide),
+        replace(seen, life=[*seen.life, *own_life]))
+    return {"planets": known, "neighbours": neighbours_from(neighbours), "walked": walked, "walks_recorded": recorded,
+            "sampled": {one.body_pk: mine[place] for one in known
+                        if (place := (one.system_id64, one.frontier_body_id)) in mine}}
 
 
 # -- the list -------------------------------------------------------------------------
@@ -468,6 +492,25 @@ def _target(planet: rules.Planet, finds: Sequence[Find], walked: ranking.Walked,
                   sampled_at=sampled_at)
 
 
+def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) -> list[Target]:
+    """Each planet where one of the species may be, with what it is worth."""
+    targets = []
+    for planet in found.planets:
+        bodies = found.neighbours.get(planet.system_id64, {})
+        likely = [(one, seen) for one in species if (seen := rules.judge(one, planet, bodies)) is not None]
+        finds, sampled_at = _still_to_sample(likely, found.sampled.get(planet.body_pk, {}))
+        if finds:
+            walked = found.walked.get(planet.body_pk, ranking.Walked())
+            still_there = ranking.bonus(walked, ranking.sign(planet, bodies.values(), now), now)
+            targets.append(_target(planet, finds, walked, still_there, sampled_at))
+    return targets
+
+
+def surest_first(one: Target) -> tuple:
+    """The order of planets: the surest first, and of those the best paid."""
+    return one.sampled_at is not None, _EVIDENCE.index(one.evidence), -one.pay_cr, one.planet.body_pk
+
+
 def ranked(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: float, now: datetime) -> list[Stop]:
     """The stops: first those where something is known to be there or its
     chance has been measured, then those where something can grow and there is
@@ -475,18 +518,11 @@ def ranked(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: fl
     credits an hour first, the trip as a whole. What the member has sampled
     adds nothing to a trip, and a system with nothing left comes last."""
     in_system: dict[int, list[Target]] = {}
-    for planet in found.planets:
-        bodies = found.neighbours.get(planet.system_id64, {})
-        likely = [(one, judged) for one in species if (judged := rules.judge(one, planet, bodies)) is not None]
-        finds, sampled_at = _still_to_sample(likely, found.sampled.get(planet.body_pk, {}))
-        if finds:
-            walked = found.walked.get(planet.body_pk, ranking.Walked())
-            still_there = ranking.bonus(walked, ranking.sign(planet, bodies.values(), now), now)
-            in_system.setdefault(planet.system_id64, []).append(
-                _target(planet, finds, walked, still_there, sampled_at))
+    for one in judged(species, found, now):
+        in_system.setdefault(one.planet.system_id64, []).append(one)
     stops = []
     for id64, targets in in_system.items():
-        targets.sort(key=lambda one: (one.sampled_at is not None, _EVIDENCE.index(one.evidence), -one.pay_cr, one.planet.body_pk))
+        targets.sort(key=surest_first)
         evidence = targets[0].evidence
         left = [one for one in targets if one.sampled_at is None] or targets
         counting = [one for one in left if one.evidence == evidence]

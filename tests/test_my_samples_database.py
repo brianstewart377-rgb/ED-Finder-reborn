@@ -21,7 +21,7 @@ import pytest
 
 from tests import test_journal_upload as upload  # noqa: E402 (sets the API's settings first)
 from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
-from edfinder_api.exobiology import my_samples  # noqa: E402
+from edfinder_api.exobiology import flown_past, my_samples  # noqa: E402
 from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -247,6 +247,8 @@ def test_only_the_members_own_rows_are_looked_into(many_members, mode):
                                 my_samples.BODIES_MAX + 1], ""),
         (my_samples.SCANS_BEFORE_SQL, [account, commanders, commanders, since, commanders, ["Sol"], since,
                                        my_samples.BODIES_MAX + 1, datetime(2026, 1, 1, 5, tzinfo=timezone.utc)], ""),
+        (flown_past.LIFE_SQL, [account, flown_past.LINES_MAX + 1], ""),
+        (flown_past.READ_TO_SQL, [account], ""),
         # By the system, or by the system and the body: there is an index for each.
         (my_samples.NAMES_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (my_samples.SAMPLED_SQL, [account, systems], "SystemAddress"),
