@@ -18,6 +18,7 @@ export function createSavedFree(
   $effect(() => {
     const systems = saved();
     if (!systems) return;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once, never changed
     const today = new Date(now()).toISOString().slice(0, 10);
     const free = systems.filter((id) => state(id)?.status === 'free');
     untrack(() => {

@@ -61,7 +61,7 @@ export function createCanClaim(
   } = {},
 ) {
   const parts = $derived.by(() => {
-    const every = [...new Set(systems())];
+    const every = systems().filter((id, at, all) => all.indexOf(id) === at);
     const cut: Id64[][] = [];
     for (let at = 0; at < every.length; at += CAN_CLAIM_AT_ONCE)
       cut.push(every.slice(at, at + CAN_CLAIM_AT_ONCE));
@@ -83,15 +83,10 @@ export function createCanClaim(
       parts.flatMap((part, at) => {
         const answer = answers[at];
         if (!answer || answer.isPending) return [];
-        const found = new Map(
-          (answer.isError ? [] : answer.data).map((one) => [
-            one.system_id64,
-            one,
-          ]),
-        );
+        const found = answer.isError ? [] : answer.data;
         return part.map((id): [string, SystemClaimState | null] => [
           id,
-          found.get(id) ?? null,
+          found.find((one) => one.system_id64 === id) ?? null,
         ]);
       }),
     ),

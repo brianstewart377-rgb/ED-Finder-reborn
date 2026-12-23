@@ -61,7 +61,7 @@ const both = (words: readonly string[]): string =>
     : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 
 /** The line for a system that is not taken, as far as anybody has reported. */
-function open(state: SystemClaimState, nowMs: number): ClaimLine {
+function open(state: SystemClaimState): ClaimLine {
   const { claims, reach_ly: reach } = state;
   const seller = state.seller ?? null;
   const inhabited = state.inhabited_ly ?? null;
@@ -168,7 +168,7 @@ export function claimLine(
             .join(', '),
     );
   }
-  const line = open(state, nowMs);
+  const line = open(state);
   if (state.status !== 'claim_ended_unknown') return line;
   // Claimed once. The data cannot tell a finished colony from a lapsed claim.
   const last = dayOf(state.station_seen_at, nowMs);

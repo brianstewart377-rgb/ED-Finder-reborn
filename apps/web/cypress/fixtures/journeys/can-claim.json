@@ -1,0 +1,957 @@
+{
+  "reach_ly": 15,
+  "systems": [
+    {
+      "system_id64": "5023333420786",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Locke Prospect",
+        "station_type": "Planetary Outpost",
+        "system_id64": "2805553372641",
+        "system_name": "Hypoae Ain TU-Y b55-1",
+        "distance_ly": 150.99037958281482,
+        "distance_to_arrival_ls": 4441.024169,
+        "seen_at": "2026-09-24T20:23:47Z"
+      },
+      "inhabited_ly": 203.602546816862,
+      "claims": 11,
+      "special_signals": []
+    },
+    {
+      "system_id64": "5164387651251",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Barreiros Installation",
+        "station_type": "Planetary Outpost",
+        "system_id64": "6985453817515",
+        "system_name": "Graea Hypue PX-S d4-203",
+        "distance_ly": 195.08500250692003,
+        "distance_to_arrival_ls": 3673.599886,
+        "seen_at": "2026-09-26T16:01:18Z"
+      },
+      "inhabited_ly": 195.08500250692,
+      "claims": 14,
+      "special_signals": []
+    },
+    {
+      "system_id64": "5006187240897",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Metcalf Observatory",
+        "station_type": "Planetary Outpost",
+        "system_id64": "13801474956761",
+        "system_name": "Hypoae Ain SO-A b55-6",
+        "distance_ly": 86.46428317880742,
+        "distance_to_arrival_ls": 12150.196819,
+        "seen_at": "2026-05-30T03:34:12Z"
+      },
+      "inhabited_ly": 83.3251877529388,
+      "claims": 6,
+      "special_signals": []
+    },
+    {
+      "system_id64": "11830093057723",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Stuart Prospect",
+        "station_type": "Outpost",
+        "system_id64": "71030839130849",
+        "system_name": "Graea Hypue AP-L b26-32",
+        "distance_ly": 129.36238616044852,
+        "distance_to_arrival_ls": 1571.647483,
+        "seen_at": "2026-11-10T18:44:34Z"
+      },
+      "inhabited_ly": 129.362386160449,
+      "claims": 9,
+      "special_signals": []
+    },
+    {
+      "system_id64": "1734730322570",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Kamen Observatory",
+        "station_type": "Outpost",
+        "system_id64": "79381334323",
+        "system_name": "Synuefe LS-R d5-2",
+        "distance_ly": 180.2126619181488,
+        "distance_to_arrival_ls": 11.931807,
+        "seen_at": "2026-12-18T17:15:35Z"
+      },
+      "inhabited_ly": 180.212661918149,
+      "claims": 13,
+      "special_signals": []
+    },
+    {
+      "system_id64": "14913166024914",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": null,
+      "inhabited_ly": 237.933619370114,
+      "claims": 16,
+      "special_signals": []
+    },
+    {
+      "system_id64": "3274635595403",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Kenyatta Park",
+        "station_type": "Planetary Outpost",
+        "system_id64": "5067388762705",
+        "system_name": "Graea Hypue VA-Q b9-2",
+        "distance_ly": 202.11533922877427,
+        "distance_to_arrival_ls": 1766.12999,
+        "seen_at": "2026-09-24T02:48:39Z"
+      },
+      "inhabited_ly": 201.680801039198,
+      "claims": 14,
+      "special_signals": []
+    },
+    {
+      "system_id64": "127063083557050",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": null,
+      "inhabited_ly": 210.162511523821,
+      "claims": 15,
+      "special_signals": []
+    },
+    {
+      "system_id64": "11675466478049",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Neilson Horizons",
+        "station_type": "Planetary Outpost",
+        "system_id64": "3109053143290",
+        "system_name": "Lysoorb KD-Y c28-11",
+        "distance_ly": 209.7174764340707,
+        "distance_to_arrival_ls": 2829.010486,
+        "seen_at": "2026-11-21T12:45:59Z"
+      },
+      "inhabited_ly": 209.717476434071,
+      "claims": 14,
+      "special_signals": []
+    },
+    {
+      "system_id64": "2554943507931",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Rembrandt Reach",
+        "station_type": "Planetary Outpost",
+        "system_id64": "5441195052515",
+        "system_name": "Eifols UM-H d11-158",
+        "distance_ly": 194.1006127026973,
+        "distance_to_arrival_ls": 758.711112,
+        "seen_at": "2026-11-14T06:32:50Z"
+      },
+      "inhabited_ly": 194.100612702697,
+      "claims": 13,
+      "special_signals": []
+    },
+    {
+      "system_id64": "5367098657608",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Snyder Enterprise",
+        "station_type": "Coriolis Starport",
+        "system_id64": "13864825529761",
+        "system_name": "TZ Arietis",
+        "distance_ly": 3.8049361443393503,
+        "distance_to_arrival_ls": 813.921139,
+        "seen_at": "2026-12-22T20:45:58Z"
+      },
+      "inhabited_ly": 3.80493614433935,
+      "claims": 1,
+      "special_signals": ["Other"]
+    },
+    {
+      "system_id64": "13865093965225",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Gama Platform",
+        "station_type": "Coriolis Starport",
+        "system_id64": "24859941807529",
+        "system_name": "LHS 2",
+        "distance_ly": 2.5954437241057646,
+        "distance_to_arrival_ls": 5.363463,
+        "seen_at": "2026-12-23T02:47:32Z"
+      },
+      "inhabited_ly": 2.59544372410576,
+      "claims": 1,
+      "special_signals": ["Other"]
+    },
+    {
+      "system_id64": "2869977818529",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Song Plant",
+        "station_type": "Outpost",
+        "system_id64": "670954562977",
+        "system_name": "Ross 446",
+        "distance_ly": 3.3132369463260547,
+        "distance_to_arrival_ls": 713.106181,
+        "seen_at": "2026-12-18T02:22:31Z"
+      },
+      "inhabited_ly": 3.31323694632605,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "5364951173976",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Gamow Gateway",
+        "station_type": "Coriolis Starport",
+        "system_id64": "5068732507561",
+        "system_name": "Ross 775",
+        "distance_ly": 3.680873282931647,
+        "distance_to_arrival_ls": 2723.554204,
+        "seen_at": "2026-12-23T04:29:45Z"
+      },
+      "inhabited_ly": 3.68087328293165,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "9467047585193",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Clairaut Arsenal",
+        "station_type": "Planetary Outpost",
+        "system_id64": "903830571371",
+        "system_name": "Beta Comae Berenices",
+        "distance_ly": 4.417317660356792,
+        "distance_to_arrival_ls": 1914.912762,
+        "seen_at": "2026-12-21T17:45:46Z"
+      },
+      "inhabited_ly": 4.41731766035679,
+      "claims": 1,
+      "special_signals": ["Human"]
+    },
+    {
+      "system_id64": "2999774611819",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Sturckow Port",
+        "station_type": "Outpost",
+        "system_id64": "11666070840737",
+        "system_name": "Ross 905",
+        "distance_ly": 6.511633219669241,
+        "distance_to_arrival_ls": 787.057954,
+        "seen_at": "2026-12-20T20:59:20Z"
+      },
+      "inhabited_ly": 6.51163321966924,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "1659761592683",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Huss Base",
+        "station_type": "Outpost",
+        "system_id64": "9467315889577",
+        "system_name": "L 32-9",
+        "distance_ly": 3.966904098286219,
+        "distance_to_arrival_ls": 4.089694,
+        "seen_at": "2026-12-17T14:48:27Z"
+      },
+      "inhabited_ly": 3.96690409828622,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "16064117351841",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Mohmand Station",
+        "station_type": "Coriolis Starport",
+        "system_id64": "2870246253985",
+        "system_name": "Ross 85",
+        "distance_ly": 6.133046372929199,
+        "distance_to_arrival_ls": 1003.11638,
+        "seen_at": "2026-12-21T02:35:24Z"
+      },
+      "inhabited_ly": 6.1330463729292,
+      "claims": 1,
+      "special_signals": ["Other"]
+    },
+    {
+      "system_id64": "6131166483162",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Cook Terminal",
+        "station_type": "Outpost",
+        "system_id64": "2282808677082",
+        "system_name": "Furbaide",
+        "distance_ly": 5.328377010169231,
+        "distance_to_arrival_ls": 2786.126693,
+        "seen_at": "2026-12-21T02:34:23Z"
+      },
+      "inhabited_ly": 5.32837701016923,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "5363877956440",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Amnuel Depot",
+        "station_type": "Outpost",
+        "system_id64": "2869440947625",
+        "system_name": "LHS 3281",
+        "distance_ly": 4.291160973442968,
+        "distance_to_arrival_ls": 2513.508693,
+        "seen_at": "2026-10-25T21:37:54Z"
+      },
+      "inhabited_ly": 4.29116097344297,
+      "claims": 1,
+      "special_signals": ["Human"]
+    },
+    {
+      "system_id64": "168288845",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Flammarion Survey",
+        "station_type": "Outpost",
+        "system_id64": "2887156704417",
+        "system_name": "Col 140 Sector TH-V b2-1",
+        "distance_ly": 132.18667626811902,
+        "distance_to_arrival_ls": 2710.226754,
+        "seen_at": "2026-10-24T17:37:16Z"
+      },
+      "inhabited_ly": 132.186676268119,
+      "claims": 9,
+      "special_signals": []
+    },
+    {
+      "system_id64": "42441389587073",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Bowman's Beacon",
+        "station_type": "Orbis Starport",
+        "system_id64": "7500732485283",
+        "system_name": "Graea Hypue AB-V d3-218",
+        "distance_ly": 169.86827099899352,
+        "distance_to_arrival_ls": 3611.533575,
+        "seen_at": "2026-11-19T00:58:47Z"
+      },
+      "inhabited_ly": 169.868270998994,
+      "claims": 12,
+      "special_signals": []
+    },
+    {
+      "system_id64": "156801068715537",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": null,
+      "inhabited_ly": 81.6969258620696,
+      "claims": 6,
+      "special_signals": []
+    },
+    {
+      "system_id64": "44247819484",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Pepin Landing",
+        "station_type": "Coriolis Starport",
+        "system_id64": "2282204828538",
+        "system_name": "Col 359 Sector GY-W c16-8",
+        "distance_ly": 67.814408095275,
+        "distance_to_arrival_ls": 742.742087,
+        "seen_at": "2026-10-24T16:06:48Z"
+      },
+      "inhabited_ly": 67.814408095275,
+      "claims": 5,
+      "special_signals": []
+    },
+    {
+      "system_id64": "5101481175113",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Still Vista",
+        "station_type": "Outpost",
+        "system_id64": "4486059791370",
+        "system_name": "NGC 4463 Sector BY-O c7-16",
+        "distance_ly": 216.6614131975281,
+        "distance_to_arrival_ls": 1286.306396,
+        "seen_at": "2026-03-20T20:04:07Z"
+      },
+      "inhabited_ly": 216.661413197528,
+      "claims": 15,
+      "special_signals": []
+    },
+    {
+      "system_id64": "44635769219",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Dayuan's Folly",
+        "station_type": "Outpost",
+        "system_id64": "13851672061457",
+        "system_name": "Swoiwns FG-I b2-6",
+        "distance_ly": 32.84096979193824,
+        "distance_to_arrival_ls": 32.457587,
+        "seen_at": "2025-06-30T15:39:49Z"
+      },
+      "inhabited_ly": 32.8409697919382,
+      "claims": 3,
+      "special_signals": []
+    },
+    {
+      "system_id64": "2829141775114",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Derek J. Shaw Mining Homestead",
+        "station_type": "Dodec Starport",
+        "system_id64": "630051509034",
+        "system_name": "Prooe Drye YW-W c4-2",
+        "distance_ly": 199.80174744293404,
+        "distance_to_arrival_ls": 22.535033,
+        "seen_at": "2026-07-29T03:13:11Z"
+      },
+      "inhabited_ly": 199.801747442934,
+      "claims": 14,
+      "special_signals": []
+    },
+    {
+      "system_id64": "86380079653354",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": null,
+      "inhabited_ly": 138.382819336434,
+      "claims": 10,
+      "special_signals": []
+    },
+    {
+      "system_id64": "3996106264203",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Institute For Mysterious And Important Work",
+        "station_type": "Dodec Starport",
+        "system_id64": "7328967315091",
+        "system_name": "Graea Hypue YE-Y d1-213",
+        "distance_ly": 204.63856762442165,
+        "distance_to_arrival_ls": 3699.806619,
+        "seen_at": "2026-12-02T05:58:39Z"
+      },
+      "inhabited_ly": 204.638567624422,
+      "claims": 14,
+      "special_signals": []
+    },
+    {
+      "system_id64": "13549245995018",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "X Reach",
+        "station_type": "Outpost",
+        "system_id64": "40225992486937",
+        "system_name": "Nyeajeau VM-G b3-18",
+        "distance_ly": 172.48924898562518,
+        "distance_to_arrival_ls": 1827.717507,
+        "seen_at": "2026-10-17T06:57:37Z"
+      },
+      "inhabited_ly": 172.489248985625,
+      "claims": 12,
+      "special_signals": []
+    },
+    {
+      "system_id64": "2871319864825",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Stevin Legacy",
+        "station_type": "Outpost",
+        "system_id64": "5070343120369",
+        "system_name": "Col 285 Sector CX-G b25-2",
+        "distance_ly": 2.3055215651778234,
+        "distance_to_arrival_ls": 87.903352,
+        "seen_at": "2025-07-30T05:21:16Z"
+      },
+      "inhabited_ly": 2.30552156517782,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "668001248689",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Forbes Prospect",
+        "station_type": "Outpost",
+        "system_id64": "16061164103089",
+        "system_name": "Pegasi Sector XK-O b6-7",
+        "distance_ly": 12.22454306405765,
+        "distance_to_arrival_ls": 21387.460124,
+        "seen_at": "2026-10-17T12:05:47Z"
+      },
+      "inhabited_ly": 12.2245430640577,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "2965448395099",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Read Beacon",
+        "station_type": "Outpost",
+        "system_id64": "908754588346",
+        "system_name": "Col 285 Sector DF-Q c5-3",
+        "distance_ly": 4.725884507158422,
+        "distance_to_arrival_ls": 1847.562391,
+        "seen_at": "2026-10-29T03:49:57Z"
+      },
+      "inhabited_ly": 4.72588450715842,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "673370613217",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Palisa Town",
+        "station_type": "Coriolis Starport",
+        "system_id64": "2243910715771",
+        "system_name": "Col 285 Sector ZP-O d6-65",
+        "distance_ly": 7.535203837654294,
+        "distance_to_arrival_ls": 1290.781893,
+        "seen_at": "2026-10-25T09:07:53Z"
+      },
+      "inhabited_ly": 7.53520383765429,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "5067122484601",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "12 Juillet 1998",
+        "station_type": "Dodec Starport",
+        "system_id64": "1075612518747",
+        "system_name": "HIP 56499",
+        "distance_ly": 10.982852401584935,
+        "distance_to_arrival_ls": 1686.791992,
+        "seen_at": "2026-06-13T21:18:27Z"
+      },
+      "inhabited_ly": 9.34165946513252,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "75713293994840",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Cuffey Installation",
+        "station_type": "Coriolis Starport",
+        "system_id64": "83516953298",
+        "system_name": "HIP 106552",
+        "distance_ly": 4.170323915776807,
+        "distance_to_arrival_ls": 95432.561193,
+        "seen_at": "2026-08-13T16:02:48Z"
+      },
+      "inhabited_ly": 4.17032391577681,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "11667412559201",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Faris's Folly",
+        "station_type": "Outpost",
+        "system_id64": "672296281441",
+        "system_name": "Hyades Sector YY-R b4-0",
+        "distance_ly": 6.813431702343541,
+        "distance_to_arrival_ls": 2678.079035,
+        "seen_at": "2026-06-23T02:00:34Z"
+      },
+      "inhabited_ly": 6.81343170234354,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "22661723596289",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Luk Platform",
+        "station_type": "Coriolis Starport",
+        "system_id64": "3382454457090",
+        "system_name": "Col 285 Sector IN-A c14-12",
+        "distance_ly": 9.272249423683554,
+        "distance_to_arrival_ls": 291.790926,
+        "seen_at": "2026-02-05T23:19:32Z"
+      },
+      "inhabited_ly": 9.27224942368355,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "7266681365897",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Aristotle Vision",
+        "station_type": "Coriolis Starport",
+        "system_id64": "1041252698467",
+        "system_name": "HIP 5189",
+        "distance_ly": 6.91656469553347,
+        "distance_to_arrival_ls": 2670.728302,
+        "seen_at": "2026-11-15T00:30:49Z"
+      },
+      "inhabited_ly": 6.91656469553347,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "1969032808803",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Marx Works",
+        "station_type": "Outpost",
+        "system_id64": "7270172140929",
+        "system_name": "Col 285 Sector NX-G b12-3",
+        "distance_ly": 6.607435442363399,
+        "distance_to_arrival_ls": 782.06223,
+        "seen_at": "2026-06-15T16:30:25Z"
+      },
+      "inhabited_ly": 6.6074354423634,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "22661723661825",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Broots Booty Bay",
+        "station_type": "Outpost",
+        "system_id64": "2832765752066",
+        "system_name": "Col 285 Sector JN-A c14-10",
+        "distance_ly": 4.081685466813924,
+        "distance_to_arrival_ls": 973.251728,
+        "seen_at": "2026-06-23T15:34:26Z"
+      },
+      "inhabited_ly": 4.08168546681392,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "673102374265",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Lebesgue Legacy",
+        "station_type": "Outpost",
+        "system_id64": "2558022226618",
+        "system_name": "Col 285 Sector RI-R c5-9",
+        "distance_ly": 6.159183945540188,
+        "distance_to_arrival_ls": 509.979766,
+        "seen_at": "2026-11-27T01:21:03Z"
+      },
+      "inhabited_ly": 6.15918394554019,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "2868635313641",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Boris V. Gambit",
+        "station_type": "Orbis Starport",
+        "system_id64": "7266681824745",
+        "system_name": "Col 285 Sector UB-I b24-3",
+        "distance_ly": 2.168218594837707,
+        "distance_to_arrival_ls": 2.506156,
+        "seen_at": "2026-10-23T15:20:45Z"
+      },
+      "inhabited_ly": 2.16821859483771,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "9468658132465",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Hayden Town",
+        "station_type": "Coriolis Starport",
+        "system_id64": "7269634876913",
+        "system_name": "Col 285 Sector BC-H b25-3",
+        "distance_ly": 2.3743831435764533,
+        "distance_to_arrival_ls": 761.098255,
+        "seen_at": "2025-10-06T19:55:32Z"
+      },
+      "inhabited_ly": 2.37438314357645,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "5067926545857",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Koophear Relay",
+        "station_type": "Dodec Starport",
+        "system_id64": "669880100297",
+        "system_name": "Col 285 Sector RZ-N b20-0",
+        "distance_ly": 15.611431608760293,
+        "distance_to_arrival_ls": 590.495629,
+        "seen_at": "2026-04-08T11:15:05Z"
+      },
+      "inhabited_ly": 14.9195106111092,
+      "claims": 2,
+      "special_signals": []
+    },
+    {
+      "system_id64": "9465168078193",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Lovy Settlement",
+        "station_type": "Outpost",
+        "system_id64": "7266144822641",
+        "system_name": "Arietis Sector NI-T b3-3",
+        "distance_ly": 7.860601917156218,
+        "distance_to_arrival_ls": 6.477379,
+        "seen_at": "2026-11-29T02:38:03Z"
+      },
+      "inhabited_ly": 7.86060191715622,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "11669291804081",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Galton Bastion",
+        "station_type": "Outpost",
+        "system_id64": "20465384826289",
+        "system_name": "Col 285 Sector HQ-U b17-9",
+        "distance_ly": 1.5420537239344159,
+        "distance_to_arrival_ls": 3575.743824,
+        "seen_at": "2026-11-22T02:14:32Z"
+      },
+      "inhabited_ly": 1.54205372393442,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "7268024198481",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Skjellerup's Progress",
+        "station_type": "Outpost",
+        "system_id64": "9467047454033",
+        "system_name": "Hyades Sector BL-W b2-4",
+        "distance_ly": 7.036178828028747,
+        "distance_to_arrival_ls": 15023.172449,
+        "seen_at": "2026-01-01T04:42:12Z"
+      },
+      "inhabited_ly": 7.03617882802875,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "7270440576393",
+      "status": "inhabited",
+      "building": false,
+      "station_seen_at": null,
+      "seller": null,
+      "inhabited_ly": null,
+      "claims": null,
+      "special_signals": []
+    },
+    {
+      "system_id64": "40569723964112",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Godwin Landing",
+        "station_type": "Outpost",
+        "system_id64": "2862385973595",
+        "system_name": "Col 285 Sector NH-V d2-83",
+        "distance_ly": 10.82649022652309,
+        "distance_to_arrival_ls": 1081.244267,
+        "seen_at": "2026-09-08T02:22:47Z"
+      },
+      "inhabited_ly": 10.8264902265231,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "2872662435265",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Wise Works",
+        "station_type": "Dodec Starport",
+        "system_id64": "1865953593715",
+        "system_name": "Antliae Sector HR-W d1-54",
+        "distance_ly": 6.504655784513121,
+        "distance_to_arrival_ls": 1666.474426,
+        "seen_at": "2026-08-28T13:00:33Z"
+      },
+      "inhabited_ly": 6.50465578451312,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "22947473280000",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Reber Point",
+        "station_type": "Outpost",
+        "system_id64": "58130771627000",
+        "system_name": "Col 285 Sector UV-J a52-3",
+        "distance_ly": 14.631475596295816,
+        "distance_to_arrival_ls": 2943.380343,
+        "seen_at": "2026-08-07T17:56:49Z"
+      },
+      "inhabited_ly": 12.7215138274696,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "2871588693345",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Solovyov Point",
+        "station_type": "Outpost",
+        "system_id64": "7269635204441",
+        "system_name": "Col 285 Sector TN-P b7-3",
+        "distance_ly": 13.583724751517899,
+        "distance_to_arrival_ls": 4151.211759,
+        "seen_at": "2026-11-05T00:43:45Z"
+      },
+      "inhabited_ly": 3.07808534238413,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "5071417320825",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Marx Works",
+        "station_type": "Outpost",
+        "system_id64": "7270172140929",
+        "system_name": "Col 285 Sector NX-G b12-3",
+        "distance_ly": 14.468480019079406,
+        "distance_to_arrival_ls": 782.06223,
+        "seen_at": "2026-06-15T16:30:25Z"
+      },
+      "inhabited_ly": 14.4684800190794,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "10477373803",
+      "status": "inhabited",
+      "building": false,
+      "station_seen_at": null,
+      "seller": null,
+      "inhabited_ly": null,
+      "claims": null,
+      "special_signals": []
+    },
+    {
+      "system_id64": "164098653",
+      "status": "inhabited",
+      "building": false,
+      "station_seen_at": null,
+      "seller": null,
+      "inhabited_ly": null,
+      "claims": null,
+      "special_signals": []
+    }
+  ]
+}

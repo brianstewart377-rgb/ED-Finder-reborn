@@ -664,6 +664,10 @@ export type CarrierFigures = {
      * Goods
      */
     goods: Array<CarrierFigure>;
+    /**
+     * Carrier Id
+     */
+    carrier_id?: string | null;
 };
 
 /**
@@ -678,6 +682,18 @@ export type CarrierFiguresSaved = {
      * At
      */
     at: string;
+};
+
+/**
+ * CarrierKept
+ *
+ * Whether the member has the carrier.
+ */
+export type CarrierKept = {
+    /**
+     * Mine
+     */
+    mine: boolean;
 };
 
 /**
@@ -2245,6 +2261,46 @@ export type ExternalIdentityResponse = {
 };
 
 /**
+ * FactionHistory
+ */
+export type FactionHistory = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Mine
+     */
+    mine: boolean;
+    /**
+     * Readings
+     */
+    readings: Array<FactionReading>;
+};
+
+/**
+ * FactionReading
+ *
+ * The factions of a system at an earlier time.
+ */
+export type FactionReading = {
+    /**
+     * Read At
+     */
+    read_at: string;
+    /**
+     * Controlling
+     */
+    controlling?: string | null;
+    /**
+     * Shares
+     */
+    shares: {
+        [key: string]: number;
+    };
+};
+
+/**
  * FrontierLinkResponse
  */
 export type FrontierLinkResponse = {
@@ -2366,6 +2422,10 @@ export type HaulAnswer = {
      */
     carriers?: Array<HaulCarrier>;
     /**
+     * My Carriers
+     */
+    my_carriers?: Array<HaulMyCarrier>;
+    /**
      * Commanders
      */
     commanders?: Array<HaulCommanderHold>;
@@ -2452,6 +2512,10 @@ export type HaulCarrier = {
      * Capacity T
      */
     capacity_t?: number | null;
+    /**
+     * Aboard T
+     */
+    aboard_t?: number | null;
 };
 
 /**
@@ -2722,6 +2786,26 @@ export type HaulGoodSellers = {
 };
 
 /**
+ * HaulMyCarrier
+ *
+ * One of the member's own fleet carriers, whether or not Haul knows what is on it.
+ */
+export type HaulMyCarrier = {
+    /**
+     * Carrier Id
+     */
+    carrier_id: string;
+    /**
+     * Callsign
+     */
+    callsign: string;
+    /**
+     * Commander Name
+     */
+    commander_name?: string | null;
+};
+
+/**
  * HaulOffer
  */
 export type HaulOffer = {
@@ -2850,6 +2934,7 @@ export type HaulSellersAnswer = {
      * Stops
      */
     stops: Array<HaulStop>;
+    shorter_flights?: HaulShorterFlights | null;
     /**
      * Not Covered
      */
@@ -2872,6 +2957,27 @@ export type HaulSellersAnswer = {
     places?: {
         [key: string]: SystemPlace;
     };
+};
+
+/**
+ * HaulShorterFlights
+ *
+ * Stops that cover as much of every good with no flight in from the star longer than max_arrival_ls:
+ * one more of them, or as many but further away. "arrival" of that much finds them.
+ */
+export type HaulShorterFlights = {
+    /**
+     * Max Arrival Ls
+     */
+    max_arrival_ls: number;
+    /**
+     * Stops
+     */
+    stops: number;
+    /**
+     * Furthest Ly
+     */
+    furthest_ly: number;
 };
 
 /**
@@ -3615,6 +3721,71 @@ export type MapViewportSystem = {
      */
     populated: boolean;
     [key: string]: unknown;
+};
+
+/**
+ * MyFactions
+ */
+export type MyFactions = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Systems
+     */
+    systems: Array<MySystemFactions>;
+    /**
+     * Left Out
+     */
+    left_out: number;
+    /**
+     * Without Factions
+     */
+    without_factions: number;
+    /**
+     * My Commanders
+     */
+    my_commanders: Array<HaulCommander>;
+};
+
+/**
+ * MySystemFactions
+ */
+export type MySystemFactions = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Population
+     */
+    population: number;
+    /**
+     * Read At
+     */
+    read_at?: string | null;
+    /**
+     * Factions
+     */
+    factions: Array<SystemFaction>;
+    /**
+     * System Name
+     */
+    system_name: string;
+    /**
+     * Claimed
+     */
+    claimed: boolean;
+    /**
+     * Planned
+     */
+    planned: boolean;
+    /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
+    before?: FactionReading | null;
 };
 
 /**
@@ -5877,6 +6048,66 @@ export type SystemClaimState = {
      * Special Signals
      */
     special_signals: Array<string>;
+};
+
+/**
+ * SystemFaction
+ */
+export type SystemFaction = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Allegiance
+     */
+    allegiance?: string | null;
+    /**
+     * Government
+     */
+    government?: string | null;
+    /**
+     * Influence
+     */
+    influence?: number | null;
+    /**
+     * Controlling
+     */
+    controlling: boolean;
+    /**
+     * Active
+     */
+    active: Array<string>;
+    /**
+     * Coming
+     */
+    coming: Array<string>;
+    /**
+     * Ending
+     */
+    ending: Array<string>;
+};
+
+/**
+ * SystemFactions
+ */
+export type SystemFactions = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Population
+     */
+    population: number;
+    /**
+     * Read At
+     */
+    read_at?: string | null;
+    /**
+     * Factions
+     */
+    factions: Array<SystemFaction>;
 };
 
 /**
@@ -8437,6 +8668,36 @@ export type PutHaulCarrierStockResponses = {
 
 export type PutHaulCarrierStockResponse = PutHaulCarrierStockResponses[keyof PutHaulCarrierStockResponses];
 
+export type PutHaulCarrierData = {
+    body: CarrierKept;
+    path: {
+        /**
+         * Carrier Id
+         */
+        carrier_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/carriers/{carrier_id}';
+};
+
+export type PutHaulCarrierErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutHaulCarrierError = PutHaulCarrierErrors[keyof PutHaulCarrierErrors];
+
+export type PutHaulCarrierResponses = {
+    /**
+     * Successful Response
+     */
+    200: CarrierKept;
+};
+
+export type PutHaulCarrierResponse = PutHaulCarrierResponses[keyof PutHaulCarrierResponses];
+
 export type GetCarrierLinkData = {
     body?: never;
     path?: never;
@@ -8885,6 +9146,82 @@ export type StarMyPlanResponses = {
 };
 
 export type StarMyPlanResponse = StarMyPlanResponses[keyof StarMyPlanResponses];
+
+export type GetSystemFactionsData = {
+    body?: never;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/systems/{system_id64}/factions';
+};
+
+export type GetSystemFactionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSystemFactionsError = GetSystemFactionsErrors[keyof GetSystemFactionsErrors];
+
+export type GetSystemFactionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemFactions;
+};
+
+export type GetSystemFactionsResponse = GetSystemFactionsResponses[keyof GetSystemFactionsResponses];
+
+export type GetMyFactionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/my-factions';
+};
+
+export type GetMyFactionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: MyFactions;
+};
+
+export type GetMyFactionsResponse = GetMyFactionsResponses[keyof GetMyFactionsResponses];
+
+export type GetFactionHistoryData = {
+    body?: never;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/my-factions/{system_id64}/history';
+};
+
+export type GetFactionHistoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFactionHistoryError = GetFactionHistoryErrors[keyof GetFactionHistoryErrors];
+
+export type GetFactionHistoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: FactionHistory;
+};
+
+export type GetFactionHistoryResponse = GetFactionHistoryResponses[keyof GetFactionHistoryResponses];
 
 export type GetCanClaimData = {
     body: CanClaimAsked;
