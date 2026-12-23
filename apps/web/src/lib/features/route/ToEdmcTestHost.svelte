@@ -6,6 +6,7 @@
   let props: {
     stops: RouteStop[];
     behind?: (route: MyRoute) => number;
+    part?: (route: MyRoute) => MyRoute;
   } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },

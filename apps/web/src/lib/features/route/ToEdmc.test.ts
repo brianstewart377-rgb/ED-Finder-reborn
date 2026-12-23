@@ -10,7 +10,7 @@ import {
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RouteStop } from '$lib/api/client';
+import type { MyRoute, RouteStop } from '$lib/api/client';
 import { commanderShown } from '$lib/persistence/stores';
 import { ONE, theRoutes, TWO } from './__fixtures__/the-routes';
 import ToEdmcTestHost from './ToEdmcTestHost.svelte';
@@ -199,6 +199,47 @@ describe('with two commanders', () => {
       expect(whole()).toMatch(/^In EDMC: stop 1 of 2 is next\./u),
     );
     expect(screen.queryByTestId('edmc-too')).toBeNull();
+  });
+});
+
+describe('with a place to sell put among them from another page', () => {
+  const SELL = {
+    system_id64: '3932277478106',
+    system: 'Shinrarta Dezhra',
+    words: 'Sell samples at Test Port',
+  };
+  /** As a trip's page has it: a stop of its own list is one of these. */
+  const part = (route: MyRoute): MyRoute => {
+    const own = (one: RouteStop) => one.words !== SELL.words;
+    return {
+      ...route,
+      stops: route.stops.filter(own),
+      done: route.stops.slice(0, route.done).filter(own).length,
+    };
+  };
+
+  it('names that one while it is what EDMC shows, so that Next stop does what it says', async () => {
+    theRoutes.has({ stops: [STOPS[0], SELL, STOPS[1]], done: 1 });
+    render(ToEdmcTestHost, { stops: STOPS, part });
+    await waitFor(() =>
+      expect(whole()).toMatch(
+        /^In EDMC: Shinrarta Dezhra is next, then stop 2 of 2\./u,
+      ),
+    );
+    await press('Next stop');
+    await waitFor(() =>
+      expect(whole()).toMatch(/^In EDMC: stop 2 of 2 is next\./u),
+    );
+  });
+
+  it('does so after the last of them too', async () => {
+    theRoutes.has({ stops: [...STOPS, SELL], done: 2 });
+    render(ToEdmcTestHost, { stops: STOPS, part });
+    await waitFor(() =>
+      expect(whole()).toMatch(/^In EDMC: Shinrarta Dezhra is next\./u),
+    );
+    await press('Done');
+    await waitFor(() => expect(whole()).toMatch(/^In EDMC: all done\./u));
   });
 });
 

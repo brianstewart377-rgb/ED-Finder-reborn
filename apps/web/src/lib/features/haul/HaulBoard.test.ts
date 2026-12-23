@@ -2206,6 +2206,33 @@ describe('the Haul page', () => {
       return screen.findByTestId('haul-fit-panel');
     };
 
+    it('says when the carrier that is picked was read, and not when the oldest was', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...fillable([
+          carrierOf(0, {
+            capacity_t: 25_000,
+            read_at: '2026-12-12T12:00:00Z',
+          }),
+          carrierOf(1, {
+            capacity_t: 25_000,
+            read_at: '2026-12-10T00:00:00Z',
+          }),
+        ]),
+        carrier_at: '2026-12-10T00:00:00Z',
+      });
+      render(HaulBoard);
+      const panel = within(await open());
+      expect(panel.getByTestId('haul-fit-room')).toHaveTextContent(
+        /Test Commander One\..* as of 12 Dec 2026, 12:00\.$/u,
+      );
+      await fireEvent.click(
+        panel.getByTestId('haul-fit-carrier-' + carrierOf(1).carrier_id),
+      );
+      expect(panel.getByTestId('haul-fit-room')).toHaveTextContent(
+        /Test Commander Two\..* as of 10 Dec 2026, 00:00\.$/u,
+      );
+    });
+
     it('has a button beside Where to buy that opens a panel for the sites one load could finish', async () => {
       const { small } = sizes(fillable([carrierOf(0)]));
       const room = small.needs.left_t + 10;

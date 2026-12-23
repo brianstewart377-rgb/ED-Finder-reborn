@@ -60,12 +60,19 @@
   );
   const chosen = $derived(only ?? route.chosen?.journal_fid);
 
-  const next = ({ done, stops: list }: MyRoute): string =>
-    done < list.length
-      ? `stop ${done + 1} of ${list.length} is next.`
-      : list.length === 1
-        ? 'the stop is done.'
-        : 'all done.';
+  /** What EDMC shows next, in a list these stops are in: one of them, or first
+   *  one of another page's. */
+  function next(route: MyRoute): string {
+    const { done, stops: list } = part(route);
+    const now = route.stops.at(route.done);
+    const first = now && !list.includes(now) ? now.system : null;
+    if (done < list.length) {
+      const here = `stop ${done + 1} of ${list.length}`;
+      return first ? `${first} is next, then ${here}.` : `${here} is next.`;
+    }
+    if (first) return `${first} is next.`;
+    return list.length === 1 ? 'the stop is done.' : 'all done.';
+  }
 
   async function send(commander?: string, done = 0): Promise<void> {
     asking = false;
@@ -110,7 +117,7 @@
   <div class="to-edmc" data-to-edmc>
     {#each sent as one (one.route_id)}
       <div class="line" data-testid="edmc-sent">
-        <p role="status">{route.whose(one) ?? 'In EDMC'}: {next(part(one))}</p>
+        <p role="status">{route.whose(one) ?? 'In EDMC'}: {next(one)}</p>
         <RouteKeys {route} of={one} />
       </div>
     {/each}

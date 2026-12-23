@@ -36,7 +36,11 @@
           : ''}</a
       >
       <small role="status"
-        >{stop ? `${done + 1} of ${total}` : `All ${total} done`}</small
+        >{stop
+          ? `${done + 1} of ${total}`
+          : total === 1
+            ? 'Done'
+            : `All ${total} done`}</small
       >
     </h2>
     {#if stop}

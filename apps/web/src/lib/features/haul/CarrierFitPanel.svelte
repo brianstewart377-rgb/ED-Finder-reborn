@@ -28,7 +28,8 @@
 
   // `builds` are the sites in the system being looked at that the member is
   // counting; a carrier is in one system, so the sites of other systems are
-  // not offered. `carrierAt` is when the site last read the carriers.
+  // not offered. `carrierAt` is the oldest reading of all the carriers, for one
+  // whose own is not known.
   // `onwhere` opens Where to buy for the sites of the load, by market number.
   // `places` says where the carriers are from this system, with their fuel.
   let {
@@ -75,6 +76,7 @@
   const jumps = $derived(jumpsTo(place?.distance_ly));
   const capacity = $derived(carrier?.capacity_t ?? null);
   const room = $derived(carrier ? carrierRoom(carrier) : null);
+  const readAt = $derived(carrier?.read_at ?? carrierAt);
   const open = $derived(builds.filter(isUnfinished));
   const fit = $derived(
     carrier && room !== null && open.length > 0
@@ -229,8 +231,8 @@
         )} and {#if aboardAll(carrier) > carrier.counted_t}has {tonnes(
             aboardAll(carrier),
           )} aboard. Haul knows which goods {tonnes(carrier.counted_t)} of that are{:else}Haul
-          counts {tonnes(carrier.counted_t)} aboard{/if}{#if carrierAt},
-          {asOf(carrierAt)}{/if}.
+          counts {tonnes(carrier.counted_t)} aboard{/if}{#if readAt},
+          {asOf(readAt)}{/if}.
       </p>
       {#if open.length === 0}
         <p class="state-copy" data-testid="haul-fit-no-sites">
