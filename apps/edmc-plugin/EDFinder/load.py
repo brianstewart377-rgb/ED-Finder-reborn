@@ -57,9 +57,11 @@ look and the systems you have been to or skipped, when a new target is needed
 and at most once a minute. The site answers with the best few and keeps nothing
 of it.
 
-And only while its window is open: tracker.py, a small window to have beside the
-game with what your builds still need. It asks the site for the builds you chose
-there, with your commander's Frontier ID; what is in your ship stays on this PC.
+And only while its window is open, or its lines are drawn over the game:
+tracker.py, a small window to have beside the game with what your builds still
+need, and over_game.py, a few lines of it for those who have an overlay plugin.
+It asks the site for the builds you chose there, with your commander's Frontier
+ID; what is in your ship stays on this PC.
 
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
@@ -2014,6 +2016,7 @@ def _own_file(name: str) -> Any:
 
 
 tracker = _own_file("tracker")
+over_game = _own_file("over_game")
 _tracker: Any = None
 
 
@@ -2187,6 +2190,8 @@ def plugin_start3(plugin_dir: str) -> str:
     global _sender, _watcher, _follower, _target, _tracker
     if tracker is not None:
         _tracker = tracker.Tracker(_ask_tracker, _settings, safe_address, _journal_folder, tracker.Choices(_config))
+        if over_game is not None:
+            _tracker.over = over_game.OverGame(_tracker)
     _sender = Sender(_tracker.listening(_post) if _tracker is not None else _post, _settings, _tell, _choice(), explore=_explore_choice(),
                      carrier=_carrier_choice())
     _watcher = Watcher()
