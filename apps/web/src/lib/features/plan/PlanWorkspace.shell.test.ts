@@ -269,6 +269,9 @@ describe('More on a short screen', () => {
       'calc(100dvh - var(--plan-bar-height, 3.25rem) - 1rem)',
     );
     expect(panel['overflow-y']).toBe('auto');
+    // Brought into view with some room under it, for a browser that scrolls
+    // by whole pixels.
+    expect(panel['scroll-margin-bottom']).toBe('0.25rem');
     // Only up and down: its choices never scroll sideways.
     expect(panel['overflow-x']).toBe('hidden');
     // Scrolling past its end scrolls the page (which brings the bar to the
