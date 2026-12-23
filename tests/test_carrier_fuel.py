@@ -182,6 +182,15 @@ def test_the_nearest_seller_is_named_when_there_is_a_way_to_go_and_only_to_its_o
 @pytest.mark.db
 def test_the_look_up_goes_by_the_indexes_and_stops(markets):  # noqa: F811
     with markets.transaction(force_rollback=True):
+        # As many stations that sell it as there are far from here: reading them all would cost more
+        # than looking into the systems near the carrier one by one.
+        markets.execute(
+            "INSERT INTO v3_state.haul_market_station (market_id, system_id64, station_name, market_updated_at, seen_fill_id) "
+            "SELECT 9000000000000 + n, 9000000000000 + n, 'Plan Probe', now(), (SELECT max(fill_id) FROM v3_state.haul_market_fill) "
+            "FROM generate_series(1, 20000) n")
+        markets.execute("INSERT INTO v3_state.haul_market (market_id, commodity_id, buy_price, supply) "
+                        "SELECT 9000000000000 + n, %s, 50000, 900 FROM generate_series(1, 20000) n", (TRITIUM_ID,))
+        markets.execute("ANALYZE v3_state.haul_market_station, v3_state.haul_market, v3_state.reach_anchor")
         markets.execute("SET LOCAL enable_seqscan = off")
         markets.execute("SET LOCAL enable_sort = off")
         found = _prepared(markets, carrier_fuel.nearest_sql(True), [0.0, 0.0, 0.0, "tritium", 500], "EXPLAIN (FORMAT JSON) ")[0][0]

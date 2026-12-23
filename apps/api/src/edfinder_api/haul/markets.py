@@ -19,17 +19,25 @@ hence ``FILE_TAKES``. Of 201 markets that both had from the same second, all
 
 ``sql`` gives the common tables every look-up reads: Where to buy and what comes
 of it (the loads, the stops, a plan's shopping), "Sells" on the System page, and
-where to buy a carrier's fuel. ``live`` says that a row is the feed's. Until
-migration 061 is applied it is the file alone, as before.
+where to buy a carrier's fuel. ``live`` says that a row is the feed's.
+``sold_out`` says it the other way round, for stops a member has on a list
+already. Until migration 061 is applied it is the file alone, as before.
 """
 from __future__ import annotations
 
-from typing import Any, Final
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Any, Final, NamedTuple
 
 # How long the file takes to make: a reading may be this much older than the file and not be in it.
 FILE_TAKES: Final = "1 hour"
 
 READY_SQL: Final = "SELECT to_regclass('v3_observe.market_seen') IS NOT NULL"
+
+# Whether what a player saw (``f``) is newer than what the file has of the station (``s``, which may be nothing).
+_NEWER = f"""f.market_at > coalesce(s.market_updated_at, (
+               SELECT max(whole.file_modified_at) - interval '{FILE_TAKES}'
+                 FROM v3_state.haul_market_fill whole WHERE whole.finished_at IS NOT NULL), '-infinity')"""
 
 _FILE = """
     SELECT s.market_id, s.system_id64, s.station_name, s.station_type, s.largest_pad, s.distance_to_arrival_ls,
@@ -53,9 +61,7 @@ _BOTH = """, seen AS (
       FROM near
       JOIN v3_observe.market_seen f ON f.system_id64 = near.system_id64
       LEFT JOIN v3_state.haul_market_station s ON s.market_id = f.market_id
-     WHERE f.market_at > coalesce(s.market_updated_at, (
-               SELECT max(whole.file_modified_at) - interval '""" + FILE_TAKES + """'
-                 FROM v3_state.haul_market_fill whole WHERE whole.finished_at IS NOT NULL), '-infinity')
+     WHERE """ + _NEWER + """
 ), market AS (""" + _FILE + """
      WHERE NOT EXISTS (SELECT 1 FROM seen WHERE seen.market_id = s.market_id)
     UNION ALL
@@ -80,3 +86,33 @@ def sql(live: bool, *more: str) -> str:
     ``near`` and ``wanted`` each row is to have. All of it is this program's own
     text, never a member's."""
     return (_BOTH if live else _FILE_ALONE).replace("{more}", "".join(", " + one for one in more))
+
+
+class SoldOut(NamedTuple):
+    market_id: int
+    symbol: str
+    # When a player saw the shelf without it.
+    at: datetime
+
+
+# One station by its key for each stop asked about. A good the feed is not read for is never "sold out".
+SOLD_OUT_SQL: Final = f"""
+SELECT f.market_id, good.symbol, f.market_at AS at
+  FROM unnest($1::bigint[], $2::text[]) AS asked(market_id, symbol)
+  JOIN v3_vocab.commodity good ON good.symbol = asked.symbol AND good.active
+                              AND (good.construction OR good.symbol = 'tritium')
+  JOIN v3_observe.market_seen f ON f.market_id = asked.market_id
+  LEFT JOIN v3_state.haul_market_station s ON s.market_id = f.market_id
+ WHERE {_NEWER}
+   AND NOT good.commodity_id = ANY(f.goods)
+ ORDER BY f.market_id, good.symbol
+"""
+
+
+async def sold_out(conn: Any, asked: Sequence[tuple[int, str]]) -> list[SoldOut]:
+    """Which of these goods (a station's number and the good's name) are gone
+    from the shelf by now, as the newest reading has it."""
+    if not asked or not await ready(conn):
+        return []
+    rows = await conn.fetch(SOLD_OUT_SQL, [market for market, _ in asked], [symbol for _, symbol in asked])
+    return [SoldOut(row["market_id"], row["symbol"], row["at"]) for row in rows]

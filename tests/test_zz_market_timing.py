@@ -29,7 +29,7 @@ def test_time_it(markets):  # noqa: F811
     lines = []
     def look(count):
         db.execute("TRUNCATE v3_observe.market_seen")
-        db.execute("INSERT INTO v3_observe.market_seen SELECT 6000000000000 + n * 7, 5000000000000 + 1 + (n * 7 % 100000), now(), 'Made up', "
+        db.execute("INSERT INTO v3_observe.market_seen SELECT 6000000000000 + n * 7, 5000000000000 + 1 + (n * 7 %% 100000), now(), 'Made up', "
                    "'Outpost', 'L', 5, g.a, g.p, g.s FROM generate_series(1, %d) n CROSS JOIN (SELECT array_agg(commodity_id::int) a, "
                    "array_agg(100) p, array_agg(500) s FROM (SELECT commodity_id FROM v3_vocab.commodity WHERE construction LIMIT 17) x) g" % count)
         db.execute("VACUUM ANALYZE v3_observe.market_seen")
