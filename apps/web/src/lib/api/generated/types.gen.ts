@@ -2149,6 +2149,62 @@ export type ExobiologyOlder = {
 };
 
 /**
+ * ExobiologyOnTheWay
+ *
+ * What is worth a stop on one piece of a trip.
+ */
+export type ExobiologyOnTheWay = {
+    /**
+     * Way Ly
+     */
+    way_ly: number;
+    /**
+     * From Ly
+     */
+    from_ly: number;
+    /**
+     * To Ly
+     */
+    to_ly: number;
+    /**
+     * Complete
+     */
+    complete: boolean;
+    /**
+     * Systems Looked At
+     */
+    systems_looked_at: number;
+    /**
+     * Walks Recorded
+     */
+    walks_recorded: boolean;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Total Stops
+     */
+    total_stops: number;
+    /**
+     * Stops
+     */
+    stops: Array<ExobiologyStop>;
+    /**
+     * Places
+     */
+    places: {
+        [key: string]: ExobiologyCoords;
+    };
+    /**
+     * Passed At
+     */
+    passed_at: {
+        [key: string]: string;
+    };
+};
+
+/**
  * ExobiologyPassed
  *
  * A planet the member counted life on and never sampled.
@@ -11058,6 +11114,44 @@ export type GetExobiologyTargetsResponses = {
 };
 
 export type GetExobiologyTargetsResponse = GetExobiologyTargetsResponses[keyof GetExobiologyTargetsResponses];
+
+export type GetExobiologyOnTheWayData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Way
+         *
+         * The systems of the trip, in order, by their id64s.
+         */
+        way: Array<string>;
+        /**
+         * From Ly
+         *
+         * How far along the way to begin: where the last answer ended.
+         */
+        from_ly?: number;
+    };
+    url: '/api/v1/exobiology/on-the-way';
+};
+
+export type GetExobiologyOnTheWayErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExobiologyOnTheWayError = GetExobiologyOnTheWayErrors[keyof GetExobiologyOnTheWayErrors];
+
+export type GetExobiologyOnTheWayResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyOnTheWay;
+};
+
+export type GetExobiologyOnTheWayResponse = GetExobiologyOnTheWayResponses[keyof GetExobiologyOnTheWayResponses];
 
 export type GetExobiologyLastSeenData = {
     body?: never;
