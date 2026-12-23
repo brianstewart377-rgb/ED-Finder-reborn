@@ -56,7 +56,7 @@ def test_the_file_has_every_column_of_a_find_row_and_every_system(frozen):
 
 # What is new in each database by nature: random ids, the time of day and the
 # number of the transaction; also where a text has one of them in it.
-NEW_EACH_TIME = ("uuid", "timestamptz", "xid8")
+NEW_EACH_TIME = ("uuid", "timestamptz")
 IN_A_TEXT = re.compile(r"[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
                        r"|\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:\+00:00|\+00|Z)?")
 
@@ -69,7 +69,8 @@ def everything_in(connection) -> dict[str, list[str]]:
             "ORDER BY schemaname, tablename").fetchall():
         dropped = [column for column, in connection.execute(
             "SELECT a.attname FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid "
-            "WHERE a.attrelid = %s::regclass AND a.attnum > 0 AND t.typname = ANY(%s)",
+            "WHERE a.attrelid = %s::regclass AND a.attnum > 0 "
+            "AND (t.typname = ANY(%s) OR a.attname = 'transaction_id')",
             (f"{schema}.{table}", list(NEW_EACH_TIME))).fetchall()]
         found[f"{schema}.{table}"] = sorted(IN_A_TEXT.sub("*", row) for row, in connection.execute(
             sql.SQL("SELECT (to_jsonb(t) - %s::text[])::text FROM {} t").format(sql.Identifier(schema, table)),
