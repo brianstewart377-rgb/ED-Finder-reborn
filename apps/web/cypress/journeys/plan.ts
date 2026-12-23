@@ -352,6 +352,80 @@ describe('What a member does on the Plan page', () => {
     });
   });
 
+  it('starts a plan from what stands in the colony, says what the game does not, and takes it all out with one Undo, on a phone too', () => {
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      cy.fixture('journeys/haul/standing.json').then(({ builds }) => {
+        const [build] = answer.builds;
+        const named = (name: string) =>
+          builds.find((one: { name: string }) => one.name === name);
+        // A real Coriolis and a real plan's refinery and security station, as
+        // the site answers for them: only where they are differs.
+        const standing = [
+          { ...named('Test Port 1'), distance_ls: 910.2 },
+          { ...named('Test Site 6'), body: 'LP 634-1 1 a' },
+          { ...named('Test Site 13'), distance_ls: 1319.6 },
+        ];
+        aMemberOpensThePlan(
+          () => [inThisSystem(build)],
+          undefined,
+          standing,
+        );
+        cy.get('[data-testid=plan-standing]')
+          .should('be.visible')
+          .and('contain.text', 'Your colony already stands here')
+          .and('contain.text', '2 finished builds and 1 being built.');
+        cy.injectAxe();
+        cy.checkA11y();
+        cy.get('[data-testid=plan-standing-open]').click();
+        cy.get('[data-testid=plan-panel-standing]')
+          .should('be.visible')
+          .within(() => {
+            // The game has said everything about the refinery.
+            cy.contains('summary', 'One is known');
+            cy.contains('h3', '2 need a word from you');
+            // How far it is from the star says which bodies are likely.
+            cy.get('[aria-label="Test Port 1"]').within(() => {
+              cy.contains('Finished, in orbit, 910 ls from the star.');
+              cy.get('optgroup')
+                .first()
+                .should('have.attr', 'label', 'About as far from the star')
+                .and('contain.text', '1, 911 ls');
+              cy.get('select').select(PLANET_1);
+            });
+            cy.get('[aria-label="Test Site 13"]')
+              .contains('Leave it out for now')
+              .click();
+            cy.get('[data-testid=plan-standing-put]').should(
+              'contain.text',
+              'Put 2 builds in the plan',
+            );
+          });
+        cy.checkA11y();
+        // Nothing is in the plan before it is pressed.
+        cy.get('[data-plan-tile]').should('not.exist');
+        cy.get('[data-testid=plan-standing-put]').click();
+        cy.get('[data-testid=plan-panel-standing]').should('not.be.visible');
+        cy.get('[data-testid=plan-standing-done]').should(
+          'contain.text',
+          '2 builds from the game are in the plan.',
+        );
+        cy.get('[data-plan-tile]').should('have.length', 2);
+        cy.get(`[data-plan-body="${PLANET_1}"] [data-plan-tile]`).should(
+          'contain.text',
+          'Test Port 1',
+        );
+        // One Undo, and the offer is there again: on a phone.
+        cy.viewport(390, 844);
+        cy.contains('button', 'Undo').click();
+        cy.get('[data-plan-tile]').should('not.exist');
+        cy.get('[data-testid=plan-standing-open]').click();
+        cy.get('[data-testid=plan-standing-put]').should('be.visible');
+        nothingScrollsSideways();
+        cy.checkA11y();
+      });
+    });
+  });
+
   it('adds a build from the picker, changes it on its card, undoes and redoes that, and reads the build order, on a phone too', () => {
     withTheSmallPlan();
     // Haul has no construction site of the member's in this system.
