@@ -122,12 +122,6 @@ class V3VerifiedImportReceipt(V1Model):
 
 
 class V3JournalSummaryResponse(V1Model):
-    events_stored: int
-    unique_bodies: int
-    unique_bio_observations: int
-    systems_observed: int
-    last_imported_at: str | None
-    event_counts: dict[str, int]
     imported_files: int
 
 
@@ -313,20 +307,8 @@ TimeZone = Annotated[str, Query(pattern=r"^[A-Za-z][A-Za-z0-9_+/-]{0,63}$")]
 MarketIdFilter = Annotated[str | None, Query(pattern=r"^[0-9]{1,20}$")]
 
 
-def _iso(value: object) -> str | None:
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        return value.isoformat()
-    return str(value)
-
-
 def _store() -> Any:
     return importlib.import_module("edfinder_api.journal.store")
-
-
-def _projections() -> Any:
-    return importlib.import_module("edfinder_api.journal.projections")
 
 
 async def _require_user(request: Request) -> AuthenticatedUser:
@@ -334,17 +316,6 @@ async def _require_user(request: Request) -> AuthenticatedUser:
     if user is None:
         raise HTTPException(401, "Sign-in required")
     return user
-
-
-async def _event_counts(pool: asyncpg.Pool, account_id: uuid.UUID) -> dict[str, int]:
-    rows = await pool.fetch(
-        """SELECT event_type, count(*)::int AS n
-             FROM v3_private.journal_event
-            WHERE owner_account_id = $1
-            GROUP BY event_type""",
-        account_id,
-    )
-    return {str(row["event_type"]): int(row["n"]) for row in rows}
 
 
 async def _imported_files(pool: asyncpg.Pool, account_id: uuid.UUID) -> int:
@@ -651,16 +622,10 @@ async def get_v3_journal_summary(
     request: Request,
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> V3JournalSummaryResponse:
+    """How many journal files the member has sent: the Map says something else to
+    one who has sent none. (Until 23 December 2026 it also counted all of their
+    journal six times over, which no page read.)"""
     user = await _require_user(request)
-    data = await _projections().journal_summary(pool, user.account_id)
-    return V3JournalSummaryResponse(
-        events_stored=int(data["events_stored"]),
-        unique_bodies=int(data["unique_bodies"]),
-        unique_bio_observations=int(data["unique_bio_observations"]),
-        systems_observed=int(data["systems_observed"]),
-        last_imported_at=_iso(data.get("last_imported_at")),
-        event_counts=await _event_counts(pool, user.account_id),
-        imported_files=await _imported_files(pool, user.account_id),
-    )
+    return V3JournalSummaryResponse(imported_files=await _imported_files(pool, user.account_id))
 
 

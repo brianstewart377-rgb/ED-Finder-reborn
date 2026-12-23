@@ -263,12 +263,6 @@ beforeEach(() => {
   });
   vi.mocked(api.getCommanderJournalSummary).mockResolvedValue({
     imported_files: 1,
-    events_stored: 2,
-    unique_bodies: 0,
-    unique_bio_observations: 0,
-    systems_observed: 1,
-    last_imported_at: null,
-    event_counts: {},
   });
   vi.mocked(api.getHaulColonies).mockResolvedValue({
     colonies: [],
@@ -1218,12 +1212,6 @@ describe('My journeys on the map', () => {
     await signIn();
     vi.mocked(api.getCommanderJournalSummary).mockResolvedValue({
       imported_files: 0,
-      events_stored: 0,
-      unique_bodies: 0,
-      unique_bio_observations: 0,
-      systems_observed: 0,
-      last_imported_at: null,
-      event_counts: {},
     });
     open('/map');
     await theMap();
@@ -1263,12 +1251,6 @@ describe('My journeys on the map', () => {
       .length;
     vi.mocked(api.getCommanderJournalSummary).mockResolvedValue({
       imported_files: 0,
-      events_stored: 0,
-      unique_bodies: 0,
-      unique_bio_observations: 0,
-      systems_observed: 0,
-      last_imported_at: null,
-      event_counts: {},
     });
 
     await fireEvent.click(
