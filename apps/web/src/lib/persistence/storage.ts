@@ -40,6 +40,7 @@ export const PERSISTENCE_KEYS = {
   broughtOver: 'ed-finder:brought-over:v1',
   commanderShown: 'ed-finder:commander-shown:v1',
   oldJournalsNote: 'ed-finder:old-journals-note:v1',
+  invite: 'ed-finder:invite:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -78,7 +79,10 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.oldJournalsNote,
 ] as const;
 
-export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
+export const SESSION_STORAGE_KEYS = [
+  PERSISTENCE_KEYS.adminToken,
+  PERSISTENCE_KEYS.invite,
+] as const;
 
 export const ADMIN_TOKEN_SESSION_KEY = PERSISTENCE_KEYS.adminToken;
 

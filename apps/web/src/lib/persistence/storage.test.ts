@@ -89,7 +89,10 @@ describe('persistence compatibility', () => {
       'ed-finder:commander-shown:v1',
       'ed-finder:old-journals-note:v1',
     ]);
-    expect(SESSION_STORAGE_KEYS).toEqual(['ed_admin_token']);
+    expect(SESSION_STORAGE_KEYS).toEqual([
+      'ed_admin_token',
+      'ed-finder:invite:v1',
+    ]);
   });
 
   it('uses the exact current collection envelopes for empty state', () => {

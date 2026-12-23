@@ -39,7 +39,6 @@ export type {
   VerifiedCommanderResponse,
   V3JournalImportRequest,
   V3VerifiedImportReceipt,
-  ContributionRow,
   EconomyItemV1,
   EconomyNoteV1,
   EconomyV1,
@@ -178,6 +177,7 @@ export * from './find';
 export * from './find-economy';
 export * from './journal';
 export * from './map';
+export * from './members';
 export * from './my-plans';
 export * from './notes';
 export * from './plan';

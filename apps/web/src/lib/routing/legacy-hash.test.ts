@@ -116,3 +116,26 @@ describe('Explore links from when the map was on Explore', () => {
     expect(oldMapLinkDestination(search)).toBeNull();
   });
 });
+
+describe('an invite link', () => {
+  const secret = 'S'.repeat(43);
+  // Also a secret that begins like the name of an old page.
+  it.each([`#${secret}`, '#map', `#system/${secret}`])(
+    'keeps what is behind its # to itself: %s',
+    (hash) => {
+      for (const pathname of ['/invite', '/invite/']) {
+        const replace = vi.fn();
+        const link = { pathname, hash, search: '' } as Location;
+        expect(applyLegacyHash(link, replace)).toBe(false);
+        expect(replace).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it('changes nothing for the old links on any other page', () => {
+    const replace = vi.fn();
+    const old = { pathname: '/', hash: '#map', search: '' } as Location;
+    expect(applyLegacyHash(old, replace)).toBe(true);
+    expect(replace).toHaveBeenCalledWith('/map');
+  });
+});

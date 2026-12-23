@@ -1,4 +1,11 @@
-"""V3 Frontier OAuth identity login, linking, sessions, and owner bootstrap."""
+"""V3 Frontier OAuth identity login, linking, sessions, and owner bootstrap.
+
+ED-Finder is for invited players. A Frontier sign-in that belongs to an account
+signs in to it, always. One that belongs to none makes an account only with an
+invite from the owner (edfinder_api/invites.py), or when it is the owner's own
+(``FRONTIER_OWNER_CUSTOMER_IDS``). Whatever stops a sign-in, the browser ends
+on a page of the site that says what happened (edfinder_api/sign_in_page.py).
+"""
 from __future__ import annotations
 
 import base64
@@ -30,11 +37,27 @@ from edfinder_api.auth import (
 )
 from edfinder_api.config import limiter, settings, trusted_client_address
 from edfinder_api.deps import get_pool, secrets_equal
+from edfinder_api import invites, members
 from edfinder_api.haul import carrier_runner, frontier_link as carrier_keys
 from edfinder_api.journal.commanders import (
     associate_verified_commander,
     fid_from_customer_id,
     verified_commanders,
+)
+from edfinder_api.sign_in_page import (
+    COMMANDER_ELSEWHERE,
+    FRONTIER_AWAY,
+    INVITE_GONE,
+    NO_INVITE,
+    OWN_ACCOUNT,
+    OWN_ACCOUNT_EMPTY,
+    SAID_NO,
+    STOPPED,
+    TOOK_TOO_LONG,
+    UNLINKED,
+    SignInProblem,
+    delete_state_cookie,
+    remember_where_from,
 )
 
 router = APIRouter(prefix='/api/v1/auth', tags=['auth'])
@@ -45,6 +68,8 @@ frontier_callback_compat_router = APIRouter(prefix='/api/auth', tags=['auth'])
 
 FRONTIER_PROVIDER = 'frontier'
 FRONTIER_ISSUER = 'https://auth.frontierstore.net'
+# The Account page: the plugin, their journals, and who they sign in as.
+WHERE_A_NEW_MEMBER_STARTS = '/account'
 
 
 class AuthUserResponse(BaseModel):
@@ -104,6 +129,14 @@ class FrontierLinkResponse(BaseModel):
     authorization_url: str
 
 
+class InvitedSignInRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    # What stands after the # of the owner's link. In the body, because an
+    # address is written to logs and a body is not.
+    secret: str = Field(min_length=1, max_length=200)
+
+
 def _frontier_ready() -> bool:
     return bool(settings.frontier_client_id and settings.frontier_client_secret)
 
@@ -123,6 +156,8 @@ def _safe_return_to(value: Optional[str]) -> str:
     if (
         not candidate.startswith('/')
         or candidate.startswith('//')
+        # A browser tidies "/.//other.site" to "//other.site", another site.
+        or '//' in parsed.path
         or parsed.scheme
         or parsed.netloc
         or '\r' in candidate
@@ -323,16 +358,21 @@ async def _consume_login_state(
     state: str,
 ) -> Optional[asyncpg.Record]:
     async with pool.acquire() as conn:
+        # The two columns of migration 049, or what they say before it.
+        from_049 = (
+            'invite_id, bring_account' if await invites.ready(conn)
+            else 'NULL::uuid AS invite_id, false AS bring_account'
+        )
         async with conn.transaction():
             await conn.execute(
                 'DELETE FROM v3_identity.oauth_login_state WHERE expires_at <= NOW()'
             )
             return await conn.fetchrow(
-                """
+                f"""
                 DELETE FROM v3_identity.oauth_login_state
                 WHERE state_sha256 = $1
                   AND expires_at > NOW()
-                RETURNING code_verifier, return_to, intent, account_id
+                RETURNING code_verifier, return_to, intent, account_id, {from_049}
                 """,
                 token_digest(state),
             )
@@ -344,7 +384,11 @@ async def _create_login_state(
     return_to: str,
     intent: str,
     account_id: Optional[uuid.UUID] = None,
+    invite_id: Optional[uuid.UUID] = None,
+    bring_account: bool = False,
 ) -> tuple[str, str]:
+    """``invite_id`` and ``bring_account`` need migration 049: the caller has
+    checked that it is applied."""
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     challenge = _base64url(hashlib.sha256(verifier.encode('ascii')).digest())
@@ -375,7 +419,71 @@ async def _create_login_state(
                 account_id,
                 expires_at,
             )
+            if invite_id is not None or bring_account:
+                await conn.execute(
+                    """
+                    UPDATE v3_identity.oauth_login_state
+                    SET invite_id = $2, bring_account = $3
+                    WHERE state_sha256 = $1
+                    """,
+                    token_digest(state),
+                    invite_id,
+                    bring_account,
+                )
     return state, challenge
+
+
+async def _account_is_active(conn: asyncpg.Connection, account_id: uuid.UUID) -> bool:
+    """Whether the account may be signed in to. Its row is held until the
+    sign-in is done, so that access stopped at the same moment stays stopped."""
+    return await conn.fetchval(
+        'SELECT account_state FROM v3_identity.account WHERE account_id = $1 FOR SHARE',
+        account_id,
+    ) == 'ACTIVE'
+
+
+async def _new_account(
+    conn: asyncpg.Connection,
+    identity: FrontierIdentity,
+    invite_id: Optional[uuid.UUID],
+) -> uuid.UUID:
+    """An account for a Frontier sign-in that belongs to none: for the owner,
+    always; for anybody else, only with an invite, which is spent here."""
+    account_id = uuid.uuid4()
+    is_the_owner = identity.subject in settings.frontier_owner_ids
+    if not is_the_owner:
+        # A member can come in a way the site has not seen, such as after
+        # Frontier has joined two of their logins. The commander is theirs, so
+        # they are no stranger, and are told so. Nothing is given to them.
+        if identity.journal_fid and await conn.fetchval(
+            """
+            SELECT EXISTS(
+                SELECT 1
+                FROM v3_identity.commander_external_identity AS theirs
+                JOIN v3_identity.account_commander_access AS access
+                  ON access.commander_id = theirs.commander_id
+                 AND access.access_role = 'OWNER'
+                 AND access.revoked_at IS NULL
+                WHERE theirs.provider = $1 AND theirs.issuer = $2 AND theirs.subject = $3
+            )
+            """,
+            FRONTIER_PROVIDER,
+            identity.issuer,
+            identity.journal_fid,
+        ):
+            raise SignInProblem(COMMANDER_ELSEWHERE, 409)
+        if invite_id is None:
+            raise SignInProblem(NO_INVITE)
+    await conn.execute('INSERT INTO v3_identity.account (account_id) VALUES ($1)', account_id)
+    if not is_the_owner:
+        assert invite_id is not None  # refused above otherwise
+        if not await invites.spend(conn, invite_id, account_id):
+            raise SignInProblem(INVITE_GONE)
+        await write_security_audit_event(
+            conn, event_type='invite.used', succeeded=True, account_id=account_id,
+            metadata={'invite_id': str(invite_id)},
+        )
+    return account_id
 
 
 async def _upsert_account_and_session(
@@ -383,6 +491,8 @@ async def _upsert_account_and_session(
     identity: FrontierIdentity,
     *,
     link_to_account_id: Optional[uuid.UUID] = None,
+    invite_id: Optional[uuid.UUID] = None,
+    bring_account: bool = False,
 ) -> tuple[AuthenticatedUser, str, datetime]:
     raw_session = new_session_token()
     now = datetime.now(timezone.utc)
@@ -426,53 +536,37 @@ async def _upsert_account_and_session(
             )
 
             if link_to_account_id is not None:
-                target_exists = await conn.fetchval(
-                    """
-                    SELECT EXISTS(
-                        SELECT 1 FROM v3_identity.account
-                        WHERE account_id = $1 AND account_state = 'ACTIVE'
-                    )
-                    """,
-                    link_to_account_id,
-                )
-                if not target_exists:
-                    raise HTTPException(401, 'Linking account is no longer active')
-                if (
-                    existing_account_id is not None
+                own_account = (
+                    uuid.UUID(str(existing_account_id))
+                    if existing_account_id is not None
                     and uuid.UUID(str(existing_account_id)) != link_to_account_id
-                ):
-                    raise HTTPException(
-                        409,
-                        'Frontier identity is already linked to another account',
-                    )
+                    else None
+                )
+                # Two accounts are never put together. One that has nothing on
+                # it can be closed and its commander brought here, when the
+                # member has been told so and has asked for it.
+                if own_account is not None:
+                    if bring_account:
+                        if not await members.bring_over(conn, own_account, link_to_account_id, now):
+                            raise SignInProblem(OWN_ACCOUNT, 409)
+                    else:
+                        raise SignInProblem(
+                            OWN_ACCOUNT_EMPTY
+                            if await invites.ready(conn) and await members.nothing_kept(conn, own_account)
+                            else OWN_ACCOUNT,
+                            409,
+                        )
+                if not await _account_is_active(conn, link_to_account_id):
+                    raise SignInProblem(STOPPED)
                 account_id = link_to_account_id
             elif existing_account_id is not None:
-                if existing_identity['disabled_at'] is not None:
-                    raise HTTPException(
-                        403,
-                        'Frontier identity is no longer linked',
-                    )
                 account_id = uuid.UUID(str(existing_account_id))
-                account_active = await conn.fetchval(
-                    """
-                    SELECT EXISTS(
-                        SELECT 1 FROM v3_identity.account
-                        WHERE account_id = $1 AND account_state = 'ACTIVE'
-                    )
-                    """,
-                    account_id,
-                )
-                if not account_active:
-                    raise HTTPException(403, 'ED-Finder account is not active')
+                if not await _account_is_active(conn, account_id):
+                    raise SignInProblem(STOPPED)
+                if existing_identity['disabled_at'] is not None:
+                    raise SignInProblem(UNLINKED)
             else:
-                account_id = uuid.uuid4()
-                await conn.execute(
-                    """
-                    INSERT INTO v3_identity.account (account_id)
-                    VALUES ($1)
-                    """,
-                    account_id,
-                )
+                account_id = await _new_account(conn, identity, invite_id)
 
             if existing_account_id is None:
                 await conn.execute(
@@ -511,11 +605,14 @@ async def _upsert_account_and_session(
                 )
 
             if identity.journal_fid:
-                await associate_verified_commander(
-                    conn, account_id=account_id, issuer=identity.issuer,
-                    fid=identity.journal_fid, verified_at=now,
-                    commander_name=identity.commander_name,
-                )
+                try:
+                    await associate_verified_commander(
+                        conn, account_id=account_id, issuer=identity.issuer,
+                        fid=identity.journal_fid, verified_at=now,
+                        commander_name=identity.commander_name,
+                    )
+                except HTTPException as refused:
+                    raise SignInProblem(COMMANDER_ELSEWHERE, refused.status_code) from refused
             elif identity.commander_name:
                 commander_id = await conn.fetchval(
                     """
@@ -754,16 +851,6 @@ def _set_state_cookie(response: Response, state: str) -> None:
     )
 
 
-def _delete_state_cookie(response: Response) -> None:
-    response.delete_cookie(
-        settings.auth_state_cookie_name,
-        path='/api',
-        secure=settings.auth_cookie_secure,
-        httponly=True,
-        samesite='lax',
-    )
-
-
 @router.get('/frontier/login')
 @limiter.limit('20/minute', key_func=_oauth_client_address)
 async def frontier_login(
@@ -771,6 +858,7 @@ async def frontier_login(
     return_to: Optional[str] = None,
     pool: asyncpg.Pool = Depends(get_pool),
 ):
+    remember_where_from(request, _safe_return_to(return_to))
     _require_frontier_ready()
     canonical_url = _canonical_frontier_login_url(request)
     if canonical_url is not None:
@@ -789,13 +877,53 @@ async def frontier_login(
     return response
 
 
+@router.post('/frontier/invite', response_model=FrontierLinkResponse, operation_id='startInvitedSignIn')
+@limiter.limit('10/minute', key_func=_oauth_client_address)
+async def frontier_invite(
+    request: Request,
+    body: InvitedSignInRequest,
+    pool: asyncpg.Pool = Depends(get_pool),
+):
+    """An invited player pressed "Sign in with Frontier" on the invite page. The
+    sign-in carries the invite's number from here on, not the secret, and the
+    invite is spent only when an account is made: signing in to an account that
+    is there already, or saying no at Frontier, leaves it good."""
+    _require_frontier_ready()
+    require_same_origin(request)
+    async with pool.acquire() as conn:
+        if not await invites.ready(conn):
+            raise HTTPException(503, 'ED-Finder cannot take new members just yet. Try this link again later.')
+        invite_id = await invites.find_open(conn, body.secret)
+    if invite_id is None:
+        raise HTTPException(410, 'This invite has been used, has run out or was taken back. Ask for a new one.')
+
+    state, challenge = await _create_login_state(
+        pool,
+        return_to=WHERE_A_NEW_MEMBER_STARTS,
+        intent='login',
+        invite_id=invite_id,
+    )
+    response = JSONResponse({
+        'authorization_url': build_frontier_authorize_url(
+            state=state,
+            code_challenge=challenge,
+        ),
+    })
+    _set_state_cookie(response, state)
+    return response
+
+
 @router.post('/frontier/link', response_model=FrontierLinkResponse)
 @limiter.limit('5/minute')
 async def frontier_link(
     request: Request,
     return_to: Optional[str] = None,
+    bring_account: bool = False,
     pool: asyncpg.Pool = Depends(get_pool),
 ):
+    """Link another Frontier account. ``bring_account``: the member was told
+    that it has an empty ED-Finder account of its own, and asked to close that
+    one and bring the commander here."""
     _require_frontier_ready()
     require_same_origin(request)
     user = await get_request_user(request)
@@ -803,12 +931,17 @@ async def frontier_link(
         raise HTTPException(401, 'Sign in before linking another identity')
     if not user.recently_authenticated:
         raise HTTPException(403, 'Recent authentication required')
+    if bring_account:
+        async with pool.acquire() as conn:
+            if not await invites.ready(conn):
+                raise HTTPException(503, 'A commander cannot be brought over just yet.')
 
     state, challenge = await _create_login_state(
         pool,
         return_to=_safe_return_to(return_to),
         intent='link',
         account_id=user.account_id,
+        bring_account=bring_account,
     )
     response = JSONResponse({
         'authorization_url': build_frontier_authorize_url(
@@ -883,17 +1016,19 @@ async def frontier_callback(
     _require_frontier_ready()
     cookie_state = request.cookies.get(settings.auth_state_cookie_name, '')
     if not state or not cookie_state or not secrets_equal(state, cookie_state):
-        raise HTTPException(400, 'Frontier sign-in state did not match')
+        raise SignInProblem(TOOK_TOO_LONG, 400)
 
     stored = await _consume_login_state(pool, state)
     if stored is None:
-        raise HTTPException(400, 'Frontier sign-in state expired or was already used')
+        raise SignInProblem(TOOK_TOO_LONG, 400)
     return_to = _safe_return_to(str(stored['return_to']))
+    remember_where_from(request, return_to, state_spent=True)
 
     if error or not code:
-        response = RedirectResponse(_with_query(return_to, 'auth', 'denied'), status_code=302)
-        _delete_state_cookie(response)
-        return response
+        # OAuth's two words for a server that cannot answer now; any other is
+        # the player's own no.
+        away = error in ('server_error', 'temporarily_unavailable')
+        raise SignInProblem(FRONTIER_AWAY if away else SAID_NO)
 
     exchange = await _exchange_frontier_tokens(code, str(stored['code_verifier']))
     identity = FrontierIdentity.model_validate(exchange.identity)
@@ -908,6 +1043,8 @@ async def frontier_callback(
         pool,
         identity,
         link_to_account_id=link_to_account_id,
+        invite_id=stored['invite_id'] if stored['intent'] == 'LOGIN' else None,
+        bring_account=stored['intent'] == 'LINK' and stored['bring_account'],
     )
     # Keep the refresh key, locked, if the member agreed; or swap in the newest
     # one for a commander they agreed before. Never holds the sign-in up.
@@ -929,7 +1066,7 @@ async def frontier_callback(
         raw_session,
         absolute_expires_at=absolute_expires_at,
     )
-    _delete_state_cookie(response)
+    delete_state_cookie(response)
     return response
 
 
@@ -993,6 +1130,28 @@ async def auth_logout(
                         succeeded=True,
                         account_id=uuid.UUID(str(account_id)),
                     )
+    delete_session_cookie(response)
+    return _session_response(None)
+
+
+@router.post('/logout/everywhere', response_model=AuthSessionResponse, operation_id='signOutEverywhere')
+@limiter.limit('10/minute')
+async def sign_out_everywhere(
+    request: Request,
+    response: Response,
+    pool: asyncpg.Pool = Depends(get_pool),
+):
+    """End every session of the member's account, this one too: for a laptop
+    that was lost or a browser left open somewhere. The plugin's keys stay."""
+    require_same_origin(request)
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, 'Sign-in required')
+    async with pool.acquire() as conn, conn.transaction():
+        await members.end_sessions(conn, user.account_id, 'signed_out_everywhere')
+        await write_security_audit_event(
+            conn, event_type='session.signed_out_everywhere', succeeded=True, account_id=user.account_id,
+        )
     delete_session_cookie(response)
     return _session_response(None)
 
