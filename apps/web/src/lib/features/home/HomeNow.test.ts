@@ -15,6 +15,7 @@ import type {
   HaulAnswer,
   HaulClaim,
   HaulSellersAnswer,
+  HaulSharedBuild,
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { claimMarks, markClaim } from '$lib/features/build/claim-marks';
@@ -22,6 +23,12 @@ import {
   keepNextTargets,
   nextTargets,
 } from '$lib/features/exobiology/next-targets';
+import {
+  PLAN_SYSTEM,
+  planRecord,
+  STEPS,
+  untouched,
+} from '$lib/features/haul/__fixtures__/plans';
 import { saveChoices } from '$lib/features/haul/haul';
 import {
   ONE,
@@ -30,7 +37,7 @@ import {
 } from '$lib/features/route/__fixtures__/the-routes';
 import { stopsOf } from '$lib/features/route/my-route.svelte';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
-import { exobiology } from '$lib/persistence/stores';
+import { colonyProjects, exobiology } from '$lib/persistence/stores';
 import HomeNow from './HomeNowTestHost.svelte';
 import { leftOff, mostNeeded, tripsLeft } from './now';
 import haulAnswer from '../../../../cypress/fixtures/journeys/haul/haul.json';
@@ -322,6 +329,82 @@ describe('the front page of a member', () => {
     expect(screen.queryByTestId('now-claims')).toBeNull();
   });
 
+  describe('between the claim and the first docking', () => {
+    const [PORT] = STEPS;
+    const claim: HaulClaim = {
+      ...CLAIM,
+      system_id64: PLAN_SYSTEM,
+      system_name: 'LP 634-1',
+      first_port: 'waiting',
+    };
+    const plan = (sites = untouched()) =>
+      colonyProjects.set({
+        version: 3,
+        state: {
+          projects: Object.fromEntries(
+            [planRecord(sites)].map((one) => [one.id, one]),
+          ),
+        },
+      });
+    const claimed = (...first_ports: HaulClaim[]) =>
+      vi.mocked(api.getHaul).mockResolvedValue({ ...HAUL, first_ports });
+    const shop = () => screen.queryByTestId('now-shop-first-port');
+    afterEach(() =>
+      colonyProjects.set({ version: 3, state: { projects: {} } }),
+    );
+
+    it('one press shops for the first port that is planned, and it counts', async () => {
+      plan();
+      claimed(claim, {
+        ...claim,
+        system_id64: '1',
+        system_name: 'Sol',
+        due_at: '2027-01-02T12:00:00Z',
+      });
+      render(HomeNow);
+      const tile = await screen.findByTestId('now-claims');
+      const key = within(tile).getByRole('link', {
+        name: 'Shop for the first port',
+      });
+      expect(key).toHaveAttribute(
+        'href',
+        `/build/haul?system=${PLAN_SYSTEM}&step=${PORT.site_id}`,
+      );
+      // The other claim has no plan, and no way to shop for one.
+      expect(within(tile).queryByRole('link', { name: /of Sol/u })).toBeNull();
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      await fireEvent.click(key);
+      await waitFor(() =>
+        expect(theAccount.has.one?.planned).toEqual({ [PORT.site_id]: 'on' }),
+      );
+    });
+
+    it('is offered for a claim that is not the first to run out, too', async () => {
+      plan();
+      claimed(claim, { ...CLAIM, due_at: '2026-12-20T12:00:00Z' });
+      render(HomeNow);
+      const link = await screen.findByRole('link', {
+        name: 'Shop for the first port of LP 634-1',
+      });
+      expect(link).toHaveTextContent('Shop');
+      expect(shop()).toBeNull();
+    });
+
+    it('is not offered once they have docked there, or the port is being built', async () => {
+      plan();
+      claimed({ ...claim, first_port: 'building' });
+      render(HomeNow);
+      await screen.findByTestId('now-claims');
+      expect(shop()).toBeNull();
+      cleanup();
+      plan(STEPS.map((step) => ({ ...step, status: 'building' })));
+      claimed(claim);
+      render(HomeNow);
+      await screen.findByTestId('now-claims');
+      expect(shop()).toBeNull();
+    });
+  });
+
   it('drops the clock of a claim that is no longer the member’s', async () => {
     vi.mocked(api.getHaul).mockResolvedValue({ ...HAUL, first_ports: [CLAIM] });
     claimMarks.hydrate();
@@ -589,6 +672,38 @@ describe('the front page of a member', () => {
       ]);
       expect(screen.getByRole('form', { name: 'Find a system' })).toBeVisible();
       expect((await axe.run(document.body)).violations).toEqual([]);
+    });
+
+    it('has a friend’s build in the place of finding a system, once one is shared', async () => {
+      const shared: HaulSharedBuild = {
+        ...SITE,
+        owner_name: 'Test Commander Two',
+        helping: false,
+      };
+      const answer = { ...NO_BUILDS, shared: [shared] };
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HomeNow);
+      const steps = await screen.findByTestId('now-first-steps');
+      const last = within(steps).getAllByRole('link')[2];
+      expect(last).toHaveTextContent(
+        `Help haul Test Commander Two is building ${SITE.site_name}: 16,201 t to go.`,
+      );
+      expect(last).toHaveAttribute(
+        'href',
+        `/build/haul?build=${SITE.market_id}`,
+      );
+      expect(steps).not.toHaveTextContent('Find a system');
+      expect(steps).not.toHaveTextContent('shared with you');
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      cleanup();
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answer,
+        shared: [shared, { ...shared, market_id: 1 }],
+      });
+      render(HomeNow);
+      expect(await screen.findByTestId('now-first-steps')).toHaveTextContent(
+        '1 more build is shared with you.',
+      );
     });
 
     it('ticks what is done, and does not call the page empty before it knows', async () => {

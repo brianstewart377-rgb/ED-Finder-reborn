@@ -1,4 +1,5 @@
 import {
+  A_SMALL_PLAN,
   aMembersMarks,
   AN_HOUR_AFTER,
   aSignedOutVisitor,
@@ -9,6 +10,7 @@ import {
   aMembersStops,
   placesToSell,
   plansStayInTheBrowser,
+  theCargoFigures,
   unanswered,
   withoutGraphics,
 } from './shared';
@@ -276,6 +278,210 @@ describe('What a member meets first', () => {
       open('/build/haul');
       cy.get('[data-testid=haul-shared-3963439106]').should('be.visible');
       cy.get(`[data-testid=haul-finished-${WREGOE}]`).should('not.exist');
+    });
+  }
+
+  // The build is the one of the Haul journeys, as if it were a friend's, and
+  // the search is the site's own answer for it.
+  for (const [width, height, look] of [
+    [390, 844, 'hud'],
+    [1568, 1000, 'steel'],
+  ] as const) {
+    it(`has a first evening: a friend’s build to help with, from Home to telling the others, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      noPaceYet();
+      aMembersMarks();
+      aMembersStops();
+      cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+      cy.intercept('GET', '/api/v1/haul/carrier-link', {
+        fixture: 'journeys/haul/carrier-link.json',
+      });
+      cy.intercept('GET', '/api/v1/exobiology/my-samples', { holdings: [] });
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: [],
+        claims: [],
+        my_commanders: [],
+      });
+      cy.fixture('journeys/haul/haul.json').then((haul) => {
+        const [build] = haul.builds;
+        const now = { helping: false, bringing: [] as object[] };
+        cy.intercept(
+          'GET',
+          /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u,
+          (request) =>
+            request.reply({
+              ...haul,
+              plugin_seen_at: null,
+              hold_size_t: null,
+              commanders: [],
+              builds: [],
+              together: { goods: [], left_t: 0, to_buy_t: 0 },
+              claims_known: true,
+              sharing_ready: true,
+              shared: [
+                {
+                  ...build,
+                  owner_name: 'Test Commander Two',
+                  read_by: 'Test Commander Two',
+                  ...now,
+                },
+              ],
+            }),
+        );
+        cy.intercept(
+          'POST',
+          `/api/v1/haul/builds/${build.market_id}/bringing`,
+          (request) => {
+            const until = new Date(AN_HOUR_AFTER + 172_800_000).toISOString();
+            now.helping = true;
+            now.bringing = request.body.goods.map((good: object) => ({
+              ...good,
+              who: null,
+              until,
+            }));
+            request.reply({ statusCode: 204 });
+          },
+        ).as('told');
+        cy.fixture('journeys/haul/where-to-buy.json').then((answers) =>
+          cy.intercept(
+            'GET',
+            `/api/v1/haul/builds/${build.market_id}/sellers*`,
+            answers.within_150,
+          ),
+        );
+        cy.clock(AN_HOUR_AFTER, ['Date']);
+        cy.visit('/', {
+          onBeforeLoad(page) {
+            withoutGraphics(page);
+            page.localStorage.setItem('ed-finder:look:v1', look);
+          },
+        });
+        cy.contains('[data-testid=now-first-steps] a', 'Help haul').should(
+          'contain.text',
+          `Test Commander Two is building ${build.site_name}: 16,201`,
+        );
+        nothingScrollsSideways();
+        cy.injectAxe();
+        cy.checkA11y();
+        cy.contains('[data-testid=now-first-steps] a', 'Help haul').click();
+        cy.location('pathname').should('eq', '/build/haul');
+        cy.get(`[data-testid=haul-shared-${build.market_id}]`).should(
+          'have.attr',
+          'aria-pressed',
+          'true',
+        );
+        cy.get('[data-testid=haul-where-open]').click();
+        cy.get('[data-testid=haul-find]').click();
+        cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
+        cy.get('[data-testid=haul-tell-others]').should('not.exist');
+        cy.contains('button', 'Send to EDMC').click();
+        cy.get('[data-testid=haul-tell-others]')
+          .should('contain.text', '15,661 t of 13 goods')
+          .contains('button', "Tell the others I'm bringing these")
+          .click();
+        cy.wait('@told')
+          .its('request.body.goods')
+          .should('have.length', 13)
+          .and('deep.include', { symbol: 'steel', tonnes: 4262 });
+        cy.get('[data-testid=haul-tell-others]').should(
+          'contain.text',
+          'The others see that you are bringing',
+        );
+        cy.get('#haul-where-panel .side-panel-body').should(([body]) =>
+          expect(body.scrollWidth).to.be.at.most(body.clientWidth),
+        );
+        cy.checkA11y('#haul-where-panel');
+      });
+    });
+
+    it(`goes from a claim to the shopping for its planned first port, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      noPaceYet();
+      noStopsSent();
+      const kept = aMembersMarks();
+      cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+      cy.intercept('GET', '/api/v1/haul/carrier-link', {
+        fixture: 'journeys/haul/carrier-link.json',
+      });
+      cy.intercept('GET', '/api/v1/exobiology/my-samples', { holdings: [] });
+      cy.intercept('GET', '/api/v1/plan/catalogue', {
+        fixture: 'journeys/plan-catalogue.json',
+      });
+      cy.intercept('GET', `/api/v1/plan/systems/${LP_634_1}/bodies`, {
+        fixture: 'journeys/lp-634-1/plan-bodies.json',
+      });
+      theCargoFigures();
+      const claim = {
+        system_id64: LP_634_1,
+        system_name: 'LP 634-1',
+        claimed_at: new Date(AN_HOUR_AFTER - 3 * 3_600_000).toISOString(),
+        first_port: 'waiting',
+        due_at: new Date(AN_HOUR_AFTER + 28 * 86_400_000).toISOString(),
+      };
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: [],
+        claims: [claim],
+        my_commanders: [],
+      });
+      cy.fixture('journeys/haul/haul.json').then((haul) =>
+        cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+          ...haul,
+          first_ports: [claim],
+        }),
+      );
+      cy.clock(AN_HOUR_AFTER, ['Date']);
+      cy.visit('/', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+          // The member's plan there, with nothing of it begun.
+          const { state, version } = A_SMALL_PLAN;
+          const [plan] = Object.values(state.projects);
+          const steps = plan.build_plan_placements.map((step) => ({
+            ...step,
+            status: 'planned',
+          }));
+          page.localStorage.setItem(
+            'ed_colony_projects_v1',
+            JSON.stringify({
+              version,
+              state: {
+                projects: {
+                  [plan.id]: { ...plan, build_plan_placements: steps },
+                },
+              },
+            }),
+          );
+        },
+      });
+      cy.get('[data-testid=now-claims]').should('contain.text', 'LP 634-1');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y();
+      cy.contains(
+        '[data-testid=now-claims] a',
+        'Shop for the first port',
+      ).click();
+      cy.location('pathname').should('eq', '/build/haul');
+      cy.get('[data-testid=haul-plan-primary-port]').should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      cy.get('[data-testid=haul-count-plan-primary-port]').should('be.checked');
+      cy.then(() =>
+        expect(kept.planned).to.deep.equal({ 'primary-port': 'on' }),
+      );
     });
   }
 });

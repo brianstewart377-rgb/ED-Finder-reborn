@@ -543,10 +543,18 @@ async def bring(conn: Any, account_id: uuid.UUID, market_id: int, symbol: str, t
             "UPDATE v3_private.haul_build_helper SET bringing = bringing - $3::text "
             " WHERE helper_account_id = $1 AND market_id = $2", account_id, market_id, symbol)
         return 0
+    return (await bring_all(conn, account_id, market_id, {symbol: tonnes}, now, galaxy_schema))[symbol]
+
+
+async def bring_all(conn: Any, account_id: uuid.UUID, market_id: int, goods: Mapping[str, int], now: datetime,
+                    galaxy_schema: Optional[str]) -> dict[str, int]:
+    """The same for several goods at once, by their symbols. One the site needs
+    no more of is left out, and it is refused when that is all of them. What
+    they are bringing of other goods stays. Gives the tonnes kept of each."""
     owner_id, row = await _place(conn, account_id, market_id, galaxy_schema)
-    need = next((one for one in builds._json(row["needs"]) if one["symbol"] == symbol), None)
-    left = int(need["required"]) - int(need["provided"]) if need is not None else 0
-    if need is None or left <= 0:
+    needs = {need["symbol"]: need for need in builds._json(row["needs"])
+             if need["symbol"] in goods and int(need["required"]) > int(need["provided"])}
+    if not needs:
         raise Refused(409, "The site needs no more of that.")
     await _help(conn, owner_id, market_id, account_id)
     said = builds._json(await conn.fetchval(
@@ -554,9 +562,11 @@ async def bring(conn: Any, account_id: uuid.UUID, market_id: int, symbol: str, t
         " WHERE owner_account_id = $1 AND market_id = $2 AND helper_account_id = $3 FOR UPDATE",
         owner_id, market_id, account_id))
     kept = {name: one for name, one in said.items() if now < datetime.fromisoformat(one["at"]) + BRINGING_LASTS}
-    kept[symbol] = {"tonnes": min(tonnes, left), "provided": int(need["provided"]), "at": now.isoformat()}
+    for symbol, need in needs.items():
+        kept[symbol] = {"tonnes": min(goods[symbol], int(need["required"]) - int(need["provided"])),
+                        "provided": int(need["provided"]), "at": now.isoformat()}
     await conn.execute(
         "UPDATE v3_private.haul_build_helper SET bringing = $4::jsonb "
         " WHERE owner_account_id = $1 AND market_id = $2 AND helper_account_id = $3",
         owner_id, market_id, account_id, kept)
-    return kept[symbol]["tonnes"]
+    return {symbol: kept[symbol]["tonnes"] for symbol in needs}

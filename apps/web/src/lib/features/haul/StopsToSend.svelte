@@ -1,7 +1,7 @@
 <script lang="ts">
   // The stops of an answer: what to buy at each, and the button that sends
   // them to EDMC. In Where to buy, and for each load of a carrier.
-  import type { HaulSellersAnswer } from '$lib/api/client';
+  import type { HaulBuild, HaulSellersAnswer } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import ToEdmc from '$lib/features/route/ToEdmc.svelte';
@@ -14,17 +14,22 @@
   import LongFlight from './LongFlight.svelte';
   import OwnPort from './OwnPort.svelte';
   import { stationAge, stationPlace } from './station-words';
+  import TellOthers from './TellOthers.svelte';
 
   let {
     answer,
     commander = null,
     stale = false,
+    tell = null,
   }: {
     answer: HaulSellersAnswer;
     /** By name, whose carrier they are for: they go to nobody else. */
     commander?: string | null;
     /** What is needed has changed since: they are not to be sent. */
     stale?: boolean;
+    /** The one shared build they are for: once they are sent, the others can
+     * be told that the member is bringing it. */
+    tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
   } = $props();
 
   // The stops as they would be sent to EDMC, and whether they are the ones
@@ -57,6 +62,9 @@
       note="One stop at a time, in EDMC and at the top of this page."
     />
   </div>
+{/if}
+{#if tell && sent && !stale}
+  <TellOthers build={tell.build} stops={answer.stops} ontold={tell.ontold} />
 {/if}
 <ol class="haul-stops" data-testid="haul-stops">
   {#each answer.stops as stop, index (stop.station.market_id)}

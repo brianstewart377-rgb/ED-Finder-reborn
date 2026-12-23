@@ -16,6 +16,7 @@
     getHaulSellersOfGoods,
     getHaulSellersTogether,
     type AutocompleteSystem,
+    type HaulBuild,
     type HaulCarrierPlace,
     type HaulPad,
     type HaulSellersAnswer,
@@ -68,6 +69,7 @@
     memory,
     listed = null,
     carriers = [],
+    tell = null,
   }: {
     marketId: number | null;
     needs: HaulTable;
@@ -78,6 +80,8 @@
     listed?: { system: string | null } | null;
     /** The member's own carriers, to search near one. */
     carriers?: readonly HaulCarrierPlace[];
+    /** The one shared build this is about: see StopsToSend. */
+    tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
   } = $props();
 
   const together = $derived(
@@ -505,7 +509,7 @@
             >
           </div>
         {/if}
-        <StopsToSend {answer} {stale} />
+        <StopsToSend {answer} {stale} {tell} />
         {#if answer.not_covered.length > 0 && !answer.elsewhere?.length}
           <!-- An answer kept on this browser from before each good said
                where the rest of it can be had. -->

@@ -12,15 +12,19 @@ import * as api from '$lib/api/client';
 import type {
   HaulAnswer,
   HaulBuild,
+  HaulSellersAnswer,
   HaulSharedBuild,
   HaulSharing,
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { theRoutes } from '$lib/features/route/__fixtures__/the-routes';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { togetherTable } from './haul';
 import {
+  broughtBy,
+  isTold,
   onTheWay,
   problemText,
   readText,
@@ -29,9 +33,12 @@ import {
   typedTonnes,
 } from './sharing';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
+import whereToBuy from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 
 vi.mock('$lib/api/client', async () => ({
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
+  ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
+  bringAllToHaulBuild: vi.fn(),
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulPace: vi.fn(),
@@ -108,6 +115,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   theAccount.clear();
+  theRoutes.clear();
   commanderShown.hydrate();
   vi.mocked(api.getPluginKeys).mockResolvedValue([]);
   vi.mocked(api.getHaulCarriers).mockResolvedValue({
@@ -487,6 +495,105 @@ describe('who is bringing what', () => {
     const sharing = { everyone: false, names: [FRIEND] };
     await open(answerOf([{ ...mine, sharing }], []), mine.market_id);
     expect(screen.getByTestId('haul-bring')).toBeVisible();
+  });
+});
+
+describe('the stops sent to EDMC for a shared build', () => {
+  // The recorded search is for the first site: here it is the friend's.
+  const answer = whereToBuy.within_150 as unknown as HaulSellersAnswer;
+  const shared: HaulSharedBuild = {
+    ...theirs,
+    ...first,
+    read_at: lately,
+    owner_name: FRIEND,
+  };
+  const own: HaulBuild = { ...second, read_at: lately };
+  const goods = broughtBy(answer.stops, shared);
+  const said = goods.map((one) => ({ ...one, who: null, until }));
+
+  async function sent(market?: number, more = answerOf([own], [shared])) {
+    vi.mocked(api.getHaulSellers).mockResolvedValue(answer);
+    vi.mocked(api.getHaulSellersTogether).mockResolvedValue(answer);
+    await open(more, market);
+    await fireEvent.click(screen.getByTestId('haul-where-open'));
+    await fireEvent.click(await screen.findByTestId('haul-find'));
+    await screen.findByTestId('haul-stops');
+    // Not before they are sent.
+    expect(screen.queryByTestId('haul-tell-others')).toBeNull();
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Send to EDMC' }),
+    );
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
+  }
+
+  it('are what the member is bringing, told in one press', async () => {
+    await sent(shared.market_id);
+    const tell = await screen.findByTestId('haul-tell-others');
+    expect(tell).toHaveTextContent(
+      '15,661 t of 13 goods, with your name. It goes when you have delivered it, or after two days. It ticks the build too.',
+    );
+    vi.mocked(api.bringAllToHaulBuild).mockImplementation(async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(
+        answerOf([own], [{ ...shared, helping: true, bringing: said }]),
+      );
+    });
+    await fireEvent.click(
+      within(tell).getByRole('button', {
+        name: "Tell the others I'm bringing these",
+      }),
+    );
+    expect(api.bringAllToHaulBuild).toHaveBeenCalledExactlyOnceWith(
+      shared.market_id,
+      goods,
+    );
+    await waitFor(() =>
+      expect(tell).toHaveTextContent(
+        /^The others see that you are bringing these\.$/u,
+      ),
+    );
+  });
+
+  it('say what the site said when it could not be kept', async () => {
+    await sent(shared.market_id);
+    vi.mocked(api.bringAllToHaulBuild).mockRejectedValue(
+      refused(404, 'No such build is shared with you.'),
+    );
+    const tell = await screen.findByTestId('haul-tell-others');
+    await fireEvent.click(within(tell).getByRole('button'));
+    expect(await within(tell).findByRole('alert')).toHaveTextContent(
+      'No such build is shared with you.',
+    );
+    expect(within(tell).getByRole('button')).toBeEnabled();
+  });
+
+  it('are offered for the only build that counts, and not where nobody would see it', async () => {
+    const helping = { ...shared, helping: true };
+    await sent(undefined, answerOf([], [helping]));
+    expect(await screen.findByTestId('haul-tell-others')).toBeVisible();
+    cleanup();
+    theRoutes.clear();
+    localStorage.clear();
+    await sent(first.market_id, answerOf([mine], []));
+    expect(screen.queryByTestId('haul-tell-others')).toBeNull();
+  });
+
+  it('count each good once, and no more than is still needed', () => {
+    const [steel] = shared.needs.goods.filter((one) => one.symbol === 'steel');
+    const stop = (symbol: string, tonnes: number) => ({
+      goods: [{ symbol, tonnes }] as HaulSellersAnswer['stops'][0]['goods'],
+    });
+    const brought = broughtBy(
+      [stop('steel', 4000), stop('steel', 1000), stop('water', 5)],
+      shared,
+    );
+    expect(brought).toEqual([{ symbol: 'steel', tonnes: steel.left }]);
+    const by = (who: string | null, tonnes: number) => ({
+      bringing: [{ symbol: 'steel', who, tonnes, until }],
+    });
+    expect(isTold(brought, by(null, steel.left))).toBe(true);
+    expect(isTold(brought, by(null, 10))).toBe(false);
+    expect(isTold(brought, by(FRIEND, steel.left))).toBe(false);
+    expect(isTold(brought, {})).toBe(false);
   });
 });
 

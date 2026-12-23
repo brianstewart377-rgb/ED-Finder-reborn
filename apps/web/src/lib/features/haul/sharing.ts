@@ -6,6 +6,7 @@ import type {
   HaulBuild,
   HaulSharedBuild,
   HaulSharing,
+  HaulStop,
 } from '$lib/api/client';
 import { asOf, buildNames } from './haul';
 
@@ -50,6 +51,33 @@ export function tickedIds(
 export function canBring(build: HaulBuild): boolean {
   return isSharedWithMe(build) || sharedWithText(build.sharing) !== null;
 }
+
+/** What the member would be bringing to a build with these stops: each good
+ * once, and no more than the site still needs. */
+export function broughtBy(
+  stops: readonly Pick<HaulStop, 'goods'>[],
+  build: Pick<HaulBuild, 'needs'>,
+): { symbol: string; tonnes: number }[] {
+  const bought = new Map<string, number>();
+  for (const { goods } of stops)
+    for (const { symbol, tonnes } of goods)
+      bought.set(symbol, (bought.get(symbol) ?? 0) + tonnes);
+  return build.needs.goods.flatMap(({ symbol, left }) => {
+    const tonnes = Math.min(bought.get(symbol) ?? 0, left);
+    return tonnes > 0 ? [{ symbol, tonnes }] : [];
+  });
+}
+
+/** Whether the others have been told of all of it already. */
+export const isTold = (
+  goods: readonly { symbol: string; tonnes: number }[],
+  build: Pick<HaulBuild, 'bringing'>,
+): boolean =>
+  goods.every(({ symbol, tonnes }) =>
+    build.bringing?.some(
+      (one) => !one.who && one.symbol === symbol && one.tonnes >= tonnes,
+    ),
+  );
 
 /** One line under a good: who is bringing how much of it, and to where when
  * the table is of more than one build. */
