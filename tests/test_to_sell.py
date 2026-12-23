@@ -32,7 +32,11 @@ SERVICES = {name: number for number, name in VOCABULARY["station_service"].value
 KINDS = dict(VOCABULARY["station_type"].values())
 
 
-def found_from(start: int = real.ETA_CARINAE) -> to_sell.Nearest:
+# As if a member had claimed the further one of the two.
+CLAIMED = next(id64 for id64, record in real.stations().items() if record["name"] == "CPD-65 2513")
+
+
+def found_from(start: int = real.ETA_CARINAE, own: tuple[int, ...] = ()) -> to_sell.Nearest:
     """What ``to_sell.nearest`` reads of the two real systems from another one:
     the choosing it leaves to PostgreSQL is written a second time here, and
     tests/test_exobiology_database.py holds the two together."""
@@ -48,8 +52,8 @@ def found_from(start: int = real.ETA_CARINAE) -> to_sell.Nearest:
             rows += [{**row, "distance": near[id64], "seen_at": row["source_updated_at"]}
                      for row in real.table_rows(record, "stations")
                      if row["station_pk"] in offers and not row["is_fleet_carrier"]]
-        return to_sell.best(to_sell.stations_from(
-            rows, KINDS, {}, {id64: record["name"] for id64, record in real.stations().items()}))
+        found = to_sell.stations_from(rows, KINDS, {}, {id64: record["name"] for id64, record in real.stations().items()})
+        return to_sell.best(found, [one for one in found if one.system_id64 in own])
     return to_sell.Nearest(places(to_sell.SAMPLES), places(to_sell.SCANS), max(near.values()))
 
 
@@ -72,6 +76,16 @@ def test_a_large_pad_further_on_is_named_only_where_the_nearest_is_not_known_to_
     assert to_sell.best([medium]) == to_sell.Places(medium, None)
     assert to_sell.best([large, further]) == to_sell.Places(large, None)
     assert to_sell.best([]) == to_sell.Places()
+
+
+def test_the_members_own_port_is_named_beside_the_nearest_however_far_it_is():
+    further = replace(STATION, name="B", distance_ly=341.0)
+    nearer = replace(further, name="C", distance_ly=212.0)
+    assert to_sell.best([STATION], [further, nearer]) == to_sell.Places(STATION, None, nearer)
+    # Where nobody else is known to buy, theirs is still named.
+    assert to_sell.best([], [further]) == to_sell.Places(own=further)
+    told = found_from(own=(CLAIMED,)).samples
+    assert (told.nearest.name, told.own.name, told.own.system_name) == ("The Pipework", "Zhuravleva Landing", "CPD-65 2513")
 
 
 def test_in_one_system_a_large_pad_comes_first_unless_it_is_a_long_flight_away():
@@ -99,14 +113,14 @@ def test_the_largest_pad_is_what_the_market_says_or_what_every_station_of_its_ki
 
 def test_nothing_is_made_up_where_nothing_was_found():
     empty = route.where_to_sell_answer(SEEN, to_sell.Nearest(looked_to_ly=812.34)).model_dump()
-    assert empty["samples"] == empty["scans"] == {"nearest": None, "large_pad": None}
+    assert empty["samples"] == empty["scans"] == {"nearest": None, "large_pad": None, "own": None}
     assert empty["looked_to_ly"] == 812.3
     unknown = route.where_to_sell_answer(None, to_sell.Nearest()).model_dump()
     assert unknown["last_seen"]["system"] is None and unknown["looked_to_ly"] is None
 
 
 def recorded() -> dict:
-    return route.where_to_sell_answer(SEEN, found_from()).model_dump(mode="json")
+    return route.where_to_sell_answer(SEEN, found_from(own=(CLAIMED,))).model_dump(mode="json")
 
 
 def test_the_browser_journeys_answer_is_this_codes_own():

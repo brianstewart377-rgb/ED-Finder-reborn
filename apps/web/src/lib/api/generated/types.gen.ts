@@ -2176,6 +2176,7 @@ export type ExobiologySample = {
 export type ExobiologySellingPlaces = {
     nearest?: ExobiologySellingStation | null;
     large_pad?: ExobiologySellingStation | null;
+    own?: ExobiologySellingStation | null;
 };
 
 /**

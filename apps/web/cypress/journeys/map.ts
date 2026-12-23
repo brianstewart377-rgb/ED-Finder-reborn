@@ -409,6 +409,11 @@ describe('What a member does on the Map page', () => {
 
       // It ends where samples are sold, and goes to EDMC.
       cy.get('[data-planned-sell]').click();
+      cy.get('[data-planned-choice]').should('contain.text', 'Your own port');
+      itFits();
+      cy.contains('[data-planned-choice] p', 'The Pipework')
+        .contains('button', 'End here')
+        .click();
       cy.get('[data-planned-stop]')
         .should('have.length', 9)
         .last()

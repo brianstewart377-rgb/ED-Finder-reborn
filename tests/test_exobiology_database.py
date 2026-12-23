@@ -40,7 +40,7 @@ from tests import test_flown_past as flown  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
 from tests.test_galaxy_update import Galaxy, migrated_galaxy, run  # noqa: E402
 from tests.test_map_star_queries import on_the_database  # noqa: E402
-from tests.test_to_sell import found_from  # noqa: E402
+from tests.test_to_sell import CLAIMED, found_from  # noqa: E402
 
 pytestmark = pytest.mark.db
 
@@ -468,10 +468,10 @@ def test_only_so_many_of_their_lines_and_planets_are_read_and_it_says_so(no_line
 # -- where to sell ---------------------------------------------------------------------
 
 
-def nearest(galaxy: Galaxy, start: int = real.ETA_CARINAE) -> to_sell.Nearest:
+def nearest(galaxy: Galaxy, start: int = real.ETA_CARINAE, own: tuple[int, ...] = ()) -> to_sell.Nearest:
     async def work(connection):
         here = (await targets.places(connection, galaxy.schema, [start]))[start]
-        return await to_sell.nearest(connection, galaxy.schema, here)
+        return await to_sell.nearest(connection, galaxy.schema, here, own)
     return on_the_database(galaxy, work)
 
 
@@ -493,6 +493,23 @@ def test_the_nearest_places_to_sell_are_what_the_records_hold(lived_in):
         assert replace(stored.nearest, distance_ly=0) == replace(wanted.nearest, distance_ly=0)
         assert stored.nearest.distance_ly == pytest.approx(wanted.nearest.distance_ly)
         assert stored.large_pad is None
+
+
+def test_the_nearest_of_the_members_own_ports_is_named_beside_it(lived_in):
+    # One of theirs with no station, and one the galaxy does not have.
+    mine = (CLAIMED, real.ETA_CARINAE, 42)
+    found, expected = nearest(lived_in, own=mine), found_from(own=mine)
+    for stored, wanted in ((found.samples, expected.samples), (found.scans, expected.scans)):
+        assert replace(stored.own, distance_ly=0) == replace(wanted.own, distance_ly=0)
+        assert stored.own.distance_ly == pytest.approx(wanted.own.distance_ly)
+        assert stored.nearest.name == "The Pipework"
+    # Where the nearest of all is theirs, it is both.
+    both = nearest(lived_in, own=tuple(real.stations())).samples
+    assert both.own == both.nearest
+    # It needs no list of the inhabited systems.
+    lived_in.connection.execute("DELETE FROM v3_state.reach_anchor")
+    alone = nearest(lived_in, own=mine)
+    assert (alone.samples.nearest, alone.samples.own.name, alone.looked_to_ly) == (None, "Zhuravleva Landing", None)
 
 
 def test_a_station_that_moves_or_is_gone_is_not_named(lived_in):
@@ -709,6 +726,14 @@ def test_a_place_to_sell_is_looked_for_from_the_nearest_system_outwards(pi_sized
     for table, column in (("stations", "system_id64"), ("station_service_current", "station_pk")):
         ordered_by = leading_columns(pi_sized, f"{SIZED}.{table}")
         assert {ordered_by[node["Index Name"]] for node in found if node.get("Index Name") in ordered_by} == {column}
+
+
+@pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
+def test_a_members_own_ports_are_looked_up_by_their_systems(pi_sized, mode):
+    values = [3.0, -4.0, 8.0, to_sell.SAMPLES, list(range(1, 251))]
+    found = list(plan_nodes(plan(pi_sized, to_sell.statement(to_sell.OWN_SQL, SIZED), values, mode)))
+    whole = {node["Relation Name"] for node in found if node["Node Type"] in ("Seq Scan", "Sample Scan")}
+    assert not whole & {"systems", "stations", "station_service_current"}, whole
 
 
 @pytest.mark.usefixtures("pi_sized")

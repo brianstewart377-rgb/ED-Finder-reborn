@@ -30,6 +30,7 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import cells, ranking, regions, rules, sightings, targets, to_sell  # noqa: E402
+from edfinder_api.haul import claims  # noqa: E402
 from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
@@ -946,9 +947,15 @@ def places(site, monkeypatch):
         seen: int | None = real.ETA_CARINAE
         where = {real.ETA_CARINAE: (1.0, 2.0, 3.0), 5: (40.0, 0.0, 9.5), 6: (0.0, 0.0, 0.0), SOL: (0.0, 0.0, 0.0)}
         looked_from: list
+        # The systems they have claimed, and what the search was told of them.
+        claimed: dict | None = None
+        own: list
 
     placed = Placed()
     placed.looked_from = []
+
+    async def claimed(*_):
+        return placed.claimed
 
     async def last_seen(*_):
         return placed.seen and targets.LastSeen(placed.seen, "Somewhere", SEEN_AT, "journal")
@@ -956,8 +963,9 @@ def places(site, monkeypatch):
     async def where(_, schema, systems):
         return {id64: placed.where[id64] for id64 in systems if id64 in placed.where}
 
-    async def nearest(_, schema, here):
+    async def nearest(_, schema, here, own):
         placed.looked_from.append(here)
+        placed.own = own
         return to_sell.Nearest(looked_to_ly=9.0)
 
     async def no_jump(*_):
@@ -966,6 +974,7 @@ def places(site, monkeypatch):
     monkeypatch.setattr(targets, "last_seen", last_seen)
     monkeypatch.setattr(targets, "places", where)
     monkeypatch.setattr(to_sell, "nearest", nearest)
+    monkeypatch.setattr(claims, "claimed", claimed)
     monkeypatch.setattr(route, "_longest_jump", no_jump)
     return placed
 
@@ -980,6 +989,13 @@ def test_where_they_were_last_seen_comes_with_its_place(site, places):
     for system, said in ((SOL, {"x": 0.0, "y": 0.0, "z": 0.0}), (6, None), (7, None), (None, None)):
         places.seen = system
         assert place() == said
+
+
+def test_a_members_own_ports_are_looked_for_in_the_systems_they_claimed(site, places):
+    address = "/api/v1/exobiology/where-to-sell"
+    for known, told in ((None, []), ({}, []), ({77: "F1", 5: None}, [5, 77])):
+        places.claimed = known
+        assert site(address).status_code == 200 and places.own == told
 
 
 def test_where_to_sell_is_looked_for_from_a_system_when_one_is_named(site, places):

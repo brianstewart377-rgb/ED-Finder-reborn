@@ -29,6 +29,7 @@ import { mostNeeded, tripsLeft } from './now';
 import haulAnswer from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import samples from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
 import targets from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
+import WHERE from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$lib/api/client', async (original) => ({
@@ -38,6 +39,9 @@ vi.mock('$lib/api/client', async (original) => ({
   getHaulPace: vi.fn(),
   getExobiologyMySamples: vi.fn(),
   getExobiologyTargets: vi.fn(),
+  getExobiologyWhereToSell: vi.fn(),
+  getMyRoute: vi.fn(),
+  sendMyRoute: vi.fn(),
   autocompleteSystems: vi.fn(),
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
 }));
@@ -105,6 +109,10 @@ describe('the front page of a member', () => {
       deliveries: [],
     });
     vi.mocked(api.getExobiologyMySamples).mockResolvedValue(SAMPLES);
+    vi.mocked(api.getExobiologyWhereToSell).mockResolvedValue(
+      WHERE as api.ExobiologyWhereToSell,
+    );
+    vi.mocked(api.getMyRoute).mockResolvedValue(null);
     setAuth({
       loading: false,
       authenticated: true,
@@ -163,6 +171,42 @@ describe('the front page of a member', () => {
       '/exobiology?view=mine',
     );
     expect((await axe.run(document.body)).violations).toEqual([]);
+  });
+
+  it('says where to sell it: the nearest place and their own port, one press from EDMC', async () => {
+    vi.mocked(api.sendMyRoute).mockImplementation(
+      async (_, route) =>
+        ({ done: 0, sent_at: NOW.toISOString(), ...route }) as api.MyRoute,
+    );
+    render(HomeNow);
+    const sell = await screen.findByTestId('now-sell');
+    const [nearest, own] = [...sell.querySelectorAll('p')].map((one) =>
+      one.textContent!.replace(/\s+/gu, ' ').trim(),
+    );
+    expect(nearest).toMatch(
+      /^Nearest to sell The Pipework, NGC 5315 Sector PD-S b4-1, 3,118\.5 ly\./u,
+    );
+    expect(own).toMatch(
+      /^Your own port Zhuravleva Landing, CPD-65 2513, .+ seen on \d+ \w+ 2026\./u,
+    );
+    await fireEvent.click(
+      await within(sell).findByRole('button', {
+        name: 'Next stop in EDMC: CPD-65 2513',
+      }),
+    );
+    expect(await within(sell).findByText('Next in EDMC')).toBeVisible();
+    expect(vi.mocked(api.sendMyRoute).mock.lastCall![1].stops).toEqual([
+      expect.objectContaining({
+        system: 'CPD-65 2513',
+        words: 'Sell samples and scans at Zhuravleva Landing',
+      }),
+    ]);
+    cleanup();
+    // Nothing is said where it could not be read, and nothing asked without samples.
+    vi.mocked(api.getExobiologyWhereToSell).mockRejectedValue(new Error('no'));
+    render(HomeNow);
+    await screen.findByTestId('now-unsold');
+    expect(screen.queryByTestId('now-sell')).toBeNull();
   });
 
   it('leaves out a build that was unticked in Haul, and one not read for a fortnight', async () => {

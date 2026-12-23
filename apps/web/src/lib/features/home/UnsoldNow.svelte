@@ -6,6 +6,7 @@
   import { credits } from '$lib/features/exobiology/my-samples';
   import Term from '$lib/features/explore/Term.svelte';
   import NowTile from './NowTile.svelte';
+  import SellNow from './SellNow.svelte';
   import { unsoldParts } from './now';
 
   let { holding }: { holding: ExobiologyHolding } = $props();
@@ -28,6 +29,7 @@
     />
   </p>
   <p>{unsoldParts(holding)}</p>
+  <SellNow {holding} />
 </NowTile>
 
 <style>
