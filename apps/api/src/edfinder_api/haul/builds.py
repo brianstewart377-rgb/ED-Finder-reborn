@@ -414,21 +414,10 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     # Only the carriers the member has now, not one they had before.
     now = await carrier_rows.mine_now(conn, account_id)
     numbers = [one.carrier_id for one in now]
-    # Of those, only a carrier with a starting figure counts: one from the game's own list or typed by the member.
-    # A carrier whose figures are only added-up transfers has none, and those sums wander (a line
-    # the journal never showed moves a good for good), so they are not taken off what is to buy.
-    # Within a counted carrier the same goes for a good: the game's list gives every good a starting
-    # figure (what it leaves out is set to nothing), but a typed figure starts its own good only, so a
-    # good with nothing but added-up transfers on a carrier with no list read is left out until a
-    # figure is typed for it or the list is read.
-    based = ("SELECT carrier_id FROM v3_private.haul_carrier_stock "
-             " WHERE owner_account_id = $1 AND source <> 'transfers' GROUP BY carrier_id")
-    counts = ("(source <> 'transfers' OR carrier_id IN (SELECT carrier_id FROM v3_private.haul_carrier_stock "
-              " WHERE owner_account_id = $1 AND source = 'frontier'))")
     stock = await conn.fetch(
         "SELECT symbol, sum(tonnes)::bigint AS tonnes, min(source_at) AS source_at "
         "  FROM v3_private.haul_carrier_stock WHERE owner_account_id = $1 "
-        "   AND carrier_id = ANY($2::bigint[]) AND carrier_id IN (" + based + ") AND " + counts + " GROUP BY symbol",
+        "   AND carrier_id = ANY($2::bigint[]) AND carrier_id IN (" + BASED + ") AND " + COUNTS + " GROUP BY symbol",
         account_id, numbers)
     carrier = {row["symbol"]: int(row["tonnes"]) for row in stock} if stock else None
     carrier_at = min(row["source_at"] for row in stock) if stock else None
@@ -436,7 +425,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     totals = [one for one in now if one.total_t is not None]
     total_t = sum(one.total_t for one in totals) if totals else None
     total_at = max((one.total_at for one in totals if one.total_at is not None), default=None)
-    per_carrier, shares, empty_at = await _carriers(conn, account_id, now, based, counts)
+    per_carrier, shares, empty_at = await _carriers(conn, account_id, now)
     if carrier is None and empty_at is not None:
         # No figure is kept for any good, but a carrier is known to be empty:
         # what is on the carrier is known, and it is nothing.
@@ -492,13 +481,38 @@ async def _commander_holds(conn: Any, account_id: uuid.UUID) -> list[CommanderHo
                 " WHERE owner_account_id = $1 ORDER BY journal_fid", account_id)]
 
 
-async def _carriers(conn: Any, account_id: uuid.UUID, now: Sequence[Any], based: str, counts: str,
+# Only a carrier with a starting figure counts: one from the game's own list or
+# typed by the member. A carrier whose figures are only added-up transfers has
+# none, and those sums wander (a line the journal never showed moves a good for
+# good), so they are not taken off what is to buy. Within a counted carrier the
+# same goes for a good: the game's list gives every good a starting figure (what
+# it leaves out is set to nothing), but a typed figure starts its own good only,
+# so a good with nothing but added-up transfers on a carrier with no list read is
+# left out until a figure is typed for it or the list is read. Both take the
+# account as $1.
+BASED = ("SELECT carrier_id FROM v3_private.haul_carrier_stock "
+         " WHERE owner_account_id = $1 AND source <> 'transfers' GROUP BY carrier_id")
+COUNTS = ("(source <> 'transfers' OR carrier_id IN (SELECT carrier_id FROM v3_private.haul_carrier_stock "
+          " WHERE owner_account_id = $1 AND source = 'frontier'))")
+
+
+async def stock_of(conn: Any, account_id: uuid.UUID, numbers: Sequence[int]) -> dict[int, dict[str, int]]:
+    """What counts as aboard each of these carriers, good by good; without the
+    ones nothing counts for."""
+    found: dict[int, dict[str, int]] = {}
+    for row in await conn.fetch(
+            "SELECT carrier_id, symbol, tonnes FROM v3_private.haul_carrier_stock "
+            " WHERE owner_account_id = $1 AND carrier_id = ANY($2::bigint[]) "
+            "   AND carrier_id IN (" + BASED + ") AND " + COUNTS, account_id, numbers):
+        found.setdefault(int(row["carrier_id"]), {})[row["symbol"]] = int(row["tonnes"])
+    return found
+
+
+async def _carriers(conn: Any, account_id: uuid.UUID, now: Sequence[Any],
                     ) -> tuple[dict[int, dict[str, int]], list[CarrierShare], Optional[datetime]]:
     """Each counted carrier's own stock, a line about each, and when the newest
     carrier known to be empty was seen so (None when there is none). ``now``
-    is the carriers the member has now (``carrier.mine_now``). ``based`` and
-    ``counts`` are the two pieces of SQL ``load`` uses to pick the carriers and
-    the figures that count (both take the account as $1). The owner and the
+    is the carriers the member has now (``carrier.mine_now``). The owner and the
     room come from columns that migration 039 adds: until it is applied they
     are None and the page labels a carrier by its call sign.
 
@@ -508,13 +522,7 @@ async def _carriers(conn: Any, account_id: uuid.UUID, now: Sequence[Any], based:
     it. One with figures from added-up transfers alone is still left out, as
     before, since what is on it is not known."""
     numbers = [one.carrier_id for one in now]
-    rows = await conn.fetch(
-        "SELECT carrier_id, symbol, tonnes FROM v3_private.haul_carrier_stock "
-        " WHERE owner_account_id = $1 AND carrier_id = ANY($2::bigint[]) "
-        "   AND carrier_id IN (" + based + ") AND " + counts, account_id, numbers)
-    per_carrier: dict[int, dict[str, int]] = {}
-    for row in rows:
-        per_carrier.setdefault(int(row["carrier_id"]), {})[row["symbol"]] = int(row["tonnes"])
+    per_carrier = await stock_of(conn, account_id, numbers)
     some = {row["carrier_id"] for row in await conn.fetch(
         "SELECT DISTINCT carrier_id FROM v3_private.haul_carrier_stock "
         " WHERE owner_account_id = $1 AND carrier_id = ANY($2::bigint[])", account_id, numbers)}
@@ -527,11 +535,11 @@ async def _carriers(conn: Any, account_id: uuid.UUID, now: Sequence[Any], based:
         if one.carrier_id in per_carrier:
             counted_t = sum(per_carrier[one.carrier_id].values())
             shares.append(CarrierShare(one.carrier_id, one.callsign, one.journal_fid, counted_t, one.capacity_t,
-                                       _aboard(one, counted_t), per_carrier[one.carrier_id]))
+                                       aboard(one, counted_t), per_carrier[one.carrier_id]))
     return per_carrier, shares, empty_at
 
 
-def _aboard(one: Any, counted_t: int) -> int:
+def aboard(one: Any, counted_t: int) -> int:
     """What is on a carrier in all, as far as is known. Typed figures are of the
     goods typed and no other, so where the carrier's own total is more, the
     total is right. The game's list has every good: where it is the newer of

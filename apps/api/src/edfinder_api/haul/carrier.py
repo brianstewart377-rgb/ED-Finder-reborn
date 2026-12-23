@@ -78,6 +78,9 @@ class Stats:
     # The most cargo the carrier can hold: its free space plus the cargo aboard
     # in the same line. None when the line gives no free space.
     capacity_t: Optional[int] = None
+    # The tritium in its tank. None when the line does not say: the plugin sends
+    # it since December 2026.
+    fuel_t: Optional[int] = None
 
 
 def stats_of(event: Mapping[str, Any]) -> Stats:
@@ -91,7 +94,17 @@ def stats_of(event: Mapping[str, Any]) -> Stats:
     callsign = event.get("Callsign")
     if not isinstance(callsign, str) or not _CALLSIGN.fullmatch(callsign):
         callsign = None
-    return Stats(carrier_id, callsign, cargo, _capacity_of(usage, cargo))
+    return Stats(carrier_id, callsign, cargo, _capacity_of(usage, cargo), _fuel_of(event.get("FuelLevel")))
+
+
+# A tank holds 1,000 t. The bound of the column it is kept in.
+MOST_FUEL_T = 10_000
+
+
+def _fuel_of(level: Any) -> Optional[int]:
+    if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= MOST_FUEL_T:
+        return None
+    return level
 
 
 def _capacity_of(usage: Mapping[str, Any], cargo: int) -> Optional[int]:
@@ -245,8 +258,38 @@ async def has_owner_and_room(conn: Any) -> bool:
     return _OWNER_AND_ROOM
 
 
+_FUEL = False
+
+
+async def has_fuel(conn: Any) -> bool:
+    """Whether migration 058 has added the columns for the tank. Asked before
+    they are read or written, as ``has_owner_and_room`` is."""
+    global _FUEL
+    if not _FUEL:
+        _FUEL = bool(await conn.fetchval(
+            "SELECT count(*) = 2 FROM pg_attribute WHERE attrelid = to_regclass('v3_private.haul_carrier') "
+            "AND attname IN ('fuel_t', 'fuel_at') AND NOT attisdropped"))
+    return _FUEL
+
+
 async def keep_stats(conn: Any, account_id: uuid.UUID, stats: Stats, moment: datetime,
                      journal_fid: Optional[str] = None) -> bool:
+    """Keep what a status line says: the cargo (``_keep_cargo``), and what is
+    in the tank unless a line as new has said so. A line whose cargo is kept
+    already can still fill in the tank: the same journals sent again by a
+    plugin that sends it."""
+    kept = await _keep_cargo(conn, account_id, stats, moment, journal_fid)
+    if stats.fuel_t is None or not await has_fuel(conn):
+        return kept
+    fuelled = await conn.fetchval(
+        "UPDATE v3_private.haul_carrier SET fuel_t = $3, fuel_at = $4 "
+        " WHERE owner_account_id = $1 AND carrier_id = $2 AND (fuel_at IS NULL OR fuel_at < $4) RETURNING true",
+        account_id, stats.carrier_id, stats.fuel_t, moment)
+    return kept or bool(fuelled)
+
+
+async def _keep_cargo(conn: Any, account_id: uuid.UUID, stats: Stats, moment: datetime,
+                      journal_fid: Optional[str] = None) -> bool:
     """Keep the carrier's call sign and total unless the row has them from a
     status line as new or newer. With migration 039 applied it also keeps the
     owner (the commander whose line it is) and what the carrier can hold; a

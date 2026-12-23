@@ -2816,6 +2816,23 @@ export type HaulCarrierPlace = {
      */
     distance_ly?: number | null;
     jump?: HaulCarrierJump | null;
+    /**
+     * Fuel T
+     */
+    fuel_t?: number | null;
+    /**
+     * Fuel At
+     */
+    fuel_at?: string | null;
+    /**
+     * Tritium T
+     */
+    tritium_t?: number | null;
+    /**
+     * Used T
+     */
+    used_t?: number | null;
+    tritium_near?: HaulTritium | null;
 };
 
 /**
@@ -3621,6 +3638,46 @@ export type HaulTicked = {
      * Ticked
      */
     ticked: boolean;
+};
+
+/**
+ * HaulTritium
+ *
+ * The nearest place to buy a carrier's fuel.
+ */
+export type HaulTritium = {
+    /**
+     * Station Name
+     */
+    station_name: string;
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Largest Pad
+     */
+    largest_pad?: string | null;
+    /**
+     * Supply
+     */
+    supply: number;
+    /**
+     * Market Updated At
+     */
+    market_updated_at: string;
+    /**
+     * Old
+     */
+    old: boolean;
 };
 
 /**

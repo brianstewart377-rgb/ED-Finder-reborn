@@ -211,3 +211,77 @@ describe('a carrier the member no longer has', () => {
     expect(onsaved).not.toHaveBeenCalled();
   });
 });
+
+describe('the fuel for the way to where the goods go', () => {
+  const place = (more = {}): HaulCarriersAnswer => ({
+    ready: true,
+    carriers: [
+      {
+        ...ONE,
+        system_id64: '1694121347427',
+        system_name: 'HR 3635',
+        seen_at: new Date().toISOString(),
+        distance_ly: 1730,
+        fuel_t: 290,
+        fuel_at: new Date().toISOString(),
+        tritium_t: 0,
+        used_t: 23_297,
+        tritium_near: {
+          station_name: 'Test Port',
+          system_id64: '10477373803',
+          system_name: 'Sol',
+          distance_ly: 12,
+          largest_pad: 'L',
+          supply: 9_400,
+          market_updated_at: '2026-12-20T10:00:00Z',
+          old: false,
+        },
+        ...more,
+      },
+    ],
+  });
+  const line = () =>
+    screen
+      .getByTestId('haul-carrier-fuel')
+      .textContent!.replace(/\s+/gu, ' ')
+      .trim();
+
+  it('is one line, with who sells more where that is needed', async () => {
+    render(
+      CarrierPanel,
+      panel([ONE], { carriers: place(), haulingTo: 'LP 634-1' }),
+    );
+    expect(line()).toMatch(
+      /^1,730 ly from LP 634-1: 4 carrier jumps, about 440 t of tritium\. In the tank: 290 t\. Nearest seller: Test Port, Sol, 12 ly ?About the fuel/u,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Copy Sol' }),
+    ).toBeInTheDocument();
+    expect(
+      (await axe.run(screen.getByTestId('haul-carrier-where'))).violations,
+    ).toEqual([]);
+  });
+
+  it('says that there is enough, or only the jumps while nothing is known of it', () => {
+    const { unmount } = render(
+      CarrierPanel,
+      panel([ONE], {
+        carriers: place({ tritium_t: 500 }),
+        haulingTo: 'LP 634-1',
+      }),
+    );
+    expect(line()).toContain(
+      'In the tank: 290 t, and 500 t in the hold. That is enough.',
+    );
+    expect(line()).not.toContain('seller');
+    unmount();
+    render(
+      CarrierPanel,
+      panel([ONE], {
+        carriers: place({ fuel_t: null, used_t: null }),
+        haulingTo: 'LP 634-1',
+      }),
+    );
+    expect(line()).toBe('1,730 ly from LP 634-1: 4 carrier jumps');
+  });
+});

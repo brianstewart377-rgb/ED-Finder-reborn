@@ -20,7 +20,8 @@ is, and how its builds stand, for the Map page (``edfinder_api.haul.colonies``).
 
 ``GET /api/v1/haul/carriers``: the member's own fleet carriers, where each is
 and when that was seen (``edfinder_api.haul.carrier_place``), for the Haul page
-and the map.
+and the map; and its fuel, with the nearest place to buy some when a system it is
+to go to is named (``edfinder_api.haul.carrier_fuel``).
 
 ``PUT /api/v1/haul/carrier/stock`` (step 7): what the member types for what
 one of their own carriers holds, good by good. The journal gives only
@@ -51,7 +52,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import math
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
@@ -61,7 +62,7 @@ from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.haul import (
-    builds, carrier, carrier_place, claims, colonies, first_port, pace, removed, sellers, sharing, tracker)
+    builds, carrier, carrier_fuel, carrier_place, claims, colonies, first_port, pace, removed, sellers, sharing, tracker)
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.routers.haul_sharing import HaulBringing, HaulSharing
@@ -522,6 +523,23 @@ class HaulCarrierJump(BaseModel):
     leaves_at: datetime
 
 
+class HaulTritium(BaseModel):
+    """The nearest place to buy a carrier's fuel."""
+    model_config = ConfigDict(extra="forbid")
+
+    station_name: str
+    system_id64: str
+    system_name: Optional[str] = None
+    # From the carrier.
+    distance_ly: float
+    # The largest landing pad, L, M or S; empty when not known.
+    largest_pad: Optional[str] = None
+    supply: int
+    # When a player last reported this market, and whether that is over 30 days ago.
+    market_updated_at: datetime
+    old: bool
+
+
 class HaulCarrierPlace(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -539,6 +557,15 @@ class HaulCarrierPlace(BaseModel):
     distance_ly: Optional[float] = None
     # Gone once a line places the carrier after it was to leave.
     jump: Optional[HaulCarrierJump] = None
+    # The tritium in its tank by its newest status line, and in its hold; and
+    # how much of its 25,000 t is taken, which decides what a jump costs. Each
+    # empty until known.
+    fuel_t: Optional[int] = None
+    fuel_at: Optional[datetime] = None
+    tritium_t: Optional[int] = None
+    used_t: Optional[int] = None
+    # Only when a system is asked about that it is not in.
+    tritium_near: Optional[HaulTritium] = None
 
 
 class HaulCarriersAnswer(BaseModel):
@@ -572,11 +599,34 @@ async def get_haul_carriers(
         where = await colonies.places(conn, galaxy, [
             number for one in found for number in (one.system_id64, one.jump_system_id64) if number is not None
         ] + ([goal] if goal is not None else []))
-    return HaulCarriersAnswer(ready=True, carriers=[_carrier_place(one, names, where, goal) for one in found])
+        fuel = await carrier_fuel.load(conn, user.account_id)
+        carriers = [_carrier_place(one, names, where, goal, fuel.get(one.carrier_id, carrier_fuel.Fuel()))
+                    for one in found]
+        # Two carriers often stand in one system.
+        sellers: dict[str, Optional[HaulTritium]] = {}
+        for shown in carriers:
+            if shown.place is not None and shown.system_id64 is not None and shown.distance_ly:
+                if shown.system_id64 not in sellers:
+                    sellers[shown.system_id64] = await _tritium(conn, galaxy, shown.place)
+                shown.tritium_near = sellers[shown.system_id64]
+    return HaulCarriersAnswer(ready=True, carriers=carriers)
+
+
+async def _tritium(conn: Any, galaxy: Optional[str], place: SystemPlace) -> Optional[HaulTritium]:
+    one = await carrier_fuel.nearest(conn, (place.x, place.y, place.z))
+    if one is None:
+        return None
+    named = await colonies.places(conn, galaxy, [one.system_id64])
+    return HaulTritium(
+        station_name=one.station_name, system_id64=str(one.system_id64),
+        system_name=named[one.system_id64].name if one.system_id64 in named else None,
+        distance_ly=round(one.distance_ly, 1), largest_pad=one.largest_pad, supply=one.supply,
+        market_updated_at=one.market_updated_at, old=one.old)
 
 
 def _carrier_place(one: carrier_place.CarrierRow, names: Mapping[str, Optional[str]],
-                   where: Mapping[int, colonies.Place], goal: Optional[int]) -> HaulCarrierPlace:
+                   where: Mapping[int, colonies.Place], goal: Optional[int],
+                   fuel: carrier_fuel.Fuel) -> HaulCarrierPlace:
     def placed(system: Optional[int]) -> Optional[tuple[float, float, float]]:
         found = where.get(system) if system is not None else None
         # A place that is not known is kept as Sol's.
@@ -598,7 +648,8 @@ def _carrier_place(one: carrier_place.CarrierRow, names: Mapping[str, Optional[s
         distance_ly=round(math.dist(here, there), 2) if here and there else None,
         jump=HaulCarrierJump(system_id64=str(one.jump_system_id64), leaves_at=one.jump_leaves_at,
                              system_name=name(one.jump_system_id64, one.jump_system_name))
-        if one.jump_system_id64 is not None and one.jump_leaves_at is not None else None)
+        if one.jump_system_id64 is not None and one.jump_leaves_at is not None else None,
+        fuel_t=fuel.tank_t, fuel_at=fuel.tank_at, tritium_t=fuel.hold_t, used_t=fuel.used_t)
 
 
 class HaulOffer(BaseModel):

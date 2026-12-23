@@ -318,6 +318,7 @@ SELECT held.market_id, held.station_name, held.station_type, held.largest_pad, h
          LIMIT {MOST_STATIONS}) AS held
   JOIN v3_state.haul_market stock USING (market_id)
   JOIN v3_vocab.commodity good USING (commodity_id)
+ WHERE good.construction  -- not a carrier's fuel, which is kept beside them
  ORDER BY held.market_id, stock.supply DESC, good.symbol
  LIMIT {MOST_STATIONS * MOST_GOODS}
 """

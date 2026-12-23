@@ -74,6 +74,23 @@ function aMemberOpensHaul(): void {
         system_name: 'HR 3635',
         seen_at: new Date(AN_HOUR_AFTER - 2 * 3_600_000).toISOString(),
         distance_ly: 612.4,
+        // Enough in the tank for the carrier as it is, and not with a load.
+        fuel_t: 100,
+        fuel_at: new Date(AN_HOUR_AFTER - 2 * 3_600_000).toISOString(),
+        tritium_t: 0,
+        used_t: 340,
+        tritium_near: {
+          station_name: 'Test Port',
+          system_id64: '3932277478106',
+          system_name: 'Shinrarta Dezhra',
+          distance_ly: 12,
+          largest_pad: 'L',
+          supply: 9_400,
+          market_updated_at: new Date(
+            AN_HOUR_AFTER - 48 * 3_600_000,
+          ).toISOString(),
+          old: false,
+        },
         jump: {
           system_id64: '3932277478106',
           system_name: 'Shinrarta Dezhra',
@@ -761,6 +778,11 @@ describe('What a member does on the Haul page', () => {
     cy.get('[data-testid=haul-fit-open]').click();
     cy.get('[data-testid=haul-fit-panel]').should('be.visible');
     cy.get('[data-testid=haul-fit-result]').should('contain.text', 'Load');
+    // The way there with the load aboard: more than is in the tank.
+    cy.get('[data-testid=haul-fit-panel] [data-testid=haul-carrier-fuel]')
+      .should('contain.text', '2 jumps, about 150 t of tritium')
+      .and('contain.text', 'In the tank: 100 t. Nearest seller: Test Port')
+      .and('contain.text', '12 ly.');
     // Nothing in it is wider than the panel, on a phone either.
     for (const wide of [390, 1280]) {
       cy.viewport(wide, 800);
@@ -926,7 +948,9 @@ describe('What a member does on the Haul page', () => {
     cy.get('[data-testid=haul-carrier-where]')
       .should('contain.text', 'HR 3635')
       .and('contain.text', 'seen 2 hours ago')
-      .and('contain.text', 'Jumping to Shinrarta Dezhra at');
+      .and('contain.text', 'Jumping to Shinrarta Dezhra at')
+      .and('contain.text', '2 carrier jumps, about 90 t of tritium')
+      .and('contain.text', 'In the tank: 100 t. That is enough.');
     // It keeps to the right: the names of the goods stay in view.
     cy.get(panel).should(($panel) => {
       const box = $panel[0].getBoundingClientRect();

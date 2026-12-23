@@ -20,9 +20,16 @@ were never found by Where to buy. Both are read now.
 
 * the same, or older: nothing is written;
 * newer, or a station Haul does not hold yet: the station's row is written,
-  and its construction goods replaced by the ones it has in stock, with price
-  and stock;
-* a station that no longer has any construction good in stock loses its row.
+  and its goods replaced by the ones of Haul's it has in stock, with price and
+  stock;
+* a station that no longer has any of them in stock loses its row.
+
+Haul's goods are the ones construction sites ask for, and tritium, a fleet
+carrier's fuel (``commodities.FUEL``; since December 2026). Tritium is one row
+more for a station that sells it, and is never counted as a building good:
+its row in the commodity list says that it is none. A station whose market is
+as old as the one Haul holds gets that one row and nothing else is written,
+so the first nights add it to the stations that are there.
 
 Stations go to the database in batches of about 2,000, one transaction each,
 and the pass's row in ``v3_state.haul_market_fill`` says after each batch how
@@ -36,7 +43,7 @@ writes only the markets players have reported since.
 When a run reads the whole file, stations Haul holds that were not in it
 (gone, or turned into something else) are removed, in batches.
 
-Which goods count is the commodity list's ``construction`` flag
+Which goods count for builds is the commodity list's ``construction`` flag
 (``commodities.py``), brought up to date at the start of each run. A station
 written before ``commodities.CONSTRUCTION_LIST_SINCE`` is written again when
 next read, so a change to that list reaches every station.
@@ -119,7 +126,7 @@ class Station:
     largest_pad: str | None
     distance_ls: float | None
     market_updated_at: datetime
-    # (commodity_id, buy_price, supply) for each construction good in stock.
+    # (commodity_id, buy_price, supply) for each of Haul's goods in stock.
     goods: tuple[tuple[int, int, int], ...]
 
 
@@ -135,7 +142,7 @@ def listed_stations(system: Mapping[str, Any]) -> Iterator[Any]:
             yield from at_body
 
 
-def stations_of(system: Mapping[str, Any], construction: frozenset[int]) -> Iterator[Station]:
+def stations_of(system: Mapping[str, Any], kept: frozenset[int]) -> Iterator[Station]:
     """The fixed stations with a market in one system of the file, in orbit
     and on the ground."""
     system_id64 = system.get("id64")
@@ -159,7 +166,7 @@ def stations_of(system: Mapping[str, Any], construction: frozenset[int]) -> Iter
             if not isinstance(good, Mapping):
                 continue
             commodity_id = good.get("commodityId")
-            if commodity_id not in construction:
+            if commodity_id not in kept:
                 continue
             supply, price = _whole(good.get("supply"), MAX_SUPPLY), _whole(good.get("buyPrice"), MAX_PRICE)
             if supply and price is not None:
@@ -185,6 +192,8 @@ class MarketsReport:
     stations_written: int = 0
     stations_dropped: int = 0
     goods_written: int = 0
+    # Stations Haul had already, given their row for tritium.
+    fuel_added: int = 0
     stations_removed: int = 0
     whole_file: bool = False
     stopped_at_time_limit: bool = False
@@ -198,6 +207,7 @@ class MarketsReport:
         return {"fill_id": self.fill_id, "systems_read": self.systems_read,
                 "stations_read": self.stations_read, "stations_written": self.stations_written,
                 "stations_dropped": self.stations_dropped, "goods_written": self.goods_written,
+                "fuel_added": self.fuel_added,
                 "stations_removed": self.stations_removed, "whole_file": self.whole_file,
                 "stopped_at_time_limit": self.stopped_at_time_limit, "seconds": round(self.seconds, 1),
                 "construction_goods": self.construction_goods}
@@ -213,7 +223,8 @@ class MarketsReport:
             row("Systems read from the file:", self.systems_read),
             row("Fixed stations with a market read:", self.stations_read),
             row("  whose market was newer, written again:", self.stations_written),
-            row("  with no construction good in stock any more, dropped:", self.stations_dropped),
+            row("  with none of Haul's goods in stock any more, dropped:", self.stations_dropped),
+            row("  that sell tritium, which is now kept too:", self.fuel_added),
             row("Goods in stock written:", self.goods_written),
         ]
         if self.whole_file:
@@ -253,6 +264,8 @@ def keep(connection: psycopg.Connection[Any], path: Path, file_modified_at: date
     construction = frozenset(row[0] for row in connection.execute(
         "SELECT commodity_id FROM v3_vocab.commodity WHERE construction AND active").fetchall())
     report.construction_goods = len(construction)
+    fuel = frozenset(row[0] for row in connection.execute(
+        "SELECT commodity_id FROM v3_vocab.commodity WHERE symbol = %s AND active", (commodities.FUEL,)).fetchall())
     (report.fill_id,) = connection.execute(
         "INSERT INTO v3_state.haul_market_fill (file_modified_at) VALUES (%s) RETURNING fill_id",
         (file_modified_at,)).fetchone()
@@ -265,7 +278,7 @@ def keep(connection: psycopg.Connection[Any], path: Path, file_modified_at: date
     while True:
         if deadline is not None and time.monotonic() >= deadline:
             if batch:
-                _write(connection, report, batch)
+                _write(connection, report, batch, fuel)
             report.stopped_at_time_limit = True
             break
         system = next(reading, None)
@@ -273,13 +286,13 @@ def keep(connection: psycopg.Connection[Any], path: Path, file_modified_at: date
             finished_reading = True
         else:
             report.systems_read += 1
-            for station in stations_of(system, construction):
+            for station in stations_of(system, construction | fuel):
                 if station.market_id in seen:
                     continue
                 seen.add(station.market_id)
                 batch.append(station)
         if batch and (finished_reading or len(batch) >= BATCH_STATIONS):
-            _write(connection, report, batch)
+            _write(connection, report, batch, fuel)
             batch = []
             if progress and time.monotonic() - last_said >= galaxy.PROGRESS_SECONDS:
                 last_said = time.monotonic()
@@ -298,16 +311,22 @@ def keep(connection: psycopg.Connection[Any], path: Path, file_modified_at: date
     return report
 
 
-def _write(connection: psycopg.Connection[Any], report: MarketsReport, batch: Sequence[Station]) -> None:
+def _write(connection: psycopg.Connection[Any], report: MarketsReport, batch: Sequence[Station],
+           fuel: frozenset[int]) -> None:
     """One batch, one transaction: write the stations whose market is newer
-    than Haul's, drop the ones with nothing left in stock, and say how far the
-    pass has got."""
+    than Haul's, give the others that sell ``fuel`` their row for it, drop the
+    ones with nothing left in stock, and say how far the pass has got."""
     since = commodities.CONSTRUCTION_LIST_SINCE
     with connection.transaction():
         held = {row[0]: (row[1], row[2]) for row in connection.execute(
             "SELECT market_id, market_updated_at, kept_at FROM v3_state.haul_market_station "
             " WHERE market_id = ANY(%s::bigint[])", ([station.market_id for station in batch],)).fetchall()}
-        write, drop = [], []
+        with_fuel = {row[0] for row in connection.execute(
+            "SELECT market_id FROM v3_state.haul_market "
+            " WHERE market_id = ANY(%s::bigint[]) AND commodity_id = ANY(%s::bigint[])",
+            ([station.market_id for station in batch if any(good[0] in fuel for good in station.goods)],
+             sorted(fuel))).fetchall()}
+        write, drop, top_up = [], [], []
         for station in batch:
             have = held.get(station.market_id)
             # An older reading never replaces a newer one; the same one is
@@ -315,6 +334,8 @@ def _write(connection: psycopg.Connection[Any], report: MarketsReport, batch: Se
             # list last changed.
             if have is not None and (have[0] > station.market_updated_at or (
                     have[0] == station.market_updated_at and have[1] >= since)):
+                if have[0] == station.market_updated_at and station.market_id not in with_fuel:
+                    top_up += [(station.market_id, *good) for good in station.goods if good[0] in fuel]
                 continue
             if station.goods:
                 write.append(station)
@@ -340,13 +361,15 @@ def _write(connection: psycopg.Connection[Any], report: MarketsReport, batch: Se
                  [station.distance_ls for station in write], [station.market_updated_at for station in write],
                  [report.fill_id] * len(write)))
             connection.execute("DELETE FROM v3_state.haul_market WHERE market_id = ANY(%s::bigint[])", (ids,))
-            goods = [(station.market_id, *good) for station in write for good in station.goods]
+        goods = top_up + [(station.market_id, *good) for station in write for good in station.goods]
+        if goods:
             connection.execute(
                 "INSERT INTO v3_state.haul_market (market_id, commodity_id, buy_price, supply) "
                 "SELECT * FROM unnest(%s::bigint[], %s::bigint[], %s::integer[], %s::integer[])",
                 ([good[0] for good in goods], [good[1] for good in goods], [good[2] for good in goods],
                  [good[3] for good in goods]))
             report.goods_written += len(goods)
+            report.fuel_added += len(top_up)
         report.stations_read += len(batch)
         report.stations_written += len(write)
         report.stations_dropped += len(drop)

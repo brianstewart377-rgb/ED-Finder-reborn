@@ -259,7 +259,7 @@ def test_what_a_status_line_and_a_transfer_hold_is_checked_by_the_helpers():
     stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
     usage = stats["SpaceUsage"]
     assert carrier.stats_of(stats) == carrier.Stats(
-        CARRIER, "AAA-000", usage["Cargo"], usage["Cargo"] + usage["FreeSpace"])
+        CARRIER, "AAA-000", usage["Cargo"], usage["Cargo"] + usage["FreeSpace"], stats["FuelLevel"])
     assert carrier.transfers_of(lines()[-1]) == [
         ("steel", -512), ("titanium", -661), ("polymers", -44), ("foodcartridges", -15)]
     assert carrier.carrier_dock(docked_at_a_carrier(CARRIER, "2026-11-08T09:00:00Z")) == CARRIER
