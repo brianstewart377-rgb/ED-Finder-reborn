@@ -93,7 +93,7 @@ def galaxy_body_facts(
     spectral class, tidal lock, volcanism, whether it is terraformable, and
     its reserve.
 
-    Made as Ratings V4 made them (domain/ratings_v4_canonical.py): only for a
+    Made as Ratings V4 made them: only for a
     body that is still there and is not a barycentre or a belt cluster, and a
     reserve only where the body's own rings and belts that are still there
     agree on one. On 22 November 2026 every fact of every such body of the

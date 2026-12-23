@@ -204,7 +204,8 @@ In order:
 - [x] **Images for the Pi's processor.** The published images cover both
       amd64 (the current server) and arm64 (the Pi).
 - [x] **The scoring code.** The parts that work out a system's scores and its
-      Find rows are here, unchanged (`scripts/ratings_v4/`,
+      Find rows are here, unchanged (deleted on 23 December, once nothing
+      used them: `scripts/ratings_v4/`,
       `scripts/v3_system_search.py`, `scripts/v3_system_archetype.py`). The old
       build's proof-and-receipt steps were left behind.
 - [x] **A database change that lets the nightly jobs update published data.**

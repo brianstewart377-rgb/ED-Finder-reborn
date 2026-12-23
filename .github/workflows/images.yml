@@ -27,8 +27,6 @@ on:
       - assets/**
       - apps/importer/src/v3_spansh/**
       - apps/importer/src/spansh_delta/**
-      - scripts/ratings_v4/**
-      - scripts/v3_system_*.py
       - .github/workflows/images.yml
   workflow_dispatch:
 
