@@ -7,7 +7,11 @@
   import InspectPopout from '$lib/components/InspectPopout.svelte';
   import type { PlannerModel } from './model';
   import Badge from '$lib/components/kit/Badge.svelte';
+  import Switch from '$lib/components/kit/Switch.svelte';
   import EconomyBar from './EconomyBar.svelte';
+  import type { GoodsTable } from './goods';
+  import { shortBodyName } from './locations';
+  import SystemSells from './SystemSells.svelte';
   import {
     ECONOMY_CHANGE_THRESHOLD,
     economyTotal,
@@ -16,6 +20,7 @@
     type EconomyWhySelection,
   } from './economy-presentation';
   import { facilityName } from './facility-names';
+  import { PLAN_WORDS } from './presentation';
 
   type Props = {
     model: PlannerModel;
@@ -23,6 +28,11 @@
     bodies: PlanBodiesV1;
     evaluation: PlanEvaluationV1 | null;
     stale?: boolean;
+    /** Built so far or Whole plan built, for the whole system's goods. */
+    view?: 'now' | 'after_plan';
+    /** Which economy each building good comes with, from the catalogue. */
+    goods?: GoodsTable | null;
+    systemName?: string;
     onwhy: (selection: EconomyWhySelection) => void;
   };
   let {
@@ -31,6 +41,9 @@
     bodies,
     evaluation,
     stale = false,
+    view = 'after_plan',
+    goods = null,
+    systemName = '',
     onwhy,
   }: Props = $props();
   const id = $props.id();
@@ -63,6 +76,21 @@
   const currentEvaluation = $derived(
     evaluation?.system_id64 === model.system_id64 ? evaluation : null,
   );
+  /** Each port by itself, or the whole system as one shop. */
+  let shown = $state<'ports' | 'system'>('ports');
+  const portGoods = $derived(
+    goods && ports.length && bodies.economy_facts_generation_id != null
+      ? currentEvaluation?.goods?.[view]
+      : undefined,
+  );
+  /** "Coriolis at 5 a": ports of one kind are told apart by their body. */
+  function portName(siteId: string): string {
+    const ref = model.sites.find((site) => site.site_id === siteId)?.body_ref;
+    const body = bodies.bodies.find((item) => item.body_id === ref);
+    const name = siteNames[siteId] ?? siteId;
+    if (!body) return name;
+    return `${name} at ${body.name === systemName ? 'the star' : shortBodyName(body.name, systemName)}`;
+  }
   const grouped = $derived(
     currentEvaluation
       ? groupEconomyNotes(currentEvaluation.economies.notes)
@@ -88,6 +116,17 @@
   data-plan-economies
   aria-label="Port economies"
 >
+  {#if portGoods}
+    <Switch
+      label="Port economies as"
+      options={[
+        { value: 'ports', text: 'Each port' },
+        { value: 'system', text: 'What the system sells' },
+      ]}
+      value={shown}
+      onchange={(value) => (shown = value)}
+    />
+  {/if}
   {#if stale && currentEvaluation}
     <p class="muted" role="status">
       Showing the economies from before your last change. They may not match the
@@ -123,6 +162,11 @@
     </p>
   {:else if ports.length === 0}
     <p class="muted">Add a port to see its economies.</p>
+  {:else if goods && portGoods && shown === 'system'}
+    <p class="muted">
+      {view === 'now' ? PLAN_WORDS.now : PLAN_WORDS.afterThePlan}
+    </p>
+    <SystemSells ports={portGoods} table={goods} {portName} />
   {:else}
     <!-- The bars are explained once for all the ports. -->
     <p class="muted">
@@ -204,7 +248,7 @@
       {/each}
     </div>
   {/if}
-  {#if grouped && noteLines.length > 0}
+  {#if grouped && noteLines.length > 0 && !(portGoods && shown === 'system')}
     <details class="economy-notes-box" data-economy-notes>
       <summary>
         Notes on how these figures are worked out ({grouped.listed.length})

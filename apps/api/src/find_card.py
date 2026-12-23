@@ -99,8 +99,10 @@ GUIDE_PAGES: Final[Mapping[str, tuple[int, ...]]] = {
     "population": (79,),
     # Bug: orbital sites that move away and cannot be reached.
     "orbit_drift": (93,),
-    # Bug: farm ports on a planet's surface that produce no farm goods at
-    # all. Ports in orbit do not have it.
+    # Farm ports on a planet's surface that lack farm goods: all of them, by
+    # the guide's day; since December 2026 about half lack grain and the
+    # like, and all lack meat and fish (docs/development/what-ports-sell.md).
+    # Ports in orbit lack none.
     "planetary_farm_port_bug": (88, 93),
 }
 

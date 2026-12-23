@@ -1,0 +1,3131 @@
+{
+  "source": "What Plan's own routes say ports sell (POST /api/v1/plan/evaluate and GET /api/v1/plan/catalogue, apps/api/src/routers/plan.py), run locally on 22 December 2026 on the request in plan-evaluate-real.json: a real 50-site plan. Only the parts about goods are kept; that file has the rest of the same answer.",
+  "goods": {
+    "now": [
+      {
+        "site_id": "site-01",
+        "market": true,
+        "deciding": ["Industrial", "HighTech"],
+        "level": [],
+        "lead": 10,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "buildingfabricators",
+          "computercomponents",
+          "cropharvesters",
+          "evacuationshelter",
+          "foodcartridges",
+          "geologicalequipment",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquor",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "mineralextractors",
+          "nonlethalweapons",
+          "pesticides",
+          "powergenerators",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "structuralregulators",
+          "surfacestabilisers",
+          "survivalequipment",
+          "terrainenrichmentsystems",
+          "thermalcoolingunits",
+          "waterpurifiers"
+        ],
+        "perhaps": [
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 14
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-02",
+        "market": false,
+        "deciding": ["HighTech", "Military"],
+        "level": [],
+        "lead": 40,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "copper",
+          "evacuationshelter",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquidoxygen",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "nonlethalweapons",
+          "pesticides",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "terrainenrichmentsystems"
+        ],
+        "perhaps": [
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-03",
+        "market": false,
+        "deciding": ["Military"],
+        "level": [],
+        "lead": null,
+        "sells": ["nonlethalweapons"],
+        "perhaps": [
+          {
+            "symbol": "reactivearmour",
+            "chance": 92
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-04",
+        "market": true,
+        "deciding": ["Tourism", "Agriculture"],
+        "level": [],
+        "lead": 80,
+        "sells": [
+          "animalmeat",
+          "autofabricators",
+          "beer",
+          "bioreducinglichen",
+          "biowaste",
+          "coffee",
+          "copper",
+          "evacuationshelter",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquidoxygen",
+          "liquor",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "microcontrollers",
+            "chance": 41
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "steel",
+            "chance": 29
+          },
+          {
+            "symbol": "titanium",
+            "chance": 29
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 14
+          },
+          {
+            "symbol": "superconductors",
+            "chance": 9
+          },
+          {
+            "symbol": "aluminium",
+            "chance": 8
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-05",
+        "market": true,
+        "deciding": ["Industrial", "HighTech"],
+        "level": [],
+        "lead": 110,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "buildingfabricators",
+          "computercomponents",
+          "cropharvesters",
+          "evacuationshelter",
+          "foodcartridges",
+          "geologicalequipment",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquor",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "mineralextractors",
+          "nonlethalweapons",
+          "pesticides",
+          "powergenerators",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "structuralregulators",
+          "surfacestabilisers",
+          "survivalequipment",
+          "terrainenrichmentsystems",
+          "thermalcoolingunits",
+          "waterpurifiers"
+        ],
+        "perhaps": [
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 14
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-08",
+        "market": true,
+        "deciding": ["Refinery", "Industrial"],
+        "level": [],
+        "lead": 70,
+        "sells": [
+          "aluminium",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "buildingfabricators",
+          "ceramiccomposites",
+          "cmmcomposite",
+          "computercomponents",
+          "copper",
+          "cropharvesters",
+          "emergencypowercells",
+          "foodcartridges",
+          "geologicalequipment",
+          "liquidoxygen",
+          "liquor",
+          "militarygradefabrics",
+          "mineralextractors",
+          "mutomimager",
+          "polymers",
+          "powergenerators",
+          "semiconductors",
+          "steel",
+          "superconductors",
+          "surfacestabilisers",
+          "survivalequipment",
+          "thermalcoolingunits",
+          "titanium",
+          "waterpurifiers"
+        ],
+        "perhaps": [
+          {
+            "symbol": "agriculturalmedicines",
+            "chance": 85
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 82
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 62
+          },
+          {
+            "symbol": "terrainenrichmentsystems",
+            "chance": 61
+          },
+          {
+            "symbol": "evacuationshelter",
+            "chance": 40
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 25
+          },
+          {
+            "symbol": "autofabricators",
+            "chance": 5
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-20",
+        "market": true,
+        "deciding": ["Agriculture", "Tourism"],
+        "level": [],
+        "lead": 120,
+        "sells": [
+          "animalmeat",
+          "autofabricators",
+          "beer",
+          "bioreducinglichen",
+          "biowaste",
+          "coffee",
+          "copper",
+          "evacuationshelter",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquidoxygen",
+          "liquor",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "microcontrollers",
+            "chance": 41
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "steel",
+            "chance": 29
+          },
+          {
+            "symbol": "titanium",
+            "chance": 29
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 14
+          },
+          {
+            "symbol": "superconductors",
+            "chance": 9
+          },
+          {
+            "symbol": "aluminium",
+            "chance": 8
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-29",
+        "market": false,
+        "deciding": ["HighTech", "Military"],
+        "level": [],
+        "lead": 80,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "copper",
+          "evacuationshelter",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquidoxygen",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "nonlethalweapons",
+          "pesticides",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "terrainenrichmentsystems"
+        ],
+        "perhaps": [
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-31",
+        "market": true,
+        "deciding": ["Extraction", "Industrial"],
+        "level": [],
+        "lead": 120,
+        "sells": [
+          "agriculturalmedicines",
+          "basicmedicines",
+          "biowaste",
+          "buildingfabricators",
+          "computercomponents",
+          "cropharvesters",
+          "evacuationshelter",
+          "foodcartridges",
+          "geologicalequipment",
+          "liquor",
+          "mineralextractors",
+          "pesticides",
+          "powergenerators",
+          "structuralregulators",
+          "surfacestabilisers",
+          "survivalequipment",
+          "terrainenrichmentsystems",
+          "thermalcoolingunits",
+          "waterpurifiers"
+        ],
+        "perhaps": [
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 14
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-35",
+        "market": true,
+        "deciding": ["Tourism", "Agriculture"],
+        "level": [],
+        "lead": 80,
+        "sells": [
+          "animalmeat",
+          "autofabricators",
+          "beer",
+          "bioreducinglichen",
+          "biowaste",
+          "coffee",
+          "copper",
+          "evacuationshelter",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquidoxygen",
+          "liquor",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "microcontrollers",
+            "chance": 41
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "steel",
+            "chance": 29
+          },
+          {
+            "symbol": "titanium",
+            "chance": 29
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 14
+          },
+          {
+            "symbol": "superconductors",
+            "chance": 9
+          },
+          {
+            "symbol": "aluminium",
+            "chance": 8
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      }
+    ],
+    "after_plan": [
+      {
+        "site_id": "site-01",
+        "market": true,
+        "deciding": ["Industrial", "Extraction"],
+        "level": [],
+        "lead": 60,
+        "sells": [
+          "basicmedicines",
+          "biowaste",
+          "buildingfabricators",
+          "computercomponents",
+          "cropharvesters",
+          "evacuationshelter",
+          "foodcartridges",
+          "geologicalequipment",
+          "liquor",
+          "mineralextractors",
+          "powergenerators",
+          "structuralregulators",
+          "surfacestabilisers",
+          "survivalequipment",
+          "thermalcoolingunits",
+          "waterpurifiers"
+        ],
+        "perhaps": [
+          {
+            "symbol": "pesticides",
+            "chance": 63
+          },
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "terrainenrichmentsystems",
+            "chance": 44
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "agriculturalmedicines",
+            "chance": 21
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-02",
+        "market": true,
+        "deciding": ["HighTech"],
+        "level": ["Military", "Tourism"],
+        "lead": null,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "copper",
+          "evacuationshelter",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquidoxygen",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "nonlethalweapons",
+          "pesticides",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "terrainenrichmentsystems"
+        ],
+        "perhaps": [
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-03",
+        "market": true,
+        "deciding": ["Military"],
+        "level": [],
+        "lead": null,
+        "sells": ["nonlethalweapons"],
+        "perhaps": [
+          {
+            "symbol": "reactivearmour",
+            "chance": 92
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-04",
+        "market": true,
+        "deciding": ["Tourism", "Agriculture"],
+        "level": [],
+        "lead": 130,
+        "sells": [
+          "animalmeat",
+          "autofabricators",
+          "beer",
+          "biowaste",
+          "coffee",
+          "copper",
+          "evacuationshelter",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquidoxygen",
+          "liquor",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "microcontrollers",
+            "chance": 41
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "bioreducinglichen",
+            "chance": 26
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 16
+          },
+          {
+            "symbol": "terrainenrichmentsystems",
+            "chance": 6
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-05",
+        "market": true,
+        "deciding": ["HighTech", "Industrial"],
+        "level": [],
+        "lead": 80,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "buildingfabricators",
+          "computercomponents",
+          "cropharvesters",
+          "evacuationshelter",
+          "foodcartridges",
+          "geologicalequipment",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquor",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "mineralextractors",
+          "nonlethalweapons",
+          "pesticides",
+          "powergenerators",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "structuralregulators",
+          "surfacestabilisers",
+          "survivalequipment",
+          "terrainenrichmentsystems",
+          "thermalcoolingunits",
+          "waterpurifiers"
+        ],
+        "perhaps": [
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-08",
+        "market": true,
+        "deciding": ["Refinery", "Industrial"],
+        "level": [],
+        "lead": 30,
+        "sells": [
+          "aluminium",
+          "basicmedicines",
+          "biowaste",
+          "buildingfabricators",
+          "ceramiccomposites",
+          "cmmcomposite",
+          "computercomponents",
+          "copper",
+          "cropharvesters",
+          "emergencypowercells",
+          "foodcartridges",
+          "geologicalequipment",
+          "liquidoxygen",
+          "liquor",
+          "militarygradefabrics",
+          "mineralextractors",
+          "mutomimager",
+          "polymers",
+          "powergenerators",
+          "semiconductors",
+          "steel",
+          "superconductors",
+          "surfacestabilisers",
+          "survivalequipment",
+          "thermalcoolingunits",
+          "titanium",
+          "waterpurifiers"
+        ],
+        "perhaps": [
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 96
+          },
+          {
+            "symbol": "agriculturalmedicines",
+            "chance": 85
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 82
+          },
+          {
+            "symbol": "autofabricators",
+            "chance": 75
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 70
+          },
+          {
+            "symbol": "terrainenrichmentsystems",
+            "chance": 61
+          },
+          {
+            "symbol": "bioreducinglichen",
+            "chance": 44
+          },
+          {
+            "symbol": "evacuationshelter",
+            "chance": 40
+          },
+          {
+            "symbol": "water",
+            "chance": 11
+          },
+          {
+            "symbol": "robotics",
+            "chance": 10
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-15",
+        "market": true,
+        "deciding": ["HighTech", "Military"],
+        "level": [],
+        "lead": 40,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "copper",
+          "evacuationshelter",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquidoxygen",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "nonlethalweapons",
+          "pesticides",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "terrainenrichmentsystems"
+        ],
+        "perhaps": [
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-20",
+        "market": true,
+        "deciding": ["Tourism", "Agriculture"],
+        "level": [],
+        "lead": 210,
+        "sells": [
+          "animalmeat",
+          "autofabricators",
+          "beer",
+          "biowaste",
+          "coffee",
+          "copper",
+          "evacuationshelter",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquidoxygen",
+          "liquor",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "microcontrollers",
+            "chance": 41
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "bioreducinglichen",
+            "chance": 26
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-27",
+        "market": true,
+        "deciding": ["Tourism", "Agriculture"],
+        "level": [],
+        "lead": null,
+        "sells": [
+          "animalmeat",
+          "beer",
+          "biowaste",
+          "coffee",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquor",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [],
+        "too_close": []
+      },
+      {
+        "site_id": "site-29",
+        "market": true,
+        "deciding": ["HighTech", "Military"],
+        "level": [],
+        "lead": 40,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "copper",
+          "evacuationshelter",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquidoxygen",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "nonlethalweapons",
+          "pesticides",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "terrainenrichmentsystems"
+        ],
+        "perhaps": [
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-31",
+        "market": true,
+        "deciding": ["Tourism", "Extraction"],
+        "level": [],
+        "lead": 45,
+        "sells": [
+          "biowaste",
+          "buildingfabricators",
+          "evacuationshelter",
+          "geologicalequipment",
+          "structuralregulators",
+          "surfacestabilisers",
+          "survivalequipment",
+          "thermalcoolingunits"
+        ],
+        "perhaps": [
+          {
+            "symbol": "foodcartridges",
+            "chance": 95
+          },
+          {
+            "symbol": "cropharvesters",
+            "chance": 87
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 63
+          },
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "basicmedicines",
+            "chance": 44
+          },
+          {
+            "symbol": "terrainenrichmentsystems",
+            "chance": 44
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "waterpurifiers",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "computercomponents",
+            "chance": 27
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "agriculturalmedicines",
+            "chance": 21
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "powergenerators",
+            "chance": 18
+          },
+          {
+            "symbol": "mineralextractors",
+            "chance": 17
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-33",
+        "market": true,
+        "deciding": ["Agriculture", "Tourism"],
+        "level": [],
+        "lead": null,
+        "sells": [
+          "animalmeat",
+          "beer",
+          "biowaste",
+          "coffee",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquor",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [],
+        "too_close": []
+      },
+      {
+        "site_id": "site-35",
+        "market": true,
+        "deciding": ["Tourism", "Agriculture"],
+        "level": [],
+        "lead": 210,
+        "sells": [
+          "animalmeat",
+          "autofabricators",
+          "beer",
+          "biowaste",
+          "coffee",
+          "copper",
+          "evacuationshelter",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquidoxygen",
+          "liquor",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "microcontrollers",
+            "chance": 41
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "bioreducinglichen",
+            "chance": 26
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-42",
+        "market": true,
+        "deciding": ["Agriculture", "Tourism"],
+        "level": [],
+        "lead": null,
+        "sells": [
+          "animalmeat",
+          "beer",
+          "biowaste",
+          "coffee",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquor",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [],
+        "too_close": []
+      },
+      {
+        "site_id": "site-44",
+        "market": true,
+        "deciding": ["Tourism", "Extraction"],
+        "level": [],
+        "lead": 45,
+        "sells": [
+          "biowaste",
+          "buildingfabricators",
+          "evacuationshelter",
+          "geologicalequipment",
+          "structuralregulators",
+          "surfacestabilisers",
+          "survivalequipment",
+          "thermalcoolingunits"
+        ],
+        "perhaps": [
+          {
+            "symbol": "foodcartridges",
+            "chance": 95
+          },
+          {
+            "symbol": "cropharvesters",
+            "chance": 87
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 63
+          },
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "basicmedicines",
+            "chance": 44
+          },
+          {
+            "symbol": "terrainenrichmentsystems",
+            "chance": 44
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "waterpurifiers",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "computercomponents",
+            "chance": 27
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "agriculturalmedicines",
+            "chance": 21
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "powergenerators",
+            "chance": 18
+          },
+          {
+            "symbol": "mineralextractors",
+            "chance": 17
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-45",
+        "market": true,
+        "deciding": ["Tourism", "Extraction"],
+        "level": [],
+        "lead": 45,
+        "sells": [
+          "biowaste",
+          "buildingfabricators",
+          "evacuationshelter",
+          "geologicalequipment",
+          "structuralregulators",
+          "surfacestabilisers",
+          "survivalequipment",
+          "thermalcoolingunits"
+        ],
+        "perhaps": [
+          {
+            "symbol": "foodcartridges",
+            "chance": 95
+          },
+          {
+            "symbol": "cropharvesters",
+            "chance": 87
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 63
+          },
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "basicmedicines",
+            "chance": 44
+          },
+          {
+            "symbol": "terrainenrichmentsystems",
+            "chance": 44
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "waterpurifiers",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "computercomponents",
+            "chance": 27
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "agriculturalmedicines",
+            "chance": 21
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "powergenerators",
+            "chance": 18
+          },
+          {
+            "symbol": "mineralextractors",
+            "chance": 17
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-46",
+        "market": true,
+        "deciding": ["HighTech", "Tourism"],
+        "level": [],
+        "lead": 25,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "copper",
+          "evacuationshelter",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquidoxygen",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "nonlethalweapons",
+          "pesticides",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "terrainenrichmentsystems"
+        ],
+        "perhaps": [
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-47",
+        "market": true,
+        "deciding": ["HighTech", "Tourism"],
+        "level": [],
+        "lead": 25,
+        "sells": [
+          "advancedcatalysers",
+          "agriculturalmedicines",
+          "autofabricators",
+          "basicmedicines",
+          "bioreducinglichen",
+          "biowaste",
+          "copper",
+          "evacuationshelter",
+          "hazardousenvironmentsuits",
+          "heliostaticfurnaces",
+          "liquidoxygen",
+          "medicaldiagnosticequipment",
+          "microcontrollers",
+          "nonlethalweapons",
+          "pesticides",
+          "reactivearmour",
+          "resonatingseparators",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "terrainenrichmentsystems"
+        ],
+        "perhaps": [
+          {
+            "symbol": "fruitandvegetables",
+            "chance": 32
+          },
+          {
+            "symbol": "coffee",
+            "chance": 26
+          },
+          {
+            "symbol": "tea",
+            "chance": 12
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "animalmeat",
+            "chance": 4
+          },
+          {
+            "symbol": "water",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-48",
+        "market": true,
+        "deciding": ["Tourism", "Agriculture"],
+        "level": [],
+        "lead": 210,
+        "sells": [
+          "animalmeat",
+          "autofabricators",
+          "beer",
+          "biowaste",
+          "coffee",
+          "copper",
+          "evacuationshelter",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquidoxygen",
+          "liquor",
+          "robotics",
+          "semiconductors",
+          "structuralregulators",
+          "surfacestabilisers",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [
+          {
+            "symbol": "heliostaticfurnaces",
+            "chance": 59
+          },
+          {
+            "symbol": "resonatingseparators",
+            "chance": 43
+          },
+          {
+            "symbol": "advancedcatalysers",
+            "chance": 42
+          },
+          {
+            "symbol": "microcontrollers",
+            "chance": 41
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "chance": 37
+          },
+          {
+            "symbol": "bioreducinglichen",
+            "chance": 26
+          },
+          {
+            "symbol": "reactivearmour",
+            "chance": 19
+          },
+          {
+            "symbol": "militarygradefabrics",
+            "chance": 5
+          },
+          {
+            "symbol": "pesticides",
+            "chance": 4
+          },
+          {
+            "symbol": "battleweapons",
+            "chance": null
+          },
+          {
+            "symbol": "combatstabilisers",
+            "chance": null
+          }
+        ],
+        "too_close": []
+      },
+      {
+        "site_id": "site-50",
+        "market": true,
+        "deciding": ["Tourism", "Agriculture"],
+        "level": [],
+        "lead": null,
+        "sells": [
+          "animalmeat",
+          "beer",
+          "biowaste",
+          "coffee",
+          "fish",
+          "fruitandvegetables",
+          "grain",
+          "liquor",
+          "tea",
+          "water",
+          "wine"
+        ],
+        "perhaps": [],
+        "too_close": []
+      }
+    ]
+  },
+  "catalogue": {
+    "goods": [
+      {
+        "symbol": "advancedcatalysers",
+        "name": "Advanced Catalysers",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Refinery"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Refinery"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "agriculturalmedicines",
+        "name": "Agri-Medicines",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Agriculture", "Terraforming"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": ["Agriculture"],
+          "used_by": []
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "aluminium",
+        "name": "Aluminium",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "animalmeat",
+        "name": "Animal Meat",
+        "orbital": {
+          "made_by": ["Agriculture"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": [],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Contraband",
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "autofabricators",
+        "name": "Auto-Fabricators",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Industrial"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "basicmedicines",
+        "name": "Basic Medicines",
+        "orbital": {
+          "made_by": ["Industrial", "HighTech"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["Industrial", "HighTech"],
+          "sometimes": ["Agriculture"],
+          "used_by": ["Refinery"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "battleweapons",
+        "name": "Battle Weapons",
+        "orbital": {
+          "made_by": ["Industrial", "HighTech", "Contraband"],
+          "sometimes": ["Military"],
+          "used_by": []
+        },
+        "surface": {
+          "made_by": ["Industrial", "HighTech"],
+          "sometimes": ["Refinery"],
+          "used_by": []
+        },
+        "only_under": ["Anarchy", "Communism", "Confederacy", "Dictatorship"]
+      },
+      {
+        "symbol": "beer",
+        "name": "Beer",
+        "orbital": {
+          "made_by": ["Agriculture", "Contraband"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["Agriculture"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "biowaste",
+        "name": "Bio-waste",
+        "orbital": {
+          "made_by": [
+            "Refinery",
+            "Industrial",
+            "HighTech",
+            "Extraction",
+            "Tourism"
+          ],
+          "sometimes": [],
+          "used_by": ["Agriculture"]
+        },
+        "surface": {
+          "made_by": [
+            "Refinery",
+            "Industrial",
+            "HighTech",
+            "Agriculture",
+            "Military",
+            "Extraction",
+            "Tourism"
+          ],
+          "sometimes": [],
+          "used_by": []
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "bioreducinglichen",
+        "name": "Bioreducing Lichen",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Extraction"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Extraction"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "buildingfabricators",
+        "name": "Building Fabricators",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": []
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "ceramiccomposites",
+        "name": "Ceramic Composites",
+        "orbital": {
+          "made_by": [],
+          "sometimes": [],
+          "used_by": ["HighTech", "Industrial"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["HighTech", "Industrial", "Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "cmmcomposite",
+        "name": "CMM Composite",
+        "orbital": {
+          "made_by": [],
+          "sometimes": [],
+          "used_by": ["HighTech", "Industrial", "Military"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["HighTech", "Industrial", "Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "coffee",
+        "name": "Coffee",
+        "orbital": {
+          "made_by": ["Agriculture"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": [],
+          "sometimes": ["Agriculture"],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "combatstabilisers",
+        "name": "Combat Stabilisers",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": ["Anarchy", "Dictatorship"]
+      },
+      {
+        "symbol": "computercomponents",
+        "name": "Computer Components",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": ["HighTech", "Military"]
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": ["HighTech", "Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "copper",
+        "name": "Copper",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "cropharvesters",
+        "name": "Crop Harvesters",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": ["Agriculture", "Terraforming"]
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": []
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "emergencypowercells",
+        "name": "Emergency Power Cells",
+        "orbital": {
+          "made_by": [],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": ["Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "evacuationshelter",
+        "name": "Evacuation Shelter",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": []
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "fish",
+        "name": "Fish",
+        "orbital": {
+          "made_by": ["Agriculture"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": [],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Contraband",
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "foodcartridges",
+        "name": "Food Cartridges",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": ["Agriculture"],
+          "used_by": ["Extraction", "HighTech", "Military", "Refinery"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "fruitandvegetables",
+        "name": "Fruit and Vegetables",
+        "orbital": {
+          "made_by": ["Agriculture"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": [],
+          "sometimes": ["Agriculture"],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "geologicalequipment",
+        "name": "Geological Equipment",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": []
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "grain",
+        "name": "Grain",
+        "orbital": {
+          "made_by": ["Agriculture"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": [],
+          "sometimes": ["Agriculture"],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "hazardousenvironmentsuits",
+        "name": "H.E. Suits",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Terraforming"
+          ]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "insulatingmembrane",
+        "name": "Insulating Membrane",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["HighTech", "Industrial", "Military"]
+        },
+        "surface": {
+          "made_by": [],
+          "sometimes": [],
+          "used_by": [
+            "Contraband",
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "terrainenrichmentsystems",
+        "name": "Land Enrichment Systems",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Agriculture", "Terraforming"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Terraforming"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "liquidoxygen",
+        "name": "Liquid oxygen",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "liquor",
+        "name": "Liquor",
+        "orbital": {
+          "made_by": ["Industrial", "Agriculture", "Contraband"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["Industrial", "Agriculture"],
+          "sometimes": [],
+          "used_by": ["HighTech", "Refinery"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "medicaldiagnosticequipment",
+        "name": "Medical Diagnostic Equipment",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Military"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "microcontrollers",
+        "name": "Micro Controllers",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "heliostaticfurnaces",
+        "name": "Microbial Furnaces",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Refinery"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Refinery"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "militarygradefabrics",
+        "name": "Military Grade Fabrics",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Military"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "mineralextractors",
+        "name": "Mineral Extractors",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": ["Extraction"]
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": ["Extraction"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "mutomimager",
+        "name": "Muon Imager",
+        "orbital": {
+          "made_by": [],
+          "sometimes": [],
+          "used_by": []
+        },
+        "surface": {
+          "made_by": ["Industrial", "HighTech"],
+          "sometimes": [],
+          "used_by": ["Extraction"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "nonlethalweapons",
+        "name": "Non-Lethal Weapons",
+        "orbital": {
+          "made_by": ["HighTech", "Military"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Industrial",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["HighTech", "Military"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Industrial",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "pesticides",
+        "name": "Pesticides",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Agriculture", "Terraforming"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": []
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "polymers",
+        "name": "Polymers",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military", "Terraforming"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military", "Terraforming"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "powergenerators",
+        "name": "Power Generators",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "reactivearmour",
+        "name": "Reactive Armour",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": ["Military"],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Industrial",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["HighTech", "Military"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Industrial",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "resonatingseparators",
+        "name": "Resonating Separators",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Refinery"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Refinery"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "robotics",
+        "name": "Robotics",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Industrial"]
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "semiconductors",
+        "name": "Semiconductors",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Terraforming"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Terraforming"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "steel",
+        "name": "Steel",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "structuralregulators",
+        "name": "Structural Regulators",
+        "orbital": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": []
+        },
+        "surface": {
+          "made_by": ["HighTech"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "superconductors",
+        "name": "Superconductors",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["HighTech", "Industrial", "Terraforming"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["HighTech", "Industrial", "Military", "Terraforming"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "surfacestabilisers",
+        "name": "Surface Stabilisers",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": []
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "survivalequipment",
+        "name": "Survival Equipment",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": []
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "tea",
+        "name": "Tea",
+        "orbital": {
+          "made_by": ["Agriculture"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": [],
+          "sometimes": ["Agriculture"],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "thermalcoolingunits",
+        "name": "Thermal Cooling Units",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": []
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "titanium",
+        "name": "Titanium",
+        "orbital": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "surface": {
+          "made_by": ["Refinery"],
+          "sometimes": [],
+          "used_by": ["Industrial", "Military"]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "water",
+        "name": "Water",
+        "orbital": {
+          "made_by": ["Agriculture"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["Extraction"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Contraband",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "waterpurifiers",
+        "name": "Water Purifiers",
+        "orbital": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["Industrial"],
+          "sometimes": [],
+          "used_by": [
+            "Agriculture",
+            "Extraction",
+            "HighTech",
+            "Military",
+            "Refinery",
+            "Terraforming",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      },
+      {
+        "symbol": "wine",
+        "name": "Wine",
+        "orbital": {
+          "made_by": ["Agriculture", "Contraband"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "surface": {
+          "made_by": ["Agriculture"],
+          "sometimes": [],
+          "used_by": [
+            "Extraction",
+            "HighTech",
+            "Industrial",
+            "Military",
+            "Refinery",
+            "Tourism"
+          ]
+        },
+        "only_under": []
+      }
+    ],
+    "goods_read": {
+      "ports": 6810,
+      "first": "2026-12-10",
+      "last": "2026-12-22"
+    },
+    "market_openers": {
+      "closed": [
+        "orbital_outpost_criminal",
+        "orbital_outpost_military",
+        "orbital_outpost_scientific"
+      ],
+      "linked": [
+        "orbital_installation_comm_station",
+        "orbital_installation_relay_station"
+      ],
+      "system": [
+        "orbital_installation_space_bar",
+        "surface_hub_outpost",
+        "tourism_installation"
+      ]
+    }
+  }
+}

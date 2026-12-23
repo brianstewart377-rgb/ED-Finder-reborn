@@ -28,6 +28,16 @@ from edfinder_api.cpe.cargo import figures_source, good_names, plan_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.cpe.economy import BodyKind, ItemKind, PortEconomy, PortRole
 from edfinder_api.cpe.explain import explain_rule
+from edfinder_api.cpe.goods import (
+    CLOSED_AT_FIRST,
+    SURE,
+    GoodRule,
+    all_goods,
+    closed_markets,
+    goods_of,
+    goods_read,
+    market_openers,
+)
 from edfinder_api.cpe.plan import PlanInvalid
 from edfinder_api.cpe.stats import facility_stats, system_stats, weighted_system_stats
 from edfinder_api.deps import get_readonly_pool
@@ -103,9 +113,54 @@ class PlanFacilityV1(PlanModel):
     is_colony_port: bool = False
 
 
+class PlanGoodRuleV1(PlanModel):
+    """Which economies make a good, and which use it up, at ports in one
+    place. ``made_by``: it is on sale where one of these is among the two
+    strongest. ``sometimes``: only at some of those ports."""
+
+    made_by: list[str]
+    sometimes: list[str]
+    used_by: list[str]
+
+
+class PlanGoodV1(PlanModel):
+    """``only_under``: the kinds of government it may be sold under; empty
+    where all allow it."""
+
+    symbol: str
+    name: str
+    orbital: PlanGoodRuleV1
+    surface: PlanGoodRuleV1
+    only_under: list[str]
+
+
+class PlanGoodsReadV1(PlanModel):
+    """The real ports the goods are from: how many, and when their markets
+    were read (first and last day)."""
+
+    ports: int
+    first: str
+    last: str
+
+
+class PlanMarketOpenersV1(PlanModel):
+    """``closed``: the ports with no market at first. ``linked``: what opens
+    it from the same body, by a strong link. ``system``: what opens it from
+    anywhere in the system."""
+
+    closed: list[str]
+    linked: list[str]
+    system: list[str]
+
+
 class PlanCatalogueV1(PlanModel):
     rulebook_release: str
     facilities: list[PlanFacilityV1]
+    # Always sent. Not required, so that a page talking to an older release
+    # for a moment (a deploy, a rollback) still reads the rest.
+    goods: list[PlanGoodV1] = Field(default_factory=list)
+    goods_read: PlanGoodsReadV1 | None = None
+    market_openers: PlanMarketOpenersV1 | None = None
 
 
 class PlanSystemBodyV1(PlanModel):
@@ -318,6 +373,37 @@ class PlanEconomiesV1(PlanModel):
     notes: list[EconomyNoteV1]
 
 
+class PlanGoodChanceV1(PlanModel):
+    """``chance``: at how many of a hundred real ports like it the good was
+    on sale; null where only the government decides."""
+
+    symbol: str
+    chance: int | None
+
+
+class PlanPortGoodsV1(PlanModel):
+    """What one port sells of the goods construction sites ask for. A good in
+    none of the three lists is not sold there. ``market``: false while the
+    port has none (the lists are then what it would sell). ``deciding``: the
+    economies whose goods are sure, strongest first. ``level``: those level
+    for the last sure place. ``lead``: how many points the second is ahead
+    of the third."""
+
+    site_id: str
+    market: bool
+    deciding: list[str]
+    level: list[str]
+    lead: int | None
+    sells: list[str]
+    perhaps: list[PlanGoodChanceV1]
+    too_close: list[str]
+
+
+class PlanGoodsV1(PlanModel):
+    now: list[PlanPortGoodsV1]
+    after_plan: list[PlanPortGoodsV1]
+
+
 class PlanCargoGoodV1(PlanModel):
     # The game's own name for the good, as a journal writes it.
     symbol: str
@@ -397,6 +483,8 @@ class PlanEvaluationV1(PlanModel):
     # view is taken as the first starport, which is not confirmed. Always
     # sent, and not required, for the same reason.
     stats_weighted: PlanSystemStatsV1 | None = None
+    # What each port sells. Always sent, and not required, for the same reason.
+    goods: PlanGoodsV1 | None = None
 
 
 class PlanIssueV1(PlanModel):
@@ -425,10 +513,28 @@ def _unlocks(stat_effects: Mapping[str, Any]) -> list[PlanFacilityUnlockV1]:
     ]
 
 
+def _good_rule(rule: GoodRule) -> PlanGoodRuleV1:
+    return PlanGoodRuleV1(
+        made_by=[name for name, seen in rule.made_by.items() if seen.share >= SURE],
+        sometimes=[name for name, seen in rule.made_by.items() if seen.share < SURE],
+        used_by=sorted(rule.used_by),
+    )
+
+
 @cache
 def _catalogue_response() -> PlanCatalogueV1:
+    names, read = good_names(), goods_read()
     return PlanCatalogueV1(
         rulebook_release=RULEBOOK_RELEASE,
+        goods=[
+            PlanGoodV1(symbol=symbol, name=names[symbol], orbital=_good_rule(good.orbital),
+                       surface=_good_rule(good.surface), only_under=list(good.only_under))
+            for symbol, good in sorted(all_goods().items(), key=lambda item: names[item[0]].casefold())
+        ],
+        goods_read=PlanGoodsReadV1(ports=read["ports"], first=read["first"], last=read["last"]),
+        market_openers=PlanMarketOpenersV1(
+            closed=sorted(CLOSED_AT_FIRST), linked=list(market_openers()["linked"]),
+            system=list(market_openers()["system"])),
         facilities=[
             PlanFacilityV1(
                 id=template.id,
@@ -644,6 +750,26 @@ def _port_economy(port: PortEconomy) -> PortEconomyV1:
     )
 
 
+def _port_goods(sites: tuple[Site, ...], ports: tuple[PortEconomy, ...]) -> list[PlanPortGoodsV1]:
+    """What each of the engine's ports sells. ``sites``: those it counted."""
+    places = {site.site_id: site.slot_kind for site in sites}
+    closed = closed_markets(sites, ports)
+    answer = []
+    for port in ports:
+        found = goods_of(port, places[port.site_id])
+        perhaps = [PlanGoodChanceV1(symbol=symbol, chance=good.chance)
+                   for symbol, good in found.goods.items() if good.word == "perhaps"]
+        answer.append(PlanPortGoodsV1(
+            site_id=port.site_id, market=port.site_id not in closed,
+            deciding=list(found.deciding), level=list(found.level), lead=found.lead,
+            sells=list(found.having("sells")),
+            # The likeliest first; those a government decides last.
+            perhaps=sorted(perhaps, key=lambda item: -1 if item.chance is None else item.chance, reverse=True),
+            too_close=list(found.having("too_close")),
+        ))
+    return answer
+
+
 def _goods(amounts: Mapping[str, int]) -> list[PlanCargoGoodV1]:
     """Most tonnes first; goods of the same tonnes by name."""
     names = good_names()
@@ -769,5 +895,10 @@ async def evaluate(request: Request, body: PlanRequestV1) -> PlanEvaluationV1 | 
         stats_weighted=PlanSystemStatsV1(
             now=PlanStatsV1(**asdict(weighted_system_stats(plan.sites, "now"))),
             after_plan=PlanStatsV1(**asdict(weighted_system_stats(plan.sites, "after_plan"))),
+        ),
+        goods=PlanGoodsV1(
+            now=_port_goods(tuple(site for site in plan.sites if site.status == "complete"), economy_now.ports),
+            after_plan=_port_goods(
+                tuple(site for site in plan.sites if site.status != "demolished"), economy_after.ports),
         ),
     )

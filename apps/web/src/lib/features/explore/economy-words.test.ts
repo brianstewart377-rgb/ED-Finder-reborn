@@ -462,7 +462,7 @@ describe("the port's other economies", () => {
     }
   });
 
-  it('writes the marks in the guide’s own words, worst first', () => {
+  it('writes the marks in words, worst first, and says none does harm', () => {
     expect(
       marksWords({
         marks: [
@@ -470,7 +470,7 @@ describe("the port's other economies", () => {
           { against: 'Tourism', colour: 'green' },
         ],
       }),
-    ).toBe('incompatible with High Tech; highly compatible with Tourism');
+    ).toBe('at odds with High Tech; highly compatible with Tourism');
     expect(
       marksWords({
         marks: [
@@ -478,7 +478,7 @@ describe("the port's other economies", () => {
           { against: 'Extraction', colour: 'red' },
         ],
       }),
-    ).toBe('incompatible with Refinery and Extraction');
+    ).toBe('at odds with Refinery and Extraction');
     expect(
       worstColour({
         marks: [
@@ -492,8 +492,8 @@ describe("the port's other economies", () => {
     expect(Object.values(COLOUR_WORDS)).toEqual([
       'highly compatible with',
       'compatible with',
-      'somewhat incompatible with',
-      'incompatible with',
+      'a little at odds with',
+      'at odds with',
     ]);
   });
 
@@ -584,7 +584,7 @@ describe('what is not known, and what to take care with', () => {
     const farm = pickAt('HIP 40136 A 4');
     expect(farm.warnings).toEqual(['planetary_farm_port_bug']);
     expect(warningWords('planetary_farm_port_bug', farm)).toBe(
-      "Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game. A port in orbit does not have it.",
+      "Take care: on a planet's surface, an Agriculture port sells beer, wine and liquor, but only about half of them sell grain, tea, coffee or fruit, and none sells meat or fish. In orbit it sells them all.",
     );
     // A warning this page has no words for yet is shown as the API names
     // it, never as one of the others.
@@ -797,7 +797,7 @@ describe('the search, in words', () => {
       'Refinery ports with the fewest third economies first',
     );
     expect(`${PICKER_HELP.strongest} ${PICKER_HELP.purest}`).toBe(
-      'Strongest: the body where it can be built up furthest. Purest: the port with the fewest economies in third place or lower, where they can do harm.',
+      'Strongest: the body where it can be built up furthest. Purest: the port with the fewest economies in third place or lower, whose goods are not sure.',
     );
     const purest = recorded('refinery-purest-near-sol');
     expect(
@@ -1090,13 +1090,13 @@ describe('"Why here?" in short', () => {
         'Facilities in orbit add more. The game shows how many fit.',
       ],
       [
-        'A farm port on the ground can produce nothing (a game bug). In orbit is safe.',
-        'Terraforming 1.0 comes too: it does not get on with Agriculture.',
+        'A farm port on the ground sells beer and wine, but only half sell grain. In orbit it sells both.',
+        'Terraforming 1.0 comes too, third or lower: its own goods are not sure. The top two keep theirs.',
       ],
     ]);
     // Level with others: whichever sits second does no harm.
     expect(lines("Teegarden's star 2")[1]).toContain(
-      'Industrial 1.0 comes too: it does not get on with High Tech, unless it sits second.',
+      'Industrial 1.0 comes too: unless it sits second, its own goods are not sure.',
     );
     expect(lines('Col 285 Sector UB-I b24-1 A 3')[1]).toContain(
       'Reserves are not known: up to 3.0 at worst, 8.6 at best.',

@@ -20,6 +20,7 @@
 // around the map (its panel, the card of a system, the way back to Find) is.
 
 import realCheck from '../../src/lib/features/plan/__fixtures__/plan-evaluate-real.json';
+import realGoods from '../../src/lib/features/plan/__fixtures__/plan-goods-real.json';
 import realPlan from '../../src/lib/features/plan/__fixtures__/plan-propose-real.json';
 import realStats from '../../src/lib/features/plan/__fixtures__/plan-stats-weighted-real.json';
 import solBox from '../../src/lib/galaxy-map/fixtures/map-systems-sol-box.json';
@@ -46,6 +47,63 @@ function withoutGraphics(win: Cypress.AUTWindow): void {
 
 function visit(path: string): void {
   cy.visit(path, { onBeforeLoad: withoutGraphics });
+}
+
+/** Brings something in a card or a side panel to the middle of it, clear of
+ * the heading that stays at its top. */
+function toTheMiddle($thing: JQuery<HTMLElement>): void {
+  $thing[0].scrollIntoView({ block: 'center' });
+}
+
+/** Plan with a big plan in it, on a wide screen. */
+function openRealPlan(): void {
+  // A real plan of 50 builds and the check Plan gave it (recorded: see
+  // each file's own "source").
+  const system = realPlan.bodies.system_id64;
+  // There is no recording of the system's own name; the plan holds it.
+  cy.intercept('GET', `/api/v1/systems/${system}`, {
+    statusCode: 404,
+    body: { detail: 'not recorded' },
+  });
+  cy.intercept('GET', `/api/v1/plan/systems/${system}/bodies`, realPlan.bodies);
+  cy.fixture('journeys/plan-catalogue.json').then((catalogue) =>
+    cy.intercept('GET', '/api/v1/plan/catalogue', {
+      ...catalogue,
+      ...realGoods.catalogue,
+    }),
+  );
+  cy.intercept('POST', '/api/v1/plan/evaluate', {
+    ...realCheck.answer,
+    stats: realStats.stats,
+    stats_weighted: realStats.stats_weighted,
+    goods: realGoods.goods,
+  });
+  cy.viewport(1568, 1000);
+  cy.visit(`/build/plan?system=${system}`, {
+    onBeforeLoad(win) {
+      withoutGraphics(win);
+      const record = {
+        id: `colony-${system}-journey`,
+        system_id64: system,
+        system_name: realPlan.system_name,
+        project_name: 'Colony plan',
+        declared_roles: [],
+        status: 'draft',
+        archived_at: null,
+        created_at: '2026-12-21T00:00:00Z',
+        updated_at: '2026-12-21T00:00:00Z',
+        build_plan_placements: realPlan.sites,
+        selected_body_assignments: { cpe_slots_v1: realPlan.slots },
+      };
+      win.localStorage.setItem(
+        'ed_colony_projects_v1',
+        JSON.stringify({
+          version: 3,
+          state: { projects: { [record.id]: record } },
+        }),
+      );
+    },
+  });
 }
 
 /**
@@ -594,7 +652,10 @@ describe('What a visitor does', () => {
         '0.0',
       ]);
     });
-    cy.contains('[data-economies-warning]', 'Take care: an Agriculture port');
+    cy.contains(
+      '[data-economies-warning]',
+      "Take care: on a planet's surface, an Agriculture port",
+    );
     cy.contains('[data-economies-room]', 'Room:');
     // The old scores are off the page.
     cy.contains('Tier B').should('not.exist');
@@ -1202,54 +1263,54 @@ describe('What a visitor does', () => {
     cy.get('.facility-picker-dialog').should('not.exist');
   });
 
-  it('puts what needs attention in view, and opens the key and the other panels beside a big plan, one at a time', () => {
-    // A real plan of 50 builds and the check Plan gave it (recorded: see
-    // each file's own "source").
-    const system = realPlan.bodies.system_id64;
-    // There is no recording of the system's own name; the plan holds it.
-    cy.intercept('GET', `/api/v1/systems/${system}`, {
-      statusCode: 404,
-      body: { detail: 'not recorded' },
+  it('says what a port sells, and what the whole system does', () => {
+    openRealPlan();
+    // A ground outpost with Refinery first and Industrial second.
+    cy.get('[data-plan-tile=site-08]').click();
+    cy.contains('[data-plan-site-card] section', 'What it sells').within(() => {
+      cy.root().should('contain', '27 of 55 building goods');
+      cy.get('[aria-label="Sold, from Refinery"]').should(
+        'contain',
+        'CMM Composite',
+      );
+      cy.contains('li', 'Power Generators')
+        .then(toTheMiddle)
+        .should('be.visible');
+      // What is not sure is folded until it is asked for.
+      cy.get('[aria-label="Perhaps sold"]').should('not.be.visible');
+      cy.contains('summary', 'Perhaps').click();
+      cy.get('[aria-label="Perhaps sold"] li')
+        .first()
+        .then(toTheMiddle)
+        .should('be.visible')
+        .and('contain', ' in 100');
     });
-    cy.intercept(
-      'GET',
-      `/api/v1/plan/systems/${system}/bodies`,
-      realPlan.bodies,
+    cy.injectAxe();
+    cy.checkA11y();
+    // Every port together, in the other look and on a phone.
+    cy.contains('[aria-label=Look] button', 'HUD').click();
+    cy.get('#plan-tool-economies').click({ force: true });
+    cy.contains(
+      '#plan-panel-economies button',
+      'What the system sells',
+    ).click();
+    cy.get('[data-system-sells]')
+      .should('contain', 'of 55 building goods')
+      .and('contain', 'No port here sells');
+    cy.checkA11y();
+    cy.viewport(390, 844);
+    cy.get('[aria-label="Goods sold here"] li')
+      .first()
+      .then(toTheMiddle)
+      .should('be.visible');
+    cy.document().then(({ documentElement: page }) =>
+      expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth),
     );
-    cy.intercept('GET', '/api/v1/plan/catalogue', {
-      fixture: 'journeys/plan-catalogue.json',
-    });
-    cy.intercept('POST', '/api/v1/plan/evaluate', {
-      ...realCheck.answer,
-      stats: realStats.stats,
-      stats_weighted: realStats.stats_weighted,
-    });
-    cy.viewport(1568, 1000);
-    cy.visit(`/build/plan?system=${system}`, {
-      onBeforeLoad(win) {
-        withoutGraphics(win);
-        const record = {
-          id: `colony-${system}-journey`,
-          system_id64: system,
-          system_name: realPlan.system_name,
-          project_name: 'Colony plan',
-          declared_roles: [],
-          status: 'draft',
-          archived_at: null,
-          created_at: '2026-12-21T00:00:00Z',
-          updated_at: '2026-12-21T00:00:00Z',
-          build_plan_placements: realPlan.sites,
-          selected_body_assignments: { cpe_slots_v1: realPlan.slots },
-        };
-        win.localStorage.setItem(
-          'ed_colony_projects_v1',
-          JSON.stringify({
-            version: 3,
-            state: { projects: { [record.id]: record } },
-          }),
-        );
-      },
-    });
+    cy.checkA11y();
+  });
+
+  it('puts what needs attention in view, and opens the key and the other panels beside a big plan, one at a time', () => {
+    openRealPlan();
     // Every build that needs something is on the first screen, with nothing
     // scrolled.
     cy.get('[data-plan-summary] .attention-pill')

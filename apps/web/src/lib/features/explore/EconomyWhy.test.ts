@@ -434,7 +434,7 @@ describe('"Why here?" checked by hand', () => {
     ]);
     expect(lines(why, '[data-why-other]')).toEqual([
       'Extraction 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system. It would sit second, which does no harm.',
-      "Terraforming 1.0. That is 1.0 from the body. It would sit third or lower, where the guide's table has it incompatible with Agriculture; highly compatible with Extraction.",
+      "Terraforming 1.0. That is 1.0 from the body. It would sit third or lower, where its own goods are not sure; the guide's table has it at odds with Agriculture; highly compatible with Extraction.",
     ]);
     // One of them sits lower than second, so the guide's table is named.
     expect(said(why)).toContain(
