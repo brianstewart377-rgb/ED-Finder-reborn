@@ -581,6 +581,17 @@ describe('the front page of a member', () => {
       expect(screen.queryByTestId('now-next-stop')).toBeNull();
     });
 
+    it('says when a list was sent long ago, and can be taken off here then', async () => {
+      theRoutes.has({ stops, sent_at: '2026-11-20T10:00:00Z' });
+      render(HomeNow);
+      const next = await screen.findByTestId('now-next-stop');
+      expect(next).toHaveTextContent('sent on 20 November 2026');
+      await fireEvent.click(within(next).getByTestId('route-off'));
+      await waitFor(() =>
+        expect(screen.queryByTestId('now-next-stop')).toBeNull(),
+      );
+    });
+
     it('is said for each of two commanders, by name, and only theirs moves on', async () => {
       theRoutes.commanders = [ONE, TWO];
       theRoutes.has({ stops, commander: ONE.journal_fid });

@@ -180,7 +180,7 @@
 </script>
 
 <PageHeader title="Now" facts={heard} />
-{#each lists as of (of.route_id)}<NextStop {route} {of} />{/each}
+{#each lists as of (of.route_id)}<NextStop {route} {of} {now} />{/each}
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
 {#if stands && account !== ''}
   {#await sinceLast() then late}
