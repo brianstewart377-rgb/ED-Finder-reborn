@@ -506,8 +506,13 @@ def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) ->
     targets = []
     for planet in found.planets:
         bodies = found.neighbours.get(planet.system_id64, {})
-        likely = [(one, seen) for one in species if (seen := rules.judge(one, planet, bodies)) is not None]
-        finds, sampled_at = _still_to_sample(likely, found.sampled.get(planet.body_pk, {}))
+        mine = found.sampled.get(planet.body_pk, {})
+        logged = {**planet.seen, **mine}
+        # With all its life accounted for, only what was logged is there.
+        there = ([one for one in species if rules.logged(one, logged)[0]] if rules.all_logged(planet, logged)
+                 else species)
+        likely = [(one, seen) for one in there if (seen := rules.judge(one, planet, bodies)) is not None]
+        finds, sampled_at = _still_to_sample(likely, mine)
         if finds:
             walked = found.walked.get(planet.body_pk, ranking.Walked())
             still_there = ranking.bonus(walked, ranking.sign(planet, bodies.values(), now), now)

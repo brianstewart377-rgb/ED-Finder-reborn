@@ -581,6 +581,34 @@ def test_a_planet_where_several_can_grow(everywhere):
     assert counting == ["Recepta Conditivus"] and target.landing_minutes == 37.5
 
 
+def test_with_as_many_kinds_logged_as_it_has_signals_there_is_no_other(everywhere):
+    """A planet has a signal for each kind of life on it."""
+    one = next(replace(one, genera=frozenset(), signals_at=NOW, seen={}) for one in everywhere.planets
+               if judged(everywhere, replace(one, genera=frozenset(), signals={}, seen={})) is not None)
+
+    def listed(signals: int | None, seen=(), mine=()) -> list[str]:
+        counted = replace(one, signals={} if signals is None else {"Biological": signals},
+                          seen=dict.fromkeys(seen, NOW))
+        found = replace(everywhere, planets=[counted], sampled={one.body_pk: dict.fromkeys(mine, NOW)})
+        return [find.species["name"] for target in targets.judged(EVERYTHING, found, NOW) for find in target.finds]
+
+    tectonicas = "Stratum Tectonicas"
+    assert tectonicas in listed(2) and tectonicas in listed(2, ["Bacterial_12_Ag"])
+    assert listed(2, ["Bacterial_12_Ag", "Tubus_03_K"]) == []
+    # One of them by the member, whose own journal writes small letters.
+    assert listed(2, ["Bacterial_12_Ag"], ["tubus_03"]) == []
+    # The same kind twice, in two colours, is one kind; and it may be the one looked for.
+    assert tectonicas in listed(2, ["Bacterial_12_Ag", "Bacterial_12_Te"])
+    assert listed(2, ["Bacterial_12_Ag", "Stratum_07_K"]) == [tectonicas]
+    # Life from before Odyssey can have several names on one planet; and nobody has counted here.
+    assert tectonicas in listed(2, ["Bacterial_12_Ag", "SeedABCD_01"]) and tectonicas in listed(None, ["Bacterial_12_Ag"])
+
+
+def test_a_t_tauri_star_is_no_brown_dwarf():
+    assert [rules.star_letter(name) for name in ("T Tauri Star", "TTS5", "T (Brown dwarf) Star", "T4")] == [
+        "TTS", "TTS", "T", "T"]
+
+
 def test_what_is_known_comes_before_what_only_can_grow(everywhere):
     # Two planets as they were before anyone counted their life.
     uncounted = {LOGGED["concha-biconcavis"], LOGGED["fumerola-extremus"]}

@@ -24,7 +24,8 @@ The order for Stratum Tectonicas, on one planet:
      number of biological signals; otherwise from the gravity.
 
 One that somebody has already logged on the planet is there, whatever 2 and 3
-say of planets like it.
+say of planets like it. And where as many kinds of life have been logged as the
+planet has signals of life, there is no other (``all_logged``).
 """
 from __future__ import annotations
 
@@ -63,6 +64,12 @@ ODYSSEY: Final[datetime] = datetime.fromisoformat(RULES["odyssey_released"]["at"
 # sequence and brown dwarfs. Any other (carbon stars, white dwarfs, neutron
 # stars, ...) is "not sure", and the planet is kept.
 _COVERED_CLASSES: Final = frozenset("OBAFGKMLTY")
+# How the game's own names begin for each genus that came with Odyssey, as EDDI lists them
+# (species_prices.json has the source). A planet has one species of each at most, and a signal for
+# each. The older kinds are left out: of those it can have several under names of their own.
+_ODYSSEY_GENERA: Final = frozenset((
+    "aleoids", "bacterial", "cactoid", "clypeus", "conchas", "electricae", "fonticulus", "fumerolas", "fungoids",
+    "osseus", "recepta", "shrubs", "stratum", "tubus", "tussocks"))
 _CLASS = re.compile(r"([A-Za-z]+)")
 
 STAR_FITS, STAR_UNKNOWN, STAR_BLOCKED = "fits", "unknown", "blocked"
@@ -169,7 +176,10 @@ def is_thin(atmosphere: str | None) -> bool:
 
 
 def star_letter(star_class: str | None) -> str | None:
-    """"G2" and "G (White-Yellow) Star" are "G"; "DA4" is "DA"."""
+    """"G2" and "G (White-Yellow) Star" are "G"; "DA4" is "DA". A "T Tauri Star" is a
+    young star, "TTS" for short, and not one of the brown dwarfs called T."""
+    if (star_class or "").casefold().startswith("t tauri"):
+        return "TTS"
     found = _CLASS.match(star_class or "")
     return found.group(1).upper() if found else None
 
@@ -284,6 +294,15 @@ def logged(species: Mapping[str, Any], seen: Mapping[str, datetime]) -> tuple[bo
     of_genus = {name.casefold(): when for name, when in seen.items() if name.casefold().startswith(genus)}
     times = [when for name, when in of_genus.items() if name == code or name.startswith(f"{code}_")]
     return bool(of_genus), min(times, default=None)
+
+
+def all_logged(planet: Planet, seen: Mapping[str, datetime]) -> bool:
+    """Whether as many kinds of life were logged on the planet as it has signals
+    of life. ``seen`` is what was logged: by anyone, or by the member. A map
+    that lists the genera says more, and is gone by instead."""
+    signals = _life_signals(planet)
+    kinds = {name.casefold().split("_", 1)[0] for name in seen} & _ODYSSEY_GENERA
+    return not planet.genera and signals is not None and 0 < signals <= len(kinds)
 
 
 def _chance(species: Mapping[str, Any], planet: Planet) -> tuple[float, str, int | None] | None:
