@@ -148,18 +148,21 @@ SELECT wanted.system_id64, wanted.body_id, named.body_name, named.system_name
 # There is no first-time bonus where people live.
 LIVED_IN_SQL = "SELECT system_id64 FROM v3_state.system_state WHERE system_id64 = ANY($1::bigint[]) AND population > 0"
 
-# For the target list: the species the member has finished on a planet, for
-# the systems of the list only.
+# For the target list: the species each of the member's commanders has finished
+# on a planet, for the systems of the list only.
 SAMPLED_SQL = """
-SELECT e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS body_id,
+SELECT e.owner_commander_id AS commander_id,
+       e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS body_id,
        e.event_key->>'Species' AS species, min(e.event_timestamp) AS sampled_at
   FROM v3_private.journal_event e
  WHERE e.owner_account_id = $1
    AND e.event_type = 'ScanOrganic'
    AND e.event_key->>'SystemAddress' = ANY($2::text[])
    AND e.event_key->>'ScanType' = 'Analyse'
- GROUP BY 1, 2, 3
+ GROUP BY 1, 2, 3, 4
 """
+# And what says whether they were sold before the commander died.
+_SOLD_OR_LOST: Final = ("ScanOrganic", "SellOrganicData", "Died")
 
 
 class TooManyLines(RuntimeError):
@@ -253,15 +256,43 @@ def _place(sample: Sample) -> tuple[str, str, str]:
     return sample.system_id64, sample.body_id, sample.species
 
 
-def _take_sold(samples: dict[tuple[str, str, str], Sample], entry: Mapping[str, Any]) -> None:
-    """Takes the sample a line of a sale is about out of ``samples``."""
+def _take_sold(samples: dict[tuple[str, str, str], Sample], entry: Mapping[str, Any], exactly: bool = False) -> bool:
+    """Takes the sample a line of a sale is about out of ``samples``, if it is
+    there. ``exactly``: not one of another colour, where there is none of its own."""
     species, variant = species_code(entry.get("Species")), species_code(entry.get("Variant"))
     alike = [one for one in samples.values() if one.species == species]
-    alike = [one for one in alike if one.variant == variant] or alike
-    if alike:
-        paid_bonus = _credits(entry.get("Bonus")) > 0
-        sold = min(alike, key=lambda one: (one.was_logged is paid_bonus, one.was_logged is None, one.at))
-        del samples[_place(sold)]
+    alike = [one for one in alike if one.variant == variant] or ([] if exactly else alike)
+    if not alike:
+        return False
+    paid_bonus = _credits(entry.get("Bonus")) > 0
+    sold = min(alike, key=lambda one: (one.was_logged is paid_bonus, one.was_logged is None, one.at))
+    del samples[_place(sold)]
+    return True
+
+
+def went_with_a_death(rows: Rows) -> set[tuple[str, str, str]]:
+    """The planets and species one commander sampled, and lost unsold when they
+    died: there is something to sample there again. ``rows`` are their samples,
+    sales and deaths, oldest first.
+
+    A second sample of the same species on the same planet is not in the table,
+    so a sale of one that was not on board is taken as the sale of that one."""
+    samples: dict[tuple[str, str, str], Sample] = {}
+    lost: dict[tuple[str, str, str], Sample] = {}
+    for row in rows:
+        kind, line = row["event_type"], row["payload"]
+        if kind == "ScanOrganic" and line.get("ScanType") == "Analyse":
+            one = _sample(row, 3, None)
+            samples[_place(one)] = one
+            lost.pop(_place(one), None)
+        elif kind == "SellOrganicData":
+            for entry in _records(line.get("BioData")):
+                if not _take_sold(samples, entry):
+                    _take_sold(lost, entry, exactly=True)
+        elif kind == "Died":
+            lost.update(samples)
+            samples = {}
+    return set(lost)
 
 
 def _ship_lost(rows: Rows, after: int) -> bool:
@@ -607,10 +638,45 @@ async def _lived_in(connection: asyncpg.Connection, samples: Iterable[Sample]) -
 async def sampled_in(connection: asyncpg.Connection, account_id: uuid.UUID,
                      systems: Sequence[int]) -> dict[tuple[int, int], dict[str, datetime]]:
     """What the member has already sampled in these systems: for each planet,
-    by the game's own numbers, the species and when."""
+    by the game's own numbers, the species and when. Not what a commander lost
+    before selling it: that is there to be sampled again."""
     found: dict[tuple[int, int], dict[str, datetime]] = {}
-    for row in await connection.fetch(SAMPLED_SQL, account_id, [str(one) for one in systems]):
+    sampled = await connection.fetch(SAMPLED_SQL, account_id, [str(one) for one in systems])
+    lost = await _lost_unsold(connection, account_id, sampled)
+    for row in sampled:
         code = species_code(row["species"])
+        if (row["system_id64"], row["body_id"], code) in lost.get(row["commander_id"], ()):
+            continue
         if code and row["body_id"] is not None:
-            found.setdefault((int(row["system_id64"]), int(row["body_id"])), {})[code] = row["sampled_at"]
+            done = found.setdefault((int(row["system_id64"]), int(row["body_id"])), {})
+            done[code] = min(row["sampled_at"], done.get(code, row["sampled_at"]))
     return found
+
+
+async def _lost_unsold(connection: asyncpg.Connection, account_id: uuid.UUID,
+                      sampled: Rows) -> dict[uuid.UUID, set[tuple[str, str, str]]]:
+    """What each commander who has ``sampled`` something lost before selling it.
+    Their sales are read only where they have died since. Nothing is taken as
+    lost where that took too long or there are too many lines."""
+    first: dict[uuid.UUID, datetime] = {}
+    for row in sampled:
+        if row["commander_id"] is not None:
+            first[row["commander_id"]] = min(row["sampled_at"], first.get(row["commander_id"], row["sampled_at"]))
+    if not first:
+        return {}
+    try:
+        async with connection.transaction():
+            deaths = await connection.fetch(EVENTS_SQL, account_id, list(first), ["Died"], EVENTS_MAX + 1)
+            died = sorted({row["commander_id"] for row in deaths
+                           if row["event_timestamp"] > first[row["commander_id"]]})
+            if not died:
+                return {}
+            rows = await connection.fetch(EVENTS_SQL, account_id, died, list(_SOLD_OR_LOST), EVENTS_MAX + 1)
+    except asyncpg.QueryCanceledError:
+        return {}
+    if len(rows) > EVENTS_MAX:
+        return {}
+    lines: dict[uuid.UUID, list[Mapping[str, Any]]] = {}
+    for row in rows:
+        lines.setdefault(row["commander_id"], []).append(row)
+    return {commander: went_with_a_death(mine) for commander, mine in lines.items()}

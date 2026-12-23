@@ -178,6 +178,31 @@ def test_what_is_sampled_after_a_death_is_on_board():
     assert on_board(*ABOARD, j.changed(j.DIED, DAY(3)), j.changed(j.REBUY, DAY(4)), after) == [("Frutexa Acus", "19")]
 
 
+LOST = tuple(j.sampled("Concha Labiata", place, DAY(day)) for day, place in ((1, j.WU_F_A2), (2, j.WU_F_A3)))
+WU_19, WU_20 = ((j.WU_F_A2[0], number, "conchas_03") for number in ("19", "20"))
+
+
+@pytest.mark.parametrize("after, lost", [
+    ([], set()),
+    ([j.changed(j.DIED, DAY(4))], {WU_19, WU_20}),
+    # What was sold before the death was not on board: the oldest went.
+    ([j.sale(["Concha Labiata"], DAY(3)), j.changed(j.DIED, DAY(4))], {WU_20}),
+    ([j.changed(j.DIED, DAY(4)), j.sampled("Concha Labiata", j.WU_F_A3, DAY(5))], {WU_19}),
+    # A species sampled on the same planet once more is not in the table
+    # (journal/identity.py). A sale of one that was not on board says it was.
+    ([j.changed(j.DIED, DAY(4)), j.sale(["Concha Labiata"], DAY(6))], {WU_20}),
+    ([j.changed(j.DIED, DAY(4)), j.sale(["Frutexa Acus"], DAY(6))], {WU_19, WU_20}),
+    ([j.changed(j.DIED, DAY(4)), j.changed(j.DIED, DAY(5))], {WU_19, WU_20})])
+def test_a_death_takes_what_was_not_sold_and_the_planet_can_be_sampled_again(after, lost):
+    assert my_samples.went_with_a_death(j.rows([*LOST, *after])) == lost
+
+
+def test_only_a_sale_of_the_very_same_colour_says_that_a_lost_one_was_taken_again():
+    other = j.changed(LOST[0], DAY(1), Variant="$Codex_Ent_Conchas_03_K_Name;")
+    assert my_samples.went_with_a_death(
+        j.rows([other, j.changed(j.DIED, DAY(4)), j.sale(["Concha Labiata"], DAY(6))])) == {WU_19}
+
+
 # -- the bonus ------------------------------------------------------------------------
 
 

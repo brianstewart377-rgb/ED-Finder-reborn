@@ -334,6 +334,33 @@ def test_on_arriving_it_moves_on_and_says_what_to_do_here_until_it_is_done(site)
     assert len(pilot.asked) == 2 and FIRST in pilot.target.passed
 
 
+def test_a_death_brings_back_what_was_sampled_and_not_sold(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    pilot.jump(FIRST)
+    pilot.later()
+    here = "Here: Stratum Tectonicas on D 4 and D 6"
+    day = "2026-12-22T12:00:00Z"
+    d4 = my_journal.sampled("Stratum Tectonicas", my_journal.YU_P_D4, day)
+    d6 = my_journal.sampled("Stratum Tectonicas", (str(FIRST), 39), day)
+    died = my_journal.changed(my_journal.DIED, day)
+    pilot.line(d4)
+    # Another commander's death, on the same PC, takes nothing of this one's.
+    pilot.line(died, fid="F1000003")
+    assert pilot.shows()[0] == "Here: Stratum Tectonicas on D 6"
+    pilot.line(died)
+    assert pilot.shows()[0] == here
+    # It can be offered again: the site is not told to leave the system out.
+    assert FIRST not in pilot.target.passed
+    # What was sold before the death stays done.
+    pilot.line(d4)
+    pilot.line(my_journal.sale(["Stratum Tectonicas"], day))
+    pilot.line(d6)
+    pilot.line(died)
+    assert pilot.shows()[0] == "Here: Stratum Tectonicas on D 6"
+
+
 def test_skipping_goes_down_the_list_and_only_an_empty_one_asks_again(site):
     pilot = Pilot(site)
     pilot.jump(HOME)

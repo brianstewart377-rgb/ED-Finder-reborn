@@ -170,6 +170,26 @@ def test_only_a_finished_sample_of_the_member_counts_on_the_target_list(site):
         {(int(j.YU_P_D4[0]), j.YU_P_D4[1]): {"stratum_07": datetime(2026, 12, 2, 12, tzinfo=timezone.utc)}}, {}, {}]
 
 
+def test_a_sample_that_went_with_a_death_does_not_count_on_the_target_list(site):
+    # The other commander's is their own, and what was sold stays done.
+    send(site, {j.FIRST: [
+        j.sampled("Concha Labiata", j.WU_F_A2, DAY(1)), j.sampled("Stratum Tectonicas", j.YU_P_D4, DAY(2)),
+        j.sale(["Stratum Tectonicas"], DAY(3)), j.changed(j.DIED, DAY(4)),
+        j.sampled("Frutexa Acus", j.WU_F_A3, DAY(5))],
+        j.SECOND: [j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1))]})
+
+    async def work(pool):
+        async with pool.acquire() as one:
+            return await my_samples.sampled_in(one, upload.MINE, [int(j.YU_P_D4[0]), int(j.WU_F_A2[0])])
+
+    def at(day: int) -> datetime:
+        return datetime(2026, 12, day, 12, tzinfo=timezone.utc)
+    here, there = int(j.WU_F_A2[0]), int(j.YU_P_D4[0])
+    assert on_a_pool(site, work) == {
+        (there, j.YU_P_D4[1]): {"stratum_07": at(2)}, (here, j.WU_F_A2[1]): {"shrubs_02": at(1)},
+        (here, j.WU_F_A3[1]): {"shrubs_02": at(5)}}
+
+
 # -- how it is read -------------------------------------------------------------------
 
 MEMBERS, LINES_EACH = 40, 600
