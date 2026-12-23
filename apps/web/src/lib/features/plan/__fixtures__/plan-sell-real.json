@@ -1,0 +1,1121 @@
+{
+  "source": "Answers of Plan's own route (POST /api/v1/plan/sell, apps/api/src/routers/plan_sell.py), run locally on 22 December 2026 on the request in plan-evaluate-real.json: a real 50-site plan. Each is named by the port and the good asked for.",
+  "answers": {
+    "site-15:powergenerators": {
+      "word": "no",
+      "chance": null,
+      "already": false,
+      "sold_at": ["site-01", "site-05", "site-08"],
+      "ways": [
+        {
+          "where": "here",
+          "builds": [
+            {
+              "facility_id": "surface_settlement_industrial_t2_l",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface"
+            }
+          ],
+          "tonnes": 8535,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "earn_t2": 0,
+          "earn_t3": 2,
+          "t2_after": 4,
+          "t3_after": 8,
+          "blocked": false,
+          "reasons": [],
+          "word": "sells",
+          "chance": null,
+          "lead": 20,
+          "before": [
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "after": [
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Industrial",
+              "strength": 1.2
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "ports": [
+            {
+              "site_id": "site-02",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-04",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-15",
+              "gains": [
+                "buildingfabricators",
+                "computercomponents",
+                "cropharvesters",
+                "foodcartridges",
+                "geologicalequipment",
+                "liquor",
+                "mineralextractors",
+                "powergenerators",
+                "survivalequipment",
+                "thermalcoolingunits",
+                "waterpurifiers"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-20",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-29",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-35",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-46",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-47",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-48",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            }
+          ]
+        },
+        {
+          "where": "here",
+          "builds": [
+            {
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface"
+            },
+            {
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface"
+            }
+          ],
+          "tonnes": 5690,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "earn_t2": 2,
+          "earn_t3": 0,
+          "t2_after": 7,
+          "t3_after": 6,
+          "blocked": false,
+          "reasons": [],
+          "word": "sells",
+          "chance": null,
+          "lead": 40,
+          "before": [
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "after": [
+            {
+              "name": "Industrial",
+              "strength": 1.6
+            },
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "ports": [
+            {
+              "site_id": "site-02",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-04",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-15",
+              "gains": [
+                "buildingfabricators",
+                "computercomponents",
+                "cropharvesters",
+                "foodcartridges",
+                "geologicalequipment",
+                "liquor",
+                "mineralextractors",
+                "powergenerators",
+                "survivalequipment",
+                "thermalcoolingunits",
+                "waterpurifiers"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-20",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-29",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-35",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-46",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-47",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-48",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            }
+          ]
+        }
+      ],
+      "cannot_here": null,
+      "cannot_elsewhere": "not_enough_room"
+    },
+    "site-15:steel": {
+      "word": "no",
+      "chance": null,
+      "already": false,
+      "sold_at": ["site-08"],
+      "ways": [
+        {
+          "where": "here",
+          "builds": [
+            {
+              "facility_id": "refinery",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface"
+            }
+          ],
+          "tonnes": 9919,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "earn_t2": 0,
+          "earn_t3": 1,
+          "t2_after": 4,
+          "t3_after": 7,
+          "blocked": false,
+          "reasons": [],
+          "word": "sells",
+          "chance": null,
+          "lead": 25,
+          "before": [
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "after": [
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Refinery",
+              "strength": 1.25
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            }
+          ],
+          "ports": [
+            {
+              "site_id": "site-15",
+              "gains": [
+                "aluminium",
+                "insulatingmembrane",
+                "militarygradefabrics",
+                "polymers",
+                "steel",
+                "superconductors",
+                "titanium"
+              ],
+              "losses": []
+            }
+          ]
+        }
+      ],
+      "cannot_here": null,
+      "cannot_elsewhere": "not_enough_room"
+    },
+    "site-15:buildingfabricators": {
+      "word": "no",
+      "chance": null,
+      "already": false,
+      "sold_at": [
+        "site-01",
+        "site-05",
+        "site-08",
+        "site-31",
+        "site-44",
+        "site-45"
+      ],
+      "ways": [
+        {
+          "where": "here",
+          "builds": [
+            {
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface"
+            }
+          ],
+          "tonnes": 2845,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "earn_t2": 1,
+          "earn_t3": 0,
+          "t2_after": 6,
+          "t3_after": 6,
+          "blocked": false,
+          "reasons": [],
+          "word": "sells",
+          "chance": null,
+          "lead": 20,
+          "before": [
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "after": [
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.8
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "ports": [
+            {
+              "site_id": "site-02",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-04",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-15",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-20",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-29",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-35",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-46",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-47",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-48",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            }
+          ]
+        },
+        {
+          "where": "elsewhere",
+          "builds": [
+            {
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface"
+            }
+          ],
+          "tonnes": 2845,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "earn_t2": 1,
+          "earn_t3": 0,
+          "t2_after": 6,
+          "t3_after": 6,
+          "blocked": false,
+          "reasons": [],
+          "word": "sells",
+          "chance": null,
+          "lead": 40,
+          "before": [
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "after": [
+            {
+              "name": "HighTech",
+              "strength": 1.4
+            },
+            {
+              "name": "Military",
+              "strength": 1.0
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "ports": [
+            {
+              "site_id": "site-02",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-04",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-15",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-20",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-29",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-35",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            },
+            {
+              "site_id": "site-46",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-47",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": ["copper", "liquidoxygen", "semiconductors"]
+            },
+            {
+              "site_id": "site-48",
+              "gains": [
+                "buildingfabricators",
+                "geologicalequipment",
+                "survivalequipment",
+                "thermalcoolingunits"
+              ],
+              "losses": [
+                "autofabricators",
+                "copper",
+                "liquidoxygen",
+                "robotics",
+                "semiconductors"
+              ]
+            }
+          ]
+        }
+      ],
+      "cannot_here": null,
+      "cannot_elsewhere": null
+    },
+    "site-15:cmmcomposite": {
+      "word": "no",
+      "chance": null,
+      "already": false,
+      "sold_at": ["site-08"],
+      "ways": [],
+      "cannot_here": "only_on_ground",
+      "cannot_elsewhere": null
+    },
+    "site-46:grain": {
+      "word": "no",
+      "chance": null,
+      "already": false,
+      "sold_at": [
+        "site-04",
+        "site-20",
+        "site-27",
+        "site-33",
+        "site-35",
+        "site-42",
+        "site-48",
+        "site-50"
+      ],
+      "ways": [
+        {
+          "where": "elsewhere",
+          "builds": [
+            {
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface"
+            },
+            {
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface"
+            },
+            {
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface"
+            },
+            {
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1945560115810346521",
+              "slot_kind": "surface"
+            },
+            {
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1945560115810346521",
+              "slot_kind": "surface"
+            },
+            {
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "2017617709848274457",
+              "slot_kind": "surface"
+            }
+          ],
+          "tonnes": 17034,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "earn_t2": 6,
+          "earn_t3": 0,
+          "t2_after": 11,
+          "t3_after": 6,
+          "blocked": false,
+          "reasons": [],
+          "word": "sells",
+          "chance": null,
+          "lead": 5,
+          "before": [
+            {
+              "name": "HighTech",
+              "strength": 4.1
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.35
+            },
+            {
+              "name": "Military",
+              "strength": 0.25
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "after": [
+            {
+              "name": "HighTech",
+              "strength": 4.1
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.65
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.6
+            },
+            {
+              "name": "Military",
+              "strength": 0.25
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05
+            },
+            {
+              "name": "Refinery",
+              "strength": 0.05
+            }
+          ],
+          "ports": [
+            {
+              "site_id": "site-02",
+              "gains": [
+                "animalmeat",
+                "beer",
+                "coffee",
+                "fish",
+                "fruitandvegetables",
+                "grain",
+                "liquor",
+                "tea",
+                "water",
+                "wine"
+              ],
+              "losses": []
+            },
+            {
+              "site_id": "site-46",
+              "gains": [
+                "animalmeat",
+                "beer",
+                "coffee",
+                "fish",
+                "fruitandvegetables",
+                "grain",
+                "liquor",
+                "tea",
+                "water",
+                "wine"
+              ],
+              "losses": []
+            },
+            {
+              "site_id": "site-47",
+              "gains": [
+                "animalmeat",
+                "beer",
+                "coffee",
+                "fish",
+                "fruitandvegetables",
+                "grain",
+                "liquor",
+                "tea",
+                "water",
+                "wine"
+              ],
+              "losses": []
+            }
+          ]
+        }
+      ],
+      "cannot_here": "not_enough_room",
+      "cannot_elsewhere": null
+    },
+    "site-01:steel": {
+      "word": "no",
+      "chance": null,
+      "already": false,
+      "sold_at": ["site-08"],
+      "ways": [],
+      "cannot_here": "no_room",
+      "cannot_elsewhere": "not_enough_room"
+    },
+    "site-08:battleweapons": {
+      "word": "perhaps",
+      "chance": null,
+      "already": true,
+      "sold_at": [],
+      "ways": [],
+      "cannot_here": null,
+      "cannot_elsewhere": null
+    }
+  }
+}

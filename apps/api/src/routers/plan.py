@@ -797,6 +797,25 @@ def _cargo(sites: tuple[Site, ...]) -> PlanCargoV1:
     )
 
 
+def engine_inputs(body: PlanRequestV1) -> tuple[Plan, tuple[EconomyBody, ...], EconomySystem]:
+    """The plan a page sent, as the planner's engine takes it."""
+    plan = Plan(
+        system_id64=int(body.system_id64),
+        bodies=tuple(Body(**item.model_dump(exclude={"economy"})) for item in body.bodies),
+        sites=tuple(Site(**item.model_dump()) for item in body.sites),
+    )
+    bodies = tuple(
+        EconomyBody(item.body_ref, **item.economy.model_dump())
+        if item.economy is not None else EconomyBody(item.body_ref)
+        for item in body.bodies
+    )
+    system = (
+        EconomySystem(**body.system_economy.model_dump())
+        if body.system_economy is not None else EconomySystem()
+    )
+    return plan, bodies, system
+
+
 @router.post(
     "/evaluate",
     response_model=PlanEvaluationV1,
@@ -808,11 +827,7 @@ def _cargo(sites: tuple[Site, ...]) -> PlanCargoV1:
 )
 @limiter.limit("60/minute")
 async def evaluate(request: Request, body: PlanRequestV1) -> PlanEvaluationV1 | JSONResponse:
-    plan = Plan(
-        system_id64=int(body.system_id64),
-        bodies=tuple(Body(**item.model_dump(exclude={"economy"})) for item in body.bodies),
-        sites=tuple(Site(**item.model_dump()) for item in body.sites),
-    )
+    plan, economy_bodies, economy_system = engine_inputs(body)
     try:
         evaluation = evaluate_plan(plan)
     except PlanInvalid as exc:
@@ -822,15 +837,6 @@ async def evaluate(request: Request, body: PlanRequestV1) -> PlanEvaluationV1 | 
         )
         return JSONResponse(status_code=400, content=invalid.model_dump())
 
-    economy_bodies = tuple(
-        EconomyBody(item.body_ref, **item.economy.model_dump())
-        if item.economy is not None else EconomyBody(item.body_ref)
-        for item in body.bodies
-    )
-    economy_system = (
-        EconomySystem(**body.system_economy.model_dump())
-        if body.system_economy is not None else EconomySystem()
-    )
     try:
         economy_now = evaluate_economies(plan.sites, economy_bodies, economy_system, view="now")
         economy_after = evaluate_economies(

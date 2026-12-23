@@ -1,0 +1,272 @@
+// "I want it to sell" on a port's card. The answers are Plan's own for a real
+// 50-site plan, recorded (each fixture's own "source" says how).
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import axe from 'axe-core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
+import type { PlanCatalogueV1, PlanSellV1 } from '$lib/api/client';
+import recorded from '../../../../cypress/fixtures/journeys/plan-catalogue.json';
+import evaluated from './__fixtures__/plan-evaluate-real.json';
+import goodsFile from './__fixtures__/plan-goods-real.json';
+import real from './__fixtures__/plan-propose-real.json';
+import sellFile from './__fixtures__/plan-sell-real.json';
+import { goodsTable } from './goods';
+import { resolvePlanLocations } from './locations';
+import type { PlannerModel, PlannerSite } from './model';
+import type { WantToSell } from './sell-ways';
+import SiteCardTestHost from './SiteCardTestHost.svelte';
+
+const bodies = real.bodies as PlanBodiesV1;
+const answers = sellFile.answers as unknown as Record<string, PlanSellV1>;
+
+function show(
+  siteId: string,
+  options: {
+    want?: Partial<WantToSell>;
+    view?: 'now' | 'after_plan';
+    withoutCopperAt?: string;
+  } = {},
+) {
+  const sold = structuredClone(goodsFile.goods);
+  for (const port of sold.after_plan)
+    if (port.site_id === options.withoutCopperAt)
+      port.sells = port.sells.filter((symbol) => symbol !== 'copper');
+  const want: WantToSell = {
+    planKey: 'plan 1',
+    ask: vi.fn((site: string, good: string) =>
+      Promise.resolve(answers[`${site}:${good}`]),
+    ),
+    add: vi.fn(() => true),
+    isGuess: () => false,
+    ...options.want,
+  };
+  const props = {
+    model: {
+      system_id64: bodies.system_id64,
+      sites: structuredClone(real.sites) as PlannerSite[],
+      slots: structuredClone(real.slots),
+    } as PlannerModel,
+    siteId,
+    facilities: recorded.facilities as PlanFacilityV1[],
+    locations: resolvePlanLocations(bodies),
+    bodies,
+    systemName: real.system_name,
+    evaluation: {
+      ...evaluated.answer,
+      goods: sold,
+    } as unknown as PlanEvaluationV1,
+    goods: goodsTable({
+      ...recorded,
+      ...goodsFile.catalogue,
+    } as unknown as PlanCatalogueV1),
+    view: options.view,
+    want,
+  };
+  return { ...render(SiteCardTestHost, props), want, props };
+}
+const box = () => screen.getByLabelText<HTMLSelectElement>('I want it to sell');
+const choose = (good: string) =>
+  fireEvent.change(box(), { target: { value: good } });
+/** The ways themselves, not the lines folded inside one. */
+const ways = async (name: RegExp) =>
+  within(await screen.findByRole('list', { name }))
+    .getAllByRole('listitem')
+    .filter((item) => item.dataset.sellWay);
+
+afterEach(cleanup);
+
+describe('I want it to sell', () => {
+  it('offers the goods the port does not sell, and asks for the one chosen', async () => {
+    const { want } = show('site-15');
+    const offered = [...box().options].map((option) => option.text);
+    expect(offered[0]).toBe('Choose a good');
+    expect(offered).toContain('Steel');
+    // High Tech is its strongest economy: it sells Robotics.
+    expect(offered).not.toContain('Robotics');
+    expect(want.ask).not.toHaveBeenCalled();
+    await choose('steel');
+    expect(want.ask).toHaveBeenCalledWith(
+      'site-15',
+      'steel',
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('gives each way with its cargo, points and what moves', async () => {
+    show('site-15');
+    await choose('powergenerators');
+    const [large, small] = await ways(/^Ways to sell Power Generators/);
+    expect(large).toHaveTextContent('On this body');
+    expect(large).toHaveTextContent('1 × Industrial T2 L');
+    expect(large).toHaveTextContent('About 8,535 t, costs 1 T2, earns 2 T3');
+    expect(large).toHaveTextContent(
+      /Industrial becomes 2nd, at \d+%\. Military becomes 3rd\./,
+    );
+    expect(small).toHaveTextContent('2 × Industrial T1 S');
+    expect(small).toHaveTextContent('About 5,690 t, earns 2 T2');
+    expect(screen.queryByText(/not enough free slots/)).toBeInTheDocument();
+  });
+
+  it('says in short what comes and goes, and folds the other ports', async () => {
+    show('site-15');
+    await choose('powergenerators');
+    const [, small] = await ways(/^Ways to sell Power Generators/);
+    // Two of them together are the strongest economy there.
+    expect(small).toHaveTextContent(
+      'Industrial becomes 1st, at 160%. Military becomes 3rd.',
+    );
+    expect(small).toHaveTextContent('10 more goods come with it.');
+    expect(small).toHaveTextContent(
+      'No longer sure here: Copper, Liquid oxygen and Semiconductors.',
+    );
+    // The ground outpost of the plan goes on selling all three.
+    expect(small.querySelector('[data-sell-gone]')).toBeNull();
+    const fold = within(small).getByRole<HTMLDetailsElement>('group');
+    expect(fold.open).toBe(false);
+    expect(fold).toHaveTextContent('8 other ports change');
+    expect(fold).toHaveTextContent(
+      'Coriolis (step 4): 4 more, no longer sure of Auto-Fabricators, Copper, Liquid oxygen, Robotics and Semiconductors',
+    );
+  });
+
+  it('speaks up when no port of the plan would sell a good any more', async () => {
+    // The same answer, in a plan where no other port sells copper.
+    show('site-15', { withoutCopperAt: 'site-08' });
+    await choose('powergenerators');
+    const [large] = await ways(/^Ways to sell Power Generators/);
+    expect(large.querySelector('[data-sell-gone]')).toHaveTextContent(
+      'No port in the plan would be sure to sell Copper any more.',
+    );
+  });
+
+  it('says when one weak link is enough', async () => {
+    show('site-15');
+    await choose('buildingfabricators');
+    const [, elsewhere] = await ways(/^Ways to sell Building Fabricators/);
+    expect(elsewhere).toHaveTextContent('On other bodies');
+    expect(elsewhere).toHaveTextContent('1 × Industrial T1 S at body 2');
+    expect(elsewhere).toHaveTextContent('Nothing here uses this good up');
+  });
+
+  it('adds a way in one press, says so, and starts again', async () => {
+    const { want } = show('site-15');
+    await choose('steel');
+    const [way] = await ways(/^Ways to sell Steel/);
+    await fireEvent.click(
+      within(way).getByRole('button', { name: 'Add to plan: 1 × Refinery' }),
+    );
+    expect(want.add).toHaveBeenCalledExactlyOnceWith(
+      answers['site-15:steel'].ways[0],
+      '1 build added, to sell Steel',
+    );
+    expect(box().value).toBe('');
+    expect(
+      screen.getByText(
+        '1 build added, to sell Steel. Undo takes them out again.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('list', { name: /^Ways to sell/ })).toBeNull();
+  });
+
+  it('keeps the ways where the plan would not take them', async () => {
+    show('site-15', { want: { add: () => false } });
+    await choose('steel');
+    const [way] = await ways(/^Ways to sell Steel/);
+    await fireEvent.click(within(way).getByRole('button'));
+    expect(screen.getByRole('list', { name: /^Ways to sell/ })).toBeVisible();
+    expect(screen.queryByText(/Undo takes them out/)).toBeNull();
+  });
+
+  it('says why there is no way, and who sells it already', async () => {
+    show('site-15');
+    await choose('cmmcomposite');
+    expect(
+      await screen.findByText('Only ports on the ground sell it.'),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/^Already sold at Outpost Industrial \(step 8\)/),
+    ).toBeVisible();
+    // Room has nothing to do with it.
+    expect(screen.queryByText(/^No way with the slots/)).toBeNull();
+    cleanup();
+    show('site-01');
+    await choose('steel');
+    expect(
+      await screen.findByText('No way with the slots there are.'),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/^On this body: no free slot for a build/),
+    ).toBeVisible();
+    expect(
+      screen.getByText('On other bodies: not enough free slots.'),
+    ).toBeVisible();
+  });
+
+  it('never promises a good that only some governments allow', async () => {
+    show('site-08');
+    await choose('battleweapons');
+    expect(
+      await screen.findByText(
+        'It has what it needs. Only a port under Anarchy, Communism, Confederacy or Dictatorship sells it.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('marks a slot nobody has counted', async () => {
+    show('site-15', { want: { isGuess: () => true } });
+    await choose('steel');
+    const [way] = await ways(/^Ways to sell Steel/);
+    expect(
+      within(way).getByRole('button', { name: 'on a guessed slot' }),
+    ).toBeVisible();
+  });
+
+  it('asks again when the plan has changed, and drops the answer for the old one', async () => {
+    const { rerender, props, want } = show('site-15');
+    await choose('steel');
+    await ways(/^Ways to sell Steel/);
+    let settle: (answer: PlanSellV1) => void = () => {};
+    const ask = vi.fn(
+      () => new Promise<PlanSellV1>((resolve) => (settle = resolve)),
+    );
+    await rerender({ ...props, want: { ...want, planKey: 'plan 2', ask } });
+    expect(ask).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('list', { name: /^Ways to sell/ })).toBeNull();
+    expect(screen.getByText('Working it out…')).toBeVisible();
+    settle(answers['site-15:steel']);
+    await ways(/^Ways to sell Steel/);
+  });
+
+  it('says when it could not be worked out', async () => {
+    show('site-15', { want: { ask: () => Promise.reject(new Error('503')) } });
+    await choose('steel');
+    await waitFor(() =>
+      expect(
+        screen.getByText(/could not be worked out just now/),
+      ).toBeVisible(),
+    );
+  });
+
+  it('is asked of the whole plan only', () => {
+    show('site-15', { view: 'now' });
+    expect(screen.queryByLabelText('I want it to sell')).toBeNull();
+  });
+
+  it('has no accessibility faults', async () => {
+    const { container } = show('site-15');
+    await choose('buildingfabricators');
+    await ways(/^Ways to sell Building Fabricators/);
+    const found = await axe.run(
+      container.querySelector<HTMLElement>('[data-port-want]')!,
+      { rules: { 'color-contrast': { enabled: false } } },
+    );
+    expect(found.violations).toEqual([]);
+  });
+});

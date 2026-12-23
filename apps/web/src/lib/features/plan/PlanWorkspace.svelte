@@ -8,6 +8,7 @@
     getV3PlanCatalogue,
     listV3PlanBodies,
     getPlanSystem,
+    sellV3Plan,
     type PlanBodiesV1,
     type PlanEvaluationV1,
     type PlanFacilityV1,
@@ -81,7 +82,8 @@
   import SidePanel from '$lib/components/SidePanel.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import PlanPropose from './PlanPropose.svelte';
-  import { takeProposal } from './propose';
+  import { predictedSurfaceRefs, takeProposal } from './propose';
+  import type { WantToSell } from './sell-ways';
   import PlanHaulSites from './PlanHaulSites.svelte';
   import { HAUL_SITES_KEY, sitesIn } from './haul-sites';
   import { createSiteLinks, type SiteLinks } from './site-links.svelte';
@@ -1254,6 +1256,42 @@
     if (added) selectedSite = site.site_id;
     return added;
   }
+  /** "I want it to sell", on a port's card: the ways are asked for the plan
+   * as it is, and the builds of the one taken go to the end of it as one
+   * change, which one Undo takes back. */
+  const want = $derived<WantToSell | null>(
+    request && bodies.data
+      ? {
+          planKey: requestKey,
+          ask: (siteId, good, signal) =>
+            sellV3Plan({ plan: request, site_id: siteId, good }, signal),
+          add: (way, label) => {
+            const before = model.sites.length;
+            change(
+              (current) =>
+                way.builds.reduce(
+                  (plan, build) =>
+                    addSite(plan, {
+                      schema: 'cpe_site_v1',
+                      site_id: crypto.randomUUID(),
+                      ...build,
+                      status: 'planned',
+                      name: '',
+                    }),
+                  current,
+                ),
+              label,
+            );
+            if (model.sites.length === before) return false;
+            announcement = `${label}.`;
+            return true;
+          },
+          isGuess: (ref) =>
+            !!bodies.data &&
+            predictedSurfaceRefs(model, bodies.data, request).includes(ref),
+        }
+      : null,
+  );
   function isPort(facilityId: string): boolean {
     return facilities.some(
       (facility) => facility.id === facilityId && facility.is_port,
@@ -1702,6 +1740,7 @@
         onasking={(marketId) => (askingOffHaul = marketId)}
         {snapshots}
         {goods}
+        {want}
       />
     {/key}
   {/if}
