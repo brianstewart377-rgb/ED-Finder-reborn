@@ -110,6 +110,7 @@ def test_a_keys_folder_that_is_missing_open_or_not_a_folder_is_named(tmp_path):
 def test_nothing_is_started_while_the_keys_folder_is_not_right(tmp_path, monkeypatch):
     ran = []
     monkeypatch.setattr(tool, "run", lambda *args, **kwargs: ran.append(args))
+    monkeypatch.setattr(tool, "docker", lambda *args, **kwargs: "")
     folder = tmp_path / "keys"
     value = settings(EDFINDER_KEYS_DIR=str(folder))
     with pytest.raises(tool.Refused) as refused:
@@ -163,6 +164,7 @@ def test_only_the_live_site_is_shown_the_real_keys_folder_and_asks_frontier_for_
 
 def test_the_empty_keys_folder_is_made_for_the_test_copy_only_and_stays_closed_and_empty(tmp_path, monkeypatch):
     monkeypatch.setattr(tool, "run", lambda *args, **kwargs: None)
+    monkeypatch.setattr(tool, "docker", lambda *args, **kwargs: "")
     keys = tmp_path / "keys"
     keys.mkdir()
     keys.chmod(0o700)
@@ -176,6 +178,26 @@ def test_the_empty_keys_folder_is_made_for_the_test_copy_only_and_stays_closed_a
     # Again changes nothing, and the real folder is never touched.
     tool.compose_up(value, value.trial_project, release("a"), value.trial_bind, "no")
     assert list(value.empty_keys_dir.iterdir()) == [] and [p.name for p in keys.iterdir()] == ["frontier_token.key"]
+
+
+def test_only_what_compose_left_half_made_for_this_project_is_cleared_away(monkeypatch, capsys):
+    listed = "\n".join(["a1 edfinder-api", "b2 edfinder-web", "c3 0123456789ab_edfinder-api",
+                        "d4 0123456789ab_edfinder-trial-api", "e5 mine_edfinder-api", "f6 0123456789ab_edfinder-web"])
+    asked = []
+
+    def docker(*args, **kwargs):
+        asked.append(args)
+        return listed if args[0] == "ps" else ""
+
+    monkeypatch.setattr(tool, "docker", docker)
+    tool.remove_half_made("edfinder")
+    assert asked[1:] == [("rm", "-f", "c3", "f6")]
+    assert "label=com.docker.compose.project=edfinder" in asked[0]
+    assert "half made" in capsys.readouterr().out
+    listed = "a1 edfinder-api"
+    del asked[:]
+    tool.remove_half_made("edfinder")
+    assert len(asked) == 1 and capsys.readouterr().out == ""
 
 
 def test_only_the_apis_container_is_told_whether_to_ask_frontier_for_carriers():
