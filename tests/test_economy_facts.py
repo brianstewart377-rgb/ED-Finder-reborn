@@ -283,11 +283,12 @@ def test_the_list_tables_hold_one_whole_set_at_a_time(pi):
             # A set is not read before it is whole.
             ("INSERT INTO v3_state.economy_top_build (version, depth, is_current) "
              "VALUES ('test/facts-1', 3, true)", psycopg.errors.CheckViolation),
-            # One system, one place in a list; and there are 36 lists.
+            # One system, one place in a list; and there are 36 lists,
+            # and the same 36 of only what can be claimed (migration 054).
             (f"INSERT INTO v3_state.economy_top (build_id, list_no, place, system_id64, number, bodies_known, "
              f"ground_slots) VALUES ({first}, 36, 2, {SOL}, 9, 4, 9)", psycopg.errors.UniqueViolation),
             (f"INSERT INTO v3_state.economy_top (build_id, list_no, place, system_id64, number, bodies_known, "
-             f"ground_slots) VALUES ({first}, 37, 1, {SOL}, 9, 4, 9)", psycopg.errors.CheckViolation),
+             f"ground_slots) VALUES ({first}, 73, 1, {SOL}, 9, 4, 9)", psycopg.errors.CheckViolation),
             # A system with nothing to be placed by is not in a list.
             (f"INSERT INTO v3_state.economy_top (build_id, list_no, place, system_id64, number, bodies_known, "
              f"ground_slots) VALUES ({first}, 1, 1, {SOL}, 0, 4, 9)", psycopg.errors.CheckViolation)):

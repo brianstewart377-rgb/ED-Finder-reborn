@@ -18,6 +18,9 @@ export const REACH_URL_PARAMETER = 'reach';
 export const REACH_OPTIONS = [250, 500] as const;
 export type Reach = (typeof REACH_OPTIONS)[number];
 export const DEFAULT_REACH: Reach = 250;
+/** "Only what I can claim now": in the address only while it is on. */
+export const CLAIMABLE_URL_PARAMETER = 'claimable';
+const CLAIMABLE_ON = 'now';
 export const SEARCH_RADIUS_OPTIONS = [100, 250, 500, 1000, 2000] as const;
 export type SearchRadius = (typeof SEARCH_RADIUS_OPTIONS)[number];
 export const DEFAULT_SEARCH_RADIUS: SearchRadius = 500;
@@ -29,6 +32,8 @@ export type ExploreSearchState = Readonly<{
   radius: SearchRadius;
   bodyFilters: BodyFilterValues;
   reach: Reach;
+  /** Only the systems that can be claimed now. */
+  claimable: boolean;
 }>;
 
 export type ParsedExploreSearch = ExploreSearchState &
@@ -89,6 +94,7 @@ export function serializeExploreSearchParams(
   output.delete(RADIUS_URL_PARAMETER);
   output.delete(BODIES_URL_PARAMETER);
   output.delete(REACH_URL_PARAMETER);
+  output.delete(CLAIMABLE_URL_PARAMETER);
   const near = boundedNear(input.near);
   if (near !== null) output.set(NEAR_URL_PARAMETER, near);
   const radius = normalizeSearchRadius(input.radius);
@@ -102,6 +108,8 @@ export function serializeExploreSearchParams(
   if (bodies) output.set(BODIES_URL_PARAMETER, bodies);
   const reach = normalizeReach(input.reach);
   if (reach !== DEFAULT_REACH) output.set(REACH_URL_PARAMETER, String(reach));
+  if (input.claimable === true)
+    output.set(CLAIMABLE_URL_PARAMETER, CLAIMABLE_ON);
   return output;
 }
 
@@ -176,7 +184,13 @@ export function parseExploreSearchParams(
   if (reachValues.length && parsedReach === undefined)
     issues.push('Invalid reach in this link has been cleared.');
 
-  const state = { near, radius, bodyFilters, reach };
+  const claimableValues = params.getAll(CLAIMABLE_URL_PARAMETER);
+  const claimable =
+    claimableValues.length === 1 && claimableValues[0] === CLAIMABLE_ON;
+  if (claimableValues.length && !claimable)
+    issues.push('Invalid claim option in this link has been cleared.');
+
+  const state = { near, radius, bodyFilters, reach, claimable };
   return {
     ...state,
     issues,

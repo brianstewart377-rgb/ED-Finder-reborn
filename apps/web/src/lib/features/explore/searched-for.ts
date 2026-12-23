@@ -10,15 +10,18 @@ export function searchedFor(asked: {
   what: string;
   /** How many body filters are on. */
   filters?: number;
+  /** Only the systems that can be claimed now. */
+  claimable?: boolean;
 }): string {
   const whole = (figure: number) => figure.toLocaleString('en-GB');
-  const { near, reach, what, filters = 0 } = asked;
+  const { near, reach, what, filters = 0, claimable = false } = asked;
   return [
     ...(near ? [`Near ${near.name}`, `${whole(near.radius)} ly`] : []),
     ...(!near && reach !== undefined
       ? [`Up to ${whole(reach)} ly from inhabited space`]
       : []),
     what,
+    ...(claimable ? ['only what I can claim now'] : []),
     ...(filters ? [`${filters} body filter${filters === 1 ? '' : 's'}`] : []),
   ].join(', ');
 }

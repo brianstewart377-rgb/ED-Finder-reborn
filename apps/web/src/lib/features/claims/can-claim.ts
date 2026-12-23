@@ -5,6 +5,10 @@
 import type { ClaimSeller, SystemClaimState } from '$lib/api/client';
 import { ago } from '$lib/features/haul/carrier-link';
 
+/** How far a claim reaches from the place that sells it, for the words that
+ *  come before any answer: an answer brings its own. */
+export const CLAIM_REACH_LY = 15;
+
 /** `yes`, `not-yet`, `no`, or `not-known`; `mine`, and `news`: it was free
  *  when it was saved. */
 export type ClaimTone =

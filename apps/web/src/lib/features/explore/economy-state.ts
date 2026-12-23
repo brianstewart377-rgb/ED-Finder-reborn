@@ -207,6 +207,8 @@ export function selectEconomyRequest(
     radius?: SearchRadius;
     reach?: Reach;
     bodyFilters?: BodyFilterValues;
+    /** Only the systems that can be claimed now. */
+    claimable?: boolean;
   } = {},
 ): EconomyFinderRequest {
   const state = normalizeEconomyState({ ...input, on: true });
@@ -229,6 +231,7 @@ export function selectEconomyRequest(
         }
       : {}),
     reach_ly: normalizeReach(options.reach),
+    ...(options.claimable ? { claimable: true } : {}),
     ...(Object.keys(filters).length ? { body_filters: filters } : {}),
     size: window.limit,
     from: window.offset,

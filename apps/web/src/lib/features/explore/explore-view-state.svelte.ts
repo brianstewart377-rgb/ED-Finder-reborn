@@ -18,6 +18,7 @@ import {
 import {
   parseExploreSearchParams,
   serializeExploreSearchParams,
+  type ExploreSearchState,
 } from './search-state';
 
 type ExploreLocation = Readonly<{ url: URL; state: App.PageState }>;
@@ -79,6 +80,19 @@ export class ExploreViewState {
   readonly bodyFilters = $derived(this.parsedSearch.bodyFilters);
   readonly radius = $derived(this.parsedSearch.radius);
   readonly reach = $derived(this.parsedSearch.reach);
+  /** "Only what I can claim now". */
+  readonly claimable = $derived(this.parsedSearch.claimable);
+  /** What the address says about where to look: what a change of one of them
+   *  starts from, so that the others stay as they are. */
+  readonly searchInputs = $derived.by(
+    (): ExploreSearchState => ({
+      near: this.nearId,
+      bodyFilters: this.bodyFilters,
+      radius: this.radius,
+      reach: this.reach,
+      claimable: this.claimable,
+    }),
+  );
   readonly parsedRanking = $derived.by(() =>
     parseRankingSearchParams(this.readLocation().url.searchParams),
   );
@@ -163,12 +177,7 @@ export class ExploreViewState {
   /** Only the already-persisted URL subset; no camera/draft/new storage keys. */
   serialize(): URLSearchParams {
     let params = serializeExploreSearchParams(
-      {
-        near: this.nearId,
-        bodyFilters: this.bodyFilters,
-        radius: this.radius,
-        reach: this.reach,
-      },
+      this.searchInputs,
       this.readLocation().url.searchParams,
     );
     params.delete('selected');

@@ -669,11 +669,14 @@ export function scopeWords(asked: {
   depth: number | null;
   /** Across the band: body filters thin the list after it is read. */
   filtered: boolean;
+  /** Only the systems that can be claimed now. */
+  claimable?: boolean;
 }): string {
   const order = orderWords(asked);
+  const only = asked.claimable ? ' · only what can be claimed now' : '';
   if (asked.near)
-    return `Within ${whole(asked.near.radius)} LY of ${asked.near.name} · ${order}`;
-  const reach = `Up to ${whole(asked.reach)} LY from inhabited space`;
+    return `Within ${whole(asked.near.radius)} LY of ${asked.near.name}${only} · ${order}`;
+  const reach = `Up to ${whole(asked.reach)} LY from inhabited space${only}`;
   if (asked.depth === null) return `${reach} · ${order}`;
   const filters = asked.filtered ? ', then your body filters' : '';
   return asked.economies.length
@@ -739,6 +742,8 @@ export function emptyWords(asked: {
   near: { name: string; radius: number } | null;
   reach: number;
   filtered: boolean;
+  /** Only the systems that can be claimed now. */
+  claimable?: boolean;
 }): string {
   const named = economiesLabel(asked.economies);
   const where = asked.near
@@ -752,6 +757,14 @@ export function emptyWords(asked: {
       ? `both ${suits} and passes your body filters`
       : 'passes your body filters'
     : (suits ?? 'can be listed');
+  if (asked.claimable)
+    return asked.near
+      ? `${where} ${found} and can be claimed now. A claim reaches ${CLAIM_REACH_LY} LY from a place that sells claims, and near ${asked.near.name} the free ones may be further off than that. ${
+          asked.near.radius < ECONOMY_SEARCH_RADIUS_CAP_LY
+            ? 'Look further away, or see what can be claimed later.'
+            : 'Search near another system, or see what can be claimed later.'
+        }`
+      : `${where} ${found} and can be claimed now. See what can be claimed later, or ask for less.`;
   return `${where} ${found}. Find lists only systems that are free to claim and within ${whole(asked.reach)} LY of inhabited space.`;
 }
 

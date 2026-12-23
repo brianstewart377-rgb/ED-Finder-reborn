@@ -82,6 +82,9 @@ export type EconomyFindContext = Readonly<{
   facts: EconomySearchResponse['facts'];
   /** Across the band: how deep the ranked list goes. */
   lists: EconomySearchResponse['lists'] | null;
+  /** Only what can be claimed now: when that was worked out. None for a
+   *  search of every system. */
+  claimable: EconomySearchResponse['claimable'] | null;
   /** Each rule the cards cite, in words. */
   rules: Readonly<Record<string, RuleExplanation>>;
   /** The guide's pages for what a card says beside its numbers. */
@@ -187,6 +190,7 @@ export function normalizeEconomyResponse(
       reach_ly: data.reach_ly,
       facts: data.facts,
       lists: data.lists ?? null,
+      claimable: data.claimable ?? null,
       rules: data.rules ?? {},
       guide_pages: data.guide_pages ?? {},
     },

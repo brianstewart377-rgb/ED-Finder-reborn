@@ -335,7 +335,7 @@ def test_a_question_that_cannot_be_asked_is_refused(real_database, body):
 # Rows on the Pi (docs/pi-move.md, "The tables"), or about as many.
 PRODUCTION_ROWS = {"systems": 198_500_000, "stations": 1_000_000, "station_service_current": 12_600_000,
                    "bodies": 599_000_000, "body_signal_current": 100_000_000}
-STATE_ROWS = {"reach_anchor": 160_000, "system_state": 160_498}
+STATE_ROWS = {"reach_anchor": 160_000, "system_state": 160_498, "claim_seller": 150_000}
 PI_PLANNER_SETTINGS = {"effective_cache_size": "10GB", "work_mem": "32MB", "random_page_cost": "1.1"}
 SIZED = "v3_gen_sized"
 MADE_UP_SYSTEMS, PORTS = 20_000, 3
@@ -344,7 +344,7 @@ MADE_UP_SYSTEMS, PORTS = 20_000, 3
 @pytest.fixture(scope="module")
 def sized_database(real_database):
     """Made-up rows in tables with the galaxy tables' own columns and indexes,
-    and in the real two of v3_state, with the statistics PostgreSQL would have
+    and in the real three of v3_state, with the statistics PostgreSQL would have
     at the Pi's sizes. One system in four is empty; the others have three ports
     each, and one in five of them sells claims."""
     connection = real_database.connection
@@ -385,6 +385,9 @@ def sized_database(real_database):
         f"""INSERT INTO v3_state.reach_anchor (system_id64, position)
             SELECT id64, cube(array[x_ly, y_ly, z_ly]) FROM {SIZED}.systems WHERE mod(id64, 4) <> 0""")
     connection.execute(
+        f"""INSERT INTO v3_state.claim_seller (system_id64, position)
+            SELECT id64, cube(array[x_ly, y_ly, z_ly]) FROM {SIZED}.systems WHERE mod(id64, 4) <> 0 AND mod(id64, 5) = 0""")
+    connection.execute(
         f"""INSERT INTO v3_state.system_state (system_id64, name, x_ly, y_ly, z_ly, population, system_updated_at,
                                                content_hash, source)
             SELECT id64, name, x_ly, y_ly, z_ly, 1000, now(), 'test', 'test' FROM {SIZED}.systems WHERE mod(id64, 4) <> 0""")
@@ -400,14 +403,16 @@ EMPTY = [number * 4 for number in range(1, can_claim.MAX_SYSTEMS + 1)]
 SELLERS_ASKED = [EMPTY, can_claim.NEIGHBOURS, can_claim.SERVICE, can_claim.FAR_FROM_STAR_LS]
 
 
-def nodes(connection, statement: str, values: list, mode: str) -> list[dict]:
-    """How the statement was run, with the rows each step gave."""
+def nodes(connection, statement: str, values: list, mode: str, sellers: str = can_claim.ANCHORS) -> list[dict]:
+    """How the statement was run, with the rows each step gave. `sellers` is
+    what stands in for the places that sell claims: every inhabited system
+    until the nightly work has written down which of them do."""
     with connection.transaction(force_rollback=True):
         for name, value in PI_PLANNER_SETTINGS.items():
             connection.execute("SELECT set_config(%s, %s, true)", (name, value))
         connection.execute("SET LOCAL jit = off")
         connection.execute("SELECT set_config('plan_cache_mode', %s, true)", (mode,))
-        rows = _prepared(connection, statement.format(schema=SIZED), values, "EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ")
+        rows = _prepared(connection, statement.format(schema=SIZED, sellers=sellers), values, "EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ")
     found = rows[0][0]
     return list(plan_nodes((json.loads(found) if isinstance(found, str) else found)[0]["Plan"]))
 
@@ -424,11 +429,12 @@ MODES = ["force_generic_plan", "force_custom_plan"]
 
 @pytest.mark.db
 @pytest.mark.parametrize("mode", MODES)
-def test_at_the_pis_sizes_no_big_table_is_read_whole(sized_database, mode):
+@pytest.mark.parametrize("sellers", [can_claim.ANCHORS, can_claim.SELLERS])
+def test_at_the_pis_sizes_no_big_table_is_read_whole(sized_database, sellers, mode):
     for statement, values in (
             (can_claim.STATES_SQL, [EMPTY]), (can_claim.SELLERS_SQL, SELLERS_ASKED),
             (can_claim.SIGNALS_SQL, [EMPTY, list(can_claim.SPECIAL_SIGNALS)])):
-        found = nodes(sized_database, statement, values, mode)
+        found = nodes(sized_database, statement, values, mode, sellers)
         whole = [one["Relation Name"] for one in found if one["Node Type"] in ("Seq Scan", "Sample Scan")]
         assert not set(whole) & BIG, whole
 
@@ -446,6 +452,16 @@ def test_the_nearest_are_read_from_the_index_one_at_a_time_until_one_sells(sized
     # One system in five sells, so about five are looked into, not forty.
     assert len(EMPTY) * 2 < neighbours < len(EMPTY) * 10
     assert rows_read(found, "stations") <= neighbours * PORTS
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("mode", MODES)
+def test_with_the_sellers_written_down_the_first_one_looked_into_sells(sized_database, mode):
+    found = nodes(sized_database, can_claim.SELLERS_SQL, SELLERS_ASKED, mode, can_claim.SELLERS)
+    places = [one for one in found if one.get("Relation Name") == "claim_seller"]
+    assert [one["Index Name"] for one in places] == ["claim_seller_position"] and "Order By" in places[0]
+    # One each, and at most one more read ahead: never forty.
+    assert rows_read(found, "claim_seller") <= len(EMPTY) * 2
 
 
 @pytest.mark.db
