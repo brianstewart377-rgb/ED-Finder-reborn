@@ -505,9 +505,10 @@
   --danger-face-lit: linear-gradient(180deg, #8f1206, #5c0a03);
 
   --pick-text: #ffd3a3;
-  --pick-on-text: #160800;
-  --pick-on-face: linear-gradient(180deg, #ffb65c, #ff7a14);
-  --shadow-pick-on: 0 0 14px rgba(255, 122, 20, 0.5);
+  --pick-on-text: #ffd07a;
+  --pick-on-line: #ffbf47;
+  --pick-on-face: linear-gradient(180deg, #5a2e10, #4a260c);
+  --shadow-pick-on: inset 0 -2px 0 #ff9d3b, 0 0 12px rgba(255, 122, 20, 0.3);
   --menu-face: none;
   --shadow-menu: none;
   --menu-text: #ffdcb4;
