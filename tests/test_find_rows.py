@@ -44,7 +44,8 @@ sys.path.insert(0, str(ROOT / "apps" / "importer" / "src"))
 
 from spansh_delta import apply as galaxy_update  # noqa: E402
 from spansh_delta import find_rows  # noqa: E402
-from tests.test_galaxy_scores import ANNOUNCE, template  # noqa: E402,F401  (the shared fixture)
+from tests.helpers.the_galaxy import ANNOUNCE  # noqa: E402
+from tests.test_galaxy_scores import template  # noqa: E402,F401  (the shared fixture)
 from tests.test_galaxy_update import (  # noqa: E402
     HD_38179, SEPTEMBER, SMOJOO, SOL, THAILE, Galaxy, _environment, as_new_system, carrier_from, queue, run,
 )

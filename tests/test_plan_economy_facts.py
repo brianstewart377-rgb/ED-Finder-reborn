@@ -244,7 +244,7 @@ def test_own_class_is_spansh_sub_type_and_never_the_plain_type_stored_for_none()
     {id}/bodies): what the galaxy tables hold, as the import stores it, less
     the plain type stored where Spansh gave no sub-type, as Look Up does."""
     sys.path.insert(0, str(ROOT / 'apps/importer/src'))
-    from edfinder_api.domain.ratings_v4_canonical import load_source_fixture
+    from tests.helpers.real_systems import load_source_fixture
     from v3_spansh.adapter import body_class, plain_class
 
     _, _, payloads = load_source_fixture(ROOT / 'tests/fixtures/ratings_v4_sources')
