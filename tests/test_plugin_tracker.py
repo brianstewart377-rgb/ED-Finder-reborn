@@ -27,6 +27,7 @@ import threading
 import types
 import uuid
 import zipfile
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -193,6 +194,28 @@ def test_all_of_them_or_the_ones_asked_for_are_added_up_as_the_page_adds_them(si
     second = site({"builds": [ALCOCK]}).json()
     assert [one["counted"] for one in second["builds"]] == [False, True]
     assert second["progress"] == SECOND["ConstructionProgress"]
+
+
+def test_the_last_one_may_be_a_friends_when_the_member_docked_there(site, monkeypatch):
+    """Own builds are listed before the ones shared with the member, whichever was read last."""
+    def told(mine, read_by):
+        return types.SimpleNamespace(mine=mine, read_by=read_by, helping=True, owner_name="A Friend")
+
+    def the_last(womack_day, alcock, alcock_day):
+        whole = the_haul()
+        womack, other = whole.builds
+        found = replace(whole, builds=[replace(womack, read_at=datetime(2026, 12, womack_day, tzinfo=timezone.utc))],
+                        shared=[replace(other, read_at=datetime(2026, 12, alcock_day, tzinfo=timezone.utc), told=alcock)])
+        (counted,) = sums.chosen(found, sums.LAST, None).counted
+        return counted
+
+    assert the_last(20, told(False, None), 21) == ALCOCK
+    assert the_last(21, told(False, None), 20) == WOMACK
+    # Read last, but by somebody else.
+    assert the_last(20, told(False, "A Friend"), 21) == WOMACK
+    whole = the_haul()
+    only_theirs = replace(whole, builds=[], shared=[replace(whole.builds[1], told=told(False, "A Friend"))])
+    assert sums.chosen(only_theirs, sums.LAST, None).counted == {ALCOCK}
 
 
 def test_with_none_of_those_asked_for_left_it_is_the_last_one(site):

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Collection, Hashable
 from dataclasses import dataclass
 from typing import Any, Optional, Union
 
@@ -54,15 +54,23 @@ def listed_in(found: builds.Haul) -> list[builds.Build]:
     return [*found.builds, *(one for one in found.shared if one.told.helping)]
 
 
+def last_of(listed: Collection[builds.Build]) -> builds.Build:
+    """The one the member docked at last. One shared with them has the newest
+    list anybody read: it is by their own docking only where it says so, and a
+    friend's is no reason to show another build than their own."""
+    own = [one for one in listed if one.told is None or one.told.mine or one.told.read_by is None]
+    return max(own or listed, key=lambda one: one.read_at)
+
+
 def chosen(found: builds.Haul, asked: Asked, fid: Optional[str]) -> Chosen:
     """``found`` was loaded counting the builds in ``asked``, or all of them.
     When none of those asked for is still being built, or for LAST, it is the
-    one whose list the game wrote last."""
+    one the member docked at last."""
     listed = {one.market_id: one for one in listed_in(found)}
     counted = frozenset(listed) if asked == ALL else frozenset(listed) & frozenset(() if asked == LAST else asked)
     table = found.together
     if not counted and listed:
-        first = next(iter(listed.values()))
+        first = last_of(listed.values())
         counted, table = frozenset({first.market_id}), first.table
     only = listed[next(iter(counted))] if len(counted) == 1 else None
     hold = hold_of(found, fid)

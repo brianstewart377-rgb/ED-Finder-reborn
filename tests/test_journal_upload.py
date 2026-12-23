@@ -36,7 +36,7 @@ import hashlib
 import json
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -556,6 +556,52 @@ def test_sending_again_does_not_use_up_the_day_but_new_lines_do(database, monkey
     again, refused = through_the_routes(database, scenario)
     assert again["events_filled"] == 4
     assert refused.status_code == 429 and stored(database) == len(events)
+
+
+def test_the_days_count_is_asked_of_the_database_once_and_then_kept(database, monkeypatch):
+    file, events = real_lines()
+    asked = []
+
+    async def scenario(client):
+        real = store.asyncpg.Connection.fetchval
+
+        async def fetchval(self, query, *more, **options):
+            if query == store._KEPT_TODAY_SQL:
+                asked.append(await real(self, query, *more, **options))
+                return asked[-1]
+            return await real(self, query, *more, **options)
+        monkeypatch.setattr(store.asyncpg.Connection, "fetchval", fetchval)
+        for number, event in enumerate(events[1:], 1):
+            part = {**file, "content_sha256": f"{number:064x}", "complete": False}
+            await sent(client, upload(part, [events[0], event]))
+        known = dict(store.kept_today.accounts)
+        # A restart: nothing is known, so it is counted, and the limit holds.
+        store.kept_today.forget()
+        monkeypatch.setattr(store, "MAX_DAILY_EVENTS_PER_ACCOUNT", len(events))
+        new_file, new_events = as_the_page_sends_it([WHOSE, AIRLESS], "Journal.2026-11-16T180000.01.log")
+        refused = await client.post(UPLOAD, json=upload(new_file, new_events), headers=me())
+        return known, refused
+
+    known, refused = through_the_routes(database, scenario)
+    assert len(events) > 2 and stored(database) == len(events)
+    assert [number for _, _, number in known.values()] == [len(events)]
+    assert asked == [0, len(events)] and refused.status_code == 429
+
+
+def test_the_days_count_is_kept_for_ten_minutes_of_one_day():
+    now, today = [0.0], [date(2026, 12, 24)]
+    kept, account = store.KeptToday(lambda: now[0], lambda: today[0]), uuid.uuid4()
+    kept.add(account, 5)
+    assert kept.known(account) is None
+    kept.counted(account, 100)
+    kept.add(account, 7)
+    now[0] = 599.0
+    assert kept.known(account) == 107 and kept.known(uuid.uuid4()) is None
+    now[0] = 600.0
+    assert kept.known(account) is None
+    kept.counted(account, 107)
+    today[0] = date(2026, 12, 25)
+    assert kept.known(account) is None
 
 
 def test_who_was_first_is_told_to_the_member_alone(database):
