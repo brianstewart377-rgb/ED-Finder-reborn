@@ -181,6 +181,9 @@ ROWS: list[tuple[str, str, tuple]] = [
      "INSERT INTO v3_observe.station_sighting (source, market_id, system_id64, station_name, economies, services, "
      "state_sha256, source_record_ts, observed_at) VALUES ('eddn', 128016640, %s, 'Abraham Lincoln', "
      "'[{\"name\": \"Refinery\", \"proportion\": 1}]', '{dock,market}', %s, %s, %s)", (SOL, _sha("state"), WHEN, WHEN)),
+    ("v3_observe.station_seen",
+     "INSERT INTO v3_observe.station_seen (market_id, system_id64, last_seen_at, planet, faction, station_state) "
+     "VALUES (128016640, %s, %s, NULL, 'Mother Gaia', NULL)", (SOL, WHEN)),
     ("v3_observe.body_flag_sighting",
      "INSERT INTO v3_observe.body_flag_sighting (system_id64, body_id, walked, source_record_ts, observed_at) "
      "VALUES (%s, 1, true, %s, %s), (%s, 2, true, %s, %s)", (SOL, WHEN, WHEN, SOL, WHEN, WHEN)),
