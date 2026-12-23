@@ -2536,6 +2536,10 @@ export type HaulAnswer = {
      * Builds
      */
     builds: Array<HaulBuild>;
+    /**
+     * Finished
+     */
+    finished?: Array<HaulFinishedBuild>;
     together: HaulTable;
     /**
      * Carrier Total T
@@ -2904,6 +2908,52 @@ export type HaulElsewhere = {
 };
 
 /**
+ * HaulFinishedBuild
+ *
+ * A build no longer listed, because its port has been seen standing since the member last read
+ * the site: with its last list, for a member who knows better.
+ */
+export type HaulFinishedBuild = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Read At
+     */
+    read_at: string;
+    /**
+     * System Id64
+     */
+    system_id64?: string | null;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Site Name
+     */
+    site_name?: string | null;
+    /**
+     * Site Type
+     */
+    site_type?: string | null;
+    /**
+     * Progress
+     */
+    progress: number;
+    needs: HaulTable;
+    /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
+    /**
+     * Standing At
+     */
+    standing_at: string;
+};
+
+/**
  * HaulGood
  */
 export type HaulGood = {
@@ -3214,6 +3264,10 @@ export type HaulSite = {
      * State
      */
     state: 'building' | 'complete' | 'failed';
+    /**
+     * Finished At
+     */
+    finished_at?: string | null;
     /**
      * Left T
      */
@@ -9455,7 +9509,7 @@ export type GetHaulData = {
         /**
          * Counted
          *
-         * Market ids of the builds that 'together' adds up, comma separated. Absent: all of them. Empty: none.
+         * Market ids of the builds that 'together' adds up, comma separated. Absent: all of them. Empty: none. A finished one counts when it is named.
          */
         counted?: string | null;
     };

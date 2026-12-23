@@ -144,7 +144,8 @@ def _lists(connection: psycopg.Connection[Any], report: HistoryReport) -> None:
     """Bring each member's list up to date, one member at a time."""
     with connection.cursor(row_factory=dict_row) as cursor:
         there = cursor.execute(factions.THERE_SQL).fetchone()
-        question = factions.own_systems_sql(there["tables"], there["with_commander"], "%(owner)s")
+        question = factions.own_systems_sql(there["tables"], there["with_commander"], "%(owner)s",
+                                            with_release=there["with_release"])
         for account in cursor.execute(ACCOUNTS).fetchall():
             owner = account["account_id"]
             own = cursor.execute(question, {"owner": owner}).fetchall() if question else []

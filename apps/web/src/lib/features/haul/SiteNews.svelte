@@ -29,11 +29,16 @@
     answer,
     planned,
     now,
+    putBack,
+    onputback,
     onshop,
   }: {
     answer: HaulAnswer;
     planned: PlannedBuilds;
     now: Date;
+    /** The builds the member has put back in the list: not finished. */
+    putBack: readonly number[];
+    onputback: (marketIds: number[]) => void;
     /** Opens a planned build on this page. */
     onshop: (build: PlannedBuild) => void;
   } = $props();
@@ -47,7 +52,14 @@
   );
   const finished = $derived(
     planned.ready
-      ? finishedLately(planned.sites?.sites ?? [], putAway, mine, now)
+      ? finishedLately(
+          (planned.sites?.sites ?? []).filter(
+            (site) => !putBack.includes(site.market_id),
+          ),
+          putAway,
+          mine,
+          now,
+        )
       : [],
   );
 
@@ -89,6 +101,10 @@
 
 {#each finished as one (one.system)}
   {@const next = planned.nextIn(one.system)}
+  <!-- The ones that left by themselves; the game's own word has no way back. -->
+  {@const undo = one.markets.filter((id) =>
+    answer.finished?.some((build) => build.market_id === id),
+  )}
   <section
     class="kit-panel news"
     aria-label="Finished"
@@ -122,6 +138,13 @@
         }}
         data-testid="haul-finished-seen">Got it</Key
       >
+      {#if undo.length > 0}
+        <Key
+          title="Still being built? Put it back in the list"
+          onclick={() => onputback(undo)}
+          data-testid="haul-finished-undo">Undo</Key
+        >
+      {/if}
     </div>
   </section>
 {/each}

@@ -121,14 +121,14 @@ DISTANCE_SETTING = "edfinder_plugin_target_distance"
 YES = "yes"
 
 # The kinds of journal event sent: those ED-Finder does something with. Its own
-# list (apps/api/src/edfinder_api/haul/readings.py) has six more, which plugins
+# list (apps/api/src/edfinder_api/haul/readings.py) has five more, which plugins
 # before 0.8.1 sent and nothing there reads; a test checks both.
 DEPOT = "ColonisationConstructionDepot"
 KINDS = frozenset({
     DEPOT, "Docked",
     # Written when a session starts (the game writes no Docked line for a ship that starts docked).
     "Location",
-    "ColonisationSystemClaim", "Loadout", "CargoTransfer", "CarrierStats",
+    "ColonisationSystemClaim", "ColonisationSystemClaimRelease", "Loadout", "CargoTransfer", "CarrierStats",
     # Of these only that they happened: signs that a carrier's goods may have changed.
     "CarrierBuy", "MarketBuy", "LoadGame",
     # Not a journal line: made here from EDMC's copy of Frontier's list of the goods on your carrier.
@@ -240,6 +240,7 @@ SLIM: "dict[str, tuple]" = {
     "Docked": (*_WHEN, "StationName", "StationType", "MarketID", "StarSystem", "SystemAddress"),
     "Location": (*_WHEN, "Docked", "StationName", "StationType", "MarketID", "SystemAddress"),
     "ColonisationSystemClaim": (*_WHEN, "StarSystem", "SystemAddress"),
+    "ColonisationSystemClaimRelease": (*_WHEN, "StarSystem", "SystemAddress"),
     "Loadout": (*_WHEN, "CargoCapacity"),
     "CargoTransfer": (*_WHEN, ("Transfers", ("Type", "Count", "Direction"))),
     "CarrierStats": (*_WHEN, "CarrierID", "Callsign", ("SpaceUsage", ("Cargo", "FreeSpace"))),
@@ -2277,7 +2278,7 @@ def plugin_app(parent: Any) -> Any:
 # What goes with none of the boxes ticked. The guide says the same, line by line.
 ALWAYS_SENT = (
     "Sent as you play, with the time and your commander's Frontier ID: the stations you dock at and their systems; a "
-    "construction site's list of goods; the systems you claim; your ship's cargo space; your fleet carrier's number, "
+    "construction site's list of goods; the systems you claim and give up; your ship's cargo space; your fleet carrier's number, "
     "call sign, cargo and free space, and the goods you move to or from it. And that you started the game, bought "
     "something at a market or bought a carrier: only that, not what or for how much. Your credits and your carrier's "
     "bank balance are never sent.")

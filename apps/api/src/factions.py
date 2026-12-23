@@ -56,10 +56,10 @@ READ_AT = ("CASE WHEN pg_input_is_valid(state.field_timestamps->>'factions', 'ti
 
 
 def own_systems_sql(tables: Iterable[str], with_commander: bool, owner: str,
-                    only: Optional[str] = None) -> Optional[str]:
+                    only: Optional[str] = None, *, with_release: bool = False) -> Optional[str]:
     """A member's own systems, the most important first, each with whether it
     has factions. ``tables`` are the ones that exist, ``with_commander`` whether
-    044 is applied. ``owner`` is how the caller's driver names the account, and
+    044 is applied and ``with_release`` whether 053 is: a claim given up is none. ``owner`` is how the caller's driver names the account, and
     ``only`` the one system asked about, if it is one."""
     there = set(tables)
     whose = f"owner_account_id = {owner}" + (f" AND system_id64 = {only}" if only else "")
@@ -67,7 +67,8 @@ def own_systems_sql(tables: Iterable[str], with_commander: bool, owner: str,
     if CLAIMS in there:
         commander = "journal_fid" if with_commander else "NULL::text"
         parts.append(f"SELECT system_id64, true AS claimed, false AS planned, {commander} AS journal_fid "
-                     f"FROM {CLAIMS} WHERE {whose}")
+                     f"FROM {CLAIMS} WHERE {whose}"
+                     + (" AND (released_at IS NULL OR released_at < claimed_at)" if with_release else ""))
     if PLANS in there:
         # An abandoned plan is one with no builds left. Named copies do not count.
         parts.append(f"SELECT system_id64, false AS claimed, true AS planned, NULL::text AS journal_fid "
@@ -92,11 +93,13 @@ def own_systems_sql(tables: Iterable[str], with_commander: bool, owner: str,
 
 
 # Which of the three tables above exist, and whether 044 has added the commander
-# to a claim.
+# to a claim and 053 when it was given up.
 THERE_SQL = (f"SELECT ARRAY(SELECT name FROM unnest(ARRAY['{CLAIMS}', '{PLANS}', '{NOTES}']) AS name "
              "WHERE to_regclass(name) IS NOT NULL) AS tables, "
              f"EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('{CLAIMS}') "
-             "AND attname = 'journal_fid' AND NOT attisdropped) AS with_commander")
+             "AND attname = 'journal_fid' AND NOT attisdropped) AS with_commander, "
+             f"EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('{CLAIMS}') "
+             "AND attname = 'released_at' AND NOT attisdropped) AS with_release")
 
 
 class Own(NamedTuple):
@@ -171,14 +174,15 @@ async def ready(conn: Any) -> bool:
 async def own_systems(conn: Any, account_id: uuid.UUID) -> tuple[list[Own], int, int]:
     """The member's own systems: see ``split``."""
     there = await conn.fetchrow(THERE_SQL)
-    question = own_systems_sql(there["tables"], there["with_commander"], "$1")
+    question = own_systems_sql(there["tables"], there["with_commander"], "$1", with_release=there["with_release"])
     return split(await conn.fetch(question, account_id)) if question else ([], 0, 0)
 
 
 async def is_own(conn: Any, account_id: uuid.UUID, system_id64: int) -> bool:
     """Whether the member has the system as their own, now."""
     there = await conn.fetchrow(THERE_SQL)
-    question = own_systems_sql(there["tables"], there["with_commander"], "$1", only="$2")
+    question = own_systems_sql(there["tables"], there["with_commander"], "$1", only="$2",
+                               with_release=there["with_release"])
     return question is not None and bool(await conn.fetch(question, account_id, system_id64))
 
 

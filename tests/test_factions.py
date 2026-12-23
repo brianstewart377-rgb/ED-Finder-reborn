@@ -133,6 +133,9 @@ def test_only_the_tables_that_are_there_are_asked():
     assert factions.own_systems_sql((), True, "$1") is None
     one = factions.own_systems_sql(everything, True, "$1", only="$2")
     assert one.count("owner_account_id = $1 AND system_id64 = $2") == 3
+    # A claim given up is not theirs; before 053 there is no column to ask.
+    assert "released_at" not in whole
+    assert factions.own_systems_sql(everything, True, "$1", with_release=True).count("released_at") == 2
 
 
 def test_the_migration_creates_two_tables_and_nothing_else():

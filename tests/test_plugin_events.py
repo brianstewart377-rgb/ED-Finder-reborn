@@ -16,7 +16,7 @@ two real lists are put on its market number. The lists did not come from that
 site; every fact in them is real.
 
 What must hold: a site's reading is kept only when it differs from the one
-before it, so the game writing the same list every few seconds keeps one row,
+less than an hour before it, so the game writing the same list every few seconds keeps one row,
 and sending a batch again changes nothing; the site is named from a ``Docked``
 line, the plugin's last one or a later one; only a linked commander's journal
 is taken, with a live key; kinds the plugin does not send are refused, the
@@ -238,6 +238,21 @@ def test_a_sites_list_is_kept_once_named_and_never_added_up(database):
             ({"symbol": good["Name"][1:-len("_name;")].lower(), "required": good["RequiredAmount"],
               "provided": good["ProvidedAmount"], "payment": good["Payment"]}
              for good in real["ResourcesRequired"]), key=lambda need: need["symbol"])
+
+
+def test_the_same_list_is_kept_again_once_an_hour_so_that_a_later_visit_counts(database):
+    """A member back at a site where nothing was delivered has read it that day: it is not old, and not finished."""
+    site = the_site()
+    first, _ = depot_lists()
+    batch = [on_the_site(first, site, at) for at in (
+        "2026-11-20T10:00:00Z", "2026-11-20T10:59:00Z", "2026-11-20T11:01:00Z", "2026-11-28T10:00:00Z")]
+
+    async def scenario(client, pool, key):
+        return (await send(client, key, batch)).json(), (await send(client, key, batch)).json()
+
+    answer, again = through_the_address(database, scenario)
+    assert (answer["kept"], answer["repeated"], again["kept"], again["repeated"]) == (3, 1, 0, 4)
+    assert [row[2].strftime("%d %H:%M") for row in kept(database)] == ["20 10:00", "20 11:01", "28 10:00"]
 
 
 def test_a_site_is_named_from_the_plugins_last_docked_line_or_a_later_one(database):
