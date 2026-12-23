@@ -162,6 +162,19 @@ SHARED_WITH_SQL = f"""
      ORDER BY min(share.shared_at), share.owner_account_id, share.market_id
 """
 
+# Those that were first shared with $1 after $2, and by $3.
+SHARED_BETWEEN_SQL = f"""
+    SELECT share.market_id
+      FROM v3_private.haul_build_share share
+      JOIN v3_identity.account owner
+        ON owner.account_id = share.owner_account_id AND owner.account_state = 'ACTIVE'
+     WHERE share.owner_account_id <> $1::uuid AND {_lets_in('$1::uuid')}
+     GROUP BY share.owner_account_id, share.market_id
+    HAVING min(share.shared_at) > $2::timestamptz AND min(share.shared_at) <= $3::timestamptz
+     ORDER BY min(share.shared_at) DESC, share.market_id
+     LIMIT $4
+"""
+
 # Those who help with the builds $2 of $1, as long as the build is shared with
 # them and their account is not stopped. The owner's own row holds only what
 # they are bringing.
@@ -277,6 +290,15 @@ async def shared_with(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[
         one = found[market]
         found[market] = Shared(one.owner_id, one.owner_fid, freshest(one.row, [(account_id, reading)]))
     return {market: one for market, one in found.items() if not one.row["complete"] and not one.row["failed"]}
+
+
+async def shared_between(conn: Any, account_id: uuid.UUID, since: datetime, until: datetime, most: int) -> list[int]:
+    """The market numbers of the builds that others began to share with this
+    member then, the newest first. Whether each is still being built is for
+    ``shared_with`` to say."""
+    if not await ready(conn):
+        return []
+    return [int(row["market_id"]) for row in await conn.fetch(SHARED_BETWEEN_SQL, account_id, since, until, most)]
 
 
 def promises(row: Mapping[str, Any], now: datetime) -> list[Promise]:

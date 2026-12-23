@@ -1,5 +1,6 @@
 """What a member marks on the site (``/api/v1/marks``): Exobiology's Done and
-Skip, which builds Haul adds up, and the factions they follow.
+Skip, which builds Haul adds up, the factions they follow, and the news they
+have put away.
 
 - ``GET``: the marks of the kinds a page needs.
 - ``POST``: mark things or take their marks off, many at once, and the marks as
@@ -31,10 +32,12 @@ PRIVATE = {"Cache-Control": "private, no-store"}
 CHANGES_MAX = 1000
 BIGGEST_NUMBER = (1 << 63) - 1
 AN_ID = re.compile(r"[A-Za-z0-9_.:-]{1,100}")
+# A finished build by its market number, or the front page's box.
+A_PIECE_OF_NEWS = re.compile(r"(finished|home)\.[1-9][0-9]{0,17}")
 
-Kind = Literal["planet", "build", "planned", "finished", "faction"]
-Mark = Literal["done", "skip", "on", "off", "put_back", "follow"]
-Kinds = Annotated[list[Kind], Query(min_length=1, max_length=5, description="The kinds of things to give the marks of.")]
+Kind = Literal["planet", "build", "planned", "finished", "faction", "news"]
+Mark = Literal["done", "skip", "on", "off", "put_back", "follow", "seen"]
+Kinds = Annotated[list[Kind], Query(min_length=1, max_length=6, description="The kinds of things to give the marks of.")]
 
 
 class MemberMarks(BaseModel):
@@ -51,8 +54,8 @@ class MemberMarkChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Kind
-    # The planet's number, the build's market number, the planned step's id, or
-    # the faction's name as the game writes it.
+    # The planet's number, the build's market number, the planned step's id, the
+    # faction's name as the game writes it, or which piece of news.
     thing: str = Field(min_length=1, max_length=100)
     # None takes the mark off.
     mark: Optional[Mark] = None
@@ -67,6 +70,10 @@ class MemberMarkChange(BaseModel):
         if self.kind == member_marks.FACTION:
             if not self.thing.isprintable() or self.thing != self.thing.strip():
                 raise ValueError("No faction has such a name")
+            return self
+        if self.kind == member_marks.NEWS:
+            if A_PIECE_OF_NEWS.fullmatch(self.thing) is None:
+                raise ValueError("There is no such piece of news")
             return self
         if AN_ID.fullmatch(self.thing) is None:
             raise ValueError("Nothing of this kind has such an id")

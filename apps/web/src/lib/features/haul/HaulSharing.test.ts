@@ -138,6 +138,27 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
+it('opens on the build the address asks for, a friend’s or the member’s own', async () => {
+  vi.mocked(api.getHaul).mockResolvedValue(answerOf([mine], [theirs]));
+  for (const [build, testid] of [
+    [theirs, `haul-shared-${theirs.market_id}`],
+    [mine, `haul-build-${mine.market_id}`],
+  ] as const) {
+    render(HaulBoard, { build: String(build.market_id) });
+    await waitFor(() =>
+      expect(screen.getByTestId(testid)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+    // To look at, and nothing is pressed for them.
+    for (const panel of screen.queryAllByTestId('haul-where-panel'))
+      expect(panel).not.toBeVisible();
+    expect(api.tickSharedHaulBuild).not.toHaveBeenCalled();
+    cleanup();
+  }
+});
+
 describe('sharing a build of your own', () => {
   it('is not offered until the site is ready for it, nor on all builds together', async () => {
     await open(

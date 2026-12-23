@@ -46,6 +46,7 @@ export function aSignedOutVisitor(): void {
   }).as('session');
   claimsAnswer();
   marksStayInTheBrowser();
+  nothingNew();
   // Who runs a system, which Plan asks too: 32 Lyncis's, wherever a journey is
   // not about it. A corporation runs it, so Plan has nothing to add.
   cy.intercept('GET', '/api/v1/systems/*/factions', {
@@ -267,6 +268,16 @@ export function aMembersTrips(places: object = {}): KeptTrip[] {
  * account have this. */
 export function marksStayInTheBrowser(): void {
   cy.intercept('/api/v1/marks?*', { ready: false, marks: {} });
+}
+
+/** The member has not been away from the front page. */
+export function nothingNew(): void {
+  cy.intercept('POST', '/api/v1/last-visit', {
+    lived_in: [],
+    fights: [],
+    claimed: [],
+    shared: [],
+  });
 }
 
 type KeptMarks = Record<string, Record<string, string>>;

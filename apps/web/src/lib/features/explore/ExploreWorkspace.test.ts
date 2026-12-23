@@ -1045,6 +1045,15 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
     expect(open).toHaveFocus();
   });
 
+  it('opens saved systems at once when the address asks for them', async () => {
+    renderEnabled('open=saved');
+    expect(
+      await screen.findByRole('dialog', { name: 'Saved systems' }),
+    ).toBeVisible();
+    // The front page's way in is nothing Find has to put right.
+    expect(screen.queryByText(/link option removed/u)).toBeNull();
+  });
+
   it('opens Compare as a pop-out, leaving saved systems open', async () => {
     renderEnabled('');
     await fireEvent.click(

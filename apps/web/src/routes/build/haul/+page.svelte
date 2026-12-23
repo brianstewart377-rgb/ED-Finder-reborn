@@ -32,6 +32,7 @@
     {system}
     step={page.url.searchParams.get('step')}
     buy={page.url.searchParams.get('buy')}
+    build={page.url.searchParams.get('build')}
     open={page.url.searchParams.get('open')}
     {switches}
     onpick={follow}

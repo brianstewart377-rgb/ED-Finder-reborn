@@ -166,6 +166,22 @@ describe('a finished site, on Haul', () => {
     render(HaulBoard);
     await screen.findByTestId('haul-planned');
     expect(screen.queryByTestId(`haul-finished-${BUILT_IN}`)).toBeNull();
+    expect(theAccount.has['account-one'].news).toEqual({
+      'finished.42': 'seen',
+    });
+  });
+
+  it('is not said when it was put away on another device, or on the front page', async () => {
+    theAccount.has['account-one'] = { news: { 'finished.42': 'seen' } };
+    ofMine([
+      finished(),
+      finished({ market_id: 43, site_name: 'Judson Depot' }),
+    ]);
+    render(HaulBoard);
+    const line = await screen.findByTestId(`haul-finished-${BUILT_IN}`);
+    await waitFor(() =>
+      expect(line).toHaveTextContent(/^Judson Depot is finished\./u),
+    );
   });
 
   it("is said with no plan too, and not at all for a friend's system", async () => {
@@ -244,6 +260,8 @@ describe('a build whose port has been seen standing', () => {
     );
     expect(screen.getByTestId(card)).toBeVisible();
     expect(screen.queryByTestId('haul-finished-builds')).toBeNull();
+    // When it is finished after all, that is news again.
+    await waitFor(() => expect(theAccount.has['account-one'].news).toEqual({}));
   });
 
   it('is forgotten as put back once the site lists it by itself, so it can finish', async () => {

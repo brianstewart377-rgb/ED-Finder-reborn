@@ -2,7 +2,10 @@ import {
   aMembersMarks,
   AN_HOUR_AFTER,
   aSignedOutVisitor,
+  LP_634_1,
   noPaceYet,
+  noStopsSent,
+  nothingScrollsSideways,
   aMembersStops,
   placesToSell,
   plansStayInTheBrowser,
@@ -148,6 +151,131 @@ describe('What a member meets first', () => {
           .should('be.visible')
           .and('contain.text', build.site_name);
       });
+    });
+  }
+
+  // The port is one of a real system's, with the figures of a docking there
+  // (tests/test_ports_seen.py), as if it were the member's. The rest is made
+  // up: what a member is told is tests/test_last_visit.py's.
+  for (const [width, height, look] of [
+    [390, 844, 'steel'],
+    [1568, 1000, 'hud'],
+  ] as const) {
+    it(`comes back after a night, reads what is new and puts it away for good, ${width} wide, ${look}`, () => {
+      const WREGOE = '7780836610810';
+      const PORT = 4351760899;
+      const until = new Date(AN_HOUR_AFTER - 60_000).toISOString();
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      noPaceYet();
+      noStopsSent();
+      const kept = aMembersMarks();
+      cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+      cy.intercept('GET', '/api/v1/haul/carrier-link', {
+        fixture: 'journeys/haul/carrier-link.json',
+      });
+      cy.intercept('GET', '/api/v1/exobiology/my-samples', { holdings: [] });
+      cy.intercept('GET', `/api/v1/systems/${WREGOE}/ports`, {
+        fixture: 'journeys/ports/system-ports.json',
+      });
+      cy.intercept('POST', '/api/v1/last-visit', {
+        since: new Date(AN_HOUR_AFTER - 15 * 3_600_000).toISOString(),
+        until,
+        box: 'home.1765758000',
+        lived_in: [{ system_id64: LP_634_1, system_name: 'LP 634-1' }],
+        fights: [
+          {
+            system_id64: '182276082019',
+            system_name: '32 Lyncis',
+            kind: 'election',
+          },
+        ],
+        claimed: [{ system_id64: '10477373803', system_name: 'Sol' }],
+        shared: [3963439106],
+      });
+      cy.fixture('journeys/haul/haul.json').then((haul) => {
+        const [build, ship] = haul.builds;
+        const friends = {
+          ...ship,
+          owner_name: 'Test Commander Two',
+          read_by: 'Test Commander Two',
+          helping: false,
+        };
+        cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+          ...haul,
+          builds: [build],
+          sharing_ready: true,
+          shared: [friends],
+        });
+        cy.intercept('GET', '/api/v1/haul/sites', {
+          sites: [
+            {
+              market_id: PORT,
+              read_at: new Date(AN_HOUR_AFTER - 8 * 3_600_000).toISOString(),
+              system_id64: WREGOE,
+              system_name: 'Wregoe ZN-X c28-28',
+              site_name: 'Test Port 3',
+              progress: 1,
+              state: 'complete',
+              left_t: 0,
+              becomes_port: true,
+            },
+          ],
+          claims: [],
+          my_commanders: [],
+        });
+      });
+      const open = (path: string) => {
+        cy.clock(AN_HOUR_AFTER, ['Date']);
+        cy.visit(path, {
+          onBeforeLoad(page) {
+            withoutGraphics(page);
+            page.localStorage.setItem('ed-finder:look:v1', look);
+          },
+        });
+      };
+      open('/');
+      cy.get('[data-testid=now-since] li').should(($lines) => {
+        expect(
+          [...$lines].map((line) => line.querySelector('span')!.textContent),
+        ).to.deep.equal([
+          'Test Port 3 is finished: Extraction 695%, Refinery 365%',
+          'Test Commander Two shared a build with you: Judson Depot',
+          'People live in LP 634-1 now',
+          'Election in 32 Lyncis',
+          'Sol, which you saved, has been claimed',
+        ]);
+      });
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y();
+      // Each line opens its page: here the friend's build, on Haul.
+      cy.get('[data-news=shared]').click();
+      cy.location('pathname').should('eq', '/build/haul');
+      cy.get('[data-testid=haul-shared-3963439106]').should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      // Haul says of the same port that it is finished, until it is put away.
+      cy.get(`[data-testid=haul-finished-${WREGOE}]`).should('be.visible');
+      open('/');
+      cy.contains('[data-testid=now-since] button', 'Got it').click();
+      cy.get('[data-testid=now-since]').should('not.exist');
+      cy.wait('@marked');
+      cy.then(() =>
+        expect(kept.news).to.deep.equal({
+          'home.1765758000': 'seen',
+          [`finished.${PORT}`]: 'seen',
+        }),
+      );
+      open('/build/haul');
+      cy.get('[data-testid=haul-shared-3963439106]').should('be.visible');
+      cy.get(`[data-testid=haul-finished-${WREGOE}]`).should('not.exist');
     });
   }
 });

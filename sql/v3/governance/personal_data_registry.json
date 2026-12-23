@@ -464,11 +464,11 @@
       "schema": "v3_private",
       "relation": "member_mark",
       "relation_fq": "v3_private.member_mark",
-      "logical_domain": "The planets a member marked done or skipped on Exobiology or skipped in EDMC's window, which builds they have Haul add up, and the factions of the game they follow (two at most)",
+      "logical_domain": "The planets a member marked done or skipped on Exobiology or skipped in EDMC's window, which builds they have Haul add up, the factions of the game they follow (two at most), the news they have put away, and when they were last on the front page with what it had told them by then",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id.",
       "export_behavior": "Include what was marked, what it was marked as, and when.",
-      "delete_withdraw_behavior": "Deleted at once when the member takes the mark off; with each new mark the member's own older than a year go, and the oldest beyond 5,000 of a kind; a faction followed stays until they stop following it or follow two others; the rows go with the account (ON DELETE CASCADE).",
+      "delete_withdraw_behavior": "Deleted at once when the member takes the mark off; with each new mark the member's own older than a year go, and the oldest beyond 5,000 of a kind; a faction followed stays until they stop following it or follow two others; when they were last on the front page is written over by the next time; the rows go with the account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Only the latest mark on a thing is kept; backups expire under the nightly retention."
     },

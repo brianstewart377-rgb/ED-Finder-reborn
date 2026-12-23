@@ -86,12 +86,12 @@ async def load(conn: Any, account_id: uuid.UUID, readings: Sequence[Mapping[str,
     """The member's claims with how each first port stands. ``readings`` are
     the newest of each of their sites."""
     found = first_ports(await claims.rows(conn, account_id), readings)
-    lived_in = await _lived_in(conn, [one.system_id64 for one in found if one.due_at is not None])
+    settled = await lived_in(conn, [one.system_id64 for one in found if one.due_at is not None])
     return [FirstPort(one.system_id64, one.system_name, one.claimed_at, one.journal_fid, "finished")
-            if one.system_id64 in lived_in else one for one in found]
+            if one.system_id64 in settled else one for one in found]
 
 
-async def _lived_in(conn: Any, systems: Sequence[int]) -> set[int]:
+async def lived_in(conn: Any, systems: Sequence[int]) -> set[int]:
     """Those of the systems that people live in."""
     if not systems or not await conn.fetchval("SELECT to_regclass('v3_state.system_state') IS NOT NULL"):
         return set()

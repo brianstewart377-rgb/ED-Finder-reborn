@@ -36,12 +36,17 @@ NOT_A_STATION: Final[tuple[int, ...]] = (127_000_000, 127_000_256, 127_000_512)
 READY_SQL: Final[str] = "SELECT to_regclass('v3_observe.station_sighting') IS NOT NULL"
 
 
+def ship_sql(row: str) -> str:
+    """Whether a row is the ship's a system is claimed with. It comes with the
+    claim, and goes once the first port is finished."""
+    return (f"(starts_with({row}.station_name, '$EXT_PANEL_ColonisationShip') "
+            f"OR lower({row}.station_name) = 'system colonisation ship')")
+
+
 def building_sql(row: str) -> str:
     """Whether a row is a building site's, or the ship's a system is claimed
     with: as ``ports_seen.is_site`` has it."""
-    return (f"(coalesce({row}.station_type, '') ILIKE '%ConstructionDepot%' "
-            f"OR starts_with({row}.station_name, '$EXT_PANEL_ColonisationShip') "
-            f"OR lower({row}.station_name) = 'system colonisation ship' "
+    return (f"(coalesce({row}.station_type, '') ILIKE '%ConstructionDepot%' OR {ship_sql(row)} "
             f"OR {row}.station_name ~ '^\\w+ Construction Site: ')")
 
 
