@@ -7024,43 +7024,43 @@ export type MapSystemsApiMapSystemsGetData = {
         /**
          * Min X
          *
-         * Viewport bounding-box min X (LY)
+         * The box: its lowest x, in light years
          */
         min_x: number;
         /**
          * Max X
          *
-         * Viewport bounding-box max X (LY)
+         * The box: its highest x, in light years
          */
         max_x: number;
         /**
          * Min Y
          *
-         * Viewport bounding-box min Y (LY)
+         * The box: its lowest y, in light years
          */
         min_y: number;
         /**
          * Max Y
          *
-         * Viewport bounding-box max Y (LY)
+         * The box: its highest y, in light years
          */
         max_y: number;
         /**
          * Min Z
          *
-         * Viewport bounding-box min Z (LY)
+         * The box: its lowest z, in light years
          */
         min_z: number;
         /**
          * Max Z
          *
-         * Viewport bounding-box max Z (LY)
+         * The box: its highest z, in light years
          */
         max_z: number;
         /**
          * Limit
          *
-         * Maximum individual systems returned
+         * The most systems to return
          */
         limit?: number;
     };
