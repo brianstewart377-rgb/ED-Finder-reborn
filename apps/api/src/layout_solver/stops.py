@@ -23,6 +23,11 @@ least cargo can do (``FURTHER``). What each of those reaches is proven the
 most (two stats added up with their weights: to within a point); its cargo is
 near the least for that, which would take most of the time to prove.
 
+A port sells what its two strongest economies make. So where a target names
+one economy and no layout makes it the strongest, but it can be the second,
+that is what the range is for, and the answer says which economy it is
+second to: anything more would be cargo hauled for no more goods.
+
 Every stop comes as near the asked-for markets as any layout can: where one
 of them cannot be reached at all, each stop misses it by the same least
 amount, and says so (``short_by``). Then as near the asked-for stats as those
@@ -50,7 +55,8 @@ from typing import Any
 
 from . import highs
 from .engine import MAX_SITES
-from .problem import BadRequest, NoPlan, Options, Problem
+from .model import Model
+from .problem import BadRequest, NoPlan, Options, Problem, Target
 from .solving import Solution, laid_out, prepare, solution_to_json
 
 # For the stops between: the tonnes of cargo a hundredth of strength may
@@ -277,6 +283,14 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
         if shorts:
             sure, values = run(dict.fromkeys(shorts, -1.0), share=0.35)
             missed = model.missed(values)
+            settled = _second_places(options, model, values) if missed else None
+            if settled is not None:
+                spent = time.perf_counter() - started
+                left = options.time_limit - spent
+                if left <= 0:
+                    raise _OutOfTime
+                again = solve_stops(problem, replace(options, targets=settled, time_limit=left))
+                return replace(again, seconds=round(again.seconds + spent, 3))
             model.lp.row(dict.fromkeys(shorts, 1.0), most=missed + 0.5)
         if floor_shorts:
             # Then as near the asked-for stats as those layouts can.
@@ -309,6 +323,24 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
     return Stops(stops, missed / 100, complete, round(time.perf_counter() - started, 3), left_out, missed_floors)
 
 
+def _second_places(options: Options, model: Model, values: Sequence[int]) -> tuple[Target, ...] | None:
+    """The targets, with each one that cannot be the strongest but is the
+    second in the nearest layout there is asked to be that; None where there
+    is none such."""
+    settled = list(options.targets)
+    for port in model.watched:
+        target = port.asked.target if port.asked else None
+        if target is None or target.second is not None or target.behind is not None:
+            continue
+        strength = {name: total.value(values) for name, total in port.economies.items()}
+        lead = round(100 * (options.lead if target.lead is None else target.lead))
+        ahead = [name for name in strength
+                 if name != target.first and strength[target.first] - strength[name] < lead]
+        if len(ahead) == 1 and strength[target.first] > 0:
+            settled[settled.index(target)] = replace(target, behind=ahead[0])
+    return tuple(settled) if settled != list(options.targets) else None
+
+
 def _looks(stop: Stop) -> tuple:
     """What a member sees of a stop: two that look the same are no choice."""
     solution = stop.solution
@@ -326,6 +358,11 @@ def _in_order(found: Sequence[_Found]) -> tuple[tuple[Stop, ...], int]:
     out that saves under ``WORTH_SHOWING`` of the cargo of the next stronger
     stop shown; those are the ones counted."""
     cheapest = next((item for item in found if item.stop.cheapest), None)
+    lightest = min(found, key=lambda item: item.stop.solution.tonnes)
+    if cheapest and lightest.stop.solution.tonnes < cheapest.stop.solution.tonnes:
+        # The time ran out on the cheapest, and a lighter one was found since.
+        found = [replace(item, stop=replace(item.stop, cheapest=item is lightest)) for item in found]
+        cheapest = next(item for item in found if item.stop.cheapest)
     strongest = next((item for item in found if item.stop.strongest), None)
     if cheapest and strongest and _looks(cheapest.stop) == _looks(strongest.stop):
         return (replace(strongest.stop, cheapest=True),), 0

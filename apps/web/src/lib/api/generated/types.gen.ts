@@ -5200,7 +5200,8 @@ export type PlanProposedSiteV1 = {
  *
  * A port asked about, as the layout leaves it, in Plan's own figures,
  * strongest economy first. ``short_by``: each asked-for lead it does not
- * reach.
+ * reach. ``second_to``: the economy ``first`` is second to, where no layout
+ * makes it the strongest: a port sells what its two strongest make.
  */
 export type PlanProposedTargetV1 = {
     /**
@@ -5227,6 +5228,10 @@ export type PlanProposedTargetV1 = {
      * Short By
      */
     short_by: Array<PlanProposedShortV1>;
+    /**
+     * Second To
+     */
+    second_to?: string | null;
 };
 
 /**

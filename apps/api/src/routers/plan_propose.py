@@ -151,7 +151,8 @@ class PlanProposedShortV1(PlanModel):
 class PlanProposedTargetV1(PlanModel):
     """A port asked about, as the layout leaves it, in Plan's own figures,
     strongest economy first. ``short_by``: each asked-for lead it does not
-    reach."""
+    reach. ``second_to``: the economy ``first`` is second to, where no layout
+    makes it the strongest: a port sells what its two strongest make."""
 
     site_id: str
     body_ref: str
@@ -159,6 +160,9 @@ class PlanProposedTargetV1(PlanModel):
     second: str | None
     economies: list[PlanProposedEconomyV1]
     short_by: list[PlanProposedShortV1]
+    # Not required, so that a page talking to an older release for a moment
+    # (a deploy, a rollback) still reads the rest.
+    second_to: str | None = None
 
 
 class PlanProposedFloorV1(PlanModel):
@@ -281,7 +285,7 @@ def _answer(found: dict[str, Any]) -> PlanProposalsV1:
             links=_links(stop),
             targets=[PlanProposedTargetV1(
                 site_id=target["site_id"], body_ref=target["body_ref"],
-                first=target["first"], second=target["second"],
+                first=target["first"], second=target["second"], second_to=target["second_to"],
                 economies=[PlanProposedEconomyV1(name=name, strength=strength, weak=target["weak"].get(name, 0.0))
                            for name, strength in target["economies"].items()],
                 short_by=[PlanProposedShortV1(lead=lead, by=by) for lead, by in target["short_by"].items()],
