@@ -30,7 +30,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://find-claimable-test.invalid")
 
 from edfinder_api import can_claim, feed_news, find_economy, find_numbers  # noqa: E402
 from edfinder_api.claim_rule import CLAIM_REACH_LY  # noqa: E402
-from spansh_delta import claim_sellers, economy_top  # noqa: E402
+from spansh_delta import claim_sellers, economy_top, far_fewer  # noqa: E402
 from tests.helpers.finder_seed import apply_migration, as_if_it_held, plan_nodes  # noqa: E402
 from tests.test_can_claim import (  # noqa: E402
     GUARDIANS,
@@ -175,7 +175,7 @@ def test_a_second_night_writes_only_what_changed(tonight):
         f"DELETE FROM {tonight.schema}.station_service_current WHERE station_pk IN "
         f"(SELECT station_pk FROM {tonight.schema}.stations WHERE system_id64 = %s)", (WREGOE,))
     later = claim_sellers.update(tonight.connection, tonight.schema)
-    if len(selling()) - 1 < claim_sellers.SHRINK_LIMIT * len(selling()):
+    if len(selling()) - 1 < far_fewer.SHRINK_LIMIT * len(selling()):
         # So few systems here that one is more than a tenth of them.
         assert later.failed and kept(tonight) == selling()
         tonight.connection.execute("DELETE FROM v3_state.claim_seller WHERE system_id64 = %s",
@@ -207,19 +207,24 @@ def test_damaged_stations_leave_everything_as_it_was(tonight):
 
 @pytest.mark.db
 def test_far_fewer_that_stay_are_taken_as_true_on_the_third_night(tonight, tmp_path, monkeypatch):
-    monkeypatch.setenv(claim_sellers.NOTES_FOLDER, str(tmp_path))
+    monkeypatch.setenv(far_fewer.FOLDER, str(tmp_path))
+    note = claim_sellers.NOTE.path()
+
+    def night(day: int) -> claim_sellers.SellersReport:
+        monkeypatch.setattr(far_fewer, "today", lambda: date(2026, 12, day))
+        return claim_sellers.update(tonight.connection, tonight.schema)
     left = set(sorted(selling())[:2])
-    assert 0 < len(left) < claim_sellers.SHRINK_LIMIT * len(selling())
+    assert 0 < len(left) < far_fewer.SHRINK_LIMIT * len(selling())
     tonight.connection.execute(
         f"DELETE FROM {tonight.schema}.station_service_current WHERE station_pk IN "
         f"(SELECT station_pk FROM {tonight.schema}.stations WHERE system_id64 <> ALL(%s))", (list(left),))
     for day in (24, 24, 25):
-        report = claim_sellers.update(tonight.connection, tonight.schema, date(2026, 12, day))
+        report = night(day)
         assert "something is wrong" in report.failed and kept(tonight) == selling()
-        assert (tmp_path / claim_sellers.NOTE).exists()
-    report = claim_sellers.update(tonight.connection, tonight.schema, date(2026, 12, 26))
+        assert note.exists()
+    report = night(26)
     assert (report.failed, report.sellers, report.down_from) == (None, 2, len(selling())) and kept(tonight) == left
-    assert "taken as true" in "\n".join(report.lines()) and not (tmp_path / claim_sellers.NOTE).exists()
+    assert "taken as true" in "\n".join(report.lines()) and not note.exists()
 
 
 # -- the search ---------------------------------------------------------------------------------

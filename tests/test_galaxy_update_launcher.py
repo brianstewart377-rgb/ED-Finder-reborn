@@ -245,6 +245,9 @@ def test_the_find_row_update_may_keep_a_note_in_the_folder_and_the_update_may_no
     applying, scoring = docker.calls("run")
     assert "%s:/data:ro" % chosen.directory in applying and "EDFINDER_GALAXY_NOTES=/data" not in applying
     assert "%s:/data" % chosen.directory in scoring and "EDFINDER_GALAXY_NOTES=/data" in scoring
+    assert tool.cmd_apply(chosen, "reach", None) == 0
+    reaching = docker.calls("run")[-1]
+    assert "%s:/data" % chosen.directory in reaching and "EDFINDER_GALAXY_NOTES=/data" in reaching
 
 
 def test_if_the_update_fails_nothing_is_scored(spansh, docker, tmp_path):
@@ -1296,6 +1299,35 @@ def test_markets_do_nothing_past_the_stop_time_or_without_the_file(spansh, docke
     assert tool.cmd_markets(empty, now=late) == 0
     assert "there is no galaxy_stations.json.gz" in capsys.readouterr().out
     assert docker.calls("run") == []
+
+
+def test_no_time_for_the_markets_is_said_once_and_the_second_night_in_a_row_is_a_failure(
+        spansh, docker, tmp_path, capsys):
+    folder = stations_folder(tmp_path)
+    chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_REFRESH_DIR=str(folder))
+
+    def night(day: int, hour: int = 5) -> int:
+        code = tool.cmd_markets(chosen, now=tool.datetime(2026, 12, day, hour, tzinfo=tool.timezone.utc))
+        said = capsys.readouterr().out
+        assert ("FAILED: Haul's markets and the factions' history have been left out for" in said) == (code == 1)
+        assert ("it is past 04:15 UTC" in said) == (hour == 5)
+        return code
+
+    # Once, and again by hand on the same day.
+    assert [night(1), night(1)] == [0, 0]
+    assert [night(2), night(2), night(3)] == [1, 1, 1]
+    # A night that kept them starts afresh; so does a run by hand later that day, which leaves nothing out.
+    assert night(4, hour=3) == 0
+    assert [night(4), night(5), night(6)] == [0, 0, 1]
+    # A run that went wrong kept nothing.
+    docker.state["run_exit"]["local"] = 1
+    docker.save()
+    assert tool.cmd_markets(chosen, now=tool.datetime(2026, 12, 7, 3, tzinfo=tool.timezone.utc)) == 1
+    capsys.readouterr()
+    assert night(8) == 1
+    # A record that cannot be read is the first night again.
+    chosen.markets_record.write_text('{"no_time": 7}')
+    assert night(9) == 0
 
 
 def test_a_failed_markets_run_says_so_and_the_stop_time_can_be_set(spansh, docker, tmp_path, capsys):

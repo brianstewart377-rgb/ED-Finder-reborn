@@ -43,7 +43,7 @@ work takes every system on the waiting list.
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import sys
 import time
@@ -53,6 +53,7 @@ import psycopg
 from psycopg import sql
 
 from . import apply as galaxy
+from . import far_fewer
 
 REACH_LY = 500
 NEAR_LY = 250
@@ -65,11 +66,13 @@ REBUILD_WHEN_WAITING = 2_000_000
 BATCH = 20_000
 # Cores for working reach out afresh. The Pi has four.
 WORKERS = 4
-# Working reach out afresh stops, and changes nothing, if it finds fewer
-# inhabited systems, or fewer systems in reach, than this share of last time:
-# colonies do not vanish, so that would mean the system state is damaged (a
-# failed load, say) and the answer would be wrong.
-SHRINK_LIMIT = 0.9
+# Working reach out afresh stops, and changes nothing, if it finds far fewer
+# inhabited systems, or far fewer systems in reach, than last time: colonies do
+# not vanish, so that would mean the system state is damaged (a failed load,
+# say) and the answer would be wrong. When three nights in a row count about
+# the same, it is taken as true.
+ANCHORS_NOTE = far_fewer.Note("reach-inhabited-refused.json")
+SYSTEMS_NOTE = far_fewer.Note("reach-systems-refused.json")
 
 ANCHORS = "v3_state.reach_anchor"
 REACH = "v3_state.system_reach"
@@ -140,6 +143,8 @@ class ReachReport:
     added: int = 0
     removed: int = 0
     crossed_250: int = 0
+    # Counts that are far smaller than last time and were taken as true: a line for each.
+    far_fewer: list[str] = field(default_factory=list)
     # Systems on the waiting list that had no row and were measured.
     measured: int = 0
     seconds: float = 0.0
@@ -162,7 +167,7 @@ class ReachReport:
                     row(f"  of those, within {NEAR_LY} ly:", self.within_250),
                     row(f"  came within {REACH_LY} ly since last time:", self.added),
                     row(f"  no longer within {REACH_LY} ly:", self.removed),
-                    row(f"  crossed the {NEAR_LY} ly line:", self.crossed_250)]
+                    row(f"  crossed the {NEAR_LY} ly line:", self.crossed_250), *self.far_fewer]
         return [row("Waiting systems measured for reach (new ones):", self.measured),
                 row(f"  of those, within {REACH_LY} ly:", self.added)]
 
@@ -202,14 +207,17 @@ def rebuild(connection: psycopg.Connection[Any], target: galaxy.Target, *, why: 
         connection.execute(sql.SQL("CREATE INDEX ON {} USING gist (position)").format(next_anchors))
         connection.execute(sql.SQL("ANALYZE {}").format(next_anchors))
         report.anchors = connection.execute(sql.SQL("SELECT count(*) FROM {}").format(next_anchors)).fetchone()[0]
+        inhabited = ANCHORS_NOTE.judge(report.anchors, before.anchors if before else 0)
         if report.anchors == 0:
             raise galaxy.Refused("no system is inhabited according to v3_state.system_state; "
                                  "has the state refresh run? Reach was left as it was")
-        if before and report.anchors < SHRINK_LIMIT * before.anchors:
-            raise galaxy.Refused(
-                f"only {report.anchors:,} systems are inhabited now, against {before.anchors:,} the last "
-                "time reach was worked out. Colonies do not vanish like that, so the system state is "
-                "probably damaged (look at the last state refresh). Reach was left as it was")
+        if before and inhabited.far_fewer:
+            if not inhabited.taken:
+                raise galaxy.Refused(
+                    f"only {report.anchors:,} systems are inhabited now, against {before.anchors:,} the last "
+                    "time reach was worked out. Colonies do not vanish like that, so the system state is "
+                    "probably damaged (look at the last state refresh). Reach was left as it was" + inhabited.then)
+            report.far_fewer.append(far_fewer.why_taken("The inhabited systems are", before.anchors))
         _say(progress, f"Working out which systems are within {REACH_LY} ly of the "
                        f"{report.anchors:,} inhabited ones (this takes a while) ...")
         connection.execute(sql.SQL(
@@ -221,11 +229,17 @@ def rebuild(connection: psycopg.Connection[Any], target: galaxy.Target, *, why: 
         connection.execute(sql.SQL("ANALYZE {}").format(next_reach))
         report.systems, report.within_250 = connection.execute(sql.SQL(
             "SELECT count(*), count(*) FILTER (WHERE within_250) FROM {}").format(next_reach)).fetchone()
-        if before and report.systems < SHRINK_LIMIT * before.systems:
-            raise galaxy.Refused(
-                f"only {report.systems:,} systems are within {REACH_LY} ly now, against "
-                f"{before.systems:,} last time. That is not what new colonies do, so something is "
-                "wrong with the system state or the galaxy. Reach was left as it was")
+        if before and before.systems:
+            # With far fewer inhabited systems taken as true, fewer in reach of them is what follows.
+            in_reach = (far_fewer.Verdict() if inhabited.far_fewer and report.systems
+                        else SYSTEMS_NOTE.judge(report.systems, before.systems))
+            if not in_reach.taken:
+                raise galaxy.Refused(
+                    f"only {report.systems:,} systems are within {REACH_LY} ly now, against "
+                    f"{before.systems:,} last time. That is not what new colonies do, so something is "
+                    "wrong with the system state or the galaxy. Reach was left as it was" + in_reach.then)
+            if in_reach.far_fewer:
+                report.far_fewer.append(far_fewer.why_taken(f"The systems within {REACH_LY} ly are", before.systems))
         with connection.transaction():
             actions = dict(connection.execute(sql.SQL(
                 "WITH merged AS (MERGE INTO {reach} r USING {next} n ON r.system_id64 = n.system_id64 "
@@ -251,6 +265,8 @@ def rebuild(connection: psycopg.Connection[Any], target: galaxy.Target, *, why: 
                 "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                 (report.anchors, report.systems, report.within_250, report.added, report.removed,
                  report.crossed_250, round(report.seconds, 1)))
+        ANCHORS_NOTE.forget()
+        SYSTEMS_NOTE.forget()
     finally:
         try:
             connection.execute(sql.SQL("DROP TABLE IF EXISTS {}, {}").format(next_anchors, next_reach))

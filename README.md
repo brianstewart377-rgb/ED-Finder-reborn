@@ -345,7 +345,8 @@ So a new colony counts within a week. The systems it brings within 500 ly lie
 250 to 500 ly from it, far from where anyone colonises next. Working reach out
 afresh stops, changing nothing, if the inhabited systems or the systems in
 reach have dropped by more than a tenth since last time: colonies do not
-vanish, so that would mean the system state is damaged. Without migration
+vanish, so that would mean the system state is damaged. When three nights in a
+row count about the same, the smaller number is taken as true. Without migration
 `028` (a database with no reach, as the old server's was) the nightly work
 takes every system on the waiting list, as before.
 
@@ -424,7 +425,9 @@ A night that counts far fewer systems that sell claims (under nine tenths of
 before) leaves them as they were and fails: the stations are probably damaged.
 It notes the number down (`claim-sellers-refused.json` in the galaxy update's
 folder), and when the next two nights count about the same, within 5%, it is
-taken as true and the run says so. None at all is never taken as true.
+taken as true and the run says so. None at all is never taken as true. Working
+reach out afresh goes by the same rule
+(`apps/importer/src/spansh_delta/far_fewer.py`).
 
 A part of the Find-row update that fails does not stop the others: they are
 finished first. The run then ends with a failure all the same, so that the
