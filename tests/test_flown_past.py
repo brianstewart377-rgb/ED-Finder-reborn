@@ -120,8 +120,16 @@ def test_what_the_members_own_map_lists_counts():
     bacteria = [entry for entry in MAPPED["Genuses"] if "Bacterial" in entry["Genus"]]
     other = [line(D_6, "2026-12-18T19:01:00Z", mapped=True, Genuses=bacteria)]
     assert places(read(other)) == [] and read(other).with_life == 1
-    # Their own map is no sign that somebody else has been there.
-    assert read(STORY).found.walked[one.planet.body_pk] == ranking.Walked()
+
+
+def test_their_own_map_is_no_sign_that_somebody_else_has_been_there():
+    planet = next(one for one in real.found_near(flown_past.SPECIES, only={A_5}).planets)
+    free = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    flags = {"system_id64": A_5[0], "body_id": A_5[1], "walked": False, "first_seen_walked_at": None,
+             "last_seen_free_at": free, "mapped": None}
+    mine = flown_past.own_life(flown_past.passed(life_rows([line(A_5, "2026-12-19T19:10:00Z", mapped=True)])))
+    _, walked = sightings.apply([planet], sightings.Sightings(flags=[flags], life=mine))
+    assert walked[planet.body_pk] == ranking.Walked(ranking.NO, free, False)
 
 
 def test_a_line_that_says_nothing_of_use_is_passed_over():
