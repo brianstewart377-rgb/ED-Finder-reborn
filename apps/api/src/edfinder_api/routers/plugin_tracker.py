@@ -112,7 +112,7 @@ def shown(found: builds.Haul, asked: tracker.Asked, fid: Optional[str],
                     # The words are for a plugin from before 0.12.0, which knows only names.
                     PluginTrackerBuild(market_id=-place, name=f"{one.name} (planned)", system=one.system_name,
                                        progress=0.0, counted=True, planned=True)
-                    for place, one in enumerate(picked.planned, start=1)],
+                    for place, one in enumerate(picked.steps, start=1)],
         goods=[PluginTrackerGood(
             symbol=good.symbol, name=good.name, left=good.left, carrier=good.carrier, to_buy=good.to_buy,
             by_carrier={str(number): tonnes for number, tonnes in good.by_carrier.items() if tonnes})

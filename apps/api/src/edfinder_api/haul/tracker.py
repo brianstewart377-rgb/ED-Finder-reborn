@@ -77,7 +77,7 @@ class Chosen:
     hold_size_t: Optional[int]
     trips: Optional[int]
     # The planned ones among them.
-    planned: Sequence[planned.Step] = ()
+    steps: Sequence[planned.Step] = ()
 
 
 def hold_of(found: builds.Haul, fid: Optional[str]) -> Optional[int]:
