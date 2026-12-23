@@ -52,6 +52,14 @@ A list has a depth (20,000 places). A search across the band looks within
 it and no further, and its answer says how deep the list is, so that a page
 can say "6 of the best 20,000 for Refinery" and not "6 in the galaxy".
 
+**Only what can be claimed now** (``claimable``): near a point, one more rule:
+a place that sells claims is within a claim's reach (``can_claim``; the nightly
+work keeps those places, migration 054), and none of the system's bodies has a
+signal players report a claim is refused for. Across the band the nightly
+scoring keeps each list a second time, of only the systems in reach that
+nobody has taken, so that a search finds the best of those and not the few of
+them among the best of all. The answer says when that was worked out.
+
 Nothing here guesses: a system whose row has 0 for the asked order has no
 body that suits it, and is left out.
 
@@ -74,7 +82,7 @@ from typing import Any, Final
 import asyncpg
 from fastapi import HTTPException
 
-from edfinder_api import find_card, find_cells
+from edfinder_api import can_claim, find_card, find_cells
 from edfinder_api.config import log
 from edfinder_api.claim_rule import apply_claim_notes, claim_notes, not_claimed_sql
 from edfinder_api.cpe.body_facts import ECONOMIES, PAIRS
@@ -84,6 +92,7 @@ from edfinder_api.find_count import _bounded_v3_total, count_within, total_from_
 from edfinder_api.find_inputs import BODIES_SQL, RINGS_SQL, SIGNALS_SQL, SystemRows, gather
 from edfinder_api.find_numbers import list_no as list_number
 from edfinder_api.find_numbers import (
+    CLAIMABLE_LISTS_FROM,
     COUNT_COLUMNS,
     LAYOUT,
     LIST_NO_ECONOMY,
@@ -154,6 +163,10 @@ class EconomySearch:
     bounds: dict[str, int]
     size: int
     offset: int
+    # Only the systems that can be claimed now; and the galaxy's own tables,
+    # which that rule reads the signals from (filled in before it is asked).
+    claimable: bool = False
+    schema: str = ""
 
 
 def _refuse(detail: str) -> HTTPException:
@@ -236,7 +249,13 @@ def prepare(body: dict[str, Any]) -> EconomySearch:
         raise _refuse(f"size must be from 1 to {RANKING_PAGE_LIMIT_MAX}.")
     if offset < 0 or offset + size > LOCAL_SEARCH_RESULT_CAP:
         raise _refuse(f"from must be 0 or more, and from + size at most {LOCAL_SEARCH_RESULT_CAP}.")
+    claimable = body.get("claimable", False)
+    if not isinstance(claimable, bool):
+        raise _refuse("claimable must be true or false.")
+    if claimable and scope == SCOPE_BAND:
+        list_no += CLAIMABLE_LISTS_FROM
     return EconomySearch(scope=scope, economies=named, order=order, column=column, index=index,
+                         claimable=claimable,
                          list_no=list_no, centre=centre,  # type: ignore[arg-type]
                          radius_ly=radius, reach_ly=reach_ly, bounds=bounds, size=size, offset=offset)
 
@@ -296,19 +315,25 @@ def count_filters(bounds: dict[str, int], params: _Params, prefix: str) -> list[
     return conditions
 
 
-def _rules(search: EconomySearch, params: _Params, system_id_sql: str) -> list[str]:
+def _rules(search: EconomySearch, params: _Params, row: str) -> list[str]:
     """Find's rules for one system that are not on its facts row: it is real,
     it can still be claimed, it is in reach, and it has a search row to show.
-    Each is a look-up by the system's id."""
+    Each is a look-up by the system's id, but for the places that sell claims,
+    which are looked up by where it is. ``row`` is the row's name in the
+    statement, with its dot."""
+    system_id_sql = f"{row}system_id64"
     # Cheapest first: the page applies them to a system in this order, and
     # stops at the first one that fails.
+    near = search.claimable and search.scope == SCOPE_NEAR
     return [
         not_fake_sql(system_id_sql),
+        *([can_claim.in_reach_of_a_seller_sql(row)] if near else []),
         not_claimed_sql(system_id_sql),
         in_reach_sql(system_id_sql, search.reach_ly),
         "EXISTS (SELECT 1 FROM v3_app.system_search s "
         f"WHERE s.derived_generation_id = {CURRENT_GENERATION_PIN} "
         f"AND s.system_id64 = {system_id_sql})",
+        *([can_claim.no_special_signals_sql(search.schema, system_id_sql)] if search.claimable else []),
     ]
 
 
@@ -340,7 +365,7 @@ def page_query(search: EconomySearch) -> tuple[str, list[Any]]:
     params = _Params()
     conditions, distance = _in_sphere(search, params)
     where = "\n          AND ".join(conditions)
-    rules = "\n               AND ".join(_rules(search, params, "c.system_id64"))
+    rules = "\n               AND ".join(_rules(search, params, "c."))
     limit, offset = params.add(search.size), params.add(search.offset)
     order = _order_sql(search)
     return (
@@ -373,7 +398,7 @@ def count_query(search: EconomySearch, cap: int = LOCAL_SEARCH_RESULT_CAP) -> tu
     params = _Params()
     conditions, _ = _in_sphere(search, params)
     where = "\n      AND ".join(conditions)
-    rules = "\n      AND ".join(_rules(search, params, "f.system_id64"))
+    rules = "\n      AND ".join(_rules(search, params, "f."))
     return (
         "SELECT count(*) FROM (\n"
         "    SELECT 1\n"
@@ -405,7 +430,7 @@ def band_page_query(search: EconomySearch, build_id: int, depth: int) -> tuple[s
     """
     params = _Params()
     where = "\n          AND ".join(_in_list(search, params, build_id, depth))
-    rules = "\n               AND ".join(_rules(search, params, "c.system_id64"))
+    rules = "\n               AND ".join(_rules(search, params, "c."))
     limit, offset = params.add(search.size), params.add(search.offset)
     return (
         "SELECT k.system_id64, k.number, k.bodies_known, k.ground_slots, k.place\n"
@@ -433,7 +458,7 @@ def band_count_query(search: EconomySearch, build_id: int, depth: int,
     """How many systems of the list match, counted to one past ``cap``."""
     params = _Params()
     where = "\n      AND ".join(_in_list(search, params, build_id, depth))
-    rules = "\n      AND ".join(_rules(search, params, "t.system_id64"))
+    rules = "\n      AND ".join(_rules(search, params, "t."))
     return (
         "SELECT count(*) FROM (\n"
         "    SELECT 1\n"
@@ -586,6 +611,26 @@ async def facts_state(connection: asyncpg.Connection) -> dict[str, Any]:
 CURRENT_LISTS_SQL = (
     f"SELECT build_id, version, depth, finished_at FROM {LIST_BUILDS} WHERE is_current"
 )
+# When the places that sell claims were last worked out, with the lists of what
+# can be claimed from them (migration 054). NULL: they are not made yet.
+CLAIMABLE_SQL = f"SELECT claimable_at FROM {LIST_BUILDS} WHERE is_current"
+NO_CLAIMABLE = ("What can be claimed now is not worked out yet: the nightly work does it. "
+                "Switch it off to see every system.")
+
+
+async def claimable_state(connection: asyncpg.Connection) -> dict[str, Any]:
+    """How old what is known of the places that sell claims is; or 503 where
+    the nightly work has not worked it out yet."""
+    try:
+        found = await connection.fetchval(CLAIMABLE_SQL)
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError,
+            asyncpg.exceptions.InvalidSchemaNameError) as error:
+        raise HTTPException(503, NO_CLAIMABLE) from error
+    if found is None:
+        raise HTTPException(503, NO_CLAIMABLE)
+    return {"worked_out_at": found.isoformat()}
+
+
 LIST_PLACES_SQL = f"SELECT max(place) FROM {LISTS} WHERE build_id = $1 AND list_no = $2"
 
 
@@ -671,6 +716,13 @@ async def answer(
         # One snapshot for the fill, the lists, the page, its details and its count.
         async with connection.transaction(isolation="repeatable_read", readonly=True):
             state = await facts_state(connection)
+            claimable = None
+            if search.claimable:
+                claimable = await claimable_state(connection)
+                schema = await current_generation_schema(connection)  # type: ignore[arg-type]
+                if schema is None:
+                    raise HTTPException(503, "The galaxy tables are not published in this database yet.")
+                search, asked = replace(search, schema=schema), replace(asked, schema=schema)
             if search.scope == SCOPE_BAND:
                 lists = await lists_state(connection, search.list_no)
                 page_sql, page_params = band_page_query(asked, lists["build_id"], lists["depth"])
@@ -724,6 +776,7 @@ async def answer(
         "reach_ly": search.reach_ly,
         "facts": state,
         "lists": lists,
+        "claimable": claimable,
         # Each rule the cards cite, in words, with its guide pages; and the
         # guide's pages for what a card says beside its numbers.
         "rules": {rule_id: find_card.explain(rule_id) for rule_id in cited},

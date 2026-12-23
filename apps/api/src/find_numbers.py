@@ -80,6 +80,9 @@ _LISTS_BEFORE: Final[dict[str, int]] = {
 # The list for no economy: the system's ground slots, then its known bodies.
 LIST_NO_ECONOMY: Final = 2 * len(ECONOMIES) + len(PAIRS) + 1
 LIST_COUNT: Final = LIST_NO_ECONOMY
+# The same lists again, of only the systems that can be claimed now (migration
+# 054): list n's is number n + CLAIMABLE_LISTS_FROM.
+CLAIMABLE_LISTS_FROM: Final = LIST_COUNT
 
 
 def list_no(column: str, index: int) -> int:

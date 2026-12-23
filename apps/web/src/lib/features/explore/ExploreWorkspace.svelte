@@ -38,8 +38,10 @@
     keyWords,
     scopeWords,
   } from './economy-words';
+  import { CLAIM_REACH_LY } from '$lib/features/claims/can-claim';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
+  import { ago } from '$lib/features/haul/carrier-link';
   import EconomyPicker from './EconomyPicker.svelte';
   import EconomyResultCard from './EconomyResultCard.svelte';
   import FindGuide from './FindGuide.svelte';
@@ -65,8 +67,7 @@
     REACH_OPTIONS,
     SEARCH_RADIUS_OPTIONS,
     serializeExploreSearchParams,
-    type Reach,
-    type SearchRadius,
+    type ExploreSearchState,
   } from './search-state';
   import type { ExploreResultCache } from './explore-result-cache';
   import type { ExploreViewState } from './explore-view-state.svelte.ts';
@@ -221,6 +222,7 @@
       reach: viewState.reach,
       depth: economyAnswer?.economy.lists?.depth ?? null,
       filtered: galaxyFiltered,
+      claimable: viewState.claimable,
     }),
   );
   // Why a search by economy found nothing, as far as the page can tell.
@@ -230,6 +232,7 @@
       near: anchor ? { name: anchor.name, radius: effectiveRadius } : null,
       reach: viewState.reach,
       filtered: Object.keys(viewState.bodyFilters).length > 0,
+      claimable: viewState.claimable,
     }),
   );
   // What the API said where Find by economy could not answer: its own
@@ -306,12 +309,7 @@
     // across the band the user never asked for. A named economy is a search
     // across the band in its own right and keeps its parameters.
     let params = serializeExploreSearchParams(
-      {
-        near: null,
-        bodyFilters: viewState.bodyFilters,
-        radius: viewState.radius,
-        reach: viewState.reach,
-      },
+      { ...viewState.searchInputs, near: null },
       page.url.searchParams,
     );
     if (viewState.nearOnly) params = stripRankingSearchParams(params);
@@ -425,12 +423,7 @@
     const params = serializeRankingSearchParams(
       { ...viewState.rankingState, offset: 0 },
       serializeExploreSearchParams(
-        {
-          near: null,
-          bodyFilters: viewState.bodyFilters,
-          radius: viewState.radius,
-          reach: viewState.reach,
-        },
+        { ...viewState.searchInputs, near: null },
         page.url.searchParams,
       ),
     );
@@ -444,79 +437,65 @@
   }
 
   function commitBodyFilters(value: BodyFilterValues): Promise<void> {
-    return commitSearchInputs(value, viewState.radius);
+    return commitSearchInputs({ bodyFilters: value });
   }
 
   function commitRadius(value: number): void {
     const nextRadius = normalizeSearchRadius(value);
     if (radiusDisabled || nextRadius === viewState.radius) return;
-    void commitSearchInputs(viewState.bodyFilters, nextRadius);
+    void commitSearchInputs({ radius: nextRadius });
   }
 
   function commitReach(value: number): void {
     const nextReach = normalizeReach(value);
     if (nextReach === viewState.reach) return;
-    void commitSearchInputs(
-      viewState.bodyFilters,
-      viewState.radius,
-      nextReach,
-      true,
-    );
+    void commitSearchInputs({ reach: nextReach });
   }
 
+  /** "Only what I can claim now", on or off. */
+  function commitClaimable(claimable: boolean): void {
+    if (claimable === viewState.claimable) return;
+    viewState.rankingNotice = '';
+    void commitSearchInputs({ claimable });
+  }
+
+  // Each of these applies to the search, so any change starts the results
+  // again from the first page.
   async function commitSearchInputs(
-    value: BodyFilterValues,
-    nextRadius: SearchRadius,
-    nextReach: Reach = viewState.reach,
-    // Filters, radius and reach all apply to the search, so any change
-    // starts the results again from the first page.
-    resultsChange = true,
+    change: Partial<Omit<ExploreSearchState, 'near'>>,
   ): Promise<void> {
     viewState.focusedAnchorRevision = viewState.anchorSelectionRevision;
-    const committed = normalizeBodyFilters(value);
-    const params = serializeExploreSearchParams(
-      {
-        near: viewState.nearId,
-        bodyFilters: committed,
-        radius: nextRadius,
-        reach: nextReach,
-      },
-      page.url.searchParams,
-    );
-    // Paused chips do not take part in the active search, so clearing them
-    // must not move a ranking off its current page.
-    const nextRankingState = resultsChange
-      ? { ...viewState.rankingState, offset: 0 }
-      : viewState.rankingState;
-    if (resultsChange) params.delete('offset');
+    const next = { ...viewState.searchInputs, ...change };
+    next.bodyFilters = normalizeBodyFilters(next.bodyFilters);
+    const params = serializeExploreSearchParams(next, page.url.searchParams);
+    params.delete('offset');
+    const firstPage = { ...viewState.rankingState, offset: 0 };
     const destination = exploreDestination(
-      serializeRankingSearchParams(nextRankingState, params),
+      serializeRankingSearchParams(firstPage, params),
     );
     // Applying the same draft still means one refresh. A changed query is
     // fetched by its observer exactly once after URL hydration.
     if (
       destination === `${page.url.pathname}${page.url.search}${page.url.hash}`
     ) {
-      if (resultsEnabled && resultsChange) await results.refetch();
+      if (resultsEnabled) await results.refetch();
       return;
     }
-    if (resultsChange) {
-      const next = selectEconomyRequest(
-        viewState.economyState,
-        { ...viewState.rankingState, offset: 0 },
-        anchor,
-        { radius: nextRadius, reach: nextReach, bodyFilters: committed },
-      );
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.findByEconomy(
-          next.request,
-          anchorReference,
-          next.pageSize,
-        ),
-        exact: true,
-        refetchType: 'none',
-      });
-    }
+    const asked = selectEconomyRequest(
+      viewState.economyState,
+      firstPage,
+      anchor,
+      next,
+    );
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.findByEconomy(
+        asked.request,
+        anchorReference,
+        asked.pageSize,
+      ),
+      exact: true,
+      refetchType: 'none',
+    });
     await navigateWithAnchor(destination);
   }
 
@@ -544,6 +523,21 @@
   );
   /** Whether each can be claimed, and from where: one question a page. */
   const claims = createCanClaim(() => systems.map((one) => one.id64));
+  // Nothing on this page can be claimed today: the switch is offered beside it.
+  const noneNow = $derived.by(() => {
+    if (viewState.claimable || !currentResponse || !systems.length)
+      return false;
+    const lines = systems.map((one) => claims.line(one.id64));
+    return (
+      lines.every((line) => line !== null && line.tone !== 'yes') &&
+      lines.some((line) => line?.tone === 'not-yet')
+    );
+  });
+  // How old the list behind the switch is: the night it was written.
+  const workedOut = $derived.by(() => {
+    const at = economyAnswer?.economy.claimable?.worked_out_at;
+    return at ? ago(at, Date.now()) : null;
+  });
   /** Which of them the member's own journals mention: one question a page. */
   const beenHere = createBeenHere(() => systems.map((one) => one.id64));
   /** The member's own bookmarks and notes, for the marks and the button. */
@@ -574,6 +568,7 @@
             ? economiesLabel(viewState.economyState.economies)
             : 'any economy',
           filters: Object.keys(viewState.bodyFilters).length,
+          claimable: viewState.claimable,
         })
       : null,
   );
@@ -668,13 +663,8 @@
     viewState.rankingNotice = '';
     const committedAnchor = readExploreAnchor({ anchor: hit });
     const params = serializeExploreSearchParams(
-      {
-        // Where it is may not have come with its name: Find looks it up.
-        near: hit.id64,
-        bodyFilters: viewState.bodyFilters,
-        radius: viewState.radius,
-        reach: viewState.reach,
-      },
+      // Where it is may not have come with its name: Find looks it up.
+      { ...viewState.searchInputs, near: hit.id64 },
       page.url.searchParams,
     );
     params.set('selected', hit.id64);
@@ -905,6 +895,22 @@
               </select>
             </div>
           </div>
+          <div class="only-now" class:on={viewState.claimable}>
+            <label>
+              <input
+                type="checkbox"
+                data-claimable-switch
+                checked={viewState.claimable}
+                aria-describedby="search-claimable-note"
+                onchange={(event) =>
+                  commitClaimable(event.currentTarget.checked)}
+              />
+              Only what I can claim now
+            </label>
+            <small id="search-claimable-note"
+              >Within {CLAIM_REACH_LY} LY of a place that sells claims.</small
+            >
+          </div>
           <BodyFilters
             value={viewState.bodyFilters}
             onapply={(value) => void commitBodyFilters(value)}
@@ -963,6 +969,11 @@
               >All reach {figures.level}, so the gauges show ground slots.</span
             >
           {/if}
+          {#if workedOut && !updatingResults}
+            <span data-claimable-age
+              >What can be claimed was worked out {workedOut}.</span
+            >
+          {/if}
           <div role="status" aria-live="polite" class="ranking-status">
             {#if updatingResults}
               <p>
@@ -1004,6 +1015,9 @@
                 'The results could not be loaded. Try again shortly.'}
             </p>
             <Key kind="main" onclick={() => results.refetch()}>Retry</Key>
+            {#if economyNotReady && viewState.claimable}
+              <Key onclick={() => commitClaimable(false)}>See every system</Key>
+            {/if}
           </Panel>
         {:else if currentResponse && !results.isFetching && results.data?.page.total === 0}
           <Panel class="says" data-economy-empty>
@@ -1013,6 +1027,23 @@
                 >Clear the body filters</Key
               >
             {/if}
+            {#if viewState.claimable}
+              {#if anchor && effectiveRadius < ECONOMY_SEARCH_RADIUS_CAP_LY}
+                <Key onclick={() => commitRadius(ECONOMY_SEARCH_RADIUS_CAP_LY)}
+                  >Look up to {ECONOMY_SEARCH_RADIUS_CAP_LY} LY away</Key
+                >
+              {/if}
+              <Key onclick={() => commitClaimable(false)}
+                >See what can be claimed later</Key
+              >
+            {/if}
+          </Panel>
+        {:else if noneNow}
+          <Panel class="none-now" data-none-now>
+            <p>Nothing on this page can be claimed today.</p>
+            <Key onclick={() => commitClaimable(true)}
+              >Only what I can claim now</Key
+            >
           </Panel>
         {/if}
 
@@ -1207,6 +1238,39 @@
   .distance select:disabled {
     cursor: not-allowed;
     opacity: 0.65;
+  }
+  .only-now {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+  /* Lit while it is on: it leaves systems out. */
+  .only-now.on {
+    border-color: var(--accent);
+  }
+  .only-now label {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 1.75rem;
+    font-size: 0.92rem;
+    cursor: pointer;
+  }
+  .only-now small {
+    color: var(--text-muted);
+  }
+  .results :global(.none-now) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    padding: 0.7rem 1rem;
+  }
+  .results :global(.none-now p) {
+    margin: 0;
   }
   .notice {
     margin: 0;

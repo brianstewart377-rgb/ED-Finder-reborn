@@ -25,7 +25,10 @@ them):
 Everything else comes from tables the Pi has: ``v3_state.system_state``, the
 inhabited systems' places reach is worked out from (``v3_state.reach_anchor``,
 afresh once a week, so a colony younger than that is not found yet) and the
-galaxy's own stations and their services (each night).
+galaxy's own stations and their services (each night). Once the nightly work
+keeps the systems that sell claims (``v3_state.claim_seller``, migration 054;
+Find's "Only what I can claim now" goes by them), the nearest seller is looked
+for among those alone, so that this and Find never disagree.
 
 What is read, for each system asked about: its own row; the nearest inhabited
 systems one at a time, nearest first, by the index on their places
@@ -51,6 +54,9 @@ from edfinder_api.claim_rule import (
     claims_at_least,
 )
 
+# The systems that sell claims, and every inhabited one, with their places.
+SELLERS: Final[str] = "v3_state.claim_seller"
+ANCHORS: Final[str] = "v3_state.reach_anchor"
 # The most systems in one question.
 MAX_SYSTEMS: Final[int] = 200
 # The most inhabited systems looked into around each.
@@ -126,7 +132,7 @@ SELECT asked.id64, home.ly AS inhabited_ly, seller.system_id64, place.name AS sy
       SELECT near.system_id64, near.ly, port.*
         FROM (
             SELECT a.system_id64, a.position <-> cube(array[asked.x_ly, asked.y_ly, asked.z_ly]) AS ly
-              FROM v3_state.reach_anchor a
+              FROM {sellers} a
              WHERE a.system_id64 <> asked.id64
              ORDER BY a.position <-> cube(array[asked.x_ly, asked.y_ly, asked.z_ly])
              LIMIT $2::int
@@ -165,6 +171,32 @@ SELECT DISTINCT body.system_id64, kind.display_name
    AND body.lifecycle_state = 'ACTIVE'
    AND kind.display_name = ANY($2::text[])
 """
+
+
+def in_reach_of_a_seller_sql(row: str) -> str:
+    """Whether a place that sells claims is within a claim's reach of a system,
+    given a row with its x_ly, y_ly and z_ly. A box round the system finds,
+    through the index on their places, the ones worth measuring."""
+    here = [f"{row}{axis}" for axis in ("x_ly", "y_ly", "z_ly")]
+    low, high = (", ".join(f"{one} {sign} {CLAIM_REACH_LY}" for one in here) for sign in ("-", "+"))
+    return (f"EXISTS (SELECT 1 FROM {SELLERS} a WHERE a.position <@ cube(array[{low}], array[{high}]) "
+            f"AND cube_distance(a.position, cube(array[{', '.join(here)}])) <= {CLAIM_REACH_LY})")
+
+
+def no_special_signals_sql(schema: str, system_id_sql: str) -> str:
+    """That no body of a system has a signal players report a claim is refused
+    for. ``schema`` is checked by v3_schema.current_generation_schema."""
+    names = ", ".join(f"'{one}'" for one in SPECIAL_SIGNALS)
+    return (f"NOT EXISTS (SELECT 1 FROM {schema}.bodies body JOIN {schema}.body_signal_current found "
+            f"ON found.body_pk = body.body_pk WHERE body.system_id64 = {system_id_sql} "
+            "AND body.lifecycle_state = 'ACTIVE' AND found.signal_type_id = ANY (ARRAY("
+            f"SELECT signal_type_id FROM v3_vocab.signal_type WHERE display_name IN ({names}))))")
+
+
+async def sellers_kept(conn: Any) -> bool:
+    """Whether the nightly work has written down which systems sell claims."""
+    return bool(await conn.fetchval("SELECT to_regclass($1) IS NOT NULL", SELLERS)) and bool(
+        await conn.fetchval(f"SELECT EXISTS (SELECT 1 FROM {SELLERS})"))
 
 
 def with_seller(state: ClaimState, row: Mapping[str, Any]) -> ClaimState:
@@ -211,7 +243,8 @@ async def load(conn: Any, schema: str, systems: Sequence[int]) -> list[ClaimStat
         states[one] = with_news(states[one], news)
     open_ones = [one for one, state in states.items() if state.status in NOT_TAKEN]
     if open_ones:
-        for row in await conn.fetch(SELLERS_SQL.format(schema=schema), open_ones, NEIGHBOURS, SERVICE,
+        among = SELLERS if await sellers_kept(conn) else ANCHORS
+        for row in await conn.fetch(SELLERS_SQL.format(schema=schema, sellers=among), open_ones, NEIGHBOURS, SERVICE,
                                     FAR_FROM_STAR_LS):
             states[int(row["id64"])] = with_seller(states[int(row["id64"])], row)
     # Only where the answer would be "now": nothing else changes by it.

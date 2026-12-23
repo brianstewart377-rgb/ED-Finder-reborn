@@ -61,6 +61,7 @@ export function createFinderResults(source: {
         radius: viewState.radius,
         reach: viewState.reach,
         bodyFilters: viewState.bodyFilters,
+        claimable: viewState.claimable,
       },
     ),
   );

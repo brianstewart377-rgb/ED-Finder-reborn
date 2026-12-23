@@ -259,8 +259,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 128
-    assert "DONE:" in said and "128 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 129
+    assert "DONE:" in said and "129 tables" in said
     # It was read back from the drive to its end, and its fingerprint kept.
     assert "Reading the file back from the drive, to its end ..." in said and "to read it back." in said
     assert about["sha256"] == hashlib.sha256(backup.read_bytes()).hexdigest() and about["read_back_seconds"] >= 0
@@ -280,8 +280,9 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # system each commander is in, 122 until 045 added members' own notes, 123
     # until 046 added named trips, 124 until 047 added members' colony plans, 125
     # until 048 added the readings of factions and whose systems they are kept for,
-    # 127 until 049 added the owner's invites.
-    assert len(live) == 128
+    # 127 until 049 added the owner's invites, 128 until 054 added the systems
+    # that sell claims.
+    assert len(live) == 129
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389

@@ -36,6 +36,8 @@ class EconomySearchRequest(BaseModel):
     # Find's reach rule: within 250 ly of inhabited space (the default) or 500.
     reach_ly:         Literal[250, 500]        = 250
     body_filters:     Optional[BodyFilters]    = None
+    # Only the systems a claim reaches today, and that nobody has taken.
+    claimable:        bool                     = False
     size:             int                      = Field(
         default=50, ge=RANKING_PAGE_LIMIT_MIN, le=RANKING_PAGE_LIMIT_MAX
     )
@@ -400,6 +402,13 @@ class EconomyListsState(BaseModel):
     places:     int
 
 
+class EconomyClaimableState(BaseModel):
+    """Only what can be claimed now: how old that is."""
+    model_config = ConfigDict(extra='forbid')
+
+    worked_out_at: str
+
+
 class EconomySearchResponse(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -421,6 +430,8 @@ class EconomySearchResponse(BaseModel):
     facts:     EconomyFactsState
     # Across the band only.
     lists:     Optional[EconomyListsState] = None
+    # Only where the search asked for what can be claimed now.
+    claimable: Optional[EconomyClaimableState] = None
     # Each rule the cards cite, in words; and the guide's pages for what a
     # card says beside its numbers (find_card.GUIDE_PAGES).
     rules:       dict[str, RuleExplanation] = Field(default_factory=dict)

@@ -1174,6 +1174,18 @@ export type EconomyCard = {
 };
 
 /**
+ * EconomyClaimableState
+ *
+ * Only what can be claimed now: how old that is.
+ */
+export type EconomyClaimableState = {
+    /**
+     * Worked Out At
+     */
+    worked_out_at: string;
+};
+
+/**
  * EconomyFactsState
  *
  * Which fill of the facts the answer was read from.
@@ -1416,6 +1428,10 @@ export type EconomySearchRequest = {
     reach_ly?: 250 | 500;
     body_filters?: BodyFilters | null;
     /**
+     * Claimable
+     */
+    claimable?: boolean;
+    /**
      * Size
      */
     size?: number;
@@ -1483,6 +1499,7 @@ export type EconomySearchResponse = {
     reach_ly: 250 | 500;
     facts: EconomyFactsState;
     lists?: EconomyListsState | null;
+    claimable?: EconomyClaimableState | null;
     /**
      * Rules
      */

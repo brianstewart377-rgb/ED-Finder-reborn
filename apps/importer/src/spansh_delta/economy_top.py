@@ -31,6 +31,13 @@ for the last list no ground slot) is in no list.
      decides how long the work takes, never what the lists hold.
   4. The new set becomes the one searches read, and the old one is deleted.
 
+Every list is then written a second time, of only the systems that can be
+claimed now (migration 054; numbers 37 to 72): the rows of the systems in reach
+of a place that sells claims are copied out of the facts by the cells they
+stand in (``claim_sellers.facts_in_reach``; about 700,000 of the 41 million),
+and each list is the best ``DEPTH`` of those. Should that fail, the set is
+finished without them.
+
 A search sees the old set or the new one, never a mix. If anything fails the
 old set stays as it was and the report says why.
 
@@ -43,7 +50,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import timezone
+from datetime import datetime, timezone
 import math
 import sys
 import time
@@ -53,6 +60,7 @@ import psycopg
 from psycopg import sql
 
 from edfinder_api.find_numbers import (
+    CLAIMABLE_LISTS_FROM,
     COUNT_COLUMNS,
     LAYOUT,
     LIST_COUNT,
@@ -62,7 +70,7 @@ from edfinder_api.find_numbers import (
 )
 
 from . import apply as galaxy
-from . import economy_facts
+from . import claim_sellers, economy_facts
 
 TABLE = "v3_state.economy_top"
 BUILDS = "v3_state.economy_top_build"
@@ -141,17 +149,25 @@ EVERY_LIST_SQL = (
 )
 
 
-def one_list_sql(list_no: int) -> str:
-    """One list read whole: the facts' best ``depth`` rows for it, in order."""
+# The facts' rows of what can be claimed now, while its lists are made.
+CLAIMABLE = "economy_top_claimable"
+_FACTS_COLUMNS = ", ".join(("system_id64", "bodies_known", "ground_slots", "strongest", "purest", "pairs",
+                            *COUNT_COLUMNS))
+
+
+def one_list_sql(list_no: int, source: str = FACTS, stored_as: int | None = None) -> str:
+    """One list read whole: the best ``depth`` rows of the facts (or of
+    ``source``, some of them) for it, in order. ``stored_as`` is the number it
+    is kept under where that is another."""
     expression = _EXPRESSIONS[list_no - 1]
     return (
         f"INSERT INTO {TABLE} (build_id, list_no, place, {_ROW_COLUMNS})\n"
-        f"SELECT %(build)s, {int(list_no)}, row_number() OVER (ORDER BY {_ORDER.format('r.', 'r.')}), "
+        f"SELECT %(build)s, {int(list_no if stored_as is None else stored_as)}, row_number() OVER (ORDER BY {_ORDER.format('r.', 'r.')}), "
         f"{', '.join('r.' + c for c in _ROW_COLUMNS.split(', '))}\n"
         "FROM (\n"
         f"    SELECT f.system_id64, f.{expression} AS number, f.bodies_known, f.ground_slots, "
         f"{', '.join('f.' + c for c in COUNT_COLUMNS)}\n"
-        f"    FROM {FACTS} f\n"
+        f"    FROM {source} f\n"
         f"    WHERE f.{expression} > 0\n"
         f"    ORDER BY f.{expression} DESC, f.bodies_known DESC, f.system_id64\n"
         "    LIMIT %(depth)s\n"
@@ -173,6 +189,11 @@ class ListsReport:
     places: int = 0
     # Lists read again whole, because their cut-off turned out too high.
     read_whole: list[int] = field(default_factory=list)
+    # The lists of only what can be claimed now: from how many systems, their
+    # places; None when they were not made, and why when that was not meant.
+    claimable: int | None = None
+    claimable_places: int = 0
+    claimable_failed: str | None = None
     seconds: float = 0.0
 
     def as_dict(self) -> dict[str, Any]:
@@ -181,7 +202,9 @@ class ListsReport:
         if self.failed:
             return {"failed": self.failed}
         return {"build_id": self.build_id, "depth": self.depth, "lists": self.lists, "places": self.places,
-                "read_whole": len(self.read_whole), "seconds": round(self.seconds, 1)}
+                "read_whole": len(self.read_whole), "claimable": self.claimable,
+                "claimable_places": self.claimable_places, "claimable_failed": self.claimable_failed,
+                "seconds": round(self.seconds, 1)}
 
     def lines(self) -> list[str]:
         if self.skipped:
@@ -195,6 +218,12 @@ class ListsReport:
         if self.read_whole:
             out.append(f"  {len(self.read_whole)} of them had to be read from the whole table "
                        f"(lists {', '.join(str(number) for number in self.read_whole)}).")
+        if self.claimable is not None:
+            out.append(f"  And of only what can be claimed now: {self.claimable_places:,} places, "
+                       f"from {self.claimable:,} systems.")
+        if self.claimable_failed:
+            out.append(f"  The lists of only what can be claimed now could NOT be made: {self.claimable_failed}. "
+                       "Find says so where it is asked for them.")
         return out
 
 
@@ -224,10 +253,28 @@ def cut_offs(connection: psycopg.Connection[Any], depth: int,
     return [found.get(number, _NO_CUT_OFF) for number in range(1, LIST_COUNT + 1)]
 
 
-def rebuild(connection: psycopg.Connection[Any], *, depth: int = DEPTH,
+def claimable_lists(connection: psycopg.Connection[Any], build: int, depth: int, worked_out_at: datetime,
+                    report: ListsReport) -> None:
+    """Write each list again, of only the systems that can be claimed now. In
+    a savepoint: the other lists do not wait on these."""
+    try:
+        with connection.transaction():
+            systems = claim_sellers.facts_in_reach(connection, CLAIMABLE, _FACTS_COLUMNS)
+            places = sum(connection.execute(
+                one_list_sql(number, CLAIMABLE, CLAIMABLE_LISTS_FROM + number),
+                {"build": build, "depth": depth}).rowcount for number in range(1, LIST_COUNT + 1))
+            connection.execute(f"UPDATE {BUILDS} SET claimable_at = %s WHERE build_id = %s", (worked_out_at, build))
+        report.claimable, report.claimable_places = systems, places
+    except psycopg.Error as error:
+        report.claimable_failed = galaxy._reason(error)
+
+
+def rebuild(connection: psycopg.Connection[Any], *, depth: int = DEPTH, sellers_at: datetime | None = None,
             percent: float = SAMPLE_PERCENT, progress: bool = True) -> ListsReport:
     """Write every list afresh from the facts and make the new set the one
-    searches read. ``connection`` must be autocommit."""
+    searches read. ``connection`` must be autocommit. ``sellers_at`` is when
+    the systems that sell claims were worked out, just before; without it no
+    list of what can be claimed is made."""
     report = ListsReport(depth=depth)
     if not kept(connection):
         report.skipped = NOT_KEPT
@@ -258,6 +305,8 @@ def rebuild(connection: psycopg.Connection[Any], *, depth: int = DEPTH,
                     lengths[number] = connection.execute(
                         one_list_sql(number), {"build": build, "depth": depth}).rowcount
                     report.read_whole.append(number)
+            if sellers_at is not None:
+                claimable_lists(connection, build, depth, sellers_at, report)
             connection.execute(f"UPDATE {BUILDS} SET is_current = false WHERE is_current")
             connection.execute(
                 f"UPDATE {BUILDS} SET finished_at = clock_timestamp(), is_current = true WHERE build_id = %s",

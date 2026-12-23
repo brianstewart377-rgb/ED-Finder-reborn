@@ -32,6 +32,7 @@ import {
   PORTS,
 } from '$lib/features/plan/population-figures';
 import { bodiesKnownText } from './bodies-known';
+import { ECONOMY_SEARCH_RADIUS_CAP_LY } from './economy-state';
 
 export const economyLabel = ratingEconomyLabel;
 
@@ -669,11 +670,14 @@ export function scopeWords(asked: {
   depth: number | null;
   /** Across the band: body filters thin the list after it is read. */
   filtered: boolean;
+  /** Only the systems that can be claimed now. */
+  claimable?: boolean;
 }): string {
   const order = orderWords(asked);
+  const only = asked.claimable ? ' · only what can be claimed now' : '';
   if (asked.near)
-    return `Within ${whole(asked.near.radius)} LY of ${asked.near.name} · ${order}`;
-  const reach = `Up to ${whole(asked.reach)} LY from inhabited space`;
+    return `Within ${whole(asked.near.radius)} LY of ${asked.near.name}${only} · ${order}`;
+  const reach = `Up to ${whole(asked.reach)} LY from inhabited space${only}`;
   if (asked.depth === null) return `${reach} · ${order}`;
   const filters = asked.filtered ? ', then your body filters' : '';
   return asked.economies.length
@@ -739,6 +743,8 @@ export function emptyWords(asked: {
   near: { name: string; radius: number } | null;
   reach: number;
   filtered: boolean;
+  /** Only the systems that can be claimed now. */
+  claimable?: boolean;
 }): string {
   const named = economiesLabel(asked.economies);
   const where = asked.near
@@ -752,6 +758,24 @@ export function emptyWords(asked: {
       ? `both ${suits} and passes your body filters`
       : 'passes your body filters'
     : (suits ?? 'can be listed');
+  if (asked.claimable) {
+    const all = [
+      suits,
+      asked.filtered ? 'passes your body filters' : null,
+      'can be claimed now',
+    ].filter((each) => each !== null);
+    const further = asked.near
+      ? asked.near.radius < ECONOMY_SEARCH_RADIUS_CAP_LY
+        ? 'Look further away'
+        : 'Search near another system'
+      : asked.filtered
+        ? 'Ask less of the bodies'
+        : null;
+    const advice = further
+      ? `${further}, or see what can be claimed later.`
+      : 'See what can be claimed later.';
+    return `${where} ${inWords(all, 'and')}. ${advice}`;
+  }
   return `${where} ${found}. Find lists only systems that are free to claim and within ${whole(asked.reach)} LY of inhabited space.`;
 }
 

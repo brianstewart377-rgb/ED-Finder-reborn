@@ -123,7 +123,8 @@ def test_the_report_and_the_status_say_what_was_written(pi, tmp_path):
     in_use = sum(1 for rows in lists.values() if rows)
     assert report.lists.as_dict() == {
         "build_id": report.lists.build_id, "depth": 20_000, "lists": in_use, "places": places,
-        "read_whole": 0, "seconds": report.lists.as_dict()["seconds"]}
+        "read_whole": 0, "claimable": None, "claimable_places": 0, "claimable_failed": None,
+        "seconds": report.lists.as_dict()["seconds"]}
     assert report.as_dict()["economy_lists"] == report.lists.as_dict()
     said = "\n".join(report.lines())
     assert (f"Find's lists across the band ({facts.VERSION}): {in_use} lists written afresh, "

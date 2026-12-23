@@ -68,6 +68,31 @@ describe('Explore search URL', () => {
     expect(normalizeReach(undefined)).toBe(250);
   });
 
+  it('has "only what I can claim now" in the link only while it is on', () => {
+    const on = parse('claimable=now&view=cards');
+    expect([on.claimable, on.issues]).toEqual([true, []]);
+    expect(on.canonical.toString()).toBe('view=cards&claimable=now');
+    expect(parse('view=cards').claimable).toBe(false);
+    expect(
+      serializeExploreSearchParams(
+        { ...on, claimable: false },
+        on.canonical,
+      ).toString(),
+    ).toBe('view=cards');
+  });
+
+  it.each(['claimable=', 'claimable=later', 'claimable=now&claimable=now'])(
+    'clears %s with one notice',
+    (raw) => {
+      const result = parse(`near=42&${raw}`);
+      expect(result.claimable).toBe(false);
+      expect(result.issues).toEqual([
+        'Invalid claim option in this link has been cleared.',
+      ]);
+      expect(result.canonical.toString()).toBe('near=42');
+    },
+  );
+
   it.each(SEARCH_RADIUS_OPTIONS)(
     'round-trips the bounded radius %s',
     (radius) => {
