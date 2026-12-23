@@ -3293,10 +3293,6 @@ export type HaulSite = {
      * Journal Fid
      */
     journal_fid?: string | null;
-    /**
-     * Finished Seen At
-     */
-    finished_seen_at?: string | null;
 };
 
 /**
