@@ -65,6 +65,14 @@ describe('sites finished lately', () => {
     expect(loadPutAway(localStorage)).toEqual({});
   });
 
+  it('count from the day the port was seen, for one that was not read finished', () => {
+    const seen = site(1, 'Judson Depot', '2026-11-01T10:00:00Z', {
+      finished_at: '2026-12-14T10:00:00Z',
+    });
+    const [line] = finishedLately([seen], {}, null, NOW);
+    expect([line.at, line.markets]).toEqual(['2026-12-14T10:00:00Z', [1]]);
+  });
+
   it('are said in words', () => {
     expect(finishedText({ names: ['A'] })).toBe('A is finished.');
     expect(finishedText({ names: ['A', 'B'] })).toBe('A and B are finished.');

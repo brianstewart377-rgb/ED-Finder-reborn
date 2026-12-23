@@ -8,14 +8,18 @@ import type { PlannedBuild } from './planned';
 export interface FinishedHere {
   system: string;
   systemName: string | null;
-  /** The sites' names, the newest first. */
+  /** The sites' names, the newest first, and their market numbers. */
   names: string[];
-  /** When the newest was read, which is what putting the line away keeps. */
+  markets: number[];
+  /** When the newest was finished, which is what putting the line away keeps. */
   at: string;
 }
 
-/** By system: when the newest site was read whose line has been put away. */
+/** By system: when the newest site was finished whose line has been put away. */
 export type PutAway = Readonly<Record<string, string>>;
+
+/** When a site was finished: read so, or its port seen standing. */
+const finishedAt = (site: HaulSite): string => site.finished_at ?? site.read_at;
 
 /** The systems with a site finished in the last fortnight that the member has
  * not put away yet, the newest first. `mine` is the systems the member has
@@ -29,26 +33,30 @@ export function finishedLately(
 ): FinishedHere[] {
   const found = new Map<string, FinishedHere>();
   for (const site of [...sites].sort((a, b) =>
-    b.read_at.localeCompare(a.read_at),
+    finishedAt(b).localeCompare(finishedAt(a)),
   )) {
     const system = site.system_id64;
+    const at = finishedAt(site);
     if (
       site.state !== 'complete' ||
       !system ||
-      isStale(site.read_at, now) ||
+      isStale(at, now) ||
       (mine !== null && !mine.has(system)) ||
-      site.read_at <= (putAway[system] ?? '')
+      at <= (putAway[system] ?? '')
     )
       continue;
     const name = site.site_name ?? 'A site';
     const here = found.get(system);
-    if (here) here.names.push(name);
-    else
+    if (here) {
+      here.names.push(name);
+      here.markets.push(site.market_id);
+    } else
       found.set(system, {
         system,
         systemName: site.system_name ?? null,
         names: [name],
-        at: site.read_at,
+        markets: [site.market_id],
+        at,
       });
   }
   return [...found.values()];

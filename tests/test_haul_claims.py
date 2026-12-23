@@ -13,7 +13,9 @@ refused; a build in a claimed system is the member's own and one in another
 system is not; until a member has any claim kept every build is theirs, and
 a build whose system is not known yet is never marked as someone else's;
 another member's claims change nothing; and until the migration is applied
-claims are left unread and nothing is hidden.
+claims are left unread and nothing is hidden. And a claim the member gives up
+(``ColonisationSystemClaimRelease``, migration 053) is theirs no longer, until
+they claim the system again.
 
 The claim line is real: tests/fixtures/haul/bgs-tally-system-claim.jsonl, from
 BGS-Tally's test journal; it has no time, so the tests give it one. The two
@@ -37,6 +39,7 @@ from tests.test_plugin_events import (  # noqa: F401
     MINE, THEIRS, depot_lists, docked_at, events_database, on_the_site, the_site)
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "haul"
+MIGRATION_053 = Path(__file__).resolve().parents[1] / "sql" / "v3" / "migrations" / "053_v3_haul_claim_released.sql"
 CLAIM = json.loads((FIXTURES / "bgs-tally-system-claim.jsonl").read_text(encoding="utf-8"))
 SHIP = json.loads((FIXTURES / "bgs-tally-colonisation-ship-docked.jsonl").read_text(encoding="utf-8"))
 # The system the real claim line names, and the colonisation ship's market in it.
@@ -239,3 +242,115 @@ def test_until_the_table_exists_claims_are_left_and_nothing_is_hidden(claimed, m
     assert rows(claimed) == []
     assert listed(response.json()) == {ship, site}
     assert response.json()["claims_known"] is False
+
+
+# -- a claim given up (migration 053) ----------------------------------------------------------
+
+
+def given_up_at(at: str, **changes) -> dict:
+    """The line for a claim given up has the claim line's two fields (jixxed/ed-journal-schemas);
+    no whole real one is known, so it is the real claim line under the other name."""
+    return {**CLAIM, "event": claims.RELEASE, "timestamp": at, **changes}
+
+
+def released(connection) -> list:
+    return [None if at is None else at.isoformat() for (at,) in connection.execute(
+        "SELECT released_at FROM v3_private.haul_system_claim WHERE owner_account_id = %s", (MINE,)).fetchall()]
+
+
+async def everything_of(client) -> dict:
+    """What the pages that show a member's claims are told."""
+    async def ask(address):
+        return (await client.get("/api/v1/haul" + address, headers={"X-Test-Account": "mine"})).json()
+    return {"haul": await ask(""), "sites": await ask("/sites"), "colonies": await ask("/colonies")}
+
+
+def test_a_claim_given_up_is_gone_from_every_list_and_claimed_again_is_back(claimed):
+    events, ship, _ = two_builds()
+
+    async def scenario(client, key):
+        found = []
+        for batch in ([claim_at("2026-11-14T01:51:22Z"), *events], [given_up_at("2026-11-25T18:00:00Z")],
+                      [claim_at("2026-11-28T18:00:00Z")]):
+            await send(client, key, batch)
+            found.append(await everything_of(client))
+        return found
+    before, gone, again = session(claimed, scenario)
+    assert listed(before["haul"]) == {ship} and before["haul"]["first_ports"] and before["sites"]["claims"]
+    assert len(before["colonies"]["colonies"]) == 1
+    # Haul, the clock on Home, Build's cards and My colonies. That they have no claim is known: the site of
+    # somebody else is not theirs because of it.
+    assert gone["haul"]["builds"] == gone["haul"]["finished"] == gone["haul"]["first_ports"] == []
+    assert gone["haul"]["claims_known"] is True and gone["haul"]["together"]["left_t"] == 0
+    assert gone["sites"]["claims"] == gone["sites"]["sites"] == [] and gone["colonies"]["colonies"] == []
+    # Claimed again: the clock runs from the new claim, and the site read before it was given up stays away.
+    assert [claim["claimed_at"] for claim in again["sites"]["claims"]] == ["2026-11-28T18:00:00Z"]
+    assert len(again["colonies"]["colonies"]) == 1
+    assert again["colonies"]["colonies"][0]["claimed_at"] == "2026-11-28T18:00:00Z"
+
+
+def test_the_newer_of_a_claim_and_its_giving_up_counts_however_the_journals_arrive(claimed):
+    async def scenario(client, key):
+        receipts = [await send(client, key, [line]) for line in (
+            given_up_at("2026-11-10T08:00:00Z"),     # nothing kept of that system: nothing to give up
+            claim_at("2026-11-14T01:51:22Z"),
+            given_up_at("2026-11-12T08:00:00Z"),     # before the claim: of an earlier one
+            given_up_at("2026-11-25T18:00:00Z"),
+            given_up_at("2026-11-25T18:00:00Z"),     # the same journal again
+        )]
+        return receipts, (await haul(client)).json()["first_ports"]
+    receipts, first_ports = session(claimed, scenario)
+    assert [(one["kept"], one["repeated"], one["refused"]) for one in receipts] == [
+        (0, 1, 0), (1, 0, 0), (0, 1, 0), (1, 0, 0), (0, 1, 0)]
+    assert released(claimed) == ["2026-11-25T18:00:00+00:00"] and first_ports == []
+
+
+def test_a_claim_and_its_giving_up_in_one_batch_are_taken_by_time(claimed):
+    async def scenario(client, key):
+        await send(client, key, [given_up_at("2026-11-25T18:00:00Z"), claim_at("2026-11-14T01:51:22Z")])
+        return (await haul(client)).json()
+    answer = session(claimed, scenario)
+    assert released(claimed) == ["2026-11-25T18:00:00+00:00"] and answer["claims_known"] is True
+
+
+def test_giving_up_a_claim_leaves_another_members_claim_of_it_alone(claimed):
+    claimed.execute(
+        "INSERT INTO v3_private.haul_system_claim (owner_account_id, system_id64, system_name, claimed_at) "
+        "VALUES (%s, %s, 'Anywhere', '2026-11-01')", (THEIRS, CLAIMED))
+
+    async def scenario(client, key):
+        await send(client, key, [claim_at("2026-11-14T01:51:22Z"), given_up_at("2026-11-25T18:00:00Z")])
+    session(claimed, scenario)
+    assert claimed.execute("SELECT owner_account_id::text FROM v3_private.haul_system_claim "
+                           "WHERE released_at IS NULL").fetchall() == [(str(THEIRS),)]
+
+
+def test_before_053_a_claim_given_up_waits_and_the_pages_answer_as_before(claimed, monkeypatch):
+    """The build may be live first: nothing asks for a column that is not there."""
+    monkeypatch.setattr(claims, "_RELEASE", False)
+    claimed.execute("ALTER TABLE v3_private.haul_system_claim DROP COLUMN released_at")
+    try:
+        events, ship, _ = two_builds()
+
+        async def scenario(client, key):
+            await send(client, key, [claim_at("2026-11-14T01:51:22Z"), *events])
+            receipt = await send(client, key, [given_up_at("2026-11-25T18:00:00Z")])
+            return receipt, await everything_of(client)
+        receipt, answers = session(claimed, scenario)
+        assert (receipt["kept"], receipt["left_for_later"]) == (0, 1)
+        assert listed(answers["haul"]) == {ship}
+        assert len(answers["sites"]["claims"]) == len(answers["colonies"]["colonies"]) == 1
+    finally:
+        claimed.execute(MIGRATION_053.read_text(encoding="utf-8"))
+        claimed.execute(MIGRATION_053.read_text(encoding="utf-8"))        # safe to run more than once
+    assert released(claimed) == [None]
+
+
+def test_migration_053_changes_a_shape_and_touches_no_row_of_a_member():
+    text = MIGRATION_053.read_text(encoding="utf-8")
+    assert text.startswith("-- 053") and "\nBEGIN;\n" in text and text.rstrip().endswith("COMMIT;")
+    assert "SET LOCAL lock_timeout" in text and b"\r\n" not in MIGRATION_053.read_bytes()
+    statements = "\n".join(line for line in text.splitlines() if not line.startswith("--"))
+    assert statements.count("ALTER TABLE") == 1 and "DEFAULT" not in statements
+    assert not any(word in statements for word in ("UPDATE ", "DELETE ", "CREATE INDEX", "NOT NULL"))
+    assert statements.count("INSERT INTO") == 1 and "INSERT INTO v3_vocab.station_service" in statements

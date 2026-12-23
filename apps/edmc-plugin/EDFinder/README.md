@@ -220,7 +220,8 @@ account, and show whose each colony is if you play two. Every line has its time.
 | You dock | The station's name, kind and number, and its system |
 | You start the game | That you did, whether you are docked, and where if you are |
 | You are at a construction site | How far along it is, and of each good how much is needed, how much is there and what it pays |
-| You claim a system, or give a claim up | The system |
+| You claim a system | The system |
+| You give a claim up | The system |
 | You change ship or its modules | How much cargo the ship holds |
 | Your fleet carrier's status | The carrier's number and call sign, the tonnes aboard and the free space |
 | You move goods to or from a carrier | Which goods, how many and which way |

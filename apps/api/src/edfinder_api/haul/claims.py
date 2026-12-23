@@ -137,7 +137,7 @@ async def keep(conn: Any, account_id: uuid.UUID, claim: Claim, moment: datetime,
     return written is not None
 
 
-def claims_sql(with_commander: bool, with_release: bool) -> str:
+def claims_sql(with_commander: bool, with_release: bool = False) -> str:
     """Every claim of the member's, with an empty commander before migration
     044, and when it was given up, for the ones that are (never before 053)."""
     commander = "journal_fid" if with_commander else "NULL::text AS journal_fid"

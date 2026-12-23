@@ -2199,12 +2199,30 @@ describe('What a member does on the Haul page', () => {
         fixture: 'journeys/lp-634-1/plan-bodies.json',
       });
       theCargoFigures();
-      // The Coriolis there was finished in the game a day ago.
+      // The Coriolis there was seen standing a day ago, long after the member
+      // last read the site: it has left the list by itself.
+      const seen = new Date(AN_HOUR_AFTER - 24 * 3_600_000).toISOString();
+      cy.fixture('journeys/haul/haul.json').then((haul) =>
+        cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+          ...haul,
+          finished: [
+            {
+              ...haul.builds[0],
+              market_id: 5,
+              system_id64: LP_634_1,
+              system_name: 'LP 634-1',
+              site_name: 'Womack Landing',
+              standing_at: seen,
+            },
+          ],
+        }),
+      );
       cy.intercept('GET', '/api/v1/haul/sites', {
         sites: [
           {
             market_id: 5,
-            read_at: new Date(AN_HOUR_AFTER - 24 * 3_600_000).toISOString(),
+            read_at: '2026-10-01T10:00:00Z',
+            finished_at: seen,
             system_id64: LP_634_1,
             system_name: 'LP 634-1',
             site_name: 'Womack Landing',
@@ -2273,6 +2291,21 @@ describe('What a member does on the Haul page', () => {
       cy.get('[data-testid=haul-show-others]').click();
       cy.get('[data-testid=haul-none-here]').should('not.exist');
       cy.location('search').should('not.contain', LP_634_1);
+      // One that is not finished after all can still be put back in the list.
+      cy.contains('summary', 'Show finished (1)').click();
+      cy.get('[data-testid=haul-finished-builds]').should(
+        'contain.text',
+        'Womack Landing LP 634-1. Its port was seen on',
+      );
+      nothingScrollsSideways();
+      cy.checkA11y('main');
+      cy.get('[data-testid=haul-put-back-5]').click();
+      cy.get('[data-testid=haul-build-5]').should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      cy.get('[data-testid=haul-finished-builds]').should('not.exist');
     });
   }
 

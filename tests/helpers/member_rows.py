@@ -144,8 +144,8 @@ ROWS: list[tuple[str, str, tuple]] = [
      "VALUES (%s, %s, 'steel', 1000, 'market', %s), (%s, %s, 'titanium', 200, 'typed', %s)",
      (ONE, CARRIER, WHEN, ONE, CARRIER, WHEN)),
     ("v3_private.haul_system_claim",
-     "INSERT INTO v3_private.haul_system_claim (owner_account_id, system_id64, system_name, claimed_at, journal_fid) "
-     "VALUES (%s, %s, 'Achenar', %s, %s)", (TWO, ACHENAR, WHEN, FIDS[TWO])),
+     "INSERT INTO v3_private.haul_system_claim (owner_account_id, system_id64, system_name, claimed_at, journal_fid, released_at) "
+     "VALUES (%s, %s, 'Achenar', %s, %s, %s)", (TWO, ACHENAR, WHEN, FIDS[TWO], WHEN)),
     ("v3_private.haul_frontier_link",
      "INSERT INTO v3_private.haul_frontier_link (account_id, journal_fid, external_identity_id, sealed_key, agreed_at, "
      "consent_version) VALUES (%s, %s, %s, %s, %s, 1)",

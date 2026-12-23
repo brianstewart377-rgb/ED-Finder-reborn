@@ -52,6 +52,7 @@
   import { carrierHeading, carrierRoom } from './carrier-fit';
   import { carrierState } from './carrier-link';
   import CarrierPanel from './CarrierPanel.svelte';
+  import FinishedBuilds from './FinishedBuilds.svelte';
   import { fitToWindow } from './pane-height';
   import { PHONE_PX, tableShape } from './table-shape';
   import PlannedBuilds from './PlannedBuilds.svelte';
@@ -64,6 +65,12 @@
     type PlannedBuild,
   } from './planned';
   import { createPlannedBuilds } from './planned-builds.svelte';
+  import {
+    isEveryBuild,
+    loadPutBack,
+    savePutBack,
+    withPutBack,
+  } from './put-back';
   import RemoveBuild from './RemoveBuild.svelte';
   import SiteNews from './SiteNews.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
@@ -136,7 +143,11 @@
     onpick?: (system: string) => void;
   } = $props();
 
-  let answer = $state<HaulAnswer | null>(null);
+  const storage = typeof localStorage === 'undefined' ? null : localStorage;
+  let given = $state.raw<HaulAnswer | null>(null);
+  // The finished builds the member has put back in the list.
+  let putBack = $state.raw(loadPutBack(storage));
+  const answer = $derived(given && withPutBack(given, putBack));
   let loading = $state(false);
   // True from a tick (or showing other sites) until the site has added the
   // builds up again, so a table that is still the old one is not read as the
@@ -150,7 +161,6 @@
   let wasAuthenticated = false;
   let generation = 0;
   // What the member has ticked or unticked, kept in this browser.
-  const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let choices = $state<CountChoices>(loadChoices(storage));
   // When the builds were read from the site, for "not read for a fortnight".
   let now = $state(new Date());
@@ -532,19 +542,28 @@
       if (mine !== generation) return;
       const when = new Date();
       // Every open build is listed, but the total adds up only those that
-      // count: ask again when that is fewer than all of them.
-      const wanted = countedIds(next.builds, choices, when);
-      if (wanted.length !== next.builds.length) {
+      // count: ask again when that is not just all the site has listed.
+      const wanted = countedIds(
+        withPutBack(next, putBack).builds,
+        choices,
+        when,
+      );
+      if (!isEveryBuild(wanted, next)) {
         next = await getHaul(undefined, wanted);
         if (mine !== generation) return;
       }
       now = when;
-      answer = next;
+      given = next;
+      // One put back is finished no longer by what the site says now, or gone.
+      const still = putBack.filter((id) =>
+        next.finished?.some((build) => build.market_id === id),
+      );
+      if (still.length < putBack.length) keepPutBack(still);
       notReady = false;
       if (
         typeof chosen === 'number' &&
         chosen > 0 &&
-        !next.builds.some((build) => build.market_id === chosen)
+        !builds.some((build) => build.market_id === chosen)
       )
         chosen = 'all';
     } catch (cause) {
@@ -616,7 +635,7 @@
     try {
       const next = await getHaul(undefined, countedIds(shown, choices, now));
       if (mine !== generation) return;
-      answer = next;
+      given = next;
       problem = null;
     } catch (cause) {
       if (mine !== generation) return;
@@ -627,6 +646,22 @@
         loading = false;
       }
     }
+  }
+
+  function keepPutBack(ids: number[]): void {
+    putBack = ids;
+    savePutBack(storage, ids);
+  }
+
+  /** Lists builds again that were taken for finished, and opens the first. */
+  function bringBack(marketIds: number[]): void {
+    keepPutBack([...new Set([...putBack, ...marketIds])]);
+    void count(marketIds, true);
+    const group = everyGroup.find((one) =>
+      one.builds.some((build) => build.market_id === marketIds[0]),
+    );
+    if (group && group.key !== active?.key) pickSystem(group.key);
+    chosen = marketIds[0] ?? chosen;
   }
 
   // The panel belongs to what was being looked at: choosing another build, or
@@ -732,7 +767,7 @@
     const authenticated = $auth.authenticated;
     if (!authenticated) {
       wasAuthenticated = false;
-      answer = null;
+      given = null;
       carriers = null;
       return;
     }
@@ -869,12 +904,17 @@
         </p>
       {/if}
     </section>
-    {#if !somethingListed && planned.ready}<PluginKeysPanel />{/if}
+    {#if !somethingListed && planned.ready}<FinishedBuilds
+        builds={answer.finished ?? []}
+        onputback={bringBack}
+      /><PluginKeysPanel />{/if}
   {/if}
   <SiteNews
     {answer}
     {planned}
     {now}
+    {putBack}
+    onputback={bringBack}
     onshop={(build) => {
       if (build.system_id64 && build.system_id64 !== active?.key)
         pickSystem(build.system_id64);
@@ -1237,6 +1277,7 @@
             data-testid="haul-open-plan">Open the plan for this system</a
           >
         {/if}
+        <FinishedBuilds builds={answer.finished ?? []} onputback={bringBack} />
         {#if answer.claims_known === false}
           <p class="haul-notice" data-testid="haul-claims-unknown">
             This list may include other commanders' sites. To fix it, press Send
