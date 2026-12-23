@@ -15,6 +15,7 @@
   import {
     HAUL_SITES_KEY,
     followsTheGame,
+    moveKey,
     planStep,
     progressText,
     rememberFollowing,
@@ -35,6 +36,8 @@
     count = $bindable(0),
     links: given,
     hold = false,
+    putBack = [],
+    onmoved,
   }: {
     systemId: Id64;
     model: PlannerModel;
@@ -51,6 +54,14 @@
     /** The plan is just being read from the member's account: it moves on by
      * itself only after that, so that it is the newest one that does. */
     hold?: boolean;
+    /** The moves the member has undone (moveKey): not made again by itself. */
+    putBack?: readonly string[];
+    /** The plan has moved on by itself: the step, and what it was and is. */
+    onmoved?: (
+      siteId: string,
+      was: PlannerSite['status'],
+      now: PlannerSite['status'],
+    ) => void;
   } = $props();
 
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
@@ -107,10 +118,12 @@
     if (!follow || hold) return;
     for (const row of rows) {
       if (!row.planned || row.index === null || !row.next) continue;
-      const key = `${row.planned.site_id}:${row.next}`;
-      if (made.includes(key)) continue;
+      const { site_id: id, status: was } = row.planned;
+      const key = moveKey(id, row.next);
+      if (made.includes(key) || putBack.includes(key)) continue;
       made.push(key);
-      onstatus(row.planned.site_id, row.next);
+      onstatus(id, row.next);
+      onmoved?.(id, was, row.next);
       const line = `Step ${row.index + 1} is now ${statusWord(row.next)}.`;
       untrack(() => (moved = [...moved, line]));
     }
@@ -155,7 +168,7 @@
                 >Not this step</button
               >
             {/if}
-            {#if row.next && !follow}
+            {#if row.next && (!follow || putBack.includes(moveKey(planned.site_id, row.next)))}
               {@const next = row.next}
               <button
                 type="button"

@@ -1616,6 +1616,33 @@ describe('What a visitor does', () => {
 // otherwise the builds would stop being counted a fortnight on.
 const AN_HOUR_AFTER = Date.UTC(2026, 11, 15, 0, 20, 40);
 
+/** What every facility takes, from the site's own file, as its address sends
+ * it (tests/test_plan_cargo.py). */
+function theCargoFigures(): void {
+  cy.readFile('../api/src/cpe/data/cargo.json').then(
+    ({
+      goods,
+      facilities,
+    }: {
+      goods: Record<string, string>;
+      facilities: Record<
+        string,
+        { goods: object; first_port?: { goods: object } }
+      >;
+    }) =>
+      cy.intercept('GET', '/api/v1/plan/cargo', {
+        source: 'the sheet',
+        goods,
+        facilities: Object.fromEntries(
+          Object.entries(facilities).map(([id, one]) => [
+            id,
+            { goods: one.goods, first_port: one.first_port?.goods ?? null },
+          ]),
+        ),
+      }),
+  );
+}
+
 /** A signed-in member with two builds and two carriers opens Haul. */
 function aMemberOpensHaul(): void {
   // Defined first, so it is asked last: Cypress tries the newest rule first.
@@ -2125,30 +2152,25 @@ describe('What a member does on the Haul page', () => {
       cy.intercept('GET', `/api/v1/plan/systems/${LP_634_1}/bodies`, {
         fixture: 'journeys/lp-634-1/plan-bodies.json',
       });
-      // What every facility takes, from the site's own file, as its address
-      // sends it (tests/test_plan_cargo.py).
-      cy.readFile('../api/src/cpe/data/cargo.json').then(
-        ({
-          goods,
-          facilities,
-        }: {
-          goods: Record<string, string>;
-          facilities: Record<
-            string,
-            { goods: object; first_port?: { goods: object } }
-          >;
-        }) =>
-          cy.intercept('GET', '/api/v1/plan/cargo', {
-            source: 'the sheet',
-            goods,
-            facilities: Object.fromEntries(
-              Object.entries(facilities).map(([id, one]) => [
-                id,
-                { goods: one.goods, first_port: one.first_port?.goods ?? null },
-              ]),
-            ),
-          }),
-      );
+      theCargoFigures();
+      // The Coriolis there was finished in the game a day ago.
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: [
+          {
+            market_id: 5,
+            read_at: new Date(AN_HOUR_AFTER - 24 * 3_600_000).toISOString(),
+            system_id64: LP_634_1,
+            system_name: 'LP 634-1',
+            site_name: 'Womack Landing',
+            site_type: 'ColonisationShip',
+            progress: 1,
+            state: 'complete',
+            left_t: 0,
+          },
+        ],
+        claims: [],
+        my_commanders: [],
+      });
       // The way "Shop for this" on the mining outpost's card comes in.
       cy.visit(`/build/haul?system=${LP_634_1}&step=mining-outpost`, {
         onBeforeLoad: (page) => {
@@ -2172,7 +2194,11 @@ describe('What a member does on the Haul page', () => {
       });
       cy.get('[data-testid=haul-none-here]').should(
         'contain.text',
-        'No builds in LP 634-1 yet.',
+        'Nothing is being built in LP 634-1 now.',
+      );
+      cy.get(`[data-testid=haul-finished-${LP_634_1}]`).should(
+        'contain.text',
+        'Womack Landing is finished. Next in your plan: step 2, Mining Outpost, about 6,700 t.',
       );
       cy.get('[data-testid=haul-plan-mining-outpost]').should(
         'have.attr',
@@ -2196,6 +2222,8 @@ describe('What a member does on the Haul page', () => {
         `${(18_318 + 6_723).toLocaleString('en-US')} t`,
       );
       nothingScrollsSideways();
+      cy.get('[data-testid=haul-finished-seen]').click();
+      cy.get(`[data-testid=haul-finished-${LP_634_1}]`).should('not.exist');
       cy.get('[data-testid=haul-show-others]').click();
       cy.get('[data-testid=haul-none-here]').should('not.exist');
       cy.location('search').should('not.contain', LP_634_1);
@@ -3360,6 +3388,7 @@ function aMemberOpensThePlan(
   theChecks();
   // Plan asks Haul for the member's hold, to count trips: the Haul
   // journeys' answer.
+  theCargoFigures();
   cy.intercept('GET', '/api/v1/haul', { fixture: 'journeys/haul/haul.json' });
   noPaceYet();
   cy.intercept('GET', '/api/v1/haul/sites', (request) =>
@@ -3630,6 +3659,10 @@ describe('What a member does on the Plan page', () => {
       // Plan the port: an outpost in orbit of the first body.
       planInOrbit('orbital_outpost_civilian');
 
+      // At the top it asks whether the new site is that port: its goods are.
+      cy.get('[data-testid=new-site]')
+        .should('contain.text', `New site: ${build.site_name}.`)
+        .and('contain.text', 'Is it step 1, Civilian outpost on ');
       // The page says, once, that a site here is not in the plan yet.
       cy.get('#plan-tool-order').click();
       cy.get('[data-testid=plan-docked-notice]')
@@ -3661,7 +3694,8 @@ describe('What a member does on the Plan page', () => {
       cy.get('[data-testid=plan-docked-yes]').click();
 
       // The build is that site now: being built, with the game's name and
-      // how far along it is. The button and the notice have gone.
+      // how far along it is. The button, the notice and the question have gone.
+      cy.get('[data-testid=new-site]').should('not.exist');
       cy.get('[data-testid=plan-docked-box]').should('not.exist');
       cy.get('[data-plan-site-card]').within(() => {
         cy.get('h2').should('contain.text', build.site_name);

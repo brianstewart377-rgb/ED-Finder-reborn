@@ -1,0 +1,262 @@
+// What Haul says at its top: a site that is finished, with what comes next in
+// the plan, and a new site that no step of the plan is yet. The plan is a real
+// one of 50 steps; the new site has EDDI's real list of a first outpost.
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as api from '$lib/api/client';
+import type { HaulAnswer, HaulSite } from '$lib/api/client';
+import { auth, type AuthState } from '$lib/auth/auth';
+import type { ColonyProjectRecord } from '$lib/persistence/storage';
+import { get } from 'svelte/store';
+import {
+  colonyProjects,
+  commanderShown,
+  planLinks,
+} from '$lib/persistence/stores';
+import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
+import HaulBoard from './HaulBoardTestHost.svelte';
+import {
+  BODIES,
+  FACILITIES,
+  STEPS,
+  cargoFigures,
+  depotNeeds,
+  planRecord,
+  untouched,
+} from './__fixtures__/plans';
+import { tonnes } from './haul';
+
+vi.mock('$lib/api/client', () => ({
+  getHaul: vi.fn(),
+  getHaulCarriers: vi.fn(),
+  getHaulSites: vi.fn(),
+  getHaulSellers: vi.fn(),
+  getHaulSellersOfGoods: vi.fn(),
+  getHaulSellersTogether: vi.fn(),
+  getPlanCargoFigures: vi.fn(),
+  getPlanSystem: vi.fn(),
+  getV3PlanCatalogue: vi.fn(),
+  listV3PlanBodies: vi.fn(),
+  autocompleteSystems: vi.fn(),
+  getPluginKeys: vi.fn(),
+  getCarrierLink: vi.fn(),
+}));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: { ...writable({}), signIn: vi.fn() } };
+});
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+
+const answer = journey as unknown as HaulAnswer;
+const [FIRST, SECOND] = answer.builds;
+const BUILT_IN = FIRST.system_id64!;
+const [NEXT] = STEPS.filter((step) => step.status === 'planned');
+
+function sign(authenticated: boolean): void {
+  (auth as typeof auth & { set: (value: AuthState) => void }).set({
+    authenticated,
+    loading: false,
+    user: authenticated
+      ? { account_id: 'account-one', commander_name: null, is_owner: false }
+      : null,
+    ownerClaimAvailable: false,
+    error: null,
+  });
+}
+function keepPlans(...records: ColonyProjectRecord[]): void {
+  colonyProjects.set({
+    version: 3,
+    state: {
+      projects: Object.fromEntries(records.map((one) => [one.id, one])),
+    },
+  });
+}
+/** The real plan, as if it were for the first real build's system. */
+const beside = (steps = STEPS) =>
+  planRecord(steps, BUILT_IN, FIRST.system_name!);
+const ofMine = (sites: HaulSite[] = []) =>
+  vi.mocked(api.getHaulSites).mockResolvedValue({
+    sites,
+    claims: [],
+    my_commanders: [],
+  });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-15T00:20:40Z'));
+  vi.resetAllMocks();
+  localStorage.clear();
+  planLinks.set({});
+  commanderShown.set('all');
+  keepPlans(beside());
+  sign(true);
+  vi.mocked(api.getHaul).mockResolvedValue(answer);
+  ofMine();
+  vi.mocked(api.getHaulCarriers).mockResolvedValue({
+    ready: true,
+    carriers: [],
+  });
+  vi.mocked(api.getV3PlanCatalogue).mockResolvedValue({
+    rulebook_release: '',
+    facilities: FACILITIES,
+  });
+  vi.mocked(api.getPlanCargoFigures).mockResolvedValue(cargoFigures());
+  vi.mocked(api.listV3PlanBodies).mockResolvedValue(
+    BODIES as unknown as Awaited<ReturnType<typeof api.listV3PlanBodies>>,
+  );
+  vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+  vi.mocked(api.getCarrierLink).mockResolvedValue({
+    available: false,
+    links: [],
+    recent_seconds_left: 0,
+  } as unknown as Awaited<ReturnType<typeof api.getCarrierLink>>);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const finished = (more: Partial<HaulSite> = {}): HaulSite => ({
+  market_id: 42,
+  read_at: '2026-12-14T10:00:00Z',
+  system_id64: BUILT_IN,
+  system_name: FIRST.system_name,
+  site_name: 'Womack Landing',
+  site_type: 'SpaceConstructionDepot',
+  progress: 1,
+  state: 'complete',
+  left_t: 0,
+  ...more,
+});
+const place = STEPS.indexOf(NEXT) + 1;
+const facility = FACILITIES.find(({ id }) => id === NEXT.facility_id)!.name;
+
+describe('a finished site, on Haul', () => {
+  it('is said with the next step of the plan, which one press shops for', async () => {
+    ofMine([finished()]);
+    const { unmount } = render(HaulBoard, { system: SECOND.system_id64 });
+    const line = await screen.findByTestId(`haul-finished-${BUILT_IN}`);
+    expect(line).toHaveTextContent(
+      `Womack Landing is finished. Next in your plan: step ${place}, ${facility}, about ${tonnes(8_500)}.`,
+    );
+    expect(
+      within(line).getByRole('link', { name: 'Open the plan' }),
+    ).toHaveAttribute('href', `/build/plan?system=${BUILT_IN}`);
+    await fireEvent.click(within(line).getByTestId('haul-finished-shop'));
+    expect(screen.getByTestId('haul-system-select')).toHaveValue(BUILT_IN);
+    expect(screen.getByTestId(`haul-plan-${NEXT.site_id}`)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // It stays until it is put away, and then it does not come back.
+    await fireEvent.click(within(line).getByTestId('haul-finished-seen'));
+    expect(screen.queryByTestId(`haul-finished-${BUILT_IN}`)).toBeNull();
+    unmount();
+    render(HaulBoard);
+    await screen.findByTestId('haul-planned');
+    expect(screen.queryByTestId(`haul-finished-${BUILT_IN}`)).toBeNull();
+  });
+
+  it("is said with no plan too, and not at all for a friend's system", async () => {
+    keepPlans();
+    ofMine([finished()]);
+    render(HaulBoard);
+    const line = await screen.findByTestId(`haul-finished-${BUILT_IN}`);
+    expect(line).toHaveTextContent(/^Womack Landing is finished\. *Plan what/u);
+    expect(within(line).queryByTestId('haul-finished-shop')).toBeNull();
+    cleanup();
+    vi.mocked(api.getHaul).mockResolvedValue({ ...answer, claims_known: true });
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    await vi.waitFor(() => expect(api.getHaulSites).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId(`haul-finished-${BUILT_IN}`)).toBeNull();
+  });
+});
+
+describe('a new site that no step of the plan is', () => {
+  const [port] = untouched();
+  beforeEach(() => {
+    // Nothing is started yet, and the member has docked at the first port.
+    keepPlans(beside(untouched()));
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      builds: [{ ...FIRST, needs: depotNeeds(0) }, SECOND],
+    });
+  });
+  const linked = () => get(planLinks).value;
+
+  it('is asked about by the step its goods are for, and linked only at the word', async () => {
+    render(HaulBoard, { system: BUILT_IN });
+    const asked = await screen.findByTestId('new-site');
+    expect(asked).toHaveTextContent(
+      `New site: ${FIRST.site_name}, ${FIRST.system_name}. Is it step 1, Industrial outpost`,
+    );
+    expect(linked()).toEqual({});
+    expect(screen.getByTestId(`haul-plan-${port.site_id}`)).toBeVisible();
+
+    await fireEvent.click(within(asked).getByTestId('new-site-yes'));
+    expect(linked()).toEqual({ [String(FIRST.market_id)]: port.site_id });
+    // The game's own list has taken the step's place.
+    expect(screen.queryByTestId(`haul-plan-${port.site_id}`)).toBeNull();
+    expect(screen.queryByTestId('new-site')).toBeNull();
+    expect(screen.getByTestId('haul-linked')).toHaveTextContent(
+      `${FIRST.site_name} is step 1, Industrial outpost`,
+    );
+    await fireEvent.click(screen.getByTestId('haul-linked-undo'));
+    expect(linked()).toEqual({});
+    expect(screen.getByTestId('new-site')).toBeVisible();
+  });
+
+  it('can be another step', async () => {
+    render(HaulBoard, { system: BUILT_IN });
+    await fireEvent.click(await screen.findByTestId('new-site-other'));
+    const select = screen.getByTestId('new-site-step');
+    // Only the ones in orbit: that is where the game says the site is.
+    const orbital = untouched().filter((one) => one.slot_kind === 'orbital');
+    expect(within(select).getAllByRole('option')).toHaveLength(orbital.length);
+    const wanted = orbital[3];
+    await fireEvent.change(select, { target: { value: wanted.site_id } });
+    expect(linked()).toEqual({ [String(FIRST.market_id)]: wanted.site_id });
+  });
+
+  it('is not asked about again once the member has said it is not in the plan', async () => {
+    const { unmount } = render(HaulBoard, { system: BUILT_IN });
+    await fireEvent.click(await screen.findByTestId('new-site-leave'));
+    expect(screen.queryByTestId('new-site')).toBeNull();
+    expect(linked()).toEqual({});
+    unmount();
+    render(HaulBoard, { system: BUILT_IN });
+    await screen.findByTestId('haul-planned');
+    expect(screen.queryByTestId('new-site')).toBeNull();
+  });
+
+  it('is asked about with no guess when its goods are near no step', async () => {
+    keepPlans(beside());
+    render(HaulBoard, { system: BUILT_IN });
+    expect(await screen.findByTestId('new-site')).toHaveTextContent(
+      'Which step of your plan is it?',
+    );
+    expect(screen.queryByTestId('new-site-yes')).toBeNull();
+    expect(screen.getByTestId('new-site-step')).toBeVisible();
+  });
+
+  it('is not asked about when it was docked at long ago, or the system has no plan', async () => {
+    const [first, second] = [FIRST, SECOND].map((build) => ({
+      ...build,
+      read_at: '2026-11-20T10:00:00Z',
+    }));
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      builds: [first, second],
+    });
+    render(HaulBoard, { system: BUILT_IN });
+    await screen.findByTestId('haul-planned');
+    expect(screen.queryByTestId('new-site')).toBeNull();
+  });
+});

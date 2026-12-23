@@ -15,7 +15,11 @@ import type {
 } from '$lib/api/client';
 import { facilityName } from '$lib/features/plan/facility-names';
 import { planStep, type JoinedSites } from '$lib/features/plan/haul-sites';
-import { findPlannerProject, recordToPlanner } from '$lib/features/plan/model';
+import {
+  findPlannerProject,
+  recordToPlanner,
+  type PlannerSite,
+} from '$lib/features/plan/model';
 import type { ColonyProjectRecord } from '$lib/persistence/storage';
 import {
   newestGroup,
@@ -30,6 +34,8 @@ export interface PlannedStep {
   id: string;
   /** Its place in the plan, from 1. */
   number: number;
+  /** What it is called: "Refinery hub". */
+  label: string;
   facility: string;
   /** The body it is on, by the plan's reference; null when on none yet. */
   body: string | null;
@@ -98,15 +104,17 @@ export function estimateTable(
   ]);
 }
 
-/** "Step 7: Refinery hub", or by the member's own name for it. */
-function stepName(
-  number: number,
-  name: string,
-  facility: PlanFacilityV1 | undefined,
-  id: string,
+/** What a step is called: the member's own name for it, or what it is:
+ * "Refinery hub". */
+export function stepLabel(
+  step: Pick<PlannerSite, 'name' | 'facility_id'>,
   facilities: readonly PlanFacilityV1[],
 ): string {
-  return `Step ${number}: ${name || (facility ? facilityName(facility, facilities) : id)}`;
+  const facility = facilities.find(({ id }) => id === step.facility_id);
+  return (
+    step.name ||
+    (facility ? facilityName(facility, facilities) : step.facility_id)
+  );
 }
 
 /** A plan's name for its system; null when it has only the number. */
@@ -128,7 +136,6 @@ export function systemPlans(
   cargo: PlanCargoFiguresV1,
   aboard: Aboard,
 ): SystemPlan[] {
-  const byId = new Map(facilities.map((one) => [one.id, one]));
   const systems = [
     ...new Set(Object.values(projects).map((one) => one.system_id64)),
   ];
@@ -147,19 +154,14 @@ export function systemPlans(
       const figures = cargo.facilities[step.facility_id];
       if (step.status !== 'planned' || started.has(index) || !figures)
         return [];
+      const label = stepLabel(step, facilities);
       return [
         {
           market_id: numberOf(step.site_id),
           read_at: '',
           system_id64: system,
           system_name: name,
-          site_name: stepName(
-            index + 1,
-            step.name,
-            byId.get(step.facility_id),
-            step.facility_id,
-            facilities,
-          ),
+          site_name: `Step ${index + 1}: ${label}`,
           site_type: 'Planned, an estimate',
           progress: 0,
           needs: estimateTable(
@@ -170,6 +172,7 @@ export function systemPlans(
           planned: {
             id: step.site_id,
             number: index + 1,
+            label,
             facility: step.facility_id,
             body: step.body_ref,
           },

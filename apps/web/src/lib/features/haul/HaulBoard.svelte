@@ -65,6 +65,7 @@
   } from './planned';
   import { createPlannedBuilds } from './planned-builds.svelte';
   import RemoveBuild from './RemoveBuild.svelte';
+  import SiteNews from './SiteNews.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
   import {
     asOf,
@@ -249,7 +250,9 @@
     groups.find((group) => group.key === systemKey) ?? firstGroup(groups),
   );
   // Its planned builds say which body each is on.
-  $effect(() => planned.lookAt(active?.planned.length ? active.key : null));
+  $effect(() =>
+    planned.lookAt(active && planned.hasPlan(active.key) ? active.key : null),
+  );
   // Real builds in some other system, for the way back from one with none.
   const elsewhere = $derived(
     firstGroup(
@@ -868,6 +871,16 @@
     </section>
     {#if !somethingListed && planned.ready}<PluginKeysPanel />{/if}
   {/if}
+  <SiteNews
+    {answer}
+    {planned}
+    {now}
+    onshop={(build) => {
+      if (build.system_id64 && build.system_id64 !== active?.key)
+        pickSystem(build.system_id64);
+      chosen = build.market_id;
+    }}
+  />
   {#if planned.failed}
     <p class="haul-notice" role="status" data-testid="haul-planned-failed">
       What your planned builds take could not be read.

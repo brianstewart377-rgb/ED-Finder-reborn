@@ -381,7 +381,8 @@ describe('what is asked of the site for planned builds', () => {
     await screen.findByTestId('haul-table');
     expect(api.getPlanCargoFigures).not.toHaveBeenCalled();
     expect(api.getV3PlanCatalogue).not.toHaveBeenCalled();
-    expect(api.getHaulSites).not.toHaveBeenCalled();
+    // Once, for the sites that are finished.
+    expect(api.getHaulSites).toHaveBeenCalledTimes(1);
     expect(api.listV3PlanBodies).not.toHaveBeenCalled();
   });
 
