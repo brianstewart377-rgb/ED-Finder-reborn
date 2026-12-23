@@ -670,9 +670,6 @@ async def answer(
     async with pool.acquire() as connection:
         # One snapshot for the fill, the lists, the page, its details and its count.
         async with connection.transaction(isolation="repeatable_read", readonly=True):
-            # The page stops long before the work PostgreSQL expects of it, so
-            # a program built for the whole of that work would be time wasted.
-            await connection.execute("SET LOCAL jit = off")
             state = await facts_state(connection)
             if search.scope == SCOPE_BAND:
                 lists = await lists_state(connection, search.list_no)

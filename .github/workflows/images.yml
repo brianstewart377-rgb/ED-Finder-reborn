@@ -159,9 +159,15 @@ jobs:
           SHA: ${{ steps.meta.outputs.sha }}
         run: |
           set -euo pipefail
+          # One long answer, from a stand-in for the API on this machine.
+          mkdir -p stand-in/api
+          python3 -c "import json; print(json.dumps([{'n': n} for n in range(2000)]))" > stand-in/api/long.json
+          python3 -m http.server 18081 --directory stand-in >/dev/null 2>&1 &
+          stand_in=$!
           docker run -d --name web-smoke -p 127.0.0.1:18080:8080 \
-            -e EDFINDER_API_UPSTREAM=127.0.0.1:8000 "$IMAGE"
-          trap 'docker logs web-smoke || true; docker rm -f web-smoke >/dev/null' EXIT
+            --add-host=stand-in:host-gateway \
+            -e EDFINDER_API_UPSTREAM=stand-in:18081 "$IMAGE"
+          trap 'kill "$stand_in" || true; docker logs web-smoke || true; docker rm -f web-smoke >/dev/null' EXIT
           for attempt in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:18080/ -o page.html; then break; fi
             sleep 1
@@ -178,6 +184,10 @@ jobs:
             curl -fsS "http://127.0.0.1:18080$page" -o page.html || { echo "$page does not open" >&2; exit 1; }
             grep -q "content=\"$SHA\"" page.html || { echo "$page is not a page of this build" >&2; exit 1; }
           done
+          # The API leaves the packing of its answers to this web server.
+          curl -fsS -H 'Accept-Encoding: gzip' -D headers.txt -o long.gz http://127.0.0.1:18080/api/long.json
+          grep -qi '^content-encoding: gzip' headers.txt || { cat headers.txt; echo "an answer of the API is not packed" >&2; exit 1; }
+          gzip -dc < long.gz | cmp - stand-in/api/long.json
           echo "web image serves the app for build $SHA"
 
       - name: Smoke-test the EDDN listener image

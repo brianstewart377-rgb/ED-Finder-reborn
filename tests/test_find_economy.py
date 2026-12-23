@@ -612,9 +612,12 @@ def test_a_filter_few_systems_pass_costs_no_look_up_for_the_systems_it_turns_awa
     assert plan["Actual Rows"] <= looked_up <= passed
 
 
-def test_the_page_is_read_without_building_a_program_for_it(near, monkeypatch):
+def test_the_apis_connections_never_build_a_program_for_a_question(near, monkeypatch):
     """PostgreSQL would build one ("jit") for the work it expects, and the
-    page stops long before that. Off for the search only."""
+    page stops long before that. A connection of the API has it off as it
+    opens, during a search, and after the reset that ends one."""
+    from edfinder_api.main import connection_settings
+
     seen = []
     real = find_economy.facts_state
 
@@ -625,10 +628,13 @@ def test_the_page_is_read_without_building_a_program_for_it(near, monkeypatch):
     monkeypatch.setattr(find_economy, "facts_state", spy)
 
     async def scenario():
-        pool = await _api_pool(near.connection)
+        pool = await _api_pool(near.connection, connection_settings("find_test"))
         try:
             async with pool.acquire() as connection:
-                before = await connection.fetchval("SHOW jit")
+                before = await connection.fetchrow(
+                    "SELECT current_setting('jit') AS jit, current_setting('statement_timeout') AS longest")
+                # Something that changes it for itself does not leave it changed.
+                await connection.execute("SET jit = on")
             answer = await find_economy.answer(request(("Refinery",)), pool)
             async with pool.acquire() as connection:
                 return before, answer, await connection.fetchval("SHOW jit")
@@ -636,7 +642,8 @@ def test_the_page_is_read_without_building_a_program_for_it(near, monkeypatch):
             await pool.close()
 
     before, answer, afterwards = asyncio.run(scenario())
-    assert (before, seen, afterwards) == ("on", ["off"], "on") and answer["count"] == 4
+    assert (before["jit"], before["longest"]) == ("off", "15s")
+    assert (seen, afterwards) == (["off"], "off") and answer["count"] == 4
 
 
 def test_the_cells_asked_for_hold_every_system_in_the_sphere(near):

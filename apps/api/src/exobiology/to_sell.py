@@ -168,7 +168,6 @@ async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[
     """The nearest places to sell from ``centre``, in one read-only picture of
     the database."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
-        await connection.execute("SET LOCAL jit = off")
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
         ready = await connection.fetchrow(READY_SQL)
         if not ready["systems"]:

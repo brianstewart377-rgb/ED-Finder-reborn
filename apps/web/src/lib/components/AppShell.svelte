@@ -11,7 +11,7 @@
   import { hydrateApplicationStores } from '$lib/persistence/stores';
   import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
   import { applyLegacyHash } from '$lib/routing/legacy-hash';
-  import SystemOverlay from './SystemOverlay.svelte';
+  import LateSystemOverlay from './LateSystemOverlay.svelte';
 
   let { children } = $props<{ children: import('svelte').Snippet }>();
   const persistence = usePersistenceContext();
@@ -42,7 +42,6 @@
 
   // The System page is the canonical detail route. The modal lifecycle is retained
   // only as a Find-context affordance, never as a competing route model.
-  let overlayId = $derived(page.url.pathname === '/find' ? detailId : null);
 
   function establishUrlSelection(): void {
     // Find owns even an absent selection. Other routes keep the
@@ -94,5 +93,5 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 {#key turn}
   <div id="main-content" tabindex="-1">{@render children()}</div>
-  {#if overlayId}<SystemOverlay id64={overlayId} />{/if}
+  {#if exploreSelection}<LateSystemOverlay id64={detailId} />{/if}
 {/key}

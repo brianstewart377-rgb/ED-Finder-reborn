@@ -7,7 +7,15 @@ import {
 } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   getSystem,
   getSystemEconomies,
@@ -69,6 +77,9 @@ function restore(path: string, state: App.PageState = {}) {
   navigation.page.state = state;
   navigation.page.url = new URL(path, 'http://localhost');
 }
+
+// The pop-up's code comes late (LateSystemOverlay.test.ts); here it is ready.
+beforeAll(() => import('./SystemOverlay.svelte'));
 
 beforeEach(() => {
   vi.clearAllMocks();

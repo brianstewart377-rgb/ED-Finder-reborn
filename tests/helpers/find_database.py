@@ -59,7 +59,7 @@ def reach_database():
         yield connection
 
 
-async def _api_pool(connection):
+async def _api_pool(connection, server_settings=None):
     import asyncpg
     from psycopg.conninfo import conninfo_to_dict
 
@@ -70,5 +70,5 @@ async def _api_pool(connection):
         user=settings.get("user"),
         password=settings.get("password"),
         database=connection.info.dbname,
-        min_size=1, max_size=2, statement_cache_size=0,
+        min_size=1, max_size=2, statement_cache_size=0, server_settings=server_settings,
     )
