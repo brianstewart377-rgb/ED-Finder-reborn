@@ -269,9 +269,9 @@ def test_a_plugin_from_before_this_shows_them_by_name():
 
 
 @pytest.mark.db
-def test_only_the_members_own_plans_and_ticks_and_never_a_copy(events_database):  # noqa: F811
-    limiter.reset()
-    sums.kept.members.clear()
+def test_only_the_members_own_plans_and_ticks_and_never_a_copy(site, events_database):  # noqa: F811
+    # The address itself, with nothing standing in for what is behind it.
+    site.patch.undo()
 
     def keep(owner, system, copy, sites, links=None):
         events_database.execute(
