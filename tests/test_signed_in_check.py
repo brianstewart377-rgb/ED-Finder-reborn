@@ -49,6 +49,7 @@ FOR_EVERYBODY = {
     "GET /api/v1/systems/{system_id}/rings": "its rings",
     "GET /api/v1/systems/{system_id}/stations": "its stations",
     "GET /api/v1/systems/{system_id64}/ports": "what its ports are like, as the game shows everybody",
+    "POST /api/v1/can-claim": "where the systems it is asked about can be claimed from, the same for anybody",
     "GET /api/v1/systems/{system_id64}/factions": "who runs a system, as the game shows everybody",
     "GET /api/v1/plan/catalogue": "what can be built",
     "GET /api/v1/plan/systems/{system_id}/bodies": "its bodies, for Plan",
