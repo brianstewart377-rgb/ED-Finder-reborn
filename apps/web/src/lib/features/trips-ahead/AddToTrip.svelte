@@ -9,15 +9,15 @@
   import { mapHref } from '$lib/features/map/map-href';
   import { plannedHref } from '$lib/galaxy-map/trip-ahead';
   import {
-    createTripsAhead,
+    createTripChanges,
     type Added,
-    type TripsAheadState,
+    type TripChanges,
   } from './trips-ahead.svelte';
 
   let {
     stops,
     into = null,
-    trips = createTripsAhead(() => false),
+    trips = createTripChanges(),
     words = 'Add to trip',
     about,
     button,
@@ -27,7 +27,7 @@
     into?: string | null;
     /** The page's own, where it has several of these or shows the trips: two
      *  would not know of each other. */
-    trips?: TripsAheadState;
+    trips?: TripChanges;
     words?: string;
     /** The system's name, where the page has a key for each of several. */
     about?: string;

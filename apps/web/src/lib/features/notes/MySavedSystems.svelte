@@ -21,7 +21,7 @@
   import { toggleComparison } from '$lib/features/explore/shortlist';
   import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
-  import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
+  import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { broughtOver } from '$lib/persistence/brought-over';
   import { usePersistenceContext } from '$lib/persistence/context';
   import BookmarkKey from './BookmarkKey.svelte';
@@ -46,7 +46,7 @@
 
   const { compare } = usePersistenceContext();
   // For a key on each row; nothing is asked before one is pressed.
-  const trips = createTripsAhead(() => false);
+  const trips = createTripChanges();
   broughtOver.hydrate();
   let asked = $state('');
   let order = $state<Order>('recent');

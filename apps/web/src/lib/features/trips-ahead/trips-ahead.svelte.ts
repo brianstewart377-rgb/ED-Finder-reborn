@@ -28,6 +28,8 @@ export const FIRST_NAME = 'My trip';
 
 export const NOT_READY = 'Planned trips are not ready on this site yet.';
 
+/** For how long an answer of the site is not asked for again. */
+const STALE_MS = 30_000;
 /** The longest words of a stop that the site keeps. */
 const WORDS_MAX = 200;
 
@@ -80,7 +82,9 @@ function words(cause: unknown): string {
   return 'That could not be kept just now. Try again.';
 }
 
-export function createTripsAhead(shown: () => boolean = () => true) {
+/** Changing the trips, with nothing asked before that and nothing watched: for
+ *  a page that has only "Add to trip". */
+export function createTripChanges() {
   const client = useQueryClient();
   const session = fromStore(auth);
   const accountId = $derived(
@@ -91,22 +95,6 @@ export function createTripsAhead(shown: () => boolean = () => true) {
   let problem = $state<string | null>(null);
   /** The screen has a change that the site could not be told. */
   let unsaved = $state(false);
-  const answer = createQuery(() => ({
-    queryKey: queryKeys.tripsAhead(accountId ?? ''),
-    queryFn: ({ signal }: { signal: AbortSignal }) => getTripsAhead(signal),
-    enabled: shown() && accountId !== null,
-    staleTime: 30_000,
-    retry: 0,
-    // Not over a change that is still to be kept.
-    refetchOnWindowFocus: waiting.length === 0 && !unsaved,
-  }));
-  const signedOutSince = $derived(
-    answer.error instanceof ApiError && answer.error.status === 401,
-  );
-  const data = $derived(
-    accountId === null || signedOutSince ? undefined : answer.data,
-  );
-
   function put(account: string, next: (now: TripsAhead) => TripsAhead): void {
     client.setQueryData<TripsAhead>(queryKeys.tripsAhead(account), (now) =>
       now ? next(now) : now,
@@ -260,7 +248,7 @@ export function createTripsAhead(shown: () => boolean = () => true) {
         queryKey: queryKeys.tripsAhead(account),
         queryFn: ({ signal }) => getTripsAhead(signal),
         // What is being changed here is newer than what the site has.
-        staleTime: waiting.length || unsaved ? Infinity : 30_000,
+        staleTime: waiting.length || unsaved ? Infinity : STALE_MS,
       });
     } catch (cause) {
       return none(words(cause));
@@ -305,22 +293,8 @@ export function createTripsAhead(shown: () => boolean = () => true) {
   }
 
   return {
-    get state():
-      'checking' | 'signed-out' | 'loading' | 'error' | 'not-ready' | 'ready' {
-      if (session.current.loading) return 'checking';
-      if (accountId === null || signedOutSince) return 'signed-out';
-      if (data) return data.ready ? 'ready' : 'not-ready';
-      return answer.isError ? 'error' : 'loading';
-    },
     get accountId() {
       return accountId;
-    },
-    /** The last changed first. */
-    get trips(): readonly TripAhead[] {
-      return data?.trips ?? [];
-    },
-    get places(): TripsAhead['places'] {
-      return data?.places ?? {};
     },
     /** Why the last change was not kept. */
     get problem() {
@@ -333,7 +307,10 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     get unsaved() {
       return unsaved;
     },
-    retry: () => answer.refetch(),
+    /** Whether any change is not with the site yet. */
+    get pending() {
+      return waiting.length > 0 || unsaved;
+    },
     add,
     /** Change a trip: shown at once, kept a moment later. */
     change(id: string, plan: Partial<TripAheadPlan>): void {
@@ -372,6 +349,67 @@ export function createTripsAhead(shown: () => boolean = () => true) {
       await save(account, id, less);
       return problem === null;
     },
+  };
+}
+
+export type TripChanges = ReturnType<typeof createTripChanges>;
+
+/** The trips themselves as well, for the page that shows them. */
+export function createTripsAhead(shown: () => boolean = () => true) {
+  const session = fromStore(auth);
+  const changes = createTripChanges();
+  const answer = createQuery(() => ({
+    queryKey: queryKeys.tripsAhead(changes.accountId ?? ''),
+    queryFn: ({ signal }: { signal: AbortSignal }) => getTripsAhead(signal),
+    enabled: shown() && changes.accountId !== null,
+    staleTime: STALE_MS,
+    retry: 0,
+    // Not over a change that is still to be kept.
+    refetchOnWindowFocus: !changes.pending,
+  }));
+  const signedOutSince = $derived(
+    answer.error instanceof ApiError && answer.error.status === 401,
+  );
+  const data = $derived(
+    changes.accountId === null || signedOutSince ? undefined : answer.data,
+  );
+
+  const { keeping, add, change, again, remove, addSystems, takeBack } = changes;
+  return {
+    get state():
+      'checking' | 'signed-out' | 'loading' | 'error' | 'not-ready' | 'ready' {
+      if (session.current.loading) return 'checking';
+      if (changes.accountId === null || signedOutSince) return 'signed-out';
+      if (data) return data.ready ? 'ready' : 'not-ready';
+      return answer.isError ? 'error' : 'loading';
+    },
+    /** The last changed first. */
+    get trips(): readonly TripAhead[] {
+      return data?.trips ?? [];
+    },
+    get places(): TripsAhead['places'] {
+      return data?.places ?? {};
+    },
+    retry: () => answer.refetch(),
+    get accountId() {
+      return changes.accountId;
+    },
+    get problem() {
+      return changes.problem;
+    },
+    get unsaved() {
+      return changes.unsaved;
+    },
+    get pending() {
+      return changes.pending;
+    },
+    keeping,
+    add,
+    change,
+    again,
+    remove,
+    addSystems,
+    takeBack,
   };
 }
 

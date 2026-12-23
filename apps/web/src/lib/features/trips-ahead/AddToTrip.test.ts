@@ -59,7 +59,9 @@ it('puts it in the trip changed last, in one line with the way there and an Undo
   theTrips.has({ name: 'An old one' });
   const trip = theTrips.has({ stops: [SOL] });
   render(AddToTripTestHost, { systems: SYSTEMS });
+  // Nothing is asked before it is pressed, and nothing is watched.
   expect(theTrips.asked).toBe(0);
+  expect(queryClient.getQueryCache().getAll()).toEqual([]);
   const key = at('Achenar').getByRole('button', {
     name: 'Add to trip: Achenar',
   });
@@ -168,6 +170,26 @@ it('says so when it could not be kept, and does not show it as if it were', asyn
   await press('Achenar', 'Undo');
   await says('Achenar', 'Taken off again.');
   expect(theTrips.systems).toEqual(['Sol']);
+});
+
+it('looks again at the site later, also after one that could not be kept', async () => {
+  const trip = theTrips.has({ stops: [SOL] });
+  render(AddToTripTestHost, { systems: SYSTEMS });
+  await press('Sol');
+  await says('Sol', 'Already in Round Carina.');
+  theTrips.reachable = false;
+  await press('Achenar');
+  await says('Achenar', 'That could not be kept just now. Try again.');
+  theTrips.reachable = true;
+  // A minute later, and named otherwise on the phone meanwhile.
+  theTrips.kept = [{ ...trip, name: 'Round the Rosette', version: 2 }];
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+  try {
+    await press('Sol');
+    await says('Sol', 'Already in Round the Rosette.');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('is for members, and waits for the site to have a place for trips', async () => {

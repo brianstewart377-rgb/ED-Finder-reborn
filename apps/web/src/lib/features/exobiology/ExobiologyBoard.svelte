@@ -26,7 +26,7 @@
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
-  import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
+  import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
@@ -92,7 +92,7 @@
 
   const myNotes = createMyNotes();
   // For a key on each row; nothing is asked before one is pressed.
-  const trips = createTripsAhead(() => false);
+  const trips = createTripChanges();
 
   // The search, as the member has it.
   let start = $state<AutocompleteSystem | null>(null);
@@ -183,7 +183,7 @@
   });
   /** Those of the good order, or else those on the screen. */
   const these = $derived(
-    (order ? waiting : rows).filter(
+    rows.filter(
       ({ stop, open }) =>
         open.length > 0 && (!order || order.systems.includes(stop.system.id64)),
     ),

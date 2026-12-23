@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { TripAheadStop } from '$lib/api/client';
   import AddToTrip from './AddToTrip.svelte';
-  import { createTripsAhead } from './trips-ahead.svelte';
+  import { createTripChanges } from './trips-ahead.svelte';
 
   let { systems }: { systems: readonly TripAheadStop[] } = $props();
-  const trips = createTripsAhead(() => false);
+  const trips = createTripChanges();
 </script>
 
 <div data-testid="all">
