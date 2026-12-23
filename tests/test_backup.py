@@ -590,9 +590,7 @@ def damaged(how: str, data: bytes) -> bytes:
     if how == "more at its end":  # which pg_restore never looks at
         return data + bytes(1000)
     changed = bytearray(data)
-    # Well inside the rows of the last tables: the list of contents ends about 1,000 bytes
-    # from the end of a small backup of this kit.
-    changed[-100] ^= 0xFF
+    changed[-1000] ^= 0xFF
     return bytes(changed)
 
 
@@ -613,7 +611,13 @@ def test_a_backup_that_is_not_what_was_written_is_no_backup(kit, capsys, monkeyp
 
     monkeypatch.setattr(tool, "dump", dump_to_a_bad_drive)
     code, said = kit.run(kind, capsys)
-    assert code == 1 and "FAILED: the backup does not read back" in said, said
+    refusals = ["FAILED: the backup does not read back"]
+    if (how, kind) == ("one byte changed", "small"):
+        # A small backup's tables are counted as it is read. Where the changed byte lies,
+        # which moves with every new table, decides whether one of them is missing from
+        # that count or the file cannot be read: either is a right refusal.
+        refusals.append("FAILED: the backup holds 46 tables, and the database has 47 there")
+    assert code == 1 and any(one in said for one in refusals), said
     assert noticed and not any(noticed)
     assert kit.names(kind) == []
 
