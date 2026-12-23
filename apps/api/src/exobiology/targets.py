@@ -374,7 +374,6 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
                centre: Sequence[float], radius_ly: float, account_id: uuid.UUID) -> Found:
     """Everything one search needs, in one read-only picture of the database."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
-        await connection.execute("SET LOCAL jit = off")
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
         rows = await connection.fetch(
             SYSTEMS_SQL.format(schema=schema), grid_keys_within(centre, radius_ly), *centre,

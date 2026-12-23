@@ -51,7 +51,7 @@ from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.journal import store  # noqa: E402
 from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
 from edfinder_api.journal.event_contract import JOURNAL_READER  # noqa: E402
-from edfinder_api.main import init_connection  # noqa: E402
+from edfinder_api.main import connection_settings, init_connection  # noqa: E402
 from edfinder_api.routers import v3_journal as journal_route  # noqa: E402
 from tests.helpers.eddn_bodies import AIRLESS, line as real_line  # noqa: E402
 
@@ -161,7 +161,7 @@ def database(journal_database, monkeypatch):
 
 async def the_apis_own_pool(connection):
     """A pool whose connections are set up as the running API sets its own up
-    (main.py, init_connection). The upload hands the database whole JSON
+    (main.py). The upload hands the database whole JSON
     values, which only a connection set up that way accepts."""
     import asyncpg
     from psycopg.conninfo import conninfo_to_dict
@@ -170,7 +170,8 @@ async def the_apis_own_pool(connection):
     return await asyncpg.create_pool(
         host=where.get("host"), port=int(where.get("port", 5432)), user=where.get("user"),
         password=where.get("password"), database=connection.info.dbname,
-        min_size=1, max_size=2, statement_cache_size=0, init=init_connection)
+        min_size=1, max_size=2, statement_cache_size=0, init=init_connection,
+        server_settings=connection_settings("journal_upload_test"))
 
 
 def through_the_routes(connection, scenario):
