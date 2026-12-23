@@ -16,7 +16,9 @@ Three places know a part of it, and this puts them side by side for one system:
 A site and the port it became are one build: by the market number where the
 port kept it (on the ground it does), or by the name, when only one site and
 one port have it (standing.py says why). Nothing is guessed here. Where nobody
-says the body or the type, the answer is empty and the page asks.
+says the body or the type, the answer is empty and the page asks. So it is with
+a finished colonisation ship the game gave no name: which port it became cannot
+be known, both are listed, and the page asks.
 
 **The order** is the day each was finished, as far as that is known. The game
 hands out market numbers counting up, so a port with no day goes before the
@@ -134,6 +136,9 @@ def _no_build(port: ports_seen.Port) -> bool:
 def _own(site: Mapping[str, Any], port: Optional[ports_seen.Port], bodies: Mapping[int, Optional[str]],
          distances: Mapping[int, float]) -> Build:
     name, kind = builds.shown_site(site["site_name"], site["site_type"])
+    if plain(name) == plain(builds.OLD_SHIP_NAME):
+        # What the game called every one of them once: no name of its own.
+        name, kind = None, builds.COLONISATION_SHIP_TYPE
     standing = port if port is not None and not port.building else None
     finished = bool(site["complete"]) or standing is not None
     one = Build(site["market_id"], None, name, finished, place_of(kind), first=kind == builds.COLONISATION_SHIP_TYPE,

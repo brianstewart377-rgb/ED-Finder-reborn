@@ -147,6 +147,18 @@ def test_a_port_in_orbit_is_its_site_by_their_name(kind):
     assert build.first == (kind == SHIP)
 
 
+@pytest.mark.parametrize("raw", ["$EXT_PANEL_ColonisationShip:#index=1;", "System Colonisation Ship"])
+def test_a_colonisation_ship_with_no_name_of_its_own_is_the_first_port_and_which_one_is_asked(raw):
+    """Under the key alone, or the one name all of them had: nobody can say which port it became, so the page asks."""
+    ship = {**reading(3960000001, "", SHIP, {"steel": 9}, 8), "site_name": raw}
+    port = a_port(4344000009, "Test Port", "Coriolis", day=6)
+    found = together([ship], [port], {}, {})
+    assert [(one.site_id, one.port_id, one.name, one.first, one.finished, one.place) for one in found] == [
+        (3960000001, None, None, True, True, "orbital"), (None, 4344000009, "Test Port", False, True, "orbital")]
+    building = together([{**ship, "complete": False}], [], {}, {})
+    assert [(one.name, one.first, one.finished) for one in building] == [(None, True, False)]
+
+
 def test_a_name_two_have_joins_nothing():
     site = reading(3960000001, "Test Site", SPACE, {}, 1)
     twins = [a_port(4344000001, "Test Site", "Outpost"), a_port(4344000002, "Test Site", "Coriolis")]

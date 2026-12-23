@@ -20,6 +20,7 @@
     firstPorts,
     goesIn,
     isAsked,
+    isOpenShip,
     startOf,
     type Answer,
     type Choice,
@@ -32,6 +33,7 @@
     facilities,
     locations,
     systemName,
+    onbecame,
     onput,
   }: {
     rows: readonly StandingRow[];
@@ -39,6 +41,8 @@
     facilities: readonly PlanFacilityV1[];
     locations: readonly PlannerLocation[];
     systemName: string;
+    /** The member said which port a colonisation ship became, or none. */
+    onbecame: (ship: number, port: number | null) => void;
     onput: (answers: Record<string, Answer>, first: string | null) => void;
   } = $props();
 
@@ -48,7 +52,9 @@
   function answerOf(row: StandingRow): Answer {
     const answer = { ...startOf(row), ...said.get(row.id) };
     // Where the others are all its possible steps, it is a new one.
-    return answer.step === undefined && stepsOf(row).length === 0
+    return answer.step === undefined &&
+      !isOpenShip(row) &&
+      stepsOf(row).length === 0
       ? { ...answer, step: null }
       : answer;
   }
@@ -65,6 +71,14 @@
       at.likely.includes(body) ||
       at.others.includes(body);
     say(row, fits ? { facility } : { facility, body: null });
+  }
+  /** The select's own word for no port; no port has it for a number. */
+  const NONE = 'none';
+  /** Another port is another build: what was said of the row goes with it. */
+  function sayPort(row: StandingRow, value: string): void {
+    if (!row.build.site_id || value === '') return;
+    said.delete(row.id);
+    onbecame(row.build.site_id, value === NONE ? null : Number(value));
   }
   /** The select's own word for "a new step"; no step has it for an id. */
   const NOT_THERE = 'not there';
@@ -115,7 +129,7 @@
   const left = $derived(
     [
       waiting && !answers[waiting.id].out
-        ? `Your first port, ${waiting.build.name}, is left out until you say what it is.`
+        ? `Your first port${waiting.build.name ? `, ${waiting.build.name},` : ''} is left out until you say what it is.`
         : '',
       open === 1
         ? 'One you have not said is left out.'
@@ -133,6 +147,8 @@
   const facilityById = $derived(
     new Map(facilities.map((one) => [one.id, one])),
   );
+  const nameOf = ({ build }: StandingRow): string =>
+    build.name ?? (build.first ? 'Your colonisation ship' : 'Not named yet');
   function facilityWords(which: string): string {
     const facility = facilityById.get(which);
     return facility ? facilityOptionLabel(facility, facilities) : which;
@@ -200,7 +216,7 @@
     <ul aria-labelledby={`${id}-asked`}>
       {#each asked as row (row.id)}
         {@const answer = answerOf(row)}
-        {@const name = row.build.name ?? 'Not named yet'}
+        {@const name = row.ship ? 'Your colonisation ship' : nameOf(row)}
         {@const steps = stepsOf(row)}
         {@const body = bodyOf(
           row.build,
@@ -228,7 +244,31 @@
           <p class="facts">{factsOf(row)}</p>
           {#if !answer.out}
             <div class="asks">
-              {#if steps.length > 0}
+              {#if row.ship}
+                <label class="whole">
+                  <span>Which port did it become?</span>
+                  <select
+                    value={row.ship.port === null
+                      ? NONE
+                      : `${row.ship.port ?? ''}`}
+                    onchange={(event) =>
+                      sayPort(row, event.currentTarget.value)}
+                    data-testid="plan-standing-became"
+                  >
+                    {#if row.ship.port === undefined}<option value=""
+                        >Choose</option
+                      >{/if}
+                    {#each row.ship.ports as port (port.port_id)}<option
+                        value={`${port.port_id}`}
+                        >{port.name ?? 'Not named yet'}</option
+                      >{/each}
+                    <option value={NONE}>None of these</option>
+                  </select>
+                </label>
+              {/if}
+              {#if row.step}
+                <p class="told whole">{stepWords(row.step)}</p>
+              {:else if steps.length > 0 && !isOpenShip(row)}
                 <label class="whole">
                   <span>Is it in your plan already?</span>
                   <select
@@ -309,7 +349,7 @@
                 onchange={(event) =>
                   say(row, { out: !event.currentTarget.checked })}
               />
-              <span class="name">{row.build.name ?? 'Not named yet'}</span>
+              <span class="name">{nameOf(row)}</span>
             </label>
             <p class="facts">
               {#if row.step}{stepWords(row.step)}.
@@ -335,7 +375,7 @@
           data-testid="plan-standing-first"
         >
           {#each oldest.ports as row (row.id)}<option value={row.id}
-              >{row.build.name ?? 'Not named yet'}</option
+              >{nameOf(row)}</option
             >{/each}
         </select>
       </label>

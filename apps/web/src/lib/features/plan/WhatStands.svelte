@@ -25,6 +25,7 @@
     putIn,
     rowsFor,
     type Answer,
+    type Became,
     type Put,
   } from './what-stands';
 
@@ -50,6 +51,8 @@
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let left = $state.raw(sitesLeftOut(storage));
   let open = $state(false);
+  /** Which port a colonisation ship became, where the member said. */
+  let became = $state.raw<Became>({});
   /** What was just put in, until the member has read it or undone it. */
   let done = $state.raw<{ words: string; ids: string[] } | null>(null);
   let offer = $state<HTMLElement>();
@@ -96,6 +99,7 @@
           facilities,
           locations,
           figures: figures.data ?? null,
+          became,
         })
       : [],
   );
@@ -191,6 +195,7 @@
       {facilities}
       {locations}
       {systemName}
+      onbecame={(ship, port) => (became = { ...became, [ship]: port })}
       onput={put}
     />
   {/if}
