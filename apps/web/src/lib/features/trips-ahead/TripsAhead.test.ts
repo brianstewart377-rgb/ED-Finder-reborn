@@ -776,6 +776,8 @@ describe('one trip, planned and flown', () => {
     await waitFor(() =>
       expect(question()).toHaveTextContent('End the trip here?'),
     );
+    // Which says that it is going.
+    expect(inTheLog()).toEqual([]);
     const { violations } = await axe.run(log(), {
       rules: { 'color-contrast': { enabled: false } },
     });
@@ -810,7 +812,9 @@ describe('one trip, planned and flown', () => {
       news: { [`trip.${FLOWN_ID}`]: 'seen' },
     });
     expect(api.endTrip).not.toHaveBeenCalled();
-    expect(inTheLog()[0]).toContain('in the flight log since 20 Dec 2026');
+    await waitFor(() =>
+      expect(inTheLog()[0]).toContain('in the flight log since 20 Dec 2026'),
+    );
   });
 
   it('says of what came of it only what the journals know', () => {

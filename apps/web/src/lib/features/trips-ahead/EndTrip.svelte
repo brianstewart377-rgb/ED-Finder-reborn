@@ -17,7 +17,7 @@
     /** The list in EDMC. */
     of: MyRoute;
     trips: Trips;
-    /** With a line once it has ended, where nothing else on the page says so. */
+    /** On a page of other things: no main key, and a line once it has ended. */
     told?: boolean;
   } = $props();
 
@@ -45,8 +45,10 @@
   <div class="end-trip" data-end-trip={trip.trip_id}>
     <p>“{trip.name}” is still going in the flight log. End the trip here?</p>
     <div class="keys">
-      <Key kind="main" disabled={busy} onclick={() => void end(trip.trip_id)}
-        >End it</Key
+      <Key
+        kind={told ? 'quiet' : 'main'}
+        disabled={busy}
+        onclick={() => void end(trip.trip_id)}>End it</Key
       >
       <Key
         disabled={busy}

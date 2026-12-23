@@ -61,7 +61,9 @@
     wordsForAStop,
   } from './trip-ahead';
   import EndTrip from './EndTrip.svelte';
-  import { dayToday, isGoing } from './flown';
+  import { newsMarks, newsPutAway } from '$lib/marks/news-marks';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
+  import { dayToday, isGoing, tripToEnd } from './flown';
   import InTheLog from './InTheLog.svelte';
   import { legsFrom, wholeWay } from './trip-order';
   import type { TripsAheadState } from './trips-ahead.svelte';
@@ -95,6 +97,8 @@
   } = $props();
 
   exobiology.hydrate();
+  // Whether "End the trip here?" was answered on another device.
+  lookWhileOpen(newsMarks);
   let typedRange = $state(exobiology.read().value.jumpRange);
   let from = $state<string | null>(null);
   let typed = $state('');
@@ -134,16 +138,15 @@
 
   const stops = $derived(trip.stops);
   const places = $derived(planned.places);
+  /** The lists in EDMC that are this trip. */
+  const sent = $derived(route.routes.filter((one) => isTrip(one, stops)));
   /** The list it is in EDMC as. With two commanders both can have it: then the
    *  one who is picked counts, or whom it was sent to last. */
-  const running = $derived.by(() => {
-    const theirs = route.routes.filter((one) => isTrip(one, stops));
-    return (
-      theirs.find((one) => one.commander === route.chosen?.journal_fid) ??
-      theirs[0] ??
-      null
-    );
-  });
+  const running = $derived(
+    sent.find((one) => one.commander === route.chosen?.journal_fid) ??
+      sent[0] ??
+      null,
+  );
   const done = $derived(doneOf(tripPart(running, stops), stops));
 
   /** Sending it starts it in the flight log, unless they say no. */
@@ -155,8 +158,13 @@
   );
   const inTheLog = $derived(
     mine.some((one) => isGoing(one))
-      ? mine.filter((one) => isGoing(one))
+      ? mine.filter((one) => isGoing(one) && !asked.includes(one.trip_id))
       : mine.slice(0, 1),
+  );
+  /** The flights of it that are being asked about: "End the trip here?" says
+   *  that they are going. */
+  const asked = $derived(
+    sent.map((one) => tripToEnd(one, flown.list, $newsPutAway)?.trip_id),
   );
   /** The trip that whoever it would be sent to is on. With two to choose from
    *  it is not known yet, and the site looks. */
@@ -561,7 +569,7 @@
             {/if}
           {/snippet}
         </ToEdmc>
-        {#each route.routes.filter( (one) => isTrip(one, stops) ) as one (one.route_id)}
+        {#each sent as one (one.route_id)}
           <EndTrip of={one} trips={flown} />
         {/each}
       </div>

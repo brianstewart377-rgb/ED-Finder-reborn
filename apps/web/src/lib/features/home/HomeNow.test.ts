@@ -591,7 +591,7 @@ describe('the front page of a member', () => {
         planned: '00000000-0000-4000-8000-000000000059',
       };
       // Another's trip, and one that was not planned: neither is this one.
-      let there = [
+      let there: api.JournalTrip[] = [
         { ...flown, trip_id: 'x', journal_fid: TWO.journal_fid },
         { ...flown, trip_id: 'y', planned: null },
       ];
