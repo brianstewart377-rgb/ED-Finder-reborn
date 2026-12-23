@@ -7,6 +7,7 @@ tests have made them.
 ``run`` gives a command of the README to bash word for word. What stands in:
 ``docker`` is the real one with the live container's name read as the new one's;
 ``sudo`` and ``systemd-run`` run what they are given, here and now;
+``systemctl`` has every timer on until one is stopped, and no job running;
 ``journalctl`` has nothing to show; and the folders the commands name are the
 test's own.
 """
@@ -39,6 +40,20 @@ SYSTEMD_RUN = '''#!/bin/sh
 while [ "${1#--}" != "$1" ]; do shift; done
 exec "$@"
 '''
+SYSTEMCTL = '''#!/bin/sh
+# A timer is on until a file of its name says that it was stopped.
+off="$(dirname "$0")/stopped"; mkdir -p "$off"
+what="$1"; shift; code=0
+for unit in "$@"; do
+    case "$what:$unit" in
+        stop:*) touch "$off/$unit" ;;
+        start:*) rm -f "$off/$unit" ;;
+        is-active:*.timer) if [ -e "$off/$unit" ]; then echo inactive; code=3; else echo active; fi ;;
+        is-active:*) echo inactive; code=3 ;;
+    esac
+done
+exit $code
+'''
 
 COUNT = ("SELECT schemaname || '.' || tablename, (xpath('/row/c/text()', query_to_xml(format("
          "'SELECT count(*) AS c FROM %I.%I', schemaname, tablename), false, true, '')))[1]::text "
@@ -57,7 +72,7 @@ class NewPi:
         self.name = "edfinder-restore-ci-" + uuid4().hex[:12]
         self.programs = folder / "new-pi-bin"
         self.programs.mkdir()
-        for name, text in (("docker", DOCKER), ("sudo", SUDO), ("systemd-run", SYSTEMD_RUN),
+        for name, text in (("docker", DOCKER), ("sudo", SUDO), ("systemd-run", SYSTEMD_RUN), ("systemctl", SYSTEMCTL),
                            ("journalctl", "#!/bin/sh\nexit 0\n")):
             path = self.programs / name
             path.write_text(text if name != "docker" else text % {
@@ -107,6 +122,9 @@ class NewPi:
                            EDFINDER_BACKUP_DIR=str(backups), EDFINDER_BACKUP_DATA_DIR="", EDFINDER_BACKUP_FSTAB="")
         return subprocess.run(["bash", "-c", command.replace(TOOLS, str(ROOT / "deploy") + "/")],
                               capture_output=True, text=True, env=environment)
+
+    def timers_off(self) -> set[str]:
+        return {path.name for path in (self.programs / "stopped").glob("*")}
 
     def counts(self, database: str = DATABASE) -> dict[str, int]:
         return {name: int(rows) for name, rows in (line.split("|") for line in self.sql(COUNT, database).splitlines())}

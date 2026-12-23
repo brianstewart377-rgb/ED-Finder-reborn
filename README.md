@@ -669,6 +669,14 @@ one; for any other number, stop here:
 docker exec edfinder-v3-phase4c-full-20260827_r5-postgres psql -X -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 -At -c "SELECT count(*) FROM pg_tables WHERE schemaname LIKE 'v3_%'"
 ```
 
+Stop the nightly work until members' data is back. It would write into the half
+filled database, or make a small backup of it that is then the newest one. This
+prints nothing, and `restore.py full` refuses to start without it:
+
+```bash
+sudo systemctl stop edfinder-galaxy-update.timer edfinder-state-refresh.timer edfinder-backup-small.timer edfinder-backup-full.timer edfinder-backup-again.timer
+```
+
 Bring the newest full backup back. It runs in the background, for about a day at
 the full size. It makes the two roles the database's rules name
 (`v3_derived_purge_executor` and `v3_station_observer`; neither can sign in, so
@@ -678,7 +686,8 @@ neither has a password), which belong to the server and are in no backup:
 sudo systemd-run --unit=edfinder-restore-full /usr/bin/env python3 /opt/edfinder/restore.py full edfinder-full-<date>.dump
 ```
 
-See how far it is. The last line says `DONE` when it is finished:
+See how far it is. The last line says `DONE` when it is finished, and names the
+small backup to go on with:
 
 ```bash
 sudo journalctl -u edfinder-restore-full.service -n 5 --no-pager
@@ -692,6 +701,13 @@ week of it.)
 
 ```bash
 sudo python3 /opt/edfinder/restore.py members edfinder-small-<date> --replace
+```
+
+Start the nightly work again. This prints nothing; a job whose time was missed
+starts at once:
+
+```bash
+sudo systemctl start edfinder-galaxy-update.timer edfinder-state-refresh.timer edfinder-backup-small.timer edfinder-backup-full.timer edfinder-backup-again.timer
 ```
 
 #### Only what members have written

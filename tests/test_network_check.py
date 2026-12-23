@@ -121,7 +121,7 @@ def test_the_pi_is_not_restarted_while_a_backup_is_running():
     rounds = Rounds()
     rounds.go(False)
     action, lines = rounds.go(False, backup=True, minutes=20)
-    assert action is None and lines[-1] == "The Pi is not restarted while a backup is running."
+    assert action is None and lines[-1] == "The Pi is not restarted while a backup is running or being brought back."
     assert rounds.go(False)[0] == "restart"
 
 
@@ -211,20 +211,23 @@ def test_rounds_without_the_router_reconnect_the_wi_fi_then_restart_the_pi(pi):
     assert tool.load(pi[0])["restarted_at"] == 1000.0 + 15 * MINUTE
 
 
-def test_a_restore_test_and_an_update_hold_it_too():
+def test_a_restore_its_test_and_an_update_hold_it_too():
     """They are started through systemd-run, and are "active" while they run. A
     timer's job is "activating"."""
     asked = []
     tool.backup_running(lambda command: (asked.append(list(command)), (0, ""))[1])
     assert "--state=activating,active" in asked[0]
-    assert asked[0][-2:] == ["edfinder-backup-*.service", "edfinder-update.service"]
+    assert asked[0][-3:] == ["edfinder-backup-*.service", "edfinder-restore-*.service", "edfinder-update.service"]
+    # The name the README starts a full restore under. Cut off after a day, it has to begin again.
+    text = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    assert "systemd-run --unit=edfinder-restore-full " in text
 
 
 def test_a_running_backup_holds_the_restart(pi):
     ask = PlayedBack(ping=1, backups="edfinder-backup-full.service loaded activating start x")
     one(ask, pi, 1000.0)
     reached, said = one(ask, pi, 1000.0 + 20 * MINUTE)
-    assert said[-1] == "The Pi is not restarted while a backup is running."
+    assert said[-1] == "The Pi is not restarted while a backup is running or being brought back."
     assert ["systemctl", "reboot"] not in ask.asked
 
 
