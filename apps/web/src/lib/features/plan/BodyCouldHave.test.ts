@@ -102,7 +102,7 @@ it('names the goods in words, and which ports would lose some', async () => {
   const [first] = await shown();
   const goods = first.querySelector('.goods')!.textContent!;
   expect(goods.split(', ')).toHaveLength(22);
-  expect(goods).toContain('Computer Components');
+  expect(goods).toContain('Robotics');
   const industrial = document.querySelector('[data-body-choice="Industrial"]')!;
   expect(industrial).toHaveTextContent('9 ports lose goods');
   expect(industrial.querySelectorAll('[data-body-lost] li')).toHaveLength(9);
@@ -152,7 +152,8 @@ it('says in a few words why there is nothing', async () => {
   await press();
   expect(await screen.findByText('No free slot here.')).toBeInTheDocument();
   cleanup();
-  show('barycentre 10');
+  // Nobody has entered this one's slots.
+  show('3', { ask: vi.fn(async () => answers['barycentre 10'].answer) });
   await press();
   expect(
     await screen.findByText('Enter how many slots it has first.'),
