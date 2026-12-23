@@ -9,6 +9,25 @@ import { tripOrder, wholeWay, type Way } from './trip-order';
 
 /** Where nothing is known of the ship, the distance alone decides. */
 const ANY_RANGE = Infinity;
+/** The most letters of a stop's words that the site keeps. */
+export const WORDS_MAX = 200;
+
+/** Words for a stop: on one line, with nothing in them that is not a letter or a
+ *  sign, and cut to what a stop can hold. */
+export function wordsForAStop(text: string): string {
+  const line = text
+    .split(/[\r\n]+/u)
+    .map((part) => part.replace(/[\p{Cc}\s]+/gu, ' ').trim())
+    .filter(Boolean)
+    .join(' · ');
+  const letters = [...line];
+  return letters.length > WORDS_MAX
+    ? `${letters
+        .slice(0, WORDS_MAX - 1)
+        .join('')
+        .trimEnd()}…`
+    : line;
+}
 
 export type Order = Readonly<{
   stops: TripAheadStop[];
