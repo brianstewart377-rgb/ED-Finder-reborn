@@ -4341,6 +4341,60 @@ export type Member = {
 };
 
 /**
+ * MemberMarkChange
+ */
+export type MemberMarkChange = {
+    /**
+     * Kind
+     */
+    kind: 'planet' | 'build' | 'planned' | 'finished';
+    /**
+     * Thing
+     */
+    thing: string;
+    /**
+     * Mark
+     */
+    mark?: 'done' | 'skip' | 'on' | 'off' | 'put_back' | null;
+    /**
+     * Minutes Ago
+     */
+    minutes_ago?: number;
+};
+
+/**
+ * MemberMarkChanges
+ */
+export type MemberMarkChanges = {
+    /**
+     * Changes
+     */
+    changes: Array<MemberMarkChange>;
+    /**
+     * From Before
+     */
+    from_before?: boolean;
+};
+
+/**
+ * MemberMarks
+ */
+export type MemberMarks = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Marks
+     */
+    marks: {
+        [key: string]: {
+            [key: string]: 'done' | 'skip' | 'on' | 'off' | 'put_back';
+        };
+    };
+};
+
+/**
  * MembersAnswer
  */
 export type MembersAnswer = {
@@ -11090,6 +11144,70 @@ export type AskPluginRouteResponses = {
 };
 
 export type AskPluginRouteResponse = AskPluginRouteResponses[keyof AskPluginRouteResponses];
+
+export type GetMemberMarksData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Kinds
+         *
+         * The kinds of things to give the marks of.
+         */
+        kinds: Array<'planet' | 'build' | 'planned' | 'finished'>;
+    };
+    url: '/api/v1/marks';
+};
+
+export type GetMemberMarksErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMemberMarksError = GetMemberMarksErrors[keyof GetMemberMarksErrors];
+
+export type GetMemberMarksResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberMarks;
+};
+
+export type GetMemberMarksResponse = GetMemberMarksResponses[keyof GetMemberMarksResponses];
+
+export type ChangeMemberMarksData = {
+    body: MemberMarkChanges;
+    path?: never;
+    query: {
+        /**
+         * Kinds
+         *
+         * The kinds of things to give the marks of.
+         */
+        kinds: Array<'planet' | 'build' | 'planned' | 'finished'>;
+    };
+    url: '/api/v1/marks';
+};
+
+export type ChangeMemberMarksErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChangeMemberMarksError = ChangeMemberMarksErrors[keyof ChangeMemberMarksErrors];
+
+export type ChangeMemberMarksResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberMarks;
+};
+
+export type ChangeMemberMarksResponse = ChangeMemberMarksResponses[keyof ChangeMemberMarksResponses];
 
 export type GetTripsAheadData = {
     body?: never;

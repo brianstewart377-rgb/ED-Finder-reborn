@@ -617,6 +617,15 @@ describe('Add to trip, on a card', () => {
     expect(kept[0].stops).toHaveLength(3);
   });
 
+  it('goes before the end of a trip that ends somewhere', async () => {
+    kept = [trip({ stops: STOPS.slice(0, 2), ends_there: true })];
+    await theCard();
+    await add();
+    await waitFor(() =>
+      expect(kept[0].stops).toEqual([STOPS[0], SYSTEM, STOPS[1]]),
+    );
+  });
+
   it('makes a first trip where there is none', async () => {
     kept = [];
     await theCard();

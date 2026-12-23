@@ -2,7 +2,11 @@
 // site's own answer (tests/test_exobiology.py holds the file to it).
 import { describe, expect, it } from 'vitest';
 import type { ExobiologyTargets, MyRoute } from '$lib/api/client';
-import { jumpsInAll, type Point } from '$lib/features/exobiology/good-order';
+import {
+  bestOrder,
+  jumpsInAll,
+  type Point,
+} from '$lib/features/exobiology/good-order';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import {
   doneOf,
@@ -98,6 +102,26 @@ describe('a longer list', () => {
     const found = tripOrder({ x: -5, y: 0, z: 0 }, line, 20, false);
     expect(at(found, line).map(({ x }) => x / 20)).toEqual([...line.keys()]);
   });
+
+  it.each([9, 15, 24])(
+    'minds the way to the end as well: no order has fewer jumps (%i)',
+    (seed) => {
+      // Points of no system, spread so that the last leg decides.
+      const spread = (k: number) => (k * seed * 7919 + seed * 104729) % 1000;
+      const list = Array.from({ length: 14 }, (_, one) => ({
+        x: spread(one + 1),
+        y: spread(one * 3 + 2) / 4,
+        z: spread(one * 5 + 3),
+      }));
+      const from = { x: 0, y: 0, z: 0 };
+      const jumps = (order: readonly number[]) =>
+        wholeWay(from, at(order, list), 25).jumps;
+      const best = bestOrder(from, list.slice(0, 13), 25, list[13]);
+      expect(jumps(tripOrder(from, list, 25, true))).toBe(
+        jumps([...best, 13]),
+      );
+    },
+  );
 
   it('never makes a good order worse, and does a hundred in no time', () => {
     const hundred = Array.from({ length: 100 }, (_, one) => {
