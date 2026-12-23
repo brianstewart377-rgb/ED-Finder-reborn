@@ -49,6 +49,12 @@ function visit(path: string): void {
   cy.visit(path, { onBeforeLoad: withoutGraphics });
 }
 
+/** Brings something in a card or a side panel to the middle of it, clear of
+ * the heading that stays at its top. */
+function toTheMiddle($thing: JQuery<HTMLElement>): void {
+  $thing[0].scrollIntoView({ block: 'center' });
+}
+
 /** Plan with a big plan in it, on a wide screen. */
 function openRealPlan(): void {
   // A real plan of 50 builds and the check Plan gave it (recorded: see
@@ -1268,14 +1274,14 @@ describe('What a visitor does', () => {
         'CMM Composite',
       );
       cy.contains('li', 'Power Generators')
-        .scrollIntoView()
+        .then(toTheMiddle)
         .should('be.visible');
       // What is not sure is folded until it is asked for.
       cy.get('[aria-label="Perhaps sold"]').should('not.be.visible');
       cy.contains('summary', 'Perhaps').click();
       cy.get('[aria-label="Perhaps sold"] li')
         .first()
-        .scrollIntoView()
+        .then(toTheMiddle)
         .should('be.visible')
         .and('contain', ' in 100');
     });
@@ -1295,7 +1301,7 @@ describe('What a visitor does', () => {
     cy.viewport(390, 844);
     cy.get('[aria-label="Goods sold here"] li')
       .first()
-      .scrollIntoView()
+      .then(toTheMiddle)
       .should('be.visible');
     cy.document().then(({ documentElement: page }) =>
       expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth),
