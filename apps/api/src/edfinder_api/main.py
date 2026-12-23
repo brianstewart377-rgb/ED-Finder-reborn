@@ -86,6 +86,7 @@ from edfinder_api.routers.exobiology import router as exobiology_router
 from edfinder_api.routers.system_notes import router as system_notes_router
 from edfinder_api.routers.my_route import router as my_route_router
 from edfinder_api.routers.member_marks import router as member_marks_router
+from edfinder_api.routers.trips_ahead import router as trips_ahead_router
 from edfinder_api.routers.can_claim import router as can_claim_router
 from edfinder_api.routers.colony_plans import router as colony_plans_router
 from edfinder_api.routers.factions import router as factions_router
@@ -379,6 +380,7 @@ app.include_router(exobiology_router)
 app.include_router(system_notes_router)
 app.include_router(my_route_router)
 app.include_router(member_marks_router)
+app.include_router(trips_ahead_router)
 app.include_router(colony_plans_router)
 app.include_router(factions_router)
 app.include_router(can_claim_router)

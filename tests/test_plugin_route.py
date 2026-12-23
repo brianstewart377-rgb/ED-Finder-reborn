@@ -517,6 +517,6 @@ def test_a_window_that_fails_and_a_broken_config_go_no_further(monkeypatch):
 def test_the_settings_and_the_guide_say_what_is_sent():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     assert route.ADDRESS == PLUGIN and MIGRATION.exists()
-    assert "stops from the Haul page, which of them is next" in plugin.ALWAYS_SENT
+    assert "stops from the Haul page, or a trip, which of them is next" in plugin.ALWAYS_SENT
     for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", route.COPY, "Take it off"):
         assert said in guide, said

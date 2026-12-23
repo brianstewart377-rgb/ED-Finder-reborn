@@ -64,7 +64,7 @@ It asks the site for the builds you chose there, with your commander's Frontier
 ID; what is in your ship stays on this PC.
 
 And once a minute while the game runs, every five minutes otherwise: whether you
-have sent stops from the Haul page (route.py). It is asked with your key and
+have sent stops from the Haul page or a trip from the Map page (route.py). It is asked with your key and
 nothing else. When you leave a stop, or press Next or Back, the site is told
 which stop is next, so that the page shows the same; not what you bought there.
 
@@ -2311,7 +2311,7 @@ ALWAYS_SENT = (
     "construction site's list of goods; the systems you claim and give up; your ship's cargo space; your fleet carrier's number, "
     "call sign, cargo, free space and fuel, and the goods you move to or from it. And that you started the game, bought "
     "something at a market or bought a carrier: only that, not what or for how much. If you have sent stops from the "
-    "Haul page, which of them is next. Your credits and your carrier's "
+    "Haul page, or a trip, which of them is next. Your credits and your carrier's "
     "bank balance are never sent.")
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (

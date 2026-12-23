@@ -92,6 +92,11 @@ clipboard, to paste into the game's galaxy map.
 - **It moves on by itself** when you have docked at the stop and left. If you
   bought some of it and not all, it stays, with what is left to buy, since you may
   be coming back for the rest.
+- **A trip** goes the same way. On the Map page, under **Flight log**, **Planned**, you
+  make a list of systems and put it in a good order. **Send to EDMC** there shows them
+  one after another, and it moves on when you have been in a system and jumped out.
+  There is one list at a time: a trip takes the place of the stops to buy at, and the
+  other way round.
 - **Next** and **Back** move it by hand. ED-Finder's page shows the same place, and
   **Take it off** there takes it away.
 - **What is sent:** nothing until you press the button on the page. After that, only
@@ -265,7 +270,7 @@ account, and show whose each colony is if you play two. Every line has its time.
 | You buy at a market | That you did, and nothing else |
 | You buy a fleet carrier | That you did, and nothing else |
 
-And if you have sent stops from the Haul page: which stop is next, when you leave
+And if you have sent stops from the Haul page, or a trip: which stop is next, when you leave
 one or press **Next** or **Back**.
 
 **Never sent:** your credits and loans, your carrier's bank balance, prices and

@@ -222,6 +222,8 @@ class ExobiologyLastSeen(_Model):
     source: Optional[Literal["plugin", "journal", "construction_site"]] = None
     # None where the member's journals have no jump that says how far they go.
     longest_jump: Optional[ExobiologyLongestJump] = None
+    # Where the system is. Only /last-seen says it, and not where the galaxy data does not have it.
+    place: Optional[ExobiologyCoords] = None
 
 
 class ExobiologySellingStation(_Model):
@@ -517,7 +519,10 @@ async def exobiology_last_seen(request: Request, pool: asyncpg.Pool = Depends(ge
     async with pool.acquire() as connection:
         seen = await targets.last_seen(connection, schema, user.account_id)
         jump = await _longest_jump(connection, user.account_id)
-    return last_seen_answer(seen, jump)
+        where = (await targets.places(connection, schema, [seen.id64])).get(seen.id64) if seen else None
+    said = last_seen_answer(seen, jump)
+    return said if where is None else said.model_copy(
+        update={"place": ExobiologyCoords(x=where[0], y=where[1], z=where[2])})
 
 
 def last_seen_answer(seen: targets.LastSeen | None,
@@ -560,8 +565,12 @@ def where_to_sell_answer(seen: targets.LastSeen | None, found: to_sell.Nearest) 
 @router.get("/where-to-sell", response_model=ExobiologyWhereToSell, operation_id="getExobiologyWhereToSell")
 @limiter.limit(settings.rate_limit_search)
 async def exobiology_where_to_sell(request: Request, response: Response,
+                                   near: Optional[str] = Query(
+                                       None, pattern=r"^[1-9][0-9]{0,18}$",
+                                       description="Look from this system, and not from where they were last seen"),
                                    pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyWhereToSell:
-    """The nearest places to sell samples and scans, from where the member was last seen."""
+    """The nearest places to sell samples and scans, from where the member was
+    last seen, or from a system: the last of a trip they are planning."""
     user = await _member(request)
     private = {"Cache-Control": "private, no-store"}
     response.headers.update(private)
@@ -571,7 +580,8 @@ async def exobiology_where_to_sell(request: Request, response: Response,
     try:
         async with pool.acquire() as connection:
             seen = await targets.last_seen(connection, schema, user.account_id)
-            here = seen and (await targets.places(connection, schema, [seen.id64])).get(seen.id64)
+            start = int(near) if near is not None and int(near) < 1 << 63 else seen and seen.id64
+            here = start and (await targets.places(connection, schema, [start])).get(start)
             if here:
                 found = await to_sell.nearest(connection, schema, here)
     except asyncpg.exceptions.QueryCanceledError as error:
