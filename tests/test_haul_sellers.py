@@ -53,7 +53,7 @@ from edfinder_api.haul import sellers
 from spansh_delta import commodities, haul_markets
 from tests.test_haul_page import database, send, session, the_apis_own_pool  # noqa: F401
 from tests.test_plugin_events import (  # noqa: F401
-    SITE_SYSTEM, SPANSH, depot_lists, docked_at, events_database, on_the_site, the_site)
+    MINE, SITE_SYSTEM, SPANSH, THEIRS, depot_lists, docked_at, events_database, on_the_site, the_site)
 
 MADE = datetime(2026, 11, 29, 2, 10, tzinfo=timezone.utc)
 NOW = datetime.now(timezone.utc)
@@ -1081,3 +1081,57 @@ def test_an_unknown_system_to_measure_from_finds_nothing(markets):
     answer = answered(session(markets, scenario)[0])
     assert not answer["position_known"]
     assert all(good["sellers"] == [] for good in answer["goods"]) and answer["stops"] == []
+
+
+# -- the member's own new port ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def a_new_colony(markets):
+    """The build's own system as it is when its port has just opened: its market is in Spansh's file, and
+    the week's list of inhabited systems does not have it yet."""
+    claims = "DELETE FROM v3_private.haul_system_claim"
+    markets.execute(claims)
+    markets.execute("DELETE FROM v3_state.reach_anchor WHERE system_id64 = %s", (SITE_SYSTEM,))
+    yield markets
+    markets.execute(claims)
+
+
+def claims_it(database, account) -> None:
+    database.execute(
+        "INSERT INTO v3_private.haul_system_claim (owner_account_id, system_id64, system_name, claimed_at) "
+        "VALUES (%s, %s, 'as the game wrote it', now())", (account, SITE_SYSTEM))
+
+
+def test_a_members_own_new_port_is_found_before_its_system_counts_as_inhabited(a_new_colony):
+    site, first, scenario = ask(each=[{}, {"pad": "M"}])
+    claims_it(a_new_colony, THEIRS)
+    without, _ = (answered(response) for response in session(a_new_colony, scenario))
+    # Somebody else's claim is nothing to this member, and is not told.
+    assert not any(sellers_of(without).values()) and without["stops"] == without["stations"] == []
+    assert without["own_systems"] == []
+
+    claims_it(a_new_colony, MINE)
+    large, medium = (answered(response) for response in session(a_new_colony, scenario))
+    assert sellers_of(large) == expected_sellers(site, first, "L", 50)
+    assert sellers_of(medium) == expected_sellers(site, first, "M", 50)
+    assert any(sellers_of(large).values()) and large["stops"] and large["stations"]
+    assert large["own_systems"] == [str(SITE_SYSTEM)]
+
+
+def test_a_claimed_system_already_counted_is_there_once_and_is_marked_too(markets, a_new_colony):
+    claims_it(markets, MINE)
+    markets.execute("INSERT INTO v3_state.reach_anchor (system_id64, position) VALUES (%s, cube(array[%s, %s, %s]::float8[]))",
+                    (SITE_SYSTEM, *position(record_of(SITE_SYSTEM))))
+    site, first, scenario = ask()
+    answer = answered(session(markets, scenario)[0])
+    assert sellers_of(answer) == expected_sellers(site, first, "L", 50)
+    assert answer["own_systems"] == [str(SITE_SYSTEM)]
+
+
+def test_a_claimed_system_out_of_reach_brings_nothing_in(a_new_colony):
+    claims_it(a_new_colony, MINE)
+    _, _, scenario = ask(each=[{"near": str(SOL)}])
+    answer = answered(session(a_new_colony, scenario)[0])
+    in_answer = {seller["station"]["system_id64"] for good in answer["goods"] for seller in good["sellers"]}
+    assert in_answer and str(SITE_SYSTEM) not in in_answer

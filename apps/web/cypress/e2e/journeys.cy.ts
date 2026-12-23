@@ -59,6 +59,11 @@ function toTheMiddle($thing: JQuery<HTMLElement>): void {
 
 /** Plan with a big plan in it, on a wide screen. */
 function openRealPlan(width = 1568, height = 1000, look = 'steel'): void {
+  // What the ports really are, which a finished port's card asks: a real
+  // colony's answer, whose ports have other names than the plan's.
+  cy.intercept('GET', `/api/v1/systems/${realPlan.bodies.system_id64}/ports`, {
+    fixture: 'journeys/ports/system-ports.json',
+  });
   // A real plan of 50 builds and the check Plan gave it (recorded: see
   // each file's own "source").
   const system = realPlan.bodies.system_id64;
@@ -172,6 +177,7 @@ function theSystemsPageAnswers(): void {
     [`/api/v1/systems/${LP_634_1}/rings`, 'rings'],
     [`/api/v1/systems/${LP_634_1}/bodies`, 'bodies'],
     [`/api/v1/systems/${LP_634_1}/stations`, 'stations'],
+    [`/api/v1/systems/${LP_634_1}/ports`, 'ports'],
     [`/api/v1/systems/${LP_634_1}/factions`, 'factions'],
     [`/api/find/economy/system/${LP_634_1}`, 'economies'],
     [`/api/v1/plan/systems/${LP_634_1}/bodies`, 'plan-bodies'],
@@ -1280,6 +1286,11 @@ describe('What a visitor does', () => {
     openRealPlan();
     // A ground outpost with Refinery first and Industrial second.
     cy.get('[data-plan-tile=site-08]').click();
+    // It is finished, and has no name to find it by in the game.
+    cy.get('[data-plan-port-became]').should(
+      'contain',
+      "Give this build the port's name in the game",
+    );
     cy.contains('[data-plan-site-card] section', 'What it sells').within(() => {
       cy.root().should('contain', '27 of 55 building goods');
       cy.get('[aria-label="Sold, from Refinery"]').should(

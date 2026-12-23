@@ -402,9 +402,9 @@ prints a request's range and how long it took.
 EDDN is the public live feed that players' tools send their game events to.
 The listener (`apps/eddn_v3`) keeps one row each time a station's state
 changes: its system, name, type, economies, services and landing pads. Fleet
-carriers are left out, and who sent a message is never stored. Nothing on the
-site reads the sightings yet. They are gathered now because they can only be
-gathered as they happen.
+carriers are left out, and who sent a message is never stored. The System
+page's Stations tab and the card of a finished port in Plan show the newest of
+them (`GET /api/v1/systems/{id}/ports`).
 
 Since migration `042` it also keeps what the feed says about planets: which
 have been walked on, mapped and discovered (planets that can be landed on and

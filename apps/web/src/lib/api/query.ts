@@ -77,6 +77,9 @@ export const queryKeys = {
   /** The last weeks of one of them. */
   factionHistory: (accountId: string, id64: Id64) =>
     [...queryKeys.auth(), accountId, 'factions', id64] as const,
+  /** What the ports of one system really are: the System page and Plan. */
+  systemPorts: (id64: Id64) =>
+    [...queryKeys.all, 'system', id64, 'ports'] as const,
   health: () => [...queryKeys.all, 'health'] as const,
   system: (id64: Id64) => [...queryKeys.all, 'system', id64] as const,
   /** Who runs the system, and its other factions. */

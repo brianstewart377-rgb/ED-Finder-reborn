@@ -1,0 +1,351 @@
+"""What the ports of a system really are, as players last saw them in the game.
+
+One look-up for one system, for the System page's Stations tab and for the card
+of a finished port in Plan. Only what the game shows everybody: nothing here is
+a member's own. Four places are read, each by an index that finds one system or
+one station, and each with a limit on its rows:
+
+* **the nightly galaxy file** (``stations`` and the tables beside it, by
+  ``stations_system_idx`` and each table's own key): every fixed station, which
+  economies it has, which is its main one and, for a few, its second, and its
+  services. The file's figure for an economy is not kept (the importer says
+  why), so from here an economy has **no share**;
+* **the live feed** (``v3_observe.station_sighting``, by
+  ``station_sighting_system_idx``): what the game told a player docking there:
+  each economy with its share, the services and the pads. A row is written only
+  when something changed, so its day is the day the port was first seen so.
+  Before migration 052 no docking at a port with a share over 100% was kept; a
+  row with no economies at all says that they were not read, not that there are
+  none;
+* **the nightly markets** (``v3_state.haul_market_station`` by
+  ``haul_market_station_system_idx``, ``haul_market`` by its key): the goods
+  construction sites ask for that it had in stock. A port with none of them has
+  no row at all;
+* **the system** (``v3_state.system_state`` by its key): population, security.
+
+**Which reading counts.** The newer of the feed's and the file's. One exception:
+where the file is newer and names the same economies with the same one in
+front, the feed's figures stand, with their own day: they are the only figures there are,
+and nothing says that they changed.
+
+**Building sites.** In the game a site is a station too, named "Orbital
+Construction Site: " and its name. ``building`` marks one, and nothing is taken
+from it for the port that it becomes.
+
+All SQL is parameterised; the galaxy schema's name is checked by
+v3_schema.current_generation_schema.
+"""
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Optional
+
+from edfinder_api.haul.builds import COLONISATION_SHIP, CONSTRUCTION_SITE, shown_site
+
+# The busiest colonised systems have about a hundred sites; the feed writes a
+# row for a port only when it changes.
+MOST_STATIONS = 300
+MOST_SIGHTINGS = 1000
+# The construction goods: about 55. The tables cannot hold more for a station.
+MOST_GOODS = 100
+
+# The services that decide whether a port is any use to its builder, by the
+# name the live feed (the game's journal) has for each. The nightly file's names
+# are the ones on the right.
+SERVICES = {
+    "shipyard": "shipyard",
+    "outfitting": "outfitting",
+    "vistagenomics": "vista_genomics",
+    "exploration": "universal_cartographics",
+    "registeringcolonisation": "system_colonisation",
+}
+SERVICE_ORDER = tuple(SERVICES.values())
+
+# The game's journal and the nightly file each spell some economies their own
+# way; the answer has Plan's names.
+_FEED_ECONOMIES = {"Agri": "Agriculture"}
+_FILE_ECONOMIES = {"high_tech": "HighTech", "private_enterprise": "PrivateEnterprise"}
+NO_ECONOMY = "None"
+
+
+@dataclass(frozen=True)
+class Economy:
+    name: str
+    # 1.55 is 155%. None where only the nightly file names it.
+    share: Optional[float]
+    # 1 for the port's main economy, 2 for its second, and so on. None where
+    # the file does not say: for most ports it marks only the main one.
+    rank: Optional[int]
+
+
+@dataclass(frozen=True)
+class Good:
+    symbol: str
+    name: str
+    stock_t: int
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What one of the two sources said of a station."""
+    name: str
+    kind: Optional[str]
+    seen_at: Optional[datetime]
+    # The strongest first.
+    economies: tuple[Economy, ...]
+    # None: not known. An empty one: it has none of them.
+    services: Optional[tuple[str, ...]]
+    # How many of each: small, medium, large. None: not known.
+    pads: Optional[tuple[int, int, int]] = None
+
+
+@dataclass
+class Port:
+    market_id: Optional[int]
+    name: str
+    kind: Optional[str]
+    building: bool
+    economies: tuple[Economy, ...] = ()
+    # The day of the economies, and which source: "docking" or "nightly".
+    economies_at: Optional[datetime] = None
+    economies_from: Optional[str] = None
+    services: Optional[tuple[str, ...]] = None
+    pads: Optional[tuple[int, int, int]] = None
+    largest_pad: Optional[str] = None
+    # The newest time anything was reported of it.
+    last_seen_at: Optional[datetime] = None
+    goods: list[Good] = field(default_factory=list)
+    market_at: Optional[datetime] = None
+
+
+@dataclass(frozen=True)
+class SystemPorts:
+    population: Optional[int]
+    security: Optional[str]
+    state_at: Optional[datetime]
+    # How many goods construction sites ask for, for "11 of 55". 0: not known.
+    building_goods: int
+    ports: list[Port]
+
+
+def is_site(name: str, kind: Optional[str]) -> bool:
+    """Whether the station is a building site, or the ship a system's first
+    port is built from, by its kind or by the name the game gives one."""
+    folded = (kind or "").replace("_", "").replace(" ", "").casefold()
+    text = name.strip()
+    return ("constructiondepot" in folded or text.startswith(COLONISATION_SHIP)
+            or CONSTRUCTION_SITE.match(text) is not None)
+
+
+def feed_reading(row: Mapping[str, Any]) -> Reading:
+    shares: dict[str, float] = {}
+    for item in _json(row["economies"]) or []:
+        name = _FEED_ECONOMIES.get(item["name"], item["name"])
+        if name != NO_ECONOMY:
+            # Named twice where one is both the port's first and its second: 0.8 and 0.2.
+            shares[name] = round(shares.get(name, 0.0) + float(item["proportion"]), 4)
+    # The strongest first; level ones by name, as nothing says which leads.
+    economies = [Economy(name, shares[name], rank) for rank, name in enumerate(
+        sorted(shares, key=lambda name: (-shares[name], name)), start=1)]
+    offered = {SERVICES[token.casefold()] for token in row["services"] if token.casefold() in SERVICES}
+    pads = _json(row["landing_pads"])
+    return Reading(row["station_name"], row["station_type"], row["source_record_ts"], tuple(economies),
+                   tuple(one for one in SERVICE_ORDER if one in offered),
+                   None if pads is None else (int(pads["small"]), int(pads["medium"]), int(pads["large"])))
+
+
+def file_reading(station: Mapping[str, Any], economies: Sequence[Mapping[str, Any]],
+                 services: Sequence[str]) -> Reading:
+    named = sorted((row for row in economies if row["public_code"] != "none"),
+                   key=lambda row: (not row["is_primary"], not row["is_secondary"], row["public_code"]))
+    return Reading(station["name"], station["station_type"], station["source_updated_at"],
+                   tuple(Economy(_file_economy(row["public_code"]), None,
+                                 1 if row["is_primary"] else 2 if row["is_secondary"] else None) for row in named),
+                   tuple(one for one in SERVICE_ORDER if one in services) if station["services_complete"] else None)
+
+
+def _file_economy(code: str) -> str:
+    return _FILE_ECONOMIES.get(code) or code[:1].upper() + code[1:]
+
+
+def _same_order(feed: Reading, file: Reading) -> bool:
+    """Whether the file names the feed's economies, with the same ones in front
+    as far as it says. Level economies may stand either way round in it."""
+    shares = {one.name: one.share for one in feed.economies}
+    return (sorted(shares) == sorted(one.name for one in file.economies)
+            and all(shares[one.name] == feed.economies[one.rank - 1].share
+                    for one in file.economies if one.rank is not None))
+
+
+def _newer(one: Optional[datetime], other: Optional[datetime]) -> bool:
+    """Whether ``one`` is later; a time that is not known never is."""
+    return one is not None and (other is None or one > other)
+
+
+def port_of(market_id: Optional[int], feed: Optional[Reading], file: Optional[Reading]) -> Port:
+    """One port from what the two sources say of it; at least one does."""
+    found = [one for one in (feed, file) if one is not None]
+    # The feed's where the two are level.
+    if len(found) == 2 and _newer(found[1].seen_at, found[0].seen_at):
+        found.reverse()
+    newest = found[0]
+    building = is_site(newest.name, newest.kind)
+    # What was said of the building site is not true of the port.
+    found = [one for one in found if is_site(one.name, one.kind) == building]
+    port = Port(market_id, newest.name, newest.kind, building, last_seen_at=newest.seen_at)
+    port.services = next((one.services for one in found if one.services is not None), None)
+    port.pads = next((one.pads for one in found if one.pads is not None), None)
+    figures = next((one for one in found if one.economies), None)
+    if figures is file and feed in found and feed is not None and file is not None and _same_order(feed, file):
+        figures = feed
+    if figures is not None:
+        port.economies, port.economies_at = figures.economies, figures.seen_at
+        port.economies_from = "docking" if figures is feed else "nightly"
+    return port
+
+
+STATIONS_SQL = """
+SELECT station.station_pk, station.market_id, station.name, kind.public_code AS station_type,
+       station.services_complete, station.source_updated_at
+  FROM {schema}.stations station
+  LEFT JOIN v3_vocab.station_type kind USING (station_type_id)
+ WHERE station.system_id64 = $1 AND NOT station.is_fleet_carrier AND station.lifecycle_state = 'ACTIVE'
+ ORDER BY station.station_pk
+ LIMIT {limit}
+"""
+
+ECONOMIES_SQL = """
+SELECT held.station_pk, economy.public_code, held.is_primary, held.is_secondary
+  FROM {schema}.station_economy_current held
+  JOIN v3_vocab.economy economy USING (economy_id)
+ WHERE held.station_pk = ANY($1::bigint[])
+"""
+
+SERVICES_SQL = """
+SELECT held.station_pk, service.public_code
+  FROM {schema}.station_service_current held
+  JOIN v3_vocab.station_service service USING (station_service_id)
+ WHERE held.station_pk = ANY($1::bigint[]) AND service.public_code = ANY($2::text[])
+"""
+
+# The newest rows of the system first, then the newest of each station's.
+SIGHTINGS_SQL = f"""
+SELECT DISTINCT ON (market_id)
+       market_id, station_name, station_type, economies, services, landing_pads, source_record_ts
+  FROM (SELECT sighting_id, market_id, station_name, station_type, economies, services, landing_pads,
+               source_record_ts
+          FROM v3_observe.station_sighting
+         WHERE system_id64 = $1 AND source = 'eddn'
+         ORDER BY source_record_ts DESC
+         LIMIT {MOST_SIGHTINGS}) AS newest
+ ORDER BY market_id, source_record_ts DESC, sighting_id DESC
+ LIMIT {MOST_STATIONS}
+"""
+
+MARKETS_SQL = f"""
+SELECT held.market_id, held.station_name, held.station_type, held.largest_pad, held.market_updated_at,
+       good.symbol, good.display_name, stock.supply
+  FROM (SELECT market_id, station_name, station_type, largest_pad, market_updated_at
+          FROM v3_state.haul_market_station
+         WHERE system_id64 = $1
+         ORDER BY market_id
+         LIMIT {MOST_STATIONS}) AS held
+  JOIN v3_state.haul_market stock USING (market_id)
+  JOIN v3_vocab.commodity good USING (commodity_id)
+ ORDER BY held.market_id, stock.supply DESC, good.symbol
+ LIMIT {MOST_STATIONS * MOST_GOODS}
+"""
+
+STATE_SQL = """
+SELECT population, security, system_updated_at FROM v3_state.system_state WHERE system_id64 = $1
+"""
+
+BUILDING_GOODS_SQL = "SELECT count(*) FROM v3_vocab.commodity WHERE construction AND active"
+
+READY_SQL = """
+SELECT to_regclass('v3_observe.station_sighting') IS NOT NULL AS feed,
+       to_regclass('v3_state.haul_market') IS NOT NULL
+           AND to_regclass('v3_state.haul_market_station') IS NOT NULL AS markets,
+       to_regclass('v3_state.system_state') IS NOT NULL AS state
+"""
+
+
+async def load(conn: Any, system_id64: int, galaxy_schema: Optional[str]) -> SystemPorts:
+    """The system's ports, by name; what is not in this database is left out."""
+    there = await conn.fetchrow(READY_SQL)
+    files: dict[int, Reading] = {}
+    unnumbered: list[Reading] = []
+    if galaxy_schema:
+        stations = await conn.fetch(STATIONS_SQL.format(schema=galaxy_schema, limit=MOST_STATIONS), system_id64)
+        keys = [row["station_pk"] for row in stations]
+        economies: dict[int, list[Mapping[str, Any]]] = {}
+        services: dict[int, list[str]] = {}
+        if keys:
+            for row in await conn.fetch(ECONOMIES_SQL.format(schema=galaxy_schema), keys):
+                economies.setdefault(row["station_pk"], []).append(row)
+            for row in await conn.fetch(SERVICES_SQL.format(schema=galaxy_schema), keys, list(SERVICE_ORDER)):
+                services.setdefault(row["station_pk"], []).append(row["public_code"])
+        for row in stations:
+            reading = file_reading(row, economies.get(row["station_pk"], []), services.get(row["station_pk"], []))
+            if row["market_id"] is None:
+                unnumbered.append(reading)
+            else:
+                files[int(row["market_id"])] = reading
+    feeds = {} if not there["feed"] else {
+        int(row["market_id"]): feed_reading(row) for row in await conn.fetch(SIGHTINGS_SQL, system_id64)}
+    ports = {number: port_of(number, feeds.get(number), files.get(number))
+             for number in sorted(files.keys() | {number for number, one in feeds.items() if not _moves(one)})}
+    if there["markets"]:
+        with_markets(ports, await conn.fetch(MARKETS_SQL, system_id64))
+    state = await conn.fetchrow(STATE_SQL, system_id64) if there["state"] else None
+    listed = [*ports.values(), *(port_of(None, None, reading) for reading in unnumbered)]
+    return SystemPorts(
+        None if state is None else int(state["population"]), None if state is None else state["security"],
+        None if state is None else state["system_updated_at"],
+        int(await conn.fetchval(BUILDING_GOODS_SQL)) if there["markets"] else 0,
+        still_there(listed))
+
+
+def _moves(reading: Reading) -> bool:
+    """A megaship goes from system to system, and the feed keeps where it was.
+    One the file has here is listed; one only the feed had here is not."""
+    return "megaship" in (reading.kind or "").replace(" ", "").casefold()
+
+
+def with_markets(ports: dict[int, Port], rows: Sequence[Mapping[str, Any]]) -> None:
+    """Each port's stock, the most first. A station only the markets know is
+    a port too."""
+    for row in rows:
+        number = int(row["market_id"])
+        port = ports.get(number)
+        if port is None:
+            port = ports[number] = Port(number, row["station_name"], row["station_type"],
+                                        is_site(row["station_name"], row["station_type"]))
+        port.largest_pad, port.market_at = row["largest_pad"], row["market_updated_at"]
+        if _newer(port.market_at, port.last_seen_at):
+            port.last_seen_at = port.market_at
+        port.goods.append(Good(row["symbol"], row["display_name"], int(row["supply"])))
+
+
+def still_there(ports: Sequence[Port]) -> list[Port]:
+    """By name, without the building sites of ports that are finished: where
+    the port has another market number than its site had, both are kept."""
+    finished = {_plain(port) for port in ports if not port.building}
+    return sorted((port for port in ports if not (port.building and _plain(port) in finished)),
+                  key=lambda port: (_plain(port), port.market_id or 0))
+
+
+def shown_name(name: str) -> str:
+    """The name without what the game puts before a building site's."""
+    return shown_site(name, None)[0] or name
+
+
+def _plain(port: Port) -> str:
+    return " ".join(shown_name(port.name).split()).casefold()
+
+
+def _json(value: Any) -> Any:
+    return json.loads(value) if isinstance(value, str) else value

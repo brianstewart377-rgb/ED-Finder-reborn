@@ -753,6 +753,30 @@ describe('where to buy', () => {
     expect(none.querySelector('.seller')).toBeNull();
   });
 
+  it('marks the member’s own ports as theirs, wherever a station is named', async () => {
+    const first = render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    // Nobody's claim: nothing is marked, nor in an answer kept from before
+    // the site said whose systems they are.
+    expect(screen.queryAllByText('yours')).toHaveLength(0);
+    first.unmount();
+    localStorage.clear();
+
+    vi.mocked(api.getHaulSellers).mockResolvedValue({
+      ...answer,
+      own_systems: [String(sol.id64)],
+    });
+    const { container } = render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const named = [
+      ...container.querySelectorAll<HTMLElement>('.station-row'),
+      ...container.querySelectorAll<HTMLElement>('.haul-stops .stop-head'),
+    ];
+    expect(named.length).toBeGreaterThan(answer.stops.length);
+    for (const one of named)
+      expect(within(one).getByText('yours')).toBeInTheDocument();
+  });
+
   it('still says where each good can be had when no station in reach sells anything', async () => {
     const [first] = answer.goods.filter((good) => good.sellers.length > 0);
     vi.mocked(api.getHaulSellers).mockResolvedValue({

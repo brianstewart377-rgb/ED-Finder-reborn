@@ -53,6 +53,7 @@
   import PortSells from './PortSells.svelte';
   import PortWant from './PortWant.svelte';
   import type { WantToSell } from './sell-ways';
+  import PortInGame from './PortInGame.svelte';
   import Planet from './Planet.svelte';
   import {
     blockedSteps,
@@ -125,6 +126,7 @@
     snapshots = createSnapshots(),
     goods = null,
     want = null,
+    gameSystem,
   }: {
     site: PlannerSite;
     model: PlannerModel;
@@ -170,6 +172,9 @@
     goods?: GoodsTable | null;
     /** Asks for the ways to have this port sell a good, and adds one. */
     want?: WantToSell | null;
+    /** The plan's system: a finished port's card then says what the port is
+     * in the game. Without it, nothing is asked. */
+    gameSystem?: string;
   } = $props();
 
   const id = $props.id();
@@ -776,6 +781,18 @@
         {PRIMARY_PORT_PROTECTION}
       </p>{/if}
   </div>
+
+  {#if gameSystem && facility?.is_port && site.status === 'complete'}
+    <PortInGame
+      systemId={gameSystem}
+      step={site}
+      {real}
+      plan={evaluation && bodies.economy_facts_generation_id != null
+        ? nowEconomies
+        : null}
+      {stale}
+    />
+  {/if}
 
   <section class="site-card-part" aria-labelledby={`${id}-points`}>
     <h3 id={`${id}-points`}>Construction points</h3>

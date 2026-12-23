@@ -81,6 +81,7 @@ from edfinder_api.routers.plugin_targets import router as plugin_targets_router
 from edfinder_api.routers.plugin_tracker import router as plugin_tracker_router
 from edfinder_api.routers.plugin_download import router as plugin_download_router
 from edfinder_api.routers.haul import router as haul_router
+from edfinder_api.routers.ports_seen import router as ports_seen_router
 from edfinder_api.routers.carrier_link import router as carrier_link_router
 from edfinder_api.routers.exobiology import router as exobiology_router
 from edfinder_api.routers.system_notes import router as system_notes_router
@@ -372,6 +373,7 @@ app.include_router(plugin_targets_router)
 app.include_router(plugin_tracker_router)
 app.include_router(plugin_download_router)
 app.include_router(haul_router)
+app.include_router(ports_seen_router)
 app.include_router(carrier_link_router)
 app.include_router(exobiology_router)
 app.include_router(system_notes_router)
