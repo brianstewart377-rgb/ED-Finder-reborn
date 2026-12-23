@@ -53,9 +53,10 @@ The game must not be in full screen, or it covers the window. In Elite's
 
 - **Builds** in the window chooses what is counted. It starts with **The ones I
   ticked in Haul**: tick or untick a build on the Haul page, and the window follows
-  within a minute. A build you never ticked or unticked counts there while you
-  docked at it in the last two weeks. The steps of a plan are not in it. Or choose
-  **The site I docked at last**, **All of them**, or tick builds in the window.
+  within a minute. A build you never ticked or unticked counts there when it will
+  be a port, or when you docked at it in the last two weeks. The steps of a plan are
+  not in it. Or choose **The site I docked at last**, **All of them**, or tick builds
+  in the window.
 - **Options** has **Only what this market sells**, **Text size** and
   **See-through**.
 - Drag it where you like: it comes back there. Close it and it stays closed until
@@ -99,7 +100,8 @@ clipboard, to paste into the game's galaxy map.
   be coming back for the rest.
 - **A trip** goes the same way. On the Map page, under **Flight log**, **Planned**, you
   make a list of systems and put it in a good order. **Send to EDMC** there shows them
-  one after another, and it moves on when you have been in a system and jumped out.
+  one after another, with your note for the stop if it has one, and it moves on when
+  you have been in a system and jumped out.
   There is one list at a time: a trip takes the place of the stops to buy at, and the
   other way round.
 - **With two commanders** each has a list of their own. ED-Finder's page asks whom

@@ -250,9 +250,14 @@ def test_the_ones_ticked_in_haul_are_the_ones_the_page_counts():
     assert not counts(womack, {number: "off"}, told=told(mine=True, helping=True))
 
 
-def test_the_page_and_the_window_let_a_build_go_after_the_same_time():
-    page = (Path(__file__).parents[1] / "apps/web/src/lib/features/haul/haul.ts").read_text(encoding="utf-8")
-    assert "export const STALE_AFTER_DAYS = %d;" % sums.COUNTS_FOR.days in page
+def test_the_page_and_the_window_count_the_same_builds():
+    """The page's own test reads the same file (features/haul/haul.test.ts)."""
+    cases = json.loads((Path(__file__).parents[1] / "apps/web/src/lib/features/haul/__fixtures__/which-builds-count.json")
+                       .read_text(encoding="utf-8"))
+    build = the_haul().builds[0]
+    said = {case["build"]: sums.Ticks({str(WOMACK): case["tick"]} if case["tick"] else {}, (), NOW)(
+        replace(build, read_at=NOW - timedelta(days=case["days"]), becomes_port=case["becomes_port"])) for case in cases}
+    assert said == {case["build"]: case["counts"] for case in cases} and len(said) == len(cases) > 5
 
 
 def test_the_window_adds_up_the_ones_ticked_in_haul(site):

@@ -26,17 +26,19 @@ from edfinder_api import member_marks
 from . import builds, readings
 
 LAST, ALL, TICKED = "last", "all", "ticked"
-# A build nobody has ticked or unticked counts for as long as its list is no
-# older than this: STALE_AFTER_DAYS of the page (features/haul/haul.ts).
+# A build nobody has ticked or unticked, and that is not a port, counts for as
+# long as its list is no older than this: STALE_AFTER_DAYS of the page
+# (features/haul/haul.ts).
 COUNTS_FOR = timedelta(days=14)
 
 
 @dataclass(frozen=True)
 class Ticks:
-    """The builds ticked in Haul, by the page's own rule (``countedIds``): the
-    member's tick where there is one, else every build whose list is not old. A
-    finished one only when they have put it back, and one shared with them when
-    they have ticked it."""
+    """The builds ticked in Haul, by the page's own rule (``countedIds``, and one
+    file of cases holds both to it): the member's tick where there is one, else
+    every port, and every other build whose list is not old. A finished one only
+    when they have put it back, and one shared with them when they have ticked
+    it."""
     ticks: Mapping[str, str]
     put_back: Collection[str]
     now: datetime
@@ -48,7 +50,9 @@ class Ticks:
         if build.standing_at is not None and market not in self.put_back:
             return False
         tick = self.ticks.get(market)
-        return tick == "on" if tick is not None else self.now - build.read_at <= COUNTS_FOR
+        if tick is not None:
+            return tick == "on"
+        return build.becomes_port is True or self.now - build.read_at <= COUNTS_FOR
 
 
 Asked = Union[str, tuple[int, ...], Ticks]
