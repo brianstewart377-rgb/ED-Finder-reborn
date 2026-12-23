@@ -74,8 +74,8 @@ _OFFERING = """
  CROSS JOIN LATERAL (
     SELECT s.station_pk, s.market_id, s.name, s.station_type_id, s.distance_from_arrival_ls,
            greatest(s.source_updated_at, offers.observed_at) AS seen_at
-      FROM {{schema}}.stations s
-      JOIN {{schema}}.station_service_current offers
+      FROM {schema}.stations s
+      JOIN {schema}.station_service_current offers
         ON offers.station_pk = s.station_pk
        AND offers.station_service_id = (SELECT kind.station_service_id FROM v3_vocab.station_service kind
                                          WHERE kind.display_name = $4)

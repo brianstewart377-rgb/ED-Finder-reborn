@@ -111,6 +111,16 @@ def test_the_largest_pad_is_what_the_market_says_or_what_every_station_of_its_ki
     assert to_sell.stations_from([row], KINDS, {}, {}) == []
 
 
+def test_every_statement_is_filled_in():
+    for text in (to_sell.LOOKED_SQL, to_sell.STATIONS_SQL, to_sell.OWN_SQL):
+        filled = to_sell.statement(text, "v3_gen_x")
+        assert "{" not in filled and "}" not in filled
+    # The two that look for stations look for the same ones.
+    for text in (to_sell.STATIONS_SQL, to_sell.OWN_SQL):
+        filled = to_sell.statement(text, "v3_gen_x")
+        assert "FROM v3_gen_x.stations s" in filled and "NOT s.is_fleet_carrier" in filled and "LIMIT 40" in filled
+
+
 def test_nothing_is_made_up_where_nothing_was_found():
     empty = route.where_to_sell_answer(SEEN, to_sell.Nearest(looked_to_ly=812.34)).model_dump()
     assert empty["samples"] == empty["scans"] == {"nearest": None, "large_pad": None, "own": None}
