@@ -160,7 +160,7 @@ def test_the_goods_are_no_part_of_finds_facts() -> None:
     done = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True, check=False,
                           env={'PATH': '', 'CORS_ORIGINS': 'https://goods-test.invalid'})
     assert done.returncode == 0, done.stderr
-    assert done.stdout.split() == ['cre-knowledge-v0.5.0+edfinder.2/facts-2', 'False']
+    assert done.stdout.split() == ['cre-knowledge-v0.5.0+edfinder.3/facts-2', 'False']
 
 
 # -- ports with no market yet --------------------------------------------------------------

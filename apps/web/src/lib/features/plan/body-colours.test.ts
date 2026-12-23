@@ -149,7 +149,9 @@ describe('the colour of a body', () => {
   it('draws the stars and the planets in colours of their own, one for each kind and class', () => {
     const colours = Object.values(SHADE_COLOURS);
     expect(new Set(colours).size).toBe(colours.length);
-    expect(BODY_KINDS).toHaveLength(14);
+    expect(BODY_KINDS).toHaveLength(15);
+    // A water giant is a kind and a class by one name, with one colour.
+    expect(BODY_COLOURS.water_giant).toBe(SHADE_COLOURS.water_giant);
     expect(colours).toHaveLength(14 + 10 + 9);
     // The colour is a colour, not a word the browser would not draw.
     for (const colour of colours) expect(colour).toMatch(/^#[0-9a-f]{6}$/);

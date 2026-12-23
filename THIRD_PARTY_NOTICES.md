@@ -101,7 +101,9 @@ was made here by the owner's decision, with their evidence
 (`docs/development/p2-rulebook-evidence.md`), and its release tag became
 `cre-knowledge-v0.5.0+edfinder.2`. On 22 December 2026 the wording about the first
 starport's weighting was brought up to date (Plan offers it as an experimental
-option); no figure and no release tag changed. It quotes short passages from the
+option); no figure and no release tag changed. A third set of changes, measured on
+real colonies (`docs/development/rulebook-real-colonies.md`), made its release tag
+`cre-knowledge-v0.5.0+edfinder.3`. It quotes short passages from the
 **Elite Dangerous Colonization Mega Guide** (CMDR Mechan and contributing CMDRs,
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); see the section
 above) and from Frontier Developments' update notes, and it describes Elite

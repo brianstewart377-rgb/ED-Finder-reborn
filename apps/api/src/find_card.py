@@ -15,7 +15,10 @@ applied, and the rules cited, so that the page can say why.
 
 Nothing here guesses. What is not known (reserves, signals, volcanism, tidal
 lock, bodies not found yet) counts as absent in the numbers, as it does in
-the order, and is named on the card as not known.
+the order, and is named on the card as not known. Reserves are the one
+exception: with no level on record they count as pristine, as every real
+colony without one has shown (RB-0018), and the card gives the numbers with
+the worst reserves beside that.
 
 With no economy asked for, a card shows the system's two strongest
 economies. That is defined here (the design left it open, second review,
@@ -170,7 +173,8 @@ def compatibility(first: str, second: str) -> str | None:
 
 # What has to be known about a body or its system to settle each bonus or
 # penalty of the rulebook (RB-0018). Where it is not known, the bonus or
-# penalty is left out of the numbers, and the card says so.
+# penalty is left out of the numbers (reserves count as pristine), and the
+# card says so.
 _NEEDS: Final[Mapping[str, str]] = {
     "system_major_or_pristine_resources": "reserve",
     "system_low_or_depleted_resources": "reserve",
@@ -186,11 +190,13 @@ _RESERVE_LOW: Final = "depleted"
 _RESERVE_HIGH: Final = "pristine"
 # The stars the guide calls non-main-sequence.
 _DRIFTING_KINDS: Final = frozenset({"white_dwarf", "neutron_star", "black_hole"})
+# The kinds where how many people a port holds can decide what to build: the
+# page says so there, and why it matters is RB-0023.
 _POPULATION_KINDS: Final = frozenset({"earth_like_world", "water_world"})
 # The kinds of body that are stars (as cpe/economy.py has them), and the kinds
 # with no ground for volcanism: nothing is "not known" about it there.
 STAR_KINDS: Final = frozenset({"black_hole", "neutron_star", "white_dwarf", "brown_dwarf", "other_star"})
-_NO_VOLCANISM_KINDS: Final = STAR_KINDS | {"gas_giant"}
+_NO_VOLCANISM_KINDS: Final = STAR_KINDS | {"gas_giant", "water_giant"}
 
 
 @cache
@@ -243,18 +249,6 @@ def _ways(reasons: BodyReasons, economy: str) -> list[dict[str, Any]]:
         # The facilities that give this link; none named for a nested port.
         "facility_ids": list(facilities[where]) if where in (ORBIT, GROUND) else [],
     } for where, item in ways]
-
-
-def _population(kind: str) -> list[dict[str, Any]]:
-    """What a port grows to in about a year at an Earth-like world or a water
-    world, as the guide measured it (RB-0024, p. 79): the two cases big
-    enough to change what a player builds. The rulebook's other measured
-    rows (a small outpost at an icy body, a planetary outpost) are not shown.
-    """
-    if kind not in _POPULATION_KINDS:
-        return []
-    return [{"port": row["port"], "people": row["k"]}
-            for row in rule("RB-0024").value["rows"] if row["body"] == kind and row["k"]]
 
 
 def _tidal_lock_not_known(body: Any, bodies: Mapping[str, Any]) -> bool:
@@ -448,7 +442,10 @@ def _pick(economies: Sequence[str], inputs: PlannerInputs, body: BodyFacts) -> d
         "also_at_that_port": _also_at_that_port(reasons, economies),
         # How many economies the port would have beyond its top two.
         "third_economies": body.third_economies(*economies),
-        "population": _population(body.kind),
+        # Empty since release edfinder.3 retired RB-0024: the page has the
+        # figures itself (docs/development/population.md). The field stays for
+        # a page opened before that.
+        "population": [],
         "warnings": warnings,
         "unknowns": _unknowns(economies, inputs, body.body_ref),
         # Only with no economy asked for (``build_card``).
@@ -643,6 +640,6 @@ def rule_ids_of(card: Mapping[str, Any]) -> set[str]:
             cited.update(other["rule_ids"])
         if pick["also_at_that_port"]:
             cited.add("RB-0021")
-        if pick["population"]:
-            cited.update(("RB-0023", "RB-0024"))
+        if pick["body"]["kind"] in _POPULATION_KINDS:
+            cited.add("RB-0023")
     return cited

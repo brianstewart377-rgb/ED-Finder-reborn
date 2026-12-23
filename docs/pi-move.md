@@ -1207,6 +1207,16 @@ repo holds, and what is on record:
   last one was). Find keeps answering from the finished fill and says it is
   updating. Two of the eight fixture systems' facts changed, in Agriculture
   only.
+- The third set of changes, measured on real colonies
+  (`docs/development/rulebook-real-colonies.md`): a system with no reserve
+  level on record counts as pristine, water giants give what gas giants do, an
+  Earth-like world counts as terraformable, a port's own Agriculture does not
+  go below 1.0, and the Criminal outpost's baseline is measured. Its release
+  tag is `cre-knowledge-v0.5.0+edfinder.3`. As with the one before, the first
+  nightly run after the build is live starts a new fill of Find's facts for
+  every system in reach. The layout of the rows (`facts-2`) stays, because no
+  column or number means anything new: with a new layout name Find would answer
+  nothing until the fill had finished.
 
 ### The System Map look: decided (owner, 14 November)
 

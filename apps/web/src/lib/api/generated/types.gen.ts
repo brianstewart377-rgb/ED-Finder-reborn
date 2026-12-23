@@ -277,7 +277,7 @@ export type CardBody = {
     /**
      * Kind
      */
-    kind: 'black_hole' | 'neutron_star' | 'white_dwarf' | 'brown_dwarf' | 'other_star' | 'earth_like_world' | 'water_world' | 'ammonia_world' | 'gas_giant' | 'high_metal_content_world' | 'metal_rich_body' | 'rocky_ice_body' | 'rocky_body' | 'icy_body';
+    kind: 'black_hole' | 'neutron_star' | 'white_dwarf' | 'brown_dwarf' | 'other_star' | 'earth_like_world' | 'water_world' | 'ammonia_world' | 'gas_giant' | 'water_giant' | 'high_metal_content_world' | 'metal_rich_body' | 'rocky_ice_body' | 'rocky_body' | 'icy_body';
     /**
      * Body Class
      */
@@ -534,8 +534,8 @@ export type CardPick = {
 /**
  * CardPopulation
  *
- * What a port of this kind at this kind of body grows to in about a
- * year, as the guide measured it (RB-0024).
+ * What a port of this kind at this kind of body grows to. None is sent
+ * since rulebook release edfinder.3: the page has the figures itself.
  */
 export type CardPopulation = {
     /**
@@ -4402,7 +4402,7 @@ export type PlanBodyEconomyV1 = {
     /**
      * Kind
      */
-    kind?: 'black_hole' | 'neutron_star' | 'white_dwarf' | 'brown_dwarf' | 'other_star' | 'earth_like_world' | 'water_world' | 'ammonia_world' | 'gas_giant' | 'high_metal_content_world' | 'metal_rich_body' | 'rocky_ice_body' | 'rocky_body' | 'icy_body' | null;
+    kind?: 'black_hole' | 'neutron_star' | 'white_dwarf' | 'brown_dwarf' | 'other_star' | 'earth_like_world' | 'water_world' | 'ammonia_world' | 'gas_giant' | 'water_giant' | 'high_metal_content_world' | 'metal_rich_body' | 'rocky_ice_body' | 'rocky_body' | 'icy_body' | null;
     /**
      * Parent Ref
      */
@@ -6000,7 +6000,7 @@ export type PlanSystemBodyV1 = {
     /**
      * Economy Kind
      */
-    economy_kind?: 'black_hole' | 'neutron_star' | 'white_dwarf' | 'brown_dwarf' | 'other_star' | 'earth_like_world' | 'water_world' | 'ammonia_world' | 'gas_giant' | 'high_metal_content_world' | 'metal_rich_body' | 'rocky_ice_body' | 'rocky_body' | 'icy_body' | null;
+    economy_kind?: 'black_hole' | 'neutron_star' | 'white_dwarf' | 'brown_dwarf' | 'other_star' | 'earth_like_world' | 'water_world' | 'ammonia_world' | 'gas_giant' | 'water_giant' | 'high_metal_content_world' | 'metal_rich_body' | 'rocky_ice_body' | 'rocky_body' | 'icy_body' | null;
     /**
      * Economy Parent Id
      */

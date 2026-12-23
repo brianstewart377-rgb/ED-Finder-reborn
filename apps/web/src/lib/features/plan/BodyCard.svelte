@@ -396,8 +396,10 @@
                 {/each}
                 {#if economy.floored}
                   <li>
-                    Raised to {economyPercent(economy.total)}, the lowest an
-                    economy can be (assumed, not measured)
+                    Raised to {economyPercent(economy.total)}, the lowest
+                    {economyWords(economy.name)} starts at{economy.total < 1
+                      ? ' (assumed, not measured)'
+                      : ''}
                   </li>
                 {/if}
               </ul>
