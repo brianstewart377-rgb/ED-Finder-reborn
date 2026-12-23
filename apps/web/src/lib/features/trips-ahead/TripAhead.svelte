@@ -568,7 +568,7 @@
               Vista Genomics seen on {onDay(station.seen_at)}.</span
             >
             <Key
-              aria-label={`End at ${station.name}`}
+              aria-label={`End here: ${station.name}`}
               onclick={() => endAt(station, last)}>End here</Key
             >
           </p>

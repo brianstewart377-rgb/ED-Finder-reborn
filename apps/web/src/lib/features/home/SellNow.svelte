@@ -51,9 +51,7 @@
   <span class="place">
     <strong>{one.name}</strong>, {one.system.name}, {one.distance_ly < 0.05
       ? 'where you are'
-      : lightYears(one.distance_ly)}. {part!.service} seen on {onDay(
-      one.seen_at,
-    )}.
+      : lightYears(one.distance_ly)}. Services seen on {onDay(one.seen_at)}.
   </span>
   <NextInEdmc {route} stop={sellingStop(one, what)} />
 {/snippet}
