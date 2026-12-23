@@ -50,6 +50,13 @@ class SessionAuthentication:
     absolute_expires_at: datetime
 
 
+# "Last seen" is written at most this often. Every request of a signed-in member
+# comes through load_session, and Haul alone asks every half minute: written each
+# time, that was a small change to the database for every one of them. A session
+# that runs out for want of use may so run out this much sooner, of a day.
+LAST_SEEN_EVERY = timedelta(minutes=5)
+
+
 def token_digest(token: str) -> bytes:
     """Return the 32-byte digest stored by the frozen V3 baseline."""
     return hashlib.sha256(token.encode('utf-8')).digest()
@@ -106,7 +113,9 @@ async def load_session(
     *,
     rotate: bool = False,
 ) -> Optional[SessionAuthentication]:
-    """Load, touch, and optionally rotate one valid opaque session."""
+    """Load one valid opaque session, note now and then that it was seen, and
+    optionally rotate it. The row is locked only where it may be rotated:
+    locking it is a write as well."""
     if not raw_token:
         return None
 
@@ -115,13 +124,14 @@ async def load_session(
     async with pool.acquire() as conn:
         async with conn.transaction():
             record = await conn.fetchrow(
-                """
+                f"""
                 SELECT
                     sessions.session_id,
                     sessions.account_id,
                     sessions.last_authenticated_at AS recent_auth_at,
                     sessions.created_at AS lineage_created_at,
                     sessions.token_issued_at AS rotation_anchor,
+                    sessions.last_seen_at,
                     sessions.recent_auth_expires_at,
                     sessions.absolute_expires_at,
                     commander.commander_name,
@@ -171,7 +181,7 @@ async def load_session(
                   AND sessions.session_state = 'ACTIVE'
                   AND sessions.idle_expires_at > $2
                   AND sessions.absolute_expires_at > $2
-                FOR UPDATE OF sessions
+                {'FOR UPDATE OF sessions' if rotate else ''}
                 """,
                 token_digest(raw_token),
                 now,
@@ -242,12 +252,12 @@ async def load_session(
                 mutable_record = dict(record)
                 mutable_record['session_id'] = new_session_id
                 record = mutable_record  # type: ignore[assignment]
-            else:
+            elif record['last_seen_at'] <= now - LAST_SEEN_EVERY:
                 await conn.execute(
                     """
                     UPDATE v3_identity.session
                     SET last_seen_at = $2, idle_expires_at = $3
-                    WHERE session_id = $1
+                    WHERE session_id = $1 AND session_state = 'ACTIVE'
                     """,
                     record['session_id'],
                     now,
