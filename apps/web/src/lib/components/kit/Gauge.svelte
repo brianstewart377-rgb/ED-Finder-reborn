@@ -145,7 +145,9 @@
   }
   .arc {
     stroke: var(--lit);
-    stroke-dasharray: calc(var(--v) * 100) 200;
+    /* In px, which here are parts of the path's length: Firefox takes no sum
+       without a unit, and drew every gauge full. */
+    stroke-dasharray: calc(var(--v) * 100px) 200px;
     transition: stroke-dasharray 0.45s var(--ease);
   }
   .tick {
