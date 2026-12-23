@@ -30,6 +30,9 @@ import {
 // is what keeps "Still to buy" on the screen.
 // ---------------------------------------------------------------------------
 
+const minutesAgo = (minutes: number): string =>
+  new Date(AN_HOUR_AFTER - minutes * 60_000).toISOString();
+
 /** A signed-in member with two builds and two carriers opens Haul. */
 function aMemberOpensHaul(): void {
   // Defined first, so it is asked last: Cypress tries the newest rule first.
@@ -440,7 +443,12 @@ describe('What a member does on the Haul page', () => {
       );
       cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
         const answer = told.within_150;
-        const [, , , last] = answer.stops;
+        const [first, , , last] = answer.stops;
+        // A player has looked at the first of them since the night's file.
+        Object.assign(first.station, {
+          live: true,
+          market_updated_at: minutesAgo(12),
+        });
         cy.intercept(
           'GET',
           `/api/v1/haul/builds/${answer.market_id}/sellers*`,
@@ -461,6 +469,13 @@ describe('What a member does on the Haul page', () => {
           '[data-testid=haul-stops] > li',
           last.station.station_name,
         ).should('contain.text', 'A long flight in');
+        cy.contains('[data-testid=haul-stops] > li', first.station.station_name)
+          .contains('Seen 12 minutes ago')
+          .should('be.visible');
+        cy.get('[data-testid=haul-where-summary]').should(
+          'contain.text',
+          'and from players since',
+        );
         // Nothing in the panel is wider than it is, with every list open.
         cy.get('[data-testid=haul-by-good] > summary').click();
         for (const wide of width < 900
@@ -551,7 +566,8 @@ describe('What a member does on the Haul page', () => {
       cy.window().then((page) =>
         page.localStorage.setItem('ed-finder:look:v1', look),
       );
-      const kept = aMembersStops();
+      const soldOut: Parameters<typeof aMembersStops>[1] = [];
+      const kept = aMembersStops([], soldOut);
       cy.get('[data-testid=route-box]').should('not.exist');
       cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
         const answer = told.within_150;
@@ -590,8 +606,23 @@ describe('What a member does on the Haul page', () => {
           .and('contain.text', 'Stop 1 of 4');
         nothingScrollsSideways();
         cy.checkA11y('[data-testid=route-box]');
+        cy.get('[data-testid=route-sold-out]').should('not.exist');
+        // Somebody buys the last of a good there while the member is on the way.
+        cy.then(() => {
+          const { station, goods } = answer.stops[1];
+          soldOut.push({
+            market_id: station.market_id,
+            symbol: goods[0].symbol,
+            seen_at: minutesAgo(20),
+          });
+        });
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();
         cy.get('[data-testid=route-place]').should('have.text', 'Stop 2 of 4');
+        cy.get('[data-testid=route-sold-out]')
+          .should('be.visible')
+          .and('contain.text', 'sold out 20 minutes ago');
+        nothingScrollsSideways();
+        cy.checkA11y('[data-testid=route-box]');
         // EDMC moved it on meanwhile: the page does not take that back.
         cy.then(() => (kept[0].done = 3));
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();

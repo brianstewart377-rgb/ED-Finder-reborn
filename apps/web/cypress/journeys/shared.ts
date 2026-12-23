@@ -339,13 +339,19 @@ export interface KeptRoute {
 
 /** The stops a member has sent to EDMC, kept for as long as the journey runs, as
  * the site keeps them: a list for each of these commanders, the one who flew
- * last first. */
+ * last first. What is put into `soldOut` has sold out from then on. */
 export function aMembersStops(
   commanders: { journal_fid: string; commander_name: string }[] = [],
+  soldOut: { market_id: number; symbol: string; seen_at: string }[] = [],
 ): KeptRoute[] {
   const kept: KeptRoute[] = [];
   let sent = 0;
-  const now = () => ({ ready: true, routes: kept, commanders });
+  const now = () => ({
+    ready: true,
+    routes: kept,
+    commanders,
+    sold_out: soldOut,
+  });
   const at = (id: string) => kept.findIndex((one) => one.route_id === id);
   cy.intercept('GET', '/api/v1/route', (request) => request.reply(now()));
   cy.intercept('PUT', '/api/v1/route', (request) => {
