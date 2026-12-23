@@ -200,6 +200,100 @@ def test_edmc_closed_at_the_stop_does_not_lose_the_place_or_what_was_bought(pilo
     assert Pilot(again.config).route._read_bought() == {}
 
 
+def the_next_day(pilot) -> Pilot:
+    """EDMC and the game were closed, and are started again."""
+    again = Pilot(pilot.config)
+    again.site.now = pilot.site.now
+    return again
+
+
+@pytest.mark.parametrize("site_first", [True, False], ids=["the list first", "the ship first"])
+def test_closed_for_the_night_at_a_stop_with_some_of_it_bought_it_stays_for_the_rest(pilot, site_first):
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    pilot.line("Shutdown")
+    again = the_next_day(pilot)
+    if site_first:
+        again.later(0)
+    again.line("Location", Docked=True, MarketID=FIRST)
+    again.later(0)
+    assert again.lines()[0].startswith("At stop 1")
+    # Nothing more was bought today: the ship was full already.
+    again.line("Undocked", MarketID=FIRST)
+    assert again.place() == 0 and again.lines()[0].startswith("Next stop 1")
+    # Left with that load, EDMC started once more: coming back and buying nothing moves on, as always.
+    third = the_next_day(again)
+    third.later(0)
+    third.dock(FIRST)
+    third.line("Undocked")
+    assert third.place() == 1
+
+
+def test_all_of_it_bought_and_gone_while_edmc_was_closed_it_moves_on_at_the_next_jump(pilot):
+    pilot.dock(FIRST)
+    for good in range(len(STOPS[0]["goods"])):
+        pilot.buy(good)
+    again = the_next_day(pilot)
+    again.later(0)
+    assert again.place() == 0
+    again.line("FSDJump", StarSystem="Sol")
+    assert again.place() == 1
+    again.line("FSDJump", StarSystem="Sol")
+    assert again.place() == 1
+
+
+def test_another_commander_of_theirs_moves_nothing(pilot):
+    main, other = {"FID": "F1"}, {"FID": "F2"}
+    pilot.line("Docked", main, MarketID=FIRST)
+    pilot.line("Shutdown", main)
+    pilot.line("LoadGame", FID="F2")
+    pilot.line("Location", other, Docked=True, MarketID=ELSEWHERE)
+    pilot.line("Undocked", other)
+    assert pilot.place() == 0 and pilot.lines()[0].startswith("Next stop 1")
+    pilot.line("LoadGame", FID="F1")
+    pilot.line("Location", main, Docked=True, MarketID=FIRST)
+    assert pilot.lines()[0].startswith("At stop 1")
+    pilot.line("Undocked", main)
+    assert pilot.place() == 1
+
+
+@pytest.mark.parametrize("how", ["Taxi", "Multicrew"])
+def test_only_their_own_ship_arrives_and_leaves(pilot, how):
+    pilot.line("Docked", MarketID=FIRST, **{how: True})
+    assert pilot.lines()[0].startswith("Next stop 1")
+    pilot.dock(FIRST)
+    pilot.line("Undocked", MarketID=FIRST, **{how: True})
+    pilot.line("FSDJump", StarSystem="Sol", **{how: True})
+    pilot.line("Docked", MarketID=ELSEWHERE, **{how: True})
+    # Entering the game on foot, in the station's halls.
+    pilot.line("Location", Docked=False, OnFoot=True)
+    assert pilot.place() == 0 and pilot.lines()[0].startswith("At stop 1")
+    pilot.line("Undocked", MarketID=FIRST, Taxi=False, Multicrew=False)
+    assert pilot.place() == 1
+
+
+def test_what_is_sold_back_or_lost_with_the_ship_is_to_buy_again(pilot):
+    good = STOPS[0]["goods"][0]
+    left = lambda tonnes: "%s %s t" % (good["name"], "{:,}".format(tonnes)) in pilot.lines()[2]  # noqa: E731
+    pilot.dock(FIRST)
+    for number in range(len(STOPS[0]["goods"])):
+        pilot.buy(number)
+    pilot.line("MarketSell", MarketID=FIRST, Type=good["symbol"], Count=30)
+    assert left(30)
+    pilot.line("Undocked")
+    assert pilot.place() == 0
+    # Delivered elsewhere, and sold there: that is not sold back.
+    pilot.dock(ELSEWHERE)
+    pilot.line("MarketSell", MarketID=ELSEWHERE, Type=good["symbol"], Count=100)
+    pilot.line("Undocked")
+    assert left(30)
+    # Killed on foot, the ship and its load are where they were. With the ship, both are gone.
+    pilot.line("Died", {"OnFoot": True, "Cargo": {good["symbol"]: 200}})
+    assert left(30)
+    pilot.line("Died", {"OnFoot": False, "Cargo": {good["symbol"]: 200, "gold": 5}})
+    assert left(230) and pilot.place() == 0
+
+
 def test_next_and_back_and_the_end(pilot):
     pilot.route.next()
     pilot.route.next()

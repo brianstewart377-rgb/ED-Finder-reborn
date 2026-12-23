@@ -10,7 +10,12 @@ is held back: they bought some of what was to be bought there, and not all of
 it. Then they are coming back for the rest, as a ship carries less than a stop
 often has, and the stop stays with what is left to buy. Leaving once without
 buying anything, or pressing Next, moves on. What they buy is EDMC's to know: it
-is counted on this PC and never sent.
+is counted on this PC and never sent. What they sell back there, or lose with
+the ship, is to buy again.
+
+Only their own ship arrives and leaves: a taxi, another's ship and another
+commander of theirs move nothing. EDMC and the game may be closed at a stop: what
+was bought there is kept, and whether it was on this visit.
 
 ED-Finder is asked for the list once a minute while the game runs and every five
 minutes otherwise, since the page is where it is sent from and nothing in the
@@ -160,9 +165,11 @@ class Route:
         # Where ED-Finder last said the member is; ``route.done`` may be ahead of it.
         self.known = 0
         # The number of the market the ship is docked at, whether that is the stop's, and
-        # the tonnes bought there since.
+        # the tonnes bought there since it was left last.
         self.dock: Optional[int] = None
         self.here = False
+        # Whose ship that is.
+        self.pilot: Any = None
         self.visit = 0
         self.bought: "dict[str, int]" = {}
         # The last stop was left since EDMC was started: said once, until the next docking.
@@ -181,18 +188,36 @@ class Route:
         if is_beta or not isinstance(entry, dict):
             return
         kind = entry.get("event")
+        state = state if isinstance(state, dict) else {}
+        if entry.get("Taxi") is True or entry.get("Multicrew") is True:
+            return  # their own ship stays where it is
         with self.lock:
+            self._flown_by(state.get("FID") or (entry.get("FID") if kind == "LoadGame" else None))
             if kind == "Docked" or (kind == "Location" and entry.get("Docked") is True):
                 self._docked(whole(entry.get("MarketID")))
-            elif kind == "StartUp" and isinstance(state, dict) and state.get("IsDocked"):
+            elif kind == "StartUp" and state.get("IsDocked"):
                 # EDMC was started with the game running: only its own account says where.
                 self._docked(whole(state.get("MarketID")))
+            elif kind == "Location" and entry.get("OnFoot") is True:
+                pass  # in a station's halls, say: the ship has not moved
             elif kind in ("Undocked", "Location", "FSDJump"):
                 self._left()
             elif kind == "Died":
+                if state.get("OnFoot") is not True:
+                    self._lost(state.get("Cargo"))
                 self.dock, self.here = None, False
-            elif kind == "MarketBuy" and self.here and whole(entry.get("MarketID")) in (None, self.dock):
-                self._buys(str(entry.get("Type") or "").strip().lower(), whole(entry.get("Count")) or 0)
+            elif kind in ("MarketBuy", "MarketSell") and self.here and whole(entry.get("MarketID")) in (None, self.dock):
+                count = whole(entry.get("Count")) or 0
+                self._buys(str(entry.get("Type") or "").strip().lower(), count if kind == "MarketBuy" else -count)
+
+    def _flown_by(self, pilot: Any) -> None:
+        """Another commander's ship is somewhere else, and says nothing of this one's."""
+        if not pilot or pilot == self.pilot:
+            return
+        if self.pilot is not None:
+            self.dock = None
+            self._see_where()
+        self.pilot = pilot
 
     def _docked(self, market: Optional[int]) -> None:
         if self.here and market != self.dock:
@@ -209,23 +234,41 @@ class Route:
         stop = self._stop()
         here = stop is not None and self.dock == stop.market
         if here != self.here:
-            self.here, self.visit = here, 0
+            self.here = here
             self._changed()
 
     def _left(self) -> None:
         was_here, bought_some = self.here, self.visit > 0
         self.dock, self.here, self.visit = None, False, 0
-        if was_here and self.route is not None:
-            if not bought_some or not self._to_buy():
-                self._move(self.route.done + 1)
+        if self.route is None:
+            return
+        # With all of it bought they are done there, also if they left while EDMC was closed.
+        if (was_here and not bought_some) or (self.bought and not self._to_buy()):
+            self._move(self.route.done + 1)
+        elif bought_some:
+            self._keep_bought()
+        if was_here:
             self._changed()
 
     def _buys(self, symbol: str, count: int) -> None:
+        """Bought here, or with a number below nothing sold back."""
         stop = self._stop()
-        if stop is None or count <= 0 or symbol not in {good.symbol for good in stop.goods}:
+        if stop is None or count == 0 or symbol not in {good.symbol for good in stop.goods}:
             return
-        self.visit += count
-        self.bought[symbol] = self.bought.get(symbol, 0) + count
+        self.visit = max(0, self.visit + count)
+        self._hold(symbol, self.bought.get(symbol, 0) + count)
+
+    def _lost(self, cargo: Any) -> None:
+        """The ship is gone, and what was bought here and still aboard with it."""
+        for symbol, held in (cargo.items() if isinstance(cargo, dict) else ()):
+            symbol = str(symbol).lower()
+            if symbol in self.bought:
+                self._hold(symbol, self.bought[symbol] - (whole(held) or 0))
+
+    def _hold(self, symbol: str, tonnes: int) -> None:
+        self.bought = {**self.bought, symbol: tonnes}
+        if tonnes <= 0:
+            del self.bought[symbol]
         self._keep_bought()
         self._changed()
 
@@ -284,22 +327,26 @@ class Route:
     # -- what was bought at the stop, kept over a restart of EDMC
 
     def _forget_bought(self) -> None:
+        self.visit = 0
         if self.bought:
             self.bought = {}
             self._keep_bought()
 
     def _keep_bought(self) -> None:
         kept = "" if self.route is None or not self.bought else json.dumps(
-            {"route": self.route.id, "done": self.route.done, "goods": self.bought}, separators=(",", ":"))
+            {"route": self.route.id, "done": self.route.done, "goods": self.bought, "visit": self.visit},
+            separators=(",", ":"))
         self.config().set(BOUGHT_SETTING, kept)
 
     def _read_bought(self) -> "dict[str, int]":
-        route = self.route
+        route, self.visit = self.route, 0
         try:
             kept = json.loads(self.config().get_str(BOUGHT_SETTING) or "")
             if route is not None and (kept["route"], kept["done"]) == (route.id, route.done):
-                return {str(symbol): count for symbol, count in
-                        ((one, whole(held)) for one, held in kept["goods"].items()) if count is not None}
+                goods = {str(symbol): count for symbol, count in
+                         ((one, whole(held)) for one, held in kept["goods"].items()) if count is not None}
+                self.visit = whole(kept.get("visit")) or 0
+                return goods
         except (ValueError, TypeError, KeyError, AttributeError):
             return {}  # nothing kept, or not by this plugin
         return {}
