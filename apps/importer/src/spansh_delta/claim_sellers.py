@@ -11,22 +11,15 @@ night; a night after the first writes a few hundred rows.
 
 The table is left as it was, and the report says why, when far fewer systems
 sell than the time before: that means that the stations or the state are
-damaged, not that a tenth of all colonies stopped selling in a day. But a
-smaller number can be true (Spansh counts its stations another way, say), and
-then it stays. So the number refused is noted down in a small file, and when
-the two nights after count about the same, it is taken as true. A night that
-counts as many as before, or some third number, starts that afresh. None at
-all is never taken as true: that is a word Spansh or the database spells
-another way.
+damaged, not that a tenth of all colonies stopped selling in a day. When three
+nights in a row count about the same, it is taken as true (``far_fewer``). None
+at all never is: that is a word Spansh or the database spells another way.
 """
 from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
-import json
-import os
-from pathlib import Path
+from datetime import datetime
 import time
 from typing import Any
 
@@ -39,6 +32,7 @@ from edfinder_api.find_cells import cells_within
 
 from . import apply as galaxy
 from . import economy_facts
+from . import far_fewer
 from . import reach
 
 TABLE = SELLERS
@@ -48,16 +42,7 @@ NEXT = "claim_seller_next"
 BATCH = 5_000
 # Cells of the facts read in one statement for the systems in reach.
 CELLS = 1_000
-SHRINK_LIMIT = 0.9
-# A far smaller number is taken as true on this night in a row to count about
-# it: at most this share more or fewer than on the first.
-NIGHTS = 3
-ABOUT = 0.05
-# The folder the nightly update lets this work write to (galaxy_update.py), and
-# the file in it. No table is worth it: there is a note for three nights, once
-# in a long while. Without the folder a far smaller number is refused each night.
-NOTES_FOLDER = "EDFINDER_GALAXY_NOTES"
-NOTE = "claim-sellers-refused.json"
+NOTE = far_fewer.Note("claim-sellers-refused.json")
 NOT_KEPT = "not kept in this database (migration 054 has not been applied)"
 
 _NOW_SQL = """
@@ -106,61 +91,14 @@ class SellersReport:
         out = [f"Systems that sell claims: {self.sellers:,} ({self.added:,} new, {self.removed:,} gone), "
                f"{self.seconds:.0f} s."]
         if self.down_from is not None:
-            out.append(f"  That is far fewer than the {self.down_from:,} before. {NIGHTS} nights in a row have "
-                       "counted about the same, so it is taken as true now.")
+            out.append(far_fewer.why_taken("That is", self.down_from))
         return out
 
 
-def _note() -> Path | None:
-    folder = os.environ.get(NOTES_FOLDER)
-    return Path(folder) / NOTE if folder else None
-
-
-def nights_counted(found: int, today: date) -> int:
-    """Note down that a far smaller number was counted, and say on how many
-    nights in a row it was: 1 for the first. Two runs of one day are one night.
-    0 when it cannot be noted down."""
-    path = _note()
-    if path is None:
-        return 0
-    try:
-        note = json.loads(path.read_text(encoding="utf-8"))
-        first, days = int(note["found"]), [str(day) for day in note["days"]]
-    except (OSError, ValueError, KeyError, TypeError):
-        first, days = found, []
-    if abs(found - first) > ABOUT * first:
-        first, days = found, []
-    if today.isoformat() not in days:
-        days.append(today.isoformat())
-    part = path.with_name(path.name + ".part")
-    try:
-        part.write_text(json.dumps({"found": first, "days": days}) + "\n", encoding="utf-8")
-        os.replace(part, path)
-    except OSError:
-        return 0
-    return len(days)
-
-
-def forget_the_note() -> None:
-    path = _note()
-    if path is not None:
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            pass
-
-
-def why_refused(found: int, before: int, nights: int) -> str:
+def why_refused(found: int, before: int, then: str) -> str:
     """Why this number is not taken as true, and what happens next."""
-    why = (f"only {found:,} systems sell claims by the stations as they are, against {before:,} before, so "
-           "something is wrong with the stations or the system state")
-    if not found:
-        return why
-    if not nights:
-        return why + ". The number could not be noted down, so it is refused every night until that works"
-    left = NIGHTS - nights
-    return why + (f". If the next {left} nights count about the same, it is taken as true" if left > 1 else
-                  ". The night before counted about the same; if the next one does too, it is taken as true")
+    return (f"only {found:,} systems sell claims by the stations as they are, against {before:,} before, so "
+            "something is wrong with the stations or the system state" + then)
 
 
 def available(connection: psycopg.Connection[Any]) -> bool:
@@ -172,7 +110,7 @@ def available(connection: psycopg.Connection[Any]) -> bool:
         "AND NOT attisdropped)", (TABLE,)).fetchone()[0])
 
 
-def update(connection: psycopg.Connection[Any], schema: str, today: date | None = None) -> SellersReport:
+def update(connection: psycopg.Connection[Any], schema: str) -> SellersReport:
     """Make the table say which systems sell claims now. ``connection`` must
     be autocommit; ``schema`` is the galaxy's, as the preflight gave it."""
     report = SellersReport()
@@ -192,11 +130,11 @@ def update(connection: psycopg.Connection[Any], schema: str, today: date | None 
         connection.execute(sql.SQL("ANALYZE {}").format(next_))
         found, before = connection.execute(sql.SQL(
             "SELECT (SELECT count(*) FROM {}), (SELECT count(*) FROM {})").format(next_, sql.SQL(TABLE))).fetchone()
-        if found < SHRINK_LIMIT * before or not found:
-            nights = nights_counted(found, today or datetime.now(timezone.utc).date()) if found else 0
-            if nights < NIGHTS:
-                report.failed = why_refused(found, before, nights)
-                return report
+        verdict = NOTE.judge(found, before)
+        if not verdict.taken:
+            report.failed = why_refused(found, before, verdict.then)
+            return report
+        if verdict.far_fewer:
             report.down_from = before
         worked_out_at = connection.execute("SELECT now()").fetchone()[0]
         report.removed = connection.execute(sql.SQL(
@@ -215,7 +153,7 @@ def update(connection: psycopg.Connection[Any], schema: str, today: date | None 
         if report.added or report.removed:
             connection.execute(sql.SQL("ANALYZE {}").format(sql.SQL(TABLE)))
         report.sellers, report.worked_out_at = found, worked_out_at
-        forget_the_note()
+        NOTE.forget()
     except (psycopg.Error, galaxy.Refused) as error:
         report.failed = galaxy._reason(error) if isinstance(error, psycopg.Error) else str(error)
     finally:

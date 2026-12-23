@@ -57,7 +57,8 @@ first update was given the one-day file by hand. catch-up brings it back.)
                                       (edfinder-state-refresh.service). Only
                                       the stations whose market changed are
                                       written; a run cut short carries on the
-                                      next night.
+                                      next night. A night with no time for it
+                                      says so; the second in a row is a failure.
     python3 galaxy_update.py score    the Find-row update: write the Find row
                                       of each system on the waiting list again,
                                       from the galaxy tables (python -m
@@ -389,6 +390,11 @@ class Settings:
         return self.directory / "last-applied.json"
 
     @property
+    def markets_record(self) -> Path:
+        """The last night that kept Haul's markets, and the nights since with no time for it."""
+        return self.state_directory / "markets-nights.json"
+
+    @property
     def api_container(self) -> str:
         return self.project + "-api"
 
@@ -679,10 +685,11 @@ JOBS = {
     "markets": ("spansh_delta.haul_markets", "apply", True),
 }
 # Jobs that read the file as it downloads, and the ones that write here: the
-# Find-row update keeps a small note from one night to the next, of a count
-# it does not trust yet (spansh_delta/claim_sellers.py).
+# Find-row update and the work on reach keep a small note from one night to
+# the next, of a count they do not trust yet (spansh_delta/far_fewer.py).
 FROM_ADDRESS = ("spansh_delta.parents", "spansh_delta.recent")
-WRITES_HERE = ("catch-up-save", "score")
+KEEPS_NOTES = ("score", "reach")
+WRITES_HERE = ("catch-up-save",) + KEEPS_NOTES
 # Jobs that read the state refresh's folder rather than this update's.
 FROM_STATE_FOLDER = ("markets",)
 
@@ -713,7 +720,7 @@ def job_command(settings: Settings, route: str, image: str, command_name: str,
             "--network", settings.network, "--env-file", settings.api_env_file,
             "--env", "EDFINDER_GALAXY_USE_DATABASE_URL=1",
         ]
-    if command_name == "score":
+    if command_name in KEEPS_NOTES:
         command += ["--env", "EDFINDER_GALAXY_NOTES=/data"]
     command += [
         "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONUNBUFFERED=1",
@@ -784,6 +791,29 @@ def minutes_until(stop_at: str, now: datetime) -> float:
     return max(0.0, (stop - now).total_seconds() / 60)
 
 
+def no_time_for_markets(settings: Settings, today: date) -> int:
+    """The state refresh ended too late for them. Once is said and no more:
+    the next night makes up for it. But nothing has been kept since, also not
+    how the factions change, so a second night in a row is a failed run."""
+    say("Haul's markets: it is past %s UTC, so there is no time before the galaxy update. "
+        "Nothing done tonight; the next night carries on." % settings.markets_stop_at)
+    record = fetch.read_record(settings.markets_record)
+    day = today.isoformat()
+    if record.get("ran") == day:
+        return 0  # they were kept last night, and this is a run by hand
+    kept = record.get("no_time")
+    nights = [str(one) for one in kept] if isinstance(kept, list) else []
+    if day not in nights:
+        nights.append(day)
+        fetch.write_record(settings.markets_record, {**record, "no_time": nights})
+    if len(nights) < 2:
+        return 0
+    say("FAILED: Haul's markets and the factions' history have been left out for %d nights in a row, "
+        "because the state refresh ended too late. The page shows them as they were on the last night "
+        "that kept them." % len(nights))
+    return 1
+
+
 def cmd_markets(settings: Settings, now: Optional[datetime] = None) -> int:
     """Keep Haul's markets from the state refresh's stations file, until the
     stop time."""
@@ -793,11 +823,10 @@ def cmd_markets(settings: Settings, now: Optional[datetime] = None) -> int:
         say("Haul's markets: there is no %s in %s yet; the state refresh downloads it. "
             "Nothing done." % (STATIONS_FILE, folder))
         return 0
-    minutes = minutes_until(settings.markets_stop_at, now or datetime.now(timezone.utc))
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    minutes = minutes_until(settings.markets_stop_at, now)
     if minutes < 1:
-        say("Haul's markets: it is past %s UTC, so there is no time before the galaxy update. "
-            "Nothing done tonight; the next night carries on." % settings.markets_stop_at)
-        return 0
+        return no_time_for_markets(settings, now.date())
     with open(folder / "markets.lock", "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -810,7 +839,10 @@ def cmd_markets(settings: Settings, now: Optional[datetime] = None) -> int:
         when = made_at(version)
         if when:
             extra += ("--file-modified-at", when)
-        return finished(run_job(settings, "markets", version, None, STATIONS_FILE, extra), "markets")
+        code = run_job(settings, "markets", version, None, STATIONS_FILE, extra)
+        if code == 0:
+            fetch.write_record(settings.markets_record, {"ran": now.date().isoformat()})
+        return finished(code, "markets")
 
 
 def make_readable(settings: Settings, name: str) -> None:

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import math
 import os
 from pathlib import Path
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "importer" / "src"))
 
 from spansh_delta import apply as galaxy_update  # noqa: E402
-from spansh_delta import find_rows  # noqa: E402
+from spansh_delta import far_fewer, find_rows  # noqa: E402
 from spansh_delta import reach  # noqa: E402
 from tests.helpers import finder_seed  # noqa: E402
 from tests.helpers.the_galaxy import ANNOUNCE  # noqa: E402
@@ -234,7 +234,7 @@ def test_working_it_out_again_changes_only_what_differs(pi, monkeypatch):
 
     # The colony beside the far-away system is abandoned. (Fewer inhabited systems than before:
     # allowed here, where there are only three.)
-    monkeypatch.setattr(reach, "SHRINK_LIMIT", 0.0)
+    monkeypatch.setattr(far_fewer, "SHRINK_LIMIT", 0.0)
     inhabit(pi, 9001, *position(pi, FAR_AWAY), population=0)
     report = work_out(pi)
     assert in_reach(pi) == expected(pi) and changes(after, in_reach(pi)) == (set(), {FAR_AWAY}, set())
@@ -273,6 +273,57 @@ def test_reach_is_left_as_it_was_when_the_system_state_looks_damaged(pi):
         work_out(pi)
     assert in_reach(pi) == kept
     assert pi.one("SELECT to_regclass('v3_state.system_reach_next')") == (None,)
+
+
+def nights(monkeypatch, folder, pi, *days: int) -> list:
+    """What working reach out afresh gives on each of these days: a report, or why it was refused."""
+    monkeypatch.setenv(far_fewer.FOLDER, str(folder))
+    found = []
+    for day in days:
+        monkeypatch.setattr(far_fewer, "today", lambda day=day: date(2026, 12, day))
+        try:
+            found.append(work_out(pi))
+        except galaxy_update.Refused as refused:
+            found.append(str(refused))
+    return found
+
+
+def test_far_fewer_inhabited_systems_three_nights_in_a_row_are_taken_as_true(pi, tmp_path, monkeypatch):
+    for offset in range(10):
+        inhabit(pi, 9100 + offset, offset, 0, 0)
+    x, y, z = position(pi, THAILE)
+    inhabit(pi, 9200, x + 5, y, z)
+    work_out(pi)
+    kept = in_reach(pi)
+    # Two gone, with the one near Thaile: fewer systems in reach is what follows, and is no guard of its own then.
+    for number in (9100, 9200):
+        inhabit(pi, number, 0, 0, 0, population=0)
+    first, again, second = nights(monkeypatch, tmp_path, pi, 24, 24, 25)
+    assert first == again and first.endswith("If the next 2 nights count about the same, it is taken as true")
+    assert second.endswith("if the next one does too, it is taken as true") and in_reach(pi) == kept
+    (third,) = nights(monkeypatch, tmp_path, pi, 26)
+    assert (third.anchors, len(in_reach(pi))) == (9, len(kept) - 1) and in_reach(pi) == expected(pi)
+    assert "The inhabited systems are far fewer than the 11 before." in "\n".join(third.lines())
+    assert list(tmp_path.glob("reach-*")) == []
+    # Nothing inhabited at all is never taken as true.
+    pi.connection.execute("UPDATE v3_state.system_state SET population = 0")
+    assert all("no system is inhabited" in one for one in nights(monkeypatch, tmp_path, pi, 27, 28, 29, 30))
+
+
+def test_far_fewer_systems_in_reach_three_nights_in_a_row_are_taken_as_true(pi, tmp_path, monkeypatch):
+    for offset in range(10):
+        inhabit(pi, 9100 + offset, offset, 0, 0)
+    x, y, z = position(pi, THAILE)
+    inhabit(pi, 9200, x + 5, y, z)
+    work_out(pi)
+    kept = in_reach(pi)
+    # As many inhabited as before, but none of them near Thaile now.
+    inhabit(pi, 9200, 2, 2, 2)
+    *refused, third = nights(monkeypatch, tmp_path, pi, 24, 25, 26)
+    assert all("systems are within 500 ly now, against" in one for one in refused) and THAILE in kept
+    assert in_reach(pi) == expected(pi) and THAILE not in in_reach(pi)
+    assert "The systems within 500 ly are far fewer than" in "\n".join(third.lines())
+    assert list(tmp_path.glob("reach-*")) == []
 
 
 # -- before each night's work ----------------------------------------------------------

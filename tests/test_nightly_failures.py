@@ -3,8 +3,8 @@
 Each part is told apart from the others, so that one going wrong does not stop
 the rest. But the run then has to end with a failure (that is what sends the
 email, deploy/report_in.py), and name the part last, because the email holds
-only the last lines. And the guard on the systems that sell claims has to be
-able to get out by itself.
+only the last lines. And the guards against a count that is suddenly far
+smaller (spansh_delta.far_fewer) have to be able to get out by themselves.
 
 No database is needed here.
 """
@@ -17,7 +17,16 @@ from pathlib import Path
 import pytest
 
 from spansh_delta import apply as galaxy
-from spansh_delta import claim_sellers, commodities, economy_facts, economy_top, find_rows, haul_markets
+from spansh_delta import (
+    claim_sellers,
+    commodities,
+    economy_facts,
+    economy_top,
+    far_fewer,
+    find_rows,
+    haul_markets,
+    reach,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 WHY = "canceling statement due to statement timeout"
@@ -84,7 +93,8 @@ def test_everything_that_failed_is_in_what_the_email_holds(monkeypatch, capsys):
     night = report(
         commodities=commodities.CommoditiesReport(failed=WHY),
         facts=economy_facts.FactsReport(failed=odd, tidy_failed=WHY),
-        sellers=claim_sellers.SellersReport(failed=claim_sellers.why_refused(98_765, 150_123, 1)),
+        sellers=claim_sellers.SellersReport(failed=claim_sellers.why_refused(
+            98_765, 150_123, ". If the next 2 nights count about the same, it is taken as true")),
         lists=economy_top.ListsReport(lists=36, claimable_failed=WHY), not_written=odd)
     night.not_written_reasons.update(odd.values())
     code, said = ends(monkeypatch, capsys, night)
@@ -125,49 +135,79 @@ def test_the_markets_say_when_the_list_of_goods_failed(monkeypatch, capsys, tmp_
     assert ("  The factions' history is not up to date: x." in said) == history
 
 
-# -- the systems that sell claims: far fewer than before ---------------------------------------
+# -- a count that is far smaller than before -----------------------------------------------------
+
+NOTE = far_fewer.Note("test-refused.json")
 
 
-def nights(monkeypatch, folder, *counts: tuple[int, int]) -> list[int]:
-    monkeypatch.setenv(claim_sellers.NOTES_FOLDER, str(folder))
-    return [claim_sellers.nights_counted(found, date(2026, 12, day)) for day, found in counts]
+@pytest.fixture
+def night(monkeypatch, tmp_path):
+    """What is made of a count on a day, where there were 150,000 before."""
+    monkeypatch.setenv(far_fewer.FOLDER, str(tmp_path))
+
+    def judge(day: int, found: int, note: far_fewer.Note = NOTE) -> far_fewer.Verdict:
+        monkeypatch.setattr(far_fewer, "today", lambda: date(2026, 12, day))
+        return note.judge(found, 150_000)
+    return judge
 
 
-def test_three_nights_that_agree_are_enough_and_two_runs_of_a_day_are_one_night(monkeypatch, tmp_path):
+def test_three_nights_that_agree_are_enough_and_two_runs_of_a_day_are_one_night(night, tmp_path):
     # The update runs twice a day; within 5% of the first is the same.
-    assert nights(monkeypatch, tmp_path, (24, 100_000), (24, 100_000), (25, 104_900), (25, 95_100), (26, 99_000)) == [
-        1, 1, 2, 2, 3]
-    assert claim_sellers.NIGHTS == 3
-    claim_sellers.forget_the_note()
-    assert list(tmp_path.iterdir()) == []
-    assert nights(monkeypatch, tmp_path, (27, 100_000)) == [1]
+    first, again, second, third = (night(day, found) for day, found in (
+        (24, 100_000), (24, 104_900), (25, 95_100), (26, 99_000)))
+    assert not first.taken and first == again
+    assert first.then == ". If the next 2 nights count about the same, it is taken as true"
+    assert not second.taken and second.then.endswith("if the next one does too, it is taken as true")
+    assert third == far_fewer.Verdict(taken=True, far_fewer=True)
+    # The night broke off before all was written: it is still true on the next. Then it is forgotten.
+    assert night(27, 99_000).taken
+    NOTE.forget()
+    assert list(tmp_path.iterdir()) == [] and night(28, 99_000).then == first.then
 
 
-def test_a_night_that_counts_something_else_starts_afresh(monkeypatch, tmp_path):
-    # Each is near the one before it, but not near the first: still falling.
-    assert nights(monkeypatch, tmp_path, (24, 100_000), (25, 96_000), (26, 92_000), (27, 91_000), (28, 90_000)) == [
-        1, 2, 1, 2, 3]
+@pytest.mark.parametrize("between", [150_000, 0, 120_000], ids=["as many as before", "none", "a third number"])
+def test_only_nights_in_a_row_count(night, between):
+    night(24, 100_000)
+    night(25, 100_000)
+    assert night(26, between).taken == (between == 150_000)
+    assert not night(27, 100_000).taken and not night(28, 100_000).taken and night(29, 100_000).taken
 
 
-@pytest.mark.parametrize("note", ["", "[]", '{"found": null, "days": []}', '{"found": 5}', "not json"])
-def test_a_note_that_cannot_be_read_is_the_first_night_again(monkeypatch, tmp_path, note):
-    (tmp_path / claim_sellers.NOTE).write_text(note)
-    assert nights(monkeypatch, tmp_path, (24, 100_000), (25, 100_000)) == [1, 2]
+def test_a_count_that_goes_on_falling_is_not_taken_until_it_stays(night):
+    # Each is near the one before it, but the third not near the first.
+    assert [night(day, found).taken for day, found in (
+        (24, 100_000), (25, 96_000), (26, 92_000), (27, 91_000), (28, 90_000))] == [False, False, False, False, True]
 
 
-def test_with_nowhere_to_note_it_down_it_is_refused_and_says_so(monkeypatch, tmp_path):
-    monkeypatch.delenv(claim_sellers.NOTES_FOLDER, raising=False)
-    assert claim_sellers.nights_counted(5, date(2026, 12, 24)) == 0
-    assert nights(monkeypatch, tmp_path / "no such folder", (24, 5)) == [0]
-    claim_sellers.forget_the_note()
-    assert "could not be noted down" in claim_sellers.why_refused(5, 100, 0)
+def test_none_at_all_is_never_taken_as_true_and_a_little_less_always_is(night):
+    assert {night(day, 0) for day in range(1, 10)} == {far_fewer.Verdict(taken=False, far_fewer=True)}
+    assert night(10, 135_000) == far_fewer.Verdict()
 
 
-def test_what_a_refused_night_says_comes_next():
-    first, second = (claim_sellers.why_refused(90_000, 150_000, night) for night in (1, 2))
-    assert "only 90,000 systems sell claims" in first and "against 150,000 before" in first
-    assert first.endswith("If the next 2 nights count about the same, it is taken as true")
-    assert second.endswith("if the next one does too, it is taken as true")
-    assert "taken as true" not in claim_sellers.why_refused(0, 150_000, 0)
-    report_ = claim_sellers.SellersReport(sellers=90_000, down_from=150_000)
-    assert "That is far fewer than the 150,000 before." in "\n".join(report_.lines())
+def test_each_count_has_a_note_of_its_own(night):
+    others = (claim_sellers.NOTE, reach.ANCHORS_NOTE, reach.SYSTEMS_NOTE)
+    assert len({note.name for note in others}) == 3
+    for day in (24, 25):
+        night(day, 100_000)
+    assert not any(night(26, 100_000, note).taken for note in others) and night(26, 100_000).taken
+
+
+@pytest.mark.parametrize("text", ["", "[]", '{"found": null, "days": []}', '{"found": 5}', "not json"])
+def test_a_note_that_cannot_be_read_is_the_first_night_again(night, text):
+    NOTE.path().write_text(text)
+    assert "next 2 nights" in night(24, 100_000).then and "the next one" in night(25, 100_000).then
+
+
+def test_with_nowhere_to_note_it_down_it_is_refused_and_says_so(night, monkeypatch, tmp_path):
+    for folder in ("", str(tmp_path / "no such folder")):
+        monkeypatch.setenv(far_fewer.FOLDER, folder)
+        assert all("could not be noted down" in night(day, 100_000).then for day in range(24, 30))
+    NOTE.forget()
+
+
+def test_what_the_sellers_say_of_it(night):
+    refused = claim_sellers.why_refused(90_000, 150_000, night(24, 90_000).then)
+    assert "only 90,000 systems sell claims" in refused and "against 150,000 before" in refused
+    assert refused.endswith("If the next 2 nights count about the same, it is taken as true")
+    said = claim_sellers.SellersReport(sellers=90_000, down_from=150_000).lines()
+    assert "That is far fewer than the 150,000 before." in "\n".join(said)
