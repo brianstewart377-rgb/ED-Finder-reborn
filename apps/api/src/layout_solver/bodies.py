@@ -17,17 +17,16 @@ from __future__ import annotations
 
 import time
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from edfinder_api.cpe import Site, evaluate_economies
 from edfinder_api.cpe.body_facts import ECONOMIES
-from edfinder_api.cpe.goods import CLOSED_AT_FIRST, closed_markets, goods_of, market_openers
+from edfinder_api.cpe.goods import CLOSED_AT_FIRST, market_openers
 
 from .engine import KINDS, ORBITAL
 from .problem import BadRequest, NoPlan, Options, Problem, Target
-from .solving import Solution, solution_to_json, solve
+from .solving import Solution, solution_to_json, solve, sold
 
 Why = Literal["no_room", "kept_free", "not_counted", "nothing_better"]
 
@@ -57,16 +56,6 @@ class Choices:
     why: Why | None
     complete: bool
     seconds: float
-
-
-def _sold(problem: Problem, sites: Sequence[Site]) -> tuple[dict[str, frozenset[str]], frozenset[str]]:
-    """What each port of a plan is sure to sell, and the ports with no
-    market, which sell nothing."""
-    ports = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan").ports
-    kinds = {site.site_id: site.slot_kind for site in sites}
-    closed = closed_markets([site for site in sites if site.status != "demolished"], ports)
-    return ({port.site_id: frozenset() if port.site_id in closed
-             else frozenset(goods_of(port, kinds[port.site_id]).having("sells")) for port in ports}, closed)
 
 
 def _room(problem: Problem, body_ref: str, options: Options) -> Why | None:
@@ -113,7 +102,7 @@ def body_choices(problem: Problem, body_ref: str, options: Options) -> Choices:
     why = _room(problem, body_ref, options)
     if why is not None:
         return Choices((), why, True, round(time.perf_counter() - started, 3))
-    now, _ = _sold(problem, problem.sites)
+    now, _ = sold(problem, problem.sites)
     # A port that would open with no market is no answer to what to sell,
     # unless something in the plan opens it.
     opened = any(site.facility_id in market_openers()["system"]
@@ -143,12 +132,12 @@ def body_choices(problem: Problem, body_ref: str, options: Options) -> Choices:
     choices = []
     for economies, solution in found.values():
         port = solution.targets[0].site_id
-        sold, closed = _sold(problem, solution.sites)
+        sells, closed = sold(problem, solution.sites)
         choices.append(Choice(
-            tuple(economies), solution, port not in closed, tuple(sorted(sold[port])),
-            tuple(sorted(sold[port] - now.get(port, frozenset()))),
-            {site_id: tuple(sorted(goods - sold[site_id])) for site_id, goods in now.items()
-             if goods - sold[site_id]}))
+            tuple(economies), solution, port not in closed, tuple(sorted(sells[port])),
+            tuple(sorted(sells[port] - now.get(port, frozenset()))),
+            {site_id: tuple(sorted(goods - sells[site_id])) for site_id, goods in now.items()
+             if goods - sells[site_id]}))
     choices.sort(key=lambda choice: (not choice.market, -len(choice.more), choice.solution.tonnes))
     return Choices(tuple(choices), None if choices else "nothing_better", complete,
                    round(time.perf_counter() - started, 3))

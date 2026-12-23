@@ -35,11 +35,12 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from edfinder_api.cpe import Body
+from edfinder_api.cpe import Body, Site
 from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.mechanics import cp_rules
 
+from .demolish import blocked_points, candidates, must_stay, spare_points
 from .engine import KINDS, MAX_SITES, ORBITAL, SURFACE, Kept, Probes, economy_names, is_big_port, plan_stats
 from .problem import BadRequest, Disagreement, Floor, Options, Problem, Target, second_lead
 
@@ -62,6 +63,9 @@ STAT_WEIGHT = 0.1
 # (cpe/cargo.py). 200 tonnes have to win a hundredth of strength to be worth
 # hauling.
 TONNE_WEIGHT = 0.005
+# Taking down a build that stands has to win this many hundredths of strength
+# (as much as one Tier 1 strong link gives), and what its goods are worth.
+DEMOLISH_WEIGHT = 40.0
 # A build on ground slots whose count is a prediction is a guess: it has to
 # be worth half a hundredth more than the same build on counted slots.
 GUESS_WEIGHT = 0.5
@@ -189,6 +193,9 @@ class Model:
     # the slot counts are predictions, those bodies and their free slots.
     shared: dict[tuple[str, bool], list[tuple[str, int]]]
     body_order: dict[str, int]
+    # What may be taken down: a yes/no column for each such build. Its tonnes
+    # are those hauled into it, which are lost.
+    removals: dict[int, Site]
 
     def chosen(self, values: Sequence[int]) -> list[tuple[Build, int]]:
         """The new sites of a solution, one entry each with its column, body
@@ -324,6 +331,14 @@ class _Builder:
             ports_asked[item.body_ref].add(item.port)
         self.orbit_stays_empty = {ref for ref, ports in ports_asked.items() if ports == {SURFACE}}
         self.orbit_is_asked = {ref for ref, ports in ports_asked.items() if ORBITAL in ports}
+        self.removals: dict[int, Site] = {
+            self.lp.column(1): site for site in candidates(problem, options, kept.sites, kept.blocked)}
+        # What each of them sends its body's port now, and where they stand.
+        self.lost_links = {column: probes.link(site.facility_id, site.body_ref, site.slot_kind)
+                           for column, site in self.removals.items()}
+        self.gone: dict[tuple[str, str], list[int]] = defaultdict(list)
+        for column, site in self.removals.items():
+            self.gone[(site.body_ref, site.slot_kind)].append(column)
 
     # -- what may be built where ------------------------------------------------
 
@@ -341,6 +356,8 @@ class _Builder:
                     continue
                 room = (slots - self.kept.occupied.get((body.body_ref, kind), 0)
                         - self.options.keep_free.get((body.body_ref, kind), 0))
+                # Room there could be, once what may go there has gone.
+                room = max(0, room) + len(self.gone.get((body.body_ref, kind), ()))
                 if room > 0:
                     free[(body.body_ref, kind)] = room
         return free
@@ -375,6 +392,7 @@ class _Builder:
         watched = {item.body_ref for item in self.asked}
         if self.options.protect_other_ports:
             watched.update(ref for ref, _ in self.kept.top)
+        watched.update(ref for ref, _ in self.gone)
         self.shared: dict[tuple[str, bool], list[tuple[str, int]]] = defaultdict(list)
         for (ref, kind), room in self.free.items():
             if ref not in watched and not self.bodies[ref].is_belt:
@@ -437,7 +455,9 @@ class _Builder:
 
     def add_slot_rows(self) -> None:
         for place, room in self.free.items():
-            self.lp.row({column: 1 for column in self.at[place]}, most=room)
+            gone = self.gone.get(place, ())
+            self.lp.row({**{column: 1 for column in self.at[place]}, **{column: -1 for column in gone}},
+                        most=room - len(gone))
             leads = self.leads.get(place, [])
             if leads:
                 self.lp.row({column: 1 for column in leads}, most=1)
@@ -457,9 +477,14 @@ class _Builder:
                     most=max(0, MAX_SITES - len(self.kept.sites)))
 
     def add_prerequisite_rows(self) -> None:
+        may_go = {site.site_id for site in self.removals.values()}
+        self.fixed_facilities = {site.facility_id for site in self.kept.sites if site.site_id not in may_go
+                                 and site.status != "demolished"} & self.kept.available
         for facility_id, wanted in self.by_facility.items():
             for group in prerequisites_for(facility_id):
-                if group & self.kept.available:
+                there = [] if group & self.fixed_facilities else [
+                    column for column, site in self.removals.items() if site.facility_id in group]
+                if group & self.kept.available and not there:
                     continue
                 # None of this facility unless one of those it needs is built.
                 most = min(MAX_SITES, sum(self.lp.upper[column] for column in wanted))
@@ -467,7 +492,9 @@ class _Builder:
                 for needed in group:
                     for column in self.by_facility.get(needed, ()):
                         row[column] = row.get(column, 0) - most
-                self.lp.row(row, most=0)
+                # What is there now does as well, as long as it stays.
+                row.update(dict.fromkeys(there, most))
+                self.lp.row(row, most=most * len(there))
 
     def add_point_rows(self) -> None:
         """Points, in the order the plan will be built: first every step
@@ -488,6 +515,8 @@ class _Builder:
             green.add({column: template.green_cp_generated})
             if template.yellow_cp_cost:
                 spenders[column] = 1
+        if self.removals:
+            self.add_removal_rows(yellow, green)
         # A row that only binds when something is built is switched by a
         # number just large enough to cover how far below its bound the
         # balance can otherwise be: tight switches are solved faster.
@@ -537,21 +566,52 @@ class _Builder:
                 green.add({column: group[2] - (costs[3] if group[0] != 2 else 0)})
         self.t2, self.t3 = yellow, green
 
+    def add_removal_rows(self, yellow: Linear, green: Linear) -> None:
+        """What goes takes its points along and gives back what it cost. The
+        rules are demolish.py's."""
+        sites = self.kept.sites
+        lost: list[dict[int, int]] = [{}, {}]
+        for column, site in self.removals.items():
+            template = self.catalogue[site.facility_id]
+            lost[0][column] = template.yellow_cp_generated - template.yellow_cp_cost
+            lost[1][column] = template.green_cp_generated - template.green_cp_cost
+        for balance, now, gone, spare, free in zip(
+                (yellow, green), (self.kept.t2, self.kept.t3), lost, spare_points(self.problem, sites),
+                blocked_points(self.problem, sites, self.kept.blocked), strict=True):
+            balance.add(gone, -1)
+            self.lp.row(balance.terms, least=min(0, now) - balance.constant)
+            if spare < math.inf:
+                self.lp.row(gone, most=spare)
+            back = {column: -net for column, net in gone.items() if net < 0}
+            if back and free < math.inf:
+                self.lp.row(back, most=free)
+        column_of = {site.site_id: column for column, site in self.removals.items()}
+        for ids, user in must_stay(self.problem, sites, tuple(self.removals.values()), self.kept.blocked):
+            row = {column_of[site_id]: 1 for site_id in ids}
+            if user is not None:
+                row[column_of[user]] = row.get(column_of[user], 0) - 1
+            self.lp.row(row, most=len(ids) - 1)
+
     # -- the markets ------------------------------------------------------------
 
     def local(self, ref: str, kinds: Sequence[str], economy: str) -> dict[int, int]:
         """What the new senders at this body send its port."""
-        return {column: self.sends[column][economy]
-                for kind in kinds for column in self.at.get((ref, kind), ())
-                if column in self.sends and economy in self.sends[column]}
+        return {**{column: self.sends[column][economy]
+                   for kind in kinds for column in self.at.get((ref, kind), ())
+                   if column in self.sends and economy in self.sends[column]},
+                **{column: -self.lost_links[column][economy]
+                   for kind in kinds for column in self.gone.get((ref, kind), ())
+                   if economy in self.lost_links[column]}}
 
     def weak_links(self, ref: str, economy: str) -> Linear:
         """The weak links from every other body: those already sent, and one
         from each new sender there."""
         already = sum(count for (body, name), count in self.kept.weak_senders.items()
                       if name == economy and body != ref)
-        return Linear({column: self.weak for build, column in self.columns.items()
-                       if build.body_ref != ref and economy in self.sends.get(column, ())},
+        return Linear({**{column: self.weak for build, column in self.columns.items()
+                          if build.body_ref != ref and economy in self.sends.get(column, ())},
+                       **{column: -self.weak for column, site in self.removals.items()
+                          if site.body_ref != ref and economy in self.lost_links[column]}},
                       self.weak * already)
 
     def kept_links(self, ref: str, kinds: Sequence[str], economy: str) -> int:
@@ -711,6 +771,10 @@ class _Builder:
             for name, value in self.probes.stats(facility_id, weighted).items():
                 if value:
                     stats[name].add(columns, value)
+        for column, site in self.removals.items():
+            for name, value in self.probes.stats(site.facility_id, weighted).items():
+                if value:
+                    stats[name].add({column: 1}, -value)
         floors = []
         for floor in self.options.floors:
             found = stats[floor.stat]
@@ -743,8 +807,15 @@ class _Builder:
         for column, value in tonnes.items():
             self.gain[column] -= weight * value
         if self.options.budget is not None:
-            self.lp.row(tonnes, most=self.options.budget)
+            self.lp.row(dict(tonnes), most=self.options.budget)
+        for column, value in self.lost_cargo().items():
+            self.gain[column] -= weight * value
+            tonnes[column] = value
         return tonnes
+
+    def lost_cargo(self) -> dict[int, int]:
+        """The goods hauled into each build that may go."""
+        return {column: facility_cargo(site.facility_id).cargo.tonnes for column, site in self.removals.items()}
 
 
 def build_model(problem: Problem, options: Options, kept: Kept, probes: Probes,
@@ -758,8 +829,11 @@ def build_model(problem: Problem, options: Options, kept: Kept, probes: Probes,
     if options.protect_other_ports:
         builder.add_protected(watched)
     stats, floors = builder.add_stats()
+    for column, tonnes_lost in builder.lost_cargo().items():
+        # Also where cargo is not weighed, nothing goes for little.
+        builder.gain[column] -= DEMOLISH_WEIGHT + TONNE_WEIGHT * tonnes_lost
     aim = dict(builder.gain)
     tonnes = builder.add_cargo()
     return Model(builder.lp, builder.columns, dict(builder.gain), aim, builder.misses, stats, floors, watched,
                  builder.places, builder.t2, builder.t3, tonnes, builder.shared,
-                 {body.body_ref: number for number, body in enumerate(problem.bodies)})
+                 {body.body_ref: number for number, body in enumerate(problem.bodies)}, builder.removals)

@@ -59,6 +59,12 @@ from .model import Model
 from .problem import BadRequest, NoPlan, Options, Problem, Target
 from .solving import Solution, laid_out, prepare, solution_to_json
 
+# What taking down one build that stands must win, in hundredths: of the leads
+# or stats that are missed (a tenth of an economy or of a point), and, once
+# all is reached, of the stats asked for (five points).
+DEMOLISH_SHORT = 10.0
+DEMOLISH_POINTS = 500.0
+
 # For the stops between: the tonnes of cargo a hundredth of strength may
 # take. 200 is the rate a single solve uses (model.py).
 LADDER = (50, 100, 200, 400, 700, 1000, 2000, 5000)
@@ -148,7 +154,9 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
     else:
         # What each build adds to the stats asked for, in hundredths.
         asked = [model.stats[row.floor.stat].terms for row in model.floors]
-        worth = {column: added for column in builds if (added := sum(terms.get(column, 0) for terms in asked))}
+        worth = {column: added for column in (*builds, *model.removals)
+                 if (added := sum(terms.get(column, 0) for terms in asked))}
+        worth.update({column: worth.get(column, 0) - DEMOLISH_POINTS for column in model.removals})
     cargo = {column: float(tonnes) for column, tonnes in model.tonnes.items()}
     least_cargo = {column: -tonnes for column, tonnes in cargo.items()}
 
@@ -231,6 +239,7 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
         # What a layout costs, for choosing between two that do the same.
         cost = {column: tonnes + (GUESS_TONNES if build.guess else 0)
                 for build, column in model.columns.items() for tonnes in (cargo[column],)}
+        cost.update({column: cargo[column] for column in model.removals})
         # The stats move in steps of this many hundredths. Two of them added
         # up with their weights can move in twentieths of a point: a whole
         # point is near enough to prove.
@@ -281,7 +290,8 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
         # keeps to that from here on.
         sure = True
         if shorts:
-            sure, values = run(dict.fromkeys(shorts, -1.0), share=0.35)
+            sure, values = run({**dict.fromkeys(shorts, -1.0), **dict.fromkeys(model.removals, -DEMOLISH_SHORT)},
+                               share=0.35)
             missed = model.missed(values)
             settled = _second_places(options, model, values) if missed else None
             if settled is not None:
@@ -294,12 +304,13 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
             model.lp.row(dict.fromkeys(shorts, 1.0), most=missed + 0.5)
         if floor_shorts:
             # Then as near the asked-for stats as those layouts can.
-            nearest, values = run(dict.fromkeys(floor_shorts, -1.0), share=0.35)
+            nearest, values = run({**dict.fromkeys(floor_shorts, -1.0),
+                                   **dict.fromkeys(model.removals, -DEMOLISH_SHORT)}, share=0.35)
             sure = sure and nearest
             model.lp.row(dict.fromkeys(floor_shorts, 1.0), most=model.missed_floors(values) + 0.5)
         if options.fill:
             # And as many slots as can then be used.
-            every = dict.fromkeys(builds, 1.0)
+            every = {**dict.fromkeys(builds, 1.0), **dict.fromkeys(model.removals, -1.0)}
             counted, values = run(every, share=0.1)
             sure = sure and counted
             model.lp.row(every, least=total(every, values))
@@ -344,7 +355,7 @@ def _second_places(options: Options, model: Model, values: Sequence[int]) -> tup
 def _looks(stop: Stop) -> tuple:
     """What a member sees of a stop: two that look the same are no choice."""
     solution = stop.solution
-    return (solution.tonnes, len(solution.new_sites),
+    return (solution.tonnes, len(solution.new_sites), tuple(gone.site.site_id for gone in solution.taken_down),
             tuple(tuple(sorted(result.economies.items())) for result in solution.targets),
             tuple(result.reached for result in solution.floors))
 
@@ -358,8 +369,8 @@ def _in_order(found: Sequence[_Found]) -> tuple[tuple[Stop, ...], int]:
     out that saves under ``WORTH_SHOWING`` of the cargo of the next stronger
     stop shown; those are the ones counted."""
     cheapest = next((item for item in found if item.stop.cheapest), None)
-    lightest = min(found, key=lambda item: item.stop.solution.tonnes)
-    if cheapest and lightest.stop.solution.tonnes < cheapest.stop.solution.tonnes:
+    lightest = min(found, key=lambda item: item.stop.solution.hauled)
+    if cheapest and lightest.stop.solution.hauled < cheapest.stop.solution.hauled:
         # The time ran out on the cheapest, and a lighter one was found since.
         found = [replace(item, stop=replace(item.stop, cheapest=item is lightest)) for item in found]
         cheapest = next(item for item in found if item.stop.cheapest)
@@ -369,15 +380,15 @@ def _in_order(found: Sequence[_Found]) -> tuple[tuple[Stop, ...], int]:
     ordered = [cheapest] if cheapest else []
     seen = {_looks(end.stop) for end in (cheapest, strongest) if end}
     between = sorted((item for item in found if not (item.stop.cheapest or item.stop.strongest)),
-                     key=lambda item: (item.stop.solution.tonnes, -item.worth))
+                     key=lambda item: (item.stop.solution.hauled, -item.worth))
     for item in between:
-        tonnes = item.stop.solution.tonnes
+        tonnes = item.stop.solution.hauled
         last = ordered[-1] if ordered else None
         if _looks(item.stop) in seen:
             continue
-        if last and (tonnes <= last.stop.solution.tonnes or item.worth <= last.worth):
+        if last and (tonnes <= last.stop.solution.hauled or item.worth <= last.worth):
             continue
-        if strongest and (tonnes >= strongest.stop.solution.tonnes or item.worth >= strongest.worth):
+        if strongest and (tonnes >= strongest.stop.solution.hauled or item.worth >= strongest.worth):
             continue
         seen.add(_looks(item.stop))
         ordered.append(item)
@@ -385,8 +396,8 @@ def _in_order(found: Sequence[_Found]) -> tuple[tuple[Stop, ...], int]:
         ordered.append(strongest)
     shown: list[_Found] = []
     for item in reversed(ordered):
-        above = shown[-1].stop.solution.tonnes if shown else None
-        if above is not None and above - item.stop.solution.tonnes < WORTH_SHOWING * above:
+        above = shown[-1].stop.solution.hauled if shown else None
+        if above is not None and above - item.stop.solution.hauled < WORTH_SHOWING * above:
             continue
         shown.append(item)
     return tuple(item.stop for item in reversed(shown)), len(ordered) - len(shown)

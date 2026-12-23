@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from typing import Any
 
 from edfinder_api.cpe import Plan, Site, evaluate_economies, evaluate_plan
+from edfinder_api.cpe.goods import closed_markets, goods_of
 from edfinder_api.cpe.plan import PlanInvalid
 
 from . import highs
@@ -72,6 +74,21 @@ class NewSite:
 
 
 @dataclass(frozen=True)
+class TakenDown:
+    """A build that stands and has to go first, with what goes with it: the
+    ``tonnes`` hauled into it; what the points change by (``t2``, ``t3``: what
+    it cost comes back, what it gave goes); what it does now for the ports
+    (``adds``); and what the system's stats change by (``stats``)."""
+
+    site: Site
+    tonnes: int
+    t2: int
+    t3: int
+    adds: tuple[Adds, ...]
+    stats: Mapping[str, float]
+
+
+@dataclass(frozen=True)
 class FloorResult:
     """A stat asked for: what it comes to with the whole plan built, in the
     Summary's own figures, and by how much it falls short (0: reached)."""
@@ -107,7 +124,10 @@ class Solution:
     ``set_aside``: the member's planned sites that were not kept.
     ``blocked_kept``: kept planned steps that Plan blocks (they are left as
     they are). ``notes``: the engine's notes on the new sites. ``tonnes``:
-    the cargo the new sites take together. ``stats_before``, ``stats_after``:
+    the cargo the new sites take together. ``taken_down``: the builds that
+    stand and have to go first, and ``lost_goods``: where there are any, by
+    port, the goods it sells now and would no longer be sure of (they are
+    "demolished" in ``sites``). ``stats_before``, ``stats_after``:
     the system's five stats with the kept sites alone and with the whole
     plan, weighted or not as the options say. ``floors``: the stats asked for.
     """
@@ -128,6 +148,13 @@ class Solution:
     seconds: float
     decisions: int
     rows: int
+    taken_down: tuple[TakenDown, ...] = ()
+    lost_goods: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+
+    @property
+    def hauled(self) -> int:
+        """The cargo it takes, and what is lost with the builds that go."""
+        return self.tonnes + sum(gone.tonnes for gone in self.taken_down)
 
 
 def prepare(problem: Problem, options: Options) -> tuple[Kept, Model]:
@@ -163,7 +190,7 @@ def solve(problem: Problem, options: Options) -> Solution:
     if options.fill:
         # First how many slots can be used at all; then the best layout
         # among those that use that many.
-        every_build = {column: 1.0 for column in model.columns.values()}
+        every_build = {**dict.fromkeys(model.columns.values(), 1.0), **dict.fromkeys(model.removals, -1.0)}
         outcome, values = _run(model, every_build, time_left(), options)
         proven = outcome == highs.BEST
         model.lp.row(every_build, least=sum(values[column] for column in every_build))
@@ -204,7 +231,9 @@ def _run(model: Model, gain: Mapping[int, float], seconds: float, options: Optio
 def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, values: Sequence[int],
                ordered: Sequence[Build], new: Sequence[Site], column_of: Mapping[Build, int],
                proven: bool, seconds: float) -> Solution:
-    sites = kept.sites + tuple(new)
+    going = {site.site_id: column for column, site in model.removals.items() if values[column]}
+    sites = tuple(replace(site, status="demolished") if site.site_id in going else site
+                  for site in kept.sites) + tuple(new)
     evaluation = evaluate_plan(Plan(problem.system_id64, problem.bodies, sites))
     steps = {step.site_id: step for step in evaluation.steps}
     for site in new:
@@ -303,7 +332,43 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
         seconds=round(seconds, 3),
         decisions=len(model.lp.upper),
         rows=len(model.lp.rows),
+        **_what_goes(problem, kept, model, going, sites),
     )
+
+
+def sold(problem: Problem, sites: Sequence[Site]) -> tuple[dict[str, frozenset[str]], frozenset[str]]:
+    """What each port of a plan is sure to sell, and the ports with no
+    market, which sell nothing."""
+    ports = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan").ports
+    kinds = {site.site_id: site.slot_kind for site in sites}
+    closed = closed_markets([site for site in sites if site.status != "demolished"], ports)
+    return ({port.site_id: frozenset() if port.site_id in closed
+             else frozenset(goods_of(port, kinds[port.site_id]).having("sells")) for port in ports}, closed)
+
+
+def _what_goes(problem: Problem, kept: Kept, model: Model, going: Mapping[str, int],
+               sites: Sequence[Site]) -> dict[str, Any]:
+    """The builds that have to go, and what is lost with them."""
+    if not going:
+        return {}
+    does: dict[str, list[Adds]] = {site_id: [] for site_id in going}
+    for port in evaluate_economies(kept.sites, problem.economy_bodies, problem.system, "after_plan").ports:
+        for economy in port.economies:
+            for item in economy.items:
+                each = item.value / item.count if item.kind == "weak_links" else item.value
+                for source in item.source_site_ids:
+                    if source in does:
+                        does[source].append(Adds(port.site_id, economy.name, round(each, 2), _LINKS[item.kind]))
+    now, after = sold(problem, kept.sites)[0], sold(problem, sites)[0]
+    return {
+        "taken_down": tuple(TakenDown(
+            site, model.tonnes[going[site.site_id]], model.t2.terms.get(going[site.site_id], 0),
+            model.t3.terms.get(going[site.site_id], 0), tuple(does[site.site_id]),
+            {name: total.terms[going[site.site_id]] / 100 for name, total in model.stats.items()
+             if total.terms.get(going[site.site_id])}) for site in kept.sites if site.site_id in going),
+        "lost_goods": {site_id: tuple(sorted(goods - after[site_id])) for site_id, goods in now.items()
+                       if goods - after[site_id]},
+    }
 
 
 def _port_of(watched: Watched, founded: Mapping[tuple[str, str], str]) -> str:
@@ -362,6 +427,13 @@ def solution_to_json(solution: Solution) -> dict:
             "second": result.target.second, "second_to": result.target.behind, "economies": dict(result.economies),
             "short_by": dict(result.short_by), "weak": dict(result.weak),
         } for result in solution.targets],
+        "taken_down": [{
+            "site_id": gone.site.site_id, "facility_id": gone.site.facility_id, "body_ref": gone.site.body_ref,
+            "tonnes": gone.tonnes, "t2": gone.t2, "t3": gone.t3, "stats": dict(gone.stats),
+            "adds": [{"port_site_id": item.port_site_id, "economy": item.economy,
+                      "strength": item.strength, "link": item.link} for item in gone.adds],
+        } for gone in solution.taken_down],
+        "lost_goods": [{"site_id": site_id, "goods": list(goods)} for site_id, goods in solution.lost_goods.items()],
         "set_aside": list(solution.set_aside),
         "blocked_kept": list(solution.blocked_kept),
         "notes": [dict(note) for note in solution.notes],
