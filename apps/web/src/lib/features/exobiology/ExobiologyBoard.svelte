@@ -550,7 +550,7 @@
             label="Chance"
             help={oneSpecies
               ? 'How often planets like this one have the species.'
-              : 'A percentage is how often planets like this one have Stratum Tectonicas. For the others nobody has measured that. "Can grow" means players have found the species on planets of this kind, and no more.'}
+              : 'A percentage is how often planets like this one have the species. That is measured for Stratum Tectonicas, and for Stratum Cucumisis where a map shows a Stratum. "Can grow" means players have found the species on planets of this kind, and no more.'}
           />
           <Term
             label="Worth about"

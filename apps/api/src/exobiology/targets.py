@@ -45,7 +45,7 @@ import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import cells, my_samples, position, ranking, rules, sightings
+from edfinder_api.exobiology import cells, my_samples, position, ranking, regions, rules, sightings
 from edfinder_api.fake_systems import not_fake_sql
 from shared_contracts.surface_pressure import true_atmospheres
 
@@ -332,10 +332,12 @@ async def places(connection: asyncpg.Connection, schema: str,
             for row in await connection.fetch(PLACES_SQL.format(schema=schema), systems)}
 
 
-def planets_from(rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str], volcanism: Mapping[int, str],
+def planets_from(rows: Sequence[Mapping[str, Any]], systems: Mapping[int, System],
+                 atmospheres: Mapping[int, str], volcanism: Mapping[int, str],
                  signals: Sequence[Mapping[str, Any]], genera: Sequence[Mapping[str, Any]],
                  sulphur_dioxide: Sequence[Mapping[str, Any]] = ()) -> list[rules.Planet]:
     """The planets, with their signals and genera, in the order of ``rows``."""
+    region = {id64: regions.at(systems[id64].at) for id64 in {row["system_id64"] for row in rows}}
     counts: dict[int, dict[str, int]] = {}
     seen: dict[int, datetime] = {}
     listed: dict[int, set[str]] = {}
@@ -355,6 +357,7 @@ def planets_from(rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, st
         volcanism=volcanism.get(row["volcanism_type_id"]), sulphur_dioxide_pct=shares.get(row["body_pk"]),
         frontier_body_id=row["frontier_body_id"],
         geological_signals=counts[row["body_pk"]].get("Geological", 0) if row["body_pk"] in counts else None,
+        region=region[row["system_id64"]],
     ) for row in rows]
 
 
@@ -386,13 +389,16 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
         systems = {row["id64"]: System(row["id64"], row["name"], float(row["distance"]),
                                        (row["x_ly"], row["y_ly"], row["z_ly"])) for row in rows}
         atmospheres, volcanism, quiet = await words(connection)
+        # Planets of a kind that only a species of other regions lives on are
+        # not read: they would take the room of those worth a look.
+        possible = cells.that_can_be_within(species, regions.within(centre, radius_ly))
         planets = await connection.fetch(
             PLANETS_SQL.format(schema=schema), list(systems), rules.ODYSSEY, PLANETS_MAX + 1, quiet,
-            *map(list, zip(*windows(species, atmospheres), strict=True)))
+            *map(list, zip(*windows(possible, atmospheres), strict=True)))
         if len(planets) > PLANETS_MAX:
             searched = systems[planets[PLANETS_MAX]["system_id64"]].distance_ly
             planets = planets[:PLANETS_MAX]
-        parts = await about(connection, schema, species, planets, atmospheres, volcanism, account_id)
+        parts = await about(connection, schema, species, planets, systems, atmospheres, volcanism, account_id)
     return Found(centre=(centre[0], centre[1], centre[2]), systems_looked_at=len(systems), searched_ly=searched,
                  systems=systems, **parts)
 
@@ -408,8 +414,8 @@ async def words(connection: asyncpg.Connection) -> tuple[dict[int, str], dict[in
 
 
 async def about(connection: asyncpg.Connection, schema: str, species: Sequence[Mapping[str, Any]],
-                rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str], volcanism: Mapping[int, str],
-                account_id: uuid.UUID, own_life: sightings.Rows = ()) -> dict[str, Any]:
+                rows: Sequence[Mapping[str, Any]], systems: Mapping[int, System], atmospheres: Mapping[int, str],
+                volcanism: Mapping[int, str], account_id: uuid.UUID, own_life: sightings.Rows = ()) -> dict[str, Any]:
     """All else that is read of the planets in ``rows``, as ``Found`` has it.
     ``own_life`` is what the member's own journals count there, as the
     listener's rows are."""
@@ -424,7 +430,7 @@ async def about(connection: asyncpg.Connection, schema: str, species: Sequence[M
     seen = await sightings.read(connection, homes) if recorded else sightings.Sightings()
     mine = await my_samples.sampled_in(connection, account_id, homes)
     known, walked = sightings.apply(
-        planets_from(rows, atmospheres, volcanism, signals, genera, sulphur_dioxide),
+        planets_from(rows, systems, atmospheres, volcanism, signals, genera, sulphur_dioxide),
         replace(seen, life=[*seen.life, *own_life]))
     return {"planets": known, "neighbours": neighbours_from(neighbours), "walked": walked, "walks_recorded": recorded,
             "sampled": {one.body_pk: mine[place] for one in known

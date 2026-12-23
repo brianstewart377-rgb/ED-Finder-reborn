@@ -36,3 +36,19 @@ day and not edited, for the other high-value species. None has any inhabitants.
 CUT: each keeps its main star, the stations with either service and one
 construction site; markets, outfitting, shipyards and factions are taken out.
 CHANGED: the fleet carrier's call sign and number are made up.
+
+`spansh-cucumisis.zip`: three more systems with no inhabitants, taken the same
+way on 23 December 2026 and not edited, where Spansh lists a player's find of
+Stratum Cucumisis: Outorst KW-E d11-18 and KW-E d11-15, 69 ly apart, and Flyeia
+Dryiae FZ-A d0. By Spansh all three are in the Elysian Shore; by where the
+systems are they are just over its border, in the Inner Orion Spur.
+
+`stratum-finds.json`: 97 planets where Spansh lists a player's find of a
+Stratum (its bodies search, 23 December 2026), CUT to where the system is, the
+region Spansh gives it and what the species' rule looks at:
+
+- Stratum Cucumisis: all 47 that Spansh puts outside the species' ten regions,
+  and the nearest and the 40th from Sol in each of the ten;
+- Stratum Frigus: the twelve nearest to Sol under sulphur dioxide and the twelve
+  under carbon dioxide that would fit Stratum Cucumisis but for their region;
+- Stratum Excutitus: six in the ten regions that would fit but for the cold.
