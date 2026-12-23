@@ -2,6 +2,7 @@
 // in words. Every figure is the engine's; nothing here works anything out.
 import type {
   PlanFacilityV1,
+  PlanPortGoodsV1,
   PlanSellV1,
   PlanSellWayV1,
 } from '$lib/api/client';
@@ -117,53 +118,58 @@ export function movesWords(way: PlanSellWayV1): string {
   ].join(' ');
 }
 
-export interface ChangeLine {
-  /** Null for the port asked about. */
-  port: string | null;
-  words: string;
-  /** Something is lost. */
-  care: boolean;
+export interface Changes {
+  /** How many more goods this port then sells, besides the one asked for. */
+  more: number;
+  /** Goods this port sells now and then may not. */
+  lost: string[];
+  /** Goods no port of the plan would sell any more. */
+  gone: string[];
+  /** The other ports that change, a line each. */
+  others: { port: string; words: string }[];
 }
 
-/** What else comes and goes: here first, then at each other port that loses
- * something, then how many others gain. */
-export function changeLines(
+/** What else comes and goes: at this port, in the whole system, and at each
+ * other port. ``ports``: what each port of the plan sells now. */
+export function changes(
   way: PlanSellWayV1,
   siteId: string,
   good: string,
   table: GoodsTable,
+  ports: readonly PlanPortGoodsV1[],
   portName: (siteId: string) => string,
-): ChangeLine[] {
+): Changes {
   const names = new Map(table.goods.map((item) => [item.symbol, item.name]));
-  const lines: ChangeLine[] = [];
-  let gaining = 0;
-  for (const port of [
-    ...way.ports.filter((item) => item.site_id === siteId),
-    ...way.ports.filter((item) => item.site_id !== siteId),
-  ]) {
-    const here = port.site_id === siteId;
-    const more = port.gains.filter((symbol) => !here || symbol !== good).length;
-    if (here && more)
-      lines.push({
-        port: null,
-        words: `${more} more ${more === 1 ? 'good' : 'goods'} come with it.`,
-        care: false,
-      });
-    if (!here && more && !port.losses.length) gaining += 1;
-    if (port.losses.length)
-      lines.push({
-        port: here ? null : portName(port.site_id),
-        words: `No longer sure: ${listed(port.losses.map((symbol) => names.get(symbol) ?? symbol))}.`,
-        care: true,
-      });
-  }
-  if (gaining)
-    lines.push({
-      port: null,
-      words: `${gaining} other ${gaining === 1 ? 'port sells' : 'ports sell'} more goods too.`,
-      care: false,
-    });
-  return lines;
+  const inWords = (symbols: readonly string[]) =>
+    symbols.map((symbol) => names.get(symbol) ?? symbol);
+  const here = way.ports.find((port) => port.site_id === siteId);
+  const change = new Map(way.ports.map((port) => [port.site_id, port]));
+  const lostAnywhere = new Set(way.ports.flatMap((port) => port.losses));
+  const stillSold = (symbol: string) =>
+    ports.some(
+      (port) =>
+        port.market &&
+        port.sells.includes(symbol) &&
+        !change.get(port.site_id)?.losses.includes(symbol),
+    ) || way.ports.some((port) => port.gains.includes(symbol));
+  return {
+    more: (here?.gains ?? []).filter((symbol) => symbol !== good).length,
+    lost: inWords(here?.losses ?? []),
+    gone: inWords([...lostAnywhere].filter((symbol) => !stillSold(symbol))),
+    others: way.ports
+      .filter((port) => port.site_id !== siteId)
+      .map((port) => ({
+        port: portName(port.site_id),
+        words: [
+          port.gains.length ? `${port.gains.length} more` : '',
+          port.losses.length
+            ? `no longer sure of ${listed(inWords(port.losses))}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(', '),
+      })),
+  };
 }
 
 /** Why Plan would block it, or what it does not know. */

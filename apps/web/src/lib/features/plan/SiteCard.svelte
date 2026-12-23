@@ -937,6 +937,7 @@
           <PortWant
             siteId={site.site_id}
             port={portGoods}
+            ports={evaluation?.goods?.after_plan ?? []}
             table={goods}
             {facilities}
             {want}

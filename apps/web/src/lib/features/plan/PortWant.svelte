@@ -18,7 +18,7 @@
     addedWords,
     buildsWords,
     cannotWords,
-    changeLines,
+    changes,
     movesWords,
     pointsWords,
     reasonWords,
@@ -29,6 +29,7 @@
   let {
     siteId,
     port,
+    ports,
     table,
     facilities,
     want,
@@ -37,6 +38,8 @@
   }: {
     siteId: string;
     port: PlanPortGoodsV1;
+    /** What every port of the plan sells now, this one too. */
+    ports: readonly PlanPortGoodsV1[];
     table: GoodsTable;
     facilities: readonly PlanFacilityV1[];
     want: WantToSell;
@@ -132,6 +135,14 @@
       <ol aria-label={`Ways to sell ${wanted.name}`}>
         {#each answer.ways as way, at (at)}
           {@const points = pointsWords(way)}
+          {@const what = changes(
+            way,
+            siteId,
+            wanted.symbol,
+            table,
+            ports,
+            portName,
+          )}
           <li data-sell-way={way.where}>
             <h4>{WHERE_WORDS[way.where]}</h4>
             <p class="builds">{buildsWords(way, facilities, bodyName)}</p>
@@ -146,12 +157,32 @@
                 Then {way.chance} in 100: no port is sure to have it.
               </p>{/if}
             <p>{movesWords(way)}</p>
-            {#each changeLines(way, siteId, wanted.symbol, table, portName) as line, number (number)}
-              <p class={line.care ? 'care' : 'muted'}>
-                {#if line.port}<strong>{line.port}.</strong>{/if}
-                {line.words}
-              </p>
-            {/each}
+            {#if what.more}<p class="muted">
+                {what.more} more {what.more === 1 ? 'good comes' : 'goods come'} with
+                it.
+              </p>{/if}
+            {#if what.lost.length}<p class="care">
+                No longer sure here: {listed(what.lost)}.
+              </p>{/if}
+            {#if what.gone.length}<p class="care" data-sell-gone>
+                No port in the plan would be sure to sell {listed(
+                  what.gone,
+                  'or',
+                )} any more.
+              </p>{/if}
+            {#if what.others.length}<details>
+                <summary
+                  >{what.others.length} other {what.others.length === 1
+                    ? 'port changes'
+                    : 'ports change'}</summary
+                >
+                <ul>
+                  {#each what.others as other (other.port)}<li>
+                      <strong>{other.port}:</strong>
+                      {other.words}
+                    </li>{/each}
+                </ul>
+              </details>{/if}
             {#each reasonWords(way) as reason (reason)}<p class="care">
                 {reason}
               </p>{/each}
@@ -174,7 +205,7 @@
 <style>
   .want,
   ol,
-  li,
+  ol > li,
   .want > div {
     display: grid;
     gap: 0.45rem;
@@ -189,7 +220,7 @@
     padding: 0;
     list-style: none;
   }
-  li {
+  ol > li {
     gap: 0.3rem;
     padding: 0.6rem 0.7rem 0.7rem;
     border: 1px solid var(--line);
@@ -204,6 +235,16 @@
   .builds {
     font-size: 0.95rem;
     font-weight: 700;
+  }
+  summary {
+    cursor: pointer;
+  }
+  details ul {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0.3rem 0 0;
+    padding-left: 1.1rem;
+    font-size: 0.8rem;
   }
   .muted {
     color: var(--text-muted);

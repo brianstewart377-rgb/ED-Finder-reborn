@@ -31,8 +31,13 @@ function show(
   options: {
     want?: Partial<WantToSell>;
     view?: 'now' | 'after_plan';
+    withoutCopperAt?: string;
   } = {},
 ) {
+  const sold = structuredClone(goodsFile.goods);
+  for (const port of sold.after_plan)
+    if (port.site_id === options.withoutCopperAt)
+      port.sells = port.sells.filter((symbol) => symbol !== 'copper');
   const want: WantToSell = {
     planKey: 'plan 1',
     ask: vi.fn((site: string, good: string) =>
@@ -55,7 +60,7 @@ function show(
     systemName: real.system_name,
     evaluation: {
       ...evaluated.answer,
-      goods: goodsFile.goods,
+      goods: sold,
     } as unknown as PlanEvaluationV1,
     goods: goodsTable({
       ...recorded,
@@ -106,15 +111,44 @@ describe('I want it to sell', () => {
     expect(screen.queryByText(/not enough free slots/)).toBeInTheDocument();
   });
 
-  it('says what another port loses by it', async () => {
+  it('says in short what comes and goes, and folds the other ports', async () => {
+    show('site-15');
+    await choose('powergenerators');
+    const [, small] = await ways(/^Ways to sell Power Generators/);
+    // Two of them together are the strongest economy there.
+    expect(small).toHaveTextContent(
+      'Industrial becomes 1st, at 160%. Military becomes 3rd.',
+    );
+    expect(small).toHaveTextContent('10 more goods come with it.');
+    expect(small).toHaveTextContent(
+      'No longer sure here: Copper, Liquid oxygen and Semiconductors.',
+    );
+    // The ground outpost of the plan goes on selling all three.
+    expect(small.querySelector('[data-sell-gone]')).toBeNull();
+    const fold = within(small).getByRole<HTMLDetailsElement>('group');
+    expect(fold.open).toBe(false);
+    expect(fold).toHaveTextContent('8 other ports change');
+    expect(fold).toHaveTextContent(
+      'Coriolis (step 4): 4 more, no longer sure of Auto-Fabricators, Copper, Liquid oxygen, Robotics and Semiconductors',
+    );
+  });
+
+  it('speaks up when no port of the plan would sell a good any more', async () => {
+    // The same answer, in a plan where no other port sells copper.
+    show('site-15', { withoutCopperAt: 'site-08' });
+    await choose('powergenerators');
+    const [large] = await ways(/^Ways to sell Power Generators/);
+    expect(large.querySelector('[data-sell-gone]')).toHaveTextContent(
+      'No port in the plan would be sure to sell Copper any more.',
+    );
+  });
+
+  it('says when one weak link is enough', async () => {
     show('site-15');
     await choose('buildingfabricators');
     const [, elsewhere] = await ways(/^Ways to sell Building Fabricators/);
     expect(elsewhere).toHaveTextContent('On other bodies');
     expect(elsewhere).toHaveTextContent('Nothing here uses this good up');
-    expect(elsewhere).toHaveTextContent('No longer sure:');
-    // The port is named as everywhere on the card.
-    expect(elsewhere).toHaveTextContent(/Coriolis \(step 4\)\./);
   });
 
   it('adds a way in one press, says so, and starts again', async () => {

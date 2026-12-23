@@ -1328,7 +1328,7 @@ describe('What a visitor does', () => {
     cy.get('[data-sell-way]')
       .last()
       .should('contain', '2 × Industrial T1 S')
-      .and('contain', 'Industrial becomes 2nd');
+      .and('contain', 'Industrial becomes 1st');
     cy.injectAxe();
     cy.checkA11y();
     cy.get('[data-sell-way]').last().contains('button', 'Add to plan').click();
