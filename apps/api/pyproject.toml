@@ -26,15 +26,14 @@ dependencies = [
 # python -m spansh_delta.apply, runs from the API image. HiGHS, with the NumPy
 # it needs, is Plan's layout solver: apps/api/src/layout_solver.)
 [dependency-groups]
+# pyzmq is for the tests of the EDDN listener (apps/eddn_v3), which has a lock
+# file of its own: the same version as there.
 test = [
   "PyYAML==6.0.3",
-  "coverage==7.16.0",
   "jsonschema==4.26.0",
-  "numpy==2.5.2",
-  "pytest-asyncio==1.4.0",
   "pytest==9.1.1",
+  "pyzmq==27.2.0",
   "ruff==0.16.5",
-  "tqdm==4.70.0",
 ]
 
 [tool.uv]

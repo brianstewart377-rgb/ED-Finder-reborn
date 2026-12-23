@@ -1,22 +1,26 @@
 """Shares the test files out between the machines that run them on GitHub.
 
-    python tests/ci_share.py 1 4    prints the first of four shares
+    python tests/ci_share.py 1 5    prints the first of five shares
 
-The tests that use a database or start containers take nearly all the time, so
-each file weighs about as much as it has of those, and the heaviest files are given out first,
-each to the share with the least so far. Every file is in exactly one share.
+``ci_seconds.json`` says how long each slow file took there. The heaviest are
+given out first, each to the share with the least so far. Every file is in
+exactly one share, also one that is not in the list: it is guessed at.
+
+When the shares have drifted apart, copy the list again: each share's log ends
+with the seconds its files took.
 """
 from __future__ import annotations
 
 import ast
+import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-QUICK, SLOW, CONTAINERS = 1, 40, 110
+QUICK, SLOW, CONTAINERS = 0.02, 1.0, 5.0
 
 
-def weight(source: str, name: str = "") -> int:
+def guess(source: str, name: str = "") -> float:
     """A test that is handed a database is slow; one that starts containers, slower."""
     tests = [node for node in ast.walk(ast.parse(source))
              if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")]
@@ -26,9 +30,9 @@ def weight(source: str, name: str = "") -> int:
                else QUICK for test in tests)
 
 
-def shares(files: dict[str, int], number: int) -> list[list[str]]:
+def shares(files: dict[str, float], number: int) -> list[list[str]]:
     given: list[list[str]] = [[] for _ in range(number)]
-    totals = [0] * number
+    totals = [0.0] * number
     for name in sorted(files, key=lambda one: (-files[one], one)):
         least = totals.index(min(totals))
         given[least].append(name)
@@ -36,9 +40,11 @@ def shares(files: dict[str, int], number: int) -> list[list[str]]:
     return [sorted(share) for share in given]
 
 
-def test_files() -> dict[str, int]:
-    return {path.relative_to(HERE.parent).as_posix(): weight(path.read_text(encoding="utf-8"), path.name)
-            for path in sorted(HERE.rglob("test_*.py"))}
+def test_files() -> dict[str, float]:
+    measured = json.loads((HERE / "ci_seconds.json").read_text(encoding="utf-8"))
+    names = {path.relative_to(HERE.parent).as_posix(): path for path in sorted(HERE.rglob("test_*.py"))}
+    return {name: measured[name] if name in measured else guess(path.read_text(encoding="utf-8"), path.name)
+            for name, path in names.items()}
 
 
 if __name__ == "__main__":

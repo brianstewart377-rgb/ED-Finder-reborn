@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from tests.ci_share import shares, test_files, weight
+from tests.ci_share import guess, shares, test_files
 
 test_files.__test__ = False  # type: ignore[attr-defined]
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,12 +18,12 @@ def test_every_test_file_is_in_exactly_one_share():
 
 def test_the_shares_are_about_as_heavy_as_each_other():
     files = test_files()
-    totals = [sum(files[name] for name in share) for share in shares(files, 4)]
+    totals = [sum(files[name] for name in share) for share in shares(files, 5)]
     assert max(totals) <= 1.2 * min(totals)
 
 
-def test_a_database_test_weighs_more():
-    assert weight("def test_a(database): ...") > 10 * weight("def test_a(tmp_path): ...")
+def test_a_file_with_no_time_yet_is_guessed_at_and_a_database_test_weighs_more():
+    assert guess("def test_a(database): ...") > 10 * guess("def test_a(tmp_path): ...")
 
 
 def test_the_workflow_runs_every_share():
