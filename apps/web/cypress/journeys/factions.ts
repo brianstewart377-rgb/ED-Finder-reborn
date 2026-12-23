@@ -1,7 +1,6 @@
 import {
   aMembersNotes,
   aSignedOutVisitor,
-  nothingScrollsSideways,
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
