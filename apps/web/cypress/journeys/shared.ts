@@ -378,9 +378,11 @@ export function aMembersStops(
 /** The real stations nearest to where the member was last seen, and one that
  *  is as if in a system of theirs (tests/test_to_sell.py). */
 export function placesToSell(): void {
-  cy.intercept('GET', '/api/v1/exobiology/where-to-sell', {
-    fixture: 'journeys/exobiology-where-to-sell.json',
-  });
+  cy.intercept(
+    'GET',
+    /\/api\/v1\/exobiology\/where-to-sell(\?commander=F\d+)?$/u,
+    { fixture: 'journeys/exobiology-where-to-sell.json' },
+  );
 }
 
 export function searchNearSol(): void {

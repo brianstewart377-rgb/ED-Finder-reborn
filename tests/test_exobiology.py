@@ -950,6 +950,8 @@ def places(site, monkeypatch):
         # The systems they have claimed, and what the search was told of them.
         claimed: dict | None = None
         own: list
+        # Whose place was asked for.
+        whose: targets.Whose | None = None
 
     placed = Placed()
     placed.looked_from = []
@@ -957,7 +959,8 @@ def places(site, monkeypatch):
     async def claimed(*_):
         return placed.claimed
 
-    async def last_seen(*_):
+    async def last_seen(*asked):
+        placed.whose = asked[-1]
         return placed.seen and targets.LastSeen(placed.seen, "Somewhere", SEEN_AT, "journal")
 
     async def where(_, schema, systems):
@@ -996,6 +999,24 @@ def test_a_members_own_ports_are_looked_for_in_the_systems_they_claimed(site, pl
     for known, told in ((None, []), ({}, []), ({77: "F1", 5: None}, [5, 77])):
         places.claimed = known
         assert site(address).status_code == 200 and places.own == told
+
+
+def test_where_to_sell_is_looked_for_from_where_the_one_who_carries_it_is(site, places, monkeypatch):
+    """Of two commanders, one hauls at home and the other is far out with samples aboard."""
+    asked, mine = [], targets.Whose(uuid.uuid4(), "F2")
+
+    async def commanders(_, account_id):
+        asked.append(account_id)
+        return [{"commander_id": uuid.uuid4(), "journal_fid": "F1"}, mine._asdict()]
+
+    monkeypatch.setattr(route, "verified_commanders", commanders)
+    address = "/api/v1/exobiology/where-to-sell"
+    assert site(address, commander="F2").status_code == 200 and places.whose == mine
+    # Another member's is as if nobody had been named.
+    for one in ({"commander": "F3"}, {}):
+        assert site(address, **one).status_code == 200 and places.whose is None
+    assert asked == [MEMBER, MEMBER]
+    assert site(address, commander="Jameson").status_code == 422
 
 
 def test_where_to_sell_is_looked_for_from_a_system_when_one_is_named(site, places):

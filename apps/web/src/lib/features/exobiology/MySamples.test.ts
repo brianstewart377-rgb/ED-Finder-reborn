@@ -216,6 +216,34 @@ describe('what the member would lose', () => {
     );
   });
 
+  it('looks for a place to sell from where the one who carries it is', async () => {
+    const asking = vi.mocked(api.getExobiologyWhereToSell);
+    const far = structuredClone(places) as ExobiologyWhereToSell;
+    far.samples.nearest!.name = 'Far Landing';
+    asking.mockImplementation(async (commander) =>
+      commander === SECOND.journal_fid
+        ? far
+        : (places as ExobiologyWhereToSell),
+    );
+    await openAndRead();
+    // Both carry some: from where either was last.
+    await screen.findByTestId('exo-sell');
+    expect(said('exo-sell')).not.toContain('Far Landing');
+    const whose = within(
+      screen.getByRole('group', { name: 'Whose samples to show' }),
+    );
+    await fireEvent.click(whose.getByRole('button', { name: 'Second Pilot' }));
+    await waitFor(() => expect(said('exo-sell')).toContain('Far Landing'));
+    // Back and forth asks nothing again.
+    await fireEvent.click(whose.getByRole('button', { name: 'All' }));
+    expect(said('exo-sell')).not.toContain('Far Landing');
+    await fireEvent.click(whose.getByRole('button', { name: 'Second Pilot' }));
+    expect(asking.mock.calls.map(([commander]) => commander)).toEqual([
+      null,
+      SECOND.journal_fid,
+    ]);
+  });
+
   it('has no choice of commander for a member with one', async () => {
     asked.mockResolvedValue({ holdings: [SECOND] });
     await openAndRead();

@@ -305,31 +305,33 @@ def test_a_statement_is_ended_after_its_time(galaxy, monkeypatch):
 # -- where the pilot was last seen ----------------------------------------------------
 
 
-def last_seen(galaxy: Galaxy, account: uuid.UUID = MINE) -> targets.LastSeen | None:
+def last_seen(galaxy: Galaxy, account: uuid.UUID = MINE,
+              whose: targets.Whose | None = None) -> targets.LastSeen | None:
     async def work(connection):
-        return await targets.last_seen(connection, galaxy.schema, account)
+        return await targets.last_seen(connection, galaxy.schema, account, whose)
     return on_the_database(galaxy, work)
 
 
-def docked(galaxy: Galaxy, system_id64: int, at: datetime) -> None:
+def docked(galaxy: Galaxy, system_id64: int, at: datetime, journal_fid: str | None = None) -> None:
     galaxy.connection.execute(
         """INSERT INTO v3_private.haul_site_reading
-               (owner_account_id, market_id, read_at, system_id64, progress, complete, failed, needs)
-           VALUES (%s, 1, %s, %s, 0, false, false, '[]')""", (MINE, at, system_id64))
+               (owner_account_id, market_id, read_at, system_id64, progress, complete, failed, needs, journal_fid)
+           VALUES (%s, 1, %s, %s, 0, false, false, '[]', %s)""", (MINE, at, system_id64, journal_fid))
 
 
-def jumped(galaxy: Galaxy, kind: str, system: str, at: datetime, payload: dict | None = None) -> None:
+def jumped(galaxy: Galaxy, kind: str, system: str, at: datetime, payload: dict | None = None,
+           commander: uuid.UUID | None = None) -> None:
     """One line of an uploaded journal, without the upload it came in."""
     with galaxy.connection.transaction():
         galaxy.connection.execute("SET LOCAL session_replication_role = replica")
         galaxy.connection.execute(
             """INSERT INTO v3_private.journal_event
                    (journal_event_id, owner_account_id, private_import_id, journal_file_id, source_run_id,
-                    event_type, event_key, event_payload, event_timestamp, source_record_hash)
-               VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s)""",
+                    event_type, event_key, event_payload, event_timestamp, source_record_hash, owner_commander_id)
+               VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s)""",
             (uuid.uuid4(), MINE, uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), kind,
              json.dumps({"SystemAddress": system, "timestamp": at.isoformat()}), json.dumps(payload or {}), at,
-             bytes(32)))
+             bytes(32), commander))
 
 
 def test_the_newest_place_a_member_was_seen(galaxy):
@@ -349,6 +351,32 @@ def test_the_newest_place_a_member_was_seen(galaxy):
     assert last_seen(galaxy).id64 == MAPPED
     # Nobody else's.
     assert last_seen(galaxy, THEIRS) is None
+
+
+def test_each_commander_was_last_seen_somewhere_of_their_own(galaxy):
+    def clear():
+        for table in ("journal_event", "haul_site_reading", "commander_position"):
+            galaxy.connection.execute(f"DELETE FROM v3_private.{table} WHERE owner_account_id = %s", (MINE,))
+
+    def told(whose, system, day):
+        galaxy.connection.execute(
+            "INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) "
+            "VALUES (%s, %s, %s, %s)", (MINE, whose.journal_fid, system, day))
+
+    clear()
+    spring, today = datetime(2026, 4, 3, tzinfo=timezone.utc), datetime(2026, 12, 20, tzinfo=timezone.utc)
+    far_out, hauler = targets.Whose(j.FIRST, "F1"), targets.Whose(j.SECOND, "F2")
+    jumped(galaxy, "FSDJump", str(LOGGED), spring, commander=far_out.commander_id)
+    docked(galaxy, MAPPED, today, hauler.journal_fid)
+    # All of them together: whoever played last.
+    assert last_seen(galaxy).id64 == last_seen(galaxy, whose=hauler).id64 == MAPPED
+    assert (last_seen(galaxy, whose=far_out).id64, last_seen(galaxy, whose=far_out).seen_at) == (LOGGED, spring)
+    # The plugin's word counts for the one it is of; and nobody else's rows.
+    told(hauler, LOGGED, today + timedelta(hours=1))
+    assert last_seen(galaxy, whose=hauler).source == "plugin"
+    assert last_seen(galaxy, whose=far_out).seen_at == spring
+    assert last_seen(galaxy, THEIRS, far_out) is None
+    clear()
 
 
 def test_the_longest_jump_lately_is_the_members_own_and_no_stars(galaxy):

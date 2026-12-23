@@ -803,7 +803,8 @@ export const getExobiologyLastSeen = <ThrowOnError extends boolean = false>(opti
  * Exobiology Where To Sell
  *
  * The nearest places to sell samples and scans, from where the member was
- * last seen, or from a system: the last of a trip they are planning.
+ * last seen, or one of their commanders, or from a system: the last of a trip
+ * they are planning.
  */
 export const getExobiologyWhereToSell = <ThrowOnError extends boolean = false>(options?: Options<GetExobiologyWhereToSellData, ThrowOnError>): RequestResult<GetExobiologyWhereToSellResponses, GetExobiologyWhereToSellErrors, ThrowOnError> => (options?.client ?? client).get<GetExobiologyWhereToSellResponses, GetExobiologyWhereToSellErrors, ThrowOnError>({ url: '/api/v1/exobiology/where-to-sell', ...options });
 

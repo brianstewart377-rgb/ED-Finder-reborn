@@ -35,9 +35,9 @@
 
   const account = $derived($auth.user?.account_id ?? '');
   const where = createQuery(() => ({
-    queryKey: queryKeys.whereToSell(account),
+    queryKey: queryKeys.whereToSell(account, commander),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getExobiologyWhereToSell(signal),
+      getExobiologyWhereToSell(commander, signal),
     enabled: account !== '',
     staleTime: 5 * 60_000,
     retry: false,

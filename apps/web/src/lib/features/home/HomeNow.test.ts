@@ -254,6 +254,11 @@ describe('the front page of a member', () => {
       }),
     );
     await screen.findByText(`Next in EDMC for ${first.commander}`);
+    // The nearest to where that one is, not to the one who flew last.
+    expect(api.getExobiologyWhereToSell).toHaveBeenCalledExactlyOnceWith(
+      first.journal_fid,
+      expect.any(AbortSignal),
+    );
     expect(
       theRoutes.routes.map(({ commander, stops }) => [commander, stops.length]),
     ).toEqual([

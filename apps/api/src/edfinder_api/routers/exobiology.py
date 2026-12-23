@@ -43,8 +43,9 @@ from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
 from edfinder_api.exobiology import along, flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
 from edfinder_api.haul import claims
+from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
-from edfinder_api.my_route import SystemNumber
+from edfinder_api.my_route import Fid, SystemNumber
 from edfinder_api.trips_ahead import STOPS_MAX
 from edfinder_api.v3_schema import current_generation_schema
 
@@ -709,9 +710,13 @@ async def exobiology_where_to_sell(request: Request, response: Response,
                                    near: Optional[str] = Query(
                                        None, pattern=r"^[1-9][0-9]{0,18}$",
                                        description="Look from this system, and not from where they were last seen"),
+                                   commander: Optional[Fid] = Query(
+                                       None, description="Whose samples they are, by the Frontier ID: look from "
+                                                         "where this one of the member's commanders was last seen"),
                                    pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyWhereToSell:
     """The nearest places to sell samples and scans, from where the member was
-    last seen, or from a system: the last of a trip they are planning."""
+    last seen, or one of their commanders, or from a system: the last of a trip
+    they are planning."""
     user = await _member(request)
     private = {"Cache-Control": "private, no-store"}
     response.headers.update(private)
@@ -720,7 +725,11 @@ async def exobiology_where_to_sell(request: Request, response: Response,
     found = to_sell.Nearest()
     try:
         async with pool.acquire() as connection:
-            seen = await targets.last_seen(connection, schema, user.account_id)
+            # One who is not theirs, or no longer, is as if nobody had been named.
+            whose = next((targets.Whose(one["commander_id"], one["journal_fid"])
+                          for one in await verified_commanders(connection, user.account_id)
+                          if one["journal_fid"] == commander), None) if commander else None
+            seen = await targets.last_seen(connection, schema, user.account_id, whose)
             start = int(near) if near is not None else seen and seen.id64
             here = await _place(connection, schema, start) if start and start < 1 << 63 else None
             if here:
