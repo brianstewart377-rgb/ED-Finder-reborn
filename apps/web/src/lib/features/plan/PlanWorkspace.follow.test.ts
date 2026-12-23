@@ -1,0 +1,182 @@
+// An open plan follows the game: a plan on a second screen while the member
+// builds. The page is the whole one, with a real system and its real plan.
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/svelte';
+import { get } from 'svelte/store';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  BODIES,
+  FACILITIES,
+  PLAN_SYSTEM,
+  PLAN_SYSTEM_NAME,
+  STEPS,
+  cargoFigures,
+  depotNeeds,
+  planRecord,
+  untouched,
+} from '$lib/features/haul/__fixtures__/plans';
+import {
+  evaluateV3Plan,
+  getHaul,
+  getHaulSites,
+  getPlanCargoFigures,
+  getPlanSystem,
+  getV3PlanCatalogue,
+  listV3PlanBodies,
+  type HaulAnswer,
+  type HaulSite,
+  type PlanBodiesV1,
+} from '$lib/api/client';
+import { queryClient } from '$lib/api/query';
+import { auth, type AuthState } from '$lib/auth/auth';
+import { colonyProjects, planLinks } from '$lib/persistence/stores';
+import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
+import { findPlannerProject, recordToPlanner, type PlannerSite } from './model';
+
+vi.mock('$lib/api/client', async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  evaluateV3Plan: vi.fn(),
+  getHaul: vi.fn(),
+  getHaulSites: vi.fn(),
+  getPlanCargoFigures: vi.fn(),
+  getPlanSystem: vi.fn(),
+  getV3PlanCatalogue: vi.fn(),
+  listV3PlanBodies: vi.fn(),
+}));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: { ...writable({}), signIn: vi.fn() } };
+});
+
+const AN_HOUR_AGO = new Date(Date.now() - 3_600_000).toISOString();
+const site = (state: HaulSite['state']): HaulSite => ({
+  market_id: 7,
+  read_at: AN_HOUR_AGO,
+  system_id64: PLAN_SYSTEM,
+  system_name: PLAN_SYSTEM_NAME,
+  site_name: 'Womack Landing',
+  site_type: 'SpaceConstructionDepot',
+  progress: 0.2,
+  state,
+  left_t: 100,
+});
+function keep(steps: PlannerSite[]): void {
+  const record = planRecord(steps);
+  colonyProjects.set({
+    version: 3,
+    state: { projects: { [record.id]: record } },
+  });
+}
+const statusOf = (id: string) =>
+  recordToPlanner(
+    findPlannerProject(get(colonyProjects).value.state.projects, PLAN_SYSTEM)!,
+  ).sites.find((step) => step.site_id === id)!.status;
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  localStorage.clear();
+  queryClient.clear();
+  planLinks.set({});
+  vi.mocked(getV3PlanCatalogue).mockResolvedValue({
+    rulebook_release: 'test',
+    facilities: FACILITIES,
+  });
+  vi.mocked(listV3PlanBodies).mockResolvedValue(
+    BODIES as unknown as PlanBodiesV1,
+  );
+  vi.mocked(getPlanSystem).mockResolvedValue({
+    name: PLAN_SYSTEM_NAME,
+  } as Awaited<ReturnType<typeof getPlanSystem>>);
+  vi.mocked(evaluateV3Plan).mockReturnValue(new Promise(() => {}));
+  vi.mocked(getPlanCargoFigures).mockResolvedValue(cargoFigures());
+  vi.mocked(getHaul).mockResolvedValue({
+    builds: [{ ...site('building'), needs: depotNeeds(1) }],
+  } as unknown as HaulAnswer);
+  (auth as typeof auth & { set: (value: AuthState) => void }).set({
+    authenticated: true,
+    loading: false,
+    user: { account_id: 'account-one', commander_name: null, is_owner: false },
+    ownerClaimAvailable: false,
+    error: null,
+  });
+});
+afterEach(() => {
+  cleanup();
+  queryClient.clear();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+const HEAVY = 30_000;
+
+it(
+  'asks every half minute, says at the top what the game moved on, and leaves it alone once it is undone',
+  async () => {
+    const step = STEPS.find(
+      (one) => one.status === 'building' && one.slot_kind === 'orbital',
+    )!;
+    keep(STEPS);
+    planLinks.set({ '7': step.site_id });
+    vi.mocked(getHaulSites).mockResolvedValue({ sites: [site('building')] });
+    const { unmount } = render(PlanWorkspaceTestHost, {
+      systemId: PLAN_SYSTEM,
+    });
+    await screen.findByRole('button', { name: 'Your sites (1)' });
+    expect(screen.queryByTestId('plan-moved')).toBeNull();
+    const asked = vi.mocked(getHaulSites).mock.calls.length;
+
+    // The member finishes it in the game, with the plan open beside it.
+    vi.mocked(getHaulSites).mockResolvedValue({ sites: [site('complete')] });
+    await vi.advanceTimersByTimeAsync(30_000);
+    const line = await screen.findByTestId('plan-moved');
+    expect(vi.mocked(getHaulSites).mock.calls.length).toBe(asked + 1);
+    expect(line).toHaveTextContent(
+      new RegExp(
+        `^From the game: Step ${STEPS.indexOf(step) + 1}, .+, is now finished\\.`,
+        'u',
+      ),
+    );
+    expect(statusOf(step.site_id)).toBe('complete');
+
+    await fireEvent.click(screen.getByTestId('plan-moved-undo'));
+    expect(statusOf(step.site_id)).toBe('building');
+    expect(screen.queryByTestId('plan-moved')).toBeNull();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(statusOf(step.site_id)).toBe('building');
+    // Nor when the plan is opened again: the member said no.
+    unmount();
+    queryClient.clear();
+    render(PlanWorkspaceTestHost, { systemId: PLAN_SYSTEM });
+    await screen.findByRole('button', { name: 'Your sites (1)' });
+    expect(statusOf(step.site_id)).toBe('building');
+    expect(screen.queryByTestId('plan-moved')).toBeNull();
+  },
+  HEAVY,
+);
+
+it(
+  'asks which step a new site is, and one press of Undo takes the answer back',
+  async () => {
+    const plan = untouched();
+    keep(plan);
+    vi.mocked(getHaulSites).mockResolvedValue({ sites: [site('building')] });
+    render(PlanWorkspaceTestHost, { systemId: PLAN_SYSTEM });
+    const question = await screen.findByTestId('new-site');
+    expect(question).toHaveTextContent(
+      /^New site: Womack Landing\. Is it step 1, Industrial outpost on body /u,
+    );
+    expect(statusOf(plan[0].site_id)).toBe('planned');
+    await fireEvent.click(screen.getByTestId('new-site-yes'));
+    await waitFor(() => expect(statusOf(plan[0].site_id)).toBe('building'));
+    expect(get(planLinks).value).toEqual({ '7': plan[0].site_id });
+    expect(screen.queryByTestId('new-site')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(get(planLinks).value).toEqual({}));
+    expect(statusOf(plan[0].site_id)).toBe('planned');
+  },
+  HEAVY,
+);

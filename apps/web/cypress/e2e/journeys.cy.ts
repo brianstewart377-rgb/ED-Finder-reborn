@@ -2195,6 +2195,24 @@ describe('What a member does on the Haul page', () => {
             ),
           }),
       );
+      // The Coriolis there was finished in the game a day ago.
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: [
+          {
+            market_id: 5,
+            read_at: new Date(AN_HOUR_AFTER - 24 * 3_600_000).toISOString(),
+            system_id64: LP_634_1,
+            system_name: 'LP 634-1',
+            site_name: 'Womack Landing',
+            site_type: 'ColonisationShip',
+            progress: 1,
+            state: 'complete',
+            left_t: 0,
+          },
+        ],
+        claims: [],
+        my_commanders: [],
+      });
       // The way "Shop for this" on the mining outpost's card comes in.
       cy.visit(`/build/haul?system=${LP_634_1}&step=mining-outpost`, {
         onBeforeLoad: (page) => {
@@ -2218,7 +2236,11 @@ describe('What a member does on the Haul page', () => {
       });
       cy.get('[data-testid=haul-none-here]').should(
         'contain.text',
-        'No builds in LP 634-1 yet.',
+        'Nothing is being built in LP 634-1 now.',
+      );
+      cy.get(`[data-testid=haul-finished-${LP_634_1}]`).should(
+        'contain.text',
+        'Womack Landing is finished. Next in your plan: step 2, Mining Outpost, about 6,700 t.',
       );
       cy.get('[data-testid=haul-plan-mining-outpost]').should(
         'have.attr',
@@ -2242,6 +2264,8 @@ describe('What a member does on the Haul page', () => {
         `${(18_318 + 6_723).toLocaleString('en-US')} t`,
       );
       nothingScrollsSideways();
+      cy.get('[data-testid=haul-finished-seen]').click();
+      cy.get(`[data-testid=haul-finished-${LP_634_1}]`).should('not.exist');
       cy.get('[data-testid=haul-show-others]').click();
       cy.get('[data-testid=haul-none-here]').should('not.exist');
       cy.location('search').should('not.contain', LP_634_1);

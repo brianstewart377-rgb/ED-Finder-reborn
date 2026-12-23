@@ -163,7 +163,7 @@ export function linkPatch(
 /** The steps (counted from 0) the member may say a real site is: every step
  * that is still in the plan and not already said to be another site. */
 export function stepsToChoose(
-  site: HaulSite,
+  site: Pick<HaulSite, 'market_id'>,
   planSites: readonly PlannerSite[],
   joined: JoinedSites,
 ): number[] {
@@ -235,4 +235,39 @@ export function rememberFollowing(
   } catch {
     // Private windows and full storage: the choice lasts until the page closes.
   }
+}
+
+const PUT_BACK_KEY = 'edfinder.plan.put-back';
+
+/** A move the game made in a plan: which step, and to what. */
+export function moveKey(stepId: string, to: PlannerSite['status']): string {
+  return `${stepId}:${to}`;
+}
+
+/** The moves the member has undone, kept in this browser: the plan does not
+ * make them again by itself. */
+export function movesPutBack(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+): string[] {
+  try {
+    const kept: unknown = JSON.parse(storage?.getItem(PUT_BACK_KEY) ?? '[]');
+    return Array.isArray(kept)
+      ? kept.filter((key): key is string => typeof key === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function putMovesBack(
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null | undefined,
+  keys: readonly string[],
+): string[] {
+  const kept = [...new Set([...movesPutBack(storage), ...keys])].slice(-200);
+  try {
+    storage?.setItem(PUT_BACK_KEY, JSON.stringify(kept));
+  } catch {
+    // Private windows and full storage: it lasts until the page closes.
+  }
+  return kept;
 }

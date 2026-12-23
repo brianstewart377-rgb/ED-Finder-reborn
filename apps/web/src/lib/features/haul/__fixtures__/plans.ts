@@ -5,7 +5,11 @@
 // (tests/test_plan_cargo.py holds the two to each other).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { PlanCargoFiguresV1, PlanFacilityV1 } from '$lib/api/client';
+import type {
+  HaulTable,
+  PlanCargoFiguresV1,
+  PlanFacilityV1,
+} from '$lib/api/client';
 import {
   plannerToRecord,
   type PlannerModel,
@@ -13,6 +17,7 @@ import {
 } from '$lib/features/plan/model';
 import type { ColonyProjectRecord } from '$lib/persistence/storage';
 import real from '../../plan/__fixtures__/plan-propose-real.json';
+import { depotLists } from './real-sites';
 
 export const PLAN_SYSTEM = real.bodies.system_id64;
 export const PLAN_SYSTEM_NAME = real.system_name;
@@ -66,3 +71,35 @@ export function planRecord(
 /** Every step as it was before anything was built. */
 export const untouched = (): PlannerSite[] =>
   STEPS.map((step) => ({ ...step, status: 'planned' }));
+
+/** What one of EDDI's two real construction sites still needs, as the site
+ * answers for it: both are a system's first port, an outpost. */
+export function depotNeeds(which: 0 | 1): HaulTable {
+  const { ResourcesRequired: list } = depotLists()[which] as unknown as {
+    ResourcesRequired: {
+      Name: string;
+      Name_Localised: string;
+      RequiredAmount: number;
+      ProvidedAmount: number;
+    }[];
+  };
+  const goods = list.map((good) => {
+    const left = Math.max(0, good.RequiredAmount - good.ProvidedAmount);
+    return {
+      symbol: good.Name.slice(1, -'_name;'.length).toLowerCase(),
+      name: good.Name_Localised,
+      required: good.RequiredAmount,
+      provided: good.ProvidedAmount,
+      left,
+      carrier: null,
+      to_buy: left,
+    };
+  });
+  const left_t = goods.reduce((sum, good) => sum + good.left, 0);
+  return {
+    goods: goods.filter((good) => good.left > 0),
+    delivered: goods.filter((good) => good.left === 0),
+    left_t,
+    to_buy_t: left_t,
+  };
+}
