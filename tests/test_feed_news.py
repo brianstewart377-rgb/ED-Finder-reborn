@@ -80,6 +80,7 @@ def test_the_newer_of_the_file_and_the_feed_says_when_and_neither_unsays_a_build
 @pytest.mark.db
 @pytest.mark.parametrize("name, kind, hours_ago, status, building", [
     (SHIP, "SurfaceStation", 1, "being_claimed", True),
+    ("System Colonisation Ship", "SurfaceStation", 1, "being_claimed", True),
     ("Orbital Construction Site: Test Port", "SpaceConstructionDepot", 5, "being_claimed", True),
     ("Test Port", "Outpost", 5, "being_claimed", False),
     (SHIP, "SurfaceStation", 24 * 31, "free", False),

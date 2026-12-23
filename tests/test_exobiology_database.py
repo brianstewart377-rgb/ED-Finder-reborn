@@ -268,6 +268,11 @@ def test_a_members_own_claim_is_left_out_for_them_alone(galaxy):
     try:
         assert name not in names(read(galaxy, account=MINE))
         assert name in names(read(galaxy, account=THEIRS))
+        # Given up, it is nobody's again; claimed once more after that, it is theirs.
+        galaxy.connection.execute("UPDATE v3_private.haul_system_claim SET released_at = claimed_at + interval '1 hour'")
+        assert name in names(read(galaxy, account=MINE))
+        galaxy.connection.execute("UPDATE v3_private.haul_system_claim SET claimed_at = released_at + interval '1 hour'")
+        assert name not in names(read(galaxy, account=MINE))
     finally:
         galaxy.connection.execute("DELETE FROM v3_private.haul_system_claim")
 

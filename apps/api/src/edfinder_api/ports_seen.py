@@ -48,7 +48,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 from edfinder_api import feed_news
-from edfinder_api.haul.builds import COLONISATION_SHIP, CONSTRUCTION_SITE, shown_site
+from edfinder_api.haul.builds import COLONISATION_SHIP, CONSTRUCTION_SITE, OLD_SHIP_NAME, shown_site
 
 # The busiest colonised systems have about a hundred sites; the feed writes a
 # row for a port only when it changes.
@@ -156,7 +156,11 @@ def is_site(name: str, kind: Optional[str]) -> bool:
     folded = (kind or "").replace("_", "").replace(" ", "").casefold()
     text = name.strip()
     return ("constructiondepot" in folded or text.startswith(COLONISATION_SHIP)
-            or CONSTRUCTION_SITE.match(text) is not None)
+            or text.casefold() == OLD_SHIP_NAME.casefold() or CONSTRUCTION_SITE.match(text) is not None)
+
+
+def is_megaship(kind: Optional[str]) -> bool:
+    return "megaship" in (kind or "").replace("_", "").replace(" ", "").casefold()
 
 
 def feed_reading(row: Mapping[str, Any]) -> Reading:
@@ -376,7 +380,7 @@ async def load(conn: Any, system_id64: int, galaxy_schema: Optional[str]) -> Sys
 def _moves(reading: Reading) -> bool:
     """A megaship goes from system to system, and the feed keeps where it was.
     One the file has here is listed; one only the feed had here is not."""
-    return "megaship" in (reading.kind or "").replace(" ", "").casefold()
+    return is_megaship(reading.kind)
 
 
 def with_last_dockings(ports: Mapping[int, Port], rows: Sequence[Mapping[str, Any]]) -> None:
@@ -420,8 +424,13 @@ def finished_in_orbit(ports: Mapping[int, Port], feeds: Mapping[int, Reading]) -
 
 def still_there(ports: Sequence[Port]) -> list[Port]:
     """By name, without the building sites of ports that are finished: where
-    the port has another market number than its site had, both are kept."""
+    the port has another market number than its site had, both are kept. A ship
+    from before the game gave them names has none of its port's, but nothing
+    else can be built before its port is finished: once any port stands, it is
+    gone."""
     finished = {_plain(port) for port in ports if not port.building}
+    if any(not port.building and not is_megaship(port.kind) for port in ports):
+        finished.add(OLD_SHIP_NAME.casefold())
     return sorted((port for port in ports if not (port.building and _plain(port) in finished)),
                   key=lambda port: (_plain(port), port.market_id or 0))
 
