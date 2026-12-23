@@ -1,0 +1,401 @@
+// What more than one group of journeys needs: the answers played back, and the
+// ways to open a page.
+import canClaim from '../fixtures/journeys/can-claim.json';
+
+export const LP_634_1 = '6131166483162';
+
+/** Questions the page asked that no journey has an answer for. */
+export const unanswered: string[] = [];
+
+/** The browser cannot draw the maps: every request for WebGL is refused. */
+export function withoutGraphics(win: Cypress.AUTWindow): void {
+  const canvas = win.HTMLCanvasElement.prototype;
+  const ask = canvas.getContext;
+  canvas.getContext = function (
+    this: HTMLCanvasElement,
+    kind: string,
+    ...rest: unknown[]
+  ) {
+    if (kind.startsWith('webgl') || kind === 'webgpu') return null;
+    return (ask as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+  } as typeof canvas.getContext;
+}
+
+export function visit(path: string): void {
+  cy.visit(path, { onBeforeLoad: withoutGraphics });
+}
+
+/** The answers every journey needs: nobody is signed in, and nothing is watched. */
+export function aSignedOutVisitor(): void {
+  // Defined first, so it is asked last: Cypress tries the newest rule first.
+  cy.intercept({ url: '/api/**' }, (request) => {
+    unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
+    request.reply({
+      statusCode: 501,
+      body: { detail: 'no journey answers this' },
+    });
+  });
+  cy.intercept('GET', '/api/v1/auth/session', {
+    fixture: 'journeys/session-guest.json',
+  }).as('session');
+  // Each browser makes up its own watchlist key. A new key's list is empty,
+  // which is what the live site answers.
+  cy.intercept(
+    'GET',
+    /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
+    (request) => {
+      const key = new URL(request.url).pathname.split('/').pop();
+      request.reply({ sync_key: key, watchlist: [] });
+    },
+  );
+  claimsAnswer();
+}
+
+/**
+ * Whether systems can be claimed, and from where: worked out on 23 December
+ * 2026 from Spansh's records of the systems Find's answers name, by the rule
+ * the site has (apps/api/src/can_claim.py). A system that is not among them is
+ * left out of the answer, as the site leaves out one it does not have.
+ */
+export function claimsAnswer(): void {
+  cy.intercept('POST', '/api/v1/can-claim', (request) => {
+    const { systems } = request.body as { systems: string[] };
+    request.reply({
+      reach_ly: canClaim.reach_ly,
+      systems: systems.flatMap(
+        (id) => canClaim.systems.find((one) => one.system_id64 === id) ?? [],
+      ),
+    });
+  }).as('claims');
+  // A member with no colony and no carrier. A visitor's page asks neither.
+  cy.intercept('GET', '/api/v1/haul/colonies*', {
+    claims_known: true,
+    colonies: [],
+    planned: [],
+    my_commanders: [],
+  });
+  cy.intercept('GET', '/api/v1/haul/carriers*', { ready: true, carriers: [] });
+}
+
+/** Suggestions are asked for from the second letter typed: "So", then "Sol". */
+export function suggestionsForSol(): void {
+  cy.intercept('GET', '/api/local/autocomplete?q=So&limit=10', {
+    fixture: 'journeys/autocomplete-so.json',
+  });
+  cy.intercept('GET', '/api/local/autocomplete?q=Sol&limit=10', {
+    fixture: 'journeys/autocomplete-sol.json',
+  }).as('suggestions');
+}
+
+export function theSystemsPageAnswers(): void {
+  const answers: Array<[string, string]> = [
+    ['/api/v1/generation', 'generation'],
+    [`/api/v1/systems/${LP_634_1}`, 'system'],
+    [`/api/v1/systems/${LP_634_1}/rings`, 'rings'],
+    [`/api/v1/systems/${LP_634_1}/bodies`, 'bodies'],
+    [`/api/v1/systems/${LP_634_1}/stations`, 'stations'],
+    [`/api/v1/systems/${LP_634_1}/ports`, 'ports'],
+    [`/api/v1/systems/${LP_634_1}/factions`, 'factions'],
+    [`/api/find/economy/system/${LP_634_1}`, 'economies'],
+    [`/api/v1/plan/systems/${LP_634_1}/bodies`, 'plan-bodies'],
+  ];
+  for (const [path, file] of answers) {
+    cy.intercept('GET', path, { fixture: `journeys/lp-634-1/${file}.json` });
+  }
+}
+
+/**
+ * Find by economy, answered with what the live site answered a signed-out
+ * visitor on 3 December 2026. A search nothing was recorded for is left to the
+ * catch-all above, which fails the journey.
+ */
+
+export function findByEconomyAnswers(): void {
+  const recorded: Array<[string, Record<string, unknown>]> = [
+    ['none-band', { scope: 'band', economies: [] }],
+    ['none-near-sol', { scope: 'near', economies: [] }],
+    [
+      'refinery-band',
+      { scope: 'band', economies: ['Refinery'], order: 'strongest' },
+    ],
+    [
+      'refinery-near-sol',
+      { scope: 'near', economies: ['Refinery'], order: 'strongest' },
+    ],
+    [
+      'refinery-purest-near-sol',
+      { scope: 'near', economies: ['Refinery'], order: 'purest' },
+    ],
+    [
+      'industrial-refinery-near-sol',
+      { scope: 'near', economies: ['Industrial', 'Refinery'] },
+    ],
+  ];
+  const AT_SOL = { x: 0, y: 0, z: 0 };
+  cy.intercept('POST', '/api/find/economy', (request) => {
+    const asked = request.body as Record<string, unknown>;
+    for (const [file, search] of recorded) {
+      // The whole request, as the page has to send it for that answer: ten
+      // to a page from the first, within 250 LY of inhabited space and, near
+      // a system, within 250 LY of Sol.
+      const whole =
+        search.scope === 'near'
+          ? { ...search, reference_coords: AT_SOL, radius_ly: 250 }
+          : search;
+      const expected = { ...whole, reach_ly: 250, size: 10, from: 0 };
+      if (Cypress._.isEqual(asked, expected)) {
+        request.reply({ fixture: `journeys/economy-${file}.json` });
+        return;
+      }
+    }
+  }).as('economy');
+}
+
+/** One row of a member's notes, as the site answers it. */
+export interface KeptNote {
+  system_id64: string;
+  system_name: string | null;
+  place: null;
+  bookmarked: boolean;
+  note: string;
+  changed_at: string;
+}
+
+/** A member's own notes and bookmarks, kept for as long as the journey runs,
+ * as the site keeps them. */
+export function aMembersNotes(kept: KeptNote[] = []): KeptNote[] {
+  const change = (id: string, to: Partial<KeptNote>) => {
+    const at = kept.findIndex((one) => one.system_id64 === id);
+    const [before] = at < 0 ? [] : kept.splice(at, 1);
+    const now: KeptNote = {
+      system_id64: id,
+      system_name: id === LP_634_1 ? 'LP 634-1' : null,
+      place: null,
+      bookmarked: false,
+      note: '',
+      ...before,
+      ...to,
+      changed_at: new Date().toISOString(),
+    };
+    if (!now.note && !now.bookmarked) return null;
+    kept.unshift(now);
+    return now;
+  };
+  const system = (url: string) => new URL(url).pathname.split('/').at(-2)!;
+  cy.intercept('GET', '/api/v1/notes', (request) => {
+    request.reply({ ready: true, notes: kept });
+  });
+  cy.intercept('PUT', '/api/v1/notes/*/note', (request) => {
+    const id = system(request.url);
+    const { note, was } = request.body as { note: string; was: string };
+    const before = kept.find((one) => one.system_id64 === id);
+    if ((before?.note ?? '') !== was)
+      request.reply({ saved: false, now: before ?? null });
+    else request.reply({ saved: true, now: change(id, { note }) });
+  }).as('note');
+  cy.intercept('PUT', '/api/v1/notes/*/bookmark', (request) => {
+    const { bookmarked } = request.body as { bookmarked: boolean };
+    request.reply({
+      saved: true,
+      now: change(system(request.url), { bookmarked }),
+    });
+  }).as('bookmark');
+  return kept;
+}
+
+/** A site that cannot keep plans on an account yet: they stay in the browser,
+ * as a visitor's do. The journeys that are not about the account have this. */
+export function plansStayInTheBrowser(): void {
+  cy.intercept('GET', '/api/v1/my-plans', {
+    ready: false,
+    plans: [],
+    favourites: [],
+  });
+}
+
+/** The site has too few deliveries of any build to tell a pace by. */
+export function noPaceYet(): void {
+  cy.intercept('GET', '/api/v1/haul/builds/*/pace', (request) =>
+    request.reply({
+      market_id: Number(new URL(request.url).pathname.split('/').at(-2)),
+      deliveries: [],
+    }),
+  );
+}
+
+export function searchNearSol(): void {
+  cy.get('#system-search').type('Sol');
+  cy.wait('@suggestions');
+  cy.contains('[role=option]', /^Sol$/u).click();
+}
+
+// The answer was made on 14 December 2026 at 23:20 UTC, with the sites read
+// a day before. The page works out "read lately" from the clock, so each
+// journey runs with the date held an hour after the answer was made;
+// otherwise the builds would stop being counted a fortnight on.
+export const AN_HOUR_AFTER = Date.UTC(2026, 11, 15, 0, 20, 40);
+
+/** What every facility takes, from the site's own file, as its address sends
+ * it (tests/test_plan_cargo.py). */
+export function theCargoFigures(): void {
+  cy.readFile('../api/src/cpe/data/cargo.json').then(
+    ({
+      goods,
+      facilities,
+    }: {
+      goods: Record<string, string>;
+      facilities: Record<
+        string,
+        { goods: object; first_port?: { goods: object } }
+      >;
+    }) =>
+      cy.intercept('GET', '/api/v1/plan/cargo', {
+        source: 'the sheet',
+        goods,
+        facilities: Object.fromEntries(
+          Object.entries(facilities).map(([id, one]) => [
+            id,
+            { goods: one.goods, first_port: one.first_port?.goods ?? null },
+          ]),
+        ),
+      }),
+  );
+}
+
+/** One real build of the Haul journeys' answer, as Haul answers Plan for it
+ * when it is in this system. */
+export interface PlannedSite {
+  market_id: number;
+  read_at: string;
+  system_id64: string;
+  system_name: string;
+  site_name: string;
+  site_type: string;
+  progress: number;
+  state: 'building';
+  left_t: number;
+}
+
+/** The planner's check is not answered: the page says it could not work the
+ * plan out. */
+export function theChecksAreNotAnswered(): void {
+  cy.intercept('POST', '/api/v1/plan/evaluate', {
+    statusCode: 503,
+    body: { detail: 'The planner is not answered in this journey.' },
+  });
+}
+
+/** A signed-in member, with one construction site being built in LP 634-1,
+ * opens the plan for it. `sites` says what Haul answers each time it is
+ * asked for the member's sites; `theChecks` sets what the planner's check
+ * answers. */
+export function aMemberOpensThePlan(
+  sites: () => PlannedSite[],
+  theChecks: () => void = theChecksAreNotAnswered,
+): void {
+  cy.viewport(1280, 800);
+  // Defined first, so it is asked last: Cypress tries the newest rule first.
+  cy.intercept({ url: '/api/**' }, (request) => {
+    unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
+    request.reply({
+      statusCode: 501,
+      body: { detail: 'no journey answers this' },
+    });
+  });
+  claimsAnswer();
+  theSystemsPageAnswers();
+  cy.intercept('GET', '/api/v1/plan/catalogue', {
+    fixture: 'journeys/plan-catalogue.json',
+  });
+  cy.intercept('GET', '/api/v1/auth/session', {
+    fixture: 'journeys/haul/session-member.json',
+  });
+  plansStayInTheBrowser();
+  cy.intercept(
+    'GET',
+    /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
+    (request) => {
+      const key = new URL(request.url).pathname.split('/').pop();
+      request.reply({ sync_key: key, watchlist: [] });
+    },
+  );
+  theChecks();
+  // Plan asks Haul for the member's hold, to count trips: the Haul
+  // journeys' answer.
+  theCargoFigures();
+  cy.intercept('GET', '/api/v1/haul', { fixture: 'journeys/haul/haul.json' });
+  noPaceYet();
+  cy.intercept('GET', '/api/v1/haul/sites', (request) =>
+    request.reply({ sites: sites() }),
+  ).as('sites');
+  cy.clock(AN_HOUR_AFTER, ['Date']);
+  visit(`/build/plan?system=${LP_634_1}`);
+  cy.contains('h1', 'LP 634-1');
+  cy.wait('@sites');
+}
+
+/**
+ * Adds a build in orbit of the system's first body, from the picker, opened
+ * with the + in the body's row: the body list's one way to add a build.
+ * ("Add a build here" is on the body's card, which the journey above uses.)
+ */
+export function planInOrbit(facilityId: string): void {
+  cy.get('[data-plan-body]').first().find('.add-build').click();
+  cy.get(`[data-facility-id=${facilityId}]`).click();
+  cy.get('[data-add-to-plan]').click();
+  cy.get('.facility-picker-dialog').should('not.exist');
+}
+
+// The bodies of LP 634-1 a build goes on in the journey that edits a plan.
+export const PLANET_1 = '36034928185447130';
+
+/** A build of the member's plan, as the page keeps it in this browser. */
+export function aBuild(site_id: string, facility_id: string) {
+  return {
+    schema: 'cpe_site_v1',
+    site_id,
+    facility_id,
+    body_ref: PLANET_1,
+    slot_kind: 'orbital',
+    status: 'complete',
+    name: '',
+  };
+}
+
+/** The member's plan for LP 634-1, kept in this browser as the page keeps
+ * one: a Coriolis (the Primary Port) and a Mining Outpost, both in orbit of
+ * planet 1 and both finished. No slot counts are entered: the game's are not
+ * known here. */
+export const A_SMALL_PLAN = {
+  version: 3,
+  state: {
+    projects: {
+      [`colony-${LP_634_1}-journey`]: {
+        id: `colony-${LP_634_1}-journey`,
+        system_id64: LP_634_1,
+        system_name: 'LP 634-1',
+        project_name: 'Colony plan',
+        declared_roles: [],
+        status: 'draft',
+        archived_at: null,
+        created_at: '2026-12-14T23:20:00.000Z',
+        updated_at: '2026-12-14T23:20:00.000Z',
+        build_plan_placements: [
+          aBuild('primary-port', 'coriolis_station'),
+          aBuild('mining-outpost', 'orbital_installation_mining_outpost'),
+        ],
+        selected_body_assignments: { cpe_slots_v1: {} },
+      },
+    },
+  },
+};
+
+/** Nothing on the page runs off its side. */
+export function nothingScrollsSideways(): void {
+  cy.window().should((page) => {
+    expect(
+      page.document.documentElement.scrollWidth,
+      'width of the page',
+    ).to.be.at.most(page.innerWidth);
+  });
+}

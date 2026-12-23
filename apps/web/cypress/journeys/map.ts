@@ -1,0 +1,266 @@
+import solBox from '../../src/lib/galaxy-map/fixtures/map-systems-sol-box.json';
+import {
+  aMembersNotes,
+  claimsAnswer,
+  plansStayInTheBrowser,
+  unanswered,
+  withoutGraphics,
+} from './shared';
+
+// ---------------------------------------------------------------------------
+// What a member does on the Map page: their own systems, beside the map. The
+// map itself needs a graphics card, so what is looked at here is the panel:
+// long lists that scroll inside it, at a desk and on a phone.
+//
+// The systems are real, from the live site's answer for the space around Sol.
+// The member is made up, and so is what they have claimed and visited.
+// ---------------------------------------------------------------------------
+
+describe('What a member does on the Map page', () => {
+  const systems = solBox.response.systems.slice(0, 20);
+  const [first] = systems;
+
+  beforeEach(() => {
+    unanswered.length = 0;
+  });
+  afterEach(() => {
+    cy.then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  function aMemberOnTheMap() {
+    cy.intercept({ url: '/api/**' }, (request) => {
+      unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
+      request.reply({ statusCode: 501, body: {} });
+    });
+    claimsAnswer();
+    cy.intercept('GET', '/api/v1/auth/session', {
+      fixture: 'journeys/haul/session-member.json',
+    });
+    plansStayInTheBrowser();
+    cy.intercept('GET', /^\/api\/v2\/watchlist\//u, (request) => {
+      const key = new URL(request.url).pathname.split('/').pop();
+      request.reply({ sync_key: key, watchlist: [] });
+    });
+    aMembersNotes();
+    cy.intercept('GET', '/api/v1/haul/carriers*', {
+      ready: true,
+      carriers: [
+        {
+          carrier_id: '3700000007',
+          callsign: 'AAA-000',
+          commander_name: 'Test Pilot',
+          system_id64: String(first.id64),
+          system_name: first.name,
+          seen_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+          place: { x: first.x, y: first.y, z: first.z },
+        },
+      ],
+    });
+  }
+
+  // fixtures/journeys/flight-log.json is what the site's own code says of a
+  // made-up flight between real systems (tests/test_flight_log.py holds the
+  // file to the code).
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [1280, 800, 'hud'],
+    [390, 844, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`reads their flight log a day at a time, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOnTheMap();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: [],
+      });
+      cy.fixture('journeys/flight-log.json').then((story) => {
+        const newest = Object.keys(story.days)[0];
+        cy.intercept('GET', '/api/v1/journal/flight-log/days?*', (request) => {
+          const asked = new URL(request.url).searchParams.get('commander_id');
+          request.reply(story.days[asked ?? newest]);
+        });
+        cy.intercept('GET', /\/flight-log\/days\/\d/u, (request) => {
+          const { pathname, searchParams } = new URL(request.url);
+          const whose = searchParams.get('commander_id')!;
+          request.reply(story.day[whose][pathname.split('/').pop()!]);
+        });
+      });
+      // The same flight's two trips, one inside the other
+      // (tests/test_journal_trips.py holds this file to the code).
+      cy.fixture('journeys/trips.json').then((named) => {
+        cy.intercept('GET', '/api/v1/journal/trips?*', (request) => {
+          const whose = new URL(request.url).searchParams.get('commander_id')!;
+          request.reply(named.trips[whose]);
+        });
+        cy.intercept('GET', /\/journal\/trips\/[0-9a-f-]{36}/u, (request) => {
+          request.reply(
+            named.trip[new URL(request.url).pathname.split('/').pop()!],
+          );
+        });
+      });
+      cy.visit('/map', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      const openLog = () =>
+        width < 900
+          ? cy.get('[data-map-log-show]').click()
+          : cy.contains('.kit-switch-row button', 'Flight log').click();
+      openLog();
+      cy.get('[data-flight-sums]').should('contain.text', '72.9 M');
+      cy.get('[data-flight-stop]').should('have.length', 7);
+      const itFits = () => {
+        cy.window().should((page) => {
+          const { scrollWidth, scrollHeight } = page.document.documentElement;
+          expect(scrollWidth, 'width of the page').to.be.at.most(width);
+          expect(scrollHeight, 'height of the page').to.be.at.most(height);
+        });
+        cy.get('#map-tools').should(([panel]) =>
+          expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+            panel.clientWidth,
+          ),
+        );
+      };
+      itFits();
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+
+      // Another day, by the calendar.
+      cy.get('[data-flight-date]').click();
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.get('[aria-label="17 December 2026"]').click();
+      cy.get('[data-flight-date]').should('contain.text', '17 Dec 2026');
+      cy.get('[data-flight-newer]').click().click();
+      cy.get('[data-flight-stop]').should('have.length', 7);
+
+      // A stop, its System page, and back to the same day.
+      cy.contains('[data-flight-stop]', 'YU-P d5-18').click();
+      cy.get('[data-map-card]')
+        .should('contain.text', '19:14, 8 first discoveries')
+        .contains('a', 'System page')
+        .should('have.attr', 'href', '/system?system=630496135763');
+      if (width < 900) openLog();
+
+      // Naming a trip from the day, and one that is there already.
+      cy.contains('button', 'Start a trip here').click();
+      cy.get('[data-trip-form]').should('be.visible');
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.contains('[data-trip-form] button', 'Cancel').click();
+      cy.contains('[data-flight-trip]', 'Carina, the long way').click();
+      cy.get('[data-trip-sums]')
+        .should('contain.text', '329')
+        .and('contain.text', 'First discoveries');
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.contains('button', 'All trips').click();
+      cy.get('[data-trip]').should('have.length', 2);
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.contains('.kit-switch-row button', 'Days').click();
+      cy.get('[data-flight-sums]').should('contain.text', '72.9 M');
+
+      cy.get('[data-flight-commander]').select('Second Pilot');
+      cy.get('[data-flight-date]').should('contain.text', '30 Nov 2026');
+      cy.get('[data-flight-death]')
+        .scrollIntoView()
+        .should('be.visible')
+        .and('contain.text', 'You died here at 13:31. Lost unsold: 1 sample');
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.location('search').should('eq', '?log=latest');
+    });
+  }
+
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const) {
+    it(`looks through their colonies and what is still to scan, ${width} wide`, () => {
+      cy.viewport(width, height);
+      aMemberOnTheMap();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: systems.map((one) => ({
+          system_id64: String(one.id64),
+          system_name: one.name,
+          place: { x: one.x, y: one.y, z: one.z },
+          claimed_at: '2026-11-14T01:51:22Z',
+          building: 1,
+          complete: 2,
+          left_t: 830,
+        })),
+      }).as('colonies');
+      cy.intercept('POST', '/api/v1/journal/systems/history', {
+        systems: [],
+        bodies_on_record: { [String(first.id64)]: 40 },
+      }).as('history');
+      cy.visit('/map', { onBeforeLoad: withoutGraphics });
+      cy.wait('@colonies');
+      const openPanel = () => {
+        if (width < 900) cy.contains('button', 'Search and layers').click();
+      };
+      openPanel();
+      // Every layer is one line, and at a desk all of them are in the window.
+      cy.get('[data-layer-switch=colonies]').should('contain.text', '20');
+      if (width > 900)
+        cy.get('#map-tools').should(([panel]) =>
+          expect(panel.scrollHeight, 'the panel').to.be.at.most(
+            panel.clientHeight,
+          ),
+        );
+      cy.get('[data-layer-details=colonies]').click();
+      cy.get('[data-map-list=colonies] [data-map-pick]').should(
+        'have.length',
+        20,
+      );
+      // The lists scroll inside the panel: the page stays the window's size.
+      const theWindowIsTheWholePage = () =>
+        cy.window().should((page) => {
+          const { scrollWidth, scrollHeight } = page.document.documentElement;
+          expect(scrollWidth, 'width of the page').to.be.at.most(width);
+          expect(scrollHeight, 'height of the page').to.be.at.most(height);
+        });
+      theWindowIsTheWholePage();
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+
+      // One of them, and what is still to scan around it. The map cannot
+      // draw here, so no stars are asked for: the colony itself is listed.
+      cy.contains('[data-map-pick]', first.name).click();
+      cy.get('[data-map-card]').within(() => {
+        cy.contains('Your colony');
+        cy.contains('Your carrier · AAA-000, Test Pilot · seen 2 hours ago');
+        cy.contains('a', 'Haul').should(
+          'have.attr',
+          'href',
+          `/build/haul?system=${first.id64}`,
+        );
+        cy.contains('button', 'Show the stars around it').click();
+      });
+      openPanel();
+      cy.get('[data-layer-switch=been]').click();
+      cy.get('[data-layer-details=been]').click();
+      cy.wait('@history')
+        .its('request.body')
+        .should('deep.equal', { systems: [String(first.id64)] });
+      cy.get('[data-map-list=been] [data-map-pick]')
+        .should('have.length', 1)
+        .and('contain.text', 'not in your journals')
+        .and('contain.text', '40 bodies on record');
+      cy.checkA11y('#map-tools');
+      theWindowIsTheWholePage();
+    });
+  }
+});
