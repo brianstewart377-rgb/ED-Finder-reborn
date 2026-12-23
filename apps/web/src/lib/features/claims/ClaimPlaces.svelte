@@ -43,7 +43,14 @@
   const more = $derived(answer.data?.more ?? 0);
 </script>
 
-<span class="whose" data-whose-colony={answer.data ? first.of : undefined}>
+<span
+  class="whose"
+  data-whose-colony={answer.isPending
+    ? 'waiting'
+    : answer.isError
+      ? 'not read'
+      : first.of}
+>
   {#if answer.isPending}
     <span class="quiet">Looking up who runs it…</span>
   {:else if answer.isError}
@@ -84,10 +91,14 @@
       {@const name = other.system_name ?? `System ${other.system_id64}`}
       <span role="listitem">
         <strong>{runBy(place, now).words}</strong>
-        <span
-          >{other.station_name}, {name}<CopyText text={name} />
-          <span class="quiet">{lightYearsAway(other.distance_ly)}</span></span
-        >
+        {#if other.system_id64 === seller.system_id64}
+          <span>{other.station_name}, in the same system</span>
+        {:else}
+          <span
+            >{other.station_name}, {name}<CopyText text={name} />
+            <span class="quiet">{lightYearsAway(other.distance_ly)}</span></span
+          >
+        {/if}
       </span>
     {/each}
   </span>

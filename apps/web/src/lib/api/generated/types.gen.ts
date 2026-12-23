@@ -763,6 +763,42 @@ export type CarrierLinkRequest = {
 };
 
 /**
+ * ClaimPlace
+ *
+ * A station that sells the claim. Who runs it and who runs its system are
+ * two facts, and only the first says whose colony it will be.
+ */
+export type ClaimPlace = {
+    seller: ClaimSeller;
+    /**
+     * Run By
+     */
+    run_by?: string | null;
+    /**
+     * Run By Seen At
+     */
+    run_by_seen_at?: string | null;
+    /**
+     * System Run By
+     */
+    system_run_by?: string | null;
+};
+
+/**
+ * ClaimPlaces
+ */
+export type ClaimPlaces = {
+    /**
+     * Places
+     */
+    places: Array<ClaimPlace>;
+    /**
+     * More
+     */
+    more: number;
+};
+
+/**
  * ClaimSeller
  */
 export type ClaimSeller = {
@@ -11603,3 +11639,33 @@ export type GetCanClaimResponses = {
 };
 
 export type GetCanClaimResponse = GetCanClaimResponses[keyof GetCanClaimResponses];
+
+export type GetClaimPlacesData = {
+    body?: never;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/can-claim/{system_id64}/sellers';
+};
+
+export type GetClaimPlacesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetClaimPlacesError = GetClaimPlacesErrors[keyof GetClaimPlacesErrors];
+
+export type GetClaimPlacesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClaimPlaces;
+};
+
+export type GetClaimPlacesResponse = GetClaimPlacesResponses[keyof GetClaimPlacesResponses];

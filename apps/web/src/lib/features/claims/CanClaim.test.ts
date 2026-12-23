@@ -166,17 +166,34 @@ describe('whose colony it will be', () => {
         .getAllByRole('listitem')
         .map((one) => one.textContent?.replace(/\s+/gu, ' ').trim()),
     ).toEqual([
-      'Run by Alliance Rapid-reaction Corps, seen on 9 July Mackenzie Shirilla Driving School, Wregoe ZN-X c28-28 4.8 ly',
-      "Run by Aisling's Angels, seen on 10 May Matsubayashi Town, Wregoe ZN-X c28-28 4.8 ly",
+      'Run by Alliance Rapid-reaction Corps, seen on 9 July Mackenzie Shirilla Driving School, in the same system',
+      "Run by Aisling's Angels, seen on 10 May Matsubayashi Town, in the same system",
     ]);
     expect(screen.getByText('And 2 more.')).toBeInTheDocument();
+    cleanup();
+    queryClient.clear();
+    // One in another system has that system's name to copy, and how far it is.
+    const away = { ...OTHERS[0].seller, system_id64: '1', distance_ly: 12.1 };
+    await open({
+      places: [HERE, { ...OTHERS[0], seller: { ...away, system_name: 'Sol' } }],
+      more: 0,
+    });
+    expect(await screen.findByRole('listitem')).toHaveTextContent(
+      'Mackenzie Shirilla Driving School, Sol 12.1 ly',
+    );
+    expect(screen.getByRole('button', { name: 'Copy Sol' })).toBeEnabled();
   });
 
   it('says so where it cannot be read or nobody knows, and asks only of a place in reach', async () => {
-    vi.mocked(api.getClaimPlaces).mockRejectedValue(new Error('offline'));
+    vi.mocked(api.getClaimPlaces).mockReturnValue(new Promise(() => undefined));
     show(NEAR);
     await fireEvent.click(screen.getByRole('button'));
     expect(whose()).toHaveTextContent('Looking up who runs it…');
+    cleanup();
+    queryClient.clear();
+    vi.mocked(api.getClaimPlaces).mockRejectedValue(new Error('offline'));
+    show(NEAR);
+    await fireEvent.click(screen.getByRole('button'));
     await waitFor(() =>
       expect(whose()).toHaveTextContent(
         "Who runs it could not be read just now. See the station's page in the game.",
