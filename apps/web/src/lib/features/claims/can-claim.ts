@@ -3,7 +3,12 @@
 // facts are the site's (apps/api/src/edfinder_api/can_claim.py). Whoever claimed a system
 // is never said.
 import { figure, figureTo, LANGUAGE } from '$lib/words/figures';
-import type { ClaimSeller, SystemClaimState } from '$lib/api/client';
+import type {
+  ClaimPlace,
+  ClaimSeller,
+  SystemClaimState,
+} from '$lib/api/client';
+import type { Id64 } from '$lib/domain/id64';
 import { ago } from '$lib/features/haul/carrier-link';
 
 /** How far a claim reaches from the place that sells it, for the words that
@@ -25,6 +30,9 @@ export interface ClaimLine {
   behind: readonly string[];
   /** Where the claim is sold, shown with the rest that is behind it. */
   seller: ClaimSeller | null;
+  /** The system, where that is in reach: who runs the stations a claim on it
+   *  can be bought at is worth asking (ClaimPlaces.svelte). */
+  inReach: Id64 | null;
 }
 
 const DAY: Intl.DateTimeFormatOptions = {
@@ -79,6 +87,7 @@ function open(state: SystemClaimState): ClaimLine {
           CHECK,
         ],
         seller,
+        inReach: state.system_id64,
       };
     return {
       tone: 'yes',
@@ -88,6 +97,7 @@ function open(state: SystemClaimState): ClaimLine {
         `A claim reaches ${reach} ly. The game can still refuse one, for a permit say. ${CHECK}`,
       ],
       seller,
+      inReach: state.system_id64,
     };
   }
   if (claims != null)
@@ -104,6 +114,7 @@ function open(state: SystemClaimState): ClaimLine {
             ]),
       ],
       seller,
+      inReach: null,
     };
   return {
     ...NOT_KNOWN,
@@ -125,6 +136,7 @@ const NOT_KNOWN: ClaimLine = {
     'The site could not tell. The galaxy map in the game shows what can be claimed.',
   ],
   seller: null,
+  inReach: null,
 };
 
 const plain = (tone: ClaimTone, words: string): ClaimLine => ({
@@ -133,6 +145,7 @@ const plain = (tone: ClaimTone, words: string): ClaimLine => ({
   whole: words,
   behind: [],
   seller: null,
+  inReach: null,
 });
 
 /**
@@ -184,6 +197,7 @@ export function claimLine(
       `${last ? `A station was last seen here on ${last}.` : 'A station was seen here more than 30 days ago.'} Somebody claimed this system and either finished or gave up. ${CHECK}`,
     ],
     seller: line.seller,
+    inReach: line.inReach,
   };
 }
 
@@ -208,4 +222,43 @@ export function sellerWords(
       ? `Last seen selling claims on ${seen}.`
       : 'Not known when it was last seen.',
   };
+}
+
+/** Behind "The colony will be theirs": how sure the rule is. */
+export const WHOSE_HELP =
+  "Players report that a colony belongs to the faction that runs the station where its claim was bought. Frontier's own guide does not say.";
+
+/** Who runs a station changes seldom: said without its day for this long. */
+const FRESH_DAYS = 7;
+
+export interface RunBy {
+  /** `station`: the station's own faction. `system`: only its system's, which
+   *  need not run the station. */
+  of: 'station' | 'system' | 'nobody known';
+  words: string;
+  /** It was seen too long ago to be sure that it is still so. */
+  old: boolean;
+}
+
+/** Who runs a place that sells claims: the station itself as somebody docking
+ *  there saw it, or else its system, and never the one for the other. */
+export function runBy(place: ClaimPlace | null, nowMs: number): RunBy {
+  if (place?.run_by) {
+    const seen = dayOf(place.run_by_seen_at, nowMs);
+    const old =
+      seen === null ||
+      nowMs - Date.parse(place.run_by_seen_at!) > FRESH_DAYS * 86_400_000;
+    return {
+      of: 'station',
+      words: `Run by ${place.run_by}${old && seen ? `, seen on ${seen}` : ''}`,
+      old,
+    };
+  }
+  if (place?.system_run_by)
+    return {
+      of: 'system',
+      words: `In a system run by ${place.system_run_by}`,
+      old: false,
+    };
+  return { of: 'nobody known', words: 'Not known who runs it', old: false };
 }

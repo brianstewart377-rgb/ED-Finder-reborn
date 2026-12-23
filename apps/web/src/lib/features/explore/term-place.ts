@@ -61,7 +61,12 @@ export function floatBy(
     place();
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
+    // A box that grows when its answer comes stays inside the window.
+    const grown =
+      typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
+    grown?.observe(node);
     return () => {
+      grown?.disconnect();
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
     };

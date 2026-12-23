@@ -1,9 +1,11 @@
-"""Can these systems be claimed, and from where (``POST /api/v1/can-claim``).
+"""Can these systems be claimed, and from where (``POST /api/v1/can-claim``);
+and for one of them every place in reach, with who runs it
+(``GET /api/v1/can-claim/{system_id64}/sellers``).
 
 One question for all the systems on a page: Find's results, Compare, the saved
 systems, or the one a page is about. Whoever claimed a system is never said.
 Nothing in the answer is about the member who asks. See
-edfinder_api/can_claim.py.
+edfinder_api/can_claim.py and edfinder_api/whose_colony.py.
 """
 from __future__ import annotations
 
@@ -12,10 +14,10 @@ from datetime import datetime
 from typing import Annotated, Literal, Optional
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from edfinder_api import can_claim
+from edfinder_api import can_claim, whose_colony
 from edfinder_api.config import limiter, log
 from edfinder_api.deps import get_readonly_pool
 from edfinder_api.v3_schema import current_generation_schema
@@ -26,6 +28,7 @@ READ_TIMEOUT_SECONDS = 5.0
 NOT_NOW = "Whether these systems can be claimed could not be read just now."
 _BIGGEST = 9_223_372_036_854_775_807
 
+SystemInPath = Annotated[int, Path(ge=1, le=_BIGGEST)]
 SystemNumber = Annotated[str, StringConstraints(pattern=r"^[1-9][0-9]{0,18}$")]
 
 
@@ -79,6 +82,29 @@ class CanClaimAnswer(BaseModel):
     systems: list[SystemClaimState]
 
 
+class ClaimPlace(BaseModel):
+    """A station that sells the claim. Who runs it and who runs its system are
+    two facts, and only the first says whose colony it will be."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    seller: ClaimSeller
+    run_by: Optional[str] = None
+    # When somebody last docked there and saw it.
+    run_by_seen_at: Optional[datetime] = None
+    system_run_by: Optional[str] = None
+
+
+class ClaimPlaces(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Nearest first: one station for each faction, and where it is not known
+    # who runs them one for each system.
+    places: list[ClaimPlace]
+    # More factions, or systems, that are not listed.
+    more: int
+
+
 def _seller(one: can_claim.Seller) -> ClaimSeller:
     return ClaimSeller(
         station_name=one.station_name, station_type=one.station_type, system_id64=str(one.system_id64),
@@ -92,6 +118,12 @@ def answer_of(states: list[can_claim.ClaimState]) -> CanClaimAnswer:
         station_seen_at=one.station_seen_at, seller=_seller(one.seller) if one.seller else None,
         inhabited_ly=one.inhabited_ly, claims=one.claims, special_signals=list(one.special_signals),
     ) for one in states])
+
+
+def places_of(found: whose_colony.Places) -> ClaimPlaces:
+    return ClaimPlaces(more=found.more, places=[
+        ClaimPlace(seller=_seller(one.seller), run_by=one.run_by, run_by_seen_at=one.run_by_seen_at,
+                   system_run_by=one.system_run_by) for one in found.listed])
 
 
 @router.post("/can-claim", response_model=CanClaimAnswer, operation_id="getCanClaim")
@@ -119,3 +151,28 @@ async def get_can_claim(
     except (TimeoutError, asyncpg.PostgresError) as exc:
         log.warning("can-claim could not be read: %s", type(exc).__name__)
         raise HTTPException(503, NOT_NOW) from exc
+
+
+@router.get("/can-claim/{system_id64}/sellers", response_model=ClaimPlaces, operation_id="getClaimPlaces")
+@limiter.limit("60/minute")
+async def get_claim_places(
+    request: Request,
+    system_id64: SystemInPath,
+    pool: asyncpg.Pool = Depends(get_readonly_pool),
+) -> ClaimPlaces:
+    """Every place in reach that sells a claim on one system, and who runs it."""
+    async def work() -> Optional[whose_colony.Places]:
+        schema = await current_generation_schema(pool)
+        if schema is None:
+            raise HTTPException(503, NOT_NOW)
+        async with pool.acquire() as conn, conn.transaction(isolation="repeatable_read", readonly=True):
+            return await whose_colony.load(conn, schema, system_id64)
+
+    try:
+        found = await asyncio.wait_for(work(), timeout=READ_TIMEOUT_SECONDS)
+    except (TimeoutError, asyncpg.PostgresError) as exc:
+        log.warning("the places that sell a claim could not be read: %s", type(exc).__name__)
+        raise HTTPException(503, NOT_NOW) from exc
+    if found is None:
+        raise HTTPException(404, "No such system.")
+    return places_of(found)

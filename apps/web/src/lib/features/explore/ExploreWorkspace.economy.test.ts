@@ -51,6 +51,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getCommanderJournalSummary: vi.fn(),
     getAuthSession: vi.fn(),
     getCanClaim: vi.fn(),
+    getClaimPlaces: vi.fn(),
   };
 });
 const SOL_ANCHOR: ExploreAnchor = { ...SOL, x: 0, y: 0, z: 0 };
@@ -177,6 +178,7 @@ beforeEach(() => {
   vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
   vi.mocked(api.getSystemSummary).mockReturnValue(never());
   vi.mocked(api.getCanClaim).mockReturnValue(never());
+  vi.mocked(api.getClaimPlaces).mockReturnValue(never());
   vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
     systems: [],
     truncated: false,

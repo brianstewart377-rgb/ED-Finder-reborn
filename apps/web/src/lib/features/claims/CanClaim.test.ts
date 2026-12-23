@@ -1,13 +1,27 @@
 // The line itself: what it says, and the box behind it.
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, describe, expect, it } from 'vitest';
-import { claimLine } from './can-claim';
-import CanClaim from './CanClaim.svelte';
-import { CLAIM_STATES } from './fixtures';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as api from '$lib/api/client';
+import { queryClient } from '$lib/api/query';
+import { claimLine, WHOSE_HELP } from './can-claim';
+import CanClaim from './CanClaimTestHost.svelte';
+import { CLAIM_PLACES, CLAIM_STATES } from './fixtures';
+
+vi.mock('$lib/api/client', async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  getClaimPlaces: vi.fn(),
+}));
 
 const NOW = Date.parse('2026-12-23T00:00:00Z');
-const [NEAR, , , SOL] = CLAIM_STATES;
+const [NEAR, RUINS, FAR, SOL] = CLAIM_STATES;
 const show = (state: (typeof CLAIM_STATES)[number], more = {}) =>
   render(CanClaim, {
     line: claimLine(state, NOW),
@@ -17,6 +31,10 @@ const show = (state: (typeof CLAIM_STATES)[number], more = {}) =>
   });
 const box = () => document.querySelector('[data-can-claim-more]');
 
+beforeEach(() => {
+  queryClient.clear();
+  vi.mocked(api.getClaimPlaces).mockReset().mockResolvedValue(CLAIM_PLACES);
+});
 afterEach(cleanup);
 
 describe('the line on a page', () => {
@@ -76,5 +94,104 @@ describe('the line on a page', () => {
     expect(
       document.querySelector('[data-can-claim="waiting"]'),
     ).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('whose colony it will be', () => {
+  // Soundproof Hidden Basement Dungeon is in a system that another faction runs.
+  const [HERE, ...OTHERS] = CLAIM_PLACES.places;
+  const open = async (
+    places = CLAIM_PLACES,
+    state: (typeof CLAIM_STATES)[number] = NEAR,
+  ) => {
+    vi.mocked(api.getClaimPlaces).mockResolvedValue(places);
+    const { container } = show(state);
+    await fireEvent.click(screen.getByRole('button'));
+    return container;
+  };
+  const whose = () => document.querySelector('[data-whose-colony]');
+
+  it('says who runs the station, that the colony will be theirs, and how that is known', async () => {
+    const seen = new Date(NOW - 86_400_000).toISOString();
+    const container = await open({
+      places: [{ ...HERE, run_by_seen_at: seen }, ...OTHERS],
+      more: 0,
+    });
+    expect(await screen.findByText(/^Run by Interspecies/u)).toHaveTextContent(
+      'Run by Interspecies Friendship Society. The colony will be theirs.',
+    );
+    expect(box()).not.toHaveTextContent('In a system run by');
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'The colony will be theirs.' }),
+    );
+    expect(screen.getByRole('tooltip')).toHaveTextContent(WHOSE_HELP);
+    expect(vi.mocked(api.getClaimPlaces).mock.lastCall?.[0]).toBe(
+      NEAR.system_id64,
+    );
+    expect(
+      (
+        await axe.run(container, {
+          rules: { 'color-contrast': { enabled: false } },
+        })
+      ).violations,
+    ).toEqual([]);
+  });
+
+  it('gives the day when that was long ago, and is not sure of it then', async () => {
+    await open();
+    expect(await screen.findByText(/^Run by Interspecies/u)).toHaveTextContent(
+      'Run by Interspecies Friendship Society, seen on 3 September. The colony will be theirs, if that is still so.',
+    );
+  });
+
+  it('never says of a station who runs its system', async () => {
+    await open({
+      places: [{ ...HERE, run_by: null, run_by_seen_at: null }],
+      more: 0,
+    });
+    expect(await screen.findByText(/^In a system run by/u)).toHaveTextContent(
+      "In a system run by Alliance Rapid-reaction Corps. See the station's page in the game for who runs the station.",
+    );
+    expect(box()).not.toHaveTextContent('will be theirs');
+    expect(document.querySelector('[data-claim-others]')).toBeNull();
+  });
+
+  it('names the other factions in reach, each by its nearest station', async () => {
+    await open({ ...CLAIM_PLACES, more: 2 });
+    const list = await screen.findByRole('list', {
+      name: 'Also in reach, the nearest of each faction',
+    });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((one) => one.textContent?.replace(/\s+/gu, ' ').trim()),
+    ).toEqual([
+      'Run by Alliance Rapid-reaction Corps, seen on 9 July Mackenzie Shirilla Driving School, Wregoe ZN-X c28-28 4.8 ly',
+      "Run by Aisling's Angels, seen on 10 May Matsubayashi Town, Wregoe ZN-X c28-28 4.8 ly",
+    ]);
+    expect(screen.getByText('And 2 more.')).toBeInTheDocument();
+  });
+
+  it('says so where it cannot be read or nobody knows, and asks only of a place in reach', async () => {
+    vi.mocked(api.getClaimPlaces).mockRejectedValue(new Error('offline'));
+    show(NEAR);
+    await fireEvent.click(screen.getByRole('button'));
+    expect(whose()).toHaveTextContent('Looking up who runs it…');
+    await waitFor(() =>
+      expect(whose()).toHaveTextContent(
+        "Who runs it could not be read just now. See the station's page in the game.",
+      ),
+    );
+    cleanup();
+    await open({ places: [], more: 0 }, RUINS);
+    await waitFor(() =>
+      expect(whose()).toHaveTextContent('Not known who runs it.'),
+    );
+    cleanup();
+    vi.mocked(api.getClaimPlaces).mockClear();
+    await open(CLAIM_PLACES, FAR);
+    expect(box()).toHaveTextContent('The nearest place that sells claims');
+    expect(whose()).toBeNull();
+    expect(api.getClaimPlaces).not.toHaveBeenCalled();
   });
 });
