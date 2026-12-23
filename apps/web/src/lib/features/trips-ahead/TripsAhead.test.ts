@@ -453,7 +453,7 @@ describe('one trip', () => {
     );
     // Nothing is changed before one is chosen.
     expect(names()).toHaveLength(6);
-    await press('End at Zhuravleva Landing');
+    await press('End here: Zhuravleva Landing');
     await waitFor(() => expect(names()).toHaveLength(7));
     expect(rows()[6]).toHaveTextContent('Sell samples at Zhuravleva Landing');
     expect(screen.queryByRole('group', { name: 'Where to end' })).toBeNull();
