@@ -513,6 +513,14 @@ Since migration `055` it also moves on one row for each station
 have not changed since November. Until `055` is applied the listener and the
 site do without it.
 
+Since migration `061` it also writes over one row for each station with what it
+has in stock for builders (`v3_observe.market_seen`), as of the last player who
+looked. Where to buy, the loads, "Sells" on the System page, a plan's shopping and
+a carrier's fuel go by the newer of that and Spansh's nightly file
+(`apps/api/src/edfinder_api/haul/markets.py` is the one place that says so), and "Your
+stops" says what has sold out since. The nightly work clears what its file
+knows as well. Until `061` is applied it is the file alone.
+
 An economy's share is its strength, so it can be over 100%: 1.55 is 155%. Until
 migration `052` the table refused any share over 100%, and until the listener
 that came with it so did the listener, with the whole docking: two in five, at
@@ -728,7 +736,7 @@ sudo systemctl start edfinder-galaxy-update.timer edfinder-state-refresh.timer e
 
 Into a database that has every table: a galaxy built again from all the migrations
 and Spansh's files, say. (Without `052` the first port with an economy over 100% is
-refused, and without `055` the table of when each was last seen; nothing is changed then.) Look first. This prints every table with its rows in the
+refused, and without `055` and `061` the tables of when each was last seen and what it had in stock; nothing is changed then.) Look first. This prints every table with its rows in the
 backup and in the database, and changes nothing:
 
 ```bash

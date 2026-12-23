@@ -27,7 +27,7 @@ from edfinder_api import my_route
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import keys
+from edfinder_api.haul import keys, markets
 from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.my_route import Fid, Kept, MyRoute, RouteMove, RouteToSend
@@ -44,6 +44,15 @@ LATER = {"Retry-After": "3600"}
 LONG_AGO = datetime(2014, 12, 16, tzinfo=timezone.utc)
 
 
+class RouteSoldOut(BaseModel):
+    """A good to buy at a stop that is still ahead, gone from the shelf when a player last looked."""
+    model_config = ConfigDict(extra="forbid")
+
+    market_id: int
+    symbol: str
+    seen_at: datetime
+
+
 class RouteAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -54,6 +63,8 @@ class RouteAnswer(BaseModel):
     # Whom stops can be sent to, the one who flew last first. None before the
     # site keeps a list for each.
     commanders: list[HaulCommander] = Field(default_factory=list)
+    # Of the stops still ahead, in any of the lists. Empty until migration 061.
+    sold_out: list[RouteSoldOut] = Field(default_factory=list)
 
 
 class RouteMoved(BaseModel):
@@ -92,12 +103,16 @@ async def _place(conn: Any) -> Kept:
 
 async def _now(conn: Any, where: Kept, account_id: uuid.UUID) -> RouteAnswer:
     routes = await my_route.load(conn, where, account_id)
+    ahead = {(stop.market_id, good.symbol) for route in routes for stop in route.stops[route.done:]
+             if stop.market_id is not None for good in stop.goods}
+    sold_out = [RouteSoldOut(market_id=one.market_id, symbol=one.symbol, seen_at=one.at)
+                for one in await markets.sold_out(conn, sorted(ahead))]
     if not where.each:
-        return RouteAnswer(ready=True, routes=routes)
+        return RouteAnswer(ready=True, routes=routes, sold_out=sold_out)
     linked, seen = await verified_commanders(conn, account_id), await my_route.seen(conn, account_id)
     linked.sort(key=lambda one: one["commander_name"].casefold())
     linked.sort(key=lambda one: seen.get(one["journal_fid"], LONG_AGO), reverse=True)
-    return RouteAnswer(ready=True, routes=routes, commanders=[
+    return RouteAnswer(ready=True, routes=routes, sold_out=sold_out, commanders=[
         HaulCommander(journal_fid=one["journal_fid"], commander_name=one["commander_name"]) for one in linked])
 
 

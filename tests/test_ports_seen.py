@@ -140,7 +140,7 @@ def the_story() -> dict:
     names = display_names()
     ports_seen.with_markets(ports, [
         {"market_id": one.market_id, "station_name": one.name, "station_type": one.station_type,
-         "largest_pad": one.largest_pad, "market_updated_at": one.market_updated_at,
+         "largest_pad": one.largest_pad, "market_updated_at": one.market_updated_at, "live": False,
          "symbol": named[commodity], "display_name": names[named[commodity]], "supply": supply}
         for one in haul_markets.stations_of(record, construction())
         for commodity, _, supply in sorted(one.goods, key=lambda good: (-good[2], named[good[0]]))])
@@ -387,7 +387,8 @@ def test_each_question_finds_one_system_by_its_index_and_has_a_limit(colony):
             (ports_seen.SIGHTINGS_SQL, [SITE_SYSTEM, keys], ("station_sighting_system_idx",)),
             (ports_seen.SIGHTINGS_SQL, [SITE_SYSTEM, keys], ("station_sighting_current_idx",)),
             (ports_seen.LAST_DOCKED_SQL, [SITE_SYSTEM], ("station_seen_system_idx",)),
-            (ports_seen.MARKETS_SQL, [SITE_SYSTEM], ("haul_market_station_system_idx",)),
+            (ports_seen.markets_sql(True), [SITE_SYSTEM], ("haul_market_station_system_idx",)),
+            (ports_seen.markets_sql(True), [SITE_SYSTEM], ("market_seen_system_idx",)),
             (ports_seen.STATE_SQL, [SITE_SYSTEM], ("system_state_pkey", "system_state_inhabited"))):
         with colony.transaction(force_rollback=True):
             # A test table is a few rows, which PostgreSQL would rather read whole.
@@ -401,13 +402,17 @@ def test_each_question_finds_one_system_by_its_index_and_has_a_limit(colony):
             colony.execute(
                 "INSERT INTO v3_observe.station_seen (market_id, system_id64, last_seen_at) "
                 "SELECT 9000000000000 + n, 9000000000000 + n, now() FROM generate_series(1, 20000) n")
-            colony.execute("ANALYZE v3_state.haul_market_station, v3_observe.station_seen")
+            colony.execute(
+                "INSERT INTO v3_observe.market_seen (market_id, system_id64, market_at, station_name, goods, buy_prices, stock) "
+                "SELECT 9000000000000 + n, 9000000000000 + n, now(), 'Plan Probe', '{}', '{}', '{}' "
+                "FROM generate_series(1, 20000) n")
+            colony.execute("ANALYZE v3_state.haul_market_station, v3_observe.station_seen, v3_observe.market_seen")
             colony.execute("SET LOCAL plan_cache_mode = 'force_generic_plan'")
             text = _prepared(colony, query, given, "EXPLAIN (FORMAT JSON) ")[0][0]
         plan = json.loads(text) if isinstance(text, str) else text
         used = {node.get("Index Name") for node in plan_nodes(plan[0]["Plan"])}
         assert used & set(index), (index, used)
-    for query in (ports_seen.STATIONS_SQL, ports_seen.SIGHTINGS_SQL, ports_seen.MARKETS_SQL):
+    for query in (ports_seen.STATIONS_SQL, ports_seen.SIGHTINGS_SQL, ports_seen.markets_sql(True)):
         assert "LIMIT" in query
 
 

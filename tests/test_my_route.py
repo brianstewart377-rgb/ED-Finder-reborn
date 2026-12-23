@@ -53,14 +53,15 @@ MINE, THEIRS = uuid.uuid4(), uuid.uuid4()
 ONE, TWO, OTHER, STRANGER = "F1000061", "F1000062", "F1000063", "F1000069"
 
 
-def real_stops(count: int = 3) -> list[dict]:
-    """Stations of a real system, each with some of what it really sells."""
+def real_stops(count: int = 3, only=None) -> list[dict]:
+    """Stations of a real system, each with some of what it really sells: two or more of these goods, if any are given."""
     with zipfile.ZipFile(SPANSH) as archive:
         system = json.loads(archive.read("10477373803.json"))["system"]
     out = []
     for station in system["stations"]:
-        sold = [good for good in (station.get("market") or {}).get("commodities") or [] if good["supply"]]
-        if sold and len(out) < count:
+        sold = [good for good in (station.get("market") or {}).get("commodities") or [] if good["supply"]
+                and (only is None or good["symbol"].lower() in only)]
+        if len(sold) > bool(only) and len(out) < count:
             out.append({
                 "system_id64": str(system["id64"]), "system": system["name"], "market_id": station["id"],
                 "station": station["name"], "arrival_ls": round(station["distanceToArrival"]),
@@ -267,7 +268,7 @@ def test_the_page_sends_them_and_the_page_and_the_plugin_see_the_same(database):
                 await them.there(), (await them.plugin({"fid": ONE})).json())
 
     before, sent, page, plugin, theirs, their_plugin = through(database, scenario)
-    assert before == {"ready": True, "routes": [], "commanders": [
+    assert before == {"ready": True, "routes": [], "sold_out": [], "commanders": [
         {"journal_fid": ONE, "commander_name": "Test Commander One"}, {"journal_fid": TWO, "commander_name": "Test Commander Two"}]}
     assert sent == page and page["commanders"] == before["commanders"]
     route, = page["routes"]
@@ -621,4 +622,54 @@ def test_without_a_table_the_site_says_not_yet_and_takes_it_up_without_a_restart
         database.execute(MIGRATION.read_text(encoding="utf-8"))
         return before, refused, plugin.headers["Retry-After"], (await me.send()).status_code
 
-    assert through(database, scenario) == ({"ready": False, "routes": [], "commanders": []}, [503] * 4, "3600", 200)
+    assert through(database, scenario) == ({"ready": False, "routes": [], "commanders": [], "sold_out": []}, [503] * 4, "3600", 200)
+
+
+# -- what has sold out since (migration 061) -----------------------------------------------------
+
+
+def test_a_good_that_sold_out_is_said_of_the_stops_still_ahead_and_only_to_their_owner(database):
+    from datetime import timedelta
+
+    from spansh_delta import commodities
+
+    commodities.keep(database)
+    stops = real_stops(3, commodities.construction_goods())
+    assert len(stops) == 3 and all(len(stop["goods"]) >= 2 for stop in stops)
+    # A good the listener does not read is never said to be sold out.
+    stops[1]["goods"].append({"symbol": "gold", "name": "Gold", "tonnes": 5})
+    numbers = dict(database.execute("SELECT symbol, commodity_id FROM v3_vocab.commodity").fetchall())
+    seen = datetime(2026, 12, 23, 20, 40, tzinfo=timezone.utc)
+
+    def looked(stop, goods):
+        on_the_shelf = [numbers[good["symbol"]] for good in goods if good["symbol"] != "gold"]
+        database.execute(
+            "INSERT INTO v3_observe.market_seen (market_id, system_id64, market_at, station_name, goods, buy_prices, stock) "
+            "VALUES (%s, %s, %s, 'Test Port 1', %s, %s, %s)",
+            (stop["market_id"], stop["system_id64"], seen, on_the_shelf, [100] * len(on_the_shelf), [9] * len(on_the_shelf)))
+
+    def the_file_has(stop, at):
+        database.execute("INSERT INTO v3_state.haul_market_fill (file_modified_at) VALUES (%s)", (seen - timedelta(days=1),))
+        database.execute(
+            "INSERT INTO v3_state.haul_market_station (market_id, system_id64, station_name, market_updated_at, seen_fill_id) "
+            "VALUES (%s, %s, 'Test Port 1', %s, (SELECT max(fill_id) FROM v3_state.haul_market_fill)) "
+            "ON CONFLICT (market_id) DO UPDATE SET market_updated_at = excluded.market_updated_at",
+            (stop["market_id"], stop["system_id64"], at))
+    looked(stops[0], stops[0]["goods"][1:])
+    looked(stops[1], stops[1]["goods"])
+    looked(stops[2], [])
+    the_file_has(stops[0], seen - timedelta(hours=5))
+
+    async def scenario(me, them):
+        told = (await me.send(stops, commander=ONE)).json()
+        others = (await them.ask("GET")).json()["sold_out"]
+        moved = (await me.ask("POST", "/move", {"route_id": told["routes"][0]["route_id"], "was": 0, "done": 1})).json()
+        # The file knows of a delivery since: the newer reading counts here too.
+        the_file_has(stops[2], seen + timedelta(minutes=5))
+        return told["sold_out"], others, moved["sold_out"], (await me.ask("GET")).json()["sold_out"]
+
+    def gone(stop, goods):
+        return [{"market_id": stop["market_id"], "symbol": good["symbol"], "seen_at": "2026-12-23T20:40:00Z"} for good in goods]
+    first, last = gone(stops[0], stops[0]["goods"][:1]), gone(stops[2], stops[2]["goods"])
+    in_order = sorted(first + last, key=lambda one: (one["market_id"], one["symbol"]))
+    assert through(database, scenario) == (in_order, [], sorted(last, key=lambda one: one["symbol"]), [])

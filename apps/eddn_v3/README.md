@@ -1,7 +1,7 @@
 # V3 EDDN station-sighting worker (`apps/eddn_v3`)
 
 **Running on the Raspberry Pi since 14 November 2026.** Its image is built with
-the others, its database changes are migrations `030`, `042`, `052` and `055`, and its
+the others, its database changes are migrations `030`, `042`, `052`, `055` and `061`, and its
 start-up file is `deploy/pi/eddn.yml`. The steps are in the main README, "The
 EDDN listener".
 
@@ -64,9 +64,28 @@ station state:
    counts them by what became of them). The planet a docking names, which only
    EDMC adds and now and then has wrong, only fills an empty place.
 
+   Then what stations have in stock, `market_seen` (migration `061`), from
+   `commodity/3`: one row for each station, written over, with the goods
+   building sites ask for and tritium, their price and stock, and when a player
+   looked. The site takes the newer of this and Spansh's nightly file.
+   **A market is taken whole or not at all:** a good that is not in it is not on
+   the shelf, so one odd figure leaves the whole message out rather than read as
+   "sold out", and an empty shelf is a row that says so.
+   **Only of a station somebody has docked at**, whose type the game gave:
+   a market does not say what it is of, and a carrier can go by any name. So no
+   carrier, megaship or building site gets a row.
+   Written at once when a good sold out, came in or moved by over a quarter, else
+   at most every quarter of an hour; the same shelf from a second tool, never.
+   On 20 to 22 December 2026 that was 18,000 to 23,000 rows a day, of 53,000 to
+   65,000 markets heard. The nightly work takes a row out once Spansh's file
+   knows as much (`spansh_delta/haul_markets.py`), so the table stays at
+   about a day's stations. `markets_total` counts them by what became of them,
+   `markets_unknown_total` those of no station known.
+
 6. Keeps what the feed says about planets as well ("Planets", below).
 
-It writes `v3_observe` only. It never touches canonical (`v3_gen_*`), derived
+It writes `v3_observe` only, and reads beside it the site's list of goods
+(`v3_vocab.commodity`). It never touches canonical (`v3_gen_*`), derived
 (`v3_derived`, `v3_spatial`), application (`v3_app`) or V2 relations. It is
 **not** the V2 listener (`apps/eddn`), **not** the API-lifespan simulation
 ingest (`apps/api/src/ingest/eddn_client.py`), and **not** journal-import

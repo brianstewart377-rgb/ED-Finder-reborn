@@ -3447,6 +3447,10 @@ export type HaulOffer = {
      * Old
      */
     old: boolean;
+    /**
+     * Live
+     */
+    live?: boolean;
 };
 
 /**
@@ -3950,6 +3954,10 @@ export type HaulTritium = {
      * Old
      */
     old: boolean;
+    /**
+     * Live
+     */
+    live?: boolean;
 };
 
 /**
@@ -7583,6 +7591,10 @@ export type RouteAnswer = {
      * Commanders
      */
     commanders?: Array<HaulCommander>;
+    /**
+     * Sold Out
+     */
+    sold_out?: Array<RouteSoldOut>;
 };
 
 /**
@@ -7632,6 +7644,26 @@ export type RouteMoved = {
      */
     moved: boolean;
     route?: MyRoute | null;
+};
+
+/**
+ * RouteSoldOut
+ *
+ * A good to buy at a stop that is still ahead, gone from the shelf when a player last looked.
+ */
+export type RouteSoldOut = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Seen At
+     */
+    seen_at: string;
 };
 
 /**
@@ -7853,6 +7885,10 @@ export type SeenPort = {
      * Market At
      */
     market_at?: string | null;
+    /**
+     * Market Live
+     */
+    market_live?: boolean;
 };
 
 /**

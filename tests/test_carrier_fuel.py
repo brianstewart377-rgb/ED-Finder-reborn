@@ -53,7 +53,7 @@ def test_the_real_status_lines_say_what_is_in_the_tank():
 def row(market_id: int, distance: float, **fields) -> dict:
     return {"market_id": market_id, "station_name": "A port", "system_id64": 1, "distance": distance,
             "distance_to_arrival_ls": 100.0, "largest_pad": "L", "supply": 9_000,
-            "market_updated_at": NOW - timedelta(days=1), **fields}
+            "market_updated_at": NOW - timedelta(days=1), "live": False, **fields}
 
 
 def test_the_seller_named_is_the_nearest_a_large_ship_can_use():
@@ -182,9 +182,18 @@ def test_the_nearest_seller_is_named_when_there_is_a_way_to_go_and_only_to_its_o
 @pytest.mark.db
 def test_the_look_up_goes_by_the_indexes_and_stops(markets):  # noqa: F811
     with markets.transaction(force_rollback=True):
+        # As many stations that sell it as there are far from here: reading them all would cost more
+        # than looking into the systems near the carrier one by one.
+        markets.execute(
+            "INSERT INTO v3_state.haul_market_station (market_id, system_id64, station_name, market_updated_at, seen_fill_id) "
+            "SELECT 9000000000000 + n, 9000000000000 + n, 'Plan Probe', now(), (SELECT max(fill_id) FROM v3_state.haul_market_fill) "
+            "FROM generate_series(1, 20000) n")
+        markets.execute("INSERT INTO v3_state.haul_market (market_id, commodity_id, buy_price, supply) "
+                        "SELECT 9000000000000 + n, %s, 50000, 900 FROM generate_series(1, 20000) n", (TRITIUM_ID,))
+        markets.execute("ANALYZE v3_state.haul_market_station, v3_state.haul_market, v3_state.reach_anchor")
         markets.execute("SET LOCAL enable_seqscan = off")
         markets.execute("SET LOCAL enable_sort = off")
-        found = _prepared(markets, carrier_fuel.NEAREST_SQL, [0.0, 0.0, 0.0, "tritium", 500], "EXPLAIN (FORMAT JSON) ")[0][0]
+        found = _prepared(markets, carrier_fuel.nearest_sql(True), [0.0, 0.0, 0.0, "tritium", 500], "EXPLAIN (FORMAT JSON) ")[0][0]
     nodes = list(plan_nodes(found[0]["Plan"]))
     assert {"reach_anchor_position", "haul_market_station_system_idx"} <= {node.get("Index Name") for node in nodes}
     assert sum(node["Node Type"] == "Limit" for node in nodes) >= 2

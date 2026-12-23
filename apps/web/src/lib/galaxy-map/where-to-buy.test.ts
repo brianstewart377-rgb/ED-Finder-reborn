@@ -163,6 +163,20 @@ describe('Where to buy, in words', () => {
     );
   });
 
+  it('says to the minute what a player saw since, and keeps that with the station', () => {
+    const [stop] = FAR.stops;
+    const station = {
+      ...stop.station,
+      live: true,
+      market_updated_at: '2026-09-20T12:48:00Z',
+    };
+    const [first, second] = stopsOf(
+      take({ ...FAR, stops: [{ ...stop, station }, ...FAR.stops.slice(1)] }),
+    );
+    expect(marketAge(first, now)).toBe('Seen 12 minutes ago');
+    expect(second.live).toBeUndefined();
+  });
+
   it('says on the card which stops are there, and that there are others', () => {
     expect(stopsAt(buying, SOL).map((one) => one.stop)).toEqual([1, 2]);
     const lines = buyingOnCard(buying, SOL, now);

@@ -107,7 +107,7 @@ export function carrierFuel(
       ...(enough || !near
         ? []
         : [
-            `The seller is the nearest to the carrier${near.largest_pad === 'L' ? ' with a large pad' : ', with no large pad known'}. It had ${tonnes(near.supply)} on ${onDay(near.market_updated_at)}. Carriers that sell it are not known here.`,
+            `The seller is the nearest to the carrier${near.largest_pad === 'L' ? ' with a large pad' : ', with no large pad known'}. It had ${tonnes(near.supply)} ${near.live ? ago(near.market_updated_at, nowMs) : `on ${onDay(near.market_updated_at)}`}. Carriers that sell it are not known here.`,
           ]),
     ].join(' '),
   };

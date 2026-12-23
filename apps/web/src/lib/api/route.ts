@@ -5,6 +5,7 @@ import type {
   HaulCommander,
   MyRoute,
   RouteAnswer,
+  RouteSoldOut,
   RouteStop,
   TripStarted,
 } from './generated/types.gen';
@@ -16,7 +17,7 @@ import {
 } from './generated/sdk.gen';
 import { SHOWN_FOR } from './shown-for';
 
-export type { MyRoute, RouteStop };
+export type { MyRoute, RouteSoldOut, RouteStop };
 
 export interface MyRoutes {
   /** One at most for each commander, the one sent last first. */
@@ -24,11 +25,14 @@ export interface MyRoutes {
   /** Whom stops can be sent to, the one who flew last first. Empty while the
    *  site keeps one list for all of them. */
   commanders: readonly HaulCommander[];
+  /** Of the stops still ahead: what was gone when a player last looked. */
+  soldOut?: readonly RouteSoldOut[];
 }
 
-const answered = ({ routes, commanders }: RouteAnswer): MyRoutes => ({
+const answered = ({ routes, commanders, sold_out }: RouteAnswer): MyRoutes => ({
   routes: routes ?? [],
   commanders: commanders ?? [],
+  soldOut: sold_out ?? [],
 });
 
 /** What is there: undefined when the site has no place for it yet. */

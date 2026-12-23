@@ -68,7 +68,7 @@
   <span class="where"
     >{whereItIs(one)}
     <LongFlight ls={one.arrivalLs} /><br /><span class:careful={one.old}
-      >{marketAge(one, now)}</span
+      >{marketAge(one)}</span
     >{#if !onMap(one)}<br />Not on the map: we do not know where it is{/if}</span
   >
 {/snippet}

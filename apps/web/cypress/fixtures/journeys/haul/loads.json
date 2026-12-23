@@ -13,7 +13,8 @@
             "distance_to_arrival_ls": 176.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T08:02:29Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 213,
           "goods": [
@@ -54,7 +55,8 @@
             "distance_to_arrival_ls": 186.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:55:40Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 15776,
           "goods": [
@@ -125,7 +127,8 @@
             "distance_to_arrival_ls": 2622.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-07T20:59:14Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 13,
           "goods": [
@@ -148,7 +151,8 @@
             "distance_to_arrival_ls": 2625.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-30T02:08:10Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 741,
           "goods": [
@@ -173,7 +177,8 @@
             "distance_to_arrival_ls": 176.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T08:02:29Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 213,
           "goods": [
@@ -214,7 +219,8 @@
             "distance_to_arrival_ls": 186.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:55:40Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 347,
           "goods": [
@@ -237,7 +243,8 @@
             "distance_to_arrival_ls": 4812.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T09:15:32Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 26,
           "goods": [
@@ -266,7 +273,8 @@
             "distance_to_arrival_ls": 124809.0,
             "largest_pad": "L",
             "market_updated_at": "2026-06-23T03:08:06Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "tonnes": 20458,
           "goods": [
@@ -343,7 +351,8 @@
             "distance_to_arrival_ls": 124855.0,
             "largest_pad": "L",
             "market_updated_at": "2026-05-19T16:03:40Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "tonnes": 791,
           "goods": [
@@ -376,7 +385,8 @@
             "distance_to_arrival_ls": 176.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T08:02:29Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 617,
           "goods": [
@@ -417,7 +427,8 @@
             "distance_to_arrival_ls": 186.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:55:40Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 51944,
           "goods": [
@@ -488,7 +499,8 @@
             "distance_to_arrival_ls": 2622.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-07T20:59:14Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 25,
           "goods": [
@@ -511,7 +523,8 @@
             "distance_to_arrival_ls": 2625.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-30T02:08:10Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 2209,
           "goods": [
@@ -536,7 +549,8 @@
             "distance_to_arrival_ls": 176.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T08:02:29Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 617,
           "goods": [
@@ -577,7 +591,8 @@
             "distance_to_arrival_ls": 186.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:55:40Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 824,
           "goods": [
@@ -600,7 +615,8 @@
             "distance_to_arrival_ls": 4812.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T09:15:32Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 50,
           "goods": [
@@ -629,7 +645,8 @@
             "distance_to_arrival_ls": 124809.0,
             "largest_pad": "L",
             "market_updated_at": "2026-06-23T03:08:06Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "tonnes": 66688,
           "goods": [
@@ -706,7 +723,8 @@
             "distance_to_arrival_ls": 124855.0,
             "largest_pad": "L",
             "market_updated_at": "2026-05-19T16:03:40Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "tonnes": 2354,
           "goods": [
@@ -739,7 +757,8 @@
             "distance_to_arrival_ls": 176.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T08:02:29Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 1514,
           "goods": [
@@ -780,7 +799,8 @@
             "distance_to_arrival_ls": 186.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:55:40Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 196859,
           "goods": [
@@ -851,7 +871,8 @@
             "distance_to_arrival_ls": 2622.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-07T20:59:14Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 63,
           "goods": [
@@ -874,7 +895,8 @@
             "distance_to_arrival_ls": 2625.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-30T02:08:10Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 8441,
           "goods": [
@@ -899,7 +921,8 @@
             "distance_to_arrival_ls": 176.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T08:02:29Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 1514,
           "goods": [
@@ -940,7 +963,8 @@
             "distance_to_arrival_ls": 186.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:55:40Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 196859,
           "goods": [
@@ -1011,7 +1035,8 @@
             "distance_to_arrival_ls": 4812.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T09:15:32Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 440,
           "goods": [
@@ -1046,7 +1071,8 @@
             "distance_to_arrival_ls": 124809.0,
             "largest_pad": "L",
             "market_updated_at": "2026-06-23T03:08:06Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "tonnes": 21901,
           "goods": [
@@ -1075,7 +1101,8 @@
             "distance_to_arrival_ls": 124855.0,
             "largest_pad": "L",
             "market_updated_at": "2026-05-19T16:03:40Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "tonnes": 8804,
           "goods": [
@@ -1149,7 +1176,8 @@
                 "distance_to_arrival_ls": 186.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:55:40Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1087,
               "supply": 161253,
@@ -1166,7 +1194,8 @@
                 "distance_to_arrival_ls": 500.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:13:06Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1087,
               "supply": 158418,
@@ -1183,7 +1212,8 @@
                 "distance_to_arrival_ls": 2620.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T18:49:20Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1087,
               "supply": 2721,
@@ -1200,7 +1230,8 @@
                 "distance_to_arrival_ls": 4724.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:40:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1087,
               "supply": 1952,
@@ -1224,7 +1255,8 @@
                 "distance_to_arrival_ls": 2621.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-08-09T17:26:45Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 48,
               "supply": 11484,
@@ -1241,7 +1273,8 @@
                 "distance_to_arrival_ls": 2625.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-08-30T02:08:10Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 38,
               "supply": 15960,
@@ -1258,7 +1291,8 @@
                 "distance_to_arrival_ls": 2626.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-01T13:50:45Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 48,
               "supply": 11484,
@@ -1275,7 +1309,8 @@
                 "distance_to_arrival_ls": 4730.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-06T05:01:56Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 48,
               "supply": 11484,
@@ -1292,7 +1327,8 @@
                 "distance_to_arrival_ls": 9142.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-08-15T17:24:13Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 48,
               "supply": 9377,
@@ -1316,7 +1352,8 @@
                 "distance_to_arrival_ls": 176.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-05T08:02:29Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 63,
               "supply": 91790,
@@ -1333,7 +1370,8 @@
                 "distance_to_arrival_ls": 181.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-06T13:31:48Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 63,
               "supply": 86322,
@@ -1350,7 +1388,8 @@
                 "distance_to_arrival_ls": 184.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-07T21:23:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 63,
               "supply": 206856,
@@ -1367,7 +1406,8 @@
                 "distance_to_arrival_ls": 2618.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-08-19T18:19:25Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 52,
               "supply": 5229,
@@ -1384,7 +1424,8 @@
                 "distance_to_arrival_ls": 2622.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-08-22T23:23:56Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 131,
               "supply": 5229,
@@ -1426,7 +1467,8 @@
                 "distance_to_arrival_ls": 186.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:55:40Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 10630,
               "supply": 6083,
@@ -1443,7 +1485,8 @@
                 "distance_to_arrival_ls": 500.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:13:06Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 10630,
               "supply": 5975,
@@ -1460,7 +1503,8 @@
                 "distance_to_arrival_ls": 2620.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T18:49:20Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 10411,
               "supply": 103,
@@ -1477,7 +1521,8 @@
                 "distance_to_arrival_ls": 4724.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:40:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 10410,
               "supply": 74,
@@ -1501,7 +1546,8 @@
                 "distance_to_arrival_ls": 186.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:55:40Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 383,
               "supply": 2257611,
@@ -1518,7 +1564,8 @@
                 "distance_to_arrival_ls": 500.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:13:06Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 383,
               "supply": 2211057,
@@ -1535,7 +1582,8 @@
                 "distance_to_arrival_ls": 2620.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T18:49:20Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 383,
               "supply": 25029,
@@ -1552,7 +1600,8 @@
                 "distance_to_arrival_ls": 4724.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:40:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 383,
               "supply": 17964,
@@ -1576,7 +1625,8 @@
                 "distance_to_arrival_ls": 186.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:55:40Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1287,
               "supply": 200806,
@@ -1593,7 +1643,8 @@
                 "distance_to_arrival_ls": 500.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:13:06Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1287,
               "supply": 197277,
@@ -1610,7 +1661,8 @@
                 "distance_to_arrival_ls": 2620.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T18:49:20Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1287,
               "supply": 3388,
@@ -1627,7 +1679,8 @@
                 "distance_to_arrival_ls": 4724.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:40:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1287,
               "supply": 2432,
@@ -1651,7 +1704,8 @@
                 "distance_to_arrival_ls": 186.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:55:40Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 6808,
               "supply": 705443,
@@ -1668,7 +1722,8 @@
                 "distance_to_arrival_ls": 500.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:13:06Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 6808,
               "supply": 692599,
@@ -1685,7 +1740,8 @@
                 "distance_to_arrival_ls": 2620.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T18:49:20Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 6808,
               "supply": 6905,
@@ -1702,7 +1758,8 @@
                 "distance_to_arrival_ls": 4724.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:40:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 6808,
               "supply": 4956,
@@ -1726,7 +1783,8 @@
                 "distance_to_arrival_ls": 176.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-05T08:02:29Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 2123,
               "supply": 5378,
@@ -1743,7 +1801,8 @@
                 "distance_to_arrival_ls": 181.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-06T13:31:48Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 2123,
               "supply": 5065,
@@ -1760,7 +1819,8 @@
                 "distance_to_arrival_ls": 184.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-07T21:23:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1995,
               "supply": 16431,
@@ -1784,7 +1844,8 @@
                 "distance_to_arrival_ls": 176.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-05T08:02:29Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 300,
               "supply": 3193,
@@ -1801,7 +1862,8 @@
                 "distance_to_arrival_ls": 181.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-06T13:31:48Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 300,
               "supply": 3005,
@@ -1818,7 +1880,8 @@
                 "distance_to_arrival_ls": 184.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-07T21:23:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 300,
               "supply": 7097,
@@ -1835,7 +1898,8 @@
                 "distance_to_arrival_ls": 2618.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-08-19T18:19:25Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 309,
               "supply": 5645,
@@ -1852,7 +1916,8 @@
                 "distance_to_arrival_ls": 2622.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-08-22T23:23:56Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 673,
               "supply": 2823,
@@ -1876,7 +1941,8 @@
                 "distance_to_arrival_ls": 186.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:55:40Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 2548,
               "supply": 266885,
@@ -1893,7 +1959,8 @@
                 "distance_to_arrival_ls": 500.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:13:06Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 2550,
               "supply": 261346,
@@ -1910,7 +1977,8 @@
                 "distance_to_arrival_ls": 2620.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T18:49:20Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 2695,
               "supply": 14886,
@@ -1927,7 +1995,8 @@
                 "distance_to_arrival_ls": 4724.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:40:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 2695,
               "supply": 2135,
@@ -1951,7 +2020,8 @@
                 "distance_to_arrival_ls": 186.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:55:40Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 641,
               "supply": 5442584,
@@ -1968,7 +2038,8 @@
                 "distance_to_arrival_ls": 500.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:13:06Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 642,
               "supply": 5331809,
@@ -1985,7 +2056,8 @@
                 "distance_to_arrival_ls": 2620.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T18:49:20Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 735,
               "supply": 29778,
@@ -2002,7 +2074,8 @@
                 "distance_to_arrival_ls": 4724.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:40:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 735,
               "supply": 42747,
@@ -2026,7 +2099,8 @@
                 "distance_to_arrival_ls": 186.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:55:40Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 4151,
               "supply": 489524,
@@ -2043,7 +2117,8 @@
                 "distance_to_arrival_ls": 500.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:13:06Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 4151,
               "supply": 480356,
@@ -2060,7 +2135,8 @@
                 "distance_to_arrival_ls": 2620.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T18:49:20Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 4386,
               "supply": 19764,
@@ -2077,7 +2153,8 @@
                 "distance_to_arrival_ls": 4724.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:40:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 4386,
               "supply": 7111,
@@ -2101,7 +2178,8 @@
                 "distance_to_arrival_ls": 186.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:55:40Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 4404,
               "supply": 464023,
@@ -2118,7 +2196,8 @@
                 "distance_to_arrival_ls": 500.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:13:06Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 4405,
               "supply": 455332,
@@ -2135,7 +2214,8 @@
                 "distance_to_arrival_ls": 2620.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T18:49:20Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 4644,
               "supply": 18791,
@@ -2152,7 +2232,8 @@
                 "distance_to_arrival_ls": 4724.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T19:40:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 4644,
               "supply": 6742,
@@ -2176,7 +2257,8 @@
                 "distance_to_arrival_ls": 176.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-05T08:02:29Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 513,
               "supply": 9200,
@@ -2193,7 +2275,8 @@
                 "distance_to_arrival_ls": 181.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-06T13:31:48Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 513,
               "supply": 8669,
@@ -2210,7 +2293,8 @@
                 "distance_to_arrival_ls": 184.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-07T21:23:15Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 436,
               "supply": 25421,
@@ -2240,7 +2324,8 @@
                 "distance_to_arrival_ls": 2622.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-07T20:59:14Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1511,
               "supply": 10975,
@@ -2257,7 +2342,8 @@
                 "distance_to_arrival_ls": 4733.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-01T20:01:48Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1591,
               "supply": 15,
@@ -2274,7 +2360,8 @@
                 "distance_to_arrival_ls": 4734.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-08-22T19:50:14Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 1589,
               "supply": 15,
@@ -2295,7 +2382,8 @@
             "distance_to_arrival_ls": 176.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T08:02:29Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 617,
           "goods": [
@@ -2336,7 +2424,8 @@
             "distance_to_arrival_ls": 186.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:55:40Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 51904,
           "goods": [
@@ -2407,7 +2496,8 @@
             "distance_to_arrival_ls": 2622.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-07T20:59:14Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 25,
           "goods": [
@@ -2430,7 +2520,8 @@
             "distance_to_arrival_ls": 2625.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-30T02:08:10Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "tonnes": 2209,
           "goods": [
@@ -2488,7 +2579,8 @@
                 "distance_to_arrival_ls": 124809.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-06-23T03:08:06Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 5568,
               "supply": 16229,
@@ -2513,7 +2605,8 @@
                 "distance_to_arrival_ls": 124809.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-06-23T03:08:06Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 859,
               "supply": 14011,
@@ -2538,7 +2631,8 @@
                 "distance_to_arrival_ls": 2275.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-01-06T20:24:03Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 283,
               "supply": 1581,
@@ -2555,7 +2649,8 @@
                 "distance_to_arrival_ls": 2297.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-03-09T10:11:19Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 305,
               "supply": 2092,
@@ -2572,7 +2667,8 @@
                 "distance_to_arrival_ls": 2299.0,
                 "largest_pad": "L",
                 "market_updated_at": "2025-06-04T23:02:42Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 315,
               "supply": 1976,
@@ -2597,7 +2693,8 @@
                 "distance_to_arrival_ls": 1243.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-08-17T15:54:01Z",
-                "old": true
+                "old": true,
+                "live": false
               },
               "price": 2433,
               "supply": 64028,
@@ -2614,7 +2711,8 @@
                 "distance_to_arrival_ls": 4812.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-05T09:15:32Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 2433,
               "supply": 17429,
@@ -2631,7 +2729,8 @@
                 "distance_to_arrival_ls": 7782.0,
                 "largest_pad": "L",
                 "market_updated_at": "2026-09-08T16:57:24Z",
-                "old": false
+                "old": false,
+                "live": false
               },
               "price": 2433,
               "supply": 59310,
@@ -2652,7 +2751,8 @@
             "distance_to_arrival_ls": 186.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:55:40Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 9,
           "partial": 0,
@@ -2752,7 +2852,8 @@
             "distance_to_arrival_ls": 500.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:13:06Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 9,
           "partial": 0,
@@ -2852,7 +2953,8 @@
             "distance_to_arrival_ls": 2620.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T18:49:20Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 7,
           "partial": 2,
@@ -2952,7 +3054,8 @@
             "distance_to_arrival_ls": 4724.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-08T19:40:15Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 4,
           "partial": 5,
@@ -3052,7 +3155,8 @@
             "distance_to_arrival_ls": 176.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-05T08:02:29Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 4,
           "partial": 0,
@@ -3107,7 +3211,8 @@
             "distance_to_arrival_ls": 181.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-06T13:31:48Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 4,
           "partial": 0,
@@ -3162,7 +3267,8 @@
             "distance_to_arrival_ls": 184.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-07T21:23:15Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 4,
           "partial": 0,
@@ -3217,7 +3323,8 @@
             "distance_to_arrival_ls": 2622.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-22T23:23:56Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 2,
           "partial": 0,
@@ -3254,7 +3361,8 @@
             "distance_to_arrival_ls": 2618.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-19T18:19:25Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "matches": 2,
           "partial": 0,
@@ -3291,7 +3399,8 @@
             "distance_to_arrival_ls": 2625.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-30T02:08:10Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3319,7 +3428,8 @@
             "distance_to_arrival_ls": 2626.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-01T13:50:45Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3347,7 +3457,8 @@
             "distance_to_arrival_ls": 4730.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-06T05:01:56Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3375,7 +3486,8 @@
             "distance_to_arrival_ls": 9142.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-06T04:59:11Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3403,7 +3515,8 @@
             "distance_to_arrival_ls": 2621.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-09T17:26:45Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3431,7 +3544,8 @@
             "distance_to_arrival_ls": 9142.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-15T17:24:13Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3459,7 +3573,8 @@
             "distance_to_arrival_ls": 9142.0,
             "largest_pad": "L",
             "market_updated_at": "2026-07-11T17:01:35Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3487,7 +3602,8 @@
             "distance_to_arrival_ls": 9143.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-04T05:41:59Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3515,7 +3631,8 @@
             "distance_to_arrival_ls": 18615.0,
             "largest_pad": "L",
             "market_updated_at": "2026-07-21T02:34:36Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3543,7 +3660,8 @@
             "distance_to_arrival_ls": 18615.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-19T19:29:59Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3571,7 +3689,8 @@
             "distance_to_arrival_ls": 21084.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-16T04:14:34Z",
-            "old": true
+            "old": true,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3599,7 +3718,8 @@
             "distance_to_arrival_ls": 9144.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-04T08:57:08Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3627,7 +3747,8 @@
             "distance_to_arrival_ls": 2622.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-07T20:59:14Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 1,
           "partial": 0,
@@ -3655,7 +3776,8 @@
             "distance_to_arrival_ls": 4733.0,
             "largest_pad": "L",
             "market_updated_at": "2026-09-01T20:01:48Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 0,
           "partial": 1,
@@ -3683,7 +3805,8 @@
             "distance_to_arrival_ls": 4734.0,
             "largest_pad": "L",
             "market_updated_at": "2026-08-22T19:50:14Z",
-            "old": false
+            "old": false,
+            "live": false
           },
           "matches": 0,
           "partial": 1,
@@ -3764,7 +3887,8 @@
                   "distance_to_arrival_ls": 186.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:55:40Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4151,
                 "supply": 489524,
@@ -3781,7 +3905,8 @@
                   "distance_to_arrival_ls": 500.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:13:06Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4151,
                 "supply": 480356,
@@ -3798,7 +3923,8 @@
                   "distance_to_arrival_ls": 2620.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T18:49:20Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4386,
                 "supply": 19764,
@@ -3815,7 +3941,8 @@
                   "distance_to_arrival_ls": 4724.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:40:15Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4386,
                 "supply": 7111,
@@ -3839,7 +3966,8 @@
                   "distance_to_arrival_ls": 186.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:55:40Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 2548,
                 "supply": 266885,
@@ -3856,7 +3984,8 @@
                   "distance_to_arrival_ls": 500.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:13:06Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 2550,
                 "supply": 261346,
@@ -3873,7 +4002,8 @@
                   "distance_to_arrival_ls": 2620.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T18:49:20Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 2695,
                 "supply": 14886,
@@ -3890,7 +4020,8 @@
                   "distance_to_arrival_ls": 4724.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:40:15Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 2695,
                 "supply": 2135,
@@ -3911,7 +4042,8 @@
               "distance_to_arrival_ls": 186.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:55:40Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "tonnes": 24660,
             "goods": [
@@ -3945,7 +4077,8 @@
               "distance_to_arrival_ls": 186.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:55:40Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 2,
             "partial": 0,
@@ -3982,7 +4115,8 @@
               "distance_to_arrival_ls": 500.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:13:06Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 2,
             "partial": 0,
@@ -4019,7 +4153,8 @@
               "distance_to_arrival_ls": 2620.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T18:49:20Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 2,
             "partial": 0,
@@ -4056,7 +4191,8 @@
               "distance_to_arrival_ls": 4724.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:40:15Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 0,
             "partial": 2,
@@ -4135,7 +4271,8 @@
                   "distance_to_arrival_ls": 186.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:55:40Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4151,
                 "supply": 489524,
@@ -4152,7 +4289,8 @@
                   "distance_to_arrival_ls": 500.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:13:06Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4151,
                 "supply": 480356,
@@ -4169,7 +4307,8 @@
                   "distance_to_arrival_ls": 2620.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T18:49:20Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4386,
                 "supply": 19764,
@@ -4186,7 +4325,8 @@
                   "distance_to_arrival_ls": 4724.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:40:15Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4386,
                 "supply": 7111,
@@ -4210,7 +4350,8 @@
                   "distance_to_arrival_ls": 186.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:55:40Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 1087,
                 "supply": 161253,
@@ -4227,7 +4368,8 @@
                   "distance_to_arrival_ls": 500.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:13:06Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 1087,
                 "supply": 158418,
@@ -4244,7 +4386,8 @@
                   "distance_to_arrival_ls": 2620.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T18:49:20Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 1087,
                 "supply": 2721,
@@ -4261,7 +4404,8 @@
                   "distance_to_arrival_ls": 4724.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:40:15Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 1087,
                 "supply": 1952,
@@ -4282,7 +4426,8 @@
               "distance_to_arrival_ls": 186.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:55:40Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "tonnes": 24372,
             "goods": [
@@ -4316,7 +4461,8 @@
               "distance_to_arrival_ls": 186.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:55:40Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 2,
             "partial": 0,
@@ -4353,7 +4499,8 @@
               "distance_to_arrival_ls": 500.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:13:06Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 2,
             "partial": 0,
@@ -4390,7 +4537,8 @@
               "distance_to_arrival_ls": 2620.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T18:49:20Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 1,
             "partial": 1,
@@ -4427,7 +4575,8 @@
               "distance_to_arrival_ls": 4724.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:40:15Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 0,
             "partial": 2,
@@ -4508,7 +4657,8 @@
                   "distance_to_arrival_ls": 186.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:55:40Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 2548,
                 "supply": 266885,
@@ -4525,7 +4675,8 @@
                   "distance_to_arrival_ls": 500.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:13:06Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 2550,
                 "supply": 261346,
@@ -4542,7 +4693,8 @@
                   "distance_to_arrival_ls": 2620.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T18:49:20Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 2695,
                 "supply": 14886,
@@ -4559,7 +4711,8 @@
                   "distance_to_arrival_ls": 4724.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:40:15Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 2695,
                 "supply": 2135,
@@ -4583,7 +4736,8 @@
                   "distance_to_arrival_ls": 186.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:55:40Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4404,
                 "supply": 464023,
@@ -4600,7 +4754,8 @@
                   "distance_to_arrival_ls": 500.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:13:06Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4405,
                 "supply": 455332,
@@ -4617,7 +4772,8 @@
                   "distance_to_arrival_ls": 2620.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T18:49:20Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4644,
                 "supply": 18791,
@@ -4634,7 +4790,8 @@
                   "distance_to_arrival_ls": 4724.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:40:15Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 4644,
                 "supply": 6742,
@@ -4658,7 +4815,8 @@
                   "distance_to_arrival_ls": 186.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:55:40Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 6808,
                 "supply": 705443,
@@ -4675,7 +4833,8 @@
                   "distance_to_arrival_ls": 500.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:13:06Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 6808,
                 "supply": 692599,
@@ -4692,7 +4851,8 @@
                   "distance_to_arrival_ls": 2620.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T18:49:20Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 6808,
                 "supply": 6905,
@@ -4709,7 +4869,8 @@
                   "distance_to_arrival_ls": 4724.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:40:15Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 6808,
                 "supply": 4956,
@@ -4733,7 +4894,8 @@
                   "distance_to_arrival_ls": 186.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:55:40Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 1287,
                 "supply": 200806,
@@ -4750,7 +4912,8 @@
                   "distance_to_arrival_ls": 500.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:13:06Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 1287,
                 "supply": 197277,
@@ -4767,7 +4930,8 @@
                   "distance_to_arrival_ls": 2620.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T18:49:20Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 1287,
                 "supply": 3388,
@@ -4784,7 +4948,8 @@
                   "distance_to_arrival_ls": 4724.0,
                   "largest_pad": "L",
                   "market_updated_at": "2026-09-08T19:40:15Z",
-                  "old": false
+                  "old": false,
+                  "live": false
                 },
                 "price": 1287,
                 "supply": 2432,
@@ -4805,7 +4970,8 @@
               "distance_to_arrival_ls": 186.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:55:40Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "tonnes": 24778,
             "goods": [
@@ -4851,7 +5017,8 @@
               "distance_to_arrival_ls": 186.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:55:40Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 4,
             "partial": 0,
@@ -4906,7 +5073,8 @@
               "distance_to_arrival_ls": 500.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:13:06Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 4,
             "partial": 0,
@@ -4961,7 +5129,8 @@
               "distance_to_arrival_ls": 2620.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T18:49:20Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 4,
             "partial": 0,
@@ -5016,7 +5185,8 @@
               "distance_to_arrival_ls": 4724.0,
               "largest_pad": "L",
               "market_updated_at": "2026-09-08T19:40:15Z",
-              "old": false
+              "old": false,
+              "live": false
             },
             "matches": 2,
             "partial": 2,

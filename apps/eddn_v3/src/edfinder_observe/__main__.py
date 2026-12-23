@@ -14,6 +14,7 @@ import threading
 
 from .body_recorder import BodyPostgresWriter, BodyRecorder
 from .config import ConfigError, load_config
+from .market_seen import MarketSeen
 from .metrics import Metrics, serve_metrics
 from .sightings import SeenWatermarks
 from .station_seen import StationSeen
@@ -53,10 +54,11 @@ def main() -> int:
     metrics = Metrics()
     server = serve_metrics(metrics, config.metrics_host, config.metrics_port,
                            config.health_stale_seconds)
-    last_seen = StationSeen(metrics, max_event_age=config.max_event_age, max_clock_skew=config.max_clock_skew)
+    window = {'max_event_age': config.max_event_age, 'max_clock_skew': config.max_clock_skew}
+    last_seen, markets = StationSeen(metrics, **window), MarketSeen(metrics, **window)
     writer = PostgresWriter(config.database_url,
                             seen=SeenWatermarks(config.watermark_max_stations),
-                            last_seen=last_seen)
+                            last_seen=last_seen, markets=markets)
     planets_writer = BodyPostgresWriter(config.database_url)
     planets = BodyRecorder(config, writer=planets_writer, metrics=metrics)
     planets.start(stop)
@@ -64,7 +66,7 @@ def main() -> int:
         config,
         subscriber_factory=lambda url: ZmqSubscriber(
             url, max_message_bytes=config.max_message_bytes),
-        writer=writer, metrics=metrics, stop_event=stop, planets=planets, approaches=last_seen)
+        writer=writer, metrics=metrics, stop_event=stop, planets=planets, approaches=last_seen, markets=markets)
     try:
         worker.run()
         return 0

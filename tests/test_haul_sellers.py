@@ -265,7 +265,7 @@ def test_the_stations_list_puts_a_market_read_lately_before_one_that_may_be_out_
     rows = [{"market_id": offer.market_id, "station_name": offer.station_name, "station_type": offer.station_type,
              "system_id64": offer.system_id64, "ly": offer.distance_ly,
              "distance_to_arrival_ls": offer.distance_to_arrival_ls, "largest_pad": offer.largest_pad,
-             "market_updated_at": offer.market_updated_at, "symbol": offer.symbol, "buy_price": offer.price,
+             "market_updated_at": offer.market_updated_at, "symbol": offer.symbol, "live": offer.live, "buy_price": offer.price,
              "supply": offer.supply, "to_buy": 1}
             for offer in offers if offer.symbol == symbol and offer.supply >= 1]
     listed = sellers.stations_of(rows, {}, now, False)
@@ -529,7 +529,7 @@ def an_answer(build: dict, wanted: list[tuple[str, str, int]], reach: int, arriv
     rows = [{"market_id": offer.market_id, "station_name": offer.station_name,
              "station_type": offer.station_type, "system_id64": offer.system_id64, "ly": offer.distance_ly,
              "distance_to_arrival_ls": offer.distance_to_arrival_ls, "largest_pad": offer.largest_pad,
-             "market_updated_at": offer.market_updated_at, "symbol": offer.symbol, "buy_price": offer.price,
+             "market_updated_at": offer.market_updated_at, "symbol": offer.symbol, "live": offer.live, "buy_price": offer.price,
              "supply": offer.supply, "to_buy": to_buy[offer.symbol]} for offer in offers]
     stations = sellers.stations_of(rows, names, ASKED, False)
     shown = {SOL, site["id64"]} | {row["system_id64"] for row in rows} | {
@@ -1153,7 +1153,7 @@ def test_the_lookup_leaves_out_the_real_settlements_when_asked(markets):
         pool = await the_apis_own_pool(markets)
         try:
             async with pool.acquire() as conn:
-                rows = await conn.fetch(sellers.OFFERS_SQL, *where, ["waterpurifiers"], [1], 50.0, ["S", "M", "L"],
+                rows = await conn.fetch(sellers.offers_sql(True), *where, ["waterpurifiers"], [1], 50.0, ["S", "M", "L"],
                                         True, False, True, 50, False, no_surface, None,
                                         ["%" + word + "%" for word in sellers.SURFACE_WORDS],
                                         [], [], [], [])

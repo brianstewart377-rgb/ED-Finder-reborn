@@ -288,7 +288,8 @@ def test_tritium_is_no_building_good_wherever_goods_for_builds_are_read():
     assert commodities.FUEL not in commodities.construction_goods()
     # The look-ups for builds ask for goods by name or by the list's own mark, and never for "all that is kept".
     from edfinder_api import ports_seen
-    assert "WHERE good.construction" in ports_seen.MARKETS_SQL and "WHERE construction" in ports_seen.BUILDING_GOODS_SQL
+    assert "WHERE construction" in ports_seen.BUILDING_GOODS_SQL
+    assert all("FROM v3_vocab.commodity WHERE construction" in ports_seen.markets_sql(live) for live in (False, True))
 
 
 def test_the_stations_held_already_are_given_tritium_and_nothing_else_is_written(pi, monkeypatch):

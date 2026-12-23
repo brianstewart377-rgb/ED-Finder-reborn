@@ -8,7 +8,9 @@
  * (`$lib/features/haul/kept-stations`), and the places came with that answer.
  */
 import { figure } from '$lib/words/figures';
+import { thisMinute } from '$lib/words/this-minute';
 import type { HaulOffer, HaulSellersAnswer } from '$lib/api/client';
+import { ago } from '$lib/features/haul/carrier-link';
 import {
   ageText,
   asOf,
@@ -54,6 +56,8 @@ export type StationToBuyAt = Readonly<{
   pad: string | null;
   /** When a player last reported its market. */
   updatedAt: string;
+  /** That was since the night's markets came in: it is said to the minute. */
+  live?: boolean;
   old: boolean;
   /** Its number among the fewest stops; null for any other station. */
   stop: number | null;
@@ -113,6 +117,7 @@ export function whereToBuyFrom(
       arrivalLs: station.distance_to_arrival_ls ?? null,
       pad: station.largest_pad ?? null,
       updatedAt: station.market_updated_at,
+      ...(station.live ? { live: true } : {}),
       old: station.old,
       ...more,
     });
@@ -279,11 +284,13 @@ export const othersOf = (buying: WhereToBuy): StationToBuyAt[] =>
 export const howMany = (count: number, one: string, more: string): string =>
   `${figure(count)} ${count === 1 ? one : more}`;
 
-/** "Market 3 days old", always said: a market is only as good as its age. */
+/** "Seen 12 minutes ago" or "Market 3 days old", always said: a market is only
+ *  as good as its age. */
 export function marketAge(
-  station: Pick<StationToBuyAt, 'updatedAt' | 'old'>,
-  now = new Date(),
+  station: Pick<StationToBuyAt, 'updatedAt' | 'old' | 'live'>,
+  now = thisMinute(),
 ): string {
+  if (station.live) return `Seen ${ago(station.updatedAt, now.valueOf())}`;
   const age = ageText(station.updatedAt, now);
   return [
     age === 'today' ? 'Market reported today' : age && `Market ${age}`,

@@ -216,6 +216,10 @@ ROWS: list[tuple[str, str, tuple]] = [
     ("v3_observe.station_seen",
      "INSERT INTO v3_observe.station_seen (market_id, system_id64, last_seen_at, planet, faction, station_state) "
      "VALUES (128016640, %s, %s, NULL, 'Mother Gaia', NULL)", (SOL, WHEN)),
+    ("v3_observe.market_seen",
+     "INSERT INTO v3_observe.market_seen (market_id, system_id64, market_at, station_name, station_type, largest_pad, "
+     "distance_to_arrival_ls, goods, buy_prices, stock) VALUES (128016640, %s, %s, 'Abraham Lincoln', 'Orbis Starport', "
+     "'L', 496, '{128049154,128049202}', '{47000,30}', '{12,9000}')", (SOL, WHEN)),
     ("v3_observe.body_flag_sighting",
      "INSERT INTO v3_observe.body_flag_sighting (system_id64, body_id, walked, source_record_ts, observed_at) "
      "VALUES (%s, 1, true, %s, %s), (%s, 2, true, %s, %s)", (SOL, WHEN, WHEN, SOL, WHEN, WHEN)),

@@ -3,6 +3,7 @@
   // enough for a phone beside the game, and the whole list under it. With two
   // commanders each one's, by name. Nothing stands here until some have been
   // sent.
+  import type { RouteStop } from '$lib/api/client';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import CopyText from '$lib/components/CopyText.svelte';
@@ -11,11 +12,17 @@
   import { fromArrival } from '$lib/features/haul/haul';
   import RouteKeys from './RouteKeys.svelte';
   import { createMyRoute } from './my-route.svelte';
+  import { soldOutText } from './sold-out';
 
   const route = createMyRoute();
   // A trip has its own place, on the Map page.
   const lists = $derived(route.routes.filter((one) => one.kind === 'buying'));
 </script>
+
+{#snippet gone(stop: RouteStop)}
+  {@const text = soldOutText(stop, route.soldOut)}
+  {#if text}<span class="gone" data-testid="route-sold-out">{text}</span>{/if}
+{/snippet}
 
 {#if lists.length}
   <div class="routes">
@@ -47,6 +54,7 @@
                 >{/if}
               <LongFlight ls={stop.arrival_ls} /></span
             >
+            {@render gone(stop)}
             <GoodsToBuy
               goods={(stop.goods ?? []).map((good) => ({
                 ...good,
@@ -67,6 +75,7 @@
                   <span>{one.station}, {one.system}</span>
                   {#if place < done}<Badge tone="good">Done</Badge>
                   {:else if place === done}<Badge>Next</Badge>{/if}
+                  {#if place > done}{@render gone(one)}{/if}
                 </li>
               {/each}
             </ol>
@@ -107,6 +116,11 @@
     gap: 0.1rem 0.6rem;
     margin-bottom: 0.4rem;
     color: var(--text-muted);
+  }
+  .gone {
+    display: block;
+    color: var(--warn);
+    font-size: 0.95rem;
   }
   details {
     margin-top: 0.8rem;
