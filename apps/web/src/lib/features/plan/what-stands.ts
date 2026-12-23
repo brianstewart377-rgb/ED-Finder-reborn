@@ -26,6 +26,19 @@ export interface Choice<T extends string = string> {
   others: T[];
 }
 
+/** A finished colonisation ship the game gave no name: which port it became,
+ * only the member can say. */
+export interface Ship {
+  /** The ports in orbit that no building site is known for. */
+  ports: StandingBuild[];
+  /** The number of the one it became; null: none of these; undefined: nobody
+   * has said yet. The only one there is, is chosen to start with. */
+  port: number | null | undefined;
+}
+
+/** What the member said each such ship became, by the ship's market number. */
+export type Became = Readonly<Record<string, number | null>>;
+
 export interface StandingRow {
   /** Tells the row from the others, and its step once it is one. */
   id: string;
@@ -36,6 +49,9 @@ export interface StandingRow {
   steps: string[];
   /** The one of them it must be: the same kind of build at the same body. */
   step: string | null;
+  /** Where it is a colonisation ship that may be one of the ports. With one
+   * of them chosen the row is both: the ship's list of goods, and the port. */
+  ship: Ship | null;
 }
 
 export interface Answer {
@@ -146,6 +162,28 @@ export function facilityOf(
   );
 }
 
+/** Whether what is known of a ship's goods and of a port's type can be one
+ * kind of build. A port of another kind is offered, but not chosen. */
+function couldBecome(
+  ship: StandingBuild,
+  port: StandingBuild,
+  facilities: readonly PlanFacilityV1[],
+  figures: PlanCargoFiguresV1 | null,
+): boolean {
+  const kinds = (build: StandingBuild) => {
+    const {
+      known: one,
+      likely,
+      others,
+    } = facilityOf(build, facilities, figures);
+    return one !== null ? [one] : likely.length > 0 ? likely : others;
+  };
+  const its = kinds(port);
+  return kinds({ ...ship, port_id: port.port_id }).some((one) =>
+    its.includes(one),
+  );
+}
+
 /** The facilities whose own economy the port has, the stronger first; then
  * those whose pads fit. All of them stay in the list. */
 function byEconomy(
@@ -206,6 +244,29 @@ export function bodyOf(
   );
 }
 
+const isNamelessShip = (build: StandingBuild) =>
+  build.first && build.finished && !build.port_id && !build.name;
+const mayBeItsPort = (build: StandingBuild) =>
+  build.finished &&
+  build.place === 'orbital' &&
+  Boolean(build.port_id) &&
+  !build.site_id &&
+  !build.first;
+
+/** The ship and the port it became, as the one build they are. */
+function asOne(ship: StandingBuild, port: StandingBuild): StandingBuild {
+  const days = [ship.finished_at, port.finished_at].filter((day) => !!day);
+  return {
+    ...port,
+    site_id: ship.site_id,
+    first: true,
+    asked: ship.asked,
+    body: port.body ?? ship.body,
+    distance_ls: port.distance_ls ?? ship.distance_ls,
+    finished_at: days.sort()[0] ?? null,
+  };
+}
+
 const rowId = (build: StandingBuild, place: number) =>
   `game:${build.site_id ?? build.port_id ?? `${place}`}`;
 
@@ -218,6 +279,7 @@ export function rowsFor({
   facilities,
   locations,
   figures,
+  became = {},
 }: {
   builds: readonly StandingBuild[];
   model: PlannerModel;
@@ -225,15 +287,31 @@ export function rowsFor({
   facilities: readonly PlanFacilityV1[];
   locations: readonly PlannerLocation[];
   figures: PlanCargoFiguresV1 | null;
+  became?: Became;
 }): StandingRow[] {
+  interface Found {
+    id: string;
+    build: StandingBuild;
+    step: string | null;
+    ship: Ship | null;
+  }
   const taken = new Set<string>();
-  const left = builds.flatMap((build, place) => {
+  const inPlan: Found[] = [];
+  let left: Found[] = [];
+  builds.forEach((build, place) => {
     const id = rowId(build, place);
-    const at = planStep(
-      { market_id: build.site_id ?? 0, site_name: build.name },
-      model.sites,
-      joined,
-    );
+    // By either number of it, then by the name.
+    const at =
+      planStep(
+        { market_id: build.site_id ?? 0, site_name: null },
+        model.sites,
+        joined,
+      ) ??
+      planStep(
+        { market_id: build.port_id ?? 0, site_name: build.name },
+        model.sites,
+        joined,
+      );
     // By the link or the name; a step put in from here has the build's own id.
     // One the plan has as demolished is a step too: the game's file may still
     // have it standing for a while.
@@ -244,38 +322,83 @@ export function rowsFor({
             (one) =>
               one.site_id === id ||
               one.site_id === joined[`${build.site_id}`] ||
+              one.site_id === joined[`${build.port_id}`] ||
               (one.status === 'demolished' &&
                 plainName(one.name) !== '' &&
                 plainName(one.name) === plainName(build.name)),
           );
-    if (step && !taken.has(step.site_id)) {
+    if (
+      step &&
+      (!taken.has(step.site_id) ||
+        // The port its ship became: one step, linked to both.
+        step.site_id === joined[`${build.port_id}`])
+    ) {
       taken.add(step.site_id);
-      return [];
-    }
-    return [{ id, build }];
+      inPlan.push({ id, build, step: step.site_id, ship: null });
+    } else left.push({ id, build, step: null, ship: null });
   });
-  const rows = left.map(({ id, build }): StandingRow => {
+  const isGone = (id: string | null) =>
+    model.sites.some(
+      (step) => step.site_id === id && step.status === 'demolished',
+    );
+  const said = new Set<number>();
+  for (const row of left.filter(({ build }) => isNamelessShip(build))) {
+    const ports = [...left, ...inPlan].filter(
+      ({ build, step }) =>
+        mayBeItsPort(build) && !said.has(build.port_id!) && !isGone(step),
+    );
+    if (ports.length === 0) continue;
+    const alone =
+      ports.length === 1 &&
+      couldBecome(row.build, ports[0].build, facilities, figures)
+        ? ports[0].build.port_id!
+        : undefined;
+    const answer = became[`${row.build.site_id}`];
+    const port =
+      answer === null || ports.some(({ build }) => build.port_id === answer)
+        ? answer
+        : alone;
+    row.ship = { ports: ports.map(({ build }) => build), port };
+    const chosen = ports.find(({ build }) => build.port_id === port);
+    if (!chosen) continue;
+    said.add(chosen.build.port_id!);
+    row.build = asOne(row.build, chosen.build);
+    row.step = chosen.step;
+    left = left.filter((one) => one !== chosen);
+  }
+  // A step that is such a ship and no port yet may be one of the ports.
+  const shipSteps = new Set(
+    inPlan
+      .filter(({ build }) => isNamelessShip(build))
+      .map(({ step }) => step!)
+      .filter(
+        (step) => !inPlan.some((one) => one.step === step && one.build.port_id),
+      ),
+  );
+  const rows = left.map(({ id, build, step, ship }): StandingRow => {
     const facility = facilityOf(build, facilities, figures);
     const body = bodyOf(
       build,
       facilities.find((one) => one.id === facility.known),
       locations,
     );
-    return { id, build, facility, body, steps: [], step: null };
+    const steps = step === null ? [] : [step];
+    return { id, build, facility, body, steps, step, ship };
   });
   // A step that no real site is yet may be one of these: adding it again
   // would have it twice.
-  const free = model.sites.filter(
-    (step) => !taken.has(step.site_id) && step.status !== 'demolished',
-  );
+  const isFree = (step: string, row: StandingRow) =>
+    !taken.has(step) || (shipSteps.has(step) && mayBeItsPort(row.build));
+  const free = model.sites.filter((step) => step.status !== 'demolished');
   for (const row of rows) {
+    if (row.step !== null) continue;
     const could = (all: Choice, one: string | null) =>
       all.known === null
         ? all.likely.includes(one ?? '') || all.others.includes(one ?? '')
         : all.known === one;
     const steps = free.filter(
       (step) =>
-        !taken.has(step.site_id) &&
+        isFree(step.site_id, row) &&
         could(row.facility, step.facility_id) &&
         (step.body_ref === null || could(row.body, step.body_ref)),
     );
@@ -289,13 +412,19 @@ export function rowsFor({
     if (sure.length > 0) {
       row.step = sure[0].site_id;
       taken.add(row.step);
+      shipSteps.delete(row.step);
     }
   }
   for (const row of rows)
     row.steps = row.steps.filter(
-      (step) => step === row.step || !taken.has(step),
+      (step) => step === row.step || isFree(step, row),
     );
   return rows;
+}
+
+/** Whether nobody has said yet which port this colonisation ship became. */
+export function isOpenShip(row: StandingRow): boolean {
+  return row.ship !== null && row.ship.port === undefined;
 }
 
 /** What is known of a row, as its answers to start with. */
@@ -303,7 +432,8 @@ export function startOf(row: StandingRow): Answer {
   return {
     facility: row.facility.known,
     body: row.body.known,
-    step: row.step ?? (row.steps.length > 0 ? undefined : null),
+    step:
+      row.step ?? (row.steps.length > 0 || isOpenShip(row) ? undefined : null),
     out: false,
   };
 }
@@ -312,10 +442,11 @@ export function startOf(row: StandingRow): Answer {
  * may stay open: the step then has none yet. */
 export function isAsked(row: StandingRow): boolean {
   return (
-    row.step === null &&
-    (row.facility.known === null ||
-      row.body.known === null ||
-      row.steps.length > 0)
+    row.ship !== null ||
+    (row.step === null &&
+      (row.facility.known === null ||
+        row.body.known === null ||
+        row.steps.length > 0))
   );
 }
 
@@ -407,7 +538,11 @@ export function putIn(
         body_ref: answer.body,
       });
     }
-    if (build.site_id) links.push({ marketId: build.site_id, stepId: id });
+    // The port as well, where neither its id nor its name says which step it
+    // is: it became of a ship, or the member said the step.
+    const both = row.ship !== null || typeof answer.step === 'string';
+    for (const number of new Set([build.site_id, both ? build.port_id : null]))
+      if (number) links.push({ marketId: number, stepId: id });
   }
   if (sites.length === 0) {
     // The plan's first step is the system's first port.

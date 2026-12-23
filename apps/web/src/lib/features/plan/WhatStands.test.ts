@@ -270,6 +270,61 @@ describe('an own colony with no plan yet', () => {
   );
 
   it(
+    'asks which port a colonisation ship with no name became, and never makes two of it',
+    async () => {
+      const [ship, ...rest] = standing.builds;
+      const port = {
+        ...rest.find(({ name }) => name === 'Test Port 1')!,
+        kind: 'Outpost',
+      };
+      vi.mocked(getHaulStanding).mockResolvedValue({
+        ...standing,
+        builds: [{ ...ship, name: null }, port],
+      } as StandingHere);
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      const panel = await openTheList();
+      const which = () =>
+        within(row(panel, 'Your colonisation ship')).getByRole('combobox', {
+          name: 'Which port did it become?',
+        }) as HTMLSelectElement;
+      expect([...which().options].map((one) => one.text)).toEqual([
+        'Test Port 1',
+        'None of these',
+      ]);
+      expect(which().selectedOptions[0].text).toBe('Test Port 1');
+      expect(within(panel).getAllByRole('listitem')).toHaveLength(1);
+      // None of these: the two are two builds, and the ship is the first port.
+      await fireEvent.change(which(), { target: { value: 'none' } });
+      expect(within(panel).getAllByRole('listitem')).toHaveLength(2);
+      expect(row(panel, 'Test Port 1')).toBeVisible();
+      await fireEvent.change(which(), {
+        target: { value: which().options[0].value },
+      });
+      const result = await axe.run(panel, {
+        rules: { 'color-contrast': { enabled: false } },
+      });
+      expect(result.violations.map(({ id }) => id)).toEqual([]);
+      const kind = within(panel).queryByRole('combobox', {
+        name: 'What is it?',
+      }) as HTMLSelectElement | null;
+      if (kind)
+        await fireEvent.change(kind, {
+          target: { value: kind.options[1].value },
+        });
+      await fireEvent.click(within(panel).getByTestId('plan-standing-put'));
+      await waitFor(() => expect(saved()).toHaveLength(1));
+      const [step] = saved();
+      expect(step).toMatchObject({ name: 'Test Port 1', status: 'complete' });
+      expect(links()).toEqual({
+        [`${ship.site_id}`]: step.site_id,
+        [`${port.port_id}`]: step.site_id,
+      });
+      expect(screen.queryByTestId('plan-standing')).toBeNull();
+    },
+    HEAVY,
+  );
+
+  it(
     'is not offered in a system that is not theirs, or signed out',
     async () => {
       vi.mocked(getHaulSites).mockResolvedValue({

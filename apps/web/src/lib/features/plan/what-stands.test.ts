@@ -239,6 +239,151 @@ describe('an empty plan', () => {
   });
 });
 
+describe('a colonisation ship with no name of its own', () => {
+  // The real first port, as the site answers where the game gave its ship no
+  // name: the ship and the port it became, apart.
+  const whole = named('Test Site 1');
+  const ship = { ...whole, name: null } as StandingBuild;
+  const port = (number: number, name: string, more = {}): StandingBuild => ({
+    ...named('Test Port 1'),
+    port_id: number,
+    name,
+    kind: 'Outpost',
+    economies: ['Industrial'],
+    ...more,
+  });
+  const alone = port(4200000001, 'Its Port', {
+    finished_at: '2026-03-02T00:00:00Z',
+  });
+  const ground = named('Test Port 4');
+  const asked = (
+    builds: StandingBuild[],
+    became = {},
+    model = empty,
+    joined = {},
+  ) =>
+    rowsFor({
+      builds,
+      model,
+      joined,
+      facilities: FACILITIES,
+      locations,
+      figures,
+      became,
+    });
+  const linked = (links: { marketId: number; stepId: string }[]) =>
+    Object.fromEntries(links.map(({ marketId, stepId }) => [marketId, stepId]));
+
+  it('is one build with the only port left over, linked to both, and is asked about', () => {
+    const rows = asked([ship, alone, ground]);
+    expect(rows.map((row) => row.build.name)).toEqual([
+      'Its Port',
+      ground.name,
+    ]);
+    expect(rows[0].ship).toEqual({ ports: [alone], port: 4200000001 });
+    expect(isAsked(rows[0])).toBe(true);
+    expect(rows[0].build).toMatchObject({
+      site_id: whole.site_id,
+      port_id: 4200000001,
+      first: true,
+      asked: whole.asked,
+      finished_at: '2026-03-02T00:00:00Z',
+    });
+    const { model, links } = putIn(empty, rows, answered(rows), FACILITIES);
+    expect(model.sites.map((one) => one.name)).toEqual([
+      'Its Port',
+      ground.name,
+    ]);
+    const step = model.sites[0].site_id;
+    expect(links).toEqual([
+      { marketId: whole.site_id, stepId: step },
+      { marketId: 4200000001, stepId: step },
+    ]);
+    // Neither is offered again, whatever the step is called by then.
+    const later = {
+      ...model,
+      sites: model.sites.map((one) => ({ ...one, name: 'Mine' })),
+    };
+    expect(asked([ship, alone, ground], {}, later, linked(links))).toEqual([]);
+  });
+
+  it('is a build of its own when it is none of them, and still the only first port', () => {
+    const rows = asked([ship, alone], { [`${whole.site_id}`]: null });
+    expect(rows.map((row) => [row.build.name, row.build.first])).toEqual([
+      [null, true],
+      ['Its Port', false],
+    ]);
+    const { model, links } = putIn(empty, rows, answered(rows), FACILITIES);
+    expect(model.sites).toHaveLength(2);
+    expect(asked([ship, alone], {}, model, linked(links))).toEqual([]);
+  });
+
+  it('waits for the member where two are left over, or the goods say another kind', () => {
+    const other = port(4200000002, 'Another');
+    const rows = asked([ship, alone, other]);
+    expect(rows).toHaveLength(3);
+    expect(rows[0].ship?.port).toBeUndefined();
+    expect(goesIn(startOf(rows[0]))).toBe(false);
+    const [said, left] = asked([ship, alone, other], {
+      [`${whole.site_id}`]: 4200000002,
+    });
+    expect([said.build.name, left.build.name]).toEqual(['Another', 'Its Port']);
+    // The ship's goods are an outpost's.
+    const [odd] = asked([
+      ship,
+      port(4200000003, 'Too large', { kind: 'Coriolis' }),
+    ]);
+    expect(odd.ship?.ports).toHaveLength(1);
+    expect(odd.ship?.port).toBeUndefined();
+  });
+
+  it('is never a second first port in a plan that has the port or the ship already', () => {
+    const has = (more: object) => ({
+      ...empty,
+      sites: [
+        step('mine', 'orbital_outpost_industrial', {
+          status: 'complete',
+          ...more,
+        }),
+      ],
+    });
+    // The plan has the port: the ship is that step.
+    const withPort = has({ name: 'Its Port' });
+    const [row] = asked([ship, alone], {}, withPort);
+    expect([row.step, row.ship?.port]).toEqual(['mine', 4200000001]);
+    const put = putIn(withPort, [row], {}, FACILITIES);
+    expect([put.added, put.matched]).toEqual([0, 1]);
+    expect(put.links.map(({ stepId }) => stepId)).toEqual(['mine', 'mine']);
+    expect(asked([ship, alone], {}, put.model, linked(put.links))).toEqual([]);
+    // The plan has the ship: the port may be that step, and it is asked.
+    const withShip = has({ name: '' });
+    const joined = { [`${whole.site_id}`]: 'mine' };
+    const [open] = asked([ship, alone], {}, withShip, joined);
+    expect([open.build.name, open.step, open.steps]).toEqual([
+      'Its Port',
+      null,
+      ['mine'],
+    ]);
+    expect(goesIn(startOf(open))).toBe(false);
+    const said = putIn(
+      withShip,
+      [open],
+      { [open.id]: { ...startOf(open), step: 'mine' } },
+      FACILITIES,
+    );
+    expect(said.links).toEqual([{ marketId: 4200000001, stepId: 'mine' }]);
+    expect(
+      asked([ship, alone], {}, said.model, {
+        ...joined,
+        ...linked(said.links),
+      }),
+    ).toEqual([]);
+    // One the plan has as demolished is not what it became.
+    const gone = has({ name: 'Its Port', status: 'demolished' });
+    expect(asked([ship, alone], {}, gone)[0].ship).toBeNull();
+  });
+});
+
 describe('a plan that has some of them', () => {
   const real: PlannerModel = { ...empty, sites: STEPS };
 
