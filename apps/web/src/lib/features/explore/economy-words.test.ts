@@ -1101,7 +1101,7 @@ describe('"Why here?" in short', () => {
       'Industrial 1.0 comes too: unless it sits second, its own goods are not sure.',
     );
     expect(lines('Col 285 Sector UB-I b24-1 A 3')[1]).toContain(
-      'Reserves are not on record, so they count as pristine, as at every real colony like it. With the worst: up to 3.0.',
+      'Reserves are not on record, so they count as pristine. With the worst: up to 3.0.',
     );
     for (const pick of picks) {
       const good = goodToKnow(pick);

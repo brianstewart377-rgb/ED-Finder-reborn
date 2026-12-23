@@ -181,8 +181,8 @@ def test_a_rule_is_explained_with_every_page_its_sources_name():
 
 def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
     """The facts table on the Pi is filled over a week by the code as it
-    stands in release ``edfinder.2`` (9 December 2026; before it, ``edfinder.1``
-    filled it as of 2 December). This is the fingerprint of what that code
+    stands in release ``edfinder.3`` (before it, ``edfinder.2`` of 9 December
+    2026, and ``edfinder.1``, which filled it as of 2 December). This is the fingerprint of what that code
     stores for the real fixture systems. If it changes, the planner's code
     gives other numbers than the rows on the Pi hold, and every card would
     be out of step with its place in the list.
@@ -195,7 +195,7 @@ def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
     (``find_numbers.LAYOUT``) or a new rulebook release, which starts a new
     fill; the fingerprint is changed in that same pull request.
     """
-    assert find_numbers.VERSION == "cre-knowledge-v0.5.0+edfinder.2/facts-2"
+    assert find_numbers.VERSION == "cre-knowledge-v0.5.0+edfinder.3/facts-2"
     stored = near.all("SELECT system_id64, bodies_known, ground_slots, strongest, purest, pairs "
                       "FROM v3_state.economy_facts ORDER BY 1")
     assert len(stored) == 8
@@ -279,11 +279,12 @@ def test_farms_at_sol_carry_the_icy_penalty_and_the_guides_bug(near):
     assert [way["value"] for way in pick["numbers"][0]["ways"]] == [0.4, 0.8]
 
 
-def test_earth_shows_its_population_and_three_economies_level_for_second(near):
+def test_earth_shows_its_population_and_what_its_farms_do_to_the_others(near):
     """An Earth-like world gives a port Agriculture, High Tech, Military and
-    Tourism; the first, second and last are raised to 1.4 (guide p. 71).
-    With Military asked for, those three stand level: one will sit second,
-    the others lower, and which is not known."""
+    Tourism; the second and last are raised to 1.4 (guide p. 71), and the
+    first to 1.8, as an Earth-like world counts as terraformable too
+    (RB-0018). With Military asked for, Agriculture sits second and the
+    other two lower."""
     inputs = inputs_of(near, SOL)
     # Sol has two: Earth, and Mars as the game has it.
     (earth,) = [body for body in facts_for(inputs) if inputs.rows[body.body_ref]["name"] == "Earth"]
@@ -291,12 +292,12 @@ def test_earth_shows_its_population_and_three_economies_level_for_second(near):
     pick = find_card._pick(("Military",), inputs, earth)
     assert pick["body"]["name"] == "Earth" and pick["body"]["is_landable"] is False
     assert [(other["economy"], other["value"], other["place"]) for other in pick["also_at_that_port"]] == [
-        ("Agriculture", 1.4, "second_or_lower"), ("HighTech", 1.4, "second_or_lower"),
-        ("Tourism", 1.4, "second_or_lower")]
-    # Each is marked for the case that it is not the one to sit second.
+        ("Agriculture", 1.8, "second"), ("HighTech", 1.4, "third_or_lower"),
+        ("Tourism", 1.4, "third_or_lower")]
+    # The two lower ones are marked against both economies above them.
     assert [other["marks"] for other in pick["also_at_that_port"]] == [
-        [{"against": "Military", "colour": "red"}], [{"against": "Military", "colour": "red"}],
-        [{"against": "Military", "colour": "orange"}]]
+        [], [{"against": "Military", "colour": "red"}, {"against": "Agriculture", "colour": "red"}],
+        [{"against": "Military", "colour": "orange"}, {"against": "Agriculture", "colour": "red"}]]
     assert pick["third_economies"] == 2
     assert pick["population"] == [{"port": "Tier 3 orbital", "people": 3_100_000_000},
                                   {"port": "Tier 2 orbital", "people": 100_000_000}]

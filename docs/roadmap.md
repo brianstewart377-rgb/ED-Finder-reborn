@@ -23,7 +23,7 @@ underneath, Exobiology alongside, and BGS to come.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
 - **Written so far:** migrations up to `047`, plugin 0.8.0, rulebook
-  `cre-knowledge-v0.5.0+edfinder.2`.
+  `cre-knowledge-v0.5.0+edfinder.3`.
 
 ## What each page does today
 

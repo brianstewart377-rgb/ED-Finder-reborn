@@ -1154,7 +1154,7 @@ export function watchOut(pick: EconomyCardPick): WhyPoint[] {
       });
       points.push({
         key: unknown,
-        words: `Reserves are not on record, so they count as pristine, as at every real colony like it${ranges.length ? `. With the worst: ${ranges.join('; ')}` : ''}.`,
+        words: `Reserves are not on record, so they count as pristine${ranges.length ? `. With the worst: ${ranges.join('; ')}` : ''}.`,
         ofBody: false,
       });
     } else
