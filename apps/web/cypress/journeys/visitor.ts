@@ -509,6 +509,16 @@ describe('What a visitor does', () => {
     );
     cy.contains('Showing 1 to 10 of 1,000+, the first 1,000 listed');
     cy.get('[data-system-result]').should('have.length', 10);
+    // Each gauge is lit as far as its figure says. (Firefox drew them full.)
+    cy.get('[data-system-result] .kit-gauge .arc').should(($arcs) => {
+      expect($arcs.length, 'gauges').to.be.at.least(10);
+      for (const arc of $arcs) {
+        const lit = getComputedStyle(arc);
+        const share = Number(lit.getPropertyValue('--v')) * 100;
+        const [drawn] = lit.strokeDasharray.match(/[\d.]+/u) ?? [];
+        expect(Number(drawn), 'how far it is lit').to.be.closeTo(share, 0.5);
+      }
+    });
     // Nothing opens by itself; the short guide is there to be asked for.
     cy.get('[role=dialog]:visible').should('not.exist');
     cy.contains('button', 'How to read a result').click();
