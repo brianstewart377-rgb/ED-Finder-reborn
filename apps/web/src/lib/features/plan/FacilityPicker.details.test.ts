@@ -181,7 +181,7 @@ describe('each row of the picker', () => {
       ['orbital_installation_military', 'Military installation'],
       ['orbital_outpost_military', 'Military outpost'],
       ['military_installation', 'Military hub'],
-      ['orbital_outpost_civilian', 'Civilian outpost'],
+      ['orbital_outpost_civilian', 'Civilian outpost, in orbit'],
       ['surface_hub_civilian', 'Civilian hub'],
       ['coriolis_station', 'Coriolis'],
     ])
@@ -208,12 +208,12 @@ describe('prerequisites against the plan', () => {
     show();
     const security = row('orbital_installation_security_station');
     const has = security.querySelector<HTMLElement>('[data-requirement]')!;
-    expect(has).toHaveTextContent('✓ Has a Relay Station');
+    expect(has).toHaveTextContent('✓ Has a Relay station');
     expect(has.dataset.requirement).toBe('met');
     expect(
-      within(security).getByRole('button', { name: 'Security Station' }),
+      within(security).getByRole('button', { name: 'Security station' }),
     ).toHaveAccessibleDescription(
-      'T2 Evaluating CP… Has a Relay Station Military Security +9 · Standard of living +3 · Development level +3',
+      'T2 Evaluating CP… Has a Relay station Military Security +9 · Standard of living +3 · Development level +3',
     );
     const hub = row('military_installation');
     const needs = hub.querySelector<HTMLElement>('[data-requirement]')!;
@@ -226,16 +226,16 @@ describe('prerequisites against the plan', () => {
       row('orbital_installation_research_station').querySelector(
         '[data-requirement]',
       ),
-    ).toHaveTextContent('Has a Research Bio settlement');
+    ).toHaveTextContent('Has a Bio research settlement');
   });
 
   it('does not count a demolished site', async () => {
     const model = plan();
     const { rerender } = show(LANDABLE, model);
-    // One Space Farm is demolished and three are planned.
+    // One Space farm is demolished and three are planned.
     expect(
       row('surface_hub_outpost').querySelector('[data-requirement]'),
-    ).toHaveTextContent('Has a Space Farm');
+    ).toHaveTextContent('Has a Space farm');
     await rerender({
       model: {
         ...model,
@@ -248,7 +248,7 @@ describe('prerequisites against the plan', () => {
     });
     expect(
       row('surface_hub_outpost').querySelector('[data-requirement]'),
-    ).toHaveTextContent('Needs a Space Farm first');
+    ).toHaveTextContent('Needs a Space farm first');
   });
 
   it('does not count a site whose step the server’s check blocked', async () => {
@@ -302,7 +302,7 @@ describe('unlocks', () => {
     show();
     const comm = row('orbital_installation_comm_station');
     const button = within(comm).getByRole('button', {
-      name: 'Unlocks: Comm Station',
+      name: 'Unlocks: Comm station',
     });
     const list = document.getElementById(
       button.getAttribute('aria-controls')!,
@@ -313,7 +313,7 @@ describe('unlocks', () => {
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(list).toBeVisible();
     expect(
-      within(comm).getByRole('list', { name: 'What Comm Station unlocks' }),
+      within(comm).getByRole('list', { name: 'What Comm station unlocks' }),
     ).toBe(list);
     expect(
       within(list)
@@ -337,10 +337,10 @@ describe('the preview', () => {
   it('gives the catalogue’s facts in words, with the pad, stats, unlocks and prerequisite', async () => {
     show();
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Research Station' }),
+      screen.getByRole('button', { name: 'Research station' }),
     );
     const preview = screen.getByRole('region', {
-      name: 'Preview: Research Station',
+      name: 'Preview: Research station',
     });
     const fact = (term: string) =>
       within(preview).getByText(term, { selector: 'dt' }).nextElementSibling;
@@ -366,7 +366,7 @@ describe('the preview', () => {
       ),
     ).toBeVisible();
     expect(
-      within(preview).getByText('Has a Research Bio settlement'),
+      within(preview).getByText('Has a Bio research settlement'),
     ).toBeVisible();
     expect(
       within(preview).queryByText(/hightech|Colony|orbital_|Requires:/),
@@ -461,10 +461,10 @@ describe('the layout to build it in', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
     await closePreview();
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Research Station' }),
+      screen.getByRole('button', { name: 'Research station' }),
     );
     preview = screen.getByRole('region', {
-      name: 'Preview: Research Station',
+      name: 'Preview: Research station',
     });
     expect(chips(preview)).toEqual([
       ['Not chosen', 'true'],
@@ -498,13 +498,13 @@ describe('accessibility', () => {
       ).not.toBeNull();
       await fireEvent.click(
         within(row('orbital_installation_comm_station')).getByRole('button', {
-          name: 'Unlocks: Comm Station',
+          name: 'Unlocks: Comm station',
         }),
       );
       vi.useRealTimers();
       expect(await axe.run(document.body)).toHaveProperty('violations', []);
       await fireEvent.click(
-        screen.getByRole('button', { name: 'Security Station' }),
+        screen.getByRole('button', { name: 'Security station' }),
       );
       // Its four layouts, one chosen.
       await fireEvent.click(screen.getByRole('button', { name: 'Nomos' }));

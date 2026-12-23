@@ -1396,7 +1396,7 @@ describe('a site’s layout', () => {
   const at = (model: PlannerModel, id: string) =>
     model.sites.find((item) => item.site_id === id)!;
   // site-04: a complete Coriolis Raven has as quad_truss; site-49: a planned
-  // Mining Outpost (euthenia); site-35: an Ocellus, which has no layouts.
+  // Mining installation (euthenia); site-35: an Ocellus, which has no layouts.
   const CORIOLIS = 'site-04';
   const MINING = 'site-49';
 

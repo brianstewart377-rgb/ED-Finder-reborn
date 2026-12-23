@@ -361,7 +361,7 @@ describe('going to a site or a body from the Summary', () => {
       await open();
       const scrolled = watchScrolling();
       const pill = within(summary()!).getByRole('button', {
-        name: 'Step 28: Tourism T2 L, needs 1 more',
+        name: 'Step 28: Large tourism settlement, needs 1 more',
       });
       await fireEvent.click(pill);
       await tick();
@@ -415,7 +415,7 @@ describe('going to a site or a body from the Summary', () => {
       const scrolled = watchScrolling();
       await fireEvent.click(
         within(summary()!).getByRole('button', {
-          name: 'Step 26: Space Bar, needs 1 more',
+          name: 'Step 26: Space bar, needs 1 more',
         }),
       );
       await vi.waitFor(() => expect(scrolled).toContain(tile('site-26')));
@@ -435,7 +435,7 @@ describe('going to a site or a body from the Summary', () => {
       });
       await fireEvent.click(
         within(list).getByRole('button', {
-          name: 'Step 16: Security Station, on 3',
+          name: 'Step 16: Security station, on 3',
         }),
       );
       await tick();
@@ -504,7 +504,7 @@ describe('going to a site or a body from the Summary', () => {
       await fireEvent.click(strip()!);
       await fireEvent.click(
         within(summary()!).getByRole('button', {
-          name: 'Step 30: Tourism T2 L, needs 1 more',
+          name: 'Step 30: Large tourism settlement, needs 1 more',
         }),
       );
       await tick();

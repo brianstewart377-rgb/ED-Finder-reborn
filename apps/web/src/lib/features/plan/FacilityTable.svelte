@@ -28,6 +28,7 @@
   let {
     facilities,
     location,
+    place = location?.name,
     canAdd = () => true,
     onadd,
     onclose,
@@ -35,6 +36,8 @@
     facilities: PlanFacilityV1[];
     /** The body the picker is open for. Without it, nothing can be added. */
     location?: PlannerLocation;
+    /** That body in words. */
+    place?: string;
     /** Whether the plan can take this facility now (the picker's own rule:
      *  the 300-site limit, and a port first). */
     canAdd?: (facility: PlanFacilityV1) => boolean;
@@ -238,8 +241,8 @@
   </p>
   <div class="table-notes">
     {#if adding && location}<p>
-        Add here puts a facility on {location.name}, at the end of the plan;
-        only facilities that can go there have it.
+        Add here puts a facility on {place}, at the end of the plan; only
+        facilities that can go there have it.
       </p>{/if}
     <p>
       Base cost and Earns are construction points, from the catalogue. {RISES_NOTE}

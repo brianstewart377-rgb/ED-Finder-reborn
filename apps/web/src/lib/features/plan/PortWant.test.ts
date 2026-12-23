@@ -104,12 +104,12 @@ describe('I want it to sell', () => {
     await choose('powergenerators');
     const [large, small] = await ways(/^Ways to sell Power Generators/);
     expect(large).toHaveTextContent('On this body');
-    expect(large).toHaveTextContent('1 × Industrial T2 L');
+    expect(large).toHaveTextContent('1 × Large industrial settlement');
     expect(large).toHaveTextContent('About 8,535 t, costs 1 T2, earns 2 T3');
     expect(large).toHaveTextContent(
       /Industrial becomes 2nd, at \d+%\. Military becomes 3rd\./,
     );
-    expect(small).toHaveTextContent('2 × Industrial T1 S');
+    expect(small).toHaveTextContent('2 × Small industrial settlement');
     expect(small).toHaveTextContent('About 5,690 t, earns 2 T2');
     expect(screen.queryByText(/not enough free slots/)).toBeInTheDocument();
   });
@@ -151,7 +151,9 @@ describe('I want it to sell', () => {
     await choose('buildingfabricators');
     const [, elsewhere] = await ways(/^Ways to sell Building Fabricators/);
     expect(elsewhere).toHaveTextContent('On other bodies');
-    expect(elsewhere).toHaveTextContent('1 × Industrial T1 S at body 2');
+    expect(elsewhere).toHaveTextContent(
+      '1 × Small industrial settlement at body 2',
+    );
     expect(elsewhere).toHaveTextContent('Nothing here uses this good up');
   });
 
@@ -160,7 +162,9 @@ describe('I want it to sell', () => {
     await choose('steel');
     const [way] = await ways(/^Ways to sell Steel/);
     await fireEvent.click(
-      within(way).getByRole('button', { name: 'Add to plan: 1 × Refinery' }),
+      within(way).getByRole('button', {
+        name: 'Add to plan: 1 × Refinery hub',
+      }),
     );
     expect(want.add).toHaveBeenCalledExactlyOnceWith(
       answers['site-15:steel'].ways[0],
@@ -191,7 +195,7 @@ describe('I want it to sell', () => {
       await screen.findByText('Only ports on the ground sell it.'),
     ).toBeVisible();
     expect(
-      screen.getByText(/^Already sold at Outpost Industrial \(step 8\)/),
+      screen.getByText(/^Already sold at Industrial outpost \(step 8\)/),
     ).toBeVisible();
     // Room has nothing to do with it.
     expect(screen.queryByText(/^No way with the slots/)).toBeNull();

@@ -50,7 +50,7 @@ describe('each facility’s layouts', () => {
       );
   });
 
-  it('are listed for every facility the importer knows except the Asteroid Base and the Ocellus, and for no other', () => {
+  it('are listed for every facility the importer knows except the Asteroid base and the Ocellus, and for no other', () => {
     const known = new Set([...BUILD_TYPES.values()].map(([id]) => id));
     expect(
       [...known].filter((facility) => !FACILITY_LAYOUTS.has(facility)),
@@ -89,7 +89,7 @@ describe('the layout of a site imported from Raven', () => {
   });
 
   it('is none where Raven has the facility but no layout', () => {
-    // "euthenia?": a Mining Outpost of either layout.
+    // "euthenia?": a Mining installation of either layout.
     expect(
       ravenLayout('orbital_installation_mining_outpost', 'euthenia?'),
     ).toBe(undefined);

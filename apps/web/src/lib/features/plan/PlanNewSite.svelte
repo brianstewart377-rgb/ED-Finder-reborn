@@ -12,7 +12,7 @@
   } from '$lib/api/client';
   import { isStale } from '$lib/features/haul/haul';
   import { HAUL_HOLD_KEY } from './cargo';
-  import { facilityName } from './facility-names';
+  import { stepOnBody } from './facility-names';
   import { linkPatch, planStep, type JoinedSites } from './haul-sites';
   import { bodyWords, type PlannerLocation } from './locations';
   import type { PlannerSite } from './model';
@@ -98,11 +98,8 @@
   function words(index: number): string {
     const step = steps[index];
     const facility = facilities.find((one) => one.id === step.facility_id);
-    const name =
-      step.name ||
-      (facility ? facilityName(facility, facilities) : step.facility_id);
     const body = bodyWords(step.body_ref, locations, systemName);
-    return `step ${index + 1}, ${name}${body ? ` on ${body}` : ''}`;
+    return `step ${index + 1}, ${stepOnBody(step, facility, facilities, body)}`;
   }
 </script>
 

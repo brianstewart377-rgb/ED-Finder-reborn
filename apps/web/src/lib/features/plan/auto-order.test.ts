@@ -65,7 +65,7 @@ describe('putting a real plan in a buildable order', () => {
     const result = await autoOrder(model, facilities, check, {
       onprogress: (now) => progress.push(now),
     });
-    // The real plan: four steps short of Tier 2 points (a Space Bar and
+    // The real plan: four steps short of Tier 2 points (a Space bar and
     // three Tourism settlements), and two Dodecahedrons short of Tier 3.
     expect(
       orderBlocked(model, answer(recorded.plans.real.answers[0].answer)).map(
@@ -201,7 +201,7 @@ describe('putting a real plan in a buildable order', () => {
     ).toBe('OK');
     expect(result.stop).toBe('limit');
     expect(autoOrderWords(result, names)).toBe(
-      'Moved 1 step, then stopped after 2 checks. Still blocked: Step 26 Space Bar (needs more Tier 2 points). 5 more steps further down are also blocked.',
+      'Moved 1 step, then stopped after 2 checks. Still blocked: Step 26 Space bar (needs more Tier 2 points). 5 more steps further down are also blocked.',
     );
   });
 
@@ -244,12 +244,12 @@ describe('putting a real plan in a buildable order', () => {
     expect(still.map(([id]) => id)).not.toContain('site-36'); // No free slot.
     expect(still).toHaveLength(10);
     expect(autoOrderWords(result, names)).toBe(
-      'Nothing could be moved. Still blocked: Step 17 Tourism T2 L (no later step is the Satellite it needs first). 9 more steps further down are also blocked.',
+      'Nothing could be moved. Still blocked: Step 17 Large tourism settlement (no later step is the Satellite it needs first). 9 more steps further down are also blocked.',
     );
   });
 
   it('moves nothing when every later earner together would not pay for the step', async () => {
-    // A Research Bio T2 L (+2 Tier 3) dragged below the Dodecahedron, which
+    // A Large bio research settlement (+2 Tier 3) dragged below the Dodecahedron, which
     // is 7 short.
     const { model, check } = engine('dragged');
     const result = await autoOrder(model, facilities, check);
@@ -266,7 +266,7 @@ describe('putting a real plan in a buildable order', () => {
   });
 
   it('leaves a plan with nothing blocked as it is', async () => {
-    // LP 634-1 with a Space Bar planned (no slot counts entered yet).
+    // LP 634-1 with a Space bar planned (no slot counts entered yet).
     const lp = lpPlan();
     expect(lp.what).toMatch(/^after Add to plan/);
     const model = lp.model;

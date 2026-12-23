@@ -431,8 +431,8 @@ describe('"Why here?" checked by hand', () => {
   it('Agriculture where the port has two more economies', () => {
     const why = whyOf('agriculture-near-sol', 'HIP 40136');
     expect(lines(why, '[data-way]')).toEqual([
-      'In orbit: 0.8. That is 0.4 for the link, +0.4 for biological signals on the body. Built as: Space Farm.',
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for biological signals on the body. Built as: large Agriculture settlement.',
+      'In orbit: 0.8. That is 0.4 for the link, +0.4 for biological signals on the body. Built as: Space farm.',
+      'On the ground: 1.2. That is 0.8 for the link, +0.4 for biological signals on the body. Built as: large agriculture settlement.',
     ]);
     expect(lines(why, '[data-why-other]')).toEqual([
       'Extraction 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system. It would sit second, which does no harm.',
@@ -470,7 +470,7 @@ describe('"Why here?" checked by hand', () => {
       "Up to 6.2: the port's 1.4, plus 4 × 1.2 for a facility on its share of the ground slots at Col 285 Sector GD-F b26-1 2 (4).",
     );
     expect(lines(why, '[data-why-economy="Industrial"] [data-way]')[0]).toBe(
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Industrial hub or large Industrial settlement.',
+      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Industrial hub or large industrial settlement.',
     );
   });
 
@@ -513,7 +513,7 @@ describe('"Why here?" checked by hand', () => {
     // nothing to land on its "up to" is 0.0, which is not all there is.
     const hightech = said(why.querySelector('[data-why-economy="HighTech"]'));
     expect(hightech).toContain(
-      'In orbit: 0.8. That is 0.8 for the link. Built as: Medical installation or Research Station.',
+      'In orbit: 0.8. That is 0.8 for the link. Built as: Medical installation or Research station.',
     );
     expect(hightech).toContain(
       'A port here starts with 0.0. This body does not give a port High Tech; facilities bring it.',
@@ -529,7 +529,7 @@ describe('"Why here?" checked by hand', () => {
   it('a water world: four bonuses, each with its page, and what big ports hold there', () => {
     const why = whyOf('tourism-purest-band', 'Eol Prou PX-U e2-1579');
     expect(lines(why, '[data-way]')).toEqual([
-      'In orbit: 2.4. That is 0.8 for the link, +0.4 for a black hole in the system, +0.4 for orbiting a water world, +0.4 for a white dwarf in the system, +0.4 for a neutron star in the system. Built as: Space Bar or Tourist installation.',
+      'In orbit: 2.4. That is 0.8 for the link, +0.4 for a black hole in the system, +0.4 for orbiting a water world, +0.4 for a white dwarf in the system, +0.4 for a neutron star in the system. Built as: Space bar or Tourist installation.',
     ]);
     expect(lines(why, '[data-why-other]')).toEqual([
       'Agriculture 1.4. That is 1.0 from the body, +0.4 for orbiting a water world. It would sit second, which does no harm.',

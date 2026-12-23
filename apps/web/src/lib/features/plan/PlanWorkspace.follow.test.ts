@@ -175,7 +175,7 @@ it(
     render(PlanWorkspaceTestHost, { systemId: PLAN_SYSTEM });
     const question = await screen.findByTestId('new-site');
     expect(question).toHaveTextContent(
-      /^New site: Womack Landing\. Is it step 1, Industrial outpost on body /u,
+      /^New site: Womack Landing\. Is it step 1, Industrial outpost in orbit at body 9/u,
     );
     expect(statusOf(plan[0].site_id)).toBe('planned');
     await fireEvent.click(screen.getByTestId('new-site-yes'));

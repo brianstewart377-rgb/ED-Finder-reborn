@@ -17,6 +17,7 @@ import {
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { isId64, type Id64 } from '$lib/domain/id64';
+import { stepOnBody } from '$lib/features/plan/facility-names';
 import {
   HAUL_SITES_KEY,
   planStep,
@@ -33,7 +34,6 @@ import { colonyProjects } from '$lib/persistence/stores';
 import { countPlanned, plannedTicks } from './build-marks';
 import {
   savedName,
-  stepLabel,
   systemPlans,
   type PlannedBuild,
   type SystemPlan,
@@ -239,7 +239,9 @@ export function createPlannedBuilds(page: {
         system && system === open
           ? bodyWords(step.body_ref, places, nameOf(system))
           : null;
-      return `step ${index + 1}, ${stepLabel(step, catalogue.data?.facilities ?? [])}${body ? ` on ${body}` : ''}`;
+      const facilities = catalogue.data?.facilities ?? [];
+      const facility = facilities.find(({ id }) => id === step.facility_id);
+      return `step ${index + 1}, ${stepOnBody(step, facility, facilities, body)}`;
     },
     /** The step of a system's plan to start next. */
     nextIn: (system: string): PlannedBuild | null =>

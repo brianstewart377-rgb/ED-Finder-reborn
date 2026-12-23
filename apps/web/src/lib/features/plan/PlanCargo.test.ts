@@ -261,7 +261,9 @@ describe("what a plan's planned builds take to build", () => {
       within(first).getByRole('heading', { name: 'The first port' }),
     ).toBeInTheDocument();
     // This system's first port is a Scientific outpost.
-    expect(first).toHaveTextContent(`Scientific: ${tonnes(21_835)}.`);
+    expect(first).toHaveTextContent(
+      `Scientific outpost, in orbit: ${tonnes(21_835)}.`,
+    );
     expect(first).toHaveTextContent(
       `A system's first port takes more than the same port built later (${tonnes(18_473)}).`,
     );
@@ -317,7 +319,7 @@ describe("what a plan's planned builds take to build", () => {
     // The plan's eleventh site is its first planned one: a large Extraction
     // settlement, 8,535 t. The twelfth has a name of the member's own.
     expect(listed[0]).toHaveTextContent('Step 11');
-    expect(listed[0]).toHaveTextContent('Extraction T2 L');
+    expect(listed[0]).toHaveTextContent('Large extraction settlement');
     expect(listed[0]).toHaveTextContent(tonnes(8_535));
     expect(listed[1]).toHaveTextContent('Step 12');
     expect(listed[1]).toHaveTextContent('North mine');

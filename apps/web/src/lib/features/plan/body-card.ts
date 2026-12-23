@@ -15,7 +15,11 @@ import {
   stellarFamilyFromCatalogue,
   stellarPresentation,
 } from '$lib/spatial/stellar-presentation';
-import { facilityFitsLocation, type PlannerLocation } from './locations';
+import {
+  facilityFitsLocation,
+  placeName,
+  type PlannerLocation,
+} from './locations';
 import { facilitySlotKind, toPlanRequest, type PlannerModel } from './model';
 
 export const NOT_KNOWN = 'Not known';
@@ -223,34 +227,39 @@ export function bodyTypeWords(body: PlanSystemBodyV1): string {
   return kind ?? type ?? NOT_KNOWN;
 }
 
+/** What kind of body it is: "Icy body", "Class II gas giant", "K-type star
+ * (yellow-orange)", "Asteroid belt". With no class in Plan's answer, its kind
+ * alone ("Gas giant", "Star"); null where nothing is known. */
+export function bodyKind(location: PlannerLocation): string | null {
+  if (location.belt) return 'Asteroid belt';
+  const body = location.body;
+  if (!body) return null;
+  const known = bodyClassWords(body)?.words;
+  if (known) return known;
+  if (body.economy_kind && KIND_WORDS[body.economy_kind])
+    return KIND_WORDS[body.economy_kind];
+  return body.body_type?.trim()
+    ? sentence(body.body_type.trim().replace(/[_-]+/g, ' ').toLowerCase())
+    : null;
+}
+
 /**
  * The heading of a body's card: what the body is called in the body list,
- * said as a body ("Body 4", "Star B"), and what kind it is ("Icy body",
- * "Class II gas giant", "K-type star (yellow-orange)", "Asteroid belt")
- * where that is known. With no class in Plan's answer, its kind alone ("Gas
- * giant", "Star").
+ * said as a body ("Body 4", "Star", "Star B"), and what kind it is, where
+ * that is known and says more than the name.
  */
 export function bodyCardHeading(
   location: PlannerLocation,
-  shortName: string,
+  systemName: string,
 ): { name: string; kind: string | null } {
-  if (location.belt) return { name: shortName, kind: 'Asteroid belt' };
-  const body = location.body;
-  const star = body ? isStar(body) : false;
-  // A short name that is only the body's place in the system ("4", "10 a",
-  // "B") reads as a number: say what it is. A name of its own stays as it is.
-  const name =
-    shortName !== location.name
-      ? `${star ? 'Star' : 'Body'} ${shortName}`
-      : shortName;
-  if (!body) return { name, kind: null };
-  const known = bodyClassWords(body)?.words;
-  if (known) return { name, kind: known };
-  const kind = body.economy_kind ? KIND_WORDS[body.economy_kind] : null;
-  const type = body.body_type?.trim()
-    ? sentence(body.body_type.trim().replace(/[_-]+/g, ' ').toLowerCase())
-    : null;
-  return { name, kind: kind ?? type };
+  const short = placeName(location, systemName);
+  const { body, belt } = location;
+  // A short name that is only the body's place in the system ("4", "10 a")
+  // reads as a number: say what it is. A name of its own stays as it is.
+  const own = short === location.name || belt || (body && isStar(body));
+  const name = own ? short : `Body ${short}`;
+  const kind = bodyKind(location);
+  return { name, kind: kind === name ? null : kind };
 }
 
 function isStar(body: PlanSystemBodyV1): boolean {

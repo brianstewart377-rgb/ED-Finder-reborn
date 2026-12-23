@@ -208,8 +208,27 @@ export function shortBodyName(name: string, systemName: string): string {
     : name;
 }
 
-/** "body 2", "the star" or a belt's name, for a sentence; null when the build
- * is on none, or it is not known. */
+/**
+ * What Plan calls a place, in every list, choice and heading: "Star" for the
+ * star that has the system's own name, "Star B" for another, "4", "10 a" or
+ * "B Belt".
+ */
+export function placeName(
+  place: { name: string; body?: { body_type?: string | null } | null },
+  systemName: string,
+): string {
+  if (place.name === systemName) return 'Star';
+  const short = shortBodyName(place.name, systemName);
+  const star = place.body?.body_type?.trim().toLowerCase() === 'star';
+  return star && short !== place.name ? `Star ${short}` : short;
+}
+
+/** The same inside a sentence: "the star", "star B", "10 a". */
+export const midPlace = (name: string): string =>
+  name === 'Star' ? 'the star' : name.replace(/^Star /u, 'star ');
+
+/** "body 2", "the star", "star B" or a belt's name, for a sentence; null when
+ * the build is on none, or it is not known. */
 export function bodyWords(
   bodyRef: string | null,
   locations: readonly PlannerLocation[],
@@ -217,9 +236,10 @@ export function bodyWords(
 ): string | null {
   const place = locations.find((one) => one.body_ref === bodyRef);
   if (!place) return null;
-  if (place.name === systemName) return 'the star';
-  const short = shortBodyName(place.name, systemName);
-  return place.kind === 'belt' ? short : `body ${short}`;
+  const name = placeName(place, systemName);
+  return place.kind === 'belt' || /^Star\b/u.test(name)
+    ? midPlace(name)
+    : `body ${name}`;
 }
 
 /**
@@ -235,14 +255,14 @@ export function locationLabel(
   const location = bodyRef
     ? locations.find((candidate) => candidate.body_ref === bodyRef)
     : undefined;
-  if (location) return shortBodyName(location.name, systemName);
+  if (location) return placeName(location, systemName);
   const nonCurrent = bodies ? nonCurrentLocation(bodies, bodyRef) : null;
   if (nonCurrent) {
     const state =
       nonCurrent.lifecycle_state === 'RETIRED'
         ? 'retired'
         : 'missing from the latest data';
-    return `${shortBodyName(nonCurrent.name, systemName)} (${state})`;
+    return `${placeName(nonCurrent, systemName)} (${state})`;
   }
   return 'Unplaced';
 }

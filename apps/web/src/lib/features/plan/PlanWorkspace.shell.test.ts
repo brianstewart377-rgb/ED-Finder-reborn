@@ -354,7 +354,7 @@ describe('choosing a build or a body in Review & export', () => {
       const scrolled = watchScrolling();
       await fireEvent.click(
         within(review).getByRole('button', {
-          name: 'Step 26: Space Bar, needs 1 more',
+          name: 'Step 26: Space bar, needs 1 more',
         }),
       );
       await vi.waitFor(() => expect(scrolled).toContain(tile('site-26')));
@@ -732,7 +732,7 @@ describe('the card’s head and the side panel’s Close', () => {
         expect(siteCard()!.closest('.side-panel-body')).not.toBeNull();
         expect(
           within(close.closest('header')!).getByRole('heading', {
-            name: 'Space Bar',
+            name: 'Space bar',
           }),
         ).toBeVisible();
         expect(siteCard()!.querySelector('.site-card-head')).toBeNull();
@@ -765,8 +765,8 @@ describe('one name for each facility', () => {
           .getByTestId('plan-panel-sites')
           .querySelectorAll<HTMLOptionElement>('select option'),
       ].map((option) => option.textContent?.trim());
-      expect(steps).toContain('Step 1: Industrial outpost');
-      expect(steps).toContain('Step 2: Scientific outpost');
+      expect(steps).toContain('Step 1: Industrial outpost, in orbit');
+      expect(steps).toContain('Step 2: Scientific outpost, in orbit');
       expect(steps).toContain('Step 3: Military outpost');
       expect(steps).not.toContain('Step 1: Industrial');
     },

@@ -6,7 +6,7 @@
   import type { PlanBodiesV1 } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import { adviceWords, type FindAdvice } from './find-advice';
-  import { shortBodyName, type PlannerLocation } from './locations';
+  import { bodyWords, type PlannerLocation } from './locations';
   import { locationSlots, type PlannerModel } from './model';
   import { PROPOSE_NAME } from './propose';
 
@@ -34,10 +34,7 @@
   const place = $derived(
     locations.find((location) => location.body_ref === advice.body) ?? null,
   );
-  const short = $derived(place ? shortBodyName(place.name, systemName) : '');
-  const where = $derived(
-    place && short !== place.name ? `body ${short}` : short,
-  );
+  const where = $derived(bodyWords(advice.body, locations, systemName) ?? '');
   const slots = $derived(locationSlots(model, bodies, advice.body));
   // The solver never guesses orbital slots: with none counted it can only
   // found a port on the ground, and with no ground either, none at all.

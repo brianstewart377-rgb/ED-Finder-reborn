@@ -174,14 +174,14 @@ describe('prerequisites', () => {
     );
     expect(named).toEqual({
       extraction_facility: ['Extraction settlement'],
-      industrial_facility: ['Mining Outpost'],
+      industrial_facility: ['Mining installation'],
       military_installation: ['Military installation'],
       orbital_installation_military: ['Military settlement'],
-      orbital_installation_research_station: ['Research Bio settlement'],
-      orbital_installation_security_station: ['Relay Station'],
+      orbital_installation_research_station: ['Bio research settlement'],
+      orbital_installation_security_station: ['Relay station'],
       surface_hub_civilian: ['Agriculture settlement'],
-      surface_hub_exploration: ['Comm Station'],
-      surface_hub_outpost: ['Space Farm'],
+      surface_hub_exploration: ['Comm station'],
+      surface_hub_outpost: ['Space farm'],
       surface_settlement_tourism_t1_m: ['Satellite'],
       surface_settlement_tourism_t1_s: ['Satellite'],
       surface_settlement_tourism_t2_l: ['Satellite'],
@@ -194,13 +194,13 @@ describe('prerequisites', () => {
       prerequisiteStates(facility(id), facilities, sites).map(
         ({ state, text }) => [state, text],
       );
-    // A Relay Station is finished.
+    // A Relay station is finished.
     expect(states('orbital_installation_security_station')).toEqual([
-      ['met', 'Has a Relay Station'],
+      ['met', 'Has a Relay station'],
     ]);
-    // The Mining Outpost is only planned: a planned site counts.
+    // The Mining installation is only planned: a planned site counts.
     expect(states('industrial_facility')).toEqual([
-      ['met', 'Has a Mining Outpost'],
+      ['met', 'Has a Mining installation'],
     ]);
     expect(states('military_installation')).toEqual([
       ['missing', 'Needs a Military installation first'],
@@ -214,7 +214,7 @@ describe('prerequisites', () => {
   });
 
   it('does not count a demolished site', () => {
-    // The plan has one Space Farm demolished and three planned.
+    // The plan has one Space farm demolished and three planned.
     const outpostHub = facility('surface_hub_outpost');
     expect(prerequisiteStates(outpostHub, facilities, sites)[0].state).toBe(
       'met',
@@ -226,9 +226,9 @@ describe('prerequisites', () => {
     );
     expect(prerequisiteStates(outpostHub, facilities, onlyDemolished)).toEqual([
       {
-        name: 'Space Farm',
+        name: 'Space farm',
         state: 'missing',
-        text: 'Needs a Space Farm first',
+        text: 'Needs a Space farm first',
       },
     ]);
   });

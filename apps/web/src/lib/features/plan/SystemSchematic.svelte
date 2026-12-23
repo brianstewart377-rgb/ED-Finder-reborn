@@ -16,7 +16,7 @@
   import { planSchematic } from '$lib/persistence/stores';
   import { BODY_COLOURS, type BodyLook } from './body-colours';
   import { drawnSize } from './families';
-  import { shortBodyName } from './locations';
+  import { placeName } from './locations';
   import Planet from './Planet.svelte';
   import type { SchematicItem } from './schematic';
 
@@ -275,9 +275,10 @@
                 />
                 <span class="schematic-tag">
                   <span class="schematic-name"
-                    >{index === 0 && item.name === systemName
-                      ? 'Star'
-                      : shortBodyName(item.name, systemName)}</span
+                    >{placeName(
+                      { name: item.name, body: { body_type: item.kind } },
+                      systemName,
+                    )}</span
                   >
                   {#if here.length}<span
                       class="schematic-builds"

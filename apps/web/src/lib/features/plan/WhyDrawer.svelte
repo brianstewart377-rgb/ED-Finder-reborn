@@ -65,13 +65,6 @@
   const facility = $derived(
     step ? facilities.find((item) => item.id === step.facility_id) : undefined,
   );
-  /** The step's name: a facility's as the picker calls it ("Military
-   * outpost"), where the page gave the catalogue's bare name. */
-  const title = $derived(
-    step && !economy && facility && name === facility.name
-      ? facilityName(facility, facilities)
-      : name,
-  );
   const finished = $derived(
     step && !economy ? earnsWhenFinished(step, facility) : null,
   );
@@ -176,7 +169,7 @@
         </p>
         <h2 id={`${id}-title`}>
           {#if economy}{name} · {economyWords(economy.name)}{:else}Step {index +
-              1}: {title}{/if}
+              1}: {name}{/if}
         </h2>
       </div>
       <button type="button" aria-label="Close why panel" onclick={close}

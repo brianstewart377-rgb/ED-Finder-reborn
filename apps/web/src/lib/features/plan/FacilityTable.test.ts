@@ -421,9 +421,9 @@ describe('the filters', () => {
     ).toEqual([
       'Military outpost',
       'Military installation',
-      'Military T2 L',
-      'Military T1 M',
-      'Military T1 S',
+      'Large military settlement',
+      'Medium military settlement',
+      'Small military settlement',
       'Military hub',
     ]);
     await fireEvent.input(search, { target: { value: 'Settlement' } });
@@ -608,7 +608,7 @@ describe('Add here', () => {
     const table = await openTable();
     const add = within(
       tableRow(table, 'orbital_installation_space_farm'),
-    ).getByRole('button', { name: 'Add here: Space Farm' });
+    ).getByRole('button', { name: 'Add here: Space farm' });
     await fireEvent.click(add);
     expect(close).toHaveBeenCalledTimes(1);
     expect(onadd).toHaveBeenCalledTimes(1);
@@ -657,7 +657,7 @@ describe('the table in System layout', () => {
     plus().focus();
     await fireEvent.click(plus());
     return screen.getByRole('dialog', {
-      name: `Add a facility on ${location(LANDABLE).name}`,
+      name: 'Add a facility on body 2',
     });
   }
 
@@ -703,7 +703,7 @@ describe('the table in System layout', () => {
       await fireEvent.click(
         within(tableRow(table, 'orbital_installation_space_farm')).getByRole(
           'button',
-          { name: 'Add here: Space Farm' },
+          { name: 'Add here: Space farm' },
         ),
       );
       // With no layout: the table has none to choose.
@@ -718,9 +718,7 @@ describe('the table in System layout', () => {
       await waitFor(() =>
         expect(
           document.querySelector('[data-plan-addition]'),
-        ).toHaveTextContent(
-          `Space Farm added to plan on ${location(LANDABLE).name}.`,
-        ),
+        ).toHaveTextContent('Space farm added to plan on body 2.'),
       );
       expect(plus()).toHaveFocus();
     },

@@ -449,7 +449,7 @@ describe('Raven layout import', () => {
     expect(
       within(screen.getByRole('complementary', { name: 'Summary' })).getByRole(
         'button',
-        { name: 'Step 2: Echo Relay, on A' },
+        { name: 'Step 2: Echo Relay, on star A' },
       ),
     ).toBeInTheDocument();
   });
@@ -1072,7 +1072,7 @@ describe('Build order’s side panel', () => {
     seedPrimary();
     render(PlanWorkspaceTestHost);
     await openBuildOrder();
-    await fireEvent.click(unknownSlotsBody('A'));
+    await fireEvent.click(unknownSlotsBody('Star A'));
     await advance(0);
     expect(orderPanel()).toBeVisible();
     const card = document.querySelector<HTMLElement>(
@@ -1459,7 +1459,7 @@ describe('Review and DRAFT export', () => {
     expect(
       document.querySelector('[data-plan-site-card="imported-port"] h2'),
     ).toHaveFocus();
-    await fireEvent.click(unknownSlotsBody('A'));
+    await fireEvent.click(unknownSlotsBody('Star A'));
     await advance(0);
     expect(
       document.querySelector('[data-plan-body-card="1"] h2'),
@@ -1798,7 +1798,7 @@ describe('planner workspace evaluation and browser state', () => {
     expect(add).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Add to plan' })).toBeNull();
     expect(
-      screen.getByText('Primary Outpost added to plan on Test System A.'),
+      screen.getByText('Primary Outpost added to plan on star A.'),
     ).toHaveAttribute('aria-live', 'polite');
     expect(localStorage.getItem(PERSISTENCE_KEYS.colonyProjects)).not.toBe(
       before,

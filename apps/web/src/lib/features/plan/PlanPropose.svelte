@@ -21,8 +21,8 @@
   import { auth } from '$lib/auth/auth';
   import { ratingEconomyLabel } from '$lib/components/system-detail-format';
   import { HAUL_HOLD_KEY } from './cargo';
-  import { facilityName as nameOf } from './facility-names';
-  import { locationLabel, type PlannerLocation } from './locations';
+  import { facilityShortName as nameOf } from './facility-names';
+  import { locationLabel, midPlace, type PlannerLocation } from './locations';
   import type { PlannerModel, PlannerSite } from './model';
   import ProposeAnswer from './ProposeAnswer.svelte';
   import ProposeFirstPort from './ProposeFirstPort.svelte';
@@ -256,7 +256,7 @@
         .map((ask) =>
           [
             `${ratingEconomyLabel(ask.first)}${ask.second ? `, then ${ratingEconomyLabel(ask.second)}` : ''}`,
-            `at ${bodyName(ask.body_ref)}${ask.ground ? ', on the ground' : ''}`,
+            `at ${midPlace(bodyName(ask.body_ref))}${ask.ground ? ', on the ground' : ''}`,
           ].join(' '),
         ),
     ];
@@ -266,7 +266,7 @@
   function inWords(message: string): string {
     return message.replace(/'([^']+)'/g, (whole, ref: string) =>
       request?.bodies?.some((body) => body.body_ref === ref)
-        ? bodyName(ref)
+        ? midPlace(bodyName(ref))
         : whole,
     );
   }
@@ -376,7 +376,9 @@
     const these = count === 1 ? 'this build' : `these ${count} builds`;
     const down = (stop.taken_down ?? []).flatMap((gone) => {
       const site = model.sites.find((one) => one.site_id === gone.site_id);
-      return site ? [`${siteName(site)} at ${bodyName(site.body_ref)}`] : [];
+      return site
+        ? [`${siteName(site)} at ${midPlace(bodyName(site.body_ref))}`]
+        : [];
     });
     const asks = [
       ...(count ? [`Add ${these} to the plan?`] : []),

@@ -94,14 +94,14 @@ describe('site card heading', () => {
 
   it('has no Primary Port mark on a later step', () => {
     show('site-49');
-    expect(card()).toHaveAccessibleName('Selected site: Mining Outpost');
+    expect(card()).toHaveAccessibleName('Selected site: Mining installation');
     expect(within(card()).getByText('Step 49')).toBeVisible();
     expect(within(card()).queryByText('Primary Port')).toBeNull();
   });
 
   it('leaves its name, step and Close to the side panel it is in', () => {
     show('site-49', { closeButton: false });
-    expect(card()).toHaveAccessibleName('Selected site: Mining Outpost');
+    expect(card()).toHaveAccessibleName('Selected site: Mining installation');
     expect(within(card()).queryByRole('heading', { level: 2 })).toBeNull();
     expect(within(card()).queryByText('Step 49')).toBeNull();
     expect(
@@ -179,7 +179,7 @@ describe('editing the site in place', () => {
     );
     expect(labels).toContain('Military installation · T2');
     expect(labels).toContain('Military outpost · T1');
-    expect(labels).toContain('Mining Outpost · T1');
+    expect(labels).toContain('Mining installation · T1');
     expect(labels).not.toContain('Military');
     expect(select).toHaveValue('orbital_installation_mining_outpost');
 
@@ -190,7 +190,7 @@ describe('editing the site in place', () => {
       facility_id: 'orbital_installation_space_farm',
       slot_kind: 'orbital',
     });
-    expect(card()).toHaveAccessibleName('Selected site: Space Farm');
+    expect(card()).toHaveAccessibleName('Selected site: Space farm');
   });
 
   it('moves a surface build only to bodies it fits, or to Unplaced', async () => {
@@ -286,7 +286,7 @@ describe('editing the site in place', () => {
     const remove = within(card()).getByRole('button', { name: 'Remove build' });
     await fireEvent.click(remove);
     expect(confirm).toHaveBeenCalledWith(
-      'Remove step 49, Mining Outpost, from the plan? It goes from the build order too.',
+      'Remove step 49, Mining installation, from the plan? It goes from the build order too.',
     );
     expect(changes).toHaveLength(0);
     confirm.mockReturnValueOnce(true);
@@ -382,7 +382,7 @@ describe('the layout it is built in', () => {
       'Enodia (most common)',
       'Ichnaea',
     ]);
-    expect(card()).toHaveAccessibleName('Selected site: Relay Station');
+    expect(card()).toHaveAccessibleName('Selected site: Relay station');
   });
 
   it('is not asked for where the facility has no layouts to choose', () => {
@@ -444,7 +444,7 @@ describe('what the step costs and gives', () => {
   });
 
   it('says why a step is blocked, in plain words, beside the tier it is short of', () => {
-    // site-26, a Space Bar: it costs a Tier 2 point and there are none left,
+    // site-26, a Space bar: it costs a Tier 2 point and there are none left,
     // while Tier 3 is at −4 from the steps before it.
     show('site-26');
     const points = within(card()).getByRole('region', {
@@ -480,7 +480,7 @@ describe('what the step costs and gives', () => {
   });
 
   it('shows what a step being built earns when finished, and says, on the word, that Whole plan built counts it already', async () => {
-    // site-13, a Security Station being built: the check gives it no points
+    // site-13, a Security station being built: the check gives it no points
     // of its own yet, and counts its Tier 3 point in "Whole plan built".
     show('site-13');
     const points = within(card()).getByRole('region', {
@@ -574,7 +574,7 @@ describe('a port’s economy and market links', () => {
       within(from)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Commercial (step 27)']);
+    ).toEqual(['Commercial outpost (step 27)']);
     await fireEvent.click(
       within(economy).getByRole('button', {
         name: /^Whole plan built: Tourism/,
@@ -588,9 +588,11 @@ describe('a port’s economy and market links', () => {
   it('shows the linked site’s card from Strong links from, and what that one feeds', async () => {
     show('site-04');
     await fireEvent.click(
-      within(card()).getByRole('button', { name: 'Commercial (step 27)' }),
+      within(card()).getByRole('button', {
+        name: 'Commercial outpost (step 27)',
+      }),
     );
-    expect(card()).toHaveAccessibleName('Selected site: Commercial');
+    expect(card()).toHaveAccessibleName('Selected site: Commercial outpost');
     expect(within(card()).getByText('Step 27')).toBeVisible();
     const gives = within(card()).getByRole('region', { name: 'What it gives' });
     const feeds = within(gives).getByRole('list', {

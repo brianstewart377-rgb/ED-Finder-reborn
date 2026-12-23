@@ -144,7 +144,7 @@ it(
 
     await fireEvent.click(mining);
     const opened = card()!;
-    expect(opened).toHaveAccessibleName('Selected site: Mining Outpost');
+    expect(opened).toHaveAccessibleName('Selected site: Mining installation');
     expect(mining).toHaveAttribute('aria-pressed', 'true');
     // On a wide screen it has a column of its own, between the layout and
     // the Summary, which stays where it was; nothing modal opens over the
@@ -185,7 +185,7 @@ it(
     why.focus();
     await fireEvent.click(why);
     const drawer = screen.getByRole('dialog', {
-      name: 'Step 49: Mining Outpost',
+      name: 'Step 49: Mining installation',
     });
     await fireEvent.keyDown(drawer, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -276,8 +276,10 @@ it(
     await fireEvent.click(mining);
     const panel = screen.getByTestId('plan-panel-site');
     expect(panel).toBeVisible();
-    expect(panel).toHaveAccessibleName('Selected site: Mining Outpost');
-    expect(panel).toHaveTextContent(/^\s*Mining Outpost\s*Step 49\s*Close/);
+    expect(panel).toHaveAccessibleName('Selected site: Mining installation');
+    expect(panel).toHaveTextContent(
+      /^\s*Mining installation\s*Step 49\s*Close/,
+    );
     expect(panel).toContainElement(card());
     expect(
       document.querySelector('.plan-aside [data-plan-site-card]'),
@@ -327,15 +329,15 @@ it(
     const site = () => kept().sites.find((item) => item.site_id === 'site-49');
     expect(site()?.layout).toBe('phorcys');
     expect(card()).toHaveAccessibleName(
-      'Selected site: Mining Outpost (Phorcys)',
+      'Selected site: Mining installation (Phorcys)',
     );
     expect(mining).toHaveAccessibleName(
-      expect.stringContaining(', Mining Outpost (Phorcys), '),
+      expect.stringContaining(', Mining installation (Phorcys), '),
     );
     const undo = screen.getByRole('button', { name: 'Undo' });
     expect(undo).toHaveAttribute(
       'title',
-      'Undo: Mining Outpost layout set to Phorcys',
+      'Undo: Mining installation layout set to Phorcys',
     );
     // The check is asked again (the plan changed), with no layout in it.
     await vi.waitFor(() =>

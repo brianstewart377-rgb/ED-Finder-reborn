@@ -10,7 +10,7 @@
     economyPercent,
     economyWords,
   } from './economy-presentation';
-  import { shortBodyName, type PlannerLocation } from './locations';
+  import { midPlace, placeName, type PlannerLocation } from './locations';
   import {
     countLocationSlots,
     locationSlots,
@@ -24,7 +24,7 @@
   import Planet from './Planet.svelte';
   import { evaluatePlanPreview } from './preview';
   import { STATUS_LABELS } from './site-card';
-  import { facilityName } from './facility-names';
+  import { facilityName, facilityShortName } from './facility-names';
   import SlotEditor from './SlotEditor.svelte';
   import { ALL, keptFree, type KeptFree } from './kept-free';
   import Term from '$lib/features/explore/Term.svelte';
@@ -80,8 +80,8 @@
 
   const id = $props.id();
   let element = $state<HTMLElement>();
-  const name = $derived(shortBodyName(location.name, systemName));
-  const heading = $derived(bodyCardHeading(location, name));
+  const name = $derived(midPlace(placeName(location, systemName)));
+  const heading = $derived(bodyCardHeading(location, systemName));
   const look = $derived(bodyLook(location));
   const facts = $derived(bodyFacts(location, bodies));
   const features = $derived(bodyFeatures(location, bodies));
@@ -102,9 +102,10 @@
     new Map(facilities.map((facility) => [facility.id, facility])),
   );
   const port = $derived(portToTry(facilities, location));
-  const portName = $derived(
-    port ? `${/^[aeiou]/i.test(port.name) ? 'an' : 'a'} ${port.name}` : '',
-  );
+  const portName = $derived.by(() => {
+    const words = port ? facilityName(port, facilities) : '';
+    return words && `${/^[aeiou]/i.test(words) ? 'an' : 'a'} ${words}`;
+  });
   const economyFacts = $derived(bodies.economy_facts_generation_id != null);
 
   let start = $state<PortStart | null>(null);
@@ -146,7 +147,7 @@
     const facility = facilityById.get(site.facility_id);
     return (
       site.name ||
-      (facility ? facilityName(facility, facilities) : site.facility_id)
+      (facility ? facilityShortName(facility, facilities) : site.facility_id)
     );
   }
 

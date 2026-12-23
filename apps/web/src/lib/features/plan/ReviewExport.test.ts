@@ -752,7 +752,7 @@ describe('Review & export on a real plan', () => {
     );
     expect(
       within(points).getByRole('button', {
-        name: 'Step 47: Asteroid Base, needs 3 more',
+        name: 'Step 47: Asteroid base, needs 3 more',
       }),
     ).toBeVisible();
     // The notes about the data come after, under their own heading.

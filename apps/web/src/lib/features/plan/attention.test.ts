@@ -90,10 +90,10 @@ describe('what needs attention', () => {
       [
         'Needs more Tier 2 points:',
         [
-          '26 Space Bar (1 short)',
-          '28 Tourism T2 L (1 short)',
-          '30 Tourism T2 L (1 short)',
-          '32 Tourism T2 L (1 short)',
+          '26 Space bar (1 short)',
+          '28 Large tourism settlement (1 short)',
+          '30 Large tourism settlement (1 short)',
+          '32 Large tourism settlement (1 short)',
         ],
       ],
       [
@@ -137,7 +137,7 @@ describe('what needs attention', () => {
     );
     expect(lines(list)).toEqual([
       ['The plan is short of 3 Tier 3 points.', []],
-      ['Needs more Tier 2 points:', ['47 Asteroid Base (3 short)']],
+      ['Needs more Tier 2 points:', ['47 Asteroid base (3 short)']],
       [
         'Needs more Tier 3 points:',
         ['48 Dodecahedron (21 short)', '50 Dodecahedron (21 short)'],
@@ -145,39 +145,45 @@ describe('what needs attention', () => {
       [
         'Missing a prerequisite (needs a Satellite):',
         [
-          '17 Tourism T2 L',
-          '19 Tourism T2 L',
-          '28 Tourism T2 L',
-          '30 Tourism T2 L',
-          '32 Tourism T2 L',
-          '34 Tourism T2 L',
+          '17 Large tourism settlement',
+          '19 Large tourism settlement',
+          '28 Large tourism settlement',
+          '30 Large tourism settlement',
+          '32 Large tourism settlement',
+          '34 Large tourism settlement',
         ],
       ],
       [
-        'Missing a prerequisite (needs one of Agriculture T1 M, Agriculture T1 S or Agriculture T2 L):',
+        'Missing a prerequisite (needs one of Medium agriculture settlement, Small agriculture settlement or Large agriculture settlement):',
         // The catalogue has more than one "Civilian": the picker's name.
         ['39 Civilian hub'],
       ],
-      ['No free slot on its body:', ['36 Space Farm']],
-      ['On a body that cannot be landed on:', ['43 Research Bio T2 L']],
-      ['Needs a body with rings, or a belt:', ['47 Asteroid Base']],
-      ['On a belt, which takes only an asteroid base:', ['45 Commercial']],
+      ['No free slot on its body:', ['36 Space farm']],
+      [
+        'On a body that cannot be landed on:',
+        ['43 Large bio research settlement'],
+      ],
+      ['Needs a body with rings, or a belt:', ['47 Asteroid base']],
+      [
+        'On a belt, which takes only an asteroid base:',
+        ['45 Commercial outpost'],
+      ],
       ['1 body has more orbital builds than orbital slots:', ['14 b']],
       ['1 body has more surface builds than surface slots:', ['10 a']],
       ['More than five sites are under construction.', []],
-      ['Not placed on a body:', ['44 Commercial']],
+      ['Not placed on a body:', ['44 Commercial outpost']],
       [
         "Its body's slot count is not known:",
         [
-          '37 Space Farm',
-          '38 Space Farm',
-          '40 Research Bio T2 L',
-          '43 Research Bio T2 L',
+          '37 Space farm',
+          '38 Space farm',
+          '40 Large bio research settlement',
+          '43 Large bio research settlement',
         ],
       ],
       [
         'Not known whether its body can be landed on:',
-        ['40 Research Bio T2 L'],
+        ['40 Large bio research settlement'],
       ],
       // Step 40 is on the main star's surface, but a star has no surface
       // slots to be unknown: only world 12 is listed (the check says what is
@@ -207,7 +213,7 @@ describe('what needs attention', () => {
     );
     const pills = (key: string) => list.find((item) => item.key === key)?.pills;
     expect(pills('blocked-NO_FREE_SLOT')).toEqual([
-      { kind: 'site', site_id: 'site-36', step: 36, name: 'Space Farm' },
+      { kind: 'site', site_id: 'site-36', step: 36, name: 'Space farm' },
     ]);
     expect(pills('too-many-orbital')).toEqual([
       {
@@ -254,13 +260,13 @@ describe('what needs attention', () => {
 
   it('leaves out a step no longer in the plan, and numbers the rest as they are now', () => {
     const model = realModel();
-    model.sites.splice(25, 1); // step 26, a Space Bar blocked by points
+    model.sites.splice(25, 1); // step 26, a Space bar blocked by points
     expect(lines(items(model, check(realCheck.evaluation)))[0]).toEqual([
       'Needs more Tier 2 points:',
       [
-        '27 Tourism T2 L (1 short)',
-        '29 Tourism T2 L (1 short)',
-        '31 Tourism T2 L (1 short)',
+        '27 Large tourism settlement (1 short)',
+        '29 Large tourism settlement (1 short)',
+        '31 Large tourism settlement (1 short)',
       ],
     ]);
   });
@@ -317,7 +323,7 @@ describe('which prerequisite is missing', () => {
     ).toEqual([
       [
         'Missing a prerequisite (needs a Satellite):',
-        expect.arrayContaining(['17 Tourism T2 L']),
+        expect.arrayContaining(['17 Large tourism settlement']),
       ],
       ['Missing a prerequisite:', ['39 surface_hub_civilian']],
     ]);

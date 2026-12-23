@@ -7,6 +7,8 @@ import type { PlanFacilityV1 } from '$lib/api';
 import {
   facilityKind,
   facilityName,
+  facilitySearch,
+  searchFinds,
   type FacilityKind,
 } from './facility-names';
 import {
@@ -25,8 +27,10 @@ export type FacilityStatKey = FacilityStat['key'];
 
 export interface FacilityTableRow {
   facility: PlanFacilityV1;
-  /** "Coriolis", or "Military installation" where names are shared. */
+  /** "Coriolis", "Large industrial settlement". */
   name: string;
+  /** What a search may find it by (facility-names.ts). */
+  search: string;
   kind: FacilityKind;
   /** "Orbital starport", "Surface settlement". */
   where: string;
@@ -79,6 +83,7 @@ export function facilityTableRow(
   return {
     facility,
     name: facilityName(facility, facilities),
+    search: facilitySearch(facility, facilities),
     kind,
     where: `${surface ? 'Surface' : 'Orbital'} ${kind}`,
     whereDetail: surface
@@ -138,8 +143,9 @@ function economyValue(row: FacilityTableRow): string {
   return row.economy?.name ?? NO_ECONOMY;
 }
 
-/** The rows that pass every filter. The search looks in the name and the
- * kind ("Orbital starport"), whatever their case. */
+/** The rows that pass every filter. The search looks in the name, the
+ * catalogue's own ("Industrial T2 L") and the kind ("Orbital starport"),
+ * whatever their case. */
 export function filterFacilityRows(
   rows: readonly FacilityTableRow[],
   filters: FacilityFilters,
@@ -151,7 +157,8 @@ export function filterFacilityRows(
         row.surface === (filters.where === 'surface')) &&
       (filters.tier === null || row.facility.tier === filters.tier) &&
       (filters.economy === null || economyValue(row) === filters.economy) &&
-      (!search || `${row.name} ${row.where}`.toLowerCase().includes(search)),
+      (!search ||
+        searchFinds(`${row.search} | ${row.where.toLowerCase()}`, search)),
   );
 }
 

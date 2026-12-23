@@ -172,7 +172,7 @@ describe('Line', () => {
         screen.getByRole('button', { name: `Add a build on ${name}` }),
       );
       expect(screen.getByRole('dialog')).toHaveAccessibleName(
-        `Add a facility on ${name}`,
+        'Add a facility on body 10 a',
       );
     },
     HEAVY,

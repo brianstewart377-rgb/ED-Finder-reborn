@@ -210,7 +210,7 @@ describe('asking', () => {
     const port = screen.getByLabelText('Market 1: the port');
     expect(
       within(port).getByRole('option', {
-        name: '7: Coriolis and Commercial',
+        name: '7: Coriolis and Commercial outpost',
       }),
     ).toBeInTheDocument();
     expect(
@@ -357,7 +357,7 @@ describe('asking', () => {
     // Another body can: the ports on offer follow it.
     const world = locations.find((one) => one.is_landable)!;
     await fireEvent.change(where, { target: { value: world.body_ref } });
-    expect(kinds()).toContain('Outpost Civilian, on the ground');
+    expect(kinds()).toContain('Civilian outpost, on the ground, on the ground');
     await fireEvent.change(kind, {
       target: { value: 'orbital_outpost_civilian' },
     });
@@ -444,9 +444,9 @@ describe('asking for a stat', () => {
       .getAllByRole('listitem')
       .map(words);
     expect(steps).toEqual([
-      `Military T1 M at 2 (ground) Security +3.6. ${tonnes(5_684)}.`,
-      `Security Station at 1 (orbit) Security +8.1. ${tonnes(10_082)}.`,
-      `Research Bio T1 S at 3 (ground) Helps keep High Tech ahead at Scientific outpost at 3. ${tonnes(2_841)}.`,
+      `Medium military settlement at 2 (ground) Security +3.6. ${tonnes(5_684)}.`,
+      `Security station at 1 (orbit) Security +8.1. ${tonnes(10_082)}.`,
+      `Small bio research settlement at 3 (ground) Helps keep High Tech ahead at Scientific outpost in orbit at 3. ${tonnes(2_841)}.`,
     ]);
     // No port was asked about, so nothing is said of ports or weak links.
     expect(screen.queryByTestId('plan-propose-weak')).toBeNull();
@@ -517,7 +517,7 @@ describe('asking for a stat', () => {
     ]);
     expect(
       screen.getByRole('list', { name: 'The ports you asked about' }),
-    ).toHaveTextContent('Scientific outpost at 4: High Tech');
+    ).toHaveTextContent('Scientific outpost in orbit at 4: High Tech');
     // A build that is there for the stat is not called one that does nothing.
     expect(screen.queryByText(/do(es)? nothing for them/)).toBeNull();
   });
@@ -555,7 +555,7 @@ describe('the layouts', () => {
       markets.map((item) => item.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
       'Coriolis at 7: Tourism 330% (weak links 110%), Agriculture 245% (weak links 105%), High Tech 85% (weak links 85%)',
-      'Scientific outpost at 4: High Tech 410% (weak links 70%), Tourism 115% (weak links 115%), Agriculture 110% (weak links 110%)',
+      'Scientific outpost in orbit at 4: High Tech 410% (weak links 70%), Tourism 115% (weak links 115%), Agriculture 110% (weak links 110%)',
     ]);
     // Both ports' own worlds are full: every build is a weak link, and the
     // layout says so before it is taken.
@@ -659,7 +659,7 @@ describe('the layouts', () => {
       steps.map((step) => step.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual(
       Array(3).fill(
-        `Tourism T1 S at 2 (ground) Tourism +5% by weak link at Coriolis at 7 and Scientific outpost at 4. ${tonnes(2_846)}.`,
+        `Small tourism settlement at 2 (ground) Tourism +5% by weak link at Coriolis at 7 and Scientific outpost in orbit at 4. ${tonnes(2_846)}.`,
       ),
     );
     expect(screen.getByTestId('plan-propose-take')).toHaveTextContent(
@@ -1075,7 +1075,7 @@ describe('may demolish', () => {
     const part = screen.getByTestId('plan-propose-taken-down');
     const [gone, ...none] = part.querySelectorAll('[data-taken-down]');
     expect(none).toEqual([]);
-    expect(gone).toHaveTextContent(/^Refinery at 14 b/);
+    expect(gone).toHaveTextContent(/^Refinery hub at 14 b/);
     expect(gone).toHaveTextContent(
       'You lose 9,919 t of goods hauled into it, 1 T3 in points, Refinery 120% at',
     );
@@ -1097,7 +1097,7 @@ describe('may demolish', () => {
     await fireEvent.click(button);
     expect(ontake).not.toHaveBeenCalled();
     expect(confirm.mock.calls[0][0]).toContain(
-      'Marked as demolished: Refinery at 14 b.',
+      'Marked as demolished: Refinery hub at 14 b.',
     );
     confirm.mockReturnValueOnce(true);
     await fireEvent.click(button);

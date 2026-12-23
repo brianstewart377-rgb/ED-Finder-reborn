@@ -8,10 +8,10 @@
   import { dayWords } from '$lib/features/ports/ports';
   import { figure } from '$lib/words/figures';
   import { economyWords } from './economy-presentation';
-  import { facilityOptionLabel } from './facility-names';
+  import { facilityOptionLabel, stepOnBody } from './facility-names';
   import {
     bodyWords as placeInWords,
-    shortBodyName,
+    placeName,
     type PlannerLocation,
   } from './locations';
   import type { PlannerModel } from './model';
@@ -157,19 +157,24 @@
     const at = locations.find((one) => one.body_ref === ref);
     if (!at) return ref;
     const ls = at.body?.distance_from_arrival_ls;
-    const short =
-      at.name === systemName ? 'The star' : shortBodyName(at.name, systemName);
+    const short = placeName(at, systemName);
     return typeof ls === 'number' && ls > 0
       ? `${short}, ${figure(ls, 0)} ls`
       : short;
   }
   const placeWords = (ref: string) =>
     placeInWords(ref, locations, systemName) ?? ref;
+  const onBody = (name: string, facility_id: string, ref: string | null) =>
+    stepOnBody(
+      { name, facility_id },
+      facilityById.get(facility_id),
+      facilities,
+      ref && placeWords(ref),
+    );
   function stepWords(stepId: string): string {
     const at = model.sites.findIndex((one) => one.site_id === stepId);
     const step = model.sites[at];
-    const body = step.body_ref ? ` on ${placeWords(step.body_ref)}` : '';
-    return `Step ${at + 1}, ${step.name || facilityWords(step.facility_id)}${body}`;
+    return `Step ${at + 1}, ${onBody(step.name, step.facility_id, step.body_ref)}`;
   }
   /** "Finished 3 December, in orbit, 1,240 ls from the star. Refinery." */
   function factsOf({ build }: StandingRow): string {
@@ -353,9 +358,7 @@
             </label>
             <p class="facts">
               {#if row.step}{stepWords(row.step)}.
-              {:else}{facilityWords(row.facility.known ?? '')} on {placeWords(
-                  row.body.known ?? '',
-                )}.
+              {:else}{onBody('', row.facility.known ?? '', row.body.known)}.
               {/if}
               {factsOf(row)}
             </p>

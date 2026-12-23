@@ -16,7 +16,7 @@ import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import { economyWords } from './economy-presentation';
-import { facilityName } from './facility-names';
+import { facilityShortName } from './facility-names';
 import { buildBodyTree, flattenBodyTree } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
 import { resultLabel } from './presentation';
@@ -101,7 +101,8 @@ describe('names on the tiles', () => {
         const facility = facilities.find(
           (item) => item.id === site.facility_id,
         )!;
-        const name = facilityName(facility, facilities);
+        // The tile's own mark says that it is in orbit.
+        const name = facilityShortName(facility, facilities);
         expect(name).not.toBe(facility.name);
         expect(tile(id).querySelector('.site-name')).toHaveTextContent(
           new RegExp(`^${name}$`),
@@ -149,15 +150,15 @@ describe('a site’s layout on its tile', () => {
       );
       expect(tile('site-06')).toHaveAttribute(
         'title',
-        expect.stringContaining(', Kilo Echo, Refinery (Silenus), '),
+        expect.stringContaining(', Kilo Echo, Refinery hub (Silenus), '),
       );
       const type = tile('site-06').querySelector('.site-type')!;
-      expect(type).toHaveTextContent(/^Refinery$/);
-      expect(type).toHaveAttribute('title', 'Refinery (Silenus)');
+      expect(type).toHaveTextContent(/^Refinery hub$/);
+      expect(type).toHaveAttribute('title', 'Refinery hub (Silenus)');
       // A tile with no layout chosen is as it was.
       expect(tile('site-05')).toHaveAttribute(
         'title',
-        expect.stringContaining(', Commercial, '),
+        expect.stringContaining(', Commercial outpost, '),
       );
     },
     HEAVY,
@@ -190,7 +191,7 @@ describe('a site’s layout on its tile', () => {
         'dual_truss',
       );
       expect(screen.getByRole('status')).toHaveTextContent(
-        `Coriolis (Dual truss) added to plan on ${name}.`,
+        'Coriolis (Dual truss) added to plan on body 7.',
       );
     },
     HEAVY,

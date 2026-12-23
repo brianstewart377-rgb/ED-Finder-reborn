@@ -308,8 +308,8 @@ describe('Why, for a step of a real plan', () => {
   }
 
   it('says a step being built is being built, and what it earns when finished', () => {
-    // site-13, a Security Station: the check has it at 0 points earned.
-    why('site-13', 'Security Station');
+    // site-13, a Security station: the check has it at 0 points earned.
+    why('site-13', 'Security station');
     expect(screen.getByText('◐ Being built')).toBeInTheDocument();
     expect(screen.queryByText(/Counted/)).toBeNull();
     expect(screen.getByRole('row', { name: 'Earns 0 0' })).toBeInTheDocument();
@@ -318,10 +318,8 @@ describe('Why, for a step of a real plan', () => {
     );
   });
 
-  it('says a finished step is finished, and gives a facility the picker’s name', () => {
-    // site-03 has no name of its own, so the page gives its facility's
-    // catalogue name, "Military": one of three of that name.
-    why('site-03', 'Military');
+  it('says a finished step is finished, under the name the page gives it', () => {
+    why('site-03', 'Military outpost');
     expect(screen.getByText('● Finished')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', {

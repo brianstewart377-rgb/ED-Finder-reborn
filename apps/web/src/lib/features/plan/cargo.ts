@@ -10,6 +10,7 @@ import {
   tonnes,
   tripsText,
 } from '$lib/features/haul/haul';
+import { facilityName } from './facility-names';
 import type { PlannerSite } from './model';
 
 /** The member's Haul answer, which says the hold size of their ship. */
@@ -103,12 +104,12 @@ export function cargoStep(
   facilities: readonly PlanFacilityV1[],
 ): CargoStep {
   const index = sites.findIndex((site) => site.site_id === siteId);
+  const facility = facilities.find((item) => item.id === facilityId);
   return {
     site_id: siteId,
     step: index < 0 ? null : index + 1,
     label:
       sites[index]?.name ||
-      facilities.find((facility) => facility.id === facilityId)?.name ||
-      facilityId,
+      (facility ? facilityName(facility, facilities) : facilityId),
   };
 }

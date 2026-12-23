@@ -299,7 +299,7 @@ describe('how a number is made up', () => {
         'surface_settlement_research_bio_t1_s',
         'surface_settlement_research_bio_t2_l',
       ]),
-    ).toBe('High Tech hub, Scientific hub or Research Bio settlement');
+    ).toBe('High Tech hub, Scientific hub or Bio research settlement');
   });
 
   it('says what "up to" adds up from, for every recorded number', () => {
@@ -1066,7 +1066,7 @@ describe('"Why here?" in short', () => {
     );
     // Nothing to land on, and four bonuses.
     expect(short('Eol Prou PX-U e2-1579 B 1')).toBe(
-      'Build your port at Eol Prou PX-U e2-1579 B 1, and put a Space Bar in orbit there. Each one gets a bonus for the black hole, water world, white dwarf and neutron star.',
+      'Build your port at Eol Prou PX-U e2-1579 B 1, and put a Space bar in orbit there. Each one gets a bonus for the black hole, water world, white dwarf and neutron star.',
     );
     // A pair: the shares are the API's.
     const pair = picks.find(

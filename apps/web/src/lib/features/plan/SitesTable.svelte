@@ -15,7 +15,7 @@
     facilityFitsLocation,
     locationLabel,
     nonCurrentLocation,
-    shortBodyName,
+    placeName,
     type PlannerLocation,
   } from './locations';
   import {
@@ -27,7 +27,7 @@
   } from './model';
   import PlanIcon from './PlanIcon.svelte';
   import { restatesStatus, resultLabel } from './presentation';
-  import { facilityName, facilityOptionLabel } from './facility-names';
+  import { facilityOptionLabel, facilityShortName } from './facility-names';
   import { STATUS_LABELS } from './site-card';
   import {
     DEFAULT_SITES_SORT,
@@ -162,7 +162,9 @@
   /** What the facility is called here, as in the picker: "Military outpost". */
   function facilityWords(site: PlannerSite): string {
     const facility = facilityById.get(site.facility_id);
-    return facility ? facilityName(facility, facilities) : site.facility_id;
+    return facility
+      ? facilityShortName(facility, facilities)
+      : site.facility_id;
   }
 
   function siteName(site: PlannerSite): string {
@@ -382,7 +384,7 @@
                       <option value="">Unplaced</option>
                       {#each bodyOptions(site) as option (option.body_ref)}<option
                           value={option.body_ref}
-                          >{shortBodyName(option.name, systemName)}</option
+                          >{placeName(option, systemName)}</option
                         >{/each}
                     </select>
                   </td>

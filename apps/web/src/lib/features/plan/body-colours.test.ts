@@ -18,7 +18,7 @@ import lpPlanBodies from '../../../../cypress/fixtures/journeys/lp-634-1/plan-bo
 import real from './__fixtures__/plan-propose-real.json';
 import { CLASSED, classedPlan } from './__fixtures__/recorded-classes';
 import {
-  bodyCardHeading,
+  bodyKind,
   bodyClassWords,
   bodyTypeWords,
   GAS_GIANT_CLASSES,
@@ -84,9 +84,7 @@ describe('the colour of a body', () => {
       for (const location of locationsOf(system.plan)) {
         const look = bodyLook(location);
         // The words are the card's heading's, so the two never differ.
-        expect(look.words, location.name).toBe(
-          bodyCardHeading(location, location.name).kind,
-        );
+        expect(look.words, location.name).toBe(bodyKind(location));
         if (location.kind === 'belt') {
           expect(look).toMatchObject({
             colour: null,
@@ -253,9 +251,7 @@ describe('the colour and words of a star’s class and a gas giant’s', () => {
         const body = location.body!;
         const look = bodyLook(location);
         const found = bodyClassWords(body);
-        expect(look.words, location.name).toBe(
-          bodyCardHeading(location, location.name).kind,
-        );
+        expect(look.words, location.name).toBe(bodyKind(location));
         expect(look.bodyClass).toBe(found?.key ?? null);
         expect(look.colour, location.name).toBe(
           found?.key

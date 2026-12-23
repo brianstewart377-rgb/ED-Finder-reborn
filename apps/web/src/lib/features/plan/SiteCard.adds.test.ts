@@ -274,7 +274,7 @@ describe('what it needs first, against the plan', () => {
   });
 
   it('says nothing of what a site needed once it is built', () => {
-    // Step 9, a finished Security Station: Plan's check never looks again
+    // Step 9, a finished Security station: Plan's check never looks again
     // at a built site.
     expect(
       catalogue('orbital_installation_security_station').prerequisites,
@@ -306,7 +306,7 @@ describe('a demolished site and a blocked step', () => {
       figures.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     cleanup();
-    // The same Space Bar at step 24, which the check let through.
+    // The same Space bar at step 24, which the check let through.
     show('site-24');
     expect(adds().querySelector('[data-plan-site-blocked]')).toBeNull();
   });

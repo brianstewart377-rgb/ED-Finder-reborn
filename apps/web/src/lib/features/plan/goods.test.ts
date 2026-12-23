@@ -147,7 +147,7 @@ describe('what a port sells', () => {
 
   it('names what opens a market, by the catalogue', () => {
     expect(opensWords(table.openers!, catalogue.facilities)).toBe(
-      'A Comm Station or Relay Station at this body opens it, or a Space Bar, Outpost hub or Tourist installation anywhere in the system.',
+      'A Comm station or Relay station at this body opens it, or a Space bar, Outpost hub or Tourist installation anywhere in the system.',
     );
   });
 

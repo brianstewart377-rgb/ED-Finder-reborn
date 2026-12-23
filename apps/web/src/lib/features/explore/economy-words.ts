@@ -12,6 +12,7 @@
  * every bonus and penalty of the rulebook and every facility a card can name
  * has words here.
  */
+import { facilityWords as namesOf } from '$lib/words/facilities';
 import { figure } from '$lib/words/figures';
 import type {
   EconomyCardBody,
@@ -226,48 +227,9 @@ export const WAY_WORDS: Readonly<Record<EconomyCardWay['where'], string>> = {
   nested: 'A small port nested in orbit beside the main one',
 };
 
-/**
- * The planner's facilities that give a card's links, as the game's build
- * menu sorts them (hubs and settlements on the ground, installations in
- * orbit). Sizes of one settlement are one name here.
- */
-export const FACILITY_WORDS: Readonly<Record<string, string>> = {
-  extraction_facility: 'Extraction hub',
-  hightech_research: 'High Tech hub',
-  industrial_facility: 'Industrial hub',
-  military_installation: 'Military hub',
-  refinery: 'Refinery hub',
-  surface_hub_exploration: 'Exploration hub',
-  surface_hub_scientific: 'Scientific hub',
-  surface_settlement_agriculture_t2_l: 'large Agriculture settlement',
-  surface_settlement_extraction_t2_l: 'large Extraction settlement',
-  surface_settlement_industrial_t2_l: 'large Industrial settlement',
-  surface_settlement_military_t2_l: 'large Military settlement',
-  surface_settlement_research_bio_t1_m: 'Research Bio settlement',
-  surface_settlement_research_bio_t1_s: 'Research Bio settlement',
-  surface_settlement_research_bio_t2_l: 'Research Bio settlement',
-  surface_settlement_tourism_t1_m: 'Tourism settlement',
-  surface_settlement_tourism_t1_s: 'Tourism settlement',
-  surface_settlement_tourism_t2_l: 'Tourism settlement',
-  orbital_installation_medical: 'Medical installation',
-  orbital_installation_military: 'Military installation',
-  orbital_installation_mining_outpost: 'Mining Outpost',
-  orbital_installation_research_station: 'Research Station',
-  orbital_installation_security_station: 'Security Station',
-  orbital_installation_space_bar: 'Space Bar',
-  orbital_installation_space_farm: 'Space Farm',
-  tourism_installation: 'Tourist installation',
-};
-
 /** The facilities of a way, each named once: "Refinery hub". */
-export function facilityWords(ids: readonly string[]): string {
-  const names: string[] = [];
-  for (const id of ids) {
-    const name = FACILITY_WORDS[id] ?? id.replaceAll('_', ' ');
-    if (!names.includes(name)) names.push(name);
-  }
-  return inWords(names);
-}
+export const facilityWords = (ids: readonly string[]): string =>
+  inWords(namesOf(ids));
 
 /** "5 × 1.2": the ground slots an economy is given and what each adds. */
 export function groundSum(numbers: EconomyCardNumbers): string | null {

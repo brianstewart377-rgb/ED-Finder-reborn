@@ -146,7 +146,7 @@ it(
 
     await fireEvent.click(
       within(table).getByRole('button', {
-        name: 'Remove build, step 26, Space Bar',
+        name: 'Remove build, step 26, Space bar',
       }),
     );
     expect(site('site-26')).toBeUndefined();
@@ -169,9 +169,9 @@ it(
     const table = await showTable();
     const name = within(
       table.querySelector<HTMLElement>('[data-plan-row="site-49"]')!,
-    ).getByRole('button', { name: 'Mining Outpost' });
+    ).getByRole('button', { name: 'Mining installation' });
     await fireEvent.click(name);
-    expect(card()).toHaveAccessibleName('Selected site: Mining Outpost');
+    expect(card()).toHaveAccessibleName('Selected site: Mining installation');
     expect(name).toHaveAttribute('aria-pressed', 'true');
     await fireEvent.click(
       within(card()!).getByRole('button', { name: 'Close site card' }),
@@ -186,7 +186,7 @@ it(
 it(
   'brings the body list back when the Summary points at a body, and opens the body’s card',
   async () => {
-    // The slot counts of the Space Bars' body are not entered yet, so
+    // The slot counts of the Space bars' body are not entered yet, so
     // Needs attention names the body.
     const ref = real.sites[23].body_ref!;
     const slots = structuredClone(real.slots) as PlannerModel['slots'];

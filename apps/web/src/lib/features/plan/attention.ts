@@ -4,9 +4,9 @@ import type {
   PlanFacilityV1,
   PlanStepV1,
 } from '$lib/api';
-import { facilityName } from './facility-names';
+import { facilityName, facilityShortName } from './facility-names';
 import { countLocationSlots, locationSlots, type PlannerModel } from './model';
-import { buildBodyTree, flattenBodyTree, shortBodyName } from './locations';
+import { buildBodyTree, flattenBodyTree, placeName } from './locations';
 import { pointsShort, previewReasonLabel } from './presentation';
 
 /** A step of the build order, shown by its number and name. */
@@ -150,6 +150,11 @@ export function attentionItems({
     const facility = facilityById.get(id);
     return facility ? facilityName(facility, facilities) : id;
   };
+  /** Beside its step's number, which tells it from any other. */
+  const shortNameOf = (id: string) => {
+    const facility = facilityById.get(id);
+    return facility ? facilityShortName(facility, facilities) : id;
+  };
   const stepNumber = new Map(
     model.sites.map((site, index) => [site.site_id, index + 1]),
   );
@@ -163,7 +168,7 @@ export function attentionItems({
       kind: 'site',
       site_id: step.site_id,
       step: stepNumber.get(step.site_id)!,
-      name: site.name || nameOf(site.facility_id),
+      name: site.name || shortNameOf(site.facility_id),
       ...(short === undefined ? {} : { short }),
     };
   }
@@ -267,7 +272,7 @@ export function attentionItems({
     const pill: AttentionBodyPill = {
       kind: 'body',
       body_ref: location.body_ref,
-      name: shortBodyName(location.name, systemName),
+      name: placeName(location, systemName),
       title: location.name,
     };
     let unknownHere = false;

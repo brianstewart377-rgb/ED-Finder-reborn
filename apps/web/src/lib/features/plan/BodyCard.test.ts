@@ -233,12 +233,12 @@ describe('what the body is', () => {
 
   it('gives a star no surface lines, and counts its asteroid belts as its rings', () => {
     show(place(''));
-    // The main star has the system's own name: no "Body" before it, and no
-    // second line repeating it.
-    expect(card()).toHaveAccessibleName(`Selected body: ${systemName} · Star`);
+    // The main star is "Star", as in the body list, with its own name under
+    // it, and "Star" is not said twice.
+    expect(card()).toHaveAccessibleName('Selected body: Star');
     expect(
-      within(card()).queryByText(systemName, { selector: 'p' }),
-    ).toBeNull();
+      within(card()).getByText(systemName, { selector: 'p' }),
+    ).toBeVisible();
     expect(facts()).toEqual({
       Type: 'Star',
       'Distance from arrival': '0 ls',
@@ -276,8 +276,9 @@ describe('what the body is', () => {
         bodies: classed,
         systemName: name === 'Jupiter' ? 'Sol' : name,
       });
+      // The star has the system's own name: "Star" says it.
       expect(card()).toHaveAccessibleName(
-        `Selected body: ${name} · ${heading}`,
+        `Selected body: ${name === 'Jupiter' ? name : 'Star'} · ${heading}`,
       );
       expect(facts()).toMatchObject({ Type: type });
       if (system === 'lhs3447')
@@ -430,8 +431,8 @@ describe('its slots and builds', () => {
     const list = within(card()).getByRole('list', { name: 'Builds here (3)' });
     const buttons = within(list).getAllByRole('button');
     expect(buttons.map((button) => button.textContent?.trim())).toEqual([
-      'Research Bio T2 L (step 39)',
-      'Research Bio T2 L (step 40)',
+      'Large bio research settlement (step 39)',
+      'Large bio research settlement (step 40)',
       // The picker's name: three facilities are called "Scientific".
       'Scientific outpost (step 46)',
     ]);
@@ -561,10 +562,10 @@ describe('what a port here would start with', () => {
     expect(within(portStart()).queryByText(/^Not known about/)).toBeNull();
   });
 
-  it('tries an Asteroid Base in a belt', async () => {
+  it('tries an Asteroid base in a belt', async () => {
     show(place('A Belt'));
     await within(portStart()).findByText(
-      'If an Asteroid Base were built here, it would start with these economies:',
+      'If an Asteroid base were built here, it would start with these economies:',
     );
     expect(vi.mocked(evaluatePlanPreview).mock.calls[0][0].sites).toEqual([
       expect.objectContaining({
@@ -667,7 +668,7 @@ it('has nothing axe finds wrong, with the port’s start shown', async () => {
 
 it('has nothing axe finds wrong in a side panel, without its own Close', async () => {
   show(place('A Belt'), { closeButton: false });
-  await within(portStart()).findByText(/^If an Asteroid Base were built here/);
+  await within(portStart()).findByText(/^If an Asteroid base were built here/);
   expect(
     within(card()).queryByRole('button', { name: 'Close body card' }),
   ).toBeNull();

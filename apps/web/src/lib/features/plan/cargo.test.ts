@@ -140,7 +140,11 @@ describe("a plan's cargo", () => {
     expect(eleventh).toMatchObject({ site_id: 'site-11', tonnes: 8_535 });
     expect(
       cargoStep(eleventh.site_id, eleventh.facility_id, sites, facilities),
-    ).toEqual({ site_id: 'site-11', step: 11, label: 'Extraction T2 L' });
+    ).toEqual({
+      site_id: 'site-11',
+      step: 11,
+      label: 'Large extraction settlement',
+    });
     const named = sites.map((site) =>
       site.site_id === 'site-11' ? { ...site, name: 'North mine' } : site,
     );

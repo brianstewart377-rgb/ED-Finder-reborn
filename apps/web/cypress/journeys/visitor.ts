@@ -1078,7 +1078,7 @@ describe('What a visitor does', () => {
     cy.get('[data-sell-way]').should('have.length', 2);
     cy.get('[data-sell-way]')
       .last()
-      .should('contain', '2 × Industrial T1 S')
+      .should('contain', '2 × Small industrial settlement')
       .and('contain', 'Industrial becomes 1st');
     cy.injectAxe();
     cy.checkA11y();

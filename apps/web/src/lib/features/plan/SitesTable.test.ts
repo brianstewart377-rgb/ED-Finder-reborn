@@ -18,14 +18,14 @@ import {
   buildBodyTree,
   facilityFitsLocation,
   flattenBodyTree,
-  shortBodyName,
+  placeName,
 } from './locations';
 import {
   PRIMARY_PORT_PROTECTION,
   type PlannerModel,
   type PlannerSite,
 } from './model';
-import { facilityName, facilityOptionLabel } from './facility-names';
+import { facilityOptionLabel, facilityShortName } from './facility-names';
 import { STATUS_LABELS } from './site-card';
 import SitesTableTestHost from './SitesTableTestHost.svelte';
 
@@ -108,7 +108,8 @@ function siteAt(step: number): PlannerSite {
 }
 function siteName(site: PlannerSite): string {
   return (
-    site.name || facilityName(facilityById.get(site.facility_id)!, facilities)
+    site.name ||
+    facilityShortName(facilityById.get(site.facility_id)!, facilities)
   );
 }
 function choose(select: HTMLElement, value: string) {
@@ -190,7 +191,7 @@ describe('the sites table', () => {
       expect(stepButton(24)).toHaveTextContent(/^24$/);
       // No site in this plan has a name of its own: the facility shows.
       expect(within(rowOf(24)).getByRole('rowheader')).toHaveTextContent(
-        /^Space Bar/,
+        /^Space bar/,
       );
       expect(rowOf(24)).toHaveClass('planned');
       expect(rowOf(7)).toHaveClass('demolished');
@@ -208,7 +209,7 @@ describe('the sites table', () => {
         rowOf(step).querySelector<HTMLElement>('.col-result')!;
       const points = (step: number) =>
         rowOf(step).querySelector<HTMLElement>('.col-points')!;
-      // A planned Space Bar the plan can pay for, and one it cannot.
+      // A planned Space bar the plan can pay for, and one it cannot.
       expect(result(24)).toHaveTextContent('OK');
       expect(result(26)).toHaveTextContent('Blocked');
       expect(result(26)).toHaveAttribute('data-result', 'BLOCKED');
@@ -300,7 +301,7 @@ describe('the sites table', () => {
           /^Remove build, step \d+, /,
         );
       }
-      expect(name(24)).toHaveTextContent(/^Space Bar$/);
+      expect(name(24)).toHaveTextContent(/^Space bar$/);
       // A new name starts from the same words.
       await fireEvent.click(
         screen.getByRole('button', { name: 'Change the name of step 3' }),
@@ -343,7 +344,7 @@ describe('the sites table', () => {
         const cells = [...rowOf(26).children];
         expect(cells[0]).toContainElement(stepButton(26));
         expect(cells[1]).toHaveAttribute('scope', 'row');
-        expect(cells[1]).toHaveTextContent('Space Bar');
+        expect(cells[1]).toHaveTextContent('Space bar');
         expect(within(cells[2] as HTMLElement).getByRole('combobox')).toBe(
           screen.getByRole('combobox', { name: 'Facility for step 26' }),
         );
@@ -356,7 +357,7 @@ describe('the sites table', () => {
         expect(cells[5]).toHaveTextContent('Blocked');
         expect(
           within(cells[7] as HTMLElement).getByRole('button', {
-            name: 'Remove build, step 26, Space Bar',
+            name: 'Remove build, step 26, Space bar',
           }),
         ).toBeVisible();
 
@@ -421,7 +422,7 @@ describe('changing a site in the table', () => {
           .filter((location) => facilityFitsLocation(facility, location))
           .map((location) => location.body_ref),
       );
-      // Step 24, a Space Bar in orbit, may go to a body that is not landable.
+      // Step 24, a Space bar in orbit, may go to a body that is not landable.
       const orbital = screen.getByRole('combobox', {
         name: 'Body for step 24',
       });
@@ -445,7 +446,7 @@ describe('changing a site in the table', () => {
       expect(model.sites[23].body_ref).toBe(elsewhere.body_ref);
       expect(
         screen.getByRole('combobox', { name: 'Body for step 24' }),
-      ).toHaveDisplayValue(shortBodyName(elsewhere.name, systemName));
+      ).toHaveDisplayValue(placeName(elsewhere, systemName));
       // Unplaced takes it off its body.
       await choose(
         screen.getByRole('combobox', { name: 'Body for step 24' }),
@@ -527,7 +528,7 @@ describe('changing a site in the table', () => {
       await fireEvent.click(rename());
       const input = screen.getByRole('textbox', { name: 'Name for step 24' });
       expect(input).toHaveFocus();
-      expect(input).toHaveAttribute('placeholder', 'Space Bar');
+      expect(input).toHaveAttribute('placeholder', 'Space bar');
       await fireEvent.input(input, { target: { value: '  Kilo Echo  ' } });
       await fireEvent.keyDown(input, { key: 'Enter' });
       expect(changes).toHaveLength(1);
@@ -603,7 +604,7 @@ describe('changing a site in the table', () => {
       await fireEvent.click(stepButton(24));
       expect(onselectsite).toHaveBeenLastCalledWith('site-24');
       const name = within(rowOf(26)).getByRole('button', {
-        name: 'Space Bar',
+        name: 'Space bar',
       });
       await fireEvent.click(name);
       expect(onselectsite).toHaveBeenLastCalledWith('site-26');
@@ -612,7 +613,7 @@ describe('changing a site in the table', () => {
       await rerender({ selectedSite: 'site-24' });
       expect(stepButton(24)).toHaveAttribute('aria-pressed', 'true');
       expect(
-        within(rowOf(24)).getByRole('button', { name: 'Space Bar' }),
+        within(rowOf(24)).getByRole('button', { name: 'Space bar' }),
       ).toHaveAttribute('aria-pressed', 'true');
       expect(rowOf(24)).toHaveClass('selected');
       expect(rowOf(26)).not.toHaveClass('selected');
@@ -627,7 +628,7 @@ describe('a site’s layout in the table', () => {
     async () => {
       // Steps 4 and 49 as Raven's record of the system has them
       // (raven-system-real.json): a quad_truss Coriolis and a euthenia
-      // Mining Outpost.
+      // Mining installation.
       const { changes } = show({
         model: plan((sites) => {
           sites[3].layout = 'quad_truss';
@@ -640,23 +641,23 @@ describe('a site’s layout in the table', () => {
       const mining = screen.getByRole('combobox', {
         name: 'Facility for step 49',
       });
-      expect(mining).toHaveDisplayValue('Mining Outpost (Euthenia) · T1');
+      expect(mining).toHaveDisplayValue('Mining installation (Euthenia) · T1');
       // Only the site's own facility carries its layout.
       expect(
         options(mining).find(
           (option) => option.value === 'orbital_installation_relay_station',
         ),
-      ).toHaveTextContent(/^Relay Station · T1$/);
+      ).toHaveTextContent(/^Relay station · T1$/);
       // Step 5 has no layout chosen.
       expect(
         screen.getByRole('combobox', { name: 'Facility for step 5' }),
-      ).toHaveDisplayValue('Commercial · T1');
+      ).toHaveDisplayValue('Commercial outpost · T1');
       await choose(mining, 'orbital_installation_relay_station');
       const [, model] = changes.at(-1)!;
       expect(model.sites[48]).not.toHaveProperty('layout');
       expect(
         screen.getByRole('combobox', { name: 'Facility for step 49' }),
-      ).toHaveDisplayValue('Relay Station · T1');
+      ).toHaveDisplayValue('Relay station · T1');
     },
     HEAVY,
   );
@@ -737,11 +738,11 @@ describe('removing a site from the table', () => {
       const { changes } = show();
       await fireEvent.click(
         screen.getByRole('button', {
-          name: 'Remove build, step 24, Space Bar',
+          name: 'Remove build, step 24, Space bar',
         }),
       );
       expect(ask).toHaveBeenCalledWith(
-        'Remove step 24, Space Bar, from the plan? It goes from the build order too.',
+        'Remove step 24, Space bar, from the plan? It goes from the build order too.',
       );
       expect(changes).toHaveLength(0);
       expect(bodyRows()).toHaveLength(real.sites.length);
@@ -758,7 +759,7 @@ describe('removing a site from the table', () => {
       const next = order[order.indexOf('site-24') + 1]!;
       await fireEvent.click(
         screen.getByRole('button', {
-          name: 'Remove build, step 24, Space Bar',
+          name: 'Remove build, step 24, Space bar',
         }),
       );
       expect(changes[0][0]).toEqual({ kind: 'remove', id: 'site-24' });
@@ -767,7 +768,7 @@ describe('removing a site from the table', () => {
       ).toBe(false);
       await vi.waitFor(() =>
         expect(screen.getByRole('status')).toHaveTextContent(
-          'Space Bar removed from the plan.',
+          'Space bar removed from the plan.',
         ),
       );
       expect(bodyRows()).toHaveLength(real.sites.length - 1);

@@ -117,7 +117,7 @@ describe('Put in a buildable order', () => {
     expect(button()).toHaveAttribute('aria-disabled', 'true');
     second.view.unmount();
 
-    // LP 634-1 with a Space Bar planned: nothing is blocked.
+    // LP 634-1 with a Space bar planned: nothing is blocked.
     const lp = lpPlan();
     const lpCheck = vi.fn<CheckPlan>();
     render(BuildOrder, {
@@ -193,7 +193,7 @@ describe('Put in a buildable order', () => {
       expect(progress()).toHaveTextContent('Checking… 2 moves so far'),
     );
     // The rows are still there to use, in the order they had.
-    expect(screen.getAllByRole('button', { name: 'Space Bar' })).toHaveLength(
+    expect(screen.getAllByRole('button', { name: 'Space bar' })).toHaveLength(
       2,
     );
     expect(rearranged).not.toHaveBeenCalled();
@@ -214,7 +214,7 @@ describe('Put in a buildable order', () => {
     expect(ids(rearranged.mock.calls[0][0])).toEqual(REAL_END);
     expect(said()).toHaveTextContent(words);
     // The rows are in the new order: step 26 is the Commercial outpost moved
-    // up in front of the Space Bar it pays for.
+    // up in front of the Space bar it pays for.
     const rows = [
       ...document.querySelectorAll<HTMLElement>('[data-plan-site]'),
     ].map((row) => row.dataset.planSite);
