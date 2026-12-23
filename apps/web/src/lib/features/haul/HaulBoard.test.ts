@@ -837,6 +837,46 @@ describe('the Haul page', () => {
     ]);
   });
 
+  it('asks once at each look after that, and twice only when what counts has changed', async () => {
+    const answer = oneRecentOneOld();
+    const [recentId, oldId] = answer.builds.map((build) => build.market_id);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId(`haul-count-${recentId}`);
+    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
+    const refresh = async (times: number) => {
+      vi.mocked(api.getHaul).mockClear();
+      await fireEvent.click(screen.getByTestId('haul-refresh'));
+      await waitFor(() =>
+        expect(screen.getByTestId('haul-refresh')).not.toBeDisabled(),
+      );
+      expect(api.getHaul).toHaveBeenCalledTimes(times);
+      return vi.mocked(api.getHaul).mock.calls.map((call) => call[1]);
+    };
+    // The same builds as last time, so the total is right the first time.
+    expect(await refresh(1)).toEqual([[recentId]]);
+    // The old one has been docked at again: it counts now, so the total
+    // that was asked for lacks it.
+    const both = {
+      ...answer,
+      builds: answer.builds.map((build) => ({
+        ...build,
+        read_at: answer.builds[0].read_at,
+      })),
+    };
+    vi.mocked(api.getHaul).mockResolvedValue(both);
+    expect(await refresh(2)).toEqual([[recentId], [recentId, oldId]]);
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds');
+    // All of them count: none need naming.
+    expect(await refresh(1)).toEqual([undefined]);
+    // One is finished and gone from the list.
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...both,
+      builds: both.builds.slice(0, 1),
+    });
+    expect(await refresh(1)).toEqual([undefined]);
+  });
+
   it('adds up again when a build is ticked or unticked, and keeps the choice', async () => {
     const answer = oneRecentOneOld();
     const [recentId, oldId] = answer.builds.map((build) => build.market_id);
