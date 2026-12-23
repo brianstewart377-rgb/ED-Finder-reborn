@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import sys
 
 import psycopg
@@ -53,8 +54,11 @@ def test_the_file_has_every_column_of_a_find_row_and_every_system(frozen):
     assert all({*row, "derived_generation_id"} == set(find_rows.FIND_COLUMNS) for row in made["find_rows"])
 
 
-# What is new in each database by nature: random ids and the time of day.
-NEW_EACH_TIME = ("uuid", "timestamptz")
+# What is new in each database by nature: random ids, the time of day and the
+# number of the transaction; also where a text has one of them in it.
+NEW_EACH_TIME = ("uuid", "timestamptz", "xid8")
+IN_A_TEXT = re.compile(r"[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+                       r"|\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:\+00:00|\+00|Z)?")
 
 
 def everything_in(connection) -> dict[str, list[str]]:
@@ -67,7 +71,7 @@ def everything_in(connection) -> dict[str, list[str]]:
             "SELECT a.attname FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid "
             "WHERE a.attrelid = %s::regclass AND a.attnum > 0 AND t.typname = ANY(%s)",
             (f"{schema}.{table}", list(NEW_EACH_TIME))).fetchall()]
-        found[f"{schema}.{table}"] = sorted(row for row, in connection.execute(
+        found[f"{schema}.{table}"] = sorted(IN_A_TEXT.sub("*", row) for row, in connection.execute(
             sql.SQL("SELECT (to_jsonb(t) - %s::text[])::text FROM {} t").format(sql.Identifier(schema, table)),
             (dropped,)).fetchall())
     return found
@@ -85,4 +89,6 @@ def test_the_galaxy_made_from_the_file_is_the_same_in_every_table(frozen, tmp_pa
                       [row[:300] for row in ours[table] if row not in theirs[table]][:2],
                       [row[:300] for row in theirs[table] if row not in ours[table]][:2])
               for table in ours if ours[table] != theirs[table]}
-    assert not differ, differ
+    for table, what in differ.items():
+        print("DIFFERS", table, what)
+    assert not differ, sorted(differ)
