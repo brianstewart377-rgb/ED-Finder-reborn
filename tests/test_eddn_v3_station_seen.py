@@ -259,7 +259,9 @@ def test_a_planet_is_written_once_however_often_it_is_approached():
             earlier = near.at - timedelta(days=3)
             site = replace(one, market_id=near.market_id, system_id64=near.system_id64, source_record_ts=earlier,
                            observed_at=earlier, gateway_ts=earlier)
-            PostgresWriter.__call__(PostgresWriter(dsn), [site])
+            alone = PostgresWriter(dsn)
+            alone([site])
+            alone.close()
             seen.offer(frame, now)
             writer([replace(one, source_record_ts=one.source_record_ts + HOUR)])
             assert owner.execute(row, (near.market_id,)).fetchone() == (near.system_id64, earlier, near.planet)
