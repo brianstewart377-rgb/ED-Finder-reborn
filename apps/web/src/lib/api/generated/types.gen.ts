@@ -2816,6 +2816,23 @@ export type HaulCarrierPlace = {
      */
     distance_ly?: number | null;
     jump?: HaulCarrierJump | null;
+    /**
+     * Fuel T
+     */
+    fuel_t?: number | null;
+    /**
+     * Fuel At
+     */
+    fuel_at?: string | null;
+    /**
+     * Tritium T
+     */
+    tritium_t?: number | null;
+    /**
+     * Used T
+     */
+    used_t?: number | null;
+    tritium_near?: HaulTritium | null;
 };
 
 /**
@@ -3624,6 +3641,46 @@ export type HaulTicked = {
 };
 
 /**
+ * HaulTritium
+ *
+ * The nearest place to buy a carrier's fuel.
+ */
+export type HaulTritium = {
+    /**
+     * Station Name
+     */
+    station_name: string;
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Largest Pad
+     */
+    largest_pad?: string | null;
+    /**
+     * Supply
+     */
+    supply: number;
+    /**
+     * Market Updated At
+     */
+    market_updated_at: string;
+    /**
+     * Old
+     */
+    old: boolean;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -4366,6 +4423,32 @@ export type MyFactions = {
      * My Commanders
      */
     my_commanders: Array<HaulCommander>;
+};
+
+/**
+ * MyRoute
+ */
+export type MyRoute = {
+    /**
+     * Route Id
+     */
+    route_id: string;
+    /**
+     * Kind
+     */
+    kind: 'buying';
+    /**
+     * Stops
+     */
+    stops: Array<RouteStop>;
+    /**
+     * Done
+     */
+    done: number;
+    /**
+     * Sent At
+     */
+    sent_at: string;
 };
 
 /**
@@ -6711,6 +6794,13 @@ export type PluginReceipt = {
 };
 
 /**
+ * PluginRouteAsked
+ */
+export type PluginRouteAsked = {
+    move?: RouteMove | null;
+};
+
+/**
  * PluginTargetPlanet
  */
 export type PluginTargetPlanet = {
@@ -7025,6 +7115,112 @@ export type RingV1 = {
      * Signals
      */
     signals: Array<RingSignalV1>;
+};
+
+/**
+ * RouteAnswer
+ */
+export type RouteAnswer = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    route?: MyRoute | null;
+};
+
+/**
+ * RouteGood
+ */
+export type RouteGood = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+};
+
+/**
+ * RouteMove
+ *
+ * Move on, or back: to ``done`` stops behind them, from ``was``.
+ */
+export type RouteMove = {
+    /**
+     * Route Id
+     */
+    route_id: string;
+    /**
+     * Was
+     */
+    was: number;
+    /**
+     * Done
+     */
+    done: number;
+};
+
+/**
+ * RouteMoved
+ */
+export type RouteMoved = {
+    /**
+     * Moved
+     */
+    moved: boolean;
+    route?: MyRoute | null;
+};
+
+/**
+ * RouteStop
+ *
+ * A station, and what to buy there.
+ */
+export type RouteStop = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System
+     */
+    system: string;
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Station
+     */
+    station: string;
+    /**
+     * Arrival Ls
+     */
+    arrival_ls?: number | null;
+    /**
+     * Goods
+     */
+    goods: Array<RouteGood>;
+};
+
+/**
+ * RouteToSend
+ */
+export type RouteToSend = {
+    /**
+     * Kind
+     */
+    kind?: 'buying';
+    /**
+     * Stops
+     */
+    stops: Array<RouteStop>;
 };
 
 /**
@@ -10648,6 +10844,119 @@ export type AddSystemBookmarksResponses = {
 };
 
 export type AddSystemBookmarksResponse = AddSystemBookmarksResponses[keyof AddSystemBookmarksResponses];
+
+export type TakeOffMyRouteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/route';
+};
+
+export type TakeOffMyRouteResponses = {
+    /**
+     * Successful Response
+     */
+    200: RouteAnswer;
+};
+
+export type TakeOffMyRouteResponse = TakeOffMyRouteResponses[keyof TakeOffMyRouteResponses];
+
+export type GetMyRouteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/route';
+};
+
+export type GetMyRouteResponses = {
+    /**
+     * Successful Response
+     */
+    200: RouteAnswer;
+};
+
+export type GetMyRouteResponse = GetMyRouteResponses[keyof GetMyRouteResponses];
+
+export type SendMyRouteData = {
+    body: RouteToSend;
+    path?: never;
+    query?: never;
+    url: '/api/v1/route';
+};
+
+export type SendMyRouteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SendMyRouteError = SendMyRouteErrors[keyof SendMyRouteErrors];
+
+export type SendMyRouteResponses = {
+    /**
+     * Successful Response
+     */
+    200: RouteAnswer;
+};
+
+export type SendMyRouteResponse = SendMyRouteResponses[keyof SendMyRouteResponses];
+
+export type MoveMyRouteData = {
+    body: RouteMove;
+    path?: never;
+    query?: never;
+    url: '/api/v1/route/move';
+};
+
+export type MoveMyRouteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MoveMyRouteError = MoveMyRouteErrors[keyof MoveMyRouteErrors];
+
+export type MoveMyRouteResponses = {
+    /**
+     * Successful Response
+     */
+    200: RouteMoved;
+};
+
+export type MoveMyRouteResponse = MoveMyRouteResponses[keyof MoveMyRouteResponses];
+
+export type AskPluginRouteData = {
+    body: PluginRouteAsked;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/plugin/route';
+};
+
+export type AskPluginRouteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AskPluginRouteError = AskPluginRouteErrors[keyof AskPluginRouteErrors];
+
+export type AskPluginRouteResponses = {
+    /**
+     * Successful Response
+     */
+    200: RouteMoved;
+};
+
+export type AskPluginRouteResponse = AskPluginRouteResponses[keyof AskPluginRouteResponses];
 
 export type GetMemberMarksData = {
     body?: never;
