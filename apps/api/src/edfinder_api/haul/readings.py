@@ -7,6 +7,9 @@ to the journal: for each good, how much is needed and how much has been
 delivered so far, by everyone. A reading is kept only when it differs from the
 member's reading of the same site just before it in time, because the game
 writes the same list again every few seconds while the player stays docked.
+Once an hour the same list is kept all the same: that the member was there, and
+the site still stood and wanted goods, is news to what is worked out from when
+it was read last.
 Deliveries are never added up.
 
 The depot event names no system or station, so the site's system and name are
@@ -541,7 +544,7 @@ async def _keep_commander_hold_size(conn: Any, account_id: uuid.UUID, journal_fi
 async def _keep(conn: Any, account_id: uuid.UUID, reading: Reading, site: Optional[Site],
                 journal_fid: Optional[str] = None) -> bool:
     """Keep the reading unless the member's reading of the site just before
-    it in time says the same. The site's name comes from ``site``, or else
+    it in time, less than an hour before, says the same. The site's name comes from ``site``, or else
     from the member's latest reading of the site that has one. ``journal_fid``
     is the commander who was docked there, given only once migration 044 is
     applied: a reading kept already without one is given it. True when
@@ -566,6 +569,7 @@ async def _keep(conn: Any, account_id: uuid.UUID, reading: Reading, site: Option
                   FROM (SELECT progress, complete, failed, needs
                           FROM v3_private.haul_site_reading
                          WHERE owner_account_id = $1 AND market_id = $2 AND read_at < $3
+                           AND read_at > $3::timestamptz - interval '1 hour'
                          ORDER BY read_at DESC LIMIT 1) AS before
                  WHERE before.progress = $7::real AND before.complete = $8
                    AND before.failed = $9 AND before.needs = $10::jsonb)

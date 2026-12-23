@@ -266,7 +266,7 @@ async def everything_of(client) -> dict:
 
 
 def test_a_claim_given_up_is_gone_from_every_list_and_claimed_again_is_back(claimed):
-    events, ship, _ = two_builds()
+    events, ship, elsewhere = two_builds()
 
     async def scenario(client, key):
         found = []
@@ -282,7 +282,10 @@ def test_a_claim_given_up_is_gone_from_every_list_and_claimed_again_is_back(clai
     # somebody else is not theirs because of it.
     assert gone["haul"]["builds"] == gone["haul"]["finished"] == gone["haul"]["first_ports"] == []
     assert gone["haul"]["claims_known"] is True and gone["haul"]["together"]["left_t"] == 0
-    assert gone["sites"]["claims"] == gone["sites"]["sites"] == [] and gone["colonies"]["colonies"] == []
+    assert gone["sites"]["claims"] == [] and gone["colonies"]["colonies"] == []
+    # Plan is told of every site they have read, in whoever's system: only the one given up is gone.
+    assert {site["market_id"] for site in before["sites"]["sites"]} == {ship, elsewhere}
+    assert {site["market_id"] for site in gone["sites"]["sites"]} == {elsewhere}
     # Claimed again: the clock runs from the new claim, and the site read before it was given up stays away.
     assert [claim["claimed_at"] for claim in again["sites"]["claims"]] == ["2026-11-28T18:00:00Z"]
     assert len(again["colonies"]["colonies"]) == 1
