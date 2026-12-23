@@ -13,6 +13,9 @@ claim's ship, a building site or a port docked at in the last
 ``station_sighting_system_idx`` and reads the newest row of each system. Where
 the listener's table is not there yet, it says nothing.
 
+Find's "Only what I can claim now" asks the same of each system as it comes to
+it (``not_taken_sql``), so that it lists none of them.
+
 What the feed says of a member's own builds is in haul/standing.py, and of the
 ports of one system in ports_seen.py. All SQL is parameterised.
 """
@@ -55,18 +58,30 @@ class Taken:
     building: bool
 
 
+def _newest_sql(columns: str, system_id_sql: str) -> str:
+    """The newest sighting that says a system is taken; no row where none does."""
+    return f"""SELECT {columns}
+         FROM v3_observe.station_sighting seen
+        WHERE seen.system_id64 = {system_id_sql}
+          AND seen.source_record_ts >= now() - interval '{CLAIM_RECENT_DAYS} days'
+          AND {station_sql('seen')}
+        ORDER BY seen.source_record_ts DESC
+        LIMIT 1"""
+
+
 TAKEN_SQL: Final[str] = f"""
 SELECT asked.id64, newest.seen_at, newest.building
   FROM unnest($1::bigint[]) AS asked(id64)
  CROSS JOIN LATERAL (
-       SELECT seen.source_record_ts AS seen_at, {building_sql('seen')} AS building
-         FROM v3_observe.station_sighting seen
-        WHERE seen.system_id64 = asked.id64
-          AND seen.source_record_ts >= now() - interval '{CLAIM_RECENT_DAYS} days'
-          AND {station_sql('seen')}
-        ORDER BY seen.source_record_ts DESC
-        LIMIT 1) newest
+       {_newest_sql(f"seen.source_record_ts AS seen_at, {building_sql('seen')} AS building", "asked.id64")}) newest
 """
+
+
+def not_taken_sql(system_id_sql: str) -> str:
+    """That ``taken`` would not name a system: for a statement that comes to
+    one system at a time. Written as a value and not as NOT EXISTS, which
+    PostgreSQL may turn into a read of every station's rows."""
+    return f"({_newest_sql('true', system_id_sql)}) IS NULL"
 
 
 async def taken(conn: Any, systems: Sequence[int]) -> dict[int, Taken]:

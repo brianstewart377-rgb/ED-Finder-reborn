@@ -17,7 +17,8 @@ RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 import json
 import math
 import os
@@ -27,7 +28,7 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://find-claimable-test.invalid")
 
-from edfinder_api import can_claim, find_economy, find_numbers  # noqa: E402
+from edfinder_api import can_claim, feed_news, find_economy, find_numbers  # noqa: E402
 from edfinder_api.claim_rule import CLAIM_REACH_LY  # noqa: E402
 from spansh_delta import claim_sellers, economy_top  # noqa: E402
 from tests.helpers.finder_seed import apply_migration, as_if_it_held, plan_nodes  # noqa: E402
@@ -42,6 +43,7 @@ from tests.test_can_claim import (  # noqa: E402
     records,
     that_sell,
 )
+from tests.test_feed_news import NOW, SHIP, seen  # noqa: E402
 from tests.test_find_band import band, production_lists  # noqa: E402,F401
 from tests.test_find_economy import (  # noqa: E402,F401
     ask,
@@ -124,6 +126,15 @@ def test_the_switch_names_the_second_set_of_lists_and_adds_a_rule_near_a_point()
     assert "claim_seller" not in without and "body_signal_current" not in without
     with pytest.raises(HTTPException):
         find_economy.prepare(request(("Refinery",), claimable="yes"))
+
+
+def test_the_live_feed_is_asked_for_the_switch_alone_and_only_where_it_is_kept():
+    for on, kept_here in ((True, True), (True, False), (False, True)):
+        near, across = (replace(find_economy.prepare(ask_for(("Refinery",), claimable=on)), news=kept_here)
+                        for ask_for in (request, band))
+        for statement, _ in (find_economy.page_query(near), find_economy.count_query(near),
+                             find_economy.band_page_query(across, 1, 9), find_economy.band_count_query(across, 1, 9)):
+            assert statement.count("v3_observe.station_sighting") == (on and kept_here)
 
 
 # -- what the nightly work keeps ----------------------------------------------------------------
@@ -241,6 +252,57 @@ def test_a_system_claimed_since_the_lists_were_made_is_not_shown(tonight):
     assert found(tonight, request(("Refinery",), centre=at(WREGOE), claimable=True)) == []
 
 
+@pytest.fixture
+def two_in_reach(template, tmp_path):  # noqa: F811
+    """The other one's ruins forgotten, so that two real systems can be claimed."""
+    with copy_of(template) as galaxy:
+        the_nights_work(galaxy, tmp_path)
+        schema = galaxy.one("SELECT relation_schema FROM v3_meta.current_canonical_generation "
+                            "JOIN v3_meta.canonical_generation USING (generation_id)")[0]
+        galaxy.connection.execute(
+            f"DELETE FROM {schema}.body_signal_current WHERE body_pk IN "
+            f"(SELECT body_pk FROM {schema}.bodies WHERE system_id64 = %s)", (GUARDIANS,))
+        yield galaxy
+
+
+# Half way between the two, 149 ly from each.
+BETWEEN = {axis: (at(IN_REACH)[axis] + at(GUARDIANS)[axis]) / 2 for axis in "xyz"}
+A_PAGE_OF_ONE = [band((), claimable=True, size=1), request((), centre=BETWEEN, claimable=True, size=1)]
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("body", A_PAGE_OF_ONE, ids=["band", "near"])
+def test_one_that_somebody_started_on_an_hour_ago_makes_room_for_the_next(two_in_reach, body):
+    def pages() -> list[tuple[list[int], int]]:
+        answers = [ask(two_in_reach, {**body, "from": start}) for start in (0, 1)]
+        return [([row["id64"] for row in answer["results"]], answer["total"]) for answer in answers]
+
+    ((first,), _), ((second,), _) = before = pages()
+    assert {first, second} == {IN_REACH, GUARDIANS} and [total for _, total in before] == [2, 2]
+    # None of these says that it is taken: a megaship, a rescue ship, and what was there 31 days ago.
+    connection, hour_ago = two_in_reach.connection, NOW - timedelta(hours=1)
+    seen(connection, 4400000001, first, "Test Vessel", "MegaShip", hour_ago)
+    seen(connection, feed_news.NOT_A_STATION[0], first, "Rescue Ship", "SurfaceStation", hour_ago)
+    seen(connection, 4400000002, first, SHIP, "SurfaceStation", NOW - timedelta(days=31))
+    assert pages() == before
+    seen(connection, 4400000003, first, SHIP, "SurfaceStation", hour_ago)
+    # The page is still full, with the next one, and the count leaves it out too.
+    assert pages() == [([second], 1), ([], 1)]
+    (line,) = ask_for_the_line(two_in_reach, asked_for(first, second))
+    assert [one["status"] for one in line.json()["systems"]] == ["being_claimed", "free"]
+    # With the switch off it is listed, as before: its own line says it.
+    assert first in found(two_in_reach, {**body, "claimable": False, "size": 10})
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("body", A_PAGE_OF_ONE, ids=["band", "near"])
+def test_where_the_feed_is_not_kept_the_switch_works_without_it(tonight, monkeypatch, body):
+    seen(tonight.connection, 4400000003, IN_REACH, SHIP, "SurfaceStation", NOW)
+    assert found(tonight, body) == []
+    monkeypatch.setattr(feed_news, "READY_SQL", "SELECT false")
+    assert found(tonight, body) == [IN_REACH]
+
+
 @pytest.mark.db
 def test_before_the_migration_the_night_and_find_go_on_and_the_switch_says_so(tonight, tmp_path):
     connection = tonight.connection
@@ -294,6 +356,13 @@ def sized(production_lists):  # noqa: F811
     as_if_it_held(connection, "v3_state", "claim_seller", 150_000)
     as_if_it_held(connection, schema, "bodies", 599_000_000)
     as_if_it_held(connection, schema, "body_signal_current", 100_000_000)
+    connection.execute(
+        "INSERT INTO v3_observe.station_sighting (source, market_id, system_id64, station_name, station_type, "
+        "economies, services, state_sha256, source_record_ts, observed_at) "
+        "SELECT 'eddn', n, system_id64, 'Plan Probe', 'Coriolis', '[]', '{}', sha256(n::text::bytea), "
+        "now() - make_interval(mins => n::int), now() "
+        "FROM (SELECT system_id64, row_number() OVER (ORDER BY system_id64) AS n FROM v3_state.economy_facts) made_up")
+    as_if_it_held(connection, "v3_observe", "station_sighting", 5_000_000)
     return connection, build_id, schema
 
 
@@ -301,11 +370,9 @@ def sized(production_lists):  # noqa: F811
 @pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
 @pytest.mark.parametrize("scope", ["near", "band"])
 def test_at_the_pis_sizes_every_rule_is_a_look_up_for_one_system(sized, scope, mode):
-    from dataclasses import replace
-
     connection, build_id, schema = sized
     body = request(("Extraction",), claimable=True) if scope == "near" else band(("Extraction",), claimable=True)
-    search = replace(find_economy.prepare(body), schema=schema)
+    search = replace(find_economy.prepare(body), schema=schema, news=True)
     page = (find_economy.page_query(search) if scope == "near"
             else find_economy.band_page_query(search, build_id, 20_000))
     count = (find_economy.count_query(search) if scope == "near"
@@ -313,15 +380,24 @@ def test_at_the_pis_sizes_every_rule_is_a_look_up_for_one_system(sized, scope, m
     for statement in (page, count):
         plan = pi_plan(connection, *statement, mode)
         steps = list(plan_nodes(plan))
-        big = {"bodies", "body_signal_current", "claim_seller", "economy_facts", "economy_top", "system_search"}
+        big = {"bodies", "body_signal_current", "claim_seller", "economy_facts", "economy_top", "station_sighting",
+               "system_search"}
         whole = [step["Relation Name"] for step in steps if step["Node Type"] == "Seq Scan"]
         assert not set(whole) & big, whole
         if scope == "near":
             sellers = [step for step in steps if step.get("Relation Name") == "claim_seller"]
             assert {json.dumps(step.get("Index Name")) for step in sellers} == {'"claim_seller_position"'}
+        # The feed is asked of one system at a time, by the index; and not
+        # where a table is read, before the other rules have been asked.
+        (feed,) = [step for step in steps if step.get("Relation Name") == "station_sighting"]
+        assert feed["Index Name"] == "station_sighting_system_idx"
+        (asking,) = [step for step in steps if any(
+            child.get("Parent Relationship") == "SubPlan" and feed in list(plan_nodes(child))
+            for child in step.get("Plans", []))]
+        assert "Relation Name" not in asking, asking["Node Type"]
     # A full page ends the look-ups: each rule stands under the sorted systems.
     steps = list(plan_nodes(plan := pi_plan(connection, *page, mode)))
-    for table in ("bodies", "body_signal_current", *(["claim_seller"] if scope == "near" else [])):
+    for table in ("bodies", "body_signal_current", "station_sighting", *(["claim_seller"] if scope == "near" else [])):
         scans = [step for step in steps if step.get("Relation Name") == table]
         assert scans and all(under_a_subplan(plan, step) for step in scans), table
 
