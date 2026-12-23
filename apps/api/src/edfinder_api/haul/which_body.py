@@ -44,6 +44,11 @@ import uuid
 
 from edfinder_api.haul.standing import plain
 
+ORBIT, GROUND = "orbital", "surface"
+# The ends of the words the file, the feed and the game have for a station's type.
+_ON_THE_GROUND = ("planetary", "crater", "surface", "settlement")
+_IN_ORBIT = ("coriolis", "orbis", "ocellus", "dodec", "outpost", "asteroid", "space")
+
 MOST_DOCKINGS = 5_000
 MOST_LINES = 1_000
 MOST_LANDINGS = 1_000
@@ -84,7 +89,8 @@ SELECT docked.market_id, docked.journal_file_id, file.file_name, max(docked.at) 
 LINES_SQL = f"""
 SELECT event.journal_event_id, event.event_payload->>'Body' AS body,
        event.event_type = 'Location' AND event.event_payload->>'BodyType' IS DISTINCT FROM 'Planet' AS elsewhere,
-       event.event_type = 'Location' AND event.event_payload->>'Docked' = 'true' AS docked
+       event.event_type = 'Location' AND event.event_payload->>'Docked' = 'true' AS docked,
+       event.event_payload->>'StationType' AS station_type
   FROM v3_private.journal_event event
  WHERE event.owner_account_id = $1 AND event.event_type = ANY('{{ApproachBody,LeaveBody,Location}}'::text[])
    AND event.event_key->>'SystemAddress' = $2
@@ -120,6 +126,16 @@ SELECT body.body_pk, body.direct_parent_body_pk AS parent, body.name, body.is_ma
  ORDER BY body.body_pk
  LIMIT {limit}
 """
+
+
+def place_of(kind: Optional[str]) -> Optional[str]:
+    """Whether a station of this type is in orbit or on the ground."""
+    folded = (kind or "").replace("_", "").replace(" ", "").casefold()
+    if any(word in folded for word in _ON_THE_GROUND):
+        return GROUND
+    if folded == "colonisationship" or any(word in folded for word in _IN_ORBIT):
+        return ORBIT
+    return None
 
 
 @dataclass
@@ -203,7 +219,8 @@ def places(bodies: Sequence[Mapping[str, Any]]) -> list[Place]:
         if "star" in kind:
             round_it = max(ROUND_A_STAR_LS, STAR_RADII * (body["radius_km"] or 0) / KM_PER_LS)
         least, most = reach(body, main, by_key)
-        found.append(Place(body["name"], least - round_it, most + round_it, body["ls"], bool(body["is_landable"])))
+        found.append(Place(body["name"], least - round_it, most + round_it, body["ls"],
+                           "planet" in kind and body["is_landable"] is not False))
     return found
 
 
@@ -314,9 +331,13 @@ async def _planets(conn: Any, account_id: uuid.UUID, system: str,
     unsaid = set()
     for row in await conn.fetch(HEARD_IN_SQL, files, list(lines), account_id):
         line = lines[row["journal_event_id"]]
-        if line["elsewhere"] or line["body"] is None:
-            if line["docked"] or not line["elsewhere"]:
+        if line["elsewhere"]:
+            # It began docked: at a carrier or a port in orbit it flew down from there.
+            flies = "carrier" in (line["station_type"] or "").casefold() or place_of(line["station_type"]) == ORBIT
+            if line["docked"] and not flies:
                 unsaid.add(row["journal_file_id"])
+        elif line["body"] is None:
+            unsaid.add(row["journal_file_id"])
         else:
             planets.setdefault(row["journal_file_id"], set()).add(line["body"])
     return {file_id: None if file_id in unsaid else frozenset(names) for file_id, names in planets.items()}

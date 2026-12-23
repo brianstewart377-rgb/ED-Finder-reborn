@@ -10,12 +10,14 @@ Three places know a part of it, and this puts them side by side for one system:
 * **the nightly galaxy file and the live feed** (ports_seen.py): every port and
   settlement, whoever built it, with its type, its economies and, on the
   ground, its planet;
-* **how far each is from the star** (``PLACES_SQL``, ``DISTANCES_SQL``), which
-  tells the page which bodies one in orbit could circle.
+* **how far each is from the star** (``PLACES_SQL``, ``DISTANCES_SQL``) and
+  **the member's own uploaded journals**, which say or narrow down the body of
+  the others (which_body.py).
 
 A site and the port it became are one build: by the market number where the
 port kept it (on the ground it does), or by the name, when only one site and
-one port have it (standing.py says why). Nothing is guessed here. Where nobody
+one port have it (standing.py says why). Nothing is guessed here: a body the
+others only leave as the likely one is said to be that. Where nobody
 says the body or the type, the answer is empty and the page asks. So it is with
 a finished colonisation ship the game gave no name: which port it became cannot
 be known, both are listed, and the page asks.
@@ -31,6 +33,7 @@ galaxy schema's name is checked by v3_schema.current_generation_schema.
 """
 from __future__ import annotations
 
+import asyncio
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -39,13 +42,12 @@ from typing import Any, Optional
 import uuid
 
 from edfinder_api import ports_seen
-from edfinder_api.haul import builds, claims, removed
+from edfinder_api.haul import builds, claims, removed, which_body
 from edfinder_api.haul.standing import plain
+from edfinder_api.haul.which_body import GROUND, place_of
 
-ORBIT, GROUND = "orbital", "surface"
-# The ends of the words the file and the feed have for a station's type.
-_ON_THE_GROUND = ("planetary", "crater", "surface", "settlement")
-_IN_ORBIT = ("coriolis", "orbis", "ocellus", "dodec", "outpost", "asteroid", "space")
+# The page opens without the journals' word rather than wait longer for it.
+JOURNALS_SECONDS = 3.0
 
 PLACES_SQL = """
 SELECT station.market_id, station.distance_from_arrival_ls AS ls, body.name AS body
@@ -58,15 +60,17 @@ SELECT station.market_id, station.distance_from_arrival_ls AS ls, body.name AS b
  LIMIT {limit}
 """
 
-# The newest rows of the system first, then the newest of each station's.
+# The newest rows of the system. Of each station the newest distance, and the
+# least and the most it was: its body moves.
 DISTANCES_SQL = f"""
-SELECT DISTINCT ON (market_id) market_id, distance_ls AS ls
+SELECT market_id, (array_agg(distance_ls ORDER BY source_record_ts DESC, sighting_id DESC))[1] AS ls,
+       min(distance_ls) AS least, max(distance_ls) AS most
   FROM (SELECT sighting_id, market_id, distance_ls, source_record_ts
           FROM v3_observe.station_sighting
-         WHERE system_id64 = $1 AND source = 'eddn'
+         WHERE system_id64 = $1 AND source = 'eddn' AND distance_ls IS NOT NULL
          ORDER BY source_record_ts DESC
          LIMIT {ports_seen.MOST_SIGHTINGS}) AS newest
- ORDER BY market_id, source_record_ts DESC, sighting_id DESC
+ GROUP BY market_id
 """
 
 
@@ -85,6 +89,8 @@ class Build:
     kind: Optional[str] = None
     # The planet or star it is at, by its whole name.
     body: Optional[str] = None
+    # Where nobody says it: the bodies it can be at, the likeliest first.
+    likely: list[str] = field(default_factory=list)
     distance_ls: Optional[float] = None
     # The system's first port, built from its colonisation ship.
     first: bool = False
@@ -95,15 +101,6 @@ class Build:
     pads: Optional[tuple[int, int, int]] = None
     # The day it was finished, or first seen so, where that is known.
     finished_at: Optional[datetime] = None
-
-
-def place_of(kind: Optional[str]) -> Optional[str]:
-    folded = (kind or "").replace("_", "").replace(" ", "").casefold()
-    if any(word in folded for word in _ON_THE_GROUND):
-        return GROUND
-    if folded == "colonisationship" or any(word in folded for word in _IN_ORBIT):
-        return ORBIT
-    return None
 
 
 def together(sites: Iterable[Mapping[str, Any]], ports: Sequence[ports_seen.Port],
@@ -208,14 +205,51 @@ async def load(conn: Any, account_id: uuid.UUID, system_id64: int, galaxy_schema
     ports = [port for port in ports if port.market_id not in gone or port.market_id in listed]
     bodies: dict[int, Optional[str]] = {}
     distances: dict[int, float] = {}
+    spans: dict[int, list[tuple[float, float]]] = {}
     if galaxy_schema:
         for row in await conn.fetch(PLACES_SQL.format(schema=galaxy_schema, limit=ports_seen.MOST_STATIONS),
                                     system_id64):
             bodies[int(row["market_id"])] = row["body"]
             if row["ls"] is not None:
                 distances[int(row["market_id"])] = float(row["ls"])
+                spans.setdefault(int(row["market_id"]), []).append((float(row["ls"]), float(row["ls"])))
     if await conn.fetchval("SELECT to_regclass('v3_observe.station_sighting') IS NOT NULL"):
-        # The newer of the two: a docking says how far it was that day.
-        distances |= {int(row["market_id"]): float(row["ls"])
-                      for row in await conn.fetch(DISTANCES_SQL, system_id64) if row["ls"] is not None}
-    return together(readings, ports, bodies, distances)
+        for row in await conn.fetch(DISTANCES_SQL, system_id64):
+            # The newer of the two: a docking says how far it was that day.
+            distances[int(row["market_id"])] = float(row["ls"])
+            spans.setdefault(int(row["market_id"]), []).append((float(row["least"]), float(row["most"])))
+    found = together(readings, ports, bodies, distances)
+    if galaxy_schema:
+        await say_where(conn, account_id, system_id64, galaxy_schema, found, spans)
+    return found
+
+
+async def say_where(conn: Any, account_id: uuid.UUID, system_id64: int, galaxy_schema: str, found: Sequence[Build],
+                    spans: Mapping[int, Sequence[tuple[float, float]]]) -> None:
+    """Fills in the body, or the likely ones, of each build whose body no
+    station's record says."""
+    open_ones = [one for one in found if one.body is None]
+    if not open_ones:
+        return
+    everywhere = which_body.places(await conn.fetch(
+        which_body.BODIES_SQL.format(schema=galaxy_schema, limit=which_body.MOST_BODIES), system_id64))
+    ground = [number for one in open_ones if one.place == GROUND for number in _numbers(one)]
+    try:
+        journeys = await asyncio.wait_for(
+            which_body.journeys_of(conn, account_id, system_id64, ground), JOURNALS_SECONDS)
+    except TimeoutError:
+        journeys = which_body.Journeys()
+    names = Counter(plain(one.name) for one in found)
+    for one in open_ones:
+        numbers = _numbers(one)
+        seen = [span for number in numbers for span in
+                (*spans.get(number, ()), *([journeys.distances[number]] if number in journeys.distances else ()))]
+        if one.distance_ls is None and seen:
+            one.distance_ls = sum(seen[0]) / 2
+        where = which_body.find(numbers, one.name if names[plain(one.name)] == 1 else None, one.place == GROUND, seen,
+                                journeys, everywhere)
+        one.body, one.likely = where.body, where.likely
+
+
+def _numbers(one: Build) -> list[int]:
+    return list(dict.fromkeys(number for number in (one.site_id, one.port_id) if number is not None))
