@@ -7,11 +7,13 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
+  chooseV3PlanBody,
   evaluateV3Plan,
   getHaul,
   getHaulSites,
@@ -24,16 +26,20 @@ import {
   type PlanRequestV1,
 } from '$lib/api';
 import { queryClient } from '$lib/api/query';
+import type { PlanBodyChoicesV1 } from '$lib/api/client';
+import { auth } from '$lib/auth/auth';
 import { colonyProjects } from '$lib/persistence/stores';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import ports from './__fixtures__/plan-port-start-real.json';
+import choices from './__fixtures__/plan-body-real.json';
 import { PORT_START_SITE_ID } from './body-card';
 import { plannerToRecord, type PlannerModel, type PlannerSite } from './model';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  chooseV3PlanBody: vi.fn(),
   evaluateV3Plan: vi.fn(),
   getHaul: vi.fn(),
   getHaulSites: vi.fn(),
@@ -401,6 +407,80 @@ it(
     await fireEvent.click(name);
     await within(bodyCard()!).findByText(/^If a Coriolis were built here/);
     expect(portAsks(WORLD_7)).toBe(1);
+  },
+  HEAVY,
+);
+
+it(
+  'asks what the body could have for the plan as it is, and puts a choice in it that one Undo takes out',
+  async () => {
+    const recorded = choices.answers['10 b'];
+    vi.mocked(chooseV3PlanBody).mockResolvedValue(
+      recorded.answer as unknown as PlanBodyChoicesV1,
+    );
+    const session = auth as unknown as { set: (value: unknown) => void };
+    session.set({ authenticated: true });
+    try {
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      await fireEvent.click(await bodyName(WORLD_10_B));
+      const here = model.sites.filter(
+        (site) => site.body_ref === recorded.body_ref,
+      ).length;
+      const ask = 'What could this body have?';
+      await fireEvent.click(
+        within(bodyCard()!).getByRole('button', { name: ask }),
+      );
+      const [sent] = vi.mocked(chooseV3PlanBody).mock.calls[0];
+      expect(sent.body_ref).toBe(recorded.body_ref);
+      expect(sent.plan.sites).toHaveLength(model.sites.length);
+      // The guessed ground slots are said to be guesses.
+      expect(sent.predicted_surface_slots).toEqual(
+        real.request.predicted_surface_slots,
+      );
+      // The plan as the page last asked Plan's check about it.
+      const sites = () =>
+        vi
+          .mocked(evaluateV3Plan)
+          .mock.calls.map(([request]) => request.sites)
+          .filter((list) => list[0]?.site_id !== PORT_START_SITE_ID)
+          .at(-1)!;
+      await fireEvent.click(
+        (
+          await within(bodyCard()!).findAllByRole('button', {
+            name: /^Add to plan: /,
+          })
+        )[0],
+      );
+      const [choice] = recorded.answer.choices;
+      await waitFor(() =>
+        expect(sites()).toHaveLength(model.sites.length + choice.builds.length),
+      );
+      expect(sites().slice(model.sites.length)).toEqual(
+        choice.builds.map((build) =>
+          expect.objectContaining({
+            facility_id: build.facility_id,
+            body_ref: recorded.body_ref,
+            status: 'planned',
+          }),
+        ),
+      );
+      expect(bodyCard()).toHaveTextContent(
+        '1 build added at 10 b. Undo takes it out again.',
+      );
+      expect(
+        document.querySelectorAll('[data-plan-body-card] .body-card-builds li'),
+      ).toHaveLength(here + 1);
+      await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(
+        document.querySelectorAll('[data-plan-body-card] .body-card-builds li'),
+      ).toHaveLength(here);
+      expect(bodyCard()).not.toHaveTextContent('added at');
+      expect(
+        within(bodyCard()!).getByRole('button', { name: ask }),
+      ).toBeEnabled();
+    } finally {
+      session.set({});
+    }
   },
   HEAVY,
 );

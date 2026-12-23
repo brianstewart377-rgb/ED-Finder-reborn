@@ -330,6 +330,8 @@ class _Builder:
     def capacity(self) -> dict[tuple[str, str], int]:
         free = {}
         for body in self.problem.bodies:
+            if self.options.only_body not in (None, body.body_ref):
+                continue
             for kind, slots in ((ORBITAL, body.orbital_slots), (SURFACE, body.surface_slots)):
                 if slots is None:
                     continue
