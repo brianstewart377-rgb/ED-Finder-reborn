@@ -55,8 +55,10 @@ And only if you tick "Show my next exobiology target" as well (it is not ticked
 to start with): the system you are in, how far your ship jumps, how far away to
 look and the systems you have been to or skipped, when a new target is needed
 and at most once a minute. The site answers with the best few and keeps nothing
-of it. When you press Skip: that system and the numbers of its planets, which
-the site keeps as it does Skip on its Exobiology page, for you alone.
+of it. While a trip you sent has stops left none is shown or asked for: the trip
+says where to go next. When you press Skip: that system and the numbers of its
+planets, which the site keeps as it does Skip on its Exobiology page, for you
+alone.
 
 And only while its window is open, or its lines are drawn over the game:
 tracker.py, a small window to have beside the game with what your builds still
@@ -95,7 +97,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -1772,6 +1774,10 @@ class NextTarget:
     once every target it gave has been skipped; and at most once a minute. A
     target stays until then, so it does not change on the way there.
 
+    While the member is on a trip they sent (``on_trip``), the trip's next stop is
+    the one system to go to: no other is named beside it, and none is asked for.
+    What there is still to sample where they are stays.
+
     Skip is told to the site at once, or as soon as it answers again, so that the
     Exobiology page skips the same planets.
 
@@ -1781,9 +1787,10 @@ class NextTarget:
 
     def __init__(self, post: Callable[[str, dict, str], Any], settings: Callable[[], tuple[str, str]],
                  changed: Callable[[], None], tells: PlaceChoice, choice: TargetChoice,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic, on_trip: Callable[[], bool] = lambda: False):
         self.post = post
         self.settings = settings
+        self.on_trip = on_trip
         self.changed = changed
         self.tells = tells
         self.choice = choice
@@ -1967,13 +1974,16 @@ class NextTarget:
     def view(self) -> TargetView:
         if not self.choice.on():
             return TargetView([])
-        if not self.tells.on():
+        on_trip = self.on_trip()
+        if not self.tells.on() and not on_trip:
             return TargetView(["Next target: tick \"%s\" in Settings too" % TELL_PLACE])
         with self.lock:
             lines, now = [], self._place()
             left = self._left(self.here) if self.here is not None else []
             if self.here is not None and left:
                 lines.append("Here: %s" % self.here.life(left))
+            if on_trip:
+                return TargetView(lines)
             # On arriving, the old list waits for the new one, unless none comes.
             stop = self._next() if self.problem is not None or not self.arrived else None
             if stop is None or now is None:
@@ -2006,7 +2016,8 @@ class NextTarget:
         now = self._place()
         if now is None or not (self.arrived or self._next() is None):
             return None
-        if self.answered == (now[0], now[1].system) and not self.used_up:
+        # Back where it was asked last, from a target nothing was asked at: that answer has gone by.
+        if self.answered == (now[0], now[1].system) and not self.used_up and not self.arrived:
             return None
         return now[0], {"system": now[1].system, "jump_range_ly": round(self._reach(now[0]), 2),
                         "radius_ly": self.choice.distance(), "leave_out": list(self.passed)}
@@ -2052,6 +2063,8 @@ class NextTarget:
             return float(wait)
 
     def _ask(self) -> Optional[float]:
+        if self.on_trip():
+            return None
         with self.lock:
             question = self._question()
         if question is None:
@@ -2335,6 +2348,14 @@ def _show_target(_event: Any = None) -> None:
     _ui["target_system"], _ui["target_name"] = seen.system, seen.name
 
 
+def _stops_changed() -> None:
+    """On EDMC's main thread: a trip may have begun or ended, and with it the next
+    target goes or comes back."""
+    _show_target()
+    if _target is not None:
+        _target.wake.set()
+
+
 def _copy_target() -> None:
     frame, name = _ui.get("frame"), _ui.get("target_name")
     if frame is None or not name:
@@ -2361,6 +2382,7 @@ def plugin_start3(plugin_dir: str) -> str:
     global _sender, _watcher, _follower, _target, _tracker, _route
     if route is not None:
         _route = route.Route(_ask_route, _settings, safe_address, _config, _game_running)
+        _route.on_change = _stops_changed
     if tracker is not None:
         _tracker = tracker.Tracker(_ask_tracker, _settings, safe_address, _journal_folder, tracker.Choices(_config),
                                    running=_game_running)
@@ -2371,7 +2393,8 @@ def plugin_start3(plugin_dir: str) -> str:
                      carrier=_carrier_choice())
     _watcher = Watcher()
     _follower = Follower(_journal_folder, _sender)
-    _target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice())
+    _target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice(),
+                         on_trip=_route.on_trip if _route is not None else lambda: False)
     _sender.target = _target
     _sender.start()
     _target.start()
@@ -2492,6 +2515,7 @@ SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you to look for Stratum Tectonicas, from ED-Finder's own list. Needs "
     "\"Tell ED-Finder which system I'm in\" ticked too. When you need a new one it sends your system, your jump range, "
     "the distance below and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it. "
+    "While a trip you sent has stops left, only the trip's next stop is shown and nothing is asked. "
     "When you press Skip it sends that system and its planets, and they are skipped on ED-Finder's Exobiology page too, "
     "for all your commanders, until you put them back there.")
 COPY, COPIED = "Copy name", "Copied"

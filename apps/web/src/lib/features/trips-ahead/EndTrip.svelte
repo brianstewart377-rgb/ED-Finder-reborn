@@ -50,8 +50,7 @@
       >
       <Key
         disabled={busy}
-        onclick={() => void putNewsAway([askedNews(trip.trip_id)])}
-        >Not yet</Key
+        onclick={() => void putNewsAway([askedNews(trip.trip_id)])}>Not yet</Key
       >
     </div>
     {#if failed}

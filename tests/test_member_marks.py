@@ -126,6 +126,7 @@ def test_another_site_cannot_mark_anything(monkeypatch, origin):
     said("planned", "a step", "on"), said("planet", ONE, "done", -1),
     said("faction", "Mother Gaia", "done"), said("planet", ONE, "follow"), said("faction", " Mother Gaia", "follow"),
     said("faction", "Mother\nGaia", "follow"), said("faction", "x" * 101, "follow"), said("faction", "", "follow"),
+    said("news", "trip.1", "seen"), said("news", f"trip.{uuid.UUID(int=7)}", "done"),
     {**said("planet", ONE, "done"), "owner_account_id": str(THEIRS)}], ids=lambda one: repr(one)[:60])
 def test_only_what_can_be_said_of_such_a_thing_is_taken(monkeypatch, change):
     async def scenario(client):

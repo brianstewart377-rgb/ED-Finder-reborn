@@ -130,6 +130,8 @@ def test_no_page_can_ask_for_or_change_when_a_member_was_here():
         with pytest.raises(ValueError):
             marks_route.MemberMarkChange(kind=kind, thing="last", mark="seen")  # ty: ignore[invalid-argument-type]
     assert marks_route.MemberMarkChange(kind="news", thing="home.1766520000", mark="seen").mark == "seen"
+    # A trip that is not to end yet, by its number in the flight log.
+    assert marks_route.MemberMarkChange(kind="news", thing=f"trip.{uuid.UUID(int=7)}", mark="seen").mark == "seen"
 
 
 # -- with one -------------------------------------------------------------------------

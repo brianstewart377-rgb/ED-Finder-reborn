@@ -321,7 +321,10 @@ class Pilot:
         self.key = KEY
         self.target = plugin.NextTarget(
             self.post, lambda: (self.key, "https://ed-finder.test/"), self.changed,
-            plugin.PlaceChoice(lambda: self.config), plugin.TargetChoice(lambda: self.config), self.clock)
+            plugin.PlaceChoice(lambda: self.config), plugin.TargetChoice(lambda: self.config), self.clock,
+            on_trip=lambda: self.trip)
+        # Whether they are on a trip they sent from the page.
+        self.trip = False
         self.minute = 0
         self.target.follow(MY_FID)
 
@@ -780,6 +783,30 @@ class Part:
 
     def clipboard_append(self, text):
         self.clipboard += text
+
+
+def test_on_a_trip_no_other_system_is_named_and_none_is_asked_for(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.target.view().system == FIRST
+    pilot.trip = True
+    assert pilot.shows() == [] and pilot.target.view().system is None
+    # The planets of where they are stay, until they are sampled: that is no other system.
+    pilot.jump(FIRST)
+    pilot.later()
+    assert pilot.shows() == ["Here: Stratum Tectonicas on D 4 and D 6"] and len(pilot.asked) == 1
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.shows() == [] and len(pilot.asked) == 1
+    # The last stop is done, or the trip was taken off: from where they are now.
+    pilot.trip = False
+    pilot.later()
+    assert pilot.asked[-1]["system"] == HOME and pilot.target.view().system not in (FIRST, None)
+    # Nor is anybody on a trip told to tick a box for what is not shown.
+    unticked = Pilot(site, tells=False)
+    unticked.trip = True
+    assert unticked.shows() == []
 
 
 def test_the_window_copies_the_name_and_skips_the_one_it_shows(site, monkeypatch):
