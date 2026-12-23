@@ -125,6 +125,17 @@ describe('with two commanders', () => {
     expect(lists()[ONE.journal_fid]).toBe('Achenar');
   });
 
+  it('says that a list of nobody’s goes too, whoever they are sent to', async () => {
+    theRoutes.has({ stops: OTHERS });
+    render(ToEdmcTestHost, { stops: STOPS });
+    await press('Send to EDMC');
+    expect(
+      screen.getAllByText('In the place of the stops you sent before.'),
+    ).toHaveLength(2);
+    await press('Test Commander One');
+    await waitFor(() => expect(lists()).toEqual({ F1000061: 'Achenar' }));
+  });
+
   it('closes the question with Escape, and nothing is sent', async () => {
     render(ToEdmcTestHost, { stops: STOPS });
     await press('Send to EDMC');

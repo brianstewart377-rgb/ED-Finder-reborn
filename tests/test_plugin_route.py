@@ -573,9 +573,11 @@ def test_what_the_first_one_did_is_told_and_kept_when_the_second_enters_the_game
     # Next, and the other commander before the site could be told.
     both.route.next()
     both.line("LoadGame", FID=TWO)
-    assert both.later(0) == 0.0 and both.site.asked[-1]["move"]["done"] == 1
+    asked = len(both.site.asked)
+    assert both.later(0) == 60
+    # Told, and the second one's list with the same question.
+    assert [(one["fid"], one["move"]["done"]) for one in both.site.asked[asked:]] == [(TWO, 1)]
     assert both.site.lists[ONE]["done"] == 1 and both.site.lists[TWO]["done"] == 0
-    both.later(0)
     assert both.lines()[0].startswith("Next stop 1 of 2") and both.route.bought == {STOPS[1]["goods"][0]["symbol"]: 1}
 
 
@@ -586,9 +588,22 @@ def test_a_move_that_could_not_be_told_waits_and_is_not_put_on_the_other_ones_li
     both.route.ask = lambda *asked: Site.post(both.site, *asked)
     assert both.later(0) == 60
     both.route.ask = both.site.post
-    assert both.later() == 0.0 and both.site.lists[ONE]["done"] == 1
+    assert both.later() == 60 and both.site.lists[ONE]["done"] == 1
+    assert both.place() == 0 and both.site.lists[TWO]["done"] == 0 and both.route.owed == []
+
+
+def test_both_have_moved_on_while_the_site_was_away(both):
+    both.route.next()
+    both.line("LoadGame", FID=TWO)
     both.later(0)
-    assert both.place() == 0 and both.site.lists[TWO]["done"] == 0
+    both.route.next()
+    both.line("LoadGame", FID=ONE)
+    both.later(0)
+    both.route.next()
+    both.line("LoadGame", FID=TWO)
+    assert [both.site.lists[fid]["done"] for fid in (ONE, TWO)] == [1, 1]
+    both.later(0)
+    assert [both.site.lists[fid]["done"] for fid in (ONE, TWO)] == [2, 1] and both.place() == 1
 
 
 def test_an_answer_for_the_one_who_has_just_left_is_not_the_others(both):

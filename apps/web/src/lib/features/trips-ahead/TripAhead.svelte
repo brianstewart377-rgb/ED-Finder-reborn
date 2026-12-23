@@ -796,10 +796,6 @@
     border: solid var(--line);
     border-width: 1px 0;
   }
-  small {
-    color: var(--text-muted);
-    font-size: 0.8rem;
-  }
   .delete {
     display: grid;
     gap: 0.7rem;

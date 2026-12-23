@@ -683,9 +683,7 @@ describe('What a member does on the Haul page', () => {
         cy.checkA11y('[data-testid=route-box]');
         nothingScrollsSideways();
         cy.then(() =>
-          expect(
-            kept.map((one) => [one.commander, one.done]),
-          ).to.deep.equal([
+          expect(kept.map((one) => [one.commander, one.done])).to.deep.equal([
             ['F1000061', 0],
             ['F1000062', 1],
           ]),

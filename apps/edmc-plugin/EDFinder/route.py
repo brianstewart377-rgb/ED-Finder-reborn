@@ -478,7 +478,7 @@ class Route:
         try:
             answer = self.ask(site.rstrip("/") + ADDRESS, body, key)
             status, more = answer if isinstance(answer, tuple) else (answer, None)
-            if status == 200 and owed is None:
+            if status == 200:
                 self._take(more["route"], asked, pilot)
         except Exception as failure:  # noqa: BLE001 - any failure means "try later"
             logger.info("ED-Finder: asking for the stops failed: %s", failure)
@@ -494,8 +494,9 @@ class Route:
         self.failures = 0
         with self.lock:
             if owed is not None:
+                # The answer was the list of who is flying now, all the same.
                 self.owed.remove(owed)
-            again = owed is not None or self.pilot != pilot or (
+            again = bool(self.owed) or self.pilot != pilot or (
                 self.route is not None and self.route.done != self.known)
         return 0.0 if again else self._later(GAME_EVERY_SECONDS if self.running() else IDLE_EVERY_SECONDS)
 
