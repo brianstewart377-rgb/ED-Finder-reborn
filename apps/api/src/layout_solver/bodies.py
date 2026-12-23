@@ -131,7 +131,12 @@ def body_choices(problem: Problem, body_ref: str, options: Options) -> Choices:
             continue
         builds = frozenset(Counter((step.site.facility_id, step.site.slot_kind)
                                    for step in solution.new_sites).items())
-        found.setdefault(builds, ([], solution))[0].append(economy)
+        same, first = found.get(builds, ([], solution))
+        if first.targets[0].target.behind and not solution.targets[0].target.behind:
+            # The strongest there is named first, and nothing is then second to it.
+            found[builds] = ([economy, *same], solution)
+        else:
+            found[builds] = ([*same, economy], first)
     choices = []
     for economies, solution in found.values():
         port = solution.targets[0].site_id
