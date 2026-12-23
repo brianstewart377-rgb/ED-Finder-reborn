@@ -389,9 +389,15 @@ def no_lines(galaxy):
     clear()
 
 
+async def as_the_sites_own(connection) -> None:
+    """Read JSON columns as the running site's connections do (main.py)."""
+    await connection.set_type_codec("jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
+
+
 def test_the_life_they_flew_past_is_their_own_and_what_the_lines_say(no_lines):
     def read_for(account):
         async def work(connection):
+            await as_the_sites_own(connection)
             here = (await targets.places(connection, no_lines.schema, [real.ETA_CARINAE]))[real.ETA_CARINAE]
             return await flown_past.read(connection, no_lines.schema, account, here)
         return on_the_database(no_lines, work)
@@ -422,6 +428,7 @@ def test_only_so_many_of_their_lines_and_planets_are_read_and_it_says_so(no_line
 
     def read_now():
         async def work(connection):
+            await as_the_sites_own(connection)
             return await flown_past.read(connection, no_lines.schema, MINE, None)
         return on_the_database(no_lines, work)
 
