@@ -145,7 +145,7 @@
   /** Smaller planets where there is less room, down to six tenths; with less
    * than that, the drawing scrolls sideways. */
   const scale = $derived(
-    across ? Math.max(0.6, Math.min(1, (shownWidth - ROOM) / across)) : 1,
+    across ? Math.max(0.55, Math.min(1, (shownWidth - ROOM) / across)) : 1,
   );
   const sizes = $derived(
     fullSizes.map((size, at) =>

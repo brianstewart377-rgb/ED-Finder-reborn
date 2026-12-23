@@ -279,6 +279,13 @@
     grid-row: 1 / 3;
     grid-column: 4;
   }
+  /* A moon has less room: its slots have the whole row under its name. */
+  .line-moon > .plate :global(.body-slots) {
+    grid-column: 2 / -1;
+  }
+  .line-moon > .plate :global(.add-build) {
+    grid-row: 1;
+  }
   .plate :global(.slot-box) {
     min-width: 0;
     min-height: 1.5rem;

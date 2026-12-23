@@ -310,6 +310,7 @@
     font-size: 0.8rem;
   }
   .others {
+    container: others / inline-size;
     padding: 0.9rem 1rem 0.5rem;
   }
   .others h2 {
@@ -320,7 +321,7 @@
     display: grid;
     grid-template-columns:
       minmax(10rem, 1.3fr) minmax(10rem, 1.5fr) 4.5rem 4.5rem 6.5rem minmax(
-        7rem,
+        9.5rem,
         1.4fr
       )
       6rem;
@@ -378,9 +379,10 @@
     color: var(--text-muted);
     font-size: 0.85rem;
   }
-  /* In a narrow window each system is a small block: its name and when it was
-     read, who runs it, and the three figures with their names over them. */
-  @media (max-width: 900px) {
+  /* Where the seven columns do not fit, each system is a small block: its name
+     and when it was read, who runs it, and the three figures with their names
+     over them. */
+  @container others (max-width: 58rem) {
     .heads {
       display: none;
     }

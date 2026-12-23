@@ -395,7 +395,7 @@
   }
   /* Too narrow for six columns: "Up to" and the body stay, and the rest of
      each row is in a fold under it. */
-  @container (max-width: 44rem) {
+  @container (max-width: 50rem) {
     .economies .wide {
       display: none;
     }

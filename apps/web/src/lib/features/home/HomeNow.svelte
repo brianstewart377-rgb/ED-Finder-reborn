@@ -217,6 +217,10 @@
   .find {
     min-width: 0;
   }
+  /* What stands in it goes by its width, not the window's. */
+  .first {
+    container: first / inline-size;
+  }
   .wait {
     display: grid;
     min-height: 7rem;

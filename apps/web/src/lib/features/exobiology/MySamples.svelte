@@ -229,9 +229,12 @@
     </th>
     <td>
       <span class="system"
-        >{place.system}{#if sample.system_name}<CopyText
-            text={sample.system_name}
-          />{/if}</span
+        >{#each place.system.split(' ') as part, at (at)}{at ? ' ' : ''}<span
+            class="part"
+            >{part}{#if sample.system_name && at === place.system.split(' ').length - 1}<CopyText
+                text={sample.system_name}
+              />{/if}</span
+          >{/each}</span
       >
       <small>{place.planet}</small>
     </td>
@@ -367,8 +370,12 @@
   .samples tbody tr:hover {
     background: var(--neon-soft);
   }
+  /* Each part of a name stays whole, and the last one keeps its button. */
   .system {
     overflow-wrap: anywhere;
+  }
+  .part {
+    white-space: nowrap;
   }
   .done {
     white-space: nowrap;

@@ -4,6 +4,7 @@
   // plan's own rules (updateSite, removeSite and the Primary Port locks in
   // model.ts), as the site's card does; the table adds none.
   import { tick } from 'svelte';
+  import { Trash2 } from '@lucide/svelte';
   import type {
     PlanBodiesV1,
     PlanEvaluationV1,
@@ -568,7 +569,10 @@
                         aria-label={`Remove build, step ${index + 1}, ${title}`}
                         title="Remove this build"
                         data-remove={site.site_id}
-                        onclick={() => remove(site, index)}>Remove build</button
+                        onclick={() => remove(site, index)}
+                        ><Trash2 size={16} aria-hidden="true" /><span
+                          >Remove build</span
+                        ></button
                       >{/if}
                   </td>
                 {/if}
@@ -587,6 +591,7 @@
 
 <style>
   .sites-table {
+    container: sites / inline-size;
     display: grid;
     /* Without this the table's own width would widen the column, and the
        page with it. */
@@ -729,6 +734,34 @@
   }
   :global(.plan-workspace) .sites-table .col-body select {
     max-width: 11rem;
+  }
+  .sites-remove > :global(svg) {
+    display: none;
+  }
+  /* Less room than all of it takes: a bin for "Remove build", and shorter
+     boxes, before the table has to scroll. */
+  @container sites (max-width: 66rem) {
+    .sites-remove > :global(svg) {
+      display: block;
+    }
+    .sites-remove > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  @container sites (max-width: 60rem) {
+    :global(.plan-workspace) .sites-name {
+      max-width: 8.5rem;
+    }
+    :global(.plan-workspace) .sites-table .col-body select {
+      max-width: 7rem;
+    }
+    :global(.plan-workspace) .sites-table .col-facility select {
+      max-width: 9.5rem;
+    }
   }
   /* On a phone, the name and facility stay narrow enough for the status to
      be on the first screen too. */

@@ -178,7 +178,7 @@
   }
   h2 {
     margin: 0;
-    color: var(--title);
+    color: var(--name);
     font-size: clamp(1.9rem, 3.4vw, 3.3rem);
     line-height: 1;
     overflow-wrap: anywhere;
@@ -270,6 +270,25 @@
   }
   .acts :global(.kit-key) {
     min-height: 2.65rem;
+  }
+  /* Between a phone and a desk: the same places, with smaller figures. */
+  @container first (max-width: 50rem) {
+    .build-now {
+      gap: 0.9rem 1.3rem;
+      padding-inline: 1.5rem;
+    }
+    .dial {
+      --gauge-size: 8.5rem;
+    }
+    .numbers {
+      --big-number-size: 2.3rem;
+    }
+    li {
+      column-gap: 0.6rem;
+    }
+    li strong {
+      font-size: 1.45rem;
+    }
   }
   @media (max-width: 760px) {
     .build-now {
