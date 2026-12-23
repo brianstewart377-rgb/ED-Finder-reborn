@@ -1784,6 +1784,33 @@ export type ExobiologyFind = {
 };
 
 /**
+ * ExobiologyFlownPast
+ */
+export type ExobiologyFlownPast = {
+    /**
+     * Read To
+     */
+    read_to?: string | null;
+    last_seen: ExobiologyLastSeen;
+    /**
+     * With Life
+     */
+    with_life: number;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Planets
+     */
+    planets: Array<ExobiologyPassed>;
+    /**
+     * Complete
+     */
+    complete: boolean;
+};
+
+/**
  * ExobiologyHolding
  *
  * What one commander has, or all of the member's together.
@@ -1913,6 +1940,24 @@ export type ExobiologyMySamples = {
      * Holdings
      */
     holdings: Array<ExobiologyHolding>;
+};
+
+/**
+ * ExobiologyPassed
+ *
+ * A planet the member counted life on and never sampled.
+ */
+export type ExobiologyPassed = {
+    system: ExobiologyPlace;
+    /**
+     * Distance Ly
+     */
+    distance_ly?: number | null;
+    /**
+     * Passed At
+     */
+    passed_at: string;
+    target: ExobiologyTarget;
 };
 
 /**
@@ -9803,6 +9848,22 @@ export type GetExobiologyMySamplesResponses = {
 };
 
 export type GetExobiologyMySamplesResponse = GetExobiologyMySamplesResponses[keyof GetExobiologyMySamplesResponses];
+
+export type GetExobiologyFlownPastData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/exobiology/flown-past';
+};
+
+export type GetExobiologyFlownPastResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyFlownPast;
+};
+
+export type GetExobiologyFlownPastResponse = GetExobiologyFlownPastResponses[keyof GetExobiologyFlownPastResponses];
 
 export type GetSystemNotesData = {
     body?: never;

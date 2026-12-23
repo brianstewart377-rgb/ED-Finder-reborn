@@ -3,7 +3,8 @@ signals and no sample by them, best paid first.
 
 It starts from the member's own lines and from nobody else's: each planet their
 ship counted life on (``FSSBodySignals``) or they mapped (``SAASignalsFound``).
-One with any ``ScanOrganic`` line of theirs is left out. What the galaxy and
+One with a finished sample of theirs is left out, unless they died with it
+unsold (my_samples.sampled_in), as in the target list. What the galaxy and
 the listener know of those planets then says what may live there and what it
 pays, exactly as for the target list (targets.py).
 
@@ -40,8 +41,7 @@ BIOLOGICAL: Final = "$SAA_SignalType_Biological;"
 SPECIES: Final = rules.CHOICES["high-value"].species
 BIGGEST_BODY: Final = (1 << 31) - 1
 
-# $1 the member, $2 one more than the most lines. The sampled ones go by
-# journal_event_body_idx.
+# $1 the member, $2 one more than the most lines.
 LIFE_SQL = f"""
 SELECT e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS body_id, e.event_type,
        e.event_timestamp AS seen_at, (e.event_payload->'Signals')::text AS signals,
@@ -50,13 +50,6 @@ SELECT e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS b
  WHERE e.owner_account_id = $1
    AND e.event_type IN ('FSSBodySignals', 'SAASignalsFound')
    AND e.event_payload->'Signals' @> '[{{"Type": "{BIOLOGICAL}"}}]'::jsonb
-   AND NOT EXISTS (
-       SELECT 1
-         FROM v3_private.journal_event sampled
-        WHERE sampled.owner_account_id = $1
-          AND sampled.event_type = 'ScanOrganic'
-          AND sampled.event_key->>'SystemAddress' = e.event_key->>'SystemAddress'
-          AND sampled.event_key->>'BodyID' = e.event_key->>'BodyID')
  ORDER BY e.event_timestamp DESC
  LIMIT $2
 """
@@ -89,7 +82,7 @@ class Passed:
 class FlownPast:
     # The newest line of the member's journals.
     read_to: datetime | None = None
-    # Planets with life and no sample of theirs.
+    # Planets with life and no finished sample of theirs.
     with_life: int = 0
     # False where there were more than were looked at.
     complete: bool = True
@@ -150,6 +143,8 @@ async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUI
         read_to = await connection.fetchval(READ_TO_SQL, account_id)
         rows = await connection.fetch(LIFE_SQL, account_id, LINES_MAX + 1) if read_to else []
         planets = passed(rows[:LINES_MAX])
+        done = await my_samples.sampled_in(connection, account_id, sorted({one.system_id64 for one in planets}))
+        planets = [one for one in planets if (one.system_id64, one.body_id) not in done]
         if not planets:
             return FlownPast(read_to=read_to)
         atmospheres, volcanism, quiet = await targets.words(connection)

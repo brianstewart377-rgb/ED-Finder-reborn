@@ -4,7 +4,7 @@ database.
 The lines are real ones of the game's, CHANGED to other real planets and times
 (tests/helpers/my_journal.py); the planets are the real ones of
 tests/fixtures/exobiology. What PostgreSQL chooses is checked in
-tests/test_my_samples_database.py and tests/test_exobiology_database.py.
+tests/test_exobiology_database.py and tests/test_my_samples_database.py.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from typing import Any
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
-from edfinder_api.exobiology import flown_past, ranking, sightings, targets  # noqa: E402
+from edfinder_api.exobiology import flown_past, my_samples, ranking, sightings, targets  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -61,18 +61,27 @@ STORY = [
 def life_rows(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The lines as ``LIFE_SQL`` gives them: its choosing a second time."""
     rows = j.rows(lines)
-    done = {(row["system_id64"], row["body_id"]) for row in rows if row["event_type"] == "ScanOrganic"}
     return [{"system_id64": row["system_id64"], "body_id": row["body_id"], "event_type": row["event_type"],
              "seen_at": row["event_timestamp"], "signals": json.dumps(row["payload"].get("Signals")),
              "genuses": json.dumps(row["payload"].get("Genuses"))}
             for row in reversed(rows) if row["event_type"] in ("FSSBodySignals", "SAASignalsFound")
-            and (row["system_id64"], row["body_id"]) not in done
             and any(one["Type"] == flown_past.BIOLOGICAL for one in row["payload"]["Signals"])]
+
+
+def sampled_in(lines: list[dict[str, Any]]) -> set[tuple[int, int]]:
+    """The planets with a finished sample that did not go with a death, as
+    ``my_samples.sampled_in`` has them."""
+    rows = j.rows(lines)
+    lost = my_samples.went_with_a_death(rows)
+    return {(int(row["system_id64"]), int(row["body_id"])) for row in rows
+            if row["event_type"] == "ScanOrganic" and row["payload"]["ScanType"] == "Analyse"
+            and (row["system_id64"], row["body_id"], my_samples.species_code(row["payload"]["Species"])) not in lost}
 
 
 def read(lines: list[dict[str, Any]]) -> flown_past.FlownPast:
     """What ``flown_past.read`` reads of these lines, without a database."""
-    planets = flown_past.passed(life_rows(lines))
+    done = sampled_in(lines)
+    planets = [one for one in flown_past.passed(life_rows(lines)) if (one.system_id64, one.body_id) not in done]
     found = real.found_near(flown_past.SPECIES, only={(one.system_id64, one.body_id) for one in planets})
     known, walked = sightings.apply(found.planets, sightings.Sightings(life=flown_past.own_life(planets)))
     return flown_past.FlownPast(
@@ -89,9 +98,12 @@ def test_the_planets_are_the_members_own_less_those_they_sampled():
     assert set(places(found)) == {C19_2, ZM_U, D_6, A_5}
     # One where nothing well paid can live is counted, and not listed.
     assert found.with_life == 5
-    # Even one sample not finished: they have been down there.
+    # A sample begun and not finished is none, and one lost with a death is
+    # there to be taken again.
     begun = [*STORY, sampled(D_6, "2026-12-18T19:40:00Z", "Log")]
-    assert D_6 not in places(read(begun)) and read(begun).with_life == 4
+    assert D_6 in places(read(begun)) and read(begun).with_life == 5
+    died = [*STORY, j.changed(j.DIED, "2026-12-21T10:00:00Z")]
+    assert D_4 in places(read(died)) and read(died).with_life == 6
 
 
 def test_the_best_paid_of_the_surest_come_first():

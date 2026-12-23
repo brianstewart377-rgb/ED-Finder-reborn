@@ -30,9 +30,13 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
-from edfinder_api.exobiology import jump_range, ranking, rules, sightings, targets, to_sell  # noqa: E402
+from edfinder_api.exobiology import flown_past, jump_range, ranking, rules, sightings, targets, to_sell  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
+from tests.helpers import my_journal as j  # noqa: E402
+from edfinder_api.journal.event_contract import strip_payload  # noqa: E402
+from edfinder_api.journal.identity import event_identity  # noqa: E402
+from tests import test_flown_past as flown  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
 from tests.test_galaxy_update import Galaxy, migrated_galaxy, run  # noqa: E402
 from tests.test_map_star_queries import on_the_database  # noqa: E402
@@ -355,6 +359,81 @@ def test_the_longest_jump_lately_is_the_members_own_and_no_stars(galaxy):
     galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
 
 
+# -- life they flew past ---------------------------------------------------------------
+
+
+def uploaded(galaxy: Galaxy, line: dict, account: uuid.UUID, commander: uuid.UUID) -> None:
+    """One line of a commander's journal as the upload keeps it, without the
+    upload it came in."""
+    fields = {key: value for key, value in line.items() if key not in ("timestamp", "event")}
+    key = event_identity(line["event"], fields, bytes(32), event_timestamp=line["timestamp"])
+    with galaxy.connection.transaction():
+        galaxy.connection.execute("SET LOCAL session_replication_role = replica")
+        galaxy.connection.execute(
+            """INSERT INTO v3_private.journal_event
+                   (journal_event_id, owner_account_id, owner_commander_id, private_import_id, journal_file_id,
+                    source_run_id, event_type, event_key, event_payload, event_timestamp, source_record_hash)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s)""",
+            (uuid.uuid4(), account, commander, uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), line["event"],
+             json.dumps(key), json.dumps(strip_payload(line["event"], fields)[0]), j.written_at(line), bytes(32)))
+
+
+@pytest.fixture
+def no_lines(galaxy):
+    """Neither member has a journal, before and after."""
+    def clear():
+        galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = ANY(%s)",
+                                  ([MINE, THEIRS],))
+    clear()
+    yield galaxy
+    clear()
+
+
+def test_the_life_they_flew_past_is_their_own_and_what_the_lines_say(no_lines):
+    def read_for(account):
+        async def work(connection):
+            here = (await targets.places(connection, no_lines.schema, [real.ETA_CARINAE]))[real.ETA_CARINAE]
+            return await flown_past.read(connection, no_lines.schema, account, here)
+        return on_the_database(no_lines, work)
+
+    assert read_for(MINE) == flown_past.FlownPast()
+    for line in flown.STORY:
+        uploaded(no_lines, line, MINE, j.FIRST)
+    # Somebody else sampled one of them, which is nothing to this member.
+    uploaded(no_lines, flown.sampled(flown.D_6, "2026-12-18T20:00:00Z"), THEIRS, j.SECOND)
+    stored, expected = read_for(MINE), flown.read(flown.STORY)
+    assert (stored.read_to, stored.with_life, stored.complete) == (expected.read_to, expected.with_life, True)
+    assert sorted(stored.found.planets, key=lambda one: one.body_pk) == sorted(
+        expected.found.planets, key=lambda one: one.body_pk)
+    assert flown.places(stored) == flown.places(expected)
+    assert all(stored.seen_at[place] == expected.seen_at[place] for place in flown.places(expected))
+    assert {id64: one.name for id64, one in stored.found.systems.items()} == {
+        id64: real.records()[id64]["name"] for id64 in stored.found.systems}
+    assert read_for(THEIRS).with_life == 0
+    # They die with a sample aboard: its planet is there to be sampled again.
+    death = j.changed(j.DIED, "2026-12-21T10:00:00Z")
+    uploaded(no_lines, death, MINE, j.FIRST)
+    assert flown.places(read_for(MINE)) == flown.places(flown.read([*flown.STORY, death]))
+
+
+def test_only_so_many_of_their_lines_and_planets_are_read_and_it_says_so(no_lines, monkeypatch):
+    for line in flown.STORY:
+        uploaded(no_lines, line, MINE, j.FIRST)
+
+    def read_now():
+        async def work(connection):
+            return await flown_past.read(connection, no_lines.schema, MINE, None)
+        return on_the_database(no_lines, work)
+
+    monkeypatch.setattr(flown_past, "PLANETS_MAX", 1)
+    cut = read_now()
+    # The one they saw last, of those where something well paid may live.
+    assert (flown.places(cut), cut.complete, cut.with_life) == ([flown.A_5], False, 5)
+    monkeypatch.setattr(flown_past, "PLANETS_MAX", 600)
+    monkeypatch.setattr(flown_past, "LINES_MAX", 2)
+    assert read_now().complete is False
+
+
 # -- where to sell ---------------------------------------------------------------------
 
 
@@ -556,6 +635,8 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
             targets.grid_keys_within(centre, reach), *centre, reach ** 2, MINE, targets.SYSTEMS_MAX + 1]),
         (targets.PLANETS_SQL, (f"{SIZED}.bodies",), "system_id64", planets_of(STRATUM)),
         (targets.PLANETS_SQL, (f"{SIZED}.bodies",), "system_id64", planets_of(EVERYTHING)),
+        (targets.PLANETS_BY_NUMBER_SQL, (f"{SIZED}.bodies",), "system_id64", [*planets_of(EVERYTHING), [1] * len(systems)]),
+        (flown_past.HOMES_SQL, (f"{SIZED}.systems",), "id64", [homes]),
         (targets.SIGNALS_SQL, (f"{SIZED}.body_signal_current",), "body_pk", [planets]),
         (targets.GENERA_SQL, (f"{SIZED}.body_genus_current",), "body_pk", [planets]),
         (targets.SULPHUR_DIOXIDE_SQL, (f"{SIZED}.body_composition",), "body_pk", [planets]),
