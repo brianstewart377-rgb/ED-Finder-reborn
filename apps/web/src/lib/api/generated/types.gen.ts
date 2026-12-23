@@ -7193,7 +7193,7 @@ export type PluginTrackerAsked = {
     /**
      * Builds
      */
-    builds?: 'last' | 'all' | Array<number>;
+    builds?: 'last' | 'all' | 'ticked' | Array<number>;
 };
 
 /**
