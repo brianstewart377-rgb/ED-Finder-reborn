@@ -8,6 +8,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from edfinder_api.config import limiter, trusted_client_address
+from edfinder_api.sign_in_page import BUSY, is_sign_in_address, sign_in_page
 
 
 DEFAULT_RATE_LIMIT_EXEMPT_PATHS = frozenset({'/api/health', '/api/metrics'})
@@ -44,7 +45,10 @@ async def default_rate_limit(request: Request) -> None:
 
 
 def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> Response:
-    """Keep slowapi's 429 body and add a retry delay for either enforcement path."""
+    """Keep slowapi's 429 body and add a retry delay for either enforcement path.
+    A browser on its way through a sign-in gets the site's own page instead."""
+    if is_sign_in_address(request):
+        return sign_in_page(request, BUSY)
     response = _rate_limit_exceeded_handler(request, exc)
     limit, args = request.state.view_rate_limit
     reset_at, _remaining = limiter.limiter.get_window_stats(limit, *args)

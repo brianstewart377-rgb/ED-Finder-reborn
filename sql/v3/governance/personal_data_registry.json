@@ -393,6 +393,19 @@
       "delete_withdraw_behavior": "Worked out again every night from the member's claims, plans and bookmarks: a system taken off those goes that night. The rows go with the account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Only the present list is kept, so a backup holds one row for each system; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "Invite links",
+      "schema": "v3_identity",
+      "relation": "invite",
+      "relation_fq": "v3_identity.invite",
+      "logical_domain": "The owner's invite links: a digest of each link's secret, who it is for in the owner's words, its dates, and the account that came in with it",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "The note is about the person invited, who is used_by_account_id once they have come in; made_by_account_id is the owner who wrote it.",
+      "export_behavior": "Include the note and the dates of the invite the member came in with; never the digest of the secret.",
+      "delete_withdraw_behavior": "Clear the note when the member it names asks for deletion; used_by_account_id is emptied when that account's row goes (ON DELETE SET NULL), and the rows go with the owner's account (ON DELETE CASCADE).",
+      "retention_class": "AUTHORIZATION_HISTORY",
+      "backup_deletion_ledger_behavior": "A link in a backup can let nobody in after its 14 days, and never holds the secret; backups expire under the nightly retention."
     }
   ]
 }

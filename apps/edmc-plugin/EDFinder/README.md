@@ -171,7 +171,7 @@ within two hours, or press **Send past journals**.
 ## Two commanders at once
 
 If you play two commanders at once on one PC, link both to the same
-ED-Finder account (Account page, **Link another identity**). EDMC itself
+ED-Finder account (Account page, **Link another account**). EDMC itself
 follows only the game you started last, so the plugin reads the game's
 journal folder on its own and follows every journal file the game is
 writing: both commanders are sent as you play, each as itself. EDMC's main
@@ -179,18 +179,36 @@ window shows the site of the game EDMC follows.
 
 ## What it sends
 
-Only the journal events ED-Finder's Haul page uses: the colonisation events,
-docking, your ship's cargo and loadout, carrier transfers and carrier and
-market trades, and your commander's Frontier ID, so ED-Finder can check the
-commander is linked to your account, and show whose each colony is if you play
-two. From the game's Commander and LoadGame
-events only the time and the Frontier ID are sent, not your credits, ship or
-name. At the start of a session it sends whether you are docked, and where if you
-are. A docking names the station and its system: Haul needs that to know which
-site you are at. At your own fleet carrier it tells ED-Finder where the carrier
-is too. Which system you are in otherwise, where your carrier is when you are not
-docked at it, and your exploration, are sent only if you switch them on, as
-above. Nothing is sent from the game's beta.
+Only what ED-Finder's Haul page uses, as you play, with your commander's
+Frontier ID, so that ED-Finder can check that the commander is linked to your
+account, and show whose each colony is if you play two. Every line has its time.
+
+| The game's line | What is sent of it |
+|---|---|
+| You dock | The station's name, kind and number, and its system |
+| You start the game | That you did, whether you are docked, and where if you are |
+| You are at a construction site | How far along it is, and of each good how much is needed, how much is there and what it pays |
+| You claim a system | The system |
+| You change ship or its modules | How much cargo the ship holds |
+| Your fleet carrier's status | The carrier's number and call sign, the tonnes aboard and the free space |
+| You move goods to or from a carrier | Which goods, how many and which way |
+| You buy at a market | That you did, and nothing else |
+| You buy a fleet carrier | That you did, and nothing else |
+
+**Never sent:** your credits and loans, your carrier's bank balance, prices and
+crew, your ship and what is fitted to it, your cargo, what you buy or sell and
+for how much, what you deliver, and your name.
+
+Before version 0.8.1 the plugin sent some of these lines whole, the carrier's
+status with its bank balance among them, and some that ED-Finder never used:
+your cargo, deliveries and market sales. ED-Finder read only what the table
+says, and kept nothing else of them. There is nothing to clean up.
+
+A docking names the system because Haul needs it to know which site you are at.
+At your own fleet carrier it tells ED-Finder where the carrier is too. Which
+system you are in otherwise, where your carrier is when you are not docked at
+it, and your exploration, are sent only if you switch them on, as above. Nothing
+is sent from the game's beta.
 
 ### The goods on your fleet carrier
 

@@ -48,6 +48,7 @@ from fastapi import FastAPI
 
 os.environ.setdefault("CORS_ORIGINS", "https://carrier-link-test.invalid")
 
+from edfinder_api import invites  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
@@ -312,10 +313,20 @@ async def agree(client, account) -> httpx.Response:
     return await come_back(client, state_of(await press_the_button(client, account)))
 
 
+async def an_invite(pool) -> uuid.UUID:
+    """An invite nobody has used: a new member needs one (tests/test_invites.py)."""
+    owner = uuid.uuid4()
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.execute("INSERT INTO v3_identity.account (account_id) VALUES ($1)", owner)
+        invite, _ = await invites.make(conn, owner, None)
+    return invite.invite_id
+
+
 async def plain_sign_in(client, pool) -> httpx.Response:
-    """An ordinary sign-in (not the button's): its state is made the way
-    ``/frontier/login`` makes it."""
-    state, _ = await auth_route._create_login_state(pool, return_to="/haul", intent="login")
+    """An ordinary sign-in (not the button's) of somebody who has an account or
+    was invited: its state is made the way the site makes it."""
+    state, _ = await auth_route._create_login_state(
+        pool, return_to="/haul", intent="login", invite_id=await an_invite(pool))
     return await come_back(client, state)
 
 

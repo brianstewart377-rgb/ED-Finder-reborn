@@ -170,7 +170,7 @@ def test_not_ticked_nothing_says_where_the_carrier_is(config):
     for line in (commander(PILOT), LOCATED, ASKED, CALLED_OFF, stats("2026-12-20T12:00:00Z")):
         reader.line(json.dumps(line))
     out.one_round()
-    assert [event["event"] for event in sent(site)] == ["Commander", "CarrierStats"]
+    assert [event["event"] for event in sent(site)] == ["CarrierStats"]
     said = json.dumps(site.posted)
     assert not any(name in said for name in ("HR 3635", "Shinrarta", "1694121347427", "3932277478106"))
 
@@ -180,7 +180,7 @@ def test_ticked_it_sends_the_carrier_the_system_and_the_times_and_nothing_else()
     for line in (commander(PILOT), {**LOCATED, "CarrierType": "FleetCarrier"}, ASKED, CALLED_OFF):
         reader.line(json.dumps(line))
     out.one_round()
-    assert sent(site)[1:] == [
+    assert sent(site) == [
         {"timestamp": LOCATED["timestamp"], "event": "CarrierLocation", "CarrierID": CARRIER,
          "StarSystem": "HR 3635", "SystemAddress": 1694121347427},
         {"timestamp": ASKED["timestamp"], "event": "CarrierJumpRequest", "CarrierID": CARRIER,
@@ -193,7 +193,7 @@ def test_a_squadrons_carrier_is_never_sent():
     for line in (commander(PILOT), *({**line, "CarrierType": "SquadronCarrier"} for line in (LOCATED, ASKED, CALLED_OFF))):
         reader.line(json.dumps(line))
     out.one_round()
-    assert [event["event"] for event in sent(site)] == ["Commander"]
+    assert sent(site) == []
 
 
 def test_unticking_throws_away_what_was_waiting_and_nothing_of_hauls():
@@ -204,7 +204,7 @@ def test_unticking_throws_away_what_was_waiting_and_nothing_of_hauls():
     plugin.CarrierChoice(lambda: config).choose(False)
     out.settings_changed()
     out.one_round()
-    assert [event["event"] for event in sent(site)] == ["Commander", "CarrierStats"]
+    assert [event["event"] for event in sent(site)] == ["CarrierStats"]
 
 
 def test_only_ok_keeps_the_choice_and_it_ticks_no_other_box(settings_tab, monkeypatch):  # noqa: F811

@@ -10,8 +10,8 @@ are kept thin.
 The journal lines are real: EDDI's published samples (tests/fixtures/haul).
 The commanders' Frontier IDs are made up, as in tests/test_journal_upload.py.
 
-What must hold: the plugin sends exactly the kinds the site takes, never the
-game's beta, and only with a commander's Frontier ID; its batch is one the
+What must hold: the plugin sends only the kinds the site reads, and of each only
+the fields it reads, never the game's beta, and only with a commander's Frontier ID; its batch is one the
 site's address accepts; a batch the site could not take now is kept and sent
 again, one with a refused key waits for the key to be put right, and one the
 site refused is dropped; past journals go with the commander and docking of
@@ -35,7 +35,7 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://edmc-plugin-test.invalid")
 
-from edfinder_api.haul import carrier, readings  # noqa: E402
+from edfinder_api.haul import carrier, carrier_place, claims, readings  # noqa: E402
 from edfinder_api.routers import plugin_download, plugin_events  # noqa: E402
 from tests.helpers import eddn_bodies  # noqa: E402
 
@@ -99,14 +99,40 @@ def sender(site, key="edfp_key", told=None):
 # -- what is sent ---------------------------------------------------------------------------
 
 
-def test_the_plugin_sends_exactly_the_kinds_the_site_takes():
-    assert plugin.KINDS | plugin.CARRIER_WHERE == readings.KINDS and not plugin.KINDS & plugin.CARRIER_WHERE
+# What plugins before 0.8.1 sent as well. The site still takes them, for a
+# member who has not updated, and does nothing with them.
+NO_LONGER_SENT = {"ColonisationContribution", "ColonisationSystemClaimRelease", "ColonisationBeaconDeployed",
+                  "Cargo", "MarketSell", "Commander"}
+
+
+def test_the_plugin_sends_only_kinds_the_site_takes_and_not_those_it_does_nothing_with():
+    assert not plugin.KINDS & plugin.CARRIER_WHERE and not plugin.KINDS & NO_LONGER_SENT
+    assert plugin.KINDS | plugin.CARRIER_WHERE | NO_LONGER_SENT == readings.KINDS
+    assert set(plugin.SLIM) == plugin.KINDS | plugin.CARRIER_WHERE, "each says what is sent of it"
+    # None of them is a sign the site goes by, and nothing in it reads one by name.
+    assert not NO_LONGER_SENT & (plugin_events.CARRIER_ACTIVITY | plugin_events.SHOWS_A_CARRIER)
+    code = "".join(path.read_text("utf-8") for path in (ROOT / "apps/api/src/edfinder_api/haul").glob("*.py"))
+    code = code.replace(code[code.index("KINDS = CARRIER_WHERE"):code.index("MAX_GOODS = 200")], "")
+    for kind in NO_LONGER_SENT - {"Cargo"}:         # "Cargo" is also a field of a carrier's lines
+        assert '"%s"' % kind not in code, kind
+    assert plugin_events.CARRIER_ACTIVITY <= plugin.KINDS
     assert plugin.ADDRESS == plugin_events.router.prefix + "/events"
     assert plugin.BATCH_MAX == plugin_events.MAX_EVENTS
 
 
 def commander(fid: str, when: str = "2025-04-11T07:00:00Z") -> dict:
     return {"timestamp": when, "event": "Commander", "FID": fid, "Name": "Test Pilot"}
+
+
+def loaded(fid: str, when: str = "2025-04-11T07:00:00Z") -> dict:
+    """The game's other line that says whose journal it is; this one is sent on."""
+    return {"timestamp": when, "event": "LoadGame", "FID": fid, "Commander": "Test Pilot", "Credits": 123456789}
+
+
+def sent_lines() -> list[dict]:
+    """Five real lines of the kinds that are sent: two moves of goods, a
+    carrier's status, and the two construction sites' lists."""
+    return real_lines("carrier-journal-samples.jsonl")[:3] + samples()[3:]
 
 
 def test_only_kinds_the_site_takes_and_only_once_the_commander_is_known():
@@ -123,11 +149,13 @@ def test_only_kinds_the_site_takes_and_only_once_the_commander_is_known():
     reader.line("not json")
     reader.line("[]")
     queued = [(item[1], item[2]["event"]) for item in out.items]
-    assert queued == [(MY_FID, "Commander"), (MY_FID, "Docked")] + [(MY_FID, line["event"]) for line in lines]
+    # The three deliveries among the real lines are not sent: the site does nothing with them.
+    assert [line["event"] for line in lines] == ["ColonisationContribution"] * 3 + [plugin.DEPOT] * 2
+    assert queued == [(MY_FID, "Docked")] + [(MY_FID, plugin.DEPOT)] * 2
     # Each event goes with the last docking before it, and none after leaving.
-    assert all(item[3]["event"] == "Docked" for item in list(out.items)[2:])
+    assert all(item[3]["event"] == "Docked" for item in list(out.items)[1:])
     reader.line(json.dumps({"timestamp": "2025-04-11T09:00:00Z", "event": "Undocked"}))
-    reader.line(json.dumps(lines[0]))
+    reader.line(json.dumps(lines[-1]))
     assert out.items[-1][3] is None
 
 
@@ -148,17 +176,17 @@ def test_a_location_line_is_sent_cut_down_and_says_where_the_ship_is_docked():
     reader = plugin.Reader(out)
     reader.line(json.dumps(commander(MY_FID)))
     reader.line(json.dumps(located(True)))
-    reader.line(json.dumps({"timestamp": "2025-04-11T07:01:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 0}))
+    reader.line(json.dumps({"timestamp": "2025-04-11T07:01:00Z", "event": "MarketBuy", "Type": "steel", "Count": 5}))
     items = list(out.items)
-    sent = items[1][2]
+    sent = items[0][2]
     assert sent == {"timestamp": "2025-04-11T07:00:30Z", "event": "Location", "Docked": True,
                     "StationName": "AAA-000", "StationType": "FleetCarrier", "SystemAddress": 10477373803,
                     "MarketID": 3700000007}
     # What follows goes with that docking, and carries nothing else of the Location line.
-    assert items[2][3] == sent
+    assert items[1][3] == sent
     # Brought back in space: no longer docked.
     reader.line(json.dumps(located(False)))
-    reader.line(json.dumps({"timestamp": "2025-04-11T07:02:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 0}))
+    reader.line(json.dumps({"timestamp": "2025-04-11T07:02:00Z", "event": "MarketBuy", "Type": "steel", "Count": 5}))
     assert list(out.items)[-1][3] is None
     # Not docked, it does not say which system the ship is in: that is the member's choice.
     assert list(out.items)[-2][2] == {"timestamp": "2025-04-11T07:00:30Z", "event": "Location", "Docked": False}
@@ -170,16 +198,136 @@ def test_the_games_beta_journals_are_never_read(tmp_path):
     assert [path.name for path in plugin.journal_files(tmp_path)] == ["Journal.2025-04-11T070000.01.log"]
 
 
-def test_whose_journal_it_is_is_sent_and_nothing_else_about_the_player():
+def test_whose_journal_it_is_goes_with_the_batch_and_nothing_else_about_the_player():
     out, _ = sender(Site())
     reader = plugin.Reader(out)
     reader.line(json.dumps({"timestamp": "2025-04-11T07:00:00Z", "event": "LoadGame", "FID": MY_FID,
                             "Commander": "Test Pilot", "Credits": 123456789, "Loan": 0, "ShipName": "Test"}))
     reader.line(json.dumps({"timestamp": "2025-04-11T07:00:01Z", "event": "Commander", "FID": MY_FID,
                             "Name": "Test Pilot"}))
-    assert [item[2] for item in out.items] == [
-        {"timestamp": "2025-04-11T07:00:00Z", "event": "LoadGame", "FID": MY_FID},
-        {"timestamp": "2025-04-11T07:00:01Z", "event": "Commander", "FID": MY_FID}]
+    (item,) = out.items
+    assert item[1] == MY_FID and item[2] == {"timestamp": "2025-04-11T07:00:00Z", "event": "LoadGame"}
+
+
+HAUL_LINES = ROOT / "tests" / "fixtures" / "haul"
+
+
+def real_lines(name: str, stamp: str = "2025-04-11T07:58:00Z") -> list[dict]:
+    """The game's own lines; the two from BGS-Tally's tests have no time and get one."""
+    return [{"timestamp": stamp, **json.loads(line)}
+            for line in (HAUL_LINES / name).read_text(encoding="utf-8").splitlines()]
+
+
+def what_the_site_reads() -> "list[tuple[str, list[dict], object]]":
+    """For each kind the site reads something of: real lines, and the site's own reading of one."""
+    def moment(event):
+        return readings.when(event)
+
+    def dock(event):
+        at = carrier.carrier_dock(event)
+        return moment(event), readings.site_of(event), at, carrier_place.docked_at(event, at)
+    status = [line for line in real_lines("carrier-journal-samples.jsonl") if line["event"] == "CarrierStats"]
+    where = real_lines("eddi-carrier-whereabouts.jsonl")
+    at_carrier = {**colonisation_ship(), "StationType": "FleetCarrier", "StationName": "AAA-000"}
+    goods = plugin.fleet_carrier_event(a_carriers_list(), "2026-11-08T12:00:00Z")
+    return [
+        (plugin.DEPOT, samples()[3:], readings.reading_of),
+        ("Docked", [colonisation_ship(), at_carrier], dock),
+        ("Location", [located(True)], dock),
+        ("ColonisationSystemClaim", real_lines("bgs-tally-system-claim.jsonl"),
+         lambda event: (moment(event), claims.claim_of(event))),
+        ("Loadout", loadouts(), lambda event: (moment(event), readings.hold_size_of(event))),
+        ("CargoTransfer", [line for line in real_lines("carrier-journal-samples.jsonl")
+                           if line["event"] == "CargoTransfer"],
+         lambda event: (moment(event), carrier.transfers_of(event))),
+        ("CarrierStats", status, lambda event: (moment(event), carrier.stats_of(event))),
+        ("CapiFleetCarrier", [goods], lambda event: (moment(event), carrier.snapshot_of(event))),
+        ("CarrierLocation", where[:1], lambda event: carrier_place.located(event, moment(event))),
+        ("CarrierJumpRequest", where[1:2], lambda event: carrier_place.jump_of(event, moment(event))),
+        ("CarrierJumpCancelled", where[3:4], lambda event: carrier_place.jump_of(event, moment(event))),
+    ]
+
+
+def fields_of(kind: str, line: dict) -> "list[tuple]":
+    """Every field the plugin sends of a line, those inside others with the way there."""
+    out = []
+    for field in plugin.SLIM[kind]:
+        name, inside = field if isinstance(field, tuple) else (field, ())
+        out += [(name, one) for one in inside] or [(name,)]
+    return [way for way in out if way[0] in line]
+
+
+def without(line: dict, way: tuple) -> dict:
+    line = copy.deepcopy(line)
+    if len(way) == 1:
+        del line[way[0]]
+        return line
+    records = line[way[0]] if isinstance(line[way[0]], list) else [line[way[0]]]
+    for record in records:
+        record.pop(way[1], None)
+    return line
+
+
+def test_the_site_makes_the_same_of_the_cut_line_as_of_the_whole_one():
+    """So the new plugin works with every site that took the old one's lines."""
+    tried = set()
+    for kind, lines, reads in what_the_site_reads():
+        assert lines, kind
+        for line in lines:
+            assert line["event"] == kind
+            if kind == "Location":
+                # Never sent, in 0.8.0 either: the site knows the carrier's system by its number.
+                line = {name: value for name, value in line.items() if name != "StarSystem"}
+            assert reads(plugin.slim(line)) == reads(line), kind
+        tried.add(kind)
+    # The rest say only that they happened.
+    assert {kind for kind, keep in plugin.SLIM.items() if keep == ("timestamp", "event")} == (
+        set(plugin.SLIM) - tried) == {"CarrierBuy", "MarketBuy", "LoadGame"}
+
+
+def test_every_field_that_is_sent_is_one_the_site_reads():
+    """Take any one away and the site reads something else, or refuses the line."""
+    for kind, lines, reads in what_the_site_reads():
+        cut = plugin.slim(lines[-1])
+        for way in fields_of(kind, cut):
+            if way == ("event",):
+                continue                        # what kind of line it is; without it nothing is read
+            try:
+                still = reads(without(cut, way)) == reads(cut)
+            except readings.Refused:
+                still = False
+            assert not still, (kind, way)
+
+
+def test_a_carriers_bank_balance_and_the_rest_of_the_games_lines_stay_on_this_pc():
+    site = Site()
+    out, _ = sender(site)
+    reader = plugin.Reader(out)
+    reader.line(json.dumps(commander(MY_FID)))
+    whole = [line for name in ("carrier-journal-samples.jsonl", "bgs-tally-colonisation-ship-docked.jsonl",
+                               "eddi-colonisation-samples.jsonl", "eddi-loadout-samples.jsonl")
+             for line in real_lines(name)]
+    # The recorded lines have the carrier's bank balance taken out, so one is made up.
+    for line in whole:
+        if line["event"] == "CarrierStats":
+            line["Finance"] = {"CarrierBalance": 1234567891, "ReserveBalance": 5, "TaxRate_refuel": 9}
+    whole += [
+        {"timestamp": "2026-11-08T12:00:00Z", "event": "MarketBuy", "MarketID": 3700000009, "Type": "steel",
+         "Count": 1232, "BuyPrice": 4321, "TotalCost": 5323472},
+        {"timestamp": "2026-11-08T12:00:01Z", "event": "CarrierBuy", "CarrierID": 3700000007, "Price": 4875000000,
+         "Location": "Test System"},
+        {"timestamp": "2026-11-08T12:00:02Z", "event": "Cargo", "Vessel": "Ship", "Inventory": [{"Name": "gold"}]}]
+    for line in whole:
+        reader.line(json.dumps(line))
+    # Each line waits with the docking before it, which goes with the first of a batch.
+    sent = json.dumps([item[2:4] for item in out.items])
+    out.send_waiting()
+    sent += json.dumps([body for _, body, _ in site.posted])
+    assert '"CarrierStats"' in sent and '"MarketBuy"' in sent and '"CarrierBuy"' in sent
+    for private in ("Finance", "Balance", "1234567891", "TaxRate", "Crew", "4875000000", "5323472", "4321",
+                    "3700000009", "gold", "ShipName", "Modules", "Rebuy", "HullValue", "StationFaction",
+                    "StationServices", "Localised", "Contributions", "Test Pilot"):
+        assert private not in sent, private
 
 
 def test_a_batch_is_one_the_sites_address_accepts():
@@ -602,7 +750,7 @@ def test_testing_the_connection_says_the_answer_when_the_site_gives_its_receipt(
 def test_sending_past_journals_saves_the_key_they_go_with(settings_tab, tmp_path):
     config, out = settings_tab
     config.saved["journaldir"] = str(tmp_path)
-    write(tmp_path / "Journal.2025-04-11T070000.01.log", commander(MY_FID), samples()[0])
+    write(tmp_path / "Journal.2025-04-11T070000.01.log", loaded(MY_FID), sent_lines()[0])
     plugin._send_past_journals()
     deadline = time.monotonic() + 5
     while len(out.items) < 2 and time.monotonic() < deadline:
@@ -653,7 +801,7 @@ def test_items_dropped_from_a_full_queue_never_remove_unsent_ones(monkeypatch):
 def test_past_journals_go_with_their_own_files_commander_and_docking(tmp_path):
     lines = samples()
     mine = [{"timestamp": "2025-04-11T07:00:00Z", "event": "Commander", "FID": MY_FID, "Name": "Test Pilot"},
-            docked_at(lines[3]["MarketID"]), *lines[:4]]
+            docked_at(lines[3]["MarketID"]), *lines[3:]]
     theirs = [{"timestamp": "2025-04-12T07:00:00Z", "event": "LoadGame", "FID": OTHER_FID}, lines[4]]
     nobody = [lines[0]]
     (tmp_path / "Journal.2025-04-11T070000.01.log").write_text("\n".join(map(json.dumps, mine)) + "\n")
@@ -661,13 +809,14 @@ def test_past_journals_go_with_their_own_files_commander_and_docking(tmp_path):
     (tmp_path / "Journal.2025-04-10T070000.01.log").write_text("\n".join(map(json.dumps, nobody)) + "\n")
     (tmp_path / "Market.json").write_text("{}")
     out, told = sender(Site())
-    assert plugin.queue_past_journals(tmp_path, out, told.append) == len(mine) + len(theirs)
+    # The Commander line says whose journal it is, and is not sent itself.
+    assert plugin.queue_past_journals(tmp_path, out, told.append) == len(mine) - 1 + len(theirs)
     queued = [(item[1], item[2]["event"], item[3] and item[3]["event"]) for item in out.items]
     assert queued == (
-        [(MY_FID, "Commander", None), (MY_FID, "Docked", None)]
-        + [(MY_FID, line["event"], "Docked") for line in lines[:4]]
+        [(MY_FID, "Docked", None)]
+        + [(MY_FID, line["event"], "Docked") for line in lines[3:]]
         + [(OTHER_FID, "LoadGame", None), (OTHER_FID, plugin.DEPOT, None)])
-    assert told[-1] == "Past journals queued: 8 events from 3 files"
+    assert told[-1] == "Past journals queued: 5 events from 3 files"
 
 
 # -- what EDMC's window shows -----------------------------------------------------------------
@@ -770,7 +919,7 @@ def test_the_main_windows_send_button_keeps_a_key_typed_but_not_saved_out(settin
     the main window's button; the journals wait for the key that was saved."""
     config, out = settings_tab
     config.saved["journaldir"] = str(tmp_path)
-    write(tmp_path / "Journal.2025-04-11T070000.01.log", commander(MY_FID), samples()[0])
+    write(tmp_path / "Journal.2025-04-11T070000.01.log", loaded(MY_FID), sent_lines()[0])
     told = []
     monkeypatch.setattr(plugin, "_tell", told.append)
     plugin._send_past_journals_now()
@@ -949,15 +1098,15 @@ def write(path, *entries, end="\n"):
         handle.write("\n".join(json.dumps(entry) for entry in entries) + end)
 
 
-def test_both_games_on_one_pc_are_followed_each_as_its_own_commander(tmp_path):
+def test_both_games_on_one_pc_are_followed_each_as_its_own_loaded(tmp_path):
     """Two journal files written at once, as two games on one PC write them:
     each line is sent once, with its own file's commander and docking, as soon
     as the game has finished writing it."""
-    lines = samples()
+    lines = sent_lines()
     mine = tmp_path / "Journal.2025-04-11T070000.01.log"
     theirs = tmp_path / "Journal.2025-04-11T070100.01.log"
-    write(mine, commander(MY_FID), docked_at(lines[3]["MarketID"]))
-    write(theirs, commander(OTHER_FID, "2025-04-11T07:01:00Z"))
+    write(mine, loaded(MY_FID), docked_at(lines[3]["MarketID"]))
+    write(theirs, loaded(OTHER_FID, "2025-04-11T07:01:00Z"))
     out, _ = sender(Site())
     follower = plugin.Follower(lambda: tmp_path, out, clock=Clock(mine.stat().st_mtime + 5))
     assert follower.look() == 3
@@ -975,17 +1124,17 @@ def test_both_games_on_one_pc_are_followed_each_as_its_own_commander(tmp_path):
 
     sent = [(item[1], item[2]["event"], item[3] and item[3]["MarketID"]) for item in out.items]
     assert sent == [
-        (MY_FID, "Commander", None), (MY_FID, "Docked", None), (OTHER_FID, "Commander", None),
+        (MY_FID, "LoadGame", None), (MY_FID, "Docked", None), (OTHER_FID, "LoadGame", None),
         (MY_FID, plugin.DEPOT, lines[3]["MarketID"]), (OTHER_FID, plugin.DEPOT, None),
         (MY_FID, lines[1]["event"], lines[3]["MarketID"])]
 
 
 def test_files_from_before_the_plugin_started_and_files_left_alone(tmp_path):
-    lines = samples()
+    lines = sent_lines()
     old = tmp_path / "Journal.2025-04-10T070000.01.log"
     recent = tmp_path / "Journal.2025-04-11T070000.01.log"
-    write(old, commander(MY_FID), lines[0])
-    write(recent, commander(MY_FID), lines[1])
+    write(old, loaded(MY_FID), lines[0])
+    write(recent, loaded(MY_FID), lines[1])
     now = recent.stat().st_mtime + 60
     os.utime(old, (now - plugin.FOLLOW_RECENT_SECONDS - 60,) * 2)
     clock = Clock(now)
@@ -1005,9 +1154,9 @@ def test_a_file_the_game_comes_back_to_after_hours_of_silence_is_read_again(tmp_
     """A game left open overnight, or a PC that slept, writes to the same file
     when it wakes: the lines after the silence must still be sent, with the
     commander and docking the file had before it."""
-    lines = samples()
+    lines = sent_lines()
     path = tmp_path / "Journal.2025-04-11T070000.01.log"
-    write(path, commander(MY_FID), docked_at(lines[3]["MarketID"]), lines[0])
+    write(path, loaded(MY_FID), docked_at(lines[3]["MarketID"]), lines[0])
     out, _ = sender(Site())
     clock = Clock(path.stat().st_mtime + 5)
     follower = plugin.Follower(lambda: tmp_path, out, clock=clock)
@@ -1034,9 +1183,9 @@ def test_a_file_the_game_comes_back_to_after_hours_of_silence_is_read_again(tmp_
 def test_a_file_left_alone_at_the_start_is_read_whole_when_the_game_writes_to_it(tmp_path):
     """EDMC started after hours of silence in a game still open: the file was
     left alone, so nothing is known of whose it is until it is read from its start."""
-    lines = samples()
+    lines = sent_lines()
     path = tmp_path / "Journal.2025-04-11T070000.01.log"
-    write(path, commander(MY_FID), docked_at(lines[3]["MarketID"]), lines[0])
+    write(path, loaded(MY_FID), docked_at(lines[3]["MarketID"]), lines[0])
     now = path.stat().st_mtime + plugin.FOLLOW_RECENT_SECONDS + 600
     clock = Clock(now)
     out, _ = sender(Site())
@@ -1083,9 +1232,9 @@ def test_new_lines_are_read_while_windows_still_gives_the_files_old_length(tmp_p
     2026). The plugin asks the open file, which says what is there now."""
     import pathlib
 
-    lines = samples()
+    lines = sent_lines()
     path = tmp_path / "Journal.2025-04-11T070000.01.log"
-    write(path, commander(MY_FID), docked_at(lines[3]["MarketID"]))
+    write(path, loaded(MY_FID), docked_at(lines[3]["MarketID"]))
     out, _ = sender(Site())
     clock = Clock(path.stat().st_mtime + 5)
     follower = plugin.Follower(lambda: tmp_path, out, clock=clock)
@@ -1110,9 +1259,9 @@ def test_a_file_that_keeps_growing_is_followed_closely_whatever_time_it_gives(tm
     """A long session whose file gives an old time for its last change (Windows
     can be late with that too) is still looked at every time while it grows,
     not once a minute like a file the game has left."""
-    lines = samples()
+    lines = sent_lines()
     path = tmp_path / "Journal.2025-04-11T070000.01.log"
-    write(path, commander(MY_FID))
+    write(path, loaded(MY_FID))
     started = path.stat().st_mtime
     real_measure = plugin.measure
     # The file's length is right, but its time stays where it was at the start.
@@ -1167,13 +1316,13 @@ def test_nothing_is_read_while_edmc_does_not_know_the_journal_folder():
 
 
 def test_a_file_that_became_shorter_is_read_again(tmp_path):
-    lines = samples()
+    lines = sent_lines()
     path = tmp_path / "Journal.2025-04-11T070000.01.log"
-    write(path, commander(MY_FID), lines[0], lines[1])
+    write(path, loaded(MY_FID), lines[0], lines[1])
     out, _ = sender(Site())
     follower = plugin.Follower(lambda: tmp_path, out, clock=Clock(path.stat().st_mtime))
     assert follower.look() == 3
-    path.write_text(json.dumps(commander(MY_FID)) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(loaded(MY_FID)) + "\n", encoding="utf-8")
     assert follower.look() == 1
 
 
@@ -1426,11 +1575,11 @@ def test_an_old_site_or_none_at_all_stops_nothing_else(tmp_path, answer, monkeyp
         return answer
 
     posted: list[str] = []
-    out, follower, told, clock = pc(tmp_path, Site(), Settings(True), [commander(MY_FID), jumped(101)])
+    out, follower, told, clock = pc(tmp_path, Site(), Settings(True), [loaded(MY_FID), jumped(101)])
     out.post = post
     monkeypatch.setattr(out, "wait_before_retry", lambda *_: pytest.fail("the events were held up"))
     for turn in range(4):
-        write(journal(tmp_path), samples()[0], jumped(102 + turn, timestamp="2026-12-22T10:05:0%dZ" % turn))
+        write(journal(tmp_path), sent_lines()[0], jumped(102 + turn, timestamp="2026-12-22T10:05:0%dZ" % turn))
         follower.look()
         out.one_round()
     assert posted.count(EVENTS) == 4 and posted.count(PLACE) == 1 and not out.items
@@ -1445,7 +1594,7 @@ def test_an_old_site_or_none_at_all_stops_nothing_else(tmp_path, answer, monkeyp
 
 def test_without_a_key_or_with_a_refused_one_no_system_is_sent(tmp_path):
     site = Site(200, 401)
-    out, follower, told, _ = pc(tmp_path, site, Settings(True), [commander(MY_FID), jumped(101)])
+    out, follower, told, _ = pc(tmp_path, site, Settings(True), [loaded(MY_FID), jumped(101)])
     out.one_round()
     assert out.key_refused and "did not accept the key" in told[-1]
     out.one_round()
@@ -1498,6 +1647,18 @@ def test_the_settings_and_the_guide_say_what_is_sent_who_sees_it_and_how_to_stop
     for said in ("the system and the time", "every commander you play on this PC", "Only you can see it", "untick",
                  "forgets"):
         assert said in plugin.TELL_PLACE_MEANS and said in guide, said
+
+
+def test_the_settings_and_the_guide_say_all_that_goes_with_no_box_ticked():
+    guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
+    for said in ("bank balance", "Your credits", "never sent", "free space", "call sign", "the systems you claim"):
+        assert said in plugin.ALWAYS_SENT, said
+    for said in ("bank balance", "Never sent", "free space", "call sign", "You claim a system", "and nothing else"):
+        assert said in guide, said
+    # One row of the guide's table for each kind of line; a session's start is two lines, Location and LoadGame.
+    table = guide[guide.index("| The game's line |"):guide.index("**Never sent:**")]
+    rows = re.findall(r"\| (You [^|]+|Your [^|]+) \| [^|]+ (?=\|)", table)
+    assert len(rows) == len(plugin.KINDS - {plugin.CAPI_CARRIER}) - 1, rows
 
 
 # -- the download -----------------------------------------------------------------------------

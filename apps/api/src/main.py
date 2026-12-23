@@ -10,7 +10,8 @@ in routers/ and helpers/.
 Endpoint surface (see individual router docstrings for detail):
 
   routers/meta.py       health, status, local/status, metrics
-  routers/auth.py       Frontier sign-in, sessions, the invite list
+  routers/auth.py       Frontier sign-in and sessions; a new account needs an invite
+  routers/members.py    the owner's page: invites, and who the members are
   routers/profile.py    settings kept in step between one person's browsers
   routers/watchlist.py  each browser's watchlist, kept under its own key
   routers/search.py     the system-name search (autocomplete)
@@ -41,6 +42,7 @@ from slowapi.errors import RateLimitExceeded
 from edfinder_api.config import settings, log, limiter
 from edfinder_api.rate_limits import default_rate_limit, rate_limit_exceeded_handler
 from edfinder_api.request_logging import redact_request_target
+from edfinder_api.sign_in_page import WENT_WRONG, is_sign_in_address, sign_in_page, why_of
 from edfinder_api.deps import connect_cache_when_it_is_back, connect_redis
 from edfinder_api.haul import carrier_runner
 from edfinder_api.state import (
@@ -58,6 +60,7 @@ from edfinder_api.routers.auth import (
     router as auth_router,
 )
 from edfinder_api.routers.map import router as map_router
+from edfinder_api.routers.members import router as members_router
 from edfinder_api.routers.meta import router as meta_router
 from edfinder_api.routers.profile import router as profile_router
 from edfinder_api.routers.search import router as search_router
@@ -293,6 +296,9 @@ async def metrics_middleware(request: Request, call_next: Any) -> Response:
 # ---------------------------------------------------------------------------
 @app.exception_handler(HTTPException)
 async def problem_details_handler(request: Request, exc: HTTPException):
+    # The browser itself is at a sign-in's addresses: it gets a page, not this.
+    if is_sign_in_address(request):
+        return sign_in_page(request, why_of(exc))
     request_target = redact_request_target(str(request.url))
     return JSONResponse(
         status_code=exc.status_code,
@@ -316,6 +322,8 @@ async def generic_error_handler(request: Request, exc: Exception):
     # middleware, so sentry_sdk's automatic capture never fires — report
     # explicitly instead. No-ops when SENTRY_DSN isn't set (config.py).
     sentry_sdk.capture_exception(exc)
+    if is_sign_in_address(request):
+        return sign_in_page(request, WENT_WRONG)
     detail = str(exc) if settings.expose_error_detail else 'Internal server error'
     return JSONResponse(
         status_code=500,
@@ -338,6 +346,7 @@ async def generic_error_handler(request: Request, exc: Exception):
 app.include_router(share_router)
 app.include_router(auth_router)
 app.include_router(frontier_callback_compat_router)
+app.include_router(members_router)
 app.include_router(meta_router)
 app.include_router(watchlist_router)
 app.include_router(profile_router)

@@ -19,10 +19,11 @@ two games running at once on one PC (two commanders hauling together) EDMC
 alone would see only one of them; this way both are sent, each with its own
 commander. EDMC's own journal feed is used only for the window.
 
-What is sent, and nothing else: the journal events listed in ``KINDS`` and,
-when EDMC's "Enable Fleetcarrier CAPI Queries" option is on, the goods Frontier
-lists on your fleet carrier (one ``CapiFleetCarrier`` line each time EDMC
-fetches them), with
+What is sent, and nothing else: the journal events listed in ``KINDS``, each cut
+down to the fields named for it in ``SLIM`` (so never your credits, or your
+carrier's bank balance), and, when EDMC's "Enable Fleetcarrier CAPI Queries"
+option is on, the goods Frontier lists on your fleet carrier (one
+``CapiFleetCarrier`` line each time EDMC fetches them), with
 your commander's Frontier ID so the site can check the commander is linked to
 your account, and the last station you docked at, so a construction site can
 be named. Nothing is sent from the game's beta.
@@ -79,7 +80,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -112,17 +113,17 @@ RANGE_SETTING = "edfinder_plugin_jump_range"
 DISTANCE_SETTING = "edfinder_plugin_target_distance"
 YES = "yes"
 
-# The kinds of journal event ED-Finder takes. Kept the same as the site's own
-# list (apps/api/src/edfinder_api/haul/readings.py); a test checks it.
+# The kinds of journal event sent: those ED-Finder does something with. Its own
+# list (apps/api/src/edfinder_api/haul/readings.py) has six more, which plugins
+# before 0.8.1 sent and nothing there reads; a test checks both.
 DEPOT = "ColonisationConstructionDepot"
 KINDS = frozenset({
     DEPOT, "Docked",
     # Written when a session starts (the game writes no Docked line for a ship that starts docked).
     "Location",
-    "ColonisationContribution", "ColonisationSystemClaim", "ColonisationSystemClaimRelease",
-    "ColonisationBeaconDeployed",
-    "Loadout", "Cargo", "CargoTransfer", "CarrierStats", "CarrierBuy", "MarketBuy", "MarketSell",
-    "Commander", "LoadGame",
+    "ColonisationSystemClaim", "Loadout", "CargoTransfer", "CarrierStats",
+    # Of these only that they happened: signs that a carrier's goods may have changed.
+    "CarrierBuy", "MarketBuy", "LoadGame",
     # Not a journal line: made here from EDMC's copy of Frontier's list of the goods on your carrier.
     "CapiFleetCarrier",
 })
@@ -219,34 +220,57 @@ plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
 
-# The game's Commander and LoadGame events also carry credits, loans, ship and
-# game details. Only these keys of them are sent: enough to say whose journal
-# it is.
-SLIM = {
-    "Commander": ("timestamp", "event", "FID"),
-    "LoadGame": ("timestamp", "event", "FID"),
-    # A Location line also carries the system's factions, economies and position:
-    # only what says where the ship is docked is sent.
-    "Location": ("timestamp", "event", "Docked", "StationName", "StationType", "MarketID", "SystemAddress"),
-    "CarrierLocation": ("timestamp", "event", "CarrierID", "StarSystem", "SystemAddress"),
-    "CarrierJumpRequest": ("timestamp", "event", "CarrierID", "SystemName", "SystemAddress", "DepartureTime"),
-    "CarrierJumpCancelled": ("timestamp", "event", "CarrierID"),
+# What is sent of each kind of line: the fields the site reads, and no others. A
+# field with a list beside it is cut down too, to the fields in that list. The
+# game's own lines hold much more: what you bought and what you paid, your
+# credits and loans, your carrier's bank balance and crew, a station's factions
+# and services. None of that leaves this PC, and the site never kept it when it
+# did. A test holds this list to what the site reads.
+_WHEN = ("timestamp", "event")
+SLIM: "dict[str, tuple]" = {
+    DEPOT: (*_WHEN, "MarketID", "ConstructionProgress", "ConstructionComplete", "ConstructionFailed",
+            ("ResourcesRequired", ("Name", "RequiredAmount", "ProvidedAmount", "Payment"))),
+    "Docked": (*_WHEN, "StationName", "StationType", "MarketID", "StarSystem", "SystemAddress"),
+    "Location": (*_WHEN, "Docked", "StationName", "StationType", "MarketID", "SystemAddress"),
+    "ColonisationSystemClaim": (*_WHEN, "StarSystem", "SystemAddress"),
+    "Loadout": (*_WHEN, "CargoCapacity"),
+    "CargoTransfer": (*_WHEN, ("Transfers", ("Type", "Count", "Direction"))),
+    "CarrierStats": (*_WHEN, "CarrierID", "Callsign", ("SpaceUsage", ("Cargo", "FreeSpace"))),
+    "CarrierBuy": _WHEN,
+    "MarketBuy": _WHEN,
+    "LoadGame": _WHEN,
+    "CapiFleetCarrier": (*_WHEN, "Callsign", ("Cargo", ("Name", "Count"))),
+    "CarrierLocation": (*_WHEN, "CarrierID", "StarSystem", "SystemAddress"),
+    "CarrierJumpRequest": (*_WHEN, "CarrierID", "SystemName", "SystemAddress", "DepartureTime"),
+    "CarrierJumpCancelled": (*_WHEN, "CarrierID"),
 }
 # A ship that is not docked: that alone, and not which system it is in, which is
 # for the member to choose (PlaceChoice).
-SLIM_NOT_DOCKED = ("timestamp", "event", "Docked")
+SLIM_NOT_DOCKED = (*_WHEN, "Docked")
+
+
+def _cut(value: Any, keep: tuple) -> Any:
+    """A record with only the fields in ``keep``, and a list with each of its
+    records cut so. Nothing is left of anything else."""
+    if isinstance(value, list):
+        return [_cut(one, keep) for one in value]
+    if not isinstance(value, dict):
+        return None
+    out = {}
+    for field in keep:
+        name, inside = field if isinstance(field, tuple) else (field, None)
+        if name in value:
+            out[name] = value[name] if inside is None else _cut(value[name], inside)
+    return out
 
 
 def slim(entry: dict) -> dict:
-    """The entry as it is sent: Commander and LoadGame cut down to who and when,
-    Location to where the ship is docked, and a carrier's lines to where it is and
-    where it is to go."""
-    keep = SLIM.get(entry.get("event"))
-    if keep is None:
-        return entry
+    """The entry as it is sent: only the fields ``SLIM`` names for its kind, and
+    of a kind it does not name only what it is and when."""
+    keep = SLIM.get(str(entry.get("event")), _WHEN)
     if entry.get("event") == "Location" and entry.get("Docked") is not True:
         keep = SLIM_NOT_DOCKED
-    return {key: entry[key] for key in keep if key in entry}
+    return _cut(entry, keep)
 
 
 # -- what is shown about a construction site -----------------------------------------
@@ -1286,7 +1310,7 @@ class Reader:
             if self.sender.target is not None:
                 self.sender.target.line(self.fid, entry, place)
         if kind == "Docked":
-            self.docked = entry
+            self.docked = slim(entry)
         elif kind == "Location":
             # The first line of a session that starts at a station says so, in place of a Docked line.
             self.docked = slim(entry) if entry.get("Docked") is True else None
@@ -2195,6 +2219,13 @@ def plugin_app(parent: Any) -> Any:
     return frame
 
 
+# What goes with none of the boxes ticked. The guide says the same, line by line.
+ALWAYS_SENT = (
+    "Sent as you play, with the time and your commander's Frontier ID: the stations you dock at and their systems; a "
+    "construction site's list of goods; the systems you claim; your ship's cargo space; your fleet carrier's number, "
+    "call sign, cargo and free space, and the goods you move to or from it. And that you started the game, bought "
+    "something at a market or bought a carrier: only that, not what or for how much. Your credits and your carrier's "
+    "bank balance are never sent.")
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (
     "After each jump, sends the system and the time, for every commander you play on this PC, so that "
@@ -2241,42 +2272,44 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     nb.EntryMenu(frame, textvariable=_ui["key_var"], show="*").grid(row=1, column=1, sticky=tk.EW, padx=10)
     nb.Label(frame, text="ED-Finder's address").grid(row=2, column=0, sticky=tk.W, padx=10)
     nb.EntryMenu(frame, textvariable=_ui["site_var"]).grid(row=2, column=1, sticky=tk.EW, padx=10)
+    nb.Label(frame, text=ALWAYS_SENT, justify=tk.LEFT, wraplength=520).grid(
+        row=3, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     _ui["place_var"] = tk.IntVar(value=1 if _choice().on() else 0)
     nb.Checkbutton(frame, text=TELL_PLACE, variable=_ui["place_var"]).grid(
-        row=3, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(10, 0))
+        row=4, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(10, 0))
     nb.Label(frame, text=TELL_PLACE_MEANS, justify=tk.LEFT, wraplength=520).grid(
-        row=4, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+        row=5, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     _ui["carrier_var"] = tk.IntVar(value=1 if _carrier_choice().on() else 0)
     nb.Checkbutton(frame, text=TELL_CARRIER, variable=_ui["carrier_var"]).grid(
-        row=5, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+        row=6, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     nb.Label(frame, text=TELL_CARRIER_MEANS, justify=tk.LEFT, wraplength=520).grid(
-        row=6, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+        row=7, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     _ui["explore_var"] = tk.IntVar(value=1 if _explore_choice().on() else 0)
     nb.Checkbutton(frame, text=SEND_EXPLORATION, variable=_ui["explore_var"]).grid(
-        row=7, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+        row=8, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     nb.Label(frame, text=SEND_EXPLORATION_MEANS, justify=tk.LEFT, wraplength=520).grid(
-        row=8, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+        row=9, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     target = _target_choice()
     _ui["target_var"] = tk.IntVar(value=1 if target.on() else 0)
     _ui["range_var"] = tk.StringVar(value=target.typed(RANGE_SETTING))
     _ui["distance_var"] = tk.StringVar(value=target.typed(DISTANCE_SETTING))
     nb.Checkbutton(frame, text=SHOW_TARGET, variable=_ui["target_var"]).grid(
-        row=9, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+        row=10, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     nb.Label(frame, text=SHOW_TARGET_MEANS, justify=tk.LEFT, wraplength=520).grid(
-        row=10, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
-    nb.Label(frame, text="Jump range, ly (empty: your ship's)").grid(row=11, column=0, sticky=tk.W, padx=10)
-    nb.EntryMenu(frame, textvariable=_ui["range_var"]).grid(row=11, column=1, sticky=tk.EW, padx=10)
+        row=11, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+    nb.Label(frame, text="Jump range, ly (empty: your ship's)").grid(row=12, column=0, sticky=tk.W, padx=10)
+    nb.EntryMenu(frame, textvariable=_ui["range_var"]).grid(row=12, column=1, sticky=tk.EW, padx=10)
     nb.Label(frame, text="Look within, ly (empty: %d, at most %d)" % (DISTANCE_USUAL, DISTANCE_MAX)).grid(
-        row=12, column=0, sticky=tk.W, padx=10)
-    nb.EntryMenu(frame, textvariable=_ui["distance_var"]).grid(row=12, column=1, sticky=tk.EW, padx=10)
+        row=13, column=0, sticky=tk.W, padx=10)
+    nb.EntryMenu(frame, textvariable=_ui["distance_var"]).grid(row=13, column=1, sticky=tk.EW, padx=10)
     _ui["prefs_status"] = nb.Label(frame, text="")
     nb.Button(frame, text="Test connection", command=lambda: _test_connection(cmdr)).grid(
-        row=13, column=0, sticky=tk.W, padx=10, pady=6)
+        row=14, column=0, sticky=tk.W, padx=10, pady=6)
     nb.Button(frame, text="Send past journals", command=_send_past_journals).grid(
-        row=13, column=1, sticky=tk.W, padx=10, pady=6)
-    _ui["prefs_status"].grid(row=14, column=0, columnspan=2, sticky=tk.W, padx=10)
+        row=14, column=1, sticky=tk.W, padx=10, pady=6)
+    _ui["prefs_status"].grid(row=15, column=0, columnspan=2, sticky=tk.W, padx=10)
     nb.Label(frame, text="\"Send past journals\" and \"Open Haul page\" are also in EDMC's main window.").grid(
-        row=15, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
+        row=16, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
     return frame
 
 

@@ -194,7 +194,7 @@ def test_a_journal_that_is_not_clearly_one_commanders_is_left_out():
                          ids=["no choice", "never asked", "unticked", "0", "True", "only the other box"])
 def test_not_ticked_nothing_of_it_leaves_the_pc(tmp_path, config):
     site = Site()
-    haul = json.dumps(samples()[0]).encode() + b"\r\n"
+    haul = json.dumps(samples()[3]).encode() + b"\r\n"     # a construction site's list
     out, follower, told, clock = pc(tmp_path, site, config, JOURNAL + haul)
     for _ in range(4):
         out.one_round()
@@ -418,7 +418,7 @@ def test_past_journals_go_in_batches_the_site_takes_one_a_round(tmp_path):
                                           ((503, 10 ** 6), plugin.RETRY_AFTER_MAX_SECONDS), (OSError("no way"), 5)])
 def test_an_old_site_or_a_busy_one_holds_up_nothing_else_and_loses_nothing(tmp_path, answer, wait):
     site = Site(answer)
-    haul = json.dumps(samples()[0]).encode() + b"\r\n"
+    haul = json.dumps(samples()[3]).encode() + b"\r\n"     # a construction site's list
     out, follower, told, clock = pc(tmp_path, site, Settings(True), JOURNAL + haul)
     out.one_round()
     assert [url for url, _, _ in site.posted] == [EVENTS, LINES] and len(out.explored) == ALL
