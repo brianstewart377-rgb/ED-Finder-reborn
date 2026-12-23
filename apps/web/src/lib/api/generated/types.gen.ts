@@ -1987,6 +1987,22 @@ export type ExobiologyLastSeen = {
      */
     source?: 'plugin' | 'journal' | 'construction_site' | null;
     longest_jump?: ExobiologyLongestJump | null;
+};
+
+/**
+ * ExobiologyLastSeenThere
+ */
+export type ExobiologyLastSeenThere = {
+    system?: ExobiologyPlace | null;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+    /**
+     * Source
+     */
+    source?: 'plugin' | 'journal' | 'construction_site' | null;
+    longest_jump?: ExobiologyLongestJump | null;
     place?: ExobiologyCoords | null;
 };
 
@@ -10792,7 +10808,7 @@ export type GetExobiologyLastSeenResponses = {
     /**
      * Successful Response
      */
-    200: ExobiologyLastSeen;
+    200: ExobiologyLastSeenThere;
 };
 
 export type GetExobiologyLastSeenResponse = GetExobiologyLastSeenResponses[keyof GetExobiologyLastSeenResponses];

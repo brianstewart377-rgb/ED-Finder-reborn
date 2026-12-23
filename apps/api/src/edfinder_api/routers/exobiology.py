@@ -38,6 +38,7 @@ from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
 from edfinder_api.exobiology import flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
+from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
@@ -222,7 +223,10 @@ class ExobiologyLastSeen(_Model):
     source: Optional[Literal["plugin", "journal", "construction_site"]] = None
     # None where the member's journals have no jump that says how far they go.
     longest_jump: Optional[ExobiologyLongestJump] = None
-    # Where the system is. Only /last-seen says it, and not where the galaxy data does not have it.
+
+
+class ExobiologyLastSeenThere(ExobiologyLastSeen):
+    # Where the system is; none where the galaxy data does not have it.
     place: Optional[ExobiologyCoords] = None
 
 
@@ -511,18 +515,24 @@ async def exobiology_targets(
     return result
 
 
-@router.get("/last-seen", response_model=ExobiologyLastSeen, operation_id="getExobiologyLastSeen")
-async def exobiology_last_seen(request: Request, pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyLastSeen:
+async def _place(connection: asyncpg.Connection, schema: str, id64: int) -> tuple[float, float, float] | None:
+    """Where a system is. A place that is not known is kept as Sol's."""
+    where = (await targets.places(connection, schema, [id64])).get(id64)
+    return where if where and (any(where) or id64 == SOL_ID64) else None
+
+
+@router.get("/last-seen", response_model=ExobiologyLastSeenThere, operation_id="getExobiologyLastSeen")
+async def exobiology_last_seen(request: Request, pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyLastSeenThere:
     """The newest system the member's own journals or plugin put them in."""
     user = await _member(request)
     schema = await _galaxy(pool)
     async with pool.acquire() as connection:
         seen = await targets.last_seen(connection, schema, user.account_id)
         jump = await _longest_jump(connection, user.account_id)
-        where = (await targets.places(connection, schema, [seen.id64])).get(seen.id64) if seen else None
-    said = last_seen_answer(seen, jump)
-    return said if where is None else said.model_copy(
-        update={"place": ExobiologyCoords(x=where[0], y=where[1], z=where[2])})
+        where = await _place(connection, schema, seen.id64) if seen else None
+    return ExobiologyLastSeenThere(
+        **dict(last_seen_answer(seen, jump)),
+        place=None if where is None else ExobiologyCoords(x=where[0], y=where[1], z=where[2]))
 
 
 def last_seen_answer(seen: targets.LastSeen | None,
@@ -580,8 +590,8 @@ async def exobiology_where_to_sell(request: Request, response: Response,
     try:
         async with pool.acquire() as connection:
             seen = await targets.last_seen(connection, schema, user.account_id)
-            start = int(near) if near is not None and int(near) < 1 << 63 else seen and seen.id64
-            here = start and (await targets.places(connection, schema, [start])).get(start)
+            start = int(near) if near is not None else seen and seen.id64
+            here = await _place(connection, schema, start) if start and start < 1 << 63 else None
             if here:
                 found = await to_sell.nearest(connection, schema, here)
     except asyncpg.exceptions.QueryCanceledError as error:

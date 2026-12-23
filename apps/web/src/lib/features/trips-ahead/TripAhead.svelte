@@ -359,18 +359,24 @@
     </div>
 
     <p class="whole" data-planned-whole>
-      {#if ahead.length === 0 && done === stops.length}
+      {#if done === stops.length}
         You have been everywhere on it.
       {:else}
         <strong>{lightYears(way.ly)}</strong>
-        {#if range !== null}, about
+        {#if range !== null}
+          <span>about</span>
           <strong
             >{figure(way.jumps)} {way.jumps === 1 ? 'jump' : 'jumps'}</strong
-          >{/if}{done ? ', still to go' : ''}{lost
-          ? `. ${lost === 1 ? '1 system' : `${lost} systems`} with no known place is not counted`
-          : ''}
+          >
+        {/if}
+        {#if done}<span>still to go</span>{/if}
       {/if}
     </p>
+    {#if lost}
+      <p data-planned-lost>
+        {lost === 1 ? '1 system' : `${lost} systems`} with no known place: not counted.
+      </p>
+    {/if}
 
     <div class="keys">
       <Key disabled={ahead.length < 2} onclick={order} data-planned-order
@@ -572,6 +578,10 @@
     gap: 0.6rem;
   }
   .whole {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.4rem;
     color: var(--text-muted);
   }
   .whole strong {

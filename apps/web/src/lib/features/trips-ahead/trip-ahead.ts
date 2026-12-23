@@ -82,9 +82,9 @@ export function orderInWords(order: Order, rangeLy: number | null): string {
   if (!order.better) return 'It is in a good order already.';
   const [now, was] = [order.after, order.before];
   // As many jumps, but a shorter way.
-  if (rangeLy !== null && now.jumps === was.jumps)
-    return `${wayInWords(now, null)} instead of ${wayInWords(was, null)}.`;
-  return `${wayInWords(now, rangeLy)} instead of ${wayInWords(was, rangeLy)}.`;
+  return rangeLy === null || now.jumps === was.jumps
+    ? `${wayInWords(now, null)} instead of ${figure(was.ly, 0)}.`
+    : `${wayInWords(now, rangeLy)} instead of ${figure(was.jumps)}.`;
 }
 
 /** One stop up or down; the same list where it cannot. */
