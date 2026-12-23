@@ -1,8 +1,10 @@
 <script lang="ts">
   // The Exobiology page's two views: where to go, and what the member has.
-  import { tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { auth } from '$lib/auth/auth';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
+  import AtRiskLine from './AtRiskLine.svelte';
+  import { createCarried } from './carried.svelte';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
   import MySamples from './MySamples.svelte';
 
@@ -13,29 +15,44 @@
   type View = (typeof VIEWS)[number]['id'];
 
   let view = $state<View>('targets');
-  // My journals are read when they are first asked for, and not before.
-  let opened = $state(false);
+  let opened = $state<readonly View[]>([]);
   const member = $derived(!$auth.loading && $auth.authenticated);
+  // Read once, when the page opens: what is not sold is said above the targets
+  // too.
+  const carried = createCarried();
 
   $effect(() => {
-    if (!member) {
+    if (member) void untrack(carried.ask);
+    else {
       view = 'targets';
-      opened = false;
+      opened = [];
+      untrack(carried.forget);
     }
   });
+  onDestroy(carried.forget);
 
   function show(next: View): void {
     view = next;
-    if (next === 'mine') opened = true;
+    if (!opened.includes(next)) opened = [...opened, next];
   }
 
   async function navigate(event: KeyboardEvent): Promise<void> {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const other = view === 'targets' ? 'mine' : 'targets';
-    show(
-      event.key === 'Home' ? 'targets' : event.key === 'End' ? 'mine' : other,
-    );
+    const at = VIEWS.findIndex((one) => one.id === view);
+    const step = event.key === 'ArrowLeft' ? VIEWS.length - 1 : 1;
+    const to =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? VIEWS.length - 1
+          : (at + step) % VIEWS.length;
+    await go(VIEWS[to].id);
+  }
+
+  /** Opens a view and puts the keyboard on its tab. */
+  async function go(next: View): Promise<void> {
+    show(next);
     await tick();
     document.getElementById(`exo-tab-${view}`)?.focus();
   }
@@ -69,6 +86,13 @@
   aria-labelledby={member ? 'exo-tab-targets' : undefined}
   hidden={view !== 'targets'}
 >
+  {#if member}
+    <AtRiskLine
+      holding={carried.answer?.holdings[0] ?? null}
+      where={carried.places}
+      onshow={() => void go('mine')}
+    />
+  {/if}
   <ExobiologyBoard />
 </div>
 {#if member}
@@ -78,7 +102,7 @@
     aria-labelledby="exo-tab-mine"
     hidden={view !== 'mine'}
   >
-    {#if opened}<MySamples />{/if}
+    {#if opened.includes('mine')}<MySamples {carried} />{/if}
   </div>
 {/if}
 

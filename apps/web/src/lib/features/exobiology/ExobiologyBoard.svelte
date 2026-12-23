@@ -9,6 +9,7 @@
     getExobiologyLastSeen,
     getExobiologyTargets,
     type AutocompleteSystem,
+    type ExobiologyLastSeen,
     type ExobiologyStop,
     type ExobiologyTarget,
     type ExobiologyTargets,
@@ -28,6 +29,7 @@
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import { exobiology } from '$lib/persistence/stores';
+  import { mapHref } from '$lib/features/map/map-href';
   import ChanceDial from './ChanceDial.svelte';
   import {
     bonusChip,
@@ -54,8 +56,18 @@
     SPECIES,
     totalLine,
     unsampled,
+    whatIsThere,
     worthTogether,
   } from './exobiology';
+  import {
+    IN_ORDER,
+    inGoodOrder,
+    LEAST_IN_ORDER,
+    legsOf,
+    type GoodOrder,
+  } from './good-order';
+  import { keepTargets, TARGETS_ON_MAP } from './kept-targets';
+  import { lastSearch, rememberSearch } from './last-search';
   import NextStop from './NextStop.svelte';
   import TargetPanel from './TargetPanel.svelte';
 
@@ -68,6 +80,8 @@
   let startNoteOf = $state<string | null>(null);
   let ready = $state(false);
   let typedRange = $state('');
+  /** How far the member jumped lately, by their own journals. */
+  let longestJump = $state.raw<ExobiologyLastSeen['longest_jump']>(null);
   let distance = $state<number>(50);
   let species = $state<string>(SPECIES[0].id);
   let problems = $state<{ start?: string; range?: string }>({});
@@ -82,6 +96,7 @@
     target: ExobiologyTarget;
   } | null>(null);
   let everyRow = $state(false);
+  let order = $state.raw<GoodOrder | null>(null);
   let showMarked = $state(false);
 
   let generation = 0;
@@ -89,14 +104,39 @@
   let welcomed = false;
 
   const marks = $derived($exobiology.value.marks);
+  /** Its place in the good order, or after all of that. */
+  const placeInOrder = (stop: ExobiologyStop): number => {
+    const at = order?.systems.indexOf(stop.system.id64) ?? -1;
+    return at < 0 ? IN_ORDER : at;
+  };
   // Each system with its planets that are neither marked nor sampled.
   const stops = $derived(
-    (answer?.stops ?? []).map((stop) => ({
-      stop,
-      open: openPlanets(stop, marks),
-    })),
+    (answer?.stops ?? [])
+      .map((stop) => ({ stop, open: openPlanets(stop, marks) }))
+      .toSorted(
+        (one, other) => placeInOrder(one.stop) - placeInOrder(other.stop),
+      ),
+  );
+  /** In a good order, the way to each from the one before. What was skipped is
+   * not on the way. */
+  const legs = $derived(
+    answer && order
+      ? legsOf(
+          answer,
+          order.systems.filter(
+            (id64) =>
+              !stops
+                .find(({ stop }) => stop.system.id64 === id64)
+                ?.stop.targets.every((one) => marks[one.body_id] === 'skip'),
+          ),
+        )
+      : null,
   );
   const waiting = $derived(stops.filter(({ open }) => open.length > 0));
+  /** The number of each on the list, and on the map: the next stop is 1. */
+  const places = $derived(
+    new Map(waiting.map(({ stop }, at) => [stop.system.id64, at + 1])),
+  );
   const planetsHere = $derived(stops.flatMap(({ stop }) => stop.targets));
   const sampledHere = $derived(
     planetsHere.filter((target) => target.sampled_at).length,
@@ -112,6 +152,61 @@
   const pays = $derived(answer ? payRange(answer) : null);
   const lead = $derived(leadingStops(waiting));
   let list = $state<HTMLUListElement>();
+  const account = $derived($auth.user?.account_id);
+  const suggested = $derived(longestJump ? String(longestJump.ly) : null);
+  const canOrder = $derived(
+    waiting.length >= LEAST_IN_ORDER &&
+      Object.keys(answer?.places ?? {}).length > 0,
+  );
+
+  /** How far it is: from the stop before in a good order, else from the start. */
+  function wayTo(stop: ExobiologyStop): string {
+    const leg = legs?.get(stop.system.id64);
+    if (!leg)
+      return `${jumpsText(stop.jumps)} · ${stop.distance_ly} ly${order ? ` from ${answer!.start.name}` : ''}`;
+    const first = legs!.keys().next().value === stop.system.id64;
+    return `${jumpsText(leg.jumps)} · ${leg.ly.toFixed(1)} ly from ${first ? answer!.start.name : 'the stop before'}`;
+  }
+
+  function putInOrder(): void {
+    if (!answer) return;
+    order = order
+      ? null
+      : inGoodOrder(
+          answer,
+          waiting.map(({ stop }) => stop.system.id64),
+        );
+    remember();
+  }
+
+  /** So that it is all there again after a look at the map. */
+  function remember(): void {
+    rememberSearch(
+      account && answer
+        ? { account, answer, now, start, startNote, species, order }
+        : null,
+    );
+  }
+
+  /** Hands the map the targets as they are listed. */
+  function handToMap(): void {
+    if (!answer || !account) return;
+    keepTargets({
+      account,
+      shown: {
+        lookingFor: answer.looking_for.name,
+        start: answer.start,
+        ordered: order !== null,
+        targets: waiting.map(({ stop, open }) => ({
+          id64: stop.system.id64,
+          name: stop.system.name,
+          way: wayTo(stop),
+          what: whatIsThere(stop, open),
+        })),
+        places: answer.places,
+      },
+    });
+  }
 
   onMount(() => {
     exobiology.hydrate();
@@ -135,10 +230,18 @@
       ready = false;
       loading = false;
       failed = null;
+      longestJump = null;
+      order = null;
+      rememberSearch(null);
       return;
     }
     if (welcomed) return;
     welcomed = true;
+    const before = lastSearch($auth.user?.account_id);
+    if (before) {
+      ({ answer, now, start, startNote, species, order } = before);
+      ready = true;
+    }
     void findStart();
   });
 
@@ -152,7 +255,9 @@
     try {
       const seen = await getExobiologyLastSeen();
       if (mine !== generation) return;
-      if (seen.system) {
+      longestJump = seen.longest_jump ?? null;
+      if (suggested && !typedRange.trim()) typedRange = suggested;
+      if (seen.system && !answer) {
         start = {
           id64: parseId64(seen.system.id64),
           name: seen.system.name,
@@ -193,7 +298,9 @@
     if (!start || range === null) return;
     exobiology.set({
       ...exobiology.read().value,
-      jumpRange: typedRange.trim(),
+      // What was filled in is not kept as typed: next time it is the range of
+      // the ship they fly then.
+      jumpRange: typedRange.trim() === suggested ? '' : typedRange.trim(),
       distance,
     });
     const mine = ++generation;
@@ -216,6 +323,8 @@
       now = new Date();
       everyRow = false;
       opened = null;
+      order = null;
+      remember();
     } catch (cause) {
       if (mine !== generation) return;
       answer = null;
@@ -313,8 +422,24 @@
               {/each}
             </select>
           </div>
-          <p id="exo-range-note" class="note wide" class:wrong={problems.range}>
-            {problems.range ?? ''}
+          <p
+            id="exo-range-note"
+            class="note wide"
+            class:wrong={problems.range}
+            hidden={!problems.range && !longestJump}
+          >
+            {#if problems.range}{problems.range}{:else if longestJump}
+              {#if typedRange.trim() === suggested}
+                Your longest jump lately, on {onDay(longestJump.at)}
+              {:else}
+                Your longest jump lately was {suggested} ly.
+                <button
+                  type="button"
+                  class="exo-open"
+                  onclick={() => (typedRange = suggested!)}>Use it</button
+                >
+              {/if}
+            {/if}
           </p>
           <div class="wide">
             <label for="exo-species">Looking for</label>
@@ -394,6 +519,7 @@
       {#key answer}
         {#if answer.total > 0}<NextStop
             stop={waiting[0]?.stop ?? null}
+            way={waiting[0] ? wayTo(waiting[0].stop) : ''}
             planets={waiting[0]?.open ?? []}
             after={waiting[1]?.stop ?? null}
             note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
@@ -405,7 +531,7 @@
 
       {#if rows.length > 0}
         <div class="legend">
-          <h2>Best first</h2>
+          <h2>{order ? 'In a good order' : 'Best first'}</h2>
           <Term
             label="Chance"
             help={oneSpecies
@@ -427,9 +553,33 @@
               : 'Whether the first-time bonus is probably still there. These are odds: ED-Finder has no record yet of who has walked where.'}
           />
         </div>
+        {#if waiting.length > 0 && (canOrder || account)}
+          <div class="route">
+            {#if canOrder}
+              <Key onclick={putInOrder} data-testid="exo-order"
+                >{order
+                  ? 'Best first again'
+                  : `First ${Math.min(IN_ORDER, waiting.length)} in a good order`}</Key
+              >
+            {/if}
+            {#if account}
+              <Key
+                href={mapHref(null, null, TARGETS_ON_MAP)}
+                onclick={handToMap}
+                data-testid="exo-on-map">Show on map</Key
+              >
+            {/if}
+            <span role="status" data-testid="exo-order-said"
+              >{#if order}{order.systems.length} stops, {order.after} jumps{order.after <
+                order.before
+                  ? `. Best first it is ${order.before}`
+                  : ', as many as best first'}.{/if}</span
+            >
+          </div>
+        {/if}
         <FoundList
           bind:element={list}
-          aria-label={`${totalLine(answer)}, best first`}
+          aria-label={`${totalLine(answer)}, ${order ? 'in a good order' : 'best first'}`}
           data-testid="exo-table"
         >
           {#each rows as { stop, open } (stop.system.id64)}
@@ -440,13 +590,13 @@
               <SystemTile
                 name={stop.system.name}
                 star={stop.targets[0].star?.star_class}
-                number={stop.rank}
+                number={places.get(stop.system.id64)}
                 picked={opened?.stop.system.id64 === stop.system.id64}
                 faded={open.length === 0}
                 data-testid="exo-row"
               >
                 {#snippet under()}<span data-testid="exo-trip"
-                    >{jumpsText(stop.jumps)} · {stop.distance_ly} ly</span
+                    >{wayTo(stop)}</span
                   >
                   <NoteMark note={myNotes.of(stop.system.id64)} />{/snippet}
                 {#snippet dial()}<ChanceDial planets={open} />{/snippet}
@@ -668,6 +818,14 @@
   .legend h2 {
     margin: 0 auto 0 0;
     font-size: 1.25rem;
+  }
+  .route {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding-inline: 0.35rem;
+    font-size: 0.88rem;
   }
   .planets {
     display: grid;

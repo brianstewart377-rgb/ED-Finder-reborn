@@ -40,6 +40,7 @@ const NOTHING: MapData = {
   been: null,
   bookmarks: null,
   buying: null,
+  targets: null,
 };
 const layer = (id: string): MapLayer =>
   MAP_LAYERS.find((one) => one.id === id)!;

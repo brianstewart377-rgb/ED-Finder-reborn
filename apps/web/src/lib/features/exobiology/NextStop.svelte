@@ -17,7 +17,6 @@
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
   import {
-    jumpsText,
     millions,
     perHour,
     shortBody,
@@ -27,6 +26,7 @@
 
   let {
     stop,
+    way,
     planets,
     after,
     note,
@@ -35,6 +35,8 @@
     onwhy,
   }: {
     stop: ExobiologyStop | null;
+    /** How far it is, and from where. */
+    way: string;
     /** Its planets that are not marked. */
     planets: readonly ExobiologyTarget[];
     /** The stop after it. */
@@ -117,7 +119,7 @@
       best
     >
       {#snippet above()}<p class="next">Next stop</p>{/snippet}
-      {#snippet under()}{jumpsText(stop.jumps)} · {stop.distance_ly} ly
+      {#snippet under()}{way}
         <NoteMark {note} />{/snippet}
       {#snippet dial()}<ChanceDial {planets} />{/snippet}
       <ul class="check">

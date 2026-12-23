@@ -1,0 +1,112 @@
+/**
+ * The Exobiology page's targets on the galaxy map: the first ten numbered, as
+ * they are on the page, and the others quieter. Kept apart from the map itself,
+ * as `./map-content.ts` is.
+ *
+ * Nothing is asked of the site for it: the page hands its list over
+ * (`$lib/features/exobiology/kept-targets`), and the places came with it.
+ */
+import type { MapDrawing, MapSystem, Rgb } from './map-content';
+import {
+  picture,
+  placeAmong,
+  systemsAmong,
+  type Places,
+} from './numbered-stops';
+
+/** How many have a number, and a picture of it (static/assets/map). */
+export const NUMBERED = 10;
+
+export type TargetOnMap = Readonly<{
+  id64: string;
+  name: string;
+  /** "2 jumps · 45 ly" */
+  way: string;
+  /** "Planet D 4 and D 6, worth about 174 M" */
+  what: string;
+}>;
+
+export type TargetsOnMap = Readonly<{
+  /** "Stratum Tectonicas" */
+  lookingFor: string;
+  start: Readonly<{ id64: string; name: string }>;
+  /** In a good order, or else best first. */
+  ordered: boolean;
+  /** As the page lists them. */
+  targets: readonly TargetOnMap[];
+  places: Places;
+}>;
+
+export const TARGETS_GROUP = 'Targets';
+/** Turquoise: no star class has it, and no other layer. */
+export const TARGETS_COLOUR: Rgb = [52, 232, 210];
+export const MORE_TARGETS_GROUP = 'More targets';
+/** The same, much quieter. */
+export const MORE_TARGETS_COLOUR: Rgb = [74, 134, 126];
+
+/** Its number, or null for one after the first ten. */
+export function targetNumber(
+  { targets }: TargetsOnMap,
+  id64: string,
+): number | null {
+  const at = targets.findIndex((one) => one.id64 === id64);
+  return at >= 0 && at < NUMBERED ? at + 1 : null;
+}
+
+export const targetsPlaces = ({ places, targets }: TargetsOnMap): MapSystem[] =>
+  systemsAmong(places, targets);
+
+/** Where the search was made from. */
+export const targetsStart = ({
+  places,
+  start,
+}: TargetsOnMap): MapSystem | null => placeAmong(places, start);
+
+/** What is to be in one view: the numbered ones and the start. */
+export function targetsToSee(on: TargetsOnMap): MapSystem[] {
+  const start = targetsStart(on);
+  return [
+    ...systemsAmong(on.places, on.targets.slice(0, NUMBERED)),
+    ...(start ? [start] : []),
+  ];
+}
+
+export function targetsDrawing(on: TargetsOnMap): MapDrawing {
+  return {
+    groups: [
+      { name: TARGETS_GROUP, color: TARGETS_COLOUR, markerStyle: 'disc' },
+      ...(on.targets.length > NUMBERED
+        ? [
+            {
+              name: MORE_TARGETS_GROUP,
+              color: MORE_TARGETS_COLOUR,
+              markerStyle: 'disc' as const,
+            },
+          ]
+        : []),
+    ],
+    systems: targetsPlaces(on).map((system) => {
+      const number = targetNumber(on, system.id64);
+      return {
+        system,
+        groups: [number === null ? MORE_TARGETS_GROUP : TARGETS_GROUP],
+        icons:
+          number === null ? [] : [picture(`target-${number}`, TARGETS_COLOUR)],
+      };
+    }),
+  };
+}
+
+/** What the panel's list says under a target. */
+export function targetNote(on: TargetsOnMap, id64: string): string | null {
+  const target = on.targets.find((one) => one.id64 === id64);
+  if (!target) return null;
+  const number = targetNumber(on, id64);
+  return `${number === null ? '' : `Stop ${number} · `}${target.way} · ${target.what}`;
+}
+
+/** What a target's card says. */
+export function targetOnCard(on: TargetsOnMap, id64: string): string | null {
+  const note = targetNote(on, id64);
+  return note && `Exobiology · ${on.lookingFor} · ${note}`;
+}

@@ -7,7 +7,6 @@
  * Nothing is asked of the site for it: Haul hands its answer over
  * (`$lib/features/haul/kept-stations`), and the places came with that answer.
  */
-import { asset } from '$app/paths';
 import type { HaulOffer, HaulSellersAnswer } from '$lib/api/client';
 import {
   ageText,
@@ -21,7 +20,6 @@ import {
   tonnes,
 } from '$lib/features/haul/haul';
 import {
-  chosenFromFind,
   MOST_ICONS,
   type MapDrawing,
   type MapIcon,
@@ -29,6 +27,12 @@ import {
   type Rgb,
 } from './map-content';
 import { COLONIES_COLOUR } from './my-systems';
+import {
+  picture,
+  placeAmong,
+  systemsAmong,
+  type Places,
+} from './numbered-stops';
 
 /** One good to buy at a station, and how much of it. */
 export type ToBuy = Readonly<{
@@ -78,9 +82,7 @@ export type WhereToBuy = Readonly<{
   /** The stops in their order, then the others as Haul lists them. */
   stations: readonly StationToBuyAt[];
   /** Where each system is, by its number. */
-  places: Readonly<
-    Record<string, Readonly<{ x: number; y: number; z: number }>>
-  >;
+  places: Places;
 }>;
 
 const named = (good: { name?: string | null; symbol: string }): string =>
@@ -190,44 +192,34 @@ export const STATIONS_GROUP = 'Other stations';
 export const STATIONS_COLOUR: Rgb = [132, 146, 88];
 export const BUILD_GROUP = 'The build';
 
-/** A picture of ours over a system. The map takes files, and nothing that is
- *  written into the page itself. */
-const picture = (name: string): MapIcon => ({
-  url: asset(`/assets/map/stop-${name}.svg`),
-  color: STOPS_COLOUR,
-});
+const stopPicture = (name: string): MapIcon =>
+  picture(`stop-${name}`, STOPS_COLOUR);
 
 /** The numbers over one system, the first stop at the top. All five in one
  *  system are one picture more than the map stacks. */
 function numbersOver(stops: readonly number[]): MapIcon[] {
   return stops.length > MOST_ICONS
-    ? [picture('all')]
-    : stops.toReversed().map((stop) => picture(String(stop)));
+    ? [stopPicture('all')]
+    : stops.toReversed().map((stop) => stopPicture(String(stop)));
 }
 
 /** A system of the answer, or null when nobody knows where it is. */
-export function placeToBuyAt(
+export const placeToBuyAt = (
   buying: WhereToBuy,
-  { id64, name }: { id64: string; name: string },
-): MapSystem | null {
-  return chosenFromFind({ id64, name, coords: buying.places[id64] });
-}
+  system: { id64: string; name: string },
+): MapSystem | null => placeAmong(buying.places, system);
 
 /** The systems with a station in them, each once: the stops' first. */
-function systemsWith(
+const systemsWith = (
   buying: WhereToBuy,
   which: (station: StationToBuyAt) => boolean,
-): MapSystem[] {
-  const found = new Map<string, MapSystem>();
-  for (const station of buying.stations.filter(which)) {
-    const system = placeToBuyAt(buying, {
-      id64: station.id64,
-      name: station.system,
-    });
-    if (system) found.set(system.id64, system);
-  }
-  return [...found.values()];
-}
+): MapSystem[] =>
+  systemsAmong(
+    buying.places,
+    buying.stations
+      .filter(which)
+      .map(({ id64, system }) => ({ id64, name: system })),
+  );
 
 /** What is to be in one view: the stops (or, with none, every station) and
  *  the system they were looked for around. The build may be far from it. */

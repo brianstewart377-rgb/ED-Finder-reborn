@@ -13,9 +13,14 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
-import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
+import type {
+  ExobiologyHolding,
+  ExobiologyMySamples,
+  ExobiologyWhereToSell,
+} from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
+import places from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 import {
   axis,
   chartTop,
@@ -31,6 +36,7 @@ vi.mock('$lib/api/client', () => ({
   getExobiologyTargets: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
+  getExobiologyWhereToSell: vi.fn(),
   autocompleteSystems: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', async () => {
@@ -48,6 +54,9 @@ beforeEach(() => {
   session.set({ loading: false, authenticated: true });
   asked.mockReset().mockResolvedValue(real);
   vi.mocked(api.getExobiologyLastSeen).mockReset().mockResolvedValue({});
+  vi.mocked(api.getExobiologyWhereToSell)
+    .mockReset()
+    .mockResolvedValue(places as ExobiologyWhereToSell);
 });
 afterEach(cleanup);
 
@@ -67,14 +76,13 @@ const said = (testId: string) =>
   screen.getByTestId(testId).textContent!.replace(/\s+/gu, ' ').trim();
 
 describe('the two views', () => {
-  it('opens on the targets, and reads the journals only when asked', async () => {
+  it('opens on the targets, and reads the journals once', async () => {
     render(ExobiologyViews);
     expect(screen.getByRole('tab', { name: 'Targets' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
     await screen.findByLabelText('Where you are');
-    expect(asked).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('tab', { name: 'My samples' }));
     await screen.findByTestId('exo-lose');
     expect(screen.getByLabelText('Where you are')).not.toBeVisible();

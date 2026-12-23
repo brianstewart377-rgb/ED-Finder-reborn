@@ -1692,6 +1692,24 @@ export type ExobiologyBonus = {
 };
 
 /**
+ * ExobiologyCoords
+ */
+export type ExobiologyCoords = {
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+};
+
+/**
  * ExobiologyDeath
  */
 export type ExobiologyDeath = {
@@ -1850,6 +1868,23 @@ export type ExobiologyLastSeen = {
      * Source
      */
     source?: 'plugin' | 'journal' | 'construction_site' | null;
+    longest_jump?: ExobiologyLongestJump | null;
+};
+
+/**
+ * ExobiologyLongestJump
+ *
+ * The longest of the member's last jumps, less those a star helped along.
+ */
+export type ExobiologyLongestJump = {
+    /**
+     * Ly
+     */
+    ly: number;
+    /**
+     * At
+     */
+    at: string;
 };
 
 /**
@@ -1940,6 +1975,47 @@ export type ExobiologySample = {
      * Worth Cr
      */
     worth_cr: number;
+};
+
+/**
+ * ExobiologySellingPlaces
+ */
+export type ExobiologySellingPlaces = {
+    nearest?: ExobiologySellingStation | null;
+    large_pad?: ExobiologySellingStation | null;
+};
+
+/**
+ * ExobiologySellingStation
+ *
+ * A station that buys what the member carries.
+ */
+export type ExobiologySellingStation = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Kind
+     */
+    kind?: string | null;
+    system: ExobiologyPlace;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Distance To Arrival Ls
+     */
+    distance_to_arrival_ls?: number | null;
+    /**
+     * Largest Pad
+     */
+    largest_pad?: 'S' | 'M' | 'L' | null;
+    /**
+     * Seen At
+     */
+    seen_at: string;
 };
 
 /**
@@ -2136,6 +2212,12 @@ export type ExobiologyTargets = {
      * Stops
      */
     stops: Array<ExobiologyStop>;
+    /**
+     * Places
+     */
+    places: {
+        [key: string]: ExobiologyCoords;
+    };
 };
 
 /**
@@ -2182,6 +2264,19 @@ export type ExobiologyWalked = {
      * Visited Since
      */
     visited_since?: boolean;
+};
+
+/**
+ * ExobiologyWhereToSell
+ */
+export type ExobiologyWhereToSell = {
+    last_seen: ExobiologyLastSeen;
+    samples: ExobiologySellingPlaces;
+    scans: ExobiologySellingPlaces;
+    /**
+     * Looked To Ly
+     */
+    looked_to_ly?: number | null;
 };
 
 /**
@@ -8710,6 +8805,22 @@ export type GetExobiologyLastSeenResponses = {
 };
 
 export type GetExobiologyLastSeenResponse = GetExobiologyLastSeenResponses[keyof GetExobiologyLastSeenResponses];
+
+export type GetExobiologyWhereToSellData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/exobiology/where-to-sell';
+};
+
+export type GetExobiologyWhereToSellResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyWhereToSell;
+};
+
+export type GetExobiologyWhereToSellResponse = GetExobiologyWhereToSellResponses[keyof GetExobiologyWhereToSellResponses];
 
 export type GetExobiologyMySamplesData = {
     body?: never;

@@ -1,0 +1,42 @@
+{
+  "last_seen": {
+    "system": {
+      "id64": "11304103",
+      "name": "Eta Carinae"
+    },
+    "seen_at": "2026-12-21T20:00:00Z",
+    "source": "journal",
+    "longest_jump": null
+  },
+  "samples": {
+    "nearest": {
+      "name": "The Pipework",
+      "kind": "Dodec Starport",
+      "system": {
+        "id64": "2957217181161",
+        "name": "NGC 5315 Sector PD-S b4-1"
+      },
+      "distance_ly": 3118.5,
+      "distance_to_arrival_ls": 5036.705465,
+      "largest_pad": "L",
+      "seen_at": "2026-12-17T06:29:28Z"
+    },
+    "large_pad": null
+  },
+  "scans": {
+    "nearest": {
+      "name": "The Pipework",
+      "kind": "Dodec Starport",
+      "system": {
+        "id64": "2957217181161",
+        "name": "NGC 5315 Sector PD-S b4-1"
+      },
+      "distance_ly": 3118.5,
+      "distance_to_arrival_ls": 5036.705465,
+      "largest_pad": "L",
+      "seen_at": "2026-12-17T06:29:28Z"
+    },
+    "large_pad": null
+  },
+  "looked_to_ly": 3122.0
+}

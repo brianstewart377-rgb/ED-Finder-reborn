@@ -360,7 +360,7 @@ def everywhere() -> targets.Found:
     """What is read for every species, in the systems of both files."""
     near = real.found_near(EVERYTHING)
     far = real.found_near(EVERYTHING, start=real.STOCK_14, radius_ly=100_000, name="spansh-species-sightings")
-    return targets.Found(systems_looked_at=0, searched_ly=0, systems={**near.systems, **far.systems},
+    return targets.Found(centre=near.centre, systems_looked_at=0, searched_ly=0, systems={**near.systems, **far.systems},
                          planets=[*near.planets, *far.planets], neighbours={**near.neighbours, **far.neighbours})
 
 

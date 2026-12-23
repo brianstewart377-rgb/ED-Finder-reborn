@@ -1,6 +1,6 @@
 // The Exobiology page's data: the systems near one where a valuable species
 // is likely, best first, each with its planets, where the member was last seen,
-// and what they carry unsold and have sold.
+// what they carry unsold and have sold, and where to sell it.
 // Offered to the app through ./client, like everything in this folder.
 import type {
   ExobiologyFind,
@@ -9,14 +9,18 @@ import type {
   ExobiologyLastSeen,
   ExobiologyMySamples,
   ExobiologySample,
+  ExobiologySellingPlaces,
+  ExobiologySellingStation,
   ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
+  ExobiologyWhereToSell,
 } from './generated';
 import {
   getExobiologyLastSeen as getExobiologyLastSeenCall,
   getExobiologyMySamples as getExobiologyMySamplesCall,
   getExobiologyTargets as getExobiologyTargetsCall,
+  getExobiologyWhereToSell as getExobiologyWhereToSellCall,
 } from './generated/sdk.gen';
 
 export type {
@@ -26,9 +30,12 @@ export type {
   ExobiologyLastSeen,
   ExobiologyMySamples,
   ExobiologySample,
+  ExobiologySellingPlaces,
+  ExobiologySellingStation,
   ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
+  ExobiologyWhereToSell,
 };
 
 export interface ExobiologySearch {
@@ -69,3 +76,10 @@ export const getExobiologyMySamples = async (
   signal?: AbortSignal,
 ): Promise<ExobiologyMySamples> =>
   (await getExobiologyMySamplesCall({ throwOnError: true, signal })).data;
+
+/** The nearest places to sell samples and scans, from where the member was
+ * last seen. */
+export const getExobiologyWhereToSell = async (
+  signal?: AbortSignal,
+): Promise<ExobiologyWhereToSell> =>
+  (await getExobiologyWhereToSellCall({ throwOnError: true, signal })).data;

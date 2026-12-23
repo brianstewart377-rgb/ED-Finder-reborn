@@ -18,6 +18,12 @@ import {
   recorded,
   SOL as SOL_REFERENCE,
 } from '$lib/features/explore/economy-fixtures';
+import {
+  forgetTargets,
+  keepTargets,
+  keptTargets,
+  reloadTargets,
+} from '$lib/features/exobiology/kept-targets';
 import { forgetKeptResults } from '$lib/features/explore/kept-results';
 import {
   forgetStations,
@@ -43,6 +49,7 @@ import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import { emptyPlan, plannerToRecord } from '$lib/features/plan/model';
 import { colonyProjects } from '$lib/persistence/stores';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
+import exoTargets from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import FindAndMapTestHost from './FindAndMapTestHost.svelte';
 
@@ -1918,6 +1925,75 @@ describe('Where to buy on the map', () => {
     expect(screen.queryByRole('switch', { name: 'Where to buy' })).toBeNull();
     expect(document.querySelector('[data-buying-gone]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'All stops' })).toBeNull();
+  });
+});
+
+describe('Exobiology’s targets on the map', () => {
+  // The site's own answer for real systems (tests/test_exobiology.py).
+  const found = exoTargets as api.ExobiologyTargets;
+  const hand = (account = 'account-a') =>
+    keepTargets({
+      account,
+      shown: {
+        lookingFor: found.looking_for.name,
+        start: found.start,
+        ordered: false,
+        targets: found.stops.map((stop) => ({
+          id64: stop.system.id64,
+          name: stop.system.name,
+          way: `${stop.jumps} jumps`,
+          what: 'Planet A 1',
+        })),
+        places: found.places,
+      },
+    });
+  beforeEach(() => {
+    forgetTargets();
+    reloadTargets();
+  });
+
+  it('opens on the numbered targets, with their list, and asks the site for nothing', async () => {
+    aMember();
+    hand();
+    open('/map?buy=targets');
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn('Targets')).toHaveLength(10));
+    expect(map.namesIn('More targets')).toHaveLength(found.stops.length - 10);
+    // The numbered ones and the start, in one view.
+    expect(map.flights).toHaveLength(1);
+    const list = document.querySelector<HTMLElement>(
+      '[data-map-list="targets"]',
+    )!;
+    expect(list).toBeVisible();
+    expect(list).toHaveTextContent('Stop 1 · 2 jumps · Planet A 1');
+    expect(
+      screen.getByRole('link', { name: 'Back to Exobiology' }),
+    ).toHaveAttribute('href', '/exobiology');
+    expect((await axe.run(tools())).violations).toEqual([]);
+    const [first] = found.stops;
+    await fireEvent.click(list.querySelector<HTMLElement>('[data-map-pick]')!);
+    expect(map.getSelection()?.id64).toBe(first.system.id64);
+    expect(await card(first.system.name)).toHaveTextContent(
+      'Exobiology · Stratum Tectonicas · Stop 1',
+    );
+    expect(api.getSystem).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'All targets' }));
+    expect(address()).toBe('/map?buy=targets');
+  });
+
+  it('says when they are gone, and never shows them to another account', async () => {
+    aMember('account-b');
+    hand('account-a');
+    open('/map?buy=targets');
+    const map = await theMap();
+    expect(
+      await screen.findByText(/targets are no longer kept/u),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('switch', { name: 'Exobiology targets' }),
+    ).toBeNull();
+    expect(map.namesIn('Targets')).toEqual([]);
+    await waitFor(() => expect(keptTargets()).toBeNull());
   });
 });
 
