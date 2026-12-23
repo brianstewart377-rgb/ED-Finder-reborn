@@ -17,6 +17,7 @@ import sys
 import threading
 import zlib
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -31,6 +32,7 @@ if str(PACKAGE) not in sys.path:
     sys.path.insert(0, str(PACKAGE))
 
 from edfinder_observe.config import WorkerConfig  # noqa: E402
+from edfinder_observe.eddn_docked import normalise_docked, parse_timestamp  # noqa: E402
 from edfinder_observe.metrics import Metrics  # noqa: E402
 from edfinder_observe.sightings import (  # noqa: E402
     OBSERVER_ROLE,
@@ -51,6 +53,8 @@ pytestmark = pytest.mark.db
 
 BASELINE = ROOT / 'sql/v3/migrations/001_v3_baseline.sql'
 PROPOSAL = ROOT / 'sql/v3/migrations/030_v3_observe_station_sightings.sql'
+SHARES = ROOT / 'sql/v3/migrations/052_v3_observe_economy_shares.sql'
+DOCKINGS = ROOT / 'tests/fixtures/eddn_dockings/dockings.jsonl'
 T0 = datetime(2026, 10, 21, 12, 0, tzinfo=UTC)
 UPLOADER = 'uploader-9d1e-must-not-be-stored'
 
@@ -443,6 +447,148 @@ def test_failed_batch_rolls_back_entirely(observer):
     with pytest.raises(psycopg.errors.CheckViolation):
         record_sightings(observer, [good, bad])
     assert rows(observer, market) == []
+
+
+# -- a docking that leaves something unsaid ----------------------------------
+
+
+def test_what_a_docking_does_not_say_stands_as_last_known(observer):
+    market = next_market()
+    hour = timedelta(hours=1)
+    record_sighting(observer, sighting(market))
+    # Nothing else changed: no row, and no "the pads were removed".
+    for number, field in enumerate(('economies', 'services', 'landing_pads'), 1):
+        assert record_sighting(observer, sighting(market, ts=T0 + number * hour, unsaid=[field])
+                               ) == WriteResult(0, 1, 0), field
+    # The services changed; the economies, unsaid, are the last ones known.
+    assert record_sighting(observer, sighting(market, ts=T0 + 4 * hour, services=('dock',), unsaid=['economies'])
+                           ) == WriteResult(1, 0, 0)
+    stored = rows(observer, market)
+    assert [r[3] for r in stored] == [['commodities', 'dock'], ['dock']] and stored[0][2] == stored[1][2]
+
+
+def test_within_one_batch_the_last_known_is_the_one_before(observer):
+    market = next_market()
+    changed = (('Industrial', 0.5), ('Refinery', 0.5))
+    assert record_sightings(observer, [
+        sighting(market), sighting(market, ts=T0 + timedelta(minutes=1), economies=changed),
+        sighting(market, ts=T0 + timedelta(minutes=2), unsaid=['economies'])]) == WriteResult(2, 1, 0)
+
+
+def test_a_station_not_known_yet_is_kept_without_its_economies_or_pads_but_not_without_its_services(observer):
+    market, other = next_market(), next_market()
+    assert record_sightings(observer, [sighting(market, unsaid=['economies', 'landing_pads']),
+                                       sighting(other, unsaid=['services'])]) == WriteResult(1, 0, 0, incomplete=1)
+    assert rows(observer, market)[0][2] == [] and rows(observer, other) == []
+    assert observer.execute('SELECT landing_pads FROM v3_observe.station_sighting WHERE market_id = %s',
+                            (market,)).fetchone() == (None,)
+
+
+# -- shares over 100%: migration 052 -------------------------------------------
+
+
+def dockings() -> dict:
+    """The real ones the listener refused until 23 December 2026, as it reads them now."""
+    found = {}
+    for line in map(json.loads, DOCKINGS.read_text(encoding='utf-8').splitlines()):
+        found[line['why']] = normalise_docked(
+            line, received_at=parse_timestamp(line['header']['gatewayTimestamp']),
+            max_event_age=timedelta(days=1), max_clock_skew=timedelta(minutes=5))
+    return found
+
+
+def wrote(one) -> list[dict]:
+    return [{'name': e.name, 'proportion': e.proportion} for e in one.economies]
+
+
+def stored_economies(conn, one):
+    return [r[2] for r in rows(conn, one.market_id)]
+
+
+@pytest.fixture
+def before_052():
+    """A database as it is on the Pi: 030 applied, with a row kept by its rule."""
+    import psycopg
+
+    with scratch_database() as value:
+        with psycopg.connect(value, autocommit=True) as owner_, psycopg.connect(value, autocommit=True) as observer_:
+            configure_observer_session(observer_)
+            yield owner_, observer_
+
+
+def test_052_replaces_one_rule_and_nothing_else():
+    text = SHARES.read_text(encoding='utf-8')
+    assert text.lstrip().startswith('--') and '\nBEGIN;\n' in text and text.rstrip().endswith('COMMIT;')
+    assert "SET LOCAL lock_timeout = '5s';" in text and b'\r\n' not in SHARES.read_bytes()
+    code = '\n'.join(line.split('--', 1)[0] for line in text.splitlines())
+    for forbidden in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'COPY', 'ALTER', 'DROP', 'CREATE TABLE',
+                      'station_sighting', 'VALIDATE'):
+        assert forbidden not in code, forbidden
+    assert code.count('CREATE OR REPLACE FUNCTION') == 1
+
+
+def test_the_new_listener_on_the_old_rule_loses_only_the_economies_and_has_them_once_052_is_applied(before_052):
+    owner_, observer_ = before_052
+    real = dockings()
+    over = real['over_one_in_orbit']
+    # As the listener on main does with a port that was weaker then: kept whole.
+    weaker = replace(over, economies=over.economies[:1], source_record_ts=over.source_record_ts - timedelta(days=9),
+                     observed_at=over.observed_at - timedelta(days=9),
+                     gateway_ts=over.gateway_ts - timedelta(days=9))
+    assert max(e.proportion for e in weaker.economies) <= 1
+    assert record_sighting(observer_, weaker) == WriteResult(1, 0, 0)
+
+    refused = [real[why] for why in ('over_one_in_orbit', 'over_one_on_the_ground', 'largest_share', 'nine_economies')]
+    fine = [real[why] for why in ('named_twice_level', 'named_twice_parts', 'no_pads', 'no_economies')]
+    assert record_sightings(observer_, refused + fine) == WriteResult(8, 0, 0, economies_not_taken=4)
+    # Not the weaker figure under a new day: it is known to be another by now.
+    assert stored_economies(observer_, over) == [wrote(weaker), []]
+    for one in refused:
+        services, pads = observer_.execute(
+            'SELECT services, landing_pads FROM v3_observe.station_current WHERE market_id = %s',
+            (one.market_id,)).fetchone()
+        assert services == list(one.services) and pads == dict(one.landing_pads)
+    for one in fine:
+        assert stored_economies(observer_, one) == [wrote(one)]
+    assert record_sightings(observer_, refused) == WriteResult(0, 4, 0, economies_not_taken=4)
+
+    # Applied twice, on the same connections: the listener is not started afresh.
+    before = owner_.execute('SELECT count(*), max(xmin::text::bigint) FROM v3_observe.station_sighting').fetchone()
+    file_node = "SELECT pg_relation_filenode('v3_observe.station_sighting')"
+    node = owner_.execute(file_node).fetchone()
+    for _ in range(2):
+        owner_.execute(SHARES.read_text(encoding='utf-8'))
+    assert owner_.execute('SELECT count(*), max(xmin::text::bigint) FROM v3_observe.station_sighting'
+                          ).fetchone() == before and owner_.execute(file_node).fetchone() == node
+    assert record_sightings(observer_, refused) == WriteResult(4, 0, 0)
+    for one in refused:
+        assert stored_economies(observer_, one)[-1] == wrote(one)
+    assert record_sightings(observer_, refused) == WriteResult(0, 4, 0)
+
+
+def test_052_still_refuses_what_is_no_economy(before_052):
+    owner_, _ = before_052
+    owner_.execute(SHARES.read_text(encoding='utf-8'))
+
+    def takes(economies) -> bool:
+        return owner_.execute('SELECT v3_observe.economies_bounded(%s::jsonb)', (json.dumps(economies),)).fetchone()[0]
+
+    assert takes([]) and takes([{'name': 'A', 'proportion': 100}])
+    assert takes([{'name': f'E{i}', 'proportion': 0.1} for i in range(16)])
+    for odd in ([{'name': f'E{i}', 'proportion': 0.1} for i in range(17)], [{'name': 'A', 'proportion': 100.01}],
+                [{'name': 'A', 'proportion': -0.1}], [{'name': 'A', 'proportion': 0.5, 'extra': 1}],
+                [{'name': '', 'proportion': 1}], [{'name': 'A', 'proportion': '1'}], ['A'], {'name': 'A'}):
+        assert not takes(odd), odd
+
+
+def test_052_changes_nothing_where_030_was_never_applied():
+    import psycopg
+
+    with scratch_database(apply_proposal=False) as value, psycopg.connect(value, autocommit=True) as conn:
+        with pytest.raises(psycopg.errors.RaiseException, match='migration 030 has not been applied'):
+            conn.execute(SHARES.read_text(encoding='utf-8'))
+        conn.execute('ROLLBACK')
+        assert conn.execute("SELECT to_regnamespace('v3_observe') IS NULL").fetchone()[0] is True
 
 
 # -- end to end ------------------------------------------------------------

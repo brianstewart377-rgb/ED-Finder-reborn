@@ -408,6 +408,14 @@ is kept, and what keeps it small, is in `apps/eddn_v3/README.md`. Until `042`
 is applied the listener counts what it had to leave out, and does the rest of
 its work as before.
 
+An economy's share is its strength, so it can be over 100%: 1.55 is 155%. Until
+migration `052` the table refused any share over 100%, and until the listener
+that came with it so did the listener, with the whole docking: two in five, at
+half the stations players dock at, from 14 November 2026 on. What was missed
+then is gone; each port comes in with the next player who docks there. Now one
+odd value costs a docking that one field at most, and the listener's own health
+line says how many it refused.
+
 It is separate from the site: its own image, its own container
 (`deploy/pi/eddn.yml`), its own settings file, and it writes to its own part
 of the database (`v3_observe`) as a role that can add sightings and nothing
@@ -429,8 +437,8 @@ unhealthy when a write has failed or the feed has been silent for five
 minutes, and restarts itself after five failed writes in a row.
 
 To see that it is saving what is said about planets, on the Pi (it prints
-`ok` and one line beginning `planets: recording`, with counts since the
-listener last started):
+`ok`, one line beginning `planets: recording` and one beginning `stations:`,
+with counts since the listener last started):
 
 ```bash
 sudo docker exec edfinder-eddn python -m edfinder_observe.healthcheck
@@ -548,7 +556,8 @@ docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres pg_restore -U edfin
 
 And to bring back what the listener has gathered (the station sightings and
 what was said about planets), into a database whose tables are there and
-empty:
+empty, with migration `052` among those applied (without it the first port
+with an economy over 100% stops the command):
 
 ```bash
 docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres pg_restore -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 --data-only --exit-on-error < /var/backups/edfinder/small/edfinder-small-<date>/sightings.dump

@@ -17,12 +17,20 @@ station state:
 2. Drops fleet carriers (`StationType` FleetCarrier / Drake-Class Carrier) and
    Legacy-galaxy game versions.
 3. Validates and bounds everything: decompressed size, positive `MarketID` and
-   `SystemAddress`, at most 8 economies with proportions in 0..1, at most 128
-   services, UTF-8-encodable text at most 128 characters, landing pads 0..255,
-   and event/gateway timestamps inside a window around receipt time (never
-   more than an hour ahead; also enforced by CHECK constraints).
-4. Rejects frames missing any hashed state field (`StationType`,
-   `StationEconomies`, `StationServices`, `LandingPads`): unknown is not empty.
+   `SystemAddress`, at most 16 economies with proportions in 0..100 (1.55 is
+   155%: a proportion is a strength, not a part of 1), at most 128 services,
+   UTF-8-encodable text at most 128 characters, landing pads 0..255, and
+   event/gateway timestamps inside a window around receipt time (never more
+   than an hour ahead; also enforced by CHECK constraints).
+4. Loses one field at most to one odd or missing value. `StationEconomies`,
+   `StationServices` or `LandingPads` that is not there, or cannot be read, is
+   unknown, not empty: the last one known of that station stands. (Not known
+   either: no economies are written and the pads are NULL; with the services
+   unknown the docking is left out.) Economies the table refuses, as it does
+   any over 1 before migration `052`, are written as none. An odd distance,
+   system name or header value is left empty. A frame is refused whole only
+   when it does not say which station, what type, or when, or all three of
+   those fields are gone.
    Hashes the research state (system, station name, type, economies, services,
    landing pads; the system is included because megaships move) and writes
    a row to `v3_observe.station_sighting` **only when that hash differs

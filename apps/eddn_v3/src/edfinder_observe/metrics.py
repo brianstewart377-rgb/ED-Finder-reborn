@@ -9,13 +9,15 @@ is outstanding or the relay has been silent for longer than the stale window.
 The sightings of planets (body_recorder) are counted apart and never change
 /healthz's verdict: an unhealthy listener is restarted, and that would take
 the station sightings down with them. /healthz says how they are on a second
-line instead, which deploy/eddn_check.py reads and reports.
+line instead, which deploy/eddn_check.py reads and reports. A third line says
+how many dockings were kept and how many were refused: for five weeks two in
+five were refused and only a counter nobody read said so.
 """
 from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 FILTER_REASONS = ('schema', 'event', 'fleet_carrier', 'legacy')
@@ -26,6 +28,8 @@ REJECT_REASONS = (
     'invalid_body', 'invalid_distance', 'invalid_header', 'invalid_source',
     'invalid_source_fields', 'incomplete_state', 'other',
 )
+# What a docking may be kept without (sightings.SPARE_FIELDS).
+UNSAID_FIELDS = ('economies', 'services', 'landing_pads')
 BODY_EVENTS = ('Scan', 'SAASignalsFound', 'FSSBodySignals', 'CodexEntry', 'ScanOrganic')
 BODY_SKIP_REASONS = ('legacy', 'not_a_planet', 'not_landable', 'no_atmosphere', 'no_flags',
                      'no_life', 'not_life', 'unreliable_sample')
@@ -59,6 +63,11 @@ class Metrics:
         self.rows_inserted_total = 0
         self.rows_unchanged_total = 0
         self.rows_stale_total = 0
+        self.rows_incomplete_total = 0
+        self.fields_unsaid_total = dict.fromkeys(UNSAID_FIELDS, 0)
+        self.economies_not_taken_total = 0
+        # Whether the last batch had economies the table did not take.
+        self.economies_not_taken = False
         self.reconnects_total = 0
         self.last_message_received_at = 0.0
         self.last_flush_attempt_at = 0.0
@@ -95,9 +104,11 @@ class Metrics:
             key = reason if reason in self.rejected_total else 'other'
             self.rejected_total[key] += 1
 
-    def accepted(self) -> None:
+    def accepted(self, unsaid: Iterable[str] = ()) -> None:
         with self._lock:
             self.sightings_accepted_total += 1
+            for field in unsaid:
+                self.fields_unsaid_total[field] += 1
 
     def buffer_state(self, rows: int, dropped: int = 0) -> None:
         with self._lock:
@@ -112,12 +123,16 @@ class Metrics:
         with self._lock:
             self.last_flush_attempt_at = self._clock()
 
-    def flush_success(self, inserted: int, unchanged: int, stale: int) -> None:
+    def flush_success(self, inserted: int, unchanged: int, stale: int,
+                      incomplete: int = 0, economies_not_taken: int = 0) -> None:
         with self._lock:
             self.flushes_total += 1
             self.rows_inserted_total += inserted
             self.rows_unchanged_total += unchanged
             self.rows_stale_total += stale
+            self.rows_incomplete_total += incomplete
+            self.economies_not_taken_total += economies_not_taken
+            self.economies_not_taken = economies_not_taken > 0
             self.consecutive_flush_failures = 0
             self.last_successful_flush_at = self._clock()
 
@@ -207,6 +222,15 @@ class Metrics:
                     f'Scans kept said walked {walked["true"]}, not walked {walked["false"]}, '
                     f'nothing {walked["missing"]}.')
 
+    def stations(self) -> str:
+        """How the station sightings are, in one line of counts since the start."""
+        with self._lock:
+            line = (f'stations: {self.sightings_accepted_total} dockings read and '
+                    f'{sum(self.rejected_total.values())} refused since the start.')
+            if self.economies_not_taken:
+                line += ' Shares over 100% are left out: waiting for migration 052.'
+            return line
+
     def health(self, stale_seconds: float) -> tuple[bool, str]:
         with self._lock:
             now = self._clock()
@@ -241,6 +265,13 @@ class Metrics:
             for reason, value in self.rejected_total.items():
                 emit(p + 'messages_rejected_total', 'counter', 'Frames failing validation.',
                      value, f'{{reason="{reason}"}}')
+            for field, value in self.fields_unsaid_total.items():
+                emit(p + 'fields_unsaid_total', 'counter',
+                     'Dockings kept without a field they did not give in a form that can be read.',
+                     value, f'{{field="{field}"}}')
+            emit(p + 'economies_not_taken_total', 'counter',
+                 'Dockings kept without their economies, which the table does not take.',
+                 self.economies_not_taken_total)
             emit(p + 'buffer_rows', 'gauge', 'Sightings waiting to be flushed.', self.buffered_rows)
             emit(p + 'buffer_dropped_total', 'counter', 'Oldest sightings dropped on a full buffer.',
                  self.buffer_dropped_total)
@@ -257,6 +288,9 @@ class Metrics:
                  self.rows_unchanged_total)
             emit(p + 'rows_stale_total', 'counter', 'Sightings older than the current state.',
                  self.rows_stale_total)
+            emit(p + 'rows_incomplete_total', 'counter',
+                 'Sightings of a station not known yet that did not say its services.',
+                 self.rows_incomplete_total)
             emit(p + 'reconnects_total', 'counter', 'Relay reconnects.', self.reconnects_total)
             emit(p + 'last_message_received_timestamp_seconds', 'gauge',
                  'Unix time of the last relay frame (0 = never).', self.last_message_received_at)
@@ -309,7 +343,7 @@ def serve_metrics(metrics: Metrics, host: str, port: int,
                 content_type = 'text/plain; version=0.0.4; charset=utf-8'
             elif self.path == '/healthz':
                 healthy, reason = metrics.health(stale_seconds)
-                status, body = (200 if healthy else 503), f'{reason}\n{metrics.planets()}\n'
+                status, body = (200 if healthy else 503), f'{reason}\n{metrics.planets()}\n{metrics.stations()}\n'
                 content_type = 'text/plain; charset=utf-8'
             else:
                 status, body, content_type = 404, 'not found\n', 'text/plain; charset=utf-8'
