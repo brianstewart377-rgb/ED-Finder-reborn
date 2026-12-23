@@ -15,6 +15,8 @@ underneath, Exobiology alongside, and BGS to come.
   ([`pi-move.md`](pi-move.md)). The Pi looks after itself: the galaxy twice a
   day, who lives where and what stations sell each night, small backups each
   night and a full one on Sundays, and an email when a job fails or says nothing.
+  All migrations to `055` are in (`051` was not needed). A new build goes in with
+  one command, `deploy/update.py`, which first says what is new and changes nothing.
 - **The plan's order has changed.** The move, the map and Find came first, then
   Haul (moved up on 25 November), then Plan, which was brought up to Raven
   Colonial's planner in December. BGS is last, and its first part is written.
@@ -22,8 +24,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **Written so far:** migrations up to `055` (`051` was not needed); plugin 0.9.0; rulebook
-  `cre-knowledge-v0.5.0+edfinder.3`.
+- **Written so far:** plugin 0.9.0; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
 
 ## What each page does today
 
@@ -34,7 +35,7 @@ underneath, Exobiology alongside, and BGS to come.
 | Map | The real stars within 15 ly of a system. Layers: my colonies, my carriers, where I've been, bookmarks, Find's results, where to buy. The flight log, with named trips | [site](history/site.md), [journals](history/exobiology-and-journals.md) |
 | System | Any system by name: its map, bodies, stations, seven economies, what each port sells, who runs it, your notes, your history there, who was there first | [site](history/site.md) |
 | Build | A card for each system you colonise, for all commanders or one | [plan](history/plan.md) |
-| Build: Plan | The planner: bodies, slots, points, build order, economies, stats, cargo, what needs attention. "Work it out for me" proposes layouts for a good, an economy or a stat, and "What could this body have?" the best for one body. How many people the system will have when full. It says what a port will sell, and beside a finished one what it really became. It follows the game, goes to and from Raven Colonial, and is kept on the account | [plan](history/plan.md) |
+| Build: Plan | The planner, which can start from what already stands in a colony: bodies, slots, points, build order, economies, stats, cargo, what needs attention. "Work it out for me" proposes layouts for a good, an economy or a stat, and "What could this body have?" the best for one body; it may take down a build that you name and tick. How many people the system will have when full. It says what a port will sell, and beside a finished one what it really became. It follows the game, goes to and from Raven Colonial, and is kept on the account | [plan](history/plan.md) |
 | Build: Haul | What each build still needs, from the game's own list; what your carriers hold; where to buy it in the fewest stops, long flights counted in; what one carrier load can finish; shopping for a build that is only planned, and what comes next. A build can be shared with a friend. A finished build and a claim given up leave by themselves | [haul](history/haul.md) |
 | Exobiology | High-value targets near you, best first, and whether anyone has walked there, also on the map. Life you flew past and never sampled. The nearest place to sell. My samples: what you would lose by dying, and income by month | [journals](history/exobiology-and-journals.md) |
 | Account | Frontier sign-in, journals, plugin keys and the plugin itself. For the owner: members and invites | [haul](history/haul.md) |
@@ -49,14 +50,15 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 
 ## Being built now
 
-- One command for the Pi that says what is new and puts it in, in place of twenty.
+Nothing is half done: everything built so far is on `main`. Plan's page and Haul's
+have each had a first cut into smaller files.
 
 ## Next, in this order
 
-1. **The solver:** may demolish (S3), only what is named and ticked.
+1. **First use of the update command on the Pi**, and a look at the new pages there:
+   what can be claimed now, life flown past, what your port became.
 2. **From the live feed:** jumps and markets, when its counters have run for a day.
-3. **Clearing away:** the two longest files, Plan's page and Haul's, cut up; the
-   API in one package folder.
+3. **Small things** seen between phone and desktop widths in Plan's table.
 
 ## Waits for the owner
 
@@ -65,7 +67,6 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 - **May Find, Map, System and Plan stay open to people who are not signed in?**
   Advice: yes; what is a member's own is behind the sign-in.
 - **Where an encrypted copy of the small backup may live outside the house.**
-- **Which of migrations `040` to `052` are on the Pi:** one command that reads.
 - **Does the solver stay on the Pi?** Advice: yes, until it is too slow there.
 - **More of BGS** (the daily tick, what each member did, a report to Discord)?
   Advice: not until the first part has been used for some weeks.
@@ -81,8 +82,8 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 
 None of these stops the site working. In rough order of worth:
 
-- **The backup drive:** a health check; a cover for its power button; then the
-  first full backup's spare copy can come off the Pi's own drive.
+- **The backup drive:** a health check; then the first full backup's spare copy can
+  come off the Pi's own drive. Its power button has a cover since 23 December.
 - **A cable to the Pi**, by way of a repeater: its Wi-Fi froze for ten hours on
   1 December. The network check restarts it now if that happens.
 - **The containers' memory limits are not kept.** It needs a change to the file
