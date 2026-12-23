@@ -444,6 +444,28 @@ describe('what the member types for their carrier', () => {
     ]);
   });
 
+  // As the page itself shows 1,200 t in each language, in its own boxes.
+  it.each(['en-GB', 'de-DE', 'de-CH', 'fr-FR', 'es-ES', 'pl-PL', 'en-IN'])(
+    'takes a figure as %s writes it',
+    (language) => {
+      for (const count of [1200, 24_700])
+        expect(
+          typedFigures(goods, { steel: count.toLocaleString(language) }),
+        ).toEqual({
+          figures: [{ symbol: 'steel', tonnes: count }],
+          unreadable: [],
+        });
+    },
+  );
+
+  it('takes a point or a comma for thousands only', () => {
+    for (const text of ['1.2', '1,2', '1.2000', '12,50'])
+      expect(typedFigures(goods, { steel: text })).toEqual({
+        figures: [],
+        unreadable: ['Steel'],
+      });
+  });
+
   it('names the goods whose box holds something else, and sends nothing for them', () => {
     expect(
       typedFigures(goods, {

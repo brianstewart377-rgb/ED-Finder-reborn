@@ -149,7 +149,11 @@ export function typedFigures(
   const figures: CarrierFigure[] = [];
   const unreadable: string[] = [];
   for (const good of goods) {
-    const text = (typed[good.symbol] ?? '').replace(/[,\s]/g, '');
+    // The thousands' sign of any language the page can show figures in.
+    const text = (typed[good.symbol] ?? '').replace(
+      /\s|[.,'’](?=[0-9]{3}(?![0-9]))/g,
+      '',
+    );
     if (text === '') continue;
     const count = /^[0-9]{1,6}$/.test(text) ? Number(text) : NaN;
     if (!(count <= CARRIER_CAPACITY_T)) {
