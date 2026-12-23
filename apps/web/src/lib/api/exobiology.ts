@@ -104,11 +104,19 @@ export const getExobiologyMySamples = async (
   (await getExobiologyMySamplesCall({ throwOnError: true, signal })).data;
 
 /** The nearest places to sell samples and scans, from where the member was
- * last seen. */
+ * last seen: the commander who carries them, by their Frontier ID, or with none
+ * named the one who played last. */
 export const getExobiologyWhereToSell = async (
+  commander: string | null,
   signal?: AbortSignal,
 ): Promise<ExobiologyWhereToSell> =>
-  (await getExobiologyWhereToSellCall({ throwOnError: true, signal })).data;
+  (
+    await getExobiologyWhereToSellCall({
+      ...(commander ? { query: { commander } } : {}),
+      throwOnError: true,
+      signal,
+    })
+  ).data;
 
 /** The same, from a system: where a trip that ends there can sell. */
 export const getWhereToSellFrom = async (

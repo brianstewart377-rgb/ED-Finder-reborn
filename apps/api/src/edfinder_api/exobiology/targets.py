@@ -632,6 +632,24 @@ NAME_SQL = "SELECT name FROM {schema}.systems WHERE id64 = $1"
 BIGGEST_ID: Final = (1 << 63) - 1
 
 
+class Whose(NamedTuple):
+    """One of a member's commanders."""
+
+    commander_id: uuid.UUID
+    journal_fid: str
+
+
+def _of_one(statement: str, column: str) -> str:
+    """The same question of one commander: the last value is theirs."""
+    number = statement.count("$") + 1
+    return statement.replace("owner_account_id = $1", f"owner_account_id = $1 AND {column} = ${number}")
+
+
+JOURNAL_OF_ONE_SQL = _of_one(JOURNAL_SQL, "owner_commander_id")
+DOCKED_OF_ONE_SQL = _of_one(DOCKED_SQL, "journal_fid")
+PLUGIN_OF_ONE_SQL = _of_one(PLUGIN_SQL, "journal_fid")
+
+
 @dataclass(frozen=True)
 class LastSeen:
     id64: int
@@ -640,14 +658,22 @@ class LastSeen:
     source: str
 
 
-async def last_seen(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID) -> LastSeen | None:
+async def last_seen(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID,
+                    whose: Whose | None = None) -> LastSeen | None:
     """The newest system the member's own journals or plugin put them in, or
-    None. Only the member's own rows are read."""
+    None; of all their commanders, or of ``whose``. Only the member's own rows
+    are read."""
     async with connection.transaction(readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
-        journal = await connection.fetchrow(JOURNAL_SQL, account_id, list(_TRAVELLED))
-        docked = await connection.fetchrow(DOCKED_SQL, account_id)
-        plugin = await connection.fetchrow(PLUGIN_SQL, account_id) if await position.ready(connection) else None
+        told = await position.ready(connection)
+        if whose is None:
+            journal = await connection.fetchrow(JOURNAL_SQL, account_id, list(_TRAVELLED))
+            docked = await connection.fetchrow(DOCKED_SQL, account_id)
+            plugin = await connection.fetchrow(PLUGIN_SQL, account_id) if told else None
+        else:
+            journal = await connection.fetchrow(JOURNAL_OF_ONE_SQL, account_id, list(_TRAVELLED), whose.commander_id)
+            docked = await connection.fetchrow(DOCKED_OF_ONE_SQL, account_id, whose.journal_fid)
+            plugin = await connection.fetchrow(PLUGIN_OF_ONE_SQL, account_id, whose.journal_fid) if told else None
         seen = [(row, source) for row, source in (
             (plugin, "plugin"), (journal, "journal"), (docked, "construction_site")) if row]
         for row, source in sorted(seen, key=lambda one: one[0]["seen_at"], reverse=True):

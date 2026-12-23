@@ -11,6 +11,7 @@
   import ExobiologyBoard from './ExobiologyBoard.svelte';
   import FlownPast from './FlownPast.svelte';
   import MySamples from './MySamples.svelte';
+  import { carriedBy } from './selling';
   import UpToDatePanel from './UpToDatePanel.svelte';
 
   const VIEWS = [
@@ -35,6 +36,11 @@
 
   /** How old what is known of the member's commanders is, all together. */
   const everybody = $derived(carried.answer?.holdings[0] ?? null);
+  const whereToSell = $derived(
+    carried.answer && everybody
+      ? carried.places(carriedBy(carried.answer, everybody))
+      : null,
+  );
   const together = $derived(
     carried.answer && everybody
       ? asOf(carried.answer, everybody, carried.now)
@@ -136,7 +142,7 @@
   {#if member}
     <AtRiskLine
       holding={carried.answer?.holdings[0] ?? null}
-      where={carried.places}
+      where={whereToSell === 'not read' ? null : whereToSell}
       asOf={together}
       now={carried.now}
       onshow={() => void go('mine')}

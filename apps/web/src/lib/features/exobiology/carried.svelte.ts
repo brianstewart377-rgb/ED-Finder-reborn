@@ -6,6 +6,7 @@ import {
   type ExobiologyMySamples,
   type ExobiologyWhereToSell,
 } from '$lib/api/client';
+import { carriedBy } from './selling';
 
 /** Always made anew, and never changed. */
 const atThisMoment = (): Date => new Date(Date.now());
@@ -14,10 +15,14 @@ export interface Carried {
   /** Null until it is read. */
   readonly answer: ExobiologyMySamples | null;
   readonly failed: boolean;
-  /** Null until it is read, or when it could not be. */
-  readonly places: ExobiologyWhereToSell | null;
-  /** The places could not be read. */
-  readonly nowhere: boolean;
+  /** Where to sell what a commander carries, from where they were last seen,
+   * by their Frontier ID; with null, what more than one carry. Null until it is
+   * read (`look`), and 'not read' when it could not be. */
+  readonly places: (
+    commander: string | null,
+  ) => ExobiologyWhereToSell | 'not read' | null;
+  /** Reads those, once. */
+  look: (commander: string | null) => Promise<void>;
   /** The time, for what is only true for some hours. */
   readonly now: Date;
   /** Reads what is carried, and then where to sell it if there is any. */
@@ -28,20 +33,35 @@ export interface Carried {
 
 export function createCarried(): Carried {
   let answer = $state.raw<ExobiologyMySamples | null>(null);
-  let places = $state.raw<ExobiologyWhereToSell | null>(null);
+  let places = $state.raw<
+    Readonly<Record<string, ExobiologyWhereToSell | 'not read'>>
+  >({});
   let failed = $state(false);
-  let nowhere = $state(false);
   let asking: AbortController | null = null;
+  /** Whose places were asked for since what they carry was. */
+  let looked: readonly string[] = [];
   let now = $state.raw(atThisMoment());
   $effect(() => {
     const timer = setInterval(() => (now = atThisMoment()), 60_000);
     return () => clearInterval(timer);
   });
 
+  async function look(commander: string | null): Promise<void> {
+    const mine = asking;
+    const whose = commander ?? '';
+    if (!mine || looked.includes(whose)) return;
+    looked = [...looked, whose];
+    const found = await getExobiologyWhereToSell(commander, mine.signal).catch(
+      () => places[whose] ?? ('not read' as const),
+    );
+    if (!mine.signal.aborted) places = { ...places, [whose]: found };
+  }
+
   async function ask(): Promise<void> {
     asking?.abort();
     const mine = (asking = new AbortController());
-    failed = nowhere = false;
+    looked = [];
+    failed = false;
     try {
       const found = await getExobiologyMySamples(mine.signal);
       if (mine.signal.aborted) return;
@@ -51,13 +71,10 @@ export function createCarried(): Carried {
       if (!mine.signal.aborted) failed = true;
       return;
     }
-    if (!answer.holdings.some((one) => one.total_cr > 0)) return;
-    try {
-      const found = await getExobiologyWhereToSell(mine.signal);
-      if (!mine.signal.aborted) places = found;
-    } catch {
-      if (!mine.signal.aborted) nowhere = true;
-    }
+    // All of them together come first.
+    const [everybody] = answer.holdings;
+    if (everybody && everybody.total_cr > 0)
+      await look(carriedBy(answer, everybody));
   }
 
   return {
@@ -67,21 +84,18 @@ export function createCarried(): Carried {
     get failed() {
       return failed;
     },
-    get places() {
-      return places;
-    },
-    get nowhere() {
-      return nowhere;
-    },
+    places: (commander) => places[commander ?? ''] ?? null,
+    look,
     get now() {
       return now;
     },
     ask,
     forget() {
       asking?.abort();
+      asking = null;
       answer = null;
-      places = null;
-      failed = nowhere = false;
+      places = {};
+      failed = false;
     },
   };
 }

@@ -11320,6 +11320,12 @@ export type GetExobiologyWhereToSellData = {
          * Look from this system, and not from where they were last seen
          */
         near?: string | null;
+        /**
+         * Commander
+         *
+         * Whose samples they are, by the Frontier ID: look from where this one of the member's commanders was last seen
+         */
+        commander?: string | null;
     };
     url: '/api/v1/exobiology/where-to-sell';
 };

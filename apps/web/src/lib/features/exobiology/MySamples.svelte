@@ -59,6 +59,12 @@
       answer?.holdings[0] ??
       null,
   );
+  // Where to sell it is from where the one who carries it is.
+  const seller = $derived(answer && holding && carriedBy(answer, holding));
+  const places = $derived(carried.places(seller));
+  $effect(() => {
+    if (answer && holding && holding.total_cr > 0) void carried.look(seller);
+  });
   /** Whose each sample is goes without saying for one commander's. */
   const everybodys = $derived(commanders.length > 1 && picked === null);
   const now = $derived(carried.now);
@@ -201,16 +207,12 @@
             </dd>
           </div>
         </dl>
-        {#if carried.places}
-          <SellingPlaces
-            {holding}
-            commander={carriedBy(answer, holding)}
-            where={carried.places}
-          />
-        {:else if carried.nowhere}
+        {#if places === 'not read'}
           <p class="words" data-testid="exo-sell-problem">
             The nearest place to sell could not be read right now.
           </p>
+        {:else if places}
+          <SellingPlaces {holding} commander={seller} where={places} />
         {/if}
         <p class="words">
           Lose your ship and all of it goes. Die on foot, players report, and
