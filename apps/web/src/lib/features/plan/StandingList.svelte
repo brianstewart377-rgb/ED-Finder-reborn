@@ -184,6 +184,19 @@
     }).length,
   );
 
+  /** The body was chosen beforehand, and the member has left it so. */
+  const guessed = $derived(
+    rows.filter((row) => {
+      const answer = answerOf(row);
+      return (
+        goesIn(answer) &&
+        answer.step === null &&
+        row.body.guess !== undefined &&
+        answer.body === row.body.guess
+      );
+    }).length,
+  );
+
   /** What does not go in as it stands, before the member presses. */
   const left = $derived(
     [
@@ -199,6 +212,11 @@
         ? 'One goes in without its body.'
         : unplaced > 1
           ? `${unplaced} go in without their body.`
+          : '',
+      guessed === 1
+        ? 'One goes in on its likely body.'
+        : guessed > 1
+          ? `${guessed} go in on their likely body.`
           : '',
     ].filter(Boolean),
   );
@@ -230,11 +248,10 @@
       facilities,
       ref && placeWords(ref),
     );
-  /** Why the likely bodies are the likely ones. */
+  /** Why the likely bodies are the likely ones. On the ground the member's
+   * own journals have a say in it too. */
   const why = ({ build }: StandingRow) =>
-    typeof build.distance_ls === 'number'
-      ? 'About as far from the star'
-      : 'You flew to these';
+    build.place === 'surface' ? 'Likely' : 'About as far from the star';
   function stepWords(stepId: string): string {
     const at = model.sites.findIndex((one) => one.site_id === stepId);
     const step = model.sites[at];
@@ -546,6 +563,7 @@
   h4 {
     margin-top: 0.3rem;
     font-size: 0.95rem;
+    font-weight: 700;
   }
   summary {
     cursor: pointer;

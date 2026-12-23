@@ -227,6 +227,7 @@ describe('an own colony with no plan yet', () => {
         '[data-standing-row="game:3960000009"]',
       )!;
       expect(guessed).toHaveTextContent('Likely');
+      expect(panel).toHaveTextContent('One goes in on its likely body.');
       const which = within(guessed).getByRole('combobox');
       const { value } = which as HTMLSelectElement;
       expect((which as HTMLSelectElement).selectedOptions[0].text).toMatch(
@@ -234,6 +235,7 @@ describe('an own colony with no plan yet', () => {
       );
       await fireEvent.change(which, { target: { value: moon.value } });
       expect(guessed.querySelector('.kit-badge')).toBeNull();
+      expect(panel).not.toHaveTextContent('likely body');
       await fireEvent.change(which, { target: { value } });
 
       await fireEvent.click(within(panel).getByTestId('plan-standing-put'));
