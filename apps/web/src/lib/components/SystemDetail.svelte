@@ -27,6 +27,8 @@
   import NotesPanel from '$lib/features/notes/NotesPanel.svelte';
   import StationSeen from '$lib/features/ports/StationSeen.svelte';
   import SystemPeople from '$lib/features/ports/SystemPeople.svelte';
+  import { countedSlots } from '$lib/features/plan/counted-slots';
+  import { colonyProjects } from '$lib/persistence/stores';
   import SystemMap from '$lib/system-map/SystemMap.svelte';
   import SystemMapLegend from '$lib/system-map/SystemMapLegend.svelte';
   import { buildTree, systemFromDetail } from '$lib/system-map/tree';
@@ -347,12 +349,19 @@
       : null,
   );
   const firsts = $derived(history?.bodies ?? null);
+  // The slots the member counted in the game and typed in Plan come before
+  // what the site predicts.
+  const counted = $derived(
+    countedSlots($colonyProjects.value.state.projects, id64),
+  );
   const mapTree = $derived.by(() => {
     const system = detail.data;
     if (!system || system.id64 !== id64) return null;
     const plan =
       planBodies.data?.system_id64 === String(id64) ? planBodies.data : null;
-    return buildTree(systemFromDetail(system, plan));
+    return buildTree(
+      systemFromDetail(system, plan, (key) => counted?.at(key).ground ?? null),
+    );
   });
   const selectedBody = $derived(
     detail.data?.bodies.find((body) => body.bodyKey === selectedBodyKey) ??
@@ -818,6 +827,14 @@
                           <div>
                             <dt>Ground slots</dt>
                             <dd>{slots}</dd>
+                          </div>
+                        {/if}
+                        {@const orbital =
+                          counted?.at(selectedNode.id).orbital ?? null}
+                        {#if orbital !== null}
+                          <div>
+                            <dt>Orbital slots</dt>
+                            <dd>{orbital} (you counted)</dd>
                           </div>
                         {/if}
                         {@const built = builtHere(selectedNode)}

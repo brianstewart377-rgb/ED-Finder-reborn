@@ -52,8 +52,9 @@
       <text class="slots" x="-8" y="3.5">&#9633;4</text>
     </svg>
     <span>
-      Four ground slots, predicted by this site. The game is the only sure
-      source. No square: the site makes no prediction for that body.
+      Four ground slots, predicted by this site, or as you counted them in Plan.
+      The game is the only sure source. No square: the site makes no prediction
+      for that body.
     </span>
   </li>
   <li>

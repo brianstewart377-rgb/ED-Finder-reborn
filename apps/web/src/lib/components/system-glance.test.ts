@@ -18,6 +18,8 @@ import { queryClient } from '$lib/api/query';
 import { systemDetailFromV3 } from '$lib/api/system-detail';
 import { parseId64 } from '$lib/domain/id64';
 import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
+import { plannerToRecord } from '$lib/features/plan/model';
+import { colonyProjects } from '$lib/persistence/stores';
 import SystemDetailTestHost from './SystemDetailTestHost.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
@@ -109,5 +111,38 @@ describe('the top of a system’s Overview', () => {
     expect(top).toHaveTextContent('5 bodies 1 landable');
     expect(top).not.toHaveTextContent(/ground slots|up to|pure/u);
     expect(within(top).queryByRole('figure')).toBeNull();
+  });
+
+  it('shows the slots the member counted, on the Overview and at the body', async () => {
+    const LANDABLE = '72063725204411098';
+    const record = plannerToRecord({
+      system_id64: id64,
+      sites: [],
+      slots: { [LANDABLE]: { orbital_slots: 3, surface_slots: 5 } },
+    });
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { [record.id]: record } },
+    });
+    render(SystemDetailTestHost, { props: { id64, tab: 'bodies' } });
+    const top = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-system-glance]');
+      expect(found).toHaveTextContent('5 ground slots, you counted');
+      return found!;
+    });
+    // The one body that can be landed on is counted: the ground is whole.
+    expect(top).not.toHaveTextContent('2 ground slots');
+    expect(top).toHaveTextContent('You counted 3 orbital slots at 1 body.');
+    await fireEvent.click(
+      within(screen.getByRole('list', { name: 'System bodies' })).getByRole(
+        'button',
+        { name: /LP 634-1 1 a/u },
+      ),
+    );
+    const card = document.querySelector('.system-body-card');
+    expect(card).toHaveTextContent('5 (you counted)');
+    expect(card).toHaveTextContent('3 (you counted)');
+    expect(card).not.toHaveTextContent('predicted');
+    colonyProjects.set({ version: 3, state: { projects: {} } });
   });
 });

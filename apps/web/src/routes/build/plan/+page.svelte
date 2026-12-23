@@ -4,6 +4,10 @@
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import PlanChooser from '$lib/features/plan/PlanChooser.svelte';
   import PlanWorkspace from '$lib/features/plan/PlanWorkspace.svelte';
+  import {
+    readFindAdvice,
+    withoutFindAdvice,
+  } from '$lib/features/plan/find-advice';
   import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
   import {
     planTabUrl,
@@ -22,6 +26,17 @@
     // and the history URL used when returning from another product route.
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- cloned from the already resolved page URL
     void goto(planTabUrl(page.url, tab), {
+      replaceState: true,
+      keepFocus: true,
+      noScroll: true,
+      state: page.state,
+    });
+  }
+  // What Find advised, for as long as the address carries it.
+  const advice = $derived(readFindAdvice(page.url.searchParams));
+  function takeAdviceAway(): void {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- cloned from the already resolved page URL
+    void goto(withoutFindAdvice(page.url), {
       replaceState: true,
       keepFocus: true,
       noScroll: true,
@@ -57,6 +72,8 @@
       {systemId}
       {activeTab}
       ontabchange={selectTab}
+      {advice}
+      onadviceaway={takeAdviceAway}
     />{/key}
 {:else}
   <PlanChooser

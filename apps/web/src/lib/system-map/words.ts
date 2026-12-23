@@ -75,6 +75,7 @@ export function groundSlotsInWords(node: MapNode): string | null {
   if (node.type === 'star' || node.type === 'barycentre') return null;
   const { count, why, missing } = node.groundSlots;
   if (why === 'not asked') return null;
+  if (why === 'counted') return `${count} (you counted)`;
   if (why === 'predicted')
     return `${count} (predicted by this site; the game is the only sure source)`;
   if (why === 'cannot land') return 'None: it cannot be landed on';

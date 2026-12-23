@@ -70,7 +70,12 @@ export const RING_KINDS: Readonly<Record<string, string>> = {
 };
 
 export type GroundSlotsWhy =
-  'predicted' | 'facts missing' | 'cannot land' | 'no prediction' | 'not asked';
+  | 'counted'
+  | 'predicted'
+  | 'facts missing'
+  | 'cannot land'
+  | 'no prediction'
+  | 'not asked';
 
 /** What the site's builder says of one body's ground slots. */
 export type GroundSlots = Readonly<{
@@ -250,6 +255,8 @@ function finite(value: number | null | undefined): number | null {
 export function systemFromDetail(
   detail: SystemDetail,
   plan: PlanBodiesV1 | null = null,
+  /** The ground slots the member counted at a body, or null. */
+  counted: (bodyKey: string) => number | null = () => null,
 ): MapSystem {
   const planned = new Map(
     (plan?.bodies ?? []).map((found) => [found.body_id, found]),
@@ -267,6 +274,7 @@ export function systemFromDetail(
     name: detail.name,
     bodies: bodies.map((body) => {
       const found = planned.get(body.bodyKey);
+      const mine = counted(body.bodyKey);
       return {
         id: body.bodyKey,
         parent: body.directParentBodyKey,
@@ -282,7 +290,10 @@ export function systemFromDetail(
         axisKm: finite(body.semiMajorAxisKm),
         arrivalLs: finite(body.distanceFromArrivalLs),
         landable: body.isLandable === true,
-        groundSlots: groundSlotsOf(found, plan !== null),
+        groundSlots:
+          mine === null
+            ? groundSlotsOf(found, plan !== null)
+            : { count: mine, why: 'counted', missing: [] },
       };
     }),
     rings: bodies.flatMap((body) =>

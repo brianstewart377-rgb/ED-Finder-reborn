@@ -87,6 +87,7 @@
     predictedSurfaceRefs,
     PROPOSE_NAME,
     takeProposal,
+    type Ask,
     type StatName,
   } from './propose';
   import type { WantToSell } from './sell-ways';
@@ -115,6 +116,8 @@
   import { bodyCardHeading } from './body-card';
   import EconomyBars from './EconomyBars.svelte';
   import { goodsTable } from './goods';
+  import FromFind from './FromFind.svelte';
+  import { askOf, type FindAdvice } from './find-advice';
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS } from './presentation';
   import { attentionCount, attentionItems } from './attention';
@@ -147,11 +150,16 @@
     systemId,
     activeTab = $bindable('system-layout'),
     ontabchange,
+    advice = null,
+    onadviceaway,
   }: {
     systemId: Id64;
     /** From the address: 'build-order' is the Build order panel open. */
     activeTab?: PlanTab;
     ontabchange?: (tab: PlanTab) => void;
+    /** What Find advised, when the member came from there. */
+    advice?: FindAdvice | null;
+    onadviceaway?: () => void;
   } = $props();
   const catalogue = createQuery(() => ({
     queryKey: ['ed-finder', 'plan-catalogue'],
@@ -475,11 +483,19 @@
     !!evaluation?.stats_weighted && $planStatsWeighting.value !== 'off',
   );
   /** The solver's panel, for a request made elsewhere on the page. */
-  let proposePane = $state<{ improve: (stat: StatName) => void }>();
+  let proposePane = $state<{
+    improve: (stat: StatName) => void;
+    market: (ask: Ask) => void;
+  }>();
   /** "Improve this" beside a stat in the Summary. */
   async function improveStat(stat: StatName): Promise<void> {
     await openPanel('propose');
     proposePane?.improve(stat);
+  }
+  /** What Find advised, as a request to work out. */
+  async function solveFromFind(from: FindAdvice): Promise<void> {
+    await openPanel('propose');
+    proposePane?.market(askOf(from));
   }
   /** The named copies: their panel, and the box that asks for a name. */
   let copies = $state<{ saveCopy: () => void }>();
@@ -2344,6 +2360,18 @@
       >
     </section>
   {:else if bodies.data}
+    {#if advice}
+      <FromFind
+        {advice}
+        {model}
+        bodies={bodies.data}
+        {locations}
+        {systemName}
+        onbody={(ref) => void goToBody(ref)}
+        onsolve={() => void solveFromFind(advice)}
+        onclose={() => onadviceaway?.()}
+      />
+    {/if}
     {#if model.sites.length === 0}
       <section
         class="plan-pane plan-start"
