@@ -22,10 +22,7 @@ import {
 } from './search-state';
 
 type ExploreLocation = Readonly<{ url: URL; state: App.PageState }>;
-type ExploreSelections = Pick<
-  PersistenceContext,
-  'selectedSystem' | 'pins' | 'compare'
->;
+type ExploreSelections = Pick<PersistenceContext, 'selectedSystem' | 'compare'>;
 
 /**
  * One instance per Explore route visit, supplied to every layout of that visit.
@@ -38,14 +35,12 @@ export class ExploreViewState {
     selections: ExploreSelections,
   ) {
     this.selectedSystem = selections.selectedSystem;
-    this.pins = selections.pins;
     this.compare = selections.compare;
   }
 
   // Reuse the existing persistence services/codecs and storage keys. Saved-list
   // data still belongs to its query; these are only the existing selections.
   readonly selectedSystem: ExploreSelections['selectedSystem'];
-  readonly pins: ExploreSelections['pins'];
   readonly compare: ExploreSelections['compare'];
 
   query = $state('');

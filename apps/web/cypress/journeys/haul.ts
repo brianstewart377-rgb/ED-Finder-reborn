@@ -45,14 +45,6 @@ function aMemberOpensHaul(): void {
     fixture: 'journeys/haul/session-member.json',
   });
   plansStayInTheBrowser();
-  cy.intercept(
-    'GET',
-    /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
-    (request) => {
-      const key = new URL(request.url).pathname.split('/').pop();
-      request.reply({ sync_key: key, watchlist: [] });
-    },
-  );
   noPaceYet();
   noStopsSent();
   // The page asks once for everything, then again for the builds it counts.

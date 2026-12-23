@@ -22,18 +22,6 @@ describe('Svelte Query application contract', () => {
       '9007199254740993',
     ]);
   });
-
-  it('isolates watchlists by both account and sync credential', () => {
-    expect(queryKeys.watchlist('account-a', 'sync-a')).not.toEqual(
-      queryKeys.watchlist('account-b', 'sync-a'),
-    );
-    expect(queryKeys.watchlist('account-a', 'sync-a')).not.toEqual(
-      queryKeys.watchlist('account-a', 'sync-b'),
-    );
-    expect(queryKeys.watchlist(null, 'sync-a')).not.toEqual(
-      queryKeys.watchlist('account-a', 'sync-a'),
-    );
-  });
 });
 
 describe('Find by economy query keys', () => {

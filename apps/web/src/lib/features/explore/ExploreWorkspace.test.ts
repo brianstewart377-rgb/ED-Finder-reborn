@@ -39,7 +39,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getCommanderTravelHeatmap: vi.fn(),
     getCommanderJournalSummary: vi.fn(),
     getAuthSession: vi.fn(),
-    getWatchlist: vi.fn(),
   };
 });
 
@@ -77,10 +76,6 @@ function mockFacadeDefaults(): void {
     systems: [],
     truncated: false,
   });
-  vi.mocked(api.getWatchlist).mockImplementation(async (key) => ({
-    sync_key: key,
-    watchlist: [],
-  }));
   vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue({
     mode: 'markers',
     visits: [],
@@ -1022,11 +1017,11 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
   it('opens saved systems beside the results, and closes it with Escape', async () => {
     renderEnabled('');
     const open = screen.getByRole('button', {
-      name: 'Saved systems (0 pinned)',
+      name: 'Saved systems',
     });
     expect(open).toHaveAttribute('aria-expanded', 'false');
     // Not on the page until asked for.
-    expect(screen.queryByRole('heading', { name: /^Pinned/ })).toBeNull();
+    expect(screen.queryByText(/^Reading your saved systems/)).toBeNull();
     open.focus();
     await fireEvent.click(open);
     const dialog = await screen.findByRole('dialog', { name: 'Saved systems' });
@@ -1038,7 +1033,7 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
       within(dialog).getAllByRole('heading', { name: 'Saved systems' }),
     ).toHaveLength(1);
     expect(
-      within(dialog).getByRole('heading', { name: /^Pinned/ }),
+      within(dialog).getByText(/^Reading your saved systems/),
     ).toBeVisible();
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() =>
@@ -1053,7 +1048,7 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
   it('opens Compare as a pop-out, leaving saved systems open', async () => {
     renderEnabled('');
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Saved systems (0 pinned)' }),
+      screen.getByRole('button', { name: 'Saved systems' }),
     );
     await screen.findByRole('dialog', { name: 'Saved systems' });
     await fireEvent.click(screen.getByRole('button', { name: 'Compare (0)' }));

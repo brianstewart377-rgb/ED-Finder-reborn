@@ -146,8 +146,6 @@ export const queryKeys = {
     ] as const,
   compare: (id64s: readonly Id64[]) =>
     [...queryKeys.all, 'compare', ...id64s] as const,
-  watchlist: (accountId: string | null, syncKey: string) =>
-    [...queryKeys.all, 'watchlist', accountId, syncKey] as const,
 };
 
 /** The one application query client; feature providers should reuse this root. */

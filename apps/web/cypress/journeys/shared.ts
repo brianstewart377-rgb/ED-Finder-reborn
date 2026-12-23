@@ -31,7 +31,7 @@ export function toTheMiddle($thing: JQuery<HTMLElement>): void {
   $thing[0].scrollIntoView({ block: 'center' });
 }
 
-/** The answers every journey needs: nobody is signed in, and nothing is watched. */
+/** The answers every journey needs: nobody is signed in. */
 export function aSignedOutVisitor(): void {
   // Defined first, so it is asked last: Cypress tries the newest rule first.
   cy.intercept({ url: '/api/**' }, (request) => {
@@ -44,16 +44,6 @@ export function aSignedOutVisitor(): void {
   cy.intercept('GET', '/api/v1/auth/session', {
     fixture: 'journeys/session-guest.json',
   }).as('session');
-  // Each browser makes up its own watchlist key. A new key's list is empty,
-  // which is what the live site answers.
-  cy.intercept(
-    'GET',
-    /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
-    (request) => {
-      const key = new URL(request.url).pathname.split('/').pop();
-      request.reply({ sync_key: key, watchlist: [] });
-    },
-  );
   claimsAnswer();
   marksStayInTheBrowser();
 }
@@ -413,14 +403,6 @@ export function aMemberOpensThePlan(
     fixture: 'journeys/haul/session-member.json',
   });
   plansStayInTheBrowser();
-  cy.intercept(
-    'GET',
-    /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
-    (request) => {
-      const key = new URL(request.url).pathname.split('/').pop();
-      request.reply({ sync_key: key, watchlist: [] });
-    },
-  );
   theChecks();
   // Plan asks Haul for the member's hold, to count trips: the Haul
   // journeys' answer.

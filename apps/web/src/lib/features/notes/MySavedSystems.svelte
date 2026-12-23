@@ -1,7 +1,7 @@
 <script lang="ts">
   // The one list of a member's bookmarks and notes, kept on their account: in
-  // Find's "Saved systems". What this browser had saved by itself is offered
-  // once, and stays where it is.
+  // Find's "Saved systems". What this browser had pinned, before there were
+  // bookmarks, is offered once.
   import { figure } from '$lib/words/figures';
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
@@ -30,12 +30,12 @@
 
   let {
     notes,
-    inBrowser,
+    pinned,
     claim,
   }: {
     notes: ReturnType<typeof createMyNotes>;
-    /** The systems this browser has saved by itself. */
-    inBrowser: readonly Id64[];
+    /** The systems this browser had pinned. */
+    pinned: readonly { id64: Id64; name: string }[];
     /** Whether a system can be claimed; null while that is on its way. */
     claim: (id64: Id64) => ClaimLine | null;
   } = $props();
@@ -84,24 +84,32 @@
 
   const notHere = $derived(
     notes.state === 'ready'
-      ? inBrowser.filter(
-          (id64) =>
+      ? pinned.filter(
+          ({ id64 }) =>
             !notes.of(id64)?.bookmarked && !$broughtOver.value.includes(id64),
         )
       : [],
   );
+  /** The first few by name: these are shown nowhere else. */
+  const named = $derived.by(() => {
+    const names = notHere.map(({ name }) => name);
+    const last =
+      names.length > 5 ? `${names.length - 4} more` : (names.at(-1) ?? '');
+    const first = names.slice(0, names.length > 5 ? 4 : -1);
+    return first.length ? `${first.join(', ')} and ${last}` : last;
+  });
   const answered = (systems: readonly Id64[]) =>
     broughtOver.set([...new Set([...$broughtOver.value, ...systems])]);
 
   async function bringOver(): Promise<void> {
-    const systems = [...notHere];
+    const systems = notHere.map(({ id64 }) => id64);
     const leftOut = await notes.bring(systems);
     if (!leftOut) return;
     const brought = systems.filter((one) => !leftOut.includes(one));
     answered(brought);
     said = leftOut.length
       ? `${brought.length} brought over. ${leftOut.length} did not fit: the list is full.`
-      : `${brought.length} brought over. They are still in this browser too.`;
+      : `${brought.length} brought over.`;
   }
 
   function open(event: MouseEvent, id64: Id64): void {
@@ -134,16 +142,20 @@
     <div class="offer" data-bring-over>
       <p>
         <strong
-          >{notHere.length === 1
-            ? '1 system is saved in this browser only.'
-            : `${notHere.length} systems are saved in this browser only.`}</strong
+          >You pinned {notHere.length === 1
+            ? '1 system'
+            : `${notHere.length} systems`} in this browser: {named}.</strong
         >
-        Bookmark {notHere.length === 1 ? 'it' : 'them'} on your account?
+        Bookmarks have taken the place of pins. Bookmark {notHere.length === 1
+          ? 'it'
+          : 'them'} on your account?
       </p>
       <Key kind="main" disabled={notes.busy} onclick={() => void bringOver()}
         >Bring {notHere.length === 1 ? 'it' : 'them'} over</Key
       >
-      <Key onclick={() => answered(notHere)}>No thanks</Key>
+      <Key onclick={() => answered(notHere.map(({ id64 }) => id64))}
+        >No thanks</Key
+      >
     </div>
   {/if}
   <p role="status" class="said">{said}</p>

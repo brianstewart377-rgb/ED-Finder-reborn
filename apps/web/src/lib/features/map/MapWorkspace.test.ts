@@ -90,7 +90,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
   getCanClaim: vi.fn(),
-  getWatchlist: vi.fn(),
 }));
 
 const ANSWER = recorded('refinery-near-sol');
@@ -283,10 +282,6 @@ beforeEach(() => {
     user: null,
   });
   vi.mocked(api.getCanClaim).mockReturnValue(new Promise(() => {}));
-  vi.mocked(api.getWatchlist).mockImplementation(async (key) => ({
-    sync_key: key,
-    watchlist: [],
-  }));
 });
 
 afterEach(async () => {

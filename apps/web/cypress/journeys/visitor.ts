@@ -580,7 +580,7 @@ describe('What a visitor does', () => {
         .should('be.visible')
         .and('have.attr', 'href')
         .and('contain', `system=${HD_52057}`);
-      cy.contains('button', 'Pin').should('be.visible');
+      cy.contains('button', 'Compare').should('be.visible');
       cy.contains('h3', 'Refinery at HD 52057 16 i');
       // The answer first: what to build, where, and the main reason.
       cy.contains(

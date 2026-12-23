@@ -25,7 +25,6 @@
     type CompareEconomies,
   } from './compare-metrics';
   import { inspectHref, navigateWithAnchor } from './navigation';
-  import { togglePin } from './shortlist';
 
   let {
     onOpenDetail,
@@ -35,7 +34,7 @@
     /** Inside Find's "Compare" pop-out, whose title names it. */
     inPopout?: boolean;
   } = $props();
-  const { compare, pins } = usePersistenceContext();
+  const { compare } = usePersistenceContext();
   const entries = $derived($compare.value);
 
   // With Find by economy, each system's economies are asked afresh from
@@ -90,9 +89,7 @@
       ]),
     ),
   );
-  // Signed in, a bookmark on the account; else a pin in this browser.
   const myNotes = createMyNotes();
-  let pinError = $state<string | null>(null);
   const rows = $derived(
     buildCompareRows(entries, { economies, claims: claimWords, counted }),
   );
@@ -214,15 +211,13 @@
   {/if}
 
   {#if refreshStatus}<p role="status">{refreshStatus}</p>{/if}
-  {#if pinError ?? myNotes.error}<p role="alert">
-      {pinError ?? myNotes.error}
-    </p>{/if}
+  {#if myNotes.error}<p role="alert">{myNotes.error}</p>{/if}
 
   {#if entries.length === 0}
     <div class="compare-empty">
       <h3>No systems added</h3>
       <p>
-        Choose Compare on at least two systems in Find, Watchlist or Pinned to
+        Choose Compare on at least two systems in Find or your saved systems to
         see their attributes side by side.
       </p>
     </div>
@@ -280,17 +275,6 @@
                       name={entry.name}
                       notes={myNotes}
                     />
-                  {:else}
-                    {@const pinned = $pins.value.some(
-                      (pin) => pin.id64 === entry.id64,
-                    )}
-                    <Key
-                      aria-label={`${pinned ? 'Unpin' : 'Pin'} ${entry.name}`}
-                      aria-pressed={pinned}
-                      disabled={!$pins.hydrated}
-                      onclick={() => (pinError = togglePin(pins, entry).error)}
-                      >{pinned ? 'Pinned' : 'Pin'}</Key
-                    >
                   {/if}
                 </span>
                 {#if economies[entry.id64]?.state === 'unknown'}

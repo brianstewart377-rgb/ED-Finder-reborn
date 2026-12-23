@@ -22,7 +22,6 @@ import {
   exobiologyCodec,
   expansionPlansCodec,
   fcCodec,
-  generateSyncKey,
   id64StringCodec,
   lookCodec,
   marksBookCodec,
@@ -34,7 +33,6 @@ import {
   profileSyncKeyCodec,
   rawStringCodec,
   selectedRouteCodec,
-  syncKeyCodec,
   type ClaimMarks,
   type ColonyProjectCollection,
   type CompareEntry,
@@ -58,8 +56,9 @@ import type { Id64 } from '../domain/id64';
  * cannot form feedback loops.
  */
 const CROSS_TAB = true;
-const initialSyncKey = generateSyncKey();
 
+/** What a browser had pinned before there were bookmarks on the account. Only
+ * read now, to be offered to the account (features/notes/SavedSystems.svelte). */
 export const pins = createPersistedStore<PinnedEntry[]>({
   key: PERSISTENCE_KEYS.pins,
   initial: () => [],
@@ -73,13 +72,6 @@ export const compare = createPersistedStore<CompareEntry[]>({
   codec: compareCodec,
   crossTab: CROSS_TAB,
   migrateOnHydrate: true,
-});
-export const syncKey = createPersistedStore({
-  key: PERSISTENCE_KEYS.syncKey,
-  initial: () => ({ state: { syncKey: initialSyncKey }, version: 0 }),
-  codec: syncKeyCodec,
-  crossTab: CROSS_TAB,
-  persistInitial: true,
 });
 export const selectedRoute = createPersistedStore({
   key: PERSISTENCE_KEYS.selectedRoute,
@@ -376,7 +368,6 @@ export const legacyColonyPassthrough = createPersistedStore<unknown | null>({
 export const applicationStores = {
   pins,
   compare,
-  syncKey,
   selectedRoute,
   myWork,
   colonyProjects,

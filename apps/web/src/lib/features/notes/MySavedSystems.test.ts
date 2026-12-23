@@ -20,11 +20,11 @@ import { queryClient } from '$lib/api/query';
 import type { AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import SystemActionsTestHost from '$lib/features/explore/SystemActionsTestHost.svelte';
-import WatchlistTestHost from '$lib/features/explore/WatchlistTestHost.svelte';
+import SavedSystemsTestHost from './SavedSystemsTestHost.svelte';
 import { CLAIM_STATES, claimAnswer } from '$lib/features/claims/fixtures';
 import { broughtOver } from '$lib/persistence/brought-over';
 import { savedFree } from '$lib/persistence/saved-free';
-import { compare, pins, syncKey } from '$lib/persistence/stores';
+import { compare, pins } from '$lib/persistence/stores';
 import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 
 const session = vi.hoisted(() => ({
@@ -41,7 +41,6 @@ vi.mock('$lib/auth/auth', () => {
 });
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
-  getWatchlist: vi.fn(),
   getSystemNotes: vi.fn(),
   setSystemBookmark: vi.fn(),
   addSystemBookmarks: vi.fn(),
@@ -77,7 +76,6 @@ const row = (
   changed_at: '2026-12-03T10:00:00Z',
   ...more,
 });
-const KEY = 'test-watchlist-sync-key';
 const pin = ({ id64, name }: typeof LP) => ({
   id64,
   name,
@@ -101,15 +99,10 @@ beforeEach(() => {
     planned: [],
     my_commanders: [],
   });
-  syncKey.set({ state: { syncKey: KEY }, version: 0 });
   session.set({
     loading: false,
     authenticated: true,
     user: { account_id: 'me', commander_name: null, is_owner: false },
-  });
-  vi.mocked(api.getWatchlist).mockResolvedValue({
-    sync_key: KEY,
-    watchlist: [],
   });
   vi.mocked(api.getSystemNotes).mockImplementation(
     async () => kept && [...kept],
@@ -147,7 +140,7 @@ const ready = () => waitFor(() => expect(names().length).toBeGreaterThan(0));
 it('goes from the list, and from a result of Find, into a planned trip', async () => {
   theTrips.clear();
   kept = [row(LP), row(SOL)];
-  render(WatchlistTestHost);
+  render(SavedSystemsTestHost);
   await ready();
   await press(`Add to trip: ${LP.name}`);
   await waitFor(() =>
@@ -176,7 +169,7 @@ describe('the member’s own list', () => {
       row(HD, { bookmarked: false, note: 'Ask about the ring' }),
       row(SOL, { changed_at: '2026-12-05T10:00:00Z' }),
     ];
-    const { container } = render(WatchlistTestHost);
+    const { container } = render(SavedSystemsTestHost);
     await ready();
     expect(names()).toEqual([SOL.name, LP.name, HD.name]);
     expect(
@@ -199,8 +192,6 @@ describe('the member’s own list', () => {
       target: { value: 'distance' },
     });
     expect(names()[0]).toBe(SOL.name);
-    // Nothing is saved in this browser, so nothing is said of it.
-    expect(container.querySelector('[data-in-browser]')).toBeNull();
   });
 
   /** The line on one system's card, once it is there. */
@@ -218,7 +209,7 @@ describe('the member’s own list', () => {
 
   it('says how each can be claimed, asked for once, and what was claimed since it was saved', async () => {
     kept = [row(LP), row(SOL)];
-    const first = render(WatchlistTestHost);
+    const first = render(SavedSystemsTestHost);
     await ready();
     expect(await claimOn(LP)).toHaveTextContent(
       'Not yet: at least 8 claims in a row',
@@ -242,7 +233,7 @@ describe('the member’s own list', () => {
           : state,
       ),
     );
-    const second = render(WatchlistTestHost);
+    const second = render(SavedSystemsTestHost);
     await ready();
     expect(await claimOn(LP)).toHaveTextContent(
       'Claimed since you saved it (free on 20 December 2025)',
@@ -265,7 +256,7 @@ describe('the member’s own list', () => {
       planned: [],
       my_commanders: [],
     });
-    render(WatchlistTestHost);
+    render(SavedSystemsTestHost);
     await ready();
     expect(await claimOn(LP)).toHaveTextContent('Your colony');
   });
@@ -274,7 +265,7 @@ describe('the member’s own list', () => {
     kept = Array.from({ length: 201 }, (_, at) =>
       row({ ...LP, id64: parseId64(String(1000 + at)) }),
     );
-    render(WatchlistTestHost);
+    render(SavedSystemsTestHost);
     await ready();
     await waitFor(() => expect(api.getCanClaim).toHaveBeenCalledTimes(2));
     expect(
@@ -284,7 +275,7 @@ describe('the member’s own list', () => {
 
   it('keeps a system whose bookmark is taken off while it has a note', async () => {
     kept = [row(LP, { note: 'Keep me' }), row(SOL)];
-    render(WatchlistTestHost);
+    render(SavedSystemsTestHost);
     await ready();
     await press(`Bookmarked ${SOL.name}`);
     await waitFor(() => expect(names()).toEqual([LP.name]));
@@ -295,7 +286,7 @@ describe('the member’s own list', () => {
 
   it('puts a system beside others in Compare', async () => {
     kept = [row(LP)];
-    render(WatchlistTestHost);
+    render(SavedSystemsTestHost);
     await ready();
     await fireEvent.click(
       screen.getByRole('button', { name: `Compare ${LP.name}` }),
@@ -307,19 +298,20 @@ describe('the member’s own list', () => {
   });
 });
 
-describe('what this browser had saved by itself', () => {
-  beforeEach(() => {
-    pins.set([pin(LP), pin(SOL)]);
-    vi.mocked(api.getWatchlist).mockResolvedValue({
-      sync_key: KEY,
-      watchlist: [{ system_id64: HD.id64, name: HD.name }],
-    });
-  });
+describe('what this browser had pinned', () => {
+  const offer = (container: HTMLElement) =>
+    container.querySelector('[data-bring-over]');
 
-  it('is offered once, brought over in one press, and stays in the browser', async () => {
-    const { container } = render(WatchlistTestHost);
-    await screen.findByText('3 systems are saved in this browser only.');
-    const before = get(pins).value;
+  beforeEach(() => pins.set([pin(LP), pin(SOL), pin(HD)]));
+
+  it('is offered once by name, and brought over in one press', async () => {
+    const { container } = render(SavedSystemsTestHost);
+    await waitFor(() =>
+      expect(offer(container)).toHaveTextContent(
+        `You pinned 3 systems in this browser: ${LP.name}, ${SOL.name} and ${HD.name}.`,
+      ),
+    );
+    const before = localStorage.getItem('ed_pinned');
     await fireEvent.click(
       screen.getByRole('button', { name: 'Bring them over' }),
     );
@@ -330,31 +322,23 @@ describe('what this browser had saved by itself', () => {
       HD.id64,
     ]);
     await waitFor(() => expect(list()).toHaveTextContent('3 brought over.'));
-    expect(container.querySelector('[data-bring-over]')).toBeNull();
-    expect(get(pins).value).toEqual(before);
-    expect(
-      screen.getByText('Saved in this browser: 2 pinned, 1 watched'),
-    ).toBeInTheDocument();
+    expect(offer(container)).toBeNull();
+    // Only read: they are as they were.
+    expect(localStorage.getItem('ed_pinned')).toBe(before);
     // Taken off the list later, it is not offered again.
     await press(`Bookmarked ${LP.name}`);
     await waitFor(() => expect(names()).toHaveLength(2));
-    expect(container.querySelector('[data-bring-over]')).toBeNull();
+    expect(offer(container)).toBeNull();
   });
 
-  it('is left alone on "No thanks", and each can still be bookmarked', async () => {
-    const { container } = render(WatchlistTestHost);
+  it('is left alone on "No thanks"', async () => {
+    const { container } = render(SavedSystemsTestHost);
     await fireEvent.click(
       await screen.findByRole('button', { name: 'No thanks' }),
     );
-    expect(container.querySelector('[data-bring-over]')).toBeNull();
+    expect(offer(container)).toBeNull();
     expect(api.addSystemBookmarks).not.toHaveBeenCalled();
-    expect(get(pins).value).toHaveLength(2);
-    expect(
-      within(container.querySelector('[data-in-browser]')!).getByRole(
-        'button',
-        { name: `Bookmark ${HD.name}`, hidden: true },
-      ),
-    ).toBeEnabled();
+    expect(get(pins).value).toHaveLength(3);
   });
 
   it('offers only what is not there yet, and says what did not fit', async () => {
@@ -362,8 +346,12 @@ describe('what this browser had saved by itself', () => {
     vi.mocked(api.addSystemBookmarks).mockResolvedValue({
       leftOut: [HD.id64],
     });
-    render(WatchlistTestHost);
-    await screen.findByText('2 systems are saved in this browser only.');
+    const { container } = render(SavedSystemsTestHost);
+    await waitFor(() =>
+      expect(offer(container)).toHaveTextContent(
+        `2 systems in this browser: ${SOL.name} and ${HD.name}.`,
+      ),
+    );
     await fireEvent.click(
       screen.getByRole('button', { name: 'Bring them over' }),
     );
@@ -371,47 +359,71 @@ describe('what this browser had saved by itself', () => {
       expect(list()).toHaveTextContent('1 brought over. 1 did not fit'),
     );
     // That one is still offered.
-    expect(
-      screen.getByText('1 system is saved in this browser only.'),
-    ).toBeVisible();
+    expect(offer(container)).toHaveTextContent(
+      `You pinned 1 system in this browser: ${HD.name}.`,
+    );
+  });
+
+  it('names the first few of many', async () => {
+    pins.set(
+      Array.from({ length: 7 }, (_, at) => ({
+        ...pin(LP),
+        id64: parseId64(String(1000 + at)),
+        name: `P${at}`,
+      })),
+    );
+    const { container } = render(SavedSystemsTestHost);
+    await waitFor(() =>
+      expect(offer(container)).toHaveTextContent(
+        '7 systems in this browser: P0, P1, P2, P3 and 3 more.',
+      ),
+    );
   });
 
   it('is still offered when bringing it over did not work', async () => {
     vi.mocked(api.addSystemBookmarks).mockRejectedValue(new Error('offline'));
-    render(WatchlistTestHost);
+    const { container } = render(SavedSystemsTestHost);
     await fireEvent.click(
       await screen.findByRole('button', { name: 'Bring them over' }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('not kept');
-    expect(
-      screen.getByText('3 systems are saved in this browser only.'),
-    ).toBeVisible();
+    expect(offer(container)).toHaveTextContent('3 systems');
   });
 
-  it('is as it was for a visitor, with one line about signing in', async () => {
+  it('is what a visitor is told to sign in for', async () => {
     session.set({ loading: false, authenticated: false, user: null });
-    render(WatchlistTestHost);
-    expect(screen.getByRole('heading', { name: 'Pinned (2)' })).toBeVisible();
+    savedFree.set({ [LP.id64]: '2026-12-20' });
+    render(SavedSystemsTestHost);
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Bookmark/u })).toBeNull();
+    expect(
+      screen.getByText(
+        /on your account\. What you pinned in this browser is offered to it then/u,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
     expect(api.getSystemNotes).not.toHaveBeenCalled();
+    // What is known of the member's own list waits for them.
+    expect(get(savedFree).value).toEqual({ [LP.id64]: '2026-12-20' });
+    cleanup();
+    pins.set([]);
+    render(SavedSystemsTestHost);
+    expect(screen.queryByText(/pinned/u)).toBeNull();
   });
 
-  it('is as it was for a member until the site has a place for bookmarks', async () => {
+  it('waits until the site has a place for bookmarks', async () => {
     kept = null;
-    render(WatchlistTestHost);
+    const { container } = render(SavedSystemsTestHost);
     expect(
       await screen.findByText(/not ready on this site yet/u),
     ).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Pinned (2)' })).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: `Pin ${HD.name}` }),
-    ).toBeInTheDocument();
+    expect(offer(container)).toBeNull();
   });
 });
 
 describe('beside a result in Find', () => {
   const system = { id64: LP.id64, name: LP.name };
+  const keys = () =>
+    screen.getAllByRole('button').map((one) => one.textContent?.trim());
 
   it('has one way to save it for a member: the bookmark', async () => {
     kept = [row(LP)];
@@ -419,19 +431,12 @@ describe('beside a result in Find', () => {
     expect(
       await screen.findByRole('button', { name: `Bookmarked ${LP.name}` }),
     ).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      screen.getAllByRole('button').map((one) => one.textContent?.trim()),
-    ).toEqual(['Bookmarked', 'Compare', 'Add to trip']);
+    expect(keys()).toEqual(['Bookmarked', 'Compare', 'Add to trip']);
   });
 
-  it('has Pin and Watch until the site has a place for bookmarks', async () => {
-    kept = null;
+  it('has none for a visitor', () => {
+    session.set({ loading: false, authenticated: false, user: null });
     render(SystemActionsTestHost, { system });
-    expect(
-      await screen.findByRole('button', { name: `Pin ${LP.name}` }),
-    ).toBeEnabled();
-    expect(
-      screen.getByRole('button', { name: `Watch ${LP.name}` }),
-    ).toBeInTheDocument();
+    expect(keys()).toEqual(['Compare']);
   });
 });

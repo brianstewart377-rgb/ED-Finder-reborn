@@ -77,6 +77,7 @@
   import { createBeenHere } from '$lib/features/map/been-here.svelte';
   import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
+  import SavedSystems from '$lib/features/notes/SavedSystems.svelte';
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
   import { askForOnMap, keepPlace, keepResults } from './kept-results';
   import Key from '$lib/components/kit/Key.svelte';
@@ -90,7 +91,6 @@
   import SearchStage from './SearchStage.svelte';
   import WhyHead from './WhyHead.svelte';
   import SystemActions from './SystemActions.svelte';
-  import WatchlistPanel from './WatchlistPanel.svelte';
   import ComparePanel from './ComparePanel.svelte';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
@@ -105,7 +105,7 @@
     viewState: ExploreViewState;
     resultCache: ExploreResultCache;
   }>();
-  const { selectedSystem, pins, compare } = untrack(() => viewState);
+  const { selectedSystem, compare } = untrack(() => viewState);
   // Only a layout remount reuses this instance. A fresh route visit retains
   // the existing query freshness/refetch policy.
   const remount = untrack(() => viewState.hasMounted);
@@ -790,9 +790,9 @@
           savedTrigger = pressed(event);
           savedOpen = !savedOpen;
         }}
-        >Saved systems ({myNotes.onAccount
-          ? myNotes.notes.length
-          : `${$pins.value.length} pinned`})</Key
+        >Saved systems{myNotes.onAccount
+          ? ` (${myNotes.notes.length})`
+          : ''}</Key
       >
       <Key
         data-inspect-popout-trigger
@@ -1159,7 +1159,7 @@
     trigger={savedTrigger}
     onclose={() => (savedOpen = false)}
   >
-    <WatchlistPanel inPanel />
+    <SavedSystems />
   </SidePanel>
   <!-- All about the chosen result. Choosing another line shows that one
        instead, from its top. -->
