@@ -1,14 +1,14 @@
-"""The map's two star queries look up a star's class only for the systems they
-return (GET /api/map/systems).
+"""The map's star query looks up a star's class only for the systems it returns,
+and the address gives no wider a box than the site needs (GET /api/map/systems).
 
-Each query chooses the systems in a box, cuts them to a limit, and gives each
-one the class of its main star from the galaxy's `bodies` table. They used to
+The query chooses the systems in a box, cuts them to a limit, and gives each
+one the class of its main star from the galaxy's `bodies` table. It used to
 look the class up before the cut, so a box holding 55,775 systems made 55,775
 lookups to return 5,001 rows; on the Raspberry Pi that took 4.5 seconds, and
 the map's stars arrived late or not at all. Now the cut comes first.
 
 These tests hold two things on the twelve real fixture systems: the rows and
-their order are the same as the old queries gave, and the number of visits to
+their order are the same as the old query gave, and the number of visits to
 `bodies` is the number of rows returned, not the number of systems in the box.
 
 Runs on PostgreSQL 18 with every migration applied; needs
@@ -20,6 +20,8 @@ import asyncio
 import json
 import math
 import os
+from pathlib import Path
+import re
 
 import pytest
 from psycopg.conninfo import conninfo_to_dict
@@ -32,9 +34,6 @@ from tests.test_galaxy_update import SOL, Galaxy, galaxy, template  # noqa: E402
 # systems on the side of Sol with x below zero.
 EVERYWHERE = (-100_000.0, 100_000.0, -100_000.0, 100_000.0, -100_000.0, 100_000.0)
 WEST_OF_SOL = (-100_000.0, -0.001, -100_000.0, 100_000.0, -100_000.0, 100_000.0)
-# TABLESAMPLE takes a share of the table's pages. All of them, so the sample
-# query can be compared row for row.
-EVERY_PAGE = 100.0
 
 
 def old_close_up(schema: str) -> str:
@@ -64,30 +63,6 @@ def old_close_up(schema: str) -> str:
     """
 
 
-def old_sample(schema: str) -> str:
-    """The wide-view sample as it was: the class looked up before the cut."""
-    return f"""
-        SELECT s.id64, s.name, s.x_ly AS x, s.y_ly AS y,
-               s.z_ly AS z, s.galaxy_region_id,
-               FALSE AS populated,
-               body.spectral_class AS main_star_type
-          FROM {schema}.systems s TABLESAMPLE SYSTEM ($1::float4)
-          LEFT JOIN LATERAL (
-            SELECT b.spectral_class
-              FROM {schema}.bodies b
-             WHERE b.system_id64 = s.id64
-               AND b.is_main_star
-             ORDER BY b.body_pk
-             LIMIT 1
-          ) body ON TRUE
-         WHERE s.x_ly BETWEEN $2 AND $3
-           AND s.y_ly BETWEEN $4 AND $5
-           AND s.z_ly BETWEEN $6 AND $7
-         ORDER BY md5(s.id64::text)
-         LIMIT  $8
-    """
-
-
 def close_up_parameters(box: tuple[float, ...], rows: int) -> tuple:
     """The parameters the route sends for a close-up box: the 10 light year
     grid cells the box touches, then the box itself, then the row count."""
@@ -97,10 +72,6 @@ def close_up_parameters(box: tuple[float, ...], rows: int) -> tuple:
         math.floor(lo_y / 10), math.floor(hi_y / 10),
         math.floor(lo_z / 10), math.floor(hi_z / 10),
         lo_x, hi_x, lo_y, hi_y, lo_z, hi_z, rows)
-
-
-def sample_parameters(box: tuple[float, ...], rows: int) -> tuple:
-    return (EVERY_PAGE, *box, rows)
 
 
 def on_the_database(galaxy: Galaxy, work):  # noqa: F811
@@ -189,31 +160,16 @@ def test_close_up_gives_the_rows_it_gave_before(galaxy: Galaxy, box, rows):  # n
     assert [row[0] for row in after] == sorted(row[0] for row in after)
 
 
-@pytest.mark.parametrize("box", [EVERYWHERE, WEST_OF_SOL], ids=["whole galaxy", "west of Sol"])
-@pytest.mark.parametrize("rows", [1, 4, 12, 13, 5001])
-def test_sample_gives_the_rows_it_gave_before(galaxy: Galaxy, box, rows):  # noqa: F811
-    from edfinder_api.routers.map import galaxy_sample_stars_sql
-
-    parameters = sample_parameters(box, rows)
-    before = rows_of(galaxy, old_sample(galaxy.schema), parameters)
-    after = rows_of(galaxy, galaxy_sample_stars_sql(galaxy.schema), parameters)
-
-    assert after == before
-    assert len(after) == min(rows, systems_in(galaxy, box))
-
-
 def test_some_returned_star_has_a_class(galaxy: Galaxy):  # noqa: F811
     """The comparison above would pass with every class missing on both sides."""
-    from edfinder_api.routers.map import close_up_stars_sql, galaxy_sample_stars_sql
+    from edfinder_api.routers.map import close_up_stars_sql
 
     close_up = rows_of(galaxy, close_up_stars_sql(galaxy.schema), close_up_parameters(EVERYWHERE, 13))
-    sample = rows_of(galaxy, galaxy_sample_stars_sql(galaxy.schema), sample_parameters(EVERYWHERE, 13))
 
     in_the_records = {system_id64: main_star_class(record) for system_id64, record in galaxy.records.items()}
     assert in_the_records[SOL] == "G2"
     assert sum(star_class is not None for star_class in in_the_records.values()) >= 6
     assert {row[0]: row[-1] for row in close_up} == in_the_records
-    assert sorted(close_up) == sorted(sample)
 
 
 def test_close_up_visits_bodies_once_for_each_row_it_returns(galaxy: Galaxy):  # noqa: F811
@@ -226,10 +182,89 @@ def test_close_up_visits_bodies_once_for_each_row_it_returns(galaxy: Galaxy):  #
     assert visits_to_bodies(galaxy, close_up_stars_sql(galaxy.schema), parameters) == 4
 
 
-def test_sample_visits_bodies_once_for_each_row_it_returns(galaxy: Galaxy):  # noqa: F811
-    from edfinder_api.routers.map import galaxy_sample_stars_sql
+# -- the address itself: what it refuses ------------------------------------------------
 
-    parameters = sample_parameters(EVERYWHERE, 4)
 
-    assert visits_to_bodies(galaxy, old_sample(galaxy.schema), parameters) == 12
-    assert visits_to_bodies(galaxy, galaxy_sample_stars_sql(galaxy.schema), parameters) == 4
+def ask(box: dict, limit: int | None = None) -> tuple[int, dict, list]:
+    """Ask the address through the API, with a database that only notes what it
+    is asked and holds no systems."""
+    import httpx
+
+    from edfinder_api.main import app
+    from edfinder_api.routers import map as route
+
+    asked: list = []
+
+    class Pool:
+        def acquire(self):
+            return self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def fetchval(self, sql, *values):
+            return None
+
+        async def fetchrow(self, sql, *values):
+            return None
+
+        async def fetch(self, sql, *values):
+            asked.append(values)
+            return []
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://map.test") as client:
+            return await client.get("/api/map/systems", params={**box, **({"limit": limit} if limit else {})})
+
+    app.dependency_overrides[route.get_pool] = Pool
+    app.dependency_overrides[route.get_redis] = lambda: None
+    try:
+        answer = asyncio.run(scenario())
+    finally:
+        app.dependency_overrides.clear()
+    return answer.status_code, answer.json(), asked
+
+
+def a_box(side: float, *, centre: float = 0.0, **edges) -> dict:
+    low, high = centre - side / 2, centre + side / 2
+    return {"min_x": low, "max_x": high, "min_y": low, "max_y": high, "min_z": low, "max_z": high, **edges}
+
+
+def test_a_box_the_site_asks_for_is_answered(monkeypatch):
+    from edfinder_api.config import limiter
+    from edfinder_api.routers import map as route
+
+    monkeypatch.setattr(limiter, "enabled", False)
+    content = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/galaxy-map/map-content.ts").read_text()
+    range_ly = int(re.search(r"export const RANGE_LY = (\d+);", content)[1])
+    stars = int(re.search(r"export const STARS_ASKED_FOR = ([\d_]+);", content)[1].replace("_", ""))
+    # Widened to whole light years on both sides (boxAround).
+    widest = 2 * (range_ly + 1)
+    assert widest * 2 <= route.MAX_BOX_LY and stars <= route.MAX_STARS, "leave the page some room"
+    for side in (widest, route.MAX_BOX_LY):
+        status, body, asked = ask(a_box(side), stars)
+        assert (status, body, len(asked)) == (200, {"systems": [], "truncated": False}, 1)
+
+
+@pytest.mark.parametrize("box, limit", [
+    (a_box(100.5), None),
+    # Wide on one side only, and with the edges the wrong way round.
+    (a_box(30, max_z=200), None),
+    (a_box(30, min_x=20_000, max_x=-20_000), None),
+    # What used to be the sample of the whole galaxy.
+    (a_box(100_000), None),
+    (a_box(30, min_y="nan"), None),
+    (a_box(30, max_y="inf"), None),
+    (a_box(30, centre=1e300), None),
+    (a_box(30), 10_001),
+])
+def test_a_wider_box_or_more_stars_are_refused_before_the_database(monkeypatch, box, limit):
+    from edfinder_api.config import limiter
+
+    monkeypatch.setattr(limiter, "enabled", False)
+    status, _, asked = ask(box, limit)
+    assert (status, asked) == (422, [])

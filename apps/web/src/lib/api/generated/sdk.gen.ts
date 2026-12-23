@@ -306,14 +306,9 @@ export const findEconomySystemApiFindEconomySystemId64Get = <ThrowOnError extend
 /**
  * Map Systems
  *
- * Individual star systems within a viewport bounding box — the zoom-in
- * real-star detail lane (the heatmap is the zoomed-out aggregate lane).
- *
- * Read-only. Returns up to `limit` systems ordered notable-first (populated,
- * then by star-brightness proxy from spectral class), so the important stars
- * appear first at partial zoom and fill in as you zoom deeper. An over-wide
- * box is rejected with `too_wide=True` (the client should stay on the heatmap)
- * rather than forcing a whole-galaxy scan.
+ * The star systems inside a box, up to `limit` of them; `truncated` says
+ * there were more. A box of more than 100 light years a side is refused
+ * (422) before the database is asked anything.
  */
 export const mapSystemsApiMapSystemsGet = <ThrowOnError extends boolean = false>(options: Options<MapSystemsApiMapSystemsGetData, ThrowOnError>): RequestResult<MapSystemsApiMapSystemsGetResponses, MapSystemsApiMapSystemsGetErrors, ThrowOnError> => (options.client ?? client).get<MapSystemsApiMapSystemsGetResponses, MapSystemsApiMapSystemsGetErrors, ThrowOnError>({ url: '/api/map/systems', ...options });
 

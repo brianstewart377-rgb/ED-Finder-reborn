@@ -40,7 +40,6 @@ class Settings(BaseSettings):
     ttl_system:         int  = 86400
     ttl_status:         int  = 60
     ttl_autocomplete:   int  = 86400
-    ttl_cluster:        int  = 86400
     rate_limit_search:  str  = '30/minute'
     rate_limit_default: str  = '120/minute'
     app_version:        str  = '3.0.1'

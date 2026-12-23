@@ -1,15 +1,16 @@
-"""The galaxy map's stars: the ones in view, and a sample of the whole galaxy.
+"""The galaxy map's stars: the ones around the system in view.
 
 The map's other addresses (regions, cluster hulls, the density map and the
-timeline) were removed on 15 November 2026: no page of the site asked for
-them. Git history keeps them.
+timeline) were removed on 15 November 2026, and the sample of the whole galaxy
+for a very wide view on 23 December 2026: no page of the site asked for them.
+Git history keeps them.
 """
 import math
-from typing import Optional
+from typing import Any, Optional
 
 import asyncpg
 import redis.asyncio as aioredis
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from edfinder_api.config import settings, limiter
@@ -19,21 +20,21 @@ from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(tags=['map'])
 
-# Real-star viewport lane (the zoom-in detail lane; heatmap is the aggregate lane).
-MAX_MAP_VIEWPORT_SYSTEMS = 40_000   # hard cap on individual systems per viewport
-MAX_MAP_VIEWPORT_LY = 15_000        # per-axis box guard; wider -> stay on the heatmap
+# This address is open to anybody, and a wide box makes the database read and
+# sort every system in it. The site's own map asks for 30 ly a side, or a light
+# year more, and for 10,000 stars (RANGE_LY and STARS_ASKED_FOR in
+# apps/web/src/lib/galaxy-map/map-content.ts). Until 23 December 2026 a box could
+# be 15,000 ly a side: enough of those at once could keep the whole site waiting.
+MAX_BOX_LY = 100.0
+MAX_STARS = 10_000
+# Wider than the galaxy on every side.
+FARTHEST_LY = 100_000.0
+TOO_WIDE = f'The map gives the stars of a box of at most {MAX_BOX_LY:.0f} light years a side.'
 
-# Whole-galaxy starfield lane. The production heatmap MVs are not populated on
-# the V3 canonical schema yet, so a wide view falls back to a bounded page
-# sample of real canonical systems. Positions are never fabricated; this is a
-# viewport sample, not a synthetic density layer.
-MAX_GALAXY_SAMPLE_SYSTEMS = 40_000
-GALAXY_SAMPLE_PERCENT = 0.05
-
-# Both star queries below choose their systems first and cut them to the limit,
-# and only then look up each chosen system's star class in the galaxy's
-# `bodies` table (599 million rows). They used to look the class up before the
-# cut, which made one lookup for every system in the box: a box near Sol holds
+# The query below chooses its systems first and cuts them to the limit, and
+# only then looks up each chosen system's star class in the galaxy's `bodies`
+# table (599 million rows). It used to look the class up before the cut,
+# which made one lookup for every system in the box: a box near Sol holds
 # 55,775 systems, of which 5,001 are returned. Timed on the Raspberry Pi on
 # 13 Nov 2026 for that box: 4.5 seconds before, 1.3 seconds after. The rows
 # returned and their order are the same.
@@ -75,111 +76,39 @@ def close_up_stars_sql(schema: str) -> str:
     """
 
 
-def galaxy_sample_stars_sql(schema: str) -> str:
-    """A sample of real systems for a view too wide for close-up boxes.
-
-    Parameters: the share of the table to sample, in percent ($1), the box in
-    light years ($2 to $7), and how many rows to return ($8).
-    """
-    return f"""
-        SELECT s.id64, s.name, s.x, s.y, s.z, s.galaxy_region_id,
-               FALSE AS populated,
-               body.spectral_class AS main_star_type
-          FROM (
-            SELECT s.id64, s.name, s.x_ly AS x, s.y_ly AS y, s.z_ly AS z,
-                   s.galaxy_region_id
-              FROM {schema}.systems s TABLESAMPLE SYSTEM ($1::float4)
-             WHERE s.x_ly BETWEEN $2 AND $3
-               AND s.y_ly BETWEEN $4 AND $5
-               AND s.z_ly BETWEEN $6 AND $7
-             ORDER BY md5(s.id64::text)
-             LIMIT $8
-          ) s{_MAIN_STAR_CLASS.format(schema=schema)}
-         ORDER BY md5(s.id64::text)
-    """
+def _edge(what: str) -> Any:
+    return Query(..., ge=-FARTHEST_LY, le=FARTHEST_LY,
+                 description=f'The box: {what}, in light years')
 
 
 @router.get('/api/map/systems', response_model=MapViewportResponse)
 @limiter.limit('60/minute')
 async def map_systems(
     request: Request,
-    min_x: float = Query(..., description='Viewport bounding-box min X (LY)'),
-    max_x: float = Query(..., description='Viewport bounding-box max X (LY)'),
-    min_y: float = Query(..., description='Viewport bounding-box min Y (LY)'),
-    max_y: float = Query(..., description='Viewport bounding-box max Y (LY)'),
-    min_z: float = Query(..., description='Viewport bounding-box min Z (LY)'),
-    max_z: float = Query(..., description='Viewport bounding-box max Z (LY)'),
+    min_x: float = _edge('its lowest x'),
+    max_x: float = _edge('its highest x'),
+    min_y: float = _edge('its lowest y'),
+    max_y: float = _edge('its highest y'),
+    min_z: float = _edge('its lowest z'),
+    max_z: float = _edge('its highest z'),
     limit: int = Query(
-        10_000, ge=1, le=MAX_MAP_VIEWPORT_SYSTEMS,
-        description='Maximum individual systems returned',
+        MAX_STARS, ge=1, le=MAX_STARS,
+        description='The most systems to return',
     ),
     pool: asyncpg.Pool = Depends(get_pool),
     redis: Optional[aioredis.Redis] = Depends(get_redis),
 ) -> MapViewportResponse:
-    """Individual star systems within a viewport bounding box — the zoom-in
-    real-star detail lane (the heatmap is the zoomed-out aggregate lane).
-
-    Read-only. Returns up to `limit` systems ordered notable-first (populated,
-    then by star-brightness proxy from spectral class), so the important stars
-    appear first at partial zoom and fill in as you zoom deeper. An over-wide
-    box is rejected with `too_wide=True` (the client should stay on the heatmap)
-    rather than forcing a whole-galaxy scan.
+    """The star systems inside a box, up to `limit` of them; `truncated` says
+    there were more. A box of more than 100 light years a side is refused
+    (422) before the database is asked anything.
     """
     # Tolerate min/max sent in either order.
     lo_x, hi_x = sorted((min_x, max_x))
     lo_y, hi_y = sorted((min_y, max_y))
     lo_z, hi_z = sorted((min_z, max_z))
 
-    if ((hi_x - lo_x) > MAX_MAP_VIEWPORT_LY
-            or (hi_y - lo_y) > MAX_MAP_VIEWPORT_LY
-            or (hi_z - lo_z) > MAX_MAP_VIEWPORT_LY):
-        cache_key = (
-            f'map:systems:sample:v3:{lo_x:.0f}:{hi_x:.0f}:{lo_y:.0f}:{hi_y:.0f}:'
-            f'{lo_z:.0f}:{hi_z:.0f}:{limit}'
-        )
-        cached = await cache_get(cache_key, redis)
-        if cached is not None:
-            return JSONResponse(content=cached)
-
-        try:
-            schema = await current_generation_schema(pool)
-        except asyncpg.exceptions.UndefinedTableError:
-            schema = None
-
-        async with pool.acquire() as conn:
-            if schema is None:
-                rows = await conn.fetch("""
-                    SELECT id64, name, x, y, z, main_star_type, galaxy_region_id,
-                           (population IS NOT NULL AND population > 0) AS populated
-                    FROM   systems TABLESAMPLE SYSTEM ($1::float4)
-                    WHERE  x BETWEEN $2 AND $3
-                      AND  y BETWEEN $4 AND $5
-                      AND  z BETWEEN $6 AND $7
-                    ORDER BY md5(id64::text)
-                    LIMIT  $8
-                """, GALAXY_SAMPLE_PERCENT, lo_x, hi_x, lo_y, hi_y, lo_z, hi_z,
-                    min(limit, MAX_GALAXY_SAMPLE_SYSTEMS))
-            else:
-                rows = await conn.fetch(
-                    galaxy_sample_stars_sql(schema),
-                    GALAXY_SAMPLE_PERCENT, lo_x, hi_x, lo_y, hi_y, lo_z, hi_z,
-                    min(limit, MAX_GALAXY_SAMPLE_SYSTEMS))
-
-        systems = [
-            MapViewportSystem(
-                id64=r['id64'],
-                name=r['name'],
-                x=r['x'],
-                y=r['y'],
-                z=r['z'],
-                main_star_class=r['main_star_type'],
-                populated=r['populated'],
-            )
-            for r in rows
-        ]
-        result = MapViewportResponse(systems=systems, truncated=True)
-        await cache_set(cache_key, result.model_dump(mode='json'), settings.ttl_cluster, redis)
-        return result
+    if max(hi_x - lo_x, hi_y - lo_y, hi_z - lo_z) > MAX_BOX_LY:
+        raise HTTPException(422, TOO_WIDE)
 
     cache_key = (
         f'map:systems:v3:{lo_x:.0f}:{hi_x:.0f}:{lo_y:.0f}:{hi_y:.0f}:'

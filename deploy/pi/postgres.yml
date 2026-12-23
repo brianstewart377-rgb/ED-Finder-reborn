@@ -98,6 +98,10 @@ services:
       # Any query slower than 2 seconds is written to the log.
       - -c
       - log_min_duration_statement=2000
+      # Its text and its time, not the values it was given: those are what
+      # members wrote (notes, plans, journals) and a browser's watchlist key.
+      - -c
+      - log_parameter_max_length=0
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "edfinder_v3",
              "-d", "edfinder_v3_phase4c_full_20260827_r5"]

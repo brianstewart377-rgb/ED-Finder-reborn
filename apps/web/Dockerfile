@@ -29,7 +29,10 @@ RUN VITE_BUILD_SHA="$BUILD_SHA" pnpm build
 # Bind the HTML itself to the image source, including the SPA fallback.
 RUN BUILD_SHA="$BUILD_SHA" node -e 'const fs=require("node:fs"); for (const file of ["build/index.html","build/200.html"]) { const html=fs.readFileSync(file,"utf8"); if (!html.includes("</head>") || html.includes("edfinder-build-sha")) process.exit(64); fs.writeFileSync(file,html.replace("</head>",`<meta name="edfinder-build-sha" content="${process.env.BUILD_SHA}"></head>`)); }'
 
-FROM ghcr.io/brianstewart377-rgb/ed-finder/mirror/nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de AS runtime
+# nginx's own stable line, straight from Docker Hub, by its fingerprint. This is
+# the one program strangers reach: when https://nginx.org/en/security_advisories.html
+# names a newer 1.30.x as "not vulnerable", change this line.
+FROM docker.io/library/nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS runtime
 
 ARG BUILD_SHA
 RUN case "$BUILD_SHA" in \
