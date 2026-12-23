@@ -2813,6 +2813,10 @@ export type HaulCarrier = {
     goods?: {
         [key: string]: number;
     };
+    /**
+     * Read At
+     */
+    read_at?: string | null;
 };
 
 /**

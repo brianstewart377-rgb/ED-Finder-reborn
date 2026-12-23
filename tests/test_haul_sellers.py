@@ -562,6 +562,41 @@ def test_the_maps_story_is_what_the_site_answers():
     assert same
 
 
+LOADS = FIXTURES / "loads.json"
+CARGO = Path(__file__).resolve().parents[1] / "apps/api/src/edfinder_api/cpe/data/cargo.json"
+FIRST_PORTS = ("orbital_outpost_commercial", "coriolis_station", "dodecahedron_t3")
+
+
+def the_loads(kept: dict) -> dict:
+    """What Fill a carrier goes by, load by load, for three first ports: the goods each takes by Plan's own
+    list, and the stops the site picks for all of it. And whole answers for what the web tests' member still
+    has to buy for the Coriolis, and for each load the page made of that: ``kept`` has their goods, as the
+    page asks for them, and apps/web's loads.test.ts holds them to what the page makes."""
+    build = json.loads((FIXTURES / "haul.json").read_text(encoding="utf-8"))["builds"][0]
+    cargo = json.loads(CARGO.read_text(encoding="utf-8"))
+    ports = {}
+    for port in FIRST_PORTS:
+        goods = cargo["facilities"][port]["first_port"]["goods"]
+        wanted = [(symbol, cargo["goods"][symbol], tonnes) for symbol, tonnes in goods.items()]
+        ports[port] = {f"within_{reach}": an_answer(build, wanted, reach)["stops"] for reach in (50, 150)}
+
+    def again(goods: dict[str, int]) -> dict:
+        return {"goods": goods, "answer": an_answer(
+            build, [(symbol, cargo["goods"][symbol], tonnes) for symbol, tonnes in goods.items()], 50)}
+    return {"first_ports": ports, "still_to_buy": again(kept["still_to_buy"]["goods"]),
+            "loads": {name: again(one["goods"]) for name, one in kept["loads"].items()}}
+
+
+def test_the_loads_story_is_what_the_site_answers():
+    """After a change to the answer, write apps/web's loads.json again:
+    python3 -c "from tests.test_haul_sellers import *; import json; LOADS.write_text(json.dumps(the_loads(json.loads(LOADS.read_text())), indent=1))"
+    """
+    kept = json.loads(LOADS.read_text(encoding="utf-8"))
+    # Compared without printing a name.
+    same = kept == the_loads(kept)
+    assert same
+
+
 def test_every_system_of_the_answer_has_its_place():
     for answer in the_story().values():
         stations = [stop["station"] for stop in answer["stops"]] + [row["station"] for row in answer["stations"]] + [

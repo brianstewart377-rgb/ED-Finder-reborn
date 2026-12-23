@@ -3,8 +3,9 @@
   // finish. A site is finished when every good it still needs is aboard, so
   // the page takes the room the carrier has left and what it already holds,
   // and picks the sites it could finish together: the most sites, then the
-  // least to load. Nothing is asked of the site; every figure is already on
-  // the page.
+  // least to load. Every figure for that is already on the page. Where no
+  // whole site fits, or two carriers share the work, it goes load by load
+  // (LoadByLoad.svelte).
   import type {
     HaulBuild,
     HaulCarrier,
@@ -14,6 +15,8 @@
   import { Check } from '@lucide/svelte';
   import { jumpsTo } from './carrier-fuel';
   import CarrierFuelLine from './CarrierFuelLine.svelte';
+  import type { LoadToBuy } from './load-to-buy';
+  import LoadByLoad from './LoadByLoad.svelte';
   import {
     aboardAll,
     carrierRoom,
@@ -34,19 +37,29 @@
     carrierAt = null,
     systemName,
     places = [],
+    shown = true,
     onwhere,
+    onload,
   }: {
     builds: readonly HaulBuild[];
     carriers: readonly HaulCarrier[];
     carrierAt?: string | null;
     systemName: string;
     places?: readonly HaulCarrierPlace[];
+    /** Whether the panel is open. */
+    shown?: boolean;
     onwhere?: (markets: number[]) => void;
+    /** Opens Where to buy for one load of many. */
+    onload?: (load: LoadToBuy) => void;
   } = $props();
 
   // The carrier asked about: the one the member picked, else the first whose
-  // room is known, else the first.
+  // room is known, else the first. Or all of them, with the goods shared out:
+  // only where it is known how much each can hold.
+  const ALL = 'all';
   let picked = $state<string | null>(null);
+  const rooms = $derived(carriers.map(carrierRoom));
+  const canShare = $derived(carriers.length > 1 && !rooms.includes(null));
   const carrier = $derived(
     carriers.find((one) => one.carrier_id === picked) ??
       carriers.find((one) => carrierRoom(one) !== null) ??
@@ -73,6 +86,18 @@
   );
   const inLoad = $derived(rows.filter((row) => row.site.state === 'in'));
   const leftOut = $derived(rows.filter((row) => row.site.state !== 'in'));
+  // Where no whole site fits, the carriers share the goods out, or the one
+  // there is goes load by load. A single site can be looked at so too.
+  const shares = $derived(
+    canShare &&
+      open.length > 0 &&
+      (picked === ALL || (picked === null && inLoad.length === 0)),
+  );
+  let apart = $state<number | null>(null);
+  const alone = $derived(
+    leftOut.find((row) => row.site.id === apart)?.build ?? null,
+  );
+  const byLoad = $derived(shares || alone !== null || inLoad.length === 0);
   // The goods are named as the game's list names them.
   const goodNames = $derived(
     new Map(
@@ -84,14 +109,6 @@
       ),
     ),
   );
-  // The least a site would need loaded, for when none fits.
-  const smallest = $derived(
-    rows.length > 0
-      ? rows.reduce((best, row) =>
-          row.site.loadT < best.site.loadT ? row : best,
-        )
-      : null,
-  );
 
   /** "the site", "all 3 sites" or "2 of the 3 sites". */
   function sitesText(count: number, of: number): string {
@@ -99,10 +116,27 @@
     return `${count} of the ${of} sites`;
   }
 
+  function pick(which: string): void {
+    picked = which;
+    apart = null;
+  }
+
   function siteName(build: HaulBuild): string {
     return buildNames(build).site;
   }
 </script>
+
+{#snippet loads(sites: readonly HaulBuild[], these: readonly HaulCarrier[])}
+  <LoadByLoad
+    builds={sites}
+    carriers={these}
+    mine={carriers}
+    {systemName}
+    {places}
+    {shown}
+    onwhere={onload}
+  />
+{/snippet}
 
 <section class="fit" aria-label="Fill a carrier" data-testid="haul-fit">
   {#if carriers.length === 0}
@@ -117,12 +151,12 @@
         <legend>Which carrier</legend>
         {#each carriers as one, slot (one.carrier_id)}
           {@const free = carrierRoom(one)}
-          {@const chosen = one.carrier_id === carrier.carrier_id}
+          {@const chosen = !shares && one.carrier_id === carrier.carrier_id}
           <button
             type="button"
             class="secondary-button"
             aria-pressed={chosen}
-            onclick={() => (picked = one.carrier_id)}
+            onclick={() => pick(one.carrier_id)}
             data-testid={`haul-fit-carrier-${one.carrier_id}`}
           >
             <span class="fit-carrier-name"
@@ -138,13 +172,56 @@
             >
           </button>
         {/each}
+        {#if canShare}
+          <button
+            type="button"
+            class="secondary-button"
+            aria-pressed={shares}
+            onclick={() => pick(ALL)}
+            data-testid="haul-fit-carrier-all"
+          >
+            <span class="fit-carrier-name"
+              >{carriers.length === 2
+                ? 'Both together'
+                : `All ${carriers.length} together`}{#if shares}<Check
+                  size={16}
+                  aria-hidden="true"
+                />{/if}</span
+            >
+            <small
+              >{tonnes(rooms.reduce<number>((sum, one) => sum + (one ?? 0), 0))} free</small
+            >
+          </button>
+        {/if}
       </fieldset>
     {/if}
-    {#if room === null || capacity === null}
+    {#if shares}
+      {@render loads(open, carriers)}
+    {:else if room === null || capacity === null}
       <p class="state-copy" data-testid="haul-fit-no-room">
         Haul does not know how much {name} can hold yet. It learns that when you open
         Carrier Management in the game while EDMC is running.
       </p>
+    {:else if fit && byLoad}
+      {#if alone && inLoad.length > 0}
+        <p>
+          <button
+            type="button"
+            class="secondary-button"
+            onclick={() => (apart = null)}
+            data-testid="haul-fit-whole"
+            >Back to the sites that fit whole</button
+          >
+        </p>
+      {/if}
+      {@render loads(alone ? [alone] : open, [carrier])}
+      {#if carriers.length > 1 && !canShare}
+        <p class="state-copy" data-testid="haul-fit-not-shared">
+          Not shared out between your carriers: Haul does not know how much each
+          can hold. Open Carrier Management on each of them once while EDMC is
+          running.
+        </p>
+      {/if}
     {:else}
       <p class="fit-room" data-testid="haul-fit-room">
         <strong>{tonnes(room)}</strong> of room on {name}. It can hold {tonnes(
@@ -162,12 +239,7 @@
         </p>
       {:else if fit}
         <p class="fit-result" role="status" data-testid="haul-fit-result">
-          {#if inLoad.length === 0}
-            No whole site fits in {tonnes(room)}.
-            {#if smallest}The smallest, {siteName(smallest.build)}, needs {tonnes(
-                smallest.site.loadT,
-              )} loaded.{/if}
-          {:else if fit.loadT === 0}
+          {#if fit.loadT === 0}
             Nothing to load: what is already aboard covers {sitesText(
               inLoad.length,
               open.length,
@@ -275,6 +347,13 @@
                   {#if row.site.state === 'too-big'}
                     Does not fit: {tonnes(row.site.loadT)} to load, and the room is
                     {tonnes(room)}.
+                    <button
+                      type="button"
+                      class="fit-apart"
+                      onclick={() => (apart = row.site.id)}
+                      data-testid={`haul-fit-apart-${row.site.id}`}
+                      >Take it load by load</button
+                    >
                   {:else}
                     Fits on its own ({tonnes(row.site.loadT)} to load), but not together
                     with the sites above.
@@ -391,6 +470,15 @@
   }
   .fit-why {
     flex-basis: 100%;
+  }
+  .fit-apart {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   .fit-mark {
     padding: 0.05rem 0.5rem;

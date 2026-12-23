@@ -813,6 +813,142 @@ describe('What a member does on the Haul page', () => {
       });
   });
 
+  // A Coriolis as a system's first port takes 70,533 t: three loads of a
+  // carrier. fixtures/journeys/haul/loads.json has the site's own answers for
+  // what is still to buy and for each load the page makes of it, among real
+  // stations; a search for any other goods is one no journey answers.
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`takes a port bigger than a carrier load by load, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      cy.intercept('GET', '/api/v1/plan/catalogue', {
+        fixture: 'journeys/plan-catalogue.json',
+      });
+      cy.intercept('GET', `/api/v1/plan/systems/${LP_634_1}/bodies`, {
+        fixture: 'journeys/lp-634-1/plan-bodies.json',
+      });
+      theCargoFigures();
+      cy.fixture('journeys/haul/haul.json').then((haul) =>
+        cy.intercept('GET', /^\/api\/v1\/haul(\?counted=.*)?$/u, {
+          ...haul,
+          // The second carrier as big as the first.
+          carriers: haul.carriers.map((one: object) => ({
+            ...one,
+            capacity_t: 25_000,
+          })),
+        }),
+      );
+      cy.fixture('journeys/haul/loads.json').then((told) => {
+        const inOrder = (goods: string[]) => goods.sort().join(',');
+        const answers = [told.still_to_buy, ...Object.values(told.loads)] as {
+          goods: Record<string, number>;
+          answer: object;
+        }[];
+        cy.intercept('GET', '/api/v1/haul/sellers/goods*', (request) => {
+          const asked = new URL(request.url).searchParams.get('goods') ?? '';
+          const found = answers.find(
+            ({ goods }) =>
+              inOrder(Object.entries(goods).map((one) => one.join(':'))) ===
+              inOrder(asked.split(',')),
+          );
+          if (found) request.reply(found.answer);
+        }).as('search');
+        cy.intercept('PUT', '/api/v1/route', (request) =>
+          request.reply({
+            ready: true,
+            route: {
+              ...request.body,
+              route_id: '00000000-0000-4000-8000-000000000056',
+              done: 0,
+              sent_at: new Date(AN_HOUR_AFTER).toISOString(),
+            },
+          }),
+        ).as('send');
+        cy.visit(`/build/haul?system=${LP_634_1}&step=primary-port`, {
+          onBeforeLoad: (page) => {
+            withoutGraphics(page);
+            page.localStorage.setItem('ed-finder:look:v1', look);
+            // The member's plan for LP 634-1, with its first port to come.
+            const { state, version } = A_SMALL_PLAN;
+            const [plan] = Object.values(state.projects);
+            const [port] = plan.build_plan_placements;
+            const projects = {
+              [plan.id]: {
+                ...plan,
+                build_plan_placements: [{ ...port, status: 'planned' }],
+              },
+            };
+            page.localStorage.setItem(
+              'ed_colony_projects_v1',
+              JSON.stringify({ version, state: { projects } }),
+            );
+          },
+        });
+        cy.get('[data-testid=haul-count-plan-primary-port]').check();
+        cy.get('[data-testid=haul-fit-open]').click();
+
+        // Both carriers at once: a load each, and no good in both.
+        cy.get('[data-testid=haul-loads-count]').should(
+          'contain.text',
+          '3 loads',
+        );
+        cy.get('[data-testid=haul-load-3700000011]')
+          .should('contain.text', '24,372 t')
+          .and('contain.text', 'Steel')
+          .and('not.contain.text', 'Titanium');
+        cy.get('[data-testid=haul-load-3700000012]')
+          .should('contain.text', '24,778 t')
+          .and('contain.text', 'Titanium')
+          .and('not.contain.text', 'Steel');
+        cy.injectAxe();
+        cy.checkA11y('#haul-fit-panel');
+
+        // One of them alone: the next load, and where to buy it.
+        cy.get('[data-testid=haul-fit-carrier-3700000011]').click();
+        cy.get('[data-testid=haul-load-3700000012]').should('not.exist');
+        cy.get('[data-testid=haul-load-sum]')
+          .should('contain.text', '24,660 t')
+          .and('contain.text', '1 stop');
+        cy.get('#haul-fit-panel .side-panel-body').should(([body]) =>
+          expect(body.scrollWidth, "the panel's width").to.be.at.most(
+            body.clientWidth,
+          ),
+        );
+        nothingScrollsSideways();
+        cy.get('[data-testid=haul-fit-panel] [data-testid=haul-send]').click();
+        const [stop] = told.loads.one.answer.stops;
+        cy.wait('@send')
+          .its('request.body.stops')
+          .should((stops) => {
+            expect(stops).to.have.length(1);
+            expect(stops[0].market_id).to.equal(stop.station.market_id);
+          });
+        cy.get('[data-testid=haul-fit-panel] [data-testid=haul-sent]').should(
+          'contain.text',
+          'Stop 1 of 1 is next',
+        );
+
+        // Where to buy opens on what the load has found already.
+        cy.get('@search.all').then((before) => {
+          cy.get('[data-testid=haul-load-where]').click();
+          cy.get('#haul-where-panel')
+            .should('be.visible')
+            .and('contain.text', 'Load 1 for Test Commander One')
+            .find('[data-testid=haul-stops] > li')
+            .should('have.length', 1)
+            .and('contain.text', stop.station.station_name);
+          cy.checkA11y('#haul-where-panel');
+          cy.get('[data-testid=haul-back-to-loads]').click();
+          cy.get('[data-testid=haul-fit-panel]').should('be.visible');
+          cy.get('@search.all').should('have.length', before.length);
+        });
+      });
+    });
+  }
+
   for (const width of [1568, 390]) {
     it(`counts a friend's build, tells them what is coming and shares one back, at ${width} wide`, () => {
       cy.viewport(width, 1000);

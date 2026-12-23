@@ -2373,16 +2373,25 @@ describe('the Haul page', () => {
       );
     });
 
-    it('says when no whole site fits, and which is the smallest', async () => {
-      const { small } = sizes(fillable([carrierOf(0)]));
+    it('goes load by load when no whole site fits', async () => {
+      const { small, big } = sizes(fillable([carrierOf(0)]));
       vi.mocked(api.getHaul).mockResolvedValue(
         fillable([carrierOf(0, { counted_t: 340, capacity_t: 340 + 1000 })]),
       );
       render(HaulBoard);
       const panel = await open();
-      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
-        `No whole site fits in 1,000 t. The smallest, Test Site ${small.site_name?.slice(-1)}, needs ${small.needs.left_t.toLocaleString()} t loaded.`,
+      // The first takes 1,000 t more, and the ones after it 1,340 t less what
+      // it holds that no site needs.
+      const all = small.needs.left_t + big.needs.left_t;
+      await vi.waitFor(() =>
+        expect(within(panel).getByTestId('haul-loads-count')).toHaveTextContent(
+          `${1 + Math.ceil((all - 1000) / 1000)} loads to finish all 2 sites, with ${all.toLocaleString()} t to buy.`,
+        ),
       );
+      expect(within(panel).getByTestId('haul-load-sum')).toHaveTextContent(
+        '1,000 t to buy',
+      );
+      expect(within(panel).queryByTestId('haul-fit-result')).toBeNull();
       expect(within(panel).queryByTestId('haul-fit-in')).toBeNull();
       expect(within(panel).queryByTestId('haul-fit-load')).toBeNull();
     });
@@ -2446,9 +2455,16 @@ describe('the Haul page', () => {
       );
       render(HaulBoard);
       const panel = await open();
-      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
-        'No whole site fits in 100 t.',
+      // Neither finishes both sites: what is aboard the second is its load.
+      expect(within(panel).getByTestId('haul-fit-carrier-all')).toHaveAttribute(
+        'aria-pressed',
+        'true',
       );
+      await fireEvent.click(
+        within(panel).getByTestId(`haul-fit-carrier-${IDS[0]}`),
+      );
+      expect(within(panel).queryByTestId('haul-fit-result')).toBeNull();
+      expect(within(panel).getByTestId('haul-loads')).toBeVisible();
       await fireEvent.click(
         within(panel).getByTestId(`haul-fit-carrier-${IDS[1]}`),
       );
