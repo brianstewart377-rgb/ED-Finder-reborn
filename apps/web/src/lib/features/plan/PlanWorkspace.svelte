@@ -103,6 +103,8 @@
   } from './haul-sites';
   import PlanMoved from './PlanMoved.svelte';
   import PlanNewSite from './PlanNewSite.svelte';
+  import WhatStands from './WhatStands.svelte';
+  import type { Put } from './what-stands';
   import { createSiteLinks, type SiteLinks } from './site-links.svelte';
   import { createSnapshots } from './snapshots';
   import SystemPane from './SystemPane.svelte';
@@ -1246,6 +1248,23 @@
     queueMicrotask(() => {
       if (linking === entry) linking = null;
     });
+  }
+  /** Puts what stands in the game in the plan, with the links to its sites:
+   * one change, and one Undo for all of it. */
+  function putFromGame({ model: next, links }: Put, label: string): boolean {
+    const was = links.map(({ marketId }) => ({
+      marketId,
+      stepId: siteLinks.joined[String(marketId)] ?? null,
+    }));
+    const before = model;
+    if (!change(() => next, label)) return false;
+    // Links alone change nothing in the plan, and are an Undo of their own.
+    if (planKey(before) === planKey(model))
+      past = pushHistory(past, { model: before, label });
+    past = [...past.slice(0, -1), { ...past.at(-1)!, links: was }];
+    lastWritten = planKey(model);
+    for (const { marketId, stepId } of links) siteLinks.join(marketId, stepId);
+    return true;
   }
   /** The links as Your sites sees them, with each one it makes kept for Undo. */
   const linksWithUndo: SiteLinks = {
@@ -2421,6 +2440,17 @@
         onbody={(ref) => void goToBody(ref)}
         onsolve={() => void solveFromFind(advice)}
         onclose={() => onadviceaway?.()}
+      />
+    {/if}
+    {#if $auth.authenticated}
+      <WhatStands
+        {systemId}
+        {systemName}
+        {model}
+        joined={siteLinks.joined}
+        {facilities}
+        {locations}
+        onput={putFromGame}
       />
     {/if}
     {#if model.sites.length === 0}

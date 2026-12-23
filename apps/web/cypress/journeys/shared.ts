@@ -296,13 +296,23 @@ export function theChecksAreNotAnswered(): void {
   });
 }
 
+/** What the site answers stands in LP 634-1, from the game. */
+export function whatStands(builds: object[]): void {
+  cy.intercept('GET', `/api/v1/haul/systems/${LP_634_1}/standing`, {
+    system_id64: LP_634_1,
+    mine: true,
+    builds,
+  }).as('standing');
+}
+
 /** A signed-in member, with one construction site being built in LP 634-1,
  * opens the plan for it. `sites` says what Haul answers each time it is
  * asked for the member's sites; `theChecks` sets what the planner's check
- * answers. */
+ * answers, and `standing` is what the game says stands there. */
 export function aMemberOpensThePlan(
   sites: () => PlannedSite[],
   theChecks: () => void = theChecksAreNotAnswered,
+  standing: object[] = [],
 ): void {
   cy.viewport(1280, 800);
   // Defined first, so it is asked last: Cypress tries the newest rule first.
@@ -339,6 +349,7 @@ export function aMemberOpensThePlan(
   cy.intercept('GET', '/api/v1/haul/sites', (request) =>
     request.reply({ sites: sites() }),
   ).as('sites');
+  whatStands(standing);
   cy.clock(AN_HOUR_AFTER, ['Date']);
   visit(`/build/plan?system=${LP_634_1}`);
   cy.contains('h1', 'LP 634-1');

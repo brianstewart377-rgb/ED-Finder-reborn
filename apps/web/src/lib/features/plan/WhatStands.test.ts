@@ -1,0 +1,384 @@
+// "Start from what stands here" on the Plan page: the offer, the panel with
+// what has to be said, one press that puts it all in, and one Undo that takes
+// it all out. The page is the real one, with the real system of the plan
+// beside this file and the colony the site answers for it (standing.json; see
+// what-stands.test.ts).
+import axe from 'axe-core';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import { get } from 'svelte/store';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  evaluateV3Plan,
+  getHaul,
+  getHaulSites,
+  getHaulStanding,
+  getPlanCargoFigures,
+  getPlanSystem,
+  getV3PlanCatalogue,
+  listV3PlanBodies,
+  type HaulSitesAnswer,
+  type PlanBodiesV1,
+  type PlanFacilityV1,
+  type StandingHere,
+} from '$lib/api';
+import { queryClient } from '$lib/api/query';
+import { auth, type AuthState } from '$lib/auth/auth';
+import { cargoFigures } from '$lib/features/haul/__fixtures__/plans';
+import { colonyProjects } from '$lib/persistence/stores';
+import standing from '../../../../cypress/fixtures/journeys/haul/standing.json';
+import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
+import real from './__fixtures__/plan-propose-real.json';
+import {
+  plannerToRecord,
+  recordToPlanner,
+  type PlannerModel,
+  type PlannerSite,
+} from './model';
+
+vi.mock('$lib/api/client', async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  evaluateV3Plan: vi.fn(),
+  getHaul: vi.fn(),
+  getHaulSites: vi.fn(),
+  getHaulStanding: vi.fn(),
+  getPlanCargoFigures: vi.fn(),
+  getPlanSystem: vi.fn(),
+  getV3PlanCatalogue: vi.fn(),
+  listV3PlanBodies: vi.fn(),
+}));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: { ...writable({}), signIn: vi.fn() } };
+});
+
+const SYSTEM = real.bodies.system_id64;
+const HEAVY = 20_000;
+const claims = [
+  {
+    system_id64: SYSTEM,
+    system_name: real.system_name,
+    claimed_at: '2026-03-01T12:00:00Z',
+  },
+];
+
+function signIn(authenticated: boolean): void {
+  (auth as typeof auth & { set: (value: AuthState) => void }).set({
+    authenticated,
+    loading: false,
+    user: authenticated
+      ? { account_id: 'account-one', commander_name: null, is_owner: false }
+      : null,
+    ownerClaimAvailable: false,
+    error: null,
+  });
+}
+function keep(sites: PlannerSite[]): void {
+  const model: PlannerModel = { system_id64: SYSTEM, sites, slots: {} };
+  const record = plannerToRecord(model);
+  colonyProjects.set({
+    version: 3,
+    state: { projects: { [record.id]: record } },
+  });
+}
+const saved = (): PlannerSite[] => {
+  const [record] = Object.values(get(colonyProjects).value.state.projects);
+  return record ? recordToPlanner(record).sites : [];
+};
+const links = () =>
+  JSON.parse(localStorage.getItem('edfinder.plan.joined-sites') ?? '{}');
+
+beforeEach(() => {
+  localStorage.clear();
+  colonyProjects.hydrate();
+  queryClient.clear();
+  vi.mocked(getV3PlanCatalogue).mockResolvedValue({
+    rulebook_release: 'test',
+    facilities: real.facilities as PlanFacilityV1[],
+  });
+  vi.mocked(listV3PlanBodies).mockResolvedValue(real.bodies as PlanBodiesV1);
+  vi.mocked(getPlanSystem).mockResolvedValue({
+    name: real.system_name,
+  } as Awaited<ReturnType<typeof getPlanSystem>>);
+  vi.mocked(evaluateV3Plan).mockReturnValue(new Promise(() => {}));
+  vi.mocked(getHaul).mockReturnValue(new Promise(() => {}));
+  vi.mocked(getHaulSites).mockResolvedValue({
+    sites: [],
+    claims,
+  } as unknown as HaulSitesAnswer);
+  vi.mocked(getHaulStanding)
+    .mockClear()
+    .mockResolvedValue(standing as StandingHere);
+  vi.mocked(getPlanCargoFigures).mockResolvedValue(cargoFigures());
+  signIn(true);
+});
+
+afterEach(() => {
+  cleanup();
+  queryClient.clear();
+  vi.restoreAllMocks();
+});
+
+const row = (panel: HTMLElement, name: string) =>
+  within(panel).getByRole('listitem', { name });
+
+async function openTheList(): Promise<HTMLElement> {
+  await fireEvent.click(await screen.findByTestId('plan-standing-open'));
+  return screen.getByTestId('plan-panel-standing');
+}
+
+describe('an own colony with no plan yet', () => {
+  it(
+    'offers what stands there first, and asks what the game does not say',
+    async () => {
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      const offer = await screen.findByTestId('plan-standing');
+      expect(offer).toHaveTextContent(
+        '12 finished builds and 2 being built. You only say what the game does not.',
+      );
+      const panel = await openTheList();
+      expect(panel).toBeVisible();
+      expect(panel).toHaveTextContent('14 need a word from you');
+      // Known by its type, so only its body is asked, the likely ones first.
+      const coriolis = row(panel, 'Test Port 1');
+      expect(coriolis).toHaveTextContent('Finished, in orbit, 111 ls from');
+      expect(coriolis).toHaveTextContent('Coriolis');
+      expect(
+        within(coriolis).queryByRole('combobox', { name: 'What is it?' }),
+      ).toBeNull();
+      const where = within(coriolis).getByRole('combobox', {
+        name: 'Which body does it circle?',
+      }) as HTMLSelectElement;
+      expect(where.value).toBe('');
+      expect([...where.options].slice(0, 3).map((one) => one.text)).toEqual([
+        "I don't know yet",
+        '7, 111 ls',
+        '8, 110 ls',
+      ]);
+      const settlement = row(panel, 'Test Port 4');
+      expect(settlement).toHaveTextContent('On body 3');
+      expect(
+        within(settlement).getByRole('combobox', { name: 'What is it?' }),
+      ).toHaveValue('');
+      // Looking changes nothing.
+      expect(saved()).toEqual([]);
+      expect(links()).toEqual({});
+      const result = await axe.run(panel, {
+        rules: { 'color-contrast': { enabled: false } },
+      });
+      expect(result.violations.map(({ id }) => id)).toEqual([]);
+    },
+    HEAVY,
+  );
+
+  it(
+    'puts in what is known and said in one press, and takes all of it out with one Undo',
+    async () => {
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      const panel = await openTheList();
+      const put = within(panel).getByTestId('plan-standing-put');
+      const before = Number(/\d+/u.exec(put.textContent ?? '')?.[0]);
+      // The first port is known, and not yet what it is. Left out, the plan
+      // needs another: the oldest is first in the list.
+      const first = () =>
+        within(panel).queryByRole('combobox', {
+          name: 'Which was the first port here?',
+        }) as HTMLSelectElement | null;
+      expect(panel).toHaveTextContent(
+        'Your first port, Test Site 1, is left out until you say what it is.',
+      );
+      expect(first()).toBeNull();
+      await fireEvent.click(
+        within(row(panel, 'Test Site 1')).getByRole('checkbox', {
+          name: 'Leave it out for now',
+        }),
+      );
+      expect([...first()!.options].map((one) => one.text)).toEqual([
+        'Test Port 1',
+        'Test Port 3',
+      ]);
+      await fireEvent.change(first()!, {
+        target: { value: first()!.options[1].value },
+      });
+      const settlement = row(panel, 'Test Port 4');
+      await fireEvent.change(
+        within(settlement).getByRole('combobox', { name: 'What is it?' }),
+        { target: { value: 'surface_settlement_industrial_t1_m' } },
+      );
+      const coriolis = row(panel, 'Test Port 1');
+      const where = within(coriolis).getByRole('combobox', {
+        name: 'Which body does it circle?',
+      }) as HTMLSelectElement;
+      await fireEvent.change(where, {
+        target: { value: where.options[1].value },
+      });
+      await fireEvent.click(
+        within(row(panel, 'Test Port 3')).getByRole('checkbox', {
+          name: 'Leave it out for now',
+        }),
+      );
+      // One more was said, and one was left out: it is not the first port now.
+      expect(first()).toBeNull();
+      expect(put).toHaveTextContent(`Put ${before} builds in the plan`);
+      expect(saved()).toEqual([]);
+      await fireEvent.click(put);
+      await waitFor(() => expect(saved()).toHaveLength(before));
+      expect(panel).not.toBeVisible();
+      const sites = saved();
+      const step = (name: string) => sites.find((one) => one.name === name);
+      expect(sites[0].name).toBe('Test Port 1');
+      expect(step('Test Port 1')).toMatchObject({
+        facility_id: 'coriolis_station',
+        body_ref: where.options[1].value,
+        status: 'complete',
+      });
+      expect(step('Test Port 4')).toMatchObject({
+        facility_id: 'surface_settlement_industrial_t1_m',
+        slot_kind: 'surface',
+      });
+      expect(step('Test Port 3')).toBeUndefined();
+      expect(step('Test Site 6')).toMatchObject({
+        facility_id: 'refinery',
+        body_ref: null,
+      });
+      expect(links()).toMatchObject({ '4344000006': 'game:4344000006' });
+      const done = screen.getByTestId('plan-standing-done');
+      expect(done).toHaveTextContent(
+        `${before} builds from the game are in the plan. Undo takes them out again.`,
+      );
+      // The focus is not lost with the button that opened the panel.
+      await waitFor(() =>
+        expect(
+          within(done).getByRole('button', { name: 'Got it' }),
+        ).toHaveFocus(),
+      );
+
+      await fireEvent.click(screen.getByRole('button', { name: /^Undo/ }));
+      await waitFor(() => expect(saved()).toEqual([]));
+      expect(links()).toEqual({});
+      expect(await screen.findByTestId('plan-standing')).toHaveTextContent(
+        '12 finished builds and 2 being built.',
+      );
+    },
+    HEAVY,
+  );
+
+  it(
+    'is not offered in a system that is not theirs, or signed out',
+    async () => {
+      vi.mocked(getHaulSites).mockResolvedValue({
+        sites: [],
+        claims: [{ ...claims[0], system_id64: '10477373803' }],
+      } as unknown as HaulSitesAnswer);
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      await screen.findByText('No plan for this system yet');
+      expect(screen.queryByTestId('plan-standing')).toBeNull();
+      cleanup();
+      signIn(false);
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      await screen.findByText('No plan for this system yet');
+      expect(getHaulStanding).not.toHaveBeenCalled();
+    },
+    HEAVY,
+  );
+});
+
+describe('a plan that lacks some of them', () => {
+  it(
+    'asks whether one is a step already, and adds no second one',
+    async () => {
+      keep(real.sites.slice(0, 6) as PlannerSite[]);
+      vi.mocked(getHaulStanding).mockResolvedValue({
+        ...standing,
+        builds: standing.builds.filter(({ name }) => name === 'Test Site 6'),
+      } as StandingHere);
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      const panel = await openTheList();
+      const put = within(panel).getByTestId('plan-standing-put');
+      expect(put).toBeDisabled();
+      expect(panel).toHaveTextContent('One you have not said is left out.');
+      const refinery = row(panel, 'Test Site 6');
+      const which = within(refinery).getByRole('combobox', {
+        name: 'Is it in your plan already?',
+      }) as HTMLSelectElement;
+      expect([...which.options].map((one) => one.text)).toEqual([
+        'Choose',
+        'Step 6, Refinery · T2 on body 14 b',
+        'Not in it yet',
+      ]);
+      // Only a new one is asked where it is.
+      expect(within(refinery).getAllByRole('combobox')).toHaveLength(1);
+      await fireEvent.change(which, { target: { value: 'not there' } });
+      expect(within(refinery).getAllByRole('combobox')).toHaveLength(2);
+      await fireEvent.change(which, {
+        target: { value: which.options[1].value },
+      });
+      await fireEvent.click(put);
+      await waitFor(() =>
+        expect(links()).toEqual({ '4344000006': real.sites[5].site_id }),
+      );
+      expect(saved()).toHaveLength(6);
+      expect(saved()[5].name).toBe('Test Site 6');
+      expect(screen.queryByTestId('plan-standing')).toBeNull();
+    },
+    HEAVY,
+  );
+
+  const some = ['Test Port 1', 'Test Port 3', 'Test Site 9'];
+  const few = {
+    ...standing,
+    builds: standing.builds.filter(({ name }) => some.includes(name)),
+  } as StandingHere;
+  const mine: PlannerSite[] = [
+    {
+      schema: 'cpe_site_v1',
+      site_id: 'first',
+      facility_id: 'orbital_outpost_industrial',
+      body_ref: null,
+      slot_kind: 'orbital',
+      status: 'complete',
+      name: 'test port 3',
+    },
+  ];
+
+  it(
+    'says how many are missing and adds them, or leaves them out for good',
+    async () => {
+      keep(mine);
+      vi.mocked(getHaulStanding).mockResolvedValue(few);
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      const offer = await screen.findByTestId('plan-standing');
+      expect(offer).toHaveTextContent(
+        '2 finished builds here are not in the plan yet.',
+      );
+      const panel = await openTheList();
+      await fireEvent.click(within(panel).getByTestId('plan-standing-put'));
+      await waitFor(() =>
+        expect(saved().map(({ name }) => name)).toEqual([
+          'test port 3',
+          'Test Site 9',
+          'Test Port 1',
+        ]),
+      );
+      await fireEvent.click(screen.getByRole('button', { name: /^Undo/ }));
+      await waitFor(() => expect(saved()).toHaveLength(1));
+      await fireEvent.click(
+        within(await screen.findByTestId('plan-standing')).getByRole('button', {
+          name: 'Leave out',
+        }),
+      );
+      expect(screen.queryByTestId('plan-standing')).toBeNull();
+      cleanup();
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      await screen.findByRole('button', { name: 'Work it out for me' });
+      expect(screen.queryByTestId('plan-standing')).toBeNull();
+    },
+    HEAVY,
+  );
+});

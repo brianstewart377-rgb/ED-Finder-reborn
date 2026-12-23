@@ -32,7 +32,7 @@ export function askedFor({
  * more. */
 export const ALIKE = 0.05;
 
-function apart(
+export function apart(
   asked: Readonly<Record<string, number>>,
   figures: Readonly<Record<string, number>>,
 ): number {

@@ -32,6 +32,8 @@ import type {
   HaulStop,
   HaulStopGood,
   HaulTable,
+  StandingBuild,
+  StandingHere,
 } from './generated/types.gen';
 import {
   bringToHaulBuild as bringToHaulBuildCall,
@@ -44,12 +46,14 @@ import {
   getHaulSellersOfGoods as getHaulSellersOfGoodsCall,
   getHaulSellersTogether as getHaulSellersTogetherCall,
   getHaulSites as getHaulSitesCall,
+  getHaulStanding as getHaulStandingCall,
   putHaulCarrier as putHaulCarrierCall,
   putHaulCarrierStock as putHaulCarrierStockCall,
   shareHaulBuild as shareHaulBuildCall,
   stopSharingHaulBuild as stopSharingHaulBuildCall,
   tickSharedHaulBuild as tickSharedHaulBuildCall,
 } from './generated/sdk.gen';
+import { parseId64, type Id64 } from '@ed-finder/api-client/id64';
 
 export type {
   CarrierFigure,
@@ -82,6 +86,8 @@ export type {
   HaulStop,
   HaulStopGood,
   HaulTable,
+  StandingBuild,
+  StandingHere,
 };
 
 export type HaulPad = 'S' | 'M' | 'L';
@@ -203,6 +209,19 @@ export const getHaulSites = async (
   signal?: AbortSignal,
 ): Promise<HaulSitesAnswer> =>
   (await getHaulSitesCall({ throwOnError: true, signal })).data;
+
+/** What stands in one of the member's own systems, build by build. */
+export const getHaulStanding = async (
+  systemId: Id64,
+  signal?: AbortSignal,
+): Promise<StandingHere> =>
+  (
+    await getHaulStandingCall({
+      path: { system_id64: parseId64(systemId) as unknown as number },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
 
 /** Every system the member has claimed, where it is, and how its builds stand;
  * and where the systems in `planned` are, which only this browser knows of. */
