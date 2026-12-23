@@ -8,18 +8,23 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
-  import { fromArrival } from '$lib/features/haul/haul';
+  import { fromArrival, isStale } from '$lib/features/haul/haul';
+  import { onDay } from '$lib/features/exobiology/exobiology';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
   import RouteKeys from '$lib/features/route/RouteKeys.svelte';
   import { PLANNED } from '$lib/galaxy-map/trip-ahead';
 
-  let { route, of }: { route: MyRouteState; of: MyRoute } = $props();
+  let { route, of, now }: { route: MyRouteState; of: MyRoute; now: Date } =
+    $props();
 
   const total = $derived(of.stops.length);
   const done = $derived(of.done);
   const stop = $derived(of.stops[done] ?? null);
   const trip = $derived(of.kind === 'trip');
   const whose = $derived(route.whose(of));
+  /** Sent long ago, by a commander who may not fly any more, say: it says when,
+   *  and can be taken off here too. */
+  const old = $derived(isStale(of.sent_at, now));
   const id = $props.id();
 </script>
 
@@ -40,7 +45,9 @@
           ? `${done + 1} of ${total}`
           : total === 1
             ? 'Done'
-            : `All ${total} done`}</small
+            : `All ${total} done`}{old
+          ? `, sent on ${onDay(of.sent_at)}`
+          : ''}</small
       >
     </h2>
     {#if stop}
@@ -71,7 +78,7 @@
       />
     </div>
   {/if}
-  <div class="keys"><RouteKeys {route} {of} off={false} /></div>
+  <div class="keys"><RouteKeys {route} {of} off={old} /></div>
 </section>
 
 <style>
