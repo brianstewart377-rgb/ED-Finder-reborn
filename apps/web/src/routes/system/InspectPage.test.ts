@@ -5,11 +5,15 @@ import {
   screen,
   waitFor,
 } from '@testing-library/svelte';
+import { writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import realPlan from '$lib/features/plan/__fixtures__/plan-propose-real.json';
 import * as api from '$lib/api/client';
+import type { AuthState } from '$lib/auth/auth';
 import { queryClient } from '$lib/api/query';
 import { referenceSystemDetail } from '$lib/api/v3-system-fixtures';
 import { parseId64 } from '$lib/domain/id64';
+import { CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
 import ExploreWorkspaceTestHost from '$lib/features/explore/ExploreWorkspaceTestHost.svelte';
 import {
@@ -17,6 +21,8 @@ import {
   navigateWithAnchor,
   type ExploreAnchor,
 } from '$lib/features/explore/navigation';
+import { addSite, emptyPlan, plannerToRecord } from '$lib/features/plan/model';
+import { colonyProjects } from '$lib/persistence/stores';
 import InspectPageTestHost from './InspectPageTestHost.svelte';
 
 const { mockedPage, mockedGoto, mockedReplaceState } = vi.hoisted(() => ({
@@ -42,7 +48,18 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   autocompleteSystems: vi.fn(),
   findByEconomy: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
+  getCanClaim: vi.fn(),
+  getHaulColonies: vi.fn(),
+  getHaulCarriers: vi.fn(),
 }));
+const session = vi.hoisted(() => ({
+  set: (() => {}) as (state: Partial<AuthState>) => void,
+}));
+vi.mock('$lib/auth/auth', () => {
+  const auth = writable<Partial<AuthState>>({ loading: false, user: null });
+  session.set = auth.set;
+  return { auth };
+});
 vi.mock('$lib/spatial/babylon/adapter', () => ({
   createBabylonSpatialRuntime: () => ({
     getStatus: () => ({ state: 'created' }),
@@ -148,6 +165,11 @@ beforeEach(() => {
     recordedSystemEconomies('sol-economies.json'),
   );
   vi.mocked(api.findByEconomy).mockImplementation(() => new Promise(() => {}));
+  vi.mocked(api.getCanClaim).mockImplementation(async ([id64]) => [
+    { ...CLAIM_STATES[0], system_id64: id64 },
+  ]);
+  session.set({ loading: false, user: null });
+  colonyProjects.set({ version: 3, state: { projects: {} } });
   vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
   vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
     systems: [],
@@ -304,6 +326,114 @@ describe('Inspect tab URL state', () => {
     expect(mockedReplaceState).not.toHaveBeenCalled();
     expect(api.getSystem).toHaveBeenCalledTimes(1);
     expect(api.getSystemEconomies).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the line under the name', () => {
+  const stands = () => document.querySelector('[data-system-stands]')!;
+  const links = () =>
+    [
+      ...screen
+        .getByRole('navigation', { name: 'System actions' })
+        .querySelectorAll('a'),
+    ].map((link) => link.textContent?.trim());
+  beforeEach(() => {
+    vi.mocked(api.getSystem).mockResolvedValue(
+      referenceSystemDetail({ id64: inspectedId }),
+    );
+  });
+  const theirs = {
+    system_id64: inspectedId,
+    system_name: 'Reference System',
+    building: 2,
+    complete: 4,
+    left_t: 100,
+  };
+
+  it('tells a visitor whether it can be claimed, and from where', async () => {
+    renderInspect();
+    await waitFor(() =>
+      expect(stands()).toHaveTextContent(
+        'You can claim it now: 4.8 ly from Wregoe ZN-X c28-28',
+      ),
+    );
+    expect(api.getHaulColonies).not.toHaveBeenCalled();
+    expect(api.getHaulCarriers).not.toHaveBeenCalled();
+    expect(links()).not.toContain('Haul');
+  });
+
+  it('knows a member’s own colony, their builds, their carrier and their plan', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    vi.mocked(api.getHaulColonies).mockResolvedValue({
+      claims_known: true,
+      colonies: [theirs],
+      planned: [],
+      my_commanders: [],
+    });
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [
+        {
+          carrier_id: '1',
+          callsign: 'AAA-000',
+          system_id64: inspectedId,
+          seen_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+        },
+      ],
+    } as unknown as api.HaulCarriersAnswer);
+    // Any step makes it a plan; what it is does not matter here.
+    const plan = addSite(emptyPlan(inspectedId), realPlan.sites[0] as never);
+    const record = plannerToRecord(plan);
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { [record.id]: record } },
+    });
+    renderInspect();
+    await waitFor(() =>
+      expect(stands()).toHaveTextContent(
+        /^Your colony\s*2 being built, 4 finished\. Your carrier is here, seen 2 hours ago\.$/u,
+      ),
+    );
+    expect(links()).toEqual([
+      'Back to Find',
+      'Search near this system',
+      'Show on map',
+      'Haul',
+      'Open your plan',
+    ]);
+    expect(screen.getByRole('link', { name: 'Haul' })).toHaveAttribute(
+      'href',
+      `/build/haul?system=${inspectedId}`,
+    );
+  });
+
+  it('does not call it theirs while no claim of theirs is known', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    vi.mocked(api.getHaulColonies).mockResolvedValue({
+      claims_known: false,
+      colonies: [theirs],
+      planned: [],
+      my_commanders: [],
+    });
+    vi.mocked(api.getHaulCarriers).mockRejectedValue(new Error('away'));
+    renderInspect();
+    await waitFor(() =>
+      expect(stands()).toHaveTextContent(
+        'Building sites you docked at: 2 being built, 4 finished.',
+      ),
+    );
+    await waitFor(() =>
+      expect(stands()).toHaveTextContent('You can claim it now'),
+    );
+    expect(stands()).not.toHaveTextContent('Your colony');
   });
 });
 

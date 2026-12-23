@@ -94,6 +94,9 @@ export const queryKeys = {
   /** The system route alone: its name and body counts. */
   systemSummary: (id64: Id64 | null) =>
     [...queryKeys.all, 'system-summary', id64] as const,
+  /** Whether each of some systems can be claimed, and from where. */
+  canClaim: (systems: readonly string[]) =>
+    [...queryKeys.all, 'can-claim', systems.join(',')] as const,
   /** Every economy a body of one system suits (Find's facts). */
   systemEconomies: (id64: Id64) =>
     [...queryKeys.all, 'system', id64, 'economies'] as const,

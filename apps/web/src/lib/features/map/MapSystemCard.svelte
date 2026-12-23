@@ -6,6 +6,8 @@
   import { X } from '@lucide/svelte';
   import type { SystemNote } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
+  import type { ClaimLine } from '$lib/features/claims/can-claim';
+  import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import type { ExploreAnchor } from '$lib/features/explore/navigation';
   import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
   import { fromArrival, padText } from '$lib/features/haul/haul';
@@ -24,6 +26,7 @@
     stops = [],
     search,
     haul = false,
+    claim,
     note,
     onaround,
     onclose,
@@ -39,6 +42,8 @@
     search: string | null;
     /** Whether Haul has builds of the member's there. */
     haul?: boolean;
+    /** Whether it can be claimed; null while that is on its way. */
+    claim: ClaimLine | null;
     /** The member's own bookmark or note on it. */
     note?: SystemNote;
     /** Given when the stars around it are not the ones on the map. */
@@ -119,6 +124,10 @@
       {#each distances as line (line)}<li>{line}</li>{/each}
       {#if !stops.length}{@render said()}{/if}
     </ul>
+    <!-- A place to buy at is lived in: nobody asks to claim it. -->
+    {#if !stops.length}<p class="claim">
+        <CanClaim line={claim} name={system.name} />
+      </p>{/if}
     {#each stops as one (one.market)}
       <div class="stop" data-card-stop={one.stop}>
         <h3><span>Stop {one.stop}</span> {one.name}</h3>
@@ -216,6 +225,9 @@
   .map-card-close:focus-visible {
     border-color: var(--accent);
     color: var(--text);
+  }
+  .claim {
+    margin: 0.55rem 0 0;
   }
   .card-body {
     min-height: 0;

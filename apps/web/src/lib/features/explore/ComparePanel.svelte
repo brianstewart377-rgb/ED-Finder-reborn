@@ -1,20 +1,29 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createQueries } from '@tanstack/svelte-query';
   import { ApiError, getSystemEconomies } from '$lib/api/client';
   import { queryClient, queryKeys } from '$lib/api/query';
+  import Key from '$lib/components/kit/Key.svelte';
   import type { Id64 } from '$lib/domain/id64';
+  import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
+  import CanClaim from '$lib/features/claims/CanClaim.svelte';
+  import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
+  import BookmarkKey from '$lib/features/notes/BookmarkKey.svelte';
+  import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
   import type { CompareEntry } from '$lib/persistence/storage';
   import {
     buildCompareNotes,
     buildCompareRows,
+    CLAIM_ROW,
     compareCsv,
     COMPARE_MAX,
     type CompareEconomies,
   } from './compare-metrics';
   import { inspectHref, navigateWithAnchor } from './navigation';
+  import { togglePin } from './shortlist';
 
   let {
     onOpenDetail,
@@ -24,7 +33,7 @@
     /** Inside Find's "Compare" pop-out, whose title names it. */
     inPopout?: boolean;
   } = $props();
-  const { compare } = usePersistenceContext();
+  const { compare, pins } = usePersistenceContext();
   const entries = $derived($compare.value);
 
   // With Find by economy, each system's economies are asked afresh from
@@ -59,7 +68,24 @@
       }),
     ),
   );
-  const rows = $derived(buildCompareRows(entries, { economies }));
+  const claims = createCanClaim(
+    () => entries.map((entry) => entry.id64).toSorted(),
+    { mine: true },
+  );
+  const claimWords = $derived(
+    Object.fromEntries(
+      entries.map((entry) => [
+        entry.id64,
+        claims.line(entry.id64)?.whole ?? 'Loading…',
+      ]),
+    ),
+  );
+  // Signed in, a bookmark on the account; else a pin in this browser.
+  const myNotes = createMyNotes();
+  let pinError = $state<string | null>(null);
+  const rows = $derived(
+    buildCompareRows(entries, { economies, claims: claimWords }),
+  );
   const notes = $derived(buildCompareNotes(entries));
   const componentId = $props.id();
   const headingId = `${componentId}-compare-title`;
@@ -94,9 +120,12 @@
   }
 
   function exportCsv(): void {
-    const blob = new Blob([compareCsv(entries, { economies })], {
-      type: 'text/csv;charset=utf-8',
-    });
+    const blob = new Blob(
+      [compareCsv(entries, { economies, claims: claimWords })],
+      {
+        type: 'text/csv;charset=utf-8',
+      },
+    );
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -111,6 +140,13 @@
     return page.url.pathname === resolve('/find')
       ? inspectHref(id64, page.url)
       : resolve(`/system?system=${id64}`);
+  }
+
+  function showOnMap(event: MouseEvent, id64: Id64): void {
+    if (leftToBrowser(event)) return;
+    event.preventDefault();
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
+    void goto(mapHref(id64));
   }
 
   function openInspect(event: MouseEvent, id64: Id64): void {
@@ -168,6 +204,9 @@
   {/if}
 
   {#if refreshStatus}<p role="status">{refreshStatus}</p>{/if}
+  {#if pinError ?? myNotes.error}<p role="alert">
+      {pinError ?? myNotes.error}
+    </p>{/if}
 
   {#if entries.length === 0}
     <div class="compare-empty">
@@ -214,6 +253,36 @@
                   >
                   <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 {/if}
+                <span class="onwards">
+                  <Key
+                    href={resolve(`/build/plan?system=${entry.id64}`)}
+                    aria-label={`Plan here: ${entry.name}`}>Plan here</Key
+                  >
+                  <Key
+                    href={mapHref(entry.id64)}
+                    aria-label={`Show on map: ${entry.name}`}
+                    onclick={(event) => showOnMap(event, entry.id64)}
+                    >Show on map</Key
+                  >
+                  {#if myNotes.onAccount}
+                    <BookmarkKey
+                      id64={entry.id64}
+                      name={entry.name}
+                      notes={myNotes}
+                    />
+                  {:else}
+                    {@const pinned = $pins.value.some(
+                      (pin) => pin.id64 === entry.id64,
+                    )}
+                    <Key
+                      aria-label={`${pinned ? 'Unpin' : 'Pin'} ${entry.name}`}
+                      aria-pressed={pinned}
+                      disabled={!$pins.hydrated}
+                      onclick={() => (pinError = togglePin(pins, entry).error)}
+                      >{pinned ? 'Pinned' : 'Pin'}</Key
+                    >
+                  {/if}
+                </span>
                 {#if economies[entry.id64]?.state === 'unknown'}
                   <span class="snapshot-detail" data-economies-absent
                     >Find keeps no facts for this system: it is not within 500
@@ -247,8 +316,16 @@
               <th scope="row">{row.label}</th>
               {#each row.cells as cell, index (entries[index].id64)}
                 <td class:best={cell.best}>
-                  {cell.display}
-                  {#if cell.best}<span class="best-value">Best value</span>{/if}
+                  {#if row.label === CLAIM_ROW}
+                    <CanClaim
+                      line={claims.line(entries[index].id64)}
+                      name={entries[index].name}
+                    />
+                  {:else}
+                    {cell.display}
+                    {#if cell.best}<span class="best-value">Best value</span
+                      >{/if}
+                  {/if}
                 </td>
               {/each}
             </tr>
@@ -413,6 +490,16 @@
     font-family: var(--font-hud);
     font-size: 1.1rem;
     font-weight: 700;
+  }
+  .onwards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.6rem;
+  }
+  .onwards > :global(*) {
+    padding-inline: 0.7rem;
+    font-size: 0.8rem;
   }
   .remove-system {
     display: block;

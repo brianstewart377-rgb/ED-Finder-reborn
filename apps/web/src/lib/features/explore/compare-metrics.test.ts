@@ -64,7 +64,10 @@ describe('comparison snapshots', () => {
       }),
     ]);
     expect(csv).toContain('"Metric","\'=HYPERLINK(""bad"")"');
-    expect(csv).toContain('"Captured at","Unknown"');
+    // Whether it can be claimed first, when it was saved last.
+    const lines = csv.split('\r\n');
+    expect(lines[1]).toBe('"Can I claim it?","Unknown"');
+    expect(lines.at(-1)).toBe('"Saved on","Unknown"');
   });
 });
 
@@ -109,7 +112,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
   it('shows the seven economies, the room, then only what was saved for some system', () => {
     const rows = buildCompareRows(entries, economiesOfAll);
     expect(rows.map((row) => row.label)).toEqual([
-      'Captured at',
+      'Can I claim it?',
       'Agriculture',
       'Extraction',
       'High Tech',
@@ -121,6 +124,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
       'Ground slots, whole system',
       'Orbital slots, whole system',
       'Distance from Sol',
+      'Saved on',
     ]);
     // No colony types, scores or rows nothing is known for.
     for (const gone of [

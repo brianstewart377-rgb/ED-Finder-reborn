@@ -1,0 +1,87 @@
+{
+  "reach_ly": 15,
+  "systems": [
+    {
+      "system_id64": "8055714517754",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Soundproof Hidden Basement Dungeon",
+        "station_type": "Planetary Port",
+        "system_id64": "7780836610810",
+        "system_name": "Wregoe ZN-X c28-28",
+        "distance_ly": 4.791553440691234,
+        "distance_to_arrival_ls": 71.950871,
+        "seen_at": "2026-09-03T17:02:04Z"
+      },
+      "inhabited_ly": 4.791553440691234,
+      "claims": 1,
+      "special_signals": []
+    },
+    {
+      "system_id64": "3515254557027",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Goonan Legacy",
+        "station_type": "Outpost",
+        "system_id64": "13869925672329",
+        "system_name": "Synuefe PJ-D b46-6",
+        "distance_ly": 1.685473320020225,
+        "distance_to_arrival_ls": 3206.118131,
+        "seen_at": "2026-12-06T20:03:01Z"
+      },
+      "inhabited_ly": 1.685473320020225,
+      "claims": 1,
+      "special_signals": ["Guardian", "Human"]
+    },
+    {
+      "system_id64": "6131166483162",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Kekule City",
+        "station_type": "Outpost",
+        "system_id64": "2037701937507",
+        "system_name": "Deriv-Dar",
+        "distance_ly": 114.40420562909827,
+        "distance_to_arrival_ls": 101.504835,
+        "seen_at": "2026-07-13T01:00:01Z"
+      },
+      "inhabited_ly": 37.8832241483615,
+      "claims": 8,
+      "special_signals": []
+    },
+    {
+      "system_id64": "10477373803",
+      "status": "inhabited",
+      "building": false,
+      "station_seen_at": null,
+      "seller": null,
+      "inhabited_ly": null,
+      "claims": null,
+      "special_signals": []
+    },
+    {
+      "system_id64": "158872029",
+      "status": "free",
+      "building": false,
+      "station_seen_at": null,
+      "seller": {
+        "station_name": "Alcala Legacy",
+        "station_type": "Asteroid Base",
+        "system_id64": "1457973727914",
+        "system_name": "Col 285 Sector BW-U c3-5",
+        "distance_ly": 4993.220448788068,
+        "distance_to_arrival_ls": 5.613948,
+        "seen_at": "2026-09-08T15:44:14Z"
+      },
+      "inhabited_ly": 4945.4818782210195,
+      "claims": 333,
+      "special_signals": []
+    }
+  ]
+}

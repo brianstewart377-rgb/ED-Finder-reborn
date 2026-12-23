@@ -70,6 +70,7 @@
     tab = 'overview',
     onTabChange,
     actions,
+    stands,
   } = $props<{
     id64: Id64;
     headingId?: string;
@@ -78,6 +79,8 @@
     onTabChange?: (tab: InspectTab) => void;
     /** Where to go from here, at the right of the name. */
     actions?: Snippet;
+    /** The line under the name, given the name. */
+    stands?: Snippet<[string]>;
   }>();
   const tabId = $props.id();
   let tablist = $state<HTMLDivElement>();
@@ -556,6 +559,7 @@
           </h1>
           <CopyText text={detail.data.name} />
         </div>
+        {@render stands?.(detail.data.name)}
         <p class="system-identity">
           <span>ID64 <code>{detail.data.id64}</code></span>
           {#if catalogueUpdated}<span>Updated {catalogueUpdated}</span>{/if}

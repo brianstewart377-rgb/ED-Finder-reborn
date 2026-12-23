@@ -42,6 +42,7 @@ import preP5bExport from './__fixtures__/pre-p5b-plan-export.json';
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   evaluateV3Plan: vi.fn(),
+  getCanClaim: vi.fn(async () => []),
   proposeV3Plan: vi.fn(),
   getV3PlanCatalogue: vi.fn(),
   listV3PlanBodies: vi.fn(),

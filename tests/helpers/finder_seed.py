@@ -270,3 +270,25 @@ def plan_nodes(node: dict[str, Any]):
     yield node
     for child in node.get("Plans") or []:
         yield from plan_nodes(child)
+
+
+def as_if_it_held(connection, schema: str, table: str, rows: float) -> None:
+    """Make a table with some rows plan as if it held `rows`: the statistics
+    of its own rows, with their number (and its indexes') scaled up, as
+    `import_production_statistics` does for Find's."""
+    name = f"{schema}.{table}"
+    connection.execute(f"ALTER TABLE {name} SET (autovacuum_enabled = false)")
+    connection.execute(f"ANALYZE {name}")
+    relations = connection.execute(
+        """SELECT c.relname, c.reltuples, pg_relation_size(c.oid) / current_setting('block_size')::int
+             FROM pg_class c
+            WHERE c.oid = %s::regclass
+               OR c.oid IN (SELECT indexrelid FROM pg_index WHERE indrelid = %s::regclass)""",
+        (name, name)).fetchall()
+    held = next(tuples for relation, tuples, _ in relations if relation == table)
+    assert held > 0, name
+    for relation, tuples, pages in relations:
+        connection.execute(
+            "SELECT pg_restore_relation_stats('schemaname', %s::text, 'relname', %s::text, "
+            "'relpages', %s::integer, 'reltuples', %s::real)",
+            (schema, relation, int(pages), float(round(rows * float(tuples) / float(held)))))
