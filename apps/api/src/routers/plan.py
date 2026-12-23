@@ -24,7 +24,7 @@ from edfinder_api.cpe import (
     evaluate_plan,
 )
 from edfinder_api.cpe.budget import _cost
-from edfinder_api.cpe.cargo import figures_source, good_names, plan_cargo
+from edfinder_api.cpe.cargo import facility_cargo, figures_source, good_names, plan_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.cpe.economy import BodyKind, ItemKind, PortEconomy, PortRole
 from edfinder_api.cpe.explain import explain_rule
@@ -443,6 +443,25 @@ class PlanCargoV1(PlanModel):
     sites: list[PlanCargoSiteV1]
 
 
+class PlanFacilityCargoV1(PlanModel):
+    """Tonnes of each good a facility takes, by the game's own name for the
+    good; and what the same port takes as a system's first, where the sheet
+    has that figure."""
+
+    goods: dict[str, int]
+    first_port: dict[str, int] | None
+
+
+class PlanCargoFiguresV1(PlanModel):
+    """What every facility takes to build: the figures ``PlanCargoV1`` is
+    added up from, for the Haul page's planned builds."""
+
+    source: str
+    # Each good's name, and each facility's figures by the facility's id.
+    goods: dict[str, str]
+    facilities: dict[str, PlanFacilityCargoV1]
+
+
 class PlanStatsV1(PlanModel):
     security: float
     tech_level: float
@@ -568,6 +587,29 @@ def _catalogue_response() -> PlanCatalogueV1:
 @router.get("/catalogue", response_model=PlanCatalogueV1, operation_id="getV3PlanCatalogue")
 async def get_catalogue() -> PlanCatalogueV1:
     return _catalogue_response()
+
+
+@cache
+def _cargo_figures() -> PlanCargoFiguresV1:
+    figures = {facility_id: facility_cargo(facility_id) for facility_id in sorted(planner_facilities())}
+    return PlanCargoFiguresV1(
+        source=figures_source(),
+        goods=dict(good_names()),
+        facilities={
+            facility_id: PlanFacilityCargoV1(
+                goods=dict(figure.cargo.goods),
+                first_port=dict(figure.as_first_port.goods) if figure.as_first_port else None,
+            )
+            for facility_id, figure in figures.items()
+        },
+    )
+
+
+@router.get("/cargo", response_model=PlanCargoFiguresV1, operation_id="getV3PlanCargoFigures")
+async def get_cargo_figures() -> PlanCargoFiguresV1:
+    """What each facility takes to build, good by good. The same for everybody
+    until the site is built again, as the catalogue is."""
+    return _cargo_figures()
 
 
 @router.get(

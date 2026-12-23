@@ -152,8 +152,25 @@ describe("what a plan's planned builds take to build", () => {
     );
     expect(within(source).getByRole('link', { name: 'Haul' })).toHaveAttribute(
       'href',
-      '/build/haul',
+      `/build/haul?system=${model.system_id64}`,
     );
+  });
+
+  it('goes to Haul to shop: for the first port alone, and for everything planned', () => {
+    vi.mocked(api.getHaul).mockResolvedValue(haulAt(null));
+    // Haul is a member's own page.
+    show(checked(beforeBuilding));
+    expect(screen.queryByRole('link', { name: /^Shop/u })).toBeNull();
+    cleanup();
+    sign(true);
+    show(checked(beforeBuilding));
+    const haul = `/build/haul?system=${model.system_id64}&step=`;
+    expect(
+      screen.getByRole('link', { name: 'Shop for this: the first port' }),
+    ).toHaveAttribute('href', haul + sites[0].site_id);
+    expect(
+      screen.getByRole('link', { name: 'Shop for all of these' }),
+    ).toHaveAttribute('href', `${haul}all`);
   });
 
   it('counts no trips for a visitor, and does not ask Haul for them', () => {
