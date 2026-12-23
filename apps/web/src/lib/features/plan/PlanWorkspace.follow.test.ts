@@ -142,6 +142,14 @@ it(
     );
     expect(statusOf(step.site_id)).toBe('complete');
 
+    // Taken out of the plan meanwhile, in another tab: it is not "Step 0".
+    keep(STEPS.filter((one) => one !== step));
+    await waitFor(() => expect(screen.queryByTestId('plan-moved')).toBeNull());
+    keep(
+      STEPS.map((one) => (one === step ? { ...one, status: 'complete' } : one)),
+    );
+    await screen.findByTestId('plan-moved');
+
     await fireEvent.click(screen.getByTestId('plan-moved-undo'));
     expect(statusOf(step.site_id)).toBe('building');
     expect(screen.queryByTestId('plan-moved')).toBeNull();

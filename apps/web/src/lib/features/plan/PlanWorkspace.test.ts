@@ -808,6 +808,9 @@ describe('Build order’s side panel', () => {
     const button = orderButton();
     const panel = orderPanel();
     expect(button).toHaveAccessibleName('Build order (1) · 1 blocked');
+    expect(
+      screen.getByText('1 blocked step. 0 steps need information.'),
+    ).toBeInTheDocument();
     expect(button).toHaveAttribute('aria-controls', panel.id);
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(panel).not.toBeVisible();
