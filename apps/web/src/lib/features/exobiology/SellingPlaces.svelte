@@ -9,6 +9,7 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import { mapHref } from '$lib/features/map/map-href';
   import { onDay } from './exobiology';
   import { measuredFrom, nothingKnown, stationFacts, toSell } from './selling';
@@ -27,7 +28,10 @@
   <span class="system"
     >{one.system.name}<CopyText text={one.system.name} /></span
   >
-  <small>{stationFacts(one)}</small>
+  <small
+    >{stationFacts(one)}
+    <LongFlight ls={one.distance_to_arrival_ls} /></small
+  >
   <small>{service} seen on {onDay(one.seen_at)}</small>
 {/snippet}
 

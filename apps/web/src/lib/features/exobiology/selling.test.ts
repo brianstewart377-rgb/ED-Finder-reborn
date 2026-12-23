@@ -103,13 +103,19 @@ describe('the nearest place to sell', () => {
   });
 
   it('names a large pad further on where the nearest may not have one', async () => {
-    const nearest = station({ name: 'Nearer', largest_pad: null });
+    const nearest = station({
+      name: 'Nearer',
+      largest_pad: null,
+      distance_to_arrival_ls: 124_809,
+    });
     places.mockResolvedValue({
       ...where,
       samples: { nearest, large_pad: STATION },
     });
     await open();
-    expect(text('exo-sell')).toContain('pad not known');
+    expect(text('exo-sell')).toContain(
+      'pad not known · 124,809 ls from the star A long flight in',
+    );
     expect(text('exo-sell-large')).toContain('The Pipework');
     // The scans have a place of their own then.
     expect(screen.getAllByTestId('exo-sell-part')).toHaveLength(2);
