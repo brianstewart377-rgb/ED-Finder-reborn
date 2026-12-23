@@ -657,9 +657,12 @@ def sign_in_with(database, account, fid, key, *, agreeing: bool) -> None:
                 identity = await conn.fetchval(
                     "SELECT external_identity_id FROM v3_private.haul_frontier_link "
                     "WHERE account_id = $1 AND journal_fid = $2", account, fid)
-                swap = lock.keep_key if agreeing else lock.replace_key
-                await swap(conn, account_id=account, journal_fid=fid, external_identity_id=identity,
-                           sealed_key=lock.seal(key, account_id=account, journal_fid=fid))
+                new = {"account_id": account, "journal_fid": fid, "external_identity_id": identity,
+                       "sealed_key": lock.seal(key, account_id=account, journal_fid=fid)}
+                if agreeing:
+                    await lock.keep_key(conn, **new, consent_version=lock.CONSENT_VERSION)
+                else:
+                    await lock.replace_key(conn, **new)
         finally:
             await pool.close()
     asyncio.run(run())
@@ -1059,6 +1062,63 @@ def test_an_older_list_never_moves_a_figure_back(database, member):
     server.accepts = server.next_key
     assert one_pass(database, server, keys=runner.AccessKeys()) == runner.KEPT
     assert stock_of(database, account)["steel"] == 120
+
+
+# -- the tank --------------------------------------------------------------------------
+
+
+def tank_in(database, account) -> tuple:
+    return database.execute("SELECT fuel_t, to_char(fuel_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') "
+                            "FROM v3_private.haul_carrier WHERE owner_account_id = %s", (account,)).fetchone()
+
+
+def read_again(database, member, fuel, at=NOW) -> tuple:
+    """Frontier is asked once more and says ``fuel``, as at ``at``. What is then kept."""
+    account, fid, key, server = member
+    server.fleet = lambda request: httpx.Response(200, json={**a_list(steel=1), "fuel": fuel, "timestamp": at})
+    server.next_key = None
+    due_now(database, account, fid)
+    assert one_pass(database, server) == runner.KEPT
+    return tank_in(database, account)
+
+
+def test_the_tank_is_kept_from_frontiers_answer_and_the_newest_figure_counts(database, member):
+    account = member[0]
+    assert read_again(database, member, "640") == (640, NOW)  # Frontier writes it as text
+
+    def the_game_says(fuel_t, at):
+        async def run():
+            pool = await the_apis_own_pool(database)
+            try:
+                async with pool.acquire() as conn:
+                    await carrier.keep_stats(conn, account, carrier.Stats(3700000000, CALLSIGN, 0, None, fuel_t),
+                                             datetime.fromisoformat(at))
+            finally:
+                await pool.close()
+        asyncio.run(run())
+        return tank_in(database, account)
+
+    assert the_game_says(500, "2026-12-13T11:59:00Z") == (640, NOW), "an older line of the game's"
+    assert the_game_says(515, "2026-12-13T12:30:00Z") == (515, "2026-12-13T12:30:00Z")
+    assert read_again(database, member, 700, "2026-12-13T12:20:00Z")[0] == 515, "an older answer of Frontier's"
+    assert read_again(database, member, 0, "2026-12-13T12:40:00Z") == (0, "2026-12-13T12:40:00Z")
+    # An answer that does not say, or says it oddly, changes nothing; the goods are kept all the same.
+    for odd in (None, "", "lots", -1, 1_001, True, 3.5):
+        assert read_again(database, member, odd, "2026-12-13T12:50:00Z")[0] == 0
+    assert stock_of(database, account)["steel"] == 1
+
+
+def test_the_tank_is_not_read_for_a_member_who_agreed_to_the_goods_alone(database, member):
+    account, fid = member[:2]
+    database.execute("UPDATE v3_private.haul_frontier_link SET consent_version = 1 WHERE account_id = %s", (account,))
+    assert read_again(database, member, "640") == (None, None)
+    assert stock_of(database, account)["steel"] == 1
+
+    async def yes(client, pool):
+        return await client.post(f"{STATUS}/{fid}/fuel", json={"wording": lock.CONSENT_VERSION},
+                                 headers=signed_in(account))
+    assert through_the_routes(database, yes).status_code == 204
+    assert read_again(database, member, "640", "2026-12-13T12:20:00Z") == (640, "2026-12-13T12:20:00Z")
 
 
 # -- no carrier ------------------------------------------------------------------------

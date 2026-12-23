@@ -1,5 +1,5 @@
 """The carrier reader ("Carrier link", step 5): asks Frontier for the goods on a
-member's fleet carrier, for members who agreed.
+member's fleet carrier, and the fuel in its tank, for members who agreed.
 
 A small loop that lives as long as the API process (started in ``main.py``
 only when ``settings.carrier_reader_enabled``, which the deploy tool turns on
@@ -43,6 +43,8 @@ One read
    refresh key; only an answer from Frontier's sign-in address is.
 4. Turn the answer into Haul's list and pass it to ``carrier.set_frontier``,
    the code the plugin's lists go through, so the counting rules are the same.
+   The tank is read from the same answer (``carrier.keep_fuel``), but not for a
+   member who agreed before the wording named it (``frontier_link.FUEL_SINCE``).
 
 What goes wrong, four kinds
 ---------------------------
@@ -95,7 +97,7 @@ import httpx
 
 from edfinder_api.config import settings
 from edfinder_api.haul import carrier, frontier_link as lock, removed
-from edfinder_api.haul.carrier_answer import list_event, list_time
+from edfinder_api.haul.carrier_answer import list_event, list_time, tank_of
 from edfinder_api.haul.readings import Refused, when
 from edfinder_api.journal.commanders import verified_commanders
 
@@ -582,9 +584,10 @@ class CarrierReader:
             async with conn.transaction():
                 # The member may have removed the link while Frontier was being
                 # asked; then nothing is kept. (The row is held until this commits.)
-                if not await conn.fetchval(
-                        '''SELECT true FROM v3_private.haul_frontier_link
-                            WHERE account_id = $1 AND journal_fid = $2 FOR UPDATE''', account_id, fid):
+                agreed_to = await conn.fetchval(
+                    '''SELECT consent_version FROM v3_private.haul_frontier_link
+                        WHERE account_id = $1 AND journal_fid = $2 FOR UPDATE''', account_id, fid)
+                if agreed_to is None:
                     log.info('Carrier reader: %s', GONE)
                     return GONE
                 carrier_id = await carrier.carrier_of(conn, account_id, snapshot.callsign)
@@ -600,6 +603,9 @@ class CarrierReader:
                     return SET_ASIDE
                 await carrier.tag_owner(conn, account_id, carrier_id, fid)
                 await carrier.set_frontier(conn, account_id, carrier_id, snapshot.goods, moment)
+                fuel_t = tank_of(data) if agreed_to >= lock.FUEL_SINCE else None
+                if fuel_t is not None:
+                    await carrier.keep_fuel(conn, account_id, carrier_id, fuel_t, moment)
                 await conn.execute(
                     """UPDATE v3_private.haul_frontier_link
                           SET last_read_at = now(), failures = 0, last_problem = NULL, updated_at = now()

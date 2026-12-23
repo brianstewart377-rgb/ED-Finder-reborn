@@ -12,6 +12,9 @@ The field names are those of EDMC's documentation and two published plugins.
 No real answer was available when this was written, so the first real list
 confirms them; an answer that does not fit gives None and nothing is kept.
 
+The tank (``fuel``) is read apart from the goods, by ``tank_of``, and only for a
+member who agreed to it: the first wording named the goods alone.
+
 Nothing in the answer is ever put in a log or an error from here.
 """
 from __future__ import annotations
@@ -21,6 +24,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 CAPI_CARGO = "CapiFleetCarrier"
+TANK_T = 1_000
 _STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z\Z")
 
 
@@ -45,6 +49,13 @@ def list_time(data: Any, now: Optional[datetime] = None) -> str:
     if isinstance(stamp, str) and _STAMP.fullmatch(stamp):
         return stamp
     return (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def tank_of(data: Any) -> Optional[int]:
+    """The tritium in the carrier's tank, in tonnes (``fuel``, at most 1,000), or
+    None when the answer does not say it in a way the site can take."""
+    fuel = _whole_tonnes(data.get("fuel")) if isinstance(data, dict) else None
+    return fuel if fuel is not None and fuel <= TANK_T else None
 
 
 def list_event(data: Any, moment: str) -> Optional[dict]:

@@ -11,9 +11,16 @@ import * as api from '$lib/api/client';
 import { auth } from '$lib/auth/auth';
 import type { CarrierLink, CarrierLinkAnswer } from '$lib/api/client';
 import CarrierLinkBox from './CarrierLinkBox.svelte';
-import { BUTTON_TEXT, CONSENT_LINE } from './carrier-link';
+import {
+  BUTTON_TEXT,
+  CONSENT_LINE,
+  CONSENT_VERSION,
+  FUEL_QUESTION,
+  FUEL_YES,
+} from './carrier-link';
 
 vi.mock('$lib/api/client', () => ({
+  agreeToCarrierFuel: vi.fn(),
   getCarrierLink: vi.fn(),
   startCarrierLink: vi.fn(),
   removeCarrierLink: vi.fn(),
@@ -94,7 +101,82 @@ describe('the carrier link box on the Haul page', () => {
     expect(consent.nextElementSibling).toBe(button);
   });
 
-  it('sends the member to Frontier with the wording it showed', async () => {
+  describe('the fuel, for a link from before the wording named it', () => {
+    const old = link({ without_fuel: true });
+    const question = () => screen.queryByTestId('haul-carrier-link-fuel');
+    beforeEach(() => localStorage.clear());
+
+    it('is asked for beside that link alone, and one press is a yes', async () => {
+      vi.mocked(api.getCarrierLink)
+        .mockResolvedValueOnce(
+          answer({
+            links: [old, link({ journal_fid: 'F7', commander_name: 'Second' })],
+          }),
+        )
+        .mockResolvedValue(answer({ links: [link()] }));
+      show();
+      const asked = await screen.findByTestId('haul-carrier-link-fuel');
+      expect(asked).toHaveTextContent(FUEL_QUESTION);
+      expect(screen.getByTestId('haul-carrier-link-F1234567')).toContainElement(
+        asked,
+      );
+      await fireEvent.click(screen.getByRole('button', { name: FUEL_YES }));
+      expect(api.agreeToCarrierFuel).toHaveBeenCalledExactlyOnceWith(
+        'F1234567',
+        CONSENT_VERSION,
+      );
+      await waitFor(() => expect(question()).toBeNull());
+    });
+
+    it('is asked once: a no is remembered and sends nothing', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(answer({ links: [old] }));
+      show();
+      await fireEvent.click(
+        await screen.findByRole('button', { name: 'No, thank you' }),
+      );
+      expect(question()).toBeNull();
+      cleanup();
+      show();
+      await screen.findByTestId('haul-carrier-link-F1234567');
+      expect(question()).toBeNull();
+      expect(api.agreeToCarrierFuel).not.toHaveBeenCalled();
+    });
+
+    it('is not asked where the site cannot read it, nor of one who agreed to it', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({ available: false, links: [old] }),
+      );
+      show();
+      await screen.findByTestId('haul-carrier-link-F1234567');
+      expect(question()).toBeNull();
+      cleanup();
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({ links: [link()] }),
+      );
+      show();
+      await screen.findByTestId('haul-carrier-link-F1234567');
+      expect(question()).toBeNull();
+    });
+
+    it('says what went wrong, and asks still', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(answer({ links: [old] }));
+      vi.mocked(api.agreeToCarrierFuel).mockRejectedValue(
+        new ApiError(409, '/api/v1/haul/carrier-link/F1234567/fuel', {
+          detail: 'The wording has changed. Reload the page and read it again.',
+        }),
+      );
+      show();
+      await fireEvent.click(
+        await screen.findByRole('button', { name: FUEL_YES }),
+      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The wording has changed.',
+      );
+      expect(question()).not.toBeNull();
+    });
+  });
+
+  it('sends the member to Frontier with the wording it showed, whatever the site has now', async () => {
     vi.mocked(api.getCarrierLink).mockResolvedValue(answer());
     vi.mocked(api.startCarrierLink).mockResolvedValue(
       'https://auth.frontierstore.net/auth?state=abc',
@@ -104,7 +186,11 @@ describe('the carrier link box on the Haul page', () => {
       await screen.findByTestId('haul-carrier-link-button'),
     );
     await waitFor(() => expect(go).toHaveBeenCalled());
-    expect(api.startCarrierLink).toHaveBeenCalledWith('/build/haul', 3);
+    expect(api.startCarrierLink).toHaveBeenCalledWith(
+      '/build/haul',
+      CONSENT_VERSION,
+    );
+    expect(answer().consent_version).not.toBe(CONSENT_VERSION);
     expect(go).toHaveBeenCalledWith(
       'https://auth.frontierstore.net/auth?state=abc',
     );

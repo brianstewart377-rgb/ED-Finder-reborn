@@ -8,13 +8,52 @@ import type {
   HaulCarrier,
 } from '$lib/api/client';
 
-/** What the member reads before pressing the button. The site sends the
- * wording's number (`consent_version`) with the press and refuses a wording
- * that has changed, so change this text only with that number. */
-export const CONSENT_LINE =
-  "ED-Finder will keep a locked sign-in key from Frontier for this commander. It uses the key to ask Frontier for the goods on your fleet carrier, at most once every 15 minutes, and only after your EDMC plugin has just reported carrier activity. When you sign in it also reads your commander's name and Frontier ID. A key like this can reach more of your Frontier data than the carrier list, so ED-Finder keeps it locked and never shows it to anyone. Frontier keys last at most about 25 days, so you will be asked to sign in again then. You can remove the key at any time and ED-Finder deletes it at once.";
+/** The number of the wording below. The page sends it with the press, and the
+ * site refuses one that is not in force (CONSENT_VERSION in
+ * edfinder_api/haul/frontier_link.py): change the text only with both. */
+export const CONSENT_VERSION = 2;
 
-export const BUTTON_TEXT = "Let ED-Finder read my carrier's goods";
+/** What the member reads before pressing the button. */
+export const CONSENT_LINE =
+  "ED-Finder will keep a locked sign-in key from Frontier for this commander. It uses the key to ask Frontier for the goods and fuel on your fleet carrier, at most once every 15 minutes, and only after your EDMC plugin has just reported carrier activity. When you sign in it also reads your commander's name and Frontier ID. A key like this can reach more of your Frontier data than the carrier list, so ED-Finder keeps it locked and never shows it to anyone. Frontier keys last at most about 25 days, so you will be asked to sign in again then. You can remove the key at any time and ED-Finder deletes it at once.";
+
+export const BUTTON_TEXT = "Let ED-Finder read my carrier's goods and fuel";
+
+/** Asked once of a member whose link is from before the wording named the
+ * fuel. */
+export const FUEL_QUESTION =
+  'Frontier can also tell us how much tritium is in the tank.';
+export const FUEL_YES = 'Yes, read that too';
+
+const NO_FUEL_KEY = 'edfinder.haul.carrier-without-fuel';
+
+/** The commanders, by Frontier ID, for whom the member said no to it in this
+ * browser. */
+export function saidNoToFuel(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+): string[] {
+  try {
+    const kept: unknown = JSON.parse(storage?.getItem(NO_FUEL_KEY) ?? '[]');
+    return Array.isArray(kept)
+      ? kept.filter((one) => typeof one === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function sayNoToFuel(
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null | undefined,
+  journalFid: string,
+): string[] {
+  const said = [...new Set([...saidNoToFuel(storage), journalFid])];
+  try {
+    storage?.setItem(NO_FUEL_KEY, JSON.stringify(said));
+  } catch {
+    // Private windows and full storage: it lasts until the page closes.
+  }
+  return said;
+}
 
 /** "14 minutes ago", counted from `nowMs`. */
 export function ago(iso: string, nowMs: number): string {
@@ -268,7 +307,7 @@ export function returnedNote(
     return linkCount > 0
       ? {
           kind: 'done',
-          text: 'Kept. ED-Finder will ask Frontier for your carrier’s goods soon after your EDMC plugin reports carrier activity.',
+          text: 'Kept. ED-Finder will ask Frontier for your carrier’s goods and fuel soon after your EDMC plugin reports carrier activity.',
         }
       : null;
   }

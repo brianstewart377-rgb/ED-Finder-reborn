@@ -1,10 +1,10 @@
 """A fleet carrier's fuel, for Haul's line about its jumps to a build: what is in
 its tank and in its hold, how full it is, and the nearest place to buy more.
 
-- **The tank** is what the game last wrote on the carrier's status line, when the
-  owner opened Carrier Management (``v3_private.haul_carrier.fuel_t``,
-  migration 058). Frontier's own answer has it too, but members agreed to that
-  being asked for the goods aboard and nothing else, so it is not read there.
+- **The tank** is what was last said of it (``v3_private.haul_carrier.fuel_t``,
+  migration 058): by the game, on the carrier's status line when the owner opens
+  Carrier Management, or by Frontier's own answer, for a member who agreed to
+  that being read (``frontier_link.FUEL_SINCE``). The newest counts.
 - **The hold**: tritium carried as cargo is a good like the others
   (``v3_private.haul_carrier_stock``), and counts where Haul counts them
   (``builds.COUNTS``).

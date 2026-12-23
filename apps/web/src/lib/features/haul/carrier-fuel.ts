@@ -103,7 +103,7 @@ export function carrierFuel(
         : `Players’ sum, for jumps of up to ${CARRIER_JUMP_LY} ly${loadT ? ' with this load aboard' : ''}: 5 t a jump, and more the further it goes and the fuller it is.`,
       tank === null
         ? 'What is in the tank comes with the plugin, once you open Carrier Management.'
-        : `The tank is as Carrier Management showed it ${fuel_at ? ago(fuel_at, nowMs) : 'last'}: open that again after you fill it.`,
+        : `The tank is as it was ${fuel_at ? ago(fuel_at, nowMs) : 'last'}: open Carrier Management after you fill it.`,
       ...(enough || !near
         ? []
         : [
