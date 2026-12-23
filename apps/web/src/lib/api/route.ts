@@ -20,14 +20,21 @@ export const getMyRoute = async (
   return data.ready ? (data.route ?? null) : undefined;
 };
 
+export interface RouteToSend {
+  kind: MyRoute['kind'];
+  stops: RouteStop[];
+  /** How many are behind the member already. */
+  done?: number;
+}
+
 /** Send these stops, in the place of any sent before, for the member they were
  *  worked out for. */
 export const sendMyRoute = async (
   account: string,
-  stops: RouteStop[],
+  route: RouteToSend,
 ): Promise<MyRoute | null> => {
   const { data } = await sendCall({
-    body: { kind: 'buying', stops },
+    body: route,
     headers: { [SHOWN_FOR]: account },
     throwOnError: true,
   });

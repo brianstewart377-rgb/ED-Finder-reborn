@@ -280,10 +280,10 @@ describe('where to buy', () => {
 
   it('sends the stops to EDMC only when that is pressed, and marks the one that is next', async () => {
     vi.mocked(api.getMyRoute).mockResolvedValue(null);
-    vi.mocked(api.sendMyRoute).mockImplementation(async (_, stops) => ({
+    vi.mocked(api.sendMyRoute).mockImplementation(async (_, sent) => ({
       route_id: '00000000-0000-4000-8000-000000000056',
-      kind: 'buying',
-      stops,
+      kind: sent.kind,
+      stops: sent.stops,
       done: 0,
       sent_at: '2026-12-23T14:00:00Z',
     }));
@@ -295,10 +295,11 @@ describe('where to buy', () => {
     expect(await screen.findByTestId('haul-sent')).toHaveTextContent(
       `Stop 1 of ${answer.stops.length} is next`,
     );
-    const [account, stops] = vi.mocked(api.sendMyRoute).mock.calls[0];
+    const [account, { kind, stops }] = vi.mocked(api.sendMyRoute).mock.calls[0];
+    expect(kind).toBe('buying');
     expect(account).toBe('account-a');
     expect(
-      stops.map((stop) => [stop.market_id, stop.station, stop.goods.length]),
+      stops.map((stop) => [stop.market_id, stop.station, stop.goods?.length]),
     ).toEqual(
       answer.stops.map(({ station, goods }) => [
         station.market_id,

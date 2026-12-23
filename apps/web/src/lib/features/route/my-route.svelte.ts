@@ -16,6 +16,7 @@ import {
   type HaulSellersAnswer,
   type MyRoute,
   type RouteStop,
+  type RouteToSend,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
@@ -51,8 +52,10 @@ export function sameStops(
   const key = (list: readonly RouteStop[]) =>
     JSON.stringify(
       list.map((stop) => [
-        stop.market_id,
-        stop.goods.map((good) => [good.symbol, good.tonnes]),
+        stop.system_id64,
+        stop.market_id ?? null,
+        stop.words ?? null,
+        (stop.goods ?? []).map((good) => [good.symbol, good.tonnes]),
       ]),
     );
   return !!route && key(route.stops) === key(stops);
@@ -130,8 +133,10 @@ export function createMyRoute() {
     get problem() {
       return problem;
     },
-    send: (stops: RouteStop[]) =>
-      change((account) => sendMyRoute(account, stops)),
+    send: (stops: RouteStop[], more: Partial<RouteToSend> = {}) =>
+      change((account) =>
+        sendMyRoute(account, { kind: 'buying', stops, ...more }),
+      ),
     /** To this many stops behind them. */
     moveTo: (done: number) =>
       change(async (account) =>
@@ -144,5 +149,14 @@ export function createMyRoute() {
       }),
   };
 }
+
+/** What a new list takes the place of, said before it is sent; null for
+ *  nothing, or for one that is done. */
+export const placeOf = (route: MyRoute | null): string | null =>
+  !route || route.done >= route.stops.length
+    ? null
+    : route.kind === 'trip'
+      ? 'In the place of the trip you sent before.'
+      : 'In the place of the stops you sent before.';
 
 export type MyRouteState = ReturnType<typeof createMyRoute>;

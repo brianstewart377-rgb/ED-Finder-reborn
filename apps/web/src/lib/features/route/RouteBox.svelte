@@ -12,12 +12,14 @@
   import { createMyRoute } from './my-route.svelte';
 
   const route = createMyRoute();
+  // A trip has its own place, on the Map page.
+  const buying = $derived(route.now?.kind === 'buying');
   const total = $derived(route.now?.stops.length ?? 0);
   const done = $derived(route.now?.done ?? 0);
   const stop = $derived(route.now?.stops[done] ?? null);
 </script>
 
-{#if route.now}
+{#if route.now && buying}
   <div class="route">
     <Panel title="Your stops" data-testid="route-box">
       {#snippet actions()}
@@ -31,7 +33,7 @@
       {/snippet}
       {#if stop}
         <div class="next">
-          <strong class="station">{stop.station}</strong>
+          <strong class="station">{stop.station ?? stop.system}</strong>
           <span class="where"
             >{stop.system}<CopyText text={stop.system} />
             {#if stop.arrival_ls != null}<span
@@ -40,8 +42,8 @@
             <LongFlight ls={stop.arrival_ls} /></span
           >
           <GoodsToBuy
-            goods={stop.goods.map((good) => ({ ...good, short: false }))}
-            label={`Buy at ${stop.station}`}
+            goods={(stop.goods ?? []).map((good) => ({ ...good, short: false }))}
+            label={`Buy at ${stop.station ?? stop.system}`}
             first={8}
           />
         </div>
@@ -51,7 +53,7 @@
         <details>
           <summary>All {total} stops</summary>
           <ol>
-            {#each route.now.stops as one, place (one.market_id)}
+            {#each route.now.stops as one, place (place)}
               <li class:behind={place < done}>
                 <span>{one.station}, {one.system}</span>
                 {#if place < done}<Badge tone="good">Done</Badge>

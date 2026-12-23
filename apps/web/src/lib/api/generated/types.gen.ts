@@ -1987,6 +1987,7 @@ export type ExobiologyLastSeen = {
      */
     source?: 'plugin' | 'journal' | 'construction_site' | null;
     longest_jump?: ExobiologyLongestJump | null;
+    place?: ExobiologyCoords | null;
 };
 
 /**
@@ -4324,60 +4325,6 @@ export type Member = {
 };
 
 /**
- * MemberMarkChange
- */
-export type MemberMarkChange = {
-    /**
-     * Kind
-     */
-    kind: 'planet' | 'build' | 'planned' | 'finished';
-    /**
-     * Thing
-     */
-    thing: string;
-    /**
-     * Mark
-     */
-    mark?: 'done' | 'skip' | 'on' | 'off' | 'put_back' | null;
-    /**
-     * Minutes Ago
-     */
-    minutes_ago?: number;
-};
-
-/**
- * MemberMarkChanges
- */
-export type MemberMarkChanges = {
-    /**
-     * Changes
-     */
-    changes: Array<MemberMarkChange>;
-    /**
-     * From Before
-     */
-    from_before?: boolean;
-};
-
-/**
- * MemberMarks
- */
-export type MemberMarks = {
-    /**
-     * Ready
-     */
-    ready: boolean;
-    /**
-     * Marks
-     */
-    marks: {
-        [key: string]: {
-            [key: string]: 'done' | 'skip' | 'on' | 'off' | 'put_back';
-        };
-    };
-};
-
-/**
  * MembersAnswer
  */
 export type MembersAnswer = {
@@ -4436,7 +4383,7 @@ export type MyRoute = {
     /**
      * Kind
      */
-    kind: 'buying';
+    kind: 'buying' | 'trip';
     /**
      * Stops
      */
@@ -7180,7 +7127,8 @@ export type RouteMoved = {
 /**
  * RouteStop
  *
- * A station, and what to buy there.
+ * For buying: a station, and what to buy there. For a trip: a system, and
+ * what to do in it.
  */
 export type RouteStop = {
     /**
@@ -7194,11 +7142,11 @@ export type RouteStop = {
     /**
      * Market Id
      */
-    market_id: number;
+    market_id?: number | null;
     /**
      * Station
      */
-    station: string;
+    station?: string | null;
     /**
      * Arrival Ls
      */
@@ -7206,7 +7154,11 @@ export type RouteStop = {
     /**
      * Goods
      */
-    goods: Array<RouteGood>;
+    goods?: Array<RouteGood>;
+    /**
+     * Words
+     */
+    words?: string | null;
 };
 
 /**
@@ -7216,11 +7168,15 @@ export type RouteToSend = {
     /**
      * Kind
      */
-    kind?: 'buying';
+    kind?: 'buying' | 'trip';
     /**
      * Stops
      */
     stops: Array<RouteStop>;
+    /**
+     * Done
+     */
+    done?: number;
 };
 
 /**
@@ -7827,6 +7783,151 @@ export type SystemV1 = {
      * Source Updated At
      */
     source_updated_at: string | null;
+};
+
+/**
+ * TripAhead
+ */
+export type TripAhead = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Stops
+     */
+    stops?: Array<TripAheadStop>;
+    /**
+     * Ends There
+     */
+    ends_there?: boolean;
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Changed At
+     */
+    changed_at: string;
+};
+
+/**
+ * TripAheadChange
+ */
+export type TripAheadChange = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Stops
+     */
+    stops?: Array<TripAheadStop>;
+    /**
+     * Ends There
+     */
+    ends_there?: boolean;
+    /**
+     * Was
+     */
+    was: number;
+};
+
+/**
+ * TripAheadPlan
+ *
+ * What the member can change of one.
+ */
+export type TripAheadPlan = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Stops
+     */
+    stops?: Array<TripAheadStop>;
+    /**
+     * Ends There
+     */
+    ends_there?: boolean;
+};
+
+/**
+ * TripAheadSaved
+ */
+export type TripAheadSaved = {
+    /**
+     * Saved
+     */
+    saved: boolean;
+    now?: TripAhead | null;
+    /**
+     * Places
+     */
+    places?: {
+        [key: string]: TripPlace;
+    };
+};
+
+/**
+ * TripAheadStop
+ */
+export type TripAheadStop = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System
+     */
+    system: string;
+    /**
+     * Words
+     */
+    words?: string | null;
+};
+
+/**
+ * TripPlace
+ */
+export type TripPlace = {
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+};
+
+/**
+ * TripsAhead
+ */
+export type TripsAhead = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Trips
+     */
+    trips?: Array<TripAhead>;
+    /**
+     * Places
+     */
+    places?: {
+        [key: string]: TripPlace;
+    };
 };
 
 /**
@@ -10699,9 +10800,25 @@ export type GetExobiologyLastSeenResponse = GetExobiologyLastSeenResponses[keyof
 export type GetExobiologyWhereToSellData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Near
+         *
+         * Look from this system, and not from where they were last seen
+         */
+        near?: string | null;
+    };
     url: '/api/v1/exobiology/where-to-sell';
 };
+
+export type GetExobiologyWhereToSellErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExobiologyWhereToSellError = GetExobiologyWhereToSellErrors[keyof GetExobiologyWhereToSellErrors];
 
 export type GetExobiologyWhereToSellResponses = {
     /**
@@ -10958,69 +11075,106 @@ export type AskPluginRouteResponses = {
 
 export type AskPluginRouteResponse = AskPluginRouteResponses[keyof AskPluginRouteResponses];
 
-export type GetMemberMarksData = {
+export type GetTripsAheadData = {
     body?: never;
     path?: never;
-    query: {
-        /**
-         * Kinds
-         *
-         * The kinds of things to give the marks of.
-         */
-        kinds: Array<'planet' | 'build' | 'planned' | 'finished'>;
-    };
-    url: '/api/v1/marks';
+    query?: never;
+    url: '/api/v1/trips-ahead';
 };
 
-export type GetMemberMarksErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetMemberMarksError = GetMemberMarksErrors[keyof GetMemberMarksErrors];
-
-export type GetMemberMarksResponses = {
+export type GetTripsAheadResponses = {
     /**
      * Successful Response
      */
-    200: MemberMarks;
+    200: TripsAhead;
 };
 
-export type GetMemberMarksResponse = GetMemberMarksResponses[keyof GetMemberMarksResponses];
+export type GetTripsAheadResponse = GetTripsAheadResponses[keyof GetTripsAheadResponses];
 
-export type ChangeMemberMarksData = {
-    body: MemberMarkChanges;
+export type AddTripAheadData = {
+    body: TripAheadPlan;
     path?: never;
-    query: {
-        /**
-         * Kinds
-         *
-         * The kinds of things to give the marks of.
-         */
-        kinds: Array<'planet' | 'build' | 'planned' | 'finished'>;
-    };
-    url: '/api/v1/marks';
+    query?: never;
+    url: '/api/v1/trips-ahead';
 };
 
-export type ChangeMemberMarksErrors = {
+export type AddTripAheadErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
 
-export type ChangeMemberMarksError = ChangeMemberMarksErrors[keyof ChangeMemberMarksErrors];
+export type AddTripAheadError = AddTripAheadErrors[keyof AddTripAheadErrors];
 
-export type ChangeMemberMarksResponses = {
+export type AddTripAheadResponses = {
     /**
      * Successful Response
      */
-    200: MemberMarks;
+    200: TripAheadSaved;
 };
 
-export type ChangeMemberMarksResponse = ChangeMemberMarksResponses[keyof ChangeMemberMarksResponses];
+export type AddTripAheadResponse = AddTripAheadResponses[keyof AddTripAheadResponses];
+
+export type RemoveTripAheadData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips-ahead/{trip_id}';
+};
+
+export type RemoveTripAheadErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveTripAheadError = RemoveTripAheadErrors[keyof RemoveTripAheadErrors];
+
+export type RemoveTripAheadResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveTripAheadResponse = RemoveTripAheadResponses[keyof RemoveTripAheadResponses];
+
+export type ChangeTripAheadData = {
+    body: TripAheadChange;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips-ahead/{trip_id}';
+};
+
+export type ChangeTripAheadErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChangeTripAheadError = ChangeTripAheadErrors[keyof ChangeTripAheadErrors];
+
+export type ChangeTripAheadResponses = {
+    /**
+     * Successful Response
+     */
+    200: TripAheadSaved;
+};
+
+export type ChangeTripAheadResponse = ChangeTripAheadResponses[keyof ChangeTripAheadResponses];
 
 export type GetMyPlansData = {
     body?: never;

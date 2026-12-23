@@ -33,6 +33,7 @@
   import RouteKeys from '$lib/features/route/RouteKeys.svelte';
   import {
     createMyRoute,
+    placeOf,
     sameStops,
     stopsOf,
   } from '$lib/features/route/my-route.svelte';
@@ -162,9 +163,6 @@
   const route = createMyRoute();
   const toSend = $derived(answer?.stops ? stopsOf(answer) : []);
   const sent = $derived(sameStops(route.now, toSend) ? route.now : null);
-  const others = $derived(
-    route.now && !sent && route.now.done < route.now.stops.length,
-  );
 
   /** Hands the map the answer that is on screen, so that it asks for nothing. */
   function showOnMap(): void {
@@ -559,9 +557,8 @@
               Send to EDMC
             </Key>
             <small
-              >{others
-                ? 'In the place of the stops you sent before.'
-                : 'One stop at a time, in EDMC and at the top of this page.'}</small
+              >{placeOf(route.now) ??
+                'One stop at a time, in EDMC and at the top of this page.'}</small
             >
             {#if route.problem}<p role="alert">{route.problem}</p>{/if}
           </div>

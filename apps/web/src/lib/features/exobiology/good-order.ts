@@ -19,16 +19,18 @@ export function leg(from: Point, to: Point, rangeLy: number): Leg {
 }
 
 /** Jumps first; of two ways with as many, the shorter. */
-const cost = ({ jumps, ly }: Leg): number => jumps + ly / 1e6;
+export const cost = ({ jumps, ly }: Leg): number => jumps + ly / 1e6;
 
 /** The order, as places in ``points``, with the fewest jumps from the start
- * through all of them. The end can be anywhere. It is the best there is: every
+ * through all of them, and on to the end where one is given; else the end can
+ * be anywhere. It is the best there is: every
  * set of stops is looked at with every last stop (Held and Karp's way), which
  * for ten is about 50,000 sums. */
 export function bestOrder(
   start: Point,
   points: readonly Point[],
   rangeLy: number,
+  end: Point | null = null,
 ): number[] {
   const many = points.length;
   if (many === 0) return [];
@@ -59,7 +61,10 @@ export function bestOrder(
       }
     }
   let set = sets - 1;
-  let last = best[set].indexOf(Math.min(...best[set]));
+  const whole = best[set].map(
+    (sum, at) => sum + (end ? cost(leg(points[at], end, rangeLy)) : 0),
+  );
+  let last = whole.indexOf(Math.min(...whole));
   const order: number[] = [];
   while (last >= 0) {
     order.unshift(last);

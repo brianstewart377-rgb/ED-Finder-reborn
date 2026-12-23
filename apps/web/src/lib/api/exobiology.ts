@@ -89,6 +89,17 @@ export const getExobiologyWhereToSell = async (
 ): Promise<ExobiologyWhereToSell> =>
   (await getExobiologyWhereToSellCall({ throwOnError: true, signal })).data;
 
+/** The same, from a system: where a trip that ends there can sell. */
+export const getWhereToSellFrom = async (
+  id64: string,
+): Promise<ExobiologyWhereToSell> =>
+  (
+    await getExobiologyWhereToSellCall({
+      query: { near: id64 },
+      throwOnError: true,
+    })
+  ).data;
+
 /** Planets in the member's own journals with life they never sampled. */
 export const getExobiologyFlownPast = async (
   signal?: AbortSignal,
