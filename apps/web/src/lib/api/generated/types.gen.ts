@@ -7229,32 +7229,6 @@ export type V3JournalImportRequest = {
  */
 export type V3JournalSummaryResponse = {
     /**
-     * Events Stored
-     */
-    events_stored: number;
-    /**
-     * Unique Bodies
-     */
-    unique_bodies: number;
-    /**
-     * Unique Bio Observations
-     */
-    unique_bio_observations: number;
-    /**
-     * Systems Observed
-     */
-    systems_observed: number;
-    /**
-     * Last Imported At
-     */
-    last_imported_at: string | null;
-    /**
-     * Event Counts
-     */
-    event_counts: {
-        [key: string]: number;
-    };
-    /**
      * Imported Files
      */
     imported_files: number;

@@ -71,6 +71,7 @@
     asOf,
     buildNames,
     carrierNote,
+    addsUpWanted,
     countedIds,
     groupTick,
     carrierColumns,
@@ -528,13 +529,19 @@
       problem = null;
     }
     try {
-      let next = await getHaul();
+      // Every open build is listed, but the total adds up only those that
+      // count. They are nearly always the ones that counted last time, so
+      // those are asked for at once.
+      const listed = answer?.builds ?? [];
+      const last = countedIds(listed, choices, new Date());
+      const asked = last.length === listed.length ? undefined : last;
+      let next = await (asked ? getHaul(undefined, asked) : getHaul());
       if (mine !== generation) return;
       const when = new Date();
-      // Every open build is listed, but the total adds up only those that
-      // count: ask again when that is fewer than all of them.
+      // Asked again only where that was not it: at the first look, or when the
+      // list of builds, or how old one's reading is, has changed.
       const wanted = countedIds(next.builds, choices, when);
-      if (wanted.length !== next.builds.length) {
+      if (!addsUpWanted(next.builds, asked, wanted)) {
         next = await getHaul(undefined, wanted);
         if (mine !== generation) return;
       }
