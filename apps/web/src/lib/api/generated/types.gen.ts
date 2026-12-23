@@ -724,6 +724,10 @@ export type CarrierLink = {
      * Last Problem
      */
     last_problem?: string | null;
+    /**
+     * Without Fuel
+     */
+    without_fuel?: boolean;
 };
 
 /**
@@ -757,9 +761,13 @@ export type CarrierLinkAnswer = {
  */
 export type CarrierLinkRequest = {
     /**
+     * Wording
+     */
+    wording?: number | null;
+    /**
      * Consent Version
      */
-    consent_version: number;
+    consent_version?: number | null;
 };
 
 /**
@@ -2559,6 +2567,16 @@ export type FrontierLinkResponse = {
      * Authorization Url
      */
     authorization_url: string;
+};
+
+/**
+ * FuelRequest
+ */
+export type FuelRequest = {
+    /**
+     * Wording
+     */
+    wording: number;
 };
 
 /**
@@ -10812,6 +10830,36 @@ export type GetCarrierLinkResponses = {
 };
 
 export type GetCarrierLinkResponse = GetCarrierLinkResponses[keyof GetCarrierLinkResponses];
+
+export type AgreeToCarrierFuelData = {
+    body: FuelRequest;
+    path: {
+        /**
+         * Journal Fid
+         */
+        journal_fid: string;
+    };
+    query?: never;
+    url: '/api/v1/haul/carrier-link/{journal_fid}/fuel';
+};
+
+export type AgreeToCarrierFuelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AgreeToCarrierFuelError = AgreeToCarrierFuelErrors[keyof AgreeToCarrierFuelErrors];
+
+export type AgreeToCarrierFuelResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AgreeToCarrierFuelResponse = AgreeToCarrierFuelResponses[keyof AgreeToCarrierFuelResponses];
 
 export type RemoveCarrierLinkData = {
     body?: never;

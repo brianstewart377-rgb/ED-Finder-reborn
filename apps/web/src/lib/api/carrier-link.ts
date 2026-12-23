@@ -3,6 +3,7 @@
 // ./client, like everything in this folder.
 import type { CarrierLink, CarrierLinkAnswer } from './generated/types.gen';
 import {
+  agreeToCarrierFuel as agreeToCarrierFuelCall,
   getCarrierLink as getCarrierLinkCall,
   removeCarrierLink as removeCarrierLinkCall,
   startCarrierLink as startCarrierLinkCall,
@@ -16,19 +17,32 @@ export const getCarrierLink = async (
   (await getCarrierLinkCall({ throwOnError: true, signal })).data;
 
 /** Begins the Frontier sign-in whose key is kept, locked. Gives the address
- * to send the browser to. `consentVersion` is the wording the member read, as
- * `getCarrierLink` gave it; the site refuses a wording that has changed. */
+ * to send the browser to. `wording` is the number of the text the page showed
+ * the member; the site refuses one that has changed. */
 export const startCarrierLink = async (
   returnTo: string,
-  consentVersion: number,
+  wording: number,
 ): Promise<string> =>
   (
     await startCarrierLinkCall({
       throwOnError: true,
       query: { return_to: returnTo },
-      body: { consent_version: consentVersion },
+      body: { wording },
     })
   ).data.authorization_url;
+
+/** The member lets the fuel be read too, for a link from before the wording
+ * named it. */
+export const agreeToCarrierFuel = async (
+  journalFid: string,
+  wording: number,
+): Promise<void> => {
+  await agreeToCarrierFuelCall({
+    throwOnError: true,
+    path: { journal_fid: journalFid },
+    body: { wording },
+  });
+};
 
 /** Deletes the key kept for one commander, at once. */
 export const removeCarrierLink = async (journalFid: string): Promise<void> => {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { LANGUAGE } from '$lib/words/figures';
-  // "Let ED-Finder read my carrier's goods" ("Carrier link", step 3). The
+  // "Let ED-Finder read my carrier's goods and fuel" ("Carrier link", step 3). The
   // button begins a Frontier sign-in whose key the site keeps, locked; each
   // commander the member has agreed shows a line about it and a Remove button.
   // It is one part of the page's "Your carrier" panel, and empty for a member
@@ -12,6 +12,7 @@
   import { frontierLoginUrl } from '$lib/api/auth';
   import { auth } from '$lib/auth/auth';
   import {
+    agreeToCarrierFuel,
     getCarrierLink,
     removeCarrierLink,
     startCarrierLink,
@@ -22,11 +23,16 @@
     BUTTON_TEXT,
     COME_BACK,
     CONSENT_LINE,
+    CONSENT_VERSION,
+    FUEL_QUESTION,
+    FUEL_YES,
     cameBack,
     isRefused,
     linkName,
     needsYou,
     returnedNote,
+    saidNoToFuel,
+    sayNoToFuel,
     statusLine,
     type Counted,
   } from './carrier-link';
@@ -162,13 +168,29 @@
     busy = true;
     problem = null;
     try {
-      go(await startCarrierLink(returnTo, answer.consent_version));
+      go(await startCarrierLink(returnTo, CONSENT_VERSION));
     } catch (cause) {
       problem = explain(cause);
       busy = false;
       // A refused sign-in means the time ran out: ask again, so the page
       // stops offering the button.
       if (cause instanceof ApiError && cause.status === 403) await load();
+    }
+  }
+
+  const storage = typeof localStorage === 'undefined' ? null : localStorage;
+  let withoutFuel = $state.raw(saidNoToFuel(storage));
+
+  async function readFuelToo(link: CarrierLink): Promise<void> {
+    busy = true;
+    problem = null;
+    try {
+      await agreeToCarrierFuel(link.journal_fid, CONSENT_VERSION);
+      await load();
+    } catch (cause) {
+      problem = explain(cause);
+    } finally {
+      busy = false;
     }
   }
 
@@ -227,6 +249,24 @@
                 onclick={() => void remove(link)}
                 data-testid="haul-carrier-link-remove">Remove</button
               >
+              {#if answer.available && link.without_fuel && !withoutFuel.includes(link.journal_fid)}
+                <div class="fuel-too" data-testid="haul-carrier-link-fuel">
+                  <p>{FUEL_QUESTION}</p>
+                  <button
+                    type="button"
+                    class="secondary-button"
+                    disabled={busy}
+                    onclick={() => void readFuelToo(link)}>{FUEL_YES}</button
+                  >
+                  <button
+                    type="button"
+                    class="no"
+                    onclick={() =>
+                      (withoutFuel = sayNoToFuel(storage, link.journal_fid))}
+                    >No, thank you</button
+                  >
+                </div>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -304,8 +344,33 @@
     grid-column: 1 / -1;
     line-height: 1.5;
   }
-  .haul-carrier-links button {
+  .haul-carrier-links li > button {
     grid-row: 1;
     grid-column: 2;
+  }
+  .fuel-too {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+    grid-column: 1 / -1;
+  }
+  .fuel-too p {
+    flex: 1 0 100%;
+    line-height: 1.5;
+  }
+  .no {
+    padding: 0.4rem 0;
+    border: 0;
+    background: none;
+    color: var(--neon);
+    font: inherit;
+    font-size: 0.9rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .no:is(:hover, :focus-visible) {
+    color: var(--neon-hi);
   }
 </style>

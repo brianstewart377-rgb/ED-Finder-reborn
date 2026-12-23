@@ -1,10 +1,10 @@
 """The Frontier keys members agree to keep ("carrier link", step 3).
 
-A member who presses "Let ED-Finder read my carrier's goods" signs in to
+A member who presses "Let ED-Finder read my carrier's goods and fuel" signs in to
 Frontier once more. The Frontier refresh key that sign-in returns is kept,
 locked, in ``v3_private.haul_frontier_link`` (migration 038), one row for each
 commander the member has agreed. A later step uses it to ask Frontier for the
-carrier's goods; this file only locks, keeps, replaces and removes keys.
+carrier's goods and fuel; this file only locks, keeps, replaces and removes keys.
 
 The lock
 --------
@@ -53,8 +53,12 @@ from edfinder_api.config import settings
 log = logging.getLogger('ed_finder')
 
 # The wording the member saw when they pressed the button. A number, so that
-# a change to the wording can be told from the one a member agreed to.
-CONSENT_VERSION = 1
+# a change to the wording can be told from the one a member agreed to. The
+# page has the wording and the same number (features/haul/carrier-link.ts).
+#   1  the goods on the carrier
+#   2  and the fuel in its tank (23 December 2026)
+CONSENT_VERSION = 2
+FUEL_SINCE = 2
 
 VERSION_BYTE = 1
 PURPOSE = b'ed-finder/frontier-refresh-key'
@@ -196,7 +200,7 @@ async def links_of(conn: Any, account_id: uuid.UUID) -> list[dict]:
 
 
 async def keep_key(conn: Any, *, account_id: uuid.UUID, journal_fid: str,
-                   external_identity_id: uuid.UUID, sealed_key: bytes) -> None:
+                   external_identity_id: uuid.UUID, sealed_key: bytes, consent_version: int) -> None:
     """The member agreed: keep (or, if they agreed this commander before,
     replace) the locked key. ``wanted_at`` is set at once, so the first list
     is asked for within about a minute; one that Frontier was asked for lately
@@ -216,7 +220,7 @@ async def keep_key(conn: Any, *, account_id: uuid.UUID, journal_fid: str,
                   failures = 0,
                   last_problem = CASE WHEN link.last_problem IN ($7, $8) THEN $8 END,
                   updated_at = now()""",
-        account_id, journal_fid, external_identity_id, sealed_key, CONSENT_VERSION,
+        account_id, journal_fid, external_identity_id, sealed_key, consent_version,
         ASK_EVERY_MINUTES, LIST_REFUSED, ASKING_AGAIN,
     )
 
@@ -241,6 +245,25 @@ async def replace_key(conn: Any, *, account_id: uuid.UUID, journal_fid: str,
         account_id, journal_fid, external_identity_id, sealed_key,
         ASK_EVERY_MINUTES, LIST_REFUSED, ASKING_AGAIN,
     ) is True
+
+
+async def agree_to_fuel(conn: Any, account_id: uuid.UUID, journal_fid: str) -> Optional[bool]:
+    """The member agreed to the goods some time ago and now to the fuel too: the
+    row takes the wording's new number, and the next list brings the tank. The
+    key and when Frontier is asked stay as they are. False when they had agreed
+    to it already, None when there is no such link."""
+    agreed = await conn.fetchval(
+        """UPDATE v3_private.haul_frontier_link
+              SET consent_version = $3, agreed_at = now(), updated_at = now()
+            WHERE account_id = $1 AND journal_fid = $2 AND consent_version < $4
+        RETURNING true""",
+        account_id, journal_fid, CONSENT_VERSION, FUEL_SINCE,
+    )
+    if agreed:
+        return True
+    return False if await conn.fetchval(
+        "SELECT true FROM v3_private.haul_frontier_link WHERE account_id = $1 AND journal_fid = $2",
+        account_id, journal_fid) else None
 
 
 async def remove_link(conn: Any, account_id: uuid.UUID, journal_fid: str) -> bool:
@@ -297,12 +320,13 @@ async def mark_wanted(conn: Any, account_id: uuid.UUID, journal_fid: str, *, has
 
 async def after_sign_in(
     pool: asyncpg.Pool, *, agreeing: bool, account_id: uuid.UUID, issuer: str, subject: str,
-    journal_fid: Optional[str], refresh_key: Optional[str],
+    journal_fid: Optional[str], refresh_key: Optional[str], consent_version: int = 1,
 ) -> Optional[str]:
     """What to do with the key a Frontier sign-in returned.
 
-    ``agreeing`` is a sign-in the member began with the button: keep the key,
-    and say how it went (``KEPT`` and the others above). Any other sign-in
+    ``agreeing`` is a sign-in the member began with the button, and
+    ``consent_version`` the wording they saw there: keep the key, and say how it
+    went (``KEPT`` and the others above). Any other sign-in
     only swaps the newest key into a row the member agreed earlier, and says
     nothing (None). This never stops a sign-in: whatever goes wrong is
     written to the log as a short word, and the sign-in carries on.
@@ -333,10 +357,11 @@ async def after_sign_in(
             async with conn.transaction():
                 if agreeing:
                     await keep_key(conn, account_id=account_id, journal_fid=journal_fid,
-                                   external_identity_id=identity_id, sealed_key=sealed)
+                                   external_identity_id=identity_id, sealed_key=sealed,
+                                   consent_version=consent_version)
                     await write_security_audit_event(
                         conn, event_type='carrier_link.agreed', succeeded=True, account_id=account_id,
-                        metadata={'consent_version': CONSENT_VERSION})
+                        metadata={'consent_version': consent_version})
                 else:
                     await replace_key(conn, account_id=account_id, journal_fid=journal_fid,
                                       external_identity_id=identity_id, sealed_key=sealed)

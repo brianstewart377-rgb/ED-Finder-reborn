@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from edfinder_api.haul import carrier, carrier_fuel
+from edfinder_api.haul import carrier, carrier_answer, carrier_fuel
 from tests.helpers.finder_seed import _prepared, plan_nodes
 from tests.test_carrier_place import LOCATED, changed, mine, stats
 from tests.test_haul_carrier import CARRIER, lines
@@ -70,11 +70,16 @@ def test_the_seller_named_is_the_nearest_a_large_ship_can_use():
     assert best(row(1, 9.0, largest_pad="M"), row(2, 8.0, largest_pad="S")) == 2
 
 
-def test_frontiers_own_answer_is_not_read_for_the_tank():
-    """Members agreed to it being asked for the goods aboard. (Its place is not read either.)"""
-    for name in ("carrier_answer.py", "carrier_runner.py"):
-        for path in (ROOT / "apps").rglob(name):
-            assert "fuel" not in path.read_text(encoding="utf-8").casefold(), path
+def test_frontiers_own_answer_says_what_is_in_the_tank():
+    """``fuel``, by the community's description of it: tonnes, at most 1,000.
+    Whose is read is in tests/test_carrier_runner.py."""
+    assert [carrier_answer.tank_of({"fuel": said}) for said in ("640", 640, 640.0, "0", 1_000)] == [640, 640, 640, 0, 1_000]
+    for odd in (None, "", "lots", "6.4e2", -1, 1_001, True, 3.5, [640], {"t": 640}):
+        assert carrier_answer.tank_of({"fuel": odd}) is None
+    assert carrier_answer.tank_of({}) is None and carrier_answer.tank_of([]) is None
+    # It is not put in the goods' line, which goes the way of the plugin's.
+    event = carrier_answer.list_event({"name": {"callsign": "ABC-123"}, "cargo": [], "fuel": "640"}, "2026-12-23T12:00:00Z")
+    assert set(event) == {"timestamp", "event", "Callsign", "Cargo"}
 
 
 def test_the_migration_only_adds_two_columns():

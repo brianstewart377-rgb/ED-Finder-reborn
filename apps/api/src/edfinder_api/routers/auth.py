@@ -953,12 +953,21 @@ async def frontier_link(
     return response
 
 
+# Which wording the member agreed to goes with them to Frontier and back, at the
+# end of the address the site keeps for their return. A sign-in begun before
+# this was kept says nothing, and was the first wording.
+WORDING_MARK = '#wording='
+
+
 class CarrierLinkRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    # The wording the member read, as the status answer gave it; refused if the
-    # wording has changed since, so what is agreed is what was shown.
-    consent_version: int
+    # The number of the wording the member read, from the page that showed it;
+    # refused if the wording has changed since, so what is agreed is what was shown.
+    wording: Optional[int] = None
+    # What a page from before 23 December 2026 sends: the number the site gave
+    # it, whatever wording it showed. It is told to load itself again.
+    consent_version: Optional[int] = None
 
 
 @router.post('/frontier/carrier', response_model=FrontierLinkResponse, operation_id='startCarrierLink')
@@ -969,7 +978,7 @@ async def frontier_carrier(
     return_to: Optional[str] = None,
     pool: asyncpg.Pool = Depends(get_pool),
 ):
-    """The member pressed "Let ED-Finder read my carrier's goods": a Frontier
+    """The member pressed "Let ED-Finder read my carrier's goods and fuel": a Frontier
     sign-in whose key is kept, locked (edfinder_api/haul/frontier_link.py).
     Needs the site's own origin and a recent sign-in, as linking does."""
     _require_frontier_ready()
@@ -979,7 +988,7 @@ async def frontier_carrier(
         raise HTTPException(401, 'Sign in before letting ED-Finder read your carrier')
     if not user.recently_authenticated:
         raise HTTPException(403, 'Recent authentication required')
-    if body.consent_version != carrier_keys.CONSENT_VERSION:
+    if body.wording != carrier_keys.CONSENT_VERSION:
         raise HTTPException(409, 'The wording has changed. Reload the page and read it again.')
     if not carrier_keys.lock_works():
         raise HTTPException(503, carrier_keys.NOT_SWITCHED_ON_TEXT)
@@ -989,7 +998,7 @@ async def frontier_carrier(
 
     state, challenge = await _create_login_state(
         pool,
-        return_to=_safe_return_to(return_to),
+        return_to=f"{_safe_return_to(return_to).partition('#')[0]}{WORDING_MARK}{body.wording}",
         intent='carrier',
         account_id=user.account_id,
     )
@@ -1021,7 +1030,7 @@ async def frontier_callback(
     stored = await _consume_login_state(pool, state)
     if stored is None:
         raise SignInProblem(TOOK_TOO_LONG, 400)
-    return_to = _safe_return_to(str(stored['return_to']))
+    return_to, _, wording = _safe_return_to(str(stored['return_to'])).partition(WORDING_MARK)
     remember_where_from(request, return_to, state_spent=True)
 
     if error or not code:
@@ -1056,6 +1065,7 @@ async def frontier_callback(
         subject=identity.subject,
         journal_fid=identity.journal_fid,
         refresh_key=exchange.refresh_key,
+        consent_version=int(wording) if wording.isdecimal() else 1,
     )
     if outcome is not None:
         return_to = _with_query(return_to, 'carrier', outcome)

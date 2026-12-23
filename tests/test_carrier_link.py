@@ -1,7 +1,7 @@
 """The carrier link, step 3: the lock, keeping a Frontier key locked, and the
 screens' routes ("Carrier link" design, agreed 13 December 2026).
 
-A member who presses "Let ED-Finder read my carrier's goods" signs in to
+A member who presses "Let ED-Finder read my carrier's goods and fuel" signs in to
 Frontier again, and the refresh key that sign-in returns is kept, locked, in
 v3_private.haul_frontier_link (migration 038). The lock key is one line in a
 file outside the database (edfinder_api/haul/frontier_link.py).
@@ -36,9 +36,11 @@ import json
 import logging
 import os
 import random
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import asyncpg
@@ -57,6 +59,7 @@ from edfinder_api.routers import auth as auth_route  # noqa: E402
 from edfinder_api.routers import carrier_link as link_route  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
 
+ROOT = Path(__file__).resolve().parents[1]
 REAL_CLIENT = httpx.AsyncClient
 THE_SITE = settings.cors_origins.split(",")[0].strip().rstrip("/")
 START = "/api/v1/auth/frontier/carrier"
@@ -301,7 +304,7 @@ def state_of(started: httpx.Response) -> str:
 
 async def press_the_button(client, account, **more) -> httpx.Response:
     return await client.post(START, params={"return_to": "/haul"},
-                             json={"consent_version": lock.CONSENT_VERSION}, headers=signed_in(account, **more))
+                             json={"wording": lock.CONSENT_VERSION}, headers=signed_in(account, **more))
 
 
 async def come_back(client, state: str, code: str = "frontier-code") -> httpx.Response:
@@ -381,7 +384,8 @@ def test_pressing_the_button_and_signing_in_keeps_the_key_locked(database, front
     (link,) = answer["links"]
     assert link["journal_fid"] == frontier.fid and link["commander_name"] == "Test Commander"
     assert link["state"] == "ready" and link["last_read_at"] is None and link["last_problem"] is None
-    assert set(link) == {"journal_fid", "commander_name", "state", "agreed_at", "last_read_at", "last_problem"}
+    assert set(link) == {"journal_fid", "commander_name", "state", "agreed_at", "last_read_at", "last_problem",
+                         "without_fuel"} and link["without_fuel"] is False
 
     # No key, and nothing Frontier said, anywhere it must not be.
     everything = "\n".join([started.text, back.text, str(back.headers), status.text, caplog.text])
@@ -607,7 +611,7 @@ def test_the_button_needs_a_session_the_sites_origin_and_a_recent_sign_in(databa
     account = new_account(database)
 
     async def scenario(client, pool):
-        body = {"consent_version": lock.CONSENT_VERSION}
+        body = {"wording": lock.CONSENT_VERSION}
         return [
             await client.post(START, json=body, headers={"Origin": THE_SITE}),                    # not signed in
             await client.post(START, json=body, headers={"X-Test-Account": str(account)}),        # no origin
@@ -646,12 +650,14 @@ def test_the_button_begins_a_carrier_sign_in_for_that_account_only(database, fro
 def test_the_button_refuses_a_wording_the_member_did_not_read(database, frontier):
     account = new_account(database)
 
+    # A page left open over a new build shows the old wording, and sends back
+    # the number the site gave it: that says nothing of what it showed.
     async def scenario(client, pool):
-        return await client.post(START, json={"consent_version": lock.CONSENT_VERSION + 1},
-                                 headers=signed_in(account))
+        return [await client.post(START, json=body, headers=signed_in(account)) for body in (
+            {"wording": lock.CONSENT_VERSION + 1}, {"wording": 1}, {}, {"consent_version": lock.CONSENT_VERSION})]
 
-    refused = through_the_routes(database, scenario)
-    assert refused.status_code == 409 and "wording has changed" in refused.json()["detail"]
+    for refused in through_the_routes(database, scenario):
+        assert refused.status_code == 409 and "wording has changed" in refused.json()["detail"]
 
 
 def test_the_button_answers_503_when_the_lock_key_is_missing_or_the_table_is_(database, frontier, lock_key):
@@ -679,12 +685,108 @@ def test_the_button_is_refused_when_the_request_is_not_the_shape_asked_for(datab
 
     async def scenario(client, pool):
         return [
-            await client.post(START, json={}, headers=signed_in(account)),
-            await client.post(START, json={"consent_version": 1, "journal_fid": "F1"}, headers=signed_in(account)),
+            await client.post(START, json={"wording": "the goods"}, headers=signed_in(account)),
+            await client.post(START, json={"wording": lock.CONSENT_VERSION, "journal_fid": "F1"},
+                              headers=signed_in(account)),
         ]
 
     for refused in through_the_routes(database, scenario):
         assert refused.status_code == 422
+
+
+# -- the fuel, for a member who agreed before the wording named it ---------------------
+
+
+def agreed_to_the_first_wording(database, account) -> None:
+    database.execute("UPDATE v3_private.haul_frontier_link SET consent_version = 1, wanted_at = NULL, "
+                     "agreed_at = now() - interval '9 days' WHERE account_id = %s", (account,))
+
+
+def test_the_page_and_the_site_have_one_number_for_the_wording_and_it_names_the_fuel():
+    page = (ROOT / "apps/web/src/lib/features/haul/carrier-link.ts").read_text(encoding="utf-8")
+    assert re.search(r"CONSENT_VERSION = (\d+);", page).group(1) == str(lock.CONSENT_VERSION)
+    assert "to ask Frontier for the goods and fuel on your fleet carrier" in page
+
+
+def test_a_sign_in_begun_under_the_first_wording_does_not_agree_to_the_fuel(database, frontier):
+    """The member read the first wording, and came back from Frontier after the new build."""
+    account = new_account(database)
+
+    async def scenario(client, pool):
+        state, _ = await auth_route._create_login_state(pool, return_to="/build/haul", intent="carrier",
+                                                        account_id=account)
+        back = await come_back(client, state)
+        return back, await client.get(STATUS, headers=signed_in(account))
+
+    back, status = through_the_routes(database, scenario)
+    assert back.headers["location"] == "/build/haul?carrier=kept"
+    assert [row[5] for row in kept(database, account)] == [1]
+    assert [link["without_fuel"] for link in status.json()["links"]] == [True]
+
+
+def test_what_was_agreed_goes_to_frontier_and_back_and_is_never_in_an_address(database, frontier):
+    account = new_account(database)
+
+    async def scenario(client, pool):
+        started = await client.post(START, params={"return_to": "/build/haul?system=1#wording=9"},
+                                    json={"wording": lock.CONSENT_VERSION}, headers=signed_in(account))
+        return started, await come_back(client, state_of(started))
+
+    started, back = through_the_routes(database, scenario)
+    assert "wording" not in started.text and "wording" not in back.headers["location"]
+    assert back.headers["location"] == "/build/haul?system=1&carrier=kept"
+    assert [row[5] for row in kept(database, account)] == [lock.CONSENT_VERSION]
+
+
+def test_a_member_says_yes_to_the_fuel_once_with_the_key_they_gave(database, frontier):
+    account, somebody_else = new_account(database), new_account(database)
+    body = {"wording": lock.CONSENT_VERSION}
+
+    async def link(client, pool):
+        await agree(client, account)
+    through_the_routes(database, link)
+    agreed_to_the_first_wording(database, account)
+    (before,) = kept(database, account)
+    address = f"{STATUS}/{frontier.fid}/fuel"
+
+    async def scenario(client, pool):
+        refused = [await client.post(address, json=body, headers={"Origin": THE_SITE}),          # not signed in
+                   await client.post(address, json=body, headers={"X-Test-Account": str(account)}),  # no origin
+                   await client.post(address, json={"wording": 1}, headers=signed_in(account)),
+                   await client.post(address, json=body, headers=signed_in(somebody_else)),
+                   await client.post(address, json={}, headers=signed_in(account))]
+        asked = await client.get(STATUS, headers=signed_in(account))
+        # No sign-in of a moment ago is needed: the key is there already.
+        yes = [await client.post(address, json=body, headers=signed_in(account, **{"X-Test-Old": "1"})) for _ in "12"]
+        return refused, asked, yes, await client.get(STATUS, headers=signed_in(account))
+
+    refused, asked, yes, after = through_the_routes(database, scenario)
+    assert [answer.status_code for answer in refused] == [401, 403, 409, 404, 422]
+    assert asked.json()["links"][0]["without_fuel"] is True
+    assert [answer.status_code for answer in yes] == [204, 204]
+    assert after.json()["links"][0]["without_fuel"] is False
+
+    (row,) = kept(database, account)
+    assert row[5] == lock.CONSENT_VERSION and row[6] > before[6], "which wording, and when"
+    assert (bytes(row[2]), row[3], row[4]) == (bytes(before[2]), "ready", None), "the key stays, and nothing is asked now"
+    said = database.execute(
+        "SELECT detail FROM v3_identity.security_audit_event WHERE account_id = %s "
+        "AND event_code = 'carrier_link.agreed'", (account,)).fetchall()
+    assert [detail for (detail,) in said] == [{"consent_version": lock.CONSENT_VERSION}] * 2, "the link, and the one yes"
+
+
+def test_an_ordinary_sign_in_never_agrees_to_the_fuel(database, frontier):
+    account = new_account(database)
+
+    async def link(client, pool):
+        await agree(client, account)
+    through_the_routes(database, link)
+    agreed_to_the_first_wording(database, account)
+    frontier.new_key()
+    through_the_routes(database, plain_sign_in)
+    (row,) = kept(database, account)
+    assert row[5] == 1
+    assert lock.unseal(bytes(row[2]), account_id=account, journal_fid=frontier.fid) == frontier.refresh
 
 
 # -- the status -----------------------------------------------------------------------

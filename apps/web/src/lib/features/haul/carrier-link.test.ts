@@ -262,6 +262,7 @@ describe('the consent line', () => {
   it('says what is kept, how often it is used, what else a key can reach, how long it lasts and how to remove it', () => {
     for (const part of [
       'keep a locked sign-in key from Frontier for this commander',
+      'to ask Frontier for the goods and fuel on your fleet carrier',
       'at most once every 15 minutes',
       'only after your EDMC plugin has just reported carrier activity',
       "reads your commander's name and Frontier ID",

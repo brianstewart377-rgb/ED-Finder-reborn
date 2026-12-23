@@ -279,13 +279,21 @@ async def keep_stats(conn: Any, account_id: uuid.UUID, stats: Stats, moment: dat
     already can still fill in the tank: the same journals sent again by a
     plugin that sends it."""
     kept = await _keep_cargo(conn, account_id, stats, moment, journal_fid)
-    if stats.fuel_t is None or not await has_fuel(conn):
+    if stats.fuel_t is None:
         return kept
-    fuelled = await conn.fetchval(
+    return await keep_fuel(conn, account_id, stats.carrier_id, stats.fuel_t, moment) or kept
+
+
+async def keep_fuel(conn: Any, account_id: uuid.UUID, carrier_id: int, fuel_t: int, moment: datetime) -> bool:
+    """Keep what is in the tank, unless something as new has said so. The
+    game's status line and Frontier's own answer both come here, and the newest
+    figure counts whichever it is from."""
+    if not await has_fuel(conn):
+        return False
+    return bool(await conn.fetchval(
         "UPDATE v3_private.haul_carrier SET fuel_t = $3, fuel_at = $4 "
         " WHERE owner_account_id = $1 AND carrier_id = $2 AND (fuel_at IS NULL OR fuel_at < $4) RETURNING true",
-        account_id, stats.carrier_id, stats.fuel_t, moment)
-    return kept or bool(fuelled)
+        account_id, carrier_id, fuel_t, moment))
 
 
 async def _keep_cargo(conn: Any, account_id: uuid.UUID, stats: Stats, moment: datetime,
