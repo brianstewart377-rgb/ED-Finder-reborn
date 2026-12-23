@@ -4032,6 +4032,12 @@ export type PlanCatalogueV1 = {
      * Facilities
      */
     facilities: Array<PlanFacilityV1>;
+    /**
+     * Goods
+     */
+    goods?: Array<PlanGoodV1>;
+    goods_read?: PlanGoodsReadV1 | null;
+    market_openers?: PlanMarketOpenersV1 | null;
 };
 
 /**
@@ -4104,6 +4110,7 @@ export type PlanEvaluationV1 = {
     cargo?: PlanCargoV1 | null;
     stats?: PlanSystemStatsV1 | null;
     stats_weighted?: PlanSystemStatsV1 | null;
+    goods?: PlanGoodsV1 | null;
 };
 
 /**
@@ -4253,6 +4260,103 @@ export type PlanFloorV1 = {
 };
 
 /**
+ * PlanGoodChanceV1
+ *
+ * ``chance``: at how many of a hundred real ports like it the good was
+ * on sale; null where only the government decides.
+ */
+export type PlanGoodChanceV1 = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Chance
+     */
+    chance: number | null;
+};
+
+/**
+ * PlanGoodRuleV1
+ *
+ * Which economies make a good, and which use it up, at ports in one
+ * place. ``made_by``: it is on sale where one of these is among the two
+ * strongest. ``sometimes``: only at some of those ports.
+ */
+export type PlanGoodRuleV1 = {
+    /**
+     * Made By
+     */
+    made_by: Array<string>;
+    /**
+     * Sometimes
+     */
+    sometimes: Array<string>;
+    /**
+     * Used By
+     */
+    used_by: Array<string>;
+};
+
+/**
+ * PlanGoodV1
+ *
+ * ``only_under``: the kinds of government it may be sold under; empty
+ * where all allow it.
+ */
+export type PlanGoodV1 = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name: string;
+    orbital: PlanGoodRuleV1;
+    surface: PlanGoodRuleV1;
+    /**
+     * Only Under
+     */
+    only_under: Array<string>;
+};
+
+/**
+ * PlanGoodsReadV1
+ *
+ * The real ports the goods are from: how many, and when their markets
+ * were read (first and last day).
+ */
+export type PlanGoodsReadV1 = {
+    /**
+     * Ports
+     */
+    ports: number;
+    /**
+     * First
+     */
+    first: string;
+    /**
+     * Last
+     */
+    last: string;
+};
+
+/**
+ * PlanGoodsV1
+ */
+export type PlanGoodsV1 = {
+    /**
+     * Now
+     */
+    now: Array<PlanPortGoodsV1>;
+    /**
+     * After Plan
+     */
+    after_plan: Array<PlanPortGoodsV1>;
+};
+
+/**
  * PlanInvalidV1
  */
 export type PlanInvalidV1 = {
@@ -4282,6 +4386,73 @@ export type PlanIssueV1 = {
      * Message
      */
     message: string;
+};
+
+/**
+ * PlanMarketOpenersV1
+ *
+ * ``closed``: the ports with no market at first. ``linked``: what opens
+ * it from the same body, by a strong link. ``system``: what opens it from
+ * anywhere in the system.
+ */
+export type PlanMarketOpenersV1 = {
+    /**
+     * Closed
+     */
+    closed: Array<string>;
+    /**
+     * Linked
+     */
+    linked: Array<string>;
+    /**
+     * System
+     */
+    system: Array<string>;
+};
+
+/**
+ * PlanPortGoodsV1
+ *
+ * What one port sells of the goods construction sites ask for. A good in
+ * none of the three lists is not sold there. ``market``: false while the
+ * port has none (the lists are then what it would sell). ``deciding``: the
+ * economies whose goods are sure, strongest first. ``level``: those level
+ * for the last sure place. ``lead``: how many points the second is ahead
+ * of the third.
+ */
+export type PlanPortGoodsV1 = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Market
+     */
+    market: boolean;
+    /**
+     * Deciding
+     */
+    deciding: Array<string>;
+    /**
+     * Level
+     */
+    level: Array<string>;
+    /**
+     * Lead
+     */
+    lead: number | null;
+    /**
+     * Sells
+     */
+    sells: Array<string>;
+    /**
+     * Perhaps
+     */
+    perhaps: Array<PlanGoodChanceV1>;
+    /**
+     * Too Close
+     */
+    too_close: Array<string>;
 };
 
 /**
