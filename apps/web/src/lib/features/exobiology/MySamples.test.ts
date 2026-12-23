@@ -241,7 +241,7 @@ describe('the samples', () => {
       );
     expect(lines).toHaveLength(5);
     expect(lines[0]).toContain(
-      'Stratum Tectonicas Test Pilot, 18 December 2026',
+      'Stratum Tectonicas 18 December 2026, Test Pilot',
     );
     expect(lines[0]).toContain('NGC 3324 Sector YU-P d5-18');
     expect(lines[0]).toContain('Planet D 4');

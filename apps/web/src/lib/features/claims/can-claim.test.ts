@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { SystemClaimState } from '$lib/api/client';
 import { claimLine, dayOf, lightYearsAway, sellerWords } from './can-claim';
 import { CLAIM_STATES } from './fixtures';
-import { placeWords } from './my-place.svelte';
+import { buildWords, placeWords, planWords } from './my-place.svelte';
 
 const NOW = Date.parse('2026-12-23T00:00:00Z');
 const [NEAR, RUINS, FAR, SOL] = CLAIM_STATES;
@@ -179,5 +179,18 @@ describe('what the member has in a system, in words', () => {
     [null, false, [], ''],
   ])('%j, theirs: %s', (builds, mine, carriers, words) => {
     expect(placeWords(builds, mine, carriers, NOW)).toBe(words);
+  });
+
+  it('counts the plan, and names what is being built', () => {
+    const counts = { complete: 20, building: 0, planned: 24, failed: 0 };
+    expect(planWords(counts)).toBe('20 finished, 24 planned');
+    const sites = ['Judson Depot', 'Womack Landing', 'Attlee City'].map(
+      (name, at) => ({ market_id: at, name, progress: 0.624 - at / 10 }),
+    );
+    expect(buildWords(sites, 18_318)).toBe(
+      'Judson Depot 62%, Womack Landing 52% and 1 more. 18,318 t still to deliver.',
+    );
+    // The sites are not here yet, or could not be read.
+    expect(buildWords([], 40)).toBe('40 t still to deliver.');
   });
 });

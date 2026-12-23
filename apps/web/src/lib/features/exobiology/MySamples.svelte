@@ -222,10 +222,9 @@
     <th scope="row">
       {sample.name}
       <small
-        >{#if everybodys && sample.commander}<span data-testid="exo-whose"
-            >{sample.commander}</span
-          >,
-        {/if}{onDay(sample.scanned_at)}</small
+        >{onDay(sample.scanned_at)}{#if everybodys && sample.commander}, <span
+            data-testid="exo-whose">{sample.commander}</span
+          >{/if}</small
       >
     </th>
     <td>
