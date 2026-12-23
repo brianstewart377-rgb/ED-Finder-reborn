@@ -176,9 +176,10 @@ def test_the_listeners_role_can_add_and_move_on_and_never_remove_and_no_column_h
     with scratch_database() as dsn, psycopg.connect(dsn, autocommit=True) as owner:
         sql = MIGRATION.read_text(encoding="utf-8")
         owner.execute(sql)
-        with pytest.raises(psycopg.errors.DuplicateTable):
-            owner.execute(sql)
-        owner.execute("ROLLBACK")
+        # Run again, it leaves what is there alone.
+        owner.execute("INSERT INTO v3_observe.station_seen VALUES (1, 2, now())")
+        owner.execute(sql)
+        assert owner.execute("SELECT count(*) FROM v3_observe.station_seen").fetchone() == (1,)
         may = {right: owner.execute("SELECT has_table_privilege(%s, 'v3_observe.station_seen', %s)",
                                     (OBSERVER_ROLE, right)).fetchone()[0]
                for right in ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE")}
