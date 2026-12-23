@@ -17,7 +17,12 @@ them):
   such systems; Frontier has not said so. Permits, and places where the game
   finds no room for a first port, are not known here.
 
-Everything comes from tables the Pi has: ``v3_state.system_state``, the
+* **What the live feed saw since.** The nightly file knows of a claim a day
+  late. Somebody docking at the ship a system is claimed with, at a building
+  site or at a port is in the feed at once (``feed_news``), and a system that is
+  not lived in counts as being claimed from then on.
+
+Everything else comes from tables the Pi has: ``v3_state.system_state``, the
 inhabited systems' places reach is worked out from (``v3_state.reach_anchor``,
 afresh once a week, so a colony younger than that is not found yet) and the
 galaxy's own stations and their services (each night).
@@ -31,14 +36,17 @@ and nothing is kept. All SQL is parameterised.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Final, Optional
 
+from edfinder_api import feed_news
 from edfinder_api.claim_rule import (
     CLAIM_REACH_LY,
+    STATUS_BEING_CLAIMED,
     STATUS_CLAIM_ENDED_UNKNOWN,
     STATUS_FREE,
+    STATUS_INHABITED,
     STATUS_SQL,
     claims_at_least,
 )
@@ -182,6 +190,14 @@ def with_signals(state: ClaimState, found: Iterable[str]) -> ClaimState:
                       state.inhabited_ly, state.claims, tuple(one for one in SPECIAL_SIGNALS if one in there))
 
 
+def with_news(state: ClaimState, news: feed_news.Taken) -> ClaimState:
+    """The state with a station the live feed saw there."""
+    older = state.station_seen_at
+    being = state.status == STATUS_BEING_CLAIMED
+    return replace(state, status=STATUS_BEING_CLAIMED, building=news.building or being and state.building,
+                   station_seen_at=news.seen_at if older is None else max(older, news.seen_at))
+
+
 async def load(conn: Any, schema: str, systems: Sequence[int]) -> list[ClaimState]:
     """How each of the systems stands, in the order asked. One the galaxy does
     not have is not in the answer. ``schema`` is checked by
@@ -190,6 +206,9 @@ async def load(conn: Any, schema: str, systems: Sequence[int]) -> list[ClaimStat
     states = {int(row["id64"]): ClaimState(int(row["id64"]), row["status"], row["building"],
                                            row["stations_updated_at"])
               for row in await conn.fetch(STATES_SQL.format(schema=schema), asked)}
+    lived_in = {one for one, state in states.items() if state.status == STATUS_INHABITED}
+    for one, news in (await feed_news.taken(conn, [one for one in states if one not in lived_in])).items():
+        states[one] = with_news(states[one], news)
     open_ones = [one for one, state in states.items() if state.status in NOT_TAKEN]
     if open_ones:
         for row in await conn.fetch(SELLERS_SQL.format(schema=schema), open_ones, NEIGHBOURS, SERVICE,
