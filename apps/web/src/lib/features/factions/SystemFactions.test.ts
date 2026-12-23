@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { FactionHistory, SystemFactions } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { parseId64 } from '$lib/domain/id64';
 import lyncisHistory from '../../../../cypress/fixtures/journeys/factions/32-lyncis-history.json';
 import lyncis from '../../../../cypress/fixtures/journeys/factions/32-lyncis.json';
@@ -28,7 +29,8 @@ import {
   readingLine,
 } from './influence-chart';
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('$lib/api/client', async () => ({
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   getMyFactions: vi.fn(),
   getSystemFactions: vi.fn(),
   getFactionHistory: vi.fn(),
@@ -47,6 +49,7 @@ const history = vi.mocked(api.getFactionHistory);
 
 beforeEach(() => {
   localStorage.clear();
+  theAccount.clear();
   // The chart measures its own width, which jsdom cannot.
   vi.stubGlobal(
     'ResizeObserver',
@@ -264,4 +267,18 @@ it('passes the accessibility checks', async () => {
     rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
   });
   expect(violations).toEqual([]);
+});
+
+it('takes the side of a faction the member follows', async () => {
+  theAccount.has.one = { faction: { 'The Fatherhood': 'follow' } };
+  render(Host, { system, now });
+  await waitFor(() =>
+    expect(text(document.querySelector('.reasons'))).toBe(
+      'Catching up 3.8 points behind, was 26.5 points behind on 17 Dec',
+    ),
+  );
+  expect(document.querySelector('.reasons .good')).not.toBeNull();
+  expect(lines().filter((one) => one.includes('You follow it'))).toEqual([
+    expect.stringContaining('The Fatherhood'),
+  ]);
 });

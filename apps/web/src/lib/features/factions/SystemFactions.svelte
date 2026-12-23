@@ -12,20 +12,22 @@
   import Panel from '$lib/components/kit/Panel.svelte';
   import type { Id64 } from '$lib/domain/id64';
   import Term from '$lib/features/explore/Term.svelte';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
   import {
     HELP,
     isOld,
     measuredFrom,
     percent,
     readAgo,
-    reasonsToLook,
     signed,
     standing,
     stateChips,
   } from './factions';
   import FactionBar from './FactionBar.svelte';
+  import { followedFactions, followMarks } from './followed';
   import InfluenceChart from './InfluenceChart.svelte';
   import ReasonLine from './ReasonLine.svelte';
+  import { reasonsToMember } from './side';
 
   let {
     id64,
@@ -55,6 +57,8 @@
     retry: false,
   }));
 
+  // What needs a look is judged from the side of a faction they follow.
+  lookWhileOpen(followMarks);
   const factions = $derived(asked.data?.factions ?? []);
   const { controlling, next, lead } = $derived(standing(factions));
   const readAt = $derived(asked.data?.read_at ?? null);
@@ -85,12 +89,13 @@
     ];
   });
   const reasons = $derived(
-    reasonsToLook(
+    reasonsToMember(
       {
         factions,
         read_at: readAt,
         before: readAt ? measuredFrom(readings, readAt) : null,
       },
+      $followedFactions,
       now,
     ),
   );
@@ -172,6 +177,7 @@
                   ? 'next'
                   : 'other'}
               chips={stateChips(faction, old)}
+              followed={$followedFactions.includes(faction.name)}
             />
           </li>
         {/each}

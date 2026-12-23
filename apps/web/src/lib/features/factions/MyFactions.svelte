@@ -1,6 +1,9 @@
 <script lang="ts">
   // The factions of the member's own systems: the ones that need a look first,
   // each on a card that says why, then a line for each of the others.
+  //
+  // For who follows a faction of the game the page opens on that one instead:
+  // every system it is in, and what needs a look from its side.
   import { figure } from '$lib/words/figures';
   import { createQuery } from '@tanstack/svelte-query';
   import { resolve } from '$app/paths';
@@ -16,10 +19,11 @@
     whoseText,
   } from '$lib/features/build/commanders';
   import Term from '$lib/features/explore/Term.svelte';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
+  import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import { commanderShown } from '$lib/persistence/stores';
   import {
     change,
-    day,
     HELP,
     isOld,
     percent,
@@ -30,8 +34,19 @@
     stateChips,
   } from './factions';
   import FactionBar from './FactionBar.svelte';
+  import { followMarks } from './followed';
+  import FollowPanel from './FollowPanel.svelte';
   import ReasonLine from './ReasonLine.svelte';
-  import StateChips from './StateChips.svelte';
+  import {
+    gapChange,
+    placeText,
+    reasonsFor,
+    reasonsToMember,
+    SIDE_HELP,
+    sideOf,
+    standsText,
+  } from './side';
+  import SystemRows, { type SystemRow } from './SystemRows.svelte';
   import SystemSwitch from './SystemSwitch.svelte';
 
   let { now = new Date() }: { now?: Date } = $props();
@@ -47,46 +62,183 @@
   }));
   const answer = $derived(accountId ? asked.data : undefined);
 
+  // One followed or no longer followed while the account was out of reach is
+  // sent from here.
+  lookWhileOpen(followMarks);
+  const followed = $derived(answer?.followed ?? []);
+  const names = $derived(followed.map(({ name }) => name));
+  /** Whose side the page is on, as chosen here: a faction, or null for none of
+   * them. Until the member has chosen, the first one they follow. */
+  let picked = $state<string | null | undefined>(undefined);
+  const side = $derived(
+    picked === undefined || (picked !== null && !names.includes(picked))
+      ? (names[0] ?? null)
+      : picked,
+  );
+  const about = $derived(followed.find(({ name }) => name === side) ?? null);
+  let choosing = $state(false);
+  let chooser = $state<HTMLElement | null>(null);
+
   commanderShown.hydrate();
   const commanders = $derived(answer?.my_commanders ?? []);
   const who = $derived(pickedCommander($commanderShown.value, commanders));
   const every = $derived(answer?.systems ?? []);
-  const shown = $derived(
-    every.filter(({ journal_fid }) =>
-      isShown(journal_fid ? [journal_fid] : [], who),
+  const own = $derived(
+    every.filter(
+      ({ claimed, planned, bookmarked }) => claimed || planned || bookmarked,
     ),
   );
-  const { look, rest } = $derived(sorted(shown, now));
+  const shown = $derived(
+    side === null
+      ? own.filter(({ journal_fid }) =>
+          isShown(journal_fid ? [journal_fid] : [], who),
+        )
+      : every.filter(({ factions }) => sideOf(factions, side) !== null),
+  );
+  const { look, rest } = $derived(
+    side === null
+      ? sorted(shown, now, (one) => ({
+          reasons: reasonsToMember(one, names, now),
+          gap: standing(one.factions).lead,
+        }))
+      : sorted(shown, now, (one) => ({
+          reasons: reasonsFor(side, one, now),
+          gap: Math.abs(sideOf(one.factions, side)?.gap ?? Infinity),
+        })),
+  );
 
   /** What makes it the member's, and which of their commanders claimed it. */
   function whose(one: MySystemFactions): string {
-    if (!one.claimed) return one.planned ? 'Planned' : 'Bookmark';
+    if (!one.claimed)
+      return one.planned
+        ? 'Planned'
+        : one.bookmarked
+          ? 'Bookmark'
+          : 'Not claimed by you';
     const name = whoseText(
       { fids: one.journal_fid ? [one.journal_fid] : [], claimed: true },
       commanders,
     );
     return name ? `Colony of ${name}` : 'Colony';
   }
+  /** Reasons that say how far apart they are: the card says it once. */
+  const SAYS_THE_GAP: ReadonlySet<string> = new Set([
+    'behind',
+    'shrinking',
+    'ahead',
+    'closing',
+    'losing',
+  ]);
+  /** The bars on a card: who runs it, and the strongest other or, from a
+   * faction's side, that one. */
+  function bars(one: MySystemFactions) {
+    const { controlling, next } = standing(one.factions);
+    const mine = side === null ? null : sideOf(one.factions, side);
+    const both = [controlling, mine && !mine.runs ? mine.faction : next].filter(
+      (each) => each !== null,
+    );
+    return both.map((faction) => ({
+      faction,
+      max: Math.max(...both.map(({ influence }) => influence ?? 0)),
+      kind: faction === controlling ? ('control' as const) : ('next' as const),
+    }));
+  }
+  function row(one: MySystemFactions): SystemRow {
+    const { controlling, lead } = standing(one.factions);
+    const mine = side === null ? null : sideOf(one.factions, side);
+    const faction = mine?.faction ?? controlling;
+    const gap = mine ? mine.gap : lead;
+    return {
+      id64: one.system_id64,
+      name: one.system_name,
+      whose: whose(one),
+      who: mine
+        ? placeText(mine) +
+          (mine.runs || !controlling ? '' : `, ${controlling.name} runs it`)
+        : (controlling?.name ?? 'Not known'),
+      share: percent(faction?.influence),
+      lead: gap === null ? 'No other' : signed(gap),
+      change: side === null ? change(one) : gapChange(one, side),
+      chips: faction ? stateChips(faction, isOld(one.read_at, now)) : [],
+      read: readAgo(one.read_at, now),
+    };
+  }
+  const columns = $derived(
+    side === null
+      ? {
+          who: 'Run by',
+          lead: 'Lead',
+          leadHelp: HELP.lead,
+          changeHelp: HELP.change,
+        }
+      : {
+          who: 'Its place',
+          lead: 'Gap',
+          leadHelp: SIDE_HELP.gap,
+          changeHelp: SIDE_HELP.change,
+        },
+  );
+  const tables = $derived(
+    side === null
+      ? [
+          {
+            id: 'the-others',
+            title: 'The others, closest first',
+            rows: rest.map(row),
+          },
+        ]
+      : [
+          {
+            id: 'its-others',
+            title: 'In your other colonies, closest first',
+            rows: rest.filter(({ claimed }) => claimed).map(row),
+          },
+          {
+            id: 'not-claimed',
+            title: 'Where you have no claim, closest first',
+            rows: rest.filter(({ claimed }) => !claimed).map(row),
+          },
+        ],
+  );
+  const missing = $derived(about ? about.systems - shown.length : 0);
   const under = $derived(
     [
-      answer?.left_out
+      missing > 0
+        ? `${figure(missing)} more of its systems do not fit here.`
+        : '',
+      side === null && answer?.left_out
         ? `${figure(answer.left_out)} more of your systems do not fit here.`
         : '',
-      answer?.without_factions
+      side === null && answer?.without_factions
         ? `${figure(answer.without_factions)} more ${answer.without_factions === 1 ? 'has' : 'have'} no factions yet.`
         : '',
       answer && !answer.ready ? 'This site does not keep history yet.' : '',
     ].filter(Boolean),
   );
+
+  /** The page takes the side of one just followed at once. */
+  async function followedNow(name: string | null): Promise<void> {
+    await asked.refetch();
+    picked = name ?? undefined;
+    if (name !== null) choosing = false;
+  }
 </script>
 
 {#snippet facts()}
   {#if every.length > 0}
     <p class="facts" data-testid="my-factions-facts">
-      <span
-        ><strong>{shown.length}</strong>
-        {shown.length === 1 ? 'system' : 'systems'}</span
-      >
+      {#if about}
+        <span
+          >In <strong>{figure(about.systems)}</strong>
+          {about.systems === 1 ? 'system' : 'systems'}</span
+        >
+        <span>Runs <strong>{figure(about.runs)}</strong></span>
+      {:else}
+        <span
+          ><strong>{shown.length}</strong>
+          {shown.length === 1 ? 'system' : 'systems'}</span
+        >
+      {/if}
       <span
         ><strong>{look.length}</strong>
         {look.length === 1 ? 'needs' : 'need'} a look</span
@@ -117,9 +269,37 @@
       bookmarked it and somebody lives there.
     </p>
   {:else}
+    <MarksUnreachable marks={followMarks} what="The factions you follow" />
+    {#if names.length > 0}
+      <div class="sides" role="group" aria-label="Whose side the page is on">
+        {#each [...names, null] as name (name)}
+          <Key aria-pressed={name === side} onclick={() => (picked = name)}
+            >{name ?? 'All your systems'}</Key
+          >
+        {/each}
+      </div>
+    {/if}
     <div class="bar">
-      <h2 id="needs-a-look"><Term label="Needs a look" help={HELP.look} /></h2>
-      <CommanderSwitch {commanders} />
+      <h2 id="needs-a-look">
+        <Term
+          label="Needs a look"
+          help={side === null ? HELP.look : SIDE_HELP.look}
+        />
+      </h2>
+      {#if side === null}<CommanderSwitch {commanders} />{/if}
+      {#if own.length > 0 || names.length > 0}
+        <button
+          type="button"
+          class="choose"
+          aria-expanded={choosing}
+          bind:this={chooser}
+          onclick={() => (choosing = !choosing)}
+          data-testid="follow-a-faction"
+          >{names.length > 0
+            ? 'Factions you follow'
+            : 'Follow a faction'}</button
+        >
+      {/if}
     </div>
     {#if look.length === 0}
       <p class="state-copy all-well" data-testid="nothing-to-look-at">
@@ -130,8 +310,6 @@
     {:else}
       <ul class="cards" aria-labelledby="needs-a-look">
         {#each look as { system, reasons } (system.system_id64)}
-          {@const { controlling, next } = standing(system.factions)}
-          {@const both = [controlling, next].filter((one) => one !== null)}
           <li
             class="kit-panel"
             data-needs-look={system.system_id64}
@@ -145,11 +323,15 @@
               >
             </h3>
             <ReasonLine {reasons} />
-            {#each both as faction (faction.name)}
+            {#if side !== null && !reasons.some( ({ key }) => SAYS_THE_GAP.has(key) )}
+              <p class="stands">{standsText(system, side)}</p>
+            {/if}
+            {#each bars(system) as { faction, max, kind } (faction.name)}
               <FactionBar
                 {faction}
-                max={Math.max(...both.map((one) => one.influence ?? 0))}
-                kind={faction === controlling ? 'control' : 'next'}
+                {max}
+                {kind}
+                followed={side === null && names.includes(faction.name)}
               />
             {/each}
             <p class="foot">
@@ -161,78 +343,32 @@
       </ul>
     {/if}
 
-    {#if rest.length > 0}
-      <section class="kit-panel others" aria-labelledby="the-others">
-        <h2 id="the-others">The others, closest first</h2>
-        <div class="rows" role="table" aria-labelledby="the-others">
-          <div class="row heads" role="row">
-            <span role="columnheader">System</span>
-            <span role="columnheader">Run by</span>
-            <span role="columnheader" class="figure">Share</span>
-            <span role="columnheader" class="figure"
-              ><Term label="Lead" help={HELP.lead} /></span
-            >
-            <span role="columnheader" class="figure"
-              ><Term label="Change" help={HELP.change} /></span
-            >
-            <span role="columnheader" class="states">States</span>
-            <span role="columnheader"
-              ><Term label="Read" help={HELP.read} /></span
-            >
-          </div>
-          {#each rest as system (system.system_id64)}
-            {@const { controlling, lead } = standing(system.factions)}
-            {@const changed = change(system)}
-            <div class="row" role="row" data-faction-row={system.system_id64}>
-              <span role="cell" class="system">
-                <a
-                  href={resolve(
-                    `/system?system=${system.system_id64}&tab=factions`,
-                  )}>{system.system_name}</a
-                >
-                <small>{whose(system)}</small>
-              </span>
-              <span role="cell" class="ruler"
-                >{controlling?.name ?? 'Not known'}</span
-              >
-              <span role="cell" class="figure" data-head="Share"
-                >{percent(controlling?.influence)}</span
-              >
-              <span role="cell" class="figure" data-head="Lead"
-                >{lead === null ? 'No other' : signed(lead)}</span
-              >
-              <span role="cell" class="figure change" data-head="Change">
-                {#if changed}
-                  <b
-                    class:up={changed.lead > 0}
-                    class:down={changed.lead < 0 &&
-                      signed(changed.lead) !== '0.0'}>{signed(changed.lead)}</b
-                  >
-                  <small>since {day(changed.since)}</small>
-                {:else}
-                  <small>{answer?.ready ? 'not yet' : ''}</small>
-                {/if}
-              </span>
-              <span role="cell" class="states">
-                {#if controlling}
-                  <StateChips
-                    chips={stateChips(controlling, isOld(system.read_at, now))}
-                  />
-                {/if}
-              </span>
-              <span role="cell" class="read"
-                >{readAgo(system.read_at, now)}</span
-              >
-            </div>
-          {/each}
-        </div>
-      </section>
-    {/if}
+    {#each tables as { id, title, rows } (id)}
+      {#if rows.length > 0}
+        <SystemRows
+          {id}
+          {title}
+          {rows}
+          {...columns}
+          ready={answer?.ready ?? false}
+        />
+      {/if}
+    {/each}
     {#if under.length > 0}
       <p class="state-copy under" data-testid="my-factions-under">
         {under.join(' ')}
       </p>
     {/if}
+  {/if}
+  {#if answer}
+    <FollowPanel
+      systems={own}
+      {followed}
+      open={choosing}
+      trigger={() => chooser}
+      onfollowed={followedNow}
+      onclose={() => (choosing = false)}
+    />
   {/if}
 </main>
 
@@ -263,6 +399,38 @@
     color: var(--heading);
     font-family: var(--font-hud);
     font-weight: 700;
+  }
+  /* The names may be long: they go on as many lines as they need. */
+  .sides {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0 0.35rem 0.9rem;
+  }
+  .sides :global(.kit-key) {
+    min-width: 0;
+    padding-block: 0.3rem;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .choose {
+    margin-left: auto;
+    padding: 0.3rem 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .choose:hover {
+    color: var(--neon-hi);
+  }
+  .stands {
+    font-size: 0.95rem;
   }
   .all-well {
     margin: 0 0.35rem 1rem;
@@ -308,118 +476,5 @@
     margin-top: auto;
     color: var(--text-muted);
     font-size: 0.8rem;
-  }
-  .others {
-    container: others / inline-size;
-    padding: 0.9rem 1rem 0.5rem;
-  }
-  .others h2 {
-    margin-bottom: 0.6rem;
-    font-size: 1.25rem;
-  }
-  .row {
-    display: grid;
-    grid-template-columns:
-      minmax(10rem, 1.3fr) minmax(10rem, 1.5fr) 4.5rem 4.5rem 6.5rem minmax(
-        9.5rem,
-        1.4fr
-      )
-      6rem;
-    align-items: center;
-    gap: 0.25rem 1rem;
-    padding: 0.6rem 0.4rem;
-    border-bottom: 1px solid var(--line);
-  }
-  .row:last-child {
-    border-bottom: 0;
-  }
-  .heads {
-    padding-block: 0.3rem;
-    color: var(--text-muted);
-    font-size: 0.8rem;
-  }
-  .system {
-    font-family: var(--font-hud);
-    font-size: 1.1rem;
-    font-weight: 700;
-    overflow-wrap: anywhere;
-  }
-  small {
-    display: block;
-    color: var(--text-muted);
-    font-family: var(--font-sans);
-    font-size: 0.75rem;
-    font-weight: 400;
-  }
-  .ruler {
-    overflow-wrap: anywhere;
-  }
-  .figure {
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-  .row:not(.heads) .figure {
-    font-family: var(--font-hud);
-    font-size: 1.1rem;
-    font-weight: 700;
-  }
-  .change b {
-    font-weight: inherit;
-  }
-  .states {
-    padding-left: 1rem;
-  }
-  .up {
-    color: var(--ok);
-  }
-  .down {
-    color: var(--danger);
-  }
-  .read {
-    color: var(--text-muted);
-    font-size: 0.85rem;
-  }
-  /* Where the seven columns do not fit, each system is a small block: its name
-     and when it was read, who runs it, and the three figures with their names
-     over them. */
-  @container others (max-width: 58rem) {
-    .heads {
-      display: none;
-    }
-    .row {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-template-areas: 'system system read' 'ruler ruler ruler' 'share lead change' 'states states states';
-      padding-block: 0.8rem;
-    }
-    .system {
-      grid-area: system;
-    }
-    .ruler {
-      grid-area: ruler;
-    }
-    .read {
-      grid-area: read;
-      align-self: start;
-      text-align: right;
-    }
-    .states {
-      grid-area: states;
-      padding-left: 0;
-    }
-    .states:not(:has(ul)) {
-      display: none;
-    }
-    .figure {
-      align-self: start;
-      text-align: left;
-    }
-    .figure::before {
-      content: attr(data-head);
-      display: block;
-      color: var(--text-muted);
-      font-family: var(--font-sans);
-      font-size: 0.75rem;
-      font-weight: 400;
-    }
   }
 </style>

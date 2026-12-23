@@ -323,7 +323,9 @@ export const createClaimMarks = (of: () => string | undefined) =>
 /** What a member has marked, for each account that uses this browser apart: what
  * their account said it has, and what it does not have yet. */
 export type MarksBookKey =
-  typeof PERSISTENCE_KEYS.planetMarks | typeof PERSISTENCE_KEYS.buildMarks;
+  | typeof PERSISTENCE_KEYS.planetMarks
+  | typeof PERSISTENCE_KEYS.buildMarks
+  | typeof PERSISTENCE_KEYS.followedFactions;
 export const createMarksBook = (
   key: MarksBookKey,
   of: () => string | undefined,

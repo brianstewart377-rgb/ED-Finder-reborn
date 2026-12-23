@@ -1014,7 +1014,8 @@ export const getSystemFactions = <ThrowOnError extends boolean = false>(options:
 /**
  * Get My Factions
  *
- * The member's own systems and who runs them. Only the member's own.
+ * The member's own systems and who runs them, and the systems of the factions
+ * they follow. Which systems are theirs is told to nobody else.
  */
 export const getMyFactions = <ThrowOnError extends boolean = false>(options?: Options<GetMyFactionsData, ThrowOnError>): RequestResult<GetMyFactionsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetMyFactionsResponses, unknown, ThrowOnError>({ url: '/api/v1/my-factions', ...options });
 

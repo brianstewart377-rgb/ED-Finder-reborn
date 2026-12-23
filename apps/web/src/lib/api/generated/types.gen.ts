@@ -2532,6 +2532,26 @@ export type FactionReading = {
 };
 
 /**
+ * FollowedFaction
+ *
+ * A faction the member follows, in every system it is in.
+ */
+export type FollowedFaction = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Systems
+     */
+    systems: number;
+    /**
+     * Runs
+     */
+    runs: number;
+};
+
+/**
  * FrontierLinkResponse
  */
 export type FrontierLinkResponse = {
@@ -4388,7 +4408,7 @@ export type MemberMarkChange = {
     /**
      * Kind
      */
-    kind: 'planet' | 'build' | 'planned' | 'finished';
+    kind: 'planet' | 'build' | 'planned' | 'finished' | 'faction';
     /**
      * Thing
      */
@@ -4396,7 +4416,7 @@ export type MemberMarkChange = {
     /**
      * Mark
      */
-    mark?: 'done' | 'skip' | 'on' | 'off' | 'put_back' | null;
+    mark?: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow' | null;
     /**
      * Minutes Ago
      */
@@ -4430,7 +4450,7 @@ export type MemberMarks = {
      */
     marks: {
         [key: string]: {
-            [key: string]: 'done' | 'skip' | 'on' | 'off' | 'put_back';
+            [key: string]: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow';
         };
     };
 };
@@ -4465,6 +4485,10 @@ export type MyFactions = {
      * Ready
      */
     ready: boolean;
+    /**
+     * Followed
+     */
+    followed: Array<FollowedFaction>;
     /**
      * Systems
      */
@@ -4541,6 +4565,10 @@ export type MySystemFactions = {
      * Planned
      */
     planned: boolean;
+    /**
+     * Bookmarked
+     */
+    bookmarked: boolean;
     /**
      * Journal Fid
      */
@@ -11162,7 +11190,7 @@ export type GetMemberMarksData = {
          *
          * The kinds of things to give the marks of.
          */
-        kinds: Array<'planet' | 'build' | 'planned' | 'finished'>;
+        kinds: Array<'planet' | 'build' | 'planned' | 'finished' | 'faction'>;
     };
     url: '/api/v1/marks';
 };
@@ -11194,7 +11222,7 @@ export type ChangeMemberMarksData = {
          *
          * The kinds of things to give the marks of.
          */
-        kinds: Array<'planet' | 'build' | 'planned' | 'finished'>;
+        kinds: Array<'planet' | 'build' | 'planned' | 'finished' | 'faction'>;
     };
     url: '/api/v1/marks';
 };

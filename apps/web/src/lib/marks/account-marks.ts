@@ -1,4 +1,5 @@
-// What a member marks on a page (Exobiology's Done and Skip, Haul's ticks),
+// What a member marks on a page (Exobiology's Done and Skip, Haul's ticks, the
+// factions they follow),
 // kept on their account, so that it is the same on every device and in EDMC's
 // window.
 //
@@ -49,8 +50,11 @@ export interface AccountMarks extends Readable<MarksNow> {
 const MINUTE = 60_000;
 const AGAIN_EVERY_MS = MINUTE / 2;
 /** What the account can take: the API's own rule. A planned step from a file
- * somebody made can have any id, and stays in the browser then. */
-const TAKEN = /^[A-Za-z0-9_.:-]{1,100}$/u;
+ * somebody made can have any id, and stays in the browser then. A faction has
+ * the name the site gave. */
+const AN_ID = /^[A-Za-z0-9_.:-]{1,100}$/u;
+const isTaken = ({ kind, thing }: Pick<MarkMade, 'kind' | 'thing'>): boolean =>
+  kind === 'faction' || AN_ID.test(thing);
 
 export function withMarks(marks: Marks, made: readonly MarkMade[]): Marks {
   const next: Partial<Record<MarkKind, Record<string, Mark>>> = {};
@@ -100,8 +104,7 @@ export function createAccountMarks({
         : withMarks(before.read(), [...listed(kept), ...waiting]);
     state.update((was) => ({ ...was, marks }));
   }
-  const sendable = () =>
-    book.latest().waiting.filter((one) => TAKEN.test(one.thing));
+  const sendable = () => book.latest().waiting.filter(isTaken);
 
   /** What the account says it has now, once `sent` has got there. */
   function hear(marks: Marks, sent: readonly WaitingMark[] = []): void {
@@ -137,7 +140,7 @@ export function createAccountMarks({
   async function takeOver(whose: string): Promise<boolean> {
     const old = listed(before.read());
     if (old.length === 0) return true;
-    const taken = old.filter((one) => TAKEN.test(one.thing));
+    const taken = old.filter(isTaken);
     for (let at = 0; at < taken.length; at += MARK_CHANGES_MAX) {
       const some = taken.slice(at, at + MARK_CHANGES_MAX);
       const marks = await sendMemberMarks(

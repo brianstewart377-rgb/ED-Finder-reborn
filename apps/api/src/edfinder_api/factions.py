@@ -12,14 +12,16 @@ reading that was the newest one on the first night they had it. Whoever else
 has it, and since when, changes nothing in any answer.
 
 A member's own systems are the ones they have claimed (Haul), planned or
-starred (Build), or bookmarked. The nightly work
+starred (Build), or bookmarked. Beside them stand the systems that a faction the
+member follows is in (``member_marks``, two factions at most): these are listed
+and kept in the same way, and are nobody's own. The nightly work
 (``spansh_delta.faction_history``) uses the same rule, from here.
 
 Until 048 is applied its tables are missing; ``ready`` says so, and all but the
-history works. The same goes for the tables of 037, 044, 045 and 047.
+history works. The same goes for the tables of 037, 044, 045, 047 and 057.
 
 Every statement finds its rows by primary key, for one system or for at most
-``MAX_SYSTEMS`` of them.
+``MAX_SYSTEMS`` and ``MAX_FOLLOWED`` of them, or by a faction's name.
 """
 from __future__ import annotations
 
@@ -29,15 +31,21 @@ from datetime import datetime
 from typing import Any, Mapping, NamedTuple, Optional
 import uuid
 
+from edfinder_api import member_marks
+
 READINGS = "v3_state.faction_reading"
 WATCH = "v3_private.faction_watch"
 CLAIMS = "v3_private.haul_system_claim"
 NOTES = "v3_private.system_note"
 PLANS = "v3_private.colony_plan"
+MARKS = member_marks.TABLE
 
 # The most systems of one member whose factions are listed and kept: claimed
 # ones first, then planned, then bookmarked.
 MAX_SYSTEMS = 250
+# The most systems listed and kept only because a faction the member follows is
+# in them. The largest factions of the game are in thousands.
+MAX_FOLLOWED = 150
 # The most of a member's systems looked at to find those: far more than anyone has.
 MAX_LOOKED_AT = 5_000
 # The game has at most a handful of factions in one system.
@@ -57,7 +65,8 @@ READ_AT = ("CASE WHEN pg_input_is_valid(state.field_timestamps->>'factions', 'ti
 
 def own_systems_sql(tables: Iterable[str], with_commander: bool, owner: str,
                     only: Optional[str] = None, *, with_release: bool = False) -> Optional[str]:
-    """A member's own systems, the most important first, each with whether it
+    """A member's own systems, the most important first, and after them the ones
+    that a faction they follow is in, those it runs first; each with whether it
     has factions. ``tables`` are the ones that exist, ``with_commander`` whether
     044 is applied and ``with_release`` whether 053 is: a claim given up is none. ``owner`` is how the caller's driver names the account, and
     ``only`` the one system asked about, if it is one."""
@@ -66,35 +75,52 @@ def own_systems_sql(tables: Iterable[str], with_commander: bool, owner: str,
     parts = []
     if CLAIMS in there:
         commander = "journal_fid" if with_commander else "NULL::text"
-        parts.append(f"SELECT system_id64, true AS claimed, false AS planned, {commander} AS journal_fid "
+        parts.append(f"SELECT system_id64, true AS claimed, false AS planned, false AS bookmarked, {commander} AS journal_fid, "
+                     "false AS runs "
                      f"FROM {CLAIMS} WHERE {whose}"
                      + (" AND (released_at IS NULL OR released_at < claimed_at)" if with_release else ""))
     if PLANS in there:
         # An abandoned plan is one with no builds left. Named copies do not count.
-        parts.append(f"SELECT system_id64, false AS claimed, true AS planned, NULL::text AS journal_fid "
+        parts.append(f"SELECT system_id64, false AS claimed, true AS planned, false AS bookmarked, "
+                     "NULL::text AS journal_fid, false AS runs "
                      f"FROM {PLANS} WHERE {whose} "
                      "AND copy_id = '00000000-0000-0000-0000-000000000000'::uuid "
                      "AND (favourite OR jsonb_path_exists(plan, '$.sites[*]'))")
     if NOTES in there:
-        parts.append(f"SELECT system_id64, false AS claimed, false AS planned, NULL::text AS journal_fid "
-                     f"FROM {NOTES} WHERE {whose} AND bookmarked")
+        parts.append(f"SELECT system_id64, false AS claimed, false AS planned, true AS bookmarked, "
+                     f"NULL::text AS journal_fid, false AS runs FROM {NOTES} WHERE {whose} AND bookmarked")
+    if MARKS in there:
+        # By the faction's name, one faction after the other: never all of the table.
+        parts.append(f"""
+        SELECT held.system_id64, false AS claimed, false AS planned, false AS bookmarked,
+               NULL::text AS journal_fid, held.runs
+          FROM {MARKS} AS followed
+         CROSS JOIN LATERAL (
+               SELECT faction.system_id64, faction.is_controlling AS runs
+                 FROM v3_state.system_faction AS faction
+                WHERE faction.faction_name = followed.thing{f" AND faction.system_id64 = {only}" if only else ""}
+               OFFSET 0) AS held
+         WHERE followed.owner_account_id = {owner} AND followed.kind = '{member_marks.FACTION}'
+           AND followed.mark = '{member_marks.FOLLOW}'""")
     if not parts:
         return None
     return f"""
         SELECT own.system_id64, bool_or(own.claimed) AS claimed, bool_or(own.planned) AS planned,
+               bool_or(own.bookmarked) AS bookmarked,
                max(own.journal_fid) AS journal_fid,
+               -- OFFSET 0: one look by the key for each, never the whole table.
                EXISTS (SELECT 1 FROM v3_state.system_faction AS faction
-                        WHERE faction.system_id64 = own.system_id64) AS has_factions
+                        WHERE faction.system_id64 = own.system_id64 OFFSET 0) AS has_factions
           FROM ({" UNION ALL ".join(parts)}) AS own
          GROUP BY own.system_id64
-         ORDER BY claimed DESC, planned DESC, own.system_id64
+         ORDER BY claimed DESC, planned DESC, bookmarked DESC, bool_or(own.runs) DESC, own.system_id64
          LIMIT {MAX_LOOKED_AT}
         """
 
 
-# Which of the three tables above exist, and whether 044 has added the commander
+# Which of the four tables above exist, and whether 044 has added the commander
 # to a claim and 053 when it was given up.
-THERE_SQL = (f"SELECT ARRAY(SELECT name FROM unnest(ARRAY['{CLAIMS}', '{PLANS}', '{NOTES}']) AS name "
+THERE_SQL = (f"SELECT ARRAY(SELECT name FROM unnest(ARRAY['{CLAIMS}', '{PLANS}', '{NOTES}', '{MARKS}']) AS name "
              "WHERE to_regclass(name) IS NOT NULL) AS tables, "
              f"EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('{CLAIMS}') "
              "AND attname = 'journal_fid' AND NOT attisdropped) AS with_commander, "
@@ -108,6 +134,15 @@ class Own(NamedTuple):
     journal_fid: Optional[str]
     claimed: bool
     planned: bool
+    # None of the three: only a faction the member follows is in it.
+    bookmarked: bool
+
+
+class Followed(NamedTuple):
+    """A faction the member follows, and how it stands in all the galaxy."""
+    name: str
+    systems: int
+    runs: int
 
 
 class Faction(NamedTuple):
@@ -147,15 +182,19 @@ class Reading(NamedTuple):
 
 
 def split(rows: Iterable[Mapping[str, Any]]) -> tuple[list[Own], int, int]:
-    """The systems of ``own_systems_sql`` to list; how many more have factions
-    than fit; and how many have none, because nobody lives there yet."""
-    found, without = [], 0
+    """The systems of ``own_systems_sql`` to list, the member's own and then the
+    others; how many more of their own have factions than fit; and how many of
+    those have none, because nobody lives there yet."""
+    found, others, without = [], [], 0
     for row in rows:
-        if row["has_factions"]:
-            found.append(Own(row["system_id64"], row["journal_fid"], row["claimed"], row["planned"]))
+        one = Own(row["system_id64"], row["journal_fid"], row["claimed"], row["planned"], row["bookmarked"])
+        if not (one.claimed or one.planned or one.bookmarked):
+            others.append(one)
+        elif row["has_factions"]:
+            found.append(one)
         else:
             without += 1
-    return found[:MAX_SYSTEMS], max(0, len(found) - MAX_SYSTEMS), without
+    return found[:MAX_SYSTEMS] + others[:MAX_FOLLOWED], max(0, len(found) - MAX_SYSTEMS), without
 
 
 def states(kept: Any) -> list[str]:
@@ -179,11 +218,30 @@ async def own_systems(conn: Any, account_id: uuid.UUID) -> tuple[list[Own], int,
 
 
 async def is_own(conn: Any, account_id: uuid.UUID, system_id64: int) -> bool:
-    """Whether the member has the system as their own, now."""
+    """Whether the member has the system as their own, now, or follows a faction
+    that is in it."""
     there = await conn.fetchrow(THERE_SQL)
     question = own_systems_sql(there["tables"], there["with_commander"], "$1", only="$2",
                                with_release=there["with_release"])
     return question is not None and bool(await conn.fetch(question, account_id, system_id64))
+
+
+async def followed(conn: Any, account_id: uuid.UUID) -> list[Followed]:
+    """The factions the member follows, the one chosen first first."""
+    if not await member_marks.ready(conn):
+        return []
+    return [Followed(**row) for row in await conn.fetch(
+        f"""
+        SELECT followed.thing AS name, held.systems, held.runs
+          FROM {MARKS} AS followed
+         CROSS JOIN LATERAL (
+               SELECT count(*) AS systems, count(*) FILTER (WHERE faction.is_controlling) AS runs
+                 FROM v3_state.system_faction AS faction
+                WHERE faction.faction_name = followed.thing) AS held
+         WHERE followed.owner_account_id = $1 AND followed.kind = $2 AND followed.mark = $3
+         ORDER BY followed.changed_at, followed.thing
+         LIMIT {member_marks.MAX_FACTIONS}
+        """, account_id, member_marks.FACTION, member_marks.FOLLOW)]
 
 
 async def pictures(conn: Any, systems: Sequence[int]) -> dict[int, Picture]:

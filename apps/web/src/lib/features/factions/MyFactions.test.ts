@@ -13,11 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { MyFactions } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { commanderShown } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/factions/my-factions.json';
+import followedAnswer from '../../../../cypress/fixtures/journeys/factions/my-factions-followed.json';
 import Host from './FactionsTestHost.svelte';
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('$lib/api/client', async () => ({
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   getMyFactions: vi.fn(),
   getSystemFactions: vi.fn(),
   getFactionHistory: vi.fn(),
@@ -40,6 +43,7 @@ const member = (account_id: string) =>
 
 beforeEach(() => {
   localStorage.clear();
+  theAccount.clear();
   commanderShown.set('all');
   session.set(member('one'));
   asked.mockReset().mockResolvedValue(real);
@@ -191,6 +195,155 @@ describe('when there is nothing to show', () => {
     const again = await screen.findByRole('button', { name: 'Retry' });
     await fireEvent.click(again);
     await waitFor(() => expect(rows()).toHaveLength(6));
+  });
+});
+
+// A small faction of the game in nine systems, as read on 23 December 2026;
+// that a member follows it, and which systems are theirs, is made up.
+describe('for a member who follows a faction', () => {
+  const FACTION = 'Partnership of HIP 67086';
+  const theirs = followedAnswer as unknown as MyFactions;
+  const nobodys: MyFactions = {
+    ...theirs,
+    followed: [],
+    systems: theirs.systems.filter((one) => one.claimed || one.planned),
+  };
+  const later = new Date('2026-12-23T19:00:00Z');
+  async function openLater(answer: MyFactions): Promise<void> {
+    asked.mockResolvedValue(answer);
+    render(Host, { now: later });
+    await waitFor(() =>
+      expect(rows().length + cards().length).toBeGreaterThan(0),
+    );
+  }
+  const table = (name: string) => screen.getByRole('table', { name });
+
+  it('opens on that faction: every system it is in, judged from its side', async () => {
+    await openLater(theirs);
+    expect(screen.getByRole('button', { name: FACTION })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(text(screen.getByTestId('my-factions-facts'))).toMatch(
+      /^In 9 systems Runs 5 4 need a look$/u,
+    );
+    const virginis = cards().find((card) =>
+      text(card).startsWith('78 o Virginis'),
+    )!;
+    // Its chance: a warning before, when only the one in control counted.
+    expect(text(virginis)).toBe(
+      '78 o Virginis Election coming For control, against Union of Igbonii Values Party ' +
+        'First, level, and gaining ' +
+        'Union of Igbonii Values Party 38.6% Partnership of HIP 67086 38.6% ' +
+        'Colony of Test Commander Two Read 17 hours ago',
+    );
+    expect(virginis.querySelector('.reasons .good')).not.toBeNull();
+    // The systems nobody of theirs has claimed are there too.
+    expect(cards().length + rows().length).toBe(9);
+    expect(
+      within(table('Where you have no claim, closest first')).getAllByRole(
+        'row',
+      ).length,
+    ).toBeGreaterThan(1);
+    expect(screen.queryByTestId('commander-switch')).toBeNull();
+  });
+
+  it('has all their systems one press away, as they were, with the same fair judgement', async () => {
+    await openLater(theirs);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'All your systems' }),
+    );
+    expect(
+      [...cards(), ...rows()].map((one) => text(one.querySelector('a'))).sort(),
+    ).toEqual(['78 o Virginis', 'HIP 67882', 'HIP 68165']);
+    expect(cards().map((card) => card.dataset.why)).toEqual(['conflict']);
+    expect(cards()[0].querySelector('.reasons .good')).not.toBeNull();
+    expect(text(cards()[0])).toContain(`${FACTION} You follow it`);
+    expect(screen.getByTestId('commander-switch')).toBeVisible();
+  });
+
+  it('is chosen from a list of the factions in their systems, and the page turns to it', async () => {
+    await openLater(nobodys);
+    expect(screen.queryByRole('button', { name: FACTION })).toBeNull();
+    // From the side of the one in control, the coming election is a worry.
+    expect(cards()[0].querySelector('.reasons .good')).toBeNull();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Follow a faction' }),
+    );
+    const panel = screen.getByRole('dialog', { name: 'Follow a faction' });
+    expect(text(within(panel).getAllByRole('listitem')[0])).toBe(
+      `${FACTION} In 3 of your systems, runs 2 Follow`,
+    );
+    asked.mockResolvedValue(theirs);
+    await fireEvent.click(
+      within(panel).getByRole('button', { name: `Follow ${FACTION}` }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: FACTION })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+    expect(theAccount.has.one).toEqual({ faction: { [FACTION]: 'follow' } });
+    await waitFor(() => expect(panel).not.toBeVisible());
+  });
+
+  it('lets them stop, and follow no more than two', async () => {
+    theAccount.has.one = {
+      faction: { [FACTION]: 'follow', 'HIP 67470 Ltd': 'follow' },
+    };
+    await openLater({
+      ...theirs,
+      followed: [
+        ...theirs.followed,
+        { name: 'HIP 67470 Ltd', systems: 2, runs: 1 },
+      ],
+    });
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Factions you follow' }),
+    );
+    const panel = screen.getByRole('dialog', { name: 'Follow a faction' });
+    expect(panel).toHaveTextContent('To follow another, stop following one.');
+    for (const one of within(panel).getAllByRole('button', {
+      name: /^Follow /u,
+    }))
+      expect(one).toBeDisabled();
+    asked.mockResolvedValue(nobodys);
+    await fireEvent.click(
+      within(panel).getByRole('button', { name: `Stop following ${FACTION}` }),
+    );
+    await waitFor(() =>
+      expect(theAccount.has.one).toEqual({
+        faction: { 'HIP 67470 Ltd': 'follow' },
+      }),
+    );
+  });
+
+  it('says when a large one has more systems than fit', async () => {
+    await openLater({
+      ...theirs,
+      followed: [{ name: FACTION, systems: 3313, runs: 900 }],
+    });
+    expect(text(screen.getByTestId('my-factions-facts'))).toContain(
+      'In 3,313 systems',
+    );
+    expect(text(screen.getByTestId('my-factions-under'))).toBe(
+      '3,304 more of its systems do not fit here.',
+    );
+  });
+
+  it('passes the accessibility checks, with the panel open', async () => {
+    await openLater(theirs);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Factions you follow' }),
+    );
+    const { violations } = await axe.run(document.body, {
+      rules: {
+        'color-contrast': { enabled: false },
+        region: { enabled: false },
+      },
+    });
+    expect(violations).toEqual([]);
   });
 });
 

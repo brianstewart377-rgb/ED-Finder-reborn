@@ -7,6 +7,8 @@ migration 057).
 - ``build``: whether Haul adds a build up, "on" or "off".
 - ``planned``: a planned build that Haul adds up, "on".
 - ``finished``: a finished build put back in Haul's list, "put_back".
+- ``faction``: a faction of the game whose side the pages take, by its name,
+  "follow". Two at most: one for each of two commanders.
 
 A thing without a row is not marked. Every statement here names the member
 whose rows they are, so nobody can read or change another member's.
@@ -15,7 +17,8 @@ Two devices may mark the same thing, and one of them may have been away. Each
 change says how long ago it was made, and the last made is kept.
 
 Marks do not pile up: with each change the member's own older than ``MAX_AGE``
-go, and the oldest beyond ``MAX_OF_A_KIND``.
+go, and the oldest beyond ``MAX_OF_A_KIND``. A faction followed is a choice, not
+a thing done with: it stays for good, and only the two chosen last.
 
 Until migration 057 has been applied the table is missing; ``ready`` says so,
 and the pages keep the marks in the browser as they did before, so the build
@@ -30,15 +33,19 @@ import uuid
 
 TABLE = "v3_private.member_mark"
 PLANET: Final = "planet"
+FACTION: Final = "faction"
+FOLLOW: Final = "follow"
 # What can be said of each kind of thing.
 MARKS: Final[dict[str, frozenset[str]]] = {
     PLANET: frozenset({"done", "skip"}),
     "build": frozenset({"on", "off"}),
     "planned": frozenset({"on"}),
     "finished": frozenset({"put_back"}),
+    FACTION: frozenset({FOLLOW}),
 }
 MAX_AGE: Final = timedelta(days=365)
 MAX_OF_A_KIND: Final = 5000
+MAX_FACTIONS: Final = 2
 
 
 class Change(NamedTuple):
@@ -117,6 +124,7 @@ async def _clear_old(conn: Any, account_id: uuid.UUID) -> None:
                   FROM v3_private.member_mark
                  WHERE owner_account_id = $1) AS mine
          WHERE kept.owner_account_id = $1 AND kept.kind = mine.kind AND kept.thing = mine.thing
-           AND (mine.place > $2 OR mine.changed_at < now() - $3::interval)
+           AND CASE WHEN mine.kind = $4 THEN mine.place > $5
+                    ELSE mine.place > $2 OR mine.changed_at < now() - $3::interval END
         """,
-        account_id, MAX_OF_A_KIND, MAX_AGE)
+        account_id, MAX_OF_A_KIND, MAX_AGE, FACTION, MAX_FACTIONS)

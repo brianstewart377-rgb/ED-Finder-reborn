@@ -1,5 +1,6 @@
 {
   "ready": true,
+  "followed": [],
   "systems": [
     {
       "system_id64": "182276082019",
@@ -40,6 +41,7 @@
       "system_name": "32 Lyncis",
       "claimed": true,
       "planned": true,
+      "bookmarked": false,
       "journal_fid": "F0000002",
       "before": {
         "read_at": "2026-12-17T17:36:34Z",
@@ -120,6 +122,7 @@
       "system_name": "Achenar",
       "claimed": true,
       "planned": false,
+      "bookmarked": false,
       "journal_fid": "F0000001",
       "before": {
         "read_at": "2026-12-16T03:21:44Z",
@@ -203,6 +206,7 @@
       "system_name": "Pi Pavonis",
       "claimed": true,
       "planned": false,
+      "bookmarked": false,
       "journal_fid": "F0000001",
       "before": {
         "read_at": "2026-12-21T17:58:06Z",
@@ -256,6 +260,7 @@
       "system_name": "HR 5295",
       "claimed": true,
       "planned": false,
+      "bookmarked": false,
       "journal_fid": "F0000001",
       "before": {
         "read_at": "2026-12-13T11:20:26Z",
@@ -306,6 +311,7 @@
       "system_name": "78 o Virginis",
       "claimed": true,
       "planned": false,
+      "bookmarked": false,
       "journal_fid": "F0000002",
       "before": {
         "read_at": "2026-12-10T13:37:49Z",
@@ -397,6 +403,7 @@
       "system_name": "HIP 10570",
       "claimed": true,
       "planned": false,
+      "bookmarked": false,
       "journal_fid": "F0000002",
       "before": {
         "read_at": "2026-12-14T17:30:34Z",
@@ -471,6 +478,7 @@
       "system_name": "Pegasi Sector MN-T c3-0",
       "claimed": true,
       "planned": false,
+      "bookmarked": false,
       "journal_fid": "F0000001",
       "before": {
         "read_at": "2026-12-14T16:17:26Z",
@@ -563,6 +571,7 @@
       "system_name": "HR 5128",
       "claimed": false,
       "planned": true,
+      "bookmarked": false,
       "journal_fid": null,
       "before": {
         "read_at": "2026-12-03T15:17:29Z",
@@ -627,6 +636,7 @@
       "system_name": "Homam",
       "claimed": false,
       "planned": true,
+      "bookmarked": false,
       "journal_fid": null,
       "before": null
     },
@@ -699,6 +709,7 @@
       "system_name": "Sol",
       "claimed": false,
       "planned": false,
+      "bookmarked": true,
       "journal_fid": null,
       "before": null
     }

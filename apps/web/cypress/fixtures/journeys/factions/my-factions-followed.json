@@ -1,0 +1,560 @@
+{
+  "ready": true,
+  "followed": [
+    {
+      "name": "Partnership of HIP 67086",
+      "systems": 9,
+      "runs": 5
+    }
+  ],
+  "systems": [
+    {
+      "system_id64": "908553491170",
+      "population": 398970,
+      "read_at": "2026-12-22T20:00:06Z",
+      "factions": [
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.425574,
+          "controlling": true,
+          "active": ["Boom"],
+          "coming": [],
+          "ending": ["Election"]
+        },
+        {
+          "name": "Workers of HIP 67882 Democrats",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.317682,
+          "controlling": false,
+          "active": ["Boom"],
+          "coming": [],
+          "ending": ["Election"]
+        },
+        {
+          "name": "HIP 67882 Partners",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.256743,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "HIP 68165",
+      "claimed": true,
+      "planned": false,
+      "bookmarked": false,
+      "journal_fid": "F0000002",
+      "before": {
+        "read_at": "2026-12-14T01:47:32Z",
+        "controlling": "Partnership of HIP 67086",
+        "shares": {
+          "Partnership of HIP 67086": 0.339,
+          "Workers of HIP 67882 Democrats": 0.43,
+          "HIP 67882 Partners": 0.231
+        }
+      }
+    },
+    {
+      "system_id64": "18490598588",
+      "population": 2198114,
+      "read_at": "2026-12-23T01:34:21Z",
+      "factions": [
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.386158,
+          "controlling": false,
+          "active": [],
+          "coming": ["Election"],
+          "ending": []
+        },
+        {
+          "name": "Union of Igbonii Values Party",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.386158,
+          "controlling": true,
+          "active": [],
+          "coming": ["Election"],
+          "ending": []
+        },
+        {
+          "name": "HIP 67470 Ltd",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.227683,
+          "controlling": false,
+          "active": ["Civil Unrest", "Expansion"],
+          "coming": [],
+          "ending": ["Outbreak"]
+        }
+      ],
+      "system_name": "78 o Virginis",
+      "claimed": true,
+      "planned": false,
+      "bookmarked": false,
+      "journal_fid": "F0000002",
+      "before": {
+        "read_at": "2026-12-19T20:27:24Z",
+        "controlling": "Union of Igbonii Values Party",
+        "shares": {
+          "Union of Igbonii Values Party": 0.378134,
+          "Partnership of HIP 67086": 0.365095,
+          "HIP 67470 Ltd": 0.25677
+        }
+      }
+    },
+    {
+      "system_id64": "83852661474",
+      "population": 3968851,
+      "read_at": "2026-12-23T14:45:42Z",
+      "factions": [
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.29013,
+          "controlling": true,
+          "active": ["Boom"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Workers of HIP 67882 Democrats",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.1665,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 67882 Energy Industry",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.128614,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 67882 Partners",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.113659,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": ["Drought"]
+        },
+        {
+          "name": "HIP 67882 Jet Dragons",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.101695,
+          "controlling": false,
+          "active": ["Boom", "Infrastructure Failure"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 67882 Nationalists",
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.101695,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Revolutionary Wolf 510 Republic Party",
+          "allegiance": "Alliance",
+          "government": "Communism",
+          "influence": 0.097707,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "HIP 67882",
+      "claimed": false,
+      "planned": true,
+      "bookmarked": false,
+      "journal_fid": null,
+      "before": {
+        "read_at": "2026-12-21T16:31:00Z",
+        "controlling": "Partnership of HIP 67086",
+        "shares": {
+          "Partnership of HIP 67086": 0.288711,
+          "Workers of HIP 67882 Democrats": 0.190809,
+          "HIP 67882 Energy Industry": 0.118881,
+          "HIP 67882 Partners": 0.107892,
+          "HIP 67882 Nationalists": 0.105894,
+          "HIP 67882 Jet Dragons": 0.07992,
+          "Revolutionary Wolf 510 Republic Party": 0.107892
+        }
+      }
+    },
+    {
+      "system_id64": "7268024722881",
+      "population": 154576,
+      "read_at": "2026-12-20T14:03:48Z",
+      "factions": [
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.337662,
+          "controlling": true,
+          "active": ["Boom"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Workers of HIP 67882 Democrats",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.320679,
+          "controlling": false,
+          "active": ["Boom"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Confederation of Medu",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.272727,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 67882 Jet Dragons",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.068931,
+          "controlling": false,
+          "active": ["Pirate Attack"],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "Col 285 Sector JZ-S b19-3",
+      "claimed": false,
+      "planned": false,
+      "bookmarked": false,
+      "journal_fid": null,
+      "before": {
+        "read_at": "2026-12-16T22:15:39Z",
+        "controlling": "Partnership of HIP 67086",
+        "shares": {
+          "Partnership of HIP 67086": 0.383616,
+          "Workers of HIP 67882 Democrats": 0.32967,
+          "Confederation of Medu": 0.224775,
+          "HIP 67882 Jet Dragons": 0.061938
+        }
+      }
+    },
+    {
+      "system_id64": "7268293158337",
+      "population": 47559594,
+      "read_at": "2026-12-23T16:16:10Z",
+      "factions": [
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.355711,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": ["Boom"]
+        },
+        {
+          "name": "Chakpa Purple Travel Exchange",
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.289579,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Workers of HIP 67882 Democrats",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.280561,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Chakpa Syndicate",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.074148,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "Col 285 Sector KZ-S b19-3",
+      "claimed": false,
+      "planned": false,
+      "bookmarked": false,
+      "journal_fid": null,
+      "before": {
+        "read_at": "2026-12-17T01:16:10Z",
+        "controlling": "Partnership of HIP 67086",
+        "shares": {
+          "Partnership of HIP 67086": 0.346,
+          "Chakpa Purple Travel Exchange": 0.329,
+          "Workers of HIP 67882 Democrats": 0.276,
+          "Chakpa Syndicate": 0.049
+        }
+      }
+    },
+    {
+      "system_id64": "7268561593785",
+      "population": 1956798,
+      "read_at": "2026-12-23T18:27:14Z",
+      "factions": [
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.447,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Workers of HIP 67882 Democrats",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.311,
+          "controlling": false,
+          "active": ["Civil Unrest"],
+          "coming": [],
+          "ending": ["Infrastructure Failure", "Election"]
+        },
+        {
+          "name": "Federal Congress",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.242,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": ["Election"]
+        }
+      ],
+      "system_name": "Col 285 Sector HT-U b18-3",
+      "claimed": false,
+      "planned": false,
+      "bookmarked": false,
+      "journal_fid": null,
+      "before": {
+        "read_at": "2026-12-17T21:47:00Z",
+        "controlling": "Partnership of HIP 67086",
+        "shares": {
+          "Partnership of HIP 67086": 0.487879,
+          "Workers of HIP 67882 Democrats": 0.264646,
+          "Federal Congress": 0.247475
+        }
+      }
+    },
+    {
+      "system_id64": "671760393673",
+      "population": 402125,
+      "read_at": "2026-12-20T15:17:21Z",
+      "factions": [
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.384538,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 67470 Ltd",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.336345,
+          "controlling": true,
+          "active": ["Expansion"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Union of Igbonii Values Party",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.203815,
+          "controlling": false,
+          "active": ["Boom"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Igbonii Jet Family",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.075301,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "Col 285 Sector MP-R b20-0",
+      "claimed": false,
+      "planned": false,
+      "bookmarked": false,
+      "journal_fid": null,
+      "before": {
+        "read_at": "2026-12-16T14:54:02Z",
+        "controlling": "HIP 67470 Ltd",
+        "shares": {
+          "Partnership of HIP 67086": 0.407631,
+          "HIP 67470 Ltd": 0.324297,
+          "Union of Igbonii Values Party": 0.188755,
+          "Igbonii Jet Family": 0.079317
+        }
+      }
+    },
+    {
+      "system_id64": "1178708511083",
+      "population": 296409254,
+      "read_at": "2026-12-23T15:55:05Z",
+      "factions": [
+        {
+          "name": "Workers of HIP 67882 Democrats",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.438878,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.337675,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Federal Republican Guard",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.223447,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "HIP 67120",
+      "claimed": false,
+      "planned": false,
+      "bookmarked": false,
+      "journal_fid": null,
+      "before": {
+        "read_at": "2026-12-22T18:38:52Z",
+        "controlling": "Workers of HIP 67882 Democrats",
+        "shares": {
+          "Workers of HIP 67882 Democrats": 0.433433,
+          "Partnership of HIP 67086": 0.346346,
+          "Federal Republican Guard": 0.22022
+        }
+      }
+    },
+    {
+      "system_id64": "5069269902785",
+      "population": 1599083,
+      "read_at": "2026-12-22T20:08:42Z",
+      "factions": [
+        {
+          "name": "Workers of HIP 67882 Democrats",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.507014,
+          "controlling": true,
+          "active": ["Boom"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.282565,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Cubeo Patron's Principles",
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.210421,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "Col 285 Sector KZ-S b19-2",
+      "claimed": false,
+      "planned": false,
+      "bookmarked": false,
+      "journal_fid": null,
+      "before": {
+        "read_at": "2026-12-05T12:20:40Z",
+        "controlling": "Workers of HIP 67882 Democrats",
+        "shares": {
+          "Workers of HIP 67882 Democrats": 0.370259,
+          "Partnership of HIP 67086": 0.43014,
+          "Cubeo Patron's Principles": 0.199601
+        }
+      }
+    }
+  ],
+  "left_out": 0,
+  "without_factions": 0,
+  "my_commanders": [
+    {
+      "journal_fid": "F0000001",
+      "commander_name": "Test Commander One"
+    },
+    {
+      "journal_fid": "F0000002",
+      "commander_name": "Test Commander Two"
+    }
+  ]
+}
