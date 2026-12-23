@@ -272,6 +272,17 @@ class PlanSiteV1(BaseModel):
     name: str | None = Field(default=None, max_length=64, strict=True)
 
 
+class PlanKeepFreeV1(BaseModel):
+    """How many of a body's free slots the member wants left empty. 64 is
+    every one of them, however many there are."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    body_ref: str = Field(min_length=1, max_length=64, strict=True)
+    orbital: int = Field(default=0, ge=0, le=64, strict=True)
+    surface: int = Field(default=0, ge=0, le=64, strict=True)
+
+
 class PlanRequestV1(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

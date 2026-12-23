@@ -88,7 +88,7 @@ class SellAnswer:
 
 class _Asked:
     def __init__(self, plan: Plan, bodies: Sequence[EconomyBody], system: EconomySystem,
-                 port: Site, good: Good) -> None:
+                 port: Site, good: Good, keep_free: Mapping[tuple[str, str], int]) -> None:
         self.plan, self.bodies, self.system, self.port, self.good = plan, bodies, system, port, good
         self.rule = good.rule(port.slot_kind)
         self.places = {site.site_id: site.slot_kind for site in plan.sites}
@@ -102,7 +102,8 @@ class _Asked:
                 if body.is_belt or (kind == 'surface' and body.is_landable is not True):
                     slots = 0
                 self.free[body.body_ref, kind] = (
-                    None if slots is None else max(0, slots - taken[body.body_ref, kind]))
+                    None if slots is None else max(0, slots - taken[body.body_ref, kind]
+                                                   - keep_free.get((body.body_ref, kind), 0)))
 
     def sites(self, builds: Iterable[Build]) -> tuple[Site, ...]:
         return (*self.plan.sites, *(
@@ -189,14 +190,16 @@ def _tonnes(facility_id: str) -> int:
 
 def ways_to_sell(
     plan: Plan, bodies: Sequence[EconomyBody], system: EconomySystem, site_id: str, symbol: str,
+    keep_free: Mapping[tuple[str, str], int] | None = None,
 ) -> SellAnswer:
     """The smallest changes that have the port ``site_id`` sell the good, with
-    the whole plan built. Raises KeyError for an unknown port or good."""
+    the whole plan built. ``keep_free``: by body and kind, how many free slots
+    nothing is to be built in. Raises KeyError for an unknown port or good."""
     port = {site.site_id: site for site in plan.sites}[site_id]
     if port.status == 'demolished' or not planner_facilities()[port.facility_id].is_port:
         raise KeyError(site_id)
     good = all_goods()[symbol]
-    asked = _Asked(plan, bodies, system, port, good)
+    asked = _Asked(plan, bodies, system, port, good, keep_free or {})
     now = asked.here(asked.base)
     sold_at = tuple(other for other, goods in asked.goods_now.items() if other != site_id and symbol in goods)
     role = next(item.role for item in asked.base.ports if item.site_id == site_id)

@@ -1,6 +1,7 @@
 // Undo and redo for Plan: the plan as it was before each change, kept in
 // memory while the page is open (never in the browser's storage), and the
 // plain words that say what a change was ("Kilo Echo removed").
+import { isKeepMark, markedBody } from './kept-free';
 import { layoutWords } from './layouts';
 import type { PlannerModel, PlannerSite } from './model';
 import { STATUS_LABELS } from './site-card';
@@ -120,6 +121,13 @@ export function describeChange(
 
   if (slots.length && sitesChanged) return null;
   if (slots.length) {
+    const marked = slots.filter(({ ref }) => isKeepMark(ref));
+    if (marked.length === slots.length) {
+      const [{ ref }] = marked;
+      return marked.every((one) => one.ref === ref)
+        ? `Slots to leave empty changed on ${words.body(markedBody(ref))}`
+        : 'Slots to leave empty changed';
+    }
     if (slots.length > 1) return 'Slot counts changed';
     const [{ ref, kind, value }] = slots;
     return `${kind === 'orbital' ? 'Orbital' : 'Surface'} slots on ${words.body(ref)} set to ${value ?? 'unknown'}`;

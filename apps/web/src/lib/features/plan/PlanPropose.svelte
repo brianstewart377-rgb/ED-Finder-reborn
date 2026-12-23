@@ -49,6 +49,7 @@
     type StatName,
   } from './propose';
   import { signedStat } from './stats-presentation';
+  import { keepFreeOf, keptInAll } from './kept-free';
 
   let {
     model,
@@ -161,14 +162,12 @@
           (body?.is_landable === true && (body.surface_slots ?? 0) > 0)
         );
       })
-      .map((place) => ({
-        body_ref: place.body_ref,
-        label: placeLabel(place),
-      })),
+      .flatMap((place) => askedAt(place)),
   );
   const predicted = $derived(
     request ? predictedSurfaceRefs(model, bodies, request) : [],
   );
+  const keepFree = $derived(request ? keepFreeOf(model, bodies, request) : []);
   const asking = $derived(
     request
       ? toProposeRequest(
@@ -178,6 +177,7 @@
           switches,
           goals,
           weighted,
+          keepFree,
         )
       : null,
   );
@@ -208,12 +208,34 @@
       site.name || (facility ? nameOf(facility, facilities) : site.facility_id)
     );
   }
-  function placeLabel(place: AskBody): string {
-    const ports = [...place.orbital, ...place.surface];
-    const what = ports.length
-      ? ports.map(siteName).join(' and ')
-      : 'no port yet, one would be founded';
-    return `${bodyName(place.body_ref)}: ${what}`;
+  /** The ports a market can be asked for at a body: the one that leads it, and
+   * the one on the ground where another leads from orbit. */
+  function askedAt(
+    place: AskBody,
+  ): { body_ref: string; ground?: true; label: string }[] {
+    const { body_ref, orbital, surface } = place;
+    const name = bodyName(body_ref);
+    const leads = orbital.length ? orbital : surface;
+    const body = request?.bodies?.find((item) => item.body_ref === body_ref);
+    const below =
+      orbital.length > 0 &&
+      (surface.length > 0 ||
+        (body?.is_landable === true && (body.surface_slots ?? 0) > 0));
+    return [
+      {
+        body_ref,
+        label: `${name}: ${leads.map(siteName).join(' and ') || 'no port yet, one would be founded'}`,
+      },
+      ...(below
+        ? [
+            {
+              body_ref,
+              ground: true as const,
+              label: `${name}, on the ground: ${surface.map(siteName).join(' and ') || 'no port yet, one would be founded'}`,
+            },
+          ]
+        : []),
+    ];
   }
   /** The request in words, for the head of its answer. */
   function inBrief(): string[] {
@@ -228,7 +250,7 @@
         .map((ask) =>
           [
             `${ratingEconomyLabel(ask.first)}${ask.second ? `, then ${ratingEconomyLabel(ask.second)}` : ''}`,
-            `at ${bodyName(ask.body_ref)}`,
+            `at ${bodyName(ask.body_ref)}${ask.ground ? ', on the ground' : ''}`,
           ].join(' '),
         ),
     ];
@@ -430,6 +452,7 @@
       places={choices}
       {planned}
       {noOrbitalCount}
+      keptEmpty={keptInAll(model, bodies, keepFree)}
     />
     {#if error}
       <p class="plan-error" role="alert" data-testid="plan-propose-error">

@@ -26,6 +26,8 @@
   import { STATUS_LABELS } from './site-card';
   import { facilityName } from './facility-names';
   import SlotEditor from './SlotEditor.svelte';
+  import { ALL, keptFree, type KeptFree } from './kept-free';
+  import Term from '$lib/features/explore/Term.svelte';
   import BodyCouldHave from './BodyCouldHave.svelte';
   import type { CouldHave } from './body-could-have';
   import {
@@ -47,6 +49,7 @@
     closeButton = true,
     onclose,
     onslot,
+    onkeep,
     onaddbuild,
     onselectsite,
     could = null,
@@ -65,6 +68,8 @@
       kind: 'orbital' | 'surface',
       value: number | null,
     ) => void;
+    /** How many of its free slots to leave empty. */
+    onkeep?: (ref: string, change: Partial<KeptFree>) => void;
     /** Opens the choices the "+" in the body's row opens. */
     onaddbuild: (ref: string) => void;
     /** Shows the card of a build on this body. */
@@ -82,6 +87,13 @@
   const features = $derived(bodyFeatures(location, bodies));
   const used = $derived(countLocationSlots(model, bodies, location.body_ref));
   const slots = $derived(locationSlots(model, bodies, location.body_ref));
+  const keep = $derived(keptFree(model, bodies, location.body_ref));
+  const hasGround = $derived(
+    location.kind !== 'belt' && location.is_landable !== false,
+  );
+  const allKept = $derived(
+    keep.orbital === ALL && (!hasGround || keep.surface === ALL),
+  );
   const builds = $derived(
     model.sites.filter((site) => site.body_ref === location.body_ref),
   );
@@ -237,6 +249,9 @@
           used={used.orbital_slots}
           value={slots?.orbital_slots ?? null}
           onchange={(value) => onslot(location.body_ref, 'orbital', value)}
+          keep={keep.orbital}
+          onkeep={onkeep &&
+            ((count) => onkeep(location.body_ref, { orbital: count }))}
         />
       </div>
       {#if location.kind !== 'belt'}
@@ -254,10 +269,30 @@
             prediction={surfaceSlotPrediction(location.body)}
             disabled={location.is_landable === false}
             onchange={(value) => onslot(location.body_ref, 'surface', value)}
+            keep={keep.surface}
+            onkeep={onkeep &&
+              ((count) => onkeep(location.body_ref, { surface: count }))}
           />
         </div>
       {/if}
     </div>
+    {#if onkeep}<label class="body-card-keep"
+        ><input
+          type="checkbox"
+          checked={allKept}
+          onchange={(event) => {
+            const count = event.currentTarget.checked ? ALL : 0;
+            onkeep(location.body_ref, {
+              orbital: count,
+              surface: hasGround ? count : 0,
+            });
+          }}
+        />
+        <Term
+          label="Leave its free slots empty"
+          help="Plan's own suggestions will not build here. You still can. For one slot alone, press the slot figures above."
+        /></label
+      >{/if}
     <button
       type="button"
       class="body-card-add"
@@ -483,6 +518,11 @@
   }
   .body-card-slot .body-card-label {
     line-height: 24px;
+  }
+  .body-card-keep {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
   }
   .body-card-add {
     display: flex;

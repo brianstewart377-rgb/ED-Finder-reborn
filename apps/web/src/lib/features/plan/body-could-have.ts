@@ -32,6 +32,7 @@ export const NONE: Readonly<
   Record<NonNullable<PlanBodyChoicesV1['why']>, string>
 > = {
   no_room: 'No free slot here.',
+  kept_free: 'You leave its free slots empty.',
   not_counted: 'Enter how many slots it has first.',
   nothing_better: 'Nothing here would give a port more to sell.',
 };

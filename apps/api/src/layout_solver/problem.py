@@ -100,7 +100,8 @@ class Options:
     together, in tonnes (Plan's own figure for each facility: cpe/cargo.py).
     ``cost_weight``: how many hundredths of strength a tonne of cargo has to
     win to be worth hauling (None: 0.005, which is 200 tonnes a hundredth).
-    ``forbid``: facilities not to build. ``only_body``: build on this body and
+    ``forbid``: facilities not to build. ``keep_free``: by body and kind, how
+    many free slots the member wants left empty (more than there are: all). ``only_body``: build on this body and
     no other (bodies.py; a request cannot ask for it). ``max_big_ports``: the most new big
     ports. ``time_limit``: seconds; a run that reaches it gives the best
     plan found so far. ``threads``: processor threads for HiGHS (None: its
@@ -121,6 +122,7 @@ class Options:
     budget: float | None = None
     cost_weight: float | None = None
     forbid: frozenset[str] = frozenset()
+    keep_free: Mapping[tuple[str, str], int] = field(default_factory=dict)
     only_body: str | None = None
     max_big_ports: int = 6
     time_limit: float = 60.0
@@ -163,6 +165,7 @@ _PLAN_KEYS = {"system_id64", "bodies", "sites", "system_economy"}
 _REQUEST_KEYS = {"plan", "predicted_surface_slots", "body_names", "options"}
 _TARGET_KEYS = {"first", "second", "body_ref", "port", "site_id", "lead"}
 _FLOOR_KEYS = {"stat", "at_least"}
+_KEEP_KEYS = {"body_ref", "orbital", "surface"}
 _SWITCHES = ("weighted_stats", "keep_planned", "use_predicted_slots", "big_ports", "nested_ports", "criminal",
              "protect_other_ports", "fill")
 
@@ -300,6 +303,17 @@ def _floor(item: Any, where: str) -> Floor:
         at_least=_number(entry.get("at_least"), f"{where}.at_least", least=-MOST_STAT))
 
 
+def _keep_free(items: Any) -> dict[tuple[str, str], int]:
+    kept: dict[tuple[str, str], int] = {}
+    for number, item in enumerate(_list(items, "options.keep_free")):
+        where = f"options.keep_free[{number}]"
+        entry = _mapping(item, where, _KEEP_KEYS)
+        ref = _text(entry.get("body_ref"), f"{where}.body_ref")
+        for kind in ("orbital", "surface"):
+            kept[ref, kind] = _count(entry.get(kind, 0), f"{where}.{kind}")
+    return kept
+
+
 def options_from_json(data: Any) -> Options:
     """The options of a request; anything left out keeps its default."""
     given = _mapping(data if data is not None else {}, "options", set(Options.__dataclass_fields__))
@@ -312,6 +326,8 @@ def options_from_json(data: Any) -> Options:
         values["floors"] = tuple(
             _floor(item, f"options.floors[{number}]")
             for number, item in enumerate(_list(given["floors"], "options.floors")))
+    if "keep_free" in given:
+        values["keep_free"] = _keep_free(given["keep_free"])
     for name in _SWITCHES:
         if name in given:
             values[name] = _flag(given[name], f"options.{name}")

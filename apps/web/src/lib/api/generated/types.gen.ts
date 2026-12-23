@@ -3050,6 +3050,10 @@ export type HaulMyCarrier = {
      * Commander Name
      */
     commander_name?: string | null;
+    /**
+     * Capacity T
+     */
+    capacity_t?: number | null;
 };
 
 /**
@@ -4372,7 +4376,7 @@ export type PlanBodyChoiceV1 = {
  * PlanBodyChoicesV1
  *
  * Most new goods first. ``why``: why there is none (``no_room``: no free
- * slot; ``not_counted``: nobody has entered its slots; ``nothing_better``:
+ * slot; ``kept_free``: the member wants those left empty; ``not_counted``: nobody has entered its slots; ``nothing_better``:
  * no build there gives its port another economy to sell by). ``complete``:
  * false when the time ran out before every economy was tried.
  */
@@ -4384,7 +4388,7 @@ export type PlanBodyChoicesV1 = {
     /**
      * Why
      */
-    why: 'no_room' | 'not_counted' | 'nothing_better' | null;
+    why: 'no_room' | 'kept_free' | 'not_counted' | 'nothing_better' | null;
     /**
      * Complete
      */
@@ -4454,8 +4458,8 @@ export type PlanBodyLostV1 = {
 /**
  * PlanBodyRequestV1
  *
- * ``plan`` and ``predicted_surface_slots``: as for a range of layouts.
- * ``body_ref``: the body asked about.
+ * ``plan``, ``predicted_surface_slots`` and ``keep_free``: as for a range
+ * of layouts. ``body_ref``: the body asked about.
  */
 export type PlanBodyRequestV1 = {
     plan: PlanRequestV1;
@@ -4467,6 +4471,10 @@ export type PlanBodyRequestV1 = {
      * Body Ref
      */
     body_ref: string;
+    /**
+     * Keep Free
+     */
+    keep_free?: Array<PlanKeepFreeV1>;
 };
 
 /**
@@ -5022,6 +5030,27 @@ export type PlanIssueV1 = {
 };
 
 /**
+ * PlanKeepFreeV1
+ *
+ * How many of a body's free slots the member wants left empty. 64 is
+ * every one of them, however many there are.
+ */
+export type PlanKeepFreeV1 = {
+    /**
+     * Body Ref
+     */
+    body_ref: string;
+    /**
+     * Orbital
+     */
+    orbital?: number;
+    /**
+     * Surface
+     */
+    surface?: number;
+};
+
+/**
  * PlanMarketOpenersV1
  *
  * ``closed``: the ports with no market at first. ``linked``: what opens
@@ -5193,7 +5222,8 @@ export type PlanProposalsV1 = {
  * planned sites are kept and built around; otherwise only what is built
  * or being built is kept. ``use_predicted_slots``: ground slots whose
  * count is the page's prediction (``predicted_surface_slots``) may be
- * built on, each such step marked as a guess.
+ * built on, each such step marked as a guess. ``keep_free``: slots nothing
+ * is to be built in.
  */
 export type PlanProposeRequestV1 = {
     plan: PlanRequestV1;
@@ -5225,6 +5255,10 @@ export type PlanProposeRequestV1 = {
      * Use Predicted Slots
      */
     use_predicted_slots?: boolean;
+    /**
+     * Keep Free
+     */
+    keep_free?: Array<PlanKeepFreeV1>;
 };
 
 /**
@@ -5555,7 +5589,8 @@ export type PlanSellPortV1 = {
  * PlanSellRequestV1
  *
  * ``plan`` is what the page sends to be checked; ``site_id`` a port in
- * it; ``good`` the game's own name for one of the 55 goods.
+ * it; ``good`` the game's own name for one of the 55 goods; ``keep_free``
+ * the slots the member wants left empty.
  */
 export type PlanSellRequestV1 = {
     plan: PlanRequestV1;
@@ -5567,6 +5602,10 @@ export type PlanSellRequestV1 = {
      * Good
      */
     good: string;
+    /**
+     * Keep Free
+     */
+    keep_free?: Array<PlanKeepFreeV1>;
 };
 
 /**

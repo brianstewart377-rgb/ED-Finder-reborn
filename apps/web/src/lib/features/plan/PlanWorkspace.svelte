@@ -120,6 +120,7 @@
   import FromFind from './FromFind.svelte';
   import { askOf, type FindAdvice } from './find-advice';
   import type { CouldHave } from './body-could-have';
+  import { keepFreeOf, setKeptFree, type KeptFree } from './kept-free';
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS } from './presentation';
   import { attentionCount, attentionItems } from './attention';
@@ -1383,14 +1384,26 @@
     announcement = `${label}.`;
     return true;
   }
+  /** The free slots the member leaves empty: Plan's suggestions build in none
+   * of them, so an answer is for these too. */
+  const keepFree = $derived(
+    request && bodies.data ? keepFreeOf(model, bodies.data, request) : [],
+  );
+  const askedFor = $derived(`${requestKey} ${JSON.stringify(keepFree)}`);
+  function leaveEmpty(ref: string, slots: Partial<KeptFree>): void {
+    change((current) => setKeptFree(current, bodies.data, ref, slots));
+  }
   /** "I want it to sell", on a port's card: the ways are asked for the plan
    * as it is. */
   const want = $derived<WantToSell | null>(
     request && bodies.data
       ? {
-          planKey: requestKey,
+          planKey: askedFor,
           ask: (siteId, good, signal) =>
-            sellV3Plan({ plan: request, site_id: siteId, good }, signal),
+            sellV3Plan(
+              { plan: request, site_id: siteId, good, keep_free: keepFree },
+              signal,
+            ),
           add: (way, label) => addFound(way.builds, label),
           isGuess: (ref) =>
             !!bodies.data &&
@@ -1402,7 +1415,7 @@
   const could = $derived<CouldHave | null>(
     request && bodies.data
       ? {
-          planKey: requestKey,
+          planKey: askedFor,
           started: request.sites.length > 0,
           signedIn: $auth.authenticated,
           ask: (body_ref, signal) =>
@@ -1413,6 +1426,7 @@
                   ? predictedSurfaceRefs(model, bodies.data, request)
                   : [],
                 body_ref,
+                keep_free: keepFree,
               },
               signal,
             ),
@@ -1832,6 +1846,7 @@
         onclose={() => closeCard()}
         onslot={(ref, kind, value) =>
           change((current) => setSlotCount(current, ref, kind, value))}
+        onkeep={leaveEmpty}
         onaddbuild={addFromBodyCard}
         onselectsite={showCard}
         {could}
@@ -2468,6 +2483,7 @@
         onselectsite={toggleCard}
         onslot={(ref, kind, value) =>
           change((current) => setSlotCount(current, ref, kind, value))}
+        onkeep={leaveEmpty}
         onadd={add}
         onupdate={(id, patch) =>
           change((current) => updateSite(current, id, patch))}

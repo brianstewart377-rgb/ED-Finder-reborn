@@ -1,7 +1,9 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { Pencil } from '@lucide/svelte';
+  import { Lock, Pencil } from '@lucide/svelte';
   import PlanIcon from './PlanIcon.svelte';
+  import { ALL } from './kept-free';
+  import Term from '$lib/features/explore/Term.svelte';
   import {
     isTopmostPopout,
     registerPopout,
@@ -21,6 +23,10 @@
      * mean" says once what each is. */
     sourceWords?: boolean;
     onchange: (value: number | null) => void;
+    /** How many of its free slots the member leaves empty (ALL: every one),
+     * and what takes another number. */
+    keep?: number;
+    onkeep?: (count: number) => void;
   };
   let {
     label,
@@ -33,6 +39,8 @@
     hidden = false,
     sourceWords = false,
     onchange,
+    keep = 0,
+    onkeep,
   }: Props = $props();
 
   const SOURCE_WORDS = {
@@ -54,10 +62,17 @@
     kind === 'surface' && value !== null && !disabled,
   );
   const guessed = $derived(showSource && source === 'predicted');
+  const free = $derived(value === null ? null : Math.max(0, value - used));
+  // The most that can be told apart; the next step up is all of them.
+  const most = $derived(Math.max(1, free ?? 1));
+  const kept = $derived(keep >= most ? most : keep);
+  const keepWords = $derived(
+    kept === 0 ? 'none' : kept === most ? 'all' : `${kept}`,
+  );
   const said = $derived(
     disabled
       ? `${slotLabel} slots on ${label}: not available`
-      : `${slotLabel} slots on ${label}: ${used} used, ${value ?? 'unknown'} total${overCapacity ? ', over capacity' : ''}`,
+      : `${slotLabel} slots on ${label}: ${used} used, ${value ?? 'unknown'} total${overCapacity ? ', over capacity' : ''}${kept ? `, ${keepWords} left empty` : ''}`,
   );
 
   async function toggle() {
@@ -174,6 +189,11 @@
         aria-hidden="true"
         class="slot-pencil"
       />{/if}
+    {#if kept && !disabled}<Lock
+        size={9}
+        aria-hidden="true"
+        class="slot-lock"
+      />{/if}
     {#if overCapacity && !disabled}<span class="warning" aria-hidden="true"
         >!</span
       ><span class="slot-sr-only">Over capacity</span>{/if}
@@ -220,6 +240,33 @@
           onclick={() => change((draft ?? 0) + 1)}>+</button
         >
       </div>
+      {#if onkeep && free !== 0}
+        <div class="stepper keep" data-slot-keep>
+          <span
+            ><Term
+              label="Leave empty"
+              help="Plan's own suggestions will not build in these slots. You still can."
+            /></span
+          >
+          <button
+            type="button"
+            aria-label={`Leave fewer ${kind} slots empty`}
+            disabled={kept === 0}
+            onclick={() => onkeep(kept - 1)}>−</button
+          >
+          <output
+            aria-live="polite"
+            aria-label={`${slotLabel} slots to leave empty`}
+            >{keepWords[0].toUpperCase()}{keepWords.slice(1)}</output
+          >
+          <button
+            type="button"
+            aria-label={`Leave more ${kind} slots empty`}
+            disabled={kept === most}
+            onclick={() => onkeep(kept + 1 >= most ? ALL : kept + 1)}>+</button
+          >
+        </div>
+      {/if}
       <div class="editor-actions">
         <button type="button" onclick={() => change(null)}
           >{prediction !== null ? 'Use our guess' : 'Unknown'}</button
@@ -278,6 +325,10 @@
     font-size: inherit;
     font-variant-numeric: tabular-nums;
   }
+  .slot-box :global(.slot-lock) {
+    flex: none;
+    color: var(--accent);
+  }
   .slot-box :global(.slot-pencil) {
     flex: none;
     color: var(--text-muted);
@@ -333,6 +384,19 @@
     min-width: 2.75rem;
     min-height: 2.75rem;
     font-size: 1.15rem;
+  }
+  .keep {
+    margin-top: 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.8rem;
+  }
+  .keep span {
+    margin-right: auto;
+  }
+  .keep output {
+    min-width: 2.2rem;
+    text-align: center;
   }
   .stepper output {
     font-variant-numeric: tabular-nums;
