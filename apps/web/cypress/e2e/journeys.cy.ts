@@ -646,7 +646,10 @@ describe('What a visitor does', () => {
         '0.0',
       ]);
     });
-    cy.contains('[data-economies-warning]', 'Take care: an Agriculture port');
+    cy.contains(
+      '[data-economies-warning]',
+      "Take care: on a planet's surface, an Agriculture port",
+    );
     cy.contains('[data-economies-room]', 'Room:');
     // The old scores are off the page.
     cy.contains('Tier B').should('not.exist');
@@ -1264,11 +1267,15 @@ describe('What a visitor does', () => {
         'contain',
         'CMM Composite',
       );
-      cy.contains('Power Generators').should('be.visible');
+      cy.contains('li', 'Power Generators')
+        .scrollIntoView()
+        .should('be.visible');
       // What is not sure is folded until it is asked for.
       cy.get('[aria-label="Perhaps sold"]').should('not.be.visible');
       cy.contains('summary', 'Perhaps').click();
-      cy.get('[aria-label="Perhaps sold"]')
+      cy.get('[aria-label="Perhaps sold"] li')
+        .first()
+        .scrollIntoView()
         .should('be.visible')
         .and('contain', ' in 100');
     });
@@ -1286,7 +1293,10 @@ describe('What a visitor does', () => {
       .and('contain', 'No port here sells');
     cy.checkA11y();
     cy.viewport(390, 844);
-    cy.get('[aria-label="Goods sold here"]').should('be.visible');
+    cy.get('[aria-label="Goods sold here"] li')
+      .first()
+      .scrollIntoView()
+      .should('be.visible');
     cy.document().then(({ documentElement: page }) =>
       expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth),
     );
