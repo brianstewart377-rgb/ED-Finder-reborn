@@ -174,28 +174,26 @@
 {/snippet}
 
 {#snippet beingBuilt(sites: BuildingSite[], gauges: boolean)}
-  {@const finished = sites.filter((site) => site.finishedAt)}
-  {@const under = sites.filter((site) => !site.finishedAt)}
-  {#if finished.length}
-    <ul class="card-finished" aria-label="Finished, by the live feed">
-      {#each finished.slice(0, NAMED) as site (site.market_id)}<li>
+  {#if system.finished.length}
+    <ul class="card-finished" aria-label="Finished since you were there">
+      {#each system.finished.slice(0, NAMED) as site (site.market_id)}<li>
           <PlanIcon kind="complete" />
           <span
             ><b>{site.name}</b>
             <Term
-              label={`Finished: seen ${dayWords(site.finishedAt)}`}
-              help="A player has docked there since it was finished. Dock there once yourself and it counts here."
+              label={`Finished: seen ${dayWords(site.at)}`}
+              help="The first day a player docked at the finished port. You have not been back since."
             /></span
           >
         </li>{/each}
-      {#if finished.length > NAMED}<li class="card-muted">
-          and {finished.length - NAMED} more finished
+      {#if system.finished.length > NAMED}<li class="card-muted">
+          and {system.finished.length - NAMED} more finished
         </li>{/if}
     </ul>
   {/if}
-  {#if under.length}
+  {#if sites.length}
     <ul class="card-building" class:gauges aria-label="Being built">
-      {#each under.slice(0, NAMED) as site (site.market_id)}
+      {#each sites.slice(0, NAMED) as site (site.market_id)}
         {@const share = percent(site.progress)}
         <li>
           {#if gauges}<Gauge
@@ -211,8 +209,8 @@
             />{/if}
         </li>
       {/each}
-      {#if under.length > NAMED}<li class="card-muted">
-          and {under.length - NAMED} more
+      {#if sites.length > NAMED}<li class="card-muted">
+          and {sites.length - NAMED} more
         </li>{/if}
     </ul>
   {/if}

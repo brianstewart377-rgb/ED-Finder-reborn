@@ -3293,10 +3293,6 @@ export type HaulSite = {
      * Journal Fid
      */
     journal_fid?: string | null;
-    /**
-     * Finished Seen At
-     */
-    finished_seen_at?: string | null;
 };
 
 /**
@@ -6836,6 +6832,22 @@ export type SeenPort = {
      * Largest Pad
      */
     largest_pad?: 'S' | 'M' | 'L' | null;
+    /**
+     * Docked At
+     */
+    docked_at?: string | null;
+    /**
+     * Planet
+     */
+    planet?: string | null;
+    /**
+     * Run By
+     */
+    run_by?: string | null;
+    /**
+     * Damaged
+     */
+    damaged?: boolean;
     /**
      * Finished At
      */

@@ -86,9 +86,13 @@ def test_what_proves_nothing_leaves_a_build_listed():
     assert found(site, finished(site), finished(site, market_id=5)) == {}
     twin = reading(site, market_id=6)
     assert found(site, finished(site), others=(twin,)) == {}
-    # The two sources may both name the one port, the later sighting counts.
+    # The two sources may both name the one port: the first sighting counts,
+    # which is nearer to the day it was finished.
     later = finished(site, seen_at=SEEN + timedelta(days=1))
-    assert found(site, finished(site), later) == {site["market_id"]: SEEN + timedelta(days=1)}
+    assert found(site, later, finished(site)) == {site["market_id"]: SEEN}
+    # One that stood there when the member's own list was unfinished is another
+    # station of the name, however lately it was seen again.
+    assert found(site, later, finished(site, seen_at=READ - timedelta(days=1))) == {}
 
 
 def test_the_ship_a_first_port_is_built_from_is_never_that_port():

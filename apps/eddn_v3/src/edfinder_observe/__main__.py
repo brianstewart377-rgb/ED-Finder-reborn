@@ -16,6 +16,7 @@ from .body_recorder import BodyPostgresWriter, BodyRecorder
 from .config import ConfigError, load_config
 from .metrics import Metrics, serve_metrics
 from .sightings import SeenWatermarks
+from .station_seen import StationSeen
 from .worker import (
     FinalFlushFailed,
     FlushFailureThresholdExceeded,
@@ -53,7 +54,8 @@ def main() -> int:
     server = serve_metrics(metrics, config.metrics_host, config.metrics_port,
                            config.health_stale_seconds)
     writer = PostgresWriter(config.database_url,
-                            seen=SeenWatermarks(config.watermark_max_stations))
+                            seen=SeenWatermarks(config.watermark_max_stations),
+                            last_seen=StationSeen(metrics))
     planets_writer = BodyPostgresWriter(config.database_url)
     planets = BodyRecorder(config, writer=planets_writer, metrics=metrics)
     planets.start(stop)

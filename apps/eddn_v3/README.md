@@ -1,7 +1,7 @@
 # V3 EDDN station-sighting worker (`apps/eddn_v3`)
 
 **Running on the Raspberry Pi since 14 November 2026.** Its image is built with
-the others, its database changes are migrations `030`, `042` and `052`, and its
+the others, its database changes are migrations `030`, `042`, `052` and `055`, and its
 start-up file is `deploy/pi/eddn.yml`. The steps are in the main README, "The
 EDDN listener".
 
@@ -50,6 +50,12 @@ station state:
 5. Writes in bounded batches (default every 15 s or 500 rows), one transaction
    per batch, with parameterised SQL, as the restricted `v3_station_observer`
    role (`SET ROLE` on the existing application credential).
+
+   After each batch it moves on `station_seen` (migration `055`): one row for
+   each station with when it was last docked at, the planet it stands on, who
+   runs it, and the game's word for one that is damaged or being built. Written
+   when one of those changes, else at most every six hours. It is no history,
+   and it can fail or be missing without costing a sighting.
 
 6. Keeps what the feed says about planets as well ("Planets", below).
 
@@ -137,9 +143,8 @@ migration `042` that reason is `no_tables`.
 validates one station, `record_sightings(conn, batch)` / `record_sighting(conn,
 row)` apply the change-only rule, and `configure_observer_session(conn)` drops
 to the restricted role. The Spansh one-shot loader is meant to reuse them with
-`source='spansh'` (it may also fill `body_id` / `body_name`. Of EDDN's
-dockings one in five names the planet, because EDMC adds it on the ground; the
-table does not take it from EDDN yet).
+`source='spansh'` (it may also fill `body_id` / `body_name`. The planet a
+docking on the ground names, which only EDMC adds, goes to `station_seen`).
 
 ## Configuration (environment)
 

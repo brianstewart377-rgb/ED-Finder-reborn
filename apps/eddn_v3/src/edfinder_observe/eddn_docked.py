@@ -25,6 +25,7 @@ import json
 import re
 import zlib
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from .sightings import (
@@ -56,6 +57,10 @@ _CARRIER_TYPES = frozenset({'fleetcarrier', 'drakeclasscarrier', 'squadroncarrie
 # Each docking there read as a station that had moved and changed its name.
 _NOBODYS_MARKETS = frozenset({127_000_000, 127_000_256, 127_000_512})
 _MISSION_PLACE = '$Operations_'
+
+# The stations that stand on a planet. Of one in orbit EDMC may name the
+# planet flown past, and "SurfaceStation" is also the ship a system is claimed with.
+_ON_THE_GROUND = frozenset({'CraterOutpost', 'CraterPort', 'OnFootSettlement', 'PlanetaryConstructionDepot'})
 
 _ECONOMY_TOKEN = re.compile(r'^\$economy_(?P<name>[^;]{1,120});$')
 _LIVE_GAME_VERSION = re.compile(r'^(?P<major>\d{1,3})\.\d')
@@ -280,7 +285,7 @@ def normalise_docked(
     if len(unsaid) == len(SPARE_FIELDS):
         raise SightingRejected('incomplete_state')
 
-    return build_sighting(
+    sighting = build_sighting(
         source='eddn',
         market_id=message.get('MarketID'),
         system_id64=message.get('SystemAddress'),
@@ -300,3 +305,16 @@ def normalise_docked(
         game_build=_text_or_none(header.get('gamebuild'), MAX_TYPE_TEXT),
         unsaid=unsaid,
     )
+    return replace(sighting, planet=_planet(message), faction=_faction(message),
+                   station_state=_text_or_none(message.get('StationState'), MAX_TYPE_TEXT))
+
+
+def _planet(message: Mapping[str, object]) -> str | None:
+    if message.get('StationType') not in _ON_THE_GROUND or message.get('BodyType') != 'Planet':
+        return None
+    return _text_or_none(message.get('Body'))
+
+
+def _faction(message: Mapping[str, object]) -> str | None:
+    faction = message.get('StationFaction')
+    return _text_or_none(faction.get('Name')) if isinstance(faction, Mapping) else None

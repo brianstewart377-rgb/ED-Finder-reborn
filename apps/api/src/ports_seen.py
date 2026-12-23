@@ -2,7 +2,7 @@
 
 One look-up for one system, for the System page's Stations tab and for the card
 of a finished port in Plan. Only what the game shows everybody: nothing here is
-a member's own. Four places are read, each by an index that finds one system or
+a member's own. Five places are read, each by an index that finds one system or
 one station, and each with a limit on its rows:
 
 * **the nightly galaxy file** (``stations`` and the tables beside it, by
@@ -17,6 +17,10 @@ one station, and each with a limit on its rows:
   Before migration 052 no docking at a port with a share over 100% was kept; a
   row with no economies at all says that they were not read, not that there are
   none;
+* **when each was last docked at** (``v3_observe.station_seen``, by
+  ``station_seen_system_idx``; migration 055): so that figures nobody has seen
+  change can say that they still stood yesterday; the planet a port on the
+  ground stands on; who runs it. Nothing is said of these until it is there;
 * **the nightly markets** (``v3_state.haul_market_station`` by
   ``haul_market_station_system_idx``, ``haul_market`` by its key): the goods
   construction sites ask for that it had in stock. A port with none of them has
@@ -121,6 +125,12 @@ class Port:
     services: Optional[tuple[str, ...]] = None
     pads: Optional[tuple[int, int, int]] = None
     largest_pad: Optional[str] = None
+    # From the feed's last docking: when, the planet of one on the ground, by
+    # its whole name, who runs it, and whether the game called it damaged.
+    docked_at: Optional[datetime] = None
+    planet: Optional[str] = None
+    run_by: Optional[str] = None
+    damaged: bool = False
     # When somebody first docked at it finished, for a port the feed knew as a
     # building site before.
     finished_at: Optional[datetime] = None
@@ -286,6 +296,14 @@ SELECT told.market_id, port.station_name, port.station_type, port.economies, por
  LIMIT {MOST_STATIONS}
 """
 
+LAST_DOCKED_SQL = f"""
+SELECT market_id, last_seen_at, planet, faction, station_state
+  FROM v3_observe.station_seen
+ WHERE system_id64 = $1
+ ORDER BY market_id
+ LIMIT {MOST_STATIONS}
+"""
+
 MARKETS_SQL = f"""
 SELECT held.market_id, held.station_name, held.station_type, held.largest_pad, held.market_updated_at,
        good.symbol, good.display_name, stock.supply
@@ -310,7 +328,8 @@ READY_SQL = """
 SELECT to_regclass('v3_observe.station_sighting') IS NOT NULL AS feed,
        to_regclass('v3_state.haul_market') IS NOT NULL
            AND to_regclass('v3_state.haul_market_station') IS NOT NULL AS markets,
-       to_regclass('v3_state.system_state') IS NOT NULL AS state
+       to_regclass('v3_state.system_state') IS NOT NULL AS state,
+       to_regclass('v3_observe.station_seen') IS NOT NULL AS docked
 """
 
 
@@ -343,6 +362,8 @@ async def load(conn: Any, system_id64: int, galaxy_schema: Optional[str]) -> Sys
     if there["markets"]:
         with_markets(ports, await conn.fetch(MARKETS_SQL, system_id64))
     state = await conn.fetchrow(STATE_SQL, system_id64) if there["state"] else None
+    if there["docked"]:
+        with_last_dockings(ports, await conn.fetch(LAST_DOCKED_SQL, system_id64))
     finished_in_orbit(ports, feeds)
     listed = [*ports.values(), *(port_of(None, None, reading) for reading in unnumbered)]
     return SystemPorts(
@@ -356,6 +377,17 @@ def _moves(reading: Reading) -> bool:
     """A megaship goes from system to system, and the feed keeps where it was.
     One the file has here is listed; one only the feed had here is not."""
     return "megaship" in (reading.kind or "").replace(" ", "").casefold()
+
+
+def with_last_dockings(ports: Mapping[int, Port], rows: Sequence[Mapping[str, Any]]) -> None:
+    for row in rows:
+        port = ports.get(int(row["market_id"]))
+        if port is None:
+            continue
+        port.docked_at, port.planet, port.run_by = row["last_seen_at"], row["planet"], row["faction"]
+        port.damaged = "damaged" in (row["station_state"] or "").casefold()
+        if _newer(port.docked_at, port.last_seen_at):
+            port.last_seen_at = port.docked_at
 
 
 def with_markets(ports: dict[int, Port], rows: Sequence[Mapping[str, Any]]) -> None:

@@ -33,9 +33,14 @@ export interface BuildingSite {
   name: string;
   /** From 0 to 1, the game's own figure. */
   progress: number;
-  /** When a player docked at it as a finished port, which the member's own
-   * game has not said yet. */
-  finishedAt?: string;
+}
+
+/** A finished build the member has not been back to: another player docked
+ * at the port, first on this day. */
+export interface FinishedSite {
+  market_id: number;
+  name: string;
+  at: string;
 }
 
 export interface SystemOverview {
@@ -48,6 +53,8 @@ export interface SystemOverview {
   counts: SiteCounts;
   /** The real sites being built, the furthest along first. */
   building: BuildingSite[];
+  /** The ones other players say are finished, the newest first. */
+  finished: FinishedSite[];
   /** Real sites that are no step of the plan: its points leave them out. */
   notInPlan: number;
   /** The newest of the sites' readings, the plan's last change and, where
@@ -147,11 +154,21 @@ export function systemOverviews(
             market_id: site.market_id,
             name: site.site_name || 'Site not named yet',
             progress: site.progress,
-            ...(site.finished_seen_at
-              ? { finishedAt: site.finished_seen_at }
-              : {}),
           }))
           .sort((a, b) => b.progress - a.progress),
+        finished: sites
+          // The member's own reading says so on the day it was read.
+          .filter(
+            (site) =>
+              site.state === 'complete' &&
+              timeOf(site.finished_at) > timeOf(site.read_at),
+          )
+          .map((site) => ({
+            market_id: site.market_id,
+            name: site.site_name || 'Site not named yet',
+            at: site.finished_at!,
+          }))
+          .sort((a, b) => timeOf(b.at) - timeOf(a.at)),
         notInPlan,
         changedAt:
           typeof newest === 'string'

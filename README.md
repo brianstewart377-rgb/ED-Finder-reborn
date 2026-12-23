@@ -432,6 +432,12 @@ is kept, and what keeps it small, is in `apps/eddn_v3/README.md`. Until `042`
 is applied the listener counts what it had to leave out, and does the rest of
 its work as before.
 
+Since migration `055` it also moves on one row for each station
+(`v3_observe.station_seen`): when it was last docked at, the planet it stands on
+and who runs it. So the Stations tab can say "seen yesterday" of figures that
+have not changed since November. Until `055` is applied the listener and the
+site do without it.
+
 An economy's share is its strength, so it can be over 100%: 1.55 is 155%. Until
 migration `052` the table refused any share over 100%, and until the listener
 that came with it so did the listener, with the whole docking: two in five, at
@@ -631,7 +637,7 @@ sudo python3 /opt/edfinder/restore.py members edfinder-small-<date> --replace
 
 Into a database that has every table: a galaxy built again from all the migrations
 and Spansh's files, say. (Without `052` the first port with an economy over 100% is
-refused, and nothing is changed.) Look first. This prints every table with its rows in the
+refused, and without `055` the table of when each was last seen; nothing is changed then.) Look first. This prints every table with its rows in the
 backup and in the database, and changes nothing:
 
 ```bash

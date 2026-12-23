@@ -47,10 +47,10 @@ SELECT station.system_id64, station.market_id, station.name, kind.public_code AS
  LIMIT $3
 """
 
-# A row is written when something at the port changed, so the time is when it
-# was first seen so: standing since then at the latest.
+# A row is written when something at the port changed. The first one is the
+# first docking there since: the nearest there is to the day it was finished.
 FEED_SQL = """
-SELECT system_id64, market_id, station_name AS name, station_type, max(source_record_ts) AS seen_at
+SELECT system_id64, market_id, station_name AS name, station_type, min(source_record_ts) AS seen_at
   FROM v3_observe.station_sighting
  WHERE system_id64 = ANY($1::bigint[]) AND source_record_ts > $2 AND source = 'eddn'
  GROUP BY system_id64, market_id, station_name, station_type
@@ -84,9 +84,14 @@ def matched(open_sites: Iterable[Mapping[str, Any]], every_site: Iterable[Mappin
             # The file and the feed may each name the one port.
             if len({port["market_id"] for port in own}) > 1:
                 continue
+            # One that stood there while the member's own list was unfinished
+            # is another station of the name.
+            if any(port["seen_at"] is not None and port["seen_at"] <= site["read_at"] for port in own):
+                continue
         seen = [port["seen_at"] for port in own if port["seen_at"] is not None and port["seen_at"] > site["read_at"]]
         if seen:
-            found[site["market_id"]] = max(seen)
+            # The file has only the last time it was seen; the feed the first.
+            found[site["market_id"]] = min(seen)
     return found
 
 

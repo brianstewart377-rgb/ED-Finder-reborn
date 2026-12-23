@@ -78,6 +78,12 @@ class PlanetMessages(Protocol):
     def offer(self, frame: Mapping[str, object], received_at: datetime) -> None: ...
 
 
+class LastSeen(Protocol):
+    """Told of each batch once it is saved (station_seen). It must never raise."""
+
+    def record(self, conn, batch: Sequence[StationSighting]) -> None: ...
+
+
 class ZmqSubscriber:
     """A ZeroMQ SUB socket on the EDDN relay with bounded queueing."""
 
@@ -119,11 +125,12 @@ class PostgresWriter:
     """
 
     def __init__(self, database_url: str, *, connect: Callable | None = None,
-                 seen: SeenWatermarks | None = None):
+                 seen: SeenWatermarks | None = None, last_seen: LastSeen | None = None):
         self._database_url = database_url
         self._connect = connect
         self._conn = None
         self.seen = seen
+        self._last_seen = last_seen
 
     def _connection(self):
         if self._conn is None or self._conn.closed:
@@ -149,7 +156,11 @@ class PostgresWriter:
             raise
 
     def _record(self, batch: Sequence[StationSighting]) -> WriteResult:
-        return record_sightings(self._connection(), batch, seen=self.seen)
+        conn = self._connection()
+        result = record_sightings(conn, batch, seen=self.seen)
+        if self._last_seen is not None:
+            self._last_seen.record(conn, batch)
+        return result
 
     def close(self) -> None:
         if self._conn is not None:

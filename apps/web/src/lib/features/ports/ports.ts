@@ -22,6 +22,30 @@ export function dayWords(
   });
 }
 
+/** "today", "yesterday", or the day. */
+export function seenWords(
+  time: string | null | undefined,
+  now: Date = new Date(),
+): string {
+  const date = new Date(time ?? '');
+  if (Number.isNaN(date.valueOf())) return '';
+  const midnight = (one: Date) =>
+    new Date(one.getFullYear(), one.getMonth(), one.getDate()).valueOf();
+  const days = Math.round((midnight(now) - midnight(date)) / 86_400_000);
+  if (days === 0) return 'today';
+  return days === 1 ? 'yesterday' : dayWords(time, now);
+}
+
+/** When the figures were last known to stand: at the last docking, where they
+ * are from one, as a port that changes gets a new day of its own. */
+export function figuresSeen(
+  port: Pick<SeenPort, 'economies_from' | 'economies_at' | 'docked_at'>,
+): string | null {
+  const last = port.economies_from === 'docking' ? port.docked_at : null;
+  const said = port.economies_at ?? null;
+  return last && (!said || Date.parse(last) > Date.parse(said)) ? last : said;
+}
+
 /** "155%". The game counts in whole per cents. */
 export function shareWords(share: number): string {
   return `${Math.round(share * 100)}%`;
@@ -48,9 +72,15 @@ export function economiesWords(port: Pick<SeenPort, 'economies'>): string {
 
 /** What "Seen 20 December" stands for, for the press on it. */
 export function seenHelp(
-  port: Pick<SeenPort, 'economies_from' | 'economies_at' | 'last_seen_at'>,
+  port: Pick<
+    SeenPort,
+    'economies_from' | 'economies_at' | 'last_seen_at' | 'docked_at'
+  >,
 ): string {
   const last = dayWords(port.last_seen_at);
+  const since = dayWords(port.economies_at);
+  if (since && dayWords(figuresSeen(port)) !== since)
+    return `The day a player last docked there. The figures have been these since ${since}.`;
   return [
     port.economies_from === 'docking'
       ? "The day a player's docking first showed these figures."

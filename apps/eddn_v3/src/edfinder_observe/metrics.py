@@ -72,6 +72,10 @@ class Metrics:
         self.economies_not_taken_total = 0
         # Whether the last batch had economies the table did not take.
         self.economies_not_taken = False
+        # The rows of station_seen (migration 055).
+        self.seen_rows_written_total = 0
+        self.seen_failures_total = 0
+        self.seen_no_table = False
         self.reconnects_total = 0
         self.last_message_received_at = 0.0
         self.last_flush_attempt_at = 0.0
@@ -154,6 +158,15 @@ class Metrics:
             self.flush_failed_rows_total += rows
             self.consecutive_flush_failures += 1
             return self.consecutive_flush_failures
+
+    def seen_saved(self, rows: int | None) -> None:
+        with self._lock:
+            self.seen_no_table = rows is None
+            self.seen_rows_written_total += rows or 0
+
+    def seen_failed(self) -> None:
+        with self._lock:
+            self.seen_failures_total += 1
 
     # -- recording what is said about planets ------------------------------
 
@@ -241,6 +254,8 @@ class Metrics:
                     f'{sum(self.rejected_total.values())} refused since the start.')
             if self.economies_not_taken:
                 line += ' Shares over 100% are left out: waiting for migration 052.'
+            if self.seen_no_table:
+                line += ' When each was last seen is not kept: waiting for migration 055.'
             return line
 
     def health(self, stale_seconds: float) -> tuple[bool, str]:
@@ -310,6 +325,10 @@ class Metrics:
             emit(p + 'rows_incomplete_total', 'counter',
                  'Sightings of a station not known yet that did not say its services.',
                  self.rows_incomplete_total)
+            emit(p + 'seen_rows_written_total', 'counter', 'Rows of station_seen written or moved on.',
+                 self.seen_rows_written_total)
+            emit(p + 'seen_failures_total', 'counter', 'Batches whose rows of station_seen were not saved.',
+                 self.seen_failures_total)
             emit(p + 'reconnects_total', 'counter', 'Relay reconnects.', self.reconnects_total)
             emit(p + 'last_message_received_timestamp_seconds', 'gauge',
                  'Unix time of the last relay frame (0 = never).', self.last_message_received_at)
