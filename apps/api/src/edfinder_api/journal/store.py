@@ -16,11 +16,13 @@ All SQL is parameterized; values are never interpolated.
 from __future__ import annotations
 
 import hashlib
+import time
 import uuid
 from collections import Counter
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import asyncpg
 
@@ -214,6 +216,51 @@ async def _insert_event_chunk(
         [row['event_key'] for row in chunk],
     )
     return inserted, filled
+
+
+class KeptToday:
+    """How many events each account has had kept today, for the daily limit.
+
+    To count them the database reads all the account ever sent, and a day's
+    play is hundreds of small batches. So it is asked once, then what is taken
+    in is added here, and it is asked afresh every ten minutes and on a new
+    day. The API is one process, so one list is enough. After a restart nothing
+    is known and the first batch counts afresh, so restarts let nothing past
+    the limit. A batch undone after it was added stays counted until the next
+    look: the limit is against abuse, and may be a little out."""
+
+    SECONDS = 600.0
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic,
+                 today: Callable[[], date] = lambda: datetime.now(timezone.utc).date()) -> None:
+        self.clock, self.today = clock, today
+        self.accounts: dict[uuid.UUID, tuple[date, float, int]] = {}
+
+    def known(self, account_id: uuid.UUID) -> int | None:
+        """The count, or None when the database has to be asked."""
+        day, until, number = self.accounts.get(account_id, (None, 0.0, 0))
+        return number if day == self.today() and self.clock() < until else None
+
+    def counted(self, account_id: uuid.UUID, number: int) -> None:
+        self.accounts[account_id] = (self.today(), self.clock() + self.SECONDS, number)
+
+    def add(self, account_id: uuid.UUID, more: int) -> None:
+        if account_id in self.accounts:
+            day, until, number = self.accounts[account_id]
+            self.accounts[account_id] = (day, until, number + more)
+
+    def forget(self) -> None:
+        self.accounts.clear()
+
+
+kept_today = KeptToday()
+
+_KEPT_TODAY_SQL = """
+SELECT count(*)
+  FROM v3_private.journal_event
+ WHERE owner_account_id = $1
+   AND created_at >= date_trunc('day', now(), 'UTC')
+"""
 
 
 class JournalQuotaExceededError(RuntimeError):
@@ -548,15 +595,11 @@ async def import_journal_batch(
                 'SELECT pg_advisory_xact_lock(hashtext($1::text)::bigint)',
                 str(account_id),
             )
-            stored_today = int(await conn.fetchval(
-                '''
-                SELECT count(*)
-                  FROM v3_private.journal_event
-                 WHERE owner_account_id = $1
-                   AND created_at >= date_trunc('day', now())
-                ''',
-                account_id,
-            ) or 0)
+            known_today = kept_today.known(account_id)
+            stored_today = known_today if known_today is not None else int(
+                await conn.fetchval(_KEPT_TODAY_SQL, account_id) or 0)
+            if known_today is None:
+                kept_today.counted(account_id, stored_today)
             for item in files:
                 if item.get('grew_from') and commander_id is not None:
                     await conn.execute(
@@ -759,6 +802,7 @@ async def import_journal_batch(
                 inserted += added
                 filled += completed
             check_the_daily_limit(inserted)
+            kept_today.add(account_id, inserted)
             counts = replace(
                 counts,
                 events_inserted=counts.events_inserted + inserted,
