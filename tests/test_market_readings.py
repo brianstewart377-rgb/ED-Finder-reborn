@@ -202,6 +202,33 @@ def test_a_carriers_fuel_is_not_looked_for_where_it_has_run_out(shelves):
     assert (again.market_id, again.live, again.supply, again.market_updated_at) == (before.market_id, True, 5_000, NOW)
 
 
+def test_at_the_pis_sizes_neither_reading_is_compared_row_by_row_with_the_other(shelves):
+    """Made-up rows, for how PostgreSQL goes about it and no answer. It guesses that few systems are in
+    reach; with a common table between the two readings it then took minutes at the Pi's sizes."""
+    from edfinder_api.haul import sellers
+    from tests.helpers.finder_seed import run_statement
+
+    with shelves.transaction(force_rollback=True):
+        shelves.execute("SET LOCAL session_replication_role = replica")
+        shelves.execute("INSERT INTO v3_state.reach_anchor (system_id64, position) SELECT 5000000000000 + n, cube(array["
+                        "20 * sin(n), 20 * cos(n), 20 * sin(n / 7.0)]::float8[]) FROM generate_series(1, 20000) n")
+        shelves.execute("INSERT INTO v3_state.haul_market_station (market_id, system_id64, station_name, largest_pad, "
+                        "market_updated_at, seen_fill_id) SELECT 6000000000000 + n, 5000000000001 + n % 20000, 'Made up', 'L', "
+                        "now() - interval '2 days', 1 FROM generate_series(1, 50000) n")
+        shelves.execute("INSERT INTO v3_state.haul_market (market_id, commodity_id, buy_price, supply) SELECT 6000000000000 + n, "
+                        "commodity_id, 5, 9 FROM generate_series(1, 50000) n, v3_vocab.commodity WHERE symbol IN ('steel', 'titanium')")
+        shelves.execute("INSERT INTO v3_observe.market_seen (market_id, system_id64, market_at, station_name, largest_pad, goods, "
+                        "buy_prices, stock) SELECT 6000000000000 + 4 * n, 5000000000001 + 4 * n % 20000, now(), 'Made up', 'L', "
+                        "(SELECT array_agg(commodity_id::int) FROM v3_vocab.commodity WHERE symbol IN ('steel', 'titanium')), "
+                        "'{5,5}', '{8,8}' FROM generate_series(1, 12000) n")
+        shelves.execute("ANALYZE v3_state.reach_anchor, v3_state.haul_market_station, v3_state.haul_market, v3_observe.market_seen")
+        shelves.execute("SET LOCAL statement_timeout = '8s'")
+        for text, most in ((sellers.offers_sql(True), 50), (sellers.stations_sql(True), 60)):
+            assert run_statement(shelves, text, [
+                0.0, 0.0, 0.0, ["steel", "titanium"], [100, 100], 50.0, ["L"], True, False, False, most, False, False, None,
+                ["%planetary%", "%settlement%"], [], [], [], []])
+
+
 # -- the nightly work ------------------------------------------------------------------------------
 
 

@@ -54,14 +54,14 @@ ONE, TWO, OTHER, STRANGER = "F1000061", "F1000062", "F1000063", "F1000069"
 
 
 def real_stops(count: int = 3, only=None) -> list[dict]:
-    """Stations of a real system, each with some of what it really sells: of these goods, if any are given."""
+    """Stations of a real system, each with some of what it really sells: two or more of these goods, if any are given."""
     with zipfile.ZipFile(SPANSH) as archive:
         system = json.loads(archive.read("10477373803.json"))["system"]
     out = []
     for station in system["stations"]:
         sold = [good for good in (station.get("market") or {}).get("commodities") or [] if good["supply"]
                 and (only is None or good["symbol"].lower() in only)]
-        if sold and len(out) < count:
+        if len(sold) > bool(only) and len(out) < count:
             out.append({
                 "system_id64": str(system["id64"]), "system": system["name"], "market_id": station["id"],
                 "station": station["name"], "arrival_ls": round(station["distanceToArrival"]),
