@@ -294,10 +294,11 @@ def test_the_uploaded_journals_say_the_planet_of_a_site_on_the_ground(journals):
         "Journal.2026-11-05T190000.01.log": [at("ApproachBody", 3000, there), docks(site, 3001, far, Taxi=True)],
         "Journal.2026-11-06T190000.02.log": [at("ApproachBody", 4500, there), docks(site, 4501, far)]})
     assert said(journals, site)[:2] == (here[0], [])
-    # One that does not agree takes the answer back.
+    # One that does not agree takes the answer back. What is left is what the
+    # distance says by itself, and that is only ever likely.
     upload(journals, MINE, {"Journal.2026-11-07T190000.01.log": [
         at("ApproachBody", 6000, there), docks(site, 6001, far)]})
-    assert said(journals, site)[:2] == (None, [])
+    assert said(journals, site)[:2] == (None, left_for(record_of(SITE_SYSTEM), far, True).likely)
 
 
 @pytest.mark.db
