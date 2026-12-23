@@ -1,0 +1,215 @@
+"""What stands in a member's colony, build by build: for Plan's "Start from
+what stands here" ("Plan" on the page asks for what nobody knows).
+
+Three places know a part of it, and this puts them side by side for one system:
+
+* **the member's own building sites** (haul/builds.py): the name, finished or
+  still being built, and the game's own list of goods, which most kinds of
+  build have to themselves. They are the only ones that know an installation:
+  it has no market and nobody can dock at it;
+* **the nightly galaxy file and the live feed** (ports_seen.py): every port and
+  settlement, whoever built it, with its type, its economies and, on the
+  ground, its planet;
+* **how far each is from the star** (``PLACES_SQL``, ``DISTANCES_SQL``), which
+  tells the page which bodies one in orbit could circle.
+
+A site and the port it became are one build: by the market number where the
+port kept it (on the ground it does), or by the name, when only one site and
+one port have it (standing.py says why). Nothing is guessed here. Where nobody
+says the body or the type, the answer is empty and the page asks.
+
+**The order** is the day each was finished, as far as that is known. The game
+hands out market numbers counting up, so a port with no day goes before the
+first dated one with a higher number. What is still being built comes last.
+
+Only a system the member has claimed, or, while no claim of theirs is known,
+one they have a site in; anybody else's is not theirs to plan. Each question is
+for one system, by its index, with a limit. All SQL is parameterised; the
+galaxy schema's name is checked by v3_schema.current_generation_schema.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Optional
+import uuid
+
+from edfinder_api import ports_seen
+from edfinder_api.haul import builds, claims, removed
+from edfinder_api.haul.standing import plain
+
+ORBIT, GROUND = "orbital", "surface"
+# The ends of the words the file and the feed have for a station's type.
+_ON_THE_GROUND = ("planetary", "crater", "surface", "settlement")
+_IN_ORBIT = ("coriolis", "orbis", "ocellus", "dodec", "outpost", "asteroid", "space")
+
+PLACES_SQL = """
+SELECT station.market_id, station.distance_from_arrival_ls AS ls, body.name AS body
+  FROM {schema}.stations station
+  LEFT JOIN {schema}.station_placement placement USING (station_pk, system_id64)
+  LEFT JOIN {schema}.bodies body ON body.body_pk = placement.body_pk
+ WHERE station.system_id64 = $1 AND NOT station.is_fleet_carrier AND station.lifecycle_state = 'ACTIVE'
+   AND station.market_id IS NOT NULL
+ ORDER BY station.station_pk
+ LIMIT {limit}
+"""
+
+# The newest rows of the system first, then the newest of each station's.
+DISTANCES_SQL = f"""
+SELECT DISTINCT ON (market_id) market_id, distance_ls AS ls
+  FROM (SELECT sighting_id, market_id, distance_ls, source_record_ts
+          FROM v3_observe.station_sighting
+         WHERE system_id64 = $1 AND source = 'eddn'
+         ORDER BY source_record_ts DESC
+         LIMIT {ports_seen.MOST_SIGHTINGS}) AS newest
+ ORDER BY market_id, source_record_ts DESC, sighting_id DESC
+"""
+
+
+@dataclass
+class Build:
+    """One build that stands, or is being built."""
+    # The member's own site, for the link: its market number.
+    site_id: Optional[int]
+    # The port's own number, once there is one.
+    port_id: Optional[int]
+    name: Optional[str]
+    finished: bool
+    # "orbital" or "surface"; None when nobody says.
+    place: Optional[str]
+    # The type in the file's or the feed's own word, of a finished one.
+    kind: Optional[str] = None
+    # The planet or star it is at, by its whole name.
+    body: Optional[str] = None
+    distance_ls: Optional[float] = None
+    # The system's first port, built from its colonisation ship.
+    first: bool = False
+    # The game's list for the site: tonnes of each good, from the start.
+    asked: dict[str, int] = field(default_factory=dict)
+    # The strongest first.
+    economies: list[str] = field(default_factory=list)
+    pads: Optional[tuple[int, int, int]] = None
+    # The day it was finished, or first seen so, where that is known.
+    finished_at: Optional[datetime] = None
+
+
+def place_of(kind: Optional[str]) -> Optional[str]:
+    folded = (kind or "").replace("_", "").replace(" ", "").casefold()
+    if any(word in folded for word in _ON_THE_GROUND):
+        return GROUND
+    if folded == "colonisationship" or any(word in folded for word in _IN_ORBIT):
+        return ORBIT
+    return None
+
+
+def together(sites: Iterable[Mapping[str, Any]], ports: Sequence[ports_seen.Port],
+             bodies: Mapping[int, Optional[str]], distances: Mapping[int, float]) -> list[Build]:
+    """The member's sites and everybody's ports as one list, in order."""
+    sites = list(sites)
+    names = Counter(plain(site["site_name"]) for site in sites)
+    left = {id(port): port for port in ports if not _no_build(port)}
+    found = []
+    for site in sites:
+        name = plain(site["site_name"])
+        own = [port for port in left.values() if port.market_id == site["market_id"]]
+        if not own and name and names[name] == 1:
+            own = [port for port in left.values() if not port.building and plain(port.name) == name]
+        # A site that its ports' name cannot tell apart is its own build.
+        port = own[0] if len(own) == 1 else None
+        if port is not None:
+            del left[id(port)]
+        found.append(_own(site, port, bodies, distances))
+    found += [_seen(port, bodies, distances) for port in left.values()]
+    return in_order(found)
+
+
+def _no_build(port: ports_seen.Port) -> bool:
+    """A megaship, or the colonisation ship itself: nobody built it here."""
+    folded = (port.kind or "").replace(" ", "").replace("_", "").casefold()
+    return "megaship" in folded or plain(port.name) in ("system colonisation ship", "")
+
+
+def _own(site: Mapping[str, Any], port: Optional[ports_seen.Port], bodies: Mapping[int, Optional[str]],
+         distances: Mapping[int, float]) -> Build:
+    name, kind = builds.shown_site(site["site_name"], site["site_type"])
+    standing = port if port is not None and not port.building else None
+    finished = bool(site["complete"]) or standing is not None
+    one = Build(site["market_id"], None, name, finished, place_of(kind), first=kind == builds.COLONISATION_SHIP_TYPE,
+                asked={need["symbol"]: int(need["required"]) for need in builds._json(site["needs"])
+                       if int(need["required"]) > 0},
+                distance_ls=distances.get(site["market_id"]), body=bodies.get(site["market_id"]))
+    if site["complete"]:
+        one.finished_at = site.get("standing_at") or site["read_at"]
+    if port is not None:
+        _add_the_port(one, port, bodies, distances)
+    return one
+
+
+def _seen(port: ports_seen.Port, bodies: Mapping[int, Optional[str]], distances: Mapping[int, float]) -> Build:
+    one = Build(port.market_id if port.building else None, None, ports_seen.shown_name(port.name),
+                not port.building, None)
+    _add_the_port(one, port, bodies, distances)
+    return one
+
+
+def _add_the_port(one: Build, port: ports_seen.Port, bodies: Mapping[int, Optional[str]],
+                  distances: Mapping[int, float]) -> None:
+    number = port.market_id
+    one.place = one.place or place_of(port.kind)
+    one.body = port.planet or (bodies.get(number) if number is not None else None) or one.body
+    one.distance_ls = distances.get(number, one.distance_ls) if number is not None else one.distance_ls
+    if port.building:
+        return
+    one.port_id, one.kind, one.pads = number, port.kind, port.pads
+    one.economies = [economy.name for economy in port.economies]
+    # The first docking at the finished port may be before the member's own last look.
+    days = [day for day in (one.finished_at, port.finished_at) if day is not None]
+    one.finished_at = min(days) if days else None
+
+
+def in_order(found: Sequence[Build]) -> list[Build]:
+    """The first port, then the finished ones by their day, then the rest."""
+    def number(one: Build) -> int:
+        return one.port_id or one.site_id or 0
+
+    def whole(one: Build) -> tuple[int, str]:
+        return number(one), plain(one.name)
+    finished = [one for one in found if one.finished]
+    dated = sorted((one for one in finished if one.finished_at is not None),
+                   key=lambda one: (one.finished_at, *whole(one)))
+    for one in sorted((one for one in finished if one.finished_at is None), key=whole, reverse=True):
+        # Only a finished port's number was handed out in the same count.
+        at = next((place for place, other in enumerate(dated)
+                   if one.port_id is None or (other.port_id or 0) > one.port_id), len(dated))
+        dated.insert(at, one)
+    building = sorted((one for one in found if not one.finished), key=whole)
+    return sorted([*dated, *building], key=lambda one: not one.first)
+
+
+async def load(conn: Any, account_id: uuid.UUID, system_id64: int, galaxy_schema: Optional[str]) -> Optional[list[Build]]:
+    """What stands there, or None where the system is not the member's own."""
+    readings = [row for row in await builds.newest_readings(conn, account_id, galaxy_schema)
+                if row["system_id64"] == system_id64 and not row["failed"]]
+    claimed = await claims.claimed(conn, account_id)
+    if system_id64 not in claimed if claimed is not None else not readings:
+        return None
+    ports = (await ports_seen.load(conn, system_id64, galaxy_schema)).ports
+    # One the member took off their list was demolished: a port on the ground keeps the site's number.
+    gone = await removed.removed(conn, account_id)
+    listed = {row["market_id"] for row in readings}
+    ports = [port for port in ports if port.market_id not in gone or port.market_id in listed]
+    bodies: dict[int, Optional[str]] = {}
+    distances: dict[int, float] = {}
+    if galaxy_schema:
+        for row in await conn.fetch(PLACES_SQL.format(schema=galaxy_schema, limit=ports_seen.MOST_STATIONS),
+                                    system_id64):
+            bodies[int(row["market_id"])] = row["body"]
+            if row["ls"] is not None:
+                distances[int(row["market_id"])] = float(row["ls"])
+    if await conn.fetchval("SELECT to_regclass('v3_observe.station_sighting') IS NOT NULL"):
+        # The newer of the two: a docking says how far it was that day.
+        distances |= {int(row["market_id"]): float(row["ls"])
+                      for row in await conn.fetch(DISTANCES_SQL, system_id64) if row["ls"] is not None}
+    return together(readings, ports, bodies, distances)

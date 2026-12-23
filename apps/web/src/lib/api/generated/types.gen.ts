@@ -7135,6 +7135,84 @@ export type SeenPort = {
 };
 
 /**
+ * StandingBuild
+ */
+export type StandingBuild = {
+    /**
+     * Site Id
+     */
+    site_id?: number | null;
+    /**
+     * Port Id
+     */
+    port_id?: number | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Finished
+     */
+    finished: boolean;
+    /**
+     * Place
+     */
+    place?: 'orbital' | 'surface' | null;
+    /**
+     * Kind
+     */
+    kind?: string | null;
+    /**
+     * Body
+     */
+    body?: string | null;
+    /**
+     * Distance Ls
+     */
+    distance_ls?: number | null;
+    /**
+     * First
+     */
+    first: boolean;
+    /**
+     * Asked
+     */
+    asked: {
+        [key: string]: number;
+    };
+    /**
+     * Economies
+     */
+    economies: Array<string>;
+    /**
+     * Large Pads
+     */
+    large_pads?: number | null;
+    /**
+     * Finished At
+     */
+    finished_at?: string | null;
+};
+
+/**
+ * StandingHere
+ */
+export type StandingHere = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Mine
+     */
+    mine: boolean;
+    /**
+     * Builds
+     */
+    builds: Array<StandingBuild>;
+};
+
+/**
  * StationEconomyV1
  */
 export type StationEconomyV1 = {
@@ -10081,6 +10159,36 @@ export type PutHaulCarrierResponses = {
 };
 
 export type PutHaulCarrierResponse = PutHaulCarrierResponses[keyof PutHaulCarrierResponses];
+
+export type GetHaulStandingData = {
+    body?: never;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/systems/{system_id64}/standing';
+};
+
+export type GetHaulStandingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulStandingError = GetHaulStandingErrors[keyof GetHaulStandingErrors];
+
+export type GetHaulStandingResponses = {
+    /**
+     * Successful Response
+     */
+    200: StandingHere;
+};
+
+export type GetHaulStandingResponse = GetHaulStandingResponses[keyof GetHaulStandingResponses];
 
 export type GetSystemPortsData = {
     body?: never;
