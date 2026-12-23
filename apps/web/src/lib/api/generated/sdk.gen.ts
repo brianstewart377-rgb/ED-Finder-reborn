@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddJournalTripData, AddJournalTripErrors, AddJournalTripResponses, AddSystemBookmarksData, AddSystemBookmarksErrors, AddSystemBookmarksResponses, AddWatchlistApiV2WatchlistSyncKeyId64PostData, AddWatchlistApiV2WatchlistSyncKeyId64PostErrors, AddWatchlistApiV2WatchlistSyncKeyId64PostResponses, AskPluginTargetsData, AskPluginTargetsErrors, AskPluginTargetsResponses, AuthLogoutApiV1AuthLogoutPostData, AuthLogoutApiV1AuthLogoutPostResponses, AuthSessionApiV1AuthSessionGetData, AuthSessionApiV1AuthSessionGetResponses, AutocompleteApiLocalAutocompleteGetData, AutocompleteApiLocalAutocompleteGetErrors, AutocompleteApiLocalAutocompleteGetResponses, ChangeJournalTripData, ChangeJournalTripErrors, ChangeJournalTripResponses, ClaimOwnerApiV1AuthOwnerClaimPostData, ClaimOwnerApiV1AuthOwnerClaimPostErrors, ClaimOwnerApiV1AuthOwnerClaimPostResponses, CreatePluginKeyData, CreatePluginKeyErrors, CreatePluginKeyResponses, CreateVerifiedJournalImportData, CreateVerifiedJournalImportErrors, CreateVerifiedJournalImportResponses, DeleteHaulBuildData, DeleteHaulBuildErrors, DeleteHaulBuildResponses, DeleteMyPlanCopyData, DeleteMyPlanCopyErrors, DeleteMyPlanCopyResponses, DownloadPluginData, DownloadPluginResponses, EvaluateV3PlanData, EvaluateV3PlanErrors, EvaluateV3PlanResponses, FindByEconomyApiFindEconomyPostData, FindByEconomyApiFindEconomyPostErrors, FindByEconomyApiFindEconomyPostResponses, FindEconomySystemApiFindEconomySystemId64GetData, FindEconomySystemApiFindEconomySystemId64GetErrors, FindEconomySystemApiFindEconomySystemId64GetResponses, ForgetPluginPositionsData, ForgetPluginPositionsErrors, ForgetPluginPositionsResponses, FrontierCallbackApiV1AuthFrontierCallbackGetData, FrontierCallbackApiV1AuthFrontierCallbackGetErrors, FrontierCallbackApiV1AuthFrontierCallbackGetResponses, FrontierLinkApiV1AuthFrontierLinkPostData, FrontierLinkApiV1AuthFrontierLinkPostErrors, FrontierLinkApiV1AuthFrontierLinkPostResponses, FrontierLoginApiV1AuthFrontierLoginGetData, FrontierLoginApiV1AuthFrontierLoginGetErrors, FrontierLoginApiV1AuthFrontierLoginGetResponses, GetCanClaimData, GetCanClaimErrors, GetCanClaimResponses, GetCarrierLinkData, GetCarrierLinkResponses, GetExobiologyLastSeenData, GetExobiologyLastSeenResponses, GetExobiologyMySamplesData, GetExobiologyMySamplesResponses, GetExobiologyTargetsData, GetExobiologyTargetsErrors, GetExobiologyTargetsResponses, GetFactionHistoryData, GetFactionHistoryErrors, GetFactionHistoryResponses, GetHaulCarriersData, GetHaulCarriersErrors, GetHaulCarriersResponses, GetHaulColoniesData, GetHaulColoniesErrors, GetHaulColoniesResponses, GetHaulData, GetHaulErrors, GetHaulResponses, GetHaulSellersData, GetHaulSellersErrors, GetHaulSellersResponses, GetHaulSellersTogetherData, GetHaulSellersTogetherErrors, GetHaulSellersTogetherResponses, GetHaulSitesData, GetHaulSitesResponses, GetJournalFilesToSendAgainData, GetJournalFilesToSendAgainResponses, GetJournalFlightDayData, GetJournalFlightDayErrors, GetJournalFlightDayResponses, GetJournalFlightDaysData, GetJournalFlightDaysErrors, GetJournalFlightDaysResponses, GetJournalGalaxyImpactData, GetJournalGalaxyImpactResponses, GetJournalSystemFirstsData, GetJournalSystemFirstsErrors, GetJournalSystemFirstsResponses, GetJournalSystemsHistoryData, GetJournalSystemsHistoryErrors, GetJournalSystemsHistoryResponses, GetJournalTripData, GetJournalTripErrors, GetJournalTripResponses, GetJournalTripsData, GetJournalTripsErrors, GetJournalTripsResponses, GetMyFactionsData, GetMyFactionsResponses, GetMyPlansData, GetMyPlansErrors, GetMyPlansResponses, GetProfileSyncApiProfileSyncSyncKeyGetData, GetProfileSyncApiProfileSyncSyncKeyGetErrors, GetProfileSyncApiProfileSyncSyncKeyGetResponses, GetSystemFactionsData, GetSystemFactionsErrors, GetSystemFactionsResponses, GetSystemNotesData, GetSystemNotesResponses, GetV3CurrentGenerationData, GetV3CurrentGenerationResponses, GetV3JournalSummaryData, GetV3JournalSummaryResponses, GetV3JournalTravelHeatmapData, GetV3JournalTravelHeatmapErrors, GetV3JournalTravelHeatmapResponses, GetV3PlanCatalogueData, GetV3PlanCatalogueResponses, GetV3SystemData, GetV3SystemErrors, GetV3SystemResponses, GetWatchlistApiV2WatchlistSyncKeyGetData, GetWatchlistApiV2WatchlistSyncKeyGetErrors, GetWatchlistApiV2WatchlistSyncKeyGetResponses, HealthApiHealthGetData, HealthApiHealthGetResponses, LegacyChangelogApiWatchlistChangelogGetData, LegacyChangelogApiWatchlistChangelogGetResponses, LegacyChangesApiWatchlistChangesGetData, LegacyChangesApiWatchlistChangesGetResponses, LegacyDeleteApiWatchlistId64DeleteData, LegacyDeleteApiWatchlistId64DeleteErrors, LegacyDeleteApiWatchlistId64DeleteResponses, LegacyGetApiWatchlistGetData, LegacyGetApiWatchlistGetResponses, LegacyPatchApiWatchlistId64AlertPatchData, LegacyPatchApiWatchlistId64AlertPatchErrors, LegacyPatchApiWatchlistId64AlertPatchResponses, LegacyPostApiWatchlistId64PostData, LegacyPostApiWatchlistId64PostErrors, LegacyPostApiWatchlistId64PostResponses, ListIdentitiesApiV1AuthIdentitiesGetData, ListIdentitiesApiV1AuthIdentitiesGetResponses, ListJournalGalaxyContributionsData, ListJournalGalaxyContributionsErrors, ListJournalGalaxyContributionsResponses, ListPluginKeysData, ListPluginKeysResponses, ListV3PlanBodiesData, ListV3PlanBodiesErrors, ListV3PlanBodiesResponses, ListV3SystemBodiesData, ListV3SystemBodiesErrors, ListV3SystemBodiesResponses, ListV3SystemRingsData, ListV3SystemRingsErrors, ListV3SystemRingsResponses, ListV3SystemStationsData, ListV3SystemStationsErrors, ListV3SystemStationsResponses, ListVerifiedCommandersData, ListVerifiedCommandersResponses, LocalStatusApiLocalStatusGetData, LocalStatusApiLocalStatusGetResponses, MapSystemsApiMapSystemsGetData, MapSystemsApiMapSystemsGetErrors, MapSystemsApiMapSystemsGetResponses, OfferJournalGalaxyFactsData, OfferJournalGalaxyFactsErrors, OfferJournalGalaxyFactsResponses, OgImageApiShareOgId64GetData, OgImageApiShareOgId64GetErrors, OgImageApiShareOgId64GetResponses, ProposeV3PlanData, ProposeV3PlanErrors, ProposeV3PlanResponses, PutHaulCarrierData, PutHaulCarrierErrors, PutHaulCarrierResponses, PutHaulCarrierStockData, PutHaulCarrierStockErrors, PutHaulCarrierStockResponses, PutMyPlanCopyData, PutMyPlanCopyErrors, PutMyPlanCopyResponses, PutMyPlanData, PutMyPlanErrors, PutMyPlanResponses, PutProfileSyncApiProfileSyncSyncKeyPutData, PutProfileSyncApiProfileSyncSyncKeyPutErrors, PutProfileSyncApiProfileSyncSyncKeyPutResponses, PutSystemBookmarkData, PutSystemBookmarkErrors, PutSystemBookmarkResponses, PutSystemNoteData, PutSystemNoteErrors, PutSystemNoteResponses, ReadMyPlansData, ReadMyPlansErrors, ReadMyPlansResponses, RemoveCarrierLinkData, RemoveCarrierLinkErrors, RemoveCarrierLinkResponses, RemoveJournalTripData, RemoveJournalTripErrors, RemoveJournalTripResponses, RemoveWatchlistApiV2WatchlistSyncKeyId64DeleteData, RemoveWatchlistApiV2WatchlistSyncKeyId64DeleteErrors, RemoveWatchlistApiV2WatchlistSyncKeyId64DeleteResponses, RevokePluginKeyData, RevokePluginKeyErrors, RevokePluginKeyResponses, SendPluginEventsData, SendPluginEventsErrors, SendPluginEventsResponses, SendPluginJournalData, SendPluginJournalErrors, SendPluginJournalResponses, SendPluginPositionData, SendPluginPositionErrors, SendPluginPositionResponses, ShareStopPageSId64GetData, ShareStopPageSId64GetErrors, ShareStopPageSId64GetResponses, StarMyPlanData, StarMyPlanErrors, StarMyPlanResponses, StartCarrierLinkData, StartCarrierLinkErrors, StartCarrierLinkResponses, StatusApiStatusGetData, StatusApiStatusGetResponses, UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteData, UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteErrors, UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses, WithdrawJournalGalaxyContributionData, WithdrawJournalGalaxyContributionErrors, WithdrawJournalGalaxyContributionResponses } from './types.gen';
+import type { AddJournalTripData, AddJournalTripErrors, AddJournalTripResponses, AddSystemBookmarksData, AddSystemBookmarksErrors, AddSystemBookmarksResponses, AddWatchlistApiV2WatchlistSyncKeyId64PostData, AddWatchlistApiV2WatchlistSyncKeyId64PostErrors, AddWatchlistApiV2WatchlistSyncKeyId64PostResponses, AskPluginTargetsData, AskPluginTargetsErrors, AskPluginTargetsResponses, AuthLogoutApiV1AuthLogoutPostData, AuthLogoutApiV1AuthLogoutPostResponses, AuthSessionApiV1AuthSessionGetData, AuthSessionApiV1AuthSessionGetResponses, AutocompleteApiLocalAutocompleteGetData, AutocompleteApiLocalAutocompleteGetErrors, AutocompleteApiLocalAutocompleteGetResponses, CancelInviteData, CancelInviteErrors, CancelInviteResponses, ChangeJournalTripData, ChangeJournalTripErrors, ChangeJournalTripResponses, ClaimOwnerApiV1AuthOwnerClaimPostData, ClaimOwnerApiV1AuthOwnerClaimPostErrors, ClaimOwnerApiV1AuthOwnerClaimPostResponses, CreatePluginKeyData, CreatePluginKeyErrors, CreatePluginKeyResponses, CreateVerifiedJournalImportData, CreateVerifiedJournalImportErrors, CreateVerifiedJournalImportResponses, DeleteHaulBuildData, DeleteHaulBuildErrors, DeleteHaulBuildResponses, DeleteMyPlanCopyData, DeleteMyPlanCopyErrors, DeleteMyPlanCopyResponses, DownloadPluginData, DownloadPluginResponses, EvaluateV3PlanData, EvaluateV3PlanErrors, EvaluateV3PlanResponses, FindByEconomyApiFindEconomyPostData, FindByEconomyApiFindEconomyPostErrors, FindByEconomyApiFindEconomyPostResponses, FindEconomySystemApiFindEconomySystemId64GetData, FindEconomySystemApiFindEconomySystemId64GetErrors, FindEconomySystemApiFindEconomySystemId64GetResponses, ForgetPluginPositionsData, ForgetPluginPositionsErrors, ForgetPluginPositionsResponses, FrontierCallbackApiV1AuthFrontierCallbackGetData, FrontierCallbackApiV1AuthFrontierCallbackGetErrors, FrontierCallbackApiV1AuthFrontierCallbackGetResponses, FrontierLinkApiV1AuthFrontierLinkPostData, FrontierLinkApiV1AuthFrontierLinkPostErrors, FrontierLinkApiV1AuthFrontierLinkPostResponses, FrontierLoginApiV1AuthFrontierLoginGetData, FrontierLoginApiV1AuthFrontierLoginGetErrors, FrontierLoginApiV1AuthFrontierLoginGetResponses, GetCanClaimData, GetCanClaimErrors, GetCanClaimResponses, GetCarrierLinkData, GetCarrierLinkResponses, GetExobiologyLastSeenData, GetExobiologyLastSeenResponses, GetExobiologyMySamplesData, GetExobiologyMySamplesResponses, GetExobiologyTargetsData, GetExobiologyTargetsErrors, GetExobiologyTargetsResponses, GetExobiologyWhereToSellData, GetExobiologyWhereToSellResponses, GetFactionHistoryData, GetFactionHistoryErrors, GetFactionHistoryResponses, GetHaulCarriersData, GetHaulCarriersErrors, GetHaulCarriersResponses, GetHaulColoniesData, GetHaulColoniesErrors, GetHaulColoniesResponses, GetHaulData, GetHaulErrors, GetHaulPaceData, GetHaulPaceErrors, GetHaulPaceResponses, GetHaulResponses, GetHaulSellersData, GetHaulSellersErrors, GetHaulSellersResponses, GetHaulSellersTogetherData, GetHaulSellersTogetherErrors, GetHaulSellersTogetherResponses, GetHaulSitesData, GetHaulSitesResponses, GetJournalFilesToSendAgainData, GetJournalFilesToSendAgainResponses, GetJournalFlightDayData, GetJournalFlightDayErrors, GetJournalFlightDayResponses, GetJournalFlightDaysData, GetJournalFlightDaysErrors, GetJournalFlightDaysResponses, GetJournalGalaxyImpactData, GetJournalGalaxyImpactResponses, GetJournalSystemFirstsData, GetJournalSystemFirstsErrors, GetJournalSystemFirstsResponses, GetJournalSystemsHistoryData, GetJournalSystemsHistoryErrors, GetJournalSystemsHistoryResponses, GetJournalTripData, GetJournalTripErrors, GetJournalTripResponses, GetJournalTripsData, GetJournalTripsErrors, GetJournalTripsResponses, GetMyFactionsData, GetMyFactionsResponses, GetMyPlansData, GetMyPlansErrors, GetMyPlansResponses, GetProfileSyncApiProfileSyncSyncKeyGetData, GetProfileSyncApiProfileSyncSyncKeyGetErrors, GetProfileSyncApiProfileSyncSyncKeyGetResponses, GetSystemFactionsData, GetSystemFactionsErrors, GetSystemFactionsResponses, GetSystemNotesData, GetSystemNotesResponses, GetV3CurrentGenerationData, GetV3CurrentGenerationResponses, GetV3JournalSummaryData, GetV3JournalSummaryResponses, GetV3JournalTravelHeatmapData, GetV3JournalTravelHeatmapErrors, GetV3JournalTravelHeatmapResponses, GetV3PlanCatalogueData, GetV3PlanCatalogueResponses, GetV3SystemData, GetV3SystemErrors, GetV3SystemResponses, GetWatchlistApiV2WatchlistSyncKeyGetData, GetWatchlistApiV2WatchlistSyncKeyGetErrors, GetWatchlistApiV2WatchlistSyncKeyGetResponses, HealthApiHealthGetData, HealthApiHealthGetResponses, LegacyChangelogApiWatchlistChangelogGetData, LegacyChangelogApiWatchlistChangelogGetResponses, LegacyChangesApiWatchlistChangesGetData, LegacyChangesApiWatchlistChangesGetResponses, LegacyDeleteApiWatchlistId64DeleteData, LegacyDeleteApiWatchlistId64DeleteErrors, LegacyDeleteApiWatchlistId64DeleteResponses, LegacyGetApiWatchlistGetData, LegacyGetApiWatchlistGetResponses, LegacyPatchApiWatchlistId64AlertPatchData, LegacyPatchApiWatchlistId64AlertPatchErrors, LegacyPatchApiWatchlistId64AlertPatchResponses, LegacyPostApiWatchlistId64PostData, LegacyPostApiWatchlistId64PostErrors, LegacyPostApiWatchlistId64PostResponses, LetMemberBackInData, LetMemberBackInErrors, LetMemberBackInResponses, ListIdentitiesApiV1AuthIdentitiesGetData, ListIdentitiesApiV1AuthIdentitiesGetResponses, ListJournalGalaxyContributionsData, ListJournalGalaxyContributionsErrors, ListJournalGalaxyContributionsResponses, ListMembersData, ListMembersResponses, ListPluginKeysData, ListPluginKeysResponses, ListV3PlanBodiesData, ListV3PlanBodiesErrors, ListV3PlanBodiesResponses, ListV3SystemBodiesData, ListV3SystemBodiesErrors, ListV3SystemBodiesResponses, ListV3SystemRingsData, ListV3SystemRingsErrors, ListV3SystemRingsResponses, ListV3SystemStationsData, ListV3SystemStationsErrors, ListV3SystemStationsResponses, ListVerifiedCommandersData, ListVerifiedCommandersResponses, LocalStatusApiLocalStatusGetData, LocalStatusApiLocalStatusGetResponses, MakeInviteData, MakeInviteErrors, MakeInviteResponses, MapSystemsApiMapSystemsGetData, MapSystemsApiMapSystemsGetErrors, MapSystemsApiMapSystemsGetResponses, OfferJournalGalaxyFactsData, OfferJournalGalaxyFactsErrors, OfferJournalGalaxyFactsResponses, OgImageApiShareOgId64GetData, OgImageApiShareOgId64GetErrors, OgImageApiShareOgId64GetResponses, ProposeV3PlanData, ProposeV3PlanErrors, ProposeV3PlanResponses, PutHaulCarrierData, PutHaulCarrierErrors, PutHaulCarrierResponses, PutHaulCarrierStockData, PutHaulCarrierStockErrors, PutHaulCarrierStockResponses, PutMyPlanCopyData, PutMyPlanCopyErrors, PutMyPlanCopyResponses, PutMyPlanData, PutMyPlanErrors, PutMyPlanResponses, PutProfileSyncApiProfileSyncSyncKeyPutData, PutProfileSyncApiProfileSyncSyncKeyPutErrors, PutProfileSyncApiProfileSyncSyncKeyPutResponses, PutSystemBookmarkData, PutSystemBookmarkErrors, PutSystemBookmarkResponses, PutSystemNoteData, PutSystemNoteErrors, PutSystemNoteResponses, ReadMyPlansData, ReadMyPlansErrors, ReadMyPlansResponses, RemoveCarrierLinkData, RemoveCarrierLinkErrors, RemoveCarrierLinkResponses, RemoveJournalTripData, RemoveJournalTripErrors, RemoveJournalTripResponses, RemoveWatchlistApiV2WatchlistSyncKeyId64DeleteData, RemoveWatchlistApiV2WatchlistSyncKeyId64DeleteErrors, RemoveWatchlistApiV2WatchlistSyncKeyId64DeleteResponses, RevokePluginKeyData, RevokePluginKeyErrors, RevokePluginKeyResponses, SellV3PlanData, SellV3PlanErrors, SellV3PlanResponses, SendPluginEventsData, SendPluginEventsErrors, SendPluginEventsResponses, SendPluginJournalData, SendPluginJournalErrors, SendPluginJournalResponses, SendPluginPositionData, SendPluginPositionErrors, SendPluginPositionResponses, ShareStopPageSId64GetData, ShareStopPageSId64GetErrors, ShareStopPageSId64GetResponses, SignOutEverywhereData, SignOutEverywhereResponses, StarMyPlanData, StarMyPlanErrors, StarMyPlanResponses, StartCarrierLinkData, StartCarrierLinkErrors, StartCarrierLinkResponses, StartInvitedSignInData, StartInvitedSignInErrors, StartInvitedSignInResponses, StatusApiStatusGetData, StatusApiStatusGetResponses, StopMemberData, StopMemberErrors, StopMemberResponses, UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteData, UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteErrors, UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses, WithdrawJournalGalaxyContributionData, WithdrawJournalGalaxyContributionErrors, WithdrawJournalGalaxyContributionResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -47,7 +47,28 @@ export const ogImageApiShareOgId64Get = <ThrowOnError extends boolean = false>(o
 export const frontierLoginApiV1AuthFrontierLoginGet = <ThrowOnError extends boolean = false>(options?: Options<FrontierLoginApiV1AuthFrontierLoginGetData, ThrowOnError>): RequestResult<FrontierLoginApiV1AuthFrontierLoginGetResponses, FrontierLoginApiV1AuthFrontierLoginGetErrors, ThrowOnError> => (options?.client ?? client).get<FrontierLoginApiV1AuthFrontierLoginGetResponses, FrontierLoginApiV1AuthFrontierLoginGetErrors, ThrowOnError>({ url: '/api/v1/auth/frontier/login', ...options });
 
 /**
+ * Frontier Invite
+ *
+ * An invited player pressed "Sign in with Frontier" on the invite page. The
+ * sign-in carries the invite's number from here on, not the secret, and the
+ * invite is spent only when an account is made: signing in to an account that
+ * is there already, or saying no at Frontier, leaves it good.
+ */
+export const startInvitedSignIn = <ThrowOnError extends boolean = false>(options: Options<StartInvitedSignInData, ThrowOnError>): RequestResult<StartInvitedSignInResponses, StartInvitedSignInErrors, ThrowOnError> => (options.client ?? client).post<StartInvitedSignInResponses, StartInvitedSignInErrors, ThrowOnError>({
+    url: '/api/v1/auth/frontier/invite',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Frontier Link
+ *
+ * Link another Frontier account. ``bring_account``: the member was told
+ * that it has an empty ED-Finder account of its own, and asked to close that
+ * one and bring the commander here.
  */
 export const frontierLinkApiV1AuthFrontierLinkPost = <ThrowOnError extends boolean = false>(options?: Options<FrontierLinkApiV1AuthFrontierLinkPostData, ThrowOnError>): RequestResult<FrontierLinkApiV1AuthFrontierLinkPostResponses, FrontierLinkApiV1AuthFrontierLinkPostErrors, ThrowOnError> => (options?.client ?? client).post<FrontierLinkApiV1AuthFrontierLinkPostResponses, FrontierLinkApiV1AuthFrontierLinkPostErrors, ThrowOnError>({ url: '/api/v1/auth/frontier/link', ...options });
 
@@ -83,6 +104,14 @@ export const authSessionApiV1AuthSessionGet = <ThrowOnError extends boolean = fa
 export const authLogoutApiV1AuthLogoutPost = <ThrowOnError extends boolean = false>(options?: Options<AuthLogoutApiV1AuthLogoutPostData, ThrowOnError>): RequestResult<AuthLogoutApiV1AuthLogoutPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<AuthLogoutApiV1AuthLogoutPostResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/logout', ...options });
 
 /**
+ * Sign Out Everywhere
+ *
+ * End every session of the member's account, this one too: for a laptop
+ * that was lost or a browser left open somewhere. The plugin's keys stay.
+ */
+export const signOutEverywhere = <ThrowOnError extends boolean = false>(options?: Options<SignOutEverywhereData, ThrowOnError>): RequestResult<SignOutEverywhereResponses, unknown, ThrowOnError> => (options?.client ?? client).post<SignOutEverywhereResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/logout/everywhere', ...options });
+
+/**
  * List Verified Commanders
  */
 export const listVerifiedCommanders = <ThrowOnError extends boolean = false>(options?: Options<ListVerifiedCommandersData, ThrowOnError>): RequestResult<ListVerifiedCommandersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListVerifiedCommandersResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/commanders', ...options });
@@ -113,6 +142,40 @@ export const claimOwnerApiV1AuthOwnerClaimPost = <ThrowOnError extends boolean =
  * Unlink Identity
  */
 export const unlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDelete = <ThrowOnError extends boolean = false>(options: Options<UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteData, ThrowOnError>): RequestResult<UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses, UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses, UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteErrors, ThrowOnError>({ url: '/api/v1/auth/identities/{external_identity_id}', ...options });
+
+/**
+ * List Members
+ */
+export const listMembers = <ThrowOnError extends boolean = false>(options?: Options<ListMembersData, ThrowOnError>): RequestResult<ListMembersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListMembersResponses, unknown, ThrowOnError>({ url: '/api/v1/members', ...options });
+
+/**
+ * Make Invite
+ */
+export const makeInvite = <ThrowOnError extends boolean = false>(options: Options<MakeInviteData, ThrowOnError>): RequestResult<MakeInviteResponses, MakeInviteErrors, ThrowOnError> => (options.client ?? client).post<MakeInviteResponses, MakeInviteErrors, ThrowOnError>({
+    url: '/api/v1/members/invites',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Cancel Invite
+ */
+export const cancelInvite = <ThrowOnError extends boolean = false>(options: Options<CancelInviteData, ThrowOnError>): RequestResult<CancelInviteResponses, CancelInviteErrors, ThrowOnError> => (options.client ?? client).delete<CancelInviteResponses, CancelInviteErrors, ThrowOnError>({ url: '/api/v1/members/invites/{invite_id}', ...options });
+
+/**
+ * Stop Member
+ *
+ * Sign a member out everywhere and refuse them from now on. Deletes nothing.
+ */
+export const stopMember = <ThrowOnError extends boolean = false>(options: Options<StopMemberData, ThrowOnError>): RequestResult<StopMemberResponses, StopMemberErrors, ThrowOnError> => (options.client ?? client).post<StopMemberResponses, StopMemberErrors, ThrowOnError>({ url: '/api/v1/members/{account_id}/stop', ...options });
+
+/**
+ * Let Member Back In
+ */
+export const letMemberBackIn = <ThrowOnError extends boolean = false>(options: Options<LetMemberBackInData, ThrowOnError>): RequestResult<LetMemberBackInResponses, LetMemberBackInErrors, ThrowOnError> => (options.client ?? client).post<LetMemberBackInResponses, LetMemberBackInErrors, ThrowOnError>({ url: '/api/v1/members/{account_id}/let-back-in', ...options });
 
 /**
  * Health
@@ -306,6 +369,18 @@ export const evaluateV3Plan = <ThrowOnError extends boolean = false>(options: Op
  */
 export const proposeV3Plan = <ThrowOnError extends boolean = false>(options: Options<ProposeV3PlanData, ThrowOnError>): RequestResult<ProposeV3PlanResponses, ProposeV3PlanErrors, ThrowOnError> => (options.client ?? client).post<ProposeV3PlanResponses, ProposeV3PlanErrors, ThrowOnError>({
     url: '/api/v1/plan/propose',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Sell
+ */
+export const sellV3Plan = <ThrowOnError extends boolean = false>(options: Options<SellV3PlanData, ThrowOnError>): RequestResult<SellV3PlanResponses, SellV3PlanErrors, ThrowOnError> => (options.client ?? client).post<SellV3PlanResponses, SellV3PlanErrors, ThrowOnError>({
+    url: '/api/v1/plan/sell',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -586,6 +661,13 @@ export const getHaulSellersTogether = <ThrowOnError extends boolean = false>(opt
 export const deleteHaulBuild = <ThrowOnError extends boolean = false>(options: Options<DeleteHaulBuildData, ThrowOnError>): RequestResult<DeleteHaulBuildResponses, DeleteHaulBuildErrors, ThrowOnError> => (options.client ?? client).delete<DeleteHaulBuildResponses, DeleteHaulBuildErrors, ThrowOnError>({ url: '/api/v1/haul/builds/{market_id}', ...options });
 
 /**
+ * Get Haul Pace
+ *
+ * The deliveries of the last weeks to one of the member's builds.
+ */
+export const getHaulPace = <ThrowOnError extends boolean = false>(options: Options<GetHaulPaceData, ThrowOnError>): RequestResult<GetHaulPaceResponses, GetHaulPaceErrors, ThrowOnError> => (options.client ?? client).get<GetHaulPaceResponses, GetHaulPaceErrors, ThrowOnError>({ url: '/api/v1/haul/builds/{market_id}/pace', ...options });
+
+/**
  * Put Carrier Stock
  *
  * Keep what the member says one of their own carriers holds, good by good. The
@@ -639,6 +721,13 @@ export const getExobiologyTargets = <ThrowOnError extends boolean = false>(optio
  * The newest system the member's own journals or plugin put them in.
  */
 export const getExobiologyLastSeen = <ThrowOnError extends boolean = false>(options?: Options<GetExobiologyLastSeenData, ThrowOnError>): RequestResult<GetExobiologyLastSeenResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetExobiologyLastSeenResponses, unknown, ThrowOnError>({ url: '/api/v1/exobiology/last-seen', ...options });
+
+/**
+ * Exobiology Where To Sell
+ *
+ * The nearest places to sell samples and scans, from where the member was last seen.
+ */
+export const getExobiologyWhereToSell = <ThrowOnError extends boolean = false>(options?: Options<GetExobiologyWhereToSellData, ThrowOnError>): RequestResult<GetExobiologyWhereToSellResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetExobiologyWhereToSellResponses, unknown, ThrowOnError>({ url: '/api/v1/exobiology/where-to-sell', ...options });
 
 /**
  * Exobiology My Samples
