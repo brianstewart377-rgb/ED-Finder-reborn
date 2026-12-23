@@ -349,6 +349,16 @@ long the work takes, never what a list holds. The new set replaces the old one
 in one step; if anything fails, the old set stays and the run says why.
 `galaxy_update.py status` says when the lists were last written.
 
+"Only what I can claim now" (migration `054`): before the lists, the nightly
+work writes down which inhabited systems have a station that sells claims
+(`v3_state.claim_seller`, about 150,000;
+`apps/importer/src/spansh_delta/claim_sellers.py`), changing only the rows that
+differ. Then it keeps the same 36 lists a second time (`list_no` 37 to 72), of
+only the systems within a claim's reach (15 ly) of one of those that nobody has
+taken: about 660,000 systems, not 41 million. If that part fails, the first 36
+are still written and Find says that the switch is not ready. Without migration
+`054` it does neither and says so.
+
 The API reads the table for `POST /api/find/economy`
 (`apps/api/src/find_economy.py`; build step 5): the systems within a distance
 of a point (250 ly at most), in order for one economy (strongest or purest)
@@ -367,6 +377,11 @@ economy). It looks within the list's 20,000 places and no further, and the
 answer says how deep the list is (`lists.depth`, `lists.places`) and each
 system's place in it, so that a page can say "6 of the best 20,000 for
 Refinery". It answers 503 with the reason until the lists have been written.
+
+With `"claimable": true` it lists only what can be claimed now: near a point as
+one more rule for each system (a seller within 15 ly, no signals that the game
+refuses), across the band from the second set of lists. The answer says when
+that was worked out (`claimable.worked_out_at`).
 
 One rule for changes here, learnt on 25 November 2026 (the story is in
 `docs/pi-move.md`, under migration `033`): nothing is done to millions of rows

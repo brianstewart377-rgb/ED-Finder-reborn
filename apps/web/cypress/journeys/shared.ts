@@ -139,7 +139,12 @@ export function findByEconomyAnswers(): void {
   ];
   const AT_SOL = { x: 0, y: 0, z: 0 };
   cy.intercept('POST', '/api/find/economy', (request) => {
-    const asked = request.body as Record<string, unknown>;
+    // "Only what I can claim now" gets the same systems: which they are is
+    // the API's own test (tests/test_find_claimable.py).
+    const asked = Cypress._.omit(
+      request.body as Record<string, unknown>,
+      'claimable',
+    );
     for (const [file, search] of recorded) {
       // The whole request, as the page has to send it for that answer: ten
       // to a page from the first, within 250 LY of inhabited space and, near

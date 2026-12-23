@@ -89,6 +89,22 @@ describe('What a member is told about claiming a system', () => {
       cy.get('[data-can-claim-more]').should('not.exist');
       cy.get('[role=dialog]:visible').should('not.exist');
 
+      // Only what can be claimed now: one press, and the search says so.
+      if (width < 900)
+        cy.contains('[data-testid=searched-for] button', 'Change').click();
+      cy.contains('label', 'Only what I can claim now').click();
+      cy.location('search').should('contain', 'claimable=now');
+      cy.get('@economy')
+        .its('request.body')
+        .should('include', { claimable: true, scope: 'near' });
+      cy.get('#results-scope').should(
+        'contain.text',
+        'only what can be claimed now',
+      );
+      cy.get('[data-system-result]').should('have.length', 10);
+      cy.checkA11y();
+      nothingScrollsSideways();
+
       // The panel says it with the place, and Compare has it first.
       cy.get(
         `li[data-system-result="${LP_634_1}"] [data-result-select]`,
