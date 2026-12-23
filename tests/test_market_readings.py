@@ -20,7 +20,6 @@ from pathlib import Path
 import pytest
 
 from edfinder_api.haul import carrier_fuel, markets as readings
-from edfinder_api.routers import ports_seen as ports_route
 from spansh_delta import commodities, haul_markets
 from tests.test_haul_page import database, session  # noqa: F401
 from tests.test_haul_sellers import MADE, answered, ask, construction, markets, position, record_of, records, sellers_of  # noqa: F401
@@ -155,11 +154,9 @@ def test_a_new_port_is_a_place_to_buy_from_the_first_time_somebody_looks(shelves
     assert {901} <= {one["station"]["market_id"] for one in answer["stations"] if one["station"]["live"]}
 
 
-def test_sells_on_the_system_page_goes_by_the_same_reading(colony, monkeypatch):  # noqa: F811
-    limiter.reset()
-    monkeypatch.setattr(ports_route.limiter, "enabled", False)
-
+def test_sells_on_the_system_page_goes_by_the_same_reading(colony):  # noqa: F811
     def sells() -> dict[int, tuple]:
+        limiter.reset()
         (answer,) = ask_for_ports(colony, SITE_SYSTEM)
         return {int(port["market_id"]): (port["market_live"], port["market_at"], len(port["goods"]))
                 for port in answer.json()["ports"] if port["market_id"]}
