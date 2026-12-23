@@ -624,7 +624,7 @@ describe('cards checked by hand', () => {
     );
   });
 
-  it('Tourism across the band, Purest: a water world, with the guide’s population', () => {
+  it('Tourism across the band, Purest: a water world, with what big ports hold there', () => {
     const card = cardOf('tourism-purest-band', 'Eol Prou PX-U e2-1579');
     expect(where(card)).toEqual([
       [
@@ -641,7 +641,7 @@ describe('cards checked by hand', () => {
     );
     expect(card.querySelector('.also .other[data-compatibility]')).toBeNull();
     expect(said(card)).toContain(
-      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year. More people means more goods.',
+      'People: at a water world, a Dodecahedron fills up to about 4.2 billion people, an Orbis or Ocellus to about 1.8 billion and a Coriolis to about 60 million. It takes over a year. More people means more goods.',
     );
   });
 

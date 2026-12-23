@@ -98,7 +98,7 @@
       }
       for (const other of pick.also_at_that_port) cite(other.rule_ids);
       if (pick.also_at_that_port.length) cite(['RB-0021']);
-      if (pick.population.length) cite(['RB-0023', 'RB-0024']);
+      if (populationWords(pick)) cite(['RB-0023']);
     }
     return cited
       .sort()

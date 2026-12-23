@@ -593,29 +593,27 @@ describe('what is not known, and what to take care with', () => {
     );
   });
 
-  it('gives the guide’s measured populations where a pick has them', () => {
-    let measured = 0;
+  it('says what big ports hold at a water world and an Earth-like world, and nowhere else', () => {
+    let said = 0;
     for (const pick of picks) {
-      expect(populationWords(pick) !== null).toBe(pick.population.length > 0);
-      measured += pick.population.length > 0 ? 1 : 0;
+      const kind = pick.body.kind;
+      expect(populationWords(pick) !== null).toBe(
+        kind === 'water_world' || kind === 'earth_like_world',
+      );
+      said += populationWords(pick) === null ? 0 : 1;
     }
-    expect(measured).toBeGreaterThan(0);
-    // By hand: a water world, where the guide measured 1,825 million.
+    expect(said).toBeGreaterThan(0);
+    // By hand: 140, 60 and 2 million, times 30.
     expect(populationWords(pickAt('Eol Prou PX-U e2-1579 B 1'))).toBe(
-      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year. More people means more goods.',
+      'People: at a water world, a Dodecahedron fills up to about 4.2 billion people, an Orbis or Ocellus to about 1.8 billion and a Coriolis to about 60 million. It takes over a year. More people means more goods.',
     );
-    // No recorded answer has an Earth-like world. Its two rows are the
-    // rulebook's (RB-0024), written out here.
+    // No recorded answer has an Earth-like world: times 50.
     expect(
       populationWords({
         body: { ...pickAt('HD 52057 16 i').body, kind: 'earth_like_world' },
-        population: [
-          { port: 'Tier 3 orbital', people: 3_100_000_000 },
-          { port: 'Tier 2 orbital', people: 100_000_000 },
-        ],
       }),
     ).toBe(
-      'People: at an Earth-like world, the guide measured a Tier 3 orbital port growing to about 3.1 billion people in about a year and a Tier 2 orbital port to about 100 million. More people means more goods.',
+      'People: at an Earth-like world, a Dodecahedron fills up to about 7 billion people, an Orbis or Ocellus to about 3 billion and a Coriolis to about 100 million. It takes over a year. More people means more goods.',
     );
   });
 });

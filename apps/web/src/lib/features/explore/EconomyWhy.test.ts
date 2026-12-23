@@ -526,7 +526,7 @@ describe('"Why here?" checked by hand', () => {
     );
   });
 
-  it('a water world: four bonuses, each with its page, and the guide’s population', () => {
+  it('a water world: four bonuses, each with its page, and what big ports hold there', () => {
     const why = whyOf('tourism-purest-band', 'Eol Prou PX-U e2-1579');
     expect(lines(why, '[data-way]')).toEqual([
       'In orbit: 2.4. That is 0.8 for the link, +0.4 for a black hole in the system, +0.4 for orbiting a water world, +0.4 for a white dwarf in the system, +0.4 for a neutron star in the system. Built as: Space Bar or Tourist installation.',
@@ -535,7 +535,7 @@ describe('"Why here?" checked by hand', () => {
       'Agriculture 1.4. That is 1.0 from the body, +0.4 for orbiting a water world. It would sit second, which does no harm.',
     ]);
     expect(said(why)).toContain(
-      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year. More people means more goods.',
+      'People: at a water world, a Dodecahedron fills up to about 4.2 billion people, an Orbis or Ocellus to about 1.8 billion and a Coriolis to about 60 million. It takes over a year. More people means more goods.',
     );
   });
 

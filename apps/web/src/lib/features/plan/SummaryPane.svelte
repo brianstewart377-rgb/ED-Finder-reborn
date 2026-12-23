@@ -16,7 +16,9 @@
   import Term from '$lib/features/explore/Term.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
+  import PeopleWhenFull from './PeopleWhenFull.svelte';
   import PlanIcon from './PlanIcon.svelte';
+  import { systemPeople } from './population';
   import SnapshotBar from './SnapshotBar.svelte';
   import SnapshotChange from './SnapshotChange.svelte';
   import SnapshotPorts from './SnapshotPorts.svelte';
@@ -143,6 +145,8 @@
       ?.querySelectorAll<HTMLElement>('.attention-pill')
       [PILLS_SHOWN]?.focus();
   }
+  /** The people of the ports counted in this view, once those are full. */
+  const people = $derived(systemPeople(model.sites, locations, view));
   /** What the builds counted in this view unlock for the whole system. */
   const unlocks = $derived(systemUnlocks(model.sites, facilities, view));
   const haulLeft = $derived(stillToHaul(evaluation?.cargo));
@@ -466,6 +470,14 @@
          counted in this view unlock for the whole system, from the plan
          itself, folded with how many there are; then the haul. -->
     <div class="summary-extras" data-summary-extras>
+      {#if people.ports.length || people.leftOut}
+        <h3 id="plan-people-title">Population</h3>
+        <PeopleWhenFull
+          {people}
+          name={(siteId) => `${name(siteId)} ${where(siteId)}`}
+          {onsite}
+        />
+      {/if}
       {#if unlocks.length}<details data-summary-unlocks>
           <summary
             ><h3 id="plan-unlocks-title">
@@ -537,8 +549,9 @@
         </div>{/if}
       <p class="plan-muted">
         Rules version <code>{evaluation.rulebook_release}</code>. System stats
-        from Colonization Construction v3, by DaftMav. Population and the system
-        score are not worked out yet.
+        from Colonization Construction v3, by DaftMav. Population as real
+        colonies showed it in December 2026. The system score is not worked out
+        yet.
       </p>
     </details>{/if}
 </svelte:element>
@@ -792,6 +805,9 @@
     font-family: var(--font-hud);
     font-size: 1rem;
     font-weight: 700;
+  }
+  .summary-extras > details {
+    margin-top: 0.7rem;
   }
   .summary-extras > p {
     margin: 0;
