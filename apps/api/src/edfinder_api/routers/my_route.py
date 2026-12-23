@@ -3,6 +3,8 @@ the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 
 - ``GET``: the stops of each of their commanders, and how many are behind them.
 - ``PUT``: send these to a commander, in the place of any sent to them before.
+  With ``starts``, a planned trip is started in that commander's flight log as
+  well, unless one of theirs is still going (journal/trips.py).
 - ``POST /move``: on to the next, or back.
 - ``DELETE``: take a list off.
 
@@ -26,6 +28,7 @@ from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.haul import keys
+from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.my_route import Fid, Kept, MyRoute, RouteMove, RouteToSend
 from edfinder_api.routers.haul import HaulCommander
@@ -113,12 +116,15 @@ async def send_my_route(request: Request, body: RouteToSend, pool: asyncpg.Pool 
     user = await _member(request, changes=True)
     async with pool.acquire() as conn:
         where = await _place(conn)
-        theirs = [one["journal_fid"] for one in await verified_commanders(conn, user.account_id)]
+        linked = {one["journal_fid"]: one["commander_id"] for one in await verified_commanders(conn, user.account_id)}
+        theirs = list(linked)
         if body.commander is not None and body.commander not in theirs:
             raise HTTPException(422, NOT_YOURS)
         whose = body.commander or (theirs[0] if len(theirs) == 1 else my_route.NOBODY)
         async with conn.transaction():
             await my_route.send(conn, where, user.account_id, body, whose)
+            if body.starts is not None and whose in linked:
+                await trips.start(conn, user.account_id, linked[whose], body.starts.planned, body.starts.first_day)
         return await _now(conn, where, user.account_id)
 
 

@@ -6,6 +6,8 @@
         {
           "trip_id": "00000000-0000-0000-0000-0000000000c9",
           "commander_id": "00000000-0000-0000-0000-000000000065",
+          "journal_fid": "F1000001",
+          "planned": null,
           "name": "To the nebula",
           "first_day": "2026-12-20",
           "last_day": null
@@ -13,6 +15,8 @@
         {
           "trip_id": "00000000-0000-0000-0000-0000000000ca",
           "commander_id": "00000000-0000-0000-0000-000000000065",
+          "journal_fid": "F1000001",
+          "planned": "00000000-0000-0000-0000-00000000012d",
           "name": "Carina, the long way",
           "first_day": "2026-12-17",
           "last_day": "2026-12-20"
@@ -29,6 +33,8 @@
         {
           "trip_id": "00000000-0000-0000-0000-0000000000c9",
           "commander_id": "00000000-0000-0000-0000-000000000065",
+          "journal_fid": "F1000001",
+          "planned": null,
           "name": "To the nebula",
           "first_day": "2026-12-20",
           "last_day": null
@@ -36,6 +42,8 @@
         {
           "trip_id": "00000000-0000-0000-0000-0000000000ca",
           "commander_id": "00000000-0000-0000-0000-000000000065",
+          "journal_fid": "F1000001",
+          "planned": "00000000-0000-0000-0000-00000000012d",
           "name": "Carina, the long way",
           "first_day": "2026-12-17",
           "last_day": "2026-12-20"
@@ -48,9 +56,11 @@
       "trip": {
         "trip_id": "00000000-0000-0000-0000-0000000000c9",
         "commander_id": "00000000-0000-0000-0000-000000000065",
+        "journal_fid": "F1000001",
         "name": "To the nebula",
         "first_day": "2026-12-20",
-        "last_day": null
+        "last_day": null,
+        "planned": null
       },
       "time_zone": "Europe/London",
       "jumps": 6,
@@ -59,7 +69,10 @@
       "bodies_scanned": 13,
       "first_discoveries": 8,
       "samples": 3,
+      "sampled_cr": 105181100,
       "earned_cr": 72875486,
+      "stops_planned": null,
+      "stops_visited": null,
       "route": [
         {
           "system_id64": "11304103",
@@ -145,9 +158,11 @@
       "trip": {
         "trip_id": "00000000-0000-0000-0000-0000000000ca",
         "commander_id": "00000000-0000-0000-0000-000000000065",
+        "journal_fid": "F1000001",
         "name": "Carina, the long way",
         "first_day": "2026-12-17",
-        "last_day": "2026-12-20"
+        "last_day": "2026-12-20",
+        "planned": "00000000-0000-0000-0000-00000000012d"
       },
       "time_zone": "Europe/London",
       "jumps": 9,
@@ -156,7 +171,10 @@
       "bodies_scanned": 14,
       "first_discoveries": 9,
       "samples": 3,
+      "sampled_cr": 105181100,
       "earned_cr": 72875486,
+      "stops_planned": 4,
+      "stops_visited": 3,
       "route": [
         {
           "system_id64": "11304103",

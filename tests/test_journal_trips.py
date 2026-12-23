@@ -4,7 +4,8 @@ their own addresses.
 What must hold: a trip says what its days in the flight log say together; it
 has no figure of its own, so what is uploaded later is in it; a long route is
 thinned and says so, and its sums are still of all of it; trips may overlap;
-no member can see, change or delete another's; and however long a member's
+one that was planned says how many of its stops were visited, as far as that is
+known; it ends on the day its commander was last at the last stop; no member can see, change or delete another's; and however long a member's
 record is, a trip reads its own days and little else.
 
 The journals are the flight log's (tests/helpers/my_flights.py): real systems,
@@ -71,6 +72,35 @@ def test_the_route_is_broken_where_the_journals_are_and_starts_where_the_trip_di
     assert f.read_trip(MINE, "2026-12-21")["route"] == []
 
 
+def test_what_was_sampled_is_worth_what_my_samples_says_sold_or_not():
+    # A first Stratum Tectonicas (five times 19,010,800), and two that were logged before or do not say.
+    whole = f.read_trip(MINE, FIRST_DAY, LAST_DAY)
+    assert whole["samples"] == 3 and whole["sampled_cr"] == 5 * 19_010_800 + 7_774_700 + 2_352_400
+    # The sale was of the day before the scans of the second commander's were lost: nothing is taken off.
+    assert f.read_trip(f.STORY[j.SECOND], "2026-11-30")["sampled_cr"] == 5 * 19_010_800
+    assert f.read_trip(MINE, "2026-12-18", "2026-12-18")["sampled_cr"] == 0
+
+
+def test_the_stops_visited_are_those_they_came_to_or_set_out_from():
+    def said(planned, first=FIRST_DAY, last=LAST_DAY):
+        whole = f.read_trip(MINE, first, last, planned=planned)
+        return whole["stops_planned"], whole["stops_visited"]
+    assert said(system_numbers(*PLANNED)) == (4, 3)
+    # Where the day before had left them.
+    assert said(system_numbers(f.ETA, PLANNED[-1]), LAST_DAY) == (2, 1)
+    # Not one of these days is in the journals: how many is not known.
+    assert said(system_numbers(*PLANNED), "2026-12-21", None) == (4, None)
+    assert said(None) == (None, None) and said([]) == (0, 0)
+
+
+def test_a_planned_trip_and_its_flying_are_found_from_each_other_by_number_alone():
+    plans, whose = (uuid.UUID(int=1), uuid.UUID(int=2)), (j.FIRST, j.SECOND)
+    numbers = {trips.flown_number(plan, who, time) for plan in plans for who in whose for time in (1, 2, 3)}
+    assert len(numbers) == 12
+    # It is in the database by now: another way of making it would lose every one.
+    assert str(trips.flown_number(plans[0], whose[0], 1)) == "ce3be311-5228-57f5-9dac-17c440ceb18e"
+
+
 def stops(joined: str) -> list[flight_log.Stop]:
     """One stop for each letter: "." joined to the one before it, "x" not."""
     return [flight_log.Stop(str(n), f"System {n}", None, "jump", 5.0, (float(n), 0.0, 0.0), joined=one == ".")
@@ -91,7 +121,7 @@ def test_a_long_route_is_thinned_and_a_gap_stays_a_gap():
 
 @pytest.mark.parametrize("fields", [
     {"name": ""}, {"name": "   "}, {"name": "x" * 81}, {"name": "a\nb"}, {"name": "a\0b"},
-    {"last_day": "2026-12-16"}, {"first_day": "0001-01-01"}, {"last_day": "9999-12-31"}, {"more": 1}])
+    {"last_day": "2026-12-16"}, {"planned": str(uuid.UUID(int=1))}, {"first_day": "0001-01-01"}, {"last_day": "9999-12-31"}, {"more": 1}])
 def test_only_a_name_and_two_days_in_order_are_taken(fields):
     asked = {"name": "To the nebula", "first_day": "2026-12-17", "last_day": None, **fields}
     with pytest.raises(ValueError):
@@ -111,20 +141,31 @@ def test_a_name_is_kept_as_it_was_typed_but_for_the_spaces_round_it():
 ZONE = "Europe/London"
 
 
+# Four stops, the last of which they never came to.
+PLANNED = (f.UU_F, f.JO_N, f.YR_U, "NGC 3324 Sector WP-F c11-4")
+
+
+def system_numbers(*names: str) -> list[str]:
+    return [str(f.BY_NAME[name]["id64"]) for name in names]
+
+
 def recorded() -> dict:
-    """Two trips of the story, one inside the other, as the site gives them."""
+    """Two trips of the story, one inside the other, as the site gives them. The
+    longer one was planned."""
     one, two = (str(uuid.UUID(int=number)) for number in (201, 202))
-    named = [{"trip_id": one, "commander_id": str(j.FIRST), "name": "To the nebula", "first_day": LAST_DAY,
+    whose = {"commander_id": str(j.FIRST), "journal_fid": j.FIDS[j.FIRST], "planned": None}
+    named = [{"trip_id": one, **whose, "name": "To the nebula", "first_day": LAST_DAY,
               "last_day": None},
-             {"trip_id": two, "commander_id": str(j.FIRST), "name": "Carina, the long way", "first_day": FIRST_DAY,
-              "last_day": LAST_DAY}]
+             {"trip_id": two, **whose, "name": "Carina, the long way", "first_day": FIRST_DAY,
+              "last_day": LAST_DAY, "planned": str(uuid.UUID(int=301))}]
     return {
         # With nobody named they are everybody's.
         "trips": {str(j.FIRST): {"ready": True, "trips": named}, str(j.SECOND): {"ready": True, "trips": []},
                   "everybody": {"ready": True, "trips": named}},
         "trip": {trip["trip_id"]: route.JournalTripFlown(
             trip=route.JournalTrip(**trip),
-            **f.read_trip(MINE, trip["first_day"], trip["last_day"], ZONE)).model_dump(mode="json")
+            **f.read_trip(MINE, trip["first_day"], trip["last_day"], ZONE,
+                          system_numbers(*PLANNED) if trip["planned"] else None)).model_dump(mode="json")
             for trip in named}}
 
 
@@ -142,6 +183,7 @@ def test_the_pages_fixture_is_what_the_site_says():
 def named(site, monkeypatch):  # noqa: F811
     """The story sent, and no trips yet."""
     site.execute("DELETE FROM v3_private.trip")
+    site.execute("DELETE FROM v3_private.trip_ahead")
     monkeypatch.setattr(route, "get_request_user", lambda request: log_route.get_request_user(request))
     send(site, f.STORY)
     return site
@@ -267,6 +309,75 @@ def test_a_member_cannot_see_name_change_or_delete_anothers(named):
     assert left == {"ready": True, "trips": [mine]}
 
 
+def a_plan(connection, *systems: str, owner: uuid.UUID = upload.MINE, changed: str = "2026-12-16") -> str:
+    """A trip the member planned, last changed on that day."""
+    number = uuid.uuid4()
+    connection.execute(
+        "INSERT INTO v3_private.trip_ahead (trip_id, owner_account_id, name, stops, changed_at) VALUES (%s, %s, %s, %s, %s)",
+        (number, owner, "Carina and back", json.dumps([
+            {"system_id64": number, "system": name} for name, number in zip(systems, system_numbers(*systems), strict=True)]), changed))
+    return str(number)
+
+
+@pytest.mark.db
+def test_a_trip_that_was_planned_says_so_and_how_many_of_its_stops_were_visited(named):
+    whose, plan = commander(named), a_plan(named, *PLANNED)
+    anothers = a_plan(named, *PLANNED, owner=upload.THEIRS)
+
+    async def scenario(client):
+        async def named_as(planned, last=LAST_DAY):
+            made = await client.post(TRIPS, json={**a_trip(whose, last=last), "planned": planned}, headers=upload.me())
+            return made.json()
+
+        async def came_to(trip):
+            told = (await client.get(f"{TRIPS}/{trip['trip_id']}", headers=upload.me())).json()
+            assert told["trip"] == trip
+            return told["stops_planned"], told["stops_visited"]
+        first, second = await named_as(plan), await named_as(plan, None)
+        not_theirs, nowhere = await named_as(anothers), await named_as(str(uuid.uuid4()))
+        listed = (await client.get(TRIPS, headers=upload.me())).json()["trips"]
+        before = [await came_to(one) for one in (first, second, not_theirs)]
+        # Changed the day after the first had ended: it may be for the next.
+        named.execute("UPDATE v3_private.trip_ahead SET changed_at = '2026-12-21 08:00Z' WHERE trip_id = %s", (plan,))
+        changed = [await came_to(one) for one in (first, second)]
+        named.execute("DELETE FROM v3_private.trip_ahead WHERE trip_id = %s", (plan,))
+        gone = (await client.get(TRIPS, headers=upload.me())).json()["trips"]
+        return [first, second, not_theirs, nowhere], listed, before, changed, gone
+
+    made, listed, before, changed, gone = through(named, scenario)
+    assert [one["planned"] for one in made] == [plan, plan, None, None]
+    assert [one["trip_id"] for one in made[:2]] == [
+        str(trips.flown_number(uuid.UUID(plan), uuid.UUID(whose), time)) for time in (1, 2)]
+    assert {one["trip_id"]: one for one in listed} == {one["trip_id"]: one for one in made}
+    assert before == [(4, 3), (4, 3), (None, None)] and changed == [(None, None), (4, 3)]
+    assert len(gone) == 4 and {one["planned"] for one in gone} == {None}
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("zone, last", [("UTC", "2026-12-20"), ("Asia/Tokyo", "2026-12-21")])
+def test_a_trip_ends_on_the_last_day_its_commander_was_at_the_last_stop(named, zone, last):
+    whose = commander(named)
+
+    async def scenario(client):
+        async def ended(system, first=FIRST_DAY, headers=None):
+            made = (await client.post(TRIPS, json=a_trip(whose, first, None), headers=upload.me())).json()
+            answer = await client.post(f"{TRIPS}/{made['trip_id']}/end", headers=headers or upload.me(),
+                                       json={"system_id64": system_numbers(system)[0], "time_zone": zone})
+            # A second answer, from another device, changes nothing.
+            again = await client.post(f"{TRIPS}/{made['trip_id']}/end", headers=headers or upload.me(),
+                                      json={"system_id64": system_numbers(f.ETA)[0], "time_zone": zone})
+            return answer.status_code, again.json().get("last_day"), answer.json().get("last_day")
+        # At 21:33 by the game's clock they mapped a planet there, their last.
+        return (await ended(f.YR_U), await ended(PLANNED[-1]), await ended(f.YR_U, headers=upload.them()),
+                (await client.post(f"{TRIPS}/{uuid.uuid4()}/end", json={"system_id64": "1"},
+                                   headers=upload.me())).status_code)
+
+    there, never, theirs, nowhere = through(named, scenario)
+    assert there == (200, last, last)
+    # They were never there by the journals: it is today that it ends.
+    assert never[0] == 200 and never[2] >= "2026-12-23" and theirs[0] == nowhere == 404
+
+
 @pytest.mark.db
 def test_there_is_a_most_and_a_trip_goes_with_its_account(named, monkeypatch):
     monkeypatch.setattr(trips, "MAX_TRIPS", 1)
@@ -335,7 +446,7 @@ def test_only_the_trips_own_days_are_looked_at(long_records, mode, first, last_d
     lines = days * 24 * 60 // MINUTES_APART + 20
     values = {name: trips.trip_values(me, me, kinds, first, last_day, *more, zone=zone) for name, kinds, more in (
         ("JUMPS_SQL", flight_log.JUMPS, [trips.MAX_JUMPS + 1]), ("SCANS_SQL", ["Scan"], []),
-        ("SAMPLES_SQL", ["ScanOrganic"], []), ("SALES_SQL", trips.SALES, [trips.MAX_SALES]))}
+        ("SAMPLES_SQL", ["ScanOrganic"], [trips.MAX_SAMPLE_LINES + 1]), ("SALES_SQL", trips.SALES, [trips.MAX_SALES]))}
     for name, asked in values.items():
         # A system has three scans here, and a look for one body may read them all.
         most = lines * 3 if name == "SCANS_SQL" else lines

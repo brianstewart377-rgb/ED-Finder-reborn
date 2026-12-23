@@ -202,8 +202,9 @@ def read_everybodys_day(story: dict[uuid.UUID, list[dict[str, Any]]], day: str, 
 
 
 def read_trip(lines: list[dict[str, Any]], first_day: str, last_day: str | None = None, zone: str = "UTC",
-              ) -> dict[str, Any]:
-    """What ``trips.one_trip`` gives for these journals, but whose it is."""
+              planned: list[str] | None = None) -> dict[str, Any]:
+    """What ``trips.one_trip`` gives for these journals, but whose it is.
+    ``planned``: the systems of the planned trip it was."""
     every = rows(lines)
     on_it = [one for one in every if first_day <= local_day(one, zone).isoformat() <= (last_day or "9999")]
     jumps = [one for one in on_it if one["event_type"] in flight_log.JUMPS]
@@ -218,12 +219,18 @@ def read_trip(lines: list[dict[str, Any]], first_day: str, last_day: str | None 
              and one["event_timestamp"] < on_it[0]["event_timestamp"]}
     new = {body(one) for one in scans
            if one["payload"].get("WasDiscovered") is False and one["payload"].get("WasMapped") is not True}
+    sums = trips.sums_from(jumps, before[-1] if before else None)
     return {
         "time_zone": zone,
-        **trips.sums_from(jumps, before[-1] if before else None),
+        **sums,
         "bodies_scanned": len({body(one) for one in scans}),
         "first_discoveries": len(new - known),
         "samples": sum(one["event_type"] == "ScanOrganic" and one["payload"]["ScanType"] == "Analyse"
                        for one in on_it),
+        "sampled_cr": my_samples.worth_of(
+            my_samples.carried([one for one in on_it if one["event_type"] == "ScanOrganic"]).samples,
+            my_samples.Read({}, {}, {}, ())),
+        "stops_planned": None if planned is None else len(planned),
+        "stops_visited": trips.visited(planned, jumps, sums["route"]),
         "earned_cr": sum(sale_income(one["event_type"], one["payload"]) for one in on_it if one["event_type"] in SALES),
     }

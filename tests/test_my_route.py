@@ -9,7 +9,8 @@ plugin that does not say who is flying gets the list sent last; a move made from
 somewhere the list no longer is, or on stops that have been replaced, moves
 nothing and is told what is there; it goes with the account; before migration 060
 there is one list for a member as there was, and without either table the site
-says "not yet".
+says "not yet". A planned trip that is sent is started in that commander's
+flight log when that is asked for, and never while one of theirs is going.
 
 The database tests go through the addresses themselves against real PostgreSQL 18
 with every migration applied, and need RATINGS_V4_VALIDATION_DATABASE_URL. CI sets
@@ -38,7 +39,7 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
-from edfinder_api.journal import commanders  # noqa: E402
+from edfinder_api.journal import commanders, trips  # noqa: E402
 from edfinder_api.routers import my_route as route  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
 from tests.test_plugin_events import SPANSH  # noqa: E402
@@ -180,7 +181,9 @@ TRIP = [{"system_id64": "164098653", "system": "Achenar", "words": "Planet 3, wo
 @pytest.mark.parametrize("sent", [
     {"kind": "exobiology"}, {"kind": "trip"}, {"stops": TRIP}, {"kind": "trip", "stops": [{**TRIP[0], "market_id": 5}]},
     {"stops": [{**STOPS[0], "words": "Hello"}]}, {"kind": "trip", "stops": TRIP, "done": 3}, {"done": -1},
-    {"commander": "Test Commander One"}, {"commander": ""}], ids=str)
+    {"commander": "Test Commander One"}, {"commander": ""},
+    {"starts": {"planned": str(uuid.UUID(int=1)), "first_day": "2026-12-23"}},
+    {"kind": "trip", "stops": TRIP, "starts": {"planned": str(uuid.UUID(int=1))}}], ids=str)
 def test_a_stop_is_of_the_kind_that_is_sent(asking, sent):
     assert without_a_database(lambda client: Member(client).send(**{"stops": STOPS, **sent})).status_code == 422
 
@@ -337,6 +340,73 @@ def test_the_commander_who_flew_last_is_offered_first(database):
     database.execute("INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) "
                      "VALUES (%s, %s, 10477373803, %s)", (MINE, ONE, datetime(2026, 12, 23, tzinfo=timezone.utc)))
     assert order() == [ONE, TWO]
+
+
+# -- the flight log --------------------------------------------------------------------------
+
+
+def planned(database, owner=MINE, name="Out and back") -> str:
+    plan = str(uuid.uuid4())
+    database.execute("INSERT INTO v3_private.trip_ahead (trip_id, owner_account_id, name) VALUES (%s, %s, %s)",
+                     (plan, owner, name))
+    return plan
+
+
+def flown(database) -> list[tuple]:
+    """The trips in every flight log: whose, the name and the days."""
+    fids = {uuid.uuid5(uuid.NAMESPACE_OID, fid): fid for fid in (ONE, TWO, OTHER)}
+    return [(fids[who], name, str(first), last and str(last)) for who, name, first, last in database.execute(
+        "SELECT commander_id, name, first_day, last_day FROM v3_private.trip ORDER BY first_day, name").fetchall()]
+
+
+def test_a_planned_trip_that_is_sent_is_started_once_in_that_commanders_flight_log(database):
+    plan, other = planned(database), planned(database, name="Another")
+
+    async def scenario(me, _):
+        async def send(commander, day, which=plan):
+            answer = await me.send(TRIP, kind="trip", commander=commander, starts={"planned": which, "first_day": day})
+            assert answer.status_code == 200
+            return flown(database)
+        first = await send(ONE, "2026-12-20")
+        # Sent again after a change, and another one on the way: that is all one trip.
+        still = await send(ONE, "2026-12-21"), await send(ONE, "2026-12-21", other)
+        two = await send(TWO, "2026-12-21")
+        database.execute("UPDATE v3_private.trip SET last_day = '2026-12-22' WHERE first_day = '2026-12-20'")
+        return first, still, two, await send(ONE, "2026-12-22")
+
+    first, still, two, again = through(database, scenario)
+    assert first == [(ONE, "Out and back", "2026-12-20", None)] and still == (first, first)
+    assert two == [*first, (TWO, "Out and back", "2026-12-21", None)]
+    assert again == [(ONE, "Out and back", "2026-12-20", "2026-12-22"), two[1], (ONE, "Out and back", "2026-12-22", None)]
+    numbers = {row[0] for row in database.execute("SELECT trip_id FROM v3_private.trip").fetchall()}
+    assert numbers == {trips.flown_number(uuid.UUID(plan), uuid.uuid5(uuid.NAMESPACE_OID, fid), time)
+                       for fid, time in ((ONE, 1), (ONE, 2), (TWO, 1))}
+
+
+def test_nothing_is_started_unless_it_is_asked_for_and_is_the_members_own(database, monkeypatch):
+    mine, theirs = planned(database), planned(database, THEIRS)
+
+    async def scenario(me, them):
+        async def sent(who=me, **more):
+            answer = await who.send(TRIP, kind="trip", **more)
+            # Whatever comes of that, the stops are in EDMC.
+            return answer.status_code, len(answer.json()["routes"]) > 0, flown(database)
+        starts = {"planned": mine, "first_day": "2026-12-20"}
+        out = [await sent(commander=ONE), await sent(commander=ONE, starts={**starts, "planned": theirs}),
+               # Of two commanders it is not said which.
+               await sent(starts=starts), await sent(them, starts=starts)]
+        monkeypatch.setattr(trips, "MAX_TRIPS", 0)
+        out.append(await sent(commander=ONE, starts=starts))
+        database.execute("ALTER TABLE v3_private.trip RENAME TO trip_away")
+        try:
+            out.append((await sent_only(me, starts), True, []))
+        finally:
+            database.execute("ALTER TABLE v3_private.trip_away RENAME TO trip")
+        return out
+
+    async def sent_only(who, starts):
+        return (await who.send(TRIP, kind="trip", commander=ONE, starts=starts)).status_code
+    assert through(database, scenario) == [(200, True, [])] * 6
 
 
 # -- what an earlier build has kept, one list for the account --------------------------------

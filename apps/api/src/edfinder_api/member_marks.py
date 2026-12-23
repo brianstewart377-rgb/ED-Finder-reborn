@@ -11,7 +11,9 @@ migration 057).
   "follow". Two at most: one for each of two commanders.
 - ``news``: something the site has told them and they have put away, "seen":
   ``finished.`` and the market number of a finished build (Haul and the front
-  page), ``home.`` and the box of that name on the front page.
+  page), ``home.`` and the box of that name on the front page, ``trip.`` and
+  the number of a trip in the flight log: "End it here?" was answered with not
+  yet.
 
 A kind the member does not make themselves, and no page is given: ``visit``,
 when they were last on the front page and what it had told them by then

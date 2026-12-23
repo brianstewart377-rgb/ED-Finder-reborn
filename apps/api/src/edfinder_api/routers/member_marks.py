@@ -32,8 +32,9 @@ PRIVATE = {"Cache-Control": "private, no-store"}
 CHANGES_MAX = 1000
 BIGGEST_NUMBER = (1 << 63) - 1
 AN_ID = re.compile(r"[A-Za-z0-9_.:-]{1,100}")
-# A finished build by its market number, or the front page's box.
-A_PIECE_OF_NEWS = re.compile(r"(finished|home)\.[1-9][0-9]{0,17}")
+# A finished build by its market number, the front page's box, or a trip of the
+# flight log by its number.
+A_PIECE_OF_NEWS = re.compile(r"(finished|home)\.[1-9][0-9]{0,17}|trip\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 Kind = Literal["planet", "build", "planned", "finished", "faction", "news"]
 Mark = Literal["done", "skip", "on", "off", "put_back", "follow", "seen"]
