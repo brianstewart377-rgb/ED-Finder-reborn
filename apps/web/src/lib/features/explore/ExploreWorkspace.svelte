@@ -32,6 +32,7 @@
     type EconomyOrder,
   } from './economy-state';
   import {
+    economiesLabel,
     economyHeading,
     economyLabel,
     emptyWords,
@@ -82,6 +83,7 @@
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import AmongThese from './AmongThese.svelte';
   import FoundList from './FoundList.svelte';
+  import { searchedFor } from './searched-for';
   import SearchStage from './SearchStage.svelte';
   import WhyHead from './WhyHead.svelte';
   import SystemActions from './SystemActions.svelte';
@@ -554,6 +556,30 @@
       ? economyHeading(economyAsked, anchor?.name ?? null)
       : 'Find a system to build in',
   );
+  // On a phone the search is one line as soon as there are results, and again
+  // when a system was chosen to search near. Opened by its own key, it stays
+  // open while one thing after another is changed.
+  const searched = $derived(
+    viewState.hasResultsIntent
+      ? searchedFor({
+          near: anchor ? { name: anchor.name, radius: effectiveRadius } : null,
+          reach: viewState.reach,
+          what: viewState.economyState.economies.length
+            ? economiesLabel(viewState.economyState.economies)
+            : 'any economy',
+          filters: Object.keys(viewState.bodyFilters).length,
+        })
+      : null,
+  );
+  let searchedBefore = untrack(() => viewState.hasResultsIntent);
+  let searchFolded = $state(
+    untrack(() => searchedBefore && !viewState.comingBack?.searchOpen),
+  );
+  $effect(() => {
+    if (viewState.hasResultsIntent === searchedBefore) return;
+    searchedBefore = viewState.hasResultsIntent;
+    searchFolded = searchedBefore;
+  });
   const selectedId = $derived(viewState.urlSelection);
   // The result whose details are shown, while its line is on the page.
   const detailsSystem = $derived(
@@ -607,7 +633,11 @@
     onScreenIsKept = true;
   });
   onDestroy(() => {
-    if (onScreenIsKept) keepPlace({ page: leftAt ?? window.scrollY });
+    if (onScreenIsKept)
+      keepPlace({
+        page: leftAt ?? window.scrollY,
+        ...(!searchFolded && { searchOpen: true }),
+      });
   });
 
   $effect(() => {
@@ -619,6 +649,7 @@
     )
       return;
     viewState.focusedAnchorRevision = viewState.anchorSelectionRevision;
+    searchFolded = true;
     void tick().then(() =>
       resultList
         ?.querySelector<HTMLButtonElement>('[data-result-select]')
@@ -736,7 +767,7 @@
 </svelte:head>
 
 <WorkspaceHeader />
-<main class="product-page find-page">
+<main class="product-page">
   <PageHeader
     {title}
     factsId="results-scope"
@@ -791,7 +822,12 @@
     <ComparePanel inPopout />
   </InspectPopout>
 
-  <SearchStage beside={detailsSystem !== undefined} bind:element={finderPanel}>
+  <SearchStage
+    asked={searched}
+    bind:folded={searchFolded}
+    beside={detailsSystem !== undefined}
+    bind:element={finderPanel}
+  >
     {#snippet search()}
       <Panel title="Search" id="finder-panel">
         <div class="search-fields">
@@ -1130,9 +1166,6 @@
 </main>
 
 <style>
-  .find-page {
-    padding-top: 0;
-  }
   .search-fields {
     display: grid;
     gap: 0.8rem;
@@ -1292,11 +1325,6 @@
     .first-choice > :global(.room) {
       font-size: 0.85rem;
       line-height: 1.25;
-    }
-  }
-  @media (max-width: 700px) {
-    .find-page {
-      width: calc(100% - 1rem);
     }
   }
 </style>

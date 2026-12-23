@@ -33,7 +33,7 @@
 
 <style>
   .likely {
-    --gauge-number: var(--ok);
+    --gauge-number: var(--gauge-number-good);
   }
   p {
     container-type: inline-size;

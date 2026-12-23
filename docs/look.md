@@ -41,12 +41,16 @@ lettering and the logo. It never moves anything.
 | A whole background               | the `...-face` names: `--frame-face`, `--plate-face`, `--well-face`     |
 | Words                            | `--text`, `--text-muted`; on metal `--text-on-plate`                    |
 | A page's name, a panel's name    | `--title`, `--heading`; on metal `--heading-on-plate`                   |
+| A system's or a body's name      | `--name`: white in both, so that names and figures are told apart       |
 | Lit, chosen, a link              | `--accent`, `--neon`, `--neon-hi`, `--neon-soft`                        |
 | Good, careful, bad               | `--ok`, `--warn`, `--danger`; a filled alarm is `--alarm` or `--hazard` |
 | A build, in its economy's colour | the `--build-...` names, on the tile (`plan/BuildTile.svelte`)          |
 | The line planets stand on        | `--rail-face`, `--rail-tick`, `--shadow-rail`                           |
 | Corners                          | a `--radius-...` and, for a cut corner, the `--shape-...` beside it     |
 | Headings, menus, large numbers   | `--font-hud`                                                            |
+
+In HUD a figure inside a gauge's ring is white, as names are; every other
+figure is orange or amber.
 
 `corner-shape` cuts HUD's corners. A browser that does not know it shows small
 round corners instead.
@@ -71,6 +75,7 @@ The side panel (`components/SidePanel.svelte`) and the explained word
 `panel-heading`, `plan-pane`) wear the same paint.
 
 Find and Exobiology share four more, in `lib/features/explore`: `SearchStage`
-(the search at the left, what it found beside it), `SystemTile` in a `FoundList`
+(the search at the left, what it found beside it; on a phone the search folds
+into one line once it has found something), `SystemTile` in a `FoundList`
 (one system, with its star, its gauge and its keys; the best one is large) and
 `AmongThese` (the ones to look at first).

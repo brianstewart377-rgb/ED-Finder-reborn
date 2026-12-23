@@ -28,6 +28,8 @@
     list-style: none;
   }
   .found-list > :global(li) {
+    /* A tile goes by its own width: beside an open panel it has little. */
+    container: found-tile / inline-size;
     min-width: 0;
     scroll-margin-block: 0.75rem;
   }

@@ -28,8 +28,9 @@ export type KeptResults = Readonly<{
   systems: readonly MapSystem[];
 }>;
 
-/** How far down the page was scrolled. */
-export type KeptPlace = Readonly<{ page: number }>;
+/** How far down the page was scrolled, and whether the search, which is one
+ * line on a phone, was open: the page is that much longer with it. */
+export type KeptPlace = Readonly<{ page: number; searchOpen?: boolean }>;
 
 /** The answer itself, so that coming back asks for nothing. Memory only. */
 export type KeptAnswer = Readonly<{
@@ -149,7 +150,10 @@ function read(
       title: value.title,
       systems: systems as MapSystem[],
     },
-    place: { page: finite(at?.page) ? at.page : 0 },
+    place: {
+      page: finite(at?.page) ? at.page : 0,
+      ...(at?.searchOpen === true && { searchOpen: true }),
+    },
   };
 }
 

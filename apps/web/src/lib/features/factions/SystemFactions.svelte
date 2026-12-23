@@ -242,7 +242,7 @@
     font-size: 0.85rem;
   }
   .ruler {
-    color: var(--title);
+    color: var(--name);
     font-family: var(--font-hud);
     font-size: clamp(1.35rem, 2.2vw, 1.85rem);
     font-weight: 700;
