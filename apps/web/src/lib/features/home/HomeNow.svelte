@@ -1,0 +1,259 @@
+<script lang="ts">
+  // The front page of a member: what is going on now, each thing leading to
+  // its page, and the search. Made for a phone beside the game first.
+  //
+  // Each part is a question of its own that the site answers already, so a
+  // slow one, or one that fails, holds up nothing else. A part with nothing to
+  // say is not there.
+  import { createQuery } from '@tanstack/svelte-query';
+  import { onMount } from 'svelte';
+  import { resolve } from '$app/paths';
+  import {
+    getExobiologyMySamples,
+    getHaul,
+    getHaulCarriers,
+  } from '$lib/api/client';
+  import { queryKeys } from '$lib/api/query';
+  import { auth } from '$lib/auth/auth';
+  import Key from '$lib/components/kit/Key.svelte';
+  import PageHeader from '$lib/components/kit/PageHeader.svelte';
+  import { claimMarks } from '$lib/features/build/claim-marks';
+  import { clocksOf } from '$lib/features/build/first-port';
+  import {
+    nextTarget,
+    nextTargets,
+  } from '$lib/features/exobiology/next-targets';
+  import { ago } from '$lib/features/haul/carrier-link';
+  import { countedIds, loadChoices } from '$lib/features/haul/haul';
+  import { exobiology } from '$lib/persistence/stores';
+  import BuildNow from './BuildNow.svelte';
+  import CarriersNow from './CarriersNow.svelte';
+  import ClaimsNow from './ClaimsNow.svelte';
+  import FirstSteps from './FirstSteps.svelte';
+  import HomeFind from './HomeFind.svelte';
+  import { buildInHand, hasJournals, unsoldOf } from './now';
+  import TargetNow from './TargetNow.svelte';
+  import UnsoldNow from './UnsoldNow.svelte';
+
+  /** While the page is in view, what the plugin sends shows by itself. */
+  const AGAIN_EVERY_MS = 60_000;
+  /** Journals come in now and then, and are the slowest to read. */
+  const JOURNALS_KEPT_MS = 5 * 60_000;
+
+  const account = $derived($auth.user?.account_id ?? '');
+  const builds = createQuery(() => ({
+    queryKey: queryKeys.haulNow(account),
+    queryFn: ({ signal }: { signal: AbortSignal }) => getHaul(signal),
+    enabled: account !== '',
+    refetchInterval: AGAIN_EVERY_MS,
+    refetchOnWindowFocus: true,
+    retry: false,
+  }));
+  const carriers = createQuery(() => ({
+    queryKey: queryKeys.carriers(account),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getHaulCarriers(null, signal),
+    enabled: account !== '',
+    refetchInterval: AGAIN_EVERY_MS,
+    refetchOnWindowFocus: true,
+    retry: false,
+  }));
+  const journals = createQuery(() => ({
+    queryKey: queryKeys.mySamples(account),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getExobiologyMySamples(signal),
+    enabled: account !== '',
+    staleTime: JOURNALS_KEPT_MS,
+    retry: false,
+  }));
+
+  exobiology.hydrate();
+  const choices = loadChoices(
+    typeof localStorage === 'undefined' ? null : localStorage,
+  );
+  let now = $state.raw(new Date());
+  onMount(() => {
+    const timer = setInterval(() => (now = new Date()), 20_000);
+    return () => clearInterval(timer);
+  });
+
+  const haul = $derived(builds.data);
+  const build = $derived(buildInHand(haul?.builds ?? [], choices, now));
+  const others = $derived(
+    build ? countedIds(haul?.builds ?? [], choices, now).length - 1 : 0,
+  );
+  const clocks = $derived(
+    clocksOf(haul?.first_ports ?? [], $claimMarks.value, now).filter(
+      // The build in hand has its own clock beside it.
+      ({ claim }) => claim.system_id64 !== build?.system_id64,
+    ),
+  );
+  const placed = $derived(
+    (carriers.data?.carriers ?? []).filter(
+      (one) => one.system_id64 || one.jump,
+    ),
+  );
+  const unsold = $derived(unsoldOf(journals.data));
+  const kept = $derived($nextTargets.value);
+  const target = $derived(nextTarget(kept, $exobiology.value.marks, now));
+
+  const waiting = $derived(
+    builds.isPending || carriers.isPending || journals.isPending,
+  );
+  const failed = $derived([
+    ...(builds.isError && !builds.data
+      ? [{ what: 'your builds', again: builds.refetch }]
+      : []),
+    ...(carriers.isError && !carriers.data
+      ? [{ what: 'your carriers', again: carriers.refetch }]
+      : []),
+    ...(journals.isError && !journals.data
+      ? [{ what: 'your journals', again: journals.refetch }]
+      : []),
+  ]);
+  const anything = $derived(
+    build !== null ||
+      clocks.length > 0 ||
+      placed.length > 0 ||
+      unsold !== null ||
+      target !== null,
+  );
+  /** Nothing to say at all, and that is known. */
+  const empty = $derived(!anything && !waiting && failed.length === 0);
+  const beside = $derived(
+    clocks.length > 0 ||
+      placed.length > 0 ||
+      unsold !== null ||
+      target !== null ||
+      carriers.isPending ||
+      journals.isPending,
+  );
+  const heard = $derived(
+    haul?.plugin_seen_at
+      ? `Plugin last heard from ${ago(haul.plugin_seen_at, now.valueOf())}`
+      : undefined,
+  );
+</script>
+
+<PageHeader title="Now" facts={heard} />
+<div
+  class="now"
+  class:with-build={build !== null || builds.isPending}
+  class:beside
+>
+  {#if build && haul}
+    <div class="first">
+      <BuildNow {build} answer={haul} {others} {now} />
+    </div>
+  {:else if builds.isPending}
+    <p class="first kit-panel wait" role="status">Reading your builds…</p>
+  {/if}
+  {#if beside}
+    <div class="side">
+      {#if clocks.length > 0}<ClaimsNow {clocks} />{/if}
+      {#if placed.length > 0}
+        <CarriersNow
+          carriers={placed}
+          href={resolve(
+            (haul?.builds.length
+              ? '/build/haul?open=carrier'
+              : '/map') as '/build/haul',
+          )}
+          {now}
+        />
+      {:else if carriers.isPending}
+        <p class="kit-tile wait" role="status">Looking for your carriers…</p>
+      {/if}
+      {#if unsold}<UnsoldNow holding={unsold} />
+      {:else if journals.isPending}
+        <p class="kit-tile wait" role="status">Reading your journals…</p>
+      {/if}
+      {#if target && kept}
+        <TargetNow
+          stop={target}
+          start={kept.start}
+          foundAt={kept.found_at}
+          {now}
+        />
+      {/if}
+    </div>
+  {/if}
+  {#if empty}
+    <div class="first">
+      <FirstSteps
+        plugin={Boolean(haul?.plugin_seen_at)}
+        journals={hasJournals(journals.data)}
+      />
+    </div>
+  {/if}
+  <div class="find">
+    {#if failed.length > 0}
+      <p class="failed" role="alert" data-testid="now-failed">
+        Could not be read just now: {failed
+          .map((one) => one.what)
+          .join(' and ')}.
+        <Key onclick={() => failed.forEach((one) => void one.again())}
+          >Try again</Key
+        >
+      </p>
+    {/if}
+    <HomeFind main={build === null} />
+  </div>
+</div>
+
+<style>
+  .now {
+    display: grid;
+    gap: 0.9rem;
+  }
+  .side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 0.8rem;
+    align-content: start;
+    min-width: 0;
+  }
+  .first,
+  .find {
+    min-width: 0;
+  }
+  .wait {
+    display: grid;
+    min-height: 7rem;
+    margin: 0;
+    padding: 1rem;
+    place-items: center;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+  .first.wait {
+    min-height: 24rem;
+  }
+  .failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    margin: 0 0 0.8rem;
+    font-size: 0.9rem;
+  }
+  /* With room, the build has most of the page and the rest stands beside it. */
+  @media (min-width: 1080px) {
+    .now.with-build.beside {
+      grid-template:
+        'first side' auto
+        'find side' 1fr
+        / minmax(0, 1fr) minmax(21rem, 27rem);
+    }
+    .with-build.beside > .first {
+      grid-area: first;
+    }
+    .with-build.beside > .side {
+      grid-area: side;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .with-build.beside > .find {
+      grid-area: find;
+    }
+  }
+</style>

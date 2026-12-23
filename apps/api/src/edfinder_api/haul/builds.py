@@ -149,6 +149,9 @@ class Haul:
     # Every carrier the member has now (carrier.Mine), whether Haul counts what
     # is on it or not.
     my_carriers: list[Any] = field(default_factory=list)
+    # The systems the member has claimed whose first port is not finished yet
+    # as far as the site knows (haul/first_port.py), the newest claim first.
+    first_ports: list[Any] = field(default_factory=list)
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -249,7 +252,7 @@ def newest_readings_sql(with_commander: bool) -> str:
 """
 
 
-async def _newest_readings(conn: Any, account_id: uuid.UUID) -> list[Mapping[str, Any]]:
+async def newest_readings(conn: Any, account_id: uuid.UUID) -> list[Mapping[str, Any]]:
     """Each of the member's sites at its newest reading, without the ones they
     removed from their list (haul/removed.py)."""
     from . import claims, removed  # claims.py takes its helpers from readings.py
@@ -275,13 +278,16 @@ def state_of(complete: bool, failed: bool) -> str:
     return "complete" if complete else "building"
 
 
-async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -> list[Site]:
+async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
+                readings: Optional[Sequence[Mapping[str, Any]]] = None) -> list[Site]:
     """Every construction site the member has a reading of, finished ones
     too, each at its newest reading, newest first. A site the member removed
-    from their list (haul/removed.py) is left out here too."""
+    from their list (haul/removed.py) is left out here too. ``readings`` are
+    the newest ones, for a caller who has them already."""
     from . import claims  # claims.py takes its helpers from readings.py
 
-    readings = await _newest_readings(conn, account_id)
+    if readings is None:
+        readings = await newest_readings(conn, account_id)
     claimed = await claims.claimed(conn, account_id)
     system_names = await _system_names(conn, galaxy_schema, readings)
     found = []
@@ -310,7 +316,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     A build the member removed from their list is left out, until the game
     writes a newer list for it (haul/removed.py): the game says nothing when a
     site is demolished."""
-    readings = await _newest_readings(conn, account_id)
+    readings = await newest_readings(conn, account_id)
     open_ones = [row for row in readings if not row["complete"] and not row["failed"]]
     open_ones.sort(key=lambda row: row["read_at"], reverse=True)
 
@@ -320,7 +326,8 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     # listed: one in another system, or one whose system is not known, is left
     # out of the answer altogether (the owner's decision, 14 December 2026). A
     # site named later, by a docking there, comes into the list then.
-    from . import carrier as carrier_rows, claims  # these take their helpers from readings.py
+    # These take their helpers from readings.py, or from here.
+    from . import carrier as carrier_rows, claims, first_port
 
     claimed = await claims.claimed(conn, account_id)
     if claimed is not None:
@@ -384,7 +391,9 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
                      names, carrier, hold_size_t, per_carrier)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None,
                 carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None, plugin_seen_at,
-                carriers=shares, commanders=await _commander_holds(conn, account_id), my_carriers=now)
+                carriers=shares, commanders=await _commander_holds(conn, account_id), my_carriers=now,
+                first_ports=[one for one in await first_port.load(conn, account_id, readings)
+                             if one.due_at is not None])
 
 
 async def _commander_holds(conn: Any, account_id: uuid.UUID) -> list[CommanderHold]:

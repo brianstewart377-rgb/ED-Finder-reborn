@@ -11,8 +11,12 @@ import TestShell from '$lib/components/TestShell.svelte';
 import {
   autocompleteSystems,
   getAuthSession,
+  getExobiologyMySamples,
+  getHaul,
+  getHaulCarriers,
   getHealth,
 } from '$lib/api/client';
+import { auth } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 
 const { mockedGoto } = vi.hoisted(() => ({
@@ -26,6 +30,10 @@ vi.mock('$lib/api/client', () => ({
   claimOwner: vi.fn(),
   frontierLoginUrl: vi.fn(() => '/api/auth/frontier/login'),
   getAuthSession: vi.fn(),
+  getExobiologyMySamples: vi.fn(),
+  getHaul: vi.fn(),
+  getHaulCarriers: vi.fn(),
+  getHaulPace: vi.fn(),
   getHealth: vi.fn(),
 }));
 
@@ -99,7 +107,7 @@ describe('ED-Finder V3 home and shell', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText('You can look around without signing in.'),
-    ).not.toHaveClass('signed-in');
+    ).toBeVisible();
     expect(mockedGetHealth).not.toHaveBeenCalled();
     expect(mockedAutocomplete).not.toHaveBeenCalled();
   });
@@ -264,6 +272,42 @@ describe('ED-Finder V3 home and shell', () => {
       screen.queryByRole('region', { name: 'Connection status' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Review & export')).not.toBeInTheDocument();
+  });
+
+  it('opens on what is going on now for a member, with the same search', async () => {
+    mockedGetAuthSession.mockResolvedValue({
+      authenticated: true,
+      user: {
+        account_id: 'one',
+        commander_name: 'Test Pilot',
+        is_owner: false,
+      },
+      owner_claim_available: false,
+    });
+    for (const ask of [getHaul, getHaulCarriers, getExobiologyMySamples])
+      vi.mocked(ask).mockRejectedValue(new Error('not in this test'));
+    renderPage();
+    expect(
+      await screen.findByRole('heading', { name: 'Now', level: 1 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Find your next frontier.' }),
+    ).not.toBeInTheDocument();
+    await chooseReferenceSystem();
+    await fireEvent.submit(findForm());
+    expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
+      '/find?by=economy&near=9007199254740993&selected=9007199254740993',
+    );
+    // Signed out again: the store is the whole file's.
+    mockedGetAuthSession.mockResolvedValue({
+      authenticated: false,
+      user: null,
+      owner_claim_available: false,
+    });
+    await auth.bootstrap();
+    expect(
+      await screen.findByRole('heading', { name: 'Find your next frontier.' }),
+    ).toBeInTheDocument();
   });
 
   it('uses only the responsive decorative black hole image', () => {

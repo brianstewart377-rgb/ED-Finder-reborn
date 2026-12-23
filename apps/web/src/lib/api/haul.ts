@@ -10,13 +10,16 @@ import type {
   HaulCarrier,
   HaulCarrierPlace,
   HaulCarriersAnswer,
+  HaulClaim,
   HaulColoniesAnswer,
   HaulCommander,
   HaulCommanderHold,
+  HaulDelivery,
   HaulGood,
   HaulGoodSellers,
   HaulMyCarrier,
   HaulOffer,
+  HaulPace,
   HaulSeller,
   HaulSellersAnswer,
   HaulSite,
@@ -32,6 +35,7 @@ import {
   getHaul as getHaulCall,
   getHaulCarriers as getHaulCarriersCall,
   getHaulColonies as getHaulColoniesCall,
+  getHaulPace as getHaulPaceCall,
   getHaulSellers as getHaulSellersCall,
   getHaulSellersTogether as getHaulSellersTogetherCall,
   getHaulSites as getHaulSitesCall,
@@ -48,13 +52,16 @@ export type {
   HaulCarrier,
   HaulCarrierPlace,
   HaulCarriersAnswer,
+  HaulClaim,
   HaulColoniesAnswer,
   HaulCommander,
   HaulCommanderHold,
+  HaulDelivery,
   HaulGood,
   HaulGoodSellers,
   HaulMyCarrier,
   HaulOffer,
+  HaulPace,
   HaulSeller,
   HaulSellersAnswer,
   HaulSite,
@@ -170,6 +177,19 @@ export const getHaulColonies = async (
   (
     await getHaulColoniesCall({
       ...(planned.length ? { query: { planned: planned.join(',') } } : {}),
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** The deliveries of the last weeks to one of the member's builds. */
+export const getHaulPace = async (
+  marketId: number,
+  signal?: AbortSignal,
+): Promise<HaulPace> =>
+  (
+    await getHaulPaceCall({
+      path: { market_id: marketId },
       throwOnError: true,
       signal,
     })

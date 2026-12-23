@@ -26,6 +26,15 @@ export const queryKeys = {
   /** Where the account's own fleet carriers are. */
   carriers: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'carriers'] as const,
+  /** The account's builds and claims, for the front page. */
+  haulNow: (accountId: string) =>
+    [...queryKeys.auth(), accountId, 'haul-now'] as const,
+  /** The deliveries to one build, as they stood at its newest reading. */
+  haulPace: (accountId: string, marketId: number, readAt: string) =>
+    [...queryKeys.auth(), accountId, 'haul-pace', marketId, readAt] as const,
+  /** What the account has not sold yet, by its journals. */
+  mySamples: (accountId: string) =>
+    [...queryKeys.auth(), accountId, 'my-samples'] as const,
   /** What the account has done in each of some systems, by its journals. */
   systemsHistory: (accountId: string, systems: readonly string[]) =>
     [

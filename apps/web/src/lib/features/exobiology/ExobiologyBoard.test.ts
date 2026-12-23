@@ -110,6 +110,27 @@ async function openAndSearch(): Promise<void> {
   await screen.findByTestId('exo-table');
 }
 
+it('keeps what it found for the front page, for this member alone', async () => {
+  session.set({
+    loading: false,
+    authenticated: true,
+    user: { account_id: 'me', commander_name: null, is_owner: false },
+  });
+  await openAndSearch();
+  const kept = JSON.parse(
+    localStorage.getItem(`${PERSISTENCE_KEYS.nextTargets}:me`)!,
+  );
+  expect(kept.start).toBe(real.start.name);
+  expect(kept.stops[0]).toMatchObject({
+    name: FIRST.system.name,
+    planets: FIRST.targets.map((planet) => ({
+      id: planet.body_id,
+      check: whatToCheck(planet),
+    })),
+  });
+  expect(localStorage.getItem(PERSISTENCE_KEYS.nextTargets)).toBeNull();
+});
+
 it('marks the stops the member has a note on, with the note in it', async () => {
   session.set({
     loading: false,

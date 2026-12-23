@@ -11,6 +11,11 @@
   import { findHome } from '$lib/features/explore/find-home';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
+  import {
+    claimMarks,
+    isGone,
+    markClaim,
+  } from '$lib/features/build/claim-marks';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import {
     isShown,
@@ -19,6 +24,7 @@
     whoseSystems,
     whoseText,
   } from '$lib/features/build/commanders';
+  import { claimName, clocksOf } from '$lib/features/build/first-port';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import {
@@ -61,12 +67,27 @@
   planLinks.hydrate();
   const follow = followsTheGame(storage);
   const haul = $derived($auth.authenticated ? all.data : undefined);
+  // The claims whose first port is still due have a card at once. Those the
+  // member has said are no longer theirs are gone with their sites; a plan for
+  // one stays.
+  const claims = $derived(haul?.claims ?? []);
+  const marks = $derived($claimMarks.value);
+  const given = $derived(claims.filter((claim) => isGone(marks, claim)));
+  const due = $derived(
+    clocksOf(claims, marks, new Date()).map(({ claim }) => claim),
+  );
+  const sites = $derived(
+    (haul?.sites ?? []).filter(
+      (site) => !given.some((claim) => claim.system_id64 === site.system_id64),
+    ),
+  );
   const systems = $derived(
     systemOverviews(
       $colonyProjects.value.state.projects,
-      haul?.sites ?? [],
+      sites,
       $planLinks.value,
       follow,
+      due,
     ),
   );
   const listed = $derived(favouritesFirst(systems, favourites));
@@ -74,7 +95,7 @@
   // claim and no site is no commander's, so it is only under All.
   const commanders = $derived(haul?.my_commanders ?? []);
   const who = $derived(pickedCommander($commanderShown.value, commanders));
-  const whose = $derived(whoseSystems(haul?.sites ?? [], haul?.claims ?? []));
+  const whose = $derived(whoseSystems(sites, claims));
   const shown = $derived(
     listed.filter(({ id64 }) => isShown(whose.get(id64)?.fids ?? [], who)),
   );
@@ -212,7 +233,7 @@
           onclick={() => void all.refetch()}>Try again</button
         >
       </div>
-    {:else if !all.data.sites.some((site) => site.system_id64)}
+    {:else if due.length === 0 && !all.data.sites.some((site) => site.system_id64)}
       <p class="state-copy" data-testid="plan-choose-none">
         Haul has no construction sites of yours yet. It learns of one when you
         dock there with the ED-Finder plugin running in EDMC.
@@ -271,6 +292,21 @@
         </p>
       {/if}
     {/if}
+    {#if given.length > 0}
+      <ul class="plan-choose-given" data-testid="plan-no-longer-mine">
+        {#each given as claim (claim.system_id64)}
+          <li>
+            {claimName(claim)}: no longer yours.
+            <button
+              type="button"
+              class="quiet-button"
+              onclick={() => markClaim(claim, { gone: undefined })}
+              >Put back</button
+            >
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </section>
 </main>
 
@@ -283,6 +319,18 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .plan-choose-given {
+    display: grid;
+    gap: 0.4rem;
+    margin-top: 0.9rem;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+  .plan-choose-given button {
+    min-height: 2.25rem;
+    margin-left: 0.4rem;
+    padding: 0.3rem 0.8rem;
   }
   .plan-chooser [data-testid='plan-choose-totals'] ul {
     display: flex;

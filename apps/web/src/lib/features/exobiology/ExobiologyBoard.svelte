@@ -68,6 +68,7 @@
   } from './good-order';
   import { keepTargets, TARGETS_ON_MAP } from './kept-targets';
   import { lastSearch, rememberSearch } from './last-search';
+  import { keepNextTargets } from './next-targets';
   import NextStop from './NextStop.svelte';
   import TargetPanel from './TargetPanel.svelte';
 
@@ -321,6 +322,7 @@
       if (mine !== generation) return;
       answer = found;
       now = new Date();
+      keepNextTargets(found, now);
       everyRow = false;
       opened = null;
       order = null;

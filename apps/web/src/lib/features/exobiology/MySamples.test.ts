@@ -76,6 +76,16 @@ const said = (testId: string) =>
   screen.getByTestId(testId).textContent!.replace(/\s+/gu, ' ').trim();
 
 describe('the two views', () => {
+  it('opens on My samples from the front page’s link', async () => {
+    session.set({ loading: true, authenticated: false });
+    render(ExobiologyViews, { first: 'mine' });
+    session.set({ loading: false, authenticated: true });
+    expect(
+      await screen.findByRole('tab', { name: 'My samples' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByTestId('exo-lose')).toBeVisible();
+  });
+
   it('opens on the targets, and reads the journals once', async () => {
     render(ExobiologyViews);
     expect(screen.getByRole('tab', { name: 'Targets' })).toHaveAttribute(
