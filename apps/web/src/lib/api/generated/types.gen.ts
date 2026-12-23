@@ -1896,6 +1896,10 @@ export type ExobiologyHolding = {
      */
     commander?: string | null;
     /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
+    /**
      * Read To
      */
     read_to?: string | null;
@@ -2095,6 +2099,10 @@ export type ExobiologySample = {
      * Worth Cr
      */
     worth_cr: number;
+    /**
+     * Commander
+     */
+    commander?: string | null;
 };
 
 /**
@@ -3564,9 +3572,17 @@ export type JournalFlightCommander = {
      */
     commander_id: string;
     /**
+     * Journal Fid
+     */
+    journal_fid: string;
+    /**
      * Name
      */
     name: string;
+    /**
+     * Days
+     */
+    days: Array<string>;
 };
 
 /**
@@ -3576,7 +3592,7 @@ export type JournalFlightDay = {
     /**
      * Commander Id
      */
-    commander_id: string;
+    commander_id: string | null;
     /**
      * Time Zone
      */
@@ -3616,17 +3632,9 @@ export type JournalFlightDays = {
      */
     commanders: Array<JournalFlightCommander>;
     /**
-     * Commander Id
-     */
-    commander_id: string | null;
-    /**
      * Time Zone
      */
     time_zone: string;
-    /**
-     * Days
-     */
-    days: Array<string>;
 };
 
 /**
@@ -3680,6 +3688,10 @@ export type JournalFlightPosition = {
  * JournalFlightStop
  */
 export type JournalFlightStop = {
+    /**
+     * Commander Id
+     */
+    commander_id: string;
     /**
      * System Id64
      */
@@ -9026,10 +9038,6 @@ export type GetJournalFlightDaysData = {
          * Time Zone
          */
         time_zone?: string;
-        /**
-         * Commander Id
-         */
-        commander_id?: string | null;
     };
     url: '/api/v1/journal/flight-log/days';
 };
@@ -9060,11 +9068,11 @@ export type GetJournalFlightDayData = {
          */
         day: string;
     };
-    query: {
+    query?: {
         /**
          * Commander Id
          */
-        commander_id: string;
+        commander_id?: string | null;
         /**
          * Time Zone
          */
@@ -9268,11 +9276,11 @@ export type WithdrawJournalGalaxyContributionResponse = WithdrawJournalGalaxyCon
 export type GetJournalTripsData = {
     body?: never;
     path?: never;
-    query: {
+    query?: {
         /**
          * Commander Id
          */
-        commander_id: string;
+        commander_id?: string | null;
     };
     url: '/api/v1/journal/trips';
 };

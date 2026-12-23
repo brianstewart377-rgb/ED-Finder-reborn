@@ -279,6 +279,8 @@ class ExobiologySample(_Model):
     bonus: Literal["yes", "no", "unknown"]
     # What it adds to the sum: with the bonus only where that is "yes".
     worth_cr: int
+    # Whose it is, for a member with more than one commander.
+    commander: Optional[str] = None
 
 
 class ExobiologyUnsoldScans(_Model):
@@ -308,8 +310,10 @@ class ExobiologyIncome(_Model):
 class ExobiologyHolding(_Model):
     """What one commander has, or all of the member's together."""
 
-    # None for all of them together.
+    # Both None for all of them together. The second is the commander's number
+    # in the game's journals (their FID).
     commander: Optional[str] = None
+    journal_fid: Optional[str] = None
     # The newest line of the journals the member uploaded.
     read_to: Optional[datetime] = None
     # The best paid of them, and how many there are.
@@ -373,7 +377,7 @@ def my_samples_answer(read: my_samples.Read) -> ExobiologyMySamples:
 def _holding(view: my_samples.View) -> ExobiologyHolding:
     priced = [one for one in view.samples if one.value_cr is not None]
     return ExobiologyHolding(
-        commander=view.commander, read_to=view.read_to,
+        commander=view.commander, journal_fid=view.journal_fid, read_to=view.read_to,
         samples=[_sample(one) for one in view.samples[:my_samples.LISTED_MAX]],
         samples_total=len(view.samples), samples_cr=view.samples_cr,
         samples_with_bonus=sum(one.bonus == my_samples.BONUS_YES for one in priced),
@@ -394,7 +398,7 @@ def _sample(one: my_samples.Unsold) -> ExobiologySample:
         name=one.name, system_id64=one.sample.system_id64, system_name=one.system_name, body_name=one.body_name,
         scans=one.sample.scans, scanned_at=one.sample.at, value_cr=one.value_cr,
         value_with_bonus_cr=None if one.value_cr is None else ranking.with_bonus(one.value_cr),
-        bonus=one.bonus, worth_cr=one.worth_cr)
+        bonus=one.bonus, worth_cr=one.worth_cr, commander=one.commander)
 
 
 def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_range_ly: float,

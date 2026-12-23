@@ -155,15 +155,19 @@ async def _is_mine(conn: Any, account_id: uuid.UUID, commander_id: uuid.UUID) ->
         raise NotTheirs
 
 
-async def listed(conn: Any, account_id: uuid.UUID, commander_id: uuid.UUID) -> list[Trip]:
-    """One commander's trips, the newest first."""
-    await _is_mine(conn, account_id, commander_id)
+async def listed(conn: Any, account_id: uuid.UUID, commander_id: uuid.UUID | None = None) -> list[Trip]:
+    """One commander's trips, or with none named every one of the member's, the
+    newest first."""
+    if commander_id is not None:
+        await _is_mine(conn, account_id, commander_id)
+    whose = [commander_id] if commander_id else [
+        one['commander_id'] for one in await verified_commanders(conn, account_id)]
     return [Trip(*row.values()) for row in await conn.fetch(
         '''SELECT trip_id, commander_id, name, first_day, last_day
              FROM v3_private.trip
-            WHERE owner_account_id = $1 AND commander_id = $2
+            WHERE owner_account_id = $1 AND commander_id = ANY($2::uuid[])
             ORDER BY first_day DESC, last_day DESC NULLS FIRST, name, trip_id''',
-        account_id, commander_id)]
+        account_id, whose)]
 
 
 async def add(conn: Any, account_id: uuid.UUID, trip: Trip) -> None:

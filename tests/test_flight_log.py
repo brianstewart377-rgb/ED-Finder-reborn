@@ -228,20 +228,42 @@ def test_who_did_it_is_never_read():
     assert set(route.JournalFlightLost.model_fields) == {"samples", "bodies", "worth_cr"}
 
 
+def test_two_commanders_day_is_the_sum_of_both_in_the_order_of_the_clock():
+    found = f.read_everybodys_day(f.BOTH, LONG)
+    each = {str(one): f.read_day(lines, LONG, commander=one) for one, lines in f.BOTH.items()}
+    for key in ("jumps", "bodies_scanned", "earned_cr"):
+        assert found[key] == sum(day[key] for day in each.values()) > 0, key
+    assert found["light_years"] == round(sum(day["light_years"] for day in each.values()), 1)
+    assert found["commander_id"] is None and len(found["stops"]) == 7 + 2
+    # Each one's own stops as they were, and whether the route joins them.
+    for one, day in each.items():
+        assert [stop for stop in found["stops"] if stop["commander_id"] == one] == day["stops"]
+    first, second = map(str, f.BOTH)
+    # Where the first one's day began comes right before their first jump, not at the top.
+    assert [stop["commander_id"] for stop in found["stops"][:5]] == [second, first, first, second, first]
+    assert [stop["at"] and stop["at"][11:16] for stop in found["stops"][:5]] == [
+        "18:40", None, "18:58", "19:02", "19:06"]
+
+
 # -- the browser's answers ---------------------------------------------------------------
 
 
 def recorded() -> dict:
     """What the site answers for the story, in London."""
     zone = "Europe/London"
-    commanders = [{"commander_id": str(one), "name": j.NAMES[one]} for one in f.STORY]
     days = {one: f.read_days(lines, zone) for one, lines in f.STORY.items()}
+
+    def shown(found: dict) -> dict:
+        return route.JournalFlightDay(**found).model_dump(mode="json")
     return {
-        "days": {str(one): route.JournalFlightDays(
-            commanders=commanders, commander_id=str(one), time_zone=zone, days=days[one]).model_dump(mode="json")
-            for one in f.STORY},
-        "day": {str(one): {on: route.JournalFlightDay(**f.read_day(lines, on, zone, one)).model_dump(mode="json")
-                           for on in days[one]} for one, lines in f.STORY.items()},
+        "days": route.JournalFlightDays(time_zone=zone, commanders=[
+            {"commander_id": str(one), "journal_fid": j.FIDS[one], "name": j.NAMES[one], "days": days[one]}
+            for one in f.STORY]).model_dump(mode="json"),
+        "day": {str(one): {on: shown(f.read_day(lines, on, zone, one)) for on in days[one]}
+                for one, lines in f.STORY.items()},
+        # With nobody named, and one day on which both flew.
+        "everybody": {on: shown(f.read_everybodys_day(f.STORY, on, zone)) for on in sorted(sum(days.values(), []))},
+        "both": shown(f.read_everybodys_day(f.BOTH, LONG, zone)),
     }
 
 

@@ -193,19 +193,19 @@ class JournalSystemsHistory(V1Model):
 
 class JournalFlightCommander(V1Model):
     commander_id: str
+    # Their number in the game's journals (their FID).
+    journal_fid: str
     name: str
+    # The days with something of theirs in the log, newest first.
+    days: list[str]
 
 
 class JournalFlightDays(V1Model):
-    # Every commander of the account, and the one these days are of. None when
-    # the account has none.
+    # Every commander of the account.
     commanders: list[JournalFlightCommander]
-    commander_id: str | None
     # The zone the days are counted in: the one asked for, or UTC when the
     # site does not know that one.
     time_zone: str
-    # The days with something in the log, newest first.
-    days: list[str]
 
 
 class JournalFlightPosition(V1Model):
@@ -229,6 +229,7 @@ class JournalFlightDeath(V1Model):
 
 
 class JournalFlightStop(V1Model):
+    commander_id: str
     # None when the journals do not say where the member was.
     system_id64: str | None
     system_name: str | None
@@ -239,8 +240,8 @@ class JournalFlightStop(V1Model):
     distance_ly: float | None
     position: JournalFlightPosition | None
     star_class: str | None
-    # Whether the route comes here from the stop before it. False where some of
-    # the way is not in the journals.
+    # Whether the route comes here from the same commander's stop before it.
+    # False where some of the way is not in the journals.
     joined: bool
     # Bodies nobody had found before this commander.
     first_discoveries: int = Field(ge=0)
@@ -254,7 +255,8 @@ class JournalFlightStop(V1Model):
 
 
 class JournalFlightDay(V1Model):
-    commander_id: str
+    # None for all of the member's commanders together.
+    commander_id: str | None
     time_zone: str
     day: str
     jumps: int = Field(ge=0)
@@ -525,20 +527,16 @@ async def get_journal_flight_days(
     request: Request,
     response: Response,
     time_zone: TimeZone = 'UTC',
-    commander_id: uuid.UUID | None = None,
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> JournalFlightDays:
-    """The days on which one of the signed-in account's commanders did
-    something the flight log shows. With no commander named, the one with the
-    newest day."""
+    """The days on which each of the signed-in account's commanders did
+    something the flight log shows."""
     from edfinder_api.journal import flight_log
 
     user = await _require_user(request)
     response.headers['Cache-Control'] = 'private, no-store'
     try:
-        return JournalFlightDays(**await flight_log.days(pool, user.account_id, time_zone, commander_id))
-    except flight_log.NotTheirs as exc:
-        raise HTTPException(404, NOT_YOUR_COMMANDER, headers={'Cache-Control': 'private, no-store'}) from exc
+        return JournalFlightDays(**await flight_log.days(pool, user.account_id, time_zone))
     except (TimeoutError, asyncpg.QueryCanceledError) as exc:
         raise HTTPException(
             503, 'Your flight log could not be read right now. Please try again.',
@@ -552,12 +550,13 @@ async def get_journal_flight_day(
     request: Request,
     response: Response,
     day: date,
-    commander_id: uuid.UUID,
+    commander_id: uuid.UUID | None = None,
     time_zone: TimeZone = 'UTC',
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> JournalFlightDay:
     """Where one of the signed-in account's commanders went on one day, and
-    what they did there. A day with nothing has no stops."""
+    what they did there; with none named, all of them. A day with nothing has
+    no stops."""
     from edfinder_api.journal import flight_log
 
     user = await _require_user(request)
