@@ -3284,6 +3284,9 @@ describe('What a member is told about claiming a system', () => {
           page.localStorage.setItem('ed-finder:look:v1', look);
         },
       });
+      // On a phone the search is one line above the results.
+      if (width < 900)
+        cy.contains('[data-testid=searched-for] button', 'Change').click();
       searchNearSol();
       cy.contains('h1', 'Near Sol').should('be.visible');
       // One question for the whole page. The nearest one has signals the game
