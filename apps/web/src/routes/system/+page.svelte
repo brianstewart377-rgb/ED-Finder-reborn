@@ -17,6 +17,8 @@
     getSystem,
     type SystemDetail as SystemDetailData,
   } from '$lib/api/client';
+  import { createMyPlace } from '$lib/features/claims/my-place.svelte';
+  import SystemStands from '$lib/features/claims/SystemStands.svelte';
   import { findHome, findOptions } from '$lib/features/explore/find-home';
   import {
     navigateWithAnchor,
@@ -70,6 +72,8 @@
     if (systemId && detail.data?.id64 === systemId)
       rememberSystem({ id64: systemId, name: detail.data.name });
   });
+  /** What the signed-in member has there. */
+  const mine = createMyPlace(() => systemId);
   const backHref = $derived(exploreHref());
   // Back to the search Inspect was opened from; "results" only if there was one.
   const backLabel = $derived(
@@ -144,10 +148,17 @@
       >Search near this system</Key
     >
     <Key href={mapHref(systemId)}>Show on map</Key>
+    {#if mine.building}
+      <Key href={resolve(`/build/haul?system=${systemId}`)}>Haul</Key>
+    {/if}
     <Key kind="main" href={resolve(`/build/plan?system=${systemId}`)}
-      >Continue to Plan</Key
+      >{mine.planned ? 'Open your plan' : 'Continue to Plan'}</Key
     >
   </nav>
+{/snippet}
+
+{#snippet stands(name: string)}
+  <SystemStands id64={systemId!} {name} words={mine.words} />
 {/snippet}
 
 <svelte:head><title>System · ED-Finder</title></svelte:head>
@@ -162,6 +173,7 @@
       {tab}
       onTabChange={changeTab}
       {actions}
+      {stands}
       autofocusHeading
     />
   {:else}

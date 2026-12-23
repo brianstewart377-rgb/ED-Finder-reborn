@@ -21,6 +21,7 @@
   import type { Id64 } from '$lib/domain/id64';
   import { colonyProjects, planStatsWeighting } from '$lib/persistence/stores';
   import CopyText from '$lib/components/CopyText.svelte';
+  import PlanClaim from '$lib/features/claims/PlanClaim.svelte';
   import {
     ChartBarStacked,
     ExternalLink,
@@ -1967,6 +1968,7 @@
               /></span
             >
             <PlanKept />
+            <PlanClaim id64={systemId} name={systemName} />
             <a class="plan-change-system" href={resolve('/build')}
               >Choose another system</a
             >

@@ -1,0 +1,192 @@
+// The words of "Can I claim it?", on what the site answers for real systems
+// (tests/test_can_claim.py writes the fixture and checks it).
+import { describe, expect, it } from 'vitest';
+import type { SystemClaimState } from '$lib/api/client';
+import { parseId64 } from '$lib/domain/id64';
+import answer from './__fixtures__/can-claim.json';
+import { claimLine, dayOf, lightYearsAway, sellerWords } from './can-claim';
+import { placeWords } from './my-place.svelte';
+
+const NOW = Date.parse('2026-12-23T00:00:00Z');
+const [NEAR, RUINS, FAR, SOL] = answer.systems.map(
+  (one) =>
+    ({
+      ...one,
+      system_id64: parseId64(one.system_id64),
+      reach_ly: answer.reach_ly,
+    }) as SystemClaimState,
+);
+const said = (
+  state: SystemClaimState | null,
+  more?: Parameters<typeof claimLine>[2],
+) => claimLine(state, NOW, more);
+
+describe('whether a system can be claimed, in words', () => {
+  it('says yes, and from where, for one in reach', () => {
+    const line = said(NEAR);
+    expect(line).toMatchObject({
+      tone: 'yes',
+      words: 'You can claim it now',
+      whole: 'You can claim it now: 4.8 ly from Wregoe ZN-X c28-28',
+    });
+    expect(line.seller?.station_name).toBe(NEAR.seller?.station_name);
+    expect(line.behind.join(' ')).toContain('A claim reaches 15 ly.');
+    expect(line.behind.join(' ')).toContain('Check it in the game');
+  });
+
+  it('says how far and at least how many claims beyond reach', () => {
+    const line = said(FAR);
+    expect(line).toMatchObject({
+      tone: 'not-yet',
+      words: 'Not yet: at least 8 claims in a row',
+      whole:
+        'Not yet: 114 ly from the nearest place that sells claims, at least 8 claims in a row',
+    });
+    expect(line.seller?.system_name).toBe('Deriv-Dar');
+  });
+
+  it('does not say yes where players report that the game refuses', () => {
+    const line = said(RUINS);
+    expect(line.tone).toBe('not-yet');
+    expect(line.words).toBe('The game may refuse it');
+    expect(line.behind[0]).toMatch(/Guardian and Human signals\. Players/u);
+  });
+
+  it('says that somebody lives there, with nothing behind it', () => {
+    expect(said(SOL)).toMatchObject({
+      tone: 'no',
+      words: 'Somebody lives here',
+      behind: [],
+      seller: null,
+    });
+  });
+
+  it('says what stands there and when it was seen', () => {
+    const claimed: SystemClaimState = {
+      ...NEAR,
+      status: 'being_claimed',
+      building: true,
+      station_seen_at: '2026-12-20T00:00:00Z',
+      seller: null,
+      claims: null,
+    };
+    expect(said(claimed).words).toBe('Being claimed, seen 3 days ago');
+    expect(said({ ...claimed, building: false }).words).toBe(
+      'A station stands here, seen 3 days ago',
+    );
+  });
+
+  it('asks whether an old claim has ended, and still says where one is sold', () => {
+    const line = said({
+      ...NEAR,
+      status: 'claim_ended_unknown',
+      station_seen_at: '2026-11-03T10:00:00Z',
+    });
+    expect(line.tone).toBe('not-yet');
+    expect(line.whole).toBe(
+      'Claim ended? A station was last seen here on 3 November',
+    );
+    expect(line.behind[0]).toContain('either finished or gave up');
+    expect(line.seller).toEqual(NEAR.seller);
+  });
+
+  it('says that it is not known, and never yes, when the site cannot tell', () => {
+    expect(said(null).tone).toBe('not-known');
+    const nobody = said({
+      ...NEAR,
+      seller: null,
+      claims: null,
+      inhabited_ly: 4.3,
+    });
+    expect(nobody.tone).toBe('not-known');
+    expect(nobody.behind[0]).toBe(
+      'Somebody lives 4.3 ly away, but no station near is known to sell claims.',
+    );
+  });
+
+  it('counts from the nearest people where nobody is known to sell', () => {
+    const line = said({ ...FAR, seller: null, claims: 3 });
+    expect(line.whole).toBe(
+      'Not yet: 37.9 ly from the nearest place that sells claims, at least 3 claims in a row',
+    );
+    expect(line.behind[1]).toBe(
+      'Nobody near it is known to sell claims. The nearest inhabited system is 37.9 ly away.',
+    );
+  });
+
+  it('says what has changed since a system was saved, and only then', () => {
+    expect(said(SOL, { freeOn: '2026-12-20' })).toMatchObject({
+      tone: 'news',
+      words: 'Settled since you saved it (free on 20 December)',
+    });
+    expect(
+      said({ ...SOL, status: 'being_claimed' }, { freeOn: '2025-12-20' }).words,
+    ).toBe('Claimed since you saved it (free on 20 December 2025)');
+    expect(said(NEAR, { freeOn: '2026-12-20' }).tone).toBe('yes');
+  });
+
+  it('calls the member’s own colony theirs, whatever the site says of it', () => {
+    expect(said(SOL, { mine: true, freeOn: '2026-12-20' })).toMatchObject({
+      tone: 'mine',
+      words: 'Your colony',
+    });
+  });
+});
+
+describe('where the claim is sold, in words', () => {
+  it('says what the station is, how far, and when it was last seen', () => {
+    expect(sellerWords(NEAR.seller!, NOW)).toEqual({
+      station: 'Planetary Port, 72 ls from its star',
+      where: '4.8 ly away',
+      seen: 'Last seen selling claims on 3 September.',
+    });
+    expect(
+      sellerWords(
+        {
+          ...NEAR.seller!,
+          station_type: null,
+          distance_to_arrival_ls: null,
+          seen_at: null,
+        },
+        NOW,
+      ),
+    ).toMatchObject({
+      station: '',
+      seen: 'Not known when it was last seen.',
+    });
+  });
+
+  it('writes days and distances the same everywhere', () => {
+    expect(dayOf('2025-12-03T23:30:00Z', NOW)).toBe('3 December 2025');
+    expect(dayOf('not a day', NOW)).toBeNull();
+    expect([4.79, 99.94, 114.4, 4993.2].map(lightYearsAway)).toEqual([
+      '4.8 ly',
+      '99.9 ly',
+      '114 ly',
+      '4,993 ly',
+    ]);
+  });
+});
+
+describe('what the member has in a system, in words', () => {
+  const seen = { seen_at: '2026-12-22T22:00:00Z' };
+  it.each([
+    [
+      { building: 2, complete: 4 },
+      true,
+      [seen],
+      '2 being built, 4 finished. Your carrier is here, seen 2 hours ago.',
+    ],
+    [{ building: 0, complete: 0 }, true, [], 'Nothing built yet.'],
+    [
+      { building: 1, complete: 0 },
+      false,
+      [],
+      'Building sites you docked at: 1 being built.',
+    ],
+    [null, false, [seen, seen], '2 of your carriers are here.'],
+    [null, false, [], ''],
+  ])('%j, theirs: %s', (builds, mine, carriers, words) => {
+    expect(placeWords(builds, mine, carriers, NOW)).toBe(words);
+  });
+});

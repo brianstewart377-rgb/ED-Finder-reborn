@@ -36,7 +36,12 @@ export type CompareEconomies =
 export interface CompareMetricOptions {
   /** With Find by economy: each system's economies, by its id64. */
   economies?: Readonly<Record<string, CompareEconomies>>;
+  /** Whether each can be claimed, in words, by its id64. */
+  claims?: Readonly<Record<string, string>>;
 }
+
+export const CLAIM_ROW = 'Can I claim it?';
+export const SAVED_ROW = 'Saved on';
 
 function finite(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -156,7 +161,22 @@ export function buildCompareRows(
       })),
     };
   };
-  return economyRows(entries, options?.economies ?? {}, plain, numeric);
+  return [
+    plain(CLAIM_ROW, (entry) => options?.claims?.[entry.id64] ?? UNKNOWN),
+    ...economyRows(entries, options?.economies ?? {}, plain, numeric),
+    ...(entries.some((entry) => 'distance_captured_at' in entry)
+      ? [
+          plain('Distance measured on', (entry) =>
+            formatCaptureTime(
+              'distance_captured_at' in entry
+                ? entry.distance_captured_at
+                : snapshotCapturedAt(entry),
+            ),
+          ),
+        ]
+      : []),
+    plain(SAVED_ROW, (entry) => formatCaptureTime(snapshotCapturedAt(entry))),
+  ];
 }
 
 type PlainRow = (
@@ -232,9 +252,6 @@ function economyRows(
     null;
   const room = (entry: CompareEntry) => answer(entry)?.card.room ?? null;
   const rows = [
-    plain('Captured at', (entry) =>
-      formatCaptureTime(snapshotCapturedAt(entry)),
-    ),
     ...ECONOMY_NAMES.map((economy) =>
       numeric(
         economyLabel(economy),
@@ -273,17 +290,6 @@ function economyRows(
             snapshotDistance,
             (value) => (value === null ? UNKNOWN : `${value.toFixed(2)} LY`),
             false,
-          ),
-        ]
-      : []),
-    ...(entries.some((entry) => 'distance_captured_at' in entry)
-      ? [
-          plain('Distance captured at', (entry) =>
-            formatCaptureTime(
-              'distance_captured_at' in entry
-                ? entry.distance_captured_at
-                : snapshotCapturedAt(entry),
-            ),
           ),
         ]
       : []),

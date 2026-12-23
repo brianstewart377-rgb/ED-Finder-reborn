@@ -6,6 +6,8 @@
   import { X } from '@lucide/svelte';
   import type { SystemNote } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
+  import type { ClaimLine } from '$lib/features/claims/can-claim';
+  import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import type { ExploreAnchor } from '$lib/features/explore/navigation';
   import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
   import { fromArrival, padText } from '$lib/features/haul/haul';
@@ -24,6 +26,7 @@
     stops = [],
     search,
     haul = false,
+    claim,
     note,
     onaround,
     onclose,
@@ -39,6 +42,8 @@
     search: string | null;
     /** Whether Haul has builds of the member's there. */
     haul?: boolean;
+    /** Whether it can be claimed; null while that is on its way. */
+    claim: ClaimLine | null;
     /** The member's own bookmark or note on it. */
     note?: SystemNote;
     /** Given when the stars around it are not the ones on the map. */
@@ -113,6 +118,7 @@
       onclick={onclose}><X aria-hidden="true" size={18} /></button
     >
   </header>
+<<<<<<< HEAD
   <div class="card-body">
     <ul class="facts">
       {#if system.star}<li>{starGroup(system.star).name}</li>{/if}
@@ -135,6 +141,15 @@
       <ul class="facts after">{@render said()}</ul>
     {/if}
   </div>
+=======
+  <ul>
+    {#if system.star}<li>{starGroup(system.star).name}</li>{/if}
+    {#each distances as line (line)}<li>{line}</li>{/each}
+    {#each facts as line (line)}<li>{line}</li>{/each}
+    {#if note}<li><NoteMark {note} /></li>{/if}
+  </ul>
+  <p class="claim"><CanClaim line={claim} name={system.name} /></p>
+>>>>>>> 8a09b48 (The claim line on every page that shows a system)
   <nav aria-label={`Where to go from ${system.name}`}>
     <a class="secondary-button" href={resolve(`/system?system=${system.id64}`)}
       >System page</a
@@ -217,8 +232,15 @@
     border-color: var(--accent);
     color: var(--text);
   }
+<<<<<<< HEAD
   .card-body {
     min-height: 0;
+=======
+  .claim {
+    margin: 0 0 0.7rem;
+  }
+  ul {
+>>>>>>> 8a09b48 (The claim line on every page that shows a system)
     margin: 0.4rem 0 0.65rem;
     overflow-y: auto;
     scrollbar-width: thin;

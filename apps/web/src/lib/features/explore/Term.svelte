@@ -4,7 +4,7 @@
   // tap or a click shows it, and a second one hides it; so does a tap anywhere
   // else, or Escape. It is drawn over everything else on the page, inside the
   // window's edges, so no box it sits in can cut it off.
-  import { placeHelp } from './term-place';
+  import { floatBy } from './term-place';
 
   let { label, help }: { label: string; help: string } = $props();
 
@@ -57,34 +57,7 @@
     };
   });
 
-  /** Puts the explanation by its word, and keeps it there. */
-  function float(node: HTMLElement): () => void {
-    // The browser's own top layer, where there is one: above every box.
-    if (typeof node.showPopover === 'function') {
-      node.popover = 'manual';
-      node.showPopover();
-    }
-    const place = (): void => {
-      if (!word) return;
-      const { left, top } = placeHelp(
-        word.getBoundingClientRect(),
-        node.getBoundingClientRect(),
-        {
-          width: document.documentElement.clientWidth,
-          height: document.documentElement.clientHeight,
-        },
-      );
-      node.style.left = `${left}px`;
-      node.style.top = `${top}px`;
-    };
-    place();
-    window.addEventListener('scroll', place, true);
-    window.addEventListener('resize', place);
-    return () => {
-      window.removeEventListener('scroll', place, true);
-      window.removeEventListener('resize', place);
-    };
-  }
+  const float = floatBy(() => word);
 </script>
 
 <span class="term" bind:this={wrapper}>

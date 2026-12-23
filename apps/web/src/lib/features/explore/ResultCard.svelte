@@ -12,6 +12,8 @@
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import StatBar from '$lib/components/kit/StatBar.svelte';
+  import type { ClaimLine } from '$lib/features/claims/can-claim';
+  import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import EconomySummary from './EconomySummary.svelte';
   import FigureRow from './FigureRow.svelte';
@@ -28,6 +30,7 @@
     best,
     picked,
     been = null,
+    claim,
     note,
     systemHref,
     mapHref,
@@ -46,6 +49,8 @@
     picked: boolean;
     /** What the member's journals say of it, in full, where they do. */
     been?: string | null;
+    /** Whether it can be claimed; null while that is on its way. */
+    claim: ClaimLine | null;
     /** The member's own bookmark or note on it. */
     note?: SystemNote;
     systemHref: string;
@@ -96,9 +101,6 @@
         {#if system.distance != null}
           <span class="distance">{`${system.distance.toFixed(2)} LY`}</span>
         {/if}
-        {#if system.claim_status === 'claim_ended_unknown'}
-          <Badge>Claim ended?</Badge>
-        {/if}
         {#if been}
           <span data-been-here title={been}
             ><Badge tone="quiet">You've been here</Badge></span
@@ -106,6 +108,7 @@
         {/if}
         <NoteMark {note} />
       </span>
+      <span class="claim"><CanClaim line={claim} {name} whole={best} /></span>
     {/snippet}
     {#snippet dial()}
       {#each dials as one (one.label)}
@@ -173,6 +176,10 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  .claim {
+    display: flex;
+    margin-top: 0.35rem;
+  }
   .pair {
     --gauge-size: 4.4rem;
   }
@@ -220,7 +227,7 @@
     inset: 0;
   }
   .economy-result
-    :global(:is(.over, .copy-text, [data-been-here], .note-mark)) {
+    :global(:is(.over, .copy-text, [data-been-here], .note-mark, .can-claim)) {
     position: relative;
     z-index: 1;
   }

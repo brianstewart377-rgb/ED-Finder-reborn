@@ -4,6 +4,9 @@
   import type { WatchlistEntry } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
+  import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
+  import CanClaim from '$lib/features/claims/CanClaim.svelte';
+  import { createSavedFree } from '$lib/features/claims/saved-free.svelte';
   import BookmarkKey from '$lib/features/notes/BookmarkKey.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import MySavedSystems from '$lib/features/notes/MySavedSystems.svelte';
@@ -71,6 +74,32 @@
       .filter(Boolean)
       .join(', '),
   );
+
+  // Every saved system, here or on the account, by number: whether each can be
+  // claimed is asked for all of them together.
+  const everySaved = $derived(
+    [
+      ...new Set([...notes.notes.map((one) => one.system_id64), ...inBrowser]),
+    ].toSorted(),
+  );
+  const claims = createCanClaim(() => everySaved, { mine: true });
+  const freeOn = createSavedFree(
+    () =>
+      notes.state === 'loading' ||
+      notes.state === 'error' ||
+      !$pins.hydrated ||
+      !watchlist.query.isSuccess
+        ? null
+        : everySaved,
+    claims.state,
+  );
+  // A pin keeps the system as Find had it, free or not.
+  const pinnedFree = (id64: Id64): string | null => {
+    const pin = $pins.value.find((entry) => entry.id64 === id64);
+    return pin?.claim_status === 'free' ? snapshotCapturedAt(pin) : null;
+  };
+  const claimOf = (id64: Id64) =>
+    claims.line(id64, freeOn(id64) ?? pinnedFree(id64));
 
   function numeric(value: unknown): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -162,7 +191,7 @@
   <div class="saved-heading">
     {#if !inPanel}<h2 id="saved-systems-title">Saved systems</h2>{/if}
     {#if notes.onAccount}
-      <MySavedSystems {notes} {inBrowser} />
+      <MySavedSystems {notes} {inBrowser} claim={claimOf} />
     {:else}
       <p>
         <span>Pins stay in this browser. Watched systems are saved online.</span
@@ -273,9 +302,12 @@
                     href={inspectHref(entry.id64, page.url)}
                     onclick={(event) => followInspect(event, entry.id64)}
                     aria-label={`Open ${entry.name}`}>{entry.name}</a
-                  >{#if entry.is_colonised}<span class="detail-line"
-                      >Colonised</span
-                    >{/if}</th
+                  ><span class="claim-line"
+                    ><CanClaim
+                      line={claimOf(entry.id64)}
+                      name={entry.name}
+                    /></span
+                  ></th
                 >
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 <td
@@ -437,9 +469,12 @@
                     href={inspectHref(entry.system_id64, page.url)}
                     onclick={(event) => followInspect(event, entry.system_id64)}
                     aria-label={`Open ${entry.name}`}>{entry.name}</a
-                  >{#if entry.is_colonised}<span class="detail-line"
-                      >Colonised</span
-                    >{/if}</th
+                  ><span class="claim-line"
+                    ><CanClaim
+                      line={claimOf(entry.system_id64)}
+                      name={entry.name}
+                    /></span
+                  ></th
                 >
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 <td
@@ -633,6 +668,11 @@
   }
   td {
     font-variant-numeric: tabular-nums;
+  }
+  .claim-line {
+    display: block;
+    margin-top: 0.35rem;
+    font-family: var(--font-sans);
   }
   .detail-line {
     display: block;

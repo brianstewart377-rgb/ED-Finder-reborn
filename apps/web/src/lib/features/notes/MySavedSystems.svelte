@@ -10,6 +10,8 @@
   import Key from '$lib/components/kit/Key.svelte';
   import SystemName from '$lib/components/kit/SystemName.svelte';
   import type { Id64 } from '$lib/domain/id64';
+  import type { ClaimLine } from '$lib/features/claims/can-claim';
+  import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import {
     inspectHref,
     navigateWithAnchor,
@@ -26,10 +28,13 @@
   let {
     notes,
     inBrowser,
+    claim,
   }: {
     notes: ReturnType<typeof createMyNotes>;
     /** The systems this browser has saved by itself. */
     inBrowser: readonly Id64[];
+    /** Whether a system can be claimed; null while that is on its way. */
+    claim: (id64: Id64) => ClaimLine | null;
   } = $props();
 
   /** Rows drawn at first; the search looks through all of them. */
@@ -189,6 +194,7 @@
                 .join(' · ')}</span
             >
           </div>
+          <div><CanClaim line={claim(one.system_id64)} {name} /></div>
           {#if one.note}<p class="note">{one.note}</p>{/if}
           <div class="keys">
             <BookmarkKey id64={one.system_id64} {name} {notes} />

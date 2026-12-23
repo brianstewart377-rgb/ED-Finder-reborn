@@ -32,3 +32,38 @@ export function placeHelp(
       : word.top - help.height;
   return { left, top };
 }
+
+/** Puts a box by the word it belongs to, over everything else on the page, and
+ *  keeps it there. An attachment for the box. */
+export function floatBy(
+  word: () => HTMLElement | undefined,
+): (node: HTMLElement) => () => void {
+  return (node) => {
+    // The browser's own top layer, where there is one: above every box.
+    if (typeof node.showPopover === 'function') {
+      node.popover = 'manual';
+      node.showPopover();
+    }
+    const place = (): void => {
+      const by = word();
+      if (!by) return;
+      const { left, top } = placeHelp(
+        by.getBoundingClientRect(),
+        node.getBoundingClientRect(),
+        {
+          width: document.documentElement.clientWidth,
+          height: document.documentElement.clientHeight,
+        },
+      );
+      node.style.left = `${left}px`;
+      node.style.top = `${top}px`;
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  };
+}

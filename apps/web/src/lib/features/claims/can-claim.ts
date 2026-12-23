@@ -1,0 +1,209 @@
+// "Can I claim it, and from where?" in words, for every page that shows a
+// system: one short line, and what stands behind it, a sentence each. The
+// facts are the site's (apps/api/src/can_claim.py). Whoever claimed a system
+// is never said.
+import type { ClaimSeller, SystemClaimState } from '$lib/api/client';
+import { ago } from '$lib/features/haul/carrier-link';
+
+/** `yes`, `not-yet`, `no`, or `not-known`; `mine`, and `news`: it was free
+ *  when it was saved. */
+export type ClaimTone =
+  'yes' | 'not-yet' | 'no' | 'not-known' | 'mine' | 'news';
+
+export interface ClaimLine {
+  tone: ClaimTone;
+  /** What a card has room for. */
+  words: string;
+  /** The same with the place in it, where there is room for a sentence. */
+  whole: string;
+  /** Behind it, one press away; nothing for a line that says it all. */
+  behind: readonly string[];
+  /** Where the claim is sold, shown with the rest that is behind it. */
+  seller: ClaimSeller | null;
+}
+
+const DAY: Intl.DateTimeFormatOptions = {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+};
+
+/** "3 December", with the year when it is not this one. */
+export function dayOf(
+  iso: string | null | undefined,
+  nowMs: number,
+): string | null {
+  const when = iso ? new Date(iso) : null;
+  if (!when || Number.isNaN(when.getTime())) return null;
+  const thisYear = when.getUTCFullYear() === new Date(nowMs).getUTCFullYear();
+  return when.toLocaleDateString(
+    'en-GB',
+    thisYear ? DAY : { ...DAY, year: 'numeric' },
+  );
+}
+
+/** "4.8 ly", "114 ly", "4,993 ly". */
+export const lightYearsAway = (ly: number): string =>
+  `${ly.toLocaleString('en-GB', {
+    minimumFractionDigits: ly < 100 ? 1 : 0,
+    maximumFractionDigits: ly < 100 ? 1 : 0,
+  })} ly`;
+
+const several = (claims: number): string =>
+  `at least ${claims.toLocaleString('en-GB')} claims in a row`;
+
+const CHECK = 'Check it in the game before you fly.';
+
+/** "Guardian and Human". */
+const both = (words: readonly string[]): string =>
+  words.length < 2
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+
+/** The line for a system that is not taken, as far as anybody has reported. */
+function open(state: SystemClaimState, nowMs: number): ClaimLine {
+  const { claims, reach_ly: reach } = state;
+  const seller = state.seller ?? null;
+  const inhabited = state.inhabited_ly ?? null;
+  if (claims === 1 && seller) {
+    const ly = lightYearsAway(seller.distance_ly);
+    if (state.special_signals.length)
+      return {
+        tone: 'not-yet',
+        words: 'The game may refuse it',
+        whole: `The game may refuse it: ${both(state.special_signals)} signals here`,
+        behind: [
+          `It has ${both(state.special_signals)} signals. Players report that the game refuses a claim on such systems.`,
+          CHECK,
+        ],
+        seller,
+      };
+    return {
+      tone: 'yes',
+      words: 'You can claim it now',
+      whole: `You can claim it now: ${ly} from ${seller.system_name ?? seller.station_name}`,
+      behind: [
+        `A claim reaches ${reach} ly. The game can still refuse one, for a permit say. ${CHECK}`,
+      ],
+      seller,
+    };
+  }
+  if (claims != null)
+    return {
+      tone: 'not-yet',
+      words: `Not yet: ${several(claims)}`,
+      whole: `Not yet: ${lightYearsAway(seller?.distance_ly ?? inhabited ?? 0)} from the nearest place that sells claims, ${several(claims)}`,
+      behind: [
+        `A claim reaches ${reach} ly, so it takes ${several(claims)}, each with its first port finished. More, if there is no free system in the right place.`,
+        ...(seller
+          ? []
+          : [
+              `Nobody near it is known to sell claims. The nearest inhabited system is ${lightYearsAway(inhabited ?? 0)} away.`,
+            ]),
+      ],
+      seller,
+    };
+  return {
+    ...NOT_KNOWN,
+    behind:
+      inhabited === null
+        ? NOT_KNOWN.behind
+        : [
+            `Somebody lives ${lightYearsAway(inhabited)} away, but no station near is known to sell claims.`,
+            CHECK,
+          ],
+  };
+}
+
+const NOT_KNOWN: ClaimLine = {
+  tone: 'not-known',
+  words: 'Not known if it can be claimed',
+  whole: 'Not known if it can be claimed',
+  behind: [
+    'The site could not tell. The galaxy map in the game shows what can be claimed.',
+  ],
+  seller: null,
+};
+
+const plain = (tone: ClaimTone, words: string): ClaimLine => ({
+  tone,
+  words,
+  whole: words,
+  behind: [],
+  seller: null,
+});
+
+/**
+ * The line for one system. `state` is the site's answer, null when there is
+ * none; `mine` when the member has claimed it; `freeOn` the day it was last
+ * seen free, for a system that was saved.
+ */
+export function claimLine(
+  state: SystemClaimState | null,
+  nowMs: number,
+  {
+    mine = false,
+    freeOn = null,
+  }: { mine?: boolean; freeOn?: string | null } = {},
+): ClaimLine {
+  if (mine) return plain('mine', 'Your colony');
+  if (!state) return NOT_KNOWN;
+  const seen = state.station_seen_at
+    ? `seen ${ago(state.station_seen_at, nowMs)}`
+    : null;
+  if (state.status === 'inhabited' || state.status === 'being_claimed') {
+    const settled = state.status === 'inhabited';
+    const since = dayOf(freeOn, nowMs);
+    if (since)
+      return plain(
+        'news',
+        `${settled ? 'Settled' : 'Claimed'} since you saved it (free on ${since})`,
+      );
+    return plain(
+      'no',
+      settled
+        ? 'Somebody lives here'
+        : [state.building ? 'Being claimed' : 'A station stands here', seen]
+            .filter(Boolean)
+            .join(', '),
+    );
+  }
+  const line = open(state, nowMs);
+  if (state.status !== 'claim_ended_unknown') return line;
+  // Claimed once. The data cannot tell a finished colony from a lapsed claim.
+  const last = dayOf(state.station_seen_at, nowMs);
+  return {
+    tone: 'not-yet',
+    words: 'Claim ended?',
+    whole: last
+      ? `Claim ended? A station was last seen here on ${last}`
+      : 'Claim ended? A station was seen here more than 30 days ago',
+    behind: [
+      `${last ? `A station was last seen here on ${last}.` : 'A station was seen here more than 30 days ago.'} Somebody claimed this system and either finished or gave up. ${CHECK}`,
+    ],
+    seller: line.seller,
+  };
+}
+
+/** What is said of where the claim is sold, under the station's name. */
+export function sellerWords(
+  seller: ClaimSeller,
+  nowMs: number,
+): { station: string; where: string; seen: string } {
+  const arrival = seller.distance_to_arrival_ls;
+  const seen = dayOf(seller.seen_at, nowMs);
+  return {
+    station: [
+      seller.station_type,
+      arrival == null
+        ? null
+        : `${Math.round(arrival).toLocaleString('en-GB')} ls from its star`,
+    ]
+      .filter(Boolean)
+      .join(', '),
+    where: `${lightYearsAway(seller.distance_ly)} away`,
+    seen: seen
+      ? `Last seen selling claims on ${seen}.`
+      : 'Not known when it was last seen.',
+  };
+}

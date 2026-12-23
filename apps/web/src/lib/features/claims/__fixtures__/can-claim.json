@@ -35,10 +35,7 @@
       },
       "inhabited_ly": 1.685473320020225,
       "claims": 1,
-      "special_signals": [
-        "Guardian",
-        "Human"
-      ]
+      "special_signals": ["Guardian", "Human"]
     },
     {
       "system_id64": "6131166483162",
