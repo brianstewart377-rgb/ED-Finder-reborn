@@ -140,7 +140,7 @@ def the_story() -> dict:
     names = display_names()
     ports_seen.with_markets(ports, [
         {"market_id": one.market_id, "station_name": one.name, "station_type": one.station_type,
-         "largest_pad": one.largest_pad, "market_updated_at": one.market_updated_at,
+         "largest_pad": one.largest_pad, "market_updated_at": one.market_updated_at, "live": False,
          "symbol": named[commodity], "display_name": names[named[commodity]], "supply": supply}
         for one in haul_markets.stations_of(record, construction())
         for commodity, _, supply in sorted(one.goods, key=lambda good: (-good[2], named[good[0]]))])

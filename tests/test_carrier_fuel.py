@@ -53,7 +53,7 @@ def test_the_real_status_lines_say_what_is_in_the_tank():
 def row(market_id: int, distance: float, **fields) -> dict:
     return {"market_id": market_id, "station_name": "A port", "system_id64": 1, "distance": distance,
             "distance_to_arrival_ls": 100.0, "largest_pad": "L", "supply": 9_000,
-            "market_updated_at": NOW - timedelta(days=1), **fields}
+            "market_updated_at": NOW - timedelta(days=1), "live": False, **fields}
 
 
 def test_the_seller_named_is_the_nearest_a_large_ship_can_use():
