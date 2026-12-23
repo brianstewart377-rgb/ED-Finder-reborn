@@ -557,6 +557,8 @@ class HaulTritium(BaseModel):
     # When a player last reported this market, and whether that is over 30 days ago.
     market_updated_at: datetime
     old: bool
+    # A player looked since the night's markets were read.
+    live: bool = False
 
 
 class HaulCarrierPlace(BaseModel):
@@ -640,7 +642,7 @@ async def _tritium(conn: Any, galaxy: Optional[str], place: SystemPlace) -> Opti
         station_name=one.station_name, system_id64=str(one.system_id64),
         system_name=named[one.system_id64].name if one.system_id64 in named else None,
         distance_ly=round(one.distance_ly, 1), largest_pad=one.largest_pad, supply=one.supply,
-        market_updated_at=one.market_updated_at, old=one.old)
+        market_updated_at=one.market_updated_at, old=one.old, live=one.live)
 
 
 def _carrier_place(one: carrier_place.CarrierRow, names: Mapping[str, Optional[str]],
@@ -687,6 +689,8 @@ class HaulOffer(BaseModel):
     market_updated_at: datetime
     # Not reported for over 30 days.
     old: bool
+    # A player looked since the night's markets were read, so the time is to the minute.
+    live: bool = False
 
 
 class HaulSeller(BaseModel):
@@ -831,7 +835,8 @@ def _offer(offer: sellers.Offer, old: bool, names: dict[int, str]) -> HaulOffer:
                      distance_ly=round(offer.distance_ly, 2),
                      distance_to_arrival_ls=None if offer.distance_to_arrival_ls is None
                      else round(offer.distance_to_arrival_ls),
-                     largest_pad=offer.largest_pad, market_updated_at=offer.market_updated_at, old=old)
+                     largest_pad=offer.largest_pad, market_updated_at=offer.market_updated_at, old=old,
+                     live=offer.live)
 
 
 @dataclass

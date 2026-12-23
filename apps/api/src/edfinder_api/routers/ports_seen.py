@@ -90,6 +90,8 @@ class SeenPort(BaseModel):
     # The goods construction sites ask for that it had in stock, the most first.
     goods: list[SeenGood]
     market_at: Optional[datetime] = None
+    # A player looked since the night's markets were read, so the time is to the minute.
+    market_live: bool = False
 
 
 class SystemPorts(BaseModel):
@@ -120,7 +122,7 @@ def ports_said(system_id64: int, found: ports_seen.SystemPorts) -> SystemPorts:
             largest_pad=port.largest_pad, docked_at=port.docked_at, planet=port.planet,
             run_by=port.run_by, damaged=port.damaged, finished_at=port.finished_at, last_seen_at=port.last_seen_at,
             goods=[SeenGood(symbol=good.symbol, name=good.name, stock_t=good.stock_t) for good in port.goods],
-            market_at=port.market_at) for port in found.ports])
+            market_at=port.market_at, market_live=port.market_live) for port in found.ports])
 
 
 @router.get("/systems/{system_id64}/ports", response_model=SystemPorts, operation_id="getSystemPorts")

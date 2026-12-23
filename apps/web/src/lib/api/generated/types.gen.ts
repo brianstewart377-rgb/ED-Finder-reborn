@@ -3447,6 +3447,10 @@ export type HaulOffer = {
      * Old
      */
     old: boolean;
+    /**
+     * Live
+     */
+    live?: boolean;
 };
 
 /**
@@ -3950,6 +3954,10 @@ export type HaulTritium = {
      * Old
      */
     old: boolean;
+    /**
+     * Live
+     */
+    live?: boolean;
 };
 
 /**
@@ -7853,6 +7861,10 @@ export type SeenPort = {
      * Market At
      */
     market_at?: string | null;
+    /**
+     * Market Live
+     */
+    market_live?: boolean;
 };
 
 /**

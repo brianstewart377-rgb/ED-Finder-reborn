@@ -285,8 +285,9 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # until 050 added who a Haul build is shared with and who helps with it, 132
     # until 056 added the stops a member has sent to EDMC, 133 until 057 added
     # what a member marks, 134 until 059 added the trips a member is planning, 135
-    # until 060 added a list of stops for each commander.
-    assert len(live) == 136
+    # until 060 added a list of stops for each commander, 136 until 061 added what
+    # players saw in stock.
+    assert len(live) == 137
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -396,9 +397,10 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     assert about["tables"] == 47 and about["schemas"] == ["v3_identity", "v3_private"]
     assert "47 tables" in said
     # What the listener has gathered: the station sightings and, since 042, the
-    # three about planets. The fifth table there is filled by migration 030.
-    assert about["sightings_tables"] == 5 and about["sightings_schemas"] == ["v3_observe"]
-    assert "5 of sightings" in said
+    # three about planets, since 055 when each station was last seen and since 061
+    # what it had in stock. One table more there is filled by migration 030.
+    assert about["sightings_tables"] == 6 and about["sightings_schemas"] == ["v3_observe"]
+    assert "6 of sightings" in said
     # And the history of factions, which Spansh's files do not have.
     assert about["single_tables"] == ["v3_state.faction_reading"] and "1 of history" in said
 
@@ -458,7 +460,7 @@ def test_what_the_listener_gathered_comes_back_from_a_small_backup(kit, capsys):
         live.execute("INSERT INTO v3_observe.body_signal_sighting (system_id64, body_id, origin, biological_count, "
                      "genera, source_record_ts, observed_at) VALUES (11, 1, 'surface_map', 1, '{Stratum}', now(), now())")
     before = {name: rows for name, rows in row_counts(conninfo).items() if name.startswith("v3_observe.")}
-    assert before["v3_observe.body_flag_sighting"] >= 2 and len(before) == 6
+    assert before["v3_observe.body_flag_sighting"] >= 2 and len(before) == 7
     code, said = kit.run("small", capsys)
     assert code == 0, said
     (name,) = kit.names("small")
@@ -470,7 +472,7 @@ def test_what_the_listener_gathered_comes_back_from_a_small_backup(kit, capsys):
         try:
             target = make_conninfo(DSN, dbname=fresh)
             with psycopg.connect(target, autocommit=True) as empty:
-                for number in ("001", "030", "042", "055"):
+                for number in ("001", "024", "030", "034", "042", "055", "061"):
                     (path,) = migrations.glob(number + "_*.sql")
                     empty.execute(path.read_text(encoding="utf-8"))
             with open(kit.directory / "small" / name / "sightings.dump", "rb") as handle:
@@ -886,7 +888,7 @@ def test_check_and_status_change_nothing_and_say_what_is_there(kit, capsys):
     code, said = kit.run("check", capsys)
     assert code == 0, said
     assert "The small backup: 47 tables (v3_identity, v3_private)." in said and "READY." in said
-    assert "And in it, what the listener has gathered: 5 tables (v3_observe)." in said
+    assert "And in it, what the listener has gathered: 6 tables (v3_observe)." in said
     assert "Not checked: whether that is the database's own drive" in said
     code, said = kit.run("status", capsys)
     assert code == 0 and said.count("none yet") == 2

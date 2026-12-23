@@ -21,10 +21,9 @@ one station, and each with a limit on its rows:
   ``station_seen_system_idx``; migration 055): so that figures nobody has seen
   change can say that they still stood yesterday; the planet a port on the
   ground stands on; who runs it. Nothing is said of these until it is there;
-* **the nightly markets** (``v3_state.haul_market_station`` by
-  ``haul_market_station_system_idx``, ``haul_market`` by its key): the goods
-  construction sites ask for that it had in stock. A port with none of them has
-  no row at all;
+* **the markets** (haul/markets.py, by the indexes on a system: Spansh's nightly
+  file, or what a player saw since): the goods construction sites ask for that it
+  had in stock. A port with none of them has no row at all;
 * **the system** (``v3_state.system_state`` by its key): population, security.
 
 **Which reading counts.** The newer of the feed's and the file's. One exception:
@@ -48,6 +47,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 from edfinder_api import feed_news
+from edfinder_api.haul import markets
 from edfinder_api.haul.builds import COLONISATION_SHIP, CONSTRUCTION_SITE, OLD_SHIP_NAME, shown_site
 
 # The busiest colonised systems have about a hundred sites; the feed writes a
@@ -138,6 +138,8 @@ class Port:
     last_seen_at: Optional[datetime] = None
     goods: list[Good] = field(default_factory=list)
     market_at: Optional[datetime] = None
+    # A player looked since the night's file.
+    market_live: bool = False
 
 
 @dataclass(frozen=True)
@@ -308,18 +310,20 @@ SELECT market_id, last_seen_at, planet, faction, station_state
  LIMIT {MOST_STATIONS}
 """
 
-MARKETS_SQL = f"""
-SELECT held.market_id, held.station_name, held.station_type, held.largest_pad, held.market_updated_at,
-       good.symbol, good.display_name, stock.supply
-  FROM (SELECT market_id, station_name, station_type, largest_pad, market_updated_at
-          FROM v3_state.haul_market_station
-         WHERE system_id64 = $1
-         ORDER BY market_id
-         LIMIT {MOST_STATIONS}) AS held
-  JOIN v3_state.haul_market stock USING (market_id)
-  JOIN v3_vocab.commodity good USING (commodity_id)
- WHERE good.construction  -- not a carrier's fuel, which is kept beside them
- ORDER BY held.market_id, stock.supply DESC, good.symbol
+
+
+def markets_sql(live: bool) -> str:
+    """What the system's stations have in stock. ``live``: migration 061 is there."""
+    return f"""
+WITH near AS (
+    SELECT $1::bigint AS system_id64
+), wanted AS (
+    SELECT commodity_id, symbol, display_name
+      FROM v3_vocab.commodity WHERE construction  -- not a carrier's fuel, which is kept beside them
+){markets.sql(live, "wanted.symbol", "wanted.display_name")}
+SELECT market_id, station_name, station_type, largest_pad, market_updated_at, symbol, display_name, supply, live
+  FROM market
+ ORDER BY market_id, supply DESC, symbol
  LIMIT {MOST_STATIONS * MOST_GOODS}
 """
 
@@ -365,7 +369,7 @@ async def load(conn: Any, system_id64: int, galaxy_schema: Optional[str]) -> Sys
     ports = {number: port_of(number, feeds.get(number), files.get(number))
              for number in sorted(files.keys() | {number for number, one in feeds.items() if not _moves(one)})}
     if there["markets"]:
-        with_markets(ports, await conn.fetch(MARKETS_SQL, system_id64))
+        with_markets(ports, await conn.fetch(markets_sql(await markets.ready(conn)), system_id64))
     state = await conn.fetchrow(STATE_SQL, system_id64) if there["state"] else None
     if there["docked"]:
         with_last_dockings(ports, await conn.fetch(LAST_DOCKED_SQL, system_id64))
@@ -404,7 +408,7 @@ def with_markets(ports: dict[int, Port], rows: Sequence[Mapping[str, Any]]) -> N
         if port is None:
             port = ports[number] = Port(number, row["station_name"], row["station_type"],
                                         is_site(row["station_name"], row["station_type"]))
-        port.largest_pad, port.market_at = row["largest_pad"], row["market_updated_at"]
+        port.largest_pad, port.market_at, port.market_live = row["largest_pad"], row["market_updated_at"], row["live"]
         if _newer(port.market_at, port.last_seen_at):
             port.last_seen_at = port.market_at
         port.goods.append(Good(row["symbol"], row["display_name"], int(row["supply"])))

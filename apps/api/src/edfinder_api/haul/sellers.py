@@ -49,10 +49,10 @@ For one of a member's builds, and each good still to buy there:
   500 ly sells it. No good is left with nothing said about it.
 
 Everything comes from the Pi's own tables: the markets the nightly work keeps
-from Spansh's stations file (``v3_state.haul_market_station`` and
-``haul_market``) and the inhabited systems' positions that reach is worked out
-from (``v3_state.reach_anchor``, refreshed weekly). Nothing is asked of any
-other site while the page is served.
+from Spansh's stations file and those players have looked at since, whichever
+is newer (``haul/markets.py`` says which), and the inhabited systems' positions
+that reach is worked out from (``v3_state.reach_anchor``, refreshed weekly).
+Nothing is asked of any other site while the page is served.
 
 A station in a system that is not yet counted as inhabited (a colony whose
 population has not been reported, or that is newer than the week's reach) is
@@ -75,7 +75,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Collection, Mapping, Optional, Sequence
 
-from edfinder_api.haul import builds, claims, colonies
+from edfinder_api.haul import builds, claims, colonies, markets
 
 RADII = (50, 150)
 # A pad and every bigger one.
@@ -150,6 +150,8 @@ class Offer:
     symbol: str
     price: int
     supply: int
+    # A player looked since the night's file: the time is to the minute.
+    live: bool = False
 
 
 @dataclass(frozen=True)
@@ -580,28 +582,30 @@ WITH wanted AS (
 
 # Every market in reach that has a wanted good, narrowed as the member asked.
 _FILTERED = """
-      FROM near
-      JOIN v3_state.haul_market_station s ON s.system_id64 = near.system_id64
-      JOIN v3_state.haul_market m ON m.market_id = s.market_id
-      JOIN wanted w ON w.commodity_id = m.commodity_id
-     WHERE (s.largest_pad = ANY($7::text[]) OR ($10::boolean AND s.largest_pad IS NULL))
-       AND ($8::boolean OR s.market_updated_at >= now() - interval '30 days')
-       AND (NOT $12::boolean OR m.supply >= w.to_buy)
-       AND (NOT $13::boolean OR NOT (lower(coalesce(s.station_type, '')) LIKE ANY ($15::text[])))
-       AND ($14::float8 IS NULL OR s.distance_to_arrival_ls <= $14::float8)"""
+      FROM market
+     WHERE (largest_pad = ANY($7::text[]) OR ($10::boolean AND largest_pad IS NULL))
+       AND ($8::boolean OR market_updated_at >= now() - interval '30 days')
+       AND (NOT $12::boolean OR supply >= to_buy)
+       AND (NOT $13::boolean OR NOT (lower(coalesce(station_type, '')) LIKE ANY ($15::text[])))
+       AND ($14::float8 IS NULL OR distance_to_arrival_ls <= $14::float8)"""
 
-OFFERS_SQL = _REACH + """, offers AS (
-    SELECT s.market_id, s.station_name, s.station_type, s.system_id64, near.ly,
-           s.distance_to_arrival_ls, s.largest_pad, s.market_updated_at,
-           w.symbol, m.buy_price, m.supply,
+
+def _in_reach(live: bool) -> str:
+    """What the stations in reach have of the goods, by the reading that counts."""
+    return _REACH + markets.sql(live, "near.ly", "wanted.symbol", "wanted.to_buy")
+
+
+_OFFERS = """, offers AS (
+    SELECT market_id, station_name, station_type, system_id64, ly, distance_to_arrival_ls, largest_pad,
+           market_updated_at, symbol, buy_price, supply, live,
            row_number() OVER (
-               PARTITION BY w.commodity_id
-               ORDER BY (m.supply >= w.to_buy) DESC,
-                        CASE WHEN $9::boolean THEN m.buy_price ELSE 0 END,
-                        near.ly, s.distance_to_arrival_ls NULLS LAST, s.market_id) AS place""" + _FILTERED + """
+               PARTITION BY symbol
+               ORDER BY (supply >= to_buy) DESC,
+                        CASE WHEN $9::boolean THEN buy_price ELSE 0 END,
+                        ly, distance_to_arrival_ls NULLS LAST, market_id) AS place""" + _FILTERED + """
 )
 SELECT market_id, station_name, station_type, system_id64, ly, distance_to_arrival_ls, largest_pad,
-       market_updated_at, symbol, buy_price, supply
+       market_updated_at, symbol, buy_price, supply, live
   FROM offers
  WHERE place <= $11::int
 """
@@ -609,10 +613,9 @@ SELECT market_id, station_name, station_type, system_id64, ly, distance_to_arriv
 # The best $11 stations over every offer in reach, and their offers. A
 # station's matches are the goods it has enough of for all that is still to
 # buy; the order is the one ``station_order`` gives.
-STATIONS_SQL = _REACH + """, found AS (
-    SELECT s.market_id, s.station_name, s.station_type, s.system_id64, near.ly,
-           s.distance_to_arrival_ls, s.largest_pad, s.market_updated_at,
-           w.symbol, m.buy_price, m.supply, w.to_buy""" + _FILTERED + """
+_STATIONS = """, found AS (
+    SELECT market_id, station_name, station_type, system_id64, ly, distance_to_arrival_ls, largest_pad,
+           market_updated_at, symbol, buy_price, supply, to_buy, live""" + _FILTERED + """
 ), best AS (
     SELECT market_id
       FROM found
@@ -625,10 +628,19 @@ STATIONS_SQL = _REACH + """, found AS (
      LIMIT $11::int
 )
 SELECT found.market_id, station_name, station_type, system_id64, ly, distance_to_arrival_ls, largest_pad,
-       market_updated_at, symbol, buy_price, supply, to_buy
+       market_updated_at, symbol, buy_price, supply, to_buy, live
   FROM found
   JOIN best USING (market_id)
 """
+
+
+def offers_sql(live: bool) -> str:
+    """The best $11 offers of each good. ``live``: migration 061 is there."""
+    return _in_reach(live) + _OFFERS
+
+
+def stations_sql(live: bool) -> str:
+    return _in_reach(live) + _STATIONS
 
 
 def station_order(station: Station, cheapest_first: bool) -> tuple:
@@ -655,7 +667,7 @@ def stations_of(rows: Sequence[Mapping[str, Any]], names: Mapping[str, Optional[
             offer = Offer(market_id, row["station_name"], row["station_type"], int(row["system_id64"]),
                           float(row["ly"]), None if row["distance_to_arrival_ls"] is None
                           else float(row["distance_to_arrival_ls"]), row["largest_pad"],
-                          row["market_updated_at"], "", 0, 0)
+                          row["market_updated_at"], "", 0, 0, row["live"])
             station = found[market_id] = Station(offer, is_old(row["market_updated_at"], now), [])
         station.goods.append(StationGood(row["symbol"], names.get(row["symbol"]), int(row["buy_price"]),
                                          int(row["supply"]), int(row["to_buy"])))
@@ -753,8 +765,9 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
                     ["%" + word + "%" for word in SURFACE_WORDS],
                     [place.system_id64 for place in mine], [place.x for place in mine],
                     [place.y for place in mine], [place.z for place in mine])
-        rows = await conn.fetch(OFFERS_SQL, *asked, OFFERS_PER_GOOD, *narrowed)
-        stations = stations_of(await conn.fetch(STATIONS_SQL, *asked, STATION_ROWS, *narrowed),
+        live = await markets.ready(conn)
+        rows = await conn.fetch(offers_sql(live), *asked, OFFERS_PER_GOOD, *narrowed)
+        stations = stations_of(await conn.fetch(stations_sql(live), *asked, STATION_ROWS, *narrowed),
                                names, now, cheapest_first)
         offers = _offers(rows)
 
@@ -786,7 +799,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
             # The same narrowing, for these goods and what is left of each. A
             # few more than are listed, as the best may be stops inside the reach.
             rows = await conn.fetch(
-                OFFERS_SQL, asked[0], asked[1], asked[2], [one.symbol for one in nowhere],
+                offers_sql(live), asked[0], asked[1], asked[2], [one.symbol for one in nowhere],
                 [one.tonnes for one in nowhere], float(wider), *asked[6:], PER_ELSEWHERE + STOPS, *narrowed)
             for one in nowhere:
                 further_afield(one, _offers(rows), radius_ly, wider, cheapest_first, now)
@@ -816,5 +829,5 @@ def _offers(rows: Sequence[Mapping[str, Any]]) -> list[Offer]:
     return [Offer(int(row["market_id"]), row["station_name"], row["station_type"], int(row["system_id64"]),
                   float(row["ly"]), None if row["distance_to_arrival_ls"] is None
                   else float(row["distance_to_arrival_ls"]), row["largest_pad"], row["market_updated_at"],
-                  row["symbol"], int(row["buy_price"]), int(row["supply"]))
+                  row["symbol"], int(row["buy_price"]), int(row["supply"]), row["live"])
             for row in rows]

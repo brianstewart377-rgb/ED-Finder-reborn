@@ -41,7 +41,10 @@ pass writes every station once and may take a few nights; after that a night
 writes only the markets players have reported since.
 
 When a run reads the whole file, stations Haul holds that were not in it
-(gone, or turned into something else) are removed, in batches.
+(gone, or turned into something else) are removed, in batches. And so is what
+players saw of a market during the day (``v3_observe.market_seen``, migration
+061), once the file has a reading as new: from then on the file's counts
+(edfinder_api/haul/markets.py), and the table stays at about a day's stations.
 
 Which goods count for builds is the commodity list's ``construction`` flag
 (``commodities.py``), brought up to date at the start of each run. A station
@@ -65,7 +68,7 @@ import os
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 
@@ -78,6 +81,10 @@ from .stream import SpanshStream
 
 BATCH_STATIONS = 2_000
 REMOVE_BATCH = 5_000
+CLEAR_BATCH = 1_000
+# How long Spansh's file takes to make: what players saw in the last hour before
+# it was done may not be in it. As FILE_TAKES in edfinder_api/haul/markets.py.
+FILE_TAKES = timedelta(hours=1)
 NOT_KEPT = "not kept in this database (migration 034 has not been applied)"
 MAX_PRICE = 2_000_000_000
 MAX_SUPPLY = 2_000_000_000
@@ -195,6 +202,8 @@ class MarketsReport:
     # Stations Haul had already, given their row for tritium.
     fuel_added: int = 0
     stations_removed: int = 0
+    # Markets players saw during the day that the file has now.
+    seen_cleared: int = 0
     whole_file: bool = False
     stopped_at_time_limit: bool = False
     seconds: float = 0.0
@@ -208,7 +217,8 @@ class MarketsReport:
                 "stations_read": self.stations_read, "stations_written": self.stations_written,
                 "stations_dropped": self.stations_dropped, "goods_written": self.goods_written,
                 "fuel_added": self.fuel_added,
-                "stations_removed": self.stations_removed, "whole_file": self.whole_file,
+                "stations_removed": self.stations_removed, "seen_cleared": self.seen_cleared,
+                "whole_file": self.whole_file,
                 "stopped_at_time_limit": self.stopped_at_time_limit, "seconds": round(self.seconds, 1),
                 "construction_goods": self.construction_goods}
 
@@ -229,6 +239,7 @@ class MarketsReport:
         ]
         if self.whole_file:
             out.append(row("Stations no longer in the file, removed:", self.stations_removed))
+            out.append(row("Markets players saw that the file has now, cleared:", self.seen_cleared))
             out.append("The whole file was read.")
         elif self.stopped_at_time_limit:
             out.append("Stopped at the time limit; the next run carries on (it reads again the "
@@ -307,6 +318,7 @@ def keep(connection: psycopg.Connection[Any], path: Path, file_modified_at: date
         connection.execute(
             "UPDATE v3_state.haul_market_fill SET finished_at = greatest(now(), started_at) WHERE fill_id = %s",
             (report.fill_id,))
+        report.seen_cleared = _clear_seen(connection, file_modified_at)
     report.seconds = time.monotonic() - started
     return report
 
@@ -393,6 +405,28 @@ def _remove_missing(connection: psycopg.Connection[Any], seen: set[int]) -> int:
         if gone:
             removed += connection.execute(
                 "DELETE FROM v3_state.haul_market_station WHERE market_id = ANY(%s::bigint[])", (gone,)).rowcount
+
+
+def _clear_seen(connection: psycopg.Connection[Any], file_modified_at: datetime) -> int:
+    """Take out, a thousand stations at a time, what players saw of the markets
+    before the file was made. Not where the file still has an older reading: then
+    the player's is the newer one, and stays. A row the listener writes over
+    meanwhile is newer than the file, and stays too."""
+    if not connection.execute("SELECT to_regclass('v3_observe.market_seen') IS NOT NULL").fetchone()[0]:
+        return 0
+    cleared, after = 0, 0
+    while True:
+        ids = [row[0] for row in connection.execute(
+            "SELECT market_id FROM v3_observe.market_seen WHERE market_id > %s ORDER BY market_id LIMIT %s",
+            (after, CLEAR_BATCH)).fetchall()]
+        if not ids:
+            return cleared
+        after = ids[-1]
+        cleared += connection.execute(
+            "DELETE FROM v3_observe.market_seen f WHERE f.market_id = ANY(%s::bigint[]) AND f.market_at <= %s "
+            "AND NOT EXISTS (SELECT 1 FROM v3_state.haul_market_station s "
+            "                 WHERE s.market_id = f.market_id AND s.market_updated_at < f.market_at)",
+            (ids, file_modified_at - FILE_TAKES)).rowcount
 
 
 def _keep_faction_history(connection: psycopg.Connection[Any]) -> list[str]:

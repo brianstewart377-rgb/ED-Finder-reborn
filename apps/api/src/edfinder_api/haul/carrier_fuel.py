@@ -12,11 +12,10 @@ its tank and in its hold, how full it is, and the nearest place to buy more.
   its 25,000 t, its cargo, crew, services and packs. The sum itself is the
   page's (apps/web/src/lib/features/haul/carrier-fuel.ts): there the load a
   member is planning comes on top.
-- **Who sells it** is in the nightly markets, one row for each station that has
-  it (spansh_delta/haul_markets.py). It is looked for outwards from the carrier,
-  one inhabited system at a time, by the indexes that find the nearest systems
-  and a system's stations: at most ``SYSTEMS_MAX`` systems. A fleet carrier that
-  sells it is not known, because carriers move.
+- **Who sells it** is in the markets, by the reading that counts
+  (haul/markets.py). It is looked for in the ``SYSTEMS_MAX`` inhabited systems
+  nearest the carrier, by the indexes that find those and a system's stations.
+  A fleet carrier that sells it is not known, because carriers move.
 
 A squadron's carrier is none of the member's (haul/carrier.py), so nothing here
 is about one. All SQL is parameterised.
@@ -31,7 +30,7 @@ from typing import Any, Final, Optional
 
 import asyncpg
 
-from . import builds, carrier
+from . import builds, carrier, markets
 from .sellers import is_old
 
 TRITIUM: Final = "tritium"
@@ -66,6 +65,8 @@ class Seller:
     market_updated_at: datetime
     # Not reported for over 30 days.
     old: bool
+    # A player looked since the night's file.
+    live: bool = False
 
 
 async def load(conn: Any, account_id: uuid.UUID) -> dict[int, Fuel]:
@@ -86,26 +87,25 @@ async def load(conn: Any, account_id: uuid.UUID) -> dict[int, Fuel]:
     return found
 
 
-# $1 to $3 where the carrier is, $4 the good, $5 the least in stock. "<->" is the
-# distance between two points, which the index gives in order; OFFSET 0 keeps the
-# inner query a lookup made for one system at a time. The limits are written in,
-# so that PostgreSQL knows how few are wanted.
-NEAREST_SQL = f"""
-SELECT near.system_id64, near.distance, station.*
-  FROM (SELECT anchor.system_id64, anchor.position <-> cube(array[$1, $2, $3]::float8[]) AS distance
-          FROM v3_state.reach_anchor anchor
-         ORDER BY anchor.position <-> cube(array[$1, $2, $3]::float8[])
-         LIMIT {SYSTEMS_MAX}) near
- CROSS JOIN LATERAL (
-    SELECT s.market_id, s.station_name, s.largest_pad, s.distance_to_arrival_ls, s.market_updated_at, stock.supply
-      FROM v3_state.haul_market_station s
-      JOIN v3_state.haul_market stock
-        ON stock.market_id = s.market_id
-       AND stock.commodity_id = (SELECT good.commodity_id FROM v3_vocab.commodity good WHERE good.symbol = $4)
-     WHERE s.system_id64 = near.system_id64 AND stock.supply >= $5
-    OFFSET 0
- ) station
- ORDER BY near.distance
+def nearest_sql(live: bool) -> str:
+    """$1 to $3 where the carrier is, $4 the good, $5 the least in stock. "<->" is
+    the distance between two points, which the index gives in order. The limits
+    are written in, so that PostgreSQL knows how few are wanted. ``live``:
+    migration 061 is there."""
+    return f"""
+WITH near AS MATERIALIZED (
+    SELECT anchor.system_id64, anchor.position <-> cube(array[$1, $2, $3]::float8[]) AS distance
+      FROM v3_state.reach_anchor anchor
+     ORDER BY anchor.position <-> cube(array[$1, $2, $3]::float8[])
+     LIMIT {SYSTEMS_MAX}
+), wanted AS (
+    SELECT good.commodity_id FROM v3_vocab.commodity good WHERE good.symbol = $4
+){markets.sql(live, "near.distance")}
+SELECT system_id64, distance, market_id, station_name, largest_pad, distance_to_arrival_ls, market_updated_at,
+       supply, live
+  FROM market
+ WHERE supply >= $5
+ ORDER BY distance
  LIMIT {STATIONS_MAX}
 """
 
@@ -115,7 +115,7 @@ def best(rows: Sequence[Mapping[str, Any]], now: datetime) -> Optional[Seller]:
     there is none among those found, the nearest of all."""
     found = [Seller(row["market_id"], row["station_name"], row["system_id64"], float(row["distance"]),
                     row["distance_to_arrival_ls"], row["largest_pad"], row["supply"], row["market_updated_at"],
-                    is_old(row["market_updated_at"], now)) for row in rows]
+                    is_old(row["market_updated_at"], now), row["live"]) for row in rows]
 
     def order(one: Seller) -> tuple:
         far = one.distance_to_arrival_ls
@@ -133,7 +133,7 @@ async def nearest(conn: asyncpg.Connection, where: Sequence[float]) -> Optional[
     try:
         async with conn.transaction(readonly=True):
             await conn.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
-            rows = await conn.fetch(NEAREST_SQL, *where, TRITIUM, LEAST_T)
+            rows = await conn.fetch(nearest_sql(await markets.ready(conn)), *where, TRITIUM, LEAST_T)
     except asyncpg.exceptions.QueryCanceledError:
         return None
     return best(rows, datetime.now(timezone.utc))

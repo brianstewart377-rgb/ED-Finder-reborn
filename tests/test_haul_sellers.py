@@ -1153,7 +1153,7 @@ def test_the_lookup_leaves_out_the_real_settlements_when_asked(markets):
         pool = await the_apis_own_pool(markets)
         try:
             async with pool.acquire() as conn:
-                rows = await conn.fetch(sellers.OFFERS_SQL, *where, ["waterpurifiers"], [1], 50.0, ["S", "M", "L"],
+                rows = await conn.fetch(sellers.offers_sql(True), *where, ["waterpurifiers"], [1], 50.0, ["S", "M", "L"],
                                         True, False, True, 50, False, no_surface, None,
                                         ["%" + word + "%" for word in sellers.SURFACE_WORDS],
                                         [], [], [], [])

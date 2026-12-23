@@ -184,7 +184,7 @@ def test_the_look_up_goes_by_the_indexes_and_stops(markets):  # noqa: F811
     with markets.transaction(force_rollback=True):
         markets.execute("SET LOCAL enable_seqscan = off")
         markets.execute("SET LOCAL enable_sort = off")
-        found = _prepared(markets, carrier_fuel.NEAREST_SQL, [0.0, 0.0, 0.0, "tritium", 500], "EXPLAIN (FORMAT JSON) ")[0][0]
+        found = _prepared(markets, carrier_fuel.nearest_sql(True), [0.0, 0.0, 0.0, "tritium", 500], "EXPLAIN (FORMAT JSON) ")[0][0]
     nodes = list(plan_nodes(found[0]["Plan"]))
     assert {"reach_anchor_position", "haul_market_station_system_idx"} <= {node.get("Index Name") for node in nodes}
     assert sum(node["Node Type"] == "Limit" for node in nodes) >= 2
