@@ -23,7 +23,8 @@ internet, read from the kernel's routing table) to answer a ping:
                                 is dropped and made again, once
     no answer for 15 minutes    the Pi is restarted (the owner agreed this on
                                 1 December 2026), unless
-                                  - a backup is running: it writes to the Pi's
+                                  - a backup is running, or one is being
+                                    brought back: that is between the Pi's
                                     own drives and needs no network;
                                   - this check restarted it less than 6 hours
                                     ago: if the router itself is down, the Pi
@@ -71,9 +72,10 @@ STATE = Path("/var/lib/edfinder/network-check.json")
 # Used when no route to the router is left at all.
 WIFI = "wlan0"
 # What the Pi is not restarted beside: a backup, a restore test (its name begins
-# the same) and an update. The last two are "active" while they run, not
+# the same), a full restore, which cannot be carried on after a restart and takes
+# a day, and an update. The last three are "active" while they run, not
 # "activating" as a timer's job is.
-BACKUPS = ("edfinder-backup-*.service", "edfinder-update.service")
+BACKUPS = ("edfinder-backup-*.service", "edfinder-restore-*.service", "edfinder-update.service")
 
 Run = Callable[[Sequence[str]], Tuple[int, str]]
 
@@ -161,7 +163,7 @@ def decide(state: Dict, now: float, uptime: float, reached: bool,
     if down >= RESTART_AFTER_SECONDS:
         restarted = state.get("restarted_at")
         if backup:
-            return state, None, [said, "The Pi is not restarted while a backup is running."]
+            return state, None, [said, "The Pi is not restarted while a backup is running or being brought back."]
         if restarted is not None and now - restarted < RESTART_GAP_SECONDS:
             return state, None, [said, "This check restarted the Pi %s ago, so it is not "
                                  "restarted again until %s have passed; the router itself "

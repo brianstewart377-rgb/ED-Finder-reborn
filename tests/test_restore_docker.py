@@ -145,6 +145,9 @@ def test_after_a_loss_the_full_backup_and_the_small_one_over_it_bring_everything
     pi.empty()
     said = follow_the_readme(pi, lost, AFTER_A_LOSS)
     assert said[0].strip() == "0", "the look first says that the new database is empty"
+    # Which of the small backups to go on with, as another may be made by then; and the nights are back.
+    assert "Now bring back %s over it" % lost.small in said[2]
+    assert pi.timers_off() == set()
     members_are_back(pi, lost)
     # And the rest of the database, the galaxy among it, is Sunday's. The one
     # thing not there is a note of the file the new member's journal came in,
@@ -213,7 +216,7 @@ def test_an_old_small_backup_comes_back_on_its_own_with_stand_ins_for_what_it_la
 def test_an_old_small_backup_over_an_old_full_one_uses_the_records_the_full_one_has(pi, lost, old):
     pi.empty()
     said = follow_the_readme(pi, lost, AFTER_A_LOSS, old)
-    assert "1 of the journals' own records are in neither" in said[-1]
+    assert "1 of the journals' own records are in neither" in said[-2]
     members_are_back(pi, lost)
     assert readers(pi) == {the_reader(): 2, STAND_IN: 1}
 
@@ -333,6 +336,24 @@ def test_a_restore_that_cannot_be_finished_changes_nothing(pi, lost, old):
     assert pi.contents(lost.members) == before
     done = pi.run("sudo python3 /opt/edfinder/restore.py members ../../etc --replace", lost.directory)
     assert done.returncode == 1 and "there is no backup named ../../etc" in done.stdout
+
+
+def test_a_full_restore_does_not_start_while_the_nightly_work_can(pi, lost):
+    """It takes a day. A small backup made in the night between would be of a half filled database, and the newest
+    one there is: the one the README says to go on with."""
+    pi.empty()
+    command = "sudo python3 /opt/edfinder/restore.py full " + lost.full
+    done = pi.run(command, lost.directory)
+    assert done.returncode == 1 and "edfinder-backup-small.timer" in done.stdout and restore.STOP_NIGHTLY in done.stdout
+    assert pi.counts() == {}
+    # What it says to run is what the README says, and names every job that writes to the database or keeps a copy of it.
+    stop, *_, start = [one for one in readme_commands(AFTER_A_LOSS) if "systemctl" in one]
+    assert stop == restore.STOP_NIGHTLY and start == stop.replace(" stop ", " start ")
+    jobs = {path.stem for path in (ROOT / "deploy").glob("edfinder-*.timer")}
+    assert jobs - set(restore.NIGHTLY) == {"edfinder-eddn-check", "edfinder-find-warmup"}
+    assert pi.run(stop, lost.directory).returncode == 0
+    assert pi.timers_off() == {name + ".timer" for name in restore.NIGHTLY}
+    assert pi.run(start, lost.directory).returncode == 0
 
 
 def test_a_number_of_rows_that_is_not_the_backups_undoes_it_all(pi, lost, old, trying, monkeypatch):

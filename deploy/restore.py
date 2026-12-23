@@ -83,6 +83,14 @@ ROLES = ("v3_derived_purge_executor", "v3_station_observer")
 # files. The test leaves their rows out: they are nearly all of the size.
 MADE_AGAIN = re.compile(r"^(v3_gen_.*|v3_derived|v3_spatial|v3_state|v3_retired|v3_purge_staging)$")
 
+# The nightly work. While a full backup is brought back, which takes a day, none of
+# it may start. A backup made meanwhile would be of a half filled database and the
+# newest one there is, and a full one would hold the restore up for hours. The other
+# jobs would find a database that is not whole.
+NIGHTLY = ("edfinder-galaxy-update", "edfinder-state-refresh", "edfinder-backup-small", "edfinder-backup-full",
+           "edfinder-backup-again")
+STOP_NIGHTLY = "sudo systemctl stop " + " ".join(name + ".timer" for name in NIGHTLY)
+
 TEST_CONTAINER = "edfinder-restore-test"
 TEST_FOLDER = "restore-test-database"
 TEST_LOG = "restore-test.log"
@@ -509,6 +517,13 @@ def full(settings: Settings, name: str) -> int:
     dump = named_backup(settings, name, settings.full_directory, backup.FULL_NAME)
     if int(backup.query(settings, "SELECT count(*) FROM pg_tables WHERE schemaname LIKE 'v3\\_%'")):
         raise BackupError("this database is not empty. A full backup goes into an empty one only. Nothing was changed")
+    awake = [unit for name_ in NIGHTLY for unit in (name_ + ".timer", name_ + ".service") if running(unit)]
+    if awake:
+        raise BackupError("the nightly work would meet a half filled database, and a backup made of that would be the "
+                          "newest one (%s). Nothing was changed. Run this first, and this command again when no job of it "
+                          "runs any more:\n%s\nAfter the small backup is back too, the README says how to start it again"
+                          % (", ".join(awake), STOP_NIGHTLY))
+    smalls = backup.backups(settings.small_directory, backup.SMALL_NAME)
     began = time.monotonic()
     say("Bringing back the whole database from %s (%s). This takes about a day at its full size ..."
         % (name, size_text(dump.stat().st_size)))
@@ -521,8 +536,9 @@ def full(settings: Settings, name: str) -> int:
     say("Everything is in, after %s. Counting the tables afresh, so that searches are quick ..."
         % took(time.monotonic() - began))
     tell(settings, iter([b"ANALYZE;\n"]))
-    say("DONE in %s: %d tables. Now bring back the newest small backup over it (README)."
-        % (took(time.monotonic() - began), backup.tables_in(settings)))
+    say("DONE in %s: %d tables. Now bring back %s over it, and start the nightly work again only after that (README)."
+        % (took(time.monotonic() - began), backup.tables_in(settings),
+           smalls[-1].name if smalls else "the newest small backup"))
     return 0
 
 
