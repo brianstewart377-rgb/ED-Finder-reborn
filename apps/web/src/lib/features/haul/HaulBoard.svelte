@@ -1069,7 +1069,7 @@
                   : `${shown.length} builds`}{planned.counted.length > 0
                   ? ` and ${planned.counted.length} planned`
                   : ''}
-                · {tonnes(together?.left_t ?? 0)} left to bring</span
+                · {tonnes(together?.left_t ?? 0)} still to deliver</span
               >
             </button>
             {#if countedElsewhere > 0}
@@ -1184,7 +1184,7 @@
                             >{siteType(build.site_type)}</span
                           >{/if}
                         <span class="haul-build-left"
-                          >{tonnes(build.needs.left_t)} left to bring</span
+                          >{tonnes(build.needs.left_t)} still to deliver</span
                         >
                         <small>{asOf(build.read_at)}</small>
                         {#if isStale(build.read_at, now)}

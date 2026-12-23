@@ -1515,14 +1515,14 @@ describe('My colonies on the map', () => {
     expect(map.lines).toHaveLength(1);
     expect(document.querySelector('[data-map-signed-out]')).toBeNull();
     expect(status('colonies')).toHaveTextContent(
-      '1 system · 2 being built · 12,345 t to deliver',
+      '1 system · 2 being built · 12,345 t still to deliver',
     );
     const [line] = listed('colonies');
     expect(line).not.toBeVisible();
     await fireEvent.click(detailsOf('My colonies'));
     expect(line).toBeVisible();
     expect(line).toHaveTextContent(
-      'Claimed 14 Nov 2026 · 2 being built · 1 finished · 12,345 t to deliver',
+      'Claimed 14 Nov 2026 · 2 being built · 1 finished · 12,345 t still to deliver',
     );
     await fireEvent.click(line);
     const shown = await card('Alpha Centauri');
