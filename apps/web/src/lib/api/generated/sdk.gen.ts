@@ -450,9 +450,8 @@ export const getJournalSystemsHistory = <ThrowOnError extends boolean = false>(o
 /**
  * Get Journal Flight Days
  *
- * The days on which one of the signed-in account's commanders did
- * something the flight log shows. With no commander named, the one with the
- * newest day.
+ * The days on which each of the signed-in account's commanders did
+ * something the flight log shows.
  */
 export const getJournalFlightDays = <ThrowOnError extends boolean = false>(options?: Options<GetJournalFlightDaysData, ThrowOnError>): RequestResult<GetJournalFlightDaysResponses, GetJournalFlightDaysErrors, ThrowOnError> => (options?.client ?? client).get<GetJournalFlightDaysResponses, GetJournalFlightDaysErrors, ThrowOnError>({ url: '/api/v1/journal/flight-log/days', ...options });
 
@@ -460,7 +459,8 @@ export const getJournalFlightDays = <ThrowOnError extends boolean = false>(optio
  * Get Journal Flight Day
  *
  * Where one of the signed-in account's commanders went on one day, and
- * what they did there. A day with nothing has no stops.
+ * what they did there; with none named, all of them. A day with nothing has
+ * no stops.
  */
 export const getJournalFlightDay = <ThrowOnError extends boolean = false>(options: Options<GetJournalFlightDayData, ThrowOnError>): RequestResult<GetJournalFlightDayResponses, GetJournalFlightDayErrors, ThrowOnError> => (options.client ?? client).get<GetJournalFlightDayResponses, GetJournalFlightDayErrors, ThrowOnError>({ url: '/api/v1/journal/flight-log/days/{day}', ...options });
 
@@ -506,9 +506,9 @@ export const withdrawJournalGalaxyContribution = <ThrowOnError extends boolean =
 /**
  * Get Journal Trips
  *
- * The trips the member has named for one of their commanders.
+ * The trips the member has named, for all of their commanders or for one.
  */
-export const getJournalTrips = <ThrowOnError extends boolean = false>(options: Options<GetJournalTripsData, ThrowOnError>): RequestResult<GetJournalTripsResponses, GetJournalTripsErrors, ThrowOnError> => (options.client ?? client).get<GetJournalTripsResponses, GetJournalTripsErrors, ThrowOnError>({ url: '/api/v1/journal/trips', ...options });
+export const getJournalTrips = <ThrowOnError extends boolean = false>(options?: Options<GetJournalTripsData, ThrowOnError>): RequestResult<GetJournalTripsResponses, GetJournalTripsErrors, ThrowOnError> => (options?.client ?? client).get<GetJournalTripsResponses, GetJournalTripsErrors, ThrowOnError>({ url: '/api/v1/journal/trips', ...options });
 
 /**
  * Add Journal Trip

@@ -8,11 +8,13 @@ import {
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { tick } from 'svelte';
+import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
+import { commanderShown } from '$lib/persistence/stores';
 import { forgetKeptResults } from '$lib/features/explore/kept-results';
 import {
   failNextMap,
@@ -26,7 +28,6 @@ import { TRIP_GROUP } from '$lib/galaxy-map/trip';
 import story from '../../../../cypress/fixtures/journeys/flight-log.json';
 import trips from '../../../../cypress/fixtures/journeys/trips.json';
 import FindAndMapTestHost from './FindAndMapTestHost.svelte';
-import { forgetFlightCommander } from './flight-log.svelte';
 
 // The flight log on the real Map page. The network and the map's graphics are
 // stood in for; the answers are the site's own for a made-up flight between
@@ -64,12 +65,13 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   removeTrip: vi.fn(),
 }));
 
-const [ONE, TWO] = Object.keys(story.days) as (keyof typeof story.days)[];
-const DAYS = story.days as Record<string, api.JournalFlightDays>;
-const FLOWN = story.day as unknown as Record<
-  string,
-  Record<string, api.JournalFlightDay>
->;
+const DAYS = story.days as api.JournalFlightDays;
+const [FIRST, SECOND] = DAYS.commanders;
+const [ONE, TWO] = [FIRST.commander_id, SECOND.commander_id];
+const FLOWN = {
+  ...story.day,
+  everybody: story.everybody,
+} as unknown as Record<string, Record<string, api.JournalFlightDay>>;
 const LONG = FLOWN[ONE]['2026-12-20'];
 const TRIPS = trips.trips as Record<string, api.JournalTrips>;
 const [GOING, WHOLE] = Object.values(
@@ -124,7 +126,7 @@ beforeEach(async () => {
   resetFakeMaps();
   forgetMapLeftAt();
   forgetKeptResults();
-  forgetFlightCommander();
+  commanderShown.set('all');
   phone = false;
   history.length = 0;
   vi.stubGlobal(
@@ -141,14 +143,12 @@ beforeEach(async () => {
       (phone && query === '(max-width: 900px)'),
   }));
   vi.stubGlobal('scrollTo', vi.fn());
-  vi.mocked(api.getFlightDays).mockImplementation(
-    async (_, commander) => DAYS[commander ?? ONE],
-  );
+  vi.mocked(api.getFlightDays).mockResolvedValue(DAYS);
   vi.mocked(api.getFlightDay).mockImplementation(
-    async (day, commander) => FLOWN[commander][day],
+    async (day, commander) => FLOWN[commander ?? 'everybody'][day],
   );
   vi.mocked(api.getTrips).mockImplementation(
-    async (commander) => TRIPS[commander],
+    async (commander) => TRIPS[commander ?? 'everybody'],
   );
   vi.mocked(api.getTrip).mockImplementation(async (id) =>
     [GOING, WHOLE].find((one) => one.trip.trip_id === id)!,
@@ -185,16 +185,15 @@ describe('opening the flight log', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Flight log' }));
     await theDay();
     expect(history).toEqual(['then /map?log=latest']);
-    // The browser's own time zone, and nobody chosen yet.
+    // The browser's own time zone.
     expect(api.getFlightDays).toHaveBeenCalledExactlyOnceWith(
       Intl.DateTimeFormat().resolvedOptions().timeZone,
-      null,
       expect.anything(),
     );
     // The day is asked for in the zone the days were counted in.
     expect(api.getFlightDay).toHaveBeenCalledExactlyOnceWith(
       '2026-12-20',
-      ONE,
+      null,
       'Europe/London',
       expect.anything(),
     );
@@ -283,7 +282,7 @@ describe('the day on the map', () => {
     expect(
       within(card).getByRole('link', { name: 'System page' }),
     ).toHaveAttribute('href', `/system?system=${LONG.stops[3].system_id64}`);
-    expect(card).toHaveTextContent('19:14, 8 first discoveries');
+    expect(card).toHaveTextContent('19:14, Test Pilot, 8 first discoveries');
     expect(stops()[3]).toHaveAttribute('aria-current', 'true');
     // And all of it again.
     await fireEvent.click(button('Show whole route'));
@@ -340,11 +339,14 @@ describe('going from day to day', () => {
     // The 18th has nothing in it.
     await fireEvent.click(button('Older: 17 December 2026'));
     await waitFor(() => expect(stops()).toHaveLength(2));
+    // And this one is the other commander's.
+    await fireEvent.click(button('Older: 30 November 2026'));
     expect(button('No older day')).toBeDisabled();
     // Back leaves the log: it does not go through every day looked at.
     expect(history).toEqual([
       'instead /map?log=2026-12-19',
       'instead /map?log=2026-12-17',
+      'instead /map?log=2026-11-30',
     ]);
   });
 
@@ -438,9 +440,11 @@ describe('named trips', () => {
     const listed = within(log()).getAllByRole('listitem');
     expect(listed.map((one) => one.textContent!.replace(/\s+/gu, ' '))).toEqual(
       [
-        expect.stringContaining('To the nebula Since 20 Dec 2026 Still going'),
         expect.stringContaining(
-          'Carina, the long way 17 Dec 2026 to 20 Dec 2026',
+          'To the nebula Test Pilot · Since 20 Dec 2026 Still going',
+        ),
+        expect.stringContaining(
+          'Carina, the long way Test Pilot · 17 Dec 2026 to 20 Dec 2026',
         ),
       ],
     );
@@ -481,16 +485,14 @@ describe('named trips', () => {
       ...WHOLE,
       trip: { ...WHOLE.trip, commander_id: TWO },
     });
+    vi.mocked(api.getTrips).mockResolvedValueOnce(TRIPS[TWO]);
     open(theTrip(WHOLE));
     const map = await theMap();
     await waitFor(() => expect(map.lines).toHaveLength(2));
-    await waitFor(() =>
-      expect(
-        within(log()).getByRole('combobox', { name: 'Commander' }),
-      ).toHaveValue(TWO),
-    );
+    // Their own days with flights: the second flew on none of the trip's.
+    expect(log()).toHaveTextContent('Second Pilot · 17 Dec 2026');
+    expect(log()).not.toHaveTextContent('days with flights');
     cleanup();
-    forgetFlightCommander();
     vi.mocked(api.getTrip).mockResolvedValue(WHOLE);
     queryClient.clear();
     open(theTrip(WHOLE));
@@ -642,24 +644,79 @@ describe('named trips', () => {
   it('are the chosen commander’s own', async () => {
     open('/map?log=trips');
     await waitFor(() => expect(button(/To the nebula/u)).toBeInTheDocument());
-    await fireEvent.change(
-      within(log()).getByRole('combobox', { name: 'Commander' }),
-      { target: { value: TWO } },
-    );
+    expect(button(/To the nebula/u)).toHaveTextContent('Test Pilot · Since');
+    await fireEvent.click(button('Second Pilot'));
     await waitFor(() => expect(log()).toHaveTextContent('No trips yet.'));
+    await fireEvent.click(button('Test Pilot'));
+    await waitFor(() => expect(button(/To the nebula/u)).toBeInTheDocument());
+    // Whose they are goes without saying now.
+    expect(button(/To the nebula/u)).not.toHaveTextContent('Test Pilot');
+  });
+
+  it('are asked whose, on a day both flew', async () => {
+    const both = story.both as unknown as api.JournalFlightDay;
+    vi.mocked(api.getFlightDays).mockResolvedValue({
+      ...DAYS,
+      commanders: [FIRST, { ...SECOND, days: [both.day] }],
+    });
+    vi.mocked(api.getFlightDay).mockResolvedValue(both);
+    vi.mocked(api.addTrip).mockResolvedValue(GOING.trip);
+    open('/map?log=latest');
+    await theDay();
+    await waitFor(() =>
+      expect(button('Start a trip here')).toBeInTheDocument(),
+    );
+    await fireEvent.click(button('Start a trip here'));
+    await fireEvent.change(within(log()).getByLabelText('Whose trip'), {
+      target: { value: TWO },
+    });
+    await fireEvent.input(within(log()).getByLabelText('Name'), {
+      target: { value: 'After them' },
+    });
+    await fireEvent.click(button('Start trip'));
+    await waitFor(() =>
+      expect(api.addTrip).toHaveBeenCalledExactlyOnceWith({
+        name: 'After them',
+        first_day: both.day,
+        last_day: null,
+        commander_id: TWO,
+      }),
+    );
   });
 });
 
 describe('whose log it is', () => {
-  it('changes commander, and stays with them after another page', async () => {
+  it('is of all of them at first, each stop with whose it is', async () => {
+    const both = story.both as unknown as api.JournalFlightDay;
+    vi.mocked(api.getFlightDay).mockResolvedValue(both);
+    open('/map?log=latest');
+    const map = await theMap();
+    await theDay();
+    expect(button('All')).toHaveAttribute('aria-pressed', 'true');
+    const whose = [...log().querySelectorAll('[data-flight-whose]')].map(
+      (one) => one.textContent,
+    );
+    expect(whose).toEqual(
+      both.stops.map((stop) =>
+        stop.commander_id === ONE ? 'Test Pilot' : 'Second Pilot',
+      ),
+    );
+    expect(new Set(whose).size).toBe(2);
+    expect(log().querySelector('[data-flight-sums]')).toHaveTextContent('297');
+    // A route each, and nothing missing: nobody flew from one to the other.
+    await waitFor(() => expect(map.lines).toHaveLength(2));
+    expect(log()).not.toHaveTextContent('not in your journals');
+    expect((await axe.run(log())).violations).toEqual([]);
+  });
+
+  it('changes commander for every page, and stays with them', async () => {
     const { unmount } = open('/map?log=latest');
     await theDay();
-    await fireEvent.change(
-      within(log()).getByRole('combobox', { name: 'Commander' }),
-      {
-        target: { value: TWO },
-      },
+    expect(log().querySelector('[data-flight-whose]')).toHaveTextContent(
+      'Test Pilot',
     );
+    const asked = vi.mocked(api.getFlightDays).mock.calls.length;
+    await fireEvent.click(button('Second Pilot'));
     await waitFor(() => expect(button(/30 Nov 2026/u)).toBeInTheDocument());
     // This one lost a ship that day: a sentence in the list, and no warning.
     await waitFor(() =>
@@ -673,38 +730,35 @@ describe('whose log it is', () => {
     );
     expect(log()).toHaveTextContent('You set off again from somewhere else');
     expect(log()).not.toHaveTextContent('not in your journals');
+    expect(log().querySelector('[data-flight-whose]')).toBeNull();
     expect(within(log()).queryByRole('alert')).toBeNull();
+    // The days came with everybody's in them: nothing is asked again.
+    expect(api.getFlightDays).toHaveBeenCalledTimes(asked);
+    // The choice Haul, Build and My samples go by.
+    expect(get(commanderShown).value).toBe(SECOND.journal_fid);
     unmount();
     open('/map?log=latest');
     await theDay();
     expect(button(/30 Nov 2026/u)).toBeInTheDocument();
   });
 
-  it('asks again without a commander who has left the account', async () => {
+  it('is of all of them when the one chosen has left the account', async () => {
+    commanderShown.set('F1000009');
     open('/map?log=latest');
     await theDay();
-    vi.mocked(api.getFlightDays).mockImplementation(async (_, commander) => {
-      if (commander)
-        throw new api.ApiError(404, '/api/v1/journal/flight-log/days', {});
-      return DAYS[ONE];
-    });
-    await fireEvent.change(
-      within(log()).getByRole('combobox', { name: 'Commander' }),
-      {
-        target: { value: TWO },
-      },
-    );
-    await waitFor(() => expect(button(/20 Dec 2026/u)).toBeInTheDocument());
+    expect(button('All')).toHaveAttribute('aria-pressed', 'true');
+    expect(button(/20 Dec 2026/u)).toBeInTheDocument();
   });
 
   it('has no choice of commander for one alone', async () => {
     vi.mocked(api.getFlightDays).mockResolvedValue({
-      ...DAYS[ONE],
-      commanders: DAYS[ONE].commanders.slice(0, 1),
+      ...DAYS,
+      commanders: [FIRST],
     });
     open('/map?log=latest');
     await theDay();
-    expect(within(log()).queryByRole('combobox')).toBeNull();
+    expect(within(log()).queryByRole('button', { name: 'All' })).toBeNull();
+    expect(log().querySelector('[data-flight-whose]')).toBeNull();
   });
 
   it('never shows one account’s day to the next', async () => {
@@ -737,10 +791,8 @@ describe('whose log it is', () => {
 
   it('says how to fill an empty log', async () => {
     vi.mocked(api.getFlightDays).mockResolvedValue({
-      ...DAYS[ONE],
+      ...DAYS,
       commanders: [],
-      commander_id: null,
-      days: [],
     });
     open('/map?log=latest');
     await waitFor(() => expect(log()).toHaveTextContent('No flights yet.'));

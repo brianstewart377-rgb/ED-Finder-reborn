@@ -8,7 +8,10 @@
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
+  import { pickedCommander } from '$lib/features/build/commanders';
+  import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import { commanderShown } from '$lib/persistence/stores';
   import type { Carried } from './carried.svelte';
   import { onDay } from './exobiology';
   import IncomeChart from './IncomeChart.svelte';
@@ -25,10 +28,26 @@
   let { carried }: { carried: Carried } = $props();
 
   const answer = $derived(carried.answer);
-  let chosen = $state(0);
   let everySample = $state(false);
 
-  const holding = $derived(answer?.holdings[chosen] ?? null);
+  // All of them together come first; then each, for the switch.
+  const commanders = $derived(
+    (answer?.holdings ?? []).flatMap(({ commander, journal_fid }) =>
+      commander && journal_fid
+        ? [{ commander_name: commander, journal_fid }]
+        : [],
+    ),
+  );
+  const picked = $derived(pickedCommander($commanderShown.value, commanders));
+  const holding = $derived(
+    answer?.holdings.find(
+      (one) => picked && one.journal_fid === picked.journal_fid,
+    ) ??
+      answer?.holdings[0] ??
+      null,
+  );
+  /** Whose each sample is goes without saying for one commander's. */
+  const everybodys = $derived(commanders.length > 1 && picked === null);
   const samples = $derived(
     holding ? [...holding.samples, ...holding.unfinished] : [],
   );
@@ -36,11 +55,6 @@
     everySample ? samples : samples.slice(0, FIRST_SAMPLES),
   );
   const scans = $derived(holding?.scans ?? null);
-
-  function choose(event: Event & { currentTarget: HTMLSelectElement }): void {
-    chosen = Number(event.currentTarget.value);
-    everySample = false;
-  }
 </script>
 
 {#if carried.failed}
@@ -65,16 +79,11 @@
       {freshLine(holding)}
       <a href={resolve('/account')}>Upload newer ones</a>
     </p>
-    {#if answer.holdings.length > 1}
-      <label>
-        Commander
-        <select value={chosen} onchange={choose} data-testid="exo-commander">
-          {#each answer.holdings as one, place (place)}
-            <option value={place}>{one.commander ?? 'All of them'}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
+    <CommanderSwitch
+      {commanders}
+      label="Whose samples to show"
+      onpick={() => (everySample = false)}
+    />
   </div>
 
   <div class="two">
@@ -212,7 +221,11 @@
   <tr data-testid="exo-sample">
     <th scope="row">
       {sample.name}
-      <small>{onDay(sample.scanned_at)}</small>
+      <small
+        >{onDay(sample.scanned_at)}{#if everybodys && sample.commander}, <span
+            data-testid="exo-whose">{sample.commander}</span
+          >{/if}</small
+      >
     </th>
     <td>
       <span class="system"
@@ -249,18 +262,6 @@
   }
   .top p {
     margin: 0;
-  }
-  .top label {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    color: var(--text-muted);
-    font-size: 0.82rem;
-  }
-  select {
-    min-height: 2.6rem;
-    padding: 0 0.7rem;
-    font-size: 0.9rem;
   }
   a {
     color: var(--neon-hi);

@@ -309,6 +309,12 @@ def test_all_commanders_together_are_the_sum_of_each():
         assert together[key] == first[key] + second[key], key
     assert together["scans"]["worth_cr"] == first["scans"]["worth_cr"] + second["scans"]["worth_cr"]
     assert first["total_cr"] == first["samples_cr"] + first["scans"]["worth_cr"] == 108_146_755
+    assert [view_["journal_fid"] for view_ in (together, first, second)] == [None, *j.FIDS.values()]
+    # In all of them together each sample says whose it is.
+    whose = [one["commander"] for one in together["samples"]]
+    assert {name: whose.count(name) for name in set(whose)} == {
+        "Test Pilot": first["samples_total"], "Second Pilot": second["samples_total"]}
+    assert first["samples_total"] > 0 and second["samples_total"] > 0
     income = [{one["month"]: (one["samples_cr"], one["scans_cr"]) for one in view_["income"]}
               for view_ in (together, first, second)]
     assert income[0]["2026-10"] == income[2]["2026-10"] and income[0]["2026-11"] == income[1]["2026-11"]
@@ -325,7 +331,7 @@ def test_scans_that_could_not_be_read_in_time_leave_the_samples():
 def test_a_member_with_no_commander_or_no_journal():
     assert my_samples.views(my_samples.Read({}, {}, {}, ())) == []
     (nothing,) = my_samples.views(my_samples.Read({j.FIRST: "Test Pilot"}, {j.FIRST: None}, {}, ()))
-    assert (nothing.read_to, nothing.total_cr, nothing.samples, nothing.months) == (None, 0, [], {})
+    assert (nothing.commander, nothing.read_to, nothing.total_cr, nothing.samples, nothing.months) == ("Test Pilot", None, 0, [], {})
 
 
 @pytest.fixture

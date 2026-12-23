@@ -119,7 +119,9 @@ def recorded() -> dict:
              {"trip_id": two, "commander_id": str(j.FIRST), "name": "Carina, the long way", "first_day": FIRST_DAY,
               "last_day": LAST_DAY}]
     return {
-        "trips": {str(j.FIRST): {"ready": True, "trips": named}, str(j.SECOND): {"ready": True, "trips": []}},
+        # With nobody named they are everybody's.
+        "trips": {str(j.FIRST): {"ready": True, "trips": named}, str(j.SECOND): {"ready": True, "trips": []},
+                  "everybody": {"ready": True, "trips": named}},
         "trip": {trip["trip_id"]: route.JournalTripFlown(
             trip=route.JournalTrip(**trip),
             **f.read_trip(MINE, trip["first_day"], trip["last_day"], ZONE)).model_dump(mode="json")
@@ -223,6 +225,19 @@ def test_a_trip_can_be_named_ended_changed_and_deleted_and_the_journals_stay(nam
                         ("Carina", FIRST_DAY, LAST_DAY)]
     assert changed[0] == ("Home", "2026-12-19", "2026-12-20") and last == at_first[1:]
     assert gone == [404, 404] and upload.stored(named) == lines
+
+
+@pytest.mark.db
+def test_with_nobody_named_every_commanders_trips_are_listed_and_nobody_elses(named):
+    async def scenario(client):
+        for who, name in ((j.FIRST, "One"), (j.SECOND, "Two")):
+            made = await client.post(TRIPS, json=a_trip(commander(named, who), name=name), headers=upload.me())
+            assert made.status_code == 201
+        return [(await client.get(TRIPS, headers=headers)).json()["trips"] for headers in (upload.me(), upload.them())]
+    mine, theirs = through(named, scenario)
+    assert {one["name"]: one["commander_id"] for one in mine} == {
+        "One": commander(named, j.FIRST), "Two": commander(named, j.SECOND)}
+    assert theirs == []
 
 
 @pytest.mark.db

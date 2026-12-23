@@ -1,15 +1,30 @@
-// What a system's own page knows of the signed-in member there: their colony
-// and its builds, their carrier, and their plan. All of it is asked for by
-// other pages already, under the same names.
+// What a system's own page knows of the signed-in member there: their colony,
+// what they are building, their claim's clock, their carrier, and their plan.
+// All of it is asked for by other pages already, under the same names.
 import { createQuery } from '@tanstack/svelte-query';
 import { fromStore } from 'svelte/store';
-import { getHaulCarriers, type HaulCarrierPlace } from '$lib/api/client';
+import {
+  getHaulCarriers,
+  getHaulSites,
+  type HaulCarrierPlace,
+  type HaulClaim,
+} from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import type { Id64 } from '$lib/domain/id64';
 import { ago } from '$lib/features/haul/carrier-link';
+import { percentDone, tonnes } from '$lib/features/haul/haul';
+import {
+  followsTheGame,
+  HAUL_SITES_KEY,
+  sitesIn,
+} from '$lib/features/plan/haul-sites';
 import { findPlannerProject } from '$lib/features/plan/model';
-import { hasPlannerSites } from '$lib/features/plan/overview';
+import {
+  systemOverviews,
+  type SystemOverview,
+} from '$lib/features/plan/overview';
+import { createSiteLinks } from '$lib/features/plan/site-links.svelte';
 import { colonyProjects } from '$lib/persistence/stores';
 import { createMyColoniesAnswer } from './can-claim.svelte';
 
@@ -47,6 +62,40 @@ export function placeWords(
     .join(' ');
 }
 
+/** "20 finished, 5 being built, 24 planned": the plan, as its card on Build
+ * counts it. */
+export const planWords = ({
+  complete,
+  building,
+  planned,
+}: SystemOverview['counts']): string =>
+  [
+    complete ? `${complete} finished` : null,
+    building ? `${building} being built` : null,
+    planned ? `${planned} planned` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+/** "Judson Depot 62% and 2 more. 18,318 t still to deliver." The furthest
+ * along is the one named. */
+export function buildWords(
+  building: SystemOverview['building'],
+  left: number,
+): string {
+  const [first, ...more] = building;
+  return [
+    first
+      ? `${first.name} ${percentDone(first.progress)}%${more.length ? ` and ${more.length} more` : ''}.`
+      : null,
+    `${tonnes(left)} still to deliver.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+export type MyPlace = ReturnType<typeof createMyPlace>;
+
 export function createMyPlace(
   system: () => Id64 | null,
   now: () => number = Date.now,
@@ -66,6 +115,10 @@ export function createMyPlace(
   }));
   colonyProjects.hydrate();
   const projects = fromStore(colonyProjects);
+  const links = createSiteLinks();
+  const follow = followsTheGame(
+    typeof localStorage === 'undefined' ? null : localStorage,
+  );
   const colony = $derived(
     colonies.data?.colonies.find((one) => one.system_id64 === system()) ?? null,
   );
@@ -79,7 +132,49 @@ export function createMyPlace(
           (one) => one.system_id64 && one.system_id64 === system(),
         ) ?? []),
   );
+  // The builds by name, and the claim's clock: only for a system that is, or
+  // may be, theirs.
+  const sites = createQuery(() => ({
+    queryKey: HAUL_SITES_KEY,
+    queryFn: ({ signal }: { signal: AbortSignal }) => getHaulSites(signal),
+    enabled: accountId !== null && colony !== null,
+    staleTime: 60_000,
+    retry: false,
+  }));
+  const known = $derived(
+    accountId === null || colony === null || sites.isError
+      ? undefined
+      : sites.data,
+  );
+  const overview = $derived.by(() => {
+    const id64 = system();
+    const project = id64
+      ? findPlannerProject(projects.current.value.state.projects, id64)
+      : undefined;
+    return id64
+      ? systemOverviews(
+          project ? { [project.id]: project } : {},
+          sitesIn(known?.sites ?? [], id64),
+          links.joined,
+          follow,
+        )[0]
+      : undefined;
+  });
   return {
+    /** The plan in words, or null when there is none. */
+    get plan(): string | null {
+      return overview?.plan ? planWords(overview.counts) : null;
+    },
+    /** What is being built, in words; null when nothing is. */
+    get builds(): string | null {
+      return colony?.building
+        ? buildWords(overview?.building ?? [], colony.left_t)
+        : null;
+    },
+    /** Their claim of it, for its clock. */
+    get claim(): HaulClaim | null {
+      return known?.claims?.find((one) => one.system_id64 === system()) ?? null;
+    },
     /** What is said of the member beside whether it can be claimed. */
     get words() {
       return placeWords(colony, mine, here, now());
@@ -89,11 +184,7 @@ export function createMyPlace(
       return (colony?.building ?? 0) > 0;
     },
     get planned() {
-      const id64 = system();
-      const project = id64
-        ? findPlannerProject(projects.current.value.state.projects, id64)
-        : undefined;
-      return project !== undefined && hasPlannerSites(project);
+      return Boolean(overview?.plan);
     },
   };
 }

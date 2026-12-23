@@ -4,6 +4,7 @@
   // trip's name and days.
   import { tick } from 'svelte';
   import { ChevronLeft, ChevronRight, Pencil, Trash2 } from '@lucide/svelte';
+  import type { JournalTrip } from '$lib/api/client';
   import Badge from '$lib/components/kit/Badge.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -15,21 +16,22 @@
     isOnTrip,
     thinnedInWords,
   } from '$lib/galaxy-map/trip';
+  import type { FlightLog } from './flight-log.svelte';
   import TripForm from './TripForm.svelte';
   import type { Trips } from './trips.svelte';
 
   let {
     trips,
+    log,
     open,
-    days,
     ongo,
     onwhole,
   }: {
     trips: Trips;
+    /** Whose each trip is, and the days they flew. */
+    log: Pick<FlightLog, 'whose' | 'daysOf'>;
     /** The number of the trip that is open, or null for the list. */
     open: string | null;
-    /** The days with something in the log, newest first. */
-    days: readonly string[];
     /** Go to a trip, a day, or "trips" for the list. */
     ongo: (log: string) => void;
     /** Show all of the route again; not given when there is no map. */
@@ -47,11 +49,19 @@
     trips.list.find((one) => one.trip_id === open) ?? flown?.trip ?? null,
   );
   const itsDays = $derived(
-    trip ? days.filter((day) => isOnTrip(day, trip)) : [],
+    trip
+      ? log.daysOf(trip.commander_id).filter((day) => isOnTrip(day, trip))
+      : [],
   );
   const figure = (one: number) => Math.round(one).toLocaleString('en-GB');
   const inFull = (day: string) =>
     dayInWords(day, { day: 'numeric', month: 'long', year: 'numeric' });
+
+  /** Whose it is, where that does not go without saying, and its days. */
+  const said = (one: JournalTrip) =>
+    [log.whose(one.commander_id), daysInWords(one)]
+      .filter((part) => part)
+      .join(' · ');
 
   // Another trip starts with neither open.
   $effect(() => {
@@ -110,7 +120,7 @@
             >
               <span class="words">
                 <strong>{one.name}</strong>
-                <span>{daysInWords(one)}</span>
+                <span>{said(one)}</span>
               </span>
               {#if one.last_day === null}<Badge tone="good">Still going</Badge
                 >{/if}
@@ -143,7 +153,7 @@
       <div class="head">
         <h2>{trip.name}</h2>
         <p>
-          {daysInWords(trip)}
+          {said(trip)}
           {#if trip.last_day === null}<Badge tone="good">Still going</Badge
             >{/if}
         </p>

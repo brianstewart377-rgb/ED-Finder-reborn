@@ -26,7 +26,7 @@ import { chosenDrawing, mapContent, OPENING_DISTANCE_LY } from './map-content';
 
 // The site's own answers for a made-up flight between real systems
 // (tests/helpers/my_flights.py says what is real in it).
-const [FIRST] = Object.keys(story.days) as (keyof typeof story.day)[];
+const [FIRST] = Object.keys(story.day) as (keyof typeof story.day)[];
 const DAY = (story.day[FIRST] as Record<string, unknown>)[
   '2026-12-20'
 ] as JournalFlightDay;
@@ -161,7 +161,7 @@ describe('what is said of a stop', () => {
   });
 
   it('says a death in a sentence, with what went unsold', () => {
-    const [, SECOND] = Object.keys(story.days) as (keyof typeof story.day)[];
+    const [, SECOND] = Object.keys(story.day) as (keyof typeof story.day)[];
     const day = (story.day[SECOND] as Record<string, unknown>)[
       '2026-11-30'
     ] as JournalFlightDay;
@@ -195,6 +195,22 @@ describe('what is said of a stop', () => {
     // The map's own card leaves it out.
     expect(flightOnCard(day, day.stops[place].system_id64!)).not.toMatch(
       /died/iu,
+    );
+  });
+
+  it('of two commanders is two routes, and each gap is their own', () => {
+    const both = story.both as unknown as JournalFlightDay;
+    expect(
+      routeOfDay(both).map(({ name, points }) => [name, points.length]),
+    ).toEqual([
+      ['Your route from Eta Carinae to NGC 3324 Sector UU-F c11-4', 2],
+      ['Your route from Eta Carinae to Eta Carinae', 7],
+    ]);
+    // Each one's first stop has nothing before it, though the other's has.
+    expect(both.stops.map((_, at) => gapBefore(both, at))).not.toContain(true);
+    const names = (id: string) => (id === FIRST ? 'One' : 'Two');
+    expect(flightOnCard(both, both.stops[2].system_id64!, names)).toMatch(
+      /18:58, One.*; 19:02, Two/u,
     );
   });
 

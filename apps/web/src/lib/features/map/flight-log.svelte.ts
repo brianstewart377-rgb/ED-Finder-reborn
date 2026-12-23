@@ -1,6 +1,7 @@
-// The Map page's "Flight log": the days one of the signed-in account's
-// commanders has something on, and the one that is open. Signed out, or while
-// the log is shut, nothing is asked.
+// The Map page's "Flight log": the days the signed-in account's commanders have
+// something on, and the one that is open. Whose is the choice kept for every
+// page (commanderShown): all of them, or one. Signed out, or while the log is
+// shut, nothing is asked.
 //
 // Everything here is keyed by the account, so a sign-out or a switch of
 // account never shows another's.
@@ -9,16 +10,9 @@ import { fromStore } from 'svelte/store';
 import { ApiError, getFlightDay, getFlightDays } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
+import { pickedCommander } from '$lib/features/build/commanders';
 import { nearestDay } from '$lib/galaxy-map/flight-log';
-
-/** The commander last chosen, for the visit to the site: a system's page is
- *  opened from the log, and Back must not land in another commander's. */
-let chosen = $state.raw<{ account: string; commander: string } | null>(null);
-
-/** Forget it: for the tests, which each start as a new visit. */
-export function forgetFlightCommander(): void {
-  chosen = null;
-}
+import { commanderShown } from '$lib/persistence/stores';
 
 const timeZone = (): string =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -31,45 +25,51 @@ export function createFlightLog(
     trips: boolean;
   }>,
 ) {
+  commanderShown.hydrate();
   const session = fromStore(auth);
+  const choice = fromStore(commanderShown);
   const accountId = $derived(
     session.current.loading ? null : (session.current.user?.account_id ?? null),
   );
-  const commander = $derived(
-    chosen && chosen.account === accountId ? chosen.commander : null,
-  );
-  const list = createQuery(() => {
-    const [account, wanted] = [accountId ?? '', commander];
-    return {
-      queryKey: queryKeys.flightDays(account, wanted),
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        try {
-          return await getFlightDays(timeZone(), wanted, signal);
-        } catch (error) {
-          // A commander who has left the account since.
-          if (wanted && error instanceof ApiError && error.status === 404)
-            return getFlightDays(timeZone(), null, signal);
-          throw error;
-        }
-      },
-      enabled: shown().open && accountId !== null,
-      staleTime: 60_000,
-      retry: 0,
-    };
-  });
+  const list = createQuery(() => ({
+    queryKey: queryKeys.flightDays(accountId ?? ''),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getFlightDays(timeZone(), signal),
+    enabled: shown().open && accountId !== null,
+    staleTime: 60_000,
+    retry: 0,
+  }));
   // Never what was read before, once a query is failing: the sign-in may have
   // ended.
-  const days = $derived(
+  const known = $derived(
     accountId === null || list.isError ? undefined : list.data,
   );
-  const open = $derived(days ? nearestDay(days.days, shown().day) : null);
+  const commanders = $derived(
+    (known?.commanders ?? []).map(({ name, ...one }) => ({
+      ...one,
+      commander_name: name,
+    })),
+  );
+  const picked = $derived(
+    pickedCommander(choice.current.value, commanders) as
+      (typeof commanders)[number] | null,
+  );
+  const days = $derived(
+    picked?.days ??
+      commanders
+        .flatMap((one) => one.days)
+        .sort()
+        .reverse()
+        .filter((day, at, all) => day !== all[at - 1]),
+  );
+  const open = $derived(nearestDay(days, shown().day));
   const answer = createQuery(() => {
     const [account, whose, day, zone] = [
       accountId ?? '',
-      days?.commander_id ?? '',
+      picked?.commander_id ?? null,
       open ?? '',
-      days?.time_zone ?? '',
-    ];
+      known?.time_zone ?? '',
+    ] as const;
     return {
       queryKey: queryKeys.flightDay(account, whose, day, zone),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -101,22 +101,33 @@ export function createFlightLog(
         return list.error instanceof ApiError && list.error.status === 401
           ? 'signed-out'
           : 'error';
-      if (!days) return 'loading';
-      return days.days.length ? 'ready' : 'empty';
+      if (!known) return 'loading';
+      return days.length ? 'ready' : 'empty';
     },
-    /** The account's commanders, and the one the log is of. */
+    /** The account's commanders, each with their own days. */
     get commanders() {
-      return days?.commanders ?? [];
+      return commanders;
     },
-    get commander() {
-      return days?.commander_id ?? null;
+    /** The one the log is of, or null for all of them. */
+    get commander(): string | null {
+      return picked?.commander_id ?? null;
     },
+    /** Whose a stop or a trip is, or null where it goes without saying: they
+     *  have one commander, or the log is of this one. */
+    whose: (id: string): string | null =>
+      commanders.length > 1 && picked?.commander_id !== id
+        ? (commanders.find((one) => one.commander_id === id)?.commander_name ??
+          null)
+        : null,
+    /** One commander's own days, newest first. */
+    daysOf: (id: string): readonly string[] =>
+      commanders.find((one) => one.commander_id === id)?.days ?? [],
     /** Every day of the log, newest first. */
     get days(): readonly string[] {
-      return days?.days ?? [];
+      return days;
     },
     get timeZone() {
-      return days?.time_zone ?? 'UTC';
+      return known?.time_zone ?? 'UTC';
     },
     /** The day that is open: "2026-12-20". */
     get open() {
@@ -128,9 +139,6 @@ export function createFlightLog(
     },
     get failed() {
       return answer.isError;
-    },
-    choose(id: string): void {
-      if (accountId) chosen = { account: accountId, commander: id };
     },
     retry: () => (list.isError ? list.refetch() : answer.refetch()),
   };

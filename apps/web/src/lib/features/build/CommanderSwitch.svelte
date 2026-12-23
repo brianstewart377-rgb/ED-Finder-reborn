@@ -1,7 +1,8 @@
 <script lang="ts">
-  // All | one commander | the other: whose systems to show. The same choice
-  // on the Build cards, in Haul and on the map. Not there at all with one
-  // commander, or while the site does not keep whose each system is.
+  // All | one commander | the other: whose systems, samples or flights to
+  // show. The same choice wherever it is asked: the Build cards, Haul, My
+  // factions, My samples, and the map's colonies and flight log. Not there at
+  // all with one commander, or while the site does not keep whose each is.
   import type { HaulCommander } from '$lib/api/client';
   import Switch from '$lib/components/kit/Switch.svelte';
   import { commanderShown } from '$lib/persistence/stores';
@@ -9,9 +10,12 @@
 
   let {
     commanders,
+    label = 'Whose systems to show',
     onpick,
   }: {
     commanders: readonly HaulCommander[];
+    /** What is being chosen, for a screen reader. */
+    label?: string;
     /** Called once the choice has been made and kept. */
     onpick?: () => void;
   } = $props();
@@ -23,7 +27,7 @@
 {#if commanders.length > 1}
   <div class="commander-switch" data-testid="commander-switch">
     <Switch
-      label="Whose systems to show"
+      {label}
       value={picked?.journal_fid ?? 'all'}
       options={[
         { value: 'all', text: 'All' },

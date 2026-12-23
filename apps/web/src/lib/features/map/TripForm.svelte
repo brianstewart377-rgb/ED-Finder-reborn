@@ -9,11 +9,13 @@
   } from '$lib/api/client';
   import Field from '$lib/components/kit/Field.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import Select from '$lib/components/kit/Select.svelte';
   import { TRIP_NAME_LENGTH } from '$lib/galaxy-map/trip';
 
   let {
     trip,
     action,
+    whose = [],
     onsave,
     oncancel,
   }: {
@@ -21,7 +23,10 @@
     trip: Pick<JournalTrip, 'first_day'> & Partial<JournalTrip>;
     /** What the main key says. */
     action: string;
-    onsave: (trip: JournalTripDays) => Promise<void>;
+    /** For a new one, the commanders whose trip it can be: asked only where
+     *  there are two. */
+    whose?: readonly { commander_id: string; commander_name: string }[];
+    onsave: (trip: JournalTripDays, commander: string) => Promise<void>;
     oncancel: () => void;
   } = $props();
 
@@ -30,6 +35,7 @@
       name: trip.name ?? '',
       first: trip.first_day,
       last: trip.last_day ?? '',
+      commander: trip.commander_id ?? whose[0]?.commander_id ?? '',
     })),
   );
   let saving = $state(false);
@@ -72,11 +78,14 @@
     saving = true;
     problem = null;
     try {
-      await onsave({
-        name,
-        first_day: form.first,
-        last_day: form.last || null,
-      });
+      await onsave(
+        {
+          name,
+          first_day: form.first,
+          last_day: form.last || null,
+        },
+        form.commander,
+      );
     } catch (cause) {
       problem = explain(cause);
     } finally {
@@ -100,6 +109,16 @@
       autocomplete="off"
     />
   </Field>
+  {#if whose.length > 1}
+    <Select
+      label="Whose trip"
+      options={whose.map((one) => ({
+        value: one.commander_id,
+        text: one.commander_name,
+      }))}
+      bind:value={form.commander}
+    />
+  {/if}
   <div class="days">
     <Field label="First day">
       <input bind:value={form.first} type="date" required min="2014-12-16" />

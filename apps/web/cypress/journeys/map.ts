@@ -81,23 +81,20 @@ describe('What a member does on the Map page', () => {
         colonies: [],
       });
       cy.fixture('journeys/flight-log.json').then((story) => {
-        const newest = Object.keys(story.days)[0];
-        cy.intercept('GET', '/api/v1/journal/flight-log/days?*', (request) => {
-          const asked = new URL(request.url).searchParams.get('commander_id');
-          request.reply(story.days[asked ?? newest]);
-        });
+        cy.intercept('GET', '/api/v1/journal/flight-log/days?*', story.days);
         cy.intercept('GET', /\/flight-log\/days\/\d/u, (request) => {
           const { pathname, searchParams } = new URL(request.url);
-          const whose = searchParams.get('commander_id')!;
-          request.reply(story.day[whose][pathname.split('/').pop()!]);
+          const whose = searchParams.get('commander_id');
+          const days = whose ? story.day[whose] : story.everybody;
+          request.reply(days[pathname.split('/').pop()!]);
         });
       });
       // The same flight's two trips, one inside the other
       // (tests/test_journal_trips.py holds this file to the code).
       cy.fixture('journeys/trips.json').then((named) => {
-        cy.intercept('GET', '/api/v1/journal/trips?*', (request) => {
-          const whose = new URL(request.url).searchParams.get('commander_id')!;
-          request.reply(named.trips[whose]);
+        cy.intercept('GET', /\/journal\/trips(\?.*)?$/u, (request) => {
+          const whose = new URL(request.url).searchParams.get('commander_id');
+          request.reply(named.trips[whose ?? 'everybody']);
         });
         cy.intercept('GET', /\/journal\/trips\/[0-9a-f-]{36}/u, (request) => {
           request.reply(
@@ -146,7 +143,7 @@ describe('What a member does on the Map page', () => {
       // A stop, its System page, and back to the same day.
       cy.contains('[data-flight-stop]', 'YU-P d5-18').click();
       cy.get('[data-map-card]')
-        .should('contain.text', '19:14, 8 first discoveries')
+        .should('contain.text', '19:14, Test Pilot, 8 first discoveries')
         .contains('a', 'System page')
         .should('have.attr', 'href', '/system?system=630496135763');
       if (width < 900) openLog();
@@ -170,7 +167,12 @@ describe('What a member does on the Map page', () => {
       cy.contains('.kit-switch-row button', 'Days').click();
       cy.get('[data-flight-sums]').should('contain.text', '72.9 M');
 
-      cy.get('[data-flight-commander]').select('Second Pilot');
+      // All of theirs at first, each stop with whose it is; then one's.
+      cy.get('[data-flight-whose]')
+        .should('have.length', 7)
+        .first()
+        .should('have.text', 'Test Pilot');
+      cy.contains('.commander-switch button', 'Second Pilot').click();
       cy.get('[data-flight-date]').should('contain.text', '30 Nov 2026');
       cy.get('[data-flight-death]')
         .scrollIntoView()

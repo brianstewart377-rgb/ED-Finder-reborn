@@ -405,6 +405,8 @@ class Unsold:
     body_name: str | None
     value_cr: int | None
     bonus: str
+    # Whose it is, for a member with more than one commander.
+    commander: str | None = None
 
     @property
     def worth_cr(self) -> int:
@@ -432,6 +434,8 @@ class View:
     """What one commander, or all of the member's together, have."""
 
     commander: str | None
+    # The commander's number in the game's journals (their FID).
+    journal_fid: str | None
     read_to: datetime | None
     samples: Sequence[Unsold]
     unfinished: Sequence[Unsold]
@@ -467,13 +471,14 @@ class Read:
     scans: Rows | None
     names: Mapping[tuple[str, str], tuple[str | None, str | None]] = field(default_factory=dict)
     lived_in: frozenset[str] = frozenset()
+    fids: Mapping[uuid.UUID, str] = field(default_factory=dict)
 
 
-def _unsold(sample: Sample, read: Read) -> Unsold:
+def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
     price = PRICES.get(sample.species, {})
     body_name, system_name = read.names.get((sample.system_id64, sample.body_id), (None, None))
     return Unsold(sample, price.get("name") or sample.called or sample.species or "Not known", system_name, body_name,
-                  price.get("value_cr"), bonus(sample, sample.system_id64 in read.lived_in))
+                  price.get("value_cr"), bonus(sample, sample.system_id64 in read.lived_in), commander)
 
 
 def _scans(rows: Rows, mine: Carried, complete: bool) -> Scans:
@@ -498,11 +503,12 @@ def views(read: Read) -> list[View]:
     each = []
     for number, name in read.commanders.items():
         mine = read.carried.get(number, Carried())
-        samples = sorted((_unsold(one, read) for one in mine.samples),
+        whose = name if len(read.commanders) > 1 else None
+        samples = sorted((_unsold(one, read, whose) for one in mine.samples),
                          key=lambda one: (-one.worth_cr, one.name, one.sample.at))
         each.append(View(
-            name, read.read_to.get(number), samples,
-            [_unsold(mine.unfinished, read)] if mine.unfinished else [],
+            name, read.fids.get(number), read.read_to.get(number), samples,
+            [_unsold(mine.unfinished, read, whose)] if mine.unfinished else [],
             None if read.scans is None else _scans(rows[number], mine, complete), mine.last_death,
             {month: (sums[0], sums[1]) for month, sums in sorted(mine.months.items()) if any(sums)}))
     return [_together(each), *each] if len(each) > 1 else each
@@ -516,7 +522,7 @@ def _together(each: Sequence[View]) -> View:
             months[month] = (before[0] + samples, before[1] + scans)
     scans = [view.scans for view in each if view.scans is not None]
     return View(
-        commander=None, read_to=max((view.read_to for view in each if view.read_to), default=None),
+        commander=None, journal_fid=None, read_to=max((view.read_to for view in each if view.read_to), default=None),
         samples=sorted((one for view in each for one in view.samples),
                        key=lambda one: (-one.worth_cr, one.name, one.sample.at)),
         unfinished=[one for view in each for one in view.unfinished],
@@ -557,8 +563,8 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
     picture of the database."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
-        commanders = {row["commander_id"]: row["commander_name"]
-                      for row in await verified_commanders(connection, account_id)}
+        mine = await verified_commanders(connection, account_id)
+        commanders = {row["commander_id"]: row["commander_name"] for row in mine}
         numbers = list(commanders)
         if not numbers:
             return Read({}, {}, {}, ())
@@ -577,7 +583,7 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
         scans = await _unsold_scans(connection, account_id, numbers, found)
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                lived_in)
+                lived_in, {row["commander_id"]: row["journal_fid"] for row in mine})
 
 
 # -- what a death took, for the flight log --------------------------------------------

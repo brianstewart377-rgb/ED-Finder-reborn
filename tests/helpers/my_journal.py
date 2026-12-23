@@ -45,6 +45,7 @@ ANALYSED = body_line("ScanOrganic", ScanType="Analyse")
 
 FIRST, SECOND = uuid.UUID(int=101), uuid.UUID(int=102)
 NAMES = {FIRST: "Test Pilot", SECOND: "Second Pilot"}
+FIDS = {FIRST: "F1000001", SECOND: "F1000003"}
 
 # Real planets, by the game's own numbers.
 YU_P_D4 = ("630496135763", 35, "NGC 3324 Sector YU-P d5-18", "D 4")
@@ -176,4 +177,4 @@ def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[
         scans += unsold_scans(lines, carried[commander], commander)
     return my_samples.Read(
         {one: NAMES[one] for one in story}, {one: max(map(written_at, lines)) for one, lines in story.items()},
-        carried, scans, names, lived_in)
+        carried, scans, names, lived_in, {one: FIDS[one] for one in story})

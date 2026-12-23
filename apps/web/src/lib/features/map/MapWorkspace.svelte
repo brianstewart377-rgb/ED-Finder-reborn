@@ -181,18 +181,13 @@
     trips: logView === 'trips',
   }));
   const trips = createTrips(() => ({
-    open: logOpen,
+    // Until the log says whose commanders there are, "all" may not be meant.
+    open: logOpen && flightLog.commanders.length > 0,
     commander: flightLog.commander,
     timeZone: flightLog.timeZone,
     // Its days are counted in the log's own zone, which comes with the log.
     trip: flightLog.state === 'ready' ? tripOpen : null,
   }));
-  // A trip that a link opened can be another of the member's commanders'.
-  $effect(() => {
-    const whose = trips.flown?.trip.commander_id;
-    if (whose && whose !== untrack(() => flightLog.commander))
-      flightLog.choose(whose);
-  });
   /** What the map was on when the log was opened, to go back to. */
   let beforeLog: { id: Id64 | null; buy: string | null } = {
     id: null,
@@ -450,7 +445,7 @@
     if (!pickedSystem) return [];
     const that = pickedSystem.id64;
     const flown = flightLog.flown
-      ? flightOnCard(flightLog.flown, that)
+      ? flightOnCard(flightLog.flown, that, flightLog.whose)
       : trips.flown && tripOnCard(trips.flown, that);
     return [
       ...(flown ? [flown] : []),
