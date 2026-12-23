@@ -9,6 +9,7 @@
     listV3PlanBodies,
     getPlanSystem,
     sellV3Plan,
+    chooseV3PlanBody,
     type PlanBodiesV1,
     type PlanEvaluationV1,
     type PlanFacilityV1,
@@ -118,6 +119,7 @@
   import { goodsTable } from './goods';
   import FromFind from './FromFind.svelte';
   import { askOf, type FindAdvice } from './find-advice';
+  import type { CouldHave } from './body-could-have';
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS } from './presentation';
   import { attentionCount, attentionItems } from './attention';
@@ -1350,39 +1352,69 @@
     if (added) selectedSite = site.site_id;
     return added;
   }
+  /** Builds the engine found, at the end of the plan as one change, which one
+   * Undo takes back. False when the plan did not take them. */
+  function addFound(
+    builds: readonly PlanSellWayV1['builds'][number][],
+    label: string,
+  ): boolean {
+    const before = model.sites.length;
+    change(
+      (current) =>
+        builds.reduce(
+          (plan, { facility_id, body_ref, slot_kind }) =>
+            addSite(plan, {
+              schema: 'cpe_site_v1',
+              site_id: crypto.randomUUID(),
+              facility_id,
+              body_ref,
+              slot_kind,
+              status: 'planned',
+              name: '',
+            }),
+          current,
+        ),
+      label,
+    );
+    if (model.sites.length === before) return false;
+    announcement = `${label}.`;
+    return true;
+  }
   /** "I want it to sell", on a port's card: the ways are asked for the plan
-   * as it is, and the builds of the one taken go to the end of it as one
-   * change, which one Undo takes back. */
+   * as it is. */
   const want = $derived<WantToSell | null>(
     request && bodies.data
       ? {
           planKey: requestKey,
           ask: (siteId, good, signal) =>
             sellV3Plan({ plan: request, site_id: siteId, good }, signal),
-          add: (way, label) => {
-            const before = model.sites.length;
-            change(
-              (current) =>
-                way.builds.reduce(
-                  (plan, build) =>
-                    addSite(plan, {
-                      schema: 'cpe_site_v1',
-                      site_id: crypto.randomUUID(),
-                      ...build,
-                      status: 'planned',
-                      name: '',
-                    }),
-                  current,
-                ),
-              label,
-            );
-            if (model.sites.length === before) return false;
-            announcement = `${label}.`;
-            return true;
-          },
+          add: (way, label) => addFound(way.builds, label),
           isGuess: (ref) =>
             !!bodies.data &&
             predictedSurfaceRefs(model, bodies.data, request).includes(ref),
+        }
+      : null,
+  );
+  /** "What could this body have?", on a body's card. */
+  const could = $derived<CouldHave | null>(
+    request && bodies.data
+      ? {
+          planKey: requestKey,
+          started: request.sites.length > 0,
+          signedIn: $auth.authenticated,
+          ask: (body_ref, signal) =>
+            chooseV3PlanBody(
+              {
+                plan: request,
+                predicted_surface_slots: bodies.data
+                  ? predictedSurfaceRefs(model, bodies.data, request)
+                  : [],
+                body_ref,
+              },
+              signal,
+            ),
+          add: (choice, label) => addFound(choice.builds, label),
+          table: goods,
         }
       : null,
   );
@@ -1799,6 +1831,7 @@
           change((current) => setSlotCount(current, ref, kind, value))}
         onaddbuild={addFromBodyCard}
         onselectsite={showCard}
+        {could}
       />
     {/key}
   {/if}

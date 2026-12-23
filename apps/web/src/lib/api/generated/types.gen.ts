@@ -4213,6 +4213,114 @@ export type PlanBodiesV1 = {
 };
 
 /**
+ * PlanBodyBuildV1
+ */
+export type PlanBodyBuildV1 = {
+    /**
+     * Facility Id
+     */
+    facility_id: string;
+    /**
+     * Body Ref
+     */
+    body_ref: string;
+    /**
+     * Slot Kind
+     */
+    slot_kind: 'orbital' | 'surface';
+    /**
+     * On Predicted Slots
+     */
+    on_predicted_slots: boolean;
+};
+
+/**
+ * PlanBodyChoiceV1
+ *
+ * One thing the body could have. ``best_for``: the economies it is the
+ * best for. ``second_to``: the economy the first of them stays second to
+ * there. ``builds``: in the order to build. ``t2``, ``t3``: the points they
+ * earn, less what they spend. ``founds``: whether they found the body's
+ * port. ``sells``: the goods that port is then sure to sell; ``more``: those
+ * it does not sell now. ``market``: false where it has no market to sell
+ * them at. ``lost``: by port, this one too, the goods it sells now and would
+ * no longer be sure of.
+ */
+export type PlanBodyChoiceV1 = {
+    /**
+     * Best For
+     */
+    best_for: Array<string>;
+    /**
+     * Second To
+     */
+    second_to: string | null;
+    /**
+     * Builds
+     */
+    builds: Array<PlanBodyBuildV1>;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * T2
+     */
+    t2: number;
+    /**
+     * T3
+     */
+    t3: number;
+    /**
+     * Founds
+     */
+    founds: boolean;
+    /**
+     * Market
+     */
+    market: boolean;
+    /**
+     * Sells
+     */
+    sells: Array<string>;
+    /**
+     * More
+     */
+    more: Array<string>;
+    /**
+     * Lost
+     */
+    lost: Array<PlanBodyLostV1>;
+};
+
+/**
+ * PlanBodyChoicesV1
+ *
+ * Most new goods first. ``why``: why there is none (``no_room``: no free
+ * slot; ``not_counted``: nobody has entered its slots; ``nothing_better``:
+ * no build there gives its port another economy to sell by). ``complete``:
+ * false when the time ran out before every economy was tried.
+ */
+export type PlanBodyChoicesV1 = {
+    /**
+     * Choices
+     */
+    choices: Array<PlanBodyChoiceV1>;
+    /**
+     * Why
+     */
+    why: 'no_room' | 'not_counted' | 'nothing_better' | null;
+    /**
+     * Complete
+     */
+    complete: boolean;
+    /**
+     * Seconds
+     */
+    seconds: number;
+};
+
+/**
  * PlanBodyEconomyV1
  */
 export type PlanBodyEconomyV1 = {
@@ -4252,6 +4360,38 @@ export type PlanBodyEconomyV1 = {
      * Biological Signals
      */
     biological_signals?: number | null;
+};
+
+/**
+ * PlanBodyLostV1
+ */
+export type PlanBodyLostV1 = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Goods
+     */
+    goods: Array<string>;
+};
+
+/**
+ * PlanBodyRequestV1
+ *
+ * ``plan`` and ``predicted_surface_slots``: as for a range of layouts.
+ * ``body_ref``: the body asked about.
+ */
+export type PlanBodyRequestV1 = {
+    plan: PlanRequestV1;
+    /**
+     * Predicted Surface Slots
+     */
+    predicted_surface_slots?: Array<string>;
+    /**
+     * Body Ref
+     */
+    body_ref: string;
 };
 
 /**
@@ -8654,6 +8794,35 @@ export type ProposeV3PlanResponses = {
 };
 
 export type ProposeV3PlanResponse = ProposeV3PlanResponses[keyof ProposeV3PlanResponses];
+
+export type ChooseV3PlanBodyData = {
+    body: PlanBodyRequestV1;
+    path?: never;
+    query?: never;
+    url: '/api/v1/plan/body';
+};
+
+export type ChooseV3PlanBodyErrors = {
+    /**
+     * Bad Request
+     */
+    400: PlanCannotProposeV1;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChooseV3PlanBodyError = ChooseV3PlanBodyErrors[keyof ChooseV3PlanBodyErrors];
+
+export type ChooseV3PlanBodyResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanBodyChoicesV1;
+};
+
+export type ChooseV3PlanBodyResponse = ChooseV3PlanBodyResponses[keyof ChooseV3PlanBodyResponses];
 
 export type SellV3PlanData = {
     body: PlanSellRequestV1;

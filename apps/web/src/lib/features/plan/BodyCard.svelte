@@ -26,6 +26,8 @@
   import { STATUS_LABELS } from './site-card';
   import { facilityName } from './facility-names';
   import SlotEditor from './SlotEditor.svelte';
+  import BodyCouldHave from './BodyCouldHave.svelte';
+  import type { CouldHave } from './body-could-have';
   import {
     bodyCardHeading,
     bodyFacts,
@@ -47,6 +49,7 @@
     onslot,
     onaddbuild,
     onselectsite,
+    could = null,
   }: {
     location: PlannerLocation;
     model: PlannerModel;
@@ -66,6 +69,8 @@
     onaddbuild: (ref: string) => void;
     /** Shows the card of a build on this body. */
     onselectsite: (id: string) => void;
+    /** "What could this body have?", where the page can ask it. */
+    could?: CouldHave | null;
   } = $props();
 
   const id = $props.id();
@@ -131,6 +136,11 @@
       site.name ||
       (facility ? facilityName(facility, facilities) : site.facility_id)
     );
+  }
+
+  function siteNamed(siteId: string): string {
+    const at = model.sites.findIndex((site) => site.site_id === siteId);
+    return at < 0 ? siteId : `${siteName(model.sites[at])} (step ${at + 1})`;
   }
 
   function delta(value: number): string {
@@ -259,6 +269,13 @@
       onclick={() => onaddbuild(location.body_ref)}
       ><span aria-hidden="true">+</span> Add a build here</button
     >
+    {#if could && economyFacts}<BodyCouldHave
+        bodyRef={location.body_ref}
+        {name}
+        {facilities}
+        {could}
+        siteName={siteNamed}
+      />{/if}
   </section>
 
   <section class="body-card-part" aria-labelledby={`${id}-builds`}>

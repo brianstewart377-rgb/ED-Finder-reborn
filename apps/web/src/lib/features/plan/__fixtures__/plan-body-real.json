@@ -1,0 +1,1216 @@
+{
+  "source": "Plan's own answers (POST /api/v1/plan/body) for the real plan and system of plan-propose-real.json, asked of the route on 23 December 2026. Each is for the body named.",
+  "answers": {
+    "3": {
+      "body_ref": "288235452938003993",
+      "answer": {
+        "choices": [
+          {
+            "best_for": ["Industrial"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "surface_settlement_industrial_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_industrial_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_industrial_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 25605,
+            "t2": -3,
+            "t3": 6,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "buildingfabricators",
+              "computercomponents",
+              "cropharvesters",
+              "evacuationshelter",
+              "foodcartridges",
+              "geologicalequipment",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquor",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "mineralextractors",
+              "nonlethalweapons",
+              "pesticides",
+              "powergenerators",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "structuralregulators",
+              "surfacestabilisers",
+              "survivalequipment",
+              "terrainenrichmentsystems",
+              "thermalcoolingunits",
+              "waterpurifiers"
+            ],
+            "more": [
+              "buildingfabricators",
+              "computercomponents",
+              "cropharvesters",
+              "foodcartridges",
+              "geologicalequipment",
+              "liquor",
+              "mineralextractors",
+              "powergenerators",
+              "survivalequipment",
+              "thermalcoolingunits",
+              "waterpurifiers"
+            ],
+            "lost": [
+              {
+                "site_id": "site-02",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-04",
+                "goods": [
+                  "autofabricators",
+                  "copper",
+                  "liquidoxygen",
+                  "robotics",
+                  "semiconductors"
+                ]
+              },
+              {
+                "site_id": "site-15",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-20",
+                "goods": [
+                  "autofabricators",
+                  "copper",
+                  "liquidoxygen",
+                  "robotics",
+                  "semiconductors"
+                ]
+              },
+              {
+                "site_id": "site-29",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-35",
+                "goods": [
+                  "autofabricators",
+                  "copper",
+                  "liquidoxygen",
+                  "robotics",
+                  "semiconductors"
+                ]
+              },
+              {
+                "site_id": "site-46",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-47",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-48",
+                "goods": [
+                  "autofabricators",
+                  "copper",
+                  "liquidoxygen",
+                  "robotics",
+                  "semiconductors"
+                ]
+              }
+            ]
+          },
+          {
+            "best_for": ["Agriculture"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "surface_settlement_agriculture_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_agriculture_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_agriculture_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 25551,
+            "t2": -3,
+            "t3": 6,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "animalmeat",
+              "autofabricators",
+              "basicmedicines",
+              "beer",
+              "bioreducinglichen",
+              "biowaste",
+              "coffee",
+              "copper",
+              "evacuationshelter",
+              "fish",
+              "fruitandvegetables",
+              "grain",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "liquor",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "tea",
+              "terrainenrichmentsystems",
+              "water",
+              "wine"
+            ],
+            "more": [
+              "animalmeat",
+              "beer",
+              "coffee",
+              "fish",
+              "fruitandvegetables",
+              "grain",
+              "liquor",
+              "tea",
+              "water",
+              "wine"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Refinery"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "refinery",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "refinery",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "refinery",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 29757,
+            "t2": -3,
+            "t3": 3,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "aluminium",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "insulatingmembrane",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "militarygradefabrics",
+              "nonlethalweapons",
+              "pesticides",
+              "polymers",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "steel",
+              "structuralregulators",
+              "superconductors",
+              "surfacestabilisers",
+              "terrainenrichmentsystems",
+              "titanium"
+            ],
+            "more": [
+              "aluminium",
+              "insulatingmembrane",
+              "militarygradefabrics",
+              "polymers",
+              "steel",
+              "superconductors",
+              "titanium"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["HighTech"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "surface_settlement_research_bio_t1_s",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_research_bio_t1_s",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_research_bio_t1_s",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 8523,
+            "t2": -3,
+            "t3": 3,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [],
+            "lost": []
+          },
+          {
+            "best_for": ["Tourism"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "surface_settlement_tourism_t1_s",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_tourism_t1_s",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_tourism_t1_s",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 8538,
+            "t2": -3,
+            "t3": 3,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [],
+            "lost": []
+          },
+          {
+            "best_for": ["Military"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "surface_settlement_military_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_military_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_military_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 25578,
+            "t2": -3,
+            "t3": 6,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [],
+            "lost": []
+          },
+          {
+            "best_for": ["Extraction"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "surface_settlement_extraction_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_extraction_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_extraction_t2_l",
+                "body_ref": "288235452938003993",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 25605,
+            "t2": -3,
+            "t3": 6,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [],
+            "lost": []
+          }
+        ],
+        "why": null,
+        "complete": true,
+        "seconds": 0.1
+      }
+    },
+    "4": {
+      "body_ref": "324264249956967961",
+      "answer": {
+        "choices": [],
+        "why": "no_room",
+        "complete": true,
+        "seconds": 0.1
+      }
+    },
+    "barycentre 10": {
+      "body_ref": "360293046975931929",
+      "answer": {
+        "choices": [],
+        "why": "not_counted",
+        "complete": true,
+        "seconds": 0.1
+      }
+    },
+    "10 b": {
+      "body_ref": "1152926581393139225",
+      "answer": {
+        "choices": [
+          {
+            "best_for": ["Extraction"],
+            "second_to": "HighTech",
+            "builds": [
+              {
+                "facility_id": "orbital_installation_mining_outpost",
+                "body_ref": "1152926581393139225",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 6723,
+            "t2": 1,
+            "t3": 0,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [],
+            "lost": []
+          },
+          {
+            "best_for": ["Tourism"],
+            "second_to": "HighTech",
+            "builds": [
+              {
+                "facility_id": "orbital_installation_space_bar",
+                "body_ref": "1152926581393139225",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 10076,
+            "t2": -1,
+            "t3": 1,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [],
+            "lost": []
+          },
+          {
+            "best_for": ["HighTech"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_installation_medical",
+                "body_ref": "1152926581393139225",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 10081,
+            "t2": -1,
+            "t3": 1,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [],
+            "lost": []
+          },
+          {
+            "best_for": ["Military"],
+            "second_to": "HighTech",
+            "builds": [
+              {
+                "facility_id": "orbital_installation_security_station",
+                "body_ref": "1152926581393139225",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 10082,
+            "t2": -1,
+            "t3": 1,
+            "founds": false,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [],
+            "lost": []
+          }
+        ],
+        "why": null,
+        "complete": true,
+        "seconds": 0.1
+      }
+    },
+    "11 c": {
+      "body_ref": "1621300942639670809",
+      "answer": {
+        "choices": [
+          {
+            "best_for": ["HighTech"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_scientific",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "orbital_installation_medical",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_research_bio_t1_s",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 31395,
+            "t2": -1,
+            "t3": 2,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Agriculture"],
+            "second_to": "Military",
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_military",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_agriculture_t2_l",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 26990,
+            "t2": 0,
+            "t3": 2,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "animalmeat",
+              "autofabricators",
+              "beer",
+              "coffee",
+              "copper",
+              "evacuationshelter",
+              "fish",
+              "fruitandvegetables",
+              "grain",
+              "liquidoxygen",
+              "liquor",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "tea",
+              "water",
+              "wine"
+            ],
+            "more": [
+              "animalmeat",
+              "autofabricators",
+              "beer",
+              "coffee",
+              "copper",
+              "evacuationshelter",
+              "fish",
+              "fruitandvegetables",
+              "grain",
+              "liquidoxygen",
+              "liquor",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "tea",
+              "water",
+              "wine"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Refinery"],
+            "second_to": "Military",
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_military",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "refinery",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 28392,
+            "t2": 0,
+            "t3": 1,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "aluminium",
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "insulatingmembrane",
+              "liquidoxygen",
+              "militarygradefabrics",
+              "nonlethalweapons",
+              "polymers",
+              "robotics",
+              "semiconductors",
+              "steel",
+              "structuralregulators",
+              "superconductors",
+              "surfacestabilisers",
+              "titanium"
+            ],
+            "more": [
+              "aluminium",
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "insulatingmembrane",
+              "liquidoxygen",
+              "militarygradefabrics",
+              "nonlethalweapons",
+              "polymers",
+              "robotics",
+              "semiconductors",
+              "steel",
+              "structuralregulators",
+              "superconductors",
+              "surfacestabilisers",
+              "titanium"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Industrial"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_civilian",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_industrial_t2_l",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 27008,
+            "t2": 0,
+            "t3": 2,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "basicmedicines",
+              "biowaste",
+              "buildingfabricators",
+              "computercomponents",
+              "cropharvesters",
+              "evacuationshelter",
+              "foodcartridges",
+              "geologicalequipment",
+              "liquor",
+              "mineralextractors",
+              "powergenerators",
+              "structuralregulators",
+              "surfacestabilisers",
+              "survivalequipment",
+              "thermalcoolingunits",
+              "waterpurifiers"
+            ],
+            "more": [
+              "basicmedicines",
+              "biowaste",
+              "buildingfabricators",
+              "computercomponents",
+              "cropharvesters",
+              "evacuationshelter",
+              "foodcartridges",
+              "geologicalequipment",
+              "liquor",
+              "mineralextractors",
+              "powergenerators",
+              "structuralregulators",
+              "surfacestabilisers",
+              "survivalequipment",
+              "thermalcoolingunits",
+              "waterpurifiers"
+            ],
+            "lost": [
+              {
+                "site_id": "site-02",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-04",
+                "goods": [
+                  "autofabricators",
+                  "copper",
+                  "liquidoxygen",
+                  "robotics",
+                  "semiconductors"
+                ]
+              },
+              {
+                "site_id": "site-15",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-20",
+                "goods": [
+                  "autofabricators",
+                  "copper",
+                  "liquidoxygen",
+                  "robotics",
+                  "semiconductors"
+                ]
+              },
+              {
+                "site_id": "site-29",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-35",
+                "goods": [
+                  "autofabricators",
+                  "copper",
+                  "liquidoxygen",
+                  "robotics",
+                  "semiconductors"
+                ]
+              },
+              {
+                "site_id": "site-46",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-47",
+                "goods": ["copper", "liquidoxygen", "semiconductors"]
+              },
+              {
+                "site_id": "site-48",
+                "goods": [
+                  "autofabricators",
+                  "copper",
+                  "liquidoxygen",
+                  "robotics",
+                  "semiconductors"
+                ]
+              }
+            ]
+          },
+          {
+            "best_for": ["Tourism"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_military",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "orbital_installation_space_bar",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_tourism_t1_s",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 31395,
+            "t2": -1,
+            "t3": 2,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "more": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Extraction"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_military",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "orbital_installation_mining_outpost",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_extraction_t2_l",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 33731,
+            "t2": 1,
+            "t3": 2,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "more": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Military"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_military",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "surface_settlement_military_t2_l",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "surface",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "orbital_installation_military",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 37079,
+            "t2": -1,
+            "t3": 3,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "more": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "lost": []
+          }
+        ],
+        "why": null,
+        "complete": true,
+        "seconds": 0.1
+      }
+    }
+  }
+}

@@ -4,11 +4,13 @@
 import { ApiError } from '@ed-finder/api-client/core';
 import { parseId64 } from '@ed-finder/api-client/id64';
 import type {
+  PlanBodyRequestV1,
   PlanProposeRequestV1,
   PlanRequestV1,
   PlanSellRequestV1,
 } from './generated/types.gen';
 import {
+  chooseV3PlanBody as choosePlanBodySdk,
   evaluateV3Plan as evaluatePlanSdk,
   getV3PlanCargoFigures as getPlanCargoFiguresSdk,
   getV3PlanCatalogue as getPlanCatalogueSdk,
@@ -73,6 +75,17 @@ export const proposeV3Plan = async (
   const result = await proposePlanSdk({ body, throwOnError: false, signal });
   if (result.data !== undefined) return result.data;
   throw refused(result, '/api/v1/plan/propose');
+};
+
+/** What one body could have, with the rest of the plan kept as it is.
+ * Signed-in members only. */
+export const chooseV3PlanBody = async (
+  body: PlanBodyRequestV1,
+  signal?: AbortSignal,
+) => {
+  const result = await choosePlanBodySdk({ body, throwOnError: false, signal });
+  if (result.data !== undefined) return result.data;
+  throw refused(result, '/api/v1/plan/body');
 };
 
 /** The smallest changes to a plan that have one of its ports sell a good. */
