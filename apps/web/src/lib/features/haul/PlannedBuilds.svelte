@@ -2,14 +2,16 @@
   // The steps of a system's plan that have not been started, under its real
   // builds: each can be looked at and shopped for like a build, and counts in
   // the goods once it is ticked.
+  import type { HaulTable } from '$lib/api/client';
   import Term from '$lib/features/explore/Term.svelte';
-  import { tonnes } from './haul';
-  import type { PlannedBuild } from './planned';
+  import { togetherTable, tonnes } from './haul';
+  import { aboardCountsTwice, allAboard, type PlannedBuild } from './planned';
 
   let {
     builds,
     systemName,
     counted,
+    counting,
     chosen,
     placeOf,
     onchoose,
@@ -19,6 +21,8 @@
     systemName: string;
     /** The ones that are ticked. */
     counted: readonly PlannedBuild[];
+    /** What the real builds being counted need together. */
+    counting: HaulTable;
     /** The one being looked at, by its number, or all of them. */
     chosen: number | 'all' | 'planned';
     /** "Body 2", once it is known. */
@@ -43,10 +47,24 @@
   const on = $derived(
     builds.filter((build) => ticked.has(build.market_id)).length,
   );
-  const total = $derived(
-    builds.reduce((sum, build) => sum + build.needs.left_t, 0),
-  );
+  const together = $derived(togetherTable(builds));
+  // What is left to buy, once something aboard is of use to any of them.
+  const someAboard = $derived(together.to_buy_t < together.left_t);
+  const twice = $derived(aboardCountsTwice([{ needs: counting }, ...builds]));
+  // Ready to build, and folded away: said on top, for nobody would look there.
+  const ready = $derived(builds.slice(listed.length).find(allAboard) ?? null);
 </script>
+
+{#snippet figures(all: number, buy: number)}
+  <span class="figures">
+    {tonnes(all)}
+    {#if someAboard}
+      <small class:aboard={buy === 0}
+        >{buy === 0 ? 'Everything is aboard' : `${tonnes(buy)} to buy`}</small
+      >
+    {/if}
+  </span>
+{/snippet}
 
 <section
   class="planned"
@@ -59,6 +77,21 @@
       help="Steps of your plan that you have not started. The tonnes are an estimate: a real site asks a little more or less. Once you have docked at the site and it is linked to its step, the game's own list takes over."
     />
   </h3>
+  {#if someAboard && twice}
+    <p class="itself" data-testid="haul-planned-by-itself">
+      To buy: each step by itself. What is aboard can only be used once.
+    </p>
+  {/if}
+  {#if ready}
+    {@const { market_id: which, planned: step } = ready}
+    <button
+      type="button"
+      class="more"
+      onclick={() => onchoose(which)}
+      data-testid="haul-planned-ready"
+      >Everything is aboard for step {step.number}: {step.label}</button
+    >
+  {/if}
   <ul>
     {#if builds.length > 1}
       <li>
@@ -81,7 +114,7 @@
           data-testid="haul-planned-all"
         >
           <strong>All {builds.length} planned</strong>
-          <span class="t">{tonnes(total)}</span>
+          {@render figures(together.left_t, together.to_buy_t)}
         </button>
       </li>
     {/if}
@@ -104,8 +137,8 @@
           data-testid={`haul-plan-${build.planned.id}`}
         >
           <strong>{build.site_name}</strong>
-          <span class="t">{tonnes(build.needs.left_t)}</span>
           {#if place}<small>{place}</small>{/if}
+          {@render figures(build.needs.left_t, build.needs.to_buy_t)}
         </button>
       </li>
     {/each}
@@ -191,13 +224,28 @@
     overflow-wrap: anywhere;
     font-weight: 650;
   }
-  .t {
-    color: var(--text);
+  .figures {
+    display: grid;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: start;
+    text-align: right;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   small {
     grid-column: 1;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+  .figures small {
+    grid-column: auto;
+  }
+  .figures .aboard {
+    color: var(--ok);
+  }
+  .itself {
+    margin: 0 0.4rem;
     color: var(--text-muted);
     font-size: 0.75rem;
   }

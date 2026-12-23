@@ -1,9 +1,9 @@
 // "It is finished. What now?": the sites the game has lately said are
 // finished, one line for each system until the member puts it away, and the
 // next step of the plan there.
-import type { HaulSite } from '$lib/api/client';
+import type { HaulSite, HaulTable } from '$lib/api/client';
 import { isStale, tonnes } from './haul';
-import type { PlannedBuild } from './planned';
+import { aboardCountsTwice, allAboard, type PlannedBuild } from './planned';
 
 export interface FinishedHere {
   system: string;
@@ -70,11 +70,25 @@ export function finishedText({ names }: Pick<FinishedHere, 'names'>): string {
   return `${first} and ${names.length === 2 ? second : `${names.length - 1} more`} are finished.`;
 }
 
-/** "Next in your plan: step 12, Refinery hub, about 9,900 t." */
-export function nextText({ planned, needs }: PlannedBuild): string {
-  const about =
-    needs.left_t < 1000 ? needs.left_t : Math.round(needs.left_t / 100) * 100;
-  return `Next in your plan: step ${planned.number}, ${planned.label}, about ${tonnes(about)}.`;
+const about = (amount: number): string =>
+  tonnes(amount < 1000 ? amount : Math.round(amount / 100) * 100);
+
+/** "Next in your plan: step 12, Refinery hub, about 9,900 t, 3,200 t of it to
+ * buy." `counting` is what the builds being counted need together: they may
+ * want what is aboard too, and then it says so. */
+export function nextText(next: PlannedBuild, counting: HaulTable): string {
+  const { planned, needs } = next;
+  const left = about(needs.left_t);
+  const buy = about(needs.to_buy_t);
+  const start = `Next in your plan: step ${planned.number}, ${planned.label}, about ${left}`;
+  // Next to nothing of it is aboard.
+  if (buy === left) return `${start}.`;
+  const twice = aboardCountsTwice([{ needs: counting }, next])
+    ? ' The builds you are counting need some of what is aboard too.'
+    : '';
+  return allAboard(next)
+    ? `${start}. Everything for it is aboard.${twice}`
+    : `${start}, ${buy} of it to buy.${twice}`;
 }
 
 const KEY = 'edfinder.haul.finished-seen';
