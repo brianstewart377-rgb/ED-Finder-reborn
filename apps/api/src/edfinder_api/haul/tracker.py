@@ -18,25 +18,22 @@ import time
 import uuid
 from collections.abc import Callable, Collection, Hashable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Optional, Union
 
 from edfinder_api import member_marks
 
 from . import builds, readings
+from .becomes import COUNTS_FOR
 
 LAST, ALL, TICKED = "last", "all", "ticked"
-# A build nobody has ticked or unticked, and that is not a port, counts for as
-# long as its list is no older than this: STALE_AFTER_DAYS of the page
-# (features/haul/haul.ts).
-COUNTS_FOR = timedelta(days=14)
 
 
 @dataclass(frozen=True)
 class Ticks:
     """The builds ticked in Haul, by the page's own rule (``countedIds``, and one
     file of cases holds both to it): the member's tick where there is one, else
-    every port, and every other build whose list is not old. A finished one only
+    every build whose list is not old, or that is ``still_on``. A finished one only
     when they have put it back, and one shared with them when they have ticked
     it."""
     ticks: Mapping[str, str]
@@ -52,7 +49,7 @@ class Ticks:
         tick = self.ticks.get(market)
         if tick is not None:
             return tick == "on"
-        return build.becomes_port is True or self.now - build.read_at <= COUNTS_FOR
+        return build.still_on or self.now - build.read_at <= COUNTS_FOR
 
 
 Asked = Union[str, tuple[int, ...], Ticks]

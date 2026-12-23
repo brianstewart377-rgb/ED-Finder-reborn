@@ -2924,6 +2924,10 @@ export type HaulBuild = {
      * Becomes Port
      */
     becomes_port?: boolean | null;
+    /**
+     * Still On
+     */
+    still_on?: boolean;
 };
 
 /**
@@ -3286,6 +3290,10 @@ export type HaulFinishedBuild = {
      */
     becomes_port?: boolean | null;
     /**
+     * Still On
+     */
+    still_on?: boolean;
+    /**
      * Standing At
      */
     standing_at: string;
@@ -3622,6 +3630,10 @@ export type HaulSharedBuild = {
      */
     becomes_port?: boolean | null;
     /**
+     * Still On
+     */
+    still_on?: boolean;
+    /**
      * Owner Name
      */
     owner_name: string;
@@ -3720,6 +3732,10 @@ export type HaulSite = {
      * Becomes Port
      */
     becomes_port?: boolean | null;
+    /**
+     * Still On
+     */
+    still_on?: boolean;
 };
 
 /**

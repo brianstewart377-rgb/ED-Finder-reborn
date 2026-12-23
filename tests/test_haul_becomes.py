@@ -6,6 +6,7 @@ own figures.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -51,3 +52,15 @@ def test_the_real_lists_are_ports_and_one_like_nothing_is_not_known():
     assert found and all(found)
     assert becomes.becomes_port([]) is None
     assert becomes.becomes_port(needs({"steel": 4000, "titanium": 100})) is None
+
+
+def test_a_port_waits_for_a_member_who_is_away_and_not_for_one_who_builds_elsewhere():
+    """Seen on the live site on 23 December 2026: three ports not hauled to since
+    the spring, never seen finished, were counted again beside December's."""
+    hauled = datetime(2026, 12, 20, 16, 58, tzinfo=timezone.utc)
+    assert becomes.still_on(True, hauled, hauled)
+    assert becomes.still_on(True, hauled - timedelta(days=14), hauled)
+    assert not becomes.still_on(True, hauled - timedelta(days=15), hauled)
+    assert not becomes.still_on(True, datetime(2026, 4, 12, tzinfo=timezone.utc), hauled)
+    # Nobody docks at an installation, so it may stand unseen; nor where the goods do not say.
+    assert not becomes.still_on(False, hauled, hauled) and not becomes.still_on(None, hauled, hauled)

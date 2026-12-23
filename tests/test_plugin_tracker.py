@@ -256,7 +256,7 @@ def test_the_page_and_the_window_count_the_same_builds():
                        .read_text(encoding="utf-8"))
     build = the_haul().builds[0]
     said = {case["build"]: sums.Ticks({str(WOMACK): case["tick"]} if case["tick"] else {}, (), NOW)(
-        replace(build, read_at=NOW - timedelta(days=case["days"]), becomes_port=case["becomes_port"])) for case in cases}
+        replace(build, read_at=NOW - timedelta(days=case["days"]), still_on=case["still_on"])) for case in cases}
     assert said == {case["build"]: case["counts"] for case in cases} and len(said) == len(cases) > 5
 
 

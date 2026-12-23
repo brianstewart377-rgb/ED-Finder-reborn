@@ -6,12 +6,14 @@ and an installation's are never near each other (62 per cent apart at the
 least, where a real site is 2 or 3 per cent off its own figures).
 
 It matters because a finished port leaves Haul by itself, once anybody has
-docked there (standing.py), and an installation never does. So the page counts
-a build it has not read for a fortnight only when it is a port.
+docked there (standing.py), and an installation never does. So a member who was
+away for some weeks finds the port they were hauling to still counted
+(``still_on``), and the installation not.
 """
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import datetime, timedelta
 from functools import cache
 from typing import Any, Optional
 
@@ -22,6 +24,9 @@ from edfinder_api.cpe.catalogue import planner_facilities
 # it, as a share of the tonnes: the page's own rule for which step of a plan a
 # site is (ALIKE in apps/web/src/lib/features/plan/new-site.ts).
 ALIKE = 0.05
+# A build nobody has ticked or unticked counts for as long as its list is no
+# older than this: STALE_AFTER_DAYS of the page (features/haul/haul.ts).
+COUNTS_FOR = timedelta(days=14)
 
 
 @cache
@@ -46,3 +51,11 @@ def becomes_port(needs: Iterable[Mapping[str, Any]]) -> Optional[bool]:
     asked = {need["symbol"]: int(need["required"]) for need in needs}
     near = min(((apart(asked, figures), port) for port, figures in _lists()), default=None)
     return near[1] if near is not None and near[0] <= ALIKE else None
+
+
+def still_on(port: Optional[bool], read_at: datetime, last_read_at: datetime) -> bool:
+    """Whether a build goes on counting however old its list is: a port the
+    member was at in the fortnight before they last hauled anything anywhere. One
+    left alone while they built elsewhere is not: a member's list keeps ports
+    they gave up months ago, whose systems nobody has docked in since."""
+    return port is True and last_read_at - read_at <= COUNTS_FOR
