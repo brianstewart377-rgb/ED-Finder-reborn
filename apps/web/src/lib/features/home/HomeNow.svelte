@@ -240,6 +240,7 @@
       <FirstSteps
         plugin={Boolean(haul?.plugin_seen_at)}
         journals={hasJournals(journals.data)}
+        shared={haul?.shared ?? []}
       />
     </div>
   {/if}

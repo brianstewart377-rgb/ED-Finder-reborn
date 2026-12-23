@@ -457,6 +457,16 @@
         ? `what is planned in ${active?.name}`
         : 'the builds you are counting',
   );
+  /** The one shared build Where to buy is about, looked at or the only one
+   * that counts. */
+  const tellOf = $derived.by((): HaulBuild | null => {
+    const one =
+      chosenBuild ??
+      (counted.length === 1 && estimated.length === 0
+        ? [...builds, ...shared].find((build) => build.market_id === counted[0])
+        : null);
+    return one && !isPlanned(one) && canBring(one) ? one : null;
+  });
   // What the Where to buy panel is about.
   const whereAbout = $derived(
     oneLoad
@@ -1497,6 +1507,7 @@
             needs={table}
             {counted}
             memory={whereMemory}
+            tell={tellOf && { build: tellOf, ontold: () => refresh(true) }}
             listed={estimated.length > 0
               ? {
                   system: estimatedFor([

@@ -158,6 +158,10 @@ class Site:
     async def bring(self, who: str, tonnes: int, symbol: str = TITANIUM) -> httpx.Response:
         return await self.ask(who, "PUT", "/builds/%d/bringing" % self.market, {"symbol": symbol, "tonnes": tonnes})
 
+    async def bring_these(self, who: str, goods: dict[str, int]) -> httpx.Response:
+        return await self.ask(who, "POST", "/builds/%d/bringing" % self.market, {
+            "goods": [{"symbol": symbol, "tonnes": tonnes} for symbol, tonnes in goods.items()]})
+
     async def window(self, who: str) -> dict:
         """What the plugin's window over the game is told, of all their builds."""
         answer = await self.client.post(
@@ -699,6 +703,30 @@ def test_what_a_member_is_bringing_is_seen_by_all_who_see_the_build_and_ticks_it
     assert [one["who"] for one in taken_back["bringing"]] == [NAMES["mine"]] and taken_back["helping"] is True
 
 
+def test_what_is_in_the_stops_just_sent_is_said_in_one_go(shared_database):
+    needed = left(depot_lists()[0])
+
+    async def scenario(site):
+        await site.begin()
+        nobody_to_tell = await site.bring_these("friend", {TITANIUM: 100})
+        await site.share({"everyone": True})
+        first = await site.bring("friend", 40, "steel")
+        # The site has all the water it wants: the rest is said all the same.
+        said = await site.bring_these("friend", {TITANIUM: needed + 1000, "aluminium": 300, "water": 5})
+        refused = await site.bring_these("friend", {"water": 5, "nosuchgood": 1})
+        wrong = [(await site.ask("friend", "POST", "/builds/%d/bringing" % site.market, {"goods": goods})).status_code
+                 for goods in ([], [{"symbol": TITANIUM, "tonnes": 0}], [{"symbol": TITANIUM, "tonnes": 1}] * 2)]
+        return nobody_to_tell, [first, said, refused], wrong, await site.haul("mine")
+
+    nobody_to_tell, said, wrong, mine = run(shared_database, scenario)
+    assert nobody_to_tell.status_code == 404 and [one.status_code for one in said] == [204, 204, 409]
+    assert wrong == [422] * 3
+    (build,) = [one for one in mine["builds"] if one["market_id"] == the_site()["id"]]
+    # What they had said before stays.
+    assert {(one["symbol"], one["who"], one["tonnes"]) for one in build["bringing"]} == {
+        ("steel", NAMES["friend"], 40), (TITANIUM, NAMES["friend"], needed), ("aluminium", NAMES["friend"], 300)}
+
+
 def test_a_promise_goes_as_it_is_delivered_and_after_two_days(shared_database):
     first = depot_lists()[0]
 
@@ -772,7 +800,8 @@ def test_two_members_with_a_commander_of_one_name_are_not_guessed_between(shared
 def test_changing_anything_needs_a_sign_in_and_the_sites_own_origin(shared_database):
     asks = [("PUT", "/builds/%d/share", {"everyone": True}), ("DELETE", "/builds/%d/share", None),
             ("PUT", "/shared/%d/ticked", {"ticked": True}),
-            ("PUT", "/builds/%d/bringing", {"symbol": TITANIUM, "tonnes": 5})]
+            ("PUT", "/builds/%d/bringing", {"symbol": TITANIUM, "tonnes": 5}),
+            ("POST", "/builds/%d/bringing", {"goods": [{"symbol": TITANIUM, "tonnes": 5}]})]
 
     async def scenario(site):
         await site.begin()

@@ -6,6 +6,7 @@ import type {
   ExobiologyMySamples,
   HaulAnswer,
   HaulBuild,
+  HaulClaim,
   HaulGood,
 } from '$lib/api/client';
 import { credits } from '$lib/features/exobiology/my-samples';
@@ -17,6 +18,8 @@ import {
   tripsAtHold,
   type CountChoices,
 } from '$lib/features/haul/haul';
+import { findPlannerProject, recordToPlanner } from '$lib/features/plan/model';
+import type { ColonyProjectRecord } from '$lib/persistence/storage';
 
 /** The build the member docked at last, of those that count in Haul: what
  * they unticked there, or an installation they have not been at for a
@@ -79,6 +82,18 @@ export function leftOff(
         at: left[0].read_at,
         left_t: left.reduce((sum, { needs }) => sum + needs.left_t, 0),
       };
+}
+
+/** Between a claim and the first docking at its site: the first port, when it is
+ * planned, by its step's id in the plan. A plan's first step is that port. */
+export function plannedFirstPort(
+  plans: Readonly<Record<string, ColonyProjectRecord>>,
+  claim: HaulClaim,
+): string | null {
+  if (claim.first_port !== 'waiting') return null;
+  const plan = findPlannerProject(plans, claim.system_id64);
+  const [first] = plan ? recordToPlanner(plan).sites : [];
+  return first?.status === 'planned' ? first.site_id : null;
 }
 
 /** The three goods to see to first: what is still to buy, or, once the

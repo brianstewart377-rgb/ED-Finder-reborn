@@ -10,7 +10,9 @@ the member's own builds: all members, one commander more, or one fewer.
 member shares.
 
 ``PUT /api/v1/haul/builds/{market_id}/bringing``: how much of one good the
-member is bringing to a shared build, their own or another's.
+member is bringing to a shared build, their own or another's. ``POST`` to the
+same address: of several goods at once, as they are in the stops they have just
+sent to EDMC.
 
 What there is to see comes with ``GET /api/v1/haul``. There is no address that
 lists members, or anybody's builds: a commander is named by typing the name,
@@ -92,6 +94,19 @@ class HaulBringingSaid(BaseModel):
     tonnes: int = Field(ge=0, le=1_000_000)
 
 
+class HaulBringingAll(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The building goods are about 55.
+    goods: list[HaulBringingSaid] = Field(min_length=1, max_length=60)
+
+    @model_validator(mode="after")
+    def some_of_each(self) -> HaulBringingAll:
+        if any(one.tonnes == 0 for one in self.goods) or len({one.symbol for one in self.goods}) < len(self.goods):
+            raise ValueError("give some of each good, and each good once")
+        return self
+
+
 @asynccontextmanager
 async def _asking(
     request: Request, pool: asyncpg.Pool,
@@ -165,3 +180,16 @@ async def bring_to_haul_build(
     async with _asking(request, pool) as (conn, account_id, galaxy):
         await sharing.bring(
             conn, account_id, market_id, body.symbol, body.tonnes, datetime.now(timezone.utc), galaxy)
+
+
+@router.post("/builds/{market_id}/bringing", status_code=204, operation_id="bringAllToHaulBuild")
+@limiter.limit("60/hour")
+async def bring_all_to_haul_build(
+    request: Request, body: HaulBringingAll, market_id: int = MARKET, pool: asyncpg.Pool = Depends(get_pool),
+) -> None:
+    """The same for several goods at once: in one transaction, so all of it is
+    kept or nothing. A good the site needs no more of is left out."""
+    async with _asking(request, pool) as (conn, account_id, galaxy):
+        await sharing.bring_all(
+            conn, account_id, market_id, {one.symbol: one.tonnes for one in body.goods}, datetime.now(timezone.utc),
+            galaxy)

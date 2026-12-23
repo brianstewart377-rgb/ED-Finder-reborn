@@ -37,6 +37,7 @@ import type {
   StandingHere,
 } from './generated/types.gen';
 import {
+  bringAllToHaulBuild as bringAllToHaulBuildCall,
   bringToHaulBuild as bringToHaulBuildCall,
   deleteHaulBuild as deleteHaulBuildCall,
   getHaul as getHaulCall,
@@ -353,6 +354,18 @@ export const bringToHaulBuild = async (
   await bringToHaulBuildCall({
     path: { market_id: marketId },
     body: { symbol, tonnes },
+    throwOnError: true,
+  });
+};
+
+/** The same for several goods at once: all of it is kept, or nothing. */
+export const bringAllToHaulBuild = async (
+  marketId: number,
+  goods: readonly { symbol: string; tonnes: number }[],
+): Promise<void> => {
+  await bringAllToHaulBuildCall({
+    path: { market_id: marketId },
+    body: { goods: goods.map(({ symbol, tonnes }) => ({ symbol, tonnes })) },
     throwOnError: true,
   });
 };

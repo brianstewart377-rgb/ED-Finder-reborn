@@ -1,18 +1,38 @@
 <script lang="ts">
   // For a member with nothing to show yet: the three things to do first. What
-  // is done has its tick.
+  // is done has its tick. The third is a friend's build, once one is shared
+  // with them: that is what most of them came for.
   import { Check } from '@lucide/svelte';
   import { resolve } from '$app/paths';
+  import type { HaulSharedBuild } from '$lib/api/client';
   import { findHome } from '$lib/features/explore/find-home';
+  import { buildNames, tonnes } from '$lib/features/haul/haul';
 
   let {
     plugin,
     journals,
+    shared,
   }: {
     /** Whether the plugin has ever been heard from. */
     plugin: boolean;
     journals: boolean;
+    /** The builds others share with them, the one read last first. */
+    shared: readonly HaulSharedBuild[];
   } = $props();
+
+  const friends = $derived(shared[0]);
+  const help = $derived(
+    friends && {
+      title: 'Help haul',
+      words: `${friends.owner_name} is building ${buildNames(friends).site}: ${tonnes(friends.needs.left_t).replace(' ', '\u00a0')} to go.${
+        shared.length > 1
+          ? ` ${shared.length - 1} more ${shared.length === 2 ? 'build is' : 'builds are'} shared with you.`
+          : ''
+      }`,
+      href: resolve(`/build/haul?build=${friends.market_id}` as '/build/haul'),
+      done: false,
+    },
+  );
 
   const steps = $derived([
     {
@@ -27,7 +47,7 @@
       href: resolve('/account'),
       done: journals,
     },
-    {
+    help ?? {
       title: 'Find a system',
       words: 'Pick an economy and see the best places to build.',
       href: resolve(findHome()),
@@ -39,7 +59,7 @@
 <section aria-labelledby="first-steps" data-testid="now-first-steps">
   <h2 id="first-steps">
     {plugin && journals
-      ? 'Nothing on the go. Find your next system.'
+      ? `Nothing on the go. ${help ? 'Help a friend.' : 'Find your next system.'}`
       : 'Three things to do first'}
   </h2>
   <ol>

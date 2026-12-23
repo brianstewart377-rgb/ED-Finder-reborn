@@ -2861,6 +2861,16 @@ export type HaulBringing = {
 };
 
 /**
+ * HaulBringingAll
+ */
+export type HaulBringingAll = {
+    /**
+     * Goods
+     */
+    goods: Array<HaulBringingSaid>;
+};
+
+/**
  * HaulBringingSaid
  */
 export type HaulBringingSaid = {
@@ -11049,6 +11059,36 @@ export type TickSharedHaulBuildResponses = {
 };
 
 export type TickSharedHaulBuildResponse = TickSharedHaulBuildResponses[keyof TickSharedHaulBuildResponses];
+
+export type BringAllToHaulBuildData = {
+    body: HaulBringingAll;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/builds/{market_id}/bringing';
+};
+
+export type BringAllToHaulBuildErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BringAllToHaulBuildError = BringAllToHaulBuildErrors[keyof BringAllToHaulBuildErrors];
+
+export type BringAllToHaulBuildResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type BringAllToHaulBuildResponse = BringAllToHaulBuildResponses[keyof BringAllToHaulBuildResponses];
 
 export type BringToHaulBuildData = {
     body: HaulBringingSaid;

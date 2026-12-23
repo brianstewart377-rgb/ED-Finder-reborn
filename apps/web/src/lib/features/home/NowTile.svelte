@@ -96,8 +96,8 @@
     font-size: 0.88rem;
     line-height: 1.45;
   }
-  /* A button on the tile is pressed itself, not the tile. */
-  .words :global(:is(button, .term, .copy-text)) {
+  /* A button or a link on the tile is pressed itself, not the tile. */
+  .words :global(:is(button, a, .term, .copy-text)) {
     position: relative;
     z-index: 1;
   }
