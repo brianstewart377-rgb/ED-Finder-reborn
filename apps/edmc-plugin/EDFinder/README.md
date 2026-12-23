@@ -34,7 +34,7 @@ gives the plugin's version.
 
 Press **Show tracker** in EDMC's main window. A small window opens that stays on
 top while you haul. There is a picture of it on ED-Finder's Account page. It
-shows, for the construction site you docked at last:
+shows, for the builds you have ticked on the Haul page, added together:
 
 - how far along it is, how many tonnes are left and how many trips that is;
 - **Next load**: what to load now, by what fits in your ship. At a market it says
@@ -49,8 +49,11 @@ move goods.
 The game must not be in full screen, or it covers the window. In Elite's
 **Options**, **Graphics**, **Display**, choose **Borderless**.
 
-- **Builds** in the window chooses what is counted: **The site I docked at last**,
-  **All of them**, or the ones you tick, added together.
+- **Builds** in the window chooses what is counted. It starts with **The ones I
+  ticked in Haul**: tick or untick a build on the Haul page, and the window follows
+  within a minute. A build you never ticked or unticked counts there while you
+  docked at it in the last two weeks. The steps of a plan are not in it. Or choose
+  **The site I docked at last**, **All of them**, or tick builds in the window.
 - **Options** has **Only what this market sells**, **Text size** and
   **See-through**.
 - Drag it where you like: it comes back there. Close it and it stays closed until
@@ -58,9 +61,9 @@ The game must not be in full screen, or it covers the window. In Elite's
 
 What is needed and what is on your carrier are ED-Finder's figures, the same as
 on the Haul page. If the carrier's column is missing or wrong, put it right
-there. While the window is open, and only when something has changed, the plugin
-asks ED-Finder for them, with the builds you chose and your commander's Frontier
-ID. What is in your ship is not sent: EDMC knows it, and it stays on your PC.
+there. While the window is open, the plugin asks ED-Finder for them when something
+has changed, and once a minute for what you ticked in Haul, with the builds you
+chose and your commander's Frontier ID. What is in your ship is not sent: EDMC knows it, and it stays on your PC.
 
 ### The same, drawn over the game
 

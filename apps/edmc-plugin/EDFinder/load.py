@@ -62,7 +62,8 @@ And only while its window is open, or its lines are drawn over the game:
 tracker.py, a small window to have beside the game with what your builds still
 need, and over_game.py, a few lines of it for those who have an overlay plugin.
 It asks the site for the builds you chose there, with your commander's Frontier
-ID; what is in your ship stays on this PC.
+ID, when something has changed, and once a minute while they are the ones you
+ticked on the Haul page; what is in your ship stays on this PC.
 
 And once a minute while the game runs, every five minutes otherwise: whether you
 have sent stops from the Haul page or a trip from the Map page (route.py). It is
@@ -2269,7 +2270,8 @@ def plugin_start3(plugin_dir: str) -> str:
     if route is not None:
         _route = route.Route(_ask_route, _settings, safe_address, _config, _game_running)
     if tracker is not None:
-        _tracker = tracker.Tracker(_ask_tracker, _settings, safe_address, _journal_folder, tracker.Choices(_config))
+        _tracker = tracker.Tracker(_ask_tracker, _settings, safe_address, _journal_folder, tracker.Choices(_config),
+                                   running=_game_running)
         if over_game is not None:
             _tracker.over = over_game.OverGame(_tracker)
         _tracker.route = _route

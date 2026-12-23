@@ -23,6 +23,7 @@ from edfinder_api import member_marks
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
+from edfinder_api.haul import tracker
 
 router = APIRouter(prefix="/api/v1/marks", tags=["marks"])
 
@@ -122,5 +123,7 @@ async def change_member_marks(
                 conn, user.account_id,
                 [member_marks.Change(one.kind, one.thing, one.mark, one.minutes_ago) for one in body.changes],
                 from_before=body.from_before)
+        # A tick on the Haul page is seen by the plugin's window when it asks next.
+        tracker.changed(user.account_id)
         return MemberMarks.model_validate(
             {"ready": True, "marks": await member_marks.load(conn, user.account_id, kinds)})

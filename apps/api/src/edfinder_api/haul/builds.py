@@ -41,7 +41,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Collection, Mapping, Optional, Sequence
+from typing import Any, Callable, Collection, Mapping, Optional, Sequence, Union
 
 from edfinder_api.haul import keys
 from edfinder_api.haul.becomes import becomes_port
@@ -374,10 +374,16 @@ async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     return found
 
 
-def is_counted(build: Build, counted: Optional[Collection[int]]) -> bool:
+# Which builds are added up: these, by market id, or what a rule says of each.
+Counted = Union[Collection[int], Callable[[Build], bool]]
+
+
+def is_counted(build: Build, counted: Optional[Counted]) -> bool:
     """Whether a build is in the sum: one of those asked for, or, when nothing
     was asked, any of the member's own that is still being built and those
     shared ones they have ticked."""
+    if callable(counted):
+        return counted(build)
     if counted is not None:
         return build.market_id in counted
     if build.standing_at is not None:
@@ -386,13 +392,13 @@ def is_counted(build: Build, counted: Optional[Collection[int]]) -> bool:
 
 
 async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
-               counted: Optional[Collection[int]] = None) -> Haul:
+               counted: Optional[Counted] = None) -> Haul:
     """The member's builds, each with its newest reading, and the ones they
     count together. ``galaxy_schema`` is the published galaxy's schema, for the
     systems' names, or None.
 
     Every open build is listed. "Together" adds up only the builds in
-    ``counted`` (by market id), or all of them when it is None: a member's
+    ``counted`` (by market id, or a rule), or all of them when it is None: a member's
     list keeps sites they docked at months ago, and the game says nothing when
     a site is finished unless they were docked there at the time. An id that is
     not one of the member's open builds is ignored.
