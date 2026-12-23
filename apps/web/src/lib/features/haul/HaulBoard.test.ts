@@ -798,6 +798,18 @@ describe('the Haul page', () => {
     ]);
   });
 
+  it('says of a first port not read for four weeks that its claim is over', async () => {
+    const answer = oneRecentOneOld();
+    answer.builds[1] = { ...answer.builds[1], claim_over: true };
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    await showSystemOf(answer.builds[1]);
+    expect(screen.getByTestId('haul-stale')).toHaveTextContent(
+      /^Not read for over four weeks: the port is finished, or its claim has run out\.$/u,
+    );
+  });
+
   // The first build was read yesterday, the second 40 days ago.
   function oneRecentOneOld(): HaulAnswer {
     const answer = answerFor(257);

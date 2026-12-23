@@ -55,6 +55,19 @@ class FirstPort:
         return self.claimed_at + timedelta(days=FIRST_PORT_DAYS)
 
 
+def is_ship(name: Optional[str], kind: Optional[str]) -> bool:
+    """Whether a site, as ``builds.shown_site`` gives it, is a colonisation
+    ship: where a system's first port is built."""
+    return kind == builds.COLONISATION_SHIP_TYPE or name == builds.OLD_SHIP_NAME
+
+
+def claim_over(name: Optional[str], kind: Optional[str], read_at: datetime, now: datetime) -> bool:
+    """Whether the time to finish a first port has run out since its list was
+    read, whenever the claim was made: by now it is finished or the claim is
+    lost, and there is nothing to haul to either way."""
+    return is_ship(name, kind) and now - read_at > timedelta(days=FIRST_PORT_DAYS)
+
+
 def standing(claimed_at: datetime, readings: Iterable[Mapping[str, Any]]) -> Standing:
     """What the newest readings of the claimed system's sites say of its first
     port."""
@@ -63,7 +76,7 @@ def standing(claimed_at: datetime, readings: Iterable[Mapping[str, Any]]) -> Sta
         if row["read_at"] < claimed_at:
             continue
         name, kind = builds.shown_site(row["site_name"], row["site_type"])
-        if row["complete"] or (kind != builds.COLONISATION_SHIP_TYPE and name != builds.OLD_SHIP_NAME):
+        if row["complete"] or not is_ship(name, kind):
             return "finished"
         if ship is None or row["read_at"] > ship["read_at"]:
             ship = row

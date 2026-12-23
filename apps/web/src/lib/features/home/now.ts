@@ -49,7 +49,8 @@ export interface LeftOff {
 
 /** "Where you left off": after more than a fortnight in which no build was read,
  * the ones of the member's last fortnight that have dropped out of Haul's sum
- * since. One they have ticked or unticked themselves is not asked about. */
+ * since. One they have ticked or unticked themselves is not asked about, nor a
+ * first port whose claim has run out meanwhile: nobody can go on with that. */
 export function leftOff(
   builds: readonly HaulBuild[],
   choices: CountChoices,
@@ -68,6 +69,7 @@ export function leftOff(
     .filter(
       (build) =>
         choices[String(build.market_id)] === undefined &&
+        !build.claim_over &&
         isForgotten(build, now) &&
         !isStale(build.read_at, last),
     )

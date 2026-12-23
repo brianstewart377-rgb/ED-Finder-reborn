@@ -62,5 +62,7 @@ def test_a_port_waits_for_a_member_who_is_away_and_not_for_one_who_builds_elsewh
     assert becomes.still_on(True, hauled - timedelta(days=14), hauled)
     assert not becomes.still_on(True, hauled - timedelta(days=15), hauled)
     assert not becomes.still_on(True, datetime(2026, 4, 12, tzinfo=timezone.utc), hauled)
+    # A first port whose claim must have run out while they were away.
+    assert not becomes.still_on(True, hauled, hauled, claim_over=True)
     # Nobody docks at an installation, so it may stand unseen; nor where the goods do not say.
     assert not becomes.still_on(False, hauled, hauled) and not becomes.still_on(None, hauled, hauled)

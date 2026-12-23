@@ -10,19 +10,25 @@
   let {
     left,
     more,
+    now,
   }: {
     left: LeftOff;
     /** Another build is in hand already. */
     more: boolean;
+    now: Date;
   } = $props();
 
   const NAMED = 3;
   const count = $derived(left.builds.length);
-  const day = $derived(
-    new Intl.DateTimeFormat(LANGUAGE, { day: 'numeric', month: 'long' }).format(
-      new Date(left.at),
-    ),
-  );
+  /** With the year when it is not this one. */
+  const day = $derived.by(() => {
+    const at = new Date(left.at);
+    return new Intl.DateTimeFormat(LANGUAGE, {
+      day: 'numeric',
+      month: 'long',
+      ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+    }).format(at);
+  });
   const names = $derived(
     left.builds.slice(0, NAMED).map((build) => buildNames(build).site),
   );
