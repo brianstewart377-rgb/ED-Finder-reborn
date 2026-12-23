@@ -35,7 +35,7 @@ underneath, Exobiology alongside, and BGS to come.
 | System | Any system by name: its map, bodies, stations, seven economies, what each port sells, who runs it, your notes, your history there, who was there first | [site](history/site.md) |
 | Build | A card for each system you colonise, for all commanders or one | [plan](history/plan.md) |
 | Build: Plan | The planner: bodies, slots, points, build order, economies, stats, cargo, what needs attention. "Work it out for me" proposes layouts for a good, an economy or a stat, and "What could this body have?" the best for one body. How many people the system will have when full. It says what a port will sell, and beside a finished one what it really became. It follows the game, goes to and from Raven Colonial, and is kept on the account | [plan](history/plan.md) |
-| Build: Haul | What each build still needs, from the game's own list; what your carriers hold; where to buy it in the fewest stops, long flights counted in; what one carrier load can finish; shopping for a build that is only planned, and what comes next. A finished build and a claim given up leave by themselves | [haul](history/haul.md) |
+| Build: Haul | What each build still needs, from the game's own list; what your carriers hold; where to buy it in the fewest stops, long flights counted in; what one carrier load can finish; shopping for a build that is only planned, and what comes next. A build can be shared with a friend. A finished build and a claim given up leave by themselves | [haul](history/haul.md) |
 | Exobiology | High-value targets near you, best first, and whether anyone has walked there, also on the map. Life you flew past and never sampled. The nearest place to sell. My samples: what you would lose by dying, and income by month | [journals](history/exobiology-and-journals.md) |
 | Account | Frontier sign-in, journals, plugin keys and the plugin itself. For the owner: members and invites | [haul](history/haul.md) |
 | EDMC plugin | Sends builds and carriers. Each of these only if its box is ticked: exploration, where you are, where your carrier is, your next target. A small window beside the game, or lines drawn over it, show what is still needed | [haul](history/haul.md), [journals](history/exobiology-and-journals.md) |
@@ -50,16 +50,12 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 ## Being built now
 
 - One command for the Pi that says what is new and puts it in, in place of twenty.
-- A build shared with a friend (`050`, #380).
-- One choice of commander for My samples and the flight log too.
 
 ## Next, in this order
 
 1. **The solver:** may demolish (S3), only what is named and ticked.
-2. **Small joins between pages:** jump range from the game, a system's page that
-   knows it is yours, one choice of commander for the samples and the flight log.
-3. **From the live feed:** jumps and markets, when its counters have run for a day.
-4. **Clearing away:** the two longest files, Plan's page and Haul's, cut up; the
+2. **From the live feed:** jumps and markets, when its counters have run for a day.
+3. **Clearing away:** the two longest files, Plan's page and Haul's, cut up; the
    API in one package folder.
 
 ## Waits for the owner
