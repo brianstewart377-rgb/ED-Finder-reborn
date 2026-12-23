@@ -321,6 +321,21 @@ describe('one trip', () => {
     expect(rows()[0]).not.toHaveTextContent('ly');
   });
 
+  it('looks along the way only once it knows where they set out from', async () => {
+    let answer: (seen: api.ExobiologyLastSeen) => void = () => {};
+    vi.mocked(api.getExobiologyLastSeen).mockReturnValue(
+      new Promise((done) => (answer = done)),
+    );
+    await theTrip();
+    const look = await screen.findByRole('button', {
+      name: 'What is worth a stop on the way?',
+    });
+    expect(look).toBeDisabled();
+    // Nothing known of where they are: from the first stop, then.
+    answer({ system: null });
+    await waitFor(() => expect(look).toBeEnabled());
+  });
+
   it('says no jumps where nothing is known of the ship', async () => {
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({ system: null });
     await theTrip();

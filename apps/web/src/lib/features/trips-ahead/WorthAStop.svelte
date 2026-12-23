@@ -17,6 +17,7 @@
     places,
     start,
     startAt,
+    waiting = false,
     rangeLy,
     endsThere,
     noted,
@@ -30,6 +31,9 @@
     start: string | null;
     /** Where the way that is left begins. */
     startAt: Point | null;
+    /** It is not known yet where they set out from: a look now would leave out
+     *  the way to the first stop. */
+    waiting?: boolean;
     rangeLy: number | null;
     endsThere: boolean;
     /** A stop with the member's own note, and no more words than it can hold. */
@@ -52,7 +56,7 @@
 </script>
 
 <Key
-  disabled={!open && way.length < 2}
+  disabled={!open && (waiting || way.length < 2)}
   aria-expanded={open}
   onclick={() => (open = true)}
   data-worth-a-stop

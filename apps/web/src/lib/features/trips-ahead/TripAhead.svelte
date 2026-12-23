@@ -483,6 +483,7 @@
         {places}
         start={start?.id64 ?? null}
         {startAt}
+        waiting={seen.isLoading || carriers.isLoading}
         rangeLy={range}
         endsThere={trip.ends_there}
         noted={planned.noted}
