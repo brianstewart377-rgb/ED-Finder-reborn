@@ -1,5 +1,6 @@
 import {
   aMembersNotes,
+  aMembersTrips,
   aSignedOutVisitor,
   findByEconomyAnswers,
   LP_634_1,
@@ -66,6 +67,20 @@ describe('What a member notes about systems', () => {
       cy.contains('[data-your-notes] button', 'Bookmark').click();
       cy.contains('[data-your-notes] button', 'Bookmarked');
 
+      // Into a planned trip as well, with a way back out of it.
+      const trips = aMembersTrips();
+      cy.get('[data-add-to-trip]').click();
+      cy.get('[data-added-to-trip]').should(
+        'contain.text',
+        'Added to My trip.',
+      );
+      cy.injectAxe();
+      cy.checkA11y('[aria-label="System actions"]');
+      nothingScrollsSideways();
+      cy.contains('[data-added-to-trip] button', 'Undo').click();
+      cy.get('[data-added-to-trip]').should('contain.text', 'Taken off again.');
+      cy.then(() => expect(trips).to.deep.equal([]));
+
       // The phone writes something else meanwhile. Neither is lost.
       cy.then(() => (kept[0].note = 'From the phone'));
       cy.get('[data-your-notes] textarea').type(' and A 2');
@@ -119,6 +134,12 @@ describe('What a member notes about systems', () => {
       cy.contains('button', 'Saved systems (1)').click();
       cy.get('[data-my-saved] input[type=search]').type('RINGS phone');
       cy.get('[data-saved-system]').should('have.length', 1);
+      cy.contains('[data-saved-system] button', 'Add to trip').click();
+      cy.contains('[data-saved-system] a', 'Open the trip').should(
+        'have.attr',
+        'href',
+        '/map?log=planned-00000000-0000-4000-8000-000000000010',
+      );
       cy.injectAxe();
       cy.checkA11y('#explore-saved-systems');
       nothingScrollsSideways();

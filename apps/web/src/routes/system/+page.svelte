@@ -17,6 +17,7 @@
     getSystem,
     type SystemDetail as SystemDetailData,
   } from '$lib/api/client';
+  import { auth } from '$lib/auth/auth';
   import { createMyPlace } from '$lib/features/claims/my-place.svelte';
   import MyPlace from '$lib/features/claims/MyPlace.svelte';
   import SystemStands from '$lib/features/claims/SystemStands.svelte';
@@ -26,6 +27,7 @@
     readExploreAnchor,
   } from '$lib/features/explore/navigation';
   import { mapHref } from '$lib/features/map/map-href';
+  import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
   import { rememberSystem } from '$lib/persistence/recent-systems';
   import SystemLookUp from './SystemLookUp.svelte';
 
@@ -145,7 +147,7 @@
 {#snippet actions()}
   <nav
     class="system-actions"
-    class:four={mine.building}
+    class:four={mine.building || $auth.authenticated}
     aria-label="System actions"
   >
     {@render back()}
@@ -159,6 +161,11 @@
     <Key kind="main" href={resolve(`/build/plan?system=${systemId}`)}
       >{mine.planned ? 'Open your plan' : 'Plan here'}</Key
     >
+    {#if detail.data?.id64 === systemId}
+      <AddToTrip
+        stops={[{ system_id64: systemId!, system: detail.data!.name }]}
+      />
+    {/if}
   </nav>
 {/snippet}
 

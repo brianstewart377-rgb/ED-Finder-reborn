@@ -215,6 +215,52 @@ export function aMembersNotes(kept: KeptNote[] = []): KeptNote[] {
   return kept;
 }
 
+interface KeptTrip {
+  trip_id: string;
+  name: string;
+  stops: { system_id64: string; system: string; words?: string }[];
+  ends_there: boolean;
+  version: number;
+  changed_at: string;
+}
+
+/** The trips a member is planning, kept for as long as the journey runs, as the
+ * site keeps them. `places` is where their systems are. */
+export function aMembersTrips(places: object = {}): KeptTrip[] {
+  const kept: KeptTrip[] = [];
+  const changed_at = new Date().toISOString();
+  cy.intercept('GET', '/api/v1/trips-ahead', (request) =>
+    request.reply({ ready: true, trips: kept, places }),
+  );
+  cy.intercept('POST', '/api/v1/trips-ahead', (request) => {
+    kept.unshift({
+      ...request.body,
+      trip_id: `00000000-0000-4000-8000-0000000000${10 + kept.length}`,
+      version: 1,
+      changed_at,
+    });
+    request.reply({ saved: true, now: kept[0], places });
+  });
+  cy.intercept('PUT', '/api/v1/trips-ahead/*', (request) => {
+    const { was, ...plan } = request.body;
+    const id = new URL(request.url).pathname.split('/').pop();
+    const at = kept.findIndex((one) => one.trip_id === id);
+    const [before] = kept.splice(at, 1);
+    expect(was, 'the version it was changed from').to.equal(before.version);
+    kept.unshift({ ...before, ...plan, version: was + 1 });
+    request.reply({ saved: true, now: kept[0], places });
+  });
+  cy.intercept('DELETE', '/api/v1/trips-ahead/*', (request) => {
+    const id = new URL(request.url).pathname.split('/').pop();
+    kept.splice(
+      kept.findIndex((one) => one.trip_id === id),
+      1,
+    );
+    request.reply(204);
+  });
+  return kept;
+}
+
 /** A site that cannot keep on an account what a member marks: Done and Skip,
  * and Haul's ticks, stay in the browser. The journeys that are not about the
  * account have this. */

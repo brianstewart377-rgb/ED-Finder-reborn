@@ -1175,10 +1175,16 @@
                         {
                           system_id64: pickedSystem.id64,
                           system: pickedSystem.name,
+                          words: on.targets
+                            ? targets?.targets.find(
+                                (one) => one.id64 === pickedSystem.id64,
+                              )?.what
+                            : null,
                         },
                       ]}
                       into={planOpen}
                       trips={planned}
+                      button="secondary-button"
                     />
                   {/if}
                 {/snippet}

@@ -607,7 +607,7 @@ describe('Add to trip, on a card', () => {
       expect(answer()).toHaveTextContent('Added to Carina, twice'),
     );
     expect(
-      within(card()).getByRole('link', { name: 'Carina, twice' }),
+      within(card()).getByRole('link', { name: 'Open the trip' }),
     ).toHaveAttribute('href', `/map?log=planned-${ID}`);
     expect(kept[0].stops).toEqual([...STOPS.slice(0, 2), SYSTEM]);
     await add();

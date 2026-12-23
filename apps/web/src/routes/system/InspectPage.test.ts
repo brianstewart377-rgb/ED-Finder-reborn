@@ -23,6 +23,7 @@ import {
   type ExploreAnchor,
 } from '$lib/features/explore/navigation';
 import { addSite, emptyPlan, plannerToRecord } from '$lib/features/plan/model';
+import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 import { colonyProjects } from '$lib/persistence/stores';
 import InspectPageTestHost from './InspectPageTestHost.svelte';
 
@@ -53,6 +54,8 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getHaulColonies: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulSites: vi.fn(),
+  ...(await import('$lib/features/trips-ahead/__fixtures__/the-trips'))
+    .tripsApi,
 }));
 const session = vi.hoisted(() => ({
   set: (() => {}) as (state: Partial<AuthState>) => void,
@@ -494,6 +497,36 @@ describe('the line under the name', () => {
     expect(
       within(place).getByRole('link', { name: 'Open Haul' }),
     ).toHaveAttribute('href', `/build/haul?system=${inspectedId}`);
+  });
+
+  it('puts the system in a member’s planned trip, and offers it to nobody else', async () => {
+    theTrips.clear();
+    const mounted = renderInspect();
+    await screen.findByRole('tab', { name: 'Overview' });
+    expect(screen.queryByRole('button', { name: 'Add to trip' })).toBeNull();
+    mounted.unmount();
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    vi.mocked(api.getHaulColonies).mockRejectedValue(new Error('away'));
+    vi.mocked(api.getHaulCarriers).mockRejectedValue(new Error('away'));
+    renderInspect();
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Add to trip' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('navigation', { name: 'System actions' }),
+      ).toHaveTextContent('Added to My trip. Open the trip'),
+    );
+    expect(theTrips.kept[0].stops).toEqual([
+      {
+        system_id64: inspectedId,
+        system: referenceSystemDetail({ id64: inspectedId }).name,
+      },
+    ]);
   });
 
   it('does not call it theirs while no claim of theirs is known', async () => {
