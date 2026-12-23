@@ -22,17 +22,19 @@ import {
   planStep,
   sitesIn,
 } from '$lib/features/plan/haul-sites';
+import { bodyWords, resolvePlanLocations } from '$lib/features/plan/locations';
 import {
-  resolvePlanLocations,
-  shortBodyName,
-} from '$lib/features/plan/locations';
-import { findPlannerProject, recordToPlanner } from '$lib/features/plan/model';
+  findPlannerProject,
+  recordToPlanner,
+  type PlannerSite,
+} from '$lib/features/plan/model';
 import { createSiteLinks } from '$lib/features/plan/site-links.svelte';
 import { colonyProjects } from '$lib/persistence/stores';
 import {
   loadTicks,
   saveTicks,
   savedName,
+  stepLabel,
   systemPlans,
   type PlannedBuild,
   type SystemPlan,
@@ -91,7 +93,7 @@ export function createPlannedBuilds(page: {
     notifyOnChangeProps: 'all' as const,
     queryKey: HAUL_SITES_KEY,
     queryFn: ({ signal }) => getHaulSites(signal),
-    enabled: authenticated && (anyPlanned || page.asked !== null),
+    enabled: authenticated,
     staleTime: 60_000,
     retry: false,
   }));
@@ -150,6 +152,12 @@ export function createPlannedBuilds(page: {
       : [],
   );
 
+  /** A system's name, by its plan. */
+  function nameOf(system: string): string {
+    const plan = findPlannerProject(plans, system);
+    return (plan && savedName(plan)) || '';
+  }
+
   // A system the address asks for may have no build and no plan, and so no
   // name here: it is then asked for as Plan asks for it.
   const known = $derived.by((): string | null => {
@@ -204,6 +212,40 @@ export function createPlannedBuilds(page: {
     get sites() {
       return sites.data ?? null;
     },
+    /** What every facility takes; null until it is known. */
+    get figures() {
+      return figures.data ?? null;
+    },
+    /** Which step the member has said each real site is. */
+    get joined() {
+      return links.joined;
+    },
+    join: (market: number, step: string | null) => links.join(market, step),
+    /** Every step of a system's plan, whatever became of it; none when there
+     * is no plan. */
+    stepsOf(system: string | null | undefined): PlannerSite[] {
+      const project = system && findPlannerProject(plans, system);
+      return project ? recordToPlanner(project).sites : [];
+    },
+    /** Whether a system has a plan with something in it still to start. */
+    hasPlan: (system: string): boolean =>
+      systems.some(({ key, planned }) => key === system && planned.length > 0),
+    /** "step 7, Refinery hub on body 2": the body once it is known, which it
+     * is for the system being looked at. */
+    stepWords(
+      system: string | null | undefined,
+      step: PlannerSite,
+      index: number,
+    ): string {
+      const body =
+        system && system === open
+          ? bodyWords(step.body_ref, places, nameOf(system))
+          : null;
+      return `step ${index + 1}, ${stepLabel(step, catalogue.data?.facilities ?? [])}${body ? ` on ${body}` : ''}`;
+    },
+    /** The step of a system's plan to start next. */
+    nextIn: (system: string): PlannedBuild | null =>
+      systems.find(({ key }) => key === system)?.planned[0] ?? null,
     /** The ones the member has ticked. */
     get counted() {
       return counted;
@@ -243,11 +285,8 @@ export function createPlannedBuilds(page: {
     /** "Body 2", "The star", a belt's name; null when it is on none, or not
      * known. */
     placeOf({ planned, system_name }: PlannedBuild): string | null {
-      const place = places.find((one) => one.body_ref === planned.body);
-      if (!place) return null;
-      if (place.name === system_name) return 'The star';
-      const short = shortBodyName(place.name, system_name ?? '');
-      return place.kind === 'belt' ? short : `Body ${short}`;
+      const words = bodyWords(planned.body, places, system_name ?? '');
+      return words && words.replace(/^./u, (first) => first.toUpperCase());
     },
     /** The name of the system the address asks for. */
     get askedName(): string | null {
@@ -260,3 +299,5 @@ export function createPlannedBuilds(page: {
       ),
   };
 }
+
+export type PlannedBuilds = ReturnType<typeof createPlannedBuilds>;

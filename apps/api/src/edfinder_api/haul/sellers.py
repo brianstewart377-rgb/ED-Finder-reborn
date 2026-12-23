@@ -306,6 +306,16 @@ class Listed:
     system_id64: Optional[int] = None
 
 
+@dataclass(frozen=True)
+class Listed:
+    """Goods to look for that are no real build's: what a build that is only
+    planned takes, less what the page knows is on the member's carriers."""
+    # Tonnes of each good, by the game's own name for it.
+    to_buy: Mapping[str, int]
+    # The system they are for, which distances are measured from.
+    system_id64: Optional[int] = None
+
+
 class NoSuchBuild(LookupError):
     """The member has no unfinished build at that site."""
 

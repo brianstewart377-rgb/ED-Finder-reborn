@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import type { HaulSite } from '$lib/api/client';
+import {
+  finishedLately,
+  finishedText,
+  loadPutAway,
+  savePutAway,
+} from './finished';
+
+const NOW = new Date('2026-12-15T12:00:00Z');
+const site = (
+  market_id: number,
+  site_name: string,
+  read_at: string,
+  more: Partial<HaulSite> = {},
+): HaulSite => ({
+  market_id,
+  read_at,
+  system_id64: '10477373803',
+  system_name: 'Sol',
+  site_name,
+  progress: 1,
+  state: 'complete',
+  left_t: 0,
+  ...more,
+});
+const names = (found: ReturnType<typeof finishedLately>) =>
+  found.map((one) => [one.system, one.names]);
+
+describe('sites finished lately', () => {
+  it('are one line for each system, the newest first, for a fortnight', () => {
+    const sites = [
+      site(1, 'Judson Depot', '2026-12-13T10:00:00Z'),
+      site(2, 'Womack Landing', '2026-12-14T10:00:00Z'),
+      site(3, 'Long done', '2026-11-20T10:00:00Z'),
+      site(4, 'Being built', '2026-12-15T10:00:00Z', { state: 'building' }),
+      site(5, 'Gone wrong', '2026-12-15T10:00:00Z', { state: 'failed' }),
+      site(6, 'Elsewhere', '2026-12-15T09:00:00Z', {
+        system_id64: '164098653',
+      }),
+      site(7, 'Nowhere', '2026-12-15T09:00:00Z', { system_id64: null }),
+    ];
+    expect(names(finishedLately(sites, {}, null, NOW))).toEqual([
+      ['164098653', ['Elsewhere']],
+      ['10477373803', ['Womack Landing', 'Judson Depot']],
+    ]);
+    // A friend's system is not the member's to go on from.
+    expect(
+      names(finishedLately(sites, {}, new Set(['10477373803']), NOW)),
+    ).toEqual([['10477373803', ['Womack Landing', 'Judson Depot']]]);
+  });
+
+  it('go when they are put away, and only the next one brings the line back', () => {
+    const first = site(1, 'Judson Depot', '2026-12-13T10:00:00Z');
+    const [line] = finishedLately([first], {}, null, NOW);
+    localStorage.clear();
+    savePutAway(localStorage, { [line.system]: line.at });
+    const kept = loadPutAway(localStorage);
+    expect(finishedLately([first], kept, null, NOW)).toEqual([]);
+    const next = site(2, 'Womack Landing', '2026-12-14T10:00:00Z');
+    expect(names(finishedLately([next, first], kept, null, NOW))).toEqual([
+      ['10477373803', ['Womack Landing']],
+    ]);
+    localStorage.setItem('edfinder.haul.finished-seen', '[1]');
+    expect(loadPutAway(localStorage)).toEqual({});
+  });
+
+  it('are said in words', () => {
+    expect(finishedText({ names: ['A'] })).toBe('A is finished.');
+    expect(finishedText({ names: ['A', 'B'] })).toBe('A and B are finished.');
+    expect(finishedText({ names: ['A', 'B', 'C'] })).toBe(
+      'A and 2 more are finished.',
+    );
+  });
+});

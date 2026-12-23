@@ -91,7 +91,16 @@
   } from './propose';
   import type { WantToSell } from './sell-ways';
   import PlanHaulSites from './PlanHaulSites.svelte';
-  import { HAUL_SITES_KEY, sitesIn } from './haul-sites';
+  import {
+    HAUL_SITES_KEY,
+    moveKey,
+    movesPutBack,
+    putMovesBack,
+    sitesIn,
+    statusWord,
+  } from './haul-sites';
+  import PlanMoved from './PlanMoved.svelte';
+  import PlanNewSite from './PlanNewSite.svelte';
   import { createSiteLinks, type SiteLinks } from './site-links.svelte';
   import { createSnapshots } from './snapshots';
   import SystemPane from './SystemPane.svelte';
@@ -171,12 +180,62 @@
     enabled: $auth.authenticated,
     staleTime: 60_000,
     retry: false,
+    // An open plan follows the game: it asks as often as Haul does, while the
+    // page is in view, and when the member comes back to it.
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: 'always' as const,
   }));
   const realSites = $derived(
     $auth.authenticated && haulSites.data
       ? sitesIn(haulSites.data.sites, systemId)
       : null,
   );
+  // "Look again" on a step's card, as against the page asking by itself.
+  let lookingForSites = $state(false);
+  async function lookForSites(): Promise<void> {
+    lookingForSites = true;
+    await haulSites.refetch();
+    lookingForSites = false;
+  }
+  // What the game has moved on in the plan since it was opened, said at the
+  // top until it is put away; and the moves the member has undone.
+  const storage = typeof localStorage === 'undefined' ? null : localStorage;
+  let moved = $state.raw<
+    { id: string; was: PlannerSite['status']; now: PlannerSite['status'] }[]
+  >([]);
+  let putBack = $state.raw(movesPutBack(storage));
+  function noteMove(
+    id: string,
+    was: PlannerSite['status'],
+    now: PlannerSite['status'],
+  ): void {
+    const before = moved.find((one) => one.id === id);
+    moved = [
+      ...moved.filter((one) => one !== before),
+      { id, was: before?.was ?? was, now },
+    ];
+  }
+  function undoMoves(): void {
+    const back = moved;
+    putBack = putMovesBack(
+      storage,
+      back.map(({ id, now }) => moveKey(id, now)),
+    );
+    moved = [];
+    change(
+      (current) =>
+        back.reduce(
+          (plan, { id, was, now }) =>
+            plan.sites.some(
+              (site) => site.site_id === id && site.status === now,
+            )
+              ? updateSite(plan, id, { status: was })
+              : plan,
+          current,
+        ),
+      'what the game moved on put back',
+    );
+  }
   // Which step the member has said each real site is: one record, shared by
   // the build order and "Your sites".
   const siteLinks = createSiteLinks();
@@ -1752,9 +1811,9 @@
         oneconomywhy={showEconomyWhy}
         {realSites}
         joined={siteLinks.joined}
-        lookingForSites={haulSites.isFetching}
+        {lookingForSites}
         onlink={(id, marketId) => linkSite(marketId, id)}
-        onlook={() => void haulSites.refetch()}
+        onlook={() => void lookForSites()}
         onoffhaul={takeOffHaul}
         onasking={(marketId) => (askingOffHaul = marketId)}
         {snapshots}
@@ -1991,6 +2050,32 @@
     system={systemId}
     oncopies={() => void openPanel('copies')}
   />
+  {#if moved.length > 0}
+    <PlanMoved
+      moved={moved.map(({ id, now }) => {
+        const at = model.sites.findIndex((site) => site.site_id === id);
+        const name = at < 0 ? '' : `, ${changeWords.site(model.sites[at])},`;
+        return `Step ${at + 1}${name} is now ${statusWord(now)}`;
+      })}
+      onundo={undoMoves}
+      onclose={() => (moved = [])}
+    />
+  {/if}
+  {#if realSites && plannerDataAvailable}
+    <PlanNewSite
+      sites={realSites}
+      steps={model.sites}
+      joined={siteLinks.joined}
+      {facilities}
+      {locations}
+      {systemName}
+      onlink={(id, marketId, patch) => {
+        linkSite(marketId, id);
+        if (Object.keys(patch).length > 0)
+          change((current) => updateSite(current, id, patch));
+      }}
+    />
+  {/if}
   <!-- One row of commands under the title, as on Raven Colonial, that stays
        at the top of the window while the plan scrolls: Build order, Built so
        far or Whole plan built, the other side panels, then what to do with
@@ -2447,6 +2532,8 @@
         bind:count={siteCount}
         links={linksWithUndo}
         hold={planAccount.looking}
+        {putBack}
+        onmoved={noteMove}
         onstatus={(id, status) =>
           change((current) => updateSite(current, id, { status }))}
         onstep={goToStep}

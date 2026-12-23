@@ -208,6 +208,20 @@ export function shortBodyName(name: string, systemName: string): string {
     : name;
 }
 
+/** "body 2", "the star" or a belt's name, for a sentence; null when the build
+ * is on none, or it is not known. */
+export function bodyWords(
+  bodyRef: string | null,
+  locations: readonly PlannerLocation[],
+  systemName: string,
+): string | null {
+  const place = locations.find((one) => one.body_ref === bodyRef);
+  if (!place) return null;
+  if (place.name === systemName) return 'the star';
+  const short = shortBodyName(place.name, systemName);
+  return place.kind === 'belt' ? short : `body ${short}`;
+}
+
 /**
  * How a build's location reads in a list: the body's short name, a note when
  * the body is retired or missing from the latest data, or "Unplaced".
