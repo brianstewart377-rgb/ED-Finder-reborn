@@ -1,0 +1,234 @@
+<script lang="ts">
+  // "Send to EDMC", for stops to buy at and for a trip: the key while they have
+  // not been sent, and the place in the list once they have. With two
+  // commanders each has a list of their own: they go to the one who is picked
+  // for the whole site, and with All it is asked for whom.
+  import { tick } from 'svelte';
+  import { Route as RouteIcon } from '@lucide/svelte';
+  import type { MyRoute, RouteStop } from '$lib/api/client';
+  import Key from '$lib/components/kit/Key.svelte';
+  import { placeOf, sameStops, type MyRouteState } from './my-route.svelte';
+  import RouteKeys from './RouteKeys.svelte';
+
+  let {
+    route,
+    stops,
+    kind = 'buying',
+    note,
+    only,
+    part = (one) => one,
+    behind = () => 0,
+  }: {
+    route: MyRouteState;
+    /** As they are now. */
+    stops: RouteStop[];
+    kind?: MyRoute['kind'];
+    /** What comes of it, said while it takes the place of nothing. */
+    note: string;
+    /** The commander these are for, by their Frontier ID: nobody is asked for,
+     *  and the other one's list is none of these stops' business. */
+    only?: string;
+    /** What of a list are these stops, where another page has put one of its
+     *  own among them. */
+    part?: (route: MyRoute) => MyRoute;
+    /** How many of these are behind a commander, by such a part of a list that
+     *  was sent before these were changed. */
+    behind?: (route: MyRoute) => number;
+  } = $props();
+
+  let asking = $state(false);
+  let whom = $state<HTMLElement>();
+
+  const lists = $derived(
+    route.routes.filter(
+      (one) => !only || !one.commander || one.commander === only,
+    ),
+  );
+  const sent = $derived(lists.filter((one) => sameStops(part(one), stops)));
+  const changed = $derived(
+    lists.filter((one) => !sent.includes(one) && behind(part(one)) > 0),
+  );
+  const two = $derived(!only && route.commanders.length > 1);
+  /** Those who do not have them, where there are two to choose from. */
+  const others = $derived(
+    two && !sent.some((one) => !one.commander)
+      ? route.commanders.filter(
+          ({ journal_fid }) =>
+            ![...sent, ...changed].some((one) => one.commander === journal_fid),
+        )
+      : [],
+  );
+  const chosen = $derived(only ?? route.chosen?.journal_fid);
+
+  const next = ({ done, stops: list }: MyRoute): string =>
+    done < list.length
+      ? `stop ${done + 1} of ${list.length} is next.`
+      : list.length === 1
+        ? 'the stop is done.'
+        : 'all done.';
+
+  async function send(commander?: string, done = 0): Promise<void> {
+    asking = false;
+    await route.send(stops, { kind, done, commander });
+  }
+
+  async function ask(): Promise<void> {
+    asking = !asking;
+    await tick();
+    if (asking) whom?.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  function keydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    asking = false;
+  }
+</script>
+
+{#snippet choose()}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="whom" bind:this={whom} onkeydown={keydown}>
+    <p id="edmc-whom">For whom?</p>
+    <ul aria-labelledby="edmc-whom">
+      {#each others as one (one.journal_fid)}
+        {@const instead = placeOf(route.before(one.journal_fid))}
+        <li>
+          <Key
+            disabled={route.busy}
+            onclick={() => void send(one.journal_fid)}
+            data-testid="edmc-for">{one.commander_name}</Key
+          >
+          {#if instead}<small>{instead}</small>{/if}
+        </li>
+      {/each}
+    </ul>
+  </div>
+{/snippet}
+
+{#if route.ready}
+  <div class="to-edmc" data-to-edmc>
+    {#each sent as one (one.route_id)}
+      <div class="line" data-testid="edmc-sent">
+        <p role="status">{route.whose(one) ?? 'In EDMC'}: {next(part(one))}</p>
+        <RouteKeys {route} of={one} />
+      </div>
+    {/each}
+    {#each changed as one (one.route_id)}
+      {@const whose = route.whose(one)}
+      <div class="line">
+        <Key
+          kind="main"
+          disabled={route.busy}
+          onclick={() =>
+            void send(one.commander ?? undefined, behind(part(one)))}
+          data-testid="edmc-send">Send the changes to EDMC</Key
+        >
+        <small
+          >{whose ? `For ${whose}. ` : ''}You changed it since you sent it.</small
+        >
+      </div>
+    {/each}
+    {#if sent.length + changed.length > 0}
+      {#each others as one (one.journal_fid)}
+        <div class="line">
+          <Key
+            disabled={route.busy}
+            onclick={() => void send(one.journal_fid)}
+            data-testid="edmc-too">Send to {one.commander_name} too</Key
+          >
+          <small>{placeOf(route.before(one.journal_fid)) ?? ''}</small>
+        </div>
+      {/each}
+    {:else}
+      <div class="line">
+        <Key
+          kind="main"
+          disabled={route.busy}
+          aria-expanded={two && !chosen ? asking : undefined}
+          onclick={() => void (two && !chosen ? ask() : send(chosen))}
+          data-testid="edmc-send"
+        >
+          {#snippet icon()}<RouteIcon size={18} aria-hidden="true" />{/snippet}
+          Send to EDMC
+        </Key>
+        {#if !asking}
+          <small
+            >{#if two && route.chosen}For {route.chosen.commander_name}.
+              <button type="button" onclick={() => void ask()}
+                >For another commander</button
+              >{/if}
+            {two && !chosen
+              ? note
+              : (placeOf(route.before(chosen ?? null)) ?? note)}</small
+          >
+        {/if}
+      </div>
+      {#if asking}{@render choose()}{/if}
+    {/if}
+    {#if route.problem && !sent.length}<p role="alert">{route.problem}</p>{/if}
+  </div>
+{/if}
+
+<style>
+  .to-edmc {
+    display: grid;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+  }
+  p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  small {
+    flex: 1 1 12rem;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+  small:empty {
+    display: none;
+  }
+  .line button:not(:global(.kit-key)) {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+    cursor: pointer;
+  }
+  .whom {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.7rem 0.8rem 0.8rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--well-face);
+  }
+  ul {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.8rem;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+</style>

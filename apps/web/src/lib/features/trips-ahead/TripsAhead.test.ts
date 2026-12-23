@@ -17,6 +17,7 @@ import FindAndMapTestHost from '$lib/features/map/FindAndMapTestHost.svelte';
 import { fakeMaps, resetFakeMaps } from '$lib/galaxy-map/fake-almanac';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import { TRIP_AHEAD_GROUP } from '$lib/galaxy-map/trip-ahead';
+import { theRoutes } from '$lib/features/route/__fixtures__/the-routes';
 import { exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import selling from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
@@ -53,15 +54,12 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getFlightDays: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulColonies: vi.fn(),
-  getMyRoute: vi.fn(),
   getSystemNotes: vi.fn(),
   getTrips: vi.fn(),
   getTripsAhead: vi.fn(),
   getWhereToSellFrom: vi.fn(),
-  moveMyRoute: vi.fn(),
+  ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
   removeTripAhead: vi.fn(),
-  sendMyRoute: vi.fn(),
-  takeOffMyRoute: vi.fn(),
 }));
 
 const PLACES = recorded.places as api.TripsAhead['places'];
@@ -83,7 +81,6 @@ const trip = (more: Partial<api.TripAhead> = {}): api.TripAhead => ({
 });
 /** What the site keeps. */
 let kept: api.TripAhead[] = [];
-let sent: api.MyRoute | null = null;
 let ready = true;
 
 function open(path: string) {
@@ -161,7 +158,8 @@ beforeEach(async () => {
   exobiology.set({ ...exobiology.read().value, jumpRange: '' });
   resetFakeMaps();
   forgetMapLeftAt();
-  [kept, sent, ready] = [[trip()], null, true];
+  [kept, ready] = [[trip()], true];
+  theRoutes.clear();
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -206,20 +204,6 @@ beforeEach(async () => {
   vi.mocked(api.removeTripAhead).mockImplementation(async (_, id) => {
     kept = kept.filter((one) => one.trip_id !== id);
   });
-  vi.mocked(api.getMyRoute).mockImplementation(async () => sent);
-  vi.mocked(api.sendMyRoute).mockImplementation(
-    async (_, { kind, stops, done = 0 }) =>
-      (sent = {
-        route_id: '00000000-0000-4000-8000-000000000056',
-        kind,
-        stops,
-        done,
-        sent_at: '2026-12-23T12:00:00Z',
-      }),
-  );
-  vi.mocked(api.moveMyRoute).mockImplementation(
-    async (_, route, done) => (sent = { ...route, done }),
-  );
   vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
     system: HERE,
     seen_at: '2026-12-23T11:00:00Z',
@@ -504,13 +488,9 @@ describe('one trip', () => {
 
 describe('sent to EDMC', () => {
   it('goes as a trip, says what it takes the place of, and moves on', async () => {
-    sent = {
-      route_id: '00000000-0000-4000-8000-000000000001',
-      kind: 'buying',
-      done: 0,
+    theRoutes.has({
       stops: [{ system_id64: '1', system: 'Sol', market_id: 1, station: 'A' }],
-      sent_at: '2026-12-23T12:00:00Z',
-    };
+    });
     await theTrip();
     await waitFor(() => button('Send to EDMC'));
     expect(log().querySelector('[data-planned-edmc]')).toHaveTextContent(
@@ -520,7 +500,9 @@ describe('sent to EDMC', () => {
     await waitFor(() =>
       expect(log()).toHaveTextContent('In EDMC: stop 1 of 6 is next.'),
     );
-    expect(sent).toMatchObject({ kind: 'trip', done: 0, stops: STOPS });
+    expect(theRoutes.routes).toMatchObject([
+      { kind: 'trip', done: 0, stops: STOPS },
+    ]);
     expect(rows()[0]).toHaveTextContent('Next');
     await press('Next stop');
     await waitFor(() => expect(rows()[0]).toHaveTextContent('Done'));
@@ -528,13 +510,7 @@ describe('sent to EDMC', () => {
   });
 
   it('keeps what is behind them when it changes and is sent again', async () => {
-    sent = {
-      route_id: '00000000-0000-4000-8000-000000000056',
-      kind: 'trip',
-      done: 2,
-      stops: STOPS,
-      sent_at: '2026-12-23T12:00:00Z',
-    };
+    theRoutes.has({ kind: 'trip', done: 2, stops: STOPS });
     await theTrip();
     await waitFor(() => expect(rows()[1]).toHaveTextContent('Done'));
     await press(`Take ${STOPS[4].system} off`);
@@ -542,7 +518,7 @@ describe('sent to EDMC', () => {
     await waitFor(() =>
       expect(log()).toHaveTextContent('In EDMC: stop 3 of 5 is next.'),
     );
-    expect(sent).toMatchObject({ kind: 'trip', done: 2 });
+    expect(theRoutes.routes).toMatchObject([{ kind: 'trip', done: 2 }]);
   });
 });
 

@@ -307,7 +307,56 @@ export function noPaceYet(): void {
 
 /** The member has sent no stops to EDMC. */
 export function noStopsSent(): void {
-  cy.intercept('GET', '/api/v1/route', { ready: true, route: null });
+  cy.intercept('GET', '/api/v1/route', {
+    ready: true,
+    routes: [],
+    commanders: [],
+  });
+}
+
+export interface KeptRoute {
+  route_id: string;
+  commander: string | null;
+  done: number;
+  stops: unknown[];
+}
+
+/** The stops a member has sent to EDMC, kept for as long as the journey runs, as
+ * the site keeps them: a list for each of these commanders, the one who flew
+ * last first. */
+export function aMembersStops(
+  commanders: { journal_fid: string; commander_name: string }[] = [],
+): KeptRoute[] {
+  const kept: KeptRoute[] = [];
+  let sent = 0;
+  const now = () => ({ ready: true, routes: kept, commanders });
+  const at = (id: string) => kept.findIndex((one) => one.route_id === id);
+  cy.intercept('GET', '/api/v1/route', (request) => request.reply(now()));
+  cy.intercept('PUT', '/api/v1/route', (request) => {
+    const { commander = null, done = 0, ...route } = request.body;
+    const before = kept.findIndex((one) => one.commander === commander);
+    if (before >= 0) kept.splice(before, 1);
+    sent += 1;
+    kept.unshift({
+      ...route,
+      commander,
+      done,
+      route_id: `00000000-0000-4000-8000-0000000000${10 + sent}`,
+      sent_at: '2026-12-23T14:00:00Z',
+    });
+    request.reply(now());
+  }).as('send');
+  cy.intercept('POST', '/api/v1/route/move', (request) => {
+    const { route_id, was, done } = request.body;
+    const one = kept[at(route_id)];
+    if (one?.done === was) one.done = done;
+    request.reply(now());
+  }).as('move');
+  cy.intercept('DELETE', '/api/v1/route/*', (request) => {
+    kept.splice(at(new URL(request.url).pathname.split('/').pop()!), 1);
+    request.reply(now());
+  }).as('off');
+  return kept;
 }
 
 /** The real stations nearest to where the member was last seen, and one that

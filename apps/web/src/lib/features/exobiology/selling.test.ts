@@ -25,6 +25,7 @@ import recorded from '../../../../cypress/fixtures/journeys/exobiology-where-to-
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import {
   atRiskLine,
+  carriedBy,
   MUCH_AT_RISK,
   nearestIsOwn,
   nothingKnown,
@@ -34,15 +35,20 @@ import {
   stationFacts,
   toSell,
 } from './selling';
+import {
+  ONE,
+  theRoutes,
+  TWO,
+} from '$lib/features/route/__fixtures__/the-routes';
 import { asNextStop } from '$lib/features/route/next-stop';
+import { commanderShown } from '$lib/persistence/stores';
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('$lib/api/client', async () => ({
   getExobiologyTargets: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
-  getMyRoute: vi.fn(),
-  sendMyRoute: vi.fn(),
+  ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
   autocompleteSystems: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', async () => {
@@ -59,6 +65,8 @@ const samples = vi.mocked(api.getExobiologyMySamples);
 
 beforeEach(() => {
   localStorage.clear();
+  commanderShown.set('all');
+  theRoutes.clear();
   session.set({ loading: false, authenticated: true });
   samples.mockReset().mockResolvedValue(mine as ExobiologyMySamples);
   places.mockReset().mockResolvedValue(where);
@@ -237,25 +245,19 @@ describe('the member’s own port', () => {
     done: 1,
     sent_at: '2026-12-23T12:00:00Z',
   };
-  const mySamples = async (route: MyRoute | null) => {
+  const mySamples = async (...routes: MyRoute[]) => {
     session.set({
       loading: false,
       authenticated: true,
       user: { account_id: 'one', commander_name: null, is_owner: false },
     } as Partial<AuthState>);
-    vi.mocked(api.getMyRoute).mockReset().mockResolvedValue(route);
-    vi.mocked(api.sendMyRoute)
-      .mockReset()
-      .mockImplementation(
-        async (_, { kind, stops, done = 0 }) =>
-          ({ ...THERE, kind, stops, done }) as MyRoute,
-      );
+    for (const one of routes) theRoutes.has(one);
     render(ExobiologyViews, { first: 'mine' });
     return screen.findByTestId('exo-sell-own');
   };
 
   it('stands beside the nearest, with its distance and the day it was seen', async () => {
-    const own = await mySamples(null);
+    const own = await mySamples();
     expect(own).toHaveTextContent('Your own port');
     expect(own).toHaveTextContent('Zhuravleva Landing');
     expect(own).toHaveTextContent('CPD-65 2513');
@@ -282,11 +284,69 @@ describe('the member’s own port', () => {
       words: 'Sell samples and scans at Zhuravleva Landing',
     };
     expect(await screen.findByText('Next in EDMC')).toBeVisible();
-    expect(api.sendMyRoute).toHaveBeenCalledExactlyOnceWith('one', {
-      kind: 'trip',
-      stops: [THERE.stops[0], stop, THERE.stops[1]],
-      done: 1,
+    expect(theRoutes.routes).toMatchObject([
+      { kind: 'trip', stops: [THERE.stops[0], stop, THERE.stops[1]], done: 1 },
+    ]);
+  });
+
+  it('goes to the commander whose samples they are, and touches no other list', async () => {
+    theRoutes.commanders = [ONE, TWO];
+    samples.mockResolvedValue({
+      ...(mine as ExobiologyMySamples),
+      holdings: [
+        { ...TOGETHER, commander: null, journal_fid: null },
+        ...[ONE, TWO].map((one) => ({
+          ...TOGETHER,
+          commander: one.commander_name,
+          journal_fid: one.journal_fid,
+        })),
+      ],
     });
+    commanderShown.set(TWO.journal_fid);
+    await mySamples(
+      { ...THERE, commander: TWO.journal_fid },
+      { ...THERE, kind: 'buying', commander: ONE.journal_fid },
+    );
+    await fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Next stop in EDMC for ${TWO.commander_name}: ${OWN.system.name}`,
+      }),
+    );
+    expect(
+      await screen.findByText(`Next in EDMC for ${TWO.commander_name}`),
+    ).toBeVisible();
+    // One's shopping list is none of its business.
+    expect(screen.queryByText(/takes the place/u)).toBeNull();
+    expect(
+      theRoutes.routes.map(({ commander, stops }) => [commander, stops.length]),
+    ).toEqual([
+      [TWO.journal_fid, 3],
+      [ONE.journal_fid, 2],
+    ]);
+  });
+
+  it('is of the only commander who carries any, with all of them together', () => {
+    const [, first, second] = (mine as ExobiologyMySamples).holdings;
+    const whose = (...theirs: ExobiologyHolding[]) =>
+      carriedBy({ holdings: [TOGETHER, ...theirs] }, TOGETHER);
+    expect(whose(first, { ...second, total_cr: 0 })).toBe(first.journal_fid);
+    expect(whose({ ...first, total_cr: 0 }, second)).toBe(second.journal_fid);
+    expect(whose(first, second)).toBeNull();
+    expect(carriedBy({ holdings: [TOGETHER, first, second] }, second)).toBe(
+      second.journal_fid,
+    );
+  });
+
+  it('goes to the one who flew last where more than one carries samples', async () => {
+    theRoutes.commanders = [TWO, ONE];
+    await mySamples();
+    await fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Next stop in EDMC for ${TWO.commander_name}: ${OWN.system.name}`,
+      }),
+    );
+    await screen.findByText(`Next in EDMC for ${TWO.commander_name}`);
+    expect(theRoutes.routes[0].commander).toBe(TWO.journal_fid);
   });
 
   it('says so first where it would take the place of a shopping list', async () => {

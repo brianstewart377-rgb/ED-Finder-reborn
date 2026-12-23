@@ -1,11 +1,15 @@
 """The stops a member has sent to EDMC, on the site: routers/my_route.py,
-edfinder_api/my_route.py and migration 056.
+edfinder_api/my_route.py and migrations 056 and 060.
 
 What must hold: only the member, on the site's own pages or by their plugin's
-key, reads, sends or moves their own; there is one list a member, and new stops
-take the place of the old; a move made from somewhere the list no longer is, or
-on stops that have been replaced, moves nothing and is told what is there; it
-goes with the account; and without the table the site says "not yet".
+key, reads, sends or moves their own; there is one list for each of their
+commanders, and new stops take the place of that one's old; what an earlier
+build kept for the account stays, and is the first commander's who asks; a
+plugin that does not say who is flying gets the list sent last; a move made from
+somewhere the list no longer is, or on stops that have been replaced, moves
+nothing and is told what is there; it goes with the account; before migration 060
+there is one list for a member as there was, and without either table the site
+says "not yet".
 
 The database tests go through the addresses themselves against real PostgreSQL 18
 with every migration applied, and need RATINGS_V4_VALIDATION_DATABASE_URL. CI sets
@@ -34,14 +38,18 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
+from edfinder_api.journal import commanders  # noqa: E402
 from edfinder_api.routers import my_route as route  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
 from tests.test_plugin_events import SPANSH  # noqa: E402
 
-MIGRATION = Path(__file__).resolve().parents[1] / "sql/v3/migrations/056_v3_route.sql"
+MIGRATIONS = Path(__file__).resolve().parents[1] / "sql/v3/migrations"
+MIGRATION, EACH = MIGRATIONS / "056_v3_route.sql", MIGRATIONS / "060_v3_commander_route.sql"
 PAGE, PLUGIN = "/api/v1/route", "/api/v1/plugin/route"
 THE_SITE = settings.cors_origins.split(",")[0].strip().rstrip("/")
 MINE, THEIRS = uuid.uuid4(), uuid.uuid4()
+# The first member has two commanders, the other one.
+ONE, TWO, OTHER, STRANGER = "F1000061", "F1000062", "F1000063", "F1000069"
 
 
 def real_stops(count: int = 3) -> list[dict]:
@@ -86,15 +94,25 @@ class Member:
     async def ask(self, method, path="", body=None):
         return await self.client.request(method, PAGE + path, json=body, headers=self.headers)
 
-    async def there(self):
-        return (await self.ask("GET")).json()["route"]
+    async def there(self, commander=None):
+        """The list of a commander, or the one sent last."""
+        routes = (await self.ask("GET")).json()["routes"]
+        return next((one for one in routes if commander is None or one["commander"] == commander), None)
+
+    async def sent(self, stops=STOPS, **more):
+        """Send them, and the list they are now."""
+        return (await self.send(stops, **more)).json()["routes"][0]
 
     async def send(self, stops=STOPS, **more):
         return await self.ask("PUT", body={"stops": stops, **more})
 
     async def move(self, now, done, **more):
-        return (await self.ask("POST", "/move", {
-            "route_id": now["route_id"], "was": now["done"], "done": done, **more})).json()
+        """What there is of that list then."""
+        answer = await self.ask("POST", "/move", {"route_id": now["route_id"], "was": now["done"], "done": done, **more})
+        return next((one for one in answer.json()["routes"] if one["route_id"] == now["route_id"]), None)
+
+    async def off(self, now):
+        return (await self.ask("DELETE", "/" + now["route_id"])).json()
 
     async def plugin(self, body=None, key=None):
         return await self.client.post(PLUGIN, json=body or {}, headers={"Authorization": "Bearer %s" % (key or self.key)})
@@ -134,7 +152,8 @@ MOVE = {"route_id": str(uuid.UUID(int=1)), "was": 0, "done": 1}
 def test_signed_out_or_from_another_site_nothing_is_read_or_changed(asking):
     async def scenario(client):
         nobody, elsewhere = Member(client, "nobody"), Member(client, origin="https://somewhere-else.example")
-        asks = [("GET", "", None), ("PUT", "", {"stops": STOPS}), ("POST", "/move", MOVE), ("DELETE", "", None)]
+        asks = [("GET", "", None), ("PUT", "", {"stops": STOPS}), ("POST", "/move", MOVE),
+                ("DELETE", "/" + MOVE["route_id"], None)]
         out = [(await nobody.ask(*ask)).status_code for ask in asks]
         out += [(await elsewhere.ask(*ask)).status_code for ask in asks[1:]]
         return out, (await client.post(PLUGIN, json={})).status_code
@@ -160,20 +179,22 @@ TRIP = [{"system_id64": "164098653", "system": "Achenar", "words": "Planet 3, wo
 
 @pytest.mark.parametrize("sent", [
     {"kind": "exobiology"}, {"kind": "trip"}, {"stops": TRIP}, {"kind": "trip", "stops": [{**TRIP[0], "market_id": 5}]},
-    {"stops": [{**STOPS[0], "words": "Hello"}]}, {"kind": "trip", "stops": TRIP, "done": 3}, {"done": -1}], ids=str)
+    {"stops": [{**STOPS[0], "words": "Hello"}]}, {"kind": "trip", "stops": TRIP, "done": 3}, {"done": -1},
+    {"commander": "Test Commander One"}, {"commander": ""}], ids=str)
 def test_a_stop_is_of_the_kind_that_is_sent(asking, sent):
     assert without_a_database(lambda client: Member(client).send(**{"stops": STOPS, **sent})).status_code == 422
 
 
-def test_the_migration_makes_one_empty_table_that_goes_with_the_account():
-    text = MIGRATION.read_text(encoding="utf-8")
+@pytest.mark.parametrize("migration, table", [(MIGRATION, "route"), (EACH, "commander_route")], ids=lambda one: str(one)[-12:])
+def test_the_migration_makes_one_empty_table_that_goes_with_the_account(migration, table):
+    text = migration.read_text(encoding="utf-8")
     code = "\n".join(line.split("--", 1)[0] for line in text.splitlines())
     statements = [" ".join(part.split()) for part in code.split(";\n") if part.strip()]
-    allowed = ("BEGIN", "COMMIT", "SET LOCAL lock_timeout", "CREATE TABLE IF NOT EXISTS v3_private.route ",
-               "COMMENT ON TABLE v3_private.route ")
+    allowed = ("BEGIN", "COMMIT", "SET LOCAL lock_timeout", f"CREATE TABLE IF NOT EXISTS v3_private.{table} ",
+               f"COMMENT ON TABLE v3_private.{table} ")
     assert all(statement.startswith(allowed) for statement in statements), statements
     assert code.count("CREATE TABLE") == code.count("REFERENCES") == code.count("ON DELETE CASCADE") == 1
-    assert "-- Seen by:\n--   to_regclass('v3_private.route') IS NOT NULL\n" in text
+    assert f"-- Seen by:\n--   to_regclass('v3_private.{table}') IS NOT NULL\n" in text
 
 
 # -- with the database ----------------------------------------------------------------------
@@ -192,15 +213,31 @@ def route_database():
         yield connection
 
 
+def linked(connection, account: uuid.UUID, fid: str, name: str) -> None:
+    """A commander of a member's, as signing in with Frontier leaves it."""
+    commander = uuid.uuid5(uuid.NAMESPACE_OID, fid)
+    connection.execute("INSERT INTO v3_identity.commander (commander_id, commander_name) VALUES (%s, %s)", (commander, name))
+    connection.execute("INSERT INTO v3_identity.account_commander_access (account_id, commander_id, access_role) "
+                       "VALUES (%s, %s, 'OWNER')", (account, commander))
+    connection.execute("INSERT INTO v3_identity.commander_external_identity (commander_external_identity_id, commander_id, "
+                       "provider, issuer, subject, verified_at) VALUES (%s, %s, %s, %s, %s, now())",
+                       (uuid.uuid4(), commander, commanders.PROVIDER, commanders.ISSUER, fid))
+
+
 @pytest.fixture
 def database(route_database, asking):
-    route_database.execute(MIGRATION.read_text(encoding="utf-8"))
-    route_database.execute("DELETE FROM v3_private.route")
-    # A key does not go with its account by itself.
-    route_database.execute("DELETE FROM v3_identity.plugin_key")
+    for migration in (MIGRATION, EACH):
+        route_database.execute(migration.read_text(encoding="utf-8"))
+    route_database.execute("DELETE FROM v3_private.haul_commander_ship")
+    # A key and a commander do not go with their account by themselves.
+    for table in ("plugin_key", "account_commander_access", "commander_external_identity", "commander"):
+        route_database.execute(f"DELETE FROM v3_identity.{table}")
     route_database.execute("DELETE FROM v3_identity.account WHERE account_id = ANY(%s)", ([MINE, THEIRS],))
     for account in (MINE, THEIRS):
         route_database.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
+    linked(route_database, MINE, ONE, "Test Commander One")
+    linked(route_database, MINE, TWO, "Test Commander Two")
+    linked(route_database, THEIRS, OTHER, "Test Commander Three")
     return route_database
 
 
@@ -222,100 +259,252 @@ def through(connection, scenario):
 def test_the_page_sends_them_and_the_page_and_the_plugin_see_the_same(database):
     async def scenario(me, them):
         before = (await me.ask("GET")).json()
-        sent = (await me.send()).json()
-        return before, sent, await me.there(), (await me.plugin()).json(), await them.there(), (await them.plugin()).json()
+        sent = (await me.send(commander=ONE)).json()
+        return (before, sent, (await me.ask("GET")).json(), (await me.plugin({"fid": ONE})).json(),
+                await them.there(), (await them.plugin({"fid": ONE})).json())
 
     before, sent, page, plugin, theirs, their_plugin = through(database, scenario)
-    assert before == {"ready": True, "route": None}
-    assert sent == {"ready": True, "route": page} and page["done"] == 0 and page["kind"] == "buying"
-    assert said(page) == STOPS and plugin == {"moved": False, "route": page}
+    assert before == {"ready": True, "routes": [], "commanders": [
+        {"journal_fid": ONE, "commander_name": "Test Commander One"}, {"journal_fid": TWO, "commander_name": "Test Commander Two"}]}
+    assert sent == page and page["commanders"] == before["commanders"]
+    route, = page["routes"]
+    assert (route["done"], route["kind"], route["commander"], said(route)) == (0, "buying", ONE, STOPS)
+    assert plugin == {"moved": False, "route": route}
+    # Nobody else's, whoever they say they are.
     assert theirs is None and their_plugin == {"moved": False, "route": None}
+
+
+def test_each_commander_has_a_list_of_their_own(database):
+    async def scenario(me, _):
+        first = await me.sent(commander=ONE)
+        second = await me.sent(TRIP, kind="trip", commander=TWO)
+        await me.plugin({"fid": ONE, "move": {"route_id": first["route_id"], "was": 0, "done": 1}})
+        asked = [(await me.plugin({"fid": fid})).json()["route"] for fid in (ONE, TWO)]
+        # New ones for the first leave the second's as they are, and so does taking them off.
+        again = await me.sent(STOPS[:1], commander=ONE)
+        both = (await me.ask("GET")).json()["routes"]
+        left = (await me.off(again))["routes"]
+        return first, second, asked, again, both, left
+
+    first, second, asked, again, both, left = through(database, scenario)
+    assert [(one["commander"], one["kind"], one["done"]) for one in asked] == [(ONE, "buying", 1), (TWO, "trip", 0)]
+    assert again["route_id"] != first["route_id"]
+    # The one sent last first.
+    assert [one["route_id"] for one in both] == [again["route_id"], second["route_id"]] and left == [second]
+
+
+def test_the_plugin_moves_the_list_of_another_commander_and_is_told_its_own(database):
+    async def scenario(me, _):
+        first, second = await me.sent(commander=ONE), await me.sent(TRIP, kind="trip", commander=TWO)
+        # Left at the last moment before the other commander entered the game.
+        late = (await me.plugin({"fid": TWO, "move": {"route_id": first["route_id"], "was": 0, "done": 2}})).json()
+        return second, late, await me.there(ONE)
+
+    second, late, first = through(database, scenario)
+    assert late == {"moved": True, "route": second} and first["done"] == 2
+
+
+def test_a_plugin_that_does_not_say_who_is_flying_has_the_list_sent_last(database):
+    async def scenario(me, _):
+        await me.sent(commander=TWO)
+        last = await me.sent(TRIP, kind="trip", commander=ONE)
+        shown = (await me.plugin()).json()["route"]
+        moved = (await me.plugin({"move": {"route_id": last["route_id"], "was": 0, "done": 1}})).json()
+        return last, shown, moved
+
+    last, shown, moved = through(database, scenario)
+    assert shown == last and moved == {"moved": True, "route": {**last, "done": 1}}
+
+
+def test_only_a_commander_of_their_own_can_be_sent_to(database):
+    async def scenario(me, them):
+        refused = [(await me.send(commander=fid)).status_code for fid in (OTHER, STRANGER)]
+        # With one commander it need not be said.
+        theirs = await them.sent()
+        unsaid = await me.sent()
+        return refused, theirs["commander"], unsaid["commander"]
+
+    assert through(database, scenario) == ([422, 422], OTHER, None)
+
+
+def test_the_commander_who_flew_last_is_offered_first(database):
+    for fid, day in ((ONE, 21), (TWO, 22)):
+        database.execute("INSERT INTO v3_private.haul_commander_ship (owner_account_id, journal_fid, hold_size_t, hold_size_at) "
+                         "VALUES (%s, %s, 700, %s)", (MINE, fid, datetime(2026, 12, day, tzinfo=timezone.utc)))
+    order = lambda: [one["journal_fid"] for one in through(  # noqa: E731
+        database, lambda me, _: me.ask("GET")).json()["commanders"]]
+    assert order() == [TWO, ONE]
+    database.execute("INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) "
+                     "VALUES (%s, %s, 10477373803, %s)", (MINE, ONE, datetime(2026, 12, 23, tzinfo=timezone.utc)))
+    assert order() == [ONE, TWO]
+
+
+# -- what an earlier build has kept, one list for the account --------------------------------
+
+
+BEFORE = uuid.UUID(int=0x56)
+
+
+def kept_before(database, done=1) -> None:
+    database.execute("INSERT INTO v3_private.route (owner_account_id, route_id, kind, stops, stops_done) "
+                     "VALUES (%s, %s, 'buying', %s::jsonb, %s)", (MINE, BEFORE, json.dumps(STOPS), done))
+
+
+def rows(database, table) -> int:
+    return database.execute(f"SELECT count(*) FROM v3_private.{table}").fetchone()[0]
+
+
+def test_a_list_from_before_stays_and_is_the_first_commanders_who_asks(database):
+    kept_before(database)
+
+    async def scenario(me, _):
+        page = await me.there()
+        # Not one that ED-Finder does not know as theirs, nor one who does not say it.
+        stranger = (await me.plugin({"fid": STRANGER})).json()["route"]
+        old = (await me.plugin()).json()["route"]
+        two, one = [(await me.plugin({"fid": fid})).json()["route"] for fid in (TWO, ONE)]
+        return page, stranger, old, two, one, await me.there()
+
+    page, stranger, old, two, one, after = through(database, scenario)
+    assert (page["route_id"], page["commander"], page["done"], said(page)) == (str(BEFORE), None, 1, STOPS)
+    assert stranger is None and old == page and one is None
+    assert two == after == {**page, "commander": TWO}
+    assert (rows(database, "route"), rows(database, "commander_route")) == (0, 1)
+
+
+def test_it_goes_when_new_stops_are_sent_and_not_when_a_commander_with_their_own_asks(database):
+    async def scenario(me, _):
+        own = await me.sent(TRIP, kind="trip", commander=ONE)
+        kept_before(database)
+        mine = (await me.plugin({"fid": ONE})).json()["route"]
+        both = (await me.ask("GET")).json()["routes"]
+        # An open page, or the plugin, moves it as before.
+        moved = await me.move({"route_id": str(BEFORE), "done": 1}, 2)
+        return own, mine, both, moved, (await me.send(STOPS[:1], commander=TWO)).json()["routes"]
+
+    own, mine, both, moved, after = through(database, scenario)
+    assert mine == own and [one["commander"] for one in both] == [None, ONE] and moved["done"] == 2
+    assert [one["commander"] for one in after] == [TWO, ONE]
+    assert (rows(database, "route"), rows(database, "commander_route")) == (0, 2)
+
+
+def test_before_migration_060_there_is_one_list_for_the_member(database):
+    database.execute("DROP TABLE v3_private.commander_route")
+    kept_before(database)
+
+    async def scenario(me, _):
+        page = (await me.ask("GET")).json()
+        sent = await me.sent(TRIP, kind="trip", commander=ONE)
+        plugin = [(await me.plugin(body)).json()["route"] for body in ({"fid": TWO}, {"fid": ONE}, {})]
+        moved = await me.move(sent, 1)
+        database.execute(EACH.read_text(encoding="utf-8"))
+        # Taken up without a restart, with what was there.
+        later = (await me.plugin({"fid": TWO})).json()["route"]
+        return page, sent, plugin, moved, later, await me.off(later)
+
+    page, sent, plugin, moved, later, off = through(database, scenario)
+    assert page["commanders"] == [] and [one["route_id"] for one in page["routes"]] == [str(BEFORE)]
+    assert sent["commander"] is None and plugin == [sent] * 3 and moved == {**sent, "done": 1}
+    assert later == {**moved, "commander": TWO} and off["routes"] == []
+
+
+# -- one list --------------------------------------------------------------------------------
 
 
 def test_either_moves_it_on_and_one_that_was_behind_moves_nothing(database):
     async def scenario(me, _):
-        now = (await me.send()).json()["route"]
-        on = (await me.plugin({"move": {"route_id": now["route_id"], "was": 0, "done": 1}})).json()
+        now = await me.sent(commander=ONE)
+        on = (await me.plugin({"fid": ONE, "move": {"route_id": now["route_id"], "was": 0, "done": 1}})).json()
         # The page still shows the first stop.
         behind = await me.move(now, 1)
         end = await me.move({**now, "done": 1}, 3)
         too_far = await me.move({**now, "done": 3}, 4)
         back = await me.move({**now, "done": 3}, 2)
-        return on, behind, end, too_far, back, await me.there()
+        late = (await me.plugin({"fid": ONE, "move": {"route_id": now["route_id"], "was": 1, "done": 2}})).json()
+        return on, [one["done"] for one in (behind, end, too_far, back)], late, back, await me.there()
 
-    on, behind, end, too_far, back, there = through(database, scenario)
-    assert [(one["moved"], one["route"]["done"]) for one in (on, behind, end, too_far, back)] == [
-        (True, 1), (False, 1), (True, 3), (False, 3), (True, 2)]
-    assert there == back["route"]
+    on, places, late, back, there = through(database, scenario)
+    assert (on["moved"], on["route"]["done"]) == (True, 1) and places == [1, 3, 3, 2]
+    assert late == {"moved": False, "route": back} and there == back
 
 
 def test_new_stops_take_the_place_of_the_old_and_the_old_cannot_move_them(database):
     async def scenario(me, them):
         await them.send()
-        old = (await me.send()).json()["route"]
+        old = await me.sent(commander=ONE)
         await me.move(old, 2)
-        new = (await me.send(STOPS[:2])).json()["route"]
-        late = (await me.plugin({"move": {"route_id": old["route_id"], "was": 2, "done": 3}})).json()
-        off = (await me.ask("DELETE")).json()
-        gone = (await me.plugin({"move": {"route_id": new["route_id"], "was": 0, "done": 1}})).json()
-        return old, new, late, off, gone, await them.there()
+        new = await me.sent(STOPS[:2], commander=ONE)
+        late = (await me.plugin({"fid": ONE, "move": {"route_id": old["route_id"], "was": 2, "done": 3}})).json()
+        # Taking the old one off is nothing to the new.
+        still = (await me.off(old))["routes"]
+        off = (await me.off(new))["routes"]
+        gone = (await me.plugin({"fid": ONE, "move": {"route_id": new["route_id"], "was": 0, "done": 1}})).json()
+        return old, new, late, still, off, gone, await them.there()
 
-    old, new, late, off, gone, theirs = through(database, scenario)
+    old, new, late, still, off, gone, theirs = through(database, scenario)
     assert new["route_id"] != old["route_id"] and (new["done"], len(new["stops"])) == (0, 2)
-    assert late == {"moved": False, "route": new}
-    assert off == {"ready": True, "route": None} and gone == {"moved": False, "route": None}
+    assert late == {"moved": False, "route": new} and still == [new]
+    assert off == [] and gone == {"moved": False, "route": None}
     assert said(theirs) == STOPS
 
 
 def test_a_trip_takes_the_place_of_the_stops_to_buy_at_and_can_be_sent_part_way(database):
     async def scenario(me, _):
-        await me.send()
-        await me.send(TRIP, kind="trip", done=1)
-        return await me.there(), (await me.plugin()).json()["route"]
+        await me.send(commander=ONE)
+        await me.send(TRIP, kind="trip", done=1, commander=ONE)
+        return (await me.ask("GET")).json()["routes"], (await me.plugin({"fid": ONE})).json()["route"]
 
-    page, plugin = through(database, scenario)
+    (page,), plugin = through(database, scenario)
     assert (page["kind"], page["done"], said(page)) == ("trip", 1, TRIP) and plugin == page
 
 
 def test_only_with_a_live_key(database):
     async def scenario(me, _):
-        await me.send()
-        return (await me.plugin(key="edfp_other")).status_code
+        await me.send(commander=ONE)
+        return (await me.plugin({"fid": ONE}, key="edfp_other")).status_code
 
     assert through(database, scenario) == 401
 
 
 def test_it_goes_with_the_account(database):
-    through(database, lambda me, them: asyncio.gather(me.send(), them.send()))
-    database.execute("DELETE FROM v3_identity.plugin_key")
+    through(database, lambda me, them: asyncio.gather(me.send(commander=ONE), them.send()))
+    kept_before(database)
+    for table in ("plugin_key", "account_commander_access"):
+        database.execute(f"DELETE FROM v3_identity.{table}")
     database.execute("DELETE FROM v3_identity.account WHERE account_id = %s", (MINE,))
-    assert database.execute("SELECT owner_account_id FROM v3_private.route").fetchall() == [(THEIRS,)]
+    assert database.execute("SELECT owner_account_id FROM v3_private.commander_route").fetchall() == [(THEIRS,)]
+    assert rows(database, "route") == 0
 
 
 def test_the_table_holds_only_a_place_that_is_in_the_list(database):
-    insert = ("INSERT INTO v3_private.route (owner_account_id, route_id, kind, stops, stops_done) "
-              "VALUES (%s, %s, %s, %s::jsonb, %s)")
-    for kind, stops, done in (("buying", "[1, 2]", 3), ("buying", "[1, 2]", -1), ("buying", "[]", 0),
-                              ("buying", '{"a": 1}', 0), ("Buying!", "[1]", 0), ("buying", json.dumps(["x" * 70000]), 0)):
+    insert = ("INSERT INTO v3_private.commander_route (owner_account_id, journal_fid, route_id, kind, stops, stops_done) "
+              "VALUES (%s, %s, %s, %s, %s::jsonb, %s)")
+    for fid, kind, stops, done in (
+            (ONE, "buying", "[1, 2]", 3), (ONE, "buying", "[1, 2]", -1), (ONE, "buying", "[]", 0),
+            (ONE, "buying", '{"a": 1}', 0), (ONE, "Buying!", "[1]", 0), (ONE, "buying", json.dumps(["x" * 70000]), 0),
+            ("Test Commander One", "buying", "[1]", 0)):
         with pytest.raises(psycopg.errors.CheckViolation), database.transaction():
-            database.execute(insert, (MINE, uuid.uuid4(), kind, stops, done))
+            database.execute(insert, (MINE, fid, uuid.uuid4(), kind, stops, done))
 
 
 def test_a_kind_that_a_later_site_made_is_nothing_to_this_one(database):
-    database.execute("INSERT INTO v3_private.route (owner_account_id, route_id, kind, stops) VALUES (%s, %s, 'scouting', '[1]')",
-                     (MINE, uuid.uuid4()))
-    assert through(database, lambda me, _: me.there()) is None
+    database.execute("INSERT INTO v3_private.commander_route (owner_account_id, journal_fid, route_id, kind, stops) "
+                     "VALUES (%s, %s, %s, 'scouting', '[1]')", (MINE, ONE, uuid.uuid4()))
+    # Nor does a list that is nobody's take its place.
+    kept_before(database)
+    page, plugin = through(database, lambda me, _: asyncio.gather(me.there(ONE), me.plugin({"fid": ONE})))
+    assert page is None and plugin.json()["route"] is None
 
 
-def test_without_the_table_the_site_says_not_yet_and_takes_it_up_without_a_restart(database):
-    database.execute("DROP TABLE v3_private.route")
+def test_without_a_table_the_site_says_not_yet_and_takes_it_up_without_a_restart(database):
+    database.execute("DROP TABLE v3_private.route, v3_private.commander_route")
 
     async def scenario(me, _):
         before = (await me.ask("GET")).json()
-        plugin = await me.plugin()
-        refused = [(await me.send()).status_code, (await me.ask("DELETE")).status_code,
+        plugin = await me.plugin({"fid": ONE})
+        refused = [(await me.send()).status_code, (await me.ask("DELETE", "/" + MOVE["route_id"])).status_code,
                    (await me.ask("POST", "/move", MOVE)).status_code, plugin.status_code]
         database.execute(MIGRATION.read_text(encoding="utf-8"))
         return before, refused, plugin.headers["Retry-After"], (await me.send()).status_code
 
-    assert through(database, scenario) == ({"ready": False, "route": None}, [503] * 4, "3600", 200)
+    assert through(database, scenario) == ({"ready": False, "routes": [], "commanders": []}, [503] * 4, "3600", 200)

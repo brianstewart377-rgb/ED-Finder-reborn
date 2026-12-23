@@ -96,7 +96,7 @@
   </p>
   {#if load.tonnes > 0}
     {#if answer && stops > 0}
-      <StopsToSend {answer} />
+      <StopsToSend {answer} commander={carrier.commander_name} />
     {:else}
       {#if lookUp && search.isPending}
         <p role="status">Looking for the stops…</p>

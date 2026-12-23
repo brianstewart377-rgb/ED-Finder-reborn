@@ -434,14 +434,27 @@
       "backup_deletion_ledger_behavior": "What was taken back is not kept; backups expire under the nightly retention."
     },
     {
-      "data_class": "The stops a member has sent to EDMC",
+      "data_class": "The stops a member has sent to EDMC, before each commander had their own",
       "schema": "v3_private",
       "relation": "route",
       "relation_fq": "v3_private.route",
-      "logical_domain": "One ordered list of stations or systems a member at most, with what to buy or do at each and how many are behind them",
+      "logical_domain": "One ordered list of stations or systems a member at most, with what to buy or do at each and how many are behind them. Moved to commander_route when it is next asked for",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id.",
       "export_behavior": "Include the stops, how many are done and when they were sent.",
+      "delete_withdraw_behavior": "Deleted at once when the member takes it off; replaced when they send other stops; the row goes with the account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Stops that were taken off or replaced are not kept; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "The stops a member has sent to EDMC, for each of their commanders",
+      "schema": "v3_private",
+      "relation": "commander_route",
+      "relation_fq": "v3_private.commander_route",
+      "logical_domain": "One ordered list of stations or systems a commander at most, by the Frontier ID, with what to buy or do at each and how many are behind them",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id.",
+      "export_behavior": "Include whose they are, the stops, how many are done and when they were sent.",
       "delete_withdraw_behavior": "Deleted at once when the member takes it off; replaced when they send other stops; the row goes with the account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Stops that were taken off or replaced are not kept; backups expire under the nightly retention."

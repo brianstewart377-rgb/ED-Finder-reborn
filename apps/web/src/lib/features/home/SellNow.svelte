@@ -24,7 +24,14 @@
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { asNextStop } from '$lib/features/route/next-stop';
 
-  let { holding }: { holding: ExobiologyHolding } = $props();
+  let {
+    holding,
+    commander,
+  }: {
+    holding: ExobiologyHolding;
+    /** Whose it is, by their Frontier ID; none for more than one. */
+    commander: string | null;
+  } = $props();
 
   const account = $derived($auth.user?.account_id ?? '');
   const where = createQuery(() => ({
@@ -42,8 +49,10 @@
   const own = $derived(part ? ownElsewhere(part.places) : null);
   const replaces = $derived(
     part && (nearest ?? own)
-      ? asNextStop(route.now, sellingStop((nearest ?? own)!, part.what))
-          .replaces
+      ? asNextStop(
+          route.before(route.theirs(commander)),
+          sellingStop((nearest ?? own)!, part.what),
+        ).replaces
       : false,
   );
 </script>
@@ -55,7 +64,7 @@
       : lightYears(one.distance_ly)}. Services seen on {onDay(one.seen_at)}.
   </span>
   <RunByYours station={one} scans={part!.service.includes('Cartographics')} />
-  <NextInEdmc {route} stop={sellingStop(one, what)} />
+  <NextInEdmc {route} stop={sellingStop(one, what)} {commander} />
 {/snippet}
 
 {#if part && (nearest || own)}

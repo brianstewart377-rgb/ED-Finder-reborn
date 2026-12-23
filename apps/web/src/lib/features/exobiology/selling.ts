@@ -2,6 +2,7 @@
 // (apps/api/src/edfinder_api/exobiology/to_sell.py); nothing is worked out again here.
 import type {
   ExobiologyHolding,
+  ExobiologyMySamples,
   ExobiologySellingPlaces,
   ExobiologySellingStation,
   ExobiologyWhereToSell,
@@ -91,6 +92,18 @@ export function nothingKnown(where: ExobiologyWhereToSell): string {
   return typeof where.looked_to_ly === 'number'
     ? `Nothing known within ${lightYears(where.looked_to_ly)}.`
     : 'ED-Finder has no list of stations to look in yet.';
+}
+
+/** Whose this is, by their Frontier ID: with all commanders together, the only
+ *  one who carries any of it. Null when more than one does. */
+export function carriedBy(
+  { holdings }: ExobiologyMySamples,
+  holding: ExobiologyHolding,
+): string | null {
+  const theirs = holding.journal_fid
+    ? [holding]
+    : holdings.filter((one) => one.journal_fid && one.total_cr > 0);
+  return theirs.length === 1 ? (theirs[0].journal_fid ?? null) : null;
 }
 
 /** Where the distances are from. */

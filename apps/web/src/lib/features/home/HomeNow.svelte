@@ -36,6 +36,7 @@
   import ClaimsNow from './ClaimsNow.svelte';
   import FirstSteps from './FirstSteps.svelte';
   import HomeFind from './HomeFind.svelte';
+  import { carriedBy } from '$lib/features/exobiology/selling';
   import { buildInHand, hasJournals, unsoldOf } from './now';
   import TargetNow from './TargetNow.svelte';
   import UnsoldNow from './UnsoldNow.svelte';
@@ -168,7 +169,10 @@
       {:else if carriers.isPending}
         <p class="kit-tile wait" role="status">Looking for your carriers…</p>
       {/if}
-      {#if unsold}<UnsoldNow holding={unsold} />
+      {#if unsold && journals.data}<UnsoldNow
+          holding={unsold}
+          commander={carriedBy(journals.data, unsold)}
+        />
       {:else if journals.isPending}
         <p class="kit-tile wait" role="status">Reading your journals…</p>
       {/if}

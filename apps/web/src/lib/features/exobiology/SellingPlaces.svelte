@@ -29,8 +29,14 @@
 
   let {
     holding,
+    commander,
     where,
-  }: { holding: ExobiologyHolding; where: ExobiologyWhereToSell } = $props();
+  }: {
+    holding: ExobiologyHolding;
+    /** Whose it is, by their Frontier ID; none for more than one. */
+    commander: string | null;
+    where: ExobiologyWhereToSell;
+  } = $props();
 
   const parts = $derived(toSell(holding, where));
   const from = $derived(measuredFrom(where));
@@ -45,7 +51,9 @@
   );
   /** Said before it is sent. */
   const replaces = $derived(
-    route.ready && first ? asNextStop(route.now, first).replaces : false,
+    route.ready && first
+      ? asNextStop(route.before(route.theirs(commander)), first).replaces
+      : false,
   );
 </script>
 
@@ -64,7 +72,7 @@
 
 {#snippet keys(one: ExobiologySellingStation, what: string)}
   <span class="keys">
-    <NextInEdmc {route} stop={sellingStop(one, what)} />
+    <NextInEdmc {route} stop={sellingStop(one, what)} {commander} />
     <Key
       href={mapHref(one.system.id64)}
       aria-label={`Show ${one.system.name} on the map`}>Show on map</Key

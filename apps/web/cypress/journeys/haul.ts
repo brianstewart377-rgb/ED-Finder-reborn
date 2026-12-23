@@ -1,6 +1,7 @@
 import {
   A_SMALL_PLAN,
   aMembersNotes,
+  aMembersStops,
   AN_HOUR_AFTER,
   claimsAnswer,
   LP_634_1,
@@ -550,30 +551,7 @@ describe('What a member does on the Haul page', () => {
       cy.window().then((page) =>
         page.localStorage.setItem('ed-finder:look:v1', look),
       );
-      let kept: { route_id: string; done: number; stops: unknown[] } | null =
-        null;
-      cy.intercept('GET', '/api/v1/route', (request) =>
-        request.reply({ ready: true, route: kept }),
-      );
-      cy.intercept('PUT', '/api/v1/route', (request) => {
-        kept = {
-          route_id: '00000000-0000-4000-8000-000000000056',
-          kind: request.body.kind,
-          stops: request.body.stops,
-          done: 0,
-          sent_at: '2026-12-23T14:00:00Z',
-        } as typeof kept;
-        request.reply({ ready: true, route: kept });
-      }).as('send');
-      cy.intercept('POST', '/api/v1/route/move', (request) => {
-        const moved = request.body.was === kept?.done;
-        if (moved) kept = { ...kept!, done: request.body.done };
-        request.reply({ moved, route: kept });
-      }).as('move');
-      cy.intercept('DELETE', '/api/v1/route', (request) => {
-        kept = null;
-        request.reply({ ready: true, route: null });
-      }).as('off');
+      const kept = aMembersStops();
       cy.get('[data-testid=route-box]').should('not.exist');
       cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
         const answer = told.within_150;
@@ -590,13 +568,13 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=haul-where-open]').click();
         cy.get('[data-testid=haul-find]').click();
         // Nothing has left the page until the button is pressed.
-        cy.get('[data-testid=haul-send]').should('be.visible');
+        cy.get('[data-testid=edmc-send]').should('be.visible');
         cy.get('@send.all').should('have.length', 0);
-        cy.get('[data-testid=haul-send]').click();
+        cy.get('[data-testid=edmc-send]').click();
         cy.wait('@send')
           .its('request.body.stops')
           .should('have.length', names.length);
-        cy.get('[data-testid=haul-sent]').should('contain.text', 'Stop 1 of 4');
+        cy.get('[data-testid=edmc-sent]').should('contain.text', 'stop 1 of 4');
         cy.contains('[data-testid=haul-stops] > li', names[0]).should(
           'contain.text',
           'Next',
@@ -615,9 +593,7 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();
         cy.get('[data-testid=route-place]').should('have.text', 'Stop 2 of 4');
         // EDMC moved it on meanwhile: the page does not take that back.
-        cy.then(() => {
-          kept = { ...kept!, done: 3 };
-        });
+        cy.then(() => (kept[0].done = 3));
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();
         cy.get('[data-testid=route-place]').should('have.text', 'Stop 4 of 4');
         cy.get('[data-testid=route-box]')
@@ -638,6 +614,80 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=route-place]').should('have.text', 'Stop 4 of 4');
         cy.get('[data-testid=route-box] [data-testid=route-off]').click();
         cy.get('[data-testid=route-box]').should('not.exist');
+      });
+    });
+  }
+
+  for (const [width, height, look] of [
+    [1568, 1000, 'hud'],
+    [390, 844, 'steel'],
+  ] as const) {
+    it(`sends stops to each of two commanders, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      cy.window().then((page) =>
+        page.localStorage.setItem('ed-finder:look:v1', look),
+      );
+      const kept = aMembersStops([
+        { journal_fid: 'F1000062', commander_name: 'Test Commander Two' },
+        { journal_fid: 'F1000061', commander_name: 'Test Commander One' },
+      ]);
+      cy.reload();
+      cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
+        const answer = told.within_150;
+        cy.intercept(
+          'GET',
+          `/api/v1/haul/builds/${answer.market_id}/sellers*`,
+          answer,
+        );
+        cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
+        cy.get('[data-testid=haul-where-open]').click();
+        cy.get('[data-testid=haul-find]').click();
+        cy.get('[data-testid=edmc-send]').click();
+        cy.contains('For whom?').should('be.visible');
+        cy.get('[data-testid=edmc-for]')
+          .should('have.length', 2)
+          .first()
+          .should('have.text', 'Test Commander Two')
+          .and('have.focus');
+        cy.injectAxe();
+        cy.checkA11y('#haul-where-panel');
+        nothingScrollsSideways();
+        cy.get('[data-testid=edmc-for]').first().click();
+        cy.get('[data-testid=edmc-sent]').should(
+          'contain.text',
+          'Test Commander Two: stop 1 of 4 is next.',
+        );
+        cy.contains('button', 'Send to Test Commander One too').click();
+        cy.get('[data-testid=edmc-sent]').should('have.length', 2);
+        cy.checkA11y('#haul-where-panel');
+        nothingScrollsSideways();
+        cy.get('[data-testid=haul-where-panel-close]').click();
+
+        // Each one's at the top of the page, and each moves on by itself.
+        cy.get('[data-testid=route-box]')
+          .should('have.length', 2)
+          .first()
+          .scrollIntoView();
+        cy.contains('[data-testid=route-box]', 'Test Commander Two')
+          .find('[data-testid=route-next]')
+          .click();
+        cy.contains('[data-testid=route-box]', 'Test Commander Two').should(
+          'contain.text',
+          'Stop 2 of 4',
+        );
+        cy.contains('[data-testid=route-box]', 'Test Commander One').should(
+          'contain.text',
+          'Stop 1 of 4',
+        );
+        cy.checkA11y('[data-testid=route-box]');
+        nothingScrollsSideways();
+        cy.then(() =>
+          expect(kept.map((one) => [one.commander, one.done])).to.deep.equal([
+            ['F1000061', 0],
+            ['F1000062', 1],
+          ]),
+        );
       });
     });
   }
@@ -856,17 +906,10 @@ describe('What a member does on the Haul page', () => {
           );
           if (found) request.reply(found.answer);
         }).as('search');
-        cy.intercept('PUT', '/api/v1/route', (request) =>
-          request.reply({
-            ready: true,
-            route: {
-              ...request.body,
-              route_id: '00000000-0000-4000-8000-000000000056',
-              done: 0,
-              sent_at: new Date(AN_HOUR_AFTER).toISOString(),
-            },
-          }),
-        ).as('send');
+        const kept = aMembersStops([
+          { journal_fid: 'F1000061', commander_name: 'Test Commander One' },
+          { journal_fid: 'F1000062', commander_name: 'Test Commander Two' },
+        ]);
         cy.visit(`/build/haul?system=${LP_634_1}&step=primary-port`, {
           onBeforeLoad: (page) => {
             withoutGraphics(page);
@@ -903,6 +946,30 @@ describe('What a member does on the Haul page', () => {
           .should('contain.text', '24,778 t')
           .and('contain.text', 'Titanium')
           .and('not.contain.text', 'Steel');
+        // Each load's stops go to the commander whose carrier it is, with no
+        // question asked, and one leaves the other's alone.
+        for (const [carrier, name] of [
+          ['3700000011', 'Test Commander One'],
+          ['3700000012', 'Test Commander Two'],
+        ]) {
+          cy.get(`[data-testid=haul-load-${carrier}]`).within(() => {
+            cy.get('[data-testid=edmc-send]').click();
+            cy.get('[data-testid=edmc-sent]').should(
+              'contain.text',
+              `${name}: stop 1 of 1 is next`,
+            );
+          });
+        }
+        cy.get('[data-testid=haul-fit-panel] [data-testid=edmc-sent]').should(
+          'have.length',
+          2,
+        );
+        cy.then(() =>
+          expect(kept.map((one) => one.commander)).to.deep.equal([
+            'F1000062',
+            'F1000061',
+          ]),
+        );
         cy.injectAxe();
         cy.checkA11y('#haul-fit-panel');
 
@@ -918,18 +985,17 @@ describe('What a member does on the Haul page', () => {
           ),
         );
         nothingScrollsSideways();
-        cy.get('[data-testid=haul-fit-panel] [data-testid=haul-send]').click();
+        // More goods than it was sent for, so it can be sent again.
+        cy.get('[data-testid=haul-fit-panel] [data-testid=edmc-send]').click();
         const [stop] = told.loads.one.answer.stops;
-        cy.wait('@send')
-          .its('request.body.stops')
-          .should((stops) => {
+        cy.get('[data-testid=haul-fit-panel] [data-testid=edmc-sent]')
+          .should('contain.text', 'Test Commander One: stop 1 of 1 is next')
+          .then(() => {
+            const [{ commander, stops }] = kept;
+            expect(commander).to.equal('F1000061');
             expect(stops).to.have.length(1);
-            expect(stops[0].market_id).to.equal(stop.station.market_id);
+            expect(stops[0]).to.include({ market_id: stop.station.market_id });
           });
-        cy.get('[data-testid=haul-fit-panel] [data-testid=haul-sent]').should(
-          'contain.text',
-          'Stop 1 of 1 is next',
-        );
 
         // Where to buy opens on what the load has found already.
         cy.get('@search.all').then((before) => {

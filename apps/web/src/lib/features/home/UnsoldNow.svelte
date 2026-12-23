@@ -9,7 +9,14 @@
   import SellNow from './SellNow.svelte';
   import { unsoldParts } from './now';
 
-  let { holding }: { holding: ExobiologyHolding } = $props();
+  let {
+    holding,
+    commander,
+  }: {
+    holding: ExobiologyHolding;
+    /** Whose it is, by their Frontier ID; none for more than one. */
+    commander: string | null;
+  } = $props();
 </script>
 
 <NowTile
@@ -29,7 +36,7 @@
     />
   </p>
   <p>{unsoldParts(holding)}</p>
-  <SellNow {holding} />
+  <SellNow {holding} {commander} />
 </NowTile>
 
 <style>

@@ -4542,6 +4542,10 @@ export type MyRoute = {
      */
     route_id: string;
     /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
      * Kind
      */
     kind: 'buying' | 'trip';
@@ -6909,6 +6913,10 @@ export type PluginReceipt = {
  * PluginRouteAsked
  */
 export type PluginRouteAsked = {
+    /**
+     * Fid
+     */
+    fid?: string | null;
     move?: RouteMove | null;
 };
 
@@ -7265,7 +7273,14 @@ export type RouteAnswer = {
      * Ready
      */
     ready: boolean;
-    route?: MyRoute | null;
+    /**
+     * Routes
+     */
+    routes?: Array<MyRoute>;
+    /**
+     * Commanders
+     */
+    commanders?: Array<HaulCommander>;
 };
 
 /**
@@ -7370,6 +7385,10 @@ export type RouteToSend = {
      * Done
      */
     done?: number;
+    /**
+     * Commander
+     */
+    commander?: string | null;
 };
 
 /**
@@ -11128,22 +11147,6 @@ export type AddSystemBookmarksResponses = {
 
 export type AddSystemBookmarksResponse = AddSystemBookmarksResponses[keyof AddSystemBookmarksResponses];
 
-export type TakeOffMyRouteData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/route';
-};
-
-export type TakeOffMyRouteResponses = {
-    /**
-     * Successful Response
-     */
-    200: RouteAnswer;
-};
-
-export type TakeOffMyRouteResponse = TakeOffMyRouteResponses[keyof TakeOffMyRouteResponses];
-
 export type GetMyRouteData = {
     body?: never;
     path?: never;
@@ -11205,10 +11208,40 @@ export type MoveMyRouteResponses = {
     /**
      * Successful Response
      */
-    200: RouteMoved;
+    200: RouteAnswer;
 };
 
 export type MoveMyRouteResponse = MoveMyRouteResponses[keyof MoveMyRouteResponses];
+
+export type TakeOffMyRouteData = {
+    body?: never;
+    path: {
+        /**
+         * Route Id
+         */
+        route_id: string;
+    };
+    query?: never;
+    url: '/api/v1/route/{route_id}';
+};
+
+export type TakeOffMyRouteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TakeOffMyRouteError = TakeOffMyRouteErrors[keyof TakeOffMyRouteErrors];
+
+export type TakeOffMyRouteResponses = {
+    /**
+     * Successful Response
+     */
+    200: RouteAnswer;
+};
+
+export type TakeOffMyRouteResponse = TakeOffMyRouteResponses[keyof TakeOffMyRouteResponses];
 
 export type AskPluginRouteData = {
     body: PluginRouteAsked;

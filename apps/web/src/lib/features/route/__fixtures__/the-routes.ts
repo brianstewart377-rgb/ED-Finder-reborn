@@ -1,0 +1,89 @@
+// The stops a member has sent to EDMC, for the tests of the pages that send and
+// show them: it keeps a list for each commander as the site does
+// (tests/test_my_route.py holds the site to it).
+import type { HaulCommander, MyRoute, MyRoutes } from '$lib/api/client';
+import type { RouteToSend } from '$lib/api/route';
+
+export const ONE: HaulCommander = {
+  journal_fid: 'F1000061',
+  commander_name: 'Test Commander One',
+};
+export const TWO: HaulCommander = {
+  journal_fid: 'F1000062',
+  commander_name: 'Test Commander Two',
+};
+
+export const theRoutes = {
+  /** The one sent last first. */
+  routes: [] as MyRoute[],
+  /** The one who flew last first; none for a site with one list for all. */
+  commanders: [] as HaulCommander[],
+  /** False: the site has no place for stops yet. */
+  ready: true,
+  sent: 0,
+  clear(): void {
+    this.routes = [];
+    this.commanders = [];
+    this.ready = true;
+    this.sent = 0;
+  },
+  /** One that is there already, or that is sent now. */
+  has(route: Partial<MyRoute> & Pick<MyRoute, 'stops'>): MyRoute {
+    this.sent += 1;
+    const commander = route.commander ?? null;
+    const made: MyRoute = {
+      kind: 'buying',
+      done: 0,
+      sent_at: '2026-12-23T14:00:00Z',
+      ...route,
+      route_id: `00000000-0000-4000-8000-0000000000${10 + this.sent}`,
+      commander,
+    };
+    this.routes = [
+      made,
+      // A list of nobody's goes with the next that is sent.
+      ...this.routes.filter(
+        (one) => one.commander && one.commander !== commander,
+      ),
+    ];
+    return made;
+  },
+  now(): MyRoutes {
+    return structuredClone({
+      routes: this.routes,
+      commanders: this.commanders,
+    });
+  },
+};
+
+/** For the stand-in of '$lib/api/client'. */
+export const routesApi = {
+  getMyRoute: async (): Promise<MyRoutes | undefined> =>
+    theRoutes.ready ? theRoutes.now() : undefined,
+  async sendMyRoute(_: string, route: RouteToSend): Promise<MyRoutes> {
+    const { commanders } = theRoutes;
+    theRoutes.has({
+      ...route,
+      commander:
+        route.commander ??
+        (commanders.length === 1 ? commanders[0].journal_fid : null),
+    });
+    return theRoutes.now();
+  },
+  async moveMyRoute(
+    _: string,
+    { route_id, done: was }: MyRoute,
+    done: number,
+  ): Promise<MyRoutes> {
+    theRoutes.routes = theRoutes.routes.map((one) =>
+      one.route_id === route_id && one.done === was ? { ...one, done } : one,
+    );
+    return theRoutes.now();
+  },
+  async takeOffMyRoute(_: string, { route_id }: MyRoute): Promise<MyRoutes> {
+    theRoutes.routes = theRoutes.routes.filter(
+      (one) => one.route_id !== route_id,
+    );
+    return theRoutes.now();
+  },
+};

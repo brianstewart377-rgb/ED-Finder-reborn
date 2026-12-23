@@ -1,15 +1,12 @@
 <script lang="ts">
   // The stops of an answer: what to buy at each, and the button that sends
   // them to EDMC. In Where to buy, and for each load of a carrier.
-  import { Route as RouteIcon } from '@lucide/svelte';
   import type { HaulSellersAnswer } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
-  import Key from '$lib/components/kit/Key.svelte';
-  import RouteKeys from '$lib/features/route/RouteKeys.svelte';
+  import ToEdmc from '$lib/features/route/ToEdmc.svelte';
   import {
     createMyRoute,
-    placeOf,
     sameStops,
     stopsOf,
   } from '$lib/features/route/my-route.svelte';
@@ -20,9 +17,12 @@
 
   let {
     answer,
+    commander = null,
     stale = false,
   }: {
     answer: HaulSellersAnswer;
+    /** By name, whose carrier they are for: they go to nobody else. */
+    commander?: string | null;
     /** What is needed has changed since: they are not to be sent. */
     stale?: boolean;
   } = $props();
@@ -31,36 +31,31 @@
   // that were.
   const route = createMyRoute();
   const toSend = $derived(stopsOf(answer));
-  const sent = $derived(sameStops(route.now, toSend) ? route.now : null);
+  const whom = $derived(
+    route.commanders.find((one) => one.commander_name === commander)
+      ?.journal_fid,
+  );
+  // With two commanders they can be with both: the badges are of the one they
+  // are for or who is picked, or else of whom they were sent to last.
+  const sent = $derived.by(() => {
+    const fid = whom ?? route.chosen?.journal_fid;
+    const same = route.routes.filter(
+      (one) =>
+        sameStops(one, toSend) &&
+        (!whom || !one.commander || one.commander === whom),
+    );
+    return same.find((one) => one.commander === fid) ?? same[0] ?? null;
+  });
 </script>
 
-{#if sent}
-  <div class="to-edmc" data-testid="haul-sent">
-    <p role="status">
-      {sent.done < sent.stops.length
-        ? `Sent. Stop ${sent.done + 1} of ${sent.stops.length} is next.`
-        : sent.stops.length === 1
-          ? 'The stop is done.'
-          : `All ${sent.stops.length} stops are done.`}
-    </p>
-    <RouteKeys {route} />
-  </div>
-{:else if route.ready && !stale}
+{#if sent || !stale}
   <div class="to-edmc">
-    <Key
-      kind="main"
-      disabled={route.busy}
-      onclick={() => void route.send(toSend)}
-      data-testid="haul-send"
-    >
-      {#snippet icon()}<RouteIcon size={18} aria-hidden="true" />{/snippet}
-      Send to EDMC
-    </Key>
-    <small
-      >{placeOf(route.now) ??
-        'One stop at a time, in EDMC and at the top of this page.'}</small
-    >
-    {#if route.problem}<p role="alert">{route.problem}</p>{/if}
+    <ToEdmc
+      {route}
+      stops={toSend}
+      only={stale ? (sent?.commander ?? whom) : whom}
+      note="One stop at a time, in EDMC and at the top of this page."
+    />
   </div>
 {/if}
 <ol class="haul-stops" data-testid="haul-stops">
@@ -97,17 +92,7 @@
 
 <style>
   .to-edmc {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.9rem;
     margin: 0.6rem 0 0.8rem;
-  }
-  .to-edmc p {
-    margin: 0;
-  }
-  .to-edmc small {
-    color: var(--text-muted);
   }
   .haul-stops {
     display: grid;

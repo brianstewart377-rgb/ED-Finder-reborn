@@ -49,7 +49,7 @@ export const SENT_FOR_HAUL: readonly Sent[] = [
 export const SENT_IF_USED: readonly Sent[] = [
   {
     when: 'You sent stops or a trip to EDMC from here',
-    what: 'Which stop is next',
+    what: 'Which stop is next. Whether there are any is asked once a minute, with the Frontier ID of the commander who is flying: each has their own',
   },
   {
     when: 'You press Skip on a target in EDMC',
