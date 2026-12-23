@@ -30,6 +30,7 @@
 <main class="product-page">
   <HaulBoard
     {system}
+    step={page.url.searchParams.get('step')}
     buy={page.url.searchParams.get('buy')}
     open={page.url.searchParams.get('open')}
     {switches}

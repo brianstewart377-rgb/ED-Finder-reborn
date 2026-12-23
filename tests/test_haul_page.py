@@ -386,6 +386,8 @@ def test_each_carrier_has_its_own_figures_and_they_add_up_to_the_one_the_page_co
     assert [(c["carrier_id"], c["commander_name"], c["counted_t"], c["capacity_t"]) for c in mine["carriers"]] == [
         (str(one), "Test Commander One", 340, 25000), (str(two), None, 200, None)]
     assert mine["carriers"][1]["callsign"] == "ABC-012"
+    # And what is on each, for the builds that are only planned.
+    assert [c["goods"] for c in mine["carriers"]] == [{steel: 300, titanium: 40}, {steel: 200}]
     for table in (mine["together"], mine["builds"][0]["needs"]):
         goods = {good["symbol"]: good for good in table["goods"]}
         assert goods[steel]["by_carrier"] == {str(one): 300, str(two): 200}

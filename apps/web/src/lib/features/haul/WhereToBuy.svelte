@@ -12,6 +12,7 @@
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     getHaulSellers,
+    getHaulSellersOfGoods,
     getHaulSellersTogether,
     type AutocompleteSystem,
     type HaulCarrierPlace,
@@ -64,17 +65,23 @@
     needs,
     counted = [],
     memory,
+    listed = null,
     carriers = [],
   }: {
     marketId: number | null;
     needs: HaulTable;
     counted?: readonly number[];
     memory?: SearchMemory;
+    /** Set when some of it is only planned: the site has no list of its own
+     * to look up, so it is given the goods in `needs`, for this system. */
+    listed?: { system: string | null } | null;
     /** The member's own carriers, to search near one. */
     carriers?: readonly HaulCarrierPlace[];
   } = $props();
 
-  const together = $derived(marketId === null);
+  const together = $derived(
+    marketId === null && !String(memory).startsWith('plan'),
+  );
   const kept = untrack(() =>
     rememberedSearch<HaulSellersAnswer>(memory ?? marketId ?? 'together'),
   );
@@ -205,8 +212,9 @@
     problem = null;
     try {
       const asked = { ...chosen, nearId64: near ? String(near.id64) : null };
-      const next =
-        marketId === null
+      const next = listed
+        ? await getHaulSellersOfGoods(needs.goods, listed.system, asked)
+        : marketId === null
           ? await getHaulSellersTogether(counted, asked)
           : await getHaulSellers(marketId, asked);
       if (mine !== generation) return;

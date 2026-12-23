@@ -81,6 +81,7 @@
     siteCardTitle,
   } from './site-card';
   import { STAT_ROWS, statScale, type PlanStats } from './stats-presentation';
+  import ShopLink from './ShopLink.svelte';
   import SnapshotBar from './SnapshotBar.svelte';
   import SnapshotChange from './SnapshotChange.svelte';
   import {
@@ -1086,6 +1087,15 @@
     <section class="site-card-part" aria-labelledby={`${id}-cargo`}>
       <h3 id={`${id}-cargo`}>Cargo</h3>
       <p class:stale>About {tonnes(cargoTonnes)} to haul (estimate).</p>
+      {#if realSites !== null && real === null}
+        <p>
+          <ShopLink
+            system={model.system_id64}
+            step={site.site_id}
+            about={title}
+          />
+        </p>
+      {/if}
     </section>
   {/if}
 

@@ -61,6 +61,7 @@ export type {
   PlanBodiesV1,
   PlanBodyV1,
   PlanCargoFirstPortV1,
+  PlanCargoFiguresV1,
   PlanCargoGoodV1,
   PlanCargoSiteV1,
   PlanCargoV1,

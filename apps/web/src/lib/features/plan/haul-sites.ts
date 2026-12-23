@@ -74,7 +74,7 @@ export type JoinedSites = Record<string, string>;
  * it is, if that step is still in the plan, otherwise the one with the site's
  * name. A demolished step is not a match. */
 export function planStep(
-  site: HaulSite,
+  site: Pick<HaulSite, 'market_id' | 'site_name'>,
   planSites: readonly PlannerSite[],
   joined: JoinedSites = {},
 ): number | null {

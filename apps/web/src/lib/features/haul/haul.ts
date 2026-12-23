@@ -736,15 +736,19 @@ export function rememberSearch<Answer>(
 }
 
 /** What a kept search was for: one build (its market number), the builds
- * being counted together, or the sites of a carrier load. */
-export type SearchMemory = number | 'together' | 'load';
+ * being counted together, the sites of a carrier load, one planned build (its
+ * step's id in the plan) or all that are planned in a system. */
+export type SearchMemory =
+  number | 'together' | 'load' | `plan:${string}` | `planned:${string}`;
 
 /** What some builds still need, added up good by good as the site adds up
  * the builds being counted: what is left of a good is the sum of what is
  * left at each build, and what the carriers already have of it is taken off
  * once. Used for the sites of a carrier load, which the page
  * picks itself. */
-export function togetherTable(builds: readonly HaulBuild[]): HaulTable {
+export function togetherTable(
+  builds: readonly Pick<HaulBuild, 'needs'>[],
+): HaulTable {
   const goods = new Map<string, HaulGood>();
   for (const build of builds) {
     for (const good of build.needs.goods) {

@@ -78,6 +78,9 @@ class CarrierShare:
     capacity_t: Optional[int]
     # What is on it in all, as far as is known: never less than what Haul counts.
     aboard_t: int
+    # The same, good by good: the page takes it off builds that are only
+    # planned, which ask for goods no real build here may need.
+    goods: Mapping[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -444,7 +447,7 @@ async def _carriers(conn: Any, account_id: uuid.UUID, now: Sequence[Any], based:
         if one.carrier_id in per_carrier:
             counted_t = sum(per_carrier[one.carrier_id].values())
             shares.append(CarrierShare(one.carrier_id, one.callsign, one.journal_fid, counted_t, one.capacity_t,
-                                       _aboard(one, counted_t)))
+                                       _aboard(one, counted_t), per_carrier[one.carrier_id]))
     return per_carrier, shares, empty_at
 
 

@@ -21,6 +21,7 @@
     tripsPhrase,
   } from './cargo';
   import type { PlannerModel } from './model';
+  import ShopLink from './ShopLink.svelte';
 
   let {
     model,
@@ -92,7 +93,8 @@
       <p class="plan-muted" data-testid="plan-cargo-none">
         No build in this plan is still waiting to be started, so there is no
         cargo to count. Sites being built are not counted here;
-        <a href={resolve('/build/haul')}>Haul</a> has what each of those still needs.
+        <a href={resolve(`/build/haul?system=${model.system_id64}`)}>Haul</a> has
+        what each of those still needs.
       </p>
     {:else}
       <div class:stale>
@@ -114,6 +116,11 @@
               >
               {@render goodsList(first.goods, 'The first port, good by good')}
             </details>
+            {#if $auth.authenticated}<ShopLink
+                system={model.system_id64}
+                step={first.site_id}
+                about="the first port"
+              />{/if}
           </div>
         {/if}
         {#if steps.length > 0}
@@ -166,6 +173,15 @@
             {trips(allTonnes(cargo))}
           </p>
         {/if}
+        {#if $auth.authenticated && steps.length > 0}
+          <ShopLink
+            system={model.system_id64}
+            step="all"
+            label={first || steps.length > 1
+              ? 'Shop for all of these'
+              : 'Shop for this'}
+          />
+        {/if}
         {#if !counts && !haul.isLoading}
           <p class="plan-muted" data-testid="plan-cargo-no-hold">
             Trips are counted once Haul knows your ship's hold size.
@@ -177,8 +193,8 @@
           label="Estimate"
           help={`From ${cargo.source}. A real site asks a little more or less.`}
         />. Planned builds only:
-        <a href={resolve('/build/haul')}>Haul</a> has what the sites being built still
-        need.
+        <a href={resolve(`/build/haul?system=${model.system_id64}`)}>Haul</a> has
+        what the sites being built still need.
       </p>
     {/if}
   </section>

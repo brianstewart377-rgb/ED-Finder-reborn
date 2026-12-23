@@ -11,6 +11,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { HaulAnswer } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { colonyProjects } from '$lib/persistence/stores';
+import {
+  FACILITIES,
+  PLAN_SYSTEM,
+  STEPS,
+  cargoFigures,
+  planRecord,
+} from '$lib/features/haul/__fixtures__/plans';
 import haul from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import HaulPageTestHost from './HaulPageTestHost.svelte';
 
@@ -26,6 +34,11 @@ vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$lib/api/client', async (original) => ({
   ...(await original<typeof import('$lib/api/client')>()),
   getHaul: vi.fn(),
+  getHaulSites: vi.fn(),
+  getPlanCargoFigures: vi.fn(),
+  getPlanSystem: vi.fn(),
+  getV3PlanCatalogue: vi.fn(),
+  listV3PlanBodies: vi.fn(),
   getCarrierLink: vi.fn(),
   getPluginKeys: vi.fn(),
 }));
@@ -79,7 +92,11 @@ const systemShown = async () =>
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  colonyProjects.set({ version: 3, state: { projects: {} } });
   sign(true);
+  vi.mocked(api.getHaulSites).mockResolvedValue({ sites: [] });
+  for (const asked of [api.getPlanSystem, api.listV3PlanBodies])
+    vi.mocked(asked).mockRejectedValue(new Error('not known'));
   vi.mocked(api.getPluginKeys).mockResolvedValue([]);
   vi.mocked(api.getHaul).mockResolvedValue(haul as unknown as HaulAnswer);
   vi.mocked(api.getCarrierLink).mockResolvedValue({
@@ -106,15 +123,41 @@ describe('Haul, in the Build tab', () => {
     );
   });
 
-  it('goes back to the plan that was open when that system has no sites', async () => {
+  it('stays on the system whose plan was open when it has no builds, and says so', async () => {
     renderPage('?system=42');
-    expect(await systemShown()).toBe(FIRST);
+    expect(await screen.findByTestId('haul-none-here')).toHaveTextContent(
+      'No builds in this system yet.',
+    );
+    expect(await systemShown()).toBe('42');
     expect(link('Plan')).toHaveAttribute('href', '/build/plan?system=42');
-    // One press still opens the plan of the system Haul shows.
     expect(screen.getByTestId('haul-open-plan')).toHaveAttribute(
       'href',
-      `/build/plan?system=${FIRST}`,
+      '/build/plan?system=42',
     );
+    // One press shows the other builds, and the address follows.
+    await fireEvent.click(screen.getByTestId('haul-show-others'));
+    expect(await systemShown()).toBe(FIRST);
+    expect(goto).toHaveBeenCalledExactlyOnceWith(
+      `/build/haul?system=${FIRST}`,
+      { replaceState: true, keepFocus: true, noScroll: true },
+    );
+  });
+
+  it('opens on the planned build in the address ("Shop for this")', async () => {
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { plan: planRecord() } },
+    });
+    vi.mocked(api.getV3PlanCatalogue).mockResolvedValue({
+      rulebook_release: '',
+      facilities: FACILITIES,
+    });
+    vi.mocked(api.getPlanCargoFigures).mockResolvedValue(cargoFigures());
+    const [wanted] = STEPS.filter((step) => step.status === 'planned').slice(3);
+    renderPage(`?system=${PLAN_SYSTEM}&step=${wanted.site_id}`);
+    expect(
+      await screen.findByTestId(`haul-plan-${wanted.site_id}`),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('follows the system chosen in Haul, with no extra step in the history', async () => {

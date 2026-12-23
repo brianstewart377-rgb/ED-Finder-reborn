@@ -37,6 +37,7 @@ import {
   getHaulColonies as getHaulColoniesCall,
   getHaulPace as getHaulPaceCall,
   getHaulSellers as getHaulSellersCall,
+  getHaulSellersOfGoods as getHaulSellersOfGoodsCall,
   getHaulSellersTogether as getHaulSellersTogetherCall,
   getHaulSites as getHaulSitesCall,
   putHaulCarrier as putHaulCarrierCall,
@@ -156,6 +157,30 @@ export const getHaulSellersTogether = async (
   (
     await getHaulSellersTogetherCall({
       query: { counted: counted.join(','), ...sellersQuery(options) },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** Where to buy a list of goods, for builds that are only planned: the page
+ * knows what they take, and the site has nothing of them to look up.
+ * `system` is the number of the system they are for. */
+export const getHaulSellersOfGoods = async (
+  goods: readonly Pick<HaulGood, 'symbol' | 'to_buy'>[],
+  system: string | null,
+  options: HaulSellersOptions,
+  signal?: AbortSignal,
+): Promise<HaulSellersAnswer> =>
+  (
+    await getHaulSellersOfGoodsCall({
+      query: {
+        goods: goods
+          .filter((good) => good.to_buy > 0)
+          .map((good) => `${good.symbol}:${good.to_buy}`)
+          .join(','),
+        ...(system === null ? {} : { system }),
+        ...sellersQuery(options),
+      },
       throwOnError: true,
       signal,
     })

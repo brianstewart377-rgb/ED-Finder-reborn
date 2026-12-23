@@ -1668,6 +1668,12 @@ function aMemberOpensHaul(): void {
       },
     ],
   });
+  // Asked for when the address names a system, or the member has a plan.
+  cy.intercept('GET', '/api/v1/haul/sites', {
+    sites: [],
+    claims: [],
+    my_commanders: [],
+  });
   // Only the date is held: the page's own timers run as usual.
   cy.clock(AN_HOUR_AFTER, ['Date']);
   // The address Haul had until December 2026, which every member's EDMC
@@ -2103,6 +2109,96 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
         cy.get('@sellers.all').should('have.length', 1);
       });
+    });
+  }
+
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`shops for a build that is only planned, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      cy.intercept('GET', '/api/v1/plan/catalogue', {
+        fixture: 'journeys/plan-catalogue.json',
+      });
+      cy.intercept('GET', `/api/v1/plan/systems/${LP_634_1}/bodies`, {
+        fixture: 'journeys/lp-634-1/plan-bodies.json',
+      });
+      // What every facility takes, from the site's own file, as its address
+      // sends it (tests/test_plan_cargo.py).
+      cy.readFile('../api/src/cpe/data/cargo.json').then(
+        ({
+          goods,
+          facilities,
+        }: {
+          goods: Record<string, string>;
+          facilities: Record<
+            string,
+            { goods: object; first_port?: { goods: object } }
+          >;
+        }) =>
+          cy.intercept('GET', '/api/v1/plan/cargo', {
+            source: 'the sheet',
+            goods,
+            facilities: Object.fromEntries(
+              Object.entries(facilities).map(([id, one]) => [
+                id,
+                { goods: one.goods, first_port: one.first_port?.goods ?? null },
+              ]),
+            ),
+          }),
+      );
+      // The way "Shop for this" on the mining outpost's card comes in.
+      cy.visit(`/build/haul?system=${LP_634_1}&step=mining-outpost`, {
+        onBeforeLoad: (page) => {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+          // The member's plan for LP 634-1, with its second build to come.
+          const { state, version } = A_SMALL_PLAN;
+          const [plan] = Object.values(state.projects);
+          const [port, next] = plan.build_plan_placements;
+          const projects = {
+            [plan.id]: {
+              ...plan,
+              build_plan_placements: [port, { ...next, status: 'planned' }],
+            },
+          };
+          page.localStorage.setItem(
+            'ed_colony_projects_v1',
+            JSON.stringify({ version, state: { projects } }),
+          );
+        },
+      });
+      cy.get('[data-testid=haul-none-here]').should(
+        'contain.text',
+        'No builds in LP 634-1 yet.',
+      );
+      cy.get('[data-testid=haul-plan-mining-outpost]').should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      // By the sheet a Mining Outpost takes 6,723 t.
+      cy.get('[data-testid=haul-left-total]').should('contain.text', '6,723 t');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y('main');
+      // Ticked, it is in the total beside the two real builds.
+      cy.get('[data-testid=haul-count-plan-mining-outpost]')
+        .should('not.be.checked')
+        .check();
+      cy.get('[data-testid=haul-all]')
+        .should('contain.text', 'and 1 planned')
+        .click();
+      cy.get('[data-testid=haul-left-total]').should(
+        'contain.text',
+        `${(18_318 + 6_723).toLocaleString('en-US')} t`,
+      );
+      nothingScrollsSideways();
+      cy.get('[data-testid=haul-show-others]').click();
+      cy.get('[data-testid=haul-none-here]').should('not.exist');
+      cy.location('search').should('not.contain', LP_634_1);
     });
   }
 
@@ -2846,10 +2942,15 @@ describe('What a member meets first', () => {
       });
       plansStayInTheBrowser();
       noPaceYet();
-      // Haul's page asks these two as well.
+      // Haul's page asks these three as well.
       cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
       cy.intercept('GET', '/api/v1/haul/carrier-link', {
         fixture: 'journeys/haul/carrier-link.json',
+      });
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: [],
+        claims: [],
+        my_commanders: [],
       });
       cy.intercept('GET', '/api/v1/exobiology/my-samples', {
         fixture: 'journeys/exobiology-my-samples.json',
@@ -3730,28 +3831,30 @@ describe('What a member does on the Plan page', () => {
 
     // Its card: pressing the tile opens it beside the layout.
     cy.get(`[data-plan-tile="${ADDED}"]`).click();
-    cy.get(`[data-plan-site-card="${ADDED}"]`)
-      .should('be.visible')
-      .within(() => {
-        cy.get('h2').should('have.focus').and('contain.text', 'Space Bar');
-        cy.contains('Step 3');
-        // What it adds: its stats, and what it unlocks.
-        cy.get('[data-plan-site-adds]').within(() => {
-          cy.contains('h3', 'What it adds');
-          cy.get('[data-plan-site-stat]').then(($rows) => {
-            expect(
-              $rows.toArray().map((row) => wordsOf(Cypress.$(row))),
-            ).to.deep.equal([
-              '\u22122 Security',
-              '+3 Wealth',
-              '+3 Standard of living',
-            ]);
-          });
-          cy.contains('Unlocks');
+    // The card is longer than its column, which scrolls: its head is in view.
+    cy.get(`[data-plan-site-card="${ADDED}"]`).within(() => {
+      cy.get('h2')
+        .should('be.visible')
+        .and('have.focus')
+        .and('contain.text', 'Space Bar');
+      cy.contains('Step 3');
+      // What it adds: its stats, and what it unlocks.
+      cy.get('[data-plan-site-adds]').within(() => {
+        cy.contains('h3', 'What it adds');
+        cy.get('[data-plan-site-stat]').then(($rows) => {
+          expect(
+            $rows.toArray().map((row) => wordsOf(Cypress.$(row))),
+          ).to.deep.equal([
+            '\u22122 Security',
+            '+3 Wealth',
+            '+3 Standard of living',
+          ]);
         });
-        // The member has started building it in the game.
-        cy.contains('label', 'Status').find('select').select('Being built');
+        cy.contains('Unlocks');
       });
+      // The member has started building it in the game.
+      cy.contains('label', 'Status').find('select').select('Being built');
+    });
     // Scrolled to the card's foot, its head (Close and its name) is still in
     // view under the strip: it stays at the top of the column.
     cy.get('.plan-aside').then(([aside]) => {
@@ -3802,7 +3905,7 @@ describe('What a member does on the Plan page', () => {
     });
     cy.get('[data-testid=plan-panel-summary-close]').click();
     cy.get('[data-testid=plan-panel-summary]').should('not.be.visible');
-    cy.get(`[data-plan-site-card="${ADDED}"]`).should('be.visible');
+    cy.get(`[data-plan-site-card="${ADDED}"] h2`).should('be.visible');
     // And names it.
     cy.get(`[data-plan-site-card="${ADDED}"]`).within(() => {
       cy.get('.site-card-name').click();

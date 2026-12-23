@@ -40,6 +40,7 @@
     isShown,
     notKnownText,
     pickedCommander,
+    whoseSystems,
     whoseText,
   } from '$lib/features/build/commanders';
   import { clockOf } from '$lib/features/build/first-port';
@@ -53,6 +54,16 @@
   import CarrierPanel from './CarrierPanel.svelte';
   import { fitToWindow } from './pane-height';
   import { PHONE_PX, tableShape } from './table-shape';
+  import PlannedBuilds from './PlannedBuilds.svelte';
+  import {
+    firstGroup,
+    isPlanned,
+    withPlanned,
+    withPlans,
+    type HaulGroup,
+    type PlannedBuild,
+  } from './planned';
+  import { createPlannedBuilds } from './planned-builds.svelte';
   import RemoveBuild from './RemoveBuild.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
   import {
@@ -75,7 +86,6 @@
     isStale,
     loadChoices,
     loadSystemKey,
-    newestGroup,
     percentDone,
     pluginLine,
     saveChoices,
@@ -90,6 +100,7 @@
     tripsAtHold,
     tripsText,
     type CountChoices,
+    type SearchMemory,
   } from './haul';
   import type { HaulBuild } from '$lib/api/client';
 
@@ -102,6 +113,7 @@
 
   let {
     system = null,
+    step = null,
     buy = null,
     open = null,
     switches,
@@ -110,6 +122,9 @@
     /** The system number from the address (?system=), when there is one: the
      * system the page opens on instead of the one chosen last time. */
     system?: string | null;
+    /** The planned step the page opens on (?step=, "Shop for this" in Plan):
+     * its id in the plan, or "all" for every one planned in the system. */
+    step?: string | null;
     /** The search the map was sent from (?buy=): Where to buy opens on it. */
     buy?: string | null;
     /** The panel to open at once (?open=carrier). */
@@ -128,7 +143,9 @@
   let adding = $state(false);
   let notReady = $state(false);
   let problem = $state<string | null>(null);
-  let chosen = $state<number | 'all'>('all');
+  // What is being looked at: one build by its market number (a planned one's
+  // is below zero), all that are planned in the system, or the ticked ones.
+  let chosen = $state<number | 'all' | 'planned'>('all');
   let wasAuthenticated = false;
   let generation = 0;
   // What the member has ticked or unticked, kept in this browser.
@@ -168,32 +185,78 @@
   // stays as it was ticked, and the page says when some of it is not listed.
   const commanders = $derived(answer?.my_commanders ?? []);
   const picked = $derived(pickedCommander($commanderShown.value, commanders));
-  const everyGroup = $derived(systemGroups(shown));
-  // The system the address asks for is shown whoever's it is, until another
-  // commander is picked here: a link to it must not open a different one.
+  // The system the address asks for is shown whoever's it is, and with no
+  // build in it, until another commander or system is picked here: a link to
+  // it must not open a different one.
   let asked = $state<string | null>(untrack(() => system));
+  const planned = createPlannedBuilds({
+    get answer() {
+      return answer;
+    },
+    get asked() {
+      return asked;
+    },
+  });
+  const everyGroup = $derived(
+    withPlans(
+      systemGroups(shown),
+      planned.systems,
+      asked && /^[1-9][0-9]{0,19}$/u.test(asked)
+        ? { key: asked, name: planned.askedName ?? 'this system' }
+        : null,
+    ),
+  );
+  /** Whose a system is: by its builds, or with only a plan by who claimed it. */
+  const claimedBy = $derived(
+    whoseSystems(planned.sites?.sites ?? [], planned.sites?.claims ?? []),
+  );
   const groups = $derived(
     everyGroup.filter(
       (group) =>
-        group.key === asked || isShown(commandersOf(group.builds), picked),
+        group.key === asked ||
+        isShown(
+          group.builds.length > 0
+            ? commandersOf(group.builds)
+            : (claimedBy.get(group.key)?.fids ?? []),
+          picked,
+        ),
     ),
   );
   const listed = $derived(
     new Set(
-      groups.flatMap((group) => group.builds.map((build) => build.market_id)),
+      groups.flatMap((group) =>
+        [...group.builds, ...group.planned].map((build) => build.market_id),
+      ),
     ),
   );
   const countedElsewhere = $derived(
-    counted.filter((market) => !listed.has(market)).length,
+    [...counted, ...planned.counted.map((build) => build.market_id)].filter(
+      (market) => !listed.has(market),
+    ).length,
   );
   const notKnown = $derived(
     picked
-      ? everyGroup.filter((group) => commandersOf(group.builds).length === 0)
-          .length
+      ? everyGroup.filter(
+          (group) =>
+            group.builds.length > 0 && commandersOf(group.builds).length === 0,
+        ).length
       : 0,
   );
+  const somethingListed = $derived(
+    builds.length > 0 || planned.builds.length > 0,
+  );
   const active = $derived(
-    groups.find((group) => group.key === systemKey) ?? newestGroup(groups),
+    groups.find((group) => group.key === systemKey) ?? firstGroup(groups),
+  );
+  // Its planned builds say which body each is on.
+  $effect(() => planned.lookAt(active?.planned.length ? active.key : null));
+  // Real builds in some other system, for the way back from one with none.
+  const elsewhere = $derived(
+    firstGroup(
+      groups.filter(
+        (group) => group.key !== active?.key && group.builds.length > 0,
+      ),
+    ),
   );
   // The system's number, for the link to its plan: a site whose system the
   // game has not told us is grouped by name, and has no plan to open.
@@ -212,23 +275,51 @@
       : null,
   );
   const chosenBuild = $derived(
-    chosen === 'all'
+    typeof chosen !== 'number' || !active
       ? null
-      : (active?.builds.find((build) => build.market_id === chosen) ?? null),
+      : ([...active.builds, ...active.planned].find(
+          (build) => build.market_id === chosen,
+        ) ?? null),
+  );
+  // Everything planned in the system being looked at, together.
+  const allPlanned = $derived<PlannedBuild[]>(
+    chosen === 'planned' ? (active?.planned ?? []) : [],
+  );
+  // The planned builds among what is being looked at: the ticked ones, or the
+  // one or the ones chosen. Their goods are an estimate, and the site has no
+  // build of theirs to look up.
+  const estimated = $derived<readonly PlannedBuild[]>(
+    chosenBuild
+      ? isPlanned(chosenBuild)
+        ? [chosenBuild]
+        : []
+      : allPlanned.length > 0
+        ? allPlanned
+        : planned.counted,
+  );
+  const together = $derived(
+    answer && withPlanned(answer.together, planned.counted, answer.hold_size_t),
   );
   // The one build the figures at the top are about, for its pace.
   const oneBuild = $derived(
-    chosenBuild ??
-      (counted.length === 1
+    chosenBuild
+      ? isPlanned(chosenBuild)
+        ? null
+        : chosenBuild
+      : counted.length === 1 && estimated.length === 0
         ? (builds.find((build) => build.market_id === counted[0]) ?? null)
-        : null),
+        : null,
   );
   /** The claim of a system whose first port is still due. */
   const claimOf = (system: string | null | undefined) =>
     answer?.first_ports?.find((claim) => claim.system_id64 === system) ?? null;
   const oneClaim = $derived(oneBuild && claimOf(oneBuild.system_id64));
   const table = $derived<HaulTable | null>(
-    chosenBuild ? chosenBuild.needs : (answer?.together ?? null),
+    chosenBuild
+      ? chosenBuild.needs
+      : allPlanned.length > 0
+        ? togetherTable(allPlanned)
+        : together,
   );
   const carrierColumn = $derived(table ? showsCarrier(table) : false);
   // Two or more carriers: a column each, headed by the commander's name.
@@ -264,13 +355,18 @@
   // being looked at, because a carrier is in one system.
   const fitBuilds = $derived(
     active
-      ? active.builds.filter((build) => counted.includes(build.market_id))
+      ? [
+          ...active.builds.filter((build) => counted.includes(build.market_id)),
+          ...active.planned.filter((build) => planned.counted.includes(build)),
+        ]
       : [],
   );
   // The load's sites that are still listed, and what they need together.
   const loadBuilds = $derived(
     loadMarkets
-      ? builds.filter((build) => loadMarkets?.includes(build.market_id))
+      ? [...builds, ...planned.builds].filter((build) =>
+          loadMarkets?.includes(build.market_id),
+        )
       : [],
   );
   const loadTable = $derived(
@@ -286,19 +382,28 @@
         ? shareDelivered(table)
         : null,
   );
+  const countedAll = $derived(
+    allPlanned.length > 0
+      ? allPlanned.length
+      : counted.length + planned.counted.length,
+  );
   const goodsTitle = $derived(
     chosenBuild
       ? `Goods for ${buildNames(chosenBuild).site}`
-      : counted.length === 1
+      : countedAll === 1
         ? 'Goods for 1 build'
-        : `Goods for ${counted.length} builds`,
+        : `Goods for ${countedAll} builds`,
   );
   const aboardT = $derived(table ? table.left_t - table.to_buy_t : 0);
   const carrierWord = $derived(
     splitCarriers.length > 1 ? 'carriers' : 'carrier',
   );
   const whereTitle = $derived(
-    chosenBuild ? buildTitle(chosenBuild) : 'the builds you are counting',
+    chosenBuild
+      ? buildTitle(chosenBuild)
+      : allPlanned.length > 0
+        ? `what is planned in ${active?.name}`
+        : 'the builds you are counting',
   );
   // What the Where to buy panel is about.
   const whereAbout = $derived(
@@ -308,8 +413,28 @@
         : `A carrier load: ${loadBuilds.length} sites`
       : chosenBuild
         ? buildTitle(chosenBuild)
-        : 'Builds you are counting',
+        : allPlanned.length > 0
+          ? `Planned in ${active?.name}`
+          : 'Builds you are counting',
   );
+  // The search kept for what is being looked at. A planned build has no
+  // market number, so its step's id names it.
+  const whereMemory = $derived.by((): SearchMemory | undefined => {
+    if (chosenBuild)
+      return isPlanned(chosenBuild)
+        ? `plan:${chosenBuild.planned.id}`
+        : undefined;
+    return allPlanned.length > 0 && active
+      ? `planned:${active.key}`
+      : undefined;
+  });
+  /** The system goods for planned builds are for: the newest real build's
+   * among those counted, as the site has it, or else the planned ones'. */
+  function estimatedFor(all: readonly HaulBuild[]): string | null {
+    return (
+      (all.find((build) => build.system_id64) ?? null)?.system_id64 ?? null
+    );
+  }
   // When the plugin last reached the site, amber once it has been quiet a while.
   const plugin = $derived(pluginLine(answer?.plugin_seen_at, now));
   const hold = $derived(
@@ -414,7 +539,8 @@
       answer = next;
       notReady = false;
       if (
-        chosen !== 'all' &&
+        typeof chosen === 'number' &&
+        chosen > 0 &&
         !next.builds.some((build) => build.market_id === chosen)
       )
         chosen = 'all';
@@ -520,8 +646,58 @@
     systemKey = key;
     saveSystemKey(storage, key);
     onpick?.(key);
-    chosen = 'all';
+    chosen = startOn(groups.find((group) => group.key === key));
   }
+
+  /** What a system opens on: the builds being counted, or where there is none
+   * yet, the next one planned there. */
+  function startOn(group: HaulGroup | undefined | null): number | 'all' {
+    return group?.builds.length === 0 && group.planned.length > 0
+      ? group.planned[0].market_id
+      : 'all';
+  }
+
+  // What the address asks for among the planned builds: "Shop for this" in
+  // Plan, or a search the map was sent from. It is opened as soon as the
+  // plans are here, unless the member has chosen something by then.
+  let seeking = $state.raw<{ step: string | null; where: boolean } | null>(
+    untrack(() => {
+      const [what, id] = buy?.split(/:(.*)/su) ?? [];
+      if (what === 'plan' || what === 'planned')
+        return { step: what === 'plan' ? id : 'all', where: true };
+      return { step, where: false };
+    }),
+  );
+  $effect(() => {
+    if (!seeking || !answer || !planned.ready || !active) return;
+    const { step: wanted, where } = seeking;
+    const group = active;
+    untrack(() => {
+      seeking = null;
+      if (chosen !== 'all') return;
+      if (wanted === 'all' && group.planned.length > 0) chosen = 'planned';
+      else
+        chosen =
+          group.planned.find((build) => build.planned.id === wanted)
+            ?.market_id ??
+          planned.siteOf(wanted, group.builds) ??
+          (buy ? 'all' : startOn(group));
+      // Choosing shuts the panel; it opens once that is done.
+      if (where && chosen !== 'all') void tick().then(() => (panel = 'where'));
+    });
+  });
+
+  // The planned build being looked at has been started: the game's own list
+  // has come for it, and takes its place.
+  let lookedAt: string | null = null;
+  $effect(() => {
+    if (chosenBuild && isPlanned(chosenBuild))
+      lookedAt = chosenBuild.planned.id;
+    else if (typeof chosen === 'number' && chosen < 0 && active) {
+      const site = planned.siteOf(lookedAt, active.builds);
+      untrack(() => (chosen = site ?? 'all'));
+    }
+  });
 
   /** Back from the map: Where to buy opens on the search it was sent from, a
    * build's own or the ticked builds'. A carrier load is made anew, so there
@@ -533,6 +709,8 @@
       panel = 'fit';
       return;
     }
+    // A planned build's search opens once the plans are here.
+    if (/^plan(ned)?:/u.test(buy)) return;
     if (buy !== 'together') {
       const market = Number(buy);
       const group = everyGroup.find((one) =>
@@ -643,7 +821,7 @@
   title="Haul"
   facts={status}
   {switches}
-  actions={$auth.authenticated && builds.length > 0 ? actions : undefined}
+  actions={$auth.authenticated && somethingListed ? actions : undefined}
 />
 {#if $auth.loading}
   <p role="status">Loading your account…</p>
@@ -688,8 +866,42 @@
         </p>
       {/if}
     </section>
-    <PluginKeysPanel />
-  {:else}
+    {#if !somethingListed && planned.ready}<PluginKeysPanel />{/if}
+  {/if}
+  {#if planned.failed}
+    <p class="haul-notice" role="status" data-testid="haul-planned-failed">
+      What your planned builds take could not be read.
+      <button
+        type="button"
+        class="haul-text-button"
+        onclick={() => planned.again()}>Try again</button
+      >
+    </p>
+  {/if}
+  {#if somethingListed}
+    {#if builds.length > 0 && active?.builds.length === 0 && planned.ready}
+      <p class="haul-notice haul-none-here" data-testid="haul-none-here">
+        <span
+          ><strong
+            >{planned.finishedIn(active.key)
+              ? `Nothing is being built in ${active.name} now.`
+              : `No builds in ${active.name} yet.`}</strong
+          >
+          {active.planned.length > 0
+            ? 'What its plan has next is here, as an estimate.'
+            : 'Dock at a site there and it is listed.'}</span
+        >
+        {#if elsewhere}
+          {@const other = elsewhere}
+          <button
+            type="button"
+            class="haul-text-button"
+            onclick={() => pickSystem(other.key)}
+            data-testid="haul-show-others">Show my other builds</button
+          >
+        {/if}
+      </p>
+    {/if}
     <div class="haul-layout" {@attach fitToWindow}>
       {#if table}
         <section
@@ -697,25 +909,33 @@
           aria-labelledby="haul-needs-heading"
           data-testid="haul-now"
         >
-          {#if done !== null && (chosenBuild || counted.length > 0)}
+          {#if done !== null && (chosenBuild ? !isPlanned(chosenBuild) : allPlanned.length === 0 && countedAll > 0)}
             <Gauge value={done} max={100} text={`${done}%`} label="done" />
           {/if}
           <div class="haul-about">
             <h2 id="haul-needs-heading">
               {chosenBuild
                 ? buildTitle(chosenBuild)
-                : 'Builds you are counting'}{#if chosenBuild?.system_name}<CopyText
+                : allPlanned.length > 0
+                  ? `Planned in ${active?.name}`
+                  : 'Builds you are counting'}{#if chosenBuild?.system_name}<CopyText
                   text={chosenBuild.system_name}
                 />{/if}
             </h2>
-            <p>
-              {#if chosenBuild}
+            <p data-testid="haul-about">
+              {#if estimated.length > 0 && (chosenBuild || allPlanned.length > 0)}
+                Planned, an estimate: a real site asks a little more or less.
+                Once you have docked there, the game's own list takes over.
+              {:else if chosenBuild}
                 The game's own list from your last docking there, {asOf(
                   chosenBuild.read_at,
                 )}.
               {:else}
                 The builds you have ticked, added up. What is on your carrier is
                 counted once.
+                {#if estimated.length > 0}{estimated.length === 1
+                    ? '1 of them is only planned: an estimate.'
+                    : `${estimated.length} of them are only planned: an estimate.`}{/if}
               {/if}
             </p>
             {#if table.goods.length > 0}
@@ -802,13 +1022,19 @@
               data-testid="haul-system-select"
             >
               {#each groups as group (group.key)}
-                {@const on = group.builds.filter((build) =>
-                  counted.includes(build.market_id),
-                ).length}
+                {@const on =
+                  group.builds.filter((build) =>
+                    counted.includes(build.market_id),
+                  ).length +
+                  group.planned.filter((build) =>
+                    planned.counted.includes(build),
+                  ).length}
                 <!-- Says which systems have builds in the total, so nobody
                      has to open each one to find a tick. -->
                 <option value={group.key} selected={group.key === active?.key}
-                  >{group.name}{on > 0 ? ` (${on} counted)` : ''}</option
+                  >{group.name}{group.builds.length === 0
+                    ? ', no builds yet'
+                    : ''}{on > 0 ? ` (${on} counted)` : ''}</option
                 >
               {/each}
             </select>
@@ -819,7 +1045,7 @@
             <button
               type="button"
               class="haul-build"
-              aria-pressed={chosenBuild === null}
+              aria-pressed={chosenBuild === null && allPlanned.length === 0}
               onclick={() => (chosen = 'all')}
               data-testid="haul-all"
             >
@@ -827,8 +1053,10 @@
               <span
                 >{counted.length} of {shown.length === 1
                   ? '1 build'
-                  : `${shown.length} builds`}
-                · {tonnes(answer.together.left_t)} left to bring</span
+                  : `${shown.length} builds`}{planned.counted.length > 0
+                  ? ` and ${planned.counted.length} planned`
+                  : ''}
+                · {tonnes(together?.left_t ?? 0)} left to bring</span
               >
             </button>
             {#if countedElsewhere > 0}
@@ -861,37 +1089,47 @@
               commanders,
             )}
             <li class="haul-system" data-testid={`haul-system-${group.key}`}>
-              <label class="haul-system-count">
-                <span>
-                  <!-- One press copies the name for the galaxy map; it does
-                       not tick the box this label belongs to. -->
-                  <strong>{group.name}</strong>{#if systemName}<CopyText
-                      text={systemName}
-                    />{/if}
-                  <small
-                    >{#if whose}<span data-testid="haul-whose">{whose}</span> ·{/if}
-                    {on} of {group.builds.length === 1
-                      ? '1 build'
-                      : `${group.builds.length} builds`} counted</small
+              {#if group.builds.length === 0}
+                <p class="haul-system-count haul-system-plan">
+                  <span
+                    ><strong>{group.name}</strong><CopyText
+                      text={group.name}
+                    /><small>No builds yet</small></span
                   >
-                </span>
-                <input
-                  type="checkbox"
-                  checked={tick === 'all'}
-                  indeterminate={tick === 'some'}
-                  onchange={(event) =>
-                    void count(
-                      group.builds.map((build) => build.market_id),
-                      event.currentTarget.checked,
-                    )}
-                  data-testid={`haul-count-system-${group.key}`}
-                />
-                <span class="sr-only"
-                  >Count all {group.builds.length === 1
-                    ? '1 build'
-                    : `${group.builds.length} builds`} in {group.name} in the total</span
-                >
-              </label>
+                </p>
+              {:else}
+                <label class="haul-system-count">
+                  <span>
+                    <!-- One press copies the name for the galaxy map; it does
+                       not tick the box this label belongs to. -->
+                    <strong>{group.name}</strong>{#if systemName}<CopyText
+                        text={systemName}
+                      />{/if}
+                    <small
+                      >{#if whose}<span data-testid="haul-whose">{whose}</span> ·{/if}
+                      {on} of {group.builds.length === 1
+                        ? '1 build'
+                        : `${group.builds.length} builds`} counted</small
+                    >
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={tick === 'all'}
+                    indeterminate={tick === 'some'}
+                    onchange={(event) =>
+                      void count(
+                        group.builds.map((build) => build.market_id),
+                        event.currentTarget.checked,
+                      )}
+                    data-testid={`haul-count-system-${group.key}`}
+                  />
+                  <span class="sr-only"
+                    >Count all {group.builds.length === 1
+                      ? '1 build'
+                      : `${group.builds.length} builds`} in {group.name} in the total</span
+                  >
+                </label>
+              {/if}
               {#if group.key !== oneClaim?.system_id64}
                 <FirstPortClock claim={claimOf(group.key)} {now} />
               {/if}
@@ -955,6 +1193,17 @@
                   </li>
                 {/each}
               </ul>
+              {#if group.planned.length > 0}
+                <PlannedBuilds
+                  builds={group.planned}
+                  systemName={group.name}
+                  counted={planned.counted}
+                  {chosen}
+                  placeOf={(build) => planned.placeOf(build)}
+                  onchoose={(which) => (chosen = which)}
+                  oncount={(these, on) => planned.count(these, on)}
+                />
+              {/if}
             </li>
           {/each}
         </ul>
@@ -986,7 +1235,7 @@
         <Panel title={goodsTitle} class="haul-needs">
           {#if table.goods.length === 0}
             <p class="state-copy" data-testid="haul-nothing-to-add">
-              {#if !chosenBuild && counted.length === 0}
+              {#if !chosenBuild && countedAll === 0}
                 No build is ticked. Tick the builds on the left to add them up.
               {:else if adding && !chosenBuild}
                 Adding up…
@@ -1225,16 +1474,34 @@
               needs={loadTable}
               counted={loadBuilds.map((build) => build.market_id)}
               memory="load"
+              listed={loadBuilds.some(isPlanned)
+                ? { system: estimatedFor(loadBuilds) }
+                : null}
             />
           {/key}
         {/if}
       {:else if table && somethingToBuy}
-        {#key chosenBuild ? chosenBuild.market_id : 'together'}
+        {#key chosenBuild ? chosenBuild.market_id : (whereMemory ?? 'together')}
           <WhereToBuy
             carriers={carriers?.carriers}
-            marketId={chosenBuild ? chosenBuild.market_id : null}
+            marketId={chosenBuild && !isPlanned(chosenBuild)
+              ? chosenBuild.market_id
+              : null}
             needs={table}
             {counted}
+            memory={whereMemory}
+            listed={estimated.length > 0
+              ? {
+                  system: estimatedFor([
+                    ...(chosenBuild || allPlanned.length > 0
+                      ? []
+                      : builds.filter((build) =>
+                          counted.includes(build.market_id),
+                        )),
+                    ...estimated,
+                  ]),
+                }
+              : null}
           />
         {/key}
       {:else}
@@ -1347,6 +1614,15 @@
     color: var(--badge-text);
     font-size: 0.8rem;
     line-height: 1.5;
+  }
+
+  .haul-none-here {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 1rem;
+    margin: 0 0 1rem;
+    font-size: 0.88rem;
   }
 
   .haul-carrier-late {
@@ -1513,6 +1789,10 @@
     gap: 0.75rem;
     padding: 0.2rem 0.4rem;
     cursor: pointer;
+  }
+  .haul-system-plan {
+    margin: 0;
+    cursor: default;
   }
   .haul-system-count strong {
     font-family: var(--font-hud);
