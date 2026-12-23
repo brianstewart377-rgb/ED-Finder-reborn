@@ -123,7 +123,7 @@ describe('My colonies', () => {
     expect(
       colonyNote(colony(NEAREST, { building: 2, finished: 1, left: 12345 })),
     ).toBe(
-      'Claimed 14 Nov 2026 · 2 being built · 1 finished · 12,345 t to deliver',
+      'Claimed 14 Nov 2026 · 2 being built · 1 finished · 12,345 t still to deliver',
     );
     expect(colonyNote(colony(NEAREST))).toBe(
       'Claimed 14 Nov 2026 · no builds known yet',

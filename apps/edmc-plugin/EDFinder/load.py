@@ -312,7 +312,7 @@ def shown_name(name: Optional[str]) -> Optional[str]:
 def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3,
                  hold: Optional[int] = None) -> tuple[str, str]:
     """Two lines for EDMC's window from the game's own list for a site: how far
-    along it is, the tonnes still needed and, when the ship's hold size is
+    along it is, the tonnes still to deliver and, when the ship's hold size is
     known, how many trips that is; then the goods most needed."""
     goods = []
     for good in depot.get("ResourcesRequired") or []:
@@ -328,7 +328,7 @@ def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3,
         return "%s: finished" % where, ""
     if depot.get("ConstructionFailed"):
         return "%s: failed" % where, ""
-    first = "%s: %d%% done, %s t still needed" % (where, int(progress * 100), "{:,}".format(total))
+    first = "%s: %d%% done, %s t still to deliver" % (where, int(progress * 100), "{:,}".format(total))
     if hold and hold > 0 and total > 0:
         trips = -(-total // hold)
         first += ", %s %s in this ship" % ("{:,}".format(trips), "trip" if trips == 1 else "trips")

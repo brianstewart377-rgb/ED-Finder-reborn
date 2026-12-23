@@ -185,7 +185,7 @@ describe('choosing a system', () => {
   it('lists systems to choose from when none has been opened', async () => {
     renderPage('');
     expect(
-      await screen.findByRole('heading', { name: 'Colony planner' }),
+      await screen.findByRole('heading', { name: 'Plan' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Your systems' }),
@@ -219,7 +219,9 @@ describe('choosing a system', () => {
     // The page's label is kept for screen readers only: the menu and the
     // breadcrumb already say which page this is, and the system's name is the
     // heading, so the label does not take a line of its own.
-    expect(screen.getByText('Colony planner')).toHaveClass('plan-sr-only');
+    expect(screen.getByText('Plan', { selector: '.plan-sr-only' })).toHaveClass(
+      'plan-sr-only',
+    );
     first.unmount();
     renderPage('?choose=1');
     expect(

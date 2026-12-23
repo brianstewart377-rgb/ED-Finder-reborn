@@ -194,7 +194,7 @@ export function coloniesInWords(colonies: readonly Colony[]): string {
   return inARow([
     several(colonies.length, 'system', 'systems'),
     `${count(sum('building'))} being built`,
-    `${count(sum('left'))} t to deliver`,
+    `${count(sum('left'))} t still to deliver`,
   ]);
 }
 
@@ -205,7 +205,7 @@ export function colonyNote(colony: Colony): string {
     colony.claimedAt && `Claimed ${day(colony.claimedAt)}`,
     colony.building ? `${count(colony.building)} being built` : null,
     colony.finished ? `${count(colony.finished)} finished` : null,
-    colony.building ? `${count(colony.left)} t to deliver` : null,
+    colony.building ? `${count(colony.left)} t still to deliver` : null,
     colony.building || colony.finished ? null : 'no builds known yet',
   ]);
 }
