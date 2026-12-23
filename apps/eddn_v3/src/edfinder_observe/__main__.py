@@ -18,6 +18,7 @@ from .market_seen import MarketSeen
 from .metrics import Metrics, serve_metrics
 from .sightings import SeenWatermarks
 from .station_seen import StationSeen
+from .system_seen import SystemSeen
 from .worker import (
     FinalFlushFailed,
     FlushFailureThresholdExceeded,
@@ -55,10 +56,10 @@ def main() -> int:
     server = serve_metrics(metrics, config.metrics_host, config.metrics_port,
                            config.health_stale_seconds)
     window = {'max_event_age': config.max_event_age, 'max_clock_skew': config.max_clock_skew}
-    last_seen, markets = StationSeen(metrics, **window), MarketSeen(metrics, **window)
+    last_seen, markets, systems = StationSeen(metrics, **window), MarketSeen(metrics, **window), SystemSeen(metrics, **window)
     writer = PostgresWriter(config.database_url,
                             seen=SeenWatermarks(config.watermark_max_stations),
-                            last_seen=last_seen, markets=markets)
+                            last_seen=last_seen, markets=markets, systems=systems)
     planets_writer = BodyPostgresWriter(config.database_url)
     planets = BodyRecorder(config, writer=planets_writer, metrics=metrics)
     planets.start(stop)
@@ -66,7 +67,8 @@ def main() -> int:
         config,
         subscriber_factory=lambda url: ZmqSubscriber(
             url, max_message_bytes=config.max_message_bytes),
-        writer=writer, metrics=metrics, stop_event=stop, planets=planets, approaches=last_seen, markets=markets)
+        writer=writer, metrics=metrics, stop_event=stop, planets=planets, approaches=last_seen, markets=markets,
+        systems=systems)
     try:
         worker.run()
         return 0

@@ -44,6 +44,8 @@ BODY_REJECT_REASONS = (
 APPROACH_RESULTS = ('known', 'looked_up', 'no_market', 'legacy', 'rejected')
 # What became of a station's market ("not_yet": migration 061 or the list of goods is not there).
 MARKET_RESULTS = ('read', 'not_yet', 'carrier', 'no_station', 'legacy', 'rejected')
+# What became of an arrival in a system ("elsewhere": on no member's list, "not_yet": migration 062 is not there).
+ARRIVAL_RESULTS = ('read', 'elsewhere', 'not_yet', 'nobody_there', 'legacy', 'rejected')
 BODY_LOST_REASONS = ('no_tables', 'buffer_full', 'refused', 'stopped')
 BODY_TABLES = ('body_flag_sighting', 'body_signal_sighting', 'codex_sighting')
 # Planet sightings that have waited this long with no write even tried: the
@@ -87,6 +89,11 @@ class Metrics:
         self.markets_unknown_total = 0
         self.market_failures_total = 0
         self.markets_no_table = False
+        # The rows of system_seen (migration 062).
+        self.arrivals_total = dict.fromkeys(ARRIVAL_RESULTS, 0)
+        self.system_rows_written_total = 0
+        self.system_failures_total = 0
+        self.systems_no_table = False
         self.reconnects_total = 0
         self.last_message_received_at = 0.0
         self.last_flush_attempt_at = 0.0
@@ -197,6 +204,19 @@ class Metrics:
         with self._lock:
             self.market_failures_total += 1
 
+    def arrival(self, result: str) -> None:
+        with self._lock:
+            self.arrivals_total[result if result in self.arrivals_total else 'rejected'] += 1
+
+    def arrivals_saved(self, rows: int | None) -> None:
+        with self._lock:
+            self.systems_no_table = rows is None
+            self.system_rows_written_total += rows or 0
+
+    def arrivals_failed(self) -> None:
+        with self._lock:
+            self.system_failures_total += 1
+
     # -- recording what is said about planets ------------------------------
 
     def body_message(self, event: str) -> None:
@@ -287,6 +307,8 @@ class Metrics:
                 line += ' When each was last seen is not kept: waiting for migration 055.'
             if self.markets_no_table:
                 line += ' What each has in stock is not kept: waiting for migration 061.'
+            if self.systems_no_table:
+                line += " Who runs members' systems is not kept: waiting for migration 062."
             return line
 
     def health(self, stale_seconds: float) -> tuple[bool, str]:
@@ -373,6 +395,13 @@ class Metrics:
                  'Markets left out because no docking says that the place is a station.', self.markets_unknown_total)
             emit(p + 'market_failures_total', 'counter', 'Batches whose rows of market_seen were not saved.',
                  self.market_failures_total)
+            for result, value in self.arrivals_total.items():
+                emit(p + 'arrivals_total', 'counter', 'Arrivals in a system heard, by what became of them.',
+                     value, f'{{result="{result}"}}')
+            emit(p + 'system_rows_written_total', 'counter', 'Rows of system_seen written or written over.',
+                 self.system_rows_written_total)
+            emit(p + 'system_failures_total', 'counter', 'Batches whose rows of system_seen were not saved.',
+                 self.system_failures_total)
             emit(p + 'reconnects_total', 'counter', 'Relay reconnects.', self.reconnects_total)
             emit(p + 'last_message_received_timestamp_seconds', 'gauge',
                  'Unix time of the last relay frame (0 = never).', self.last_message_received_at)

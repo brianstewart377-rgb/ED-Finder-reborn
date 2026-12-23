@@ -85,6 +85,13 @@ class Approaches(Protocol):
     def offer(self, frame: Mapping[str, object], received_at: datetime) -> None: ...
 
 
+class Arrivals(Protocol):
+    """Takes the messages that somebody arrived in a system (system_seen). It must
+    return at once and never raise."""
+
+    def offer(self, frame: Mapping[str, object], received_at: datetime) -> None: ...
+
+
 class Markets(Protocol):
     """Takes the messages with a station's market (market_seen). It must return
     at once and never raise."""
@@ -93,7 +100,7 @@ class Markets(Protocol):
 
 
 class LastSeen(Protocol):
-    """Told of each batch once it is saved (station_seen, market_seen). It must never raise."""
+    """Told of each batch once it is saved (station_seen, market_seen, system_seen). It must never raise."""
 
     def record(self, conn, batch: Sequence[StationSighting]) -> None: ...
 
@@ -140,13 +147,13 @@ class PostgresWriter:
 
     def __init__(self, database_url: str, *, connect: Callable | None = None,
                  seen: SeenWatermarks | None = None, last_seen: LastSeen | None = None,
-                 markets: LastSeen | None = None):
+                 markets: LastSeen | None = None, systems: LastSeen | None = None):
         self._database_url = database_url
         self._connect = connect
         self._conn = None
         self.seen = seen
         # In this order: a market is only kept of a station whose docking is saved.
-        self._after = [one for one in (last_seen, markets) if one is not None]
+        self._after = [one for one in (last_seen, markets, systems) if one is not None]
 
     def _connection(self):
         if self._conn is None or self._conn.closed:
@@ -207,6 +214,7 @@ class Worker:
         planets: PlanetMessages | None = None,
         approaches: Approaches | None = None,
         markets: Markets | None = None,
+        systems: Arrivals | None = None,
     ):
         self.config = config
         self._factory = subscriber_factory
@@ -214,6 +222,7 @@ class Worker:
         self._planets = planets
         self._approaches = approaches
         self._markets = markets
+        self._systems = systems
         self.metrics = metrics
         self.stop_event = stop_event or threading.Event()
         self._clock = clock
@@ -245,6 +254,8 @@ class Worker:
                 self._approaches.offer(frame, self._wall())
             if self._markets is not None and exc.reason == 'schema':
                 self._markets.offer(frame, self._wall())
+            if self._systems is not None and exc.reason == 'event':
+                self._systems.offer(frame, self._wall())
             return
         except SightingRejected as exc:
             self.metrics.rejected(exc.reason)

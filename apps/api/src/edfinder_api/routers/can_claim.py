@@ -4,8 +4,9 @@ and for one of them every place in reach, with who runs it
 
 One question for all the systems on a page: Find's results, Compare, the saved
 systems, or the one a page is about. Whoever claimed a system is never said.
-Nothing in the answer is about the member who asks. See
-edfinder_api/can_claim.py and edfinder_api/whose_colony.py.
+Nothing in the answer is about the member who asks, but one thing: who runs a
+system on their own list is said as of the last player there, and to nobody
+else. See edfinder_api/can_claim.py and edfinder_api/whose_colony.py.
 """
 from __future__ import annotations
 
@@ -14,12 +15,13 @@ from datetime import datetime
 from typing import Annotated, Literal, Optional
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from edfinder_api import can_claim, whose_colony
+from edfinder_api import can_claim, factions, whose_colony
+from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log
-from edfinder_api.deps import get_readonly_pool
+from edfinder_api.deps import get_pool, get_readonly_pool
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1", tags=["can-claim"])
@@ -157,8 +159,10 @@ async def get_can_claim(
 @limiter.limit("60/minute")
 async def get_claim_places(
     request: Request,
+    response: Response,
     system_id64: SystemInPath,
     pool: asyncpg.Pool = Depends(get_readonly_pool),
+    members: asyncpg.Pool = Depends(get_pool),
 ) -> ClaimPlaces:
     """Every place in reach that sells a claim on one system, and who runs it."""
     async def work() -> Optional[whose_colony.Places]:
@@ -175,4 +179,10 @@ async def get_claim_places(
         raise HTTPException(503, NOT_NOW) from exc
     if found is None:
         raise HTTPException(404, "No such system.")
+    user = await get_request_user(request)
+    if user is not None:
+        response.headers["Cache-Control"] = "private, no-store"
+        async with members.acquire() as conn:
+            found = whose_colony.with_who_runs_the_system(found, await factions.seen_since(
+                conn, user.account_id, (one.seller.system_id64 for one in found.listed)))
     return places_of(found)

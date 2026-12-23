@@ -4,6 +4,15 @@
 newest picture of every inhabited system, from Spansh, brought up to date each
 night. Anybody may see that, so a system's factions need no sign-in.
 
+**What a player saw since** (``v3_observe.system_seen``, migration 062;
+apps/eddn_v3/src/edfinder_observe/system_seen.py) is there for the systems on
+some member's list alone. Where it is newer it takes the place of the night's
+picture, whole: who runs the system, all its factions and its population
+(``seen_since`` is the one place that says so). That a system is there is
+itself something nobody else may learn. So it is given only to a member who has
+the system on their own list, and nobody else can tell: for them the picture is
+the night's, with the night's time. The history below never takes from it.
+
 ``v3_state.faction_reading`` (migration 048) holds the earlier readings of some
 systems: the ones a member has as their own. That a system has any is itself
 something nobody else may learn. So its history is given only to a member who
@@ -18,7 +27,7 @@ and kept in the same way, and are nobody's own. The nightly work
 (``spansh_delta.faction_history``) uses the same rule, from here.
 
 Until 048 is applied its tables are missing; ``ready`` says so, and all but the
-history works. The same goes for the tables of 037, 044, 045, 047 and 057.
+history works. The same goes for the tables of 037, 044, 045, 047, 057 and 062.
 
 Every statement finds its rows by primary key, for one system or for at most
 ``MAX_SYSTEMS`` and ``MAX_FOLLOWED`` of them, or by a faction's name.
@@ -26,8 +35,9 @@ Every statement finds its rows by primary key, for one system or for at most
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
+import json
 from typing import Any, Mapping, NamedTuple, Optional
 import uuid
 
@@ -35,6 +45,7 @@ from edfinder_api import member_marks
 
 READINGS = "v3_state.faction_reading"
 WATCH = "v3_private.faction_watch"
+SEEN = "v3_observe.system_seen"
 CLAIMS = "v3_private.haul_system_claim"
 NOTES = "v3_private.system_note"
 PLANS = "v3_private.colony_plan"
@@ -172,6 +183,8 @@ class Picture:
     population: int
     read_at: Optional[datetime]
     factions: list[Faction] = field(default_factory=list)
+    # Who runs it. Only from ``seen_since``: elsewhere the faction itself is marked.
+    controlling: Optional[str] = None
 
 
 class Reading(NamedTuple):
@@ -244,8 +257,38 @@ async def followed(conn: Any, account_id: uuid.UUID) -> list[Followed]:
         """, account_id, member_marks.FACTION, member_marks.FOLLOW)]
 
 
-async def pictures(conn: Any, systems: Sequence[int]) -> dict[int, Picture]:
-    """What is known now of the systems that somebody lives in."""
+async def seen_since(conn: Any, account_id: Optional[uuid.UUID], systems: Iterable[int]) -> dict[int, Picture]:
+    """What a player saw of these systems since the night's picture was read, each
+    whole, without its name: for the systems on this member's own list, and of no
+    other. Empty for a visitor. At most as many rows as systems, by the member's
+    list and then by the system's number."""
+    asked = sorted(set(systems))
+    if account_id is None or not asked or not await conn.fetchval(
+            "SELECT to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL", SEEN, WATCH):
+        return {}
+    found = {}
+    for row in await conn.fetch(
+            f"""
+            SELECT seen.system_id64, seen.seen_at, seen.population, seen.controlling_faction, seen.factions
+              FROM {WATCH} AS watch
+              JOIN {SEEN} AS seen ON seen.system_id64 = watch.system_id64
+              LEFT JOIN v3_state.system_state AS state ON state.system_id64 = watch.system_id64
+             WHERE watch.owner_account_id = $1 AND watch.system_id64 = ANY($2::bigint[])
+               AND seen.seen_at > coalesce({READ_AT}, '-infinity')
+            """, account_id, asked):
+        listed = json.loads(row["factions"]) if isinstance(row["factions"], str) else row["factions"]
+        named = [Faction(one["name"], one["allegiance"], one["government"], one["influence"],
+                         one["name"] == row["controlling_faction"], one["active"], one["coming"], one["ending"])
+                 for one in listed]
+        named.sort(key=lambda one: (-(one.influence or 0.0), one.name))
+        found[row["system_id64"]] = Picture(row["system_id64"], "", row["population"], row["seen_at"],
+                                            named[:MAX_FACTIONS], row["controlling_faction"])
+    return found
+
+
+async def pictures(conn: Any, systems: Sequence[int], account_id: Optional[uuid.UUID] = None) -> dict[int, Picture]:
+    """What is known now of the systems that somebody lives in. For a member, with
+    what was seen since of the ones on their own list."""
     found = {row["system_id64"]: Picture(row["system_id64"], row["name"], row["population"], row["read_at"])
              for row in await conn.fetch(
                  f"SELECT state.system_id64, state.name, state.population, {READ_AT} AS read_at "
@@ -263,6 +306,8 @@ async def pictures(conn: Any, systems: Sequence[int]) -> dict[int, Picture]:
             picture.factions.append(Faction(
                 row["faction_name"], row["allegiance"], row["government"], row["influence"], row["is_controlling"],
                 states(row["active_states"]), states(row["pending_states"]), states(row["recovering_states"])))
+    for system, newer in (await seen_since(conn, account_id, found)).items():
+        found[system] = replace(newer, name=found[system].name)
     return found
 
 

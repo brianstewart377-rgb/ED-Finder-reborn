@@ -14,6 +14,13 @@ or starred, bookmarked), or that a faction some member follows is in, into
      each faction. A system nobody has visited since writes nothing.
   3. Readings over a year old are dropped, and so is all of a system that has
      been on nobody's list for a month.
+  4. What players saw of these systems since the last night
+     (``v3_observe.system_seen``, migration 062) is taken out where tonight's
+     picture is as new, or the system is on nobody's list any more. And where a
+     system is new on a member's list tonight: they would be shown a reading
+     from before they had it, and know that somebody else has it. It is never
+     copied into the history: each reading there is one night's, whole, by
+     Spansh's own time for it, so no day is in it twice.
 
 A few thousand rows at the very most, in small batches, each a transaction of
 its own; run again, it finds nothing to do. Nothing is written when migration
@@ -35,6 +42,7 @@ from edfinder_api import factions
 BATCH_SYSTEMS = 200
 # The most rows one statement deletes.
 DROP_ROWS = 5_000
+SEEN_ROWS = 500
 KEEP_DAYS = 365
 KEEP_UNWATCHED_DAYS = 30
 NOT_KEPT = "not kept in this database (migration 048 has not been applied)"
@@ -52,6 +60,7 @@ NEW_ON_THE_LIST = f"""
       FROM v3_state.system_state AS state
      WHERE state.system_id64 = ANY(%(systems)s::bigint[])
     ON CONFLICT (owner_account_id, system_id64) DO NOTHING
+    RETURNING system_id64
     """
 WATCHED = f"SELECT DISTINCT system_id64 FROM {factions.WATCH} ORDER BY system_id64"
 
@@ -105,6 +114,20 @@ DROP = f"""
     """
 
 
+SEEN_NEW = f"DELETE FROM {factions.SEEN} WHERE system_id64 = ANY(%(systems)s::bigint[])"
+# What players saw that the night's picture has now, or of a system nobody has any more.
+SEEN_DONE = f"""
+    DELETE FROM {factions.SEEN}
+     WHERE system_id64 = ANY(ARRAY(
+           SELECT seen.system_id64
+             FROM {factions.SEEN} AS seen
+             LEFT JOIN v3_state.system_state AS state ON state.system_id64 = seen.system_id64
+            WHERE seen.seen_at <= {factions.READ_AT}
+               OR NOT EXISTS (SELECT 1 FROM {factions.WATCH} AS watch WHERE watch.system_id64 = seen.system_id64)
+            LIMIT %(rows)s))
+    """
+
+
 @dataclass
 class HistoryReport:
     """What one run did."""
@@ -115,13 +138,14 @@ class HistoryReport:
     systems_written: int = 0
     rows_written: int = 0
     rows_dropped: int = 0
+    seen_cleared: int = 0
     seconds: float = 0.0
 
     def as_dict(self) -> dict[str, Any]:
         if self.skipped is not None:
             return {"skipped": self.skipped}
         return {"members": self.members, "systems": self.systems, "systems_written": self.systems_written,
-                "rows_written": self.rows_written, "rows_dropped": self.rows_dropped,
+                "rows_written": self.rows_written, "rows_dropped": self.rows_dropped, "seen_cleared": self.seen_cleared,
                 "seconds": round(self.seconds, 1)}
 
     def lines(self) -> list[str]:
@@ -141,8 +165,10 @@ def _batches(systems: Sequence[int]) -> Iterator[list[int]]:
         yield list(systems[start:start + BATCH_SYSTEMS])
 
 
-def _lists(connection: psycopg.Connection[Any], report: HistoryReport) -> None:
-    """Bring each member's list up to date, one member at a time."""
+def _lists(connection: psycopg.Connection[Any], report: HistoryReport) -> set[int]:
+    """Bring each member's list up to date, one member at a time. The systems
+    that are new on any of them."""
+    new: set[int] = set()
     with connection.cursor(row_factory=dict_row) as cursor:
         there = cursor.execute(factions.THERE_SQL).fetchone()
         question = factions.own_systems_sql(there["tables"], there["with_commander"], "%(owner)s",
@@ -153,8 +179,9 @@ def _lists(connection: psycopg.Connection[Any], report: HistoryReport) -> None:
             asked = {"owner": owner, "systems": [one.system_id64 for one in factions.split(own)[0]]}
             with connection.transaction():
                 cursor.execute(NO_LONGER_THEIRS, asked)
-                cursor.execute(NEW_ON_THE_LIST, asked)
+                new.update(row["system_id64"] for row in cursor.execute(NEW_ON_THE_LIST, asked).fetchall())
             report.members += bool(asked["systems"])
+    return new
 
 
 def _drop(connection: psycopg.Connection[Any], systems: Sequence[int], days: int) -> int:
@@ -176,7 +203,7 @@ def keep(connection: psycopg.Connection[Any]) -> HistoryReport:
         return HistoryReport(skipped=NOT_KEPT)
     started = time.monotonic()
     report = HistoryReport()
-    _lists(connection, report)
+    new = _lists(connection, report)
     watched = [row[0] for row in connection.execute(WATCHED).fetchall()]
     report.systems = len(watched)
     for batch in _batches(watched):
@@ -187,5 +214,10 @@ def keep(connection: psycopg.Connection[Any]) -> HistoryReport:
     report.rows_dropped += _drop(connection, [system for system, _, nobodys in held if nobodys], 0)
     report.rows_dropped += _drop(
         connection, [system for system, too_old, nobodys in held if too_old and not nobodys], KEEP_DAYS)
+    if connection.execute("SELECT to_regclass(%s) IS NOT NULL", (factions.SEEN,)).fetchone()[0]:
+        for batch in _batches(sorted(new)):
+            report.seen_cleared += connection.execute(SEEN_NEW, {"systems": batch}).rowcount
+        while gone := connection.execute(SEEN_DONE, {"rows": SEEN_ROWS}).rowcount:
+            report.seen_cleared += gone
     report.seconds = time.monotonic() - started
     return report
