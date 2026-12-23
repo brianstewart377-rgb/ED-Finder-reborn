@@ -70,7 +70,10 @@ UPTIME = Path("/proc/uptime")
 STATE = Path("/var/lib/edfinder/network-check.json")
 # Used when no route to the router is left at all.
 WIFI = "wlan0"
-BACKUPS = "edfinder-backup-*.service"
+# What the Pi is not restarted beside: a backup, a restore test (its name begins
+# the same) and an update. The last two are "active" while they run, not
+# "activating" as a timer's job is.
+BACKUPS = ("edfinder-backup-*.service", "edfinder-update.service")
 
 Run = Callable[[Sequence[str]], Tuple[int, str]]
 
@@ -117,8 +120,8 @@ def answers(address: str, ask: Run) -> bool:
 
 
 def backup_running(ask: Run) -> bool:
-    code, printed = ask(["systemctl", "list-units", "--type=service", "--state=activating",
-                         "--plain", "--no-legend", "--no-pager", BACKUPS])
+    code, printed = ask(["systemctl", "list-units", "--type=service", "--state=activating,active",
+                         "--plain", "--no-legend", "--no-pager", *BACKUPS])
     return code == 0 and any(".service" in line for line in printed.splitlines())
 
 

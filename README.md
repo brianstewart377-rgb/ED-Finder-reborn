@@ -29,7 +29,7 @@ reference: its history, PRs and research stay there.
 | `shared_contracts` | Shared Python used by the API and importer. |
 | `sql/v3` | Database migrations. |
 | `sql/measure` | Read-only scripts that report on the database. |
-| `deploy` | The compose files, the deploy tool, the scheduled jobs (galaxy update, system state, backups, the listener's check, Find's warm-up) and how they report a failure. |
+| `deploy` | The compose files, the Pi's updater, the deploy tool, the scheduled jobs (galaxy update, system state, backups, the listener's check, Find's warm-up) and how they report a failure. |
 | `tests` | Python tests: the importer, the database loaders, the API's searches and the deploy tools. |
 | `assets` | Asset provenance records. |
 
@@ -65,8 +65,68 @@ Every push to `main` that changes the app builds three images and publishes
 them to GHCR: `ghcr.io/brianstewart377-rgb/ed-finder-reborn/api`, `.../web`
 and `.../eddn` (the EDDN listener), tagged `main` and `git-<commit>`.
 
+### Updating the Pi
+
+`deploy/update.py` (Python standard library only, `/opt/edfinder/update.py` on the
+Pi) brings the Pi up to one build: migrations, scripts, systemd units, the listener
+and the site, with one command. Two lines are made for every finished build, at the
+end of the "Images" run on GitHub ("The two commands for the Pi"). The first looks
+and changes nothing, the second does it:
+
+```text
+sudo python3 /opt/edfinder/update.py look <commit> <fingerprint>
+sudo python3 /opt/edfinder/update.py go <commit> <fingerprint>
+```
+
+(That is what they look like, not something to type: the real ones have the two long
+numbers in them.) An agent can make the same two lines anywhere with
+`python3 deploy/update.py commands <commit>`.
+
+- **One fingerprint for all of it.** It is taken of every file under `deploy/`, every
+  migration, and the three images of that commit. The Pi fetches them, works it out
+  again, and touches nothing if one byte is different.
+- **How it knows what is new.** It looks at the thing itself. A migration says in its
+  heading how it is seen in the database (below), a script is compared with the one
+  that is there, and the site and the listener say which build they run.
+- **The order.** The images are fetched; a small backup; the missing migrations; the
+  listener (put back if it does not stay well); the site, by the deploy tool below;
+  then the other scripts and units, and last the new timers. The scripts come after
+  the site because the nightly ones run programs inside its image: if it stops at the
+  site, the old scripts are still with the old site.
+- **When it stops half way**, for whatever reason, it says what is done, what is not and
+  what to send. The same command, given again, carries on: what is there is left alone.
+- **It goes on when the window closes.** `sudo python3 /opt/edfinder/update.py result`
+  shows how far it is, or how it went.
+- **It does not start** beside a nightly job or within 40 minutes of one, with a drive
+  nearly full, or, when there is a migration, without a full backup from the last 8
+  days. `sudo python3 /opt/edfinder/update.py check` says how things stand.
+- **It never touches** the containers of the database, the cache and the tunnel, and
+  never restarts the Pi. When their files ask for something, it says so as a step of
+  its own. The Pi's own `deploy.conf` is not compared and not replaced.
+- What it replaces is kept in `/var/lib/edfinder-update/before`.
+
+For whoever changes something that goes to the Pi (a test says so when it is
+forgotten):
+
+- **A new migration** ends its heading with a question that the database answers with
+  yes once it is in, and with no before. CI tries both:
+
+  ```sql
+  -- Seen by:
+  --   to_regclass('v3_private.the_new_table') IS NOT NULL
+  ```
+
+  One that only changes a function reads the function's text (`052`, in `update.py`).
+- **A new script or unit** has a line `# New for the Pi: <date>.` in it. Without it, a
+  file that is not on the Pi is left out: it may be missing there on purpose. A new
+  timer is switched on as well.
+- **Something only the owner can do**, in a browser, goes into `deploy/pi/by-hand.md`.
+
+### The deploy tool
+
 On the machine that runs the site, `deploy/edfinder_deploy.py` (Python
-standard library only) starts them with `deploy/compose.yml`:
+standard library only) starts the images with `deploy/compose.yml`. `update.py` uses
+it; by hand:
 
 | Command | What it does |
 |---|---|
