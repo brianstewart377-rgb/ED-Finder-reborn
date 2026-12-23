@@ -452,7 +452,7 @@ def test_the_route_answers_a_search_across_the_band(near, monkeypatch):
     assert status == 200 and body == json.loads(json.dumps(real))
     assert asked[0][0] == {"scope": "band", "economies": ["Refinery", "Extraction"], "order": None,
                            "reference_coords": None, "radius_ly": None, "reach_ly": 500,
-                           "body_filters": {}, "size": 50, "from": 0}
+                           "body_filters": {}, "claimable": False, "size": 50, "from": 0}
     assert (body["lists"]["depth"], body["results"][0]["place"], body["results"][0]["distance"]) == (
         20_000, real["results"][0]["place"], None)
     # No economy at all, and a point to measure from.

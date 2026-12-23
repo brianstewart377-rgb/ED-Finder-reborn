@@ -77,7 +77,7 @@ import psycopg
 from psycopg import sql
 
 from . import apply as galaxy
-from . import commodities, economy_facts, economy_top, reach
+from . import claim_sellers, commodities, economy_facts, economy_top, reach
 from .speed_trial import duration, sample
 
 # The Find table's columns, in the order of the frozen builder's insert
@@ -459,6 +459,8 @@ class ApplyReport:
     # its ranked lists across the band (economy_top), written afresh from them.
     facts: economy_facts.FactsReport | None = None
     lists: economy_top.ListsReport | None = None
+    # The systems that sell claims, which the lists of what can be claimed go by.
+    sellers: claim_sellers.SellersReport | None = None
     # Haul's list of goods, brought up to date from the file in the image.
     commodities: commodities.CommoditiesReport | None = None
 
@@ -478,6 +480,8 @@ class ApplyReport:
                          without_find_row=self.without_find_row)
         if self.facts is not None:
             found["economy_facts"] = self.facts.as_dict()
+        if self.sellers is not None:
+            found["claim_sellers"] = self.sellers.as_dict()
         if self.lists is not None:
             found["economy_lists"] = self.lists.as_dict()
         if self.commodities is not None:
@@ -512,6 +516,8 @@ class ApplyReport:
         out.append(row("Systems still waiting:", self.still_waiting))
         if self.facts is not None:
             out += self.facts.lines()
+        if self.sellers is not None:
+            out += self.sellers.lines()
         if self.lists is not None:
             out += self.lists.lines()
         if self.commodities is not None:
@@ -599,6 +605,8 @@ def apply_waiting(connection: psycopg.Connection[Any], *, limit: int | None = No
     beside the rows (``economy_facts``); the first fill of them carries on for
     up to ``fill_minutes`` at the end. Once a fill has finished, Find's ranked
     lists across the band are written afresh from the facts (``economy_top``).
+    The systems that sell claims are brought up to date just before
+    (``claim_sellers``), for the lists of what can be claimed now.
     Haul's list of goods is brought up to date from the file in the image
     first (``commodities``).
     """
@@ -666,7 +674,10 @@ def apply_waiting(connection: psycopg.Connection[Any], *, limit: int | None = No
             economy_facts.carry_on(connection, target.schema, report.facts, minutes=fill_minutes,
                                    progress=progress)
             if report.facts.skipped is None:
-                report.lists = economy_top.rebuild(connection, progress=progress)
+                report.sellers = claim_sellers.update(connection, target.schema)
+                report.lists = economy_top.rebuild(connection, progress=progress,
+                                                   sellers_at=(report.sellers.worked_out_at
+                                                               or claim_sellers.last_time(connection)))
         report.still_waiting = connection.execute(
             sql.SQL("SELECT count(*) FROM {}").format(sql.SQL(galaxy.QUEUE_TABLE))).fetchone()[0]
     finally:

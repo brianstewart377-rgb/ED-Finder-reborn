@@ -75,6 +75,7 @@ async def find_by_economy(
                       else req.radius_ly),
         'reach_ly': req.reach_ly,
         'body_filters': req.body_filters.model_dump(exclude_none=True) if req.body_filters else {},
+        'claimable': req.claimable,
         'size': req.size,
         'from': req.from_,
     }
