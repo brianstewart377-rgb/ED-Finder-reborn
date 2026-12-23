@@ -14,8 +14,8 @@
  *   - bounded session-only `X-Admin-Token` injected only for require_admin routes;
  *   - lossless Id64 preservation BEFORE the SDK's `JSON.parse` can round a token;
  *   - structured `ApiError` on any non-2xx / transport failure.
- * Application-shaped concerns (system-envelope unwrapping, profile-sync
- * helpers) stay here in the facade.
+ * Application-shaped concerns (system-envelope unwrapping) stay here in the
+ * facade.
  *
  * Components never import generated modules directly
  * (tests/test_svelte_generated_client_boundary.py).
@@ -189,7 +189,6 @@ export * from './plan';
 export * from './plugin';
 export * from './ports';
 export * from './haul';
-export * from './profile-sync';
 export * from './sol';
 export * from './system-detail';
 export * from './watchlist';

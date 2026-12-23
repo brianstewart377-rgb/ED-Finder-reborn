@@ -52,10 +52,9 @@ import type { Id64 } from '../domain/id64';
 
 /**
  * Active local stores use one native-storage-event listener per singleton.
- * Same-tab callers use `.set`; listeners only re-read and never write, so
- * profile imports do not need synthetic events and cannot form feedback loops.
+ * Same-tab callers use `.set`; listeners only re-read and never write, so they
+ * cannot form feedback loops.
  */
-export const CROSS_TAB_POLICY = 'guarded-native-storage-event' as const;
 const CROSS_TAB = true;
 const initialSyncKey = generateSyncKey();
 
@@ -381,5 +380,3 @@ export function hydrateApplicationStores(): void {
   adminToken.hydrate();
   for (const store of Object.values(applicationStores)) store.hydrate();
 }
-
-export type MyWorkState = MyWorkCollection;
