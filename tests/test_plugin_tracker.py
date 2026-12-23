@@ -107,7 +107,7 @@ def the_haul(counted=None, hold=784, commanders=(), carriers=ON_CARRIER, listed=
                       depot["ConstructionProgress"], table(needs[depot["MarketID"]]))
          for depot, name in ((FIRST, "Womack Landing"), (SECOND, "Alcock Reach")) if depot in listed],
         table(builds.added_up([rows for market, rows in needs.items() if counted is None or market in counted])),
-        carriers=[builds.CarrierShare(number, "T3S-T01", None, sum(stock.values()), 25000)
+        carriers=[builds.CarrierShare(number, "T3S-T01", None, sum(stock.values()), 25000, sum(stock.values()))
                   for number, stock in carriers.items()],
         commanders=[builds.CommanderHold(fid, tonnes, now) for fid, tonnes in commanders])
 
