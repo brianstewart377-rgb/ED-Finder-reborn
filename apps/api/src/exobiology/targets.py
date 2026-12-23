@@ -229,7 +229,9 @@ SELECT s.id64, s.name, sqrt({_SQUARED}) AS distance, s.x_ly, s.y_ly, s.z_ly
    AND {not_fake_sql("s.id64")}
    AND NOT EXISTS (SELECT 1 FROM v3_state.system_state lived_in WHERE lived_in.system_id64 = s.id64)
    AND NOT EXISTS (SELECT 1 FROM v3_private.haul_system_claim mine
-                    WHERE mine.owner_account_id = $6::uuid AND mine.system_id64 = s.id64)
+                    WHERE mine.owner_account_id = $6::uuid AND mine.system_id64 = s.id64
+                      -- Not given up since. (Asked this way the column of migration 053 may be missing.)
+                      AND to_jsonb(mine) ->> 'released_at' IS NULL)
  ORDER BY distance, s.id64
  LIMIT $7
 """

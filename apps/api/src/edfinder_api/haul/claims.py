@@ -13,8 +13,13 @@ not count against a build either. Until migration 037 has been applied there
 is no table: claims are left unread as before and nothing is hidden, so the
 build and the migration can go on in either order.
 
-A release of a claim is not kept: no real release line has been seen to build
-against.
+A claim the member gives up is not theirs any more: the game writes
+``ColonisationSystemClaimRelease`` for it, with the same two fields. Its row
+stays, with the time it was given up (migration 053), and is a claim no longer
+unless the system is claimed again after that. The shape of the line is the one
+in jixxed/ed-journal-schemas, made from players' journals; we have no whole
+real one. A release of a system with no claim kept says nothing: "send past
+journals" sends the claim and the release after it.
 
 A member's account can hold more than one commander, so migration 044 keeps
 which of them made the newest claim, and which was docked for each reading of
@@ -32,6 +37,7 @@ from typing import Any, Mapping, Optional
 from .readings import BIGINT_MAX, Refused
 
 CLAIM = "ColonisationSystemClaim"
+RELEASE = "ColonisationSystemClaimRelease"
 TABLE = "v3_private.haul_system_claim"
 
 
@@ -42,7 +48,7 @@ class Claim:
 
 
 def claim_of(event: Mapping[str, Any]) -> Claim:
-    """The system a ``ColonisationSystemClaim`` event names."""
+    """The system a claim names, or the line for a claim given up."""
     address = event.get("SystemAddress")
     if isinstance(address, bool) or not isinstance(address, int) or not 0 < address <= BIGINT_MAX:
         raise Refused("SystemAddress is not a system's number")
@@ -75,6 +81,32 @@ async def has_commander(conn: Any) -> bool:
     return _COMMANDER
 
 
+_RELEASE = False
+
+
+async def has_release(conn: Any) -> bool:
+    """Whether migration 053 has made room for when a claim was given up.
+    Asked before it is read or written, as ``has_commander`` is."""
+    global _RELEASE
+    if not _RELEASE:
+        _RELEASE = bool(await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass($1) "
+            "AND attname = 'released_at' AND NOT attisdropped)", TABLE))
+    return _RELEASE
+
+
+async def release(conn: Any, account_id: uuid.UUID, claim: Claim, moment: datetime) -> bool:
+    """Keeps that the member gave the system up. True when something was
+    written: not for a system they have no claim of, nor for a line older than
+    what is kept."""
+    return await conn.fetchval(
+        f"""UPDATE {TABLE} SET released_at = $3, received_at = transaction_timestamp()
+             WHERE owner_account_id = $1 AND system_id64 = $2 AND claimed_at <= $3
+               AND (released_at IS NULL OR released_at < $3)
+            RETURNING 1""",
+        account_id, claim.system_id64, moment) is not None
+
+
 async def keep(conn: Any, account_id: uuid.UUID, claim: Claim, moment: datetime,
                journal_fid: Optional[str] = None) -> bool:
     """Keeps the claim unless the member's newest claim of that system is
@@ -105,24 +137,42 @@ async def keep(conn: Any, account_id: uuid.UUID, claim: Claim, moment: datetime,
     return written is not None
 
 
-def claims_sql(with_commander: bool) -> str:
-    """The member's claims, with an empty commander before migration 044."""
-    return (f"SELECT system_id64, system_name, claimed_at, {'journal_fid' if with_commander else 'NULL::text AS journal_fid'}"
+def claims_sql(with_commander: bool, with_release: bool) -> str:
+    """Every claim of the member's, with an empty commander before migration
+    044, and when it was given up, for the ones that are (never before 053)."""
+    commander = "journal_fid" if with_commander else "NULL::text AS journal_fid"
+    released = "CASE WHEN released_at >= claimed_at THEN released_at END" if with_release else "NULL::timestamptz"
+    return (f"SELECT system_id64, system_name, claimed_at, {commander}, {released} AS released_at"
             f" FROM {TABLE} WHERE owner_account_id = $1")
 
 
-async def rows(conn: Any, account_id: uuid.UUID) -> list[Mapping[str, Any]]:
-    """The member's claims; none before migration 037."""
+async def every(conn: Any, account_id: uuid.UUID) -> list[Mapping[str, Any]]:
+    """The member's claims, the ones given up too; none before migration 037."""
     if not await ready(conn):
         return []
-    return await conn.fetch(claims_sql(await has_commander(conn)), account_id)
+    return await conn.fetch(claims_sql(await has_commander(conn), await has_release(conn)), account_id)
+
+
+async def rows(conn: Any, account_id: uuid.UUID) -> list[Mapping[str, Any]]:
+    """The claims the member has now."""
+    return [row for row in await every(conn, account_id) if row["released_at"] is None]
+
+
+async def given_up(conn: Any, account_id: uuid.UUID) -> dict[int, datetime]:
+    """When the member gave up each system they have no claim of any more."""
+    return {int(row["system_id64"]): row["released_at"] for row in await every(conn, account_id)
+            if row["released_at"] is not None}
 
 
 async def claimed(conn: Any, account_id: uuid.UUID) -> Optional[dict[int, Optional[str]]]:
     """The numbers of the systems the member has claimed, each with the
     commander who claimed it (None: not known); None when no claim is known
-    (no table yet, or none kept), so that nothing is hidden."""
-    return {int(row["system_id64"]): row["journal_fid"] for row in await rows(conn, account_id)} or None
+    (no table yet, or none kept), so that nothing is hidden. A member who has
+    given up every claim has none: that is known."""
+    kept = await every(conn, account_id)
+    if not kept:
+        return None
+    return {int(row["system_id64"]): row["journal_fid"] for row in kept if row["released_at"] is None}
 
 
 def whose(claimed_by: Optional[Mapping[int, Optional[str]]], system_id64: Optional[int],

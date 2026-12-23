@@ -152,6 +152,14 @@ class HaulBuild(BaseModel):
     journal_fid: Optional[str] = None
 
 
+class HaulFinishedBuild(HaulBuild):
+    """A build no longer listed, because its port has been seen standing since the member last read
+    the site: with its last list, for a member who knows better."""
+
+    # When it was seen, in the nightly galaxy file or by somebody docking there.
+    standing_at: datetime
+
+
 class HaulClaim(BaseModel):
     """A system the member has claimed, and how its first port stands."""
     model_config = ConfigDict(extra="forbid")
@@ -171,6 +179,13 @@ class HaulClaim(BaseModel):
 def _claim(one: first_port.FirstPort) -> HaulClaim:
     return HaulClaim(system_id64=str(one.system_id64), journal_fid=one.journal_fid, system_name=one.system_name,
                      claimed_at=one.claimed_at, first_port=one.standing, due_at=one.due_at)
+
+
+def _build(one: builds.Build) -> dict:
+    return {"market_id": one.market_id, "read_at": one.read_at,
+            "system_id64": None if one.system_id64 is None else str(one.system_id64),
+            "system_name": one.system_name, "site_name": one.site_name, "site_type": one.site_type,
+            "progress": one.progress, "needs": _table(one.table), "journal_fid": one.journal_fid}
 
 
 class HaulCarrier(BaseModel):
@@ -222,6 +237,8 @@ class HaulAnswer(BaseModel):
     hold_size_at: Optional[datetime] = None
     carrier_at: Optional[datetime] = None
     builds: list[HaulBuild]
+    # The ones whose port has been seen standing: no longer in "builds", nor in "together".
+    finished: list[HaulFinishedBuild] = Field(default_factory=list)
     together: HaulTable
     carrier_total_t: Optional[int] = None
     carrier_total_at: Optional[datetime] = None
@@ -267,7 +284,7 @@ async def get_haul(
     counted: Optional[str] = Query(
         None, max_length=8000, pattern=COUNTED_PATTERN,
         description="Market ids of the builds that 'together' adds up, comma separated. "
-                    "Absent: all of them. Empty: none."),
+                    "Absent: all of them. Empty: none. A finished one counts when it is named."),
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> HaulAnswer:
     user = await get_request_user(request)
@@ -288,11 +305,8 @@ async def get_haul(
         carrier_at=found.carrier_at,
         carrier_total_t=found.carrier_total_t, carrier_total_at=found.carrier_total_at,
         carrier_counted_t=found.carrier_counted_t,
-        builds=[HaulBuild(market_id=build.market_id, read_at=build.read_at,
-                          system_id64=None if build.system_id64 is None else str(build.system_id64),
-                          system_name=build.system_name, site_name=build.site_name, site_type=build.site_type,
-                          progress=build.progress, needs=_table(build.table), journal_fid=build.journal_fid)
-                for build in found.builds],
+        builds=[HaulBuild(**_build(one)) for one in found.builds],
+        finished=[HaulFinishedBuild(**_build(one), standing_at=one.standing_at) for one in found.finished],
         together=_table(found.together), claims_known=found.claims_known,
         plugin_seen_at=found.plugin_seen_at,
         carriers=[HaulCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
@@ -323,7 +337,10 @@ class HaulSite(BaseModel):
     site_type: Optional[str] = None
     # The game's own share done, from 0 to 1.
     progress: float
+    # "complete" by the game's own list, or because the port has been seen standing since.
     state: Literal["building", "complete", "failed"]
+    # When a complete one was read or seen so.
+    finished_at: Optional[datetime] = None
     # Tonnes still to deliver, by the game's own figures.
     left_t: int
     # The member's commander it is listed under: who claimed the system, or
@@ -353,7 +370,7 @@ async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool
     async with pool.acquire() as conn:
         if not await builds.ready(conn):
             raise HTTPException(503, NOT_READY)
-        readings = await builds.newest_readings(conn, user.account_id)
+        readings = await builds.newest_readings(conn, user.account_id, galaxy)
         found = await builds.sites(conn, user.account_id, galaxy, readings)
         claimed = await first_port.load(conn, user.account_id, readings)
         my_commanders = await _to_choose(conn, await verified_commanders(conn, user.account_id))
@@ -361,7 +378,8 @@ async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool
         HaulSite(market_id=site.market_id, read_at=site.read_at,
                  system_id64=None if site.system_id64 is None else str(site.system_id64),
                  system_name=site.system_name, site_name=site.site_name, site_type=site.site_type,
-                 progress=site.progress, state=site.state, left_t=site.left_t, journal_fid=site.journal_fid)
+                 progress=site.progress, state=site.state, left_t=site.left_t, journal_fid=site.journal_fid,
+                 finished_at=site.finished_at)
         for site in found],
         claims=[_claim(one) for one in claimed],
         my_commanders=my_commanders)

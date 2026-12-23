@@ -41,9 +41,10 @@ again fill in a row from before that, and never change a commander a row has.
 
 The systems the member has claimed are kept from ``ColonisationSystemClaim``
 (haul/claims.py, migration 037), so that the page lists the member's own
-builds. Only the kinds in ``KINDS`` may be sent. Nothing is done with six of
-them (deliveries, the hold's cargo, market sales, a claim given up, a beacon,
-and the Commander line): plugins from before 0.8.1 send those, and they are
+builds, and the ones they have given up from ``ColonisationSystemClaimRelease``
+(migration 053). Only the kinds in ``KINDS`` may be sent. Nothing is done with
+five of them (deliveries, the hold's cargo, market sales, a beacon, and the
+Commander line): plugins from before 0.8.1 send those, and they are
 accepted and dropped. Those plugins also send whole lines where newer ones send
 only the fields read here. A line is never kept: only what is read from it is,
 in the columns named below.
@@ -321,7 +322,7 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             else:
                 jumps.append(said)
             continue
-        if kind == claims.CLAIM:
+        if kind in (claims.CLAIM, claims.RELEASE):
             try:
                 claim = claims.claim_of(event)
             except Refused as refused:
@@ -330,9 +331,14 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
                 continue
             if claims_table is None:
                 claims_table = await claims.ready(conn)
-            if not claims_table:
-                # Migration 037 is not applied yet: left, as before.
+            if not claims_table or (kind == claims.RELEASE and not await claims.has_release(conn)):
+                # Migration 037, or 053 for a claim given up, is not applied yet: left, as before.
                 outcome.left_for_later += 1
+            elif kind == claims.RELEASE:
+                if await claims.release(conn, account_id, claim, moment):
+                    outcome.kept += 1
+                else:
+                    outcome.repeated += 1
             elif await claims.keep(conn, account_id, claim, moment, whose):
                 outcome.kept += 1
             else:

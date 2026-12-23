@@ -156,7 +156,11 @@ VOCABULARY: dict[str, dict[str, tuple[int, str]]] = {
         "Fleet Carrier Management", "Frontline Solutions", "Refinery Contact",
         "Redemption Office", "Technology Broker", "Material Trader", "Squadron Bank",
         "Fleet Carrier Administration", "On Dock Mission", "Fleet Carrier Vendor",
-    )),
+        "Record Cleaner",
+    )) | {
+        # The game's own word for it, which Spansh passed on at first.
+        "underworldcontact": (43, "Record Cleaner"),
+    },
     "economy": {
         "none": (1, "None"), "tourism": (2, "Tourism"),
         "agriculture": (3, "Agriculture"), "colony": (4, "Colony"),
@@ -169,6 +173,12 @@ VOCABULARY: dict[str, dict[str, tuple[int, str]]] = {
         "private enterprise": (17, "Private Enterprise"),
     },
 }
+
+
+# Words of the lists above that this database has no row for yet, by list and
+# number: their migration has not been applied. They are left out and noted, as
+# any word that is not known. The galaxy update says which (spansh_delta/apply.py).
+WAITING: set[tuple[str, int]] = set()
 
 
 def _now() -> datetime:
@@ -545,7 +555,7 @@ class SpanshAdapter:
         if not token:
             return None
         mapped = VOCABULARY.get(domain, {}).get(token.casefold())
-        if mapped:
+        if mapped and (domain, mapped[0]) not in WAITING:
             return mapped[0]
         batch.unmapped.add((domain, token))
         return None

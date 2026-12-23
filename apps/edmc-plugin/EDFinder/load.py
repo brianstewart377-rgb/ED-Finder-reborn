@@ -119,14 +119,14 @@ DISTANCE_SETTING = "edfinder_plugin_target_distance"
 YES = "yes"
 
 # The kinds of journal event sent: those ED-Finder does something with. Its own
-# list (apps/api/src/edfinder_api/haul/readings.py) has six more, which plugins
+# list (apps/api/src/edfinder_api/haul/readings.py) has five more, which plugins
 # before 0.8.1 sent and nothing there reads; a test checks both.
 DEPOT = "ColonisationConstructionDepot"
 KINDS = frozenset({
     DEPOT, "Docked",
     # Written when a session starts (the game writes no Docked line for a ship that starts docked).
     "Location",
-    "ColonisationSystemClaim", "Loadout", "CargoTransfer", "CarrierStats",
+    "ColonisationSystemClaim", "ColonisationSystemClaimRelease", "Loadout", "CargoTransfer", "CarrierStats",
     # Of these only that they happened: signs that a carrier's goods may have changed.
     "CarrierBuy", "MarketBuy", "LoadGame",
     # Not a journal line: made here from EDMC's copy of Frontier's list of the goods on your carrier.
@@ -238,6 +238,7 @@ SLIM: "dict[str, tuple]" = {
     "Docked": (*_WHEN, "StationName", "StationType", "MarketID", "StarSystem", "SystemAddress"),
     "Location": (*_WHEN, "Docked", "StationName", "StationType", "MarketID", "SystemAddress"),
     "ColonisationSystemClaim": (*_WHEN, "StarSystem", "SystemAddress"),
+    "ColonisationSystemClaimRelease": (*_WHEN, "StarSystem", "SystemAddress"),
     "Loadout": (*_WHEN, "CargoCapacity"),
     "CargoTransfer": (*_WHEN, ("Transfers", ("Type", "Count", "Direction"))),
     "CarrierStats": (*_WHEN, "CarrierID", "Callsign", ("SpaceUsage", ("Cargo", "FreeSpace"))),
