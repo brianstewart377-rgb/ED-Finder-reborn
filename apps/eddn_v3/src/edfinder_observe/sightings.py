@@ -487,11 +487,10 @@ def record_sightings(conn, sightings: Sequence[StationSighting], *,
                      seen: SeenWatermarks | None = None) -> WriteResult:
     """Write the changed sightings of one batch in a single transaction.
 
-    Bulk-write safety: this deliberately does not use
-    shared_contracts.bulk_update_helper.bulk_update_replica_mode. It only
-    appends to v3_observe.station_sighting; it never updates systems, bodies,
-    clusters or ratings, and the table's CHECK constraints and append-only
-    triggers must stay enforced. Never run it in replica mode.
+    Bulk-write safety: it only appends to v3_observe.station_sighting; it
+    never updates systems, bodies, clusters or ratings, and the table's CHECK
+    constraints and append-only triggers must stay enforced. Never run it in
+    replica mode.
 
     The connection must already be configured by ``configure_observer_session``
     (verified here, fail closed). On any error the transaction rolls back and

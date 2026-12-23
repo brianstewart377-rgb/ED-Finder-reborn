@@ -236,7 +236,7 @@ class ClassifiedSpanshPipeline(SpanshV3Pipeline):
     def _copy(self, conn, records, batch, ordinal):
         # Bulk-write safety exception: COPY inserts NEW canonical rows with
         # primary/foreign-key identities. Trigger enforcement must remain on;
-        # bulk_update_replica_mode is unsafe here. No canonical UPDATE occurs.
+        # replica mode is unsafe here. No canonical UPDATE occurs.
         return super()._write_chunk(conn, ordinal, records, batch, 0)[1]
 
     def publish(self, *args, **kwargs):

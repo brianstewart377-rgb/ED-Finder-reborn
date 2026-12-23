@@ -7,7 +7,7 @@ Find by economy and the system-name search read one row per system from the
 Find table (``v3_derived.system_search``): its name and place, its main star,
 its body and station counts, and the counts Find's body filters use. Until
 December 2026 the nightly scoring wrote that row with the frozen Ratings V4
-builder's query (``scripts/v3_system_search.py``), which takes three things
+builder's query (deleted since; git history has it), which took three things
 from Ratings V4's own tables. ``find_rows_sql`` is the same query with each of
 them taken from the galaxy tables instead ("Ratings rebuild — design",
 "Step 8, the last part: freeing Find from Ratings V4"):
@@ -80,8 +80,7 @@ from . import apply as galaxy
 from . import claim_sellers, commodities, economy_facts, economy_top, reach
 from .speed_trial import duration, sample
 
-# The Find table's columns, in the order of the frozen builder's insert
-# (scripts/v3_system_search.py; a test holds the two together).
+# The Find table's columns.
 FIND_COLUMNS = (
     "derived_generation_id", "system_id64", "name", "x_ly", "y_ly", "z_ly", "position_ly",
     "galaxy_region_id", "region_name", "main_star_class", "body_count", "landable_count",
@@ -102,8 +101,8 @@ STATEMENT_TIMEOUT = "5min"
 # How many differences the check lists one by one.
 EXAMPLES = 10
 
-# The frozen query (scripts/v3_system_search.py, projection_query_sql), with
-# its system list, body count and body classes taken from the galaxy tables.
+# The old scoring's query, with its system list, body count and body classes
+# taken from the galaxy tables.
 # Only {schema} is an identifier; the systems and the generation are named
 # parameters.
 QUERY = """
