@@ -22,11 +22,16 @@ import pytest
 from tests import test_journal_upload as upload  # noqa: E402 (sets the API's settings first)
 from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
 from edfinder_api.exobiology import flown_past, my_samples  # noqa: E402
-from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
+from edfinder_api.exobiology import position  # noqa: E402
+from edfinder_api.haul import keys  # noqa: E402
+from edfinder_api.journal import holes, store  # noqa: E402
+from edfinder_api.journal.commanders import ISSUER, associate_verified_commander, verified_commanders  # noqa: E402
+from edfinder_api.journal.event_contract import EXPLORATION_READER  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
-from tests.helpers import my_journal as j  # noqa: E402
+from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import plan_nodes  # noqa: E402
 from tests.test_exobiology_database import leading_columns, plan  # noqa: E402
+from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 
 pytestmark = pytest.mark.db
 
@@ -148,6 +153,98 @@ def test_scans_that_take_too_long_leave_the_samples(site, monkeypatch):
     assert found[0]["samples"] == expected(j.STORY)[0]["samples"]
 
 
+def test_what_was_on_board_before_a_hole_is_told_apart(site):
+    """From an upload and from the plugin, whose lines say less. Both are read
+    as tests/test_journal_holes.py reads them."""
+    lines = [*BEFORE[:3], *AFTER]
+    send(site, {j.FIRST: lines})
+    uploaded = of("Test Pilot", holdings(site))
+    assert uploaded == of("Test Pilot", expected({j.FIRST: lines, j.SECOND: []}))
+    assert [(one["samples_total"], one["bodies"]) for one in uploaded["older"]] == [(1, 1)]
+
+
+def test_a_hole_in_what_the_plugin_sent(site):
+    """It does not say where they docked, so the last line before it has to be work on a planet."""
+    async def sent(pool, lines: list[dict]):
+        async with pool.acquire() as one:
+            ids = {row["journal_fid"]: row["commander_id"] for row in await verified_commanders(one, upload.MINE)}
+        file, events = upload.as_the_page_sends_it(lines, "Journal.%d.01.log" % len(lines))
+        await store.import_journal_batch(
+            pool, account_id=upload.MINE, commander_id=ids[SECOND_FID], commander_fid=SECOND_FID,
+            parser_version=EXPLORATION_READER, files=[file], events=events)
+        async with pool.acquire() as one:
+            return await my_samples.read(one, upload.MINE)
+
+    def second(read) -> dict:
+        return of("Second Pilot", route.my_samples_answer(read).model_dump(mode="json")["holdings"])
+
+    lines = [*BEFORE[:3], *AFTER]
+    found = second(on_a_pool(site, lambda pool: sent(pool, lines)))
+    assert found == of("Second Pilot", [{**one, "by_plugin": one["commander"] is not None} for one in expected(
+        {j.FIRST: [], j.SECOND: lines}, uploaded=False)])
+    (older,) = found["older"]
+    assert (older["samples_total"], older["commander"], found["samples_total"]) == (1, "Second Pilot", 1)
+    # A last scan from the ship, before they docked and played on without EDMC, or were carried away.
+    again = [*lines, f.scan(f.WU_F, 20, "2026-12-21T13:00:00Z"), f.jump(f.HOME, f.ETA, "2026-12-22T11:00:00Z")]
+    assert second(on_a_pool(site, lambda pool: sent(pool, again)))["older"] == [older]
+
+
+SLOW = "SELECT pg_sleep(20), $1::uuid, $2::uuid, $3::timestamptz, $4::bigint, $5::timestamptz, $6::bigint"
+
+
+def test_a_search_for_a_hole_that_takes_too_long_leaves_the_figures(site, monkeypatch):
+    """It is ended inside the page's own transaction, and the rest is still read."""
+    lines = [*BEFORE[:3], *AFTER]
+    send(site, {j.FIRST: lines})
+    monkeypatch.setattr(my_samples, "STATEMENT_TIMEOUT_MS", 1_000)
+    monkeypatch.setattr(holes, "PLACES_SQL", SLOW)
+    found = of("Test Pilot", holdings(site))
+    assert found["older"] == [] and found["samples_total"] == 2 and found["scans"]["bodies"] == 2
+
+
+def test_what_says_that_a_commander_has_played_since_their_journals(site):
+    """The first uploaded, and the plugin has seen them since; the second's newest line is from the plugin."""
+    day = [j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1))]
+    send(site, {j.FIRST: day, j.SECOND: day})
+
+    async def work(pool):
+        async with pool.acquire() as one:
+            ids = {row["journal_fid"]: row["commander_id"] for row in await verified_commanders(one, upload.MINE)}
+            before = await my_samples.read(one, upload.MINE)
+        file, events = upload.as_the_page_sends_it([j.scanned(j.YR_U_3, DAY(3))], "Journal.plugin.01.log")
+        await store.import_journal_batch(
+            pool, account_id=upload.MINE, commander_id=ids[SECOND_FID], commander_fid=SECOND_FID,
+            parser_version=EXPLORATION_READER, files=[file], events=events)
+        async with pool.acquire() as one:
+            async with one.transaction():
+                await keys.make_key(one, upload.MINE, "gaming PC")
+                await one.execute("UPDATE v3_identity.plugin_key SET created_at = $1, last_used_at = $1",
+                                  datetime(2026, 12, 7, tzinfo=timezone.utc))
+                for account, day in ((upload.MINE, 4), (upload.THEIRS, 9)):
+                    await position.keep(one, account, upload.MY_FID, 10477373803, datetime(2026, 12, day, tzinfo=timezone.utc))
+                await one.execute(
+                    "INSERT INTO v3_private.haul_site_reading (owner_account_id, market_id, read_at, progress, complete, failed, "
+                    "needs, journal_fid) VALUES ($1, 3960000001, $2, 0.5, false, false, '[]'::jsonb, $3)",
+                    upload.MINE, datetime(2026, 12, 5, tzinfo=timezone.utc), upload.MY_FID)
+                await one.execute("INSERT INTO v3_private.haul_commander_ship VALUES ($1, $2, 784, $3)",
+                                  upload.MINE, upload.MY_FID, datetime(2026, 12, 2, tzinfo=timezone.utc))
+            # Read as the page reads it: with no transaction round it.
+            return before, await my_samples.read(one, upload.MINE), await my_samples.read(one, upload.THEIRS)
+
+    try:
+        before, mine, theirs = on_a_pool(site, work)
+    finally:
+        for table in ("v3_private.commander_position", "v3_private.haul_site_reading", "v3_private.haul_commander_ship",
+                      "v3_identity.plugin_key"):
+            site.execute("DELETE FROM " + table)
+    told = {name: read.seen[number] for read in (mine,) for number, name in read.commanders.items()}
+    assert told == {"Test Pilot": my_samples.Seen(False, datetime(2026, 12, 5, tzinfo=timezone.utc)),
+                    "Second Pilot": my_samples.Seen(True, None)}
+    assert sorted(mine.read_to.values()) == [datetime(2026, 12, one, 12, tzinfo=timezone.utc) for one in (1, 3)]
+    assert mine.plugin_heard_at == datetime(2026, 12, 7, tzinfo=timezone.utc) and theirs.plugin_heard_at is None
+    assert set(before.seen.values()) == {my_samples.Seen()} and before.plugin_heard_at is None
+
+
 def test_too_many_lines_are_refused_and_not_cut(site, monkeypatch):
     send(site, j.STORY)
     monkeypatch.setattr(my_samples, "EVENTS_MAX", 5)
@@ -249,6 +346,9 @@ def test_only_the_members_own_rows_are_looked_into(many_members, mode):
                                        my_samples.BODIES_MAX + 1, datetime(2026, 1, 1, 5, tzinfo=timezone.utc)], ""),
         (flown_past.LIFE_SQL, [account, flown_past.LINES_MAX + 1], ""),
         (flown_past.READ_TO_SQL, [account], ""),
+        (holes.PLACES_SQL, [account, commanders[0], since[0], 0, holes.END_OF_TIME, 2000], ""),
+        (holes.NEXT_JUMP_SQL, [account, commanders[0], since[0]], ""),
+        (holes.AROUND_SQL, [account, commanders[0], since[0], holes.END_OF_TIME, holes.LINES_MAX], ""),
         # By the system, or by the system and the body: there is an index for each.
         (my_samples.NAMES_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (my_samples.SAMPLED_SQL, [account, systems], "SystemAddress"),

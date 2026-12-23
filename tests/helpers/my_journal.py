@@ -20,6 +20,7 @@ import uuid
 from typing import Any
 
 from edfinder_api.exobiology import my_samples
+from edfinder_api.journal import holes
 from edfinder_api.journal.event_contract import strip_payload
 from edfinder_api.journal.identity import event_identity
 from tests.helpers.eddn_bodies import LINES as BODY_LINES, line as body_line, written_at
@@ -167,14 +168,66 @@ def unsold_scans(lines: list[dict[str, Any]], mine: my_samples.Carried, commande
     return found
 
 
-def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[str] = frozenset()) -> my_samples.Read:
+def hole_rows(lines: list[dict[str, Any]], uploaded: bool = True) -> list[dict[str, Any]]:
+    """The lines as holes.py's statements give them. One with ``by_plugin`` came
+    from the plugin, whatever the others did."""
+    found = []
+    for line in lines:
+        fields = {key: value for key, value in line.items() if key not in ("timestamp", "event", "by_plugin")}
+        payload = strip_payload(line["event"], fields)[0]
+        found.append({
+            "event_type": line["event"], "event_timestamp": written_at(line),
+            "system_id64": event_identity(line["event"], fields, bytes(32), event_timestamp=line["timestamp"]
+                                          ).get("SystemAddress"),
+            "star_pos": payload.get("StarPos"), "jump_dist": payload.get("JumpDist"),
+            "station_type": payload.get("StationType"), "station_name": payload.get("StationName"),
+            "on_planet": {True: "true", False: "false"}.get(payload.get("OnPlanet")),
+            "uploaded": uploaded and not line.get("by_plugin")})
+    return sorted(found, key=lambda one: one["event_timestamp"])
+
+
+def holes_from(lines: list[dict[str, Any]], since: datetime, until: datetime = holes.END_OF_TIME, most: int = 1,
+               jumps_before: int = 0, uploaded: bool = True) -> list[holes.Hole]:
+    """What holes.py finds in one commander's lines, the newest first."""
+    kept = [one for one in hole_rows(lines, uploaded) if one["event_type"] != "FSDTarget"]
+    jumps = [one for one in kept if one["event_type"] in holes.JUMPS and one["event_timestamp"] <= until]
+    earlier = [one for one in jumps if one["event_timestamp"] < since]
+    places = [*earlier[-1 - jumps_before:], *jumps[len(earlier):]]
+
+    async def around(first: datetime, last: datetime) -> list[dict[str, Any]]:
+        return [one for one in kept if first <= one["event_timestamp"] <= last]
+    # It waits for nothing here, so it needs no loop: some tests run in one.
+    work = holes._holes([holes.place_of(one) for one in places], around, since, until, most)
+    try:
+        work.send(None)
+    except StopIteration as done:
+        return done.value
+    raise AssertionError("it waited for something")
+
+
+def hole_of(lines: list[dict[str, Any]], mine: my_samples.Carried, scans: list[dict[str, Any]],
+            until: datetime = holes.END_OF_TIME, uploaded: bool = True) -> holes.Hole | None:
+    """The one that matters for what is on board, as ``my_samples`` asks for it."""
+    board = [one for one in (mine.since, *(row["scanned_at"] for row in scans)) if one is not None]
+    return next(iter(holes_from(lines, min(board), until, uploaded=uploaded)), None) if board else None
+
+
+def carried_by(lines: list[dict[str, Any]], commander: uuid.UUID = FIRST, uploaded: bool = True) -> my_samples.Carried:
+    """One commander's, with the hole in their journals if there is one."""
+    mine = my_samples.carried(rows(lines, commander))
+    hole = hole_of(lines, mine, unsold_scans(lines, mine, commander), uploaded=uploaded)
+    return my_samples.carried(rows(lines, commander), hole=hole) if hole else mine
+
+
+def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[str] = frozenset(),
+              uploaded: bool = True) -> my_samples.Read:
     """What ``my_samples.read`` gives for these journals."""
-    carried = {commander: my_samples.carried(rows(lines, commander)) for commander, lines in story.items()}
+    carried = {commander: carried_by(lines, commander, uploaded) for commander, lines in story.items()}
     scans, names = [], {}
     for commander, lines in story.items():
         for one in sorted((one for one in lines if one["event"] == "Scan"), key=written_at):
             names[(str(one["SystemAddress"]), str(one["BodyID"]))] = (one["BodyName"], one["StarSystem"])
         scans += unsold_scans(lines, carried[commander], commander)
     return my_samples.Read(
-        {one: NAMES[one] for one in story}, {one: max(map(written_at, lines)) for one, lines in story.items()},
+        {one: NAMES[one] for one in story}, {one: max(map(written_at, lines), default=None) for one, lines in story.items()},
         carried, scans, names, lived_in, {one: FIDS[one] for one in story})

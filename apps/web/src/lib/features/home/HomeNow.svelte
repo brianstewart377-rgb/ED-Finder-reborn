@@ -40,6 +40,8 @@
   import { buildInHand, hasJournals, unsoldOf } from './now';
   import TargetNow from './TargetNow.svelte';
   import UnsoldNow from './UnsoldNow.svelte';
+  import { asOf } from '$lib/features/exobiology/as-of';
+  import UpToDatePanel from '$lib/features/exobiology/UpToDatePanel.svelte';
 
   /** While the page is in view, what the plugin sends shows by itself. */
   const AGAIN_EVERY_MS = 60_000;
@@ -99,6 +101,11 @@
     ),
   );
   const unsold = $derived(unsoldOf(journals.data));
+  const asOfUnsold = $derived(
+    journals.data && unsold && asOf(journals.data, unsold, now),
+  );
+  /** What brings the member's journals up to date is open. */
+  let bringing = $state(false);
   const kept = $derived($nextTargets.value);
   const target = $derived(nextTarget(kept, $markedPlanets, now));
 
@@ -169,9 +176,12 @@
       {:else if carriers.isPending}
         <p class="kit-tile wait" role="status">Looking for your carriers…</p>
       {/if}
-      {#if unsold && journals.data}<UnsoldNow
+      {#if unsold && asOfUnsold && journals.data}<UnsoldNow
           holding={unsold}
           commander={carriedBy(journals.data, unsold)}
+          asOf={asOfUnsold}
+          {now}
+          onbring={() => (bringing = true)}
         />
       {:else if journals.isPending}
         <p class="kit-tile wait" role="status">Reading your journals…</p>
@@ -208,6 +218,15 @@
     <HomeFind main={build === null} />
   </div>
 </div>
+{#if asOfUnsold}
+  <UpToDatePanel
+    open={bringing}
+    asOf={asOfUnsold}
+    {now}
+    onagain={async () => void (await journals.refetch())}
+    onclose={() => (bringing = false)}
+  />
+{/if}
 
 <style>
   .now {

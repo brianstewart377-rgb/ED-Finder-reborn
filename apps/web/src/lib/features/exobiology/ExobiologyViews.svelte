@@ -2,13 +2,16 @@
   // The Exobiology page's three views: where to go, what the member has, and
   // what they left behind.
   import { onDestroy, tick, untrack } from 'svelte';
+  import type { ExobiologyOlder } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import AtRiskLine from './AtRiskLine.svelte';
+  import { asOf, atTime } from './as-of';
   import { createCarried } from './carried.svelte';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
   import FlownPast from './FlownPast.svelte';
   import MySamples from './MySamples.svelte';
+  import UpToDatePanel from './UpToDatePanel.svelte';
 
   const VIEWS = [
     { id: 'targets', label: 'Targets' },
@@ -29,6 +32,41 @@
   // Read once, when the page opens: what is not sold is said above the targets
   // too.
   const carried = createCarried();
+
+  /** How old what is known of the member's commanders is, all together. */
+  const everybody = $derived(carried.answer?.holdings[0] ?? null);
+  const together = $derived(
+    carried.answer && everybody
+      ? asOf(carried.answer, everybody, carried.now)
+      : null,
+  );
+  const upTo = $derived(
+    together?.at && !together.now ? atTime(together.at, carried.now) : null,
+  );
+  // The one panel that says how to bring it up to date: whose, and whether it
+  // is about a part that is missing.
+  let bringing = $state(false);
+  let whose = $state<string | null>(null);
+  let missing = $state.raw<ExobiologyOlder | null>(null);
+  const theirs = $derived.by(() => {
+    const { answer, now } = carried;
+    const one =
+      answer?.holdings.find((each) => whose && each.journal_fid === whose) ??
+      answer?.holdings[0];
+    return answer && one ? { one, asOf: asOf(answer, one, now) } : null;
+  });
+  /** Gone from the answer once it is filled in. */
+  const stillMissing = $derived(
+    missing &&
+      (theirs?.one.older ?? []).find(
+        (one) => one.hole_from === missing?.hole_from,
+      ),
+  );
+  function bring(fid: string | null, part?: ExobiologyOlder): void {
+    whose = fid;
+    missing = part ?? null;
+    bringing = true;
+  }
 
   $effect(() => {
     if (member) void untrack(carried.ask);
@@ -99,10 +137,13 @@
     <AtRiskLine
       holding={carried.answer?.holdings[0] ?? null}
       where={carried.places}
+      asOf={together}
+      now={carried.now}
       onshow={() => void go('mine')}
+      onbring={() => bring(null)}
     />
   {/if}
-  <ExobiologyBoard shown={view === 'targets'} />
+  <ExobiologyBoard shown={view === 'targets'} sampledUpTo={upTo} />
 </div>
 {#if member}
   <div
@@ -111,7 +152,7 @@
     aria-labelledby="exo-tab-mine"
     hidden={view !== 'mine'}
   >
-    {#if opened.includes('mine')}<MySamples {carried} />{/if}
+    {#if opened.includes('mine')}<MySamples {carried} onbring={bring} />{/if}
   </div>
   <div
     id="exo-view-flown"
@@ -119,8 +160,20 @@
     aria-labelledby="exo-tab-flown"
     hidden={view !== 'flown'}
   >
-    {#if opened.includes('flown')}<FlownPast />{/if}
+    {#if opened.includes('flown')}<FlownPast
+        onbring={upTo ? () => bring(null) : null}
+      />{/if}
   </div>
+  {#if theirs}
+    <UpToDatePanel
+      open={bringing}
+      asOf={theirs.asOf}
+      missing={stillMissing ?? null}
+      now={carried.now}
+      onagain={carried.ask}
+      onclose={() => (bringing = false)}
+    />
+  {/if}
 {/if}
 
 <style>

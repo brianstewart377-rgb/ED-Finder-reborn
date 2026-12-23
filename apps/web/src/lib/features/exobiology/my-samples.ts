@@ -5,8 +5,10 @@ import { figure, LANGUAGE } from '$lib/words/figures';
 import type {
   ExobiologyHolding,
   ExobiologyIncome,
+  ExobiologyOlder,
   ExobiologySample,
 } from '$lib/api/client';
+import { atTime } from './as-of';
 import { millions, onDay } from './exobiology';
 
 /** How many samples the list opens with. */
@@ -29,6 +31,28 @@ export function freshLine(holding: ExobiologyHolding): string {
   return holding.read_to
     ? `From your journals, up to ${onDay(holding.read_to)}. What you did after that is not in it.`
     : 'ED-Finder has no journals of this commander yet.';
+}
+
+/** What was on board before a hole in the journals, and why it is in no sum. */
+export function olderLine(older: ExobiologyOlder, now: Date): string {
+  const what = [
+    ...(older.samples_total > 0
+      ? [counted(older.samples_total, 'older sample')]
+      : []),
+    ...(older.bodies > 0
+      ? [
+          older.samples_total > 0
+            ? counted(older.bodies, 'scanned body', 'scanned bodies')
+            : counted(
+                older.bodies,
+                'older scanned body',
+                'older scanned bodies',
+              ),
+        ]
+      : []),
+  ].join(' and ');
+  const whose = older.commander ? `${older.commander}’s` : 'your';
+  return `${what}, ${credits(older.worth_cr)}, may be sold or lost: part of ${whose} journals is missing, from ${atTime(older.hole_from, now)} to ${atTime(older.hole_to, now)}.`;
 }
 
 /** The planet's own part of its name. */

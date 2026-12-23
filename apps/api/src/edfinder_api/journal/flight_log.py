@@ -13,7 +13,9 @@ Two questions: which days have anything in them, and what happened on one.
   there is what follows in the journal until the next jump.
 - The route joins two stops only where the jump's own length agrees with how
   far apart they are. Where it does not, some of the journals are missing (or
-  a carrier moved while the member was away), and no line is drawn.
+  a carrier moved while the member was away), and no line is drawn. Where it is
+  sure that a time of play is missing (journal/holes.py), the log says from when
+  to when, also over a night.
 - A body counts as the member's first discovery when the game said nobody had
   found it and this commander had not scanned it on an earlier day: until the
   scans are sold, the game says the same at every visit.
@@ -39,6 +41,7 @@ import asyncpg
 from edfinder_api.exobiology.my_samples import SALES, Lost, lost_in, sale_income
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.firsts import JUMPS, QUERY_TIMEOUT_SECONDS
+from edfinder_api.journal.holes import LONGEST_CARRIER_JUMP_LY, SAME_LENGTH_LY, Hole, Position, holes_in, position_of
 
 UTC_ZONE = 'UTC'
 # What puts a day in the log.
@@ -46,10 +49,6 @@ _EVENT_TYPES = (*JUMPS, 'Scan', 'SAAScanComplete', 'ScanOrganic', *SALES, 'Died'
 # More days than the game is old, by far, and more lines than one day has.
 MAX_DAYS = 10_000
 MAX_EVENTS = 20_000
-# The furthest a fleet carrier goes in one jump.
-LONGEST_CARRIER_JUMP_LY = 500
-# A jump's length and the two positions are both rounded by the game.
-SAME_LENGTH_LY = 0.1
 BIGGEST_ID = (1 << 63) - 1
 SOL_ID64 = 10477373803
 
@@ -150,7 +149,6 @@ def systems_sql(schema: str) -> str:
 
 
 Row = Mapping[str, Any]
-Position = tuple[float, float, float]
 
 
 @dataclass
@@ -176,14 +174,9 @@ class Stop:
     sold_scans_cr: int = 0
     # Each death here, and what it took; None where that is not known.
     deaths: dict[dt.datetime, Lost | None] = field(default_factory=dict)
-
-
-def _position(value: object) -> Position | None:
-    if not isinstance(value, list) or len(value) != 3:
-        return None
-    if not all(type(one) in (int, float) and abs(one) <= 100_000 for one in value):
-        return None
-    return float(value[0]), float(value[1]), float(value[2])
+    # A time of play that is not in the journals, before they were here or after.
+    hole_before: Hole | None = None
+    hole_after: Hole | None = None
 
 
 def _text(value: object) -> str | None:
@@ -200,7 +193,7 @@ def _stop(row: Row) -> Stop:
         row['system_id64'], _text(line.get('StarSystem')) or _text(line.get('SystemName')), row['event_timestamp'],
         came_by={'FSDJump': 'jump', 'CarrierJump': 'carrier'}.get(row['event_type']),
         distance_ly=_length(line.get('JumpDist')) if jump else None,
-        position=_position(line.get('StarPos')) if jump else None,
+        position=position_of(line.get('StarPos')) if jump else None,
         star_class=_text(line.get('StarClass')) if jump else None)
 
 
@@ -251,6 +244,18 @@ def tell_what_was_lost(stops: Iterable[Stop], losses: Mapping[dt.datetime, Lost 
         stop.deaths = {at: losses.get(at) for at in stop.deaths}
 
 
+def tell_the_holes(stops: Sequence[Stop], holes: Iterable[Hole]) -> None:
+    """Puts each hole before the first stop after it; one the day ended in,
+    after the last."""
+    timed = [stop for stop in stops if stop.at is not None]
+    for hole in holes:
+        after = next((stop for stop in timed if stop.at is not None and stop.at >= hole.end), None)
+        if after is not None:
+            after.hole_before = hole
+        elif timed:
+            timed[-1].hole_after = hole
+
+
 def only_first_scans(stops: Sequence[Stop], before: frozenset[tuple[str, str]]) -> None:
     """Takes away the discoveries that were made at an earlier stop, or on an
     earlier day (``before``)."""
@@ -273,6 +278,10 @@ def join(stops: Sequence[Stop]) -> None:
             stop.distance_ly = round(apart, 2) if stop.joined else None
         else:
             stop.joined = stop.distance_ly is not None and abs(apart - stop.distance_ly) <= SAME_LENGTH_LY
+
+
+def _hole(hole: Hole | None) -> dict[str, str] | None:
+    return hole and {'from_at': hole.start.isoformat(), 'to_at': hole.end.isoformat()}
 
 
 def day_from(stops: list[Stop], commander_id: uuid.UUID) -> dict[str, Any]:
@@ -305,8 +314,11 @@ def day_from(stops: list[Stop], commander_id: uuid.UUID) -> dict[str, Any]:
             'sold_scans_cr': stop.sold_scans_cr,
             'deaths': [{
                 'at': at.isoformat(),
-                'lost': took and {'samples': took.samples, 'bodies': took.bodies, 'worth_cr': took.worth_cr},
+                'lost': took and {'samples': took.samples, 'bodies': took.bodies, 'worth_cr': took.worth_cr,
+                                  'older': took.older},
             } for at, took in stop.deaths.items()],
+            'hole_before': _hole(stop.hole_before),
+            'hole_after': _hole(stop.hole_after),
         } for stop in stops],
     }
 
@@ -386,6 +398,12 @@ async def _stops_of(
     # Few days have one, so few days ask for more than their own lines.
     if deaths := [at for stop in stops for at in stop.deaths]:
         tell_what_was_lost(stops, await lost_in(conn, account_id, commander_id, deaths))
+    try:
+        holes = await holes_in(conn, account_id, commander_id, first_at, rows[-1]['event_timestamp'])
+    except (asyncpg.QueryCanceledError, TimeoutError):
+        # The day is what was asked for: it is shown without.
+        holes = []
+    tell_the_holes(stops, holes)
     return zone, stops
 
 

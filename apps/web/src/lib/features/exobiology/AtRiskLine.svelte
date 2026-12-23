@@ -3,36 +3,46 @@
   // far it is to sell it. Not there while there is little to lose.
   import type { ExobiologyHolding } from '$lib/api/client';
   import type { ExobiologyWhereToSell } from '$lib/api/client';
+  import { atTime, type AsOf } from './as-of';
   import { onDay } from './exobiology';
   import { atRiskLine } from './selling';
+  import SoldSince from './SoldSince.svelte';
 
   let {
     holding,
     where,
+    asOf,
+    now,
     onshow,
+    onbring,
   }: {
     holding: ExobiologyHolding | null;
     where: ExobiologyWhereToSell | null;
+    asOf: AsOf | null;
+    now: Date;
     /** Opens My samples, which has the rest. */
     onshow: () => void;
+    /** Opens what brings it up to date. */
+    onbring: () => void;
   } = $props();
 
-  const line = $derived(atRiskLine(holding, where));
+  const old = $derived(asOf && !asOf.now && asOf.at ? asOf.at : null);
+  const line = $derived(atRiskLine(holding, where, old && atTime(old, now)));
 </script>
 
 {#if line}
-  <p data-testid="exo-at-risk">
-    <strong>{line.sum}</strong>
-    {#if holding?.read_to}<span
+  <div class="at-risk" data-testid="exo-at-risk">
+    <strong class:old>{line.sum}</strong>
+    {#if old}<SoldSince {onbring} />{:else if holding?.read_to}<span
         >by your journals up to {onDay(holding.read_to)}.</span
       >{/if}
     {#if line.nearest}<span>{line.nearest}</span>{/if}
     <button type="button" onclick={onshow}>See My samples</button>
-  </p>
+  </div>
 {/if}
 
 <style>
-  p {
+  .at-risk {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -48,6 +58,9 @@
   strong {
     font-family: var(--font-hud);
     font-size: 1.1rem;
+  }
+  .old {
+    color: var(--text-muted);
   }
   button {
     padding: 0;

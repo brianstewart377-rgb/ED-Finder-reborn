@@ -13,6 +13,7 @@ import {
   flightOnCard,
   gapBefore,
   gapNote,
+  holeNote,
   monthsOf,
   nameOfStop,
   nearestDay,
@@ -175,6 +176,10 @@ describe('what is said of a stop', () => {
     expect(lost({ samples: 1200, bodies: 0 })).toBe(
       'You died here at 13:31. Lost unsold: 1,200 samples, worth about 95.3 M.',
     );
+    // Some of it was there before a part that is missing.
+    expect(lost({ samples: 4, bodies: 0, older: 25 })).toBe(
+      'You died here at 13:31. Lost unsold: 4 samples, worth about 95.3 M. 25 older samples may have been sold before that: part of your journals is missing.',
+    );
     // Nothing was carried, or the journals cannot say what.
     for (const said of [
       lost({ samples: 0, bodies: 0, worth_cr: 0 }),
@@ -196,6 +201,17 @@ describe('what is said of a stop', () => {
     expect(flightOnCard(day, day.stops[place].system_id64!)).not.toMatch(
       /died/iu,
     );
+  });
+
+  it('says from when to when a part is missing, on the member’s clock', () => {
+    const hole = {
+      from_at: '2026-12-20T17:52:00+00:00',
+      to_at: '2026-12-21T11:02:00+00:00',
+    };
+    expect(holeNote(hole, 'UTC')).toBe(
+      'Missing from your journals: 20 December, 17:52 to 21 December, 11:02',
+    );
+    expect(holeNote(hole, 'Asia/Tokyo')).toContain('21 December, 02:52 to');
   });
 
   it('of two commanders is two routes, and each gap is their own', () => {

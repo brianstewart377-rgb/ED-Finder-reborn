@@ -119,9 +119,11 @@ export function measuredFrom(where: ExobiologyWhereToSell): string | null {
 export function atRiskLine(
   holding: ExobiologyHolding | null,
   where: ExobiologyWhereToSell | null,
+  /** When it was so: "22 December, 15:03". Null for now. */
+  on: string | null = null,
 ): { sum: string; nearest: string | null } | null {
   if (!holding || holding.total_cr < MUCH_AT_RISK) return null;
-  const sum = `${credits(holding.total_cr)} not sold`;
+  const sum = `${credits(holding.total_cr)} ${on ? `on board on ${on}` : 'not sold'}`;
   if (!where?.last_seen.system) return { sum, nearest: null };
   const mostly =
     holding.samples_cr * 2 >= holding.total_cr ? where.samples : where.scans;
