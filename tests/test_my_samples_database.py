@@ -189,6 +189,19 @@ def test_a_hole_in_what_the_plugin_sent(site):
     assert second(on_a_pool(site, lambda pool: sent(pool, again)))["older"] == [older]
 
 
+SLOW = "SELECT pg_sleep(20), $1::uuid, $2::uuid, $3::timestamptz, $4::bigint, $5::timestamptz, $6::bigint"
+
+
+def test_a_search_for_a_hole_that_takes_too_long_leaves_the_figures(site, monkeypatch):
+    """It is ended inside the page's own transaction, and the rest is still read."""
+    lines = [*BEFORE[:3], *AFTER]
+    send(site, {j.FIRST: lines})
+    monkeypatch.setattr(my_samples, "STATEMENT_TIMEOUT_MS", 1_000)
+    monkeypatch.setattr(holes, "PLACES_SQL", SLOW)
+    found = of("Test Pilot", holdings(site))
+    assert found["older"] == [] and found["samples_total"] == 2 and found["scans"]["bodies"] == 2
+
+
 def test_what_says_that_a_commander_has_played_since_their_journals(site):
     """The first uploaded, and the plugin has seen them since; the second's newest line is from the plugin."""
     day = [j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1))]
@@ -202,18 +215,20 @@ def test_what_says_that_a_commander_has_played_since_their_journals(site):
         await store.import_journal_batch(
             pool, account_id=upload.MINE, commander_id=ids[SECOND_FID], commander_fid=SECOND_FID,
             parser_version=EXPLORATION_READER, files=[file], events=events)
-        async with pool.acquire() as one, one.transaction():
-            await keys.make_key(one, upload.MINE, "gaming PC")
-            await one.execute("UPDATE v3_identity.plugin_key SET created_at = $1, last_used_at = $1",
-                              datetime(2026, 12, 7, tzinfo=timezone.utc))
-            for account, day in ((upload.MINE, 4), (upload.THEIRS, 9)):
-                await position.keep(one, account, upload.MY_FID, 10477373803, datetime(2026, 12, day, tzinfo=timezone.utc))
-            await one.execute(
-                "INSERT INTO v3_private.haul_site_reading (owner_account_id, market_id, read_at, progress, complete, failed, "
-                "needs, journal_fid) VALUES ($1, 3960000001, $2, 0.5, false, false, '[]'::jsonb, $3)",
-                upload.MINE, datetime(2026, 12, 5, tzinfo=timezone.utc), upload.MY_FID)
-            await one.execute("INSERT INTO v3_private.haul_commander_ship VALUES ($1, $2, 784, $3)",
-                              upload.MINE, upload.MY_FID, datetime(2026, 12, 2, tzinfo=timezone.utc))
+        async with pool.acquire() as one:
+            async with one.transaction():
+                await keys.make_key(one, upload.MINE, "gaming PC")
+                await one.execute("UPDATE v3_identity.plugin_key SET created_at = $1, last_used_at = $1",
+                                  datetime(2026, 12, 7, tzinfo=timezone.utc))
+                for account, day in ((upload.MINE, 4), (upload.THEIRS, 9)):
+                    await position.keep(one, account, upload.MY_FID, 10477373803, datetime(2026, 12, day, tzinfo=timezone.utc))
+                await one.execute(
+                    "INSERT INTO v3_private.haul_site_reading (owner_account_id, market_id, read_at, progress, complete, failed, "
+                    "needs, journal_fid) VALUES ($1, 3960000001, $2, 0.5, false, false, '[]'::jsonb, $3)",
+                    upload.MINE, datetime(2026, 12, 5, tzinfo=timezone.utc), upload.MY_FID)
+                await one.execute("INSERT INTO v3_private.haul_commander_ship VALUES ($1, $2, 784, $3)",
+                                  upload.MINE, upload.MY_FID, datetime(2026, 12, 2, tzinfo=timezone.utc))
+            # Read as the page reads it: with no transaction round it.
             return before, await my_samples.read(one, upload.MINE), await my_samples.read(one, upload.THEIRS)
 
     try:

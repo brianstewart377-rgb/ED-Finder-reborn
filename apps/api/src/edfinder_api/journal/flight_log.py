@@ -400,7 +400,7 @@ async def _stops_of(
         tell_what_was_lost(stops, await lost_in(conn, account_id, commander_id, deaths))
     try:
         holes = await holes_in(conn, account_id, commander_id, first_at, rows[-1]['event_timestamp'])
-    except TimeoutError:
+    except (asyncpg.QueryCanceledError, TimeoutError):
         # The day is what was asked for: it is shown without.
         holes = []
     tell_the_holes(stops, holes)
