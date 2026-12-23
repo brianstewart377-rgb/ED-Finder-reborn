@@ -1355,7 +1355,10 @@
   /** Builds the engine found, at the end of the plan as one change, which one
    * Undo takes back. False when the plan did not take them. */
   function addFound(
-    builds: readonly PlanSellWayV1['builds'][number][],
+    builds: readonly Pick<
+      PlannerSite,
+      'facility_id' | 'body_ref' | 'slot_kind'
+    >[],
     label: string,
   ): boolean {
     const before = model.sites.length;
