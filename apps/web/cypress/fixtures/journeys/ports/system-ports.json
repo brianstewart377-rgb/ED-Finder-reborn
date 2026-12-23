@@ -1,0 +1,698 @@
+{
+  "system_id64": "7780836610810",
+  "population": 299899008,
+  "security": "High",
+  "state_at": "2026-09-07T22:41:47Z",
+  "building_goods": 55,
+  "ports": [
+    {
+      "market_id": "3954301442",
+      "name": "Test Port 1",
+      "building": true,
+      "economies": [
+        {
+          "name": "Colony",
+          "share": null,
+          "rank": 1
+        }
+      ],
+      "economies_at": "2026-07-09T21:38:20Z",
+      "economies_from": "nightly",
+      "services": [],
+      "pads": null,
+      "largest_pad": null,
+      "last_seen_at": "2026-07-09T21:38:20Z",
+      "goods": [],
+      "market_at": null
+    },
+    {
+      "market_id": "3962199554",
+      "name": "Test Port 2",
+      "building": true,
+      "economies": [
+        {
+          "name": "Colony",
+          "share": null,
+          "rank": 1
+        }
+      ],
+      "economies_at": "2026-07-02T11:11:47Z",
+      "economies_from": "nightly",
+      "services": [],
+      "pads": null,
+      "largest_pad": null,
+      "last_seen_at": "2026-07-02T11:11:47Z",
+      "goods": [],
+      "market_at": null
+    },
+    {
+      "market_id": "4351760899",
+      "name": "Test Port 3",
+      "building": false,
+      "economies": [
+        {
+          "name": "Extraction",
+          "share": 6.95,
+          "rank": 1
+        },
+        {
+          "name": "Refinery",
+          "share": 3.65,
+          "rank": 2
+        },
+        {
+          "name": "Industrial",
+          "share": 3.15,
+          "rank": 3
+        },
+        {
+          "name": "Military",
+          "share": 1.0,
+          "rank": 4
+        },
+        {
+          "name": "HighTech",
+          "share": 0.2,
+          "rank": 5
+        },
+        {
+          "name": "Agriculture",
+          "share": 0.1,
+          "rank": 6
+        }
+      ],
+      "economies_at": "2026-07-09T19:41:35Z",
+      "economies_from": "docking",
+      "services": [
+        "shipyard",
+        "outfitting",
+        "vista_genomics",
+        "universal_cartographics",
+        "system_colonisation"
+      ],
+      "pads": {
+        "small": 8,
+        "medium": 11,
+        "large": 5
+      },
+      "largest_pad": "L",
+      "last_seen_at": "2026-07-09T19:41:35Z",
+      "goods": [
+        {
+          "symbol": "polymers",
+          "name": "Polymers",
+          "stock_t": 14277933
+        },
+        {
+          "symbol": "cropharvesters",
+          "name": "Crop Harvesters",
+          "stock_t": 5897054
+        },
+        {
+          "symbol": "foodcartridges",
+          "name": "Food Cartridges",
+          "stock_t": 5576129
+        },
+        {
+          "symbol": "semiconductors",
+          "name": "Semiconductors",
+          "stock_t": 4167963
+        },
+        {
+          "symbol": "aluminium",
+          "name": "Aluminium",
+          "stock_t": 4049718
+        },
+        {
+          "symbol": "copper",
+          "name": "Copper",
+          "stock_t": 3880991
+        },
+        {
+          "symbol": "geologicalequipment",
+          "name": "Geological Equipment",
+          "stock_t": 3436511
+        },
+        {
+          "symbol": "surfacestabilisers",
+          "name": "Surface Stabilisers",
+          "stock_t": 2219334
+        },
+        {
+          "symbol": "liquidoxygen",
+          "name": "Liquid oxygen",
+          "stock_t": 2172674
+        },
+        {
+          "symbol": "steel",
+          "name": "Steel",
+          "stock_t": 1900448
+        },
+        {
+          "symbol": "titanium",
+          "name": "Titanium",
+          "stock_t": 1801677
+        },
+        {
+          "symbol": "computercomponents",
+          "name": "Computer Components",
+          "stock_t": 769555
+        },
+        {
+          "symbol": "basicmedicines",
+          "name": "Basic Medicines",
+          "stock_t": 609396
+        },
+        {
+          "symbol": "biowaste",
+          "name": "Bio-waste",
+          "stock_t": 587101
+        },
+        {
+          "symbol": "superconductors",
+          "name": "Superconductors",
+          "stock_t": 555459
+        },
+        {
+          "symbol": "nonlethalweapons",
+          "name": "Non-Lethal Weapons",
+          "stock_t": 381145
+        },
+        {
+          "symbol": "survivalequipment",
+          "name": "Survival Equipment",
+          "stock_t": 363611
+        },
+        {
+          "symbol": "militarygradefabrics",
+          "name": "Military Grade Fabrics",
+          "stock_t": 300893
+        },
+        {
+          "symbol": "insulatingmembrane",
+          "name": "Insulating Membrane",
+          "stock_t": 95388
+        },
+        {
+          "symbol": "buildingfabricators",
+          "name": "Building Fabricators",
+          "stock_t": 54986
+        },
+        {
+          "symbol": "thermalcoolingunits",
+          "name": "Thermal Cooling Units",
+          "stock_t": 36657
+        },
+        {
+          "symbol": "evacuationshelter",
+          "name": "Evacuation Shelter",
+          "stock_t": 2714
+        },
+        {
+          "symbol": "structuralregulators",
+          "name": "Structural Regulators",
+          "stock_t": 1746
+        }
+      ],
+      "market_at": "2026-07-09T19:41:35Z"
+    },
+    {
+      "market_id": "4356416515",
+      "name": "Test Port 4",
+      "building": false,
+      "economies": [
+        {
+          "name": "Military",
+          "share": null,
+          "rank": 1
+        },
+        {
+          "name": "Extraction",
+          "share": null,
+          "rank": null
+        }
+      ],
+      "economies_at": "2026-05-10T22:22:13Z",
+      "economies_from": "nightly",
+      "services": ["outfitting", "system_colonisation"],
+      "pads": null,
+      "largest_pad": "M",
+      "last_seen_at": "2026-05-10T22:22:13Z",
+      "goods": [
+        {
+          "symbol": "reactivearmour",
+          "name": "Reactive Armour",
+          "stock_t": 9398
+        },
+        {
+          "symbol": "nonlethalweapons",
+          "name": "Non-Lethal Weapons",
+          "stock_t": 403
+        },
+        {
+          "symbol": "biowaste",
+          "name": "Bio-waste",
+          "stock_t": 324
+        }
+      ],
+      "market_at": "2026-05-10T22:22:13Z"
+    },
+    {
+      "market_id": "4362983939",
+      "name": "Test Port 5",
+      "building": false,
+      "economies": [
+        {
+          "name": "Extraction",
+          "share": 3.75,
+          "rank": 1
+        },
+        {
+          "name": "Refinery",
+          "share": 3.65,
+          "rank": 2
+        },
+        {
+          "name": "Industrial",
+          "share": 1.55,
+          "rank": 3
+        },
+        {
+          "name": "HighTech",
+          "share": 0.25,
+          "rank": 4
+        },
+        {
+          "name": "Military",
+          "share": 0.2,
+          "rank": 5
+        },
+        {
+          "name": "Agriculture",
+          "share": 0.05,
+          "rank": 6
+        }
+      ],
+      "economies_at": "2026-09-03T17:02:04Z",
+      "economies_from": "docking",
+      "services": [
+        "shipyard",
+        "outfitting",
+        "vista_genomics",
+        "universal_cartographics",
+        "system_colonisation"
+      ],
+      "pads": {
+        "small": 4,
+        "medium": 8,
+        "large": 12
+      },
+      "largest_pad": "L",
+      "last_seen_at": "2026-09-03T17:02:04Z",
+      "goods": [
+        {
+          "symbol": "water",
+          "name": "Water",
+          "stock_t": 32149577
+        },
+        {
+          "symbol": "polymers",
+          "name": "Polymers",
+          "stock_t": 18802382
+        },
+        {
+          "symbol": "ceramiccomposites",
+          "name": "Ceramic Composites",
+          "stock_t": 16445121
+        },
+        {
+          "symbol": "copper",
+          "name": "Copper",
+          "stock_t": 13458752
+        },
+        {
+          "symbol": "aluminium",
+          "name": "Aluminium",
+          "stock_t": 6274119
+        },
+        {
+          "symbol": "liquidoxygen",
+          "name": "Liquid oxygen",
+          "stock_t": 5016590
+        },
+        {
+          "symbol": "surfacestabilisers",
+          "name": "Surface Stabilisers",
+          "stock_t": 4724518
+        },
+        {
+          "symbol": "semiconductors",
+          "name": "Semiconductors",
+          "stock_t": 4722937
+        },
+        {
+          "symbol": "superconductors",
+          "name": "Superconductors",
+          "stock_t": 4314313
+        },
+        {
+          "symbol": "cropharvesters",
+          "name": "Crop Harvesters",
+          "stock_t": 4045474
+        },
+        {
+          "symbol": "foodcartridges",
+          "name": "Food Cartridges",
+          "stock_t": 3842782
+        },
+        {
+          "symbol": "militarygradefabrics",
+          "name": "Military Grade Fabrics",
+          "stock_t": 3284143
+        },
+        {
+          "symbol": "steel",
+          "name": "Steel",
+          "stock_t": 3031458
+        },
+        {
+          "symbol": "titanium",
+          "name": "Titanium",
+          "stock_t": 2874371
+        },
+        {
+          "symbol": "cmmcomposite",
+          "name": "CMM Composite",
+          "stock_t": 2559308
+        },
+        {
+          "symbol": "basicmedicines",
+          "name": "Basic Medicines",
+          "stock_t": 848519
+        },
+        {
+          "symbol": "computercomponents",
+          "name": "Computer Components",
+          "stock_t": 783865
+        },
+        {
+          "symbol": "biowaste",
+          "name": "Bio-waste",
+          "stock_t": 505001
+        },
+        {
+          "symbol": "survivalequipment",
+          "name": "Survival Equipment",
+          "stock_t": 251059
+        },
+        {
+          "symbol": "pesticides",
+          "name": "Pesticides",
+          "stock_t": 178368
+        },
+        {
+          "symbol": "terrainenrichmentsystems",
+          "name": "Land Enrichment Systems",
+          "stock_t": 176773
+        },
+        {
+          "symbol": "emergencypowercells",
+          "name": "Emergency Power Cells",
+          "stock_t": 170079
+        },
+        {
+          "symbol": "agriculturalmedicines",
+          "name": "Agri-Medicines",
+          "stock_t": 96058
+        },
+        {
+          "symbol": "nonlethalweapons",
+          "name": "Non-Lethal Weapons",
+          "stock_t": 62740
+        }
+      ],
+      "market_at": "2026-09-03T17:02:04Z"
+    },
+    {
+      "market_id": "4372512003",
+      "name": "Test Port 6",
+      "building": false,
+      "economies": [
+        {
+          "name": "Refinery",
+          "share": null,
+          "rank": 1
+        }
+      ],
+      "economies_at": "2026-06-27T18:49:20Z",
+      "economies_from": "nightly",
+      "services": null,
+      "pads": null,
+      "largest_pad": null,
+      "last_seen_at": "2026-06-27T18:49:20Z",
+      "goods": [],
+      "market_at": null
+    },
+    {
+      "market_id": "4372815875",
+      "name": "Test Port 7",
+      "building": false,
+      "economies": [
+        {
+          "name": "Industrial",
+          "share": null,
+          "rank": 1
+        },
+        {
+          "name": "Agriculture",
+          "share": null,
+          "rank": null
+        },
+        {
+          "name": "Extraction",
+          "share": null,
+          "rank": null
+        },
+        {
+          "name": "HighTech",
+          "share": null,
+          "rank": null
+        },
+        {
+          "name": "Military",
+          "share": null,
+          "rank": null
+        },
+        {
+          "name": "Refinery",
+          "share": null,
+          "rank": null
+        }
+      ],
+      "economies_at": "2026-07-09T18:42:05Z",
+      "economies_from": "nightly",
+      "services": ["shipyard", "outfitting", "system_colonisation"],
+      "pads": null,
+      "largest_pad": "L",
+      "last_seen_at": "2026-07-09T18:42:05Z",
+      "goods": [
+        {
+          "symbol": "cropharvesters",
+          "name": "Crop Harvesters",
+          "stock_t": 1407594
+        },
+        {
+          "symbol": "foodcartridges",
+          "name": "Food Cartridges",
+          "stock_t": 1322823
+        },
+        {
+          "symbol": "mineralextractors",
+          "name": "Mineral Extractors",
+          "stock_t": 920224
+        },
+        {
+          "symbol": "buildingfabricators",
+          "name": "Building Fabricators",
+          "stock_t": 752512
+        },
+        {
+          "symbol": "hazardousenvironmentsuits",
+          "name": "H.E. Suits",
+          "stock_t": 522838
+        },
+        {
+          "symbol": "resonatingseparators",
+          "name": "Resonating Separators",
+          "stock_t": 499875
+        },
+        {
+          "symbol": "advancedcatalysers",
+          "name": "Advanced Catalysers",
+          "stock_t": 450902
+        },
+        {
+          "symbol": "autofabricators",
+          "name": "Auto-Fabricators",
+          "stock_t": 449759
+        },
+        {
+          "symbol": "computercomponents",
+          "name": "Computer Components",
+          "stock_t": 377635
+        },
+        {
+          "symbol": "basicmedicines",
+          "name": "Basic Medicines",
+          "stock_t": 353220
+        },
+        {
+          "symbol": "pesticides",
+          "name": "Pesticides",
+          "stock_t": 286779
+        },
+        {
+          "symbol": "terrainenrichmentsystems",
+          "name": "Land Enrichment Systems",
+          "stock_t": 283661
+        },
+        {
+          "symbol": "bioreducinglichen",
+          "name": "Bioreducing Lichen",
+          "stock_t": 265699
+        },
+        {
+          "symbol": "thermalcoolingunits",
+          "name": "Thermal Cooling Units",
+          "stock_t": 241757
+        },
+        {
+          "symbol": "robotics",
+          "name": "Robotics",
+          "stock_t": 204969
+        },
+        {
+          "symbol": "geologicalequipment",
+          "name": "Geological Equipment",
+          "stock_t": 180145
+        },
+        {
+          "symbol": "agriculturalmedicines",
+          "name": "Agri-Medicines",
+          "stock_t": 155283
+        },
+        {
+          "symbol": "powergenerators",
+          "name": "Power Generators",
+          "stock_t": 144487
+        },
+        {
+          "symbol": "heliostaticfurnaces",
+          "name": "Microbial Furnaces",
+          "stock_t": 139837
+        },
+        {
+          "symbol": "waterpurifiers",
+          "name": "Water Purifiers",
+          "stock_t": 109218
+        },
+        {
+          "symbol": "nonlethalweapons",
+          "name": "Non-Lethal Weapons",
+          "stock_t": 90860
+        },
+        {
+          "symbol": "survivalequipment",
+          "name": "Survival Equipment",
+          "stock_t": 86928
+        },
+        {
+          "symbol": "emergencypowercells",
+          "name": "Emergency Power Cells",
+          "stock_t": 58231
+        },
+        {
+          "symbol": "biowaste",
+          "name": "Bio-waste",
+          "stock_t": 55972
+        },
+        {
+          "symbol": "microcontrollers",
+          "name": "Micro Controllers",
+          "stock_t": 48493
+        },
+        {
+          "symbol": "medicaldiagnosticequipment",
+          "name": "Medical Diagnostic Equipment",
+          "stock_t": 46892
+        },
+        {
+          "symbol": "mutomimager",
+          "name": "Muon Imager",
+          "stock_t": 44016
+        },
+        {
+          "symbol": "reactivearmour",
+          "name": "Reactive Armour",
+          "stock_t": 40118
+        },
+        {
+          "symbol": "evacuationshelter",
+          "name": "Evacuation Shelter",
+          "stock_t": 29049
+        },
+        {
+          "symbol": "liquor",
+          "name": "Liquor",
+          "stock_t": 5580
+        },
+        {
+          "symbol": "structuralregulators",
+          "name": "Structural Regulators",
+          "stock_t": 5342
+        }
+      ],
+      "market_at": "2026-07-09T18:42:05Z"
+    },
+    {
+      "market_id": "4372820227",
+      "name": "Test Port 8",
+      "building": true,
+      "economies": [
+        {
+          "name": "Colony",
+          "share": null,
+          "rank": 1
+        }
+      ],
+      "economies_at": "2026-06-28T06:32:11Z",
+      "economies_from": "nightly",
+      "services": [],
+      "pads": null,
+      "largest_pad": null,
+      "last_seen_at": "2026-06-28T06:32:11Z",
+      "goods": [],
+      "market_at": null
+    },
+    {
+      "market_id": "4372822275",
+      "name": "Test Port 9",
+      "building": true,
+      "economies": [
+        {
+          "name": "Colony",
+          "share": null,
+          "rank": 1
+        }
+      ],
+      "economies_at": "2026-06-26T19:51:00Z",
+      "economies_from": "nightly",
+      "services": [],
+      "pads": null,
+      "largest_pad": null,
+      "last_seen_at": "2026-06-26T19:51:00Z",
+      "goods": [],
+      "market_at": null
+    }
+  ]
+}

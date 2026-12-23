@@ -682,6 +682,8 @@ class HaulSellersAnswer(BaseModel):
     # asking again: the stations' own, the build's, and the one distances are measured from. A system the
     # galaxy data does not have is left out.
     places: dict[str, SystemPlace] = Field(default_factory=dict)
+    # The systems of the answer that the member has claimed: the ports there are theirs.
+    own_systems: list[str] = Field(default_factory=list)
 
 
 def _offer(offer: sellers.Offer, old: bool, names: dict[int, str]) -> HaulOffer:
@@ -784,7 +786,8 @@ def sellers_said(found: sellers.Sellers) -> HaulSellersAnswer:
                                      for good in station.goods])
                   for station in found.stations],
         system_id64=None if found.system_id64 is None else str(found.system_id64),
-        places={str(id64): SystemPlace(x=x, y=y, z=z) for id64, (x, y, z) in found.places.items()})
+        places={str(id64): SystemPlace(x=x, y=y, z=z) for id64, (x, y, z) in found.places.items()},
+        own_systems=[str(id64) for id64 in found.own_systems])
 
 
 @router.get("/builds/{market_id}/sellers", response_model=HaulSellersAnswer, operation_id="getHaulSellers")

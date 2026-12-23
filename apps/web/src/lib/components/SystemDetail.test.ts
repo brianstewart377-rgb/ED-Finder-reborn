@@ -16,9 +16,11 @@ import {
   getSystem,
   getSystemEconomies,
   getSystemFactions,
+  getSystemPorts,
   listV3PlanBodies,
   systemDetailFromV3,
   type SystemEconomies,
+  type SystemPorts,
 } from '$lib/api/client';
 import { queryClient, queryKeys } from '$lib/api/query';
 import {
@@ -32,6 +34,7 @@ import { parseId64 } from '$lib/domain/id64';
 import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
 import nobodyLivesThere from '../../../cypress/fixtures/journeys/lp-634-1/factions.json';
 import warFactions from '../../../cypress/fixtures/journeys/factions/hr-5295.json';
+import told from '../../../cypress/fixtures/journeys/ports/system-ports.json';
 import SystemDetailTestHost from './SystemDetailTestHost.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => {
@@ -41,6 +44,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getSystem: vi.fn(),
     getSystemEconomies: vi.fn(),
     getSystemFactions: vi.fn(),
+    getSystemPorts: vi.fn(),
     listV3PlanBodies: vi.fn(),
   };
 });
@@ -131,6 +135,8 @@ describe('shared system detail', () => {
     // The builder's list of bodies is not part of these tests unless one
     // gives it: without it the System Map is drawn from the catalogue alone.
     mockedListPlanBodies.mockRejectedValue(new Error('not in this test'));
+    // Without it the Stations tab has what the catalogue says.
+    vi.mocked(getSystemPorts).mockRejectedValue(new Error('not in this test'));
     // The System Map measures its stage with a ResizeObserver, which jsdom
     // lacks; stub it as ExploreWorkspace.test.ts does.
     vi.stubGlobal(
@@ -1534,5 +1540,60 @@ describe('shared system detail', () => {
     expect(
       [...carriers.querySelectorAll('li')].map((item) => partsOf(item)),
     ).toEqual([['K7Q-1XZ', 'Fleet Carrier · 12 ls']]);
+  });
+
+  it('says what each station really is, once the Stations tab is opened, and lists ports the catalogue lacks', async () => {
+    // The site's own answer for a real colony, its ports' names replaced; the
+    // catalogue here knows one of them, by its market number.
+    const answer = { ...told, system_id64: '10477373803' } as SystemPorts;
+    vi.mocked(getSystemPorts).mockResolvedValue(answer);
+    const [known, fresh] = ['Test Port 3', 'Test Port 7'].map((name) =>
+      answer.ports.find((port) => port.name === name)!,
+    );
+    vi.mocked(getSystemPorts).mockResolvedValue({
+      ...answer,
+      ports: [known, fresh],
+    });
+    mockedGetSystem.mockResolvedValue(
+      systemDetailFromV3(
+        v3System({ id64: '10477373803' }),
+        [],
+        [],
+        [
+          v3Station({
+            station_id: known.market_id!,
+            market_id: known.market_id,
+            name: known.name,
+          }),
+        ],
+      ),
+    );
+    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
+    await screen.findByRole('tab', { name: 'Stations' });
+    expect(getSystemPorts).not.toHaveBeenCalled();
+
+    const panel = await openTab('Stations');
+    expect(await within(panel).findByText(/Population/)).toHaveTextContent(
+      'Population 300 million',
+    );
+    const docked = panel.querySelector(
+      `[data-station-key="${known.market_id}"]`,
+    ) as HTMLElement;
+    const economies = within(docked).getByRole('list', { name: /^Economies/ });
+    expect(economies).toHaveTextContent(/Extraction 695%\s*Refinery 365%/);
+    expect(docked).toHaveTextContent('Sells 23 of 55 building goods');
+    expect(docked).toHaveTextContent('Vista Genomics');
+
+    const added = panel.querySelector(
+      `[data-station-key="${fresh.market_id}"]`,
+    ) as HTMLElement;
+    expect(added).toHaveTextContent('New: not in the galaxy file yet');
+    // Only the nightly file has it: which economy leads, and no percentages.
+    expect(added).toHaveTextContent(/Industrial\s*main/);
+    expect(added).not.toHaveTextContent('%');
+    const found = await axe.run(panel, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(found.violations).toEqual([]);
   });
 });

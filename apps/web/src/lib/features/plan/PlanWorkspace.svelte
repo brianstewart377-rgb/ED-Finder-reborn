@@ -1759,6 +1759,7 @@
         {snapshots}
         {goods}
         {want}
+        gameSystem={systemId}
       />
     {/key}
   {/if}

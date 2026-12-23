@@ -3042,6 +3042,10 @@ export type HaulSellersAnswer = {
     places?: {
         [key: string]: SystemPlace;
     };
+    /**
+     * Own Systems
+     */
+    own_systems?: Array<string>;
 };
 
 /**
@@ -6366,6 +6370,111 @@ export type RuleExplanation = {
 };
 
 /**
+ * SeenEconomy
+ */
+export type SeenEconomy = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Share
+     */
+    share?: number | null;
+    /**
+     * Rank
+     */
+    rank?: number | null;
+};
+
+/**
+ * SeenGood
+ */
+export type SeenGood = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Stock T
+     */
+    stock_t: number;
+};
+
+/**
+ * SeenPads
+ */
+export type SeenPads = {
+    /**
+     * Small
+     */
+    small: number;
+    /**
+     * Medium
+     */
+    medium: number;
+    /**
+     * Large
+     */
+    large: number;
+};
+
+/**
+ * SeenPort
+ */
+export type SeenPort = {
+    /**
+     * Market Id
+     */
+    market_id?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Building
+     */
+    building: boolean;
+    /**
+     * Economies
+     */
+    economies: Array<SeenEconomy>;
+    /**
+     * Economies At
+     */
+    economies_at?: string | null;
+    /**
+     * Economies From
+     */
+    economies_from?: 'docking' | 'nightly' | null;
+    /**
+     * Services
+     */
+    services?: Array<'shipyard' | 'outfitting' | 'vista_genomics' | 'universal_cartographics' | 'system_colonisation'> | null;
+    pads?: SeenPads | null;
+    /**
+     * Largest Pad
+     */
+    largest_pad?: 'S' | 'M' | 'L' | null;
+    /**
+     * Last Seen At
+     */
+    last_seen_at?: string | null;
+    /**
+     * Goods
+     */
+    goods: Array<SeenGood>;
+    /**
+     * Market At
+     */
+    market_at?: string | null;
+};
+
+/**
  * StationEconomyV1
  */
 export type StationEconomyV1 = {
@@ -6743,6 +6852,36 @@ export type SystemPlace = {
      * Z
      */
     z: number;
+};
+
+/**
+ * SystemPorts
+ */
+export type SystemPorts = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Population
+     */
+    population?: number | null;
+    /**
+     * Security
+     */
+    security?: string | null;
+    /**
+     * State At
+     */
+    state_at?: string | null;
+    /**
+     * Building Goods
+     */
+    building_goods: number;
+    /**
+     * Ports
+     */
+    ports: Array<SeenPort>;
 };
 
 /**
@@ -9496,6 +9635,36 @@ export type PutHaulCarrierResponses = {
 };
 
 export type PutHaulCarrierResponse = PutHaulCarrierResponses[keyof PutHaulCarrierResponses];
+
+export type GetSystemPortsData = {
+    body?: never;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/systems/{system_id64}/ports';
+};
+
+export type GetSystemPortsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSystemPortsError = GetSystemPortsErrors[keyof GetSystemPortsErrors];
+
+export type GetSystemPortsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemPorts;
+};
+
+export type GetSystemPortsResponse = GetSystemPortsResponses[keyof GetSystemPortsResponses];
 
 export type GetCarrierLinkData = {
     body?: never;

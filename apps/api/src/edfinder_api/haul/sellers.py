@@ -56,7 +56,10 @@ other site while the page is served.
 
 A station in a system that is not yet counted as inhabited (a colony whose
 population has not been reported, or that is newer than the week's reach) is
-not found: the lookup goes through the inhabited systems' positions.
+not found: the lookup goes through the inhabited systems' positions. The
+member's **own** new ports are the exception: the systems they have claimed
+are looked in as well (``_REACH``, ``mine``), and ``own_systems`` says which
+of the answer's systems those are.
 
 The database keeps, per good, only the best 50 offers in the chosen order, so
 a busy area does not send tens of thousands of rows to Python; the fewest
@@ -72,7 +75,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Collection, Mapping, Optional, Sequence
 
-from edfinder_api.haul import builds
+from edfinder_api.haul import builds, claims, colonies
 
 RADII = (50, 150)
 # A pad and every bigger one.
@@ -289,6 +292,8 @@ class Sellers:
     places: dict[int, tuple[float, float, float]] = field(default_factory=dict)
     # Set when a stop is a very long flight from its star and other stops would avoid it.
     shorter_flights: Optional[ShorterFlights] = None
+    # The systems of the answer that the member has claimed: ports there are theirs.
+    own_systems: list[int] = field(default_factory=list)
 
 
 class NoSuchBuild(LookupError):
@@ -540,7 +545,8 @@ def further_afield(one: Elsewhere, offers: Sequence[Offer], searched_ly: int, wi
 
 
 # The reach: the goods wanted, the point searched from, and the inhabited
-# systems within the radius. Shared by both queries, with the same parameters.
+# systems within the radius, with those the member has claimed that are not
+# counted as inhabited yet. Shared by both queries, with the same parameters.
 _REACH = """
 WITH wanted AS (
     SELECT c.commodity_id, c.symbol, w.to_buy
@@ -548,12 +554,18 @@ WITH wanted AS (
       JOIN v3_vocab.commodity c ON c.symbol = w.symbol
 ), here AS (
     SELECT $1::float8 AS x, $2::float8 AS y, $3::float8 AS z, $6::float8 AS r
+), mine AS (
+    SELECT m.system_id64, cube_distance(cube(array[m.x, m.y, m.z]), cube(array[here.x, here.y, here.z])) AS ly
+      FROM here, unnest($16::bigint[], $17::float8[], $18::float8[], $19::float8[]) AS m(system_id64, x, y, z)
+     WHERE NOT EXISTS (SELECT 1 FROM v3_state.reach_anchor known WHERE known.system_id64 = m.system_id64)
 ), near AS (
     SELECT a.system_id64, cube_distance(a.position, cube(array[here.x, here.y, here.z])) AS ly
       FROM here, v3_state.reach_anchor a
      WHERE a.position <@ cube(array[here.x - here.r, here.y - here.r, here.z - here.r],
                               array[here.x + here.r, here.y + here.r, here.z + here.r])
        AND cube_distance(a.position, cube(array[here.x, here.y, here.z])) <= here.r
+    UNION ALL
+    SELECT mine.system_id64, mine.ly FROM here, mine WHERE mine.ly <= here.r
 )"""
 
 # Every market in reach that has a wanted good, narrowed as the member asked.
@@ -699,6 +711,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
             f"SELECT name, x_ly, y_ly, z_ly FROM {galaxy_schema}.systems WHERE id64 = $1", centre)
     near_name = position["name"] if position is not None and near_id64 is not None else None
 
+    claimed = {int(row["system_id64"]) for row in await claims.rows(conn, account_id)}
     offers: list[Offer] = []
     stations: list[Station] = []
     if position is not None and to_buy:
@@ -707,8 +720,12 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
         asked = (float(position["x_ly"]), float(position["y_ly"]), float(position["z_ly"]),
                  symbols, [to_buy[symbol] for symbol in symbols], float(radius_ly), list(PADS[pad]),
                  not hide_old, cheapest_first, pad == "S")
+        # Where the systems they have claimed are: a new port of theirs counts from its first market.
+        mine = list((await colonies.places(conn, galaxy_schema, claimed)).values())
         narrowed = (only_enough, no_surface, None if max_arrival_ls is None else float(max_arrival_ls),
-                    ["%" + word + "%" for word in SURFACE_WORDS])
+                    ["%" + word + "%" for word in SURFACE_WORDS],
+                    [place.system_id64 for place in mine], [place.x for place in mine],
+                    [place.y for place in mine], [place.z for place in mine])
         rows = await conn.fetch(OFFERS_SQL, *asked, OFFERS_PER_GOOD, *narrowed)
         stations = stations_of(await conn.fetch(STATIONS_SQL, *asked, STATION_ROWS, *narrowed),
                                names, now, cheapest_first)
@@ -763,7 +780,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
     return Sellers(market_id, system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
                    no_surface, max_arrival_ls, near_id64, near_name, markets_as_of,
                    position is not None, goods, stops, not_covered, stations, system_names, elsewhere,
-                   system_id64, places, shorter)
+                   system_id64, places, shorter, sorted(claimed.intersection(shown)))
 
 
 def _offers(rows: Sequence[Mapping[str, Any]]) -> list[Offer]:

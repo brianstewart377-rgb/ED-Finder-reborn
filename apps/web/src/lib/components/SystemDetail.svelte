@@ -6,6 +6,7 @@
     getSystem,
     getSystemFactions,
     getSystemFirsts,
+    getSystemPorts,
     listV3PlanBodies,
     type SystemDetailBody,
     type SystemDetailRing,
@@ -24,6 +25,8 @@
   } from '$lib/features/factions/factions';
   import SystemFactions from '$lib/features/factions/SystemFactions.svelte';
   import NotesPanel from '$lib/features/notes/NotesPanel.svelte';
+  import StationSeen from '$lib/features/ports/StationSeen.svelte';
+  import SystemPeople from '$lib/features/ports/SystemPeople.svelte';
   import SystemMap from '$lib/system-map/SystemMap.svelte';
   import SystemMapLegend from '$lib/system-map/SystemMapLegend.svelte';
   import { buildTree, systemFromDetail } from '$lib/system-map/tree';
@@ -298,6 +301,29 @@
     enabled: tab === 'bodies',
     retry: false,
   }));
+  // What the ports really are, as players last saw them: asked for once the
+  // Stations tab is opened. Until it comes, and without it if it fails, the
+  // tab has what the catalogue says.
+  const seenPorts = createQuery(() => ({
+    queryKey: queryKeys.systemPorts(id64),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getSystemPorts(id64, signal),
+    enabled: tab === 'stations',
+    retry: false,
+  }));
+  const seen = $derived(
+    seenPorts.data?.system_id64 === String(id64) ? seenPorts.data : null,
+  );
+  /** Ports players have docked at that the catalogue does not have yet. */
+  const newPorts = $derived(
+    (seen?.ports ?? []).filter(
+      (port) =>
+        port.market_id &&
+        !detail.data?.stations.some(
+          (station) => station.stationKey === port.market_id,
+        ),
+    ),
+  );
   // What the signed-in member's own journals say of the system: their visits,
   // what they did at each body, and who was there first. Signed out, or if it
   // fails, nothing is said.
@@ -936,33 +962,48 @@
       hidden={tab !== 'stations'}
       inert={tab !== 'stations'}
     >
-      {#if detail.data.stations.length > 0}
+      {#if detail.data.stations.length > 0 || newPorts.length > 0}
         <section
           class="system-stations"
           aria-labelledby={`${headingId}-stations`}
         >
           <h2 id={`${headingId}-stations`}>Stations</h2>
-          {#if ports.length > 0}
+          {#if seen}<SystemPeople system={seen} />{/if}
+          {#if ports.length > 0 || newPorts.length > 0}
             <ul>
               {#each ports as station (station.stationKey)}
                 {@const economies = stationEconomies(station)}
+                {@const port = seen?.ports.find(
+                  (one) => one.market_id === station.stationKey,
+                )}
                 <li data-station-key={station.stationKey}>
                   <p class="station-name">{station.name}</p>
                   <p>{stationFacts(station)}</p>
-                  <p
-                    data-unavailable-fields={economies === null
-                      ? ''
-                      : undefined}
-                    data-availability={economies === null
-                      ? 'unknown'
-                      : undefined}
-                  >
-                    {#if economies}
-                      {economies}
-                    {:else}
-                      Economy: <span>{AVAILABILITY_LABELS.unknown}</span>
-                    {/if}
-                  </p>
+                  {#if port}
+                    <StationSeen {port} of={seen?.building_goods ?? 0} />
+                  {:else}
+                    <p
+                      data-unavailable-fields={economies === null
+                        ? ''
+                        : undefined}
+                      data-availability={economies === null
+                        ? 'unknown'
+                        : undefined}
+                    >
+                      {#if economies}
+                        {economies}
+                      {:else}
+                        Economy: <span>{AVAILABILITY_LABELS.unknown}</span>
+                      {/if}
+                    </p>
+                  {/if}
+                </li>
+              {/each}
+              {#each newPorts as port (port.market_id)}
+                <li data-station-key={port.market_id}>
+                  <p class="station-name">{port.name}</p>
+                  <p>New: not in the galaxy file yet</p>
+                  <StationSeen {port} of={seen?.building_goods ?? 0} />
                 </li>
               {/each}
             </ul>
@@ -1215,6 +1256,7 @@
   .system-stations ul {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+    align-items: start;
     gap: 0.75rem;
     margin-top: 0.75rem;
   }

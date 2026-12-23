@@ -185,6 +185,7 @@ export * from './my-plans';
 export * from './notes';
 export * from './plan';
 export * from './plugin';
+export * from './ports';
 export * from './haul';
 export * from './profile-sync';
 export * from './sol';
