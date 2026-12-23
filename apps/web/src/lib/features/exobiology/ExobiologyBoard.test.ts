@@ -1207,7 +1207,8 @@ describe('into a planned trip', () => {
     });
     for (const planet of FIRST.targets)
       expect(stop.words).toContain(shortBody(planet, FIRST.system.name));
-    expect(stop.words).toMatch(/^Planets .+ about \d+ M$/u);
+    // Their own note on the system comes along behind them.
+    expect(stop.words).toMatch(/^Planets .+ about \d+ M · Land by the ridge$/u);
   });
 
   it('go all that are on the screen, or the ten of the good order in it', async () => {
