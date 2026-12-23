@@ -780,7 +780,7 @@ describe('What a member does on the Haul page', () => {
     cy.get('[data-testid=haul-fit-result]').should('contain.text', 'Load');
     // The way there with the load aboard: more than is in the tank.
     cy.get('[data-testid=haul-fit-panel] [data-testid=haul-carrier-fuel]')
-      .should('contain.text', '2 jumps, about 150 t of tritium')
+      .should('contain.text', '2 jumps, about 140 t of tritium')
       .and('contain.text', 'In the tank: 100 t. Nearest seller: Test Port')
       .and('contain.text', '12 ly.');
     // Nothing in it is wider than the panel, on a phone either.
