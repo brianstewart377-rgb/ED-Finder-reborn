@@ -51,6 +51,13 @@ python3 apps/importer/src/spansh_system_state.py --snapshot galaxy_stations.json
 A load is one transaction. If the file is cut off or anything fails, nothing
 changes. A newer record always wins over an older one.
 
+The one history kept is of the factions in members' own systems
+(`v3_state.faction_reading`, migration `048`): one reading a night, for a year.
+It is written straight after the refresh, at the start of the run that keeps
+Haul's markets (`apps/importer/src/spansh_delta/faction_history.py`, inside the
+API image). Which systems those are is in `v3_private.faction_watch`, and no
+answer of the site says that another member has one.
+
 ## Deploying
 
 Every push to `main` that changes the app builds three images and publishes

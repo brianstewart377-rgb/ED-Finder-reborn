@@ -19,6 +19,7 @@
     whoseSystems,
     whoseText,
   } from '$lib/features/build/commanders';
+  import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import {
     colonyProjects,
@@ -165,6 +166,9 @@
           >Plans: <PlanKept /></span
         >{/if}
       {#if systems.length > 0}<CommanderSwitch {commanders} />{/if}
+      {#if $auth.authenticated}
+        <Key href={resolve('/system/factions')}>Factions</Key>
+      {/if}
       {#if systems.length > 0}
         <div class="plan-choose-only">
           <span id="plan-choose-only-label">Favourites only</span>

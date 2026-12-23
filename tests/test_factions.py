@@ -1,0 +1,545 @@
+"""Who runs a system, and the history kept of members' own systems: migration
+048, routers/factions.py, edfinder_api/factions.py and the nightly
+spansh_delta/faction_history.py.
+
+What must hold: a system's factions are the ones Spansh last had, for anybody;
+a member's list is their own systems and nobody else's; each night one reading
+is kept of each system some member has, only when it is a new one, and dropped
+after a year; the nightly work neither fails nor writes where 048 is not
+applied or nobody has a system, and never takes the markets down with it; and
+nothing a member is told, or a visitor, says that another member has a system:
+the history they see starts on the first night they had it themselves.
+
+The systems and factions are real: Spansh's records of ten systems, and what
+EDSM had read of them on the nights before (tests/fixtures/factions). EDSM does
+not say who was in control, so the one in control now stands there. The members
+are made up, and so is which system is whose.
+
+The database tests go through the addresses and the nightly job themselves,
+against real PostgreSQL 18 with every migration applied, and need
+RATINGS_V4_VALIDATION_DATABASE_URL. CI sets EDF_DB_TESTS_REQUIRED=1 so they
+cannot be skipped there.
+"""
+from __future__ import annotations
+
+import asyncio
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import re
+import uuid
+
+from fastapi import FastAPI
+import httpx
+import pytest
+
+os.environ.setdefault("CORS_ORIGINS", "https://factions-test.invalid")
+
+import spansh_system_state as state  # noqa: E402
+from edfinder_api import factions  # noqa: E402
+from edfinder_api.auth import AuthenticatedUser  # noqa: E402
+from edfinder_api.config import limiter  # noqa: E402
+from edfinder_api.deps import get_pool, get_readonly_pool  # noqa: E402
+from edfinder_api.routers import factions as route  # noqa: E402
+from spansh_delta import faction_history, haul_markets  # noqa: E402
+from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
+from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATION = ROOT / "sql/v3/migrations/048_v3_faction_history.sql"
+FIXTURES = ROOT / "tests/fixtures/factions"
+FOR_THE_WEB = ROOT / "apps/web/cypress/fixtures/journeys"
+RECORDS = {one["name"]: one for one in json.loads((FIXTURES / "spansh-systems.json").read_text("utf-8"))}
+EARLIER = json.loads((FIXTURES / "earlier-readings.json").read_text("utf-8"))
+MINE, THEIRS = uuid.uuid4(), uuid.uuid4()
+ACCOUNTS = {"mine": MINE, "theirs": THEIRS}
+LYNCIS, HR_5295, ACHENAR, SOL, HOMAM = (
+    RECORDS[name]["id64"] for name in ("32 Lyncis", "HR 5295", "Achenar", "Sol", "Homam"))
+NOBODY_THERE = 6131166483162  # LP 634-1
+DAY = timedelta(days=1)
+
+
+def at(text: str) -> datetime:
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def text_of(when: datetime) -> str:
+    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def read(name: str, days_ago: float, **shares: float) -> dict:
+    """A real record as if its factions had been read ``days_ago``, and with
+    another share for the ones named (their names with _ for a space)."""
+    record = deepcopy(RECORDS[name])
+    when = text_of(datetime.now(timezone.utc) - days_ago * DAY)
+    record["date"] = when
+    record["timestamps"] = {"factions": when}
+    for one in record["factions"]:
+        one["influence"] = shares.get(one["name"].replace(" ", "_"), one["influence"])
+    return record
+
+
+# -- without a database ---------------------------------------------------------------
+
+
+def who_is_asking_from_a_header(monkeypatch) -> None:
+    async def who(request):
+        account = ACCOUNTS.get(request.headers.get("X-Test-Account", ""))
+        return account and AuthenticatedUser(
+            account_id=account, commander_name=None, is_owner=False,
+            recent_auth_at=datetime.now(timezone.utc), session_id=uuid.uuid4())
+    monkeypatch.setattr(route, "get_request_user", who)
+
+
+def an_app(pool) -> FastAPI:
+    app = FastAPI()
+    app.state.limiter = limiter
+    app.include_router(route.router)
+    app.dependency_overrides[get_pool] = app.dependency_overrides[get_readonly_pool] = lambda: pool
+    return app
+
+
+class NoDatabase:
+    def acquire(self):
+        raise AssertionError("the database was asked")
+
+
+def test_only_a_signed_in_member_has_systems_and_history(monkeypatch):
+    who_is_asking_from_a_header(monkeypatch)
+    limiter.reset()
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=an_app(NoDatabase())),
+                                     base_url="http://factions.test") as client:
+            return [(await client.get(address)).status_code for address in (
+                "/api/v1/my-factions", f"/api/v1/my-factions/{SOL}/history",
+                "/api/v1/systems/0/factions", "/api/v1/systems/sol/factions")]
+    assert asyncio.run(run()) == [401, 401, 422, 422]
+
+
+def test_a_state_that_has_only_just_gone_is_not_a_state():
+    assert factions.states([{"state": "War"}, {"state": "None", "trend": 0.0}, {"state": "War"}, {}, "Boom"]) == ["War"]
+    assert factions.states(None) == factions.states({"state": "War"}) == []
+
+
+def test_only_the_tables_that_are_there_are_asked():
+    everything = (factions.CLAIMS, factions.PLANS, factions.NOTES)
+    whole = factions.own_systems_sql(everything, True, "$1")
+    assert all(table in whole for table in everything) and "NULL::text AS journal_fid" in whole
+    before_047 = factions.own_systems_sql((factions.CLAIMS, factions.NOTES), False, "$1")
+    assert factions.PLANS not in before_047 and "journal_fid AS journal_fid" not in before_047
+    assert factions.own_systems_sql((), True, "$1") is None
+    one = factions.own_systems_sql(everything, True, "$1", only="$2")
+    assert one.count("owner_account_id = $1 AND system_id64 = $2") == 3
+
+
+def test_the_migration_creates_two_tables_and_nothing_else():
+    text = MIGRATION.read_text(encoding="utf-8")
+    assert text.lstrip().startswith("--") and "\nBEGIN;\n" in text and text.rstrip().endswith("COMMIT;")
+    assert "SET LOCAL lock_timeout = '5s';" in text and b"\r\n" not in MIGRATION.read_bytes()
+    code = "\n".join(line.split("--", 1)[0] for line in text.splitlines())
+    assert re.findall(r"CREATE TABLE IF NOT EXISTS (\S+)", code) == [factions.READINGS, factions.WATCH]
+    # The one DELETE in it is the rule that a member's list goes with the account.
+    assert re.findall(r"\b(INSERT|UPDATE|DELETE|TRUNCATE|DROP|ALTER|COPY|SELECT)\b", code) == ["DELETE"]
+    # The readings name no member, and say nothing of why they are kept.
+    public = code.split(factions.READINGS, 1)[1].split("COMMENT", 1)[0]
+    assert "account" not in public and "v3_private" not in public
+
+
+class APretendConnection:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return None
+
+
+@pytest.mark.parametrize("goes_wrong", [False, True])
+def test_the_markets_are_kept_whether_or_not_the_history_is_and_a_failure_is_heard_of(
+        monkeypatch, capsys, tmp_path, goes_wrong):
+    import psycopg
+
+    def history(_connection):
+        if goes_wrong:
+            raise psycopg.OperationalError("canceling statement due to lock timeout 1797859222")
+        return faction_history.HistoryReport(members=2, systems=9, systems_written=4, rows_written=17)
+
+    stations = tmp_path / "galaxy_stations.json.gz"
+    stations.write_bytes(b"")
+    kept = []
+    monkeypatch.setattr(haul_markets.galaxy, "connect", APretendConnection)
+    monkeypatch.setattr(haul_markets.faction_history, "keep", history)
+    monkeypatch.setattr(haul_markets, "keep", lambda *_args, **_options: (
+        kept.append(True) or haul_markets.MarketsReport(whole_file=True)))
+    code = haul_markets.main(["apply", str(stations), "--minutes", "40"])
+    said = capsys.readouterr().out
+    assert kept == [True] and "The whole file was read." in said
+    if goes_wrong:
+        assert code == 1 and "Faction history: FAILED: canceling statement" in said and "\nDONE" not in said
+        assert "1797859222" not in said
+    else:
+        assert code == 0 and "9 systems on the lists of 2 members; 4 had a new reading (17 rows" in said
+        assert said.rstrip().endswith("DONE")
+
+
+# -- with one -------------------------------------------------------------------------
+
+pg = pytest.mark.db
+
+
+@pytest.fixture(scope="module")
+def factions_database():
+    from tests import test_v3_derived_product_publication as publication
+    from tests.helpers import finder_seed
+    from tests.ratings_v4_pg_fixture import canonical_database
+
+    with canonical_database() as database:
+        connection = database[0]
+        for name in finder_seed.migration_names():
+            connection.execute((publication.MIGRATIONS / name).read_text(encoding="utf-8"))
+        for account in ACCOUNTS.values():
+            connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
+        yield connection
+
+
+@pytest.fixture
+def database(factions_database, monkeypatch):
+    # Again, over tables that are there: the owner may press it twice.
+    factions_database.execute(MIGRATION.read_text(encoding="utf-8"))
+    for table in (factions.READINGS, factions.WATCH, factions.CLAIMS, factions.PLANS, factions.NOTES,
+                  "v3_state.system_state"):
+        factions_database.execute(f"DELETE FROM {table}")
+    limiter.reset()
+    who_is_asking_from_a_header(monkeypatch)
+    return factions_database
+
+
+def the_refresh(connection, *records: dict) -> None:
+    """The nightly state refresh, with these records in Spansh's file."""
+    with connection.transaction():
+        connection.execute("TRUNCATE v3_state.system_stage")
+        with connection.cursor() as cursor, cursor.copy(
+                f"COPY v3_state.system_stage ({', '.join(state.STAGE_COLUMNS)}) FROM STDIN") as copy:
+            for number, record in enumerate(records, 1):
+                copy.write(state.copy_line(number, state.system_row(record)))
+        connection.execute("SELECT * FROM v3_state.apply_stage(false, 'test')")
+
+
+def a_night(connection, *records: dict) -> faction_history.HistoryReport:
+    if records:
+        the_refresh(connection, *records)
+    return faction_history.keep(connection)
+
+
+def claimed(connection, system: int, account: uuid.UUID = MINE, fid: str | None = None) -> None:
+    connection.execute(
+        f"INSERT INTO {factions.CLAIMS} (owner_account_id, system_id64, system_name, claimed_at, journal_fid) "
+        "VALUES (%s, %s, 'as the game wrote it', now(), %s)", (account, system, fid))
+
+
+def bookmarked(connection, system: int, account: uuid.UUID = MINE, on: bool = True) -> None:
+    connection.execute(
+        f"INSERT INTO {factions.NOTES} (owner_account_id, system_id64, bookmarked, note, changed_at) "
+        "VALUES (%s, %s, %s, 'x', now())", (account, system, on))
+
+
+def planned(connection, system: int, builds: int = 1, starred: bool = False, copy_id: int = 0) -> None:
+    plan = json.dumps({"sites": [{"site_id": str(number)} for number in range(builds)]})
+    connection.execute(
+        f"INSERT INTO {factions.PLANS} (owner_account_id, system_id64, copy_id, plan, favourite, version, changed_at) "
+        "VALUES (%s, %s, %s, %s::jsonb, %s, 1, now())", (MINE, system, uuid.UUID(int=copy_id), plan, starred))
+
+
+def rows(connection, system: int | None = None) -> list[tuple]:
+    return connection.execute(
+        f"SELECT system_id64, read_at, faction_name, round(influence::numeric, 6)::float8, is_controlling "
+        f"FROM {factions.READINGS} WHERE %s::bigint IS NULL OR system_id64 = %s ORDER BY 1, 2, 3",
+        (system, system)).fetchall()
+
+
+def ask(connection, *questions: tuple[str, str]):
+    """The answers to (who, address), each as it came."""
+    async def run():
+        pool = await the_apis_own_pool(connection)
+        try:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=an_app(pool)),
+                                         base_url="http://factions.test") as client:
+                found = []
+                for who, address in questions:
+                    answer = await client.get("/api/v1" + address, headers={"X-Test-Account": who})
+                    assert answer.status_code == 200, answer.text
+                    found.append(answer.json())
+                return found
+        finally:
+            await pool.close()
+    return asyncio.run(run())
+
+
+def history(connection, who: str = "mine", system: int = LYNCIS) -> dict:
+    return ask(connection, (who, f"/my-factions/{system}/history"))[0]
+
+
+@pg
+def test_anybody_sees_a_systems_factions_as_spansh_has_them(database):
+    the_refresh(database, *RECORDS.values())
+    lyncis, hr_5295, nobody = ask(database, *[
+        ("nobody", f"/systems/{system}/factions") for system in (LYNCIS, HR_5295, NOBODY_THERE)])
+    # What the web app's own tests are given is what the site answers.
+    for answer, name in ((lyncis, "factions/32-lyncis"), (hr_5295, "factions/hr-5295"),
+                         (nobody, "lp-634-1/factions")):
+        assert answer == json.loads((FOR_THE_WEB / f"{name}.json").read_text("utf-8"))
+    assert [(one["name"], one["controlling"], one["active"]) for one in hr_5295["factions"]][:2] == [
+        ("Constitution Party of Daii", False, ["War"]), ("Mako Militia", True, ["War"])]
+
+
+@pg
+def test_a_members_list_is_their_own_systems_with_a_reading_to_measure_from(database):
+    the_refresh(database, *RECORDS.values())
+    expected = json.loads((FOR_THE_WEB / "factions/my-factions.json").read_text("utf-8"))
+    for one in expected["systems"]:
+        system = int(one["system_id64"])
+        if one["claimed"]:
+            claimed(database, system, fid=one["journal_fid"])
+        if one["planned"]:
+            planned(database, system)
+        if not one["claimed"] and not one["planned"]:
+            bookmarked(database, system)
+        database.execute(f"INSERT INTO {factions.WATCH} VALUES (%s, %s, '2026-01-01T00:00:00Z')", (MINE, system))
+        ruler = next(faction["name"] for faction in one["factions"] if faction["controlling"])
+        for reading in EARLIER[one["system_id64"]]:
+            for name, share in reading["shares"].items():
+                database.execute(f"INSERT INTO {factions.READINGS} VALUES (%s, %s, %s, %s, %s)",
+                                 (system, reading["read_at"], name, share, name == ruler))
+    # Two that nobody lives in, and one that is somebody else's.
+    bookmarked(database, NOBODY_THERE)
+    planned(database, 10477373804)
+    claimed(database, HOMAM, THEIRS)
+    mine, theirs = ask(database, ("mine", "/my-factions"), ("theirs", "/my-factions"))
+    # The commanders are linked to no account here; the pages' tests give them.
+    assert mine == {**expected, "my_commanders": []}
+    assert [one["system_id64"] for one in theirs["systems"]] == [str(HOMAM)]
+    assert theirs["systems"][0]["before"] is None and theirs["without_factions"] == 0
+
+
+@pg
+def test_each_night_keeps_the_members_systems_and_only_a_new_reading(database):
+    claimed(database, LYNCIS)
+    bookmarked(database, ACHENAR, THEIRS)
+    bookmarked(database, HR_5295, on=False)
+    bookmarked(database, NOBODY_THERE)
+    first = a_night(database, read("32 Lyncis", 3), read("Achenar", 2), read("HR 5295", 1), read("Sol", 1))
+    assert (first.members, first.systems, first.systems_written) == (2, 2, 2)
+    kept = rows(database)
+    assert {row[0] for row in kept} == {LYNCIS, ACHENAR} and first.rows_written == len(kept)
+    assert [(row[2], row[3], row[4]) for row in rows(database, LYNCIS)] == sorted(
+        (one["name"], one["influence"], one["name"] == "The Armory Coalition")
+        for one in RECORDS["32 Lyncis"]["factions"])
+    # The same night again, and a night on which nobody has been there.
+    for again in (a_night(database), a_night(database, read("Sol", 0.5))):
+        assert (again.systems_written, again.rows_written, again.rows_dropped) == (0, 0, 0)
+    assert rows(database) == kept
+    # A station's news is not the factions': the time of theirs is what counts.
+    busy = read("32 Lyncis", 3)
+    busy["timestamps"]["factions"] = text_of(rows(database, LYNCIS)[0][1])
+    busy["date"] = text_of(datetime.now(timezone.utc) - DAY)
+    assert a_night(database, busy).rows_written == 0
+    # And a new reading, with other shares.
+    third = a_night(database, read("32 Lyncis", 0.2, The_Armory_Coalition=0.46, The_Fatherhood=0.47))
+    assert (third.systems_written, third.rows_written) == (1, 3) and len(rows(database, LYNCIS)) == 6
+    shown = history(database)
+    assert shown["ready"] and shown["mine"] and [one["shares"]["The Fatherhood"] for one in shown["readings"]] == [
+        0.444444, 0.47]
+    assert shown["readings"][0]["controlling"] == "The Armory Coalition"
+    listed = ask(database, ("mine", "/my-factions"))[0]["systems"][0]
+    assert listed["before"] == shown["readings"][0]
+
+
+@pg
+def test_nothing_says_that_another_member_has_a_system(database):
+    claimed(database, LYNCIS)
+    question = f"/my-factions/{LYNCIS}/history"
+    a_night(database, read("32 Lyncis", 9), read("Achenar", 9))
+    a_night(database, read("32 Lyncis", 6, The_Fatherhood=0.41))
+    assert len(history(database)["readings"]) == 2
+    # To the other member, a system that is watched and one that is not are the
+    # same; and the public address says no more than the game does.
+    watched, unwatched, public = ask(database, ("theirs", question), ("theirs", f"/my-factions/{ACHENAR}/history"),
+                                     ("nobody", f"/systems/{LYNCIS}/factions"))
+    assert watched == unwatched == {"ready": True, "mine": False, "readings": []}
+    assert set(public) == {"system_id64", "population", "read_at", "factions"}
+    # They bookmark both to find out. That day, neither has a history.
+    bookmarked(database, LYNCIS, THEIRS)
+    bookmarked(database, ACHENAR, THEIRS)
+    watched, unwatched, listed = ask(database, ("theirs", question), ("theirs", f"/my-factions/{ACHENAR}/history"),
+                                     ("theirs", "/my-factions"))
+    assert watched == unwatched == {"ready": True, "mine": True, "readings": []}
+    assert [one["before"] for one in listed["systems"]] == [None, None]
+    # That night both start, at the reading there was then, and no earlier.
+    a_night(database)
+    watched, unwatched, listed = ask(database, ("theirs", question), ("theirs", f"/my-factions/{ACHENAR}/history"),
+                                     ("theirs", "/my-factions"))
+    assert len(watched["readings"]) == len(unwatched["readings"]) == 1
+    assert watched["readings"][0]["shares"]["The Fatherhood"] == 0.41
+    assert [one["before"] for one in listed["systems"]] == [None, None]
+    # From the next reading on they have a change, measured from that one.
+    a_night(database, read("32 Lyncis", 0.1))
+    theirs, mine = ask(database, ("theirs", "/my-factions"), ("mine", question))
+    lyncis = next(one for one in theirs["systems"] if one["system_id64"] == str(LYNCIS))
+    assert lyncis["before"]["shares"]["The Fatherhood"] == 0.41 and len(mine["readings"]) == 3
+
+
+@pg
+def test_what_makes_a_system_a_members_own(database):
+    everyone = [read(name, 1) for name in RECORDS]
+    planned(database, LYNCIS)
+    planned(database, HR_5295, builds=0)  # abandoned
+    planned(database, ACHENAR, builds=0, starred=True)
+    planned(database, SOL, copy_id=7)  # a named copy alone
+    bookmarked(database, HOMAM)
+    assert a_night(database, *everyone).systems == 3
+    answer = ask(database, ("mine", "/my-factions"))[0]
+    assert {int(one["system_id64"]): (one["claimed"], one["planned"]) for one in answer["systems"]} == {
+        LYNCIS: (False, True), ACHENAR: (False, True), HOMAM: (False, False)}
+    # The bookmark comes off: gone from the page at once, and from the list that night.
+    database.execute(f"DELETE FROM {factions.NOTES}")
+    assert history(database, system=HOMAM) == {"ready": True, "mine": False, "readings": []}
+    a_night(database)
+    assert {row[0] for row in database.execute(f"SELECT system_id64 FROM {factions.WATCH}").fetchall()} == {
+        LYNCIS, ACHENAR}
+
+
+@pg
+def test_a_member_with_very_many_systems_is_told_how_many_do_not_fit(database, monkeypatch):
+    monkeypatch.setattr(factions, "MAX_SYSTEMS", 2)
+    claimed(database, SOL)
+    for system in (LYNCIS, HOMAM, NOBODY_THERE):
+        bookmarked(database, system)
+    assert a_night(database, *[read(name, 1) for name in RECORDS]).systems == 2
+    answer = ask(database, ("mine", "/my-factions"))[0]
+    assert [int(one["system_id64"]) for one in answer["systems"]] == [SOL, min(LYNCIS, HOMAM)]
+    assert (answer["left_out"], answer["without_factions"]) == (1, 1)
+
+
+@pg
+def test_a_year_is_kept_and_what_nobody_has_goes_after_a_month(database, monkeypatch):
+    monkeypatch.setattr(faction_history, "DROP_ROWS", 2)
+    monkeypatch.setattr(faction_history, "BATCH_SYSTEMS", 1)
+    claimed(database, LYNCIS)
+    a_night(database, read("32 Lyncis", 1), read("Achenar", 1))
+
+    def held(system: int, *days: int) -> None:
+        for ago in days:
+            for name in ("The Fatherhood", "HIP 43296 Labour", "The Armory Coalition"):
+                database.execute(f"INSERT INTO {factions.READINGS} VALUES (%s, now() - %s * interval '1 day', %s, 0.3, false)",
+                                 (system, ago, name))
+    held(LYNCIS, 400, 366, 364, 100)
+    held(SOL, 45, 31)  # on nobody's list any more
+    held(HOMAM, 45, 29)
+    report = a_night(database)
+    assert report.rows_dropped == 12 and report.rows_written == 0
+    ages = {system: sorted({round((datetime.now(timezone.utc) - row[1]) / DAY) for row in rows(database, system)})
+            for system in (LYNCIS, SOL, HOMAM)}
+    assert ages == {LYNCIS: [1, 100, 364], SOL: [], HOMAM: [29, 45]}
+
+
+@pg
+def test_a_reading_from_over_a_year_ago_is_not_kept_only_to_be_dropped_again(database):
+    claimed(database, LYNCIS)
+    report = a_night(database, read("32 Lyncis", 400))
+    assert (report.systems, report.rows_written, report.rows_dropped) == (1, 0, 0) and rows(database) == []
+    # Nor one whose time is not known.
+    unknown = read("32 Lyncis", 1)
+    del unknown["timestamps"]
+    assert a_night(database, unknown).rows_written == 0
+    assert ask(database, ("nobody", f"/systems/{LYNCIS}/factions"))[0]["read_at"] is None
+
+
+@pg
+def test_a_night_when_nobody_has_a_system(database):
+    report = a_night(database, read("32 Lyncis", 1))
+    assert report.as_dict() | {"seconds": 0} == {
+        "members": 0, "systems": 0, "systems_written": 0, "rows_written": 0, "rows_dropped": 0, "seconds": 0}
+
+
+@pg
+@pytest.mark.parametrize("missing", ["048", "048 and 047", "037 to 047"])
+def test_the_night_and_the_pages_do_without_the_tables(database, missing):
+    claimed(database, LYNCIS)
+    bookmarked(database, ACHENAR)
+    the_refresh(database, read("32 Lyncis", 1), read("Achenar", 1))
+    gone = {"048": (factions.READINGS, factions.WATCH),
+            "048 and 047": (factions.READINGS, factions.WATCH, factions.PLANS),
+            "037 to 047": (factions.PLANS, factions.CLAIMS, factions.NOTES)}[missing]
+    renamed = [(table, table.split(".")[1], table.split(".")[1] + "_away") for table in gone]
+    for table, _, away in renamed:
+        database.execute(f"ALTER TABLE {table} RENAME TO {away}")
+    try:
+        report = faction_history.keep(database)
+        answer, one = ask(database, ("mine", "/my-factions"), ("mine", f"/my-factions/{LYNCIS}/history"))
+    finally:
+        for table, name, away in renamed:
+            database.execute(f"ALTER TABLE {table.split('.')[0]}.{away} RENAME TO {name}")
+    if missing == "037 to 047":
+        assert report.skipped is None and (report.systems, report.rows_written) == (0, 0)
+        assert answer["systems"] == [] and one == {"ready": True, "mine": False, "readings": []}
+    else:
+        assert report.lines() == ["Faction history: " + faction_history.NOT_KEPT]
+        assert len(answer["systems"]) == 2 and answer["ready"] is False
+        assert one == {"ready": False, "mine": True, "readings": []}
+
+
+@pg
+def test_a_members_list_goes_with_the_account_and_the_readings_stay(database):
+    leaving = uuid.uuid4()
+    database.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (leaving,))
+    bookmarked(database, LYNCIS, leaving)
+    a_night(database, read("32 Lyncis", 1))
+    before = rows(database)
+    database.execute("DELETE FROM v3_identity.account WHERE account_id = %s", (leaving,))
+    assert database.execute(f"SELECT count(*) FROM {factions.WATCH}").fetchone() == (0,)
+    assert rows(database) == before != []
+
+
+class Written:
+    """Takes down every statement the pages' code runs, with its values."""
+
+    def __init__(self):
+        self.statements: list[tuple[str, list]] = []
+
+    async def fetch(self, statement, *values):
+        self.statements.append((statement, list(values)))
+        return []
+
+
+@pg
+def test_every_question_finds_its_readings_by_the_primary_key(database):
+    # Made-up rows, only for their number: 400 systems with 70 readings each.
+    the_refresh(database, read("32 Lyncis", 0.1))
+    database.execute(
+        f"""INSERT INTO {factions.READINGS}
+            SELECT system, now() - night * interval '1 day', 'Faction ' || faction, 0.25, faction = 1
+              FROM generate_series(1, 400) AS system, generate_series(1, 70) AS night, generate_series(1, 4) AS faction""")
+    database.execute(f"INSERT INTO {factions.WATCH} SELECT %s, system, now() - interval '90 days' "
+                     "FROM generate_series(1, 400) AS system", (MINE,))
+    database.execute(f"ANALYZE {factions.READINGS}")
+    database.execute(f"ANALYZE {factions.WATCH}")
+    now, asked = datetime.now(timezone.utc), Written()
+    asyncio.run(factions.before(asked, MINE, [factions.Picture(system, "", 1, now) for system in range(1, 41)]))
+    asyncio.run(factions.readings(asked, MINE, 7))
+    import psycopg
+
+    plans = [_prepared(database, statement, values, "EXPLAIN (FORMAT JSON) ")[0][0]
+             for statement, values in asked.statements]
+    # The nightly statements are written for psycopg.
+    values = {"systems": [LYNCIS, 5, 6], "keep_days": 365, "unwatched_days": 30, "days": 60, "rows": 100}
+    for statement in (faction_history.NEW_READINGS, faction_history.HELD, faction_history.DROP):
+        plans.append(psycopg.ClientCursor(database).execute(
+            "EXPLAIN (FORMAT JSON) " + statement, values).fetchone()[0])
+    assert len(plans) == 5
+    for plan in plans:
+        nodes = list(plan_nodes((json.loads(plan) if isinstance(plan, str) else plan)[0]["Plan"]))
+        assert any(node.get("Index Name") == "faction_reading_pkey" for node in nodes), nodes
+        assert not [node for node in nodes
+                    if node["Node Type"] == "Seq Scan" and node["Relation Name"] == "faction_reading"], nodes

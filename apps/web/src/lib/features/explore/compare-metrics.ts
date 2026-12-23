@@ -3,6 +3,7 @@ import {
   snapshotDistanceReference,
   type CompareEntry,
 } from '$lib/persistence/storage';
+import { securityInGame } from '$lib/domain/game-words';
 import { ECONOMY_NAMES } from './economy-state';
 import { amount, economyLabel } from './economy-words';
 
@@ -182,7 +183,12 @@ function factRows(
       (entry) =>
         text(entry.main_star_subtype) ?? text(entry.main_star_type) ?? UNKNOWN,
     ),
-    plain('Security', (entry) => text(entry.security) ?? UNKNOWN),
+    plain('Security', (entry) => {
+      const level = text(entry.security);
+      return level === null
+        ? UNKNOWN
+        : securityInGame(level, (finite(entry.population) ?? 0) > 0);
+    }),
     plain('Allegiance', (entry) => text(entry.allegiance) ?? UNKNOWN),
     count('ELW', 'elw_count'),
     count('Water worlds', 'ww_count'),

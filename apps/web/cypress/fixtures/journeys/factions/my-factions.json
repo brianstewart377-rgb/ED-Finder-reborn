@@ -1,0 +1,718 @@
+{
+  "ready": true,
+  "systems": [
+    {
+      "system_id64": "182276082019",
+      "population": 65975162,
+      "read_at": "2026-12-21T13:20:22Z",
+      "factions": [
+        {
+          "name": "The Armory Coalition",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.482482,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "The Fatherhood",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.444444,
+          "controlling": false,
+          "active": [],
+          "coming": ["Expansion"],
+          "ending": []
+        },
+        {
+          "name": "HIP 43296 Labour",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.073073,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "32 Lyncis",
+      "claimed": true,
+      "planned": true,
+      "journal_fid": "F0000002",
+      "before": {
+        "read_at": "2026-12-17T17:36:34Z",
+        "controlling": "The Armory Coalition",
+        "shares": {
+          "The Armory Coalition": 0.605395,
+          "The Fatherhood": 0.340659,
+          "HIP 43296 Labour": 0.053946
+        }
+      }
+    },
+    {
+      "system_id64": "164098653",
+      "population": 16380054761,
+      "read_at": "2026-12-21T21:08:35Z",
+      "factions": [
+        {
+          "name": "Achenar Empire League",
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.281059,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Achenar Empire Party",
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.163951,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Achenar Jet Organisation",
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.160896,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Achenar Comms Co",
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.159878,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Achenar Universal Incorporated",
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.137475,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": ["Pirate Attack"]
+        },
+        {
+          "name": "Free Marlinists of Carinae",
+          "allegiance": "Independent",
+          "government": "Patronage",
+          "influence": 0.096741,
+          "controlling": false,
+          "active": ["Blight"],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "Achenar",
+      "claimed": true,
+      "planned": false,
+      "journal_fid": "F0000001",
+      "before": {
+        "read_at": "2026-12-16T03:21:44Z",
+        "controlling": "Achenar Empire League",
+        "shares": {
+          "Achenar Empire League": 0.261477,
+          "Achenar Jet Organisation": 0.162675,
+          "Achenar Empire Party": 0.160679,
+          "Achenar Comms Co": 0.157685,
+          "Achenar Universal Incorporated": 0.155689,
+          "Free Marlinists of Carinae": 0.0999
+        }
+      }
+    },
+    {
+      "system_id64": "5605680316",
+      "population": 21266158,
+      "read_at": "2026-12-21T20:31:49Z",
+      "factions": [
+        {
+          "name": "Pi Pavonis Citizen Party",
+          "allegiance": "Independent",
+          "government": "Communism",
+          "influence": 0.626881,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": ["Public Holiday"]
+        },
+        {
+          "name": "Wolfberg Domain",
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.124373,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "League of Pi Pavonis Party",
+          "allegiance": "Empire",
+          "government": "Dictatorship",
+          "influence": 0.085256,
+          "controlling": false,
+          "active": ["Civil War"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Pi Pavonis Transport Corp.",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.085256,
+          "controlling": false,
+          "active": ["Civil War"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Pi Pavonis Gold Cartel",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.051153,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Z Team",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.027081,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "Pi Pavonis",
+      "claimed": true,
+      "planned": false,
+      "journal_fid": "F0000001",
+      "before": {
+        "read_at": "2026-12-21T17:58:06Z",
+        "controlling": "Pi Pavonis Citizen Party",
+        "shares": {
+          "Pi Pavonis Citizen Party": 0.622869,
+          "Wolfberg Domain": 0.126379,
+          "Pi Pavonis Transport Corp.": 0.124876,
+          "League of Pi Pavonis Party": 0.065411,
+          "Pi Pavonis Gold Cartel": 0.052156,
+          "Z Team": 0.028084
+        }
+      }
+    },
+    {
+      "system_id64": "10510911867",
+      "population": 703497115,
+      "read_at": "2026-12-21T16:16:33Z",
+      "factions": [
+        {
+          "name": "Constitution Party of Daii",
+          "allegiance": "Empire",
+          "government": "Dictatorship",
+          "influence": 0.399408,
+          "controlling": false,
+          "active": ["War"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Mako Militia",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.399408,
+          "controlling": true,
+          "active": ["War"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Noblemen of LHS 475",
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.201183,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "HR 5295",
+      "claimed": true,
+      "planned": false,
+      "journal_fid": "F0000001",
+      "before": {
+        "read_at": "2026-12-13T11:20:26Z",
+        "controlling": "Mako Militia",
+        "shares": {
+          "Mako Militia": 0.411243,
+          "Constitution Party of Daii": 0.361933,
+          "Noblemen of LHS 475": 0.226824
+        }
+      }
+    },
+    {
+      "system_id64": "18490598588",
+      "population": 2198035,
+      "read_at": "2026-12-19T20:27:24Z",
+      "factions": [
+        {
+          "name": "Union of Igbonii Values Party",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.378134,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Partnership of HIP 67086",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.365095,
+          "controlling": false,
+          "active": ["Boom"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 67470 Ltd",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.25677,
+          "controlling": false,
+          "active": ["Civil Unrest", "Expansion"],
+          "coming": [],
+          "ending": ["Outbreak"]
+        }
+      ],
+      "system_name": "78 o Virginis",
+      "claimed": true,
+      "planned": false,
+      "journal_fid": "F0000002",
+      "before": {
+        "read_at": "2026-12-10T13:37:49Z",
+        "controlling": "Union of Igbonii Values Party",
+        "shares": {
+          "Union of Igbonii Values Party": 0.396586,
+          "Partnership of HIP 67086": 0.396586,
+          "HIP 67470 Ltd": 0.206827,
+          "Igbonii Jet Family": 0.010204
+        }
+      }
+    },
+    {
+      "system_id64": "18494768308",
+      "population": 235808,
+      "read_at": "2026-12-20T02:56:57Z",
+      "factions": [
+        {
+          "name": "HIP 10570 Constitution Party",
+          "allegiance": "Empire",
+          "government": "Dictatorship",
+          "influence": 0.308308,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Koenpeiadal Energy Exchange",
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.239239,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 10570 Interstellar",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.163163,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 9921 Prison Colony",
+          "allegiance": "Empire",
+          "government": "Prison Colony",
+          "influence": 0.146146,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Conservatives of Ibisanyan",
+          "allegiance": "Empire",
+          "government": "Dictatorship",
+          "influence": 0.08008,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "New HIP 10570 Green Party",
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.053053,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 10570 Clan",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.01001,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "HIP 10570",
+      "claimed": true,
+      "planned": false,
+      "journal_fid": "F0000002",
+      "before": {
+        "read_at": "2026-12-14T17:30:34Z",
+        "controlling": "HIP 10570 Constitution Party",
+        "shares": {
+          "HIP 10570 Constitution Party": 0.315315,
+          "Koenpeiadal Energy Exchange": 0.233233,
+          "HIP 10570 Interstellar": 0.168168,
+          "HIP 9921 Prison Colony": 0.137137,
+          "Conservatives of Ibisanyan": 0.082082,
+          "New HIP 10570 Green Party": 0.054054,
+          "HIP 10570 Clan": 0.01002
+        }
+      }
+    },
+    {
+      "system_id64": "83516920538",
+      "population": 398766,
+      "read_at": "2026-12-19T08:18:32Z",
+      "factions": [
+        {
+          "name": "Adlivun Allied Ltd",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.328643,
+          "controlling": true,
+          "active": ["Bust", "War"],
+          "coming": ["Civil Unrest"],
+          "ending": ["Outbreak"]
+        },
+        {
+          "name": "The Razor Whips",
+          "allegiance": "Independent",
+          "government": "Confederacy",
+          "influence": 0.328643,
+          "controlling": false,
+          "active": ["War"],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Extreme Order of Light",
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.135678,
+          "controlling": false,
+          "active": [],
+          "coming": ["Expansion"],
+          "ending": []
+        },
+        {
+          "name": "Uniting Adlivun",
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.130653,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "The Brigade",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.076382,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "Pegasi Sector MN-T c3-0",
+      "claimed": true,
+      "planned": false,
+      "journal_fid": "F0000001",
+      "before": {
+        "read_at": "2026-12-14T16:17:26Z",
+        "controlling": "Adlivun Allied Ltd",
+        "shares": {
+          "Adlivun Allied Ltd": 0.328643,
+          "The Razor Whips": 0.328643,
+          "Extreme Order of Light": 0.141994,
+          "Uniting Adlivun": 0.135952,
+          "The Brigade": 0.079557
+        }
+      }
+    },
+    {
+      "system_id64": "1310721212",
+      "population": 146818,
+      "read_at": "2026-12-20T09:07:40Z",
+      "factions": [
+        {
+          "name": "Movement for Lien Coalition",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.270109,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Workers of Wintii Confederacy",
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.215492,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Democrats of HR 5128",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.170804,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HR 5128 Advanced Organisation",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.125124,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Nationals of HR 5128",
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.083416,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HR 5128 Inc",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.067527,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HR 5128 Posse",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.067527,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "HR 5128",
+      "claimed": false,
+      "planned": true,
+      "journal_fid": null,
+      "before": {
+        "read_at": "2026-12-03T15:17:29Z",
+        "controlling": "Movement for Lien Coalition",
+        "shares": {
+          "Movement for Lien Coalition": 0.270109,
+          "Workers of Wintii Confederacy": 0.191658,
+          "Democrats of HR 5128": 0.191658,
+          "HR 5128 Advanced Organisation": 0.126117,
+          "Nationals of HR 5128": 0.084409,
+          "HR 5128 Inc": 0.06852,
+          "HR 5128 Posse": 0.06852
+        }
+      }
+    },
+    {
+      "system_id64": "3921146461",
+      "population": 407459,
+      "read_at": "2026-12-15T20:18:34Z",
+      "factions": [
+        {
+          "name": "Channel Zero",
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.485543,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "HIP 112932 Vision Industry",
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.283151,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Zhu Ji Crimson Legal PLC",
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.204387,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Chi Nongoi Rats",
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.026919,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "Homam",
+      "claimed": false,
+      "planned": true,
+      "journal_fid": null,
+      "before": null
+    },
+    {
+      "system_id64": "10477373803",
+      "population": 18320926115,
+      "read_at": "2026-12-21T21:45:31Z",
+      "factions": [
+        {
+          "name": "Mother Gaia",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.270459,
+          "controlling": true,
+          "active": [],
+          "coming": [],
+          "ending": ["Expansion"]
+        },
+        {
+          "name": "Sol Workers' Party",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.212575,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Federal Congress",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.170659,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Sol Nationalists",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.170659,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Sol Constitution Party",
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.165669,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        },
+        {
+          "name": "Aegis Core",
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.00998,
+          "controlling": false,
+          "active": [],
+          "coming": [],
+          "ending": []
+        }
+      ],
+      "system_name": "Sol",
+      "claimed": false,
+      "planned": false,
+      "journal_fid": null,
+      "before": null
+    }
+  ],
+  "left_out": 0,
+  "without_factions": 2,
+  "my_commanders": [
+    {
+      "journal_fid": "F0000001",
+      "commander_name": "Test Commander One"
+    },
+    {
+      "journal_fid": "F0000002",
+      "commander_name": "Test Commander Two"
+    }
+  ]
+}

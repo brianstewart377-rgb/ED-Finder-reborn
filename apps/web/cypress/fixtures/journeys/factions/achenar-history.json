@@ -1,0 +1,690 @@
+{
+  "ready": true,
+  "mine": true,
+  "readings": [
+    {
+      "read_at": "2026-10-26T21:19:47Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.264677,
+        "Achenar Jet Organisation": 0.161194,
+        "Achenar Empire Party": 0.160199,
+        "Achenar Comms Co": 0.159204,
+        "Achenar Universal Incorporated": 0.153234,
+        "Free Marlinists of Carinae": 0.103483
+      }
+    },
+    {
+      "read_at": "2026-10-27T17:55:39Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.266201,
+        "Achenar Jet Organisation": 0.160518,
+        "Achenar Comms Co": 0.158524,
+        "Achenar Empire Party": 0.157527,
+        "Achenar Universal Incorporated": 0.153234,
+        "Free Marlinists of Carinae": 0.103689
+      }
+    },
+    {
+      "read_at": "2026-10-28T20:17:11Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.265204,
+        "Achenar Jet Organisation": 0.160518,
+        "Achenar Empire Party": 0.159521,
+        "Achenar Comms Co": 0.158524,
+        "Achenar Universal Incorporated": 0.153539,
+        "Free Marlinists of Carinae": 0.103689
+      }
+    },
+    {
+      "read_at": "2026-10-29T20:21:27Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.262213,
+        "Achenar Jet Organisation": 0.161515,
+        "Achenar Empire Party": 0.160518,
+        "Achenar Comms Co": 0.157527,
+        "Achenar Universal Incorporated": 0.154536,
+        "Free Marlinists of Carinae": 0.102794
+      }
+    },
+    {
+      "read_at": "2026-10-30T22:00:46Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.264471,
+        "Achenar Jet Organisation": 0.161677,
+        "Achenar Empire Party": 0.159681,
+        "Achenar Comms Co": 0.157685,
+        "Achenar Universal Incorporated": 0.153693,
+        "Free Marlinists of Carinae": 0.102897
+      }
+    },
+    {
+      "read_at": "2026-10-31T19:42:10Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.265734,
+        "Achenar Jet Organisation": 0.161677,
+        "Achenar Empire Party": 0.158683,
+        "Achenar Comms Co": 0.157685,
+        "Achenar Universal Incorporated": 0.152847,
+        "Free Marlinists of Carinae": 0.101796
+      }
+    },
+    {
+      "read_at": "2026-11-01T21:11:05Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.268463,
+        "Achenar Jet Organisation": 0.161838,
+        "Achenar Empire Party": 0.158683,
+        "Achenar Comms Co": 0.157842,
+        "Achenar Universal Incorporated": 0.151697,
+        "Free Marlinists of Carinae": 0.101796
+      }
+    },
+    {
+      "read_at": "2026-11-02T22:30:33Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.264471,
+        "Achenar Jet Organisation": 0.162675,
+        "Achenar Empire Party": 0.158683,
+        "Achenar Comms Co": 0.158683,
+        "Achenar Universal Incorporated": 0.153693,
+        "Free Marlinists of Carinae": 0.102897
+      }
+    },
+    {
+      "read_at": "2026-11-03T21:17:10Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.262475,
+        "Achenar Jet Organisation": 0.164671,
+        "Achenar Empire Party": 0.159681,
+        "Achenar Comms Co": 0.158683,
+        "Achenar Universal Incorporated": 0.154691,
+        "Free Marlinists of Carinae": 0.0998
+      }
+    },
+    {
+      "read_at": "2026-11-04T20:13:13Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.263473,
+        "Achenar Jet Organisation": 0.164671,
+        "Achenar Empire Party": 0.159681,
+        "Achenar Comms Co": 0.158683,
+        "Achenar Universal Incorporated": 0.155689,
+        "Free Marlinists of Carinae": 0.0998
+      }
+    },
+    {
+      "read_at": "2026-11-05T21:04:24Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.263473,
+        "Achenar Jet Organisation": 0.163673,
+        "Achenar Empire Party": 0.159681,
+        "Achenar Comms Co": 0.158683,
+        "Achenar Universal Incorporated": 0.155689,
+        "Free Marlinists of Carinae": 0.0998
+      }
+    },
+    {
+      "read_at": "2026-11-06T20:51:59Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.261477,
+        "Achenar Jet Organisation": 0.162675,
+        "Achenar Empire Party": 0.160679,
+        "Achenar Comms Co": 0.159681,
+        "Achenar Universal Incorporated": 0.156687,
+        "Free Marlinists of Carinae": 0.097804
+      }
+    },
+    {
+      "read_at": "2026-11-07T19:13:20Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.268195,
+        "Achenar Jet Organisation": 0.162675,
+        "Achenar Empire Party": 0.159521,
+        "Achenar Comms Co": 0.158524,
+        "Achenar Universal Incorporated": 0.154536,
+        "Free Marlinists of Carinae": 0.097804
+      }
+    },
+    {
+      "read_at": "2026-11-08T20:59:54Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.268463,
+        "Achenar Jet Organisation": 0.161515,
+        "Achenar Empire Party": 0.159681,
+        "Achenar Comms Co": 0.156687,
+        "Achenar Universal Incorporated": 0.154691,
+        "Free Marlinists of Carinae": 0.097707
+      }
+    },
+    {
+      "read_at": "2026-11-10T03:10:13Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.271,
+        "Achenar Jet Organisation": 0.161838,
+        "Achenar Empire Party": 0.15984,
+        "Achenar Comms Co": 0.154845,
+        "Achenar Universal Incorporated": 0.153846,
+        "Free Marlinists of Carinae": 0.095904
+      }
+    },
+    {
+      "read_at": "2026-11-10T16:47:02Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.271,
+        "Achenar Jet Organisation": 0.163,
+        "Achenar Empire Party": 0.15984,
+        "Achenar Comms Co": 0.156,
+        "Achenar Universal Incorporated": 0.155,
+        "Free Marlinists of Carinae": 0.096
+      }
+    },
+    {
+      "read_at": "2026-11-11T22:47:24Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.270459,
+        "Achenar Jet Organisation": 0.163836,
+        "Achenar Empire Party": 0.158683,
+        "Achenar Comms Co": 0.157842,
+        "Achenar Universal Incorporated": 0.156843,
+        "Free Marlinists of Carinae": 0.092907
+      }
+    },
+    {
+      "read_at": "2026-11-13T03:12:24Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.268195,
+        "Achenar Jet Organisation": 0.164671,
+        "Achenar Empire Party": 0.15984,
+        "Achenar Comms Co": 0.157685,
+        "Achenar Universal Incorporated": 0.156687,
+        "Free Marlinists of Carinae": 0.091816
+      }
+    },
+    {
+      "read_at": "2026-11-13T21:13:56Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.268195,
+        "Achenar Jet Organisation": 0.165503,
+        "Achenar Empire Party": 0.159521,
+        "Achenar Comms Co": 0.158524,
+        "Achenar Universal Incorporated": 0.157527,
+        "Free Marlinists of Carinae": 0.090728
+      }
+    },
+    {
+      "read_at": "2026-11-14T21:50:47Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.268195,
+        "Achenar Jet Organisation": 0.163673,
+        "Achenar Empire Party": 0.158683,
+        "Achenar Comms Co": 0.158683,
+        "Achenar Universal Incorporated": 0.157685,
+        "Free Marlinists of Carinae": 0.090818
+      }
+    },
+    {
+      "read_at": "2026-11-15T17:26:58Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.267732,
+        "Achenar Jet Organisation": 0.163673,
+        "Achenar Empire Party": 0.15984,
+        "Achenar Comms Co": 0.158841,
+        "Achenar Universal Incorporated": 0.157685,
+        "Free Marlinists of Carinae": 0.091908
+      }
+    },
+    {
+      "read_at": "2026-11-16T17:13:56Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.268731,
+        "Achenar Jet Organisation": 0.163673,
+        "Achenar Empire Party": 0.160839,
+        "Achenar Comms Co": 0.158841,
+        "Achenar Universal Incorporated": 0.158841,
+        "Free Marlinists of Carinae": 0.090909
+      }
+    },
+    {
+      "read_at": "2026-11-17T20:48:47Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.263736,
+        "Achenar Empire Party": 0.164835,
+        "Achenar Jet Organisation": 0.163673,
+        "Achenar Universal Incorporated": 0.15984,
+        "Achenar Comms Co": 0.158841,
+        "Free Marlinists of Carinae": 0.092907
+      }
+    },
+    {
+      "read_at": "2026-11-19T00:15:42Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.260739,
+        "Achenar Empire Party": 0.164835,
+        "Achenar Jet Organisation": 0.162837,
+        "Achenar Universal Incorporated": 0.160839,
+        "Achenar Comms Co": 0.159681,
+        "Free Marlinists of Carinae": 0.091908
+      }
+    },
+    {
+      "read_at": "2026-11-19T22:22:42Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.255489,
+        "Achenar Empire Party": 0.165669,
+        "Achenar Jet Organisation": 0.164671,
+        "Achenar Universal Incorporated": 0.161677,
+        "Achenar Comms Co": 0.15984,
+        "Free Marlinists of Carinae": 0.092814
+      }
+    },
+    {
+      "read_at": "2026-11-20T20:55:24Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.253746,
+        "Achenar Empire Party": 0.167832,
+        "Achenar Jet Organisation": 0.164671,
+        "Achenar Universal Incorporated": 0.15984,
+        "Achenar Comms Co": 0.159681,
+        "Free Marlinists of Carinae": 0.093906
+      }
+    },
+    {
+      "read_at": "2026-11-21T17:30:07Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.256487,
+        "Achenar Empire Party": 0.166667,
+        "Achenar Jet Organisation": 0.164835,
+        "Achenar Comms Co": 0.158683,
+        "Achenar Universal Incorporated": 0.158683,
+        "Free Marlinists of Carinae": 0.09481
+      }
+    },
+    {
+      "read_at": "2026-11-22T17:32:23Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.256743,
+        "Achenar Empire Party": 0.164835,
+        "Achenar Jet Organisation": 0.162837,
+        "Achenar Comms Co": 0.15984,
+        "Achenar Universal Incorporated": 0.157842,
+        "Free Marlinists of Carinae": 0.097902
+      }
+    },
+    {
+      "read_at": "2026-11-23T20:04:11Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.256256,
+        "Achenar Empire Party": 0.165,
+        "Achenar Jet Organisation": 0.162,
+        "Achenar Comms Co": 0.159,
+        "Achenar Universal Incorporated": 0.157,
+        "Free Marlinists of Carinae": 0.097
+      }
+    },
+    {
+      "read_at": "2026-11-24T18:00:25Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.256256,
+        "Achenar Empire Party": 0.165165,
+        "Achenar Jet Organisation": 0.163163,
+        "Achenar Comms Co": 0.159159,
+        "Achenar Universal Incorporated": 0.158158,
+        "Free Marlinists of Carinae": 0.098098
+      }
+    },
+    {
+      "read_at": "2026-11-25T20:02:47Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.256513,
+        "Achenar Empire Party": 0.165165,
+        "Achenar Jet Organisation": 0.163163,
+        "Achenar Comms Co": 0.159319,
+        "Achenar Universal Incorporated": 0.157315,
+        "Free Marlinists of Carinae": 0.1002
+      }
+    },
+    {
+      "read_at": "2026-11-26T17:42:18Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.254509,
+        "Achenar Empire Party": 0.165331,
+        "Achenar Jet Organisation": 0.163327,
+        "Achenar Comms Co": 0.160321,
+        "Achenar Universal Incorporated": 0.156313,
+        "Free Marlinists of Carinae": 0.1002
+      }
+    },
+    {
+      "read_at": "2026-11-27T17:43:05Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.252252,
+        "Achenar Jet Organisation": 0.166166,
+        "Achenar Empire Party": 0.164164,
+        "Achenar Comms Co": 0.161161,
+        "Achenar Universal Incorporated": 0.153153,
+        "Free Marlinists of Carinae": 0.103103
+      }
+    },
+    {
+      "read_at": "2026-11-28T18:25:33Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.25,
+        "Achenar Jet Organisation": 0.166,
+        "Achenar Empire Party": 0.164,
+        "Achenar Comms Co": 0.162,
+        "Achenar Universal Incorporated": 0.154,
+        "Free Marlinists of Carinae": 0.104
+      }
+    },
+    {
+      "read_at": "2026-11-29T18:05:21Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.247752,
+        "Achenar Jet Organisation": 0.166,
+        "Achenar Empire Party": 0.162837,
+        "Achenar Comms Co": 0.161838,
+        "Achenar Universal Incorporated": 0.152847,
+        "Free Marlinists of Carinae": 0.108
+      }
+    },
+    {
+      "read_at": "2026-11-30T18:28:58Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.247752,
+        "Achenar Jet Organisation": 0.163836,
+        "Achenar Comms Co": 0.161,
+        "Achenar Empire Party": 0.160839,
+        "Achenar Universal Incorporated": 0.153,
+        "Free Marlinists of Carinae": 0.108
+      }
+    },
+    {
+      "read_at": "2026-12-01T20:54:58Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.255744,
+        "Achenar Jet Organisation": 0.163836,
+        "Achenar Empire Party": 0.160839,
+        "Achenar Comms Co": 0.15984,
+        "Achenar Universal Incorporated": 0.151,
+        "Free Marlinists of Carinae": 0.106893
+      }
+    },
+    {
+      "read_at": "2026-12-02T20:52:12Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.255744,
+        "Achenar Jet Organisation": 0.163836,
+        "Achenar Empire Party": 0.159,
+        "Achenar Comms Co": 0.158,
+        "Achenar Universal Incorporated": 0.152,
+        "Free Marlinists of Carinae": 0.105
+      }
+    },
+    {
+      "read_at": "2026-12-03T20:42:31Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.265,
+        "Achenar Jet Organisation": 0.162,
+        "Achenar Empire Party": 0.16,
+        "Achenar Comms Co": 0.157,
+        "Achenar Universal Incorporated": 0.151,
+        "Free Marlinists of Carinae": 0.104
+      }
+    },
+    {
+      "read_at": "2026-12-05T18:13:48Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.267,
+        "Achenar Jet Organisation": 0.181998,
+        "Achenar Comms Co": 0.157,
+        "Achenar Universal Incorporated": 0.153,
+        "Achenar Empire Party": 0.129575,
+        "Free Marlinists of Carinae": 0.099
+      }
+    },
+    {
+      "read_at": "2026-12-06T18:30:19Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.266,
+        "Achenar Jet Organisation": 0.163,
+        "Achenar Empire Party": 0.161,
+        "Achenar Comms Co": 0.158,
+        "Achenar Universal Incorporated": 0.152,
+        "Free Marlinists of Carinae": 0.0999
+      }
+    },
+    {
+      "read_at": "2026-12-07T19:36:24Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.267732,
+        "Achenar Jet Organisation": 0.162837,
+        "Achenar Empire Party": 0.161,
+        "Achenar Comms Co": 0.156843,
+        "Achenar Universal Incorporated": 0.150849,
+        "Free Marlinists of Carinae": 0.0999
+      }
+    },
+    {
+      "read_at": "2026-12-08T19:46:50Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.265734,
+        "Achenar Jet Organisation": 0.161838,
+        "Achenar Empire Party": 0.161,
+        "Achenar Comms Co": 0.156843,
+        "Achenar Universal Incorporated": 0.151848,
+        "Free Marlinists of Carinae": 0.100899
+      }
+    },
+    {
+      "read_at": "2026-12-10T02:23:17Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.263736,
+        "Achenar Empire Party": 0.161838,
+        "Achenar Jet Organisation": 0.161838,
+        "Achenar Comms Co": 0.156843,
+        "Achenar Universal Incorporated": 0.154845,
+        "Free Marlinists of Carinae": 0.100899
+      }
+    },
+    {
+      "read_at": "2026-12-10T21:14:31Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.25974,
+        "Achenar Empire Party": 0.161838,
+        "Achenar Jet Organisation": 0.161838,
+        "Achenar Comms Co": 0.156843,
+        "Achenar Universal Incorporated": 0.155844,
+        "Free Marlinists of Carinae": 0.102897
+      }
+    },
+    {
+      "read_at": "2026-12-11T22:28:03Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.25974,
+        "Achenar Empire Party": 0.163836,
+        "Achenar Jet Organisation": 0.161838,
+        "Achenar Comms Co": 0.156843,
+        "Achenar Universal Incorporated": 0.156843,
+        "Free Marlinists of Carinae": 0.102897
+      }
+    },
+    {
+      "read_at": "2026-12-12T19:11:51Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.260739,
+        "Achenar Empire Party": 0.162837,
+        "Achenar Jet Organisation": 0.161838,
+        "Achenar Comms Co": 0.157842,
+        "Achenar Universal Incorporated": 0.156843,
+        "Free Marlinists of Carinae": 0.0999
+      }
+    },
+    {
+      "read_at": "2026-12-13T21:57:46Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.260739,
+        "Achenar Empire Party": 0.161677,
+        "Achenar Jet Organisation": 0.160839,
+        "Achenar Comms Co": 0.158841,
+        "Achenar Universal Incorporated": 0.155689,
+        "Free Marlinists of Carinae": 0.098802
+      }
+    },
+    {
+      "read_at": "2026-12-14T20:20:57Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.264471,
+        "Achenar Empire Party": 0.161677,
+        "Achenar Jet Organisation": 0.161677,
+        "Achenar Comms Co": 0.157685,
+        "Achenar Universal Incorporated": 0.157685,
+        "Free Marlinists of Carinae": 0.098802
+      }
+    },
+    {
+      "read_at": "2026-12-16T03:21:44Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.261477,
+        "Achenar Jet Organisation": 0.162675,
+        "Achenar Empire Party": 0.160679,
+        "Achenar Comms Co": 0.157685,
+        "Achenar Universal Incorporated": 0.155689,
+        "Free Marlinists of Carinae": 0.0999
+      }
+    },
+    {
+      "read_at": "2026-12-17T02:02:28Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.261477,
+        "Achenar Empire Party": 0.160679,
+        "Achenar Jet Organisation": 0.160679,
+        "Achenar Comms Co": 0.157685,
+        "Achenar Universal Incorporated": 0.155689,
+        "Free Marlinists of Carinae": 0.0999
+      }
+    },
+    {
+      "read_at": "2026-12-17T18:30:22Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.265469,
+        "Achenar Jet Organisation": 0.161677,
+        "Achenar Empire Party": 0.160679,
+        "Achenar Comms Co": 0.157685,
+        "Achenar Universal Incorporated": 0.155689,
+        "Free Marlinists of Carinae": 0.096806
+      }
+    },
+    {
+      "read_at": "2026-12-18T17:45:32Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.270459,
+        "Achenar Empire Party": 0.160679,
+        "Achenar Jet Organisation": 0.159681,
+        "Achenar Comms Co": 0.158683,
+        "Achenar Universal Incorporated": 0.156687,
+        "Free Marlinists of Carinae": 0.095808
+      }
+    },
+    {
+      "read_at": "2026-12-19T23:33:42Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.275202,
+        "Achenar Empire Party": 0.160679,
+        "Achenar Jet Organisation": 0.159274,
+        "Achenar Comms Co": 0.159274,
+        "Achenar Universal Incorporated": 0.154691,
+        "Free Marlinists of Carinae": 0.093812
+      }
+    },
+    {
+      "read_at": "2026-12-20T21:48:44Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.275202,
+        "Achenar Empire Party": 0.164315,
+        "Achenar Comms Co": 0.159715,
+        "Achenar Jet Organisation": 0.159274,
+        "Achenar Universal Incorporated": 0.145161,
+        "Free Marlinists of Carinae": 0.096774
+      }
+    },
+    {
+      "read_at": "2026-12-21T17:27:11Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.280773,
+        "Achenar Empire Party": 0.163784,
+        "Achenar Jet Organisation": 0.160732,
+        "Achenar Comms Co": 0.159715,
+        "Achenar Universal Incorporated": 0.136317,
+        "Free Marlinists of Carinae": 0.098678
+      }
+    },
+    {
+      "read_at": "2026-12-21T21:08:35Z",
+      "controlling": "Achenar Empire League",
+      "shares": {
+        "Achenar Empire League": 0.281059,
+        "Achenar Empire Party": 0.163951,
+        "Achenar Jet Organisation": 0.160896,
+        "Achenar Comms Co": 0.159878,
+        "Achenar Universal Incorporated": 0.137475,
+        "Free Marlinists of Carinae": 0.096741
+      }
+    }
+  ]
+}

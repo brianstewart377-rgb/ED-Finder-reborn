@@ -1,0 +1,67 @@
+{
+  "system_id64": "164098653",
+  "population": 16380054761,
+  "read_at": "2026-12-21T21:08:35Z",
+  "factions": [
+    {
+      "name": "Achenar Empire League",
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "influence": 0.281059,
+      "controlling": true,
+      "active": [],
+      "coming": [],
+      "ending": []
+    },
+    {
+      "name": "Achenar Empire Party",
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "influence": 0.163951,
+      "controlling": false,
+      "active": [],
+      "coming": [],
+      "ending": []
+    },
+    {
+      "name": "Achenar Jet Organisation",
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "influence": 0.160896,
+      "controlling": false,
+      "active": [],
+      "coming": [],
+      "ending": []
+    },
+    {
+      "name": "Achenar Comms Co",
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "influence": 0.159878,
+      "controlling": false,
+      "active": [],
+      "coming": [],
+      "ending": []
+    },
+    {
+      "name": "Achenar Universal Incorporated",
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "influence": 0.137475,
+      "controlling": false,
+      "active": [],
+      "coming": [],
+      "ending": ["Pirate Attack"]
+    },
+    {
+      "name": "Free Marlinists of Carinae",
+      "allegiance": "Independent",
+      "government": "Patronage",
+      "influence": 0.096741,
+      "controlling": false,
+      "active": ["Blight"],
+      "coming": [],
+      "ending": []
+    }
+  ]
+}

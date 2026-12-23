@@ -15,6 +15,7 @@ import {
   ApiError,
   getSystem,
   getSystemEconomies,
+  getSystemFactions,
   listV3PlanBodies,
   systemDetailFromV3,
   type SystemEconomies,
@@ -29,6 +30,8 @@ import {
 } from '$lib/api/v3-system-fixtures';
 import { parseId64 } from '$lib/domain/id64';
 import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
+import nobodyLivesThere from '../../../cypress/fixtures/journeys/lp-634-1/factions.json';
+import warFactions from '../../../cypress/fixtures/journeys/factions/hr-5295.json';
 import SystemDetailTestHost from './SystemDetailTestHost.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => {
@@ -37,12 +40,14 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     ...original,
     getSystem: vi.fn(),
     getSystemEconomies: vi.fn(),
+    getSystemFactions: vi.fn(),
     listV3PlanBodies: vi.fn(),
   };
 });
 
 const mockedGetSystem = vi.mocked(getSystem);
 const mockedGetEconomies = vi.mocked(getSystemEconomies);
+const mockedGetFactions = vi.mocked(getSystemFactions);
 const mockedListPlanBodies = vi.mocked(listV3PlanBodies);
 
 // As the live site answered (the table has its own tests:
@@ -97,7 +102,7 @@ function detailValue(term: string): string | null {
 }
 
 async function openTab(
-  name: 'Overview' | 'Bodies' | 'Stations',
+  name: 'Overview' | 'Bodies' | 'Stations' | 'Factions',
 ): Promise<HTMLElement> {
   const tab = await screen.findByRole('tab', { name });
   await fireEvent.click(tab);
@@ -122,6 +127,7 @@ describe('shared system detail', () => {
     vi.clearAllMocks();
     queryClient.clear();
     mockedGetEconomies.mockResolvedValue(solEconomies());
+    mockedGetFactions.mockResolvedValue(nobodyLivesThere);
     // The builder's list of bodies is not part of these tests unless one
     // gives it: without it the System Map is drawn from the catalogue alone.
     mockedListPlanBodies.mockRejectedValue(new Error('not in this test'));
@@ -141,7 +147,7 @@ describe('shared system detail', () => {
     vi.unstubAllGlobals();
   });
 
-  it('links the three tasks to mounted panels and keeps only the active task keyboard-accessible', async () => {
+  it('links the four tasks to mounted panels and keeps only the active task keyboard-accessible', async () => {
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
 
@@ -153,6 +159,7 @@ describe('shared system detail', () => {
       'Overview',
       'Bodies',
       'Stations',
+      'Factions',
     ]);
     for (const [index, tab] of tabs.entries()) {
       const panel = document.getElementById(tab.getAttribute('aria-controls')!);
@@ -210,7 +217,7 @@ describe('shared system detail', () => {
     expect(overview).toHaveProperty('inert', true);
     const stations = await openTab('Stations');
     expect(within(stations).getByText('Reference Port')).toBeVisible();
-    expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(3);
+    expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(4);
   });
 
   it('fits the map to the Bodies tab, which is as tall as the window below its tabs', async () => {
@@ -326,10 +333,11 @@ describe('shared system detail', () => {
     for (const [key, name] of [
       ['ArrowRight', 'Bodies'],
       ['ArrowRight', 'Stations'],
+      ['ArrowRight', 'Factions'],
       ['ArrowRight', 'Overview'],
-      ['ArrowLeft', 'Stations'],
+      ['ArrowLeft', 'Factions'],
       ['Home', 'Overview'],
-      ['End', 'Stations'],
+      ['End', 'Factions'],
     ] as const) {
       await fireEvent.keyDown(document.activeElement!, { key });
       const active = screen.getByRole('tab', { name });
@@ -342,7 +350,7 @@ describe('shared system detail', () => {
       expect(screen.getByRole('tabpanel', { name })).toBeVisible();
     }
     await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    expect(screen.getByRole('tab', { name: 'Stations' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Factions' })).toHaveFocus();
   });
 
   it('retains body selection and sources state without refetching on tab switches', async () => {
@@ -376,7 +384,35 @@ describe('shared system detail', () => {
     expect(mockedGetEconomies).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['Overview', 'Bodies', 'Stations'] as const)(
+  it('says who runs it on the Overview, as the way to the Factions tab', async () => {
+    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
+    mockedGetFactions.mockResolvedValue(warFactions);
+    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
+    const ruler = await screen.findByRole('button', {
+      name: 'Mako Militia, 39.9%',
+    });
+    expect(ruler.closest('[role="tabpanel"]')).toBe(
+      screen.getByRole('tabpanel', { name: 'Overview' }),
+    );
+    await fireEvent.click(ruler);
+    const tab = screen.getByRole('tab', { name: 'Factions' });
+    expect(tab).toHaveFocus();
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+    const panel = screen.getByRole('tabpanel', { name: 'Factions' });
+    expect(within(panel).getByText('Run by')).toBeVisible();
+    // One question for both.
+    expect(mockedGetFactions).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no line for who runs a system that nobody lives in', async () => {
+    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
+    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
+    await openTab('Factions');
+    expect(await screen.findByText(/Nobody lives here yet/u)).toBeVisible();
+    expect(screen.queryByText('Run by')).toBeNull();
+  });
+
+  it.each(['Overview', 'Bodies', 'Stations', 'Factions'] as const)(
     'has no axe violations on the %s task',
     async (name) => {
       mockedGetSystem.mockResolvedValue(referenceSystemDetail());

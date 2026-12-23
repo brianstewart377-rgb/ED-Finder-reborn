@@ -1,0 +1,252 @@
+"""The factions of a system, and of a member's own systems.
+
+``v3_state.system_state`` and ``system_faction`` (migration 024) hold the
+newest picture of every inhabited system, from Spansh, brought up to date each
+night. Anybody may see that, so a system's factions need no sign-in.
+
+``v3_state.faction_reading`` (migration 048) holds the earlier readings of some
+systems: the ones a member has as their own. That a system has any is itself
+something nobody else may learn. So its history is given only to a member who
+has the system, and only from ``v3_private.faction_watch.since`` on: the
+reading that was the newest one on the first night they had it. Whoever else
+has it, and since when, changes nothing in any answer.
+
+A member's own systems are the ones they have claimed (Haul), planned or
+starred (Build), or bookmarked. The nightly work
+(``spansh_delta.faction_history``) uses the same rule, from here.
+
+Until 048 is applied its tables are missing; ``ready`` says so, and all but the
+history works. The same goes for the tables of 037, 044, 045 and 047.
+
+Every statement finds its rows by primary key, for one system or for at most
+``MAX_SYSTEMS`` of them.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Mapping, NamedTuple, Optional
+import uuid
+
+READINGS = "v3_state.faction_reading"
+WATCH = "v3_private.faction_watch"
+CLAIMS = "v3_private.haul_system_claim"
+NOTES = "v3_private.system_note"
+PLANS = "v3_private.colony_plan"
+
+# The most systems of one member whose factions are listed and kept: claimed
+# ones first, then planned, then bookmarked.
+MAX_SYSTEMS = 250
+# The most of a member's systems looked at to find those: far more than anyone has.
+MAX_LOOKED_AT = 5_000
+# The game has at most a handful of factions in one system.
+MAX_FACTIONS = 30
+# How far back the chart on a system's page goes, and the most rows read for it.
+CHART_DAYS = 56
+MAX_READING_ROWS = 2_000
+# A change is measured from the oldest reading of the last week, or from the one
+# before this when the week has none.
+CHANGE_DAYS = 7
+
+# When the shares were read in the game. Spansh keeps a time for the factions by
+# themselves; the row's own time can be a station's, and newer.
+READ_AT = ("CASE WHEN pg_input_is_valid(state.field_timestamps->>'factions', 'timestamptz') "
+           "THEN (state.field_timestamps->>'factions')::timestamptz END")
+
+
+def own_systems_sql(tables: Iterable[str], with_commander: bool, owner: str,
+                    only: Optional[str] = None) -> Optional[str]:
+    """A member's own systems, the most important first, each with whether it
+    has factions. ``tables`` are the ones that exist, ``with_commander`` whether
+    044 is applied. ``owner`` is how the caller's driver names the account, and
+    ``only`` the one system asked about, if it is one."""
+    there = set(tables)
+    whose = f"owner_account_id = {owner}" + (f" AND system_id64 = {only}" if only else "")
+    parts = []
+    if CLAIMS in there:
+        commander = "journal_fid" if with_commander else "NULL::text"
+        parts.append(f"SELECT system_id64, true AS claimed, false AS planned, {commander} AS journal_fid "
+                     f"FROM {CLAIMS} WHERE {whose}")
+    if PLANS in there:
+        # An abandoned plan is one with no builds left. Named copies do not count.
+        parts.append(f"SELECT system_id64, false AS claimed, true AS planned, NULL::text AS journal_fid "
+                     f"FROM {PLANS} WHERE {whose} "
+                     "AND copy_id = '00000000-0000-0000-0000-000000000000'::uuid "
+                     "AND (favourite OR jsonb_path_exists(plan, '$.sites[*]'))")
+    if NOTES in there:
+        parts.append(f"SELECT system_id64, false AS claimed, false AS planned, NULL::text AS journal_fid "
+                     f"FROM {NOTES} WHERE {whose} AND bookmarked")
+    if not parts:
+        return None
+    return f"""
+        SELECT own.system_id64, bool_or(own.claimed) AS claimed, bool_or(own.planned) AS planned,
+               max(own.journal_fid) AS journal_fid,
+               EXISTS (SELECT 1 FROM v3_state.system_faction AS faction
+                        WHERE faction.system_id64 = own.system_id64) AS has_factions
+          FROM ({" UNION ALL ".join(parts)}) AS own
+         GROUP BY own.system_id64
+         ORDER BY claimed DESC, planned DESC, own.system_id64
+         LIMIT {MAX_LOOKED_AT}
+        """
+
+
+# Which of the three tables above exist, and whether 044 has added the commander
+# to a claim.
+THERE_SQL = (f"SELECT ARRAY(SELECT name FROM unnest(ARRAY['{CLAIMS}', '{PLANS}', '{NOTES}']) AS name "
+             "WHERE to_regclass(name) IS NOT NULL) AS tables, "
+             f"EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('{CLAIMS}') "
+             "AND attname = 'journal_fid' AND NOT attisdropped) AS with_commander")
+
+
+class Own(NamedTuple):
+    system_id64: int
+    # The commander who claimed it; None when it is not claimed, or not known.
+    journal_fid: Optional[str]
+    claimed: bool
+    planned: bool
+
+
+class Faction(NamedTuple):
+    name: str
+    allegiance: Optional[str]
+    government: Optional[str]
+    # Its share of the system's influence: 0.42 is 42%. None when not known.
+    influence: Optional[float]
+    is_controlling: bool
+    active: list[str]
+    coming: list[str]
+    ending: list[str]
+
+
+class Before(NamedTuple):
+    """An earlier reading, to measure a change from."""
+    read_at: datetime
+    controlling: Optional[str]
+    shares: dict[str, float]
+
+
+@dataclass
+class Picture:
+    """What is known of one system now."""
+    system_id64: int
+    name: str
+    population: int
+    read_at: Optional[datetime]
+    factions: list[Faction] = field(default_factory=list)
+
+
+class Reading(NamedTuple):
+    read_at: datetime
+    faction_name: str
+    influence: float
+    is_controlling: bool
+
+
+def split(rows: Iterable[Mapping[str, Any]]) -> tuple[list[Own], int, int]:
+    """The systems of ``own_systems_sql`` to list; how many more have factions
+    than fit; and how many have none, because nobody lives there yet."""
+    found, without = [], 0
+    for row in rows:
+        if row["has_factions"]:
+            found.append(Own(row["system_id64"], row["journal_fid"], row["claimed"], row["planned"]))
+        else:
+            without += 1
+    return found[:MAX_SYSTEMS], max(0, len(found) - MAX_SYSTEMS), without
+
+
+def states(kept: Any) -> list[str]:
+    """The names in one of Spansh's lists of states. It writes "None" for a
+    state that has only just gone, which says nothing."""
+    names = [one.get("state") for one in kept if isinstance(one, dict)] if isinstance(kept, list) else []
+    return [name for name in dict.fromkeys(names) if isinstance(name, str) and name and name != "None"]
+
+
+async def ready(conn: Any) -> bool:
+    """Whether migration 048 has made the two tables."""
+    return bool(await conn.fetchval(
+        "SELECT to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL", READINGS, WATCH))
+
+
+async def own_systems(conn: Any, account_id: uuid.UUID) -> tuple[list[Own], int, int]:
+    """The member's own systems: see ``split``."""
+    there = await conn.fetchrow(THERE_SQL)
+    question = own_systems_sql(there["tables"], there["with_commander"], "$1")
+    return split(await conn.fetch(question, account_id)) if question else ([], 0, 0)
+
+
+async def is_own(conn: Any, account_id: uuid.UUID, system_id64: int) -> bool:
+    """Whether the member has the system as their own, now."""
+    there = await conn.fetchrow(THERE_SQL)
+    question = own_systems_sql(there["tables"], there["with_commander"], "$1", only="$2")
+    return question is not None and bool(await conn.fetch(question, account_id, system_id64))
+
+
+async def pictures(conn: Any, systems: Sequence[int]) -> dict[int, Picture]:
+    """What is known now of the systems that somebody lives in."""
+    found = {row["system_id64"]: Picture(row["system_id64"], row["name"], row["population"], row["read_at"])
+             for row in await conn.fetch(
+                 f"SELECT state.system_id64, state.name, state.population, {READ_AT} AS read_at "
+                 "FROM v3_state.system_state AS state WHERE state.system_id64 = ANY($1::bigint[])", list(systems))}
+    for row in await conn.fetch(
+            """
+            SELECT system_id64, faction_name, allegiance, government, influence, is_controlling,
+                   active_states, pending_states, recovering_states
+              FROM v3_state.system_faction
+             WHERE system_id64 = ANY($1::bigint[])
+             ORDER BY system_id64, influence DESC NULLS LAST, faction_name
+            """, list(systems)):
+        picture = found.get(row["system_id64"])
+        if picture is not None and len(picture.factions) < MAX_FACTIONS:
+            picture.factions.append(Faction(
+                row["faction_name"], row["allegiance"], row["government"], row["influence"], row["is_controlling"],
+                states(row["active_states"]), states(row["pending_states"]), states(row["recovering_states"])))
+    return found
+
+
+async def before(conn: Any, account_id: uuid.UUID, now: Sequence[Picture]) -> dict[int, Before]:
+    """For each picture, the reading to measure its change from. None for a
+    system the member has had for less than two readings."""
+    known = [one for one in now if one.read_at is not None]
+    found: dict[int, Before] = {}
+    for row in await conn.fetch(
+            f"""
+            SELECT earlier.system_id64, earlier.read_at, kept.faction_name, kept.influence, kept.is_controlling
+              FROM (SELECT newest.system_id64,
+                           coalesce(
+                               (SELECT min(one.read_at) FROM {READINGS} AS one
+                                 WHERE one.system_id64 = newest.system_id64 AND one.read_at < newest.read_at
+                                   AND one.read_at >= greatest(
+                                           watch.since, newest.read_at - $4::int * interval '1 day')),
+                               (SELECT max(one.read_at) FROM {READINGS} AS one
+                                 WHERE one.system_id64 = newest.system_id64 AND one.read_at < newest.read_at
+                                   AND one.read_at >= watch.since)) AS read_at
+                      FROM unnest($2::bigint[], $3::timestamptz[]) AS newest(system_id64, read_at)
+                      JOIN {WATCH} AS watch
+                        ON watch.owner_account_id = $1 AND watch.system_id64 = newest.system_id64) AS earlier
+              JOIN {READINGS} AS kept
+                ON kept.system_id64 = earlier.system_id64 AND kept.read_at = earlier.read_at
+            """,
+            account_id, [one.system_id64 for one in known], [one.read_at for one in known], CHANGE_DAYS):
+        one = found.setdefault(row["system_id64"], Before(row["read_at"], None, {}))
+        one.shares[row["faction_name"]] = row["influence"]
+        if row["is_controlling"]:
+            found[row["system_id64"]] = one._replace(controlling=row["faction_name"])
+    return found
+
+
+async def readings(conn: Any, account_id: uuid.UUID, system_id64: int) -> list[Reading]:
+    """What the member may see of a system's earlier readings, the oldest
+    first: the last weeks, and from the night they had it on."""
+    return [Reading(**row) for row in reversed(await conn.fetch(
+        f"""
+        SELECT kept.read_at, kept.faction_name, kept.influence, kept.is_controlling
+          FROM {WATCH} AS watch
+          JOIN {READINGS} AS kept
+            ON kept.system_id64 = watch.system_id64
+           AND kept.read_at >= greatest(watch.since, now() - $3::int * interval '1 day')
+         WHERE watch.owner_account_id = $1 AND watch.system_id64 = $2
+         ORDER BY kept.read_at DESC, kept.faction_name DESC
+         LIMIT $4
+        """,
+        account_id, system_id64, CHART_DAYS, MAX_READING_ROWS))]

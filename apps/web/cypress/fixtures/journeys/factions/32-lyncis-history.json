@@ -1,0 +1,186 @@
+{
+  "ready": true,
+  "mine": true,
+  "readings": [
+    {
+      "read_at": "2026-10-30T03:50:14Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.599,
+        "The Fatherhood": 0.275,
+        "HIP 43296 Labour": 0.126
+      }
+    },
+    {
+      "read_at": "2026-11-01T19:38:53Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.604,
+        "The Fatherhood": 0.272,
+        "HIP 43296 Labour": 0.124
+      }
+    },
+    {
+      "read_at": "2026-11-05T22:19:17Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.608,
+        "The Fatherhood": 0.269,
+        "HIP 43296 Labour": 0.123
+      }
+    },
+    {
+      "read_at": "2026-11-06T05:13:55Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.647353,
+        "The Fatherhood": 0.241758,
+        "HIP 43296 Labour": 0.110889
+      }
+    },
+    {
+      "read_at": "2026-11-10T20:52:02Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.689621,
+        "The Fatherhood": 0.212575,
+        "HIP 43296 Labour": 0.097804
+      }
+    },
+    {
+      "read_at": "2026-11-15T20:47:34Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.695305,
+        "The Fatherhood": 0.212575,
+        "HIP 43296 Labour": 0.097804
+      }
+    },
+    {
+      "read_at": "2026-11-16T19:25:15Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.695305,
+        "The Fatherhood": 0.208791,
+        "HIP 43296 Labour": 0.095904
+      }
+    },
+    {
+      "read_at": "2026-11-20T19:51:24Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.652348,
+        "The Fatherhood": 0.25974,
+        "HIP 43296 Labour": 0.087912
+      }
+    },
+    {
+      "read_at": "2026-11-28T19:57:30Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.625375,
+        "The Fatherhood": 0.290709,
+        "HIP 43296 Labour": 0.087912
+      }
+    },
+    {
+      "read_at": "2026-12-01T09:42:30Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.614386,
+        "The Fatherhood": 0.303696,
+        "HIP 43296 Labour": 0.081918
+      }
+    },
+    {
+      "read_at": "2026-12-02T08:50:49Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.583417,
+        "The Fatherhood": 0.338661,
+        "HIP 43296 Labour": 0.077922
+      }
+    },
+    {
+      "read_at": "2026-12-08T15:40:20Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.559441,
+        "The Fatherhood": 0.365634,
+        "HIP 43296 Labour": 0.074925
+      }
+    },
+    {
+      "read_at": "2026-12-10T19:23:45Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.537463,
+        "The Fatherhood": 0.390609,
+        "HIP 43296 Labour": 0.071928
+      }
+    },
+    {
+      "read_at": "2026-12-11T20:07:36Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.560878,
+        "The Fatherhood": 0.374251,
+        "HIP 43296 Labour": 0.06487
+      }
+    },
+    {
+      "read_at": "2026-12-13T01:04:25Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.622378,
+        "The Fatherhood": 0.320679,
+        "HIP 43296 Labour": 0.056943
+      }
+    },
+    {
+      "read_at": "2026-12-14T13:02:09Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.627373,
+        "The Fatherhood": 0.312687,
+        "HIP 43296 Labour": 0.05994
+      }
+    },
+    {
+      "read_at": "2026-12-17T17:36:34Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.605395,
+        "The Fatherhood": 0.340659,
+        "HIP 43296 Labour": 0.053946
+      }
+    },
+    {
+      "read_at": "2026-12-18T23:12:30Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.525,
+        "The Fatherhood": 0.409,
+        "HIP 43296 Labour": 0.066
+      }
+    },
+    {
+      "read_at": "2026-12-20T20:21:47Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.512,
+        "The Fatherhood": 0.41,
+        "HIP 43296 Labour": 0.078
+      }
+    },
+    {
+      "read_at": "2026-12-21T13:20:22Z",
+      "controlling": "The Armory Coalition",
+      "shares": {
+        "The Armory Coalition": 0.482482,
+        "The Fatherhood": 0.444444,
+        "HIP 43296 Labour": 0.073073
+      }
+    }
+  ]
+}

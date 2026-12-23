@@ -34,6 +34,24 @@ describe('comparison snapshots', () => {
       ),
     ).toBeNull();
   });
+  it('gives a saved security level its name in the game', () => {
+    const saved = [
+      entry('1', { security: 'Anarchy', population: 0 }),
+      entry('2', { security: 'Anarchy', population: 1200 }),
+      entry('3', { security: 'Low Criminal', population: 1200 }),
+      entry('4'),
+    ];
+    expect(
+      buildCompareRows(saved, {})
+        .find((row) => row.label === 'Security')
+        ?.cells.map((cell) => cell.display),
+    ).toEqual([
+      'Un-policed',
+      'Criminal, level not known yet',
+      'Low Criminal',
+      'Unknown',
+    ]);
+  });
   it('keeps the six-system limit', () => {
     expect(COMPARE_MAX).toBe(6);
   });

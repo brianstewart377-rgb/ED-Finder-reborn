@@ -166,6 +166,21 @@ describe('Inspect with no system chosen', () => {
     20_000,
   );
 
+  it('has the way to the factions of the member’s own systems', () => {
+    open();
+    const pages = within(
+      screen.getByRole('navigation', { name: 'Look up or Factions' }),
+    );
+    expect(pages.getByRole('link', { name: 'Look up' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(pages.getByRole('link', { name: 'Factions' })).toHaveAttribute(
+      'href',
+      '/system/factions',
+    );
+  });
+
   it('opens the system chosen in the search box', async () => {
     open();
     await fireEvent.input(searchBox(), { target: { value: 'Sol' } });

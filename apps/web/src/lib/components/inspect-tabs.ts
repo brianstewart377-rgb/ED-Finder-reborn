@@ -2,11 +2,12 @@ export const INSPECT_TABS = [
   { value: 'overview', label: 'Overview' },
   { value: 'bodies', label: 'Bodies' },
   { value: 'stations', label: 'Stations' },
+  { value: 'factions', label: 'Factions' },
 ] as const;
 
 export type InspectTab = (typeof INSPECT_TABS)[number]['value'];
 
-/** Only the three task names belong in Inspect's URL state. */
+/** Only the names of the tabs belong in Inspect's URL state. */
 export function parseInspectTab(value: string | null): InspectTab {
-  return value === 'bodies' || value === 'stations' ? value : 'overview';
+  return INSPECT_TABS.find((tab) => tab.value === value)?.value ?? 'overview';
 }

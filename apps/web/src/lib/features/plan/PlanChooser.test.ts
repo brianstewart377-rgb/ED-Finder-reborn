@@ -119,6 +119,10 @@ describe('choosing the system to plan', () => {
         ) as string[],
       );
     expect(cards[0]).toHaveTextContent('2 being built');
+    expect(screen.getByRole('link', { name: 'Factions' })).toHaveAttribute(
+      'href',
+      '/system/factions',
+    );
     // BGS-Tally's colonisation ship is in this system.
     expect(cards[1]).toHaveTextContent('Bleae Thua ED-D c12-5');
     expect(cards[1]).toHaveTextContent('1 being built');
@@ -278,6 +282,7 @@ describe('choosing the system to plan', () => {
     sign(false);
     render(PlanChooser);
     expect(screen.getByTestId('plan-choose-sign-in')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Factions' })).toBeNull();
     const choice = within(
       screen.getByRole('navigation', { name: 'Plan or Haul' }),
     );

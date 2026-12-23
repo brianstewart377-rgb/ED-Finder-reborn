@@ -9,6 +9,7 @@
   import { queryKeys } from '$lib/api/query';
   import type { Id64 } from '$lib/domain/id64';
   import { findHome } from '$lib/features/explore/find-home';
+  import SystemSwitch from '$lib/features/factions/SystemSwitch.svelte';
   import { createWatchlistQuery } from '$lib/features/explore/watchlist-query.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
@@ -124,14 +125,17 @@
 
 <div class="look-up">
   <header>
-    <h1 id="look-up-title">
-      {asked ? 'We couldn’t find that system.' : 'Look up a system'}
-    </h1>
-    <p id="look-up-hint">
-      {asked
-        ? 'Search for it by name.'
-        : 'See its bodies, its stations and which economies suit it.'}
-    </p>
+    <div>
+      <h1 id="look-up-title">
+        {asked ? 'We couldn’t find that system.' : 'Look up a system'}
+      </h1>
+      <p id="look-up-hint">
+        {asked
+          ? 'Search for it by name.'
+          : 'See its bodies, its stations and which economies suit it.'}
+      </p>
+    </div>
+    <SystemSwitch on="look-up" />
   </header>
   <section class="kit-panel look-up-search" aria-labelledby="look-up-title">
     <ReferenceSystemCombobox
@@ -173,6 +177,11 @@
 
 <style>
   header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.1rem;
     padding: 0.9rem 0.35rem;
   }
   h1 {
