@@ -4,7 +4,7 @@ import { parseId64, type Id64 } from '@ed-finder/api-client/id64';
 import type {
   ClaimSeller as SellerAnswer,
   SystemClaimState as StateAnswer,
-} from './generated';
+} from './generated/types.gen';
 import { getCanClaim as getCanClaimCall } from './generated/sdk.gen';
 
 /** The most systems in one question: the API's own limit. */

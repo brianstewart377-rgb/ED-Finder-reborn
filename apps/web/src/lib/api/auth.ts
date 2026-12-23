@@ -4,7 +4,7 @@ import type {
   AuthSessionResponse,
   ExternalIdentityResponse,
   HealthResponse,
-} from './generated';
+} from './generated/types.gen';
 import {
   authLogoutApiV1AuthLogoutPost,
   authSessionApiV1AuthSessionGet,

@@ -4,7 +4,12 @@
 import { ApiError } from '@ed-finder/api-client/core';
 import { parseId64 } from '@ed-finder/api-client/id64';
 import type { Id64 } from '@ed-finder/api-client/id64';
-import type { BodyV1, RingV1, StationV1, SystemV1 } from './generated';
+import type {
+  BodyV1,
+  RingV1,
+  StationV1,
+  SystemV1,
+} from './generated/types.gen';
 import {
   getV3CurrentGeneration,
   getV3System,

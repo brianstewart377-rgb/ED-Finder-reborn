@@ -1,0 +1,273 @@
+import {
+  aMembersNotes,
+  aSignedOutVisitor,
+  nothingScrollsSideways,
+  plansStayInTheBrowser,
+  unanswered,
+  visit,
+} from './shared';
+
+// ---------------------------------------------------------------------------
+// What a member does on the Exobiology page, at a desk and on a phone.
+//
+// The answers played back (fixtures/journeys/exobiology-near-eta-carinae.json
+// and exobiology-high-value.json) are the ones the site's own code gives for
+// real systems, as Spansh recorded them on 22 December 2026
+// (tests/test_exobiology.py holds the files to the code). The member is made
+// up, and so is their having last been seen there. The second answer is about
+// another place than the one asked for.
+// ---------------------------------------------------------------------------
+
+function aMemberFindsTargets(): void {
+  aSignedOutVisitor();
+  cy.intercept('GET', '/api/v1/auth/session', {
+    fixture: 'journeys/haul/session-member.json',
+  });
+  plansStayInTheBrowser();
+  aMembersNotes();
+  cy.intercept('GET', '/api/v1/exobiology/last-seen', {
+    body: {
+      system: { id64: '11304103', name: 'Eta Carinae' },
+      seen_at: '2026-12-21T20:00:00Z',
+      source: 'journal',
+    },
+  });
+  cy.intercept('GET', '/api/v1/exobiology/targets*', {
+    fixture: 'journeys/exobiology-near-eta-carinae.json',
+  }).as('targets');
+  // What the site's own code says of real journal lines, most of them moved to
+  // another time and place (tests/test_my_samples.py), and of the real stations
+  // nearest to where the member was last seen (tests/test_to_sell.py).
+  cy.intercept('GET', '/api/v1/exobiology/my-samples', {
+    fixture: 'journeys/exobiology-my-samples.json',
+  });
+  cy.intercept('GET', '/api/v1/exobiology/where-to-sell', {
+    fixture: 'journeys/exobiology-where-to-sell.json',
+  });
+  visit('/exobiology');
+  cy.get('#exo-start').should('have.value', 'Eta Carinae');
+  cy.get('#exo-range').type('30');
+  cy.contains('button', 'Find targets').click();
+  cy.wait('@targets').then(({ request }) => {
+    expect(new URL(request.url).search).to.equal(
+      '?system=11304103&radius_ly=50&jump_range_ly=30&species=stratum-tectonicas',
+    );
+  });
+  cy.get('[data-testid=exo-row]').should('have.length', 15);
+}
+
+describe('What a member does on the Exobiology page', () => {
+  beforeEach(() => {
+    unanswered.length = 0;
+  });
+  afterEach(() => {
+    cy.wrap(null).then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  it('finds targets, looks at one, and works down the list', () => {
+    cy.viewport(1568, 900);
+    aMemberFindsTargets();
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.get('[data-testid=exo-next]').should(
+      'contain.text',
+      'NGC 3324 Sector YU-P d5-18',
+    );
+    cy.get('[data-testid=exo-open]').first().click();
+    cy.get('[data-testid=exo-panel]')
+      .should('be.visible')
+      .and('contain.text', 'Why this one')
+      .and('contain.text', 'Before you land');
+    cy.checkA11y();
+    cy.get('[data-testid=exo-panel]').contains('button', 'Done').click();
+    cy.get('[data-testid=exo-panel]').should('not.exist');
+    // Its system has another planet, so it is still the next stop.
+    cy.get('[data-testid=exo-next]')
+      .should('contain.text', 'NGC 3324 Sector YU-P d5-18')
+      .and('contain.text', 'Planet D 6')
+      .and('not.contain.text', 'Planet D 4');
+    // One button, in one place: copy, then done and on to the next.
+    cy.get('[data-testid=exo-go]').click();
+    cy.get('[data-testid=exo-go]')
+      .should('contain.text', 'Done, copy the next')
+      .click();
+    cy.get('[data-testid=exo-next]').should(
+      'contain.text',
+      'NGC 3324 Sector WU-F c11-1',
+    );
+    // What is marked is off the list, and still is on the next visit.
+    cy.reload();
+    cy.get('#exo-range').should('have.value', '30');
+    cy.contains('button', 'Find targets').click();
+    cy.contains('label', 'Show the 2 you marked').should('be.visible');
+  });
+
+  it('looks for every high-value species, at a desk and on a phone', () => {
+    cy.viewport(1568, 900);
+    aMemberFindsTargets();
+    cy.intercept('GET', '/api/v1/exobiology/targets*', {
+      fixture: 'journeys/exobiology-high-value.json',
+    }).as('all');
+    cy.get('#exo-species').select('All high-value species');
+    cy.contains('button', 'Find targets').click();
+    cy.wait('@all').then(({ request }) => {
+      expect(new URL(request.url).searchParams.get('species')).to.equal(
+        'high-value',
+      );
+    });
+    cy.contains('[data-testid=exo-planet]', 'Fumerola Extremus').should(
+      'contain.text',
+      'Can grow',
+    );
+    cy.injectAxe();
+    cy.checkA11y();
+    nothingScrollsSideways();
+    cy.viewport(390, 844);
+    nothingScrollsSideways();
+    cy.get('[data-testid=exo-go]').should('be.visible');
+  });
+
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const) {
+    it(`puts the targets in a good order, sees them on the map, and goes back, ${width} wide`, () => {
+      cy.viewport(width, height);
+      aMemberFindsTargets();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: [],
+      });
+      cy.intercept('GET', '/api/v1/haul/carriers*', {
+        ready: true,
+        carriers: [],
+      });
+      cy.contains('button', 'First 10 in a good order').click();
+      cy.get('[data-testid=exo-order-said]').should(
+        'contain.text',
+        '10 stops, ',
+      );
+      cy.get('[data-testid=exo-trip]')
+        .eq(1)
+        .should('contain.text', 'from the stop before');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y();
+      cy.get('[data-testid=exo-row] h3')
+        .first()
+        .invoke('text')
+        .then((first) => {
+          cy.contains('a', 'Show on map').click();
+          cy.location().should((now) =>
+            expect(now.pathname + now.search).to.eq('/map?buy=targets'),
+          );
+          if (width < 900) cy.contains('button', 'Search and layers').click();
+          cy.get('[data-map-list=targets] li')
+            .first()
+            .should('contain.text', first)
+            .and('contain.text', 'Stop 1');
+        });
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+      nothingScrollsSideways();
+      // The list is as it was left.
+      cy.contains('a', 'Back to Exobiology').click();
+      cy.contains('h2', 'In a good order').should('be.visible');
+      cy.get('@targets.all').should('have.length', 1);
+    });
+  }
+
+  it('sees what they would lose, where to sell it and what they earned, at a desk and on a phone', () => {
+    cy.viewport(1568, 900);
+    aMemberFindsTargets();
+    cy.get('[data-testid=exo-at-risk]')
+      .should('contain.text', '120 M not sold')
+      .and('contain.text', 'Nearest place to sell: 3,118.5 ly.')
+      .contains('button', 'See My samples')
+      .click();
+    cy.get('[data-testid=exo-sell]')
+      .should('contain.text', 'The Pipework')
+      .and('contain.text', 'large pad')
+      .contains('a', 'Show on map')
+      .should('have.attr', 'href', '/map?system=2957217181161');
+    cy.get('[data-testid=exo-lose]').should(
+      'contain.text',
+      'If you die now you lose about 120 M',
+    );
+    cy.get('[data-testid=exo-sample]').should('have.length', 5);
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.get('[data-testid=exo-month]').eq(7).focus();
+    cy.get('[data-testid=exo-income-said]').should(
+      'contain.text',
+      'August 2026: 57.9 M from samples',
+    );
+    cy.contains('summary', 'Every month in figures').click();
+    cy.contains('[data-testid=exo-income-table] tr', 'August 2023').should(
+      'be.visible',
+    );
+    cy.checkA11y();
+    nothingScrollsSideways();
+    cy.viewport(390, 844);
+    nothingScrollsSideways();
+    cy.get('[data-testid=exo-commander]').select('Second Pilot');
+    cy.get('[data-testid=exo-sample]').should('have.length', 1);
+    // The search is as it was left.
+    cy.contains('[role=tab]', 'Targets').click();
+    cy.get('[data-testid=exo-row]').should('have.length', 15);
+  });
+
+  // The site's own answer for real planets and real journal lines moved to
+  // them (tests/test_flown_past.py holds the file to the code).
+  it('sees the life they flew past, at a desk and on a phone', () => {
+    cy.viewport(1568, 900);
+    aMemberFindsTargets();
+    cy.intercept('GET', '/api/v1/exobiology/flown-past', {
+      fixture: 'journeys/exobiology-flown-past.json',
+    });
+    cy.contains('[role=tab]', 'Flown past').click();
+    cy.get('[data-testid=exo-flown-row]')
+      .should('have.length', 4)
+      .first()
+      .contains('a', 'Show on map')
+      .should('have.attr', 'href')
+      .and('match', /^\/map\?system=\d+$/u);
+    cy.injectAxe();
+    cy.checkA11y();
+    nothingScrollsSideways();
+    cy.viewport(390, 844);
+    nothingScrollsSideways();
+    cy.checkA11y();
+  });
+
+  it('fits a phone, list and panel', () => {
+    cy.viewport(390, 844);
+    aMemberFindsTargets();
+    nothingScrollsSideways();
+    // The search is one line above what it found, until it is asked for.
+    cy.get('#exo-start').should('not.be.visible');
+    cy.get('[data-testid=searched-for]')
+      .should('contain.text', 'Near Eta Carinae, 50 ly, Stratum Tectonicas')
+      .contains('button', 'Change')
+      .click();
+    cy.get('#exo-start').should('be.visible');
+    cy.contains('button', 'Find targets').click();
+    cy.get('#exo-start').should('not.be.visible');
+    cy.focused().should('have.text', 'Change');
+    cy.get('[data-testid=exo-planet]').first().should('contain.text', '97%');
+    cy.get('[data-testid=exo-row]')
+      .first()
+      .find('[data-testid=exo-trip]')
+      .should('be.visible')
+      .and('contain.text', '2 jumps');
+    cy.get('[data-testid=exo-open]').first().click();
+    cy.get('[data-testid=exo-checklist]').scrollIntoView().should('be.visible');
+    nothingScrollsSideways();
+  });
+});

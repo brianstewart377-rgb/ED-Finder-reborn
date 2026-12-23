@@ -29,7 +29,7 @@ import type {
   HaulStop,
   HaulStopGood,
   HaulTable,
-} from './generated';
+} from './generated/types.gen';
 import {
   deleteHaulBuild as deleteHaulBuildCall,
   getHaul as getHaulCall,

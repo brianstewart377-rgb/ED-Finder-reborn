@@ -1,0 +1,829 @@
+import {
+  A_SMALL_PLAN,
+  aMembersNotes,
+  AN_HOUR_AFTER,
+  claimsAnswer,
+  LP_634_1,
+  noPaceYet,
+  nothingScrollsSideways,
+  plansStayInTheBrowser,
+  theCargoFigures,
+  unanswered,
+  withoutGraphics,
+} from './shared';
+
+// ---------------------------------------------------------------------------
+// What a member does on the Haul page, at a desk and on a phone.
+//
+// The answer played back for the page (fixtures/journeys/haul/haul.json) is
+// what the site's own code answered when two real construction sites' lists,
+// as the game wrote them (tests/fixtures), were sent to it for a member with
+// two fleet carriers. The member, the commanders and the carriers are made
+// up: nothing in the repository may say whose a system or a carrier is. One
+// system's name was added from the same journal line, as the site adds it
+// from its galaxy tables.
+//
+// A page's widths cannot be checked by the unit tests, so the phone journey
+// is what keeps "Still to buy" on the screen.
+// ---------------------------------------------------------------------------
+
+/** A signed-in member with two builds and two carriers opens Haul. */
+function aMemberOpensHaul(): void {
+  // Defined first, so it is asked last: Cypress tries the newest rule first.
+  cy.intercept({ url: '/api/**' }, (request) => {
+    unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
+    request.reply({
+      statusCode: 501,
+      body: { detail: 'no journey answers this' },
+    });
+  });
+  claimsAnswer();
+  cy.intercept('GET', '/api/v1/auth/session', {
+    fixture: 'journeys/haul/session-member.json',
+  });
+  plansStayInTheBrowser();
+  cy.intercept(
+    'GET',
+    /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
+    (request) => {
+      const key = new URL(request.url).pathname.split('/').pop();
+      request.reply({ sync_key: key, watchlist: [] });
+    },
+  );
+  noPaceYet();
+  // The page asks once for everything, then again for the builds it counts.
+  cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+    fixture: 'journeys/haul/haul.json',
+  }).as('haul');
+  cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+  cy.intercept('GET', '/api/v1/haul/carrier-link', {
+    fixture: 'journeys/haul/carrier-link.json',
+  });
+  // One of the two carriers, last seen in a system of the game's own journal
+  // line (tests/fixtures/haul/eddi-carrier-whereabouts.jsonl).
+  cy.intercept('GET', '/api/v1/haul/carriers*', {
+    ready: true,
+    carriers: [
+      {
+        carrier_id: '3700000011',
+        callsign: 'ABC-011',
+        commander_name: 'Test Commander One',
+        system_id64: '1694121347427',
+        system_name: 'HR 3635',
+        seen_at: new Date(AN_HOUR_AFTER - 2 * 3_600_000).toISOString(),
+        distance_ly: 612.4,
+        jump: {
+          system_id64: '3932277478106',
+          system_name: 'Shinrarta Dezhra',
+          leaves_at: new Date(AN_HOUR_AFTER + 900_000).toISOString(),
+        },
+      },
+    ],
+  });
+  // Asked for when the address names a system, or the member has a plan.
+  cy.intercept('GET', '/api/v1/haul/sites', {
+    sites: [],
+    claims: [],
+    my_commanders: [],
+  });
+  // Only the date is held: the page's own timers run as usual.
+  cy.clock(AN_HOUR_AFTER, ['Date']);
+  // The address Haul had until December 2026, which every member's EDMC
+  // plugin still opens.
+  cy.visit('/haul', { onBeforeLoad: withoutGraphics });
+  cy.location('pathname').should('eq', '/build/haul');
+  cy.wait('@haul');
+  cy.get('[data-testid=haul-table]').should('be.visible');
+}
+
+describe('What a member does on the Haul page', () => {
+  beforeEach(() => {
+    unanswered.length = 0;
+  });
+  afterEach(() => {
+    cy.wrap(null).then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  it('shows a member what their builds still need, with a column for each carrier and its room', () => {
+    cy.viewport(1280, 800);
+    aMemberOpensHaul();
+    cy.get('[data-testid=haul-all]').should('contain.text', '2 of 2 builds');
+    cy.get('[data-testid=haul-carrier-head]').should('have.length', 2);
+    cy.get('[data-testid=haul-carrier-head]')
+      .first()
+      .should('contain.text', 'Test Commander One')
+      .and('contain.text', 't free');
+    // At a desk it is a table: the headings are in one row above the goods.
+    cy.get('[data-testid=haul-table] thead th').then(($heads) => {
+      const tops = [...$heads].map((head) =>
+        Math.round(head.getBoundingClientRect().top),
+      );
+      expect(new Set(tops).size, 'heading rows').to.equal(1);
+      // Good, Still to deliver, a carrier each, Still to buy. (No ship's hold
+      // is known in this answer, so there is no column for it.)
+      expect($heads.length, 'columns').to.equal(5);
+    });
+  });
+
+  it('shows one commander’s builds, still counts both, and keeps the choice on the Build cards and the map', () => {
+    cy.viewport(390, 844);
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const my_commanders = [
+        { journal_fid: 'F1000011', commander_name: 'Test Commander One' },
+        { journal_fid: 'F1000013', commander_name: 'Test Commander Two' },
+      ];
+      const builds = answer.builds.map((build: object, index: number) => ({
+        ...build,
+        journal_fid: my_commanders[index].journal_fid,
+      }));
+      const [first, second] = builds;
+      aMemberOpensHaul();
+      cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+        ...answer,
+        builds,
+        claims_known: true,
+        my_commanders,
+      });
+      cy.intercept('GET', '/api/v1/notes', { ready: true, notes: [] });
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: builds.map(({ needs, ...site }: (typeof builds)[number]) => ({
+          ...site,
+          state: 'building',
+          left_t: needs.left_t,
+        })),
+        claims: builds.map((build: (typeof builds)[number]) => ({
+          system_id64: build.system_id64,
+          journal_fid: build.journal_fid,
+        })),
+        my_commanders,
+      });
+      cy.intercept('GET', '/api/v1/haul/colonies*', {
+        claims_known: true,
+        planned: [],
+        my_commanders,
+        colonies: builds.map((build: (typeof builds)[number]) => ({
+          system_id64: build.system_id64,
+          system_name: build.system_name,
+          place: { x: 0, y: 0, z: 0 },
+          claimed_at: '2026-11-14T01:51:22Z',
+          building: 1,
+          complete: 0,
+          left_t: build.needs.left_t,
+          journal_fids: [build.journal_fid],
+        })),
+      });
+      const whose = '[role=group][aria-label="Whose systems to show"]';
+      const nothingScrollsSideways = () =>
+        cy
+          .document()
+          .should((page) =>
+            expect(
+              page.documentElement.scrollWidth,
+              'width of the page',
+            ).to.be.at.most(390),
+          );
+
+      cy.get('[data-testid=haul-refresh]').click();
+      cy.contains(`${whose} button`, 'Test Commander Two').click();
+      cy.get(`[data-testid=haul-build-${second.market_id}]`);
+      cy.get(`[data-testid=haul-build-${first.market_id}]`).should('not.exist');
+      cy.get('[data-testid=haul-all]').should('contain.text', '2 of 2 builds');
+      cy.get('[data-testid=haul-counted-elsewhere]').should('be.visible');
+      nothingScrollsSideways();
+
+      cy.visit('/build', { onBeforeLoad: withoutGraphics });
+      cy.contains(`${whose} button`, 'Test Commander Two').should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      cy.get('[data-system-card]')
+        .should('have.length', 1)
+        .and('contain.text', second.system_name);
+      nothingScrollsSideways();
+
+      cy.visit('/map', { onBeforeLoad: withoutGraphics });
+      cy.contains('button', 'Search and layers').click();
+      cy.get('[data-layer-details=colonies]').click();
+      cy.contains(`${whose} button`, 'Test Commander Two').should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      cy.contains('[data-map-layer=colonies]', '1 system');
+      nothingScrollsSideways();
+    });
+  });
+
+  it('keeps every figure on the screen on a phone, with Still to buy in view', () => {
+    cy.viewport(390, 844);
+    aMemberOpensHaul();
+    // Nothing runs off the side: not the page, and not the table inside it.
+    cy.window().then((win) => {
+      const page = win.document.documentElement;
+      expect(page.scrollWidth, 'page width').to.be.at.most(win.innerWidth);
+      const scroll = win.document.querySelector('.haul-table-scroll')!;
+      expect(scroll.scrollWidth, 'table width').to.be.at.most(
+        scroll.clientWidth,
+      );
+    });
+    // Each good is a card, and what is still to buy is on it, named.
+    cy.get('[data-testid=haul-table] tbody tr')
+      .first()
+      .find('td.haul-cell-buy')
+      .should(($cell) => {
+        const cell = $cell[0];
+        expect(cell.checkVisibility(), 'Still to buy is shown').to.equal(true);
+        const box = cell.getBoundingClientRect();
+        expect(box.left, 'left edge').to.be.at.least(0);
+        expect(box.right, 'right edge').to.be.at.most(390);
+        expect(
+          getComputedStyle(cell, '::before').content,
+          'its name',
+        ).to.contain('Still to buy');
+      });
+    // A carrier with none of a good is left off its card.
+    cy.get('[data-testid=haul-table] td.haul-cell-none').each(($cell) => {
+      expect($cell[0].checkVisibility(), 'an empty figure').to.equal(false);
+    });
+  });
+
+  it('keeps Still to buy in view at every width, with long names, large figures and two carriers', () => {
+    cy.viewport(1568, 900);
+    aMemberOpensHaul();
+    // The same two real sites as before anything was delivered, so the figures
+    // are what they ask for in all: two of them have five digits. What is on
+    // the carriers, and the commanders' names, are made up to fill the room.
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const aboard: Record<string, [number, number]> = {
+        steel: [12_000, 1_100],
+        medicaldiagnosticequipment: [26, 0],
+        ceramiccomposites: [600, 459],
+      };
+      const goods = [
+        ...answer.together.goods,
+        ...answer.together.delivered.slice(1),
+      ].map((good) => {
+        const [one, two] = aboard[good.symbol] ?? [0, 0];
+        return {
+          ...good,
+          provided: 0,
+          left: good.required,
+          carrier: one + two,
+          to_buy: good.required - one - two,
+          by_carrier: {
+            [answer.carriers[0].carrier_id]: one,
+            [answer.carriers[1].carrier_id]: two,
+          },
+        };
+      });
+      const all = (key: 'left' | 'to_buy') =>
+        goods.reduce((sum, good) => sum + good[key], 0);
+      cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+        ...answer,
+        carriers: answer.carriers.map((one: object, index: number) => ({
+          ...one,
+          commander_name: [
+            'Test Commander Longname',
+            'Test Commander Thesecond',
+          ][index],
+        })),
+        together: {
+          ...answer.together,
+          goods,
+          delivered: answer.together.delivered.slice(0, 1),
+          left_t: all('left'),
+          to_buy_t: all('to_buy'),
+        },
+      });
+    });
+    cy.get('[data-testid=haul-refresh]').click();
+    cy.contains('[data-testid=haul-table]', 'Test Commander Longname');
+    const headings: Record<number, number> = { 929: 4, 1280: 5, 1568: 5 };
+    for (const width of [1568, 1280, 1100, 1024, 929, 901, 900, 768, 390]) {
+      cy.viewport(width, 900);
+      for (const look of ['steel', 'hud']) {
+        cy.document().then((page) => {
+          page.documentElement.dataset.look = look;
+        });
+        cy.get('[data-testid=haul-table]').should(($table) => {
+          const at = `at ${width} in ${look}`;
+          const table = $table[0];
+          const page = table.ownerDocument.documentElement;
+          expect(page.scrollWidth, `page ${at}`).to.be.at.most(
+            page.clientWidth,
+          );
+          const scroll = table.closest('.haul-table-scroll')!;
+          expect(scroll.scrollWidth, `table ${at}`).to.be.at.most(
+            scroll.clientWidth,
+          );
+          const edge = scroll.getBoundingClientRect().right;
+          for (const cell of table.querySelectorAll(
+            'tr:not(.haul-row-delivered) > td:is(.haul-cell-buy, .haul-cell-needed)',
+          )) {
+            const box = cell.getBoundingClientRect();
+            expect(box.width, `a figure ${at}`).to.be.greaterThan(30);
+            expect(box.right, `a figure's right edge ${at}`).to.be.at.most(
+              edge + 0.5,
+            );
+          }
+          // "Covered" and "Split" are beside the good's name, clear of the bar;
+          // a good that is delivered has none.
+          const marks = table.querySelectorAll(
+            'tbody .haul-mark:not(.haul-mark-delivered)',
+          );
+          expect(marks.length, `marks ${at}`).to.equal(2);
+          const delivered = table.querySelector('.haul-row-delivered')!;
+          expect(delivered.textContent).to.contain('Delivered');
+          expect(delivered.querySelector('.haul-share')).to.equal(null);
+          for (const mark of marks) {
+            const one = mark.getBoundingClientRect();
+            const bar = mark
+              .closest('.haul-good')!
+              .querySelector('.haul-share')!
+              .getBoundingClientRect();
+            expect(
+              one.right <= bar.left || one.bottom <= bar.top,
+              `${mark.textContent} is clear of the bar ${at}`,
+            ).to.equal(true);
+          }
+          if (headings[width])
+            expect(
+              table.querySelectorAll('thead th').length,
+              `columns ${at}`,
+            ).to.equal(headings[width]);
+        });
+      }
+    }
+  });
+
+  it('lets the list of builds and the goods table each be scrolled without losing the other', () => {
+    // A window too short for the list of builds: it must scroll on its own.
+    cy.viewport(1280, 660);
+    aMemberOpensHaul();
+    cy.get('[data-testid=haul-table]').should('be.visible');
+    const list = () => cy.get('nav.haul-builds');
+    // All of the list is in the window, and there is more of it than fits.
+    list().should(($list) => {
+      const box = $list[0].getBoundingClientRect();
+      expect(box.bottom, 'foot of the list').to.be.at.most(660);
+      expect($list[0].scrollHeight, 'what the list holds').to.be.greaterThan(
+        $list[0].clientHeight,
+      );
+    });
+    // Scrolling the list brings its last build into view; the page stays.
+    list().scrollTo('bottom', { ensureScrollable: true });
+    cy.get('nav.haul-builds .haul-row')
+      .last()
+      .should(($row) => {
+        const box = $row[0].getBoundingClientRect();
+        expect(box.top, 'top of the last build').to.be.at.least(0);
+        expect(box.bottom, 'foot of the last build').to.be.at.most(660);
+      });
+    cy.window().its('scrollY').should('equal', 0);
+    // Scrolling the page moves the goods table up by as much; the list keeps
+    // its place, still all in the window.
+    cy.get('[data-testid=haul-table] thead').then(($head) => {
+      const before = $head[0].getBoundingClientRect().top;
+      cy.scrollTo(0, 400);
+      cy.get('[data-testid=haul-table] thead').should(($moved) => {
+        expect(
+          before - $moved[0].getBoundingClientRect().top,
+          'how far the headings moved',
+        ).to.be.closeTo(400, 2);
+      });
+    });
+    list().should(($list) => {
+      const box = $list[0].getBoundingClientRect();
+      expect(box.top, 'top of the list').to.be.within(0, 30);
+      expect(box.bottom, 'foot of the list').to.be.at.most(660);
+    });
+  });
+
+  // fixtures/journeys/haul/where-to-buy.json is the site's own answer for the
+  // first of these builds, among real stations (tests/test_haul_sellers.py
+  // holds the file to the code).
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`finds where to buy, sees the stops on the map, and goes back, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      aMembersNotes();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: [],
+      });
+      cy.window().then((page) =>
+        page.localStorage.setItem('ed-finder:look:v1', look),
+      );
+      cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
+        const answer = told.within_150;
+        const [, , , last] = answer.stops;
+        cy.intercept(
+          'GET',
+          `/api/v1/haul/builds/${answer.market_id}/sellers*`,
+          answer,
+        ).as('sellers');
+        cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
+        cy.get('[data-testid=haul-where-open]').click();
+        cy.get('[data-testid=haul-find]').click();
+        cy.wait('@sellers');
+
+        // The one stop that is a long flight from its star says so.
+        cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
+        cy.get('[data-testid=haul-stops] [data-long-flight]').should(
+          'have.length',
+          1,
+        );
+        cy.contains(
+          '[data-testid=haul-stops] > li',
+          last.station.station_name,
+        ).should('contain.text', 'A long flight in');
+        // Nothing in the panel is wider than it is, with every list open.
+        cy.get('[data-testid=haul-by-good] > summary').click();
+        for (const wide of width < 900
+          ? [360, 390, 640, 760]
+          : [768, 901, 1568]) {
+          cy.viewport(wide, height);
+          cy.get('#haul-where-panel .side-panel-body').should(([body]) =>
+            expect(
+              body.scrollWidth,
+              `the panel's width at ${wide}`,
+            ).to.be.at.most(body.clientWidth),
+          );
+        }
+        cy.viewport(width, height);
+        cy.injectAxe();
+        cy.checkA11y('#haul-where-panel');
+
+        cy.contains('button', 'Show on map').click();
+        cy.location().should((now) =>
+          expect(now.pathname + now.search).to.eq(
+            `/map?buy=${answer.market_id}`,
+          ),
+        );
+        if (width < 900) cy.contains('button', 'Search and layers').click();
+        cy.get('[data-buying-stop]').should('have.length', 4);
+        cy.contains('[data-buying-stop=4]', last.station.station_name)
+          .should('contain.text', 'large pad')
+          .and('contain.text', 'days old')
+          .and('contain.text', 'Steel')
+          .and('contain.text', '4,262 t');
+        const itFits = () => {
+          cy.window().should((page) => {
+            const { scrollWidth, scrollHeight } = page.document.documentElement;
+            expect(scrollWidth, 'width of the page').to.be.at.most(width);
+            expect(scrollHeight, 'height of the page').to.be.at.most(height);
+          });
+          cy.get('#map-tools').should(([panel]) =>
+            expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+              panel.clientWidth,
+            ),
+          );
+        };
+        itFits();
+        cy.injectAxe();
+        cy.checkA11y('#map-tools');
+        cy.get('[data-buying-others] summary').click();
+        itFits();
+        cy.checkA11y('#map-tools');
+
+        // The far stop's card: five goods to a line each, then the rest, and
+        // where to go from it still in view however much is open.
+        cy.get('[data-buying-stop=4] [data-map-pick]').click();
+        cy.get('[data-card-stop=4]')
+          .should('contain.text', 'A long flight in')
+          .find('li')
+          .should('have.length', 5);
+        cy.contains('[data-card-stop=4] button', 'and 4 more').click();
+        cy.get('[data-card-stop=4] li').should('have.length', 9);
+        cy.get('[data-map-card]').should(([card]) => {
+          const box = card.getBoundingClientRect();
+          expect(box.top, 'top of the card').to.be.at.least(0);
+          expect(box.bottom, 'foot of the card').to.be.at.most(height);
+          expect(card.scrollWidth).to.be.at.most(card.clientWidth);
+        });
+        cy.contains('[data-map-card] a', 'System page').should('be.visible');
+        itFits();
+        cy.checkA11y('[data-map-card]');
+
+        // Asked for once, and Haul has it open again on the way back.
+        cy.contains('a', 'Back to Where to buy').click();
+        cy.get('[data-testid=haul-where-panel]').should('be.visible');
+        cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
+        cy.get('@sellers.all').should('have.length', 1);
+      });
+    });
+  }
+
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`shops for a build that is only planned, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      cy.intercept('GET', '/api/v1/plan/catalogue', {
+        fixture: 'journeys/plan-catalogue.json',
+      });
+      cy.intercept('GET', `/api/v1/plan/systems/${LP_634_1}/bodies`, {
+        fixture: 'journeys/lp-634-1/plan-bodies.json',
+      });
+      theCargoFigures();
+      // The Coriolis there was finished in the game a day ago.
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: [
+          {
+            market_id: 5,
+            read_at: new Date(AN_HOUR_AFTER - 24 * 3_600_000).toISOString(),
+            system_id64: LP_634_1,
+            system_name: 'LP 634-1',
+            site_name: 'Womack Landing',
+            site_type: 'ColonisationShip',
+            progress: 1,
+            state: 'complete',
+            left_t: 0,
+          },
+        ],
+        claims: [],
+        my_commanders: [],
+      });
+      // The way "Shop for this" on the mining outpost's card comes in.
+      cy.visit(`/build/haul?system=${LP_634_1}&step=mining-outpost`, {
+        onBeforeLoad: (page) => {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+          // The member's plan for LP 634-1, with its second build to come.
+          const { state, version } = A_SMALL_PLAN;
+          const [plan] = Object.values(state.projects);
+          const [port, next] = plan.build_plan_placements;
+          const projects = {
+            [plan.id]: {
+              ...plan,
+              build_plan_placements: [port, { ...next, status: 'planned' }],
+            },
+          };
+          page.localStorage.setItem(
+            'ed_colony_projects_v1',
+            JSON.stringify({ version, state: { projects } }),
+          );
+        },
+      });
+      cy.get('[data-testid=haul-none-here]').should(
+        'contain.text',
+        'Nothing is being built in LP 634-1 now.',
+      );
+      cy.get(`[data-testid=haul-finished-${LP_634_1}]`).should(
+        'contain.text',
+        'Womack Landing is finished. Next in your plan: step 2, Mining Outpost, about 6,700 t.',
+      );
+      cy.get('[data-testid=haul-plan-mining-outpost]').should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      // By the sheet a Mining Outpost takes 6,723 t.
+      cy.get('[data-testid=haul-left-total]').should('contain.text', '6,723 t');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y('main');
+      // Ticked, it is in the total beside the two real builds.
+      cy.get('[data-testid=haul-count-plan-mining-outpost]')
+        .should('not.be.checked')
+        .check();
+      cy.get('[data-testid=haul-all]')
+        .should('contain.text', 'and 1 planned')
+        .click();
+      cy.get('[data-testid=haul-left-total]').should(
+        'contain.text',
+        `${(18_318 + 6_723).toLocaleString('en-US')} t`,
+      );
+      nothingScrollsSideways();
+      cy.get('[data-testid=haul-finished-seen]').click();
+      cy.get(`[data-testid=haul-finished-${LP_634_1}]`).should('not.exist');
+      cy.get('[data-testid=haul-show-others]').click();
+      cy.get('[data-testid=haul-none-here]').should('not.exist');
+      cy.location('search').should('not.contain', LP_634_1);
+    });
+  }
+
+  it('works out a load for a carrier and opens Where to buy for that load', () => {
+    cy.viewport(1280, 800);
+    aMemberOpensHaul();
+    cy.get('[data-testid=haul-fit-open]').click();
+    cy.get('[data-testid=haul-fit-panel]').should('be.visible');
+    cy.get('[data-testid=haul-fit-result]').should('contain.text', 'Load');
+    // Nothing in it is wider than the panel, on a phone either.
+    for (const wide of [390, 1280]) {
+      cy.viewport(wide, 800);
+      cy.get('#haul-fit-panel .side-panel-body').should(([body]) =>
+        expect(body.scrollWidth, `the panel's width at ${wide}`).to.be.at.most(
+          body.clientWidth,
+        ),
+      );
+    }
+    cy.get('[data-testid=haul-fit-where]').click();
+    cy.get('[data-testid=haul-fit-panel]').should('not.be.visible');
+    cy.get('[data-testid=haul-where-panel]').should('be.visible');
+    cy.get('[data-testid=haul-where-load-note]').should(
+      'contain.text',
+      'in the load',
+    );
+    // Shut it with Escape: the page is as it was.
+    cy.get('body').type('{esc}');
+    cy.get('[data-testid=haul-where-panel]').should('not.be.visible');
+    // Opened again, Fill a carrier shows which carrier is chosen: it has an
+    // edge of its own, not the other one's.
+    cy.get('[data-testid=haul-fit-open]').should('have.focus').click();
+    cy.get('.fit-carriers button[aria-pressed=true]')
+      .should('have.length', 1)
+      .then(($chosen) => {
+        cy.get('.fit-carriers button[aria-pressed=false]').should(($other) => {
+          expect(getComputedStyle($chosen[0]).boxShadow).not.to.equal(
+            getComputedStyle($other[0]).boxShadow,
+          );
+        });
+      });
+  });
+
+  it('sets up a carrier in a side panel, beside the goods at a desk and over the whole screen on a phone', () => {
+    const panel = '[data-testid=haul-carrier-panel]';
+    cy.viewport(1568, 1000);
+    aMemberOpensHaul();
+    // The goods are what the page opens on: their table starts in the top
+    // half of the window, with nothing opened by itself.
+    cy.get('[data-testid=haul-table]').should(($table) => {
+      expect($table[0].getBoundingClientRect().top).to.be.lessThan(500);
+    });
+    cy.get(panel).should('not.be.visible');
+    cy.get('[data-testid=haul-carrier-open]')
+      .should('contain.text', 'Carrier: updated')
+      .click();
+    cy.get(panel).should('be.visible').contains('Your carrier');
+    cy.get('[data-testid=haul-carrier-where]')
+      .should('contain.text', 'HR 3635')
+      .and('contain.text', 'seen 2 hours ago')
+      .and('contain.text', 'Jumping to Shinrarta Dezhra at');
+    // It keeps to the right: the names of the goods stay in view.
+    cy.get(panel).should(($panel) => {
+      const box = $panel[0].getBoundingClientRect();
+      expect(box.right, 'right edge').to.equal(
+        $panel[0].ownerDocument.documentElement.clientWidth,
+      );
+      expect(box.left, 'left edge').to.be.greaterThan(900);
+    });
+    cy.injectAxe();
+    cy.checkA11y(panel);
+    cy.contains(`${panel} button`, /^Close$/).should('have.focus');
+    // On a phone it fills the screen.
+    cy.viewport(390, 844);
+    cy.get(panel).should(($panel) => {
+      const box = $panel[0].getBoundingClientRect();
+      const page = $panel[0].ownerDocument.documentElement;
+      expect(box.left, 'left edge').to.equal(0);
+      expect(box.width, 'width').to.equal(page.clientWidth);
+      expect(box.height, 'height').to.equal(844);
+    });
+    cy.checkA11y(panel);
+    cy.focused().type('{esc}');
+    cy.get(panel).should('not.be.visible');
+    cy.get('[data-testid=haul-carrier-open]').should('have.focus');
+    // Fill a carrier keeps its last column, what to load, on the screen.
+    cy.get('[data-testid=haul-fit-open]').click();
+    cy.get('.fit-scroll')
+      .scrollIntoView()
+      .should('be.visible')
+      .should(($table) => {
+        expect($table[0].scrollWidth, 'table width').to.be.at.most(
+          $table[0].clientWidth,
+        );
+      });
+    cy.checkA11y('[data-testid=haul-fit-panel]');
+  });
+
+  it('says what a word in the status row means, whole, at the edge of a phone', () => {
+    cy.viewport(390, 844);
+    aMemberOpensHaul();
+    for (const word of ['Plugin', 'Hold']) {
+      cy.contains('.haul-status button', word).click();
+      cy.get('[role=tooltip]').should(($help) => {
+        const box = $help[0].getBoundingClientRect();
+        expect(box.left, 'left edge').to.be.at.least(0);
+        expect(box.right, 'right edge').to.be.at.most(390);
+        // Nothing is drawn over it.
+        const page = $help[0].ownerDocument;
+        const top = page.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        expect($help[0].contains(top), 'it is on top').to.equal(true);
+      });
+      cy.contains('.haul-status button', word).click();
+      cy.get('[role=tooltip]').should('not.exist');
+    }
+  });
+
+  it('removes a build that was demolished in the game, in two presses', () => {
+    // The game writes nothing when a site is demolished, so the member takes
+    // it off the list. The smaller of the two builds is the one to go.
+    const GOING = 3963439106;
+    const STAYING = 3954301442;
+    cy.viewport(1280, 800);
+    aMemberOpensHaul();
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const staying = answer.builds.find(
+        (build: { market_id: number }) => build.market_id === STAYING,
+      );
+      const going = answer.builds.find(
+        (build: { market_id: number }) => build.market_id === GOING,
+      );
+      let removed = false;
+      // Once it is removed, the site answers with the other build alone.
+      cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, (request) =>
+        request.reply(
+          removed
+            ? { ...answer, builds: [staying], together: staying.needs }
+            : answer,
+        ),
+      );
+      cy.intercept('DELETE', `/api/v1/haul/builds/${GOING}`, (request) => {
+        removed = true;
+        request.reply({
+          market_id: GOING,
+          removed_at: new Date(AN_HOUR_AFTER).toISOString(),
+        });
+      }).as('removed');
+      cy.get('[data-testid=haul-system-select]').select(going.system_id64);
+      // The bin is on the build's own card, in view without opening the
+      // build or scrolling the page: where the member sees the build.
+      cy.get(`[data-testid=haul-build-${GOING}]`).then(($card) => {
+        const card = $card[0].getBoundingClientRect();
+        cy.get(`[data-testid=haul-remove-${GOING}]`)
+          .should('be.visible')
+          .then(($bin) => {
+            const bin = $bin[0].getBoundingClientRect();
+            expect(bin.top, 'the bin is on the card').to.be.at.least(card.top);
+            expect(bin.bottom, 'the bin is on the card').to.be.at.most(
+              card.bottom,
+            );
+            expect(bin.right, 'the bin is on the card').to.be.at.most(
+              card.right,
+            );
+            expect(bin.bottom, 'the bin is in the window').to.be.at.most(800);
+          });
+      });
+      // First press: the bin. It asks, under the card, and removes nothing.
+      cy.get('[data-testid=haul-remove-yes]').should('not.exist');
+      cy.get(`[data-testid=haul-remove-${GOING}]`).click();
+      cy.get('[data-testid=haul-remove]')
+        .should('be.visible')
+        .contains('If you dock there again, it comes back.');
+      cy.get('[data-testid=haul-remove-no]').should('have.focus');
+      // Second press: it goes, and the page is on what is left.
+      cy.get('[data-testid=haul-remove-yes]').should('be.visible').click();
+      cy.wait('@removed');
+      cy.get(`[data-testid=haul-build-${GOING}]`).should('not.exist');
+      cy.get(`[data-testid=haul-build-${STAYING}]`).should('be.visible');
+      cy.get('[data-testid=haul-remove]').should('not.exist');
+      cy.get('[data-testid=haul-left-total]').should(
+        'contain.text',
+        `${staying.needs.left_t.toLocaleString('en-GB')} t`,
+      );
+    });
+  });
+
+  it("copies a system's name in one press, and ticks nothing", () => {
+    // For the galaxy map: to plot a route, or to set a carrier's destination.
+    // The icon sits inside the heading's label, whose box counts the system's
+    // builds: a real browser must not tick that box when the icon is pressed.
+    cy.viewport(1280, 800);
+    aMemberOpensHaul();
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const [build] = answer.builds;
+      cy.get('[data-testid=haul-system-select]').select(build.system_id64);
+      cy.window().then((page) => {
+        cy.stub(page.navigator.clipboard, 'writeText').as('copied').resolves();
+      });
+      const box = `[data-testid=haul-count-system-${build.system_id64}]`;
+      cy.get(box).should('be.checked');
+      cy.get(`[data-testid=haul-system-${build.system_id64}] label`)
+        .find('[data-testid=copy-text]')
+        .should('be.visible')
+        .click();
+      cy.get('@copied').should('have.been.calledOnceWith', build.system_name);
+      // It shows that it worked, and the box is as it was.
+      cy.get(`[data-testid=haul-system-${build.system_id64}] label`)
+        .find('[data-testid=copy-text]')
+        .should('have.attr', 'title', 'Copied');
+      cy.get(box).should('be.checked');
+    });
+  });
+});

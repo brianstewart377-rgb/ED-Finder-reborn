@@ -1,10 +1,15 @@
 // What the ports of a system really are, as players last saw them. Offered to
 // the app through ./client, like everything in this folder.
 import { parseId64, type Id64 } from '@ed-finder/api-client/id64';
-import type { SystemPorts } from './generated';
+import type { SystemPorts } from './generated/types.gen';
 import { getSystemPorts as getPorts } from './generated/sdk.gen';
 
-export type { SeenEconomy, SeenGood, SeenPort, SystemPorts } from './generated';
+export type {
+  SeenEconomy,
+  SeenGood,
+  SeenPort,
+  SystemPorts,
+} from './generated/types.gen';
 
 /** The ports of any system, with nothing of a member's own. */
 export const getSystemPorts = async (

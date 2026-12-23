@@ -6,7 +6,7 @@ import type {
   MyFactions as MyFactionsAnswer,
   MySystemFactions as MySystemFactionsAnswer,
   SystemFactions,
-} from './generated';
+} from './generated/types.gen';
 import {
   getFactionHistory as getHistory,
   getMyFactions as getMine,
@@ -18,7 +18,7 @@ export type {
   FactionReading,
   SystemFaction,
   SystemFactions,
-} from './generated';
+} from './generated/types.gen';
 export type MySystemFactions = Omit<MySystemFactionsAnswer, 'system_id64'> & {
   system_id64: Id64;
 };

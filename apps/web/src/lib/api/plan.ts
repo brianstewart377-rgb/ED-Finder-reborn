@@ -7,7 +7,7 @@ import type {
   PlanProposeRequestV1,
   PlanRequestV1,
   PlanSellRequestV1,
-} from './generated';
+} from './generated/types.gen';
 import {
   evaluateV3Plan as evaluatePlanSdk,
   getV3PlanCargoFigures as getPlanCargoFiguresSdk,

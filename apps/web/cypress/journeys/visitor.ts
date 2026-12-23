@@ -1,0 +1,1318 @@
+import realCheck from '../../src/lib/features/plan/__fixtures__/plan-evaluate-real.json';
+import realGoods from '../../src/lib/features/plan/__fixtures__/plan-goods-real.json';
+import realPlan from '../../src/lib/features/plan/__fixtures__/plan-propose-real.json';
+import realSell from '../../src/lib/features/plan/__fixtures__/plan-sell-real.json';
+import statGoals from '../../src/lib/features/plan/__fixtures__/plan-stat-goals-real.json';
+import realStats from '../../src/lib/features/plan/__fixtures__/plan-stats-weighted-real.json';
+import {
+  aSignedOutVisitor,
+  findByEconomyAnswers,
+  LP_634_1,
+  plansStayInTheBrowser,
+  searchNearSol,
+  suggestionsForSol,
+  theSystemsPageAnswers,
+  toTheMiddle,
+  unanswered,
+  visit,
+  withoutGraphics,
+} from './shared';
+
+const SOL = '10477373803';
+
+/** Plan with a big plan in it, on a wide screen. */
+function openRealPlan(width = 1568, height = 1000, look = 'steel'): void {
+  // What the ports really are, which a finished port's card asks: a real
+  // colony's answer, whose ports have other names than the plan's.
+  cy.intercept('GET', `/api/v1/systems/${realPlan.bodies.system_id64}/ports`, {
+    fixture: 'journeys/ports/system-ports.json',
+  });
+  // A real plan of 50 builds and the check Plan gave it (recorded: see
+  // each file's own "source").
+  const system = realPlan.bodies.system_id64;
+  // There is no recording of the system's own name; the plan holds it.
+  cy.intercept('GET', `/api/v1/systems/${system}`, {
+    statusCode: 404,
+    body: { detail: 'not recorded' },
+  });
+  cy.intercept('GET', `/api/v1/plan/systems/${system}/bodies`, realPlan.bodies);
+  cy.fixture('journeys/plan-catalogue.json').then((catalogue) =>
+    cy.intercept('GET', '/api/v1/plan/catalogue', {
+      ...catalogue,
+      ...realGoods.catalogue,
+    }),
+  );
+  cy.intercept('POST', '/api/v1/plan/evaluate', {
+    ...realCheck.answer,
+    stats: realStats.stats,
+    stats_weighted: realStats.stats_weighted,
+    goods: realGoods.goods,
+  });
+  cy.viewport(width, height);
+  cy.visit(`/build/plan?system=${system}`, {
+    onBeforeLoad(win) {
+      withoutGraphics(win);
+      win.localStorage.setItem('ed-finder:look:v1', look);
+      const record = {
+        id: `colony-${system}-journey`,
+        system_id64: system,
+        system_name: realPlan.system_name,
+        project_name: 'Colony plan',
+        declared_roles: [],
+        status: 'draft',
+        archived_at: null,
+        created_at: '2026-12-21T00:00:00Z',
+        updated_at: '2026-12-21T00:00:00Z',
+        build_plan_placements: realPlan.sites,
+        selected_body_assignments: { cpe_slots_v1: realPlan.slots },
+      };
+      win.localStorage.setItem(
+        'ed_colony_projects_v1',
+        JSON.stringify({
+          version: 3,
+          state: { projects: { [record.id]: record } },
+        }),
+      );
+    },
+  });
+}
+
+/**
+ * Changes the address, as a script does. Chrome takes a page that a script
+ * leaves within a few milliseconds of its loading for one that was only passed
+ * through, and drops it from the history, so "back" then misses it. That never
+ * happens to a person's click. So this waits until the page has been there for
+ * a tenth of a second.
+ */
+function changeAddress(path: string): void {
+  cy.window().should((win) => {
+    const [page] = win.performance.getEntriesByType(
+      'navigation',
+    ) as PerformanceNavigationTiming[];
+    expect(page.loadEventEnd, 'loaded').to.be.greaterThan(0);
+    expect(
+      win.performance.now() - page.loadEventEnd,
+      'time since it loaded',
+    ).to.be.greaterThan(100);
+  });
+  cy.window().then((win) => win.location.assign(path));
+}
+
+describe('What a visitor does', () => {
+  beforeEach(() => {
+    unanswered.length = 0;
+    cy.viewport(1440, 900);
+    aSignedOutVisitor();
+  });
+
+  afterEach(() => {
+    cy.then(() => {
+      expect(
+        unanswered,
+        'questions the page asked that no journey answers',
+      ).to.deep.equal([]);
+    });
+  });
+
+  it('arrives, and is shown the three things the site does', () => {
+    visit('/');
+    cy.wait('@session');
+    cy.get('h1')
+      .should('have.length', 1)
+      .and('have.text', 'Find your next frontier.');
+    cy.contains('button', 'Sign in with Frontier').should('be.visible');
+    cy.get('header nav a').then(($links) => {
+      expect(
+        $links
+          .toArray()
+          .map((link) => [link.textContent?.trim(), link.getAttribute('href')]),
+      ).to.deep.equal([
+        ['Find', '/find?by=economy'],
+        ['Map', '/map'],
+        ['System', '/system'],
+        ['Build', '/build'],
+        ['Exobiology', '/exobiology'],
+      ]);
+    });
+    cy.get('a.journey-step').then(($steps) => {
+      expect(
+        $steps.toArray().map((step) => step.getAttribute('href')),
+      ).to.deep.equal(['/find?by=economy', '/system', '/build']);
+    });
+    // The search box on the home page leads into Find by economy, with an
+    // economy to choose beside the system.
+    cy.get('#home-reference-system').should('have.attr', 'role', 'combobox');
+    cy.get('#home-economy option').then(($options) => {
+      expect(
+        $options.toArray().map((option) => option.textContent?.trim()),
+      ).to.deep.equal([
+        'Any economy',
+        'Agriculture',
+        'Extraction',
+        'High Tech',
+        'Industrial',
+        'Military',
+        'Refinery',
+        'Tourism',
+      ]);
+    });
+    cy.contains('a', 'Or open Find without a reference system').click();
+    cy.location('pathname').should('eq', '/find');
+    cy.location('search').should('eq', '?by=economy');
+    cy.contains('h1', 'Find a system to build in').should('be.visible');
+    cy.get('select[aria-label="Economy"]').should('have.value', '');
+    cy.contains(
+      'Choose an economy, or search for a system to see what is near it.',
+    );
+  });
+
+  it('changes the look on two pages, and is met by it on the next visit', () => {
+    const lookIs = (name: string) =>
+      cy.document().its('documentElement.dataset.look').should('eq', name);
+    /** How far down the page the header, its menu and switch, and Home's
+     *  heading, form and cards stand. */
+    const places = () =>
+      cy
+        .window()
+        .then((win) =>
+          [
+            '.workspace-header',
+            '.workspace-header nav',
+            '.look-switch',
+            'h1',
+            '.home-find-form',
+            '.home-steps',
+          ].map((one) =>
+            Math.round(
+              win.document.querySelector(one)!.getBoundingClientRect().top +
+                win.scrollY,
+            ),
+          ),
+        );
+    cy.viewport(1568, 1000);
+    visit('/');
+    cy.wait('@session');
+    lookIs('steel');
+    cy.get('#site-icon').should('have.attr', 'href').and('contain', 'steel');
+    cy.injectAxe();
+    cy.checkA11y();
+    places().then((before) => {
+      cy.contains('[aria-label=Look] button', 'HUD').click();
+      lookIs('hud');
+      places().should('deep.equal', before);
+    });
+    cy.get('#site-icon').should('have.attr', 'href').and('contain', 'hud');
+    cy.contains('[aria-label=Look] button', 'HUD').should(
+      'have.attr',
+      'aria-pressed',
+      'true',
+    );
+    cy.checkA11y();
+
+    // It goes along to another page, a list of systems and all.
+    cy.contains('header nav a', 'Build').click();
+    cy.contains('h1', 'Colony planner');
+    lookIs('hud');
+    cy.checkA11y();
+    cy.contains('[aria-label=Look] button', 'Steel').click();
+    lookIs('steel');
+    cy.checkA11y();
+    cy.contains('[aria-label=Look] button', 'HUD').click();
+
+    // The next visit is in HUD before the page has drawn anything: nothing
+    // of the site has run yet when its look is already on.
+    cy.visit('/build', {
+      onBeforeLoad(win) {
+        withoutGraphics(win);
+        new win.MutationObserver((_, watch) => {
+          if (!win.document.body) return;
+          watch.disconnect();
+          const first = win.document.documentElement.dataset.look;
+          (win as Window & { firstLook?: string }).firstLook = first;
+        }).observe(win.document, { childList: true, subtree: true });
+      },
+    });
+    cy.contains('h1', 'Colony planner');
+    cy.window().its('firstLook').should('eq', 'hud');
+
+    // On a phone the switch is in the header too, on the logo's row.
+    cy.viewport(390, 844);
+    cy.contains('[aria-label=Look] button', 'Steel')
+      .should('be.visible')
+      .then(($key) => {
+        expect($key[0].getBoundingClientRect().right).to.be.at.most(390);
+        expect($key[0].getBoundingClientRect().height).to.be.at.least(24);
+      });
+    cy.injectAxe();
+    cy.checkA11y();
+  });
+
+  it('opens a page by the address it used to have, and goes back in one press', () => {
+    theSystemsPageAnswers();
+    visit('/');
+    cy.contains('h1', 'Find your next').should('be.visible');
+    changeAddress(`/inspect?tab=stations&system=${LP_634_1}`);
+    cy.contains('h1', 'LP 634-1');
+    cy.location('pathname').should('eq', '/system');
+    cy.location('search').should('eq', `?tab=stations&system=${LP_634_1}`);
+    cy.go('back');
+    cy.contains('h1', 'Find your next').should('be.visible');
+    cy.location('pathname').should('eq', '/');
+
+    // The keyboard's way past the menu stays on the page.
+    cy.contains('a', 'Skip to main content').focus().click();
+    cy.focused().should('have.id', 'main-content');
+    cy.location('pathname').should('eq', '/');
+    cy.contains('h1', 'Find your next').should('be.visible');
+
+    // What stood behind the # comes along: the oldest links kept the system
+    // there, and it is read on the new page.
+    changeAddress(`/plan?tab=bodies#system/${LP_634_1}`);
+    cy.contains('h1', 'LP 634-1');
+    cy.location('pathname').should('eq', '/system');
+    cy.location('search').should('eq', `?tab=bodies&system=${LP_634_1}`);
+    cy.location('hash').should('eq', '');
+  });
+
+  it('opens Build on a phone: five menu items in one row, and Plan first', () => {
+    cy.viewport(390, 844);
+    visit('/');
+    cy.contains('.workspace-header nav a', 'Build').click();
+    cy.location('pathname').should('eq', '/build');
+    cy.contains('.workspace-header nav a', 'Build').should(
+      'have.attr',
+      'aria-current',
+      'page',
+    );
+    cy.get('.workspace-header nav a').should(($links) => {
+      const boxes = [...$links].map((link) => link.getBoundingClientRect());
+      expect(boxes.length, 'menu items').to.equal(5);
+      expect(
+        new Set(boxes.map((box) => Math.round(box.top))).size,
+        'rows',
+      ).to.equal(1);
+      expect(boxes[0].left, 'left edge').to.be.at.least(0);
+      expect(boxes[4].right, 'right edge').to.be.at.most(390);
+    });
+    cy.contains('h1', 'Colony planner').should('be.visible');
+    cy.get('nav[aria-label="Plan or Haul"] a[aria-current=page]').should(
+      'have.text',
+      'Plan',
+    );
+    cy.window().then((win) =>
+      expect(
+        win.document.documentElement.scrollWidth,
+        'page width',
+      ).to.be.at.most(390),
+    );
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.contains('nav[aria-label="Plan or Haul"] a', 'Haul').click();
+    cy.location('pathname').should('eq', '/build/haul');
+    cy.contains('h2', 'Sign in to see your builds').should('be.visible');
+    cy.checkA11y();
+  });
+
+  it('opens one of the systems found, and reads its bodies and stations', () => {
+    findByEconomyAnswers();
+    suggestionsForSol();
+    theSystemsPageAnswers();
+    // With no economy, Find first shows the systems with the most room to
+    // build, then the systems near the one chosen.
+    visit('/find?page_size=10&by=economy');
+    cy.wait('@economy');
+    cy.contains('h1', 'Most room to build').should('be.visible');
+    searchNearSol();
+    cy.wait('@economy');
+    cy.contains('h1', 'Near Sol').should('be.visible');
+
+    cy.get(`li[data-system-result="${LP_634_1}"]`)
+      .should('contain.text', 'LP 634-1')
+      .find('[data-result-select]')
+      .click();
+    cy.get('#explore-result').contains('a', 'System page').click();
+
+    cy.location('pathname').should('eq', '/system');
+    cy.location('search').should('contain', `system=${LP_634_1}`);
+    cy.get('h1').should('contain.text', 'LP 634-1');
+    cy.contains(`ID64 ${LP_634_1}`);
+    cy.contains('-23.34, -9.78, 28.19 ly');
+    cy.contains('DA6 VII');
+
+    // Overview: the seven economies, strongest first, all at its icy moon:
+    // Industrial up to 2.6, then Tourism 2.4; Agriculture last, with the
+    // game's farm bug named.
+    cy.contains('[role=tab]', 'Overview').should(
+      'have.attr',
+      'aria-selected',
+      'true',
+    );
+    cy.get(
+      'table[aria-labelledby$="-economies"] tbody [data-economy-row]',
+    ).then(($rows) => {
+      const rows = $rows
+        .toArray()
+        .map((row) =>
+          [...row.children].map(
+            (cell) => cell.textContent?.replace(/\s+/gu, ' ').trim() ?? '',
+          ),
+        );
+      expect(rows.map((row) => row[0])).to.deep.equal([
+        'Industrial',
+        'Tourism',
+        'Extraction',
+        'High Tech level with Extraction',
+        'Military level with High Tech',
+        'Refinery level with Military',
+        'Agriculture',
+      ]);
+      expect(rows[0]).to.deep.equal([
+        'Industrial',
+        '2.6',
+        'LP 634-1 1 a Icy body',
+        '0.8',
+        '1.0',
+        'Nothing else at that port: a pure market.',
+      ]);
+      expect([rows[1]![1], ...rows[1]!.slice(3, 5)]).to.deep.equal([
+        '2.4',
+        '1.2',
+        '0.0',
+      ]);
+    });
+    cy.contains(
+      '[data-economies-warning]',
+      "Take care: on a planet's surface, an Agriculture port",
+    );
+    cy.contains('[data-economies-room]', 'Room:');
+    // The old scores are off the page.
+    cy.contains('Tier B').should('not.exist');
+    cy.get('section.colony-potential').should('not.exist');
+    cy.contains('Not integrated yet').should('not.exist');
+
+    // Bodies: the star and its four icy bodies, by their real names.
+    cy.contains('[role=tab]', 'Bodies').click();
+    for (const name of [
+      'LP 634-1 1',
+      'LP 634-1 1 a',
+      'LP 634-1 2',
+      'LP 634-1 3',
+    ]) {
+      cy.contains(name).should('exist');
+    }
+    cy.contains('Star · DA6 VII');
+    cy.contains('Icy body');
+
+    // Stations: there are none, and the page says so; it is not left blank.
+    cy.contains('[role=tab]', 'Stations').click();
+    cy.contains('No stations are recorded for this system.').should(
+      'be.visible',
+    );
+
+    // The page scrolls, and no box in it does: at a desk and on a phone, where
+    // the number people come for is on the screen with its economy and body.
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      cy.viewport(width, height);
+      for (const tab of ['Bodies', 'Overview']) {
+        cy.contains('[role=tab]', tab).click();
+        cy.get('[role=tabpanel]:visible').should(([panel]) => {
+          const win = panel.ownerDocument.defaultView!;
+          for (const box of [panel, ...panel.querySelectorAll('*')]) {
+            if (!/auto|scroll/u.test(win.getComputedStyle(box).overflowY))
+              continue;
+            expect(
+              box.scrollHeight - box.clientHeight,
+              `${tab} at ${width}: hidden in a box`,
+            ).to.be.at.most(1);
+          }
+          expect(
+            panel.ownerDocument.documentElement.scrollWidth,
+            'page width',
+          ).to.be.at.most(width);
+        });
+      }
+    }
+    cy.contains('h1', 'LP 634-1').should(([name]) => {
+      expect(
+        name.getBoundingClientRect().bottom +
+          name.ownerDocument.defaultView!.scrollY,
+        'the name is on the first screen',
+      ).to.be.lessThan(500);
+    });
+    cy.get('[data-economy-row=Industrial] > *:visible').should(($cells) => {
+      expect([...$cells].map((cell) => cell.textContent?.trim())[1]).to.equal(
+        '2.6',
+      );
+      expect($cells, 'columns on a phone').to.have.length(3);
+      expect(
+        $cells[2].getBoundingClientRect().right,
+        'the last column',
+      ).to.be.at.most(390);
+    });
+    cy.contains('summary', 'More about Industrial').click();
+    cy.contains('[data-economy-rest=Industrial]', 'Port starts with 1.0');
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.viewport(1440, 900);
+
+    // And the way back leads to the same search, not to an empty Find;
+    // the other way searches near LP 634-1 instead.
+    cy.contains('a', 'Back to results')
+      .should('have.attr', 'href')
+      .and('match', /^\/find\?/u)
+      .and('contain', `near=${SOL}`);
+    cy.contains('a', 'Search near this system')
+      .should('have.attr', 'href')
+      .and('contain', `near=${LP_634_1}`)
+      .and('contain', `selected=${LP_634_1}`);
+  });
+
+  it('is told when Find cannot answer, and is not shown an empty list as if it were the answer', () => {
+    suggestionsForSol();
+    // The API's own answer when its database is too busy to be asked
+    // (apps/api/src/find_economy.py).
+    cy.intercept('POST', '/api/find/economy', {
+      statusCode: 503,
+      headers: { 'retry-after': '2' },
+      body: { detail: 'Server busy, try again shortly' },
+    }).as('economy');
+    visit('/find?by=economy');
+    searchNearSol();
+    cy.wait('@economy');
+
+    cy.contains('[role=alert]', 'Find cannot answer just now')
+      .should('be.visible')
+      .within(() => {
+        cy.contains('Server busy, try again shortly');
+        cy.contains('button', 'Retry');
+      });
+    cy.get('li[data-system-result]').should('have.length', 0);
+  });
+
+  // -- Find by economy --
+
+  it('finds the best systems for an economy, and is told why one is there', () => {
+    findByEconomyAnswers();
+    const HD_52057 = '168288845';
+    visit('/find?page_size=10&by=economy&economy=Refinery');
+    cy.wait('@economy');
+
+    cy.contains('h1', 'Best for Refinery').should('be.visible');
+    // The list is 20,000 systems deep, and the page says so: these are not
+    // "the best in the galaxy".
+    cy.contains(
+      'Up to 250 LY from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
+    );
+    cy.contains('Showing 1 to 10 of 1,000+, the first 1,000 listed');
+    cy.get('[data-system-result]').should('have.length', 10);
+    // Nothing opens by itself; the short guide is there to be asked for.
+    cy.get('[role=dialog]:visible').should('not.exist');
+    cy.contains('button', 'How to read a result').click();
+    cy.contains('.inspect-popout', 'In colour, the economy').should(
+      'be.visible',
+    );
+    cy.contains('[role=dialog]:visible button', 'Close').click();
+    cy.get('[role=dialog]:visible').should('not.exist');
+    cy.get(`li[data-system-result="${HD_52057}"]`).within(() => {
+      cy.contains('HD 52057');
+      // Why it is good: the economy, how far it goes, the body, the room.
+      cy.contains(
+        '[data-economy-summary]',
+        'Refinery up to 9.8 at HD 52057 16 i',
+      );
+      cy.get('.kit-gauge').should('contain.text', '9.8');
+      cy.contains('dl div', 'Landable').should('contain.text', '33');
+      cy.contains('dl div', 'Bodies').should('contain.text', '51');
+      // Not one to claim today, and the line says so.
+      cy.get('[data-can-claim]').should(
+        'have.text',
+        'Not yet: at least 9 claims in a row, nearest seller 132 ly away',
+      );
+      // Nothing else to press but that, the name's copy, the card, and two
+      // ways on.
+      cy.get('button').should('have.length', 3);
+      cy.contains('a', 'System');
+      cy.contains('a', 'Show on map');
+    });
+    // Every result here comes to 9.8, so the cards compare their room.
+    cy.contains('All reach 9.8, so the gauges show ground slots.');
+    cy.get('[data-system-result]')
+      .eq(1)
+      .find('.kit-gauge')
+      .should('contain.text', '87+')
+      .and('contain.text', 'ground slots');
+    // The whole card opens it, not only its key, large or small.
+    cy.get('[data-system-result]').eq(1).click(200, 20);
+    cy.contains('[role=dialog]:visible button', 'Close').click();
+    cy.get(`li[data-system-result="${HD_52057}"]`).click(200, 20);
+
+    cy.get('[role=dialog]:visible')
+      .should('have.length', 1)
+      .and('have.attr', 'aria-label', 'Why here? HD 52057');
+    // The results stand beside it, and can still be used.
+    cy.get('#explore-result').should(([panel]) => {
+      const row = panel.ownerDocument.querySelector('.result-list h2')!;
+      expect(row.getBoundingClientRect().right).to.be.lessThan(
+        panel.getBoundingClientRect().left,
+      );
+    });
+    cy.get('[role=dialog]:visible').within(() => {
+      // Where to go and what to keep are in view as it opens.
+      cy.contains('a', 'System page').should('be.visible');
+      cy.contains('a', 'Show on map').should('be.visible');
+      cy.contains('a', 'Plan here')
+        .should('be.visible')
+        .and('have.attr', 'href')
+        .and('contain', `system=${HD_52057}`);
+      cy.contains('button', 'Pin').should('be.visible');
+      cy.contains('h3', 'Refinery at HD 52057 16 i');
+      // The answer first: what to build, where, and the main reason.
+      cy.contains(
+        '[data-why-verdict]',
+        'Build your port at HD 52057 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves.',
+      ).should('be.visible');
+      cy.contains('[data-chip=bonus]', '+0.4 rich reserves').should(
+        'be.visible',
+      );
+      // Each number, as it is made up, is in a fold, shut to begin with.
+      cy.contains('[data-way]', 'On the ground: 1.2.').should('not.be.visible');
+      cy.contains('summary', 'Other ways to build').click();
+      cy.contains('[data-way]', 'On the ground: 1.2.').should('be.visible');
+      cy.contains(
+        'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
+      );
+      cy.contains(
+        'A port here starts with 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system.',
+      );
+      cy.contains("Up to 9.8: the port's 1.4, plus 7 × 1.2");
+      cy.contains('summary', 'Room in the whole system').click();
+      cy.contains(
+        'The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted)',
+      ).should('be.visible');
+      // What the galaxy data cannot tell is said as that, not as a guess.
+      cy.contains('either it has none, or nobody has scanned it');
+      cy.contains('look for the flag in the system map');
+      // The details are the last fold: the same numbers in a table.
+      cy.contains('summary', 'Details: ').click();
+      cy.contains('Build at HD 52057 16 i, Rocky body').should('be.visible');
+      cy.contains(
+        'HD 52057 16 i has room for 7 or more ground builds (predicted)',
+      );
+      // Each facility adds 1.2, a port starts with 1.4, up to 9.8.
+      cy.contains('[data-economy-card] tbody tr', 'Refinery').within(() => {
+        cy.get('td').should(($cells) => {
+          expect(
+            $cells.toArray().map((cell) => cell.textContent?.trim()),
+          ).to.deep.equal(['1.2', '1.4', '9.8']);
+        });
+      });
+      cy.contains('Nothing else at that port: a pure market.');
+      cy.contains('orbital slots probably 58 to 77 across these 51 bodies');
+      // A word's meaning, with the pointer on it.
+      cy.contains('th button', 'Up to').trigger('mouseenter');
+      cy.get('[role=tooltip]').should(
+        'contain.text',
+        'How far the economy can be built up here',
+      );
+      cy.contains('th button', 'Up to').trigger('mouseleave');
+      cy.get('[role=tooltip]').should('not.exist');
+    });
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.get('body').type('{esc}');
+    cy.get('[role=dialog]:visible').should('not.exist');
+    cy.location('search').should('include', `selected=${HD_52057}`);
+  });
+
+  it('finds an economy near a system, strongest first and then purest first', () => {
+    findByEconomyAnswers();
+    suggestionsForSol();
+    visit('/find?page_size=10&by=economy&economy=Refinery');
+    cy.wait('@economy');
+    searchNearSol();
+    cy.wait('@economy');
+
+    cy.contains('h1', 'Refinery near Sol').should('be.visible');
+    cy.contains('Within 250 LY of Sol · strongest Refinery body first');
+    cy.get('[data-system-result]').should('have.length', 10);
+    cy.get('[data-system-result]')
+      .eq(0)
+      .should('contain.text', 'Col 285 Sector GD-F b26-1')
+      .and('contain.text', '222.38 LY');
+    cy.get('[data-system-result]')
+      .eq(2)
+      .should('contain.text', 'Col 285 Sector OC-V d2-86');
+    cy.contains('button', 'Strongest').should(
+      'have.attr',
+      'aria-pressed',
+      'true',
+    );
+
+    // One click to the other order: the fewest economies below second place.
+    cy.contains('button', 'Purest').click();
+    cy.wait('@economy');
+    cy.contains(
+      'Within 250 LY of Sol · Refinery ports with the fewest third economies first',
+    );
+    cy.location('search').should('include', 'order=purest');
+    cy.contains('button', 'Purest').should('have.attr', 'aria-pressed', 'true');
+    cy.get('[data-system-result]')
+      .eq(2)
+      .should('contain.text', 'Col 285 Sector NU-C b27-10');
+    // Each result of this order has one other economy, which sits second
+    // and does no harm, and none below it.
+    // Shown one after another, in the same panel.
+    cy.get('[data-result-select]').should('have.length', 10);
+    cy.get('[data-result-select]').each(($line) => {
+      const name = $line.closest('li').find('h2, h3').text();
+      cy.wrap($line).click('left');
+      cy.get('#explore-result')
+        .should('have.attr', 'aria-label', `Why here? ${name}`)
+        .find('[data-economy-card] .also')
+        .invoke('text')
+        .should('match', /\(second\)\.\s*$/u);
+    });
+  });
+
+  it('sees its results on the map, looks at one, and comes back to the list as it was', () => {
+    findByEconomyAnswers();
+    suggestionsForSol();
+    theSystemsPageAnswers();
+    // Until the page finds that the map cannot start here, it may ask for the
+    // stars around the system. The API's own answer when it is too busy.
+    cy.intercept('GET', '/api/map/systems?*', {
+      statusCode: 503,
+      headers: { 'retry-after': '2' },
+      body: { detail: 'Server busy, try again shortly' },
+    });
+    visit('/find?page_size=10&by=economy');
+    cy.wait('@economy');
+    searchNearSol();
+    cy.wait('@economy');
+    cy.contains('h1', 'Near Sol').should('be.visible');
+    // Not the rows of the search before, which stay until the new ones are in.
+    cy.get('#explore-results').should('have.attr', 'aria-busy', 'false');
+    // Find has no map in it any more.
+    cy.get('canvas').should('not.exist');
+    cy.get('[data-system-result]').should('have.length', 10);
+
+    const id64 = LP_634_1;
+    cy.get(`li[data-system-result="${id64}"]`)
+      .scrollIntoView()
+      .then(($row) => {
+        const { scrollY } = $row[0].ownerDocument.defaultView!;
+        expect(scrollY, 'the page is scrolled').to.be.greaterThan(0);
+        cy.wrap($row)
+          .find('[data-result-map-open]')
+          .click({ scrollBehavior: false });
+        cy.location('pathname').should('eq', '/map');
+        cy.location('search').should('eq', `?system=${id64}`);
+        cy.contains(
+          '[role=alert]',
+          'The galaxy map could not start on this device.',
+        ).should('be.visible');
+        cy.get('[data-map-card]').within(() => {
+          cy.contains('h2', 'LP 634-1');
+          cy.contains('ly from Sol');
+          cy.contains('a', 'System page')
+            .should('have.attr', 'href')
+            .and('contain', id64);
+          cy.contains('a', 'Plan here');
+          cy.contains('a', 'Find near here');
+        });
+        cy.get('[data-map-layer=results]')
+          .should('contain.text', '10 systems')
+          .and('contain.text', 'Near Sol');
+        // The map has the window: nothing to scroll sideways or down.
+        cy.window().then((win) => {
+          const page = win.document.documentElement;
+          expect(page.scrollWidth).to.be.at.most(page.clientWidth);
+          expect(page.scrollHeight).to.be.at.most(page.clientHeight);
+        });
+        cy.injectAxe();
+        cy.checkA11y();
+
+        // On a phone the panel is out of the way until it is asked for.
+        cy.viewport(390, 844);
+        cy.contains('button', 'Hide').click();
+        cy.get('#map-tools').should('not.be.visible');
+        cy.contains('button', 'Search and layers').should('have.focus');
+        cy.checkA11y();
+        cy.contains('button', 'Search and layers').click();
+        cy.checkA11y();
+        cy.viewport(1440, 900);
+
+        cy.contains('a', 'Back to results').click();
+        cy.location('pathname').should('eq', '/find');
+        cy.get(`li[data-system-result="${id64}"]`)
+          .should('have.class', 'selected')
+          .find('[data-result-map-open]')
+          .should('have.focus');
+        cy.window().should((win) => {
+          expect(win.scrollY).to.be.closeTo(scrollY, 1);
+        });
+      });
+    // On a phone it is as it was too.
+    cy.viewport(390, 844);
+    cy.get(`li[data-system-result="${id64}"]`)
+      .scrollIntoView()
+      .then(($row) => {
+        const { scrollY } = $row[0].ownerDocument.defaultView!;
+        expect(scrollY, 'the page is scrolled').to.be.greaterThan(500);
+        cy.wrap($row)
+          .find('[data-result-map-open]')
+          .click({ scrollBehavior: false });
+        cy.contains('button', 'Search and layers').click();
+        cy.contains('a', 'Back to results').click({ scrollBehavior: false });
+        cy.get(
+          `li[data-system-result="${id64}"] [data-result-map-open]`,
+        ).should('have.focus');
+        cy.window().should((win) => {
+          expect(win.scrollY).to.be.closeTo(scrollY, 1);
+        });
+      });
+    // Two searches were made, and coming back made no third.
+    cy.get('@economy.all').should('have.length', 2);
+  });
+
+  it('finds one body for two economies together', () => {
+    findByEconomyAnswers();
+    suggestionsForSol();
+    visit('/find?page_size=10&by=economy&economy=Refinery');
+    cy.wait('@economy');
+    searchNearSol();
+    cy.wait('@economy');
+    cy.get('select[aria-label="Together with"]').select('Industrial');
+    cy.wait('@economy');
+
+    cy.contains('h1', 'Industrial + Refinery near Sol').should('be.visible');
+    cy.contains(
+      'Within 250 LY of Sol · best body for Industrial + Refinery first',
+    );
+    cy.location('search').should('include', 'economy=Industrial+Refinery');
+    // A pair has one order of its own.
+    cy.contains('button', 'Purest').should('not.exist');
+    // The guide says what a pair's result names.
+    cy.contains('button', 'How to read a result').click();
+    cy.contains(
+      '.inspect-popout',
+      'Each result names the one body that suits both economies best.',
+    )
+      .contains('button', 'Close')
+      .click();
+    cy.get('[role=dialog]:visible').should('not.exist');
+    cy.get('[data-system-result]')
+      .first()
+      .within(() => {
+        // The first system is the same one as for Refinery alone, at the
+        // same body: its line is the pair's once it names the pair.
+        cy.contains(
+          '[data-economy-summary]',
+          'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2',
+        );
+        cy.get('[data-result-select]').click();
+      });
+    cy.get('#explore-result')
+      .contains('summary', 'Details: ')
+      .click()
+      .parents('#explore-result')
+      .within(() => {
+        cy.contains('.kit-chip', 'Industrial + Refinery');
+        cy.contains('Col 285 Sector GD-F b26-1');
+        cy.contains('Build at Col 285 Sector GD-F b26-1 2, Rocky Ice world');
+        // The body's seven ground slots are shared out between the two.
+        cy.get('[data-economy-card] tbody tr').should(($lines) => {
+          expect(
+            $lines
+              .toArray()
+              .map((line) =>
+                [...line.querySelectorAll('th, td')].map((cell) =>
+                  cell.textContent?.replace(/\s+/gu, ' ').trim(),
+                ),
+              ),
+          ).to.deep.equal([
+            ['Industrial', '1.2', '1.4', '5.0'],
+            ['Refinery', '1.2', '1.4', '6.2'],
+          ]);
+        });
+        cy.contains(
+          'The ground slots of Col 285 Sector GD-F b26-1 2 are shared out: 3 for Industrial, 4 for Refinery.',
+        );
+        cy.contains('Nothing else at that port: a pure pair.');
+      });
+  });
+
+  it('opens the planner for a system, and is told what its marks mean', () => {
+    theSystemsPageAnswers();
+    // The planner's building catalogue, as Plan's own route answers it from
+    // the catalogue bundled with the API.
+    cy.intercept('GET', '/api/v1/plan/catalogue', {
+      fixture: 'journeys/plan-catalogue.json',
+    });
+    // The card of the body picked below asks Plan's check what a Coriolis
+    // there would start with. The answer is the one Plan's own evaluate route
+    // gave, run in-process on 21 December 2026, to the very question the card
+    // asks (the system's recorded bodies above, and the port alone). An empty
+    // plan asks the check nothing else.
+    cy.intercept('POST', '/api/v1/plan/evaluate', {
+      fixture: 'journeys/lp-634-1/plan-port-start.json',
+    });
+    visit(`/build/plan?system=${LP_634_1}`);
+
+    cy.contains('h1', 'LP 634-1');
+    // One command bar under the title: Build order, Built so far / Whole plan built
+    // and the other side panels, then, at its end, what can be done with the plan.
+    cy.get('.plan-header-actions').within(() => {
+      cy.contains('button', 'Review & export');
+      cy.contains('summary', 'More');
+      cy.contains('button', 'Built so far').should('not.exist');
+    });
+    // The More menu starts shut, opens on a click and shuts on a second one.
+    // Cypress counts the choices of a shut <details> as visible, because the
+    // browser still gives them a size, so the browser itself is asked.
+    const shown = (isShown: boolean) => ($el: JQuery) => {
+      expect($el[0].checkVisibility()).to.equal(isShown);
+    };
+    cy.get('.plan-more').within(() => {
+      cy.contains('button', 'Export plan (draft)').should(shown(false));
+      cy.contains('button', 'Abandon plan').should(shown(false));
+      cy.contains('summary', 'More').click();
+      for (const name of [
+        'Export plan (draft)',
+        'Save a copy…',
+        'Open a copy…',
+        'Import from Raven',
+        'Import a Raven file',
+        'Import plan',
+        'Abandon plan',
+      ])
+        cy.contains('button', name).should(shown(true));
+      cy.contains('summary', 'More').click();
+      cy.contains('button', 'Abandon plan').should(shown(false));
+    });
+    // On a short screen (a phone turned sideways) the menu is no taller than
+    // the window, scrolls inside itself, and its last choice can be reached
+    // with the keyboard.
+    cy.viewport(844, 390);
+    cy.contains('.plan-more summary', 'More').click();
+    cy.get('.plan-more-panel').should(([panel]) => {
+      const page = panel.ownerDocument.defaultView!;
+      expect(panel.scrollHeight, 'the menu scrolls').to.be.greaterThan(
+        panel.clientHeight,
+      );
+      expect(
+        panel.getBoundingClientRect().bottom,
+        'the foot of the menu',
+      ).to.be.at.most(page.innerHeight + 1);
+    });
+    cy.contains('.plan-more-panel a', 'Open on EDSM')
+      .focus()
+      .should(([link]) => {
+        const box = link.getBoundingClientRect();
+        expect(box.top, 'top of the last link').to.be.at.least(0);
+        expect(box.bottom, 'foot of the last link').to.be.at.most(
+          link.ownerDocument.defaultView!.innerHeight + 1,
+        );
+      });
+    cy.contains('.plan-more summary', 'More').click();
+    cy.get('.plan-more').should('not.have.attr', 'open');
+    cy.viewport(1440, 900);
+    // An empty plan says how to bring one from Raven Colonial.
+    cy.get('[data-testid=plan-start]').within(() => {
+      cy.contains('button', 'Import from Raven');
+      cy.contains('button', 'Import a Raven file');
+    });
+    // Built so far / Whole plan built is in the command bar, which changes the whole
+    // page; the Summary says which it shows.
+    cy.get('[data-plan-command-bar]').contains(
+      '[role=group]',
+      'Whole plan built',
+    );
+    cy.get('[data-plan-summary]').within(() => {
+      cy.get('[data-summary-view]').should('have.text', 'Whole plan built');
+      cy.contains("Add a Primary Port to see this plan's construction points.");
+    });
+    // Every body of the system, with its slot counts and marks.
+    cy.get('[data-plan-body]').should('have.length', 5);
+    // The body picked has "Add a build here" on its card, which opens the
+    // same choices as the small + in its row. The list itself has only the +.
+    cy.contains('button', 'Add a build here').should('not.exist');
+    cy.get('[data-plan-body]').first().find('.body-name').click();
+    // Its card opens beside the layout, with what a port there would start
+    // with.
+    cy.contains('[data-plan-body-card]', 'If a Coriolis were built here');
+    cy.contains('button', 'Add a build here').click();
+    cy.get('.facility-picker-dialog')
+      .should('be.visible')
+      .and('contain', 'Add a facility on');
+    // "Compare all" puts every facility side by side, in the browser's own
+    // modal dialog over the picker. On a phone the table scrolls both ways in
+    // its own box: neither the dialog nor the page scrolls. The picker is
+    // opened again at phone width from the body's +: narrowing the window
+    // with the body card open moves the card into a side panel, which sits
+    // above the picker by design.
+    // The picker's Close says "Close", as every other panel's does; a screen
+    // reader hears what it closes.
+    cy.get('.facility-picker-dialog button[aria-label="Close picker"]')
+      .should('have.text', 'Close')
+      .click();
+    cy.get('[data-plan-body-card]').contains('button', 'Close').click();
+    cy.get('[data-plan-body-card]').should('not.exist');
+    cy.viewport(390, 844);
+    cy.get('[data-plan-body]')
+      .first()
+      .find('button[aria-label^="Add a build on"]')
+      .click();
+    cy.get('.facility-picker-dialog').should('be.visible');
+    cy.contains('.facility-picker-dialog button', 'Compare all').click();
+    cy.get('dialog[data-facility-table]')
+      .should('be.visible')
+      .then(([dialog]) => {
+        expect(dialog.matches(':modal'), 'modal').to.equal(true);
+      })
+      .find('tbody tr[data-facility-row]')
+      .should('have.length', 55);
+    cy.focused().should('have.text', 'Close');
+    cy.get('dialog[data-facility-table] .table-box').then(([box]) => {
+      expect(box.scrollWidth, 'table width').to.be.greaterThan(box.clientWidth);
+      expect(box.scrollHeight, 'table height').to.be.greaterThan(
+        box.clientHeight,
+      );
+    });
+    cy.get('dialog[data-facility-table]').then(([dialog]) => {
+      expect(dialog.scrollHeight, 'dialog height').to.be.at.most(
+        dialog.clientHeight,
+      );
+      const page = dialog.ownerDocument.documentElement;
+      expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth);
+    });
+    cy.get('body').type('{esc}');
+    cy.get('dialog[data-facility-table]').should('not.exist');
+    cy.focused().should('have.text', 'Compare all');
+    cy.viewport(1440, 900);
+    cy.get('.facility-picker-dialog button[aria-label="Close picker"]').click();
+    cy.get('.facility-picker-dialog').should('not.exist');
+  });
+
+  it('says what a port sells, and what the whole system does', () => {
+    openRealPlan();
+    // A ground outpost with Refinery first and Industrial second.
+    cy.get('[data-plan-tile=site-08]').click();
+    // It is finished, and has no name to find it by in the game.
+    cy.get('[data-plan-port-became]').should(
+      'contain',
+      "Give this build the port's name in the game",
+    );
+    cy.contains('[data-plan-site-card] section', 'What it sells').within(() => {
+      cy.root().should('contain', '27 of 55 building goods');
+      cy.get('[aria-label="Sold, from Refinery"]').should(
+        'contain',
+        'CMM Composite',
+      );
+      cy.contains('li', 'Power Generators')
+        .then(toTheMiddle)
+        .should('be.visible');
+      // What is not sure is folded until it is asked for.
+      cy.get('[aria-label="Perhaps sold"]').should('not.be.visible');
+      cy.contains('summary', 'Perhaps').click();
+      cy.get('[aria-label="Perhaps sold"] li')
+        .first()
+        .then(toTheMiddle)
+        .should('be.visible')
+        .and('contain', ' in 100');
+    });
+    cy.injectAxe();
+    cy.checkA11y();
+    // Every port together, in the other look and on a phone.
+    cy.contains('[aria-label=Look] button', 'HUD').click();
+    cy.get('#plan-tool-economies').click({ force: true });
+    cy.contains(
+      '#plan-panel-economies button',
+      'What the system sells',
+    ).click();
+    cy.get('[data-system-sells]')
+      .should('contain', 'of 55 building goods')
+      .and('contain', 'No port here sells');
+    cy.checkA11y();
+    cy.viewport(390, 844);
+    cy.get('[aria-label="Goods sold here"] li')
+      .first()
+      .then(toTheMiddle)
+      .should('be.visible');
+    cy.document().then(({ documentElement: page }) =>
+      expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth),
+    );
+    cy.checkA11y();
+  });
+
+  it('has a port sell a good, in one press that Undo takes back', () => {
+    openRealPlan();
+    cy.intercept('POST', '/api/v1/plan/sell', (request) => {
+      expect(request.body.site_id).to.equal('site-15');
+      expect(request.body.plan.sites).to.have.length(50);
+      expect(request.body.good).to.equal('powergenerators');
+      request.reply(realSell.answers['site-15:powergenerators']);
+    }).as('sell');
+    cy.get('[data-plan-tile=site-15]').click();
+    cy.contains('label', 'I want it to sell')
+      .find('select')
+      .select('Power Generators');
+    cy.wait('@sell');
+    // One large settlement, or two small ones that haul less.
+    cy.get('[data-sell-way]').should('have.length', 2);
+    cy.get('[data-sell-way]')
+      .last()
+      .should('contain', '2 × Industrial T1 S')
+      .and('contain', 'Industrial becomes 1st');
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.get('[data-sell-way]').last().contains('button', 'Add to plan').click();
+    cy.contains('[data-port-want] p', '2 builds added, to sell Power Gen')
+      .then(toTheMiddle)
+      .should('be.visible');
+    cy.get('[data-plan-tile]').should('have.length', 52);
+    cy.contains('button', 'Undo').click();
+    cy.get('[data-plan-tile]').should('have.length', 50);
+  });
+  // The answer is the one the route gave for this very plan (each file's own
+  // "source" says when).
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const)
+    it(`has a low stat worked out, puts the builds in the plan, and takes them out again, ${width} wide, ${look}`, () => {
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      cy.intercept('GET', '/api/v1/haul/sites', { sites: [] });
+      cy.intercept('GET', '/api/v1/haul', {
+        fixture: 'journeys/haul/haul.json',
+      });
+      cy.intercept('POST', '/api/v1/plan/propose', (request) => {
+        expect(request.body.floors, 'what is asked').to.deep.equal([
+          { stat: 'security', at_least: 5 },
+        ]);
+        request.reply(statGoals.security.answer);
+      });
+      openRealPlan(width, height, look);
+      const order = () => cy.get('#plan-tool-order');
+      order().should('contain.text', '(50)');
+      if (width > 1100) {
+        // Security is the one stat below nothing, so it has the button.
+        cy.contains('[data-plan-stat=security] button', 'Improve').click();
+      } else {
+        cy.get('.plan-more > summary').click();
+        cy.contains('.plan-more button', 'Work it out for me').click();
+        cy.get('[data-propose-stat=security]').click();
+      }
+      cy.get('[aria-label="Security: at least"]').should('have.value', '5');
+      cy.injectAxe();
+      cy.checkA11y('#plan-panel-propose');
+      cy.contains('#plan-panel-propose button', /^Work it out$/u).click();
+      // The cheapest way that does it: three builds.
+      cy.contains('[data-testid=plan-propose-stop] h3', '3 new builds');
+      cy.get('[data-propose-result-stat=security]')
+        .should('contain.text', 'you asked for +5')
+        .and('contain.text', '+6.3');
+      cy.get('#plan-panel-propose').should(([panel]) =>
+        expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+          panel.clientWidth,
+        ),
+      );
+      cy.checkA11y('#plan-panel-propose');
+      cy.contains('button', 'Add these 3 builds to my plan').click();
+      cy.contains('[data-testid=plan-propose-taken]', 'Undo takes them out');
+      cy.get('[data-testid=plan-panel-propose-close]').click();
+      order().should('contain.text', '(53)');
+      cy.contains('.plan-history-button', 'Undo').click();
+      order().should('contain.text', '(50)');
+    });
+
+  it('puts what needs attention in view, and opens the key and the other panels beside a big plan, one at a time', () => {
+    openRealPlan();
+    // Every build that needs something is on the first screen, with nothing
+    // scrolled.
+    cy.get('[data-plan-summary] .attention-pill')
+      .should('have.length', 6)
+      .each(([pill]) => {
+        const column = pill.closest('.plan-aside')!.getBoundingClientRect();
+        expect(
+          pill.getBoundingClientRect().bottom,
+          'foot of the last build that needs something',
+        ).to.be.at.most(Math.min(1000, column.bottom));
+      });
+    const top = () =>
+      cy
+        .get('[data-plan-body]')
+        .first()
+        .then(
+          // From the top of the page: Cypress scrolls to what it presses.
+          ([body]) =>
+            body.getBoundingClientRect().top +
+            body.ownerDocument.defaultView!.scrollY,
+        );
+    // The key opens beside the plan, which does not move.
+    top().then((before) => {
+      cy.contains('button', 'What the marks mean').click();
+      cy.get('#plan-panel-key')
+        .should('be.visible')
+        .contains('Orbital slots: used / total.');
+      cy.get('[data-testid=plan-panel-key-close]').should('have.focus');
+      top().should('equal', before);
+    });
+    cy.injectAxe();
+    cy.checkA11y();
+    // Another panel takes its place; Escape shuts it.
+    cy.contains('[aria-label="Side panels"] button', 'Port economies').click({
+      force: true,
+    });
+    cy.get('#plan-panel-key').should('not.be.visible');
+    cy.get('#plan-panel-economies').should('be.visible');
+    cy.contains('button', 'How to read the bars').click();
+    cy.contains('[role=dialog]', 'It is not a share of the port').should(
+      'be.visible',
+    );
+    cy.checkA11y();
+    cy.focused().type('{esc}');
+    cy.focused().should('have.text', 'How to read the bars').type('{esc}');
+    cy.get('#plan-panel-economies').should('not.be.visible');
+    cy.focused().should('have.id', 'plan-tool-economies');
+    // Rows and Columns: every build's plate is one size, on one grid, and the
+    // planets follow the system's order without a zigzag.
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+    const plates = () =>
+      cy.get('.plan-body-tree [data-plan-tile]').should(($plates) => {
+        expect($plates, 'builds').to.have.length(50);
+        const all = $plates.toArray().map((at) => at.getBoundingClientRect());
+        for (const plate of all) {
+          expect(near(plate.width, all[0].width), 'one width').to.equal(true);
+          expect(near(plate.height, all[0].height), 'one height').to.equal(
+            true,
+          );
+        }
+      });
+    const cards = () =>
+      cy
+        .get('.plan-body-tree > li')
+        .then(($cards) =>
+          $cards.toArray().map((card) => card.getBoundingClientRect()),
+        );
+    plates();
+    // Down one column, then on at the top of the next.
+    cards().then((all) => {
+      const lefts = [...new Set(all.map((card) => Math.round(card.left)))];
+      expect(lefts.length, 'columns').to.be.at.least(2);
+      all.slice(1).forEach((card, at) => {
+        const last = all[at];
+        if (near(card.left, last.left))
+          expect(card.top, 'under the last').to.be.at.least(last.bottom - 1);
+        else {
+          expect(card.left, 'the next column').to.be.greaterThan(last.right);
+          expect(near(card.top, all[0].top), 'at its top').to.equal(true);
+        }
+      });
+    });
+    cy.contains('[aria-label="Lay the bodies out in"] button', 'Rows').click();
+    plates();
+    cards().then((all) =>
+      all.slice(1).forEach((card, at) => {
+        expect(near(card.left, all[0].left), 'one band wide').to.equal(true);
+        expect(card.top, 'under the last').to.be.at.least(all[at].bottom);
+      }),
+    );
+    // The builds of planets and moons stand in the same columns, beside the
+    // names.
+    cy.get('.plan-body-tree [data-site-box]').should(($boxes) => {
+      const lefts = $boxes
+        .toArray()
+        .map((box) => box.getBoundingClientRect().left);
+      for (const left of lefts)
+        expect(near(left, lefts[0]), 'one grid').to.equal(true);
+    });
+    cy.checkA11y();
+    cy.contains(
+      '[aria-label="Lay the bodies out in"] button',
+      'Columns',
+    ).click();
+    // Line: the planets of a row stand on one line, each with its builds in
+    // orbit over it and the ones on its ground under it.
+    const theLineIsStraight = () =>
+      cy.get('[data-plan-line]').should(([line]) => {
+        const rows = new Set<number>();
+        for (const planet of line.querySelectorAll<HTMLElement>('.orb')) {
+          const at = planet.getBoundingClientRect();
+          rows.add(Math.round(at.top));
+          const hang = planet.closest('li')!;
+          for (const [kind, over] of [
+            ['orbital', true],
+            ['surface', false],
+          ] as const)
+            for (const list of hang.querySelectorAll(
+              `[data-site-group=${kind}]`,
+            )) {
+              // Those of its moons are all under it.
+              if (list.closest('.line-moon')) continue;
+              const builds = list.getBoundingClientRect();
+              if (over)
+                expect(builds.bottom, 'in orbit').to.be.at.most(at.top + 1);
+              else
+                expect(builds.top, 'on the ground').to.be.at.least(at.bottom);
+            }
+        }
+        return expect(rows.size, 'lines').to.be.at.least(1);
+      });
+    cy.contains('[aria-label="Show the system as"] button', 'Line').click();
+    theLineIsStraight();
+    cy.get('[data-plan-line] [data-plan-tile]').should('have.length', 50);
+    // The plates are one height here too, and none is stretched over two
+    // places.
+    cy.get('[data-plan-line] [data-plan-tile]').should(($plates) => {
+      const all = $plates.toArray().map((at) => at.getBoundingClientRect());
+      const widths = all.map((plate) => plate.width);
+      expect(Math.max(...widths), 'the widest').to.be.below(
+        Math.min(...widths) * 1.5,
+      );
+      for (const plate of all)
+        expect(near(plate.height, all[0].height), 'one height').to.equal(true);
+    });
+    cy.checkA11y();
+    // The other look has the same page, and nothing in it hard to read.
+    cy.contains('[aria-label=Look] button', 'HUD').click();
+    theLineIsStraight();
+    cy.checkA11y();
+    cy.contains('[aria-label="Show the system as"] button', 'Bodies').click();
+    cy.checkA11y();
+    cy.contains('[aria-label="Show the system as"] button', 'Line').click();
+    // On a phone it is one line that scrolls sideways in its own box; a build
+    // at its far end can be reached.
+    cy.viewport(390, 844);
+    cy.get('[data-plan-line] ol').should(([line]) => {
+      expect(line.scrollWidth, 'the line').to.be.greaterThan(
+        line.clientWidth * 3,
+      );
+      expect(line.getBoundingClientRect().right, 'its box').to.be.at.most(390);
+    });
+    cy.document().then(({ documentElement: page }) =>
+      expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth),
+    );
+    cy.get('[data-plan-tile=site-05]').click();
+    cy.get('[data-testid=plan-panel-site]').should('be.visible');
+    cy.get('[data-testid=plan-panel-site-close]').click();
+    cy.contains('[aria-label="Show the system as"] button', 'Bodies').click();
+    // A tooltip is read on a phone with a tap, and nothing runs off the side.
+    cy.get('#plan-tool-summary').click();
+    cy.get('#plan-panel-summary').within(() => {
+      cy.contains('button', 'Experimental').click();
+      cy.contains('[role=tooltip]', "The percentages are Frontier's.").should(
+        'be.visible',
+      );
+    });
+    cy.document().then(({ documentElement: page }) =>
+      expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth),
+    );
+  });
+});

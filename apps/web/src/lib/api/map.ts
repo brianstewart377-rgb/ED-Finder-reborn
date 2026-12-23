@@ -3,7 +3,10 @@
 // Offered to the app through ./client, like everything in this folder.
 import { parseId64 } from '@ed-finder/api-client/id64';
 import type { Id64 } from '@ed-finder/api-client/id64';
-import type { MapViewportResponse, V3TravelHeatmapResponse } from './generated';
+import type {
+  MapViewportResponse,
+  V3TravelHeatmapResponse,
+} from './generated/types.gen';
 import {
   getV3JournalTravelHeatmap,
   mapSystemsApiMapSystemsGet,

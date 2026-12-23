@@ -17,7 +17,7 @@ import type {
   ExobiologyTarget,
   ExobiologyTargets,
   ExobiologyWhereToSell,
-} from './generated';
+} from './generated/types.gen';
 import {
   getExobiologyFlownPast as getExobiologyFlownPastCall,
   getExobiologyLastSeen as getExobiologyLastSeenCall,

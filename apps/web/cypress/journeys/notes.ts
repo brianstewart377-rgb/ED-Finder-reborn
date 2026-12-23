@@ -1,0 +1,126 @@
+import {
+  aMembersNotes,
+  aSignedOutVisitor,
+  findByEconomyAnswers,
+  LP_634_1,
+  nothingScrollsSideways,
+  plansStayInTheBrowser,
+  searchNearSol,
+  suggestionsForSol,
+  theSystemsPageAnswers,
+  unanswered,
+  visit,
+} from './shared';
+
+// ---------------------------------------------------------------------------
+// What a member writes about a system, on its page, and where it shows then.
+// The system is the visitor's, LP 634-1; the member and the words are made up.
+// ---------------------------------------------------------------------------
+describe('What a member notes about systems', () => {
+  beforeEach(() => {
+    unanswered.length = 0;
+  });
+  afterEach(() => {
+    cy.then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const) {
+    it(`writes a note, is told when it changed elsewhere, and finds it again in Find, ${width} wide`, () => {
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {
+        system_id64: LP_634_1,
+        visits: 0,
+        first_visited_at: null,
+        last_visited_at: null,
+        every_body_scanned: false,
+        bodies: [],
+      });
+      cy.intercept('POST', '/api/v1/journal/systems/history', {
+        systems: [],
+        bodies_on_record: {},
+      });
+      theSystemsPageAnswers();
+      findByEconomyAnswers();
+      const kept = aMembersNotes();
+      visit(`/system?system=${LP_634_1}`);
+
+      // It saves by itself, a moment after the typing stops.
+      cy.get('[data-your-notes] textarea').type('Two rings.{enter}Check A 1');
+      cy.wait('@note')
+        .its('request.body')
+        .should('deep.equal', { note: 'Two rings.\nCheck A 1', was: '' });
+      cy.get('[data-note-status]').should('contain.text', 'Saved');
+      cy.contains('[data-your-notes] button', 'Bookmark').click();
+      cy.contains('[data-your-notes] button', 'Bookmarked');
+
+      // The phone writes something else meanwhile. Neither is lost.
+      cy.then(() => (kept[0].note = 'From the phone'));
+      cy.get('[data-your-notes] textarea').type(' and A 2');
+      cy.get('[data-note-changed]').should('contain.text', 'From the phone');
+      cy.injectAxe();
+      cy.checkA11y('[data-your-notes]');
+      nothingScrollsSideways();
+      cy.contains('[data-note-changed] button', 'Keep both').click();
+      cy.get('[data-note-changed]').should('not.exist');
+      cy.get('[data-your-notes] textarea').should(
+        'have.value',
+        'From the phone\n\nTwo rings.\nCheck A 1 and A 2',
+      );
+      cy.get('[data-note-status]').should('contain.text', 'Saved');
+
+      // Find marks it on its results and has it in Saved systems.
+      suggestionsForSol();
+      // What the name box asks when it is pressed empty, beside the notes.
+      cy.intercept('GET', '/api/v1/exobiology/last-seen', { system: null });
+      cy.intercept('GET', '/api/v1/haul/carriers*', {
+        ready: true,
+        carriers: [],
+      });
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        colonies: [],
+        claims_known: true,
+        planned: [],
+      });
+      visit('/find?page_size=10&by=economy');
+      // On a phone the search is one line above the results.
+      if (width < 900)
+        cy.contains('[data-testid=searched-for] button', 'Change').click();
+      // The box offers the bookmark before anything is typed.
+      cy.get('#system-search').click();
+      cy.contains('[data-my-systems] [role=group]', 'Your bookmarks')
+        .contains('[role=option]', 'LP 634-1')
+        .should('be.visible');
+      cy.injectAxe();
+      cy.checkA11y('.search-column');
+      searchNearSol();
+      cy.get(`[data-note-mark="${LP_634_1}"]`)
+        .contains('button', 'Your note')
+        .click();
+      cy.get('[role=tooltip]').should('contain.text', 'From the phone');
+      cy.contains('button', 'Saved systems (1)').click();
+      cy.get('[data-my-saved] input[type=search]').type('RINGS phone');
+      cy.get('[data-saved-system]').should('have.length', 1);
+      cy.injectAxe();
+      cy.checkA11y('#explore-saved-systems');
+      nothingScrollsSideways();
+      cy.contains('[data-saved-system] a', 'Open and edit').click();
+      cy.get('[data-your-notes] textarea').should(
+        'contain.value',
+        'From the phone',
+      );
+    });
+  }
+});

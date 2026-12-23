@@ -1,6 +1,6 @@
 // Keys for ED-Finder's EDMC plugin ("Haul — design", step 2a).
 // Offered to the app through ./client, like everything in this folder.
-import type { NewPluginKey, PluginKey } from './generated';
+import type { NewPluginKey, PluginKey } from './generated/types.gen';
 import {
   createPluginKey as createPluginKeyCall,
   listPluginKeys as listPluginKeysCall,

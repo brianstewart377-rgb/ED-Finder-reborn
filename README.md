@@ -834,7 +834,7 @@ pnpm build
 Every pull request runs them too, with the lint and formatting checks and the
 shared packages' own checks (the `web` job in `.github/workflows/tests.yml`).
 
-The browser journeys (`apps/web/cypress/e2e/journeys.cy.ts`) are what a
+The browser journeys (`apps/web/cypress/journeys`) are what a
 visitor does, start to finish, in a real browser: arriving, finding systems
 near Sol, opening one and reading its bodies and stations, and being told
 when Find cannot answer. Every pull request runs them in Chrome (the

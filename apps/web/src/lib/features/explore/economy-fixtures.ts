@@ -21,7 +21,7 @@ import {
   type EconomyFindResponse,
   type SystemEconomies,
 } from '$lib/api/client';
-import type { EconomySystemResponse } from '$lib/api/generated';
+import type { EconomySystemResponse } from '$lib/api/generated/types.gen';
 
 // Tests run from the web app's folder, as the design kit's test relies on.
 const ANSWERS = resolve(process.cwd(), 'cypress/fixtures/journeys');
