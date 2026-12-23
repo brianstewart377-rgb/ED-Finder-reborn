@@ -74,12 +74,17 @@ def test_a_large_pad_further_on_is_named_only_where_the_nearest_is_not_known_to_
     assert to_sell.best([]) == to_sell.Places()
 
 
-def test_in_one_system_a_large_pad_comes_first_and_then_the_shorter_flight():
+def test_in_one_system_a_large_pad_comes_first_unless_it_is_a_long_flight_away():
     near, far = replace(STATION, largest_pad="L", distance_to_arrival_ls=40.0), replace(
         STATION, name="B", largest_pad="L", distance_to_arrival_ls=200_000.0)
     unknown = replace(STATION, name="C", largest_pad="L", distance_to_arrival_ls=None)
     assert to_sell.best([STATION, unknown, far, near]).nearest == near
-    assert to_sell.best([unknown, far]).nearest == far
+    further = replace(near, distance_to_arrival_ls=5_000.0)
+    assert to_sell.best([STATION, further]) == to_sell.Places(further, None)
+    # Then both are named: the short flight, and the pad for certain.
+    assert to_sell.best([STATION, far]) == to_sell.Places(STATION, far)
+    # A flight that is not known may be a short one; 200,000 ls is not.
+    assert to_sell.best([far, unknown]).nearest == unknown
 
 
 def test_the_largest_pad_is_what_the_market_says_or_what_every_station_of_its_kind_has():

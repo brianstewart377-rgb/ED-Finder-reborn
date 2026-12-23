@@ -45,7 +45,8 @@ it('counts jumps as the site does', () => {
 });
 
 describe('the first targets in a good order', () => {
-  it.each([8, 30, 60])(
+  // At 50 ly a jump the shortest way is one jump more than it need be.
+  it.each([8, 30, 50])(
     'finds the fewest jumps there are, and then the shortest way, at %i ly a jump',
     (range) => {
       const points = placesOf(bestFirst.slice(0, 6));

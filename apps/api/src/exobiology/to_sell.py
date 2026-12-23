@@ -34,6 +34,8 @@ from typing import Any, Final
 
 import asyncpg
 
+from edfinder_api.haul.sellers import LONG_FLIGHT_LS
+
 SAMPLES, SCANS = "Vista Genomics", "Universal Cartographics"
 SYSTEMS_MAX: Final = 500
 STATIONS_MAX: Final = 40
@@ -131,10 +133,11 @@ class Nearest:
 
 
 def _order(one: Station) -> tuple:
-    """The nearest system first; within it a large pad, then the shorter
-    flight from the star."""
+    """The nearest system first; within it a large pad with no long flight to
+    it, then the shorter flight from the star."""
     far = one.distance_to_arrival_ls
-    return (one.distance_ly, one.largest_pad != "L", far is None, far or 0.0, one.name)
+    easy = one.largest_pad == "L" and (far is None or far <= LONG_FLIGHT_LS)
+    return (one.distance_ly, not easy, far is None, far or 0.0, one.name)
 
 
 def best(stations: Sequence[Station]) -> Places:
