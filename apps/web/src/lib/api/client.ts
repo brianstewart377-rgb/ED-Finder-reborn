@@ -28,6 +28,7 @@ import {
 import { parseLosslessJson } from '@ed-finder/api-client/lossless-json';
 
 import { client } from './generated/client.gen';
+import { hear, sayWhose } from './shown-for';
 
 export type {
   BodyFilters,
@@ -127,6 +128,7 @@ client.interceptors.request.use((request) => {
     const token = sessionAdminToken();
     if (token) request.headers.set('X-Admin-Token', token);
   }
+  sayWhose(request);
   return request;
 });
 
@@ -134,6 +136,7 @@ client.interceptors.request.use((request) => {
 // projected to decimal strings, BEFORE the SDK's `JSON.parse` can round an
 // id64 token past Number.MAX_SAFE_INTEGER.
 client.interceptors.response.use(async (response) => {
+  hear(response);
   const contentType = response.headers.get('content-type') ?? '';
   if (!contentType.toLowerCase().includes('json')) return response;
   const text = await response.text();

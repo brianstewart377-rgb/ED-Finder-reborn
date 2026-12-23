@@ -11,6 +11,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   evaluateV3Plan,
@@ -30,7 +31,12 @@ import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import ravenReal from './__fixtures__/raven-system-real.json';
-import { plannerToRecord, type PlannerModel, type PlannerSite } from './model';
+import {
+  plannerToRecord,
+  recordToPlanner,
+  type PlannerModel,
+  type PlannerSite,
+} from './model';
 import { RAVEN_API } from './raven-fetch';
 import { RAVEN_EXPORT_NO_SYSTEM } from './raven-export';
 
@@ -253,6 +259,33 @@ it(
       'Save this plan as a file. On Raven, press the pencil, then Restore.',
     );
     expect(fetcher).not.toHaveBeenCalled();
+  },
+  HEAVY,
+);
+
+it(
+  'Import from Raven goes over a plan made here whose first port is finished, and keeps that port',
+  async () => {
+    ravenSite(200, JSON.stringify(ravenReal));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    expect(model.sites[0].status).toBe('complete');
+    await openPage();
+    const menu = await openMore();
+    await fireEvent.click(
+      within(menu).getByRole('button', { name: 'Import from Raven' }),
+    );
+    expect(
+      await screen.findByText('50 sites imported from Raven Colonial.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    const [record] = Object.values(get(colonyProjects).value.state.projects);
+    const [port, second] = recordToPlanner(record).sites;
+    expect(port).toMatchObject({
+      site_id: model.sites[0].site_id,
+      name: 'Raven site 1',
+      status: 'complete',
+    });
+    expect(second).toMatchObject({ site_id: model.sites[1].site_id });
   },
   HEAVY,
 );

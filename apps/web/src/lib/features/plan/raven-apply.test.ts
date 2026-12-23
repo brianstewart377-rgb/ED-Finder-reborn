@@ -6,6 +6,9 @@ import {
   isPlannerSite,
   MAX_SITES,
   rejectInvalidLocations,
+  replacePlan,
+  type PlannerModel,
+  type PlannerSite,
 } from './model';
 import { resolvePlanLocations } from './locations';
 import { ravenToPlannerModel } from './raven-apply';
@@ -686,5 +689,100 @@ describe('the layout of each imported site', () => {
     const sites = imported(record);
     expect(sites[48].facility_id).toBe('orbital_installation_mining_outpost');
     expect(sites[48]).not.toHaveProperty('layout');
+  });
+});
+
+// The same real system, planned here (its builds have ids of ED-Finder's
+// own), with Raven's record of the same builds brought in over it.
+describe('a plan made here and Raven’s record of the same builds', () => {
+  const realBodies = real.bodies as PlanBodiesV1;
+  const realFacilities = real.facilities as PlanFacilityV1[];
+  const here: PlannerModel = {
+    system_id64: real.bodies.system_id64,
+    sites: real.sites as PlannerSite[],
+    slots: real.slots,
+  };
+  const over = (current: PlannerModel, record: unknown = ravenReal) =>
+    ravenToPlannerModel(
+      parseRavenLayout(record),
+      realBodies,
+      realFacilities,
+      current,
+    );
+  const started = (site: PlannerSite) =>
+    site.status === 'building' || site.status === 'complete';
+
+  it('is imported over a finished Primary Port, which is the same port', () => {
+    // The two agree on what the first port is, and only its id differs.
+    expect(here.sites[0]).toMatchObject({ status: 'complete' });
+    const { model } = over(here);
+    expect(() => replacePlan(here, model)).not.toThrow();
+    expect(model.sites[0]).toMatchObject({
+      site_id: here.sites[0].site_id,
+      facility_id: here.sites[0].facility_id,
+      body_ref: here.sites[0].body_ref,
+      // What Raven knows of it still comes in.
+      name: 'Raven site 1',
+      layout: 'vulcan',
+    });
+  });
+
+  it('keeps the id of every build started or finished here, so that the real sites joined to them stay joined', () => {
+    const { model } = over(here);
+    const kept = here.sites.filter(started);
+    expect(kept).toHaveLength(25);
+    for (const site of kept)
+      expect(
+        model.sites.find(({ site_id }) => site_id === site.site_id),
+      ).toMatchObject({
+        facility_id: site.facility_id,
+        body_ref: site.body_ref,
+        status: site.status,
+      });
+    // A build still only planned takes Raven's id, which a download for
+    // Raven finds it by after its body or its facility has been changed.
+    expect(
+      model.sites
+        .filter(({ status }) => status === 'planned')
+        .every(({ site_id }) => site_id.startsWith('raven:')),
+    ).toBe(true);
+    expect(new Set(model.sites.map(({ site_id }) => site_id)).size).toBe(
+      model.sites.length,
+    );
+  });
+
+  it('keeps the finished port first and finished where Raven has it later or not finished yet', () => {
+    const record = structuredClone(ravenReal);
+    record.sites = [
+      record.sites[1],
+      { ...record.sites[0], status: 'build' },
+      ...record.sites.slice(2),
+    ];
+    const { model, warnings } = over(here, record);
+    expect(() => replacePlan(here, model)).not.toThrow();
+    expect(model.sites[0]).toMatchObject({
+      site_id: here.sites[0].site_id,
+      status: 'complete',
+    });
+    expect(model.sites).toHaveLength(50);
+    expect(warnings).toContainEqual({
+      code: 'primary_port_kept',
+      detail:
+        'Your finished Primary Port stays first and finished. Raven Colonial has it as build 2, being built.',
+    });
+  });
+
+  it('is still refused where Raven has another port in its place', () => {
+    // As Raven would have it with the port on the next body along.
+    const record = structuredClone(ravenReal);
+    record.sites[0].bodyNum = record.sites[1].bodyNum;
+    const { model } = over(here, record);
+    expect(() => replacePlan(here, model)).toThrow('RB-0008');
+    // Nor is a demolished one the port that stands.
+    const demolished = structuredClone(ravenReal);
+    demolished.sites[0].status = 'demolish';
+    expect(() => replacePlan(here, over(here, demolished).model)).toThrow(
+      'RB-0008',
+    );
   });
 });

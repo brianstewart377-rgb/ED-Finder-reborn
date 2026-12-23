@@ -274,9 +274,26 @@ async def get_request_authentication(
     return await load_session(session_pool, raw_token, rotate=rotate)
 
 
+# The site's own pages say, with every request, which member they are showing.
+# A tab left open while another member signs in in the same browser sends the
+# new member's cookie: without this it would read and change that one's things
+# under the first one's name.
+SHOWN_FOR = 'X-Signed-In-As'
+SOMEBODY_ELSE = 'Another member is signed in in this browser now.'
+
+
 async def get_request_user(request: Request) -> Optional[AuthenticatedUser]:
+    """The signed-in member. Refused when the page asking is another member's.
+
+    A request that does not say whose page it is from goes by the cookie alone.
+    """
     authentication = await get_request_authentication(request)
-    return authentication.user if authentication is not None else None
+    if authentication is None:
+        return None
+    shown_for = request.headers.get(SHOWN_FOR)
+    if shown_for and shown_for.strip().lower() != str(authentication.user.account_id):
+        raise HTTPException(403, SOMEBODY_ELSE, headers={SHOWN_FOR: 'somebody-else'})
+    return authentication.user
 
 
 def set_session_cookie(

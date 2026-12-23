@@ -1616,6 +1616,7 @@
       result,
       bodies.data,
       facilities,
+      model,
     );
     if (candidate.sites.length === 0)
       throw new Error('Raven Colonial has no sites for this system yet.');

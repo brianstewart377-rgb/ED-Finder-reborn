@@ -16,5 +16,8 @@
 </script>
 
 <QueryClientProvider client={queryClient}>
-  <AppShell><p>Shell content</p></AppShell>
+  <AppShell
+    ><p>Shell content</p>
+    <input aria-label="A box" /></AppShell
+  >
 </QueryClientProvider>

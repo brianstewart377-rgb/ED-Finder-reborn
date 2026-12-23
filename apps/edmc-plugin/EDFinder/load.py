@@ -1657,6 +1657,8 @@ class NextTarget:
         self.ranges: dict[str, float] = {}
         # Whole samples taken: the system, the body, and the species by the game's name.
         self.sampled: set[tuple[int, int, str]] = set()
+        # Those each commander has aboard, unsold, the oldest first. A dict keeps their order.
+        self.aboard: dict[str, dict[tuple[int, int, str], bool]] = {}
         # Systems been to or skipped, until EDMC is closed. A dict keeps their order.
         self.passed: dict[int, bool] = {}
         self.forget()
@@ -1709,10 +1711,37 @@ class NextTarget:
                 code = SPECIES_LINE.fullmatch(species) if isinstance(species, str) else None
                 if not isinstance(system, int) or not isinstance(body, int) or code is None:
                     return
-                self.sampled.add((system, body, code.group(1).casefold()))
+                sample = (system, body, code.group(1).casefold())
+                self.sampled.add(sample)
+                self.aboard.setdefault(fid, {})[sample] = True
+            elif kind == "SellOrganicData":
+                self._sold(fid, entry.get("BioData"))
+                return
+            elif kind == "Died":
+                if not self._lost(fid):
+                    return
             else:
                 return
         self._say()
+
+    def _sold(self, fid: str, sold: Any) -> None:
+        """A sale names the species, not the planet: the oldest of it went."""
+        aboard = self.aboard.get(fid, {})
+        for one in sold if isinstance(sold, list) else ():
+            species = one.get("Species") if isinstance(one, dict) else None
+            code = SPECIES_LINE.fullmatch(species) if isinstance(species, str) else None
+            alike = [sample for sample in aboard if code is not None and sample[2] == code.group(1).casefold()]
+            if alike:
+                del aboard[alike[0]]
+
+    def _lost(self, fid: str) -> bool:
+        """The commander died: what they had not sold is there to be sampled
+        again, so its systems may be offered again. False: there was nothing."""
+        lost = self.aboard.pop(fid, {})
+        for sample in lost:
+            self.sampled.discard(sample)
+            self.passed.pop(sample[0], None)
+        return bool(lost)
 
     def _say(self) -> None:
         if self.choice.on():

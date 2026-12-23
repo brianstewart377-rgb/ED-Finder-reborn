@@ -122,7 +122,8 @@ Then in EDMC's main window:
 It is the first part of the list on ED-Finder's Exobiology page, in the same
 order. What you marked Done or Skip on that page stays in your browser, so the
 plugin does not know it. Planets you have sampled are left out if ED-Finder has
-those journals, by the box below or by an upload.
+those journals, by the box below or by an upload. If you die before you sell a
+sample, its planet can come back.
 
 - **What is sent:** the system you are in, your jump range, the distance to look
   within, and the systems you skipped or have been to. ED-Finder keeps none of

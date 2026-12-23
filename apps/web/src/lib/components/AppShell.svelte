@@ -1,8 +1,9 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { get } from 'svelte/store';
+  import { queryClient } from '$lib/api/query';
   import { auth } from '$lib/auth/auth';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import { wearLook } from '$lib/look/look';
@@ -55,6 +56,20 @@
     if (persistenceReady) establishUrlSelection();
   });
 
+  // Another member has signed in in this browser: every page starts again for
+  // them, with nothing left on it, or kept in memory, of the member before.
+  let shownFor: string | null = null;
+  let turn = $state(0);
+  $effect(() => {
+    const member = $auth.user?.account_id;
+    if (!member || member === shownFor) return;
+    if (shownFor !== null) {
+      queryClient.clear();
+      turn = untrack(() => turn) + 1;
+    }
+    shownFor = member;
+  });
+
   onMount(wearLook);
   // Before anything reads the plans: whose they are is decided here.
   onMount(() => planAccount.start());
@@ -77,5 +92,7 @@
 </script>
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
-<div id="main-content" tabindex="-1">{@render children()}</div>
-{#if overlayId}<SystemOverlay id64={overlayId} />{/if}
+{#key turn}
+  <div id="main-content" tabindex="-1">{@render children()}</div>
+  {#if overlayId}<SystemOverlay id64={overlayId} />{/if}
+{/key}

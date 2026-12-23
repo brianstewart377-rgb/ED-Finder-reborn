@@ -358,6 +358,13 @@ function parseLayout(input: unknown): RavenImportResult {
     bodyNames.set(num, name(body.name, `bodies[${index}] name`));
   }
 
+  // How many of the sites, from the top, Raven counts: its cut line. None
+  // where the member has never moved it, and then every site counts.
+  const counted =
+    typeof input.idxCalcLimit === 'number' && input.idxCalcLimit > 0
+      ? input.idxCalcLimit
+      : Infinity;
+  let belowTheLine = 0;
   for (const [index, site] of sites.entries()) {
     if (!isPlainObject(site)) {
       warn('invalid_site', `sites[${index}] must be an object; skipped.`);
@@ -391,6 +398,13 @@ function parseLayout(input: unknown): RavenImportResult {
       );
       continue;
     }
+    // Raven keeps a planned build below the line without counting it, and a
+    // download from here puts the ones removed here there (raven-export.ts).
+    // One started, finished or demolished stands in the game all the same.
+    if (index >= counted && status === 'planned') {
+      belowTheLine++;
+      continue;
+    }
     if (
       typeof site.id !== 'string' ||
       !site.id.trim() ||
@@ -419,6 +433,15 @@ function parseLayout(input: unknown): RavenImportResult {
       status,
       raven_body_name: bodyName,
     });
+  }
+
+  if (belowTheLine) {
+    const [builds, were, them] =
+      belowTheLine === 1 ? ['build', 'was', 'it'] : ['builds', 'were', 'them'];
+    warn(
+      'below_cut_line',
+      `${belowTheLine} planned ${builds} below Raven’s cut line ${were} left out: Raven does not count ${them}. To bring ${them} in, move ${them} above the line on Raven.`,
+    );
   }
 
   for (const [key, counts] of slots) {

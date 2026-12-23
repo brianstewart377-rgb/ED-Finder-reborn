@@ -102,6 +102,35 @@ describe('the file, on the real plan and Raven’s own record of it', () => {
     expect(result.text).toContain('"id64": 5076786292249,');
   });
 
+  it('does not bring back a planned build that was removed here', () => {
+    // Brought in from Raven, one planned build removed, downloaded, restored
+    // on Raven and brought in again.
+    const [gone] = plan.sites.filter((site) => site.status === 'planned');
+    const without = {
+      ...plan,
+      sites: plan.sites.filter((site) => site !== gone),
+    };
+    const result = planToRaven(without, bodies, record(), STAMP);
+    expect(result).toMatchObject({ written: 48, kept: 2 });
+    const back = importBack(result);
+    const planned = (sites: PlannerSite[]) =>
+      sites.filter((site) => site.status === 'planned').length;
+    expect(planned(back)).toBe(planned(without.sites));
+    // The demolished build below the line is still known as demolished.
+    expect(back).toHaveLength(49);
+    expect(
+      parseRavenLayout(file(result)).warnings.filter(
+        ({ code }) => code === 'below_cut_line',
+      ),
+    ).toEqual([
+      {
+        code: 'below_cut_line',
+        detail:
+          '1 planned build below Raven’s cut line was left out: Raven does not count it. To bring it in, move it above the line on Raven.',
+      },
+    ]);
+  });
+
   it('reads back onto the same bodies, in plan order, with Raven’s names for builds unnamed here', () => {
     const back = importBack(planToRaven(plan, bodies, record(), STAMP));
     expect(back).toHaveLength(50);

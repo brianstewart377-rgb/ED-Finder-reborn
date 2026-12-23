@@ -157,6 +157,18 @@ describe('who may look, and where the search starts', () => {
     expect(screen.getByTestId('exo-before')).toBeVisible();
   });
 
+  it('says that of no other system', async () => {
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({
+      results: [{ id64: parseId64('10477373803'), name: 'Sol' }],
+    });
+    await open();
+    const box = screen.getByLabelText('Where you are');
+    await fireEvent.input(box, { target: { value: 'Sol' } });
+    await fireEvent.click(await screen.findByRole('option', { name: 'Sol' }));
+    expect(box).toHaveValue('Sol');
+    expect(screen.queryByText('From your journals, 3 days ago.')).toBeNull();
+  });
+
   it.each([
     ['nothing says where they are', () => Promise.resolve({})],
     ['asking fails', () => Promise.reject(new ApiError(503, '', null))],
