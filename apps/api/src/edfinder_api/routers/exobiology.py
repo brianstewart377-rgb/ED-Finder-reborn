@@ -38,6 +38,7 @@ from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
 from edfinder_api.exobiology import flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
+from edfinder_api.haul import claims
 from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.v3_schema import current_generation_schema
 
@@ -251,6 +252,9 @@ class ExobiologySellingPlaces(_Model):
     nearest: Optional[ExobiologySellingStation] = None
     # The nearest known to have a large pad, where the nearest is not.
     large_pad: Optional[ExobiologySellingStation] = None
+    # The nearest in a system the member has claimed; it may be the nearest of
+    # all. None: none of theirs is known to have the service.
+    own: Optional[ExobiologySellingStation] = None
 
 
 class ExobiologyWhereToSell(_Model):
@@ -562,7 +566,8 @@ def _selling(places: to_sell.Places) -> ExobiologySellingPlaces:
             system=ExobiologyPlace(id64=str(one.system_id64), name=one.system_name),
             distance_ly=round(one.distance_ly, 1), distance_to_arrival_ls=one.distance_to_arrival_ls,
             largest_pad=one.largest_pad, seen_at=one.seen_at)
-    return ExobiologySellingPlaces(nearest=station(places.nearest), large_pad=station(places.large_pad))
+    return ExobiologySellingPlaces(nearest=station(places.nearest), large_pad=station(places.large_pad),
+                                   own=station(places.own))
 
 
 def where_to_sell_answer(seen: targets.LastSeen | None, found: to_sell.Nearest) -> ExobiologyWhereToSell:
@@ -593,7 +598,8 @@ async def exobiology_where_to_sell(request: Request, response: Response,
             start = int(near) if near is not None else seen and seen.id64
             here = await _place(connection, schema, start) if start and start < 1 << 63 else None
             if here:
-                found = await to_sell.nearest(connection, schema, here)
+                own = await claims.claimed(connection, user.account_id)
+                found = await to_sell.nearest(connection, schema, here, sorted(own or ()))
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: the search for a place to sell was ended")
         raise HTTPException(503, TOO_SLOW, headers={**private, "Retry-After": "30"}) from error

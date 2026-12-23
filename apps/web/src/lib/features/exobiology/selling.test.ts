@@ -17,6 +17,7 @@ import type {
   ExobiologyMySamples,
   ExobiologySellingStation,
   ExobiologyWhereToSell,
+  MyRoute,
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import mine from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
@@ -25,16 +26,22 @@ import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import {
   atRiskLine,
   MUCH_AT_RISK,
+  nearestIsOwn,
   nothingKnown,
+  OWN_HELP,
+  ownElsewhere,
   stationFacts,
   toSell,
 } from './selling';
+import { asNextStop } from '$lib/features/route/next-stop';
 
 vi.mock('$lib/api/client', () => ({
   getExobiologyTargets: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
+  getMyRoute: vi.fn(),
+  sendMyRoute: vi.fn(),
   autocompleteSystems: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', async () => {
@@ -94,7 +101,9 @@ describe('the nearest place to sell', () => {
       }),
     ).toHaveAttribute('href', '/map?system=2957217181161');
     expect(
-      within(block).getByRole('button', { name: /copy/iu }),
+      within(block).getByRole('button', {
+        name: 'Copy NGC 5315 Sector PD-S b4-1',
+      }),
     ).toBeInTheDocument();
     const found = await axe.run(document.body, {
       rules: { 'color-contrast': { enabled: false } },
@@ -212,5 +221,127 @@ describe('above the target list', () => {
     expect(
       atRiskLine(TOGETHER, { ...where, last_seen: {} })!.nearest,
     ).toBeNull();
+  });
+});
+
+describe('the member’s own port', () => {
+  const OWN = where.samples.own!;
+  const THERE: MyRoute = {
+    route_id: '00000000-0000-4000-8000-000000000001',
+    kind: 'trip',
+    stops: [
+      { system_id64: '1', system: 'Been' },
+      { system_id64: '2', system: 'Next' },
+    ],
+    done: 1,
+    sent_at: '2026-12-23T12:00:00Z',
+  };
+  const mySamples = async (route: MyRoute | null) => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'one', commander_name: null, is_owner: false },
+    } as Partial<AuthState>);
+    vi.mocked(api.getMyRoute).mockReset().mockResolvedValue(route);
+    vi.mocked(api.sendMyRoute)
+      .mockReset()
+      .mockImplementation(
+        async (_, { kind, stops, done = 0 }) =>
+          ({ ...THERE, kind, stops, done }) as MyRoute,
+      );
+    render(ExobiologyViews, { first: 'mine' });
+    return screen.findByTestId('exo-sell-own');
+  };
+
+  it('stands beside the nearest, with its distance and the day it was seen', async () => {
+    const own = await mySamples(null);
+    expect(own).toHaveTextContent('Your own port');
+    expect(own).toHaveTextContent('Zhuravleva Landing');
+    expect(own).toHaveTextContent('CPD-65 2513');
+    expect(own).toHaveTextContent(stationFacts(OWN).split(' · ')[0]);
+    expect(own).toHaveTextContent(
+      'Vista Genomics and Universal Cartographics seen on',
+    );
+    await fireEvent.click(
+      within(own).getByRole('button', { name: 'Your own port' }),
+    );
+    expect(screen.getByRole('tooltip')).toHaveTextContent(OWN_HELP);
+    expect((await axe.run(document.body)).violations).toEqual([]);
+  });
+
+  it('is the next stop in EDMC in one press, before what is left of a trip', async () => {
+    await mySamples(THERE);
+    const key = await screen.findByRole('button', {
+      name: `Next stop in EDMC: ${OWN.system.name}`,
+    });
+    await fireEvent.click(key);
+    const stop = {
+      system_id64: OWN.system.id64,
+      system: OWN.system.name,
+      words: 'Sell samples and scans at Zhuravleva Landing',
+    };
+    expect(await screen.findByText('Next in EDMC')).toBeVisible();
+    expect(api.sendMyRoute).toHaveBeenCalledExactlyOnceWith('one', {
+      kind: 'trip',
+      stops: [THERE.stops[0], stop, THERE.stops[1]],
+      done: 1,
+    });
+  });
+
+  it('says so first where it would take the place of a shopping list', async () => {
+    await mySamples({ ...THERE, kind: 'buying' });
+    expect(
+      await screen.findByText(
+        'In EDMC it takes the place of the stops you sent before.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('is not named twice, nor made up', () => {
+    const nearest = where.samples.nearest!;
+    expect(ownElsewhere({ nearest, own: nearest })).toBeNull();
+    expect(nearestIsOwn({ nearest, own: nearest })).toBe(true);
+    expect(ownElsewhere({ nearest })).toBeNull();
+    expect(nearestIsOwn({ nearest })).toBe(false);
+    expect(ownElsewhere({ own: OWN })).toBe(OWN);
+  });
+});
+
+describe('the next stop', () => {
+  const stop = { system_id64: '9', system: 'Sol', words: 'Sell samples at A' };
+  const route = (kind: MyRoute['kind'], ids: string[], done: number) =>
+    ({
+      kind,
+      done,
+      stops: ids.map((id) => ({ system_id64: id, system: id })),
+    }) as MyRoute;
+  const ids = (one: { stops: { system_id64: string }[] }) =>
+    one.stops.map((each) => each.system_id64);
+
+  it('goes before what is left of a trip, once, and else is a list of its own', () => {
+    const put = asNextStop(route('trip', ['1', '2', '9', '3'], 1), stop);
+    expect([ids(put), put.done, put.replaces]).toEqual([
+      ['1', '9', '2', '3'],
+      1,
+      false,
+    ]);
+    for (const [there, replaces] of [
+      [null, false],
+      [route('trip', ['1'], 1), false],
+      [route('buying', ['1'], 1), false],
+      [route('buying', ['1', '2'], 1), true],
+    ] as const)
+      expect(asNextStop(there, stop)).toEqual({
+        stops: [stop],
+        done: 0,
+        replaces,
+      });
+  });
+
+  it('never sends more than the site keeps', () => {
+    const many = Array.from({ length: 100 }, (_, one) => String(one + 100));
+    const put = asNextStop(route('trip', many, 40), stop);
+    expect([put.stops.length, put.stops[0], put.done]).toEqual([61, stop, 0]);
+    expect(asNextStop(route('trip', many, 0), stop).stops).toHaveLength(100);
   });
 });

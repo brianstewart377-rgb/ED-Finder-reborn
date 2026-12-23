@@ -31,6 +31,8 @@ vi.mock('$lib/api/client', () => ({
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
+  getMyRoute: vi.fn(),
+  sendMyRoute: vi.fn(),
   getExobiologyFlownPast: vi.fn(),
   autocompleteSystems: vi.fn(),
 }));

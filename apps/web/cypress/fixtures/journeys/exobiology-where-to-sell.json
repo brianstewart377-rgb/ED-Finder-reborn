@@ -21,7 +21,19 @@
       "largest_pad": "L",
       "seen_at": "2026-12-17T06:29:28Z"
     },
-    "large_pad": null
+    "large_pad": null,
+    "own": {
+      "name": "Zhuravleva Landing",
+      "kind": "Dodec Starport",
+      "system": {
+        "id64": "11852974971",
+        "name": "CPD-65 2513"
+      },
+      "distance_ly": 3122.0,
+      "distance_to_arrival_ls": 1269.01504,
+      "largest_pad": "L",
+      "seen_at": "2026-12-17T09:27:05Z"
+    }
   },
   "scans": {
     "nearest": {
@@ -36,7 +48,19 @@
       "largest_pad": "L",
       "seen_at": "2026-12-17T06:29:28Z"
     },
-    "large_pad": null
+    "large_pad": null,
+    "own": {
+      "name": "Zhuravleva Landing",
+      "kind": "Dodec Starport",
+      "system": {
+        "id64": "11852974971",
+        "name": "CPD-65 2513"
+      },
+      "distance_ly": 3122.0,
+      "distance_to_arrival_ls": 1269.01504,
+      "largest_pad": "L",
+      "seen_at": "2026-12-17T09:27:05Z"
+    }
   },
   "looked_to_ly": 3122.0
 }

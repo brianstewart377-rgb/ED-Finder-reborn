@@ -12,6 +12,9 @@ one inhabited system at a time:
   2. The stations of each (``stations_system_idx``) that have the service
      (``station_service_current_pk``), at most ``STATIONS_MAX`` in all.
 
+And beside the nearest of all, the nearest of the member's own: the stations of
+the systems they have claimed (at most ``OWN_SYSTEMS_MAX``, by their numbers).
+
 There is no limit in light years: a member can be 3,000 ly from the nearest
 one, and that is what they need to know. Where none of the systems looked in
 has the service, the answer says how far out that was, and names no station.
@@ -39,6 +42,8 @@ from edfinder_api.haul.sellers import LONG_FLIGHT_LS
 SAMPLES, SCANS = "Vista Genomics", "Universal Cartographics"
 SYSTEMS_MAX: Final = 500
 STATIONS_MAX: Final = 40
+# The member's own systems whose stations are looked at, the nearest ones.
+OWN_SYSTEMS_MAX: Final = 250
 STATEMENT_TIMEOUT_MS: Final = 3_000
 
 # The kinds of station whose largest pad is the same everywhere.
@@ -65,15 +70,12 @@ LOOKED_SQL = f"SELECT max(near.distance) AS distance, count(*) AS systems FROM (
 
 # $4 the service. OFFSET 0 keeps the inner query a lookup
 # made for one system at a time, so that it stops once there are enough.
-STATIONS_SQL = f"""
-SELECT near.system_id64, near.distance, station.*
-  FROM ({_NEAR}
-  ) near
+_OFFERING = """
  CROSS JOIN LATERAL (
     SELECT s.station_pk, s.market_id, s.name, s.station_type_id, s.distance_from_arrival_ls,
            greatest(s.source_updated_at, offers.observed_at) AS seen_at
-      FROM {{schema}}.stations s
-      JOIN {{schema}}.station_service_current offers
+      FROM {schema}.stations s
+      JOIN {schema}.station_service_current offers
         ON offers.station_pk = s.station_pk
        AND offers.station_service_id = (SELECT kind.station_service_id FROM v3_vocab.station_service kind
                                          WHERE kind.display_name = $4)
@@ -85,12 +87,30 @@ SELECT near.system_id64, near.distance, station.*
     OFFSET 0
  ) station
  ORDER BY near.distance
- LIMIT {{stations}}
+ LIMIT {stations}
 """
+STATIONS_SQL = f"""
+SELECT near.system_id64, near.distance, station.*
+  FROM ({_NEAR}
+  ) near{_OFFERING}"""
+
+# $5 the member's own systems. One whose place is not known is kept as Sol's,
+# and nobody has claimed that.
+OWN_SQL = f"""
+SELECT near.system_id64, near.distance, station.*
+  FROM (
+    SELECT own.id64 AS system_id64,
+           cube(array[own.x_ly, own.y_ly, own.z_ly]) <-> cube(array[$1, $2, $3]::float8[]) AS distance
+      FROM {{schema}}.systems own
+     WHERE own.id64 = ANY($5::bigint[])
+       AND (own.x_ly, own.y_ly, own.z_ly) <> (0, 0, 0)
+     ORDER BY distance
+     LIMIT {{own}}
+  ) near{_OFFERING}"""
 
 
 def statement(text: str, schema: str) -> str:
-    return text.format(schema=schema, systems=SYSTEMS_MAX, stations=STATIONS_MAX)
+    return text.format(schema=schema, systems=SYSTEMS_MAX, stations=STATIONS_MAX, own=OWN_SYSTEMS_MAX)
 
 
 KINDS_SQL = "SELECT station_type_id, display_name FROM v3_vocab.station_type"
@@ -121,6 +141,8 @@ class Places:
     nearest: Station | None = None
     # The nearest known to have a large pad, where ``nearest`` is not.
     large_pad: Station | None = None
+    # The nearest in a system the member has claimed; it may be ``nearest``.
+    own: Station | None = None
 
 
 @dataclass(frozen=True)
@@ -140,13 +162,14 @@ def _order(one: Station) -> tuple:
     return (one.distance_ly, not easy, far is None, far or 0.0, one.name)
 
 
-def best(stations: Sequence[Station]) -> Places:
-    """The two to name, of the stations that were found."""
+def best(stations: Sequence[Station], own: Sequence[Station] = ()) -> Places:
+    """The ones to name, of the stations that were found, and of the member's own."""
+    theirs = min(own, key=_order, default=None)
     inorder = sorted(stations, key=_order)
     if not inorder:
-        return Places()
+        return Places(own=theirs)
     large = None if inorder[0].largest_pad == "L" else next((one for one in inorder if one.largest_pad == "L"), None)
-    return Places(inorder[0], large)
+    return Places(inorder[0], large, theirs)
 
 
 def stations_from(rows: Sequence[Mapping[str, Any]], kinds: Mapping[int, str], pads: Mapping[int, str | None],
@@ -164,20 +187,22 @@ def stations_from(rows: Sequence[Mapping[str, Any]], kinds: Mapping[int, str], p
     return found
 
 
-async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[float]) -> Nearest:
-    """The nearest places to sell from ``centre``, in one read-only picture of
-    the database."""
+async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[float],
+                  own_systems: Sequence[int] = ()) -> Nearest:
+    """The nearest places to sell from ``centre``, and the nearest in the
+    member's own systems, in one read-only picture of the database."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
         ready = await connection.fetchrow(READY_SQL)
-        if not ready["systems"]:
-            return Nearest()
-        looked = await connection.fetchrow(statement(LOOKED_SQL, schema), *centre)
-        if not looked["systems"]:
-            return Nearest()
-        rows = {service: await connection.fetch(statement(STATIONS_SQL, schema), *centre, service)
+        looked = await connection.fetchrow(statement(LOOKED_SQL, schema), *centre) if ready["systems"] else None
+        anywhere = looked is not None and looked["systems"] > 0
+        rows = {service: await connection.fetch(statement(STATIONS_SQL, schema), *centre, service) if anywhere else []
                 for service in (SAMPLES, SCANS)}
-        every = [row for some in rows.values() for row in some]
+        theirs = {service: await connection.fetch(statement(OWN_SQL, schema), *centre, service, list(own_systems))
+                  if own_systems else [] for service in (SAMPLES, SCANS)}
+        every = [row for found in (rows, theirs) for some in found.values() for row in some]
+        if not every:
+            return Nearest(looked_to_ly=float(looked["distance"]) if anywhere else None)
         kinds = {row["station_type_id"]: row["display_name"] for row in await connection.fetch(KINDS_SQL)}
         markets = sorted({row["market_id"] for row in every if row["market_id"] is not None})
         pads = {row["market_id"]: row["largest_pad"]
@@ -185,5 +210,6 @@ async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[
         names = {row["id64"]: row["name"]
                  for row in await connection.fetch(NAMES_SQL.format(schema=schema),
                                                    sorted({row["system_id64"] for row in every}))}
-    samples, scans = (best(stations_from(rows[service], kinds, pads, names)) for service in (SAMPLES, SCANS))
-    return Nearest(samples, scans, float(looked["distance"]))
+    samples, scans = (best(*(stations_from(found[service], kinds, pads, names) for found in (rows, theirs)))
+                      for service in (SAMPLES, SCANS))
+    return Nearest(samples, scans, float(looked["distance"]) if anywhere else None)

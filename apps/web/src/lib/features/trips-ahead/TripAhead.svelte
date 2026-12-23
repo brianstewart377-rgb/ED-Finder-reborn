@@ -19,6 +19,7 @@
     TRIP_NAME_MAX,
     TRIP_STOPS_MAX,
     type AutocompleteSystem,
+    type ExobiologySellingStation,
     type TripAhead,
     type TripAheadPlan,
     type TripAheadStop,
@@ -30,8 +31,14 @@
   import Key from '$lib/components/kit/Key.svelte';
   import Select from '$lib/components/kit/Select.svelte';
   import SystemSearchBox from '$lib/features/explore/SystemSearchBox.svelte';
-  import { jumpRange } from '$lib/features/exobiology/exobiology';
+  import { jumpRange, onDay } from '$lib/features/exobiology/exobiology';
   import type { Point } from '$lib/features/exobiology/good-order';
+  import {
+    OWN_HELP,
+    ownElsewhere,
+    sellingStop,
+  } from '$lib/features/exobiology/selling';
+  import Term from '$lib/features/explore/Term.svelte';
   import { lightYears } from '$lib/features/haul/haul';
   import TripForm from '$lib/features/map/TripForm.svelte';
   import type { Trips } from '$lib/features/map/trips.svelte';
@@ -50,6 +57,7 @@
     moved,
     orderInWords,
     toRoute,
+    tripPart,
   } from './trip-ahead';
   import { legsFrom, wholeWay } from './trip-order';
   import type { TripsAheadState } from './trips-ahead.svelte';
@@ -89,6 +97,12 @@
   let said = $state<string | null>(null);
   let undo = $state.raw<Partial<TripAheadPlan> | null>(null);
   let looking = $state(false);
+  /** Two places to end at, and the stop both were looked for from. */
+  let choice = $state.raw<{
+    from: string;
+    nearest: ExobiologySellingStation;
+    own: ExobiologySellingStation;
+  } | null>(null);
   let deleting = $state(false);
   let logging = $state(false);
   let nameBox = $state<HTMLInputElement>();
@@ -112,8 +126,9 @@
 
   const stops = $derived(trip.stops);
   const places = $derived(planned.places);
-  const done = $derived(doneOf(route.now, stops));
-  const inEdmc = $derived(sameStops(route.now, toRoute(stops)));
+  const sent = $derived(tripPart(route.now, stops));
+  const done = $derived(doneOf(sent, stops));
+  const inEdmc = $derived(sameStops(sent, toRoute(stops)));
   const changedSince = $derived(!inEdmc && done > 0);
 
   type Start = { value: string; text: string; at: Point };
@@ -177,6 +192,7 @@
   /** A change by hand: what an Undo would bring back is no longer it. */
   function change(plan: Partial<TripAheadPlan>, words: string | null): void {
     undo = null;
+    choice = null;
     said = words;
     planned.change(trip.trip_id, plan);
   }
@@ -272,32 +288,36 @@
     if (!last || looking) return;
     looking = true;
     said = null;
+    choice = null;
     try {
       const { samples } = await getWhereToSellFrom(last.system_id64);
-      const station = samples.nearest;
-      if (!station) {
+      const own = ownElsewhere(samples);
+      const station = samples.nearest ?? own;
+      if (!station)
         said = `Nobody buys samples near ${last.system}, as far as is known.`;
-        return;
-      }
-      const end: TripAheadStop = {
-        system_id64: station.system.id64,
-        system: station.system.name,
-        words: `Sell samples at ${station.name}`,
-      };
-      const others = stops.filter((one) => one.system_id64 !== end.system_id64);
-      if (others.length >= TRIP_STOPS_MAX) {
-        said = `A trip has at most ${TRIP_STOPS_MAX} systems.`;
-        return;
-      }
-      changeAndUndo(
-        { stops: [...others, end], ends_there: true },
-        `It ends at ${station.name} in ${station.system.name}, ${lightYears(station.distance_ly)} from ${last.system}.`,
-      );
+      else if (samples.nearest && own)
+        choice = { from: last.system, nearest: samples.nearest, own };
+      else endAt(station, last.system);
     } catch {
       said = 'The site did not answer. Try again.';
     } finally {
       looking = false;
     }
+  }
+
+  function endAt(station: ExobiologySellingStation, last: string): void {
+    const { system_id64, system, words } = sellingStop(station, 'samples');
+    const end: TripAheadStop = { system_id64, system, words };
+    const others = stops.filter((one) => one.system_id64 !== end.system_id64);
+    if (others.length >= TRIP_STOPS_MAX) {
+      choice = null;
+      said = `A trip has at most ${TRIP_STOPS_MAX} systems.`;
+      return;
+    }
+    changeAndUndo(
+      { stops: [...others, end], ends_there: true },
+      `It ends at ${station.name} in ${station.system.name}, ${lightYears(station.distance_ly)} from ${last}.`,
+    );
   }
 
   async function askToDelete(): Promise<void> {
@@ -530,6 +550,31 @@
         >{looking ? 'Looking…' : 'End where I can sell samples'}</Key
       >
     </div>
+    {#if choice}
+      {@const { from: last, nearest, own } = choice}
+      <div
+        class="choice"
+        role="group"
+        aria-label="Where to end"
+        data-planned-choice
+      >
+        {#each [{ station: nearest, mine: false }, { station: own, mine: true }] as { station, mine } (station.name)}
+          <p>
+            {#if mine}<Term label="Your own port" help={OWN_HELP} />
+            {:else}The nearest{/if}
+            <strong>{station.name}</strong>
+            <span
+              >{station.system.name}, {lightYears(station.distance_ly)} from {last}.
+              Vista Genomics seen on {onDay(station.seen_at)}.</span
+            >
+            <Key
+              aria-label={`End here: ${station.name}`}
+              onclick={() => endAt(station, last)}>End here</Key
+            >
+          </p>
+        {/each}
+      </div>
+    {/if}
   {/if}
 
   {#if logging}
@@ -610,6 +655,24 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+  }
+  .choice {
+    display: grid;
+    gap: 0.8rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .choice p {
+    display: grid;
+    justify-items: start;
+    gap: 0.2rem;
+  }
+  .choice strong {
+    font-size: 1rem;
+  }
+  .choice span {
+    color: var(--text-muted);
   }
   .stops {
     display: grid;
