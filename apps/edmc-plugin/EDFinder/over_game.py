@@ -8,7 +8,7 @@ Off until the member ticks it in the tracker's Options, where it is offered only
 if an overlay plugin is there. Nothing of an overlay is loaded before that.
 
 What is drawn is the tracker's own ``View``, cut down to a few lines: the build,
-what to load now, and the goods most needed that are still to be fetched; or, with
+that it is only planned where it is, what to load now, and the goods most needed that are still to be fetched; or, with
 stops sent from the Haul page, the next of them. It
 stays in the left or the right third of the screen, whatever is chosen, and it is
 gone when the build docked at last is done.
@@ -129,6 +129,9 @@ def lines_of(view: Any, place: Place, dark: bool) -> "dict[str, Any]":
     if not done:
         share = " %d%%" % int(view.progress * 100)
         line("title", textwrap.shorten(view.title, LETTERS - len(share), placeholder="…") + share, normal)
+        if view.planned:
+            top += LINE_HIGH
+            line("planned", textwrap.shorten(view.planned, LETTERS, placeholder="…"), quiet)
     if stop is not None:
         # The stop says what to buy, so it takes the place of the goods.
         for name, words, most, colour in (("stop", stop.title, 1, marked), ("where", stop.where, 1, normal),

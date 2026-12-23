@@ -1,11 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { HaulTable } from '$lib/api/client';
+import { facilityName } from '$lib/features/plan/facility-names';
+import type { PlannerSite } from '$lib/features/plan/model';
+import { FACILITY_NAMES } from '$lib/words/facilities';
+import CASES from './__fixtures__/planned-steps.json';
 import evaluated from '../plan/__fixtures__/plan-evaluate-real.json';
 import {
   FACILITIES,
   PLAN_SYSTEM,
   STEPS,
   cargoFigures,
+  depotNeeds,
   planRecord,
   untouched,
 } from './__fixtures__/plans';
@@ -274,6 +281,105 @@ describe('planned builds beside the real ones', () => {
     expect(
       withPlans([real], plans, { key: PLAN_SYSTEM, name: 'x' }),
     ).toHaveLength(2);
+  });
+});
+
+describe('the same steps and sums as in EDMC’s tracker', () => {
+  // The site works them out for the plugin: its own test reads the same file
+  // (tests/test_haul_planned.py).
+  const { system_id64, system_name, steps, which, sums } = CASES;
+  const record = planRecord(
+    steps.map((step) => ({ schema: 'cpe_site_v1', ...step }) as PlannerSite),
+    system_id64,
+    system_name,
+  );
+  type Counted = Pick<(typeof which)[number], 'ticked'> &
+    Partial<Pick<(typeof which)[number], 'sites' | 'links'>>;
+  const counted = (
+    { ticked, sites = [], links = {} }: Counted,
+    aboard: Plans[5] = null,
+  ) =>
+    plansOf({
+      records: [record],
+      sites,
+      joined: links as Plans[2],
+      aboard,
+    })
+      .flatMap(({ planned }) => planned)
+      .filter(({ planned }) => ticked.includes(planned.id));
+
+  it.each(which)('counts the same steps: $case', (one) => {
+    expect(
+      counted(one).map(({ planned, site_name, needs }) => ({
+        id: planned.id,
+        name: site_name,
+        tonnes: needs.left_t,
+      })),
+    ).toEqual(one.counted);
+  });
+
+  it.each(sums)('adds them up alike: $case', (one) => {
+    const carriers =
+      one.carriers &&
+      Object.entries(one.carriers).map(([carrier_id, goods]) => ({
+        carrier_id,
+        goods: goods as Record<string, number>,
+      }));
+    const held = (symbol: string) =>
+      carriers &&
+      carriers.reduce((sum, { goods }) => sum + (goods[symbol] ?? 0), 0);
+    // A real site as the site answers for it, its carriers' goods taken off.
+    const { goods, ...rest } =
+      one.real === null
+        ? { goods: [], left_t: 0, to_buy_t: 0, delivered: [] }
+        : depotNeeds(one.real as 0 | 1);
+    const real = goods.map((good) => ({
+      ...good,
+      carrier: held(good.symbol),
+      to_buy: Math.max(0, good.left - (held(good.symbol) ?? 0)),
+    }));
+    const sum = withPlanned(
+      {
+        ...rest,
+        goods: real,
+        to_buy_t: real.reduce((n, g) => n + g.to_buy, 0),
+      },
+      counted(one, carriers),
+      784,
+    );
+    expect(
+      Object.fromEntries(
+        sum.goods.map(({ symbol, left, carrier, to_buy }) => [
+          symbol,
+          { left, carrier, to_buy },
+        ]),
+      ),
+    ).toEqual(one.goods);
+    expect([sum.left_t, sum.to_buy_t]).toEqual([one.left_t, one.to_buy_t]);
+    expect(sum.delivered?.map(({ symbol }) => symbol).toSorted()).toEqual(
+      one.delivered,
+    );
+    if (one.ticked.length) expect(sum.trips).toBe(one.trips);
+  });
+
+  it('calls each facility what this page calls it', () => {
+    const names = JSON.parse(
+      readFileSync(
+        resolve(
+          process.cwd(),
+          '../api/src/edfinder_api/cpe/data/facility_names.json',
+        ),
+        'utf8',
+      ),
+    ) as Record<string, string>;
+    expect(names).toEqual(
+      Object.fromEntries(
+        FACILITIES.map((one) => [one.id, facilityName(one, FACILITIES)]),
+      ),
+    );
+    expect(Object.keys(names).toSorted()).toEqual(
+      Object.keys(FACILITY_NAMES).toSorted(),
+    );
   });
 });
 

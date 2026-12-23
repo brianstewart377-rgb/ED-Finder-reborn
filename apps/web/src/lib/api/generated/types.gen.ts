@@ -7427,6 +7427,10 @@ export type PluginTrackerBuild = {
      * Counted
      */
     counted: boolean;
+    /**
+     * Planned
+     */
+    planned?: boolean;
 };
 
 /**

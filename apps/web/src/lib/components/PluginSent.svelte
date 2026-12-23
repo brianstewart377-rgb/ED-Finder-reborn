@@ -51,7 +51,8 @@
       <strong>The tracker.</strong> A small window that stays on top of the game while
       you haul: what your builds still need, what is in your ship and on your carrier,
       and what to load now. Press Show tracker in EDMC's window. It needs plugin 0.9.0
-      or newer, and the game in Borderless.
+      or newer, and the game in Borderless. Planned builds you tick in Haul count
+      too, from 0.12.0.
     </figcaption>
   </figure>
   <p>

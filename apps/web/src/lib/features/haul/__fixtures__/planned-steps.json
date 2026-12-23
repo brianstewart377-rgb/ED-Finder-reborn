@@ -1,0 +1,949 @@
+{
+  "system_id64": "6131166483162",
+  "system_name": "LP 634-1",
+  "steps": [
+    {
+      "site_id": "step-1",
+      "facility_id": "coriolis_station",
+      "body_ref": null,
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": ""
+    },
+    {
+      "site_id": "step-2",
+      "facility_id": "refinery",
+      "body_ref": null,
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": ""
+    },
+    {
+      "site_id": "step-3",
+      "facility_id": "orbital_installation_satellite",
+      "body_ref": null,
+      "slot_kind": "orbital",
+      "status": "building",
+      "name": ""
+    },
+    {
+      "site_id": "step-4",
+      "facility_id": "surface_settlement_extraction_t1_m",
+      "body_ref": null,
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": "Ore Camp"
+    },
+    {
+      "site_id": "step-5",
+      "facility_id": "surface_planetary_port_outpost_civilian",
+      "body_ref": null,
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": ""
+    },
+    {
+      "site_id": "step-6",
+      "facility_id": "refinery",
+      "body_ref": null,
+      "slot_kind": "surface",
+      "status": "demolished",
+      "name": "Judson Depot"
+    },
+    {
+      "site_id": "step-7",
+      "facility_id": "coriolis_station",
+      "body_ref": null,
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": ""
+    },
+    {
+      "site_id": "step-8",
+      "facility_id": "refinery",
+      "body_ref": null,
+      "slot_kind": "surface",
+      "status": "complete",
+      "name": ""
+    }
+  ],
+  "which": [
+    {
+      "case": "nothing is built yet",
+      "links": {},
+      "ticked": [
+        "step-1",
+        "step-2",
+        "step-3",
+        "step-4",
+        "step-5",
+        "step-6",
+        "step-7",
+        "step-8"
+      ],
+      "sites": [],
+      "counted": [
+        {
+          "id": "step-1",
+          "name": "Step 1: Coriolis",
+          "tonnes": 70533
+        },
+        {
+          "id": "step-2",
+          "name": "Step 2: Refinery hub",
+          "tonnes": 9919
+        },
+        {
+          "id": "step-4",
+          "name": "Step 4: Ore Camp",
+          "tonnes": 5690
+        },
+        {
+          "id": "step-5",
+          "name": "Step 5: Civilian outpost, on the ground",
+          "tonnes": 36829
+        },
+        {
+          "id": "step-7",
+          "name": "Step 7: Coriolis",
+          "tonnes": 53723
+        }
+      ]
+    },
+    {
+      "case": "only two are ticked",
+      "links": {},
+      "ticked": ["step-2", "step-7"],
+      "sites": [],
+      "counted": [
+        {
+          "id": "step-2",
+          "name": "Step 2: Refinery hub",
+          "tonnes": 9919
+        },
+        {
+          "id": "step-7",
+          "name": "Step 7: Coriolis",
+          "tonnes": 53723
+        }
+      ]
+    },
+    {
+      "case": "none is ticked",
+      "links": {},
+      "ticked": [],
+      "sites": [],
+      "counted": []
+    },
+    {
+      "case": "one that is ticked is not in the plan any more",
+      "links": {},
+      "ticked": ["step-2", "step-99"],
+      "sites": [],
+      "counted": [
+        {
+          "id": "step-2",
+          "name": "Step 2: Refinery hub",
+          "tonnes": 9919
+        }
+      ]
+    },
+    {
+      "case": "a real site has the name of one",
+      "links": {},
+      "ticked": [
+        "step-1",
+        "step-2",
+        "step-3",
+        "step-4",
+        "step-5",
+        "step-6",
+        "step-7",
+        "step-8"
+      ],
+      "sites": [
+        {
+          "market_id": 1,
+          "system_id64": "6131166483162",
+          "site_name": "ORE  camp "
+        }
+      ],
+      "counted": [
+        {
+          "id": "step-1",
+          "name": "Step 1: Coriolis",
+          "tonnes": 70533
+        },
+        {
+          "id": "step-2",
+          "name": "Step 2: Refinery hub",
+          "tonnes": 9919
+        },
+        {
+          "id": "step-5",
+          "name": "Step 5: Civilian outpost, on the ground",
+          "tonnes": 36829
+        },
+        {
+          "id": "step-7",
+          "name": "Step 7: Coriolis",
+          "tonnes": 53723
+        }
+      ]
+    },
+    {
+      "case": "a site of that name is in another system",
+      "links": {},
+      "ticked": [
+        "step-1",
+        "step-2",
+        "step-3",
+        "step-4",
+        "step-5",
+        "step-6",
+        "step-7",
+        "step-8"
+      ],
+      "sites": [
+        {
+          "market_id": 1,
+          "system_id64": "10477373803",
+          "site_name": "Ore Camp"
+        }
+      ],
+      "counted": [
+        {
+          "id": "step-1",
+          "name": "Step 1: Coriolis",
+          "tonnes": 70533
+        },
+        {
+          "id": "step-2",
+          "name": "Step 2: Refinery hub",
+          "tonnes": 9919
+        },
+        {
+          "id": "step-4",
+          "name": "Step 4: Ore Camp",
+          "tonnes": 5690
+        },
+        {
+          "id": "step-5",
+          "name": "Step 5: Civilian outpost, on the ground",
+          "tonnes": 36829
+        },
+        {
+          "id": "step-7",
+          "name": "Step 7: Coriolis",
+          "tonnes": 53723
+        }
+      ]
+    },
+    {
+      "case": "the member said which step a site is",
+      "links": {
+        "1": "step-2"
+      },
+      "ticked": [
+        "step-1",
+        "step-2",
+        "step-3",
+        "step-4",
+        "step-5",
+        "step-6",
+        "step-7",
+        "step-8"
+      ],
+      "sites": [
+        {
+          "market_id": 1,
+          "system_id64": "6131166483162",
+          "site_name": "Womack Landing"
+        }
+      ],
+      "counted": [
+        {
+          "id": "step-1",
+          "name": "Step 1: Coriolis",
+          "tonnes": 70533
+        },
+        {
+          "id": "step-4",
+          "name": "Step 4: Ore Camp",
+          "tonnes": 5690
+        },
+        {
+          "id": "step-5",
+          "name": "Step 5: Civilian outpost, on the ground",
+          "tonnes": 36829
+        },
+        {
+          "id": "step-7",
+          "name": "Step 7: Coriolis",
+          "tonnes": 53723
+        }
+      ]
+    },
+    {
+      "case": "they said so of the first port",
+      "links": {
+        "1": "step-1"
+      },
+      "ticked": [
+        "step-1",
+        "step-2",
+        "step-3",
+        "step-4",
+        "step-5",
+        "step-6",
+        "step-7",
+        "step-8"
+      ],
+      "sites": [
+        {
+          "market_id": 1,
+          "system_id64": "6131166483162",
+          "site_name": null
+        }
+      ],
+      "counted": [
+        {
+          "id": "step-2",
+          "name": "Step 2: Refinery hub",
+          "tonnes": 9919
+        },
+        {
+          "id": "step-4",
+          "name": "Step 4: Ore Camp",
+          "tonnes": 5690
+        },
+        {
+          "id": "step-5",
+          "name": "Step 5: Civilian outpost, on the ground",
+          "tonnes": 36829
+        },
+        {
+          "id": "step-7",
+          "name": "Step 7: Coriolis",
+          "tonnes": 53723
+        }
+      ]
+    },
+    {
+      "case": "what they said goes before the name",
+      "links": {
+        "1": "step-7"
+      },
+      "ticked": [
+        "step-1",
+        "step-2",
+        "step-3",
+        "step-4",
+        "step-5",
+        "step-6",
+        "step-7",
+        "step-8"
+      ],
+      "sites": [
+        {
+          "market_id": 1,
+          "system_id64": "6131166483162",
+          "site_name": "Ore Camp"
+        }
+      ],
+      "counted": [
+        {
+          "id": "step-1",
+          "name": "Step 1: Coriolis",
+          "tonnes": 70533
+        },
+        {
+          "id": "step-2",
+          "name": "Step 2: Refinery hub",
+          "tonnes": 9919
+        },
+        {
+          "id": "step-4",
+          "name": "Step 4: Ore Camp",
+          "tonnes": 5690
+        },
+        {
+          "id": "step-5",
+          "name": "Step 5: Civilian outpost, on the ground",
+          "tonnes": 36829
+        }
+      ]
+    },
+    {
+      "case": "the step they said is demolished, so it goes by the name",
+      "links": {
+        "1": "step-6"
+      },
+      "ticked": [
+        "step-1",
+        "step-2",
+        "step-3",
+        "step-4",
+        "step-5",
+        "step-6",
+        "step-7",
+        "step-8"
+      ],
+      "sites": [
+        {
+          "market_id": 1,
+          "system_id64": "6131166483162",
+          "site_name": "Ore Camp"
+        }
+      ],
+      "counted": [
+        {
+          "id": "step-1",
+          "name": "Step 1: Coriolis",
+          "tonnes": 70533
+        },
+        {
+          "id": "step-2",
+          "name": "Step 2: Refinery hub",
+          "tonnes": 9919
+        },
+        {
+          "id": "step-5",
+          "name": "Step 5: Civilian outpost, on the ground",
+          "tonnes": 36829
+        },
+        {
+          "id": "step-7",
+          "name": "Step 7: Coriolis",
+          "tonnes": 53723
+        }
+      ]
+    },
+    {
+      "case": "a site has the name of a demolished one",
+      "links": {},
+      "ticked": [
+        "step-1",
+        "step-2",
+        "step-3",
+        "step-4",
+        "step-5",
+        "step-6",
+        "step-7",
+        "step-8"
+      ],
+      "sites": [
+        {
+          "market_id": 1,
+          "system_id64": "6131166483162",
+          "site_name": "Judson Depot"
+        }
+      ],
+      "counted": [
+        {
+          "id": "step-1",
+          "name": "Step 1: Coriolis",
+          "tonnes": 70533
+        },
+        {
+          "id": "step-2",
+          "name": "Step 2: Refinery hub",
+          "tonnes": 9919
+        },
+        {
+          "id": "step-4",
+          "name": "Step 4: Ore Camp",
+          "tonnes": 5690
+        },
+        {
+          "id": "step-5",
+          "name": "Step 5: Civilian outpost, on the ground",
+          "tonnes": 36829
+        },
+        {
+          "id": "step-7",
+          "name": "Step 7: Coriolis",
+          "tonnes": 53723
+        }
+      ]
+    }
+  ],
+  "sums": [
+    {
+      "case": "before a claim, with nothing known of a carrier",
+      "real": null,
+      "carriers": null,
+      "ticked": ["step-1"],
+      "left_t": 70533,
+      "to_buy_t": 70533,
+      "trips": 90,
+      "delivered": [],
+      "goods": {
+        "steel": {
+          "left": 19436,
+          "carrier": null,
+          "to_buy": 19436
+        },
+        "cmmcomposite": {
+          "left": 14241,
+          "carrier": null,
+          "to_buy": 14241
+        },
+        "aluminium": {
+          "left": 12555,
+          "carrier": null,
+          "to_buy": 12555
+        },
+        "titanium": {
+          "left": 11660,
+          "carrier": null,
+          "to_buy": 11660
+        },
+        "liquidoxygen": {
+          "left": 4976,
+          "carrier": null,
+          "to_buy": 4976
+        },
+        "water": {
+          "left": 2209,
+          "carrier": null,
+          "to_buy": 2209
+        },
+        "ceramiccomposites": {
+          "left": 1327,
+          "carrier": null,
+          "to_buy": 1327
+        },
+        "polymers": {
+          "left": 1166,
+          "carrier": null,
+          "to_buy": 1166
+        },
+        "insulatingmembrane": {
+          "left": 824,
+          "carrier": null,
+          "to_buy": 824
+        },
+        "copper": {
+          "left": 764,
+          "carrier": null,
+          "to_buy": 764
+        },
+        "superconductors": {
+          "left": 342,
+          "carrier": null,
+          "to_buy": 342
+        },
+        "foodcartridges": {
+          "left": 242,
+          "carrier": null,
+          "to_buy": 242
+        },
+        "semiconductors": {
+          "left": 221,
+          "carrier": null,
+          "to_buy": 221
+        },
+        "computercomponents": {
+          "left": 205,
+          "carrier": null,
+          "to_buy": 205
+        },
+        "fruitandvegetables": {
+          "left": 145,
+          "carrier": null,
+          "to_buy": 145
+        },
+        "waterpurifiers": {
+          "left": 105,
+          "carrier": null,
+          "to_buy": 105
+        },
+        "powergenerators": {
+          "left": 65,
+          "carrier": null,
+          "to_buy": 65
+        },
+        "medicaldiagnosticequipment": {
+          "left": 25,
+          "carrier": null,
+          "to_buy": 25
+        },
+        "nonlethalweapons": {
+          "left": 25,
+          "carrier": null,
+          "to_buy": 25
+        }
+      }
+    },
+    {
+      "case": "before a claim, with two carriers",
+      "real": null,
+      "carriers": {
+        "3700000007": {
+          "steel": 1200,
+          "polymers": 515,
+          "tritium": 90
+        },
+        "3700000008": {
+          "steel": 300
+        }
+      },
+      "ticked": ["step-1", "step-2"],
+      "left_t": 80452,
+      "to_buy_t": 78437,
+      "trips": 103,
+      "delivered": [],
+      "goods": {
+        "steel": {
+          "left": 23156,
+          "carrier": 1500,
+          "to_buy": 21656
+        },
+        "aluminium": {
+          "left": 15252,
+          "carrier": 0,
+          "to_buy": 15252
+        },
+        "cmmcomposite": {
+          "left": 14241,
+          "carrier": 0,
+          "to_buy": 14241
+        },
+        "titanium": {
+          "left": 11660,
+          "carrier": 0,
+          "to_buy": 11660
+        },
+        "liquidoxygen": {
+          "left": 4976,
+          "carrier": 0,
+          "to_buy": 4976
+        },
+        "water": {
+          "left": 2209,
+          "carrier": 0,
+          "to_buy": 2209
+        },
+        "polymers": {
+          "left": 1910,
+          "carrier": 515,
+          "to_buy": 1395
+        },
+        "ceramiccomposites": {
+          "left": 1606,
+          "carrier": 0,
+          "to_buy": 1606
+        },
+        "copper": {
+          "left": 857,
+          "carrier": 0,
+          "to_buy": 857
+        },
+        "insulatingmembrane": {
+          "left": 824,
+          "carrier": 0,
+          "to_buy": 824
+        },
+        "surfacestabilisers": {
+          "left": 558,
+          "carrier": 0,
+          "to_buy": 558
+        },
+        "structuralregulators": {
+          "left": 465,
+          "carrier": 0,
+          "to_buy": 465
+        },
+        "robotics": {
+          "left": 419,
+          "carrier": 0,
+          "to_buy": 419
+        },
+        "superconductors": {
+          "left": 342,
+          "carrier": 0,
+          "to_buy": 342
+        },
+        "foodcartridges": {
+          "left": 298,
+          "carrier": 0,
+          "to_buy": 298
+        },
+        "computercomponents": {
+          "left": 247,
+          "carrier": 0,
+          "to_buy": 247
+        },
+        "buildingfabricators": {
+          "left": 233,
+          "carrier": 0,
+          "to_buy": 233
+        },
+        "semiconductors": {
+          "left": 221,
+          "carrier": 0,
+          "to_buy": 221
+        },
+        "fruitandvegetables": {
+          "left": 183,
+          "carrier": 0,
+          "to_buy": 183
+        },
+        "hazardousenvironmentsuits": {
+          "left": 117,
+          "carrier": 0,
+          "to_buy": 117
+        },
+        "advancedcatalysers": {
+          "left": 112,
+          "carrier": 0,
+          "to_buy": 112
+        },
+        "waterpurifiers": {
+          "left": 105,
+          "carrier": 0,
+          "to_buy": 105
+        },
+        "thermalcoolingunits": {
+          "left": 103,
+          "carrier": 0,
+          "to_buy": 103
+        },
+        "powergenerators": {
+          "left": 93,
+          "carrier": 0,
+          "to_buy": 93
+        },
+        "resonatingseparators": {
+          "left": 84,
+          "carrier": 0,
+          "to_buy": 84
+        },
+        "evacuationshelter": {
+          "left": 56,
+          "carrier": 0,
+          "to_buy": 56
+        },
+        "emergencypowercells": {
+          "left": 47,
+          "carrier": 0,
+          "to_buy": 47
+        },
+        "survivalequipment": {
+          "left": 28,
+          "carrier": 0,
+          "to_buy": 28
+        },
+        "medicaldiagnosticequipment": {
+          "left": 25,
+          "carrier": 0,
+          "to_buy": 25
+        },
+        "nonlethalweapons": {
+          "left": 25,
+          "carrier": 0,
+          "to_buy": 25
+        }
+      }
+    },
+    {
+      "case": "beside a real site",
+      "real": 0,
+      "carriers": {
+        "3700000007": {
+          "steel": 5000,
+          "cmmcomposite": 900
+        }
+      },
+      "ticked": ["step-2"],
+      "left_t": 26120,
+      "to_buy_t": 20220,
+      "trips": 34,
+      "delivered": [
+        "medicaldiagnosticequipment",
+        "nonlethalweapons",
+        "water",
+        "waterpurifiers"
+      ],
+      "goods": {
+        "steel": {
+          "left": 8022,
+          "carrier": 5000,
+          "to_buy": 3022
+        },
+        "cmmcomposite": {
+          "left": 4368,
+          "carrier": 900,
+          "to_buy": 3468
+        },
+        "titanium": {
+          "left": 4150,
+          "carrier": 0,
+          "to_buy": 4150
+        },
+        "aluminium": {
+          "left": 3199,
+          "carrier": 0,
+          "to_buy": 3199
+        },
+        "liquidoxygen": {
+          "left": 1703,
+          "carrier": 0,
+          "to_buy": 1703
+        },
+        "polymers": {
+          "left": 1259,
+          "carrier": 0,
+          "to_buy": 1259
+        },
+        "surfacestabilisers": {
+          "left": 558,
+          "carrier": 0,
+          "to_buy": 558
+        },
+        "structuralregulators": {
+          "left": 465,
+          "carrier": 0,
+          "to_buy": 465
+        },
+        "robotics": {
+          "left": 419,
+          "carrier": 0,
+          "to_buy": 419
+        },
+        "copper": {
+          "left": 327,
+          "carrier": 0,
+          "to_buy": 327
+        },
+        "ceramiccomposites": {
+          "left": 279,
+          "carrier": 0,
+          "to_buy": 279
+        },
+        "buildingfabricators": {
+          "left": 233,
+          "carrier": 0,
+          "to_buy": 233
+        },
+        "foodcartridges": {
+          "left": 147,
+          "carrier": 0,
+          "to_buy": 147
+        },
+        "hazardousenvironmentsuits": {
+          "left": 117,
+          "carrier": 0,
+          "to_buy": 117
+        },
+        "advancedcatalysers": {
+          "left": 112,
+          "carrier": 0,
+          "to_buy": 112
+        },
+        "superconductors": {
+          "left": 107,
+          "carrier": 0,
+          "to_buy": 107
+        },
+        "thermalcoolingunits": {
+          "left": 103,
+          "carrier": 0,
+          "to_buy": 103
+        },
+        "fruitandvegetables": {
+          "left": 89,
+          "carrier": 0,
+          "to_buy": 89
+        },
+        "insulatingmembrane": {
+          "left": 87,
+          "carrier": 0,
+          "to_buy": 87
+        },
+        "resonatingseparators": {
+          "left": 84,
+          "carrier": 0,
+          "to_buy": 84
+        },
+        "semiconductors": {
+          "left": 71,
+          "carrier": 0,
+          "to_buy": 71
+        },
+        "evacuationshelter": {
+          "left": 56,
+          "carrier": 0,
+          "to_buy": 56
+        },
+        "powergenerators": {
+          "left": 48,
+          "carrier": 0,
+          "to_buy": 48
+        },
+        "emergencypowercells": {
+          "left": 47,
+          "carrier": 0,
+          "to_buy": 47
+        },
+        "computercomponents": {
+          "left": 42,
+          "carrier": 0,
+          "to_buy": 42
+        },
+        "survivalequipment": {
+          "left": 28,
+          "carrier": 0,
+          "to_buy": 28
+        }
+      }
+    },
+    {
+      "case": "a real site alone",
+      "real": 1,
+      "carriers": {
+        "3700000007": {}
+      },
+      "ticked": [],
+      "left_t": 2117,
+      "to_buy_t": 2117,
+      "trips": 3,
+      "delivered": [
+        "aluminium",
+        "cmmcomposite",
+        "computercomponents",
+        "copper",
+        "foodcartridges",
+        "fruitandvegetables",
+        "liquidoxygen",
+        "medicaldiagnosticequipment",
+        "nonlethalweapons",
+        "polymers",
+        "powergenerators",
+        "semiconductors",
+        "steel",
+        "superconductors",
+        "water",
+        "waterpurifiers"
+      ],
+      "goods": {
+        "titanium": {
+          "left": 1707,
+          "carrier": 0,
+          "to_buy": 1707
+        },
+        "ceramiccomposites": {
+          "left": 216,
+          "carrier": 0,
+          "to_buy": 216
+        },
+        "insulatingmembrane": {
+          "left": 194,
+          "carrier": 0,
+          "to_buy": 194
+        }
+      }
+    }
+  ]
+}

@@ -2,28 +2,30 @@
 member chose, added up as the Haul page adds them up.
 
 The sums are ``builds.load``'s own. This only picks which of them the window
-asked for, and counts trips at the ship of the commander who is flying.
+asked for, and counts trips at the ship of the commander who is flying. For the
+ones ticked on the page the planned builds ticked there are added
+(haul/planned.py): an estimate, and said to be one.
 
 An answer is kept for a few seconds for the member it is for, since a window may
 ask more often than anything changes. It is thrown away the moment that member's
 plugin sends something the site keeps (``changed``, called by
 routers/plugin_events.py), which is when the window asks, or ticks a build on
 the page (routers/member_marks.py). What changes another
-way (a figure typed on the page, Frontier's own list) is seen when the few
+way (a figure typed on the page, Frontier's own list, a plan) is seen when the few
 seconds are over. The API is one process, so one list is enough.
 """
 from __future__ import annotations
 
 import time
 import uuid
-from collections.abc import Callable, Collection, Hashable, Mapping
+from collections.abc import Callable, Collection, Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional, Union
 
 from edfinder_api import member_marks
 
-from . import builds, readings
+from . import builds, planned, readings
 from .becomes import COUNTS_FOR
 
 LAST, ALL, TICKED = "last", "all", "ticked"
@@ -39,6 +41,8 @@ class Ticks:
     ticks: Mapping[str, str]
     put_back: Collection[str]
     now: datetime
+    # The planned steps, by their ids. None of them is ticked by itself.
+    planned: Collection[str] = ()
 
     def __call__(self, build: builds.Build) -> bool:
         if build.told is not None and not build.told.mine:
@@ -58,8 +62,10 @@ Asked = Union[str, tuple[int, ...], Ticks]
 async def ticks_of(conn: Any, account_id: uuid.UUID) -> Ticks:
     """What the member has ticked. Before migration 057 that is known only in
     their browser: then it is as if they had ticked nothing."""
-    marks = await member_marks.load(conn, account_id, ["build", "finished"]) if await member_marks.ready(conn) else {}
-    return Ticks(marks.get("build", {}), marks.get("finished", {}), datetime.now(timezone.utc))
+    kinds = ["build", "finished", "planned"]
+    marks = await member_marks.load(conn, account_id, kinds) if await member_marks.ready(conn) else {}
+    return Ticks(marks.get("build", {}), marks.get("finished", {}), datetime.now(timezone.utc),
+                 frozenset(marks.get("planned", {})))
 
 
 @dataclass(frozen=True)
@@ -70,6 +76,8 @@ class Chosen:
     progress: float
     hold_size_t: Optional[int]
     trips: Optional[int]
+    # The planned ones among them.
+    steps: Sequence[planned.Step] = ()
 
 
 def hold_of(found: builds.Haul, fid: Optional[str]) -> Optional[int]:
@@ -104,23 +112,25 @@ def last_of(listed: Collection[builds.Build]) -> builds.Build:
     return max(own or listed, key=lambda one: one.read_at)
 
 
-def chosen(found: builds.Haul, asked: Asked, fid: Optional[str]) -> Chosen:
+def chosen(found: builds.Haul, asked: Asked, fid: Optional[str], steps: Sequence[planned.Step] = ()) -> Chosen:
     """``found`` was loaded counting the builds in ``asked``, or all of them.
     When none of those asked for is still being built, or for LAST, it is the
-    one the member docked at last."""
+    one the member docked at last. ``steps``: the planned ones that count too."""
     listed = {one.market_id: one for one in (*listed_in(found), *back_in(found, asked))}
     if isinstance(asked, Ticks):
         counted = frozenset(market for market, one in listed.items() if asked(one))
     else:
         counted = frozenset(listed) if asked == ALL else frozenset(listed) & frozenset(() if asked == LAST else asked)
     table = found.together
-    if not counted and listed:
+    if not counted and listed and not steps:
         first = last_of(listed.values())
         counted, table = frozenset({first.market_id}), first.table
-    only = listed[next(iter(counted))] if len(counted) == 1 else None
+    if steps:
+        table = planned.added(found, table, steps)
+    only = listed[next(iter(counted))] if len(counted) == 1 and not steps else None
     hold = hold_of(found, fid)
     return Chosen(counted, table, only.progress if only is not None else progress_of(table), hold,
-                  builds.trips(table.left_t, hold))
+                  builds.trips(table.left_t, hold), tuple(steps))
 
 
 class Kept:
