@@ -54,7 +54,11 @@ const [TOGETHER, FIRST, SECOND] = real.holdings;
 const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
 const asked = vi.mocked(api.getExobiologyMySamples);
 
+/** An hour after the first commander's newest line. */
+const NOW = new Date('2026-12-21T21:00:00Z');
+
 beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   localStorage.clear();
   commanderShown.set('all');
   session.set({ loading: false, authenticated: true });
@@ -64,7 +68,10 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue(places as ExobiologyWhereToSell);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const only = (change: Partial<ExobiologyHolding>): ExobiologyMySamples => ({
   holdings: [{ ...FIRST, ...change }],
@@ -161,14 +168,16 @@ describe('the two views', () => {
 
 describe('what the member would lose', () => {
   it('says one sum, what it is made of, and how fresh it is', async () => {
+    asked.mockResolvedValue(only({}));
     await openAndRead();
     expect(
       screen.getByRole('heading', {
-        name: 'If you die now you lose about 120 M',
+        name: 'If you die now you lose about 108 M',
       }),
     ).toBeVisible();
-    expect(said('exo-lose')).toContain('117 M 4 samples, 2 with the bonus');
-    expect(said('exo-lose')).toContain('3.0 M 6 bodies in 4 systems, 1 mapped');
+    expect(said('exo-lose')).toContain('105 M 3 samples, 1 with the bonus');
+    expect(said('exo-lose')).toContain('3.0 M 5 bodies in 3 systems, 1 mapped');
+    expect(screen.queryByTestId('sold-since')).toBeNull();
     expect(said('exo-fresh')).toContain(
       'From your journals, up to 21 December 2026. What you did after that is not in it.',
     );
@@ -192,7 +201,9 @@ describe('what the member would lose', () => {
       whose().getByRole('button', { name: 'Second Pilot' }),
     );
     expect(
-      screen.getByRole('heading', { name: /you lose about 12\.0 M/u }),
+      screen.getByRole('heading', {
+        name: 'On board on 30 November, 12:30 12.0 M',
+      }),
     ).toBeVisible();
     expect(screen.getAllByTestId('exo-sample')).toHaveLength(1);
     expect(screen.queryByTestId('exo-whose')).toBeNull();
@@ -256,6 +267,199 @@ describe('what the member would lose', () => {
   });
 });
 
+describe('a figure that is not today’s', () => {
+  const headings = () =>
+    within(screen.getByTestId('exo-lose'))
+      .getAllByRole('heading', { level: 3 })
+      .map((one) => one.textContent);
+  const panel = () => document.querySelector('#bring-up-to-date')!;
+  /** The line under the figure. The one above the targets is out of sight. */
+  const since = () =>
+    within(screen.getByTestId('exo-lose')).getByTestId('sold-since');
+  const bring = () =>
+    fireEvent.click(
+      within(since()).getByRole('button', { name: 'Bring it up to date' }),
+    );
+
+  it('says when it was so, and of all commanders goes by the oldest', async () => {
+    await openAndRead();
+    expect(headings()[0]).toContain('On board on 30 November, 12:30');
+    expect(said('exo-lose')).not.toContain('If you die now');
+    expect(since()).toHaveTextContent(
+      'Sold or lost since? Bring it up to date',
+    );
+    expect(
+      screen.getByRole('heading', {
+        name: 'Samples on board on 30 November, 12:30',
+      }),
+    ).toBeVisible();
+    expect(said('exo-income-said')).toMatch(
+      / months, up to 21 December 2026$/u,
+    );
+    await bring();
+    expect(panel()).toHaveTextContent(
+      'Second Pilot’s journals here end on 30 November, 12:30.',
+    );
+    await fireEvent.click(whose().getByRole('button', { name: 'Test Pilot' }));
+    expect(headings()[0]).toContain('If you die now you lose about');
+  });
+  const whose = () =>
+    within(screen.getByRole('group', { name: 'Whose samples to show' }));
+
+  it('says which box to tick when the plugin runs and sends none', async () => {
+    const heard = { ...only({}), plugin_heard_at: '2026-12-21T20:58:00Z' };
+    asked.mockResolvedValue(heard);
+    await openAndRead();
+    expect(headings()[0]).toContain('On board on 21 December, 20:00');
+    await bring();
+    expect(panel()).toBeVisible();
+    expect(panel()).toHaveTextContent(
+      'Your plugin is running, but it does not send your exploration.',
+    );
+    const steps = within(panel() as HTMLElement).getAllByRole('listitem');
+    expect(steps.map((one) => one.textContent?.trim())).toEqual([
+      'In EDMC open File, Settings, and the ED-Finder tab.',
+      'Tick Send my exploration to ED-Finder and press OK.',
+      'In EDMC’s main window press Send past journals.',
+    ]);
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    // Nothing has come, and then it has.
+    const again = () =>
+      screen.getByRole('button', { name: 'I have done that' });
+    await fireEvent.click(again());
+    await waitFor(() =>
+      expect(panel()).toHaveTextContent('Nothing newer has come yet.'),
+    );
+    asked.mockResolvedValue({
+      ...only({ read_to: '2026-12-21T20:59:00Z', by_plugin: true }),
+      plugin_heard_at: '2026-12-21T21:00:00Z',
+    });
+    await fireEvent.click(again());
+    await waitFor(() =>
+      expect(panel()).toHaveTextContent('It is up to date now.'),
+    );
+    expect(headings()[0]).toContain('If you die now you lose about');
+    expect(asked).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks for an upload, or for EDMC, from a member who has no other way', async () => {
+    vi.setSystemTime(new Date('2026-12-22T09:00:00Z'));
+    asked.mockResolvedValue(only({}));
+    await openAndRead();
+    await bring();
+    expect(panel()).toHaveTextContent('upload your newer journals');
+    expect(within(panel() as HTMLElement).getByRole('link')).toHaveAttribute(
+      'href',
+      '/account',
+    );
+    cleanup();
+    asked.mockResolvedValue(only({ by_plugin: true }));
+    await openAndRead();
+    await bring();
+    expect(panel()).toHaveTextContent('Start EDMC on the PC you played on.');
+    expect(panel()).not.toHaveTextContent('Tick');
+  });
+
+  it('says that there was nothing, and not that there is', async () => {
+    vi.setSystemTime(new Date('2026-12-22T09:00:00Z'));
+    asked.mockResolvedValue(
+      only({ samples: [], unfinished: [], samples_total: 0, total_cr: 0 }),
+    );
+    await openAndRead();
+    expect(headings()[0]?.trim()).toBe(
+      'Nothing on board on 21 December, 20:00',
+    );
+    expect(since()).toHaveTextContent('Played since? Bring it up to date');
+  });
+
+  it('turns into one while the page is open', async () => {
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    });
+    asked.mockResolvedValue(only({}));
+    await openAndRead();
+    expect(headings()[0]).toContain('If you die now');
+    await vi.advanceTimersByTimeAsync(3 * 3_600_000);
+    await waitFor(() =>
+      expect(headings()[0]).toContain('On board on 21 December, 20:00'),
+    );
+  });
+});
+
+describe('a part of the journals that is missing', () => {
+  const OLDER = {
+    commander: null,
+    hole_from: '2026-12-20T17:52:00Z',
+    hole_to: '2026-12-21T11:02:00Z',
+    samples: SECOND.samples,
+    samples_total: 13,
+    bodies: 2,
+    worth_cr: 812_400_000,
+  };
+
+  it('leaves what was there before it out of the sum, and says why', async () => {
+    asked.mockResolvedValue(only({ older: [OLDER], by_plugin: true }));
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', {
+        name: 'If you die now you lose at least 108 M',
+      }),
+    ).toBeVisible();
+    expect(said('exo-lose')).toContain('since 21 December 2026');
+    expect(said('exo-older')).toBe(
+      '13 older samples and 2 scanned bodies, 812 M, may be sold or lost: part of your journals is missing, from 20 December, 17:52 to 21 December, 11:02. Fill it in',
+    );
+    expect(
+      within(screen.getByTestId('exo-older-samples')).getAllByTestId(
+        'exo-sample',
+      ),
+    ).toHaveLength(SECOND.samples.length);
+    await fireEvent.click(screen.getByRole('button', { name: 'Fill it in' }));
+    const panel = document.querySelector('#bring-up-to-date')!;
+    expect(panel).toBeVisible();
+    expect(panel).toHaveTextContent('Fill in what is missing');
+    expect(panel).toHaveTextContent(
+      'nothing from 20 December, 17:52 to 21 December, 11:02',
+    );
+    expect(panel).toHaveTextContent('press Send past journals');
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    // Filled in, it is gone.
+    asked.mockResolvedValue(only({}));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'I have done that' }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('exo-older')).toBeNull());
+    expect(panel).toHaveTextContent('It is up to date now.');
+  });
+
+  it('says whose, and says it too when nothing is certain', async () => {
+    const theirs = { ...OLDER, commander: 'Test Pilot', bodies: 0 };
+    asked.mockResolvedValue({
+      holdings: [{ ...TOGETHER, older: [theirs] }, FIRST, SECOND],
+    });
+    await openAndRead();
+    expect(said('exo-older')).toContain(
+      '13 older samples, 812 M, may be sold or lost: part of Test Pilot’s journals is missing',
+    );
+    cleanup();
+    asked.mockResolvedValue(
+      only({
+        older: [{ ...OLDER, samples: [], samples_total: 0 }],
+        samples: [],
+        unfinished: [],
+        samples_total: 0,
+        total_cr: 0,
+      }),
+    );
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', { name: 'Nothing on board for certain' }),
+    ).toBeVisible();
+    expect(said('exo-older')).toContain('2 older scanned bodies');
+  });
+});
+
 describe('the samples', () => {
   it('says where each is from, whether it is whole and what it is worth', async () => {
     await openAndRead();
@@ -314,7 +518,9 @@ describe('the income', () => {
     );
     expect(columns[1]).toHaveAccessibleName('February 2026: nothing sold');
     // 2.6 + 3.2 + 57.9 + 16.6 + 15.0 million; the big sale of 2023 is older.
-    expect(said('exo-income-said')).toBe('95.3 M in these 12 months');
+    expect(said('exo-income-said')).toBe(
+      '95.3 M in these 12 months, up to 21 December 2026',
+    );
     await fireEvent.pointerEnter(columns[7]);
     expect(said('exo-income-said')).toBe(
       'August 2026: 57.9 M from samples, 0 from scans',

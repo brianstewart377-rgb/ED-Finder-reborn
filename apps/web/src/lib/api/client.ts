@@ -44,6 +44,7 @@ export type {
   JournalFlightDay,
   JournalFlightDays,
   JournalFlightDeath,
+  JournalFlightHole,
   JournalFlightStop,
   JournalTrip,
   JournalTripDays,

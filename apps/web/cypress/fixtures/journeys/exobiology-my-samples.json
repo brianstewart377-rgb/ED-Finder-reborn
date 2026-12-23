@@ -4,6 +4,8 @@
       "commander": null,
       "journal_fid": null,
       "read_to": "2026-12-21T20:00:00Z",
+      "by_plugin": false,
+      "seen_at": null,
       "samples": [
         {
           "name": "Stratum Tectonicas",
@@ -86,6 +88,7 @@
         "complete": true
       },
       "total_cr": 120186433,
+      "older": [],
       "last_death": null,
       "income": [
         {
@@ -124,6 +127,8 @@
       "commander": "Test Pilot",
       "journal_fid": "F1000001",
       "read_to": "2026-12-21T20:00:00Z",
+      "by_plugin": false,
+      "seen_at": null,
       "samples": [
         {
           "name": "Stratum Tectonicas",
@@ -193,6 +198,7 @@
         "complete": true
       },
       "total_cr": 108146755,
+      "older": [],
       "last_death": {
         "at": "2026-09-03T20:00:00Z",
         "ship_lost": false
@@ -229,6 +235,8 @@
       "commander": "Second Pilot",
       "journal_fid": "F1000003",
       "read_to": "2026-11-30T12:30:00Z",
+      "by_plugin": false,
+      "seen_at": null,
       "samples": [
         {
           "name": "Osseus Spiralis",
@@ -258,6 +266,7 @@
         "complete": true
       },
       "total_cr": 12039678,
+      "older": [],
       "last_death": null,
       "income": [
         {
@@ -267,5 +276,6 @@
         }
       ]
     }
-  ]
+  ],
+  "plugin_heard_at": null
 }

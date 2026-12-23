@@ -12,6 +12,7 @@ import { figure, LANGUAGE } from '$lib/words/figures';
 import type {
   JournalFlightDay,
   JournalFlightDeath,
+  JournalFlightHole,
   JournalFlightStop,
 } from '$lib/api/client';
 import { credits } from '$lib/features/exobiology/my-samples';
@@ -224,14 +225,24 @@ const counted = (number: number, one: string, many: string): string =>
  *  journals say. What a scan pays is an estimate, so the sum is "about". */
 export function deathNote(death: JournalFlightDeath, timeZone: string): string {
   const died = `You died here at ${clock(death.at, timeZone)}.`;
-  const { samples = 0, bodies = 0, worth_cr = 0 } = death.lost ?? {};
+  const { samples = 0, bodies = 0, worth_cr = 0, older = 0 } = death.lost ?? {};
   const what = [
     samples ? counted(samples, 'sample', 'samples') : null,
     bodies ? counted(bodies, 'scanned body', 'scanned bodies') : null,
   ].filter((part) => part);
-  return what.length
-    ? `${died} Lost unsold: ${what.join(' and ')}, worth about ${credits(worth_cr)}.`
-    : died;
+  return [
+    died,
+    ...(what.length
+      ? [
+          `Lost unsold: ${what.join(' and ')}, worth about ${credits(worth_cr)}.`,
+        ]
+      : []),
+    ...(older
+      ? [
+          `${counted(older, 'older sample', 'older samples')} may have been sold before that: part of your journals is missing.`,
+        ]
+      : []),
+  ].join(' ');
 }
 
 /** The same commander's stop before this one. */
@@ -249,6 +260,19 @@ export const gapNote = (day: JournalFlightDay, place: number): string =>
   stopBefore(day, place)?.deaths.length
     ? 'You set off again from somewhere else'
     : 'Some of the way is not in your journals';
+
+/** A time of play that is not in the journals, for a line of its own. */
+export function holeNote(hole: JournalFlightHole, timeZone: string): string {
+  const at = (when: string) =>
+    `${holeDay(timeZone).format(new Date(when))}, ${clock(when, timeZone)}`;
+  return `Missing from your journals: ${at(hole.from_at)} to ${at(hole.to_at)}`;
+}
+const holeDay = (timeZone: string) =>
+  new Intl.DateTimeFormat(LANGUAGE, {
+    day: 'numeric',
+    month: 'long',
+    timeZone,
+  });
 
 /** Whether some of the way to a stop is not in the journals. */
 export const gapBefore = (day: JournalFlightDay, place: number): boolean =>

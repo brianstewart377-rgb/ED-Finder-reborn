@@ -17,6 +17,7 @@
   import Term from '$lib/features/explore/Term.svelte';
   import { mapHref } from '$lib/features/map/map-href';
   import { lookWhileOpen } from '$lib/marks/account-marks';
+  import BringButton from './BringButton.svelte';
   import ChanceDial from './ChanceDial.svelte';
   import {
     bonusChip,
@@ -37,6 +38,13 @@
     type PassedOrder,
   } from './flown-past';
   import { markedPlanets, planetMarks } from './planet-marks';
+
+  let {
+    onbring = null,
+  }: {
+    /** Opens what brings their journals up to date; null when they are. */
+    onbring?: (() => void) | null;
+  } = $props();
 
   let answer = $state.raw<ExobiologyFlownPast | null>(null);
   let failed = $state(false);
@@ -96,7 +104,10 @@
         label="Not in the journals ED-Finder has"
         help="A sample you took is known here only from your journals. One you lost by dying before you sold it counts as not taken. Systems people live in are left out: the first-time bonus is gone there."
       />, up to {onDay(answer.read_to)}.
-      <a href={resolve('/account')}>Upload newer ones</a>
+      {#if onbring}<BringButton
+          words="Bring it up to date"
+          onpress={onbring}
+        />{:else}<a href={resolve('/account')}>Upload newer ones</a>{/if}
     </p>
     {#if note}<p data-testid="exo-flown-note">{note}</p>{/if}
   </div>

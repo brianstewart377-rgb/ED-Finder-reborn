@@ -321,6 +321,23 @@ class ExobiologyIncome(_Model):
     scans_cr: int
 
 
+class ExobiologyOlder(_Model):
+    """What one commander had on board before a hole in their journals: a time
+    of play that never reached the site. It may be sold or lost since, so it is
+    in no sum."""
+
+    # For a member with more than one.
+    commander: Optional[str] = None
+    # From the last line before the hole to the first after it.
+    hole_from: datetime
+    hole_to: datetime
+    # The best paid of them, and how many there are.
+    samples: list[ExobiologySample]
+    samples_total: int
+    bodies: int
+    worth_cr: int
+
+
 class ExobiologyHolding(_Model):
     """What one commander has, or all of the member's together."""
 
@@ -328,8 +345,13 @@ class ExobiologyHolding(_Model):
     # in the game's journals (their FID).
     commander: Optional[str] = None
     journal_fid: Optional[str] = None
-    # The newest line of the journals the member uploaded.
+    # The newest line of their journals: what they did after it is not in here.
     read_to: Optional[datetime] = None
+    # Of one commander: whether the plugin sent that line, so that it sends
+    # their exploration as they play; and when the plugin last saw them play,
+    # which can be later.
+    by_plugin: bool = False
+    seen_at: Optional[datetime] = None
     # The best paid of them, and how many there are.
     samples: list[ExobiologySample]
     samples_total: int
@@ -345,6 +367,8 @@ class ExobiologyHolding(_Model):
     scans: Optional[ExobiologyUnsoldScans] = None
     # The samples and the scans.
     total_cr: int
+    # Not in any figure above.
+    older: list[ExobiologyOlder] = []
     last_death: Optional[ExobiologyDeath] = None
     # Only months with a sale, oldest first.
     income: list[ExobiologyIncome]
@@ -354,6 +378,8 @@ class ExobiologyMySamples(_Model):
     # All of the member's commanders together, then each apart. One alone is
     # just that one; none where no commander is linked.
     holdings: list[ExobiologyHolding]
+    # When the member's plugin last reached the site, whichever commander it was.
+    plugin_heard_at: Optional[datetime] = None
 
 
 class ExobiologyPassed(_Model):
@@ -390,13 +416,15 @@ class ExobiologyFlownPast(_Model):
 
 def my_samples_answer(read: my_samples.Read) -> ExobiologyMySamples:
     """The answer, from what was read."""
-    return ExobiologyMySamples(holdings=[_holding(one) for one in my_samples.views(read)])
+    return ExobiologyMySamples(holdings=[_holding(one) for one in my_samples.views(read)],
+                               plugin_heard_at=read.plugin_heard_at)
 
 
 def _holding(view: my_samples.View) -> ExobiologyHolding:
     priced = [one for one in view.samples if one.value_cr is not None]
     return ExobiologyHolding(
         commander=view.commander, journal_fid=view.journal_fid, read_to=view.read_to,
+        by_plugin=view.seen.by_plugin, seen_at=view.seen.at,
         samples=[_sample(one) for one in view.samples[:my_samples.LISTED_MAX]],
         samples_total=len(view.samples), samples_cr=view.samples_cr,
         samples_with_bonus=sum(one.bonus == my_samples.BONUS_YES for one in priced),
@@ -407,6 +435,10 @@ def _holding(view: my_samples.View) -> ExobiologyHolding:
             systems=view.scans.systems, bodies=view.scans.bodies, mapped=view.scans.mapped,
             worth_cr=view.scans.worth_cr, complete=view.scans.complete),
         total_cr=view.total_cr,
+        older=[ExobiologyOlder(
+            commander=one.commander, hole_from=one.hole.start, hole_to=one.hole.end,
+            samples=[_sample(sample) for sample in one.samples[:my_samples.LISTED_MAX]],
+            samples_total=len(one.samples), bodies=one.bodies, worth_cr=one.worth_cr) for one in view.older],
         last_death=view.last_death and ExobiologyDeath(at=view.last_death.at, ship_lost=view.last_death.ship_lost),
         income=[ExobiologyIncome(month=month, samples_cr=samples, scans_cr=scans)
                 for month, (samples, scans) in view.months.items()])

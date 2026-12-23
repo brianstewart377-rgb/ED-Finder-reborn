@@ -402,6 +402,36 @@ describe('going from day to day', () => {
     ).toHaveLength(1);
   });
 
+  it('says from when to when a time of play is missing, also at the day’s end', async () => {
+    const hole = {
+      from_at: '2026-12-20T17:52:00+00:00',
+      to_at: '2026-12-21T11:02:00+00:00',
+    };
+    const last = LONG.stops.length - 1;
+    vi.mocked(api.getFlightDay).mockResolvedValue({
+      ...LONG,
+      stops: LONG.stops.map((stop, at) =>
+        at === 2
+          ? { ...stop, joined: false, hole_before: hole }
+          : at === last
+            ? { ...stop, hole_after: hole }
+            : stop,
+      ),
+    });
+    open('/map?log=latest');
+    await theDay();
+    const said = [...log().querySelectorAll('[data-flight-hole]')];
+    expect(said.map((one) => one.textContent?.trim())).toEqual([
+      'Missing from your journals: 20 December, 17:52 to 21 December, 11:02',
+      'Missing from your journals: 20 December, 17:52 to 21 December, 11:02',
+    ]);
+    expect(said[1].nextElementSibling).toBeNull();
+    // In place of the line that only says that something is.
+    expect(
+      within(log()).queryByText('Some of the way is not in your journals'),
+    ).toBeNull();
+  });
+
   it('opens a day of hundreds of stops with the first sixty', async () => {
     const many = Array.from(
       { length: 300 },

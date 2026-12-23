@@ -43,6 +43,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Collection, Mapping, Optional, Sequence
 
+from edfinder_api.haul import keys
+
 
 @dataclass(frozen=True)
 class Good:
@@ -433,9 +435,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         # what is on the carrier is known, and it is nothing.
         carrier, carrier_at, counted_t = {}, empty_at, 0
 
-    plugin_seen_at = await conn.fetchval(
-        "SELECT max(last_used_at) FROM v3_identity.plugin_key WHERE account_id = $1 AND revoked_at IS NULL",
-        account_id)
+    plugin_seen_at = await keys.last_heard(conn, account_id)
 
     every_one = [*open_ones, *(one.row for one in others)]
     needs_of = {row["market_id"]: _json(row["needs"]) for row in every_one}
