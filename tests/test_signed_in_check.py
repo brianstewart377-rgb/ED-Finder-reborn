@@ -48,14 +48,17 @@ FOR_EVERYBODY = {
     "GET /api/v1/systems/{system_id}/bodies": "its bodies",
     "GET /api/v1/systems/{system_id}/rings": "its rings",
     "GET /api/v1/systems/{system_id}/stations": "its stations",
+    "GET /api/v1/systems/{system_id64}/ports": "what its ports are like, as the game shows everybody",
     "GET /api/v1/systems/{system_id64}/factions": "who runs a system, as the game shows everybody",
     "GET /api/v1/plan/catalogue": "what can be built",
     "GET /api/v1/plan/systems/{system_id}/bodies": "its bodies, for Plan",
     "POST /api/v1/plan/evaluate": "works out the plan it is sent and keeps nothing",
+    "POST /api/v1/plan/sell": "works out the plan it is sent and keeps nothing",
     "GET /api/v1/plugin/download": "the plugin itself",
     "GET /{full_path:path}": "the pages",
     # Signing in and out.
     "GET /api/v1/auth/frontier/login": "the way in",
+    "POST /api/v1/auth/frontier/invite": "the way in for an invited player, by the secret of their link",
     "GET /api/v1/auth/frontier/callback": "the way back from Frontier, with its own one-time state",
     "GET /api/auth/frontier/callback": "the same, at its older address",
     "GET /api/v1/auth/session": "says who is asking, which is nobody when signed out",
@@ -112,9 +115,25 @@ async def ask_signed_out(name: str, route: APIRoute) -> object:
     request = signed_out(*name.split(" ", 1))
     for needed in route.dependencies:
         await needed.dependency(request)
-    code = inspect.unwrap(route.endpoint)
+    return await run_with(inspect.unwrap(route.endpoint), request)
+
+
+def is_a_check(one: inspect.Parameter) -> bool:
+    """Something the address has worked out first from the request: who is
+    asking, such as the owner alone for the members' page."""
+    needed = getattr(one.default, "dependency", None)
+    return callable(needed) and "request" in inspect.signature(needed).parameters
+
+
+async def run_with(code, request: Request) -> object:
     given = {}
-    for one in inspect.signature(code).parameters.values():
+    asked = inspect.signature(code).parameters.values()
+    for one in asked:
+        if is_a_check(one):
+            given[one.name] = await run_with(one.default.dependency, request)
+    for one in asked:
+        if one.name in given:
+            continue
         if one.name == "request" or one.annotation in (Request, "Request"):
             given[one.name] = request
         elif one.name in ("pool", "conn", "redis"):
