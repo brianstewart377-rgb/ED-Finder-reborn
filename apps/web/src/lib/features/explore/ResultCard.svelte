@@ -12,6 +12,8 @@
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import StatBar from '$lib/components/kit/StatBar.svelte';
+  import type { ClaimLine } from '$lib/features/claims/can-claim';
+  import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import EconomySummary from './EconomySummary.svelte';
   import FigureRow from './FigureRow.svelte';
@@ -28,6 +30,7 @@
     best,
     picked,
     been = null,
+    claim,
     note,
     systemHref,
     mapHref,
@@ -46,6 +49,8 @@
     picked: boolean;
     /** What the member's journals say of it, in full, where they do. */
     been?: string | null;
+    /** Whether it can be claimed; null while that is on its way. */
+    claim: ClaimLine | null;
     /** The member's own bookmark or note on it. */
     note?: SystemNote;
     systemHref: string;
@@ -96,9 +101,6 @@
         {#if system.distance != null}
           <span class="distance">{`${system.distance.toFixed(2)} LY`}</span>
         {/if}
-        {#if system.claim_status === 'claim_ended_unknown'}
-          <Badge>Claim ended?</Badge>
-        {/if}
         {#if been}
           <span data-been-here title={been}
             ><Badge tone="quiet">You've been here</Badge></span
@@ -120,13 +122,17 @@
       {/each}
     {/snippet}
     {#if best}
+      <div><CanClaim line={claim} {name} whole /></div>
       <EconomySummary {system} {context} />
       {#if only}<StrengthBar numbers={only} />{/if}
       <FigureRow {figures} />
     {:else}
-      <div class="screen">
-        <EconomySummary {system} {context} />
-        {#each bars as bar (bar.label)}<StatBar {...bar} />{/each}
+      <div class="stack">
+        <div><CanClaim line={claim} {name} /></div>
+        <div class="screen">
+          <EconomySummary {system} {context} />
+          {#each bars as bar (bar.label)}<StatBar {...bar} />{/each}
+        </div>
       </div>
     {/if}
     {#snippet actions()}
@@ -173,6 +179,13 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  .stack {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.5rem;
+    min-width: 0;
+    height: 100%;
+  }
   .pair {
     --gauge-size: 4.4rem;
   }
@@ -194,7 +207,6 @@
     display: grid;
     align-content: start;
     gap: 0.35rem;
-    height: 100%;
     padding: 0.55rem 0.7rem 0.65rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -220,7 +232,7 @@
     inset: 0;
   }
   .economy-result
-    :global(:is(.over, .copy-text, [data-been-here], .note-mark)) {
+    :global(:is(.over, .copy-text, [data-been-here], .note-mark, .can-claim)) {
     position: relative;
     z-index: 1;
   }

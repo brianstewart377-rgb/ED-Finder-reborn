@@ -31,6 +31,8 @@ import {
   TWO_SITE_MARKETS,
   realSites,
 } from '$lib/features/haul/__fixtures__/real-sites';
+import * as api from '$lib/api/client';
+import { CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { colonyProjects } from '$lib/persistence/stores';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import real from './__fixtures__/plan-propose-real.json';
@@ -52,7 +54,9 @@ import {
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   evaluateV3Plan: vi.fn(),
+  getCanClaim: vi.fn(),
   getHaul: vi.fn(),
+  getHaulColonies: vi.fn(),
   getHaulSites: vi.fn(),
   getPlanSystem: vi.fn(),
   getV3PlanCatalogue: vi.fn(),
@@ -197,6 +201,15 @@ beforeEach(() => {
   );
   vi.mocked(getHaulSites).mockResolvedValue({ sites: [] });
   vi.mocked(getHaul).mockReturnValue(new Promise(() => {}));
+  vi.mocked(api.getCanClaim).mockImplementation(async ([id64]) => [
+    { ...CLAIM_STATES[0], system_id64: id64 },
+  ]);
+  vi.mocked(api.getHaulColonies).mockResolvedValue({
+    claims_known: true,
+    colonies: [],
+    planned: [],
+    my_commanders: [],
+  });
   signIn(false);
   writeText.mockReset();
   writeText.mockResolvedValue();
@@ -760,6 +773,42 @@ it(
     await openMore();
     const header = document.querySelector<HTMLElement>('.plan-header')!;
     expect(await axe.run(header)).toHaveProperty('violations', []);
+  },
+  HEAVY,
+);
+
+it(
+  'says in the title whether the system can be claimed, until it is theirs',
+  async () => {
+    signIn(true);
+    const first = await openPage();
+    const header = () => document.querySelector<HTMLElement>('.plan-header')!;
+    expect(
+      await within(header()).findByRole('button', {
+        name: 'You can claim it now',
+      }),
+    ).toBeInTheDocument();
+    first.unmount();
+    queryClient.clear();
+    vi.mocked(api.getHaulColonies).mockResolvedValue({
+      claims_known: true,
+      colonies: [
+        {
+          system_id64: SYSTEM,
+          system_name: NAME,
+          building: 0,
+          complete: 0,
+          left_t: 0,
+        },
+      ],
+      planned: [],
+      my_commanders: [],
+    });
+    await openPage();
+    await waitFor(() =>
+      expect(header().querySelector('[data-can-claim]')).toBeNull(),
+    );
+    expect(header()).not.toHaveTextContent('claim');
   },
   HEAVY,
 );

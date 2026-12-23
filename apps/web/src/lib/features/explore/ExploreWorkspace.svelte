@@ -22,7 +22,6 @@
     stripRankingSearchParams,
     type FinderRankingState,
   } from './ranking-state';
-  import { claimNoteWords } from './claim-note';
   import {
     ECONOMY_NAMES,
     ECONOMY_SEARCH_RADIUS_CAP_LY,
@@ -39,6 +38,8 @@
     keyWords,
     scopeWords,
   } from './economy-words';
+  import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
+  import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import EconomyPicker from './EconomyPicker.svelte';
   import EconomyResultCard from './EconomyResultCard.svelte';
   import FindGuide from './FindGuide.svelte';
@@ -538,6 +539,8 @@
   const systems = $derived(
     viewState.hasResultsIntent ? (displayedResults?.results ?? []) : [],
   );
+  /** Whether each can be claimed, and from where: one question a page. */
+  const claims = createCanClaim(() => systems.map((one) => one.id64));
   /** Which of them the member's own journals mention: one question a page. */
   const beenHere = createBeenHere(() => systems.map((one) => one.id64));
   /** The member's own bookmarks and notes, for the marks and the button. */
@@ -1026,6 +1029,7 @@
                 best={at === 0}
                 picked={$selectedSystem.value === system.id64}
                 been={been ? beenTagInFull(been) : null}
+                claim={claims.line(system.id64)}
                 note={myNotes.of(system.id64)}
                 systemHref={inspectHref(system.id64, page.url)}
                 mapHref={chosenFromFind(system) ? mapHref(system.id64) : null}
@@ -1123,6 +1127,7 @@
         onclose={closeResult}
       >
         <div class="result-panel" data-result-details={system.id64}>
+          <CanClaim line={claims.line(system.id64)} {name} whole />
           {#if economyAnswer}
             <WhyHead {system} context={economyAnswer.economy} />
           {/if}
@@ -1149,10 +1154,6 @@
             <SystemActions {system} />
           </div>
           {#if economyAnswer}
-            {@const claimNote = claimNoteWords(system)}
-            {#if claimNote}
-              <p class="claim-note">{claimNote}</p>
-            {/if}
             <EconomyWhy {system} context={economyAnswer.economy} />
             <details data-result-numbers>
               <summary>Details: the same numbers in a table</summary>
@@ -1306,11 +1307,6 @@
   .result-panel details > :global(.economy-card) {
     margin-top: 0.5rem;
     padding: 0 0 0 0.9rem;
-  }
-  .claim-note {
-    margin: 0;
-    color: var(--warn);
-    font-size: 0.85rem;
   }
   @media (max-width: 1000px) {
     .first-choice {

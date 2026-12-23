@@ -19,6 +19,7 @@
 // promises to cope with: "The rest of the site works without it." What is
 // around the map (its panel, the card of a system, the way back to Find) is.
 
+import canClaim from '../fixtures/journeys/can-claim.json';
 import realCheck from '../../src/lib/features/plan/__fixtures__/plan-evaluate-real.json';
 import realGoods from '../../src/lib/features/plan/__fixtures__/plan-goods-real.json';
 import realPlan from '../../src/lib/features/plan/__fixtures__/plan-propose-real.json';
@@ -158,6 +159,33 @@ function aSignedOutVisitor(): void {
       request.reply({ sync_key: key, watchlist: [] });
     },
   );
+  claimsAnswer();
+}
+
+/**
+ * Whether systems can be claimed, and from where: worked out on 23 December
+ * 2026 from Spansh's records of the systems Find's answers name, by the rule
+ * the site has (apps/api/src/can_claim.py). A system that is not among them is
+ * left out of the answer, as the site leaves out one it does not have.
+ */
+function claimsAnswer(): void {
+  cy.intercept('POST', '/api/v1/can-claim', (request) => {
+    const { systems } = request.body as { systems: string[] };
+    request.reply({
+      reach_ly: canClaim.reach_ly,
+      systems: systems.flatMap(
+        (id) => canClaim.systems.find((one) => one.system_id64 === id) ?? [],
+      ),
+    });
+  }).as('claims');
+  // A member with no colony and no carrier. A visitor's page asks neither.
+  cy.intercept('GET', '/api/v1/haul/colonies*', {
+    claims_known: true,
+    colonies: [],
+    planned: [],
+    my_commanders: [],
+  });
+  cy.intercept('GET', '/api/v1/haul/carriers*', { ready: true, carriers: [] });
 }
 
 /** Suggestions are asked for from the second letter typed: "So", then "Sol". */
@@ -817,8 +845,14 @@ describe('What a visitor does', () => {
       cy.get('.kit-gauge').should('contain.text', '9.8');
       cy.contains('dl div', 'Landable').should('contain.text', '33');
       cy.contains('dl div', 'Bodies').should('contain.text', '51');
-      // Nothing else to press but the name's copy, the card, and two ways on.
-      cy.get('button').should('have.length', 2);
+      // Not one to claim today, and the line says so.
+      cy.get('[data-can-claim]').should(
+        'have.text',
+        'Not yet: at least 9 claims in a row, nearest seller 132 ly away',
+      );
+      // Nothing else to press but that, the name's copy, the card, and two
+      // ways on.
+      cy.get('button').should('have.length', 3);
       cy.contains('a', 'System');
       cy.contains('a', 'Show on map');
     });
@@ -1637,6 +1671,7 @@ function aMemberOpensHaul(): void {
       body: { detail: 'no journey answers this' },
     });
   });
+  claimsAnswer();
   cy.intercept('GET', '/api/v1/auth/session', {
     fixture: 'journeys/haul/session-member.json',
   });
@@ -2602,6 +2637,7 @@ describe('What a member does on the Map page', () => {
       unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
       request.reply({ statusCode: 501, body: {} });
     });
+    claimsAnswer();
     cy.intercept('GET', '/api/v1/auth/session', {
       fixture: 'journeys/haul/session-member.json',
     });
@@ -3047,6 +3083,162 @@ describe('What a member notes about systems', () => {
 // tests hold the site's answers to these files (tests/test_factions.py).
 // ---------------------------------------------------------------------------
 
+describe('What a member is told about claiming a system', () => {
+  beforeEach(() => {
+    unanswered = [];
+  });
+  afterEach(() => {
+    cy.then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [1280, 800, 'hud'],
+    [390, 844, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`sees from where, compares, and finds their own colony named as theirs, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      aMembersNotes();
+      cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {
+        system_id64: LP_634_1,
+        visits: 0,
+        first_visited_at: null,
+        last_visited_at: null,
+        every_body_scanned: false,
+        bodies: [],
+      });
+      cy.intercept('POST', '/api/v1/journal/systems/history', {
+        systems: [],
+        bodies_on_record: {},
+      });
+      theSystemsPageAnswers();
+      findByEconomyAnswers();
+      suggestionsForSol();
+
+      cy.visit('/find?page_size=10&by=economy', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      searchNearSol();
+      cy.contains('h1', 'Near Sol').should('be.visible');
+      // One question for the whole page. The nearest one has signals the game
+      // refuses, by what players report.
+      cy.get(`[data-system-result] [data-can-claim=not-yet]`)
+        .first()
+        .should('have.text', 'The game may refuse it: Other signals here');
+      cy.get(`li[data-system-result="${LP_634_1}"]`)
+        .contains('button', 'You can claim it now')
+        .click();
+      cy.get('[data-can-claim-more]')
+        .should('contain.text', 'Cook Terminal')
+        .and('contain.text', 'Furbaide')
+        .and('contain.text', '5.3 ly away')
+        .and('contain.text', 'Check it in the game');
+      cy.injectAxe();
+      cy.checkA11y();
+      nothingScrollsSideways();
+      cy.get('body').type('{esc}');
+      cy.get('[data-can-claim-more]').should('not.exist');
+      cy.get('[role=dialog]:visible').should('not.exist');
+
+      // The panel says it with the place, and Compare has it first.
+      cy.get(
+        `li[data-system-result="${LP_634_1}"] [data-result-select]`,
+      ).click();
+      cy.get('#explore-result [data-can-claim]').should(
+        'have.text',
+        'You can claim it now: 5.3 ly from Furbaide',
+      );
+      cy.get('#explore-result')
+        .contains('button', /^Compare$/u)
+        .click();
+      cy.get('[data-testid=explore-result-close]').click();
+      cy.contains('button', 'Compare (1)').click();
+      cy.get('.compare-panel tbody tr')
+        .first()
+        .should('contain.text', 'Can I claim it?')
+        .and('contain.text', 'You can claim it now');
+      cy.get('.compare-panel').within(() => {
+        cy.contains('a', 'Plan here').should(
+          'have.attr',
+          'href',
+          `/build/plan?system=${LP_634_1}`,
+        );
+        cy.contains('a', 'Show on map');
+        cy.contains('button', 'Bookmark').click();
+        cy.contains('button', 'Bookmarked');
+      });
+      cy.checkA11y('.compare-panel');
+      nothingScrollsSideways();
+
+      // Later: they have claimed it, and their carrier is there.
+      cy.intercept('GET', '/api/v1/haul/colonies*', {
+        claims_known: true,
+        colonies: [
+          {
+            system_id64: LP_634_1,
+            system_name: 'LP 634-1',
+            place: null,
+            claimed_at: '2026-12-20T18:00:00Z',
+            building: 2,
+            complete: 4,
+            left_t: 1200,
+            journal_fids: [],
+          },
+        ],
+        planned: [],
+        my_commanders: [],
+      });
+      cy.intercept('GET', '/api/v1/haul/carriers*', {
+        ready: true,
+        carriers: [
+          {
+            carrier_id: '1',
+            callsign: 'AAA-000',
+            commander_name: 'Test Commander One',
+            system_id64: LP_634_1,
+            system_name: 'LP 634-1',
+            place: null,
+            seen_at: null,
+            jump: null,
+          },
+        ],
+      });
+      visit(`/system?system=${LP_634_1}`);
+      cy.get('[data-system-stands]')
+        .should('contain.text', 'Your colony')
+        .and(
+          'contain.text',
+          '2 being built, 4 finished. Your carrier is here.',
+        );
+      cy.get('nav[aria-label="System actions"]').within(() => {
+        cy.contains('a', 'Continue to Plan');
+        cy.contains('a', 'Haul').should(
+          'have.attr',
+          'href',
+          `/build/haul?system=${LP_634_1}`,
+        );
+      });
+      cy.injectAxe();
+      cy.checkA11y('.system-top');
+      nothingScrollsSideways();
+    });
+  }
+});
+
 describe('What a member sees of the factions of their systems', () => {
   beforeEach(() => {
     unanswered = [];
@@ -3264,6 +3456,7 @@ function aMemberOpensThePlan(
       body: { detail: 'no journey answers this' },
     });
   });
+  claimsAnswer();
   theSystemsPageAnswers();
   cy.intercept('GET', '/api/v1/plan/catalogue', {
     fixture: 'journeys/plan-catalogue.json',

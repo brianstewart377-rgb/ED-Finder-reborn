@@ -48,6 +48,7 @@
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { notKnownText } from '$lib/features/build/commanders';
+  import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
   import {
     aimAtAll,
     dayInWords,
@@ -441,6 +442,10 @@
         }
       : null;
   });
+  const claims = createCanClaim(
+    () => (pickedSystem ? [parseId64(pickedSystem.id64)] : []),
+    { mine: true },
+  );
   const cardFacts = $derived.by((): string[] => {
     if (!pickedSystem) return [];
     const that = pickedSystem.id64;
@@ -1114,6 +1119,7 @@
                 haul={myColonies.every?.some(
                   (one) => one.id64 === pickedSystem.id64 && one.building > 0,
                 )}
+                claim={claims.line(pickedSystem.id64)}
                 note={myNotes.of(pickedSystem.id64)}
                 onaround={pickedSystem.id64 === id ||
                 !(on.stars || mapData.been)

@@ -54,7 +54,7 @@ export interface SystemOverview {
   claim: HaulClaim | null;
 }
 
-function hasPlannerSites(project: ColonyProjectRecord): boolean {
+export function hasPlannerSites(project: ColonyProjectRecord): boolean {
   return (
     !project.archived_at &&
     project.build_plan_placements.some(

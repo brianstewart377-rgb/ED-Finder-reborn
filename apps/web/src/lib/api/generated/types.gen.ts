@@ -239,6 +239,30 @@ export type BodyV1 = {
 };
 
 /**
+ * CanClaimAnswer
+ */
+export type CanClaimAnswer = {
+    /**
+     * Reach Ly
+     */
+    reach_ly: number;
+    /**
+     * Systems
+     */
+    systems: Array<SystemClaimState>;
+};
+
+/**
+ * CanClaimAsked
+ */
+export type CanClaimAsked = {
+    /**
+     * Systems
+     */
+    systems: Array<string>;
+};
+
+/**
  * CardBody
  */
 export type CardBody = {
@@ -736,6 +760,40 @@ export type CarrierLinkRequest = {
      * Consent Version
      */
     consent_version: number;
+};
+
+/**
+ * ClaimSeller
+ */
+export type ClaimSeller = {
+    /**
+     * Station Name
+     */
+    station_name: string;
+    /**
+     * Station Type
+     */
+    station_type?: string | null;
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Distance To Arrival Ls
+     */
+    distance_to_arrival_ls?: number | null;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
 };
 
 /**
@@ -6693,6 +6751,41 @@ export type SystemBookmarksKept = {
 };
 
 /**
+ * SystemClaimState
+ */
+export type SystemClaimState = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Status
+     */
+    status: 'free' | 'inhabited' | 'being_claimed' | 'claim_ended_unknown';
+    /**
+     * Building
+     */
+    building: boolean;
+    /**
+     * Station Seen At
+     */
+    station_seen_at?: string | null;
+    seller?: ClaimSeller | null;
+    /**
+     * Inhabited Ly
+     */
+    inhabited_ly?: number | null;
+    /**
+     * Claims
+     */
+    claims?: number | null;
+    /**
+     * Special Signals
+     */
+    special_signals: Array<string>;
+};
+
+/**
  * SystemFaction
  */
 export type SystemFaction = {
@@ -10206,3 +10299,28 @@ export type GetFactionHistoryResponses = {
 };
 
 export type GetFactionHistoryResponse = GetFactionHistoryResponses[keyof GetFactionHistoryResponses];
+
+export type GetCanClaimData = {
+    body: CanClaimAsked;
+    path?: never;
+    query?: never;
+    url: '/api/v1/can-claim';
+};
+
+export type GetCanClaimErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetCanClaimError = GetCanClaimErrors[keyof GetCanClaimErrors];
+
+export type GetCanClaimResponses = {
+    /**
+     * Successful Response
+     */
+    200: CanClaimAnswer;
+};
+
+export type GetCanClaimResponse = GetCanClaimResponses[keyof GetCanClaimResponses];

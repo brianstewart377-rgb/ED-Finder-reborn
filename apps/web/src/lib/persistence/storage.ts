@@ -38,6 +38,7 @@ export const PERSISTENCE_KEYS = {
   plansOf: 'ed-finder:plans-of:v1',
   look: 'ed-finder:look:v1',
   broughtOver: 'ed-finder:brought-over:v1',
+  savedFree: 'ed-finder:saved-free:v1',
   commanderShown: 'ed-finder:commander-shown:v1',
   oldJournalsNote: 'ed-finder:old-journals-note:v1',
   claimMarks: 'ed-finder:claim-marks:v1',
@@ -77,6 +78,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.plansOf,
   PERSISTENCE_KEYS.look,
   PERSISTENCE_KEYS.broughtOver,
+  PERSISTENCE_KEYS.savedFree,
   PERSISTENCE_KEYS.commanderShown,
   PERSISTENCE_KEYS.oldJournalsNote,
   PERSISTENCE_KEYS.claimMarks,
@@ -1086,6 +1088,19 @@ export const broughtOverCodec = jsonCodec<Id64[]>((value) =>
           return [];
         }
       })
+    : null,
+);
+/** A day, "2026-12-20", for each system's number. */
+export const savedFreeCodec = jsonCodec<Record<string, string>>((value) =>
+  isRecord(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (entry): entry is [string, string] =>
+            /^\d{1,19}$/u.test(entry[0]) &&
+            typeof entry[1] === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/u.test(entry[1]),
+        ),
+      )
     : null,
 );
 export const fcCodec = jsonCodec<FcState>((value) => {
