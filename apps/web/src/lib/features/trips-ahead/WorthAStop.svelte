@@ -19,6 +19,7 @@
     startAt,
     rangeLy,
     endsThere,
+    noted,
     onstops,
   }: {
     stops: readonly TripAheadStop[];
@@ -31,6 +32,8 @@
     startAt: Point | null;
     rangeLy: number | null;
     endsThere: boolean;
+    /** A stop with the member's own note, and no more words than it can hold. */
+    noted: (stop: TripAheadStop) => TripAheadStop;
     /** Put these in the trip, and what to say of it. */
     onstops: (stops: TripAheadStop[], words: string) => void;
   } = $props();
@@ -72,6 +75,7 @@
     {startAt}
     {rangeLy}
     {endsThere}
+    {noted}
     {onstops}
   />
 </SidePanel>

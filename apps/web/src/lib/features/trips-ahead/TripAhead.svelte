@@ -485,6 +485,7 @@
         {startAt}
         rangeLy={range}
         endsThere={trip.ends_there}
+        noted={planned.noted}
         onstops={(next, words) => changeAndUndo({ stops: next }, words)}
       />
     </div>

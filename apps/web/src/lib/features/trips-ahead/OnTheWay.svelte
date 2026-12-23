@@ -50,6 +50,7 @@
     startAt,
     rangeLy,
     endsThere,
+    noted,
     onstops,
   }: {
     /** The systems of the way, by their numbers, as the trip is now. */
@@ -60,12 +61,11 @@
     startAt: Point | null;
     rangeLy: number | null;
     endsThere: boolean;
+    noted: (stop: TripAheadStop) => TripAheadStop;
     onstops: (stops: TripAheadStop[], words: string) => void;
   } = $props();
 
   const FIRST_ROWS = 10;
-  /** The longest words of a stop that the site keeps. */
-  const WORDS_MAX = 200;
 
   /** The way that is looked along: as it was when that began, so that what is
    *  added from here does not move it. */
@@ -155,11 +155,15 @@
     const { id64, name } = one.stop.system;
     added = new Set([...added, id64]);
     onstops(
-      stops.toSpliced(place.at, 0, {
-        system_id64: id64,
-        system: name,
-        words: whatIsThere(one.stop, one.open).slice(0, WORDS_MAX),
-      }),
+      stops.toSpliced(
+        place.at,
+        0,
+        noted({
+          system_id64: id64,
+          system: name,
+          words: whatIsThere(one.stop, one.open),
+        }),
+      ),
       `${name} is stop ${place.at + 1}.`,
     );
   }
