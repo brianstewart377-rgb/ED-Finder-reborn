@@ -322,6 +322,26 @@ def test_a_session_that_began_at_the_site_or_a_landing_beside_it_says_it_too(jou
 
 
 @pytest.mark.db
+def test_a_planet_players_came_near_is_known_until_the_members_journals_say_another(journals):
+    site = a_ground_site(journals, MINE)
+    here, there = two_planets()
+    journals.execute("INSERT INTO v3_observe.station_seen (market_id, system_id64, last_seen_at, planet) "
+                     "VALUES (%s, %s, now(), %s)", (site["id"], SITE_SYSTEM, here[0]))
+    try:
+        # Nobody's docking or nightly file has the site; the number is enough.
+        assert said(journals, site) == (here[0], [], None)
+        nowhere = docks(site, 2, 0.0) | {"DistFromStarLS": None}
+        upload(journals, MINE, {"Journal.2026-11-03T190000.01.log": [at("ApproachBody", 1, here), nowhere]})
+        assert said(journals, site)[:2] == (here[0], [])
+        upload(journals, THEIRS, {"Journal.2026-11-03T190000.01.log": [at("ApproachBody", 1, there), nowhere]})
+        assert said(journals, site)[:2] == (here[0], [])
+        journals.execute("UPDATE v3_observe.station_seen SET planet = %s WHERE market_id = %s", (there[0], site["id"]))
+        assert said(journals, site)[:2] == (None, [there[0], here[0]])
+    finally:
+        journals.execute("DELETE FROM v3_observe.station_seen WHERE market_id = %s", (site["id"],))
+
+
+@pytest.mark.db
 def test_another_members_journals_say_nothing_to_this_one(journals):
     site = a_ground_site(journals, MINE)
     here, _ = two_planets()

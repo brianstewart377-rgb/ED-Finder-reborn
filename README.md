@@ -509,7 +509,7 @@ its work as before.
 
 Since migration `055` it also moves on one row for each station
 (`v3_observe.station_seen`): when it was last docked at, the planet it stands on
-and who runs it. So the Stations tab can say "seen yesterday" of figures that
+(from players coming near a place on the ground) and who runs it. So the Stations tab can say "seen yesterday" of figures that
 have not changed since November. Until `055` is applied the listener and the
 site do without it.
 

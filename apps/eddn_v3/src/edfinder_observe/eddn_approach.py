@@ -3,9 +3,10 @@
 The game writes ``ApproachSettlement`` when a ship comes near a settlement, a
 port or a building site on the ground, and names both the station (its market
 number) and the planet. A docking names no planet; EDMC adds the one it last
-heard of, which is now and then the wrong one. In 100,000 real approaches of 14
-to 22 December 2026 one station in 8,000 was put on a second planet, and of the
-stations on the ground docked at on the 21st 99 in 100 were approached as well.
+heard of, which is now and then the wrong one (7 of 1,429 on 21 December 2026).
+In 99,000 real approaches of 14 to 22 December the planet of a station changed
+twice, among 16,000 stations; and of the stations on the ground docked at on the
+21st, 99 in 100 were approached that day or the next to it.
 
 Pure functions, no I/O, shaped like ``eddn_docked``. What has no market number
 (ruins, beacons, geysers) is left out. Of the message only the market number,

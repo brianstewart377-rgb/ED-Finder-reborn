@@ -181,13 +181,14 @@ def worth_writing(known: Mapping[int, Seen], batch: Sequence[StationSighting], a
                   docked: Mapping[int, datetime | None] | None = None) -> list[Seen]:
     """One row at most for each station, after all that was said of it here."""
     held = dict(known)
-    for said in approaches:
-        row = placed(held.get(said.market_id), said, (docked or {}).get(said.market_id))
-        if row is not None:
-            held[said.market_id] = row
     for one in sorted(batch, key=lambda s: s.source_record_ts):
         row = moved_on(held.get(one.market_id), Seen(
             one.market_id, one.system_id64, one.source_record_ts, one.planet, one.faction, one.station_state))
         if row is not None:
             held[one.market_id] = row
+    # After the dockings: the game's own word for the planet has the last say.
+    for said in approaches:
+        row = placed(held.get(said.market_id), said, (docked or {}).get(said.market_id))
+        if row is not None:
+            held[said.market_id] = row
     return [row for market, row in sorted(held.items()) if row is not known.get(market)]

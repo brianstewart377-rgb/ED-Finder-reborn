@@ -74,8 +74,8 @@ class SeenPort(BaseModel):
     pads: Optional[SeenPads] = None
     # The largest, where only that is known.
     largest_pad: Optional[Literal["S", "M", "L"]] = None
-    # When a player last docked at it: its economies stood so then. Empty
-    # until migration 055, and for a port nobody has docked at since.
+    # When a player last docked at it: its economies stood so then. Where nobody
+    # is known to have, when one came near. Empty until migration 055.
     docked_at: Optional[datetime] = None
     # The planet of a port on the ground, by its whole name, where a docking said.
     planet: Optional[str] = None

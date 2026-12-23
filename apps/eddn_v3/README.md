@@ -56,6 +56,13 @@ station state:
    runs it, and the game's word for one that is damaged or being built. Written
    when one of those changes, else at most every six hours. It is no history,
    and it can fail or be missing without costing a sighting.
+   The planet is the game's own word: `approachsettlement/1`, sent when a ship
+   comes near a settlement, a port or a building site on the ground. Of it the
+   listener keeps the market number, the system and the planet, and nothing
+   else. The same place is approached thousands of times; once its planet is in
+   the table nothing is asked or written for it again (`approaches_total`
+   counts them by what became of them). The planet a docking names, which only
+   EDMC adds and now and then has wrong, only fills an empty place.
 
 6. Keeps what the feed says about planets as well ("Planets", below).
 
@@ -143,8 +150,8 @@ migration `042` that reason is `no_tables`.
 validates one station, `record_sightings(conn, batch)` / `record_sighting(conn,
 row)` apply the change-only rule, and `configure_observer_session(conn)` drops
 to the restricted role. The Spansh one-shot loader is meant to reuse them with
-`source='spansh'` (it may also fill `body_id` / `body_name`. The planet a
-docking on the ground names, which only EDMC adds, goes to `station_seen`).
+`source='spansh'` (it may also fill `body_id` / `body_name`. The planet of
+a station on the ground is in `station_seen`).
 
 ## Configuration (environment)
 
