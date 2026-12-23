@@ -21,6 +21,7 @@
   import StandingList from './StandingList.svelte';
   import {
     countWords,
+    goesIn,
     putIn,
     rowsFor,
     type Answer,
@@ -49,8 +50,9 @@
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let left = $state.raw(sitesLeftOut(storage));
   let open = $state(false);
-  let done = $state('');
-  let button = $state<HTMLElement>();
+  /** What was just put in, until the member has read it or undone it. */
+  let done = $state.raw<{ words: string; ids: string[] } | null>(null);
+  let offer = $state<HTMLElement>();
 
   // The same question "Your sites" asks, so it is asked once.
   const sites = createQuery(() => ({
@@ -109,15 +111,24 @@
             (build.finished || steps.length === 0),
         ),
   );
+  const said = $derived(
+    done && !rows.some(({ id }) => done?.ids.includes(id)) ? done.words : '',
+  );
   const missing = $derived(countWords(offered.map(({ build }) => build)));
 
-  function put(answers: Record<string, Answer>): void {
-    const next = putIn(model, rows, answers, facilities);
+  function put(answers: Record<string, Answer>, first: string | null): void {
+    const next = putIn(model, rows, answers, facilities, first);
     const count = next.added + next.matched;
     const words = `${count} ${count === 1 ? 'build' : 'builds'} from the game`;
+    const ids = rows
+      .filter((row) => goesIn(answers[row.id]))
+      .map((row) => row.id);
     if (!onput(next, `${words} put in the plan`)) return;
+    done = {
+      words: `${words} ${count === 1 ? 'is' : 'are'} in the plan. Undo takes ${count === 1 ? 'it' : 'them'} out again.`,
+      ids,
+    };
     open = false;
-    done = `${words} ${count === 1 ? 'is' : 'are'} in the plan. Undo takes ${count === 1 ? 'it' : 'them'} out again.`;
   }
   function notThese(): void {
     for (const { build } of offered)
@@ -125,50 +136,52 @@
   }
 </script>
 
-{#if done}
-  <p class="kit-panel done" role="status" data-testid="plan-standing-done">
-    <span>{done}</span>
-    <Key onclick={() => (done = '')}>Got it</Key>
-  </p>
-{:else if offered.length > 0}
-  <section
-    class="kit-panel stands"
-    aria-labelledby="plan-standing-offer"
-    data-testid="plan-standing"
-  >
-    <div>
-      <h2 id="plan-standing-offer">
-        {empty ? 'Your colony already stands here' : 'From the game'}
-      </h2>
-      <p>
-        {#if empty}{missing}. The game has said what most of them are.{:else}{missing}
-          here {offered.length === 1 ? 'is' : 'are'} not in the plan yet.{/if}
-      </p>
-    </div>
-    <div class="keys" bind:this={button}>
-      <Key
-        kind={empty ? 'main' : 'quiet'}
-        aria-expanded={open}
-        aria-controls="plan-panel-standing"
-        onclick={() => (open = !open)}
-        data-testid="plan-standing-open"
-        >{empty
-          ? 'Start from what stands here'
-          : offered.length === 1
-            ? 'Add it'
-            : 'Add them'}</Key
-      >
-      {#if !empty}<Key onclick={notThese}>Leave out</Key>{/if}
-    </div>
-  </section>
-{/if}
+<div bind:this={offer}>
+  {#if said}
+    <p class="kit-panel done" role="status" data-testid="plan-standing-done">
+      <span>{said}</span>
+      <Key onclick={() => (done = null)}>Got it</Key>
+    </p>
+  {:else if offered.length > 0}
+    <section
+      class="kit-panel stands"
+      aria-labelledby="plan-standing-offer"
+      data-testid="plan-standing"
+    >
+      <div>
+        <h2 id="plan-standing-offer">
+          {empty ? 'Your colony already stands here' : 'From the game'}
+        </h2>
+        <p>
+          {#if empty}{missing}. The game has said what most of them are.{:else}{missing}
+            here {offered.length === 1 ? 'is' : 'are'} not in the plan yet.{/if}
+        </p>
+      </div>
+      <div class="keys">
+        <Key
+          kind={empty ? 'main' : 'quiet'}
+          aria-expanded={open}
+          aria-controls="plan-panel-standing"
+          onclick={() => (open = !open)}
+          data-testid="plan-standing-open"
+          >{empty
+            ? 'Start from what stands here'
+            : offered.length === 1
+              ? 'Add it'
+              : 'Add them'}</Key
+        >
+        {#if !empty}<Key onclick={notThese}>Leave out</Key>{/if}
+      </div>
+    </section>
+  {/if}
+</div>
 
 <SidePanel
   id="plan-panel-standing"
   heading="What stands here"
   subtitle={systemName}
   {open}
-  trigger={() => button?.querySelector('button')}
+  trigger={() => offer?.querySelector('button')}
   onclose={() => (open = false)}
 >
   {#if rows.length > 0}

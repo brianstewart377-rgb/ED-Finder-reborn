@@ -751,6 +751,33 @@ describe('a plan made here and Raven’s record of the same builds', () => {
     );
   });
 
+  it('knows a build put in from the game by its name, whose body or kind nobody had said', () => {
+    // As "Start from what stands here" makes one: the site's number is its id.
+    const record = structuredClone(ravenReal);
+    record.sites[3].name = 'Test Port 1';
+    const theirs = over({ ...here, sites: [] }, record).model.sites[3];
+    const fromTheGame: PlannerSite = {
+      ...theirs,
+      site_id: 'game:4344000001',
+      facility_id: realFacilities.find(
+        (one) => one.id !== theirs.facility_id && one.is_port,
+      )!.id,
+      body_ref: null,
+      status: 'complete',
+      name: 'test port 1',
+    };
+    const { model } = over({ ...here, sites: [fromTheGame] }, record);
+    expect(
+      model.sites.filter(({ name }) => /^test port 1$/iu.test(name)),
+    ).toEqual([
+      expect.objectContaining({
+        site_id: 'game:4344000001',
+        facility_id: theirs.facility_id,
+        body_ref: theirs.body_ref,
+      }),
+    ]);
+  });
+
   it('keeps the finished port first and finished where Raven has it later or not finished yet', () => {
     const record = structuredClone(ravenReal);
     record.sites = [

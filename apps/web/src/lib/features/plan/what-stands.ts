@@ -128,21 +128,20 @@ export function facilityOf(
   const members = family
     ? possible.filter((one) => one.id.startsWith(family))
     : [];
-  // Nobody can dock at an installation or a hub: a finished build that is no
-  // station is one of those.
-  const unseen =
-    build.finished && !build.port_id
-      ? possible.filter((one) => !one.is_port)
-      : [];
+  // Nobody can dock at an installation or a hub. So a finished build that is
+  // no station is one of those, and a station is none of them.
+  const docks = (one: PlanFacilityV1) =>
+    one.is_port || one.id.startsWith(FAMILY.settlement);
+  const fits = build.finished
+    ? possible.filter((one) => docks(one) === Boolean(build.port_id))
+    : possible;
   return choice(
     byEconomy(
       members.map((one) => one.id),
       build,
       facilities,
     ),
-    (members.length ? members : unseen.length ? unseen : possible).map(
-      (one) => one.id,
-    ),
+    (members.length ? members : fits).map((one) => one.id),
   );
 }
 
@@ -234,10 +233,20 @@ export function rowsFor({
       model.sites,
       joined,
     );
+    // By the link or the name; a step put in from here has the build's own id.
+    // One the plan has as demolished is a step too: the game's file may still
+    // have it standing for a while.
     const step =
       at !== null
         ? model.sites[at]
-        : model.sites.find((one) => one.site_id === id);
+        : model.sites.find(
+            (one) =>
+              one.site_id === id ||
+              one.site_id === joined[`${build.site_id}`] ||
+              (one.status === 'demolished' &&
+                plainName(one.name) !== '' &&
+                plainName(one.name) === plainName(build.name)),
+          );
     if (step && !taken.has(step.site_id)) {
       taken.add(step.site_id);
       return [];
@@ -313,6 +322,30 @@ export function goesIn(answer: Answer): boolean {
   return !answer.out && (answer.step !== null || answer.facility !== null);
 }
 
+/**
+ * The system's first port, among the builds that go in an empty plan. The
+ * game says it only where the member read its colonisation ship. Otherwise it
+ * is the first of the ports as they stand, the oldest as far as is known: the
+ * member is then asked, with that one first.
+ */
+export function firstPorts(
+  rows: readonly StandingRow[],
+  answers: Readonly<Record<string, Answer>>,
+  facilities: readonly PlanFacilityV1[],
+): { known: boolean; ports: StandingRow[] } {
+  const ports = rows.filter((row) => {
+    const answer = answers[row.id] ?? startOf(row);
+    return (
+      goesIn(answer) &&
+      facilities.find((one) => one.id === answer.facility)?.is_port
+    );
+  });
+  const first = ports.filter(({ build }) => build.first);
+  return first.length > 0
+    ? { known: true, ports: first }
+    : { known: ports.length < 2, ports };
+}
+
 export interface Put {
   model: PlannerModel;
   /** Each real site and the step it now is. */
@@ -331,10 +364,12 @@ export function putIn(
   rows: readonly StandingRow[],
   answers: Readonly<Record<string, Answer>>,
   facilities: readonly PlanFacilityV1[],
+  /** The row of the first port, where the member said it. */
+  said: string | null = null,
 ): Put {
   const links: Put['links'] = [];
   let sites = [...model.sites];
-  const fresh: { step: PlannerSite; first: boolean }[] = [];
+  const steps: PlannerSite[] = [];
   let matched = 0;
   for (const row of rows) {
     const answer = answers[row.id] ?? startOf(row);
@@ -359,28 +394,23 @@ export function putIn(
       );
     } else {
       const facility = facilities.find((one) => one.id === answer.facility)!;
-      fresh.push({
-        first: build.first && facility.is_port,
-        step: {
-          schema: 'cpe_site_v1',
-          site_id: id,
-          facility_id: facility.id,
-          slot_kind: facilitySlotKind(facility),
-          status,
-          name,
-          body_ref: answer.body,
-        },
+      steps.push({
+        schema: 'cpe_site_v1',
+        site_id: id,
+        facility_id: facility.id,
+        slot_kind: facilitySlotKind(facility),
+        status,
+        name,
+        body_ref: answer.body,
       });
     }
     if (build.site_id) links.push({ marketId: build.site_id, stepId: id });
   }
-  const steps = fresh.map(({ step }) => step);
   if (sites.length === 0) {
     // The plan's first step is the system's first port.
-    const isPort = (step: PlannerSite) =>
-      facilities.find((one) => one.id === step.facility_id)!.is_port;
-    const at = fresh.findIndex(({ first }) => first);
-    const first = at !== -1 ? at : steps.findIndex(isPort);
+    const { ports } = firstPorts(rows, answers, facilities);
+    const port = ports.find(({ id }) => id === said) ?? ports[0];
+    const first = steps.findIndex((step) => step.site_id === port?.id);
     if (first > 0) steps.unshift(...steps.splice(first, 1));
     sites = steps;
   } else if (steps.length > 0) {

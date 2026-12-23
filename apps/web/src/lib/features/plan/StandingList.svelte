@@ -12,6 +12,7 @@
   import type { PlannerModel } from './model';
   import {
     bodyOf,
+    firstPorts,
     goesIn,
     isAsked,
     startOf,
@@ -33,7 +34,7 @@
     facilities: readonly PlanFacilityV1[];
     locations: readonly PlannerLocation[];
     systemName: string;
-    onput: (answers: Record<string, Answer>) => void;
+    onput: (answers: Record<string, Answer>, first: string | null) => void;
   } = $props();
 
   const id = $props.id();
@@ -67,6 +68,23 @@
   const asked = $derived(rows.filter(isAsked));
   const known = $derived(rows.filter((row) => !isAsked(row)));
   const going = $derived(rows.filter((row) => goesIn(answerOf(row))).length);
+  const answers = $derived(
+    Object.fromEntries(rows.map((row) => [row.id, answerOf(row)])),
+  );
+  /** On an empty plan the first step is the system's first port. */
+  let first = $state<string | null>(null);
+  const oldest = $derived(
+    model.sites.length === 0 ? firstPorts(rows, answers, facilities) : null,
+  );
+  const firstId = $derived(
+    oldest?.ports.find((row) => row.id === first)?.id ?? oldest?.ports[0]?.id,
+  );
+  /** The game says which was first, and the member not yet what it is. */
+  const waiting = $derived(
+    oldest
+      ? rows.find((row) => row.build.first && !goesIn(answers[row.id]))
+      : undefined,
+  );
   const open = $derived(
     asked.filter((row) => {
       const answer = answerOf(row);
@@ -266,16 +284,31 @@
   {/if}
 
   <div class="put">
+    {#if oldest && !oldest.known && (!waiting || answers[waiting.id].out)}
+      <label>
+        <span>Which was the first port here?</span>
+        <select
+          value={firstId}
+          onchange={(event) => (first = event.currentTarget.value)}
+          data-testid="plan-standing-first"
+        >
+          {#each oldest.ports as row (row.id)}<option value={row.id}
+              >{row.build.name ?? 'Not named yet'}</option
+            >{/each}
+        </select>
+      </label>
+    {/if}
     <Key
       kind="main"
       disabled={going === 0}
-      onclick={() =>
-        onput(Object.fromEntries(rows.map((row) => [row.id, answerOf(row)])))}
+      onclick={() => onput(answers, firstId ?? null)}
       data-testid="plan-standing-put"
       >Put {going} {going === 1 ? 'build' : 'builds'} in the plan</Key
     >
     <p class="facts" role="status">
-      {#if open > 0}{open === 1
+      {#if waiting && !answers[waiting.id].out}Your first port, {waiting.build
+          .name}, is left out until you say what it is.
+      {/if}{#if open > 0}{open === 1
           ? 'One you have not said is left out.'
           : `${open} you have not said are left out.`}{/if}
       {#if unplaced > 0}{unplaced === 1
