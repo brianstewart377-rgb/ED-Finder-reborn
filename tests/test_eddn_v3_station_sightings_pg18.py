@@ -504,7 +504,9 @@ def test_a_station_not_known_yet_is_kept_without_its_economies_or_pads_but_not_w
                             (market,)).fetchone() == (None,)
 
 
-def test_real_dockings_where_only_the_count_of_pads_differs_are_one_row(observer):
+def test_real_dockings_where_only_the_count_of_pads_differs_are_one_row(before_052):
+    owner_, observer = before_052
+    owner_.execute(SHARES.read_text(encoding='utf-8'))      # this port has an economy at 375%
     first, second, third = dockings(NOISE, only='pads_counted').values()
     market = {'market_id': next_market()}
     # The same whether they come together or one at a time.
