@@ -63,13 +63,9 @@
   "tests/test_plugin_targets.py": 13,
   "tests/test_plugin_tracker.py": 2,
   "tests/test_ports_seen.py": 6,
-  "tests/test_ratings_v4_canonical_stream.py": 9,
-  "tests/test_ratings_v4_freeze.py": 3,
-  "tests/test_ratings_v4_search_projection.py": 3,
   "tests/test_reach.py": 12,
   "tests/test_restore_docker.py": 73,
   "tests/test_ring_sizes.py": 4,
-  "tests/test_score_speed_test.py": 2,
   "tests/test_session_name.py": 2,
   "tests/test_spansh_delta.py": 22,
   "tests/test_spansh_source.py": 10,
@@ -78,6 +74,5 @@
   "tests/test_state_refresh.py": 5,
   "tests/test_system_state_postgres.py": 22,
   "tests/test_v3_derived_product_publication.py": 12,
-  "tests/test_v3_system_archetype_model.py": 4,
   "tests/test_watchlist.py": 2
 }

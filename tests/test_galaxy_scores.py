@@ -1,30 +1,21 @@
 """The galaxy the Pi started from, which other tests copy.
 
 Runs on PostgreSQL 18 with every migration applied. The database holds the
-twelve real fixture systems as production held them in August, with scores,
-archetypes and Find rows made for them by the frozen build code through its
-own paths (chunk 0), and with what bodies orbit filled in as the one-time job
-of 16 November 2026 leaves them (no score reads it). No body row has a class
-of its own: they were all written before migration 027.
+twelve real fixture systems as production held them in August 2026, with the
+Find rows the old build code made for them (tests/fixtures/the_galaxy), and
+with what bodies orbit filled in as the one-time job of 16 November 2026 left
+them. No body row has a class of its own: they were all written before
+migration 027.
 
-Then migration 036 drops Ratings V4's tables, as it does on the Pi, so the
-Find rows stay and the scores and colony types go. What Ratings V4 held for
-each body is kept first, in each copy's ``ratings_v4``, for the tests that
-compare with it.
-
-Until 6 December 2026 this file also tested the nightly scoring, which worked
-these scores out again from our own rows. Step 8 of the ratings rebuild
-retired the scores; the nightly work now writes Find rows from the galaxy
-tables alone, and tests/test_find_rows.py tests it. Until migration 036 it
-also tested the galaxy update taking a body's class from its score row; that
-went with the score rows.
+What Ratings V4 held for each body, before migration 036 dropped its tables,
+is in each copy's ``ratings_v4``, for the tests that compare with it.
 
 Needs RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
 """
 from __future__ import annotations
 
 from copy import deepcopy
-import inspect
+import json
 import os
 from pathlib import Path
 import sys
@@ -48,15 +39,12 @@ from tests.test_galaxy_update import (  # noqa: E402
 )
 
 
-
 @pytest.fixture(scope="module")
 def template(tmp_path_factory):
-    """Published scores for the twelve real systems, made by the frozen code's
-    own chunk paths, then Ratings V4's tables dropped by migration 036 as on
-    the Pi. Built once; each test gets its own copy."""
-    with canonical_database() as (connection, canonical, metadata, payloads):
+    """Built once; each test gets its own copy."""
+    with canonical_database() as (connection, canonical, _metadata, payloads):
         records = {payload["system"]["id64"]: payload["system"] for payload in payloads}
-        generation, ratings_v4 = the_galaxy.made_by_the_frozen_code(connection, canonical, metadata, records)
+        generation, ratings_v4 = the_galaxy.the_galaxy_of_the_pi(connection)
         assert connection.execute("SELECT to_regclass('v3_derived.body_mechanics')").fetchone() == (None,)
         fill_parents(connection, records.values(), tmp_path_factory.mktemp("galaxy"))
         database = connection.info.dbname
@@ -88,12 +76,12 @@ def galaxy(template):
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
-# -- the frozen code -----------------------------------------------------------
-
-
-def test_find_columns_are_the_ones_the_frozen_builder_writes():
-    from scripts import v3_system_search as search_build
-
-    source = inspect.getsource(search_build._insert_chunk)
-    listed = source.split("INSERT INTO v3_derived.system_search(")[1].split(")")[0]
-    assert tuple(name.strip() for name in listed.split(",")) == find_rows.FIND_COLUMNS
+def test_the_saved_find_rows_have_every_column_the_nightly_work_writes(galaxy):
+    connection = galaxy.connection
+    columns = tuple(name for name, in connection.execute(
+        "SELECT attname FROM pg_attribute WHERE attrelid = 'v3_derived.system_search'::regclass "
+        "AND attnum > 0 AND NOT attisdropped ORDER BY attnum"))
+    assert set(find_rows.FIND_COLUMNS) == set(columns)
+    saved = json.loads(the_galaxy.SAVED.read_text(encoding="utf-8"))["find_rows"]
+    assert {row["system_id64"] for row in saved} == set(galaxy.records) and len(saved) == 12
+    assert all({*row, "derived_generation_id"} == set(columns) for row in saved)

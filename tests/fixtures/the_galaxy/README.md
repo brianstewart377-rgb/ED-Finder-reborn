@@ -5,6 +5,7 @@
 - `bodies`: what Ratings V4 held for each of their bodies.
 
 Both were written down on 23 December 2026 from what the frozen build code
-made of those systems, just before that code was deleted. They are never made
-again: the nightly work writes Find rows its own way (`spansh_delta.find_rows`),
-and `tests/test_find_rows.py` holds that way to these.
+made of those systems, just before that code was deleted (#421 compares the two
+in every table). They are never made again: the nightly work writes Find rows
+its own way (`spansh_delta.find_rows`), and `tests/test_find_rows.py` holds that
+way to these.

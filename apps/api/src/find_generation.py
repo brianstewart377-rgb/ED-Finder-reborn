@@ -14,11 +14,6 @@ from typing import Final
 import asyncpg
 from fastapi import HTTPException
 
-from shared_contracts.v3_system_archetype_model import (
-    ARCHETYPE_VERSION,
-    archetype_model_sha256,
-)
-
 # The current derived generation as an uncorrelated scalar subquery: PostgreSQL
 # runs it once as an InitPlan, so even a generic plan sees the generation as a
 # pseudo-constant. A ranked window over a whole generation needs this: the
@@ -33,14 +28,6 @@ CURRENT_GENERATION_PIN: Final[str] = (
     "(SELECT pinned.derived_generation_id "
     "FROM v3_meta.current_derived_generation pinned WHERE pinned.singleton)"
 )
-
-# The colony type model the old Find ran. Every colony type row was written by
-# it: the nightly scoring from migration 025, and a colony type re-score after
-# the model changed, until step 8 of the ratings rebuild retired both and
-# migration 036 dropped the rows. Its fingerprint stays in the identity
-# reported here until the rest of the Ratings V4 code goes.
-DEPLOYED_ARCHETYPE_MODEL_SHA256 = archetype_model_sha256()
-
 
 # The derived products a V3 Finder ranked read depends on. A generation may be
 # published before either Finder product is attached, and a READY product stays
@@ -103,9 +90,7 @@ async def _current_derived_generation(connection: asyncpg.Connection) -> dict[st
         )
     return {
         **dict(row),
-        'archetype_version': ARCHETYPE_VERSION,
         'archetype_manifest_sha256': archetype_product['archetype_manifest_sha256'],
-        'archetype_model_sha256': DEPLOYED_ARCHETYPE_MODEL_SHA256,
     }
 
 
