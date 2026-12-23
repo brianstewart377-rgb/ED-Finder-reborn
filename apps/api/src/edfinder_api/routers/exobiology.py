@@ -245,6 +245,10 @@ class ExobiologySellingStation(_Model):
     largest_pad: Optional[Literal["S", "M", "L"]] = None
     # When a player last reported the station with this service.
     seen_at: datetime
+    # The faction that runs the station itself, as somebody docking there last
+    # saw it, and when. None where nobody has: who runs the system is not said.
+    run_by: Optional[str] = None
+    run_by_seen_at: Optional[datetime] = None
 
 
 class ExobiologySellingPlaces(_Model):
@@ -565,7 +569,7 @@ def _selling(places: to_sell.Places) -> ExobiologySellingPlaces:
             name=one.name, kind=one.kind,
             system=ExobiologyPlace(id64=str(one.system_id64), name=one.system_name),
             distance_ly=round(one.distance_ly, 1), distance_to_arrival_ls=one.distance_to_arrival_ls,
-            largest_pad=one.largest_pad, seen_at=one.seen_at)
+            largest_pad=one.largest_pad, seen_at=one.seen_at, run_by=one.run_by, run_by_seen_at=one.run_by_seen_at)
     return ExobiologySellingPlaces(nearest=station(places.nearest), large_pad=station(places.large_pad),
                                    own=station(places.own))
 

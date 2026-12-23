@@ -31,13 +31,14 @@ What it does not know:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Final
 
 import asyncpg
 
 from edfinder_api.haul.sellers import LONG_FLIGHT_LS
+from edfinder_api.whose_colony import seen_running
 
 SAMPLES, SCANS = "Vista Genomics", "Universal Cartographics"
 SYSTEMS_MAX: Final = 500
@@ -131,6 +132,12 @@ class Station:
     largest_pad: str | None
     # When somebody last reported the station with the service.
     seen_at: datetime
+    # The game's own number for it; None where the record does not say.
+    market_id: int | None = None
+    # The faction that runs the station, as somebody docking there saw it, and
+    # when. Never the one that runs its system.
+    run_by: str | None = None
+    run_by_seen_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -183,8 +190,23 @@ def stations_from(rows: Sequence[Mapping[str, Any]], kinds: Mapping[int, str], p
             found.append(Station(
                 name=row["name"], kind=kind, system_id64=row["system_id64"], system_name=names[row["system_id64"]],
                 distance_ly=float(row["distance"]), distance_to_arrival_ls=row["distance_from_arrival_ls"],
-                largest_pad=pads.get(row["market_id"]) or PAD_OF_KIND.get(kind or ""), seen_at=row["seen_at"]))
+                largest_pad=pads.get(row["market_id"]) or PAD_OF_KIND.get(kind or ""), seen_at=row["seen_at"],
+                market_id=row["market_id"]))
     return found
+
+
+def named(places: Places) -> list[Station]:
+    return [one for one in (places.nearest, places.large_pad, places.own) if one is not None]
+
+
+def with_who_runs_them(places: Places, rows: Sequence[Mapping[str, Any]]) -> Places:
+    """The named stations with the faction that runs each, where it was seen."""
+    seen = {(row["market_id"], row["system_id64"]): row for row in rows}
+
+    def told(one: Station | None) -> Station | None:
+        row = one and seen.get((one.market_id, one.system_id64))
+        return replace(one, run_by=row["faction"], run_by_seen_at=row["last_seen_at"]) if one and row else one
+    return Places(told(places.nearest), told(places.large_pad), told(places.own))
 
 
 async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[float],
@@ -210,6 +232,9 @@ async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[
         names = {row["id64"]: row["name"]
                  for row in await connection.fetch(NAMES_SQL.format(schema=schema),
                                                    sorted({row["system_id64"] for row in every}))}
-    samples, scans = (best(*(stations_from(found[service], kinds, pads, names) for found in (rows, theirs)))
-                      for service in (SAMPLES, SCANS))
-    return Nearest(samples, scans, float(looked["distance"]) if anywhere else None)
+        samples, scans = (best(*(stations_from(found[service], kinds, pads, names) for found in (rows, theirs)))
+                          for service in (SAMPLES, SCANS))
+        running = await seen_running(connection, (
+            one.market_id for one in (*named(samples), *named(scans)) if one.market_id is not None))
+    return Nearest(with_who_runs_them(samples, running), with_who_runs_them(scans, running),
+                   float(looked["distance"]) if anywhere else None)

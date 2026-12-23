@@ -11,10 +11,18 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
-import { claimLine, WHOSE_HELP } from './can-claim';
+import { followedFactions } from '$lib/features/factions/followed';
+import { claimLine, runBy, WHOSE_HELP } from './can-claim';
 import CanClaim from './CanClaimTestHost.svelte';
 import { CLAIM_PLACES, CLAIM_STATES } from './fixtures';
 
+vi.mock('$lib/features/factions/followed', async () => {
+  const { writable } = await import('svelte/store');
+  return {
+    followedFactions: writable<readonly string[]>([]),
+    followMarks: { show: () => {}, look: async () => {}, waits: () => false },
+  };
+});
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getClaimPlaces: vi.fn(),
@@ -31,8 +39,12 @@ const show = (state: (typeof CLAIM_STATES)[number], more = {}) =>
   });
 const box = () => document.querySelector('[data-can-claim-more]');
 
+const follow = (...names: string[]) =>
+  (followedFactions as unknown as { set(to: string[]): void }).set(names);
+
 beforeEach(() => {
   queryClient.clear();
+  follow();
   vi.mocked(api.getClaimPlaces).mockReset().mockResolvedValue(CLAIM_PLACES);
 });
 afterEach(cleanup);
@@ -182,6 +194,53 @@ describe('whose colony it will be', () => {
       'Mackenzie Shirilla Driving School, Sol 12.1 ly',
     );
     expect(screen.getByRole('button', { name: 'Copy Sol' })).toBeEnabled();
+  });
+
+  it('says which is run by a faction the member follows, and names that one first', async () => {
+    follow("Aisling's Angels", 'Interspecies Friendship Society');
+    await open();
+    expect(await screen.findByText(/^Run by yours/u)).toHaveTextContent(
+      'Run by yours, Interspecies Friendship Society, seen on 3 September. The colony will be theirs, if that is still so.',
+    );
+    const list = () =>
+      screen
+        .getAllByRole('listitem')
+        .map((one) => one.textContent?.replace(/\s+/gu, ' ').trim());
+    expect(list()).toEqual([
+      "Matsubayashi Town, in the same system, is run by yours Run by Aisling's Angels, seen on 10 May",
+      'Run by Alliance Rapid-reaction Corps, seen on 9 July Mackenzie Shirilla Driving School, in the same system',
+    ]);
+    cleanup();
+    queryClient.clear();
+    follow('Alliance Rapid-reaction Corps');
+    const [corps, angels] = OTHERS;
+    const away = {
+      ...corps.seller,
+      system_id64: '1',
+      system_name: 'Sol',
+      distance_ly: 12.1,
+    };
+    await open({ places: [HERE, angels, { ...corps, seller: away }], more: 0 });
+    await waitFor(() => expect(list()).toHaveLength(2));
+    expect(list()[0]).toBe(
+      'Mackenzie Shirilla Driving School, 12.1 ly, is run by yours Sol Run by Alliance Rapid-reaction Corps, seen on 9 July',
+    );
+    expect(whose()).toHaveTextContent('Run by Interspecies');
+  });
+
+  it('never calls a station theirs because its system is', () => {
+    const place = { run_by: null, system_run_by: 'Alliance Rapid-reaction Corps' };
+    const said = runBy(place, NOW, ['Alliance Rapid-reaction Corps']);
+    expect([said.of, said.yours, said.words]).toEqual([
+      'system',
+      false,
+      'In a system run by Alliance Rapid-reaction Corps',
+    ]);
+    // The faction of the system is theirs, and another one runs the station.
+    const other = { ...place, run_by: "Aisling's Angels" };
+    expect(runBy(other, NOW, ['Alliance Rapid-reaction Corps']).yours).toBe(
+      false,
+    );
   });
 
   it('says so where it cannot be read or nobody knows, and asks only of a place in reach', async () => {

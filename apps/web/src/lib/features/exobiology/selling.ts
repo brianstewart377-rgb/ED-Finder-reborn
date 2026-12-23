@@ -7,6 +7,7 @@ import type {
   ExobiologyWhereToSell,
   RouteStop,
 } from '$lib/api/client';
+import { runBy } from '$lib/features/claims/can-claim';
 import { lightSeconds, lightYears, padText } from '$lib/features/haul/haul';
 import { onDay } from './exobiology';
 import { credits } from './my-samples';
@@ -145,3 +146,16 @@ export const sellingStop = (
   system: station.system.name,
   words: `Sell ${what.toLowerCase()} at ${station.name}`,
 });
+
+/** Where a faction the member follows runs the station itself: what scans sold
+ *  there do for it. Null elsewhere, also where only the system is theirs. */
+export function runByYours(
+  station: ExobiologySellingStation,
+  followed: readonly string[],
+  { scans, now }: { scans: boolean; now: number },
+): string | null {
+  const { yours, who } = runBy(station, now, followed);
+  return yours
+    ? `Run by your faction, ${who}${scans ? ': scans sold there lift its influence' : ''}.`
+    : null;
+}

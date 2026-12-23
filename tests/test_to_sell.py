@@ -36,6 +36,12 @@ KINDS = dict(VOCABULARY["station_type"].values())
 CLAIMED = next(id64 for id64, record in real.stations().items() if record["name"] == "CPD-65 2513")
 
 
+# As if somebody had docked at one of the two since migration 055, at the time
+# of Spansh's record of it: the faction is the real one there.
+DOCKED = [{"market_id": 4302744835, "system_id64": CLAIMED, "faction": "Kumo Council",
+           "last_seen_at": datetime(2026, 12, 17, 9, 27, 5, tzinfo=timezone.utc)}]
+
+
 def found_from(start: int = real.ETA_CARINAE, own: tuple[int, ...] = ()) -> to_sell.Nearest:
     """What ``to_sell.nearest`` reads of the two real systems from another one:
     the choosing it leaves to PostgreSQL is written a second time here, and
@@ -53,7 +59,7 @@ def found_from(start: int = real.ETA_CARINAE, own: tuple[int, ...] = ()) -> to_s
                      for row in real.table_rows(record, "stations")
                      if row["station_pk"] in offers and not row["is_fleet_carrier"]]
         found = to_sell.stations_from(rows, KINDS, {}, {id64: record["name"] for id64, record in real.stations().items()})
-        return to_sell.best(found, [one for one in found if one.system_id64 in own])
+        return to_sell.with_who_runs_them(to_sell.best(found, [one for one in found if one.system_id64 in own]), DOCKED)
     return to_sell.Nearest(places(to_sell.SAMPLES), places(to_sell.SCANS), max(near.values()))
 
 
@@ -86,6 +92,15 @@ def test_the_members_own_port_is_named_beside_the_nearest_however_far_it_is():
     assert to_sell.best([], [further]) == to_sell.Places(own=further)
     told = found_from(own=(CLAIMED,)).samples
     assert (told.nearest.name, told.own.name, told.own.system_name) == ("The Pipework", "Zhuravleva Landing", "CPD-65 2513")
+
+
+def test_who_runs_a_station_is_said_where_somebody_docked_and_nowhere_else():
+    told = found_from(own=(CLAIMED,)).samples
+    assert (told.own.run_by, told.own.run_by_seen_at) == ("Kumo Council", DOCKED[0]["last_seen_at"])
+    assert (told.nearest.run_by, told.nearest.run_by_seen_at) == (None, None)
+    # Last seen in another system, the number says nothing of this one.
+    moved = to_sell.with_who_runs_them(replace(told, own=replace(told.own, run_by=None)), [{**DOCKED[0], "system_id64": 1}])
+    assert moved.own.run_by is None
 
 
 def test_in_one_system_a_large_pad_comes_first_unless_it_is_a_long_flight_away():

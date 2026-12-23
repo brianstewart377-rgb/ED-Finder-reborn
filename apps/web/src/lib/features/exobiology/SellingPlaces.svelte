@@ -15,6 +15,7 @@
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { asNextStop } from '$lib/features/route/next-stop';
   import { onDay } from './exobiology';
+  import RunByYours from './RunByYours.svelte';
   import {
     measuredFrom,
     nearestIsOwn,
@@ -58,6 +59,7 @@
     <LongFlight ls={one.distance_to_arrival_ls} /></small
   >
   <small>{service} seen on {onDay(one.seen_at)}</small>
+  <RunByYours station={one} scans={service.includes('Cartographics')} />
 {/snippet}
 
 {#snippet keys(one: ExobiologySellingStation, what: string)}

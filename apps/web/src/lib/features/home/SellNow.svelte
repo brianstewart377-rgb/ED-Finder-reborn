@@ -17,6 +17,7 @@
     sellingStop,
     toSell,
   } from '$lib/features/exobiology/selling';
+  import RunByYours from '$lib/features/exobiology/RunByYours.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { lightYears } from '$lib/features/haul/haul';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
@@ -53,6 +54,7 @@
       ? 'where you are'
       : lightYears(one.distance_ly)}. Services seen on {onDay(one.seen_at)}.
   </span>
+  <RunByYours station={one} scans={part!.service.includes('Cartographics')} />
   <NextInEdmc {route} stop={sellingStop(one, what)} />
 {/snippet}
 

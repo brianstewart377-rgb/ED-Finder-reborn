@@ -1,4 +1,5 @@
 import {
+  aMembersMarks,
   aMembersNotes,
   aSignedOutVisitor,
   findByEconomyAnswers,
@@ -40,6 +41,7 @@ describe('What a member is told about claiming a system', () => {
       });
       plansStayInTheBrowser();
       aMembersNotes();
+      aMembersMarks({ faction: { 'Chukchu Future': 'follow' } });
       cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {
         system_id64: LP_634_1,
         visits: 0,
@@ -87,7 +89,15 @@ describe('What a member is told about claiming a system', () => {
       // The other factions in reach are there to choose from, and the box with
       // all of them stays inside the window.
       cy.get('[data-claim-others] [role=listitem]').should('have.length', 20);
-      cy.contains('[data-claim-others] strong', 'Run by Chukchu Future')
+      // The one of the faction they follow is named first.
+      cy.get('[data-claim-others] [role=listitem]')
+        .first()
+        .should(
+          'contain.text',
+          'Roberts Platform, 9.1 ly, is run by yours',
+        )
+        .and('contain.text', 'Run by Chukchu Future');
+      cy.contains('[data-claim-others] strong', 'Run by Sirius Special Forces')
         .scrollIntoView()
         .should('be.visible');
       cy.get('[data-can-claim-more]').should(($box) => {

@@ -30,7 +30,7 @@ from edfinder_api.claim_rule import CLAIM_REACH_LY
 
 # The most stations read around one system, and the most listed.
 MOST_READ: Final[int] = 400
-MOST_LISTED: Final[int] = 30
+MOST_LISTED: Final[int] = 60
 
 
 @dataclass(frozen=True)
@@ -99,6 +99,16 @@ def place_of(row: Mapping[str, Any]) -> Place:
         None if row["market_id"] is None else int(row["market_id"]), row["system_run_by"])
 
 
+async def seen_running(conn: Any, numbers: Iterable[int]) -> list[Mapping[str, Any]]:
+    """Who runs each of these stations, as somebody docking there last saw it:
+    rows with market_id, system_id64, faction and last_seen_at. Never who runs
+    the system. A station nobody has docked at since migration 055 has none."""
+    asked = sorted(set(numbers))
+    if not asked or not await conn.fetchval(SEEN_READY_SQL):
+        return []
+    return list(await conn.fetch(RUN_BY_SQL, asked))
+
+
 def with_who_runs_it(places: Iterable[Place], rows: Iterable[Mapping[str, Any]]) -> list[Place]:
     """Each station with its own faction, where a docking there said it. A
     number that was last seen in another system says nothing of this one."""
@@ -132,7 +142,5 @@ async def load(conn: Any, schema: str, system_id64: int) -> Optional[Places]:
     places = [place_of(row) for row in await conn.fetch(
         IN_REACH_SQL.format(schema=schema, sellers=among), system_id64,
         *(float(here[axis]) for axis in ("x_ly", "y_ly", "z_ly")), SERVICE, FAR_FROM_STAR_LS)]
-    numbers = [one.market_id for one in places if one.market_id is not None]
-    if numbers and await conn.fetchval(SEEN_READY_SQL):
-        places = with_who_runs_it(places, await conn.fetch(RUN_BY_SQL, numbers))
-    return one_of_each(places)
+    seen = await seen_running(conn, (one.market_id for one in places if one.market_id is not None))
+    return one_of_each(with_who_runs_it(places, seen))
