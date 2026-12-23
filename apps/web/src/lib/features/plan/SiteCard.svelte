@@ -942,11 +942,13 @@
             {facilities}
             {want}
             portName={siteLabel}
-            bodyName={(ref) =>
-              shortBodyName(
-                locations.find((item) => item.body_ref === ref)?.name ?? ref,
-                systemName,
-              )}
+            bodyName={(ref) => {
+              const name =
+                locations.find((item) => item.body_ref === ref)?.name ?? ref;
+              return name === systemName
+                ? 'the star'
+                : `body ${shortBodyName(name, systemName)}`;
+            }}
           />
         {/if}
       {/if}

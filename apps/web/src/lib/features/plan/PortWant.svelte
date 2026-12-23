@@ -125,7 +125,7 @@
             ? `, and ${answer.sold_at.length - 2} more`
             : ''}.
         </p>{/if}
-      {#if !answer.ways.length && !answer.already}<p>
+      {#if !answer.ways.length && answer.cannot_elsewhere}<p>
           <strong>No way with the slots there are.</strong>
         </p>{/if}
     {/if}

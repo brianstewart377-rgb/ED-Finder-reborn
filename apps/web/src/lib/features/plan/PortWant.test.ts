@@ -151,6 +151,7 @@ describe('I want it to sell', () => {
     await choose('buildingfabricators');
     const [, elsewhere] = await ways(/^Ways to sell Building Fabricators/);
     expect(elsewhere).toHaveTextContent('On other bodies');
+    expect(elsewhere).toHaveTextContent('1 × Industrial T1 S at body 2');
     expect(elsewhere).toHaveTextContent('Nothing here uses this good up');
   });
 
@@ -192,6 +193,8 @@ describe('I want it to sell', () => {
     expect(
       screen.getByText(/^Already sold at Outpost Industrial \(step 8\)/),
     ).toBeVisible();
+    // Room has nothing to do with it.
+    expect(screen.queryByText(/^No way with the slots/)).toBeNull();
     cleanup();
     show('site-01');
     await choose('steel');
