@@ -500,11 +500,8 @@ describe('one trip', () => {
     expect(rows()[3]).toHaveTextContent('Look at the ring. · Then the moon.');
     await waitFor(() => button('Send to EDMC'));
     await press('Send to EDMC');
-    expect(
-      vi
-        .mocked(api.sendMyRoute)
-        .mock.lastCall![1].stops.map((stop) => stop.words),
-    ).toEqual([
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
+    expect(theRoutes.routes[0].stops.map((stop) => stop.words)).toEqual([
       'Land at · the lake',
       undefined,
       undefined,
