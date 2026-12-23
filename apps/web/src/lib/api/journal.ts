@@ -1,5 +1,4 @@
-// A person's own journals: their commanders, what was imported, and what
-// they have offered to the shared galaxy.
+// A person's own journals: their commanders, and what was imported.
 // Offered to the app through ./client, like everything in this folder.
 import {
   ADMIN_TOKEN_SESSION_KEY,
@@ -27,11 +26,8 @@ import {
   getJournalTrip,
   getJournalTrips,
   getV3JournalSummary,
-  listJournalGalaxyContributions,
   listVerifiedCommanders,
-  offerJournalGalaxyFacts,
   removeJournalTrip,
-  withdrawJournalGalaxyContribution,
 } from './generated/sdk.gen';
 
 export const getVerifiedCommanders = async (signal?: AbortSignal) =>
@@ -155,48 +151,6 @@ export const changeTrip = async (id: string, body: JournalTripDays) =>
 export const removeTrip = async (id: string): Promise<void> => {
   await removeJournalTrip({ path: { trip_id: id }, throwOnError: true });
 };
-
-export const offerGalaxyFacts = async (
-  importId: string,
-  fileSha256: string[],
-  signal?: AbortSignal,
-) =>
-  (
-    await offerJournalGalaxyFacts({
-      path: { import_id: importId },
-      body: {
-        policy_version: 'journal-galaxy-physical-v1',
-        share_on_site_and_api: true,
-        file_sha256: fileSha256,
-      },
-      throwOnError: true,
-      signal,
-    })
-  ).data;
-
-export const getGalaxyContributions = async (
-  offset = 0,
-  signal?: AbortSignal,
-) =>
-  (
-    await listJournalGalaxyContributions({
-      query: { offset, limit: 50 },
-      throwOnError: true,
-      signal,
-    })
-  ).data;
-
-export const withdrawGalaxyContribution = async (
-  id: string,
-  signal?: AbortSignal,
-) =>
-  (
-    await withdrawJournalGalaxyContribution({
-      path: { contribution_id: id },
-      throwOnError: true,
-      signal,
-    })
-  ).data;
 
 export {
   ADMIN_TOKEN_SESSION_KEY,

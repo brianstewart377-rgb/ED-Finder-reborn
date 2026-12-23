@@ -14,9 +14,6 @@ import JournalAccountPanelTestHost from './JournalAccountPanelTestHost.svelte';
 vi.mock('$lib/api/client', () => ({
   getVerifiedCommanders: vi.fn(),
   importVerifiedJournals: vi.fn(),
-  offerGalaxyFacts: vi.fn(),
-  getGalaxyContributions: vi.fn(),
-  withdrawGalaxyContribution: vi.fn(),
   getGalaxyImpact: vi.fn(),
 }));
 vi.mock('$lib/journal/parse', () => ({ streamJournals: vi.fn() }));
@@ -62,7 +59,6 @@ describe('Your Galaxy Impact', () => {
     vi.resetAllMocks();
     authState.set(signedIn);
     vi.mocked(api.getVerifiedCommanders).mockResolvedValue([]);
-    vi.mocked(api.getGalaxyContributions).mockResolvedValue([]);
     vi.mocked(api.getGalaxyImpact).mockResolvedValue(populated);
   });
   afterEach(cleanup);
@@ -74,7 +70,7 @@ describe('Your Galaxy Impact', () => {
     });
     await within(panel).findByText('9,000');
     const expected = [
-      ['Systems discovered', '1,302'],
+      ['Systems scanned', '1,302'],
       ['Bodies scanned', '9,000'],
       ['Earth-Like Worlds', '6'],
       ['Water Worlds', '4'],
@@ -91,11 +87,11 @@ describe('Your Galaxy Impact', () => {
     expect(panel).toHaveTextContent(/recorded/i);
     // What a total counts is said on its own word.
     const word = within(panel).getByRole('button', {
-      name: 'Systems discovered',
+      name: 'Systems scanned',
     });
     await fireEvent.mouseEnter(word);
     expect(within(panel).getByRole('tooltip')).toHaveTextContent(
-      'not only the ones you were first to find',
+      'whether or not you were the first there',
     );
     await fireEvent.mouseLeave(word);
     expect(panel).not.toHaveTextContent(/facts|Planet ID|id64|schema/i);
@@ -110,8 +106,6 @@ describe('Your Galaxy Impact', () => {
     });
     await within(panel).findByText(/Import your journals to start/i);
     expect(within(panel).getAllByText('0')).toHaveLength(7);
-    expect(panel).toHaveTextContent(/Sharing is optional/i);
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
   });
 
   it('separates loading and retryable failure from an empty commander', async () => {
@@ -176,45 +170,5 @@ describe('Your Galaxy Impact', () => {
     await waitFor(() => expect(api.getGalaxyImpact).toHaveBeenCalledOnce());
     view.unmount();
     expect(signal.aborted).toBe(true);
-  });
-
-  it('preserves withdrawal in a readable sharing disclosure without identifiers', async () => {
-    const contribution: api.ContributionRow = {
-      contribution_id: 'private-contribution-id',
-      contribution_state: 'OFFERED',
-      offered_at: '2026-09-21T12:00:00Z',
-      decided_at: null,
-      observation: {
-        system_id64: '18446744073709551615',
-        frontier_body_id: 987654,
-      },
-      used_in_generation: false,
-    };
-    vi.mocked(api.getGalaxyContributions)
-      .mockResolvedValueOnce([contribution])
-      .mockResolvedValueOnce([
-        { ...contribution, contribution_state: 'WITHDRAWN' },
-      ]);
-    render(JournalAccountPanelTestHost);
-    const disclosure = await screen.findByText('Manage galaxy sharing');
-    expect(disclosure.tagName).toBe('SUMMARY');
-    await fireEvent.click(disclosure);
-    await screen.findByText(/Observation 1/);
-    expect(screen.getByText(/Awaiting review/)).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(
-      /18446744073709551615|987654|private-contribution-id|facts|Planet ID|id64/,
-    );
-    await fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Withdraw sharing for observation 1',
-      }),
-    );
-    await waitFor(() =>
-      expect(api.withdrawGalaxyContribution).toHaveBeenCalledWith(
-        'private-contribution-id',
-        expect.any(AbortSignal),
-      ),
-    );
-    await screen.findByText(/Sharing withdrawn/);
   });
 });

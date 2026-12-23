@@ -45,17 +45,14 @@
       Across your imported journals, you've recorded:
     </p>
     {#if impact.data.bodies_scanned === 0}
-      <p>
-        Import your journals to start your exploration record. Sharing is
-        optional.
-      </p>
+      <p>Import your journals to start your exploration record.</p>
     {/if}
     <dl class="impact-totals">
       <div>
         <dt>
           <Term
-            label="Systems discovered"
-            help="Every system in your imported journals that you scanned, not only the ones you were first to find."
+            label="Systems scanned"
+            help="Every system in your journals that you scanned something in, whether or not you were the first there."
           />
         </dt>
         <dd>{numbers.format(impact.data.systems_discovered)}</dd>
