@@ -116,6 +116,14 @@ async def revoke_key(conn: Any, account_id: uuid.UUID, plugin_key_id: uuid.UUID)
     return bool(done)
 
 
+async def last_heard(conn: Any, account_id: uuid.UUID) -> Optional[datetime]:
+    """When the member's plugin last reached the site, to within a few minutes;
+    None if it never has."""
+    return await conn.fetchval(
+        "SELECT max(last_used_at) FROM v3_identity.plugin_key WHERE account_id = $1 AND revoked_at IS NULL",
+        account_id)
+
+
 async def account_for_key(conn: Any, secret: Optional[str], now: Optional[datetime] = None) -> Optional[uuid.UUID]:
     """The account a key belongs to, if the key is live and its account is
     active; None otherwise. Notes the key's use at most every few minutes."""

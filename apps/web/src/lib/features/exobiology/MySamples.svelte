@@ -3,15 +3,17 @@
   // and what they have been paid each month. All of it from their journals, as
   // uploaded or as the plugin sent them, so how far those go is said first.
   import { resolve } from '$app/paths';
-  import type { ExobiologySample } from '$lib/api/client';
+  import type { ExobiologyOlder, ExobiologySample } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import { pickedCommander } from '$lib/features/build/commanders';
+  import BringButton from './BringButton.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { commanderShown } from '$lib/persistence/stores';
+  import { asOf as asOfWhen, atTime } from './as-of';
   import type { Carried } from './carried.svelte';
   import { onDay } from './exobiology';
   import IncomeChart from './IncomeChart.svelte';
@@ -20,12 +22,22 @@
     credits,
     FIRST_SAMPLES,
     freshLine,
+    olderLine,
     placeOf,
     worthOf,
   } from './my-samples';
   import SellingPlaces from './SellingPlaces.svelte';
+  import SoldSince from './SoldSince.svelte';
 
-  let { carried }: { carried: Carried } = $props();
+  let {
+    carried,
+    onbring,
+  }: {
+    carried: Carried;
+    /** Opens what brings this commander's journals up to date, or fills the
+     * part that is missing. */
+    onbring: (fid: string | null, missing?: ExobiologyOlder) => void;
+  } = $props();
 
   const answer = $derived(carried.answer);
   let everySample = $state(false);
@@ -48,13 +60,25 @@
   );
   /** Whose each sample is goes without saying for one commander's. */
   const everybodys = $derived(commanders.length > 1 && picked === null);
+  const now = $derived(carried.now);
+  const asOf = $derived(answer && holding && asOfWhen(answer, holding, now));
+  /** The moment every figure here is of, when that is not now. */
+  const on = $derived(asOf?.at && !asOf.now ? atTime(asOf.at, now) : null);
+  const older = $derived(holding?.older ?? []);
   const samples = $derived(
     holding ? [...holding.samples, ...holding.unfinished] : [],
   );
+  const olderSamples = $derived(older.flatMap((one) => one.samples));
+  const every = $derived(samples.length + olderSamples.length);
   const rows = $derived(
     everySample ? samples : samples.slice(0, FIRST_SAMPLES),
   );
   const scans = $derived(holding?.scans ?? null);
+  const fidOf = (one: ExobiologyOlder): string | null =>
+    answer?.holdings.find((each) => each.commander === one.commander)
+      ?.journal_fid ??
+    holding?.journal_fid ??
+    null;
 </script>
 
 {#if carried.failed}
@@ -77,7 +101,7 @@
   <div class="top">
     <p data-testid="exo-fresh">
       {freshLine(holding)}
-      <a href={resolve('/account')}>Upload newer ones</a>
+      {#if !on}<a href={resolve('/account')}>Upload newer ones</a>{/if}
     </p>
     <CommanderSwitch
       {commanders}
@@ -92,14 +116,38 @@
         {#if holding.total_cr > 0}
           <div role="heading" aria-level="3">
             <BigNumber
-              label="If you die now you lose about"
+              label={on
+                ? `On board on ${on}`
+                : `If you die now you lose ${older.length > 0 ? 'at least' : 'about'}`}
               value={holding.total_cr}
               format={credits}
+              quiet={on !== null}
             />
           </div>
         {:else}
-          <h3 class="nothing">You are carrying nothing to lose</h3>
+          <h3 class="nothing">
+            {older.length > 0
+              ? `Nothing on board for certain${on ? ` on ${on}` : ''}`
+              : on
+                ? `Nothing on board on ${on}`
+                : 'You are carrying nothing to lose'}
+          </h3>
         {/if}
+        {#if on}
+          <SoldSince
+            nothing={holding.total_cr === 0 && older.length === 0}
+            onbring={() => onbring(holding.journal_fid ?? null)}
+          />
+        {/if}
+        {#each older as one (one.commander)}
+          <p class="older" data-testid="exo-older">
+            {olderLine(one, now)}
+            <BringButton
+              words="Fill it in"
+              onpress={() => onbring(fidOf(one), one)}
+            />
+          </p>
+        {/each}
         {#if scans && holding.total_cr > 0}
           <div class="shares" aria-hidden="true">
             <i style:flex-grow={holding.samples_cr}></i>
@@ -122,7 +170,8 @@
                   holding.samples_total,
                   'sample',
                 )}{#if holding.samples_with_bonus > 0}, {holding.samples_with_bonus}
-                  with the bonus{/if}</small
+                  with the bonus{/if}{#if older.length === 1 && holding.samples_total > 0},
+                  since {onDay(older[0].hole_to)}{/if}</small
               >
             </dd>
           </div>
@@ -166,16 +215,17 @@
               ? ' and lost everything then.'
               : ', on foot, and kept your scans.'}
           {/if}
-          From version 0.7.0 the plugin can send a death too. Without that, upload
-          the journal after one.
         </p>
       </div>
     </Panel>
-    <IncomeChart {holding} />
+    <IncomeChart
+      {holding}
+      upTo={on && holding.read_to ? onDay(holding.read_to) : null}
+    />
   </div>
 
-  <Panel title="Samples on board">
-    {#if samples.length === 0}
+  <Panel title={on ? `Samples on board on ${on}` : 'Samples on board'}>
+    {#if every === 0}
       <p class="words">None, by these journals.</p>
     {:else}
       <table class="samples" data-testid="exo-samples">
@@ -192,12 +242,22 @@
             {@render line(sample)}
           {/each}
         </tbody>
+        {#if olderSamples.length > 0 && (everySample || every <= FIRST_SAMPLES)}
+          <tbody class="may-be-gone" data-testid="exo-older-samples">
+            <tr>
+              <th colspan="4" scope="rowgroup"
+                >From before the part that is missing: sold or lost, perhaps</th
+              >
+            </tr>
+            {#each olderSamples as sample, place (place)}
+              {@render line(sample)}
+            {/each}
+          </tbody>
+        {/if}
       </table>
       <div class="more">
-        {#if rows.length < samples.length}
-          <Key onclick={() => (everySample = true)}
-            >Show all {samples.length}</Key
-          >
+        {#if !everySample && every > FIRST_SAMPLES}
+          <Key onclick={() => (everySample = true)}>Show all {every}</Key>
         {:else if holding.samples_total > holding.samples.length}
           <p class="words">
             The best paid {holding.samples.length} of {holding.samples_total}.
@@ -366,6 +426,19 @@
   }
   .samples tbody th {
     font-weight: 650;
+  }
+  .older {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .may-be-gone th[colspan] {
+    padding-top: 1rem;
+    color: var(--warn);
+    font-size: 0.88rem;
+  }
+  .may-be-gone .worth strong {
+    color: var(--text-muted);
   }
   .samples tbody tr:hover {
     background: var(--neon-soft);

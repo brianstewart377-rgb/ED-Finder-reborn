@@ -249,7 +249,8 @@ describe('What a member does on the Exobiology page', () => {
     cy.viewport(1568, 900);
     aMemberFindsTargets();
     cy.get('[data-testid=exo-at-risk]')
-      .should('contain.text', '120 M not sold')
+      .should('contain.text', '120 M on board on 30 November')
+      .and('contain.text', 'Sold or lost since?')
       .and('contain.text', 'Nearest place to sell: 3,118.5 ly.')
       .contains('button', 'See My samples')
       .click();
@@ -266,8 +267,17 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-next-in-edmc=no]').should('have.length', 2);
     cy.get('[data-testid=exo-lose]').should(
       'contain.text',
-      'If you die now you lose about 120 M',
+      'On board on 30 November',
     );
+    // What this very member has to do. Two commanders: the oldest journals.
+    cy.get('[data-testid=exo-lose]')
+      .contains('button', 'Bring it up to date')
+      .click();
+    cy.get('#bring-up-to-date')
+      .should('be.visible')
+      .and('contain.text', 'Second Pilot’s journals here end on')
+      .and('contain.text', 'upload your newer journals');
+    cy.get('[data-testid=bring-up-to-date-close]').click();
     cy.get('[data-testid=exo-sample]').should('have.length', 5);
     cy.injectAxe();
     cy.checkA11y();

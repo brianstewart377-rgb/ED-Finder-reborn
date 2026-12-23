@@ -164,6 +164,8 @@ describe('the front page of a member', () => {
       '/build/haul?open=carrier',
     );
     const unsold = await screen.findByTestId('now-unsold');
+    // The second commander's journals are the oldest.
+    expect(unsold).toHaveTextContent('On board on 30 November, 12:30');
     expect(unsold).toHaveTextContent('120 M');
     expect(unsold).toHaveTextContent('117 M in samples, 3.0 M in scans');
     expect(within(unsold).getByRole('link')).toHaveAttribute(
@@ -207,6 +209,43 @@ describe('the front page of a member', () => {
     render(HomeNow);
     await screen.findByTestId('now-unsold');
     expect(screen.queryByTestId('now-sell')).toBeNull();
+  });
+
+  it('says when that was, when it is not now, and what brings it up to date', async () => {
+    vi.setSystemTime(new Date('2026-12-22T09:00:00Z'));
+    const [, first] = SAMPLES.holdings;
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+      holdings: [
+        {
+          ...first,
+          older: [
+            {
+              hole_from: '2026-12-20T17:52:00Z',
+              hole_to: '2026-12-21T11:02:00Z',
+              samples: [],
+              samples_total: 13,
+              bodies: 0,
+              worth_cr: 1,
+            },
+          ],
+        },
+      ],
+      plugin_heard_at: '2026-12-22T08:55:00Z',
+    });
+    render(HomeNow);
+    const unsold = await screen.findByTestId('now-unsold');
+    expect(unsold).toHaveTextContent('On board on 21 December, 20:00');
+    expect(unsold).toHaveTextContent(
+      '13 older samples may be sold or lost: part of your journals is missing.',
+    );
+    expect(unsold).not.toHaveTextContent('at risk');
+    await fireEvent.click(
+      within(unsold).getByRole('button', { name: 'Bring it up to date' }),
+    );
+    const panel = document.querySelector('#bring-up-to-date')!;
+    expect(panel).toBeVisible();
+    expect(panel).toHaveTextContent('Tick Send my exploration to ED-Finder');
+    expect((await axe.run(document.body)).violations).toEqual([]);
   });
 
   it('leaves out a build that was unticked in Haul, and one not read for a fortnight', async () => {

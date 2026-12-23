@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 
 from edfinder_api.exobiology import my_samples
 from edfinder_api.exobiology.my_samples import SALES, sale_income
-from edfinder_api.journal import flight_log, trips
+from edfinder_api.journal import flight_log, holes, trips
 from tests.helpers import exobiology_systems as galaxy, my_journal as j
 
 SYSTEMS = galaxy.records()
@@ -159,8 +159,21 @@ def losses(lines: list[dict[str, Any]], deaths: list[dt.datetime], commander: uu
            lived_in: frozenset[str] = frozenset()) -> dict[dt.datetime, my_samples.Lost | None]:
     """What ``my_samples.lost_in`` gives for these journals."""
     until = my_samples.carried(j.rows(lines, commander), deaths).until
-    return {at: my_samples.lost(mine, j.unsold_scans(lines, mine, commander, at), lived_in)
-            for at, mine in until.items()}
+    found = {}
+    for at, mine in until.items():
+        scans = j.unsold_scans(lines, mine, commander, at)
+        hole = j.hole_of(lines, mine, scans, at - dt.timedelta(microseconds=1))
+        if hole:
+            mine = my_samples.carried(j.rows(lines, commander), [at], hole).until[at]
+        found[at] = my_samples.lost(mine, scans, lived_in)
+    return found
+
+
+def holes_of(lines: list[dict[str, Any]], first: dt.datetime, last: dt.datetime) -> list[holes.Hole]:
+    """What ``holes.holes_in`` gives for a day with these first and last lines."""
+    following = [j.written_at(one) for one in lines if one["event"] in flight_log.JUMPS and j.written_at(one) > last]
+    found = j.holes_from(lines, first, min(following, default=holes.END_OF_TIME), holes.LOOKS_MAX, holes.JUMPS_BEFORE)
+    return [one for one in reversed(found) if one.start <= last]
 
 
 def read_day(lines: list[dict[str, Any]], day: str, zone: str = "UTC",
@@ -177,6 +190,7 @@ def read_day(lines: list[dict[str, Any]], day: str, zone: str = "UTC",
         flight_log.only_first_scans(stops, frozenset(
             (one["system_id64"], one["body_id"]) for one in earlier if one["event_type"] == "Scan"))
         flight_log.tell_what_was_lost(stops, losses(lines, [at for stop in stops for at in stop.deaths], commander))
+        flight_log.tell_the_holes(stops, holes_of(lines, first_at, wanted[-1]["event_timestamp"]))
     flight_log.fill_in(stops, known({stop.system_id64 or "" for stop in stops}))
     return {"commander_id": str(commander), "time_zone": zone, "day": day, **flight_log.day_from(stops, commander)}
 

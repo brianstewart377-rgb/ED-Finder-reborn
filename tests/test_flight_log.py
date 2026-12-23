@@ -147,8 +147,8 @@ def test_the_star_is_the_one_the_ship_arrived_at():
 
 def test_a_malformed_position_is_no_position():
     for wrong in (None, [1, 2], [1, 2, "3"], [1, 2, 1e9], [1, 2, True]):
-        assert flight_log._position(wrong) is None
-    assert flight_log._position([1, 2.5, -3]) == (1.0, 2.5, -3.0)
+        assert flight_log.position_of(wrong) is None
+    assert flight_log.position_of([1, 2.5, -3]) == (1.0, 2.5, -3.0)
 
 
 def test_a_day_is_a_day_where_the_member_is():
@@ -188,19 +188,19 @@ def test_a_death_is_told_where_it_was_with_what_was_unsold():
     # What "My samples" would have said the moment before.
     (carried,) = my_samples.views(j.read_from({j.FIRST: lines[:-2]}))
     assert death == {"at": f"{LONG}T11:00:00+00:00",
-                     "lost": {"samples": 1, "bodies": 1, "worth_cr": carried.total_cr}}
+                     "lost": {"samples": 1, "bodies": 1, "worth_cr": carried.total_cr, "older": 0}}
     assert carried.samples_cr == 5 * 19_010_800 and carried.scans.mapped == 1
 
 
 def test_on_foot_the_samples_go_and_the_scans_stay():
     assert the_death(flown_with_a_death(came_back=j.RECOVER))["lost"] == {
-        "samples": 1, "bodies": 0, "worth_cr": 5 * 19_010_800}
+        "samples": 1, "bodies": 0, "worth_cr": 5 * 19_010_800, "older": 0}
 
 
 def test_what_was_sold_before_or_lost_with_the_ship_before_is_not_lost_again():
     sold = j.changed(j.OLD_SCANS_SOLD, f"{LONG}T10:50:00Z", Systems=[f.YU_P])
     after = flown_with_a_death(j.sale(["Stratum Tectonicas"], f"{LONG}T10:50:00Z"), sold)
-    assert the_death(after)["lost"] == {"samples": 0, "bodies": 0, "worth_cr": 0}
+    assert the_death(after)["lost"] == {"samples": 0, "bodies": 0, "worth_cr": 0, "older": 0}
     twice = [*flown_with_a_death(), f.jump(f.HOME, f.ETA, f"{LONG}T12:00:00Z"),
              f.arrival(f.ETA, f"{LONG}T12:01:00Z", "B"), j.changed(j.DIED, f"{LONG}T12:30:00Z")]
     first, second = [death["lost"] for stop in day(*twice)["stops"] for death in stop["deaths"]]
@@ -213,7 +213,7 @@ def test_what_was_sold_before_or_lost_with_the_ship_before_is_not_lost_again():
 def test_a_death_alone_is_a_day_and_its_cost_is_left_open_when_it_cannot_be_added_up():
     died = j.changed(j.DIED, f"{LONG}T11:00:00Z")
     assert f.read_days([died]) == [LONG]
-    assert the_death([died])["lost"] == {"samples": 0, "bodies": 0, "worth_cr": 0}
+    assert the_death([died])["lost"] == {"samples": 0, "bodies": 0, "worth_cr": 0, "older": 0}
     (mine,) = my_samples.carried(j.rows(flown_with_a_death()), [f.at_time(f"{LONG}T11:00:00Z")]).until.values()
     assert my_samples.lost(mine, None, frozenset()) is None
 
@@ -225,7 +225,7 @@ def test_who_did_it_is_never_read():
     for statement in (flight_log.EVENTS_SQL, my_samples.EVENTS_SQL):
         assert "CASE WHEN e.event_type = 'Died' THEN '{}'::jsonb ELSE e.event_payload END AS payload" in statement
     assert set(route.JournalFlightDeath.model_fields) == {"at", "lost"}
-    assert set(route.JournalFlightLost.model_fields) == {"samples", "bodies", "worth_cr"}
+    assert set(route.JournalFlightLost.model_fields) == {"samples", "bodies", "worth_cr", "older"}
 
 
 def test_two_commanders_day_is_the_sum_of_both_in_the_order_of_the_clock():

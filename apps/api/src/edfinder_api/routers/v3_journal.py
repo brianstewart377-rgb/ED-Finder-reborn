@@ -220,6 +220,17 @@ class JournalFlightLost(V1Model):
     samples: int = Field(ge=0)
     bodies: int = Field(ge=0)
     worth_cr: int = Field(ge=0)
+    # Samples from before a hole in the journals, which may have been sold or
+    # lost in it: not among those above.
+    older: int = Field(default=0, ge=0)
+
+
+class JournalFlightHole(V1Model):
+    """A time of play that is not in the journals: from the last line before it
+    to the first after."""
+
+    from_at: str
+    to_at: str
 
 
 class JournalFlightDeath(V1Model):
@@ -252,6 +263,9 @@ class JournalFlightStop(V1Model):
     sold_samples_cr: int = Field(ge=0)
     sold_scans_cr: int = Field(ge=0)
     deaths: list[JournalFlightDeath]
+    # Just before this stop, and just after the day's last.
+    hole_before: JournalFlightHole | None = None
+    hole_after: JournalFlightHole | None = None
 
 
 class JournalFlightDay(V1Model):

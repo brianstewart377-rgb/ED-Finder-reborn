@@ -50,20 +50,28 @@ vi.mock('$lib/auth/auth', async () => {
 });
 
 const where = recorded as ExobiologyWhereToSell;
-const [TOGETHER] = (mine as ExobiologyMySamples).holdings;
+const [TOGETHER, FIRST] = (mine as ExobiologyMySamples).holdings;
 const STATION = where.samples.nearest!;
 const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
 const places = vi.mocked(api.getExobiologyWhereToSell);
 const samples = vi.mocked(api.getExobiologyMySamples);
 
 beforeEach(() => {
+  // An hour after the newest line of the first commander's journals.
+  vi.useFakeTimers({
+    now: new Date('2026-12-21T21:00:00Z'),
+    toFake: ['Date'],
+  });
   localStorage.clear();
   session.set({ loading: false, authenticated: true });
   samples.mockReset().mockResolvedValue(mine as ExobiologyMySamples);
   places.mockReset().mockResolvedValue(where);
   vi.mocked(api.getExobiologyLastSeen).mockReset().mockResolvedValue({});
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const text = (testId: string) =>
   screen.getByTestId(testId).textContent!.replace(/\s+/gu, ' ').trim();
@@ -182,10 +190,11 @@ describe('the nearest place to sell', () => {
 
 describe('above the target list', () => {
   it('says what is not sold and how far it is to sell it, and leads there', async () => {
+    samples.mockResolvedValue({ holdings: [FIRST] });
     render(ExobiologyViews);
     await waitFor(() =>
       expect(text('exo-at-risk')).toContain(
-        '120 M not sold by your journals up to 21 December 2026. Nearest place to sell: 3,118.5 ly.',
+        '108 M not sold by your journals up to 21 December 2026. Nearest place to sell: 3,118.5 ly.',
       ),
     );
     await fireEvent.click(
@@ -195,6 +204,19 @@ describe('above the target list', () => {
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: 'My samples' })).toHaveFocus(),
     );
+  });
+
+  it('says when it was so, when that is not now', async () => {
+    render(ExobiologyViews);
+    await waitFor(() =>
+      expect(text('exo-at-risk')).toMatch(
+        /^120 M on board on 30 November, 12:30 Sold or lost since\? Bring it up to date Nearest place to sell/u,
+      ),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Bring it up to date' }),
+    );
+    expect(document.querySelector('#bring-up-to-date')).toBeVisible();
   });
 
   it('is there only when there is much to lose', () => {

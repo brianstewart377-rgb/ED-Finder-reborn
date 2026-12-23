@@ -85,9 +85,12 @@
 
   let {
     shown = true,
+    sampledUpTo = null,
   }: {
     /** The view is open: nothing is asked for a member who looks elsewhere. */
     shown?: boolean;
+    /** Until when it is known what they have sampled, when that is not now. */
+    sampledUpTo?: string | null;
   } = $props();
 
   const myNotes = createMyNotes();
@@ -568,6 +571,11 @@
             help="Paid to the first commander to sell a species from that planet. It is gone in systems people live in, so those are left out."
           />.
         </p>
+        {#if sampledUpTo && answer.total > 0}
+          <p data-testid="exo-sampled-up-to">
+            What you sampled after {sampledUpTo} is still on this list.
+          </p>
+        {/if}
         {#if searchedLine(answer)}
           <p data-testid="exo-cut">{searchedLine(answer)}</p>
         {/if}

@@ -13,7 +13,14 @@
     monthLine,
   } from './my-samples';
 
-  let { holding }: { holding: ExobiologyHolding } = $props();
+  let {
+    holding,
+    upTo = null,
+  }: {
+    holding: ExobiologyHolding;
+    /** The day the journals end, when that is not now. */
+    upTo?: string | null;
+  } = $props();
 
   const months = $derived(lastMonths(holding));
   const top = $derived(chartTop(months));
@@ -49,7 +56,7 @@
     <p class="readout" data-testid="exo-income-said">
       {shown !== null && months[shown]
         ? monthLine(months[shown])
-        : `${credits(total)} in these ${months.length} months`}
+        : `${credits(total)} in these ${months.length} months${upTo ? `, up to ${upTo}` : ''}`}
     </p>
     <ul class="legend">
       <li><span class="key samples"></span>Samples</li>

@@ -322,6 +322,15 @@ def test_all_commanders_together_are_the_sum_of_each():
     assert first["scans"]["bodies"] == 5 and "Tubus Compagibus" not in {one["name"] for one in first["samples"]}
 
 
+def test_the_answer_says_what_tells_how_old_the_journals_are():
+    """Of each commander apart: the pages say from it whether a figure is today's."""
+    at, heard = datetime(2026, 12, 22, 9, tzinfo=timezone.utc), datetime(2026, 12, 23, 18, tzinfo=timezone.utc)
+    read = replace(j.read_from(j.STORY), seen={j.SECOND: my_samples.Seen(True, at)}, plugin_heard_at=heard)
+    answer = route.my_samples_answer(read)
+    assert answer.plugin_heard_at == heard
+    assert [(one.by_plugin, one.seen_at) for one in answer.holdings] == [(False, None), (False, None), (True, at)]
+
+
 def test_scans_that_could_not_be_read_in_time_leave_the_samples():
     read = replace(j.read_from(j.STORY), scans=None)
     for one in route.my_samples_answer(read).holdings:

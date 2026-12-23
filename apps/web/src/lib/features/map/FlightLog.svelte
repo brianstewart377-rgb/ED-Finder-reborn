@@ -34,6 +34,7 @@
     deathNote,
     gapBefore,
     gapNote,
+    holeNote,
     monthsOf,
     nameOfStop,
     placeOfStop,
@@ -395,10 +396,19 @@
         </div>
         <ol class="route">
           {#each stops as stop, at (at)}
-            {#if gapBefore(day, at)}
+            {#if stop.hole_before}
+              <li class="gap" data-flight-hole>
+                {holeNote(stop.hole_before, day.time_zone)}
+              </li>
+            {:else if gapBefore(day, at)}
               <li class="gap">{gapNote(day, at)}</li>
             {/if}
             {@render line(stop, day.time_zone)}
+            {#if stop.hole_after}
+              <li class="gap" data-flight-hole>
+                {holeNote(stop.hole_after, day.time_zone)}
+              </li>
+            {/if}
           {/each}
         </ol>
         {#if stops.length < day.stops.length}

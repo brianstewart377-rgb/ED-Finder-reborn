@@ -78,6 +78,14 @@ export interface Box {
   sent: string;
 }
 
+export const SEND_EXPLORATION: Box = {
+  name: 'Send my exploration to ED-Finder',
+  sends:
+    'your jumps, scans, mapping, samples, sales of scans and samples, and deaths.',
+  gives: 'they come here as you play, and you need not upload them.',
+  sent: 'Those, each with its time, its place and the name of the journal file. Of a death: that it happened, and whether you kept your ship. Not where you land, and not codex entries. They are kept as an uploaded journal is.',
+};
+
 /** The boxes in the plugin's settings. All are off until ticked. */
 export const BOXES: readonly Box[] = [
   {
@@ -93,11 +101,5 @@ export const BOXES: readonly Box[] = [
     gives: 'Haul and the map show where it is, also when it jumps without you.',
     sent: "The carrier's number, its system and the time, and the jumps you ask for or call off. The site keeps only the latest. A squadron's carrier is never sent.",
   },
-  {
-    name: 'Send my exploration to ED-Finder',
-    sends:
-      'your jumps, scans, mapping, samples, sales of scans and samples, and deaths.',
-    gives: 'they come here as you play, and you need not upload them.',
-    sent: 'Those, each with its time, its place and the name of the journal file. Of a death: that it happened, and whether you kept your ship. Not where you land, and not codex entries. They are kept as an uploaded journal is.',
-  },
+  SEND_EXPLORATION,
 ];

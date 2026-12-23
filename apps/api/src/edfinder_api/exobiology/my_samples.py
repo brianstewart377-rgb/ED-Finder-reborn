@@ -22,6 +22,16 @@ What the lines say, and what they do not:
     ``SAAScanComplete`` lines about one planet (journal/identity.py), so a
     species sampled a second time on the same planet is not seen.
 
+Part of a member's journals can be missing (journal/holes.py). What was on
+board before such a hole may have been sold or lost in it, so it is told apart
+(``Older``) and is in no sum. The next sale of samples settles it: those that
+were still there would have been sold then too.
+
+All of it is as of the newest line, and a member may have sold or lost what they
+carried since. So what says that a commander has played later is given with it,
+and whether the plugin sends their exploration: the pages say from that whether
+a figure is today's (``Seen``; apps/web/src/lib/features/exobiology/as-of.ts).
+
 What a sample pays is a list of prices (species_prices.json). What a scan pays
 is an estimate (scan_values.json).
 """
@@ -29,7 +39,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
@@ -39,7 +49,9 @@ import uuid
 import asyncpg
 
 from edfinder_api.exobiology.rules import RULES
+from edfinder_api.haul import keys
 from edfinder_api.journal.commanders import verified_commanders
+from edfinder_api.journal.holes import Hole, last_hole
 
 PRICES: Final[dict[str, dict[str, Any]]] = {
     code.casefold(): one for code, one in json.loads(
@@ -80,12 +92,32 @@ SELECT e.owner_commander_id AS commander_id, e.event_type, e.event_timestamp,
  LIMIT $4
 """
 
+# Each commander's newest line, and whether the plugin sent it.
 READ_TO_SQL = """
-SELECT mine.commander_id,
-       (SELECT max(e.event_timestamp)
-          FROM v3_private.journal_event e
-         WHERE e.owner_account_id = $1 AND e.owner_commander_id = mine.commander_id) AS read_to
+SELECT mine.commander_id, newest.read_to, run.importer_version LIKE 'edmc-plugin-%' AS by_plugin
   FROM unnest($2::uuid[]) AS mine(commander_id)
+ CROSS JOIN LATERAL (
+    SELECT e.event_timestamp AS read_to, e.source_run_id
+      FROM v3_private.journal_event e
+     WHERE e.owner_account_id = $1 AND e.owner_commander_id = mine.commander_id
+     ORDER BY e.event_timestamp DESC
+     LIMIT 1
+ ) newest
+  LEFT JOIN v3_source.source_run run ON run.source_run_id = newest.source_run_id
+"""
+
+# The latest that anything but a journal says a commander was playing: the
+# system the plugin saw them in, a construction site they docked at, the ship
+# they flew. All from the plugin, each with the time of the game's own line.
+SEEN_SQL = """
+SELECT mine.journal_fid, greatest(
+         (SELECT max(seen_at) FROM v3_private.commander_position
+           WHERE owner_account_id = $1 AND journal_fid = mine.journal_fid),
+         (SELECT max(read_at) FROM v3_private.haul_site_reading
+           WHERE owner_account_id = $1 AND journal_fid = mine.journal_fid),
+         (SELECT max(hold_size_at) FROM v3_private.haul_commander_ship
+           WHERE owner_account_id = $1 AND journal_fid = mine.journal_fid)) AS seen_at
+  FROM unnest($2::text[]) AS mine(journal_fid)
 """
 
 # The bodies scanned since the ship was last lost ($3, $4) whose system has not
@@ -240,6 +272,14 @@ class Carried:
     months: dict[str, list[int]] = field(default_factory=dict)
     # What was carried up to each of the deaths asked about.
     until: dict[datetime, Carried] = field(default_factory=dict)
+    # Since when there has been a sample on board, sold or not: a hole after it
+    # matters.
+    since: datetime | None = None
+    # The hole in the journals, and the samples from before it, which are not
+    # among ``samples``.
+    hole: Hole | None = None
+    older: list[Sample] = field(default_factory=list)
+    scans_sold_at: datetime | None = None
 
 
 def _sample(row: Mapping[str, Any], scans: int, before: Sample | None) -> Sample:
@@ -305,12 +345,18 @@ def _ship_lost(rows: Rows, after: int) -> bool:
     return True
 
 
-def carried(rows: Rows, deaths: Collection[datetime] = ()) -> Carried:
+def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = None) -> Carried:
     """What is left of one commander's lines, given oldest first; and what
-    there was at each of ``deaths``."""
-    found, samples = Carried(), {}
+    there was at each of ``deaths``. What was on board before ``hole`` is not
+    known to be there any more."""
+    found = Carried(hole=hole)
+    samples: dict[tuple[str, str, str], Sample] = {}
+    older: dict[tuple[str, str, str], Sample] = {}
+    ahead = hole
     for place, row in enumerate(rows):
         kind, at, line = row["event_type"], row["event_timestamp"], row["payload"]
+        if ahead is not None and at >= ahead.end:
+            samples, older, found.unfinished, ahead = {}, samples, None, None
         month = found.months.setdefault(at.astimezone(timezone.utc).strftime("%Y-%m"), [0, 0]) if (
             kind in SALES) else [0, 0]
         if kind == "ScanOrganic":
@@ -320,20 +366,25 @@ def carried(rows: Rows, deaths: Collection[datetime] = ()) -> Carried:
                 going = None
             if line.get("ScanType") == "Analyse":
                 samples[_place(one)] = _sample(row, 3, going)
-                found.unfinished = None
+                older.pop(_place(one), None)
+                found.unfinished, found.since = None, found.since or at
             else:
                 found.unfinished = _sample(row, 1 if line.get("ScanType") == "Log" else 2, going)
         elif kind == "SellOrganicData":
             month[0] += sale_income(kind, line)
             for entry in _records(line.get("BioData")):
-                _take_sold(samples, entry)
+                if not _take_sold(samples, entry):
+                    _take_sold(older, entry)
+            older = {}
+            found.since = found.since if samples else None
         elif kind == "Died":
             lost = _ship_lost(rows, place)
             if at in deaths:
                 found.until[at] = Carried(list(samples.values()), last_death=Death(at, lost),
                                           ship_lost_at=found.ship_lost_at, sold=dict(found.sold),
-                                          mapped=dict(found.mapped))
-            samples, found.unfinished, found.last_death = {}, None, Death(at, lost)
+                                          mapped=dict(found.mapped), since=found.since, hole=hole,
+                                          older=list(older.values()), scans_sold_at=found.scans_sold_at)
+            samples, older, found.unfinished, found.last_death, found.since = {}, {}, None, Death(at, lost), None
             if lost:
                 found.ship_lost_at = at
         elif kind in ("SellExplorationData", "MultiSellExplorationData"):
@@ -342,11 +393,15 @@ def carried(rows: Rows, deaths: Collection[datetime] = ()) -> Carried:
                        else [one.get("SystemName") for one in _records(line.get("Discovered"))])
             if isinstance(systems, list):
                 found.sold.update({name: at for name in systems if isinstance(name, str)})
+            found.scans_sold_at = at
         elif kind == "SAAScanComplete":
             probes, target = line.get("ProbesUsed"), line.get("EfficiencyTarget")
             few = isinstance(probes, int) and isinstance(target, int) and probes <= target
             found.mapped[(row["system_id64"], row["body_id"])] = (at, few)
-    found.samples = list(samples.values())
+    if ahead is not None:
+        # Nothing this page reads came after it.
+        samples, older, found.unfinished = {}, samples, None
+    found.samples, found.older = list(samples.values()), list(older.values())
     return found
 
 
@@ -430,6 +485,28 @@ class Scans:
 
 
 @dataclass(frozen=True)
+class Seen:
+    """What says how old a commander's journals are."""
+
+    # The plugin sent the newest line: it sends their exploration as they play.
+    by_plugin: bool = False
+    # When the plugin last saw them play, journals apart.
+    at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Older:
+    """What one commander had on board before a hole in their journals. It may be
+    sold or lost since, so it is in no sum."""
+
+    commander: str | None
+    hole: Hole
+    samples: Sequence[Unsold]
+    bodies: int
+    worth_cr: int
+
+
+@dataclass(frozen=True)
 class View:
     """What one commander, or all of the member's together, have."""
 
@@ -443,6 +520,10 @@ class View:
     scans: Scans | None
     last_death: Death | None
     months: Mapping[str, tuple[int, int]]
+    # What was on board before a hole in the journals, of each commander.
+    older: Sequence[Older] = ()
+    # Of one commander; nothing for all of them together.
+    seen: Seen = Seen()
 
     @property
     def samples_cr(self) -> int:
@@ -472,6 +553,9 @@ class Read:
     names: Mapping[tuple[str, str], tuple[str | None, str | None]] = field(default_factory=dict)
     lived_in: frozenset[str] = frozenset()
     fids: Mapping[uuid.UUID, str] = field(default_factory=dict)
+    seen: Mapping[uuid.UUID, Seen] = field(default_factory=dict)
+    # When the member's plugin last reached the site, whichever commander it was.
+    plugin_heard_at: datetime | None = None
 
 
 def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
@@ -493,6 +577,25 @@ def _scans(rows: Rows, mine: Carried, complete: bool) -> Scans:
     return Scans(len(systems), bodies, mapped, round(worth), complete)
 
 
+def _older(mine: Carried, rows: Rows, read: Read, whose: str | None) -> tuple[Rows, list[Older]]:
+    """The scans that are surely on board, and what was there before a hole.
+    A body that was scanned again after it pays only if it was not sold in it."""
+    hole = mine.hole
+    if hole is None:
+        return rows, []
+    before = [row for row in rows if row["scanned_at"] < hole.end]
+    after = [row for row in rows if row["scanned_at"] >= hole.end]
+    if mine.scans_sold_at is not None and mine.scans_sold_at >= hole.end:
+        # What was still there would have been sold then too.
+        before = []
+    samples = sorted((_unsold(one, read, whose) for one in mine.older),
+                     key=lambda one: (-one.worth_cr, one.name, one.sample.at))
+    scans = _scans(before, mine, True)
+    if not samples and not scans.bodies:
+        return after, []
+    return after, [Older(whose, hole, samples, scans.bodies, sum(one.worth_cr for one in samples) + scans.worth_cr)]
+
+
 def views(read: Read) -> list[View]:
     """All of the member's commanders together, then each apart; one alone has
     no "together"."""
@@ -504,13 +607,15 @@ def views(read: Read) -> list[View]:
     for number, name in read.commanders.items():
         mine = read.carried.get(number, Carried())
         whose = name if len(read.commanders) > 1 else None
+        sure, older = _older(mine, rows[number], read, whose)
         samples = sorted((_unsold(one, read, whose) for one in mine.samples),
                          key=lambda one: (-one.worth_cr, one.name, one.sample.at))
         each.append(View(
             name, read.fids.get(number), read.read_to.get(number), samples,
             [_unsold(mine.unfinished, read, whose)] if mine.unfinished else [],
-            None if read.scans is None else _scans(rows[number], mine, complete), mine.last_death,
-            {month: (sums[0], sums[1]) for month, sums in sorted(mine.months.items()) if any(sums)}))
+            None if read.scans is None else _scans(sure, mine, complete), mine.last_death,
+            {month: (sums[0], sums[1]) for month, sums in sorted(mine.months.items()) if any(sums)},
+            older, read.seen.get(number, Seen())))
     return [_together(each), *each] if len(each) > 1 else each
 
 
@@ -530,17 +635,33 @@ def _together(each: Sequence[View]) -> View:
             sum(one.systems for one in scans), sum(one.bodies for one in scans), sum(one.mapped for one in scans),
             sum(one.worth_cr for one in scans), all(one.complete for one in scans)),
         # One commander's death says nothing of what another carries.
-        last_death=None, months=dict(sorted(months.items())))
+        last_death=None, months=dict(sorted(months.items())), older=[one for view in each for one in view.older])
 
 
 # -- the reading ----------------------------------------------------------------------
 
 
-def by_commander(rows: Iterable[Mapping[str, Any]]) -> dict[uuid.UUID, Carried]:
+def by_commander(rows: Iterable[Mapping[str, Any]],
+                 holes: Mapping[uuid.UUID, Hole] | None = None) -> dict[uuid.UUID, Carried]:
     lines: dict[uuid.UUID, list[Mapping[str, Any]]] = {}
     for row in rows:
         lines.setdefault(row["commander_id"], []).append(row)
-    return {commander: carried(mine) for commander, mine in lines.items()}
+    return {commander: carried(mine, hole=(holes or {}).get(commander)) for commander, mine in lines.items()}
+
+
+async def _hole(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID, mine: Carried,
+                scans: Rows, until: datetime | None = None) -> Hole | None:
+    """The last hole in a commander's journals since the oldest of what they
+    have on board. None where there is none, and where that took too long."""
+    since = min((row["scanned_at"] for row in scans if row["commander_id"] == commander_id), default=mine.since)
+    if since is None:
+        return None
+    since = min(since, mine.since or since)
+    try:
+        async with connection.transaction():
+            return await last_hole(connection, account_id, commander_id, since, *([] if until is None else [until]))
+    except (asyncpg.QueryCanceledError, TimeoutError):
+        return None
 
 
 async def _unsold_scans(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID],
@@ -571,19 +692,30 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
         rows = await connection.fetch(EVENTS_SQL, account_id, numbers, list(_EVENTS), EVENTS_MAX + 1)
         if len(rows) > EVENTS_MAX:
             raise TooManyLines
-        read_to = {row["commander_id"]: row["read_to"]
-                   for row in await connection.fetch(READ_TO_SQL, account_id, numbers)}
+        newest = {row["commander_id"]: row for row in await connection.fetch(READ_TO_SQL, account_id, numbers)}
+        read_to = {number: newest[number]["read_to"] if number in newest else None for number in numbers}
+        fids = {row["commander_id"]: row["journal_fid"] for row in mine}
+        seen_at = {row["journal_fid"]: row["seen_at"]
+                   for row in await connection.fetch(SEEN_SQL, account_id, list(fids.values()))}
+        seen = {number: Seen(number in newest and bool(newest[number]["by_plugin"]), seen_at.get(fids[number]))
+                for number in numbers}
+        heard_at = await keys.last_heard(connection, account_id)
         found = by_commander(rows)
+        scans = await _unsold_scans(connection, account_id, numbers, found)
+        # Only what is on board can have gone in a hole.
+        holes = {number: hole for number in numbers
+                 if (hole := await _hole(connection, account_id, number, found.get(number, Carried()), scans or ()))}
+        if holes:
+            found = {**{number: Carried(hole=hole) for number, hole in holes.items()}, **by_commander(rows, holes)}
         places = sorted({(one.system_id64, one.body_id) for mine in found.values()
-                         for one in (*mine.samples, *([mine.unfinished] if mine.unfinished else ()))})
+                         for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))})
         names = await connection.fetch(NAMES_SQL, account_id, [one[0] for one in places], [one[1] for one in places])
         lived_in = await _lived_in(connection, (
             one for mine in found.values()
-            for one in (*mine.samples, *([mine.unfinished] if mine.unfinished else ()))))
-        scans = await _unsold_scans(connection, account_id, numbers, found)
+            for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))))
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                lived_in, {row["commander_id"]: row["journal_fid"] for row in mine})
+                lived_in, fids, seen, heard_at)
 
 
 # -- what a death took, for the flight log --------------------------------------------
@@ -597,6 +729,9 @@ class Lost:
     samples: int
     bodies: int
     worth_cr: int
+    # Samples from before a hole in the journals, not among those: they may have
+    # been sold or lost in it.
+    older: int = 0
 
 
 def lost(mine: Carried, scans: Rows | None, lived_in: Collection[str]) -> Lost | None:
@@ -605,11 +740,11 @@ def lost(mine: Carried, scans: Rows | None, lived_in: Collection[str]) -> Lost |
     read = Read({}, {}, {}, (), lived_in=frozenset(lived_in))
     samples = sum(_unsold(one, read).worth_cr for one in mine.samples)
     if mine.last_death is None or not mine.last_death.ship_lost:
-        return Lost(len(mine.samples), 0, samples)
+        return Lost(len(mine.samples), 0, samples, len(mine.older))
     if scans is None or len(scans) > BODIES_MAX:
         return None
-    went = _scans(scans, mine, True)
-    return Lost(len(mine.samples), went.bodies, samples + went.worth_cr)
+    went = _scans(_older(mine, scans, read, None)[0], mine, True)
+    return Lost(len(mine.samples), went.bodies, samples + went.worth_cr, len(mine.older))
 
 
 async def lost_in(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
@@ -623,10 +758,14 @@ async def lost_in(connection: asyncpg.Connection, account_id: uuid.UUID, command
             if len(rows) > EVENTS_MAX:
                 return dict.fromkeys(deaths)
             until = carried(rows, deaths).until
-            lived_in = await _lived_in(connection, (one for mine in until.values() for one in mine.samples))
             ships = [at for at, mine in until.items() if mine.last_death and mine.last_death.ship_lost][:SHIPS_MAX]
             scans = {at: await _unsold_scans(connection, account_id, [commander_id], {commander_id: until[at]}, at)
                      for at in ships}
+            for at, mine in until.items():
+                before = at - timedelta(microseconds=1)
+                if hole := await _hole(connection, account_id, commander_id, mine, scans.get(at) or (), before):
+                    until[at] = carried(rows, [at], hole).until[at]
+            lived_in = await _lived_in(connection, (one for mine in until.values() for one in mine.samples))
     except asyncpg.QueryCanceledError:
         return dict.fromkeys(deaths)
     return {at: lost(until[at], scans.get(at), lived_in) if at in until else None for at in deaths}

@@ -7,6 +7,9 @@ import {
   type ExobiologyWhereToSell,
 } from '$lib/api/client';
 
+/** Always made anew, and never changed. */
+const atThisMoment = (): Date => new Date(Date.now());
+
 export interface Carried {
   /** Null until it is read. */
   readonly answer: ExobiologyMySamples | null;
@@ -15,6 +18,8 @@ export interface Carried {
   readonly places: ExobiologyWhereToSell | null;
   /** The places could not be read. */
   readonly nowhere: boolean;
+  /** The time, for what is only true for some hours. */
+  readonly now: Date;
   /** Reads what is carried, and then where to sell it if there is any. */
   ask: () => Promise<void>;
   /** Drops it all: the member has signed out, or the page is left. */
@@ -27,6 +32,11 @@ export function createCarried(): Carried {
   let failed = $state(false);
   let nowhere = $state(false);
   let asking: AbortController | null = null;
+  let now = $state.raw(atThisMoment());
+  $effect(() => {
+    const timer = setInterval(() => (now = atThisMoment()), 60_000);
+    return () => clearInterval(timer);
+  });
 
   async function ask(): Promise<void> {
     asking?.abort();
@@ -35,6 +45,7 @@ export function createCarried(): Carried {
     try {
       const found = await getExobiologyMySamples(mine.signal);
       if (mine.signal.aborted) return;
+      now = atThisMoment();
       answer = found;
     } catch {
       if (!mine.signal.aborted) failed = true;
@@ -61,6 +72,9 @@ export function createCarried(): Carried {
     },
     get nowhere() {
       return nowhere;
+    },
+    get now() {
+      return now;
     },
     ask,
     forget() {

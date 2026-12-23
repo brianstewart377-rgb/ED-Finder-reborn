@@ -1960,6 +1960,14 @@ export type ExobiologyHolding = {
      */
     read_to?: string | null;
     /**
+     * By Plugin
+     */
+    by_plugin?: boolean;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+    /**
      * Samples
      */
     samples: Array<ExobiologySample>;
@@ -1992,6 +2000,10 @@ export type ExobiologyHolding = {
      * Total Cr
      */
     total_cr: number;
+    /**
+     * Older
+     */
+    older?: Array<ExobiologyOlder>;
     last_death?: ExobiologyDeath | null;
     /**
      * Income
@@ -2092,6 +2104,48 @@ export type ExobiologyMySamples = {
      * Holdings
      */
     holdings: Array<ExobiologyHolding>;
+    /**
+     * Plugin Heard At
+     */
+    plugin_heard_at?: string | null;
+};
+
+/**
+ * ExobiologyOlder
+ *
+ * What one commander had on board before a hole in their journals: a time
+ * of play that never reached the site. It may be sold or lost since, so it is
+ * in no sum.
+ */
+export type ExobiologyOlder = {
+    /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
+     * Hole From
+     */
+    hole_from: string;
+    /**
+     * Hole To
+     */
+    hole_to: string;
+    /**
+     * Samples
+     */
+    samples: Array<ExobiologySample>;
+    /**
+     * Samples Total
+     */
+    samples_total: number;
+    /**
+     * Bodies
+     */
+    bodies: number;
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
 };
 
 /**
@@ -3980,6 +4034,23 @@ export type JournalFlightDeath = {
 };
 
 /**
+ * JournalFlightHole
+ *
+ * A time of play that is not in the journals: from the last line before it
+ * to the first after.
+ */
+export type JournalFlightHole = {
+    /**
+     * From At
+     */
+    from_at: string;
+    /**
+     * To At
+     */
+    to_at: string;
+};
+
+/**
  * JournalFlightLost
  */
 export type JournalFlightLost = {
@@ -3995,6 +4066,10 @@ export type JournalFlightLost = {
      * Worth Cr
      */
     worth_cr: number;
+    /**
+     * Older
+     */
+    older?: number;
 };
 
 /**
@@ -4080,6 +4155,8 @@ export type JournalFlightStop = {
      * Deaths
      */
     deaths: Array<JournalFlightDeath>;
+    hole_before?: JournalFlightHole | null;
+    hole_after?: JournalFlightHole | null;
 };
 
 /**

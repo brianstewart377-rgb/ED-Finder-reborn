@@ -22,6 +22,7 @@ import pytest
 from tests import test_journal_upload as upload  # noqa: E402 (sets the API's settings first)
 from tests.test_journal_history import the_galaxy  # noqa: E402
 from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
+from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 from tests.test_my_samples_database import send, site  # noqa: E402, F401
 from edfinder_api.exobiology import my_samples  # noqa: E402
 from edfinder_api.journal import flight_log, firsts  # noqa: E402
@@ -87,6 +88,19 @@ def test_the_whole_story_is_read_as_it_was_flown(site, zone):  # noqa: F811
         for day in f.read_days(lines, zone):
             expected = f.read_day(lines, day, zone, uuid.UUID(number))
             assert without_galaxy(the_day(site, day, number, zone)) == without_galaxy(expected)
+
+
+def test_a_hole_and_what_a_death_took_after_one(site):  # noqa: F811
+    """tests/test_journal_holes.py says what is right."""
+    lines = [*BEFORE[:3], *AFTER, j.changed(j.DIED, "2026-12-21T15:00:00Z"), j.changed(j.REBUY, "2026-12-21T15:01:00Z")]
+    send(site, {j.FIRST: lines})
+    number = the_first(the_days(site))["commander_id"]
+    days = [the_day(site, day, number) for day in (LONG, "2026-12-21")]
+    for found in days:
+        assert without_galaxy(found) == without_galaxy(f.read_day(lines, found["day"], commander=uuid.UUID(number)))
+    assert days[0]["stops"][-1]["hole_after"] == days[1]["stops"][0]["hole_before"] != None  # noqa: E711
+    (death,) = [one for stop in days[1]["stops"] for one in stop["deaths"]]
+    assert (death["lost"]["samples"], death["lost"]["older"]) == (1, 1)
 
 
 def test_with_nobody_named_a_day_is_that_of_every_commander(site):  # noqa: F811

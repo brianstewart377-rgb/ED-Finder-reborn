@@ -10,6 +10,7 @@
     format = (figure: number) => String(figure),
     towards,
     note,
+    quiet = false,
   }: {
     label: string;
     value: number;
@@ -17,6 +18,8 @@
     /** The figure that fills the bar. Without it there is no bar. */
     towards?: number;
     note?: string;
+    /** Not a figure of now: it does not glow. */
+    quiet?: boolean;
   } = $props();
 
   const SWEEP_MS = 450;
@@ -43,7 +46,7 @@
   );
 </script>
 
-<div class="kit-big-number cut-key" style:--v={share}>
+<div class="kit-big-number cut-key" class:quiet style:--v={share}>
   <span class="name">{label}</span>
   <strong aria-hidden="true">{format(Math.round(shown))}</strong>
   <span class="said">{format(value)}</span>
@@ -77,6 +80,10 @@
     line-height: 0.92;
     white-space: nowrap;
     text-shadow: var(--number-glow);
+  }
+  .quiet :is(.name, strong) {
+    color: var(--text-muted);
+    text-shadow: none;
   }
   i {
     display: block;
