@@ -9,6 +9,7 @@
   import { asOf, buildNames, carrierLabel, siteType, tonnes } from './haul';
   import { Check } from '@lucide/svelte';
   import {
+    aboardAll,
     carrierRoom,
     carrierStock,
     fitCarrier,
@@ -135,7 +136,10 @@
       <p class="fit-room" data-testid="haul-fit-room">
         <strong>{tonnes(room)}</strong> of room on {name}. It can hold {tonnes(
           capacity,
-        )} and Haul counts {tonnes(carrier.counted_t)} aboard{#if carrierAt},
+        )} and {#if aboardAll(carrier) > carrier.counted_t}has {tonnes(
+            aboardAll(carrier),
+          )} aboard. Haul knows which goods {tonnes(carrier.counted_t)} of that are{:else}Haul
+          counts {tonnes(carrier.counted_t)} aboard{/if}{#if carrierAt},
           {asOf(carrierAt)}{/if}.
       </p>
       {#if open.length === 0}

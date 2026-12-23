@@ -76,6 +76,8 @@ class CarrierShare:
     counted_t: int
     # How much it can hold, when known.
     capacity_t: Optional[int]
+    # What is on it in all, as far as is known: never less than what Haul counts.
+    aboard_t: int
 
 
 @dataclass
@@ -144,6 +146,9 @@ class Haul:
     # Each commander's own hold size, for the commanders that have one; empty
     # until migration 040 is applied and a Loadout has been seen.
     commanders: list[CommanderHold] = field(default_factory=list)
+    # Every carrier the member has now (carrier.Mine), whether Haul counts what
+    # is on it or not.
+    my_carriers: list[Any] = field(default_factory=list)
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -315,7 +320,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     # listed: one in another system, or one whose system is not known, is left
     # out of the answer altogether (the owner's decision, 14 December 2026). A
     # site named later, by a docking there, comes into the list then.
-    from . import claims  # claims.py takes its helpers from readings.py
+    from . import carrier as carrier_rows, claims  # these take their helpers from readings.py
 
     claimed = await claims.claimed(conn, account_id)
     if claimed is not None:
@@ -326,7 +331,10 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         account_id)
     hold_size_t = ship["hold_size_t"] if ship else None
 
-    # Only a carrier with a starting figure counts: one from the game's own list or typed by the member.
+    # Only the carriers the member has now, not one they had before.
+    now = await carrier_rows.mine_now(conn, account_id)
+    numbers = [one.carrier_id for one in now]
+    # Of those, only a carrier with a starting figure counts: one from the game's own list or typed by the member.
     # A carrier whose figures are only added-up transfers has none, and those sums wander (a line
     # the journal never showed moves a good for good), so they are not taken off what is to buy.
     # Within a counted carrier the same goes for a good: the game's list gives every good a starting
@@ -340,17 +348,15 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     stock = await conn.fetch(
         "SELECT symbol, sum(tonnes)::bigint AS tonnes, min(source_at) AS source_at "
         "  FROM v3_private.haul_carrier_stock WHERE owner_account_id = $1 "
-        "   AND carrier_id IN (" + based + ") AND " + counts + " GROUP BY symbol",
-        account_id)
+        "   AND carrier_id = ANY($2::bigint[]) AND carrier_id IN (" + based + ") AND " + counts + " GROUP BY symbol",
+        account_id, numbers)
     carrier = {row["symbol"]: int(row["tonnes"]) for row in stock} if stock else None
     carrier_at = min(row["source_at"] for row in stock) if stock else None
     counted_t = sum(int(row["tonnes"]) for row in stock) if stock else None
-    totals = await conn.fetch(
-        "SELECT total_cargo_t, total_seen_at FROM v3_private.haul_carrier "
-        " WHERE owner_account_id = $1 AND total_cargo_t IS NOT NULL", account_id)
-    total_t = sum(int(row["total_cargo_t"]) for row in totals) if totals else None
-    total_at = max(row["total_seen_at"] for row in totals) if totals else None
-    per_carrier, shares, empty_at = await _carriers(conn, account_id, based, counts)
+    totals = [one for one in now if one.total_t is not None]
+    total_t = sum(one.total_t for one in totals) if totals else None
+    total_at = max((one.total_at for one in totals if one.total_at is not None), default=None)
+    per_carrier, shares, empty_at = await _carriers(conn, account_id, now, based, counts)
     if carrier is None and empty_at is not None:
         # No figure is kept for any good, but a carrier is known to be empty:
         # what is on the carrier is known, and it is nothing.
@@ -378,7 +384,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
                      names, carrier, hold_size_t, per_carrier)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None,
                 carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None, plugin_seen_at,
-                carriers=shares, commanders=await _commander_holds(conn, account_id))
+                carriers=shares, commanders=await _commander_holds(conn, account_id), my_carriers=now)
 
 
 async def _commander_holds(conn: Any, account_id: uuid.UUID) -> list[CommanderHold]:
@@ -394,12 +400,13 @@ async def _commander_holds(conn: Any, account_id: uuid.UUID) -> list[CommanderHo
                 " WHERE owner_account_id = $1 ORDER BY journal_fid", account_id)]
 
 
-async def _carriers(conn: Any, account_id: uuid.UUID, based: str, counts: str,
+async def _carriers(conn: Any, account_id: uuid.UUID, now: Sequence[Any], based: str, counts: str,
                     ) -> tuple[dict[int, dict[str, int]], list[CarrierShare], Optional[datetime]]:
     """Each counted carrier's own stock, a line about each, and when the newest
-    carrier known to be empty was seen so (None when there is none). ``based``
-    and ``counts`` are the two pieces of SQL ``load`` uses to pick the carriers
-    and the figures that count (both take the account as $1). The owner and the
+    carrier known to be empty was seen so (None when there is none). ``now``
+    is the carriers the member has now (``carrier.mine_now``). ``based`` and
+    ``counts`` are the two pieces of SQL ``load`` uses to pick the carriers and
+    the figures that count (both take the account as $1). The owner and the
     room come from columns that migration 039 adds: until it is applied they
     are None and the page labels a carrier by its call sign.
 
@@ -407,46 +414,40 @@ async def _carriers(conn: Any, account_id: uuid.UUID, based: str, counts: str,
     holds no cargo at all, is counted too, as holding nothing: without that a
     new or emptied-out carrier is not listed, and nothing can be planned for
     it. One with figures from added-up transfers alone is still left out, as
-    before, since what is on it is not known.
-
-    That holds only for a carrier whose status line gave a fleet carrier's call
-    sign. A squadron's carrier writes the same status line, with a call sign of
-    another shape (which the row does not keep) and with room no fleet carrier
-    has: it is not the member's to fill, the site reads nothing of what is on
-    it, and listed as empty it was a second column under the commander's name
-    with no call sign and nothing in it."""
-    from . import carrier as carrier_rows  # carrier.py is the writer of these rows
-
+    before, since what is on it is not known."""
+    numbers = [one.carrier_id for one in now]
     rows = await conn.fetch(
         "SELECT carrier_id, symbol, tonnes FROM v3_private.haul_carrier_stock "
-        " WHERE owner_account_id = $1 AND carrier_id IN (" + based + ") AND " + counts, account_id)
+        " WHERE owner_account_id = $1 AND carrier_id = ANY($2::bigint[]) "
+        "   AND carrier_id IN (" + based + ") AND " + counts, account_id, numbers)
     per_carrier: dict[int, dict[str, int]] = {}
     for row in rows:
         per_carrier.setdefault(int(row["carrier_id"]), {})[row["symbol"]] = int(row["tonnes"])
-    empty = await conn.fetch(
-        "SELECT carrier_id, total_seen_at FROM v3_private.haul_carrier AS carrier "
-        " WHERE owner_account_id = $1 AND total_cargo_t = 0 AND callsign IS NOT NULL "
-        "   AND NOT EXISTS (SELECT 1 FROM v3_private.haul_carrier_stock AS stock "
-        "                    WHERE stock.owner_account_id = carrier.owner_account_id "
-        "                      AND stock.carrier_id = carrier.carrier_id)", account_id)
-    for row in empty:
-        per_carrier.setdefault(int(row["carrier_id"]), {})
-    empty_at = max((row["total_seen_at"] for row in empty), default=None)
-    if not per_carrier:
-        return {}, [], None
-    extra = ", journal_fid, cargo_capacity_t" if await carrier_rows.has_owner_and_room(conn) else ""
-    info = {int(row["carrier_id"]): row for row in await conn.fetch(
-        "SELECT carrier_id, callsign" + extra + " FROM v3_private.haul_carrier "
-        " WHERE owner_account_id = $1 AND carrier_id = ANY($2::bigint[])", account_id, list(per_carrier))}
+    some = {row["carrier_id"] for row in await conn.fetch(
+        "SELECT DISTINCT carrier_id FROM v3_private.haul_carrier_stock "
+        " WHERE owner_account_id = $1 AND carrier_id = ANY($2::bigint[])", account_id, numbers)}
+    empty = [one for one in now if one.total_t == 0 and one.carrier_id not in some]
+    for one in empty:
+        per_carrier.setdefault(one.carrier_id, {})
+    empty_at = max((one.total_at for one in empty if one.total_at is not None), default=None)
     shares = []
-    for number in sorted(per_carrier):
-        row = info.get(number)
-        shares.append(CarrierShare(
-            number, row["callsign"] if row else None,
-            row["journal_fid"] if row and extra else None,
-            sum(per_carrier[number].values()),
-            row["cargo_capacity_t"] if row and extra else None))
+    for one in now:
+        if one.carrier_id in per_carrier:
+            counted_t = sum(per_carrier[one.carrier_id].values())
+            shares.append(CarrierShare(one.carrier_id, one.callsign, one.journal_fid, counted_t, one.capacity_t,
+                                       _aboard(one, counted_t)))
     return per_carrier, shares, empty_at
+
+
+def _aboard(one: Any, counted_t: int) -> int:
+    """What is on a carrier in all, as far as is known. Typed figures are of the
+    goods typed and no other, so where the carrier's own total is more, the
+    total is right. The game's list has every good: where it is the newer of
+    the two, a larger total is an old one."""
+    if one.total_t is None or (one.listed_at is not None and one.total_at is not None
+                               and one.listed_at >= one.total_at):
+        return counted_t
+    return max(counted_t, one.total_t)
 
 
 def _json(value: Any) -> Any:

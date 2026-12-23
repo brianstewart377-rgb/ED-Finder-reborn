@@ -87,13 +87,14 @@ import logging
 import time
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 import asyncpg
 import httpx
 
 from edfinder_api.config import settings
-from edfinder_api.haul import carrier, frontier_link as lock
+from edfinder_api.haul import carrier, frontier_link as lock, removed
 from edfinder_api.haul.carrier_answer import list_event, list_time
 from edfinder_api.haul.readings import Refused, when
 from edfinder_api.journal.commanders import verified_commanders
@@ -698,6 +699,10 @@ class CarrierReader:
                           last_read_at = now(), updated_at = now()
                     WHERE account_id = $1 AND journal_fid = $2""",
                 row['account_id'], row['journal_fid'])
+            # The one the commander had before must not go on being counted.
+            if await removed.ready(conn):
+                await carrier.give_up(conn, row['account_id'], datetime.now(timezone.utc),
+                                      journal_fid=row['journal_fid'])
         log.info('Carrier reader: %s', NO_CARRIER)
 
 

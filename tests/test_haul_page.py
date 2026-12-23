@@ -299,8 +299,9 @@ def test_the_carrier_is_taken_off_once_and_never_below_nothing_and_the_hold_is_n
     left = left_of(first)
     biggest, *_, smallest = sorted(left, key=lambda symbol: (-left[symbol], symbol))
     carrier_id = first["MarketID"] + 1
-    database.execute("INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id) VALUES (%s, %s)",
-                     (MINE, carrier_id))
+    database.execute(
+        "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign) VALUES (%s, %s, 'AAA-000')",
+        (MINE, carrier_id))
     # On the carrier: half the biggest need, and more than the smallest.
     database.execute(
         "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, source_at) "
@@ -354,7 +355,8 @@ def test_each_carrier_has_its_own_figures_and_they_add_up_to_the_one_the_page_co
             (MINE, number, "ABC-%03d" % (number % 1000), fid, 25000 if fid else None,
              "2026-12-13T22:00:00Z" if fid else None))
     database.execute(
-        "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id) VALUES (%s, %s)", (THEIRS, theirs))
+        "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign) VALUES (%s, %s, 'ABC-014')",
+        (THEIRS, theirs))
     rows = [(MINE, one, steel, 300, "frontier"), (MINE, one, titanium, 40, "market"),
             (MINE, two, steel, 200, "frontier"), (MINE, three, steel, 999, "transfers"),
             (THEIRS, theirs, steel, 7, "frontier")]
@@ -615,8 +617,8 @@ def test_the_carriers_own_total_is_given_beside_what_the_journal_accounts_for(da
 
     carrier_id = 3700000007
     database.execute(
-        "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, total_cargo_t, total_seen_at) "
-        "VALUES (%s, %s, 18777, '2026-11-08T10:02:43Z')", (MINE, carrier_id))
+        "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign, total_cargo_t, total_seen_at) "
+        "VALUES (%s, %s, 'AAA-000', 18777, '2026-11-08T10:02:43Z')", (MINE, carrier_id))
     # A status line has been seen, but no transfers: the total alone.
     answer = session(database, mine)
     assert (answer["carrier_total_t"], answer["carrier_counted_t"]) == (18777, None)
@@ -665,8 +667,8 @@ def test_what_the_member_types_for_their_carrier_is_kept_and_taken_off_what_is_t
             "no carrier yet": await client.put(address, json=put, headers=mine),
         }
         database.execute(
-            "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, total_cargo_t, total_seen_at) "
-            "VALUES (%s, 3700000007, 18777, '2026-11-08T10:02:43Z')", (MINE,))
+            "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign, total_cargo_t, total_seen_at) "
+            "VALUES (%s, 3700000007, 'AAA-000', 18777, '2026-11-08T10:02:43Z')", (MINE,))
         wrong = [
             await client.put(address, json={"goods": []}, headers=mine),
             await client.put(address, json={"goods": [{"symbol": goods[0], "tonnes": -1}]}, headers=mine),

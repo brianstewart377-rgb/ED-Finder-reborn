@@ -13,6 +13,10 @@ docked there again, so the site still stands) brings it back without anything
 to undo, even when that list says the same as the last one and so is not kept
 as a new reading: ``put_back`` forgets the removal then.
 
+The same table keeps the fleet carriers a member no longer has
+(``carrier.give_up``): a carrier's number is a market number too, and no
+construction site has one of those.
+
 A build from before migration 041 has no table to look in: nothing is removed
 then, and removing says the site is not ready.
 """

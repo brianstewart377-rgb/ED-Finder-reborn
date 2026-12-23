@@ -1094,6 +1094,33 @@ def test_a_commander_with_no_carrier_is_not_asked_again_until_the_journal_shows_
     assert stock_of(database, account) == {"steel": 120, "titanium": 40}
 
 
+def test_a_carrier_frontier_says_the_commander_no_longer_has_is_not_counted_until_it_is_heard_of_again(
+        database, member):
+    account, fid, key, server = member
+    assert one_pass(database, server) == runner.KEPT
+    database.execute("UPDATE v3_private.haul_carrier SET journal_fid = %s WHERE owner_account_id = %s", (fid, account))
+
+    def counted() -> list[int]:
+        async def run():
+            pool = await the_apis_own_pool(database)
+            try:
+                async with pool.acquire() as conn:
+                    return [one.carrier_id for one in await carrier.mine_now(conn, account)]
+            finally:
+                await pool.close()
+        return asyncio.run(run())
+    assert counted() == [3700000000]
+    server.fleet = lambda request: httpx.Response(204)
+    due_now(database, account, fid)
+    server.accepts = server.next_key
+    assert one_pass(database, server, keys=runner.AccessKeys()) == runner.NO_CARRIER
+    # What was on it is kept, and none of it is counted.
+    assert counted() == [] and stock_of(database, account) == {"steel": 120, "titanium": 40}
+    # Carrier Management opened on it after all.
+    know_a_carrier(database, account)
+    assert counted() == [3700000000]
+
+
 def test_activity_never_turns_a_refused_key_back_on(database, member):
     account, fid, key, server = member
     database.execute("UPDATE v3_private.haul_frontier_link SET state = 'sign_in_needed', wanted_at = NULL "

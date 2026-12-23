@@ -1,43 +1,56 @@
 <script lang="ts">
-  // What is on the member's own carrier, typed ("Haul — design", step 7). The
+  // What is on one of the member's own carriers, typed (Haul's design, step 7). The
   // journal gives each transfer but never what was aboard before, so the
   // member types what the carrier's cargo screen shows, and Haul adds the
   // later transfers to it.
-  import { ApiError } from '@ed-finder/api-client/core';
-  import { putCarrierStock, type HaulGood } from '$lib/api/client';
+  import {
+    putCarrierStock,
+    type HaulGood,
+    type HaulMyCarrier,
+  } from '$lib/api/client';
+  import { carrierName } from './carrier-where';
   import { CARRIER_CAPACITY_T, tonnes, typedFigures } from './haul';
+  import { siteSaid } from './site-said';
 
   let {
     goods,
+    carriers = [],
     onsaved,
   }: {
-    /** The goods in the page's table, with the carrier's figure for each. */
+    /** The goods in the page's table, with the carriers' figure for each. */
     goods: readonly HaulGood[];
+    /** The member's own carriers: with two or more, the figures are typed for
+     * the one that is chosen. */
+    carriers?: readonly HaulMyCarrier[];
     /** Called once the figures are kept, so the page asks again. */
     onsaved: () => void | Promise<void>;
   } = $props();
 
-  // What has been typed, by good; a good left alone is not in it.
+  let picked = $state<string | null>(null);
+  const carrier = $derived(
+    carriers.find((one) => one.carrier_id === picked) ?? carriers[0] ?? null,
+  );
+  const several = $derived(carriers.length > 1);
+  // The goods with what this one carrier holds of each, not all of them.
+  const aboard = $derived(
+    several && carrier
+      ? goods.map((good) => ({
+          ...good,
+          carrier: good.by_carrier?.[carrier.carrier_id] ?? null,
+        }))
+      : goods,
+  );
+  // What has been typed, by good; a good left alone is not in it. It was read
+  // off one carrier's screen, so choosing another one empties the boxes.
   let typed = $state<Record<string, string>>({});
   let saving = $state(false);
   let problem = $state<string | null>(null);
   let done = $state<string | null>(null);
 
-  function explain(cause: unknown): string {
-    if (cause instanceof ApiError) {
-      const detail =
-        cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-          ? (cause.body as { detail: unknown }).detail
-          : null;
-      if (typeof detail === 'string') return detail;
-      return 'The site could not be reached. Try again in a minute.';
-    }
-    return cause instanceof Error ? cause.message : String(cause);
-  }
-
   async function save(): Promise<void> {
     done = null;
-    const { figures, unreadable } = typedFigures(goods, typed);
+    const whose = several ? carrier?.callsign : null;
+    const { figures, unreadable } = typedFigures(aboard, typed);
     if (unreadable.length > 0) {
       problem = `Type a whole number of tonnes from 0 to ${tonnes(CARRIER_CAPACITY_T)} for: ${unreadable.join(', ')}.`;
       return;
@@ -49,12 +62,14 @@
     saving = true;
     problem = null;
     try {
-      const kept = await putCarrierStock(figures);
+      const kept = await (carrier
+        ? putCarrierStock(figures, carrier.carrier_id)
+        : putCarrierStock(figures));
       typed = {};
       await onsaved();
-      done = `Kept ${kept.saved} ${kept.saved === 1 ? 'figure' : 'figures'}.`;
+      done = `Kept ${kept.saved} ${kept.saved === 1 ? 'figure' : 'figures'}${whose ? ` for ${whose}` : ''}.`;
     } catch (cause) {
-      problem = explain(cause);
+      problem = siteSaid(cause);
     } finally {
       saving = false;
     }
@@ -72,8 +87,26 @@
       void save();
     }}
   >
+    {#if several && carrier}
+      <label class="which">
+        <span>Which carrier</span>
+        <select
+          value={carrier.carrier_id}
+          onchange={(event) => {
+            picked = event.currentTarget.value;
+            typed = {};
+            problem = done = null;
+          }}
+          data-testid="haul-carrier-type-which"
+        >
+          {#each carriers as one (one.carrier_id)}
+            <option value={one.carrier_id}>{carrierName(one)}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
     <ul class="haul-carrier-goods">
-      {#each goods as good (good.symbol)}
+      {#each aboard as good (good.symbol)}
         <li>
           <label>
             <span>{good.name ?? good.symbol}</span>
@@ -90,7 +123,11 @@
       {/each}
     </ul>
     <button type="submit" class="secondary-button" disabled={saving}>
-      {saving ? 'Saving…' : 'Save carrier figures'}
+      {saving
+        ? 'Saving…'
+        : several && carrier
+          ? `Save for ${carrier.callsign}`
+          : 'Save carrier figures'}
     </button>
   </form>
   {#if problem}<p role="alert" data-testid="haul-carrier-type-problem">
@@ -102,6 +139,16 @@
 </div>
 
 <style>
+  .which {
+    display: grid;
+    gap: 0.3rem;
+    margin-bottom: 0.75rem;
+  }
+  .which select {
+    width: 100%;
+    min-height: 2.6rem;
+    padding: 0 0.7rem;
+  }
   .haul-carrier-type p {
     margin: 0 0 0.75rem;
   }

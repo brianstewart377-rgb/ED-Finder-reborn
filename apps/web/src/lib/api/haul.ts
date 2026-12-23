@@ -15,6 +15,7 @@ import type {
   HaulCommanderHold,
   HaulGood,
   HaulGoodSellers,
+  HaulMyCarrier,
   HaulOffer,
   HaulSeller,
   HaulSellersAnswer,
@@ -34,6 +35,7 @@ import {
   getHaulSellers as getHaulSellersCall,
   getHaulSellersTogether as getHaulSellersTogetherCall,
   getHaulSites as getHaulSitesCall,
+  putHaulCarrier as putHaulCarrierCall,
   putHaulCarrierStock as putHaulCarrierStockCall,
 } from './generated/sdk.gen';
 
@@ -51,6 +53,7 @@ export type {
   HaulCommanderHold,
   HaulGood,
   HaulGoodSellers,
+  HaulMyCarrier,
   HaulOffer,
   HaulSeller,
   HaulSellersAnswer,
@@ -186,14 +189,19 @@ export const getHaulCarriers = async (
     })
   ).data;
 
-/** Keeps what the member typed for what their own carrier holds, good by
- * good. The journal's later transfers are added to it. */
+/** Keeps what the member typed for what one of their own carriers holds, good
+ * by good. The journal's later transfers are added to it. Without a carrier's
+ * number the site takes the only one there is. */
 export const putCarrierStock = async (
   goods: readonly CarrierFigure[],
+  carrierId?: string,
 ): Promise<CarrierFiguresSaved> =>
   (
     await putHaulCarrierStockCall({
-      body: { goods: [...goods] },
+      body: {
+        goods: [...goods],
+        ...(carrierId ? { carrier_id: carrierId } : {}),
+      },
       throwOnError: true,
     })
   ).data;
@@ -210,3 +218,16 @@ export const removeHaulBuild = async (
       throwOnError: true,
     })
   ).data;
+
+/** Says that the member no longer has a carrier, or has it after all. Nothing
+ * the site knows of it is deleted. */
+export const setCarrierMine = async (
+  carrierId: string,
+  mine: boolean,
+): Promise<void> => {
+  await putHaulCarrierCall({
+    path: { carrier_id: Number(carrierId) },
+    body: { mine },
+    throwOnError: true,
+  });
+};

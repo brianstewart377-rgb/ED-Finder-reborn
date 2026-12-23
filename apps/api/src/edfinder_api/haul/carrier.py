@@ -47,10 +47,12 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Iterable, Mapping, Optional, Protocol, Sequence, TypeVar
 
 from edfinder_api.cpe.cargo import good_names
+from edfinder_api.journal.commanders import verified_commanders
 
+from . import removed
 from .readings import MAX_TONNES, Refused, _market_id, _whole, is_docking, symbol_of
 
 CARRIER_STATS = "CarrierStats"
@@ -359,13 +361,105 @@ async def apply_move(conn: Any, account_id: uuid.UUID, carrier_id: int, symbol: 
 CARRIER_CAPACITY_T = 25_000
 
 
-async def newest_carrier(conn: Any, account_id: uuid.UUID) -> Optional[int]:
-    """The number of the member's carrier whose status line was seen last, or
-    None when the journal has named none. A commander owns one carrier; the
-    newest is taken should the tables ever hold more."""
-    return await conn.fetchval(
-        "SELECT carrier_id FROM v3_private.haul_carrier WHERE owner_account_id = $1 "
-        "ORDER BY total_seen_at DESC NULLS LAST, carrier_id LIMIT 1", account_id)
+# -- the carriers a member has now -----------------------------------------------------------
+
+
+class _Owned(Protocol):
+    @property
+    def journal_fid(self) -> Optional[str]: ...
+
+
+_Row = TypeVar("_Row", bound=_Owned)
+
+
+def one_each(rows: Iterable[_Row]) -> list[_Row]:
+    """One carrier for each commander: the first in ``rows``, which are the
+    newest first. A commander can own one at a time, so another is one they had
+    before. Those whose commander is not known are all kept."""
+    kept: list[_Row] = []
+    owners: set[str] = set()
+    for row in rows:
+        if row.journal_fid is not None:
+            if row.journal_fid in owners:
+                continue
+            owners.add(row.journal_fid)
+        kept.append(row)
+    return kept
+
+
+@dataclass(frozen=True)
+class Mine:
+    """A fleet carrier the member has now."""
+    carrier_id: int
+    callsign: str
+    # The commander who owns it, and what it can hold; None until known.
+    journal_fid: Optional[str]
+    capacity_t: Optional[int]
+    # The cargo its own status line gave, and when.
+    total_t: Optional[int]
+    total_at: Optional[datetime]
+    # When the game's own list of its goods was last read.
+    listed_at: Optional[datetime]
+
+
+async def mine_now(conn: Any, account_id: uuid.UUID) -> list[Mine]:
+    """The fleet carriers the member has now: what every part of the Haul page
+    counts, shows and keeps typed figures for. In the order of their numbers.
+
+    The game writes no line that a carrier was sold or scrapped, and a carrier
+    the member had before keeps its row and its goods. So of each commander's
+    only the one whose status line is the newest counts, and none that has been
+    given up since the game last said anything of it (``give_up``). Nor does a
+    carrier of a commander who has left the account, or a squadron's: that one
+    writes the same status line, with a call sign of another shape, which the
+    row does not keep."""
+    extra = "journal_fid, cargo_capacity_t" if await has_owner_and_room(conn) else (
+        "NULL::text AS journal_fid, NULL::integer AS cargo_capacity_t")
+    rows = await conn.fetch(
+        "SELECT carrier_id, callsign, " + extra + ", total_cargo_t, total_seen_at, "
+        "       (SELECT max(stock.source_at) FROM v3_private.haul_carrier_stock AS stock "
+        "         WHERE stock.owner_account_id = carrier.owner_account_id "
+        "           AND stock.carrier_id = carrier.carrier_id AND stock.source = 'frontier') AS listed_at "
+        "  FROM v3_private.haul_carrier AS carrier "
+        " WHERE owner_account_id = $1 AND callsign IS NOT NULL "
+        " ORDER BY total_seen_at DESC NULLS LAST, carrier_id", account_id)
+    linked = {one["journal_fid"] for one in await verified_commanders(conn, account_id)}
+    gone = await removed.removed(conn, account_id)
+
+    def given_up(one: Mine) -> bool:
+        told = max((at for at in (one.total_at, one.listed_at) if at is not None), default=None)
+        return one.carrier_id in gone and (told is None or told <= gone[one.carrier_id])
+
+    newest = one_each(one for one in (Mine(*row.values()) for row in rows)
+                      if one.journal_fid is None or one.journal_fid in linked)
+    return sorted((one for one in newest if not given_up(one)), key=lambda one: one.carrier_id)
+
+
+async def give_up(conn: Any, account_id: uuid.UUID, now: datetime, *, carrier_id: Optional[int] = None,
+                  journal_fid: Optional[str] = None) -> bool:
+    """The member no longer has this carrier, or this commander has none. Its
+    row and its goods stay as they are, and it counts again once the game says
+    something of it that is newer. False: no such carrier of the member's.
+
+    Kept in the table of the builds taken off the list (haul/removed.py): a
+    carrier's number is a market number too, which no construction site has."""
+    if carrier_id is None and (journal_fid is None or not await has_owner_and_room(conn)):
+        return False
+    column, value = ("carrier_id", carrier_id) if carrier_id is not None else ("journal_fid", journal_fid)
+    return bool(await conn.fetch(
+        "INSERT INTO v3_private.haul_build_removed AS gone (owner_account_id, market_id, removed_at) "
+        "SELECT owner_account_id, carrier_id, greatest($3::timestamptz, total_seen_at) "
+        "  FROM v3_private.haul_carrier WHERE owner_account_id = $1 AND " + column + " = $2 "
+        "ON CONFLICT (owner_account_id, market_id) DO UPDATE "
+        "   SET removed_at = greatest(gone.removed_at, excluded.removed_at) RETURNING 1",
+        account_id, value, now))
+
+
+async def take_back(conn: Any, account_id: uuid.UUID, carrier_id: int) -> bool:
+    """The member has it after all. False: no such carrier of theirs."""
+    await conn.execute("DELETE FROM v3_private.haul_build_removed WHERE owner_account_id = $1 AND market_id = $2",
+                       account_id, carrier_id)
+    return carrier_id in await known_ids(conn, account_id)
 
 
 async def set_typed(conn: Any, account_id: uuid.UUID, carrier_id: int,
