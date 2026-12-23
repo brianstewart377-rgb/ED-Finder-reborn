@@ -77,19 +77,16 @@ export const planWords = ({
     .filter(Boolean)
     .join(', ');
 
-/** "Judson Depot 62%, Womack Landing 24% and 2 more. 18,318 t still to
- * deliver." The furthest along first. */
+/** "Judson Depot 62% and 2 more. 18,318 t still to deliver." The furthest
+ * along is the one named. */
 export function buildWords(
   building: SystemOverview['building'],
   left: number,
 ): string {
-  const named = building
-    .slice(0, 2)
-    .map((site) => `${site.name} ${percentDone(site.progress)}%`);
-  const more = building.length - named.length;
+  const [first, ...more] = building;
   return [
-    named.length
-      ? `${named.join(', ')}${more ? ` and ${more} more` : ''}.`
+    first
+      ? `${first.name} ${percentDone(first.progress)}%${more.length ? ` and ${more.length} more` : ''}.`
       : null,
     `${tonnes(left)} still to deliver.`,
   ]

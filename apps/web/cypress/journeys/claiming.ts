@@ -199,10 +199,7 @@ describe('What a member is told about claiming a system', () => {
       visit(`/system?system=${LP_634_1}`);
       cy.get('[data-my-place]')
         .should('contain.text', '8 days left')
-        .contains(
-          'a',
-          'Judson Depot 62%, Womack Landing 24%. 1,200 t still to deliver.',
-        )
+        .contains('a', 'Judson Depot 62% and 1 more. 1,200 t still to deliver.')
         .should('have.attr', 'href', `/build/haul?system=${LP_634_1}`);
       cy.get('[data-system-stands]')
         .should('contain.text', 'Your colony')

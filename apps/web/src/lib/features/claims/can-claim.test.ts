@@ -188,7 +188,7 @@ describe('what the member has in a system, in words', () => {
       (name, at) => ({ market_id: at, name, progress: 0.624 - at / 10 }),
     );
     expect(buildWords(sites, 18_318)).toBe(
-      'Judson Depot 62%, Womack Landing 52% and 1 more. 18,318 t still to deliver.',
+      'Judson Depot 62% and 2 more. 18,318 t still to deliver.',
     );
     // The sites are not here yet, or could not be read.
     expect(buildWords([], 40)).toBe('40 t still to deliver.');
