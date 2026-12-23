@@ -359,6 +359,19 @@ def test_next_by_mistake_and_back_has_what_was_bought_as_it_was(pilot):
     assert again.place() == 1
 
 
+def test_gone_from_the_stop_before_back_there_is_another_visit(pilot):
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    pilot.route.next()
+    pilot.line("Undocked")
+    pilot.route.back()
+    assert left_of(pilot, 5)
+    # Nothing is bought on this one, so it moves on, as always.
+    pilot.dock(FIRST)
+    pilot.line("Undocked")
+    assert pilot.place() == 1
+
+
 def test_what_was_bought_at_the_stop_before_is_forgotten_with_the_first_good_of_the_next(pilot):
     pilot.dock(FIRST)
     pilot.buy(0, tonnes=5)

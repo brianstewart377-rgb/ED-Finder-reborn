@@ -302,8 +302,6 @@ class Route:
         stop = self._stop()
         if stop is None or stop.trip or count == 0 or symbol not in {good.symbol for good in stop.goods}:
             return
-        if count > 0:
-            self.left = None
         self.visit = max(0, self.visit + count)
         self._hold(symbol, self.bought.get(symbol, 0) + count)
 
