@@ -1,0 +1,12 @@
+# Start the full backup again if the last Sunday's never came to its end
+# (deploy/backup.py again): a power cut in the middle of it, or an error. It
+# only looks, and takes a second; the backup itself is started through its own
+# unit, so that the nightly jobs wait for it and its end is reported. Started by
+# edfinder-backup-again.timer.
+[Unit]
+Description=ED-Finder: start the full backup again if it was cut off
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/edfinder/backup.py again
+TimeoutStartSec=5min

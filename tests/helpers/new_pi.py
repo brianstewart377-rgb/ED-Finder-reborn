@@ -6,8 +6,9 @@ tests have made them.
 
 ``run`` gives a command of the README to bash word for word. What stands in:
 ``docker`` is the real one with the live container's name read as the new one's;
-``sudo`` and ``systemd-run`` run what they are given, here and now; and the two
-folders the commands name are the test's own.
+``sudo`` and ``systemd-run`` run what they are given, here and now;
+``journalctl`` has nothing to show; and the folders the commands name are the
+test's own.
 """
 from __future__ import annotations
 
@@ -24,7 +25,6 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTAINER = "edfinder-v3-phase4c-full-20260827_r5-postgres"
 DATABASE = "edfinder_v3_phase4c_full_20260827_r5"
 USER = "edfinder_v3"
-BACKUPS = "/mnt/backup/edfinder"
 TOOLS = "/opt/edfinder/"
 
 DOCKER = '''#!%(python)s
@@ -57,7 +57,8 @@ class NewPi:
         self.name = "edfinder-restore-ci-" + uuid4().hex[:12]
         self.programs = folder / "new-pi-bin"
         self.programs.mkdir()
-        for name, text in (("docker", DOCKER), ("sudo", SUDO), ("systemd-run", SYSTEMD_RUN)):
+        for name, text in (("docker", DOCKER), ("sudo", SUDO), ("systemd-run", SYSTEMD_RUN),
+                           ("journalctl", "#!/bin/sh\nexit 0\n")):
             path = self.programs / name
             path.write_text(text if name != "docker" else text % {
                 "python": sys.executable, "real": self.real, "live": CONTAINER, "new": self.name})
@@ -87,7 +88,6 @@ class NewPi:
     def empty(self) -> None:
         """As it was on its first start: an empty database, and no role but its own."""
         self.sql('DROP DATABASE IF EXISTS "%s" WITH (FORCE)' % DATABASE, "postgres")
-        self.sql("DROP DATABASE IF EXISTS edfinder_restored WITH (FORCE)", "postgres")
         self.sql("DROP ROLE IF EXISTS v3_station_observer; DROP ROLE IF EXISTS v3_derived_purge_executor", "postgres")
         self.sql('CREATE DATABASE "%s"' % DATABASE, "postgres")
 
@@ -99,26 +99,27 @@ class NewPi:
                                    "-d", DATABASE, input=path.read_text(encoding="utf-8"), check=False)
                 assert done.returncode == 0, "%s: %s" % (path.name, done.stderr[-2000:])
 
-    def run(self, command: str, backups: Path, **environment: str) -> subprocess.CompletedProcess:
-        """A command as the README gives it."""
-        command = command.replace(BACKUPS, str(backups)).replace(TOOLS, str(ROOT / "deploy") + "/")
-        return subprocess.run(["bash", "-c", command], capture_output=True, text=True,
-                              env={**os.environ, "PATH": "%s%s%s" % (self.programs, os.pathsep, os.environ["PATH"]),
-                                   **environment})
+    def run(self, command: str, backups: Path) -> subprocess.CompletedProcess:
+        """A command as the README gives it. The tools have the settings they
+        have on the Pi, but for the backups' folder and the drives it is on."""
+        environment = {key: value for key, value in os.environ.items() if not key.startswith("EDFINDER_")}
+        environment.update(PATH="%s%s%s" % (self.programs, os.pathsep, os.environ["PATH"]),
+                           EDFINDER_BACKUP_DIR=str(backups), EDFINDER_BACKUP_DATA_DIR="", EDFINDER_BACKUP_FSTAB="")
+        return subprocess.run(["bash", "-c", command.replace(TOOLS, str(ROOT / "deploy") + "/")],
+                              capture_output=True, text=True, env=environment)
 
     def counts(self, database: str = DATABASE) -> dict[str, int]:
         return {name: int(rows) for name, rows in (line.split("|") for line in self.sql(COUNT, database).splitlines())}
 
-    def contents(self, tables: list[str], database: str = DATABASE) -> dict[str, str]:
-        return {table: self.sql("SET timezone = 'UTC'; " + CONTENT % table, database).splitlines()[-1] for table in tables}
+    def contents(self, tables: list[str]) -> dict[str, str]:
+        return {table: self.sql(CONTENT % table) for table in tables}
 
 
-def readme_commands(heading: str, *, holding: str = "") -> list[str]:
+def readme_commands(heading: str) -> list[str]:
     """The commands (```bash blocks) under one heading of the README."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     level = heading.split(" ")[0]
     section = text.split("\n" + heading + "\n", 1)[1]
     for shallower in range(1, len(level) + 1):
         section = section.split("\n" + "#" * shallower + " ", 1)[0]
-    blocks = [block.split("\n```", 1)[0] for block in section.split("```bash\n")[1:]]
-    return [block for block in blocks if holding in block]
+    return [block.split("\n```", 1)[0] for block in section.split("```bash\n")[1:]]

@@ -6,6 +6,9 @@
     sudo python3 backup.py small    back up what cannot be made again
     sudo python3 backup.py full     back up the whole database
     sudo python3 backup.py status   list the backups that are there
+    sudo python3 backup.py again    start the full backup once more if the last
+                                    Sunday's never came to its end (a timer
+                                    runs this on the other mornings)
 
 Two kinds of backup, because the database is two kinds of thing.
 
@@ -14,6 +17,9 @@ Two kinds of backup, because the database is two kinds of thing.
           has gathered from the live feed, and this machine's own settings
           files that hold no password or key. Every night. It began as a few
           megabytes and a minute, and grows with what the listener gathers.
+          It can be brought back on its own: the records that members'
+          journals point at, in another part of the database, are in it too
+          (records.gz), and nothing else that its rows need is missing.
 
   full    The whole database in one file. The galaxy in it could be built
           again from Spansh's public files, but that takes days; this file
@@ -29,6 +35,20 @@ another drive, and the backups would quietly go to it (they did, for ten
 days in November 2026). Each backup is written under a name ending in ".partial"
 and given its real name only when it is complete and has been read back, so a
 backup that is there is a whole one.
+
+Read back means every byte. While a backup is written its fingerprint (SHA-256)
+is taken; then it is pushed out to the drive, read from the drive again, and
+must have the same fingerprint, and PostgreSQL's own pg_restore must be able to
+read it to its end. Until December 2026 only its list of contents was read,
+which stands at the front of the file: one cut short behind it passed. For the
+weekly full backup this is one more pass over the file, after the database has
+been let go; the time it took is in the note beside the file and in "status".
+The fingerprint is kept there as well, so that damage done later can be seen
+(restore.py test).
+
+A full backup that is cut off, by a power cut say, is tried again the next
+morning at 07:00 UTC, and every morning until one has come to its end: see
+"again" above and edfinder-backup-again.timer.
 
 How many are kept: the newest 14 small ones and the newest 2 full ones. Older
 ones are removed only after a new one is safely there. If the drive is too
@@ -48,7 +68,8 @@ hand through systemd, so that the nightly jobs wait their turn:
 
     sudo systemctl start edfinder-backup-full.service
 
-To bring a backup back, see the README ("Backups").
+To bring a backup back, or to try whether one would come back, see restore.py
+beside this script and the README ("Bringing a backup back").
 
 Settings come from the environment, then from a "deploy.conf" file beside
 this script (KEY=VALUE lines, shared with the other tools), then from the
@@ -68,6 +89,8 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import gzip
+import hashlib
 import json
 import os
 import re
@@ -75,8 +98,9 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -145,11 +169,61 @@ NEXT_FULL_GROWTH = 1.25
 WAIT_FOR_JOBS_SECONDS = 8 * 3600
 WAIT_POLL_SECONDS = 60
 WAIT_NOTE_SECONDS = 30 * 60
+# When the week's full backup is due: Sundays at 07:00 UTC, as its timer says.
+FULL_DUE_WEEKDAY, FULL_DUE_HOUR = 6, 7
+FULL_SERVICE = "edfinder-backup-full.service"
+
+# Files are read and written this much at a time, and what has been read is
+# dropped from the machine's memory every so often: a file of over 100 GB would
+# otherwise push out what the site needs there.
+CHUNK = 1 << 20
+DROP_EVERY = 64 * CHUNK
 
 # Tables whose rows a migration writes (030), so that they are there in any
 # database the sightings are brought back into: their rows are left out of the
 # sightings' file, or bringing them back would stop at the first one.
 FILLED_BY_MIGRATIONS = ("v3_observe.sighting_source_binding",)
+
+# The start of one table's rows in what pg_restore writes out.
+COPY_LINE = re.compile(rb"^COPY (.+?) \(.*\) FROM stdin;$")
+
+# Members' journals point at records in another part of the database, which say
+# where each one came from and by which reader it was read. PostgreSQL refuses a
+# row that points at nothing, so the ones pointed at go into the small backup.
+# This finds the columns that point there, so that a new one is not forgotten.
+POINTERS_SQL = """
+SELECT b.attname, c.conrelid::regclass::text, quote_ident(a.attname)
+  FROM pg_constraint c
+  JOIN pg_class t ON t.oid = c.conrelid
+  JOIN pg_namespace n ON n.oid = t.relnamespace
+ CROSS JOIN LATERAL unnest(c.conkey, c.confkey) AS k(mine, theirs)
+  JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.mine
+  JOIN pg_attribute b ON b.attrelid = c.confrelid AND b.attnum = k.theirs
+ WHERE c.contype = 'f' AND n.nspname IN (%s)
+   AND ((c.confrelid = to_regclass('v3_source.source_run') AND b.attname = 'source_run_id')
+     OR (c.confrelid = to_regclass('v3_source.source_artifact') AND b.attname = 'artifact_id'))
+ ORDER BY 1, 2, 3"""
+RECORDS_SQL = """COPY (
+WITH RECURSIVE wanted(id) AS (
+    SELECT id FROM (%(runs)s) pointed
+    UNION
+    SELECT r.retry_of_source_run_id FROM v3_source.source_run r JOIN wanted ON r.source_run_id = wanted.id
+     WHERE r.retry_of_source_run_id IS NOT NULL
+), runs AS (
+    SELECT r.* FROM v3_source.source_run r WHERE r.source_run_id IN (SELECT id FROM wanted)
+), artifacts AS (
+    SELECT a.* FROM v3_source.source_artifact a
+     WHERE a.artifact_id IN (SELECT artifact_id FROM runs UNION SELECT id FROM (%(artifacts)s) pointed)
+), policies AS (
+    SELECT p.* FROM v3_source.source_rights_policy p
+     WHERE p.rights_policy_id IN (SELECT rights_policy_id FROM runs UNION SELECT rights_policy_id FROM artifacts)
+)
+SELECT 'source', to_jsonb(s) FROM v3_source.source s
+ WHERE s.source_id IN (SELECT source_id FROM runs UNION SELECT source_id FROM artifacts UNION SELECT source_id FROM policies)
+UNION ALL SELECT 'policy', to_jsonb(p) FROM policies p
+UNION ALL SELECT 'artifact', to_jsonb(a) FROM artifacts a
+UNION ALL SELECT 'run', to_jsonb(r) FROM runs r
+) TO STDOUT"""
 
 TABLES_SQL = "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')"
 SIZE_SQL = "SELECT pg_database_size(current_database())"
@@ -294,30 +368,76 @@ def tables_in(settings: Settings, schemas: Optional[Sequence[str]] = None,
         listed, " AND schemaname || '.' || tablename NOT IN (%s)" % left_out if left_out else "")))
 
 
+def said_by(errors) -> str:
+    """The end of what a program wrote on its error stream."""
+    errors.seek(0)
+    return errors.read().decode("utf-8", "replace").strip()[-300:]
+
+
+def settle(handle) -> None:
+    """Push a file out to the drive, and drop the copy kept in memory, so that
+    what is read next comes from the drive."""
+    handle.flush()
+    os.fsync(handle.fileno())
+    os.posix_fadvise(handle.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+
+
+def new_file(target: Path):
+    """A new file that only its owner (root) can read, open for writing."""
+    return os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb")
+
+
+def fingerprint(target: Path) -> str:
+    digest = hashlib.sha256()
+    with open(target, "rb") as handle:
+        for part in iter(lambda: handle.read(CHUNK), b""):
+            digest.update(part)
+    return digest.hexdigest()
+
+
 def dump(settings: Settings, target: Path, schemas: Optional[Sequence[str]] = None,
-         without_rows_of: Sequence[str] = ()) -> None:
-    """One pg_dump file: the whole database, or the schemas named."""
+         without_rows_of: Sequence[str] = ()) -> str:
+    """One pg_dump file: the whole database, or the schemas named. Returns the
+    fingerprint of what pg_dump sent, taken before it went to the drive."""
     command = settings.tool("pg_dump", "-U", settings.db_user, "-d", settings.db_name,
                             "--format=custom", "--compress=" + settings.compress)
     if schemas is not None:
         # A schema that is not there is a mistake to hear about, not to skip.
         command += ["--strict-names", *(part for schema in schemas for part in ("-n", schema))]
     command += ["--exclude-table-data=" + table for table in without_rows_of]
-    descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        with os.fdopen(descriptor, "wb") as out:
-            done = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.PIPE)
-    except OSError as error:
-        raise BackupError("pg_dump could not be run: %s" % error) from error
-    if done.returncode != 0:
-        raise BackupError("pg_dump stopped with an error: %s"
-                          % done.stderr.decode("utf-8", "replace").strip()[-300:])
-    if target.stat().st_size == 0:
-        raise BackupError("pg_dump wrote an empty file")
+    return keep_output(command, target, "pg_dump")
+
+
+def keep_output(command: Sequence[str], target: Path, name: str) -> str:
+    """Run a program and keep what it writes in a new file, safely on the
+    drive. Returns the fingerprint of what it wrote."""
+    digest, size = hashlib.sha256(), 0
+    with tempfile.TemporaryFile() as errors:
+        try:
+            with new_file(target) as out:
+                process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors)
+                try:
+                    for part in iter(lambda: process.stdout.read(CHUNK), b""):
+                        digest.update(part)
+                        out.write(part)
+                        size += len(part)
+                    settle(out)
+                finally:
+                    # On an error here the pipe is closed, which ends the program.
+                    process.stdout.close()
+                    code = process.wait()
+        except OSError as error:
+            raise BackupError("%s could not be run, or its file not written: %s" % (name, error)) from error
+        if code != 0:
+            raise BackupError("%s stopped with an error: %s" % (name, said_by(errors)))
+    if size == 0:
+        raise BackupError("%s wrote an empty file" % name)
+    return digest.hexdigest()
 
 
 def tables_in_file(settings: Settings, target: Path) -> int:
-    """Read the backup back: how many tables' rows it says it holds."""
+    """How many tables' rows a backup's list of contents names. The list is at
+    the front of the file: this says nothing about what comes after it."""
     try:
         with open(target, "rb") as handle:
             done = subprocess.run(settings.tool("pg_restore", "--list", stdin=True), stdin=handle,
@@ -328,6 +448,141 @@ def tables_in_file(settings: Settings, target: Path) -> int:
         raise BackupError("the backup does not read back: %s"
                           % done.stderr.decode("utf-8", "replace").strip()[-300:])
     return sum(1 for line in done.stdout.decode("utf-8", "replace").splitlines() if " TABLE DATA " in line)
+
+
+def pour(target: Path, command: Sequence[str], errors, digest=None) -> int:
+    """Give a program a big file to read, from its first byte to its last, and
+    return its exit code. What has been read is dropped from memory as it goes:
+    a file of over 100 GB would push out what the site needs there. With a
+    digest the file is read to its end even if the program needs no more of it."""
+    with open(target, "rb") as handle:
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errors)
+        done, taken = 0, True
+        try:
+            for part in iter(lambda: handle.read(CHUNK), b""):
+                if digest is not None:
+                    digest.update(part)
+                done += len(part)
+                if taken:
+                    try:
+                        process.stdin.write(part)
+                    except BrokenPipeError:
+                        taken = False  # it has stopped reading: its exit code says why
+                if not taken and (digest is None or process.poll()):
+                    break
+                if done % DROP_EVERY == 0:
+                    os.posix_fadvise(handle.fileno(), 0, done, os.POSIX_FADV_DONTNEED)
+        finally:
+            try:
+                process.stdin.close()
+            except BrokenPipeError:
+                pass  # the same
+            code = process.wait()
+            os.posix_fadvise(handle.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+    return code
+
+
+def read_through(settings: Settings, target: Path, written: Optional[str]) -> str:
+    """Read a backup from the drive, from its first byte to its last, keeping
+    nothing. It must have the fingerprint it was written with (where that is
+    known), and pg_restore must be able to read it to its end. One pass over
+    the file does both. Returns the fingerprint."""
+    digest = hashlib.sha256()
+    with tempfile.TemporaryFile() as errors:
+        try:
+            code = pour(target, settings.tool("pg_restore", "--file=/dev/null", stdin=True), errors, digest)
+        except OSError as error:
+            raise BackupError("the backup could not be read back: %s" % error) from error
+        if code != 0:
+            raise BackupError("the backup does not read back: %s" % said_by(errors))
+    if written is not None and digest.hexdigest() != written:
+        raise BackupError("the backup does not read back: what is on the drive is not what was written there "
+                          "(its fingerprint differs)")
+    return digest.hexdigest()
+
+
+def rows_in_file(settings: Settings, target: Path) -> Dict[str, int]:
+    """Read a (small) backup to its end and count the rows of each table in it,
+    by the names PostgreSQL gives the tables."""
+    rows: Dict[str, int] = {}
+    table: Optional[str] = None
+    with tempfile.TemporaryFile() as errors:
+        try:
+            with open(target, "rb") as handle:
+                process = subprocess.Popen(settings.tool("pg_restore", "--data-only", "--file=-", stdin=True),
+                                           stdin=handle, stdout=subprocess.PIPE, stderr=errors)
+                try:
+                    for line in process.stdout:
+                        if table is not None:
+                            if line == b"\\.\n":
+                                table = None
+                            else:
+                                rows[table] += 1
+                            continue
+                        match = COPY_LINE.match(line)
+                        if match:
+                            table = match.group(1).decode("utf-8")
+                            rows[table] = 0
+                finally:
+                    process.stdout.close()
+                    code = process.wait()
+        except OSError as error:
+            raise BackupError("the backup could not be read back: %s" % error) from error
+        if code != 0:
+            raise BackupError("the backup does not read back: %s" % said_by(errors))
+    if table is not None:
+        raise BackupError("the backup does not read back: it ends in the middle of %s" % table)
+    return rows
+
+
+def pointers(settings: Settings, schemas: Sequence[str]) -> Dict[str, List[Tuple[str, str]]]:
+    """The columns of these schemas' tables that point at the records of where
+    data came from: {"source_run_id": [(table, column), ...], "artifact_id": ...}."""
+    found: Dict[str, List[Tuple[str, str]]] = {"source_run_id": [], "artifact_id": []}
+    answer = query(settings, POINTERS_SQL % ", ".join("'%s'" % schema for schema in schemas))
+    for line in answer.splitlines():
+        kind, table, column = line.split("|")
+        found[kind].append((table, column))
+    return found
+
+
+def pointed_at(columns: Sequence[Tuple[str, str]]) -> str:
+    """A question for every id those columns hold, each once."""
+    return " UNION ".join("SELECT %s AS id FROM %s WHERE %s IS NOT NULL" % (column, table, column)
+                          for table, column in columns) or "SELECT NULL::uuid AS id WHERE false"
+
+
+def keep_records(settings: Settings, target: Path) -> Optional[int]:
+    """The records that members' rows point at, one a line. Taken after the
+    rows themselves: such a record is written before the first row that points
+    at it and never removed, so none can be missing. None where nothing in
+    these schemas can point at one."""
+    columns = pointers(settings, settings.schemas)
+    if not columns["source_run_id"] and not columns["artifact_id"]:
+        return None
+    statement = RECORDS_SQL % {"runs": pointed_at(columns["source_run_id"]),
+                               "artifacts": pointed_at(columns["artifact_id"])}
+    command = settings.tool("psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", settings.db_user,
+                            "-d", settings.db_name, "-c", statement)
+    count = 0
+    with tempfile.TemporaryFile() as errors:
+        try:
+            with new_file(target) as out:
+                process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors)
+                try:
+                    with gzip.GzipFile(fileobj=out, mode="wb") as packed:
+                        for line in process.stdout:
+                            packed.write(line)
+                            count += 1
+                    settle(out)
+                finally:
+                    process.stdout.close()
+                    code = process.wait()
+        except OSError as error:
+            raise BackupError("the journals' records could not be kept: %s" % error) from error
+        if code != 0:
+            raise BackupError("the journals' records could not be read: %s" % said_by(errors))
+    return count
 
 
 # -- the folder -------------------------------------------------------------------
@@ -591,28 +846,43 @@ def small(settings: Settings) -> int:
         partial.mkdir(mode=0o700)
         try:
             say("Backing up what users have written (%s) ..." % ", ".join(settings.schemas))
-            dump(settings, partial / "users.dump", settings.schemas)
+            prints = {"users.dump": dump(settings, partial / "users.dump", settings.schemas)}
             wanted = tables_in(settings, settings.schemas)
-            found = tables_in_file(settings, partial / "users.dump")
+            rows = rows_in_file(settings, partial / "users.dump")
+            found = len(rows)
             if found != wanted or found == 0:
                 raise BackupError("the backup holds %d tables, and the database has %d there" % (found, wanted))
+            records = keep_records(settings, partial / "records.gz")
             sightings = 0
             if settings.sightings_schemas:
                 say("Backing up what the listener has gathered (%s) ..." % ", ".join(settings.sightings_schemas))
-                dump(settings, partial / "sightings.dump", settings.sightings_schemas, FILLED_BY_MIGRATIONS)
+                prints["sightings.dump"] = dump(settings, partial / "sightings.dump", settings.sightings_schemas,
+                                                FILLED_BY_MIGRATIONS)
                 wanted = tables_in(settings, settings.sightings_schemas, FILLED_BY_MIGRATIONS)
-                sightings = tables_in_file(settings, partial / "sightings.dump")
+                gathered = rows_in_file(settings, partial / "sightings.dump")
+                sightings = len(gathered)
+                rows.update(gathered)
                 if sightings != wanted or sightings == 0:
                     raise BackupError("the backup holds %d tables of sightings, and the database has %d there"
                                       % (sightings, wanted))
             say("Backing up this machine's settings (not its passwords or keys) ...")
             names = pack_settings(settings, partial / "settings.tar.gz")
             left_out = note_what_is_not_copied(settings)
+            for name_, print_ in prints.items():
+                if fingerprint(partial / name_) != print_:
+                    raise BackupError("the backup does not read back: %s on the drive is not what was written there "
+                                      "(its fingerprint differs)" % name_)
+            for name_ in ("records.gz", "settings.tar.gz"):
+                if (partial / name_).exists():
+                    prints[name_] = fingerprint(partial / name_)
             about = {"made": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": "small",
                      "database": settings.db_name, "schemas": settings.schemas, "tables": found,
                      "sightings_schemas": settings.sightings_schemas, "sightings_tables": sightings,
+                     "rows": rows, "records": records, "sha256": prints,
                      "settings_files": len(names), "not_copied": left_out, "bytes": size_of(partial)}
-            (partial / "about.json").write_text(json.dumps(about, indent=1) + "\n", encoding="utf-8")
+            with new_file(partial / "about.json") as out:
+                out.write((json.dumps(about, indent=1) + "\n").encode("utf-8"))
+                settle(out)
             partial.rename(folder / name)
         except BaseException:
             shutil.rmtree(partial, ignore_errors=True)
@@ -669,17 +939,24 @@ def full(settings: Settings) -> int:
         say("Backing up the whole database to %s (%s). This takes hours on a big database ..."
             % (folder / name, why))
         try:
-            dump(settings, partial)
+            written = dump(settings, partial)
             found = tables_in_file(settings, partial)
             if found == 0:
                 raise BackupError("the backup reads back with no tables in it")
             now = tables_in(settings)
+            made_in = time.monotonic() - began
+            say("Written: %s in %s. The database is let go. Reading the file back from the drive, to its end ..."
+                % (size_text(partial.stat().st_size), took(made_in)))
+            read_through(settings, partial, written)
+            read_in = time.monotonic() - began - made_in
             about = {"made": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": "full",
                      "database": settings.db_name, "tables": found, "bytes": partial.stat().st_size,
-                     "seconds": round(time.monotonic() - began), "compress": settings.compress}
+                     "seconds": round(made_in), "read_back_seconds": round(read_in), "sha256": written,
+                     "compress": settings.compress}
             note = folder / (name + ".json")
-            note.write_text(json.dumps(about, indent=1) + "\n", encoding="utf-8")
-            os.chmod(note, 0o600)
+            with new_file(note) as out:
+                out.write((json.dumps(about, indent=1) + "\n").encode("utf-8"))
+                settle(out)
             partial.rename(folder / name)
         except BaseException:
             if partial.exists():
@@ -688,13 +965,57 @@ def full(settings: Settings) -> int:
         if found != now:
             say("Note: the backup holds %d tables and the database has %d now. "
                 "Tables made or removed while it ran would explain that." % (found, now))
-        say("DONE: %s (%s; %d tables) in %s."
-            % (folder / name, size_text(about["bytes"]), found, took(time.monotonic() - began)))
+        say("DONE: %s (%s; %d tables) in %s, of which %s to read it back."
+            % (folder / name, size_text(about["bytes"]), found, took(made_in + read_in), took(read_in)))
         keep_newest(folder, FULL_NAME, settings.keep_full)
     return 0
 
 
+def last_due(now: datetime) -> datetime:
+    """When a full backup was last due: the latest Sunday, 07:00 UTC."""
+    due = (now - timedelta(days=(now.weekday() - FULL_DUE_WEEKDAY) % 7)).replace(
+        hour=FULL_DUE_HOUR, minute=0, second=0, microsecond=0)
+    return due if due <= now else due - timedelta(days=7)
+
+
+def again(settings: Settings) -> int:
+    """Start the full backup if none has come to its end since it was last due.
+
+    A power cut at 08:00 on a Sunday once meant no full backup for a week: the
+    timer had gone off, so nothing was missed as far as systemd could tell. A
+    backup only has its real name when it is whole, so its name says it all."""
+    due = last_due(datetime.now(timezone.utc))
+    found = [] if unattached_drive(settings) else backups(settings.full_directory, FULL_NAME)
+    if found and made_at(found[-1]) >= due:
+        say("Nothing to do: %s was made after the full backup was last due (%s UTC)."
+            % (found[-1].name, due.strftime("%A %d %B, %H:%M")))
+        return 0
+    say("No full backup has come to its end since it was last due (%s UTC). Starting %s ..."
+        % (due.strftime("%A %d %B, %H:%M"), FULL_SERVICE))
+    # Through systemd, so that the nightly jobs wait for it and its end is
+    # reported. If it is running already, this changes nothing.
+    try:
+        done = subprocess.run(["systemctl", "start", "--no-block", FULL_SERVICE], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise BackupError("systemd could not be asked to start it: %s" % error) from error
+    if done.returncode != 0:
+        raise BackupError("systemd would not start it: %s" % done.stderr.strip()[-300:])
+    say("Started. It takes hours; how it ends is reported as for any full backup.")
+    return 0
+
+
 # -- looking --------------------------------------------------------------------------
+
+
+def noted(item: Path) -> Dict[str, object]:
+    """What was noted about a backup when it was made. Empty where there is no note."""
+    note = item / "about.json" if item.is_dir() else item.with_name(item.name + ".json")
+    try:
+        found = json.loads(note.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
 
 
 def describe(kind: str, found: List[Path], keep: int, stale_days: float) -> bool:
@@ -706,6 +1027,12 @@ def describe(kind: str, found: List[Path], keep: int, stale_days: float) -> bool
     age = (datetime.now(timezone.utc) - made_at(newest)).total_seconds() / 86400
     say("  %s: %d kept (of %d at most). Newest %s, %s, %.1f days old."
         % (kind, len(found), keep, newest.name, size_text(size_of(newest)), age))
+    note = noted(newest)
+    if note.get("read_back_seconds") is not None:
+        say("    Read back from the drive to its last byte when it was made, in %s."
+            % took(float(str(note["read_back_seconds"]))))
+    elif kind.startswith("Full"):
+        say("    Made before backups were read back to their end: only its list of contents was checked.")
     for item in found[:-1]:
         say("    also %s, %s" % (item.name, size_text(size_of(item))))
     if age > stale_days:
@@ -788,15 +1115,18 @@ def check(settings: Settings) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Back up the ED-Finder database.")
-    parser.add_argument("command", choices=("check", "small", "full", "status"))
+    parser.add_argument("command", choices=("check", "small", "full", "status", "again"))
     arguments = parser.parse_args(argv)
     try:
         settings = Settings()
-        return {"check": check, "small": small, "full": full, "status": status}[arguments.command](settings)
+        return {"check": check, "small": small, "full": full, "status": status,
+                "again": again}[arguments.command](settings)
     except BackupError as error:
         say("FAILED: %s." % error)
         return 1
 
 
 if __name__ == "__main__":
+    # Nobody but root reads anything this makes, folders and locks included.
+    os.umask(0o077)
     sys.exit(main())
