@@ -8,16 +8,20 @@ and the options.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 from edfinder_api.cpe import Body, EconomyBody, EconomySystem, Site
 from edfinder_api.cpe.catalogue import planner_facilities
+from edfinder_api.cpe.stats import STATS
 
 from .engine import MAX_SITES, economy_names
 
 PortChoice = Literal["main", "orbital", "surface"]
+# No plan comes near this, either way.
+MOST_STAT = 100_000
 
 
 class BadRequest(ValueError):
@@ -54,9 +58,22 @@ class Target:
 
 
 @dataclass(frozen=True)
+class Floor:
+    """What one of the system's stats (cpe/stats.py) must come to, at least,
+    with the whole plan built."""
+
+    stat: str
+    at_least: float
+
+
+@dataclass(frozen=True)
 class Options:
     """How to solve. Every field has the default the owner agreed.
 
+    ``floors``: the least some of the system's stats must come to, with or
+    without any target. ``weighted_stats``: count the stats with the
+    weighting of the first port and of later builds, as the Summary does for
+    a member who has that on; otherwise as plain sums.
     ``keep_planned``: keep the member's planned sites and build around them;
     otherwise only what is built or being built is kept, and the planned
     sites are set aside. ``use_predicted_slots``: build on ground slots whose
@@ -79,6 +96,8 @@ class Options:
     """
 
     targets: tuple[Target, ...] = ()
+    floors: tuple[Floor, ...] = ()
+    weighted_stats: bool = False
     keep_planned: bool = False
     use_predicted_slots: bool = True
     big_ports: bool = True
@@ -123,7 +142,8 @@ _SYSTEM_KEYS = {"reserve", "has_black_hole", "has_white_dwarf", "has_neutron_sta
 _PLAN_KEYS = {"system_id64", "bodies", "sites", "system_economy"}
 _REQUEST_KEYS = {"plan", "predicted_surface_slots", "body_names", "options"}
 _TARGET_KEYS = {"first", "second", "body_ref", "port", "site_id", "lead"}
-_SWITCHES = ("keep_planned", "use_predicted_slots", "big_ports", "nested_ports", "criminal",
+_FLOOR_KEYS = {"stat", "at_least"}
+_SWITCHES = ("weighted_stats", "keep_planned", "use_predicted_slots", "big_ports", "nested_ports", "criminal",
              "protect_other_ports", "fill")
 
 
@@ -253,6 +273,13 @@ def _target(item: Any, where: str) -> Target:
     )
 
 
+def _floor(item: Any, where: str) -> Floor:
+    entry = _mapping(item, where, _FLOOR_KEYS)
+    return Floor(
+        stat=_text(entry.get("stat"), f"{where}.stat"),
+        at_least=_number(entry.get("at_least"), f"{where}.at_least", least=-MOST_STAT))
+
+
 def options_from_json(data: Any) -> Options:
     """The options of a request; anything left out keeps its default."""
     given = _mapping(data if data is not None else {}, "options", set(Options.__dataclass_fields__))
@@ -261,6 +288,10 @@ def options_from_json(data: Any) -> Options:
         values["targets"] = tuple(
             _target(item, f"options.targets[{number}]")
             for number, item in enumerate(_list(given["targets"], "options.targets")))
+    if "floors" in given:
+        values["floors"] = tuple(
+            _floor(item, f"options.floors[{number}]")
+            for number, item in enumerate(_list(given["floors"], "options.floors")))
     for name in _SWITCHES:
         if name in given:
             values[name] = _flag(given[name], f"options.{name}")
@@ -295,11 +326,19 @@ def check_options(options: Options) -> None:
             raise BadRequest("A target names its port by site_id or by body_ref, one of the two.")
         if target.lead is not None and target.lead < 0:
             raise BadRequest("A target's lead cannot be below 0.")
+    asked = [floor.stat for floor in options.floors]
+    for floor in options.floors:
+        if floor.stat not in STATS:
+            raise BadRequest(f"Unknown stat {floor.stat!r}. The stats are: {', '.join(STATS)}.")
+        if asked.count(floor.stat) > 1:
+            raise BadRequest(f"The stat {floor.stat!r} is asked for twice.")
+        if not math.isfinite(floor.at_least) or abs(floor.at_least) > MOST_STAT:
+            raise BadRequest(f"The stat {floor.stat!r} must be a number no further than {MOST_STAT:,} from 0.")
     unknown = sorted(options.forbid - set(planner_facilities()))
     if unknown:
         raise BadRequest("Unknown facility in forbid: " + ", ".join(unknown) + ".")
-    if not options.targets and not options.fill:
-        raise BadRequest("Nothing was asked for: name at least one target, or ask to fill every slot.")
+    if not options.targets and not options.floors and not options.fill:
+        raise BadRequest("Nothing was asked for: name at least one target or stat, or ask to fill every slot.")
     if options.lead < 0 or options.time_limit <= 0:
         raise BadRequest("The lead cannot be below 0, and the time limit must be above 0.")
     if not 0 <= options.max_big_ports <= MAX_SITES:

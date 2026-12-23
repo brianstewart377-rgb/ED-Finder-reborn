@@ -18,7 +18,7 @@
   import { queryKeys } from '$lib/api/query';
   import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
-  import { colonyProjects } from '$lib/persistence/stores';
+  import { colonyProjects, planStatsWeighting } from '$lib/persistence/stores';
   import CopyText from '$lib/components/CopyText.svelte';
   import {
     ChartBarStacked,
@@ -81,7 +81,7 @@
   import SidePanel from '$lib/components/SidePanel.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import PlanPropose from './PlanPropose.svelte';
-  import { takeProposal } from './propose';
+  import { PROPOSE_NAME, takeProposal, type StatName } from './propose';
   import PlanHaulSites from './PlanHaulSites.svelte';
   import { HAUL_SITES_KEY, sitesIn } from './haul-sites';
   import { createSiteLinks, type SiteLinks } from './site-links.svelte';
@@ -392,8 +392,8 @@
     {
       name: 'propose',
       id: 'plan-panel-propose',
-      label: 'Propose builds',
-      short: 'Propose',
+      label: PROPOSE_NAME,
+      short: 'Work it out',
       icon: Lightbulb,
     },
   ];
@@ -401,6 +401,19 @@
   /** Build order was opened by the address, not by a press: it leaves the
    * focus where it is. */
   let byAddress = $state(false);
+  /** The stats of the whole plan as the Summary shows them, weighted where
+   * the member has that on: what "Work it out for me" starts from. */
+  planStatsWeighting.hydrate();
+  const weightedStats = $derived(
+    !!evaluation?.stats_weighted && $planStatsWeighting.value !== 'off',
+  );
+  /** The solver's panel, for a request made elsewhere on the page. */
+  let proposePane = $state<{ improve: (stat: StatName) => void }>();
+  /** "Improve this" beside a stat in the Summary. */
+  async function improveStat(stat: StatName): Promise<void> {
+    await openPanel('propose');
+    proposePane?.improve(stat);
+  }
   /** The named copies: their panel, and the box that asks for a name. */
   let copies = $state<{ saveCopy: () => void }>();
   /** How far down the order the member was, for when its panel is back. */
@@ -1728,6 +1741,7 @@
     {realSites}
     joined={siteLinks.joined}
     {snapshots}
+    onimprove={(stat) => void improveStat(stat)}
   />
 {/snippet}
 
@@ -2206,13 +2220,21 @@
       >
         <h2 id="plan-start-heading">No plan for this system yet</h2>
         <p>
-          Add a facility to a body below to start one, or bring in the plan you
-          already have on Raven Colonial.
+          Say what the system should be good at and have a plan worked out,
+          bring in the one you have on Raven Colonial, or add builds to the
+          bodies below yourself.
         </p>
         <div class="plan-start-actions">
           <button
             type="button"
             class="plan-start-main"
+            aria-expanded={panel === 'propose'}
+            aria-controls="plan-panel-propose"
+            onclick={() => togglePanel('propose')}
+            data-testid="plan-start-propose">{PROPOSE_NAME}</button
+          >
+          <button
+            type="button"
             disabled={ravenBusy}
             onclick={fetchRaven}
             data-testid="plan-start-raven"
@@ -2419,22 +2441,32 @@
     </SidePanel>
     <SidePanel
       id="plan-panel-propose"
-      heading="Have Plan propose builds"
-      label="Propose builds"
+      heading={PROPOSE_NAME}
+      subtitle="Say what you want. It works out what to build."
       open={panel === 'propose'}
       trigger={() => toolButton('propose')}
       onclose={() => closePanel('propose')}
     >
       <PlanPropose
+        bind:this={proposePane}
         {model}
         bodies={bodies.data}
         {facilities}
         {locations}
         {systemName}
         {request}
+        stats={stale
+          ? null
+          : ((weightedStats ? evaluation?.stats_weighted : evaluation?.stats)
+              ?.after_plan ?? null)}
+        weighted={weightedStats}
         builtSoFar={stale ? null : (evaluation?.now ?? null)}
         ontake={(setAside, stop) =>
-          change((current) => takeProposal(current, setAside, stop))}
+          change(
+            (current) => takeProposal(current, setAside, stop),
+            `${stop.new_sites.length} worked-out build${stop.new_sites.length === 1 ? '' : 's'} added`,
+          )}
+        onfirst={add}
       />
     </SidePanel>
     <SidePanel

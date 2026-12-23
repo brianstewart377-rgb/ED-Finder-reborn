@@ -1,7 +1,8 @@
-// Plan proposes builds (roadmap S5): what the page asks of the solver's
-// route, and what it does with the answer. The route gives a range of
-// layouts, from the cheapest that gives every port the market asked for to
-// the strongest; the page shows them as the stops of a slider.
+// "Work it out for me" (roadmap S4 and S5): what the page asks of the
+// solver's route, and what it does with the answer. The member says which of
+// the system's stats should be better, and by how much, or what market a port
+// should have, or both. The route gives a range of layouts, from the cheapest
+// that does it to the strongest; the page shows them as the stops of a slider.
 import type {
   PlanBodiesV1,
   PlanFacilityV1,
@@ -10,12 +11,17 @@ import type {
   PlanRequestV1,
 } from '$lib/api';
 import { ratingEconomyLabel } from '$lib/components/system-detail-format';
-import type { PlannerLocation } from './locations';
+import { facilityFitsLocation, type PlannerLocation } from './locations';
 import {
   surfaceSlotPrediction,
   type PlannerModel,
   type PlannerSite,
 } from './model';
+
+import { STAT_ROWS, type PlanStats } from './stats-presentation';
+
+/** What the whole thing is called, wherever a member meets it. */
+export const PROPOSE_NAME = 'Work it out for me';
 
 /** A fleet carrier's whole capacity in tonnes: what it carries with nothing
  * else aboard. Haul does not know a member's own carrier's free space yet
@@ -40,11 +46,94 @@ export interface ProposeSwitches {
   usePredicted: boolean;
 }
 
+/** What a request for markets alone starts from: how the owner builds. */
 export const DEFAULT_SWITCHES: ProposeSwitches = {
   fill: true,
   keepPlanned: false,
   usePredicted: true,
 };
+
+/** What a request with a stat in it starts from: add to the plan there is,
+ * and no more than it takes. */
+export const STAT_SWITCHES: ProposeSwitches = {
+  fill: false,
+  keepPlanned: true,
+  usePredicted: true,
+};
+
+/** The switches the member has set; null for one left as it starts. */
+export type ChosenSwitches = {
+  [K in keyof ProposeSwitches]: boolean | null;
+};
+
+export const NOT_CHOSEN: ChosenSwitches = {
+  fill: null,
+  keepPlanned: null,
+  usePredicted: null,
+};
+
+/** The switches as they are: the member's own, and for the rest what this
+ * kind of request starts from. */
+export function switchesFor(
+  chosen: ChosenSwitches,
+  goals: readonly Goal[],
+): ProposeSwitches {
+  const usual = goals.length > 0 ? STAT_SWITCHES : DEFAULT_SWITCHES;
+  return {
+    fill: chosen.fill ?? usual.fill,
+    keepPlanned: chosen.keepPlanned ?? usual.keepPlanned,
+    usePredicted: chosen.usePredicted ?? usual.usePredicted,
+  };
+}
+
+export type StatName = keyof PlanStats;
+
+/** One of the system's stats, and what it should come to at least with the
+ * whole plan built. Null while the member's box is empty. */
+export interface Goal {
+  stat: StatName;
+  at_least: number | null;
+}
+
+/** The steps up a member can press instead of typing a figure. */
+export const STEPS_UP = [10, 25, 50] as const;
+
+/** A step up from where a stat is, as a whole figure. */
+export function stepUp(now: number, by: number): number {
+  return Math.ceil(Math.round((now + by) * 100) / 100);
+}
+
+export function statLabel(stat: StatName): string {
+  return STAT_ROWS.find(([key]) => key === stat)?.[1] ?? stat;
+}
+
+/**
+ * What a stat's figure means, as far as anyone has written down. No source
+ * says which figure makes a system "medium security": the Mega Guide says it
+ * is no fixed one, and takes more as the population grows. So the page gives
+ * the figure and which way is better, and no more than the guides do.
+ */
+export const STAT_NOTES: Record<StatName, string> = {
+  security:
+    'Higher is safer: fewer pirates and more police. The game does not say which figure makes a system low, medium or high security, and players find it takes more as the population grows.',
+  tech_level:
+    "Higher is better for the shipyard and outfitting. Players' guides say a shipyard needs about 35.",
+  wealth:
+    'Higher is richer. Nobody has shown for certain what it changes in the game.',
+  standard_of_living:
+    'Higher is better for the people there. Nobody has shown for certain what it changes in the game.',
+  development_level:
+    'Higher is more developed. Players think it helps trade grow, but nobody has shown it for certain.',
+};
+
+/** The stats worth an "Improve this" in the Summary: each one below nothing,
+ * or, where none is, the lowest one. */
+export function lowStats(stats: PlanStats): StatName[] {
+  const names = STAT_ROWS.map(([key]) => key);
+  const below = names.filter((name) => stats[name] < 0);
+  if (below.length > 0) return below;
+  return [names.reduce((low, name) => (stats[name] < stats[low] ? name : low))];
+}
 
 export function emptyAsk(): Ask {
   return { body_ref: '', first: '', second: '' };
@@ -130,13 +219,35 @@ export function askBodies(
   });
 }
 
-/** What the route is sent. Asks that are not complete are left out. */
+/** The ports that can be a system's first, there: small ones first, as most
+ * first ports are. */
+export function firstPortsFor(
+  facilities: readonly PlanFacilityV1[],
+  location: PlannerLocation,
+): PlanFacilityV1[] {
+  return facilities
+    .filter(
+      (facility) =>
+        facility.is_port && facilityFitsLocation(facility, location),
+    )
+    .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
+}
+
+/** What the route is sent. Asks and goals that are not complete are left
+ * out. The stats are only spoken of where one is asked for. */
 export function toProposeRequest(
   request: PlanRequestV1,
   predicted: readonly string[],
   asks: readonly Ask[],
   switches: ProposeSwitches,
+  goals: readonly Goal[] = [],
+  weighted = false,
 ): PlanProposeRequestV1 {
+  const floors = goals.flatMap((goal) =>
+    goal.at_least === null || !Number.isFinite(goal.at_least)
+      ? []
+      : [{ stat: goal.stat, at_least: goal.at_least }],
+  );
   return {
     plan: request,
     predicted_surface_slots: [...predicted],
@@ -148,6 +259,7 @@ export function toProposeRequest(
     fill: switches.fill,
     keep_planned: switches.keepPlanned,
     use_predicted_slots: switches.usePredicted,
+    ...(floors.length ? { floors, weighted_stats: weighted } : {}),
   };
 }
 
@@ -210,17 +322,25 @@ export function marketText(
  * is 5% whatever is built, so a layout of them hauls a great deal for
  * little, and a member should see that before taking it. */
 export function weakLinkNote(stop: PlanProposalV1): string | null {
+  if (stop.targets.length === 0) return null;
   const total = stop.new_sites.length;
   const weakOnly = stop.links?.weak_only ?? 0;
-  const none = stop.links?.none ?? 0;
+  // A build that is there for a stat asked for is not one that does nothing.
+  const forStats = stop.new_sites.filter(
+    (site) =>
+      site.role !== 'port' &&
+      site.adds.length === 0 &&
+      (stop.floors ?? []).some((floor) => (site.stats?.[floor.stat] ?? 0) > 0),
+  ).length;
+  const none = (stop.links?.none ?? 0) - forStats;
   const lines: string[] = [];
   if (weakOnly > 0)
     lines.push(
-      `Builds that add to the ports you asked about only by weak links: ${weakOnly} of ${total} (a weak link is 5%, whatever is built).`,
+      `${weakOnly} of ${total} builds help the ports you asked about only by weak links (5% each).`,
     );
   if (none > 0)
     lines.push(
-      `Builds that add nothing to the ports you asked about: ${none} of ${total}.`,
+      `${none} of ${total} do${none === 1 ? 'es' : ''} nothing for them.`,
     );
   return lines.length > 0 ? lines.join(' ') : null;
 }
@@ -231,8 +351,11 @@ const STORAGE_KEY = 'ed-finder.plan-propose.v1';
 const KEPT_SYSTEMS = 50;
 
 export interface Remembered {
+  /** The markets asked for, and whether they are part of the request. */
   asks: Ask[];
-  switches: ProposeSwitches;
+  markets: boolean;
+  goals: Goal[];
+  switches: ChosenSwitches;
 }
 
 function storage(): Storage | null {
@@ -275,23 +398,46 @@ function asAsk(value: unknown): Ask | null {
     : null;
 }
 
+function asGoal(value: unknown): Goal | null {
+  if (value === null || typeof value !== 'object') return null;
+  const { stat, at_least } = value as Record<string, unknown>;
+  return STAT_ROWS.some(([key]) => key === stat) &&
+    (at_least === null ||
+      (typeof at_least === 'number' && Number.isFinite(at_least)))
+    ? { stat: stat as StatName, at_least }
+    : null;
+}
+
 /** What was asked for this system last on this browser; nothing kept, or
- * anything that is not right, gives one empty ask and the usual switches. */
+ * anything that is not right, gives an empty request. */
 export function remembered(systemId: string): Remembered {
   const kept = readAll().find((entry) => entry.system === systemId)?.kept ?? {};
   const asks = (Array.isArray(kept.asks) ? kept.asks : []).flatMap(
     (item) => asAsk(item) ?? [],
   );
+  const goals = (Array.isArray(kept.goals) ? kept.goals : []).flatMap(
+    (item) => asGoal(item) ?? [],
+  );
   const given =
     kept.switches !== null && typeof kept.switches === 'object'
       ? (kept.switches as Record<string, unknown>)
       : {};
-  const flag = (name: keyof ProposeSwitches): boolean =>
-    typeof given[name] === 'boolean'
+  // Before there were stats to ask for, all three switches were kept, set or
+  // not: one that was as it starts was not chosen.
+  const older = !('goals' in kept);
+  const flag = (name: keyof ProposeSwitches): boolean | null =>
+    typeof given[name] === 'boolean' &&
+    !(older && given[name] === DEFAULT_SWITCHES[name])
       ? (given[name] as boolean)
-      : DEFAULT_SWITCHES[name];
+      : null;
   return {
     asks: asks.length ? asks : [emptyAsk()],
+    markets:
+      typeof kept.markets === 'boolean' ? kept.markets : asks.some(isStarted),
+    goals: goals.filter(
+      (goal, index) =>
+        goals.findIndex((other) => other.stat === goal.stat) === index,
+    ),
     switches: {
       fill: flag('fill'),
       keepPlanned: flag('keepPlanned'),
@@ -300,20 +446,23 @@ export function remembered(systemId: string): Remembered {
   };
 }
 
-/** Keep what was asked for this system; where nothing is asked and the
- * switches are the usual ones, keep nothing for it, so that only looking at
- * a system does not push another's markets out. A browser that cannot keep
- * it is no fault: the page then starts from the usual next time. */
+function isStarted(ask: Ask): boolean {
+  return ask.body_ref !== '' || ask.first !== '' || ask.second !== '';
+}
+
+/** Keep what was asked for this system; where nothing is asked and no switch
+ * is set, keep nothing for it, so that only looking at a system does not push
+ * another's request out. A browser that cannot keep it is no fault: the page
+ * then starts afresh next time. */
 export function remember(systemId: string, value: Remembered): void {
   try {
     const others = readAll()
       .filter((entry) => entry.system !== systemId)
       .map((entry) => entry.kept);
     const worthKeeping =
-      value.asks.some((ask) => ask.body_ref || ask.first || ask.second) ||
-      (Object.keys(DEFAULT_SWITCHES) as (keyof ProposeSwitches)[]).some(
-        (name) => value.switches[name] !== DEFAULT_SWITCHES[name],
-      );
+      value.asks.some(isStarted) ||
+      value.goals.length > 0 ||
+      Object.values(value.switches).some((chosen) => chosen !== null);
     storage()?.setItem(
       STORAGE_KEY,
       JSON.stringify(

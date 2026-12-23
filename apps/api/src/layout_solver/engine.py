@@ -4,11 +4,12 @@ Every number the solver adds up is one Plan's engine gave it. Small test
 plans ("probes") are worked out by ``evaluate_economies`` and their items read
 back: what a port starts with, what a facility sends its port, what a
 planetary port sends the port above it, and what one weak link is worth.
-Points, port costs and which sites count come from ``evaluate_plan``. Nothing
-here holds a rule's value, so a change to the rulebook or to the engine needs
-no change here.
+Points, port costs and which sites count come from ``evaluate_plan``, and what
+a build adds to the system's stats from the Summary's own sums (cpe/stats.py).
+Nothing here holds a rule's value, so a change to the rulebook or to the
+engine needs no change here.
 
-All strengths are whole hundredths, as the engine keeps them.
+All strengths and stats are whole hundredths, as the engine keeps them.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from edfinder_api.cpe import (
 )
 from edfinder_api.cpe.catalogue import planner_facilities
 from edfinder_api.cpe.rules import rule
+from edfinder_api.cpe.stats import STATS, system_stats, weighted_system_stats
 from edfinder_api.mechanics import cp_rules
 
 ORBITAL, SURFACE = "orbital", "surface"
@@ -40,6 +42,14 @@ MAX_SITES = 300
 def hundredths(value: float) -> int:
     """The engine's strengths are exact hundredths; keep them whole."""
     return round(value * 100)
+
+
+def plan_stats(sites: Sequence[Site], weighted: bool) -> dict[str, int]:
+    """The five system stats with the whole plan built, as the Summary counts
+    them: plain sums, or with the weighting of the first port and of later
+    builds (RB-0030) where the member has that on."""
+    found = (weighted_system_stats if weighted else system_stats)(sites, "after_plan")
+    return {name: hundredths(getattr(found, name)) for name in STATS}
 
 
 @cache
@@ -124,6 +134,18 @@ class Probes:
                 Site("ground", port_id, body_ref, SURFACE, "complete"))
             leading = next(port for port in ports if port.site_id == "port")
             self._found[key] = self._items(leading, "planetary_port_link")
+        return self._found[key]
+
+    def stats(self, facility_id: str, weighted: bool) -> Mapping[str, int]:
+        """What one more build of this type adds to the system's stats. It is
+        never the first build counted: that is the system's first port, which
+        is always kept."""
+        key = ("stats", facility_id, weighted)
+        if key not in self._found:
+            first = Site("first", self._port[ORBITAL], None, ORBITAL, "complete")
+            before = plan_stats((first,), weighted)
+            after = plan_stats((first, Site("next", facility_id, None, ORBITAL, "complete")), weighted)
+            self._found[key] = {name: after[name] - before[name] for name in STATS}
         return self._found[key]
 
     def weak(self) -> int:

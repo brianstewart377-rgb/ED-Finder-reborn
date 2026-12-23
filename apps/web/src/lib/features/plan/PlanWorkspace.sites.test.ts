@@ -149,13 +149,13 @@ it(
   async () => {
     vi.mocked(getHaulSites).mockResolvedValue({ sites: [] });
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
-    await screen.findByRole('button', { name: 'Propose builds' });
+    await screen.findByRole('button', { name: 'Work it out for me' });
     expect(screen.queryByRole('button', { name: /^Your sites/ })).toBeNull();
     cleanup();
     vi.mocked(getHaulSites).mockResolvedValue({ sites });
     signIn(false);
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
-    await screen.findByRole('button', { name: 'Propose builds' });
+    await screen.findByRole('button', { name: 'Work it out for me' });
     expect(screen.queryByRole('button', { name: /^Your sites/ })).toBeNull();
   },
   HEAVY,

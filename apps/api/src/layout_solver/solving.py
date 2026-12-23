@@ -2,8 +2,9 @@
 
 Nothing is given back that Plan has not confirmed: every new step has to
 pass ``evaluate_plan`` in the order given, the points left have to be the
-model's, and every watched port's economies have to be, to the hundredth,
-what ``evaluate_economies`` works out for the finished plan. If any of that
+model's, every watched port's economies have to be, to the hundredth, what
+``evaluate_economies`` works out for the finished plan, and the system's
+stats what the Summary's own sums make of it (cpe/stats.py). If any of that
 fails the solve fails (``Disagreement``); it never returns a plan anyway.
 """
 
@@ -17,10 +18,10 @@ from edfinder_api.cpe import Plan, Site, evaluate_economies, evaluate_plan
 from edfinder_api.cpe.plan import PlanInvalid
 
 from . import highs
-from .engine import ORBITAL, SURFACE, Kept, Probes, economy_names, hundredths, read_kept
+from .engine import ORBITAL, SURFACE, Kept, Probes, economy_names, hundredths, plan_stats, read_kept
 from .model import Build, Model, Watched, build_model, resolve_targets
 from .order import build_order
-from .problem import BadRequest, Disagreement, NoPlan, Options, Problem, Target, check_options
+from .problem import BadRequest, Disagreement, Floor, NoPlan, Options, Problem, Target, check_options
 
 _LINKS = {"own": "own", "strong_link": "strong", "passed_on_link": "strong",
           "planetary_port_link": "planetary", "weak_links": "weak"}
@@ -46,7 +47,9 @@ class NewSite:
     ground-slot count is a prediction, so the step is a guess until the
     count is read in the game. ``t2``, ``t3``: the points the step earns,
     less what it spends. ``tonnes``: the cargo it takes, by Plan's figure for
-    that kind of facility. ``adds``: what it does for the targets."""
+    that kind of facility. ``adds``: what it does for the targets. ``stats``:
+    what it adds to the system's stats (those it does not change are left
+    out)."""
 
     site: Site
     role: str
@@ -55,6 +58,17 @@ class NewSite:
     t3: int
     tonnes: int
     adds: tuple[Adds, ...]
+    stats: Mapping[str, float]
+
+
+@dataclass(frozen=True)
+class FloorResult:
+    """A stat asked for: what it comes to with the whole plan built, in the
+    Summary's own figures, and by how much it falls short (0: reached)."""
+
+    floor: Floor
+    reached: float
+    short_by: float
 
 
 @dataclass(frozen=True)
@@ -83,7 +97,9 @@ class Solution:
     ``set_aside``: the member's planned sites that were not kept.
     ``blocked_kept``: kept planned steps that Plan blocks (they are left as
     they are). ``notes``: the engine's notes on the new sites. ``tonnes``:
-    the cargo the new sites take together.
+    the cargo the new sites take together. ``stats_before``, ``stats_after``:
+    the system's five stats with the kept sites alone and with the whole
+    plan, weighted or not as the options say. ``floors``: the stats asked for.
     """
 
     proven: bool
@@ -93,6 +109,9 @@ class Solution:
     targets: tuple[TargetResult, ...]
     points_before: tuple[int, int]
     points_after: tuple[int, int]
+    stats_before: Mapping[str, float]
+    stats_after: Mapping[str, float]
+    floors: tuple[FloorResult, ...]
     tonnes: int
     blocked_kept: tuple[str, ...]
     notes: tuple[Mapping[str, str | None], ...]
@@ -190,6 +209,11 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
             f"Plan leaves {points} points; the solver counted "
             f"{(model.t2.value(values), model.t3.value(values))}.")
 
+    stats = plan_stats(sites, options.weighted_stats)
+    counted = {name: total.value(values) for name, total in model.stats.items()}
+    if stats != counted:
+        raise Disagreement(f"Plan's stats come to {stats}; the solver counted {counted}.")
+
     economies = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan")
     ports = {port.site_id: port for port in economies.ports}
     founded: dict[tuple[str, str], str] = {}
@@ -243,7 +267,9 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
             site, build.role, build.guess,
             steps[site.site_id].reward_t2 - steps[site.site_id].cost_t2,
             steps[site.site_id].reward_t3 - steps[site.site_id].cost_t3,
-            model.tonnes[column_of[build]], tuple(adds[site.site_id]))
+            model.tonnes[column_of[build]], tuple(adds[site.site_id]),
+            {name: total.terms[column_of[build]] / 100 for name, total in model.stats.items()
+             if total.terms.get(column_of[build])})
         for build, site in zip(ordered, new, strict=True))
     new_ids = set(adds)
     return Solution(
@@ -254,6 +280,12 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
         targets=tuple(results),
         points_before=(kept.t2, kept.t3),
         points_after=points,
+        stats_before={name: total.constant / 100 for name, total in model.stats.items()},
+        stats_after={name: value / 100 for name, value in stats.items()},
+        floors=tuple(FloorResult(
+            row.floor, stats[row.floor.stat] / 100,
+            max(0, row.least + model.stats[row.floor.stat].constant - stats[row.floor.stat]) / 100)
+            for row in model.floors),
         tonnes=sum(step.tonnes for step in new_sites),
         blocked_kept=kept.blocked,
         notes=tuple({"code": note.code, "site_id": note.site_id, "body_ref": note.body_ref,
@@ -302,6 +334,10 @@ def solution_to_json(solution: Solution) -> dict:
         "rows": solution.rows,
         "points_before": dict(zip(("t2", "t3"), solution.points_before, strict=True)),
         "points_after": dict(zip(("t2", "t3"), solution.points_after, strict=True)),
+        "stats_before": dict(solution.stats_before),
+        "stats_after": dict(solution.stats_after),
+        "floors": [{"stat": result.floor.stat, "at_least": result.floor.at_least,
+                    "reached": result.reached, "short_by": result.short_by} for result in solution.floors],
         "tonnes": solution.tonnes,
         "new_sites": [{
             "site_id": step.site.site_id, "facility_id": step.site.facility_id,
@@ -309,6 +345,7 @@ def solution_to_json(solution: Solution) -> dict:
             "on_predicted_slots": step.on_predicted_slots, "t2": step.t2, "t3": step.t3, "tonnes": step.tonnes,
             "adds": [{"port_site_id": item.port_site_id, "economy": item.economy,
                       "strength": item.strength, "link": item.link} for item in step.adds],
+            "stats": dict(step.stats),
         } for step in solution.new_sites],
         "targets": [{
             "site_id": result.site_id, "body_ref": result.body_ref, "first": result.target.first,

@@ -2127,19 +2127,19 @@ describe('planner workspace evaluation and browser state', () => {
       name: 'Port economies',
     });
     const proposeButton = screen.getByRole('button', {
-      name: 'Propose builds',
+      name: 'Work it out for me',
     });
     // Nothing is in the way until a panel is asked for.
     for (const button of [economiesButton, proposeButton])
       expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByTestId('plan-panel-propose')).not.toBeVisible();
     expect(
-      screen.queryByRole('heading', { name: 'Have Plan propose builds' }),
+      screen.queryByRole('heading', { name: 'Work it out for me' }),
     ).toBeNull();
     await fireEvent.click(proposeButton);
     expect(
       within(screen.getByTestId('plan-panel-propose')).getByRole('heading', {
-        name: 'Have Plan propose builds',
+        name: 'Work it out for me',
       }),
     ).toBeVisible();
     expect(proposeButton).toHaveAttribute('aria-expanded', 'true');
@@ -2200,7 +2200,7 @@ describe('planner workspace evaluation and browser state', () => {
     render(PlanWorkspaceTestHost);
     await advance(250);
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Propose builds' }),
+      screen.getByRole('button', { name: 'Work it out for me' }),
     );
     const pane = screen.getByTestId('plan-propose');
     await fireEvent.click(screen.getByTestId('plan-panel-propose-close'));

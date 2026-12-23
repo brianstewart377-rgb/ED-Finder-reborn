@@ -40,8 +40,8 @@ from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.mechanics import cp_rules
 
-from .engine import KINDS, MAX_SITES, ORBITAL, SURFACE, Kept, Probes, economy_names, is_big_port
-from .problem import BadRequest, Disagreement, Options, Problem, Target
+from .engine import KINDS, MAX_SITES, ORBITAL, SURFACE, Kept, Probes, economy_names, is_big_port, plan_stats
+from .problem import BadRequest, Disagreement, Floor, Options, Problem, Target
 
 CONTRABAND = "Contraband"
 # What the aim is made of, in hundredths of strength. A target's first
@@ -52,6 +52,12 @@ CONTRABAND = "Contraband"
 SECOND_WEIGHT = 0.5
 OTHERS_WEIGHT = 0.25
 ORDER_WEIGHT = 20.0
+# A stat asked for ("at least 20") is a floor: each hundredth of a point by
+# which it is missed costs as much as a hundredth of a lead. Only where no
+# market is asked for do the stats asked for count towards the aim as well,
+# so that there is a range from just enough to the most there can be: a point
+# is worth ten hundredths of strength, or 2,000 tonnes at the usual rate.
+STAT_WEIGHT = 0.1
 # What a build takes is Plan's own figure for it, in tonnes of cargo
 # (cpe/cargo.py). 200 tonnes have to win a hundredth of strength to be worth
 # hauling.
@@ -148,6 +154,18 @@ class Watched:
 
 
 @dataclass
+class FloorRow:
+    """A stat that must come to at least so much: the asked-for floor, and
+    the least its new builds must add, in hundredths, to reach it. ``short``
+    is the column that holds how far that is missed; None where nothing the
+    solver decides changes the stat."""
+
+    floor: Floor
+    least: int
+    short: int | None
+
+
+@dataclass
 class Model:
     lp: Lp
     columns: dict[Build, int]
@@ -158,6 +176,9 @@ class Model:
     # it is missed, and the row that says so (its terms, and the least they
     # must come to with that column).
     misses: list[tuple[int, Terms, float]]
+    # The system's stats after the plan, and the ones that have a floor.
+    stats: dict[str, Linear]
+    floors: list[FloorRow]
     watched: list[Watched]
     # Big ports: (points class, place in the order) -> column.
     places: dict[tuple[tuple[int, int, int], int], int]
@@ -202,6 +223,13 @@ class Model:
         return sum(
             max(0, round(least - sum(value * values[column] for column, value in terms.items())))
             for _, terms, least in self.misses)
+
+    def missed_floors(self, values: Sequence[int]) -> int:
+        """How far the asked-for stats that new builds can change are missed
+        in all, in hundredths of a point."""
+        return sum(
+            max(0, row.least - (self.stats[row.floor.stat].value(values) - self.stats[row.floor.stat].constant))
+            for row in self.floors if row.short is not None)
 
     def big_port_order(self, values: Sequence[int]) -> list[Build]:
         """The new big ports in the order the model paid for them."""
@@ -663,6 +691,39 @@ class _Builder:
                     self.lp.row(difference.terms, least=min(gap, lead) - gap)
             watched.append(port)
 
+    # -- the system's stats ------------------------------------------------------
+
+    def add_stats(self) -> tuple[dict[str, Linear], list[FloorRow]]:
+        """The system's stats after the plan, each a sum of the engine's
+        numbers, and a row for each one with a floor. It may be missed, at a
+        price, as an asked-for lead may."""
+        weighted = self.options.weighted_stats
+        stats = {name: Linear(constant=value)
+                 for name, value in plan_stats(self.kept.sites, weighted).items()}
+        for facility_id, columns in self.by_facility.items():
+            for name, value in self.probes.stats(facility_id, weighted).items():
+                if value:
+                    stats[name].add(columns, value)
+        floors = []
+        for floor in self.options.floors:
+            found = stats[floor.stat]
+            # A floor between two hundredths is the higher one.
+            least = math.ceil(round(100 * floor.at_least, 6)) - found.constant
+            if found.fixed():
+                floors.append(FloorRow(floor, least, None))
+                continue
+            # It can be missed by no more than this. (HiGHS can run past its
+            # time limit on a column with a bound far above what it can hold.)
+            worst = least - sum(value * self.lp.upper[column] for column, value in found.terms.items() if value < 0)
+            short = self.lp.column(max(0, worst), whole=False)
+            self.lp.row({**found.terms, short: 1}, least=least)
+            self.gain[short] -= ORDER_WEIGHT
+            floors.append(FloorRow(floor, least, short))
+            if not self.asked:
+                for column, value in found.terms.items():
+                    self.gain[column] += STAT_WEIGHT * value
+        return stats, floors
+
     # -- cargo, and the aim -----------------------------------------------------
 
     def add_cargo(self) -> dict[int, int]:
@@ -689,8 +750,9 @@ def build_model(problem: Problem, options: Options, kept: Kept, probes: Probes,
     watched = builder.add_targets()
     if options.protect_other_ports:
         builder.add_protected(watched)
+    stats, floors = builder.add_stats()
     aim = dict(builder.gain)
     tonnes = builder.add_cargo()
-    return Model(builder.lp, builder.columns, dict(builder.gain), aim, builder.misses, watched, builder.places,
-                 builder.t2, builder.t3, tonnes, builder.shared,
+    return Model(builder.lp, builder.columns, dict(builder.gain), aim, builder.misses, stats, floors, watched,
+                 builder.places, builder.t2, builder.t3, tonnes, builder.shared,
                  {body.body_ref: number for number, body in enumerate(problem.bodies)})

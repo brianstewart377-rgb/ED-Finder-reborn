@@ -113,7 +113,7 @@ def test_a_member_is_given_the_range_and_plans_own_check_passes_every_layout():
         return found, checks
 
     found, checks = session(scenario)
-    assert set(found) == {"complete", "seconds", "missed", "left_out", "points_before", "set_aside",
+    assert set(found) == {"complete", "seconds", "missed", "missed_floors", "left_out", "points_before", "set_aside",
                           "blocked_kept", "stops"}
     assert (found["complete"], found["missed"], found["left_out"], found["points_before"]) == (
         True, 0, 0, {"t2": 7, "t3": 1})
@@ -154,7 +154,7 @@ def test_a_member_is_given_the_range_and_plans_own_check_passes_every_layout():
     hub = next(site for site in stops[-1]["new_sites"]
                if site["facility_id"] == "refinery" and site["body_ref"] == world_3["body_ref"])
     assert set(hub) == {"site_id", "facility_id", "body_ref", "slot_kind", "role", "on_predicted_slots",
-                        "t2", "t3", "tonnes", "adds"}
+                        "t2", "t3", "tonnes", "adds", "stats"}
     # Each layout counts its builds by how they reach the ports asked about.
     # The cheapest is the new port on world 2 and three builds with a strong
     # link; the strongest builds on every slot, and most of those only reach
@@ -177,6 +177,56 @@ def test_a_member_is_given_the_range_and_plans_own_check_passes_every_layout():
     assert (hub["tonnes"], hub["role"], hub["slot_kind"]) == (9_919, "facility", "surface")
     assert any((add["port_site_id"], add["economy"], add["link"]) == (world_3["site_id"], "Refinery", "strong")
                and add["strength"] > 0 for add in hub["adds"])
+
+
+@pytest.mark.parametrize(("weighted", "counted"), [(False, "stats"), (True, "stats_weighted")])
+def test_a_stat_can_be_asked_for_and_the_summary_shows_the_figure_given(weighted, counted):
+    # The owner's own words were "standard of living is awful": -49 with the
+    # whole plan built. Ask for 30 more, and keep the plan as it is.
+    asking, _ = real(HR_W)
+
+    async def scenario(client):
+        before = (await client.post(CHECK, json=asking["plan"])).json()[counted]["after_plan"]
+        wanted = before["standard_of_living"] + 30
+        answer = await client.post(PROPOSE, json=dict(
+            asking, floors=[{"stat": "standard_of_living", "at_least": wanted}],
+            weighted_stats=weighted, keep_planned=True))
+        assert answer.status_code == 200, answer.text
+        checks = []
+        for stop in answer.json()["stops"]:
+            new = [{"site_id": site["site_id"], "facility_id": site["facility_id"], "body_ref": site["body_ref"],
+                    "slot_kind": site["slot_kind"], "status": "planned"} for site in stop["new_sites"]]
+            taken = dict(asking["plan"], sites=asking["plan"]["sites"] + new)
+            checks.append((await client.post(CHECK, json=taken)).json())
+        return before, wanted, answer.json(), checks
+
+    before, wanted, found, checks = session(scenario)
+    assert before["standard_of_living"] == (-39.2 if weighted else -49)
+    assert found["complete"] and found["missed_floors"] == 0 and found["set_aside"] == []
+    first, *_, last = found["stops"]
+    assert first["cheapest"] and last["strongest"]
+    for stop, check in zip(found["stops"], checks, strict=True):
+        # What the Summary will show once the layout is in the plan.
+        assert stop["stats"] == check[counted]["after_plan"] and stop["points_after"] == check["after_plan"]
+        assert stop["targets"] == [] and stop["proven"] is True
+        assert stop["floors"] == [{"stat": "standard_of_living", "at_least": wanted,
+                                   "reached": stop["stats"]["standard_of_living"], "short_by": 0}]
+        for name, value in stop["stats"].items():
+            assert round(before[name] + sum(site["stats"][name] for site in stop["new_sites"]), 2) == value
+
+
+def test_a_stat_no_layout_reaches_says_by_how_much_and_nothing_asked_for_is_refused():
+    asking, _ = real(PRAEA)
+    found = ask(dict(asking, floors=[{"stat": "security", "at_least": 5_000}], keep_planned=True)).json()
+    assert found["missed_floors"] > 4_000 and found["missed"] == 0
+    assert {stop["floors"][0]["short_by"] for stop in found["stops"]} == {found["missed_floors"]}
+    for wrong in ({}, {"floors": []}, {"floors": [{"stat": "happiness", "at_least": 1}]},
+                  {"floors": [{"stat": "security", "at_least": 1_000_000}]}, {"floors": [{"stat": "security"}]},
+                  {"floors": [{"stat": "security", "at_least": 1}], "weighted_stats": "yes"}):
+        assert ask(dict(asking, **wrong)).status_code == 422, wrong
+    twice = ask(dict(asking, floors=[{"stat": "security", "at_least": 1}, {"stat": "security", "at_least": 2}]))
+    assert (twice.status_code, twice.json()) == (400, {
+        "error": "bad_request", "message": "The stat 'security' is asked for twice."})
 
 
 def test_with_fill_every_layout_uses_every_slot_and_planned_sites_can_be_kept():
