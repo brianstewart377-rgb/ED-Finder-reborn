@@ -7,6 +7,7 @@
     ArrowDown,
     ArrowUp,
     Flag,
+    Pencil,
     Route,
     Trash2,
     Undo2,
@@ -59,6 +60,8 @@
     orderInWords,
     toRoute,
     tripPart,
+    WORDS_MAX,
+    wordsForAStop,
   } from './trip-ahead';
   import { legsFrom, wholeWay } from './trip-order';
   import type { TripsAheadState } from './trips-ahead.svelte';
@@ -107,6 +110,9 @@
   let deleting = $state(false);
   let logging = $state(false);
   let nameBox = $state<HTMLInputElement>();
+  /** The stop whose note is being written. */
+  let writing = $state<string | null>(null);
+  let noteBox = $state<HTMLTextAreaElement>();
   let keep = $state<HTMLElement>();
   let list = $state<HTMLOListElement>();
 
@@ -218,7 +224,10 @@
 
   function add(hit: AutocompleteSystem): void {
     typed = '';
-    const stop = { system_id64: String(hit.id64), system: hit.name };
+    const stop = planned.noted({
+      system_id64: String(hit.id64),
+      system: hit.name,
+    });
     if (stops.some((one) => one.system_id64 === stop.system_id64)) {
       said = `${hit.name} is in the trip already.`;
       return;
@@ -277,6 +286,47 @@
     await tick();
     const rows = list?.querySelectorAll<HTMLButtonElement>('[data-take-off]');
     rows?.[Math.min(at, rows.length - 1)]?.focus({ preventScroll: true });
+  }
+
+  async function write(id64: string): Promise<void> {
+    writing = id64;
+    await tick();
+    noteBox?.focus({ preventScroll: true });
+  }
+
+  /** Keep what is in the box, or not, and put the box away. */
+  async function written(keepIt: boolean, stay = false): Promise<void> {
+    const id64 = writing;
+    if (id64 === null || !noteBox) return;
+    const line = wordsForAStop(noteBox.value);
+    // First: a box that goes away is left, and that keeps what is in it.
+    writing = null;
+    const was = stops.find((one) => one.system_id64 === id64);
+    if (keepIt && was && line !== (was.words ?? ''))
+      change(
+        {
+          stops: stops.map((one) => {
+            if (one !== was) return one;
+            const { system_id64, system } = one;
+            return { system_id64, system, ...(line ? { words: line } : {}) };
+          }),
+        },
+        null,
+      );
+    if (!stay) return;
+    await tick();
+    list
+      ?.querySelector<HTMLButtonElement>(
+        `[data-planned-stop="${id64}"] [data-write]`,
+      )
+      ?.focus({ preventScroll: true });
+  }
+
+  function noteKey(event: KeyboardEvent): void {
+    if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void written(event.key === 'Enter', true);
   }
 
   function takeBack(): void {
@@ -486,9 +536,28 @@
                 >
               {:else}<span>{stop.system}</span>{/if}<CopyText
                 text={stop.system}
-              />
+              /><button
+                type="button"
+                class="pencil"
+                aria-label={`${stop.words ? 'Change the note' : 'Write a note'} for ${stop.system}`}
+                title={stop.words ? 'Change the note' : 'Write a note'}
+                data-write
+                onclick={() => void write(stop.system_id64)}
+                ><Pencil aria-hidden="true" size={15} /></button
+              >
             </div>
-            {#if stop.words}<p>{stop.words}</p>{/if}
+            {#if writing === stop.system_id64}
+              <textarea
+                bind:this={noteBox}
+                rows="3"
+                maxlength={WORDS_MAX}
+                aria-label={`Note for ${stop.system}`}
+                placeholder="What to do here. EDMC shows it at this stop."
+                value={stop.words ?? ''}
+                data-planned-note
+                onkeydown={noteKey}
+                onblur={() => void written(true)}></textarea>
+            {:else if stop.words}<p class="words">{stop.words}</p>{/if}
             <p>
               {#if at < done}<Badge tone="good">Done</Badge>
               {:else}
@@ -761,6 +830,43 @@
   }
   .name > button:first-child:hover {
     color: var(--neon-hi);
+  }
+  .pencil {
+    position: relative;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-left: 0.5rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  /* As wide for a thumb as the key beside it. */
+  .pencil::after {
+    position: absolute;
+    inset: -7px;
+    content: '';
+  }
+  .pencil:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .what textarea {
+    width: 100%;
+    margin: 0.2rem 0;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    resize: none;
+  }
+  .what .words {
+    color: var(--text);
+    overflow-wrap: anywhere;
   }
   .done .name {
     font-weight: 500;

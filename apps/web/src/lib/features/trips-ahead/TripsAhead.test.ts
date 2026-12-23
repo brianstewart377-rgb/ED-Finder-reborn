@@ -459,6 +459,75 @@ describe('one trip', () => {
     expect(screen.queryByRole('group', { name: 'Where to end' })).toBeNull();
   });
 
+  it('has a note at each stop, written on the page or brought from Saved systems', async () => {
+    vi.mocked(api.getSystemNotes).mockResolvedValue([
+      {
+        system_id64: STOPS[3].system_id64,
+        note: 'Look at the ring.\r\n\tThen the moon.',
+      },
+    ] as unknown as api.SystemNote[]);
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({
+      results: [
+        { id64: STOPS[3].system_id64, name: STOPS[3].system, x: 0, y: 0, z: 0 },
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.autocompleteSystems>>);
+    const [first, second] = STOPS;
+    kept = [
+      trip({ stops: [first, { ...second, words: 'Planet 3' }, STOPS[2]] }),
+    ];
+    await theTrip();
+    const box = (at: number) =>
+      within(rows()[at]).getByRole('textbox', {
+        name: `Note for ${STOPS[at].system}`,
+      });
+    const words = () => kept[0].stops.map((one) => one.words);
+
+    await press(`Write a note for ${first.system}`);
+    expect(box(0)).toHaveFocus();
+    await fireEvent.input(box(0), {
+      target: { value: '  Land at\n the lake ' },
+    });
+    await fireEvent.keyDown(box(0), { key: 'Enter' });
+    await waitFor(() =>
+      expect(words()).toEqual(['Land at · the lake', 'Planet 3', undefined]),
+    );
+    expect(rows()[0]).toHaveTextContent('Land at · the lake');
+    // The keyboard is back on the pencil.
+    expect(button(`Change the note for ${first.system}`)).toHaveFocus();
+    // Escape leaves it as it was, and a box that is left keeps what is in it.
+    await press(`Change the note for ${second.system}`);
+    expect(box(1)).toHaveValue('Planet 3');
+    await fireEvent.input(box(1), { target: { value: 'Not this' } });
+    await fireEvent.keyDown(box(1), { key: 'Escape' });
+    expect(rows()[1]).toHaveTextContent('Planet 3');
+    await press(`Change the note for ${second.system}`);
+    await fireEvent.input(box(1), { target: { value: '' } });
+    await fireEvent.blur(box(1));
+    await waitFor(() =>
+      expect(words()).toEqual(['Land at · the lake', undefined, undefined]),
+    );
+    expect(api.changeTripAhead).toHaveBeenCalledTimes(2);
+
+    // One with a note of theirs comes with it, and all of it goes to EDMC.
+    await fireEvent.input(screen.getByLabelText('Add a system'), {
+      target: { value: 'NGC' },
+    });
+    await fireEvent.click(await suggested());
+    expect(rows()[3]).toHaveTextContent('Look at the ring. · Then the moon.');
+    await waitFor(() => button('Send to EDMC'));
+    await press('Send to EDMC');
+    expect(
+      vi
+        .mocked(api.sendMyRoute)
+        .mock.lastCall![1].stops.map((stop) => stop.words),
+    ).toEqual([
+      'Land at · the lake',
+      undefined,
+      undefined,
+      'Look at the ring. · Then the moon.',
+    ]);
+  });
+
   it('says it when another device changed it, and shows that one', async () => {
     await theTrip();
     kept = [trip({ version: 4, stops: STOPS.slice(0, 3) })];

@@ -139,15 +139,24 @@ const ready = () => waitFor(() => expect(names().length).toBeGreaterThan(0));
 
 it('goes from the list, and from a result of Find, into a planned trip', async () => {
   theTrips.clear();
-  kept = [row(LP), row(SOL)];
+  kept = [
+    row(LP, { note: 'Two moons\nnear the ring' }),
+    row(SOL),
+    row(HD, { note: 'x'.repeat(300) }),
+  ];
   render(SavedSystemsTestHost);
   await ready();
   await press(`Add to trip: ${LP.name}`);
   await waitFor(() =>
     expect(list()).toHaveTextContent('Added to My trip. Open the trip Undo'),
   );
+  // With what they wrote about it, on one line.
   expect(theTrips.kept[0].stops).toEqual([
-    { system_id64: LP.id64, system: LP.name },
+    {
+      system_id64: LP.id64,
+      system: LP.name,
+      words: 'Two moons · near the ring',
+    },
   ]);
   cleanup();
   render(SystemActionsTestHost, {
@@ -157,6 +166,8 @@ it('goes from the list, and from a result of Find, into a planned trip', async (
     await screen.findByRole('button', { name: 'Add to trip' }),
   );
   await waitFor(() => expect(theTrips.systems).toEqual([LP.name, HD.name]));
+  // Cut to what a stop can hold.
+  expect(theTrips.kept[0].stops[1].words).toBe(`${'x'.repeat(199)}…`);
 });
 
 describe('the member’s own list', () => {

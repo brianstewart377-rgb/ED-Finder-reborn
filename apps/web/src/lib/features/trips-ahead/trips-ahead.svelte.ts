@@ -14,6 +14,7 @@ import {
   getTripsAhead,
   removeTripAhead,
   TRIP_STOPS_MAX,
+  type SystemNote,
   type TripAhead,
   type TripAheadPlan,
   type TripAheadSaved,
@@ -22,6 +23,7 @@ import {
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
+import { wordsForAStop } from './trip-ahead';
 
 /** What the first one is called, when a system is added and there is none. */
 export const FIRST_NAME = 'My trip';
@@ -30,8 +32,6 @@ export const NOT_READY = 'Planned trips are not ready on this site yet.';
 
 /** For how long an answer of the site is not asked for again. */
 const STALE_MS = 30_000;
-/** The longest words of a stop that the site keeps. */
-const WORDS_MAX = 200;
 
 export type Added = Readonly<{
   /** The trip they are in now, or null when they could not be added. */
@@ -104,6 +104,19 @@ export function createTripChanges() {
     client
       .getQueryData<TripsAhead>(queryKeys.tripsAhead(account))
       ?.trips.find((one) => one.trip_id === id);
+
+  /** A system as a stop, with what the member has written about it on Saved
+   *  systems behind the words it came with. The note is theirs alone: a trip that
+   *  is planned goes to nobody but them and their own EDMC. */
+  function noted({ words: what, ...system }: TripAheadStop): TripAheadStop {
+    const note = client
+      .getQueryData<readonly SystemNote[] | null>(
+        queryKeys.systemNotes(accountId ?? ''),
+      )
+      ?.find((one) => one.system_id64 === system.system_id64)?.note;
+    const line = wordsForAStop([what, note].filter(Boolean).join('\n'));
+    return { ...system, ...(line ? { words: line } : {}) };
+  }
 
   /** What the site says is there now for one of them. */
   function heard(
@@ -238,10 +251,7 @@ export function createTripChanges() {
     });
     if (accountId === null) return none('You are no longer signed in.');
     const account = accountId;
-    const stops = asked.map(({ words: what, ...one }) => ({
-      ...one,
-      ...(what ? { words: what.slice(0, WORDS_MAX) } : {}),
-    }));
+    const stops = asked.map(noted);
     let all: TripsAhead;
     try {
       all = await client.fetchQuery({
@@ -311,6 +321,7 @@ export function createTripChanges() {
     get pending() {
       return waiting.length > 0 || unsaved;
     },
+    noted,
     add,
     /** Change a trip: shown at once, kept a moment later. */
     change(id: string, plan: Partial<TripAheadPlan>): void {
@@ -374,7 +385,8 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     changes.accountId === null || signedOutSince ? undefined : answer.data,
   );
 
-  const { keeping, add, change, again, remove, addSystems, takeBack } = changes;
+  const { keeping, noted, add, change, again, remove, addSystems, takeBack } =
+    changes;
   return {
     get state():
       'checking' | 'signed-out' | 'loading' | 'error' | 'not-ready' | 'ready' {
@@ -404,6 +416,7 @@ export function createTripsAhead(shown: () => boolean = () => true) {
       return changes.pending;
     },
     keeping,
+    noted,
     add,
     change,
     again,
