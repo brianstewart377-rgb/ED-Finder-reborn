@@ -74,8 +74,11 @@ function show(
 const box = () => screen.getByLabelText<HTMLSelectElement>('I want it to sell');
 const choose = (good: string) =>
   fireEvent.change(box(), { target: { value: good } });
+/** The ways themselves, not the lines folded inside one. */
 const ways = async (name: RegExp) =>
-  within(await screen.findByRole('list', { name })).getAllByRole('listitem');
+  within(await screen.findByRole('list', { name }))
+    .getAllByRole('listitem')
+    .filter((item) => item.dataset.sellWay);
 
 afterEach(cleanup);
 
