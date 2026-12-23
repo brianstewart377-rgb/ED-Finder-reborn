@@ -466,8 +466,23 @@ export function isAsked(row: StandingRow): boolean {
     row.ship !== null ||
     (row.step === null &&
       (row.facility.known === null ||
-        row.body.known === null ||
+        (row.body.known === null && !row.body.guess) ||
         row.steps.length > 0))
+  );
+}
+
+/** The bodies that any one of these builds can be at: the ones likely for all
+ * of them first. For saying it once for several. */
+export function bodiesForAll(all: readonly Choice[]): Choice {
+  const can = (one: Choice) => [...one.likely, ...one.others];
+  const [first, ...rest] = all;
+  if (!first) return choice<string>([], []);
+  const every = can(first).filter((ref) =>
+    rest.every((one) => can(one).includes(ref)),
+  );
+  return choice(
+    every.filter((ref) => all.every((one) => one.likely.includes(ref))),
+    every,
   );
 }
 

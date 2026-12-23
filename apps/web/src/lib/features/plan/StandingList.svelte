@@ -1,9 +1,11 @@
 <script lang="ts">
   // The builds that stand in the colony, in the panel: first the ones the
-  // member has to say something about, each with its likely answers first,
-  // then the ones the game has said everything about.
-  import { SvelteMap } from 'svelte/reactivity';
+  // member has to say something about, on the ground and in orbit, each with its
+  // likely answers first, then the ones the game has said everything about.
+  // Several builds on one body are ticked, and the body is said once.
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import type { PlanFacilityV1 } from '$lib/api';
+  import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import { dayWords } from '$lib/features/ports/ports';
   import { figure } from '$lib/words/figures';
@@ -16,6 +18,7 @@
   } from './locations';
   import type { PlannerModel } from './model';
   import {
+    bodiesForAll,
     bodyOf,
     firstPorts,
     goesIn,
@@ -33,6 +36,7 @@
     facilities,
     locations,
     systemName,
+    onraven,
     onbecame,
     onput,
   }: {
@@ -41,6 +45,8 @@
     facilities: readonly PlanFacilityV1[];
     locations: readonly PlannerLocation[];
     systemName: string;
+    /** Brings in the system as it is on Raven Colonial. */
+    onraven: () => void;
     /** The member said which port a colonisation ship became, or none. */
     onbecame: (ship: number, port: number | null) => void;
     onput: (answers: Record<string, Answer>, first: string | null) => void;
@@ -94,6 +100,59 @@
   }
   const asked = $derived(rows.filter(isAsked));
   const known = $derived(rows.filter((row) => !isAsked(row)));
+  const groups = $derived(
+    (
+      [
+        ['ground', 'On the ground', 'surface'],
+        ['orbit', 'In orbit', 'orbital'],
+        ['unsaid', 'In orbit or on the ground', null],
+      ] as const
+    )
+      .map(([key, title, place]) => ({
+        key,
+        title,
+        rows: asked.filter((row) => (row.build.place ?? null) === place),
+      }))
+      .filter((group) => group.rows.length > 0),
+  );
+  /** Whether the body is still to be said, as the row stands. */
+  const isOpenBody = (row: StandingRow): boolean =>
+    row.body.known === null &&
+    !answers[row.id].out &&
+    answers[row.id].step === null;
+  /** So many bodies are a lot to say one by one: Raven may know them. */
+  const MANY = 8;
+  const nowhere = $derived(
+    asked.filter((row) => row.body.known === null && !row.body.guess).length,
+  );
+  /** The builds the member is putting on one body together. */
+  const marked = new SvelteSet<string>();
+  const ticked = $derived(
+    rows.filter((row) => marked.has(row.id) && isOpenBody(row)),
+  );
+  const together = $derived(
+    bodiesForAll(
+      ticked.map((row) =>
+        bodyOf(
+          row.build,
+          facilityById.get(answers[row.id].facility ?? ''),
+          locations,
+        ),
+      ),
+    ),
+  );
+  let placed = $state('');
+  function mark(row: StandingRow, on: boolean): void {
+    placed = '';
+    if (on) marked.add(row.id);
+    else marked.delete(row.id);
+  }
+  function placeAll(body: string): void {
+    if (!body) return;
+    placed = `${ticked.length === 1 ? 'One is' : `${ticked.length} are`} on ${placeWords(body)} now.`;
+    for (const row of ticked) say(row, { body });
+    marked.clear();
+  }
   const going = $derived(rows.filter((row) => goesIn(answerOf(row))).length);
   const answers = $derived(
     Object.fromEntries(rows.map((row) => [row.id, answerOf(row)])),
@@ -171,6 +230,11 @@
       facilities,
       ref && placeWords(ref),
     );
+  /** Why the likely bodies are the likely ones. */
+  const why = ({ build }: StandingRow) =>
+    typeof build.distance_ls === 'number'
+      ? 'About as far from the star'
+      : 'You flew to these';
   function stepWords(stepId: string): string {
     const at = model.sites.findIndex((one) => one.site_id === stepId);
     const step = model.sites[at];
@@ -212,130 +276,158 @@
 {/snippet}
 
 <div class="list" data-testid="plan-standing-list">
+  {#if nowhere > MANY}
+    <div class="row" data-testid="plan-standing-raven">
+      <p>
+        The game does not say which body {nowhere} of these are on. If this system
+        is on Raven Colonial, import that first: it knows them. Then what is missing
+        here is added.
+      </p>
+      <div><Key onclick={onraven}>Import from Raven</Key></div>
+    </div>
+  {/if}
   {#if asked.length > 0}
     <h3 id={`${id}-asked`}>
       {asked.length === 1
         ? 'One needs a word from you'
         : `${asked.length} need a word from you`}
     </h3>
-    <ul aria-labelledby={`${id}-asked`}>
-      {#each asked as row (row.id)}
-        {@const answer = answerOf(row)}
-        {@const name = row.ship ? 'Your colonisation ship' : nameOf(row)}
-        {@const steps = stepsOf(row)}
-        {@const body = bodyOf(
-          row.build,
-          facilityById.get(answer.facility ?? ''),
-          locations,
-        )}
-        <li
-          class="row"
-          class:out={answer.out}
-          data-standing-row={row.id}
-          aria-label={name}
-        >
-          <div class="head">
-            <p class="name">{name}</p>
-            <label class="leave">
-              <input
-                type="checkbox"
-                checked={answer.out}
-                onchange={(event) =>
-                  say(row, { out: event.currentTarget.checked })}
-              />
-              Leave it out for now
-            </label>
-          </div>
-          <p class="facts">{factsOf(row)}</p>
-          {#if !answer.out}
-            <div class="asks">
-              {#if row.ship}
-                <label class="whole">
-                  <span>Which port did it become?</span>
-                  <select
-                    value={row.ship.port === null
-                      ? NONE
-                      : `${row.ship.port ?? ''}`}
-                    onchange={(event) =>
-                      sayPort(row, event.currentTarget.value)}
-                    data-testid="plan-standing-became"
-                  >
-                    {#if row.ship.port === undefined}<option value=""
-                        >Choose</option
-                      >{/if}
-                    {#each row.ship.ports as port (port.port_id)}<option
-                        value={`${port.port_id}`}
-                        >{port.name ?? 'Not named yet'}</option
-                      >{/each}
-                    <option value={NONE}>None of these</option>
-                  </select>
+    {#if nowhere > 1}
+      <p class="facts">Several on one body? Tick them, and say it once.</p>
+    {/if}
+    {#each groups as group (group.key)}
+      {#if groups.length > 1}<h4 id={`${id}-${group.key}`}>
+          {group.title} ({group.rows.length})
+        </h4>{/if}
+      <ul
+        aria-labelledby={groups.length > 1
+          ? `${id}-${group.key}`
+          : `${id}-asked`}
+      >
+        {#each group.rows as row (row.id)}
+          {@const answer = answerOf(row)}
+          {@const name = row.ship ? 'Your colonisation ship' : nameOf(row)}
+          {@const steps = stepsOf(row)}
+          {@const body = bodyOf(
+            row.build,
+            facilityById.get(answer.facility ?? ''),
+            locations,
+          )}
+          <li
+            class="row"
+            class:out={answer.out}
+            data-standing-row={row.id}
+            aria-label={name}
+          >
+            <div class="head">
+              {#if isOpenBody(row)}
+                <label class="leave">
+                  <input
+                    type="checkbox"
+                    checked={marked.has(row.id)}
+                    onchange={(event) => mark(row, event.currentTarget.checked)}
+                    data-standing-tick
+                  />
+                  <span class="name">{name}</span>
                 </label>
-              {/if}
-              {#if row.step}
-                <p class="told whole">{stepWords(row.step)}</p>
-              {:else if steps.length > 0 && !isOpenShip(row)}
-                <label class="whole">
-                  <span>Is it in your plan already?</span>
-                  <select
-                    value={answer.step === null
-                      ? NOT_THERE
-                      : (answer.step ?? '')}
-                    onchange={(event) =>
-                      sayStep(row, event.currentTarget.value)}
-                  >
-                    <option value="">Choose</option>
-                    {#each steps as step (step)}<option value={step}
-                        >{stepWords(step)}</option
-                      >{/each}
-                    <option value={NOT_THERE}>Not in it yet</option>
-                  </select>
-                </label>
-              {/if}
-              {#if answer.step === null}
-                {#if row.facility.known}
-                  <p class="told">{facilityWords(row.facility.known)}</p>
-                {:else}
-                  <label>
-                    <span>What is it?</span>
+              {:else}<p class="name">{name}</p>{/if}
+              <label class="leave">
+                <input
+                  type="checkbox"
+                  checked={answer.out}
+                  onchange={(event) =>
+                    say(row, { out: event.currentTarget.checked })}
+                />
+                Leave it out for now
+              </label>
+            </div>
+            <p class="facts">{factsOf(row)}</p>
+            {#if !answer.out}
+              <div class="asks">
+                {#if row.ship}
+                  <label class="whole">
+                    <span>Which port did it become?</span>
                     <select
-                      value={answer.facility ?? ''}
+                      value={row.ship.port === null
+                        ? NONE
+                        : `${row.ship.port ?? ''}`}
                       onchange={(event) =>
-                        sayFacility(row, event.currentTarget.value || null)}
+                        sayPort(row, event.currentTarget.value)}
+                      data-testid="plan-standing-became"
+                    >
+                      {#if row.ship.port === undefined}<option value=""
+                          >Choose</option
+                        >{/if}
+                      {#each row.ship.ports as port (port.port_id)}<option
+                          value={`${port.port_id}`}
+                          >{port.name ?? 'Not named yet'}</option
+                        >{/each}
+                      <option value={NONE}>None of these</option>
+                    </select>
+                  </label>
+                {/if}
+                {#if row.step}
+                  <p class="told whole">{stepWords(row.step)}</p>
+                {:else if steps.length > 0 && !isOpenShip(row)}
+                  <label class="whole">
+                    <span>Is it in your plan already?</span>
+                    <select
+                      value={answer.step === null
+                        ? NOT_THERE
+                        : (answer.step ?? '')}
+                      onchange={(event) =>
+                        sayStep(row, event.currentTarget.value)}
                     >
                       <option value="">Choose</option>
-                      {@render options(row.facility, facilityWords, 'Likely')}
+                      {#each steps as step (step)}<option value={step}
+                          >{stepWords(step)}</option
+                        >{/each}
+                      <option value={NOT_THERE}>Not in it yet</option>
                     </select>
                   </label>
                 {/if}
-                {#if row.body.known}
-                  <p class="told">On {placeWords(row.body.known)}</p>
-                {:else}
-                  <label>
-                    <span
-                      >{row.build.place === 'surface'
-                        ? 'On which body?'
-                        : 'Which body does it circle?'}</span
-                    >
-                    <select
-                      value={answer.body ?? ''}
-                      onchange={(event) =>
-                        say(row, { body: event.currentTarget.value || null })}
-                    >
-                      <option value="">I don't know yet</option>
-                      {@render options(
-                        body,
-                        bodyWords,
-                        'About as far from the star',
-                      )}
-                    </select>
-                  </label>
+                {#if answer.step === null}
+                  {#if row.facility.known}
+                    <p class="told">{facilityWords(row.facility.known)}</p>
+                  {:else}
+                    <label>
+                      <span>What is it?</span>
+                      <select
+                        value={answer.facility ?? ''}
+                        onchange={(event) =>
+                          sayFacility(row, event.currentTarget.value || null)}
+                      >
+                        <option value="">Choose</option>
+                        {@render options(row.facility, facilityWords, 'Likely')}
+                      </select>
+                    </label>
+                  {/if}
+                  {#if row.body.known}
+                    <p class="told">On {placeWords(row.body.known)}</p>
+                  {:else}
+                    <label>
+                      <span
+                        >{row.build.place === 'surface'
+                          ? 'On which body?'
+                          : 'Which body does it circle?'}</span
+                      >
+                      <select
+                        value={answer.body ?? ''}
+                        onchange={(event) =>
+                          say(row, { body: event.currentTarget.value || null })}
+                      >
+                        <option value="">I don't know yet</option>
+                        {@render options(body, bodyWords, why(row))}
+                      </select>
+                    </label>
+                  {/if}
                 {/if}
-              {/if}
-            </div>
-          {/if}
-        </li>
-      {/each}
-    </ul>
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/each}
   {/if}
 
   {#if known.length > 0}
@@ -362,6 +454,23 @@
               {/if}
               {factsOf(row)}
             </p>
+            {#if !row.step && row.body.guess && !answer.out}
+              <label>
+                <span
+                  >Which body? {#if answer.body === row.body.guess}<Badge
+                      >Likely</Badge
+                    >{/if}</span
+                >
+                <select
+                  value={answer.body ?? ''}
+                  onchange={(event) =>
+                    say(row, { body: event.currentTarget.value || null })}
+                >
+                  <option value="">I don't know yet</option>
+                  {@render options(row.body, bodyWords, why(row))}
+                </select>
+              </label>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -369,6 +478,29 @@
   {/if}
 
   <div class="put">
+    {#if ticked.length > 0}
+      <label>
+        <span
+          >{ticked.length === 1
+            ? 'One ticked: it is'
+            : `${ticked.length} ticked: they are`}
+          on</span
+        >
+        <select
+          value=""
+          disabled={together.likely.length + together.others.length === 0}
+          onchange={(event) => placeAll(event.currentTarget.value)}
+          data-testid="plan-standing-together"
+        >
+          <option value=""
+            >{together.likely.length + together.others.length === 0
+              ? 'No body fits all of them'
+              : 'Choose the body'}</option
+          >
+          {@render options(together, bodyWords, 'Likely for all of them')}
+        </select>
+      </label>
+    {/if}
     {#if oldest && !oldest.known && (!waiting || answers[waiting.id].out)}
       <label>
         <span>Which was the first port here?</span>
@@ -390,7 +522,7 @@
       data-testid="plan-standing-put"
       >Put {going} {going === 1 ? 'build' : 'builds'} in the plan</Key
     >
-    <p class="facts" role="status">{left.join(' ')}</p>
+    <p class="facts" role="status">{[placed, ...left].join(' ')}</p>
   </div>
 </div>
 
@@ -400,6 +532,7 @@
     gap: 0.9rem;
   }
   h3,
+  h4,
   p,
   ul {
     margin: 0;
@@ -409,6 +542,10 @@
     font-family: var(--font-hud);
     font-size: 1.05rem;
     font-weight: 700;
+  }
+  h4 {
+    margin-top: 0.3rem;
+    font-size: 0.95rem;
   }
   summary {
     cursor: pointer;

@@ -83,9 +83,7 @@
       "place": "orbital",
       "kind": null,
       "body": null,
-      "likely": [
-        "Praea Euq WV-W b2-2 4"
-      ],
+      "likely": ["Praea Euq WV-W b2-2 4"],
       "distance_ls": 35.158813,
       "first": false,
       "asked": {
@@ -242,10 +240,7 @@
       "place": "orbital",
       "kind": "coriolis_starport",
       "body": null,
-      "likely": [
-        "Praea Euq WV-W b2-2 8",
-        "Praea Euq WV-W b2-2 7"
-      ],
+      "likely": ["Praea Euq WV-W b2-2 8", "Praea Euq WV-W b2-2 7"],
       "distance_ls": 110.745537,
       "first": false,
       "asked": {},
@@ -271,9 +266,7 @@
       "distance_ls": null,
       "first": false,
       "asked": {},
-      "economies": [
-        "Extraction"
-      ],
+      "economies": ["Extraction"],
       "large_pads": null,
       "finished_at": null
     },
@@ -285,19 +278,11 @@
       "place": "orbital",
       "kind": "dodec_starport",
       "body": null,
-      "likely": [
-        "Praea Euq WV-W b2-2 5",
-        "Praea Euq WV-W b2-2 6"
-      ],
+      "likely": ["Praea Euq WV-W b2-2 5", "Praea Euq WV-W b2-2 6"],
       "distance_ls": 60.660948,
       "first": false,
       "asked": {},
-      "economies": [
-        "Agriculture",
-        "Tourism",
-        "Extraction",
-        "Military"
-      ],
+      "economies": ["Agriculture", "Tourism", "Extraction", "Military"],
       "large_pads": null,
       "finished_at": null
     },
@@ -313,9 +298,7 @@
       "distance_ls": 20.119233,
       "first": false,
       "asked": {},
-      "economies": [
-        "Industrial"
-      ],
+      "economies": ["Industrial"],
       "large_pads": null,
       "finished_at": null
     },
@@ -331,9 +314,7 @@
       "distance_ls": 10.922435,
       "first": false,
       "asked": {},
-      "economies": [
-        "Industrial"
-      ],
+      "economies": ["Industrial"],
       "large_pads": null,
       "finished_at": null
     },
@@ -349,9 +330,7 @@
       "distance_ls": 10.922434,
       "first": false,
       "asked": {},
-      "economies": [
-        "Industrial"
-      ],
+      "economies": ["Industrial"],
       "large_pads": null,
       "finished_at": null
     },
@@ -406,9 +385,7 @@
       "place": "orbital",
       "kind": null,
       "body": null,
-      "likely": [
-        "Praea Euq WV-W b2-2 3"
-      ],
+      "likely": ["Praea Euq WV-W b2-2 3"],
       "distance_ls": 20.518696,
       "first": false,
       "asked": {

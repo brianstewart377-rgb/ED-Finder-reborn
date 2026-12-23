@@ -2328,6 +2328,7 @@
         joined={siteLinks.joined}
         {facilities}
         {locations}
+        onraven={files.fetchRaven}
         onput={putFromGame}
       />
     {/if}
