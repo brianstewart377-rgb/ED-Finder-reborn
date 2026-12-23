@@ -6,20 +6,25 @@ species or for all the high-value ones, one entry for each system. Worked out wh
 ``edfinder_api.exobiology.targets``.
 
 ``GET /api/v1/exobiology/last-seen``: the newest system the member's own
-journals or plugin put them in, to start the search from.
+journals or plugin put them in, to start the search from, and how far they
+jumped lately (``edfinder_api.exobiology.jump_range``).
 
 ``GET /api/v1/exobiology/my-samples``: what the member has not sold yet, and
 what they have sold, month by month, from the journals they uploaded
 (``edfinder_api.exobiology.my_samples``).
 
-Signed-in members only. The first and the last are limited as Find's searches
-are.
+``GET /api/v1/exobiology/where-to-sell``: the nearest stations that buy samples
+and scans, from where the member was last seen
+(``edfinder_api.exobiology.to_sell``).
+
+Signed-in members only. All but the second are limited as Find's searches are.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 import time
 from typing import Literal, Optional
+import uuid
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -29,7 +34,7 @@ from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import my_samples, ranking, rules, targets
+from edfinder_api.exobiology import jump_range, my_samples, ranking, rules, targets, to_sell
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
@@ -153,6 +158,12 @@ class ExobiologyTarget(_Model):
     sampled_at: Optional[datetime] = None
 
 
+class ExobiologyCoords(_Model):
+    x: float
+    y: float
+    z: float
+
+
 class ExobiologyStop(_Model):
     """A system, and the targets in it as one trip."""
 
@@ -187,6 +198,16 @@ class ExobiologyTargets(_Model):
     total: int
     total_stops: int
     stops: list[ExobiologyStop]
+    # Where the start and each stop is, by the system's number: for the map,
+    # and for the order to fly them in.
+    places: dict[str, ExobiologyCoords]
+
+
+class ExobiologyLongestJump(_Model):
+    """The longest of the member's last jumps, less those a star helped along."""
+
+    ly: float
+    at: datetime
 
 
 class ExobiologyLastSeen(_Model):
@@ -196,6 +217,42 @@ class ExobiologyLastSeen(_Model):
     # The plugin, for a member who has it say which system they are in; an
     # uploaded journal; or a construction site the plugin saw them docked at.
     source: Optional[Literal["plugin", "journal", "construction_site"]] = None
+    # None where the member's journals have no jump that says how far they go.
+    longest_jump: Optional[ExobiologyLongestJump] = None
+
+
+class ExobiologySellingStation(_Model):
+    """A station that buys what the member carries."""
+
+    name: str
+    # "Coriolis Starport". None where the record does not say.
+    kind: Optional[str] = None
+    system: ExobiologyPlace
+    # In a straight line, from where the member was last seen.
+    distance_ly: float
+    distance_to_arrival_ls: Optional[float] = None
+    # None where it is not known.
+    largest_pad: Optional[Literal["S", "M", "L"]] = None
+    # When a player last reported the station with this service.
+    seen_at: datetime
+
+
+class ExobiologySellingPlaces(_Model):
+    # None: ED-Finder knows of none as far out as it looked.
+    nearest: Optional[ExobiologySellingStation] = None
+    # The nearest known to have a large pad, where the nearest is not.
+    large_pad: Optional[ExobiologySellingStation] = None
+
+
+class ExobiologyWhereToSell(_Model):
+    # Where the distances are from. Without a system, nothing was looked for.
+    last_seen: ExobiologyLastSeen
+    # Vista Genomics, and Universal Cartographics.
+    samples: ExobiologySellingPlaces
+    scans: ExobiologySellingPlaces
+    # Every inhabited system out to here was looked in. None where nothing was
+    # looked for.
+    looked_to_ly: Optional[float] = None
 
 
 class ExobiologySample(_Model):
@@ -314,6 +371,7 @@ def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_ra
            found: targets.Found, now: datetime) -> ExobiologyTargets:
     """The answer, from what was read."""
     stops = targets.ranked(choice.species, found, jump_range_ly, now)
+    kept = targets.listed(stops)
     return ExobiologyTargets(
         looking_for=ExobiologyLookingFor(id=choice.id, name=choice.name, species=[
             ExobiologySpecies(id=one["id"], name=one["name"], value_cr=one["value_cr"],
@@ -324,7 +382,9 @@ def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_ra
         walks_recorded=found.walks_recorded,
         total=sum(target.sampled_at is None for one in stops for target in one.targets),
         total_stops=sum(not one.sampled for one in stops),
-        stops=[_stop(place, one) for place, one in enumerate(targets.listed(stops), start=1)])
+        stops=[_stop(place, one) for place, one in enumerate(kept, start=1)],
+        places={id64: ExobiologyCoords(x=x, y=y, z=z) for id64, (x, y, z) in (
+            (start.id64, found.centre), *((str(one.system.id64), one.system.at) for one in kept))})
 
 
 def _stop(rank: int, one: targets.Stop) -> ExobiologyStop:
@@ -417,10 +477,69 @@ async def exobiology_last_seen(request: Request, pool: asyncpg.Pool = Depends(ge
     schema = await _galaxy(pool)
     async with pool.acquire() as connection:
         seen = await targets.last_seen(connection, schema, user.account_id)
+        jump = await _longest_jump(connection, user.account_id)
+    return last_seen_answer(seen, jump)
+
+
+def last_seen_answer(seen: targets.LastSeen | None,
+                     jump: jump_range.LongestJump | None = None) -> ExobiologyLastSeen:
+    longest = jump and ExobiologyLongestJump(ly=jump.ly, at=jump.at)
     if seen is None:
-        return ExobiologyLastSeen()
+        return ExobiologyLastSeen(longest_jump=longest)
     return ExobiologyLastSeen(system=ExobiologyPlace(id64=str(seen.id64), name=seen.name),
-                              seen_at=seen.seen_at, source=seen.source)
+                              seen_at=seen.seen_at, source=seen.source, longest_jump=longest)
+
+
+async def _longest_jump(connection: asyncpg.Connection, account_id: uuid.UUID) -> jump_range.LongestJump | None:
+    """None too where it could not be read in time: the member types it."""
+    try:
+        async with connection.transaction(readonly=True):
+            await connection.execute("SELECT set_config('statement_timeout', $1, true)",
+                                     str(targets.STATEMENT_TIMEOUT_MS))
+            return await jump_range.read(connection, account_id)
+    except asyncpg.exceptions.QueryCanceledError:
+        return None
+
+
+def _selling(places: to_sell.Places) -> ExobiologySellingPlaces:
+    def station(one: to_sell.Station | None) -> ExobiologySellingStation | None:
+        return one and ExobiologySellingStation(
+            name=one.name, kind=one.kind,
+            system=ExobiologyPlace(id64=str(one.system_id64), name=one.system_name),
+            distance_ly=round(one.distance_ly, 1), distance_to_arrival_ls=one.distance_to_arrival_ls,
+            largest_pad=one.largest_pad, seen_at=one.seen_at)
+    return ExobiologySellingPlaces(nearest=station(places.nearest), large_pad=station(places.large_pad))
+
+
+def where_to_sell_answer(seen: targets.LastSeen | None, found: to_sell.Nearest) -> ExobiologyWhereToSell:
+    """The answer, from what was read."""
+    return ExobiologyWhereToSell(
+        last_seen=last_seen_answer(seen), samples=_selling(found.samples), scans=_selling(found.scans),
+        looked_to_ly=None if found.looked_to_ly is None else round(found.looked_to_ly, 1))
+
+
+@router.get("/where-to-sell", response_model=ExobiologyWhereToSell, operation_id="getExobiologyWhereToSell")
+@limiter.limit(settings.rate_limit_search)
+async def exobiology_where_to_sell(request: Request, response: Response,
+                                   pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyWhereToSell:
+    """The nearest places to sell samples and scans, from where the member was last seen."""
+    user = await _member(request)
+    private = {"Cache-Control": "private, no-store"}
+    response.headers.update(private)
+    schema = await _galaxy(pool)
+    started = time.monotonic()
+    found = to_sell.Nearest()
+    try:
+        async with pool.acquire() as connection:
+            seen = await targets.last_seen(connection, schema, user.account_id)
+            here = seen and (await targets.places(connection, schema, [seen.id64])).get(seen.id64)
+            if here:
+                found = await to_sell.nearest(connection, schema, here)
+    except asyncpg.exceptions.QueryCanceledError as error:
+        log.warning("exobiology: the search for a place to sell was ended")
+        raise HTTPException(503, TOO_SLOW, headers={**private, "Retry-After": "30"}) from error
+    log_slow("exobiology_where_to_sell", (time.monotonic() - started) * 1000)
+    return where_to_sell_answer(seen, found)
 
 
 @router.get("/my-samples", response_model=ExobiologyMySamples, operation_id="getExobiologyMySamples")

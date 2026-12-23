@@ -2249,6 +2249,15 @@ function aMemberFindsTargets(): void {
   cy.intercept('GET', '/api/v1/exobiology/targets*', {
     fixture: 'journeys/exobiology-near-eta-carinae.json',
   }).as('targets');
+  // What the site's own code says of real journal lines, most of them moved to
+  // another time and place (tests/test_my_samples.py), and of the real stations
+  // nearest to where the member was last seen (tests/test_to_sell.py).
+  cy.intercept('GET', '/api/v1/exobiology/my-samples', {
+    fixture: 'journeys/exobiology-my-samples.json',
+  });
+  cy.intercept('GET', '/api/v1/exobiology/where-to-sell', {
+    fixture: 'journeys/exobiology-where-to-sell.json',
+  });
   visit('/exobiology');
   cy.get('#exo-start').should('have.value', 'Eta Carinae');
   cy.get('#exo-range').type('30');
@@ -2337,16 +2346,70 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-go]').should('be.visible');
   });
 
-  // fixtures/journeys/exobiology-my-samples.json is what the site's own code
-  // says of real journal lines, most of them moved to another time and place
-  // (tests/test_my_samples.py holds the file to the code).
-  it('sees what they would lose and what they earned, at a desk and on a phone', () => {
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const) {
+    it(`puts the targets in a good order, sees them on the map, and goes back, ${width} wide`, () => {
+      cy.viewport(width, height);
+      aMemberFindsTargets();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: [],
+      });
+      cy.intercept('GET', '/api/v1/haul/carriers*', {
+        ready: true,
+        carriers: [],
+      });
+      cy.contains('button', 'First 10 in a good order').click();
+      cy.get('[data-testid=exo-order-said]').should(
+        'contain.text',
+        '10 stops, ',
+      );
+      cy.get('[data-testid=exo-trip]')
+        .eq(1)
+        .should('contain.text', 'from the stop before');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y();
+      cy.get('[data-testid=exo-row] h3')
+        .first()
+        .invoke('text')
+        .then((first) => {
+          cy.contains('a', 'Show on map').click();
+          cy.location().should((now) =>
+            expect(now.pathname + now.search).to.eq('/map?buy=targets'),
+          );
+          if (width < 900) cy.contains('button', 'Search and layers').click();
+          cy.get('[data-map-list=targets] li')
+            .first()
+            .should('contain.text', first)
+            .and('contain.text', 'Stop 1');
+        });
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+      nothingScrollsSideways();
+      // The list is as it was left.
+      cy.contains('a', 'Back to Exobiology').click();
+      cy.contains('h2', 'In a good order').should('be.visible');
+      cy.get('@targets.all').should('have.length', 1);
+    });
+  }
+
+  it('sees what they would lose, where to sell it and what they earned, at a desk and on a phone', () => {
     cy.viewport(1568, 900);
     aMemberFindsTargets();
-    cy.intercept('GET', '/api/v1/exobiology/my-samples', {
-      fixture: 'journeys/exobiology-my-samples.json',
-    });
-    cy.contains('[role=tab]', 'My samples').click();
+    cy.get('[data-testid=exo-at-risk]')
+      .should('contain.text', '120 M not sold')
+      .and('contain.text', 'Nearest place to sell: 3,118.5 ly.')
+      .contains('button', 'See My samples')
+      .click();
+    cy.get('[data-testid=exo-sell]')
+      .should('contain.text', 'The Pipework')
+      .and('contain.text', 'large pad')
+      .contains('a', 'Show on map')
+      .should('have.attr', 'href', '/map?system=2957217181161');
     cy.get('[data-testid=exo-lose]').should(
       'contain.text',
       'If you die now you lose about 120 M',

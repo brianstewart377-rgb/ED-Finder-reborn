@@ -19,6 +19,9 @@ import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import recordedAll from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
+import { inGoodOrder } from './good-order';
+import { forgetTargets, keptTargets } from './kept-targets';
+import { rememberSearch } from './last-search';
 import {
   bonusBadge,
   bonusChip,
@@ -74,6 +77,8 @@ const copied = vi.fn();
 
 beforeEach(() => {
   localStorage.clear();
+  rememberSearch(null);
+  forgetTargets();
   session.set({ loading: false, authenticated: true });
   asked.mockReset().mockResolvedValue(real);
   lastSeen.mockReset().mockResolvedValue(SEEN);
@@ -926,4 +931,152 @@ describe('planets the member has sampled already', () => {
     await search();
     await screen.findByTestId('exo-total');
   }
+});
+
+const MEMBER = { account_id: 'me', commander_name: null, is_owner: false };
+const signedIn = () =>
+  session.set({ loading: false, authenticated: true, user: MEMBER });
+
+describe('the jump range, filled in', () => {
+  const JUMP = { ly: 65.3, at: '2026-12-03T10:00:00Z' };
+  const box = () => screen.getByLabelText('Jump range, ly');
+
+  it('is the longest jump lately, and is not kept as if it was typed', async () => {
+    lastSeen.mockResolvedValue({ ...SEEN, longest_jump: JUMP });
+    await open();
+    await waitFor(() => expect(box()).toHaveValue('65.3'));
+    expect(box()).toHaveAccessibleDescription(
+      'Your longest jump lately, on 3 December 2026',
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Find targets' }));
+    await screen.findByTestId('exo-table');
+    expect(asked.mock.calls[0][0].jumpRangeLy).toBe(65.3);
+    expect(kept().jumpRange).toBe('');
+  });
+
+  it('gives way to what was typed, and can still be had', async () => {
+    localStorage.setItem(
+      PERSISTENCE_KEYS.exobiology,
+      JSON.stringify({ jumpRange: '40', distance: 50, marks: {} }),
+    );
+    lastSeen.mockResolvedValue({ ...SEEN, longest_jump: JUMP });
+    await open();
+    await screen.findByText(/Your longest jump lately was 65.3 ly/u);
+    expect(box()).toHaveValue('40');
+    await fireEvent.click(screen.getByRole('button', { name: 'Use it' }));
+    expect(box()).toHaveValue('65.3');
+  });
+
+  it('is empty where the journals have no jump', async () => {
+    await open();
+    expect(box()).toHaveValue('');
+    expect(screen.queryByText(/longest jump/u)).toBeNull();
+  });
+});
+
+describe('the list in a good order', () => {
+  const names = () =>
+    rowsShown().map((row) => within(row).getByRole('heading').textContent);
+  const wanted = inGoodOrder(
+    real,
+    real.stops.map((stop) => stop.system.id64),
+  )!;
+  const nameOf = (id64: string) =>
+    real.stops.find((stop) => stop.system.id64 === id64)!.system.name;
+
+  it('puts the first ten in it, says the jumps saved, and goes back', async () => {
+    await openAndSearch();
+    const before = names();
+    expect(before).toEqual(
+      real.stops.slice(0, FIRST_ROWS).map((stop) => stop.system.name),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'First 10 in a good order' }),
+    );
+    expect(names().slice(0, 10)).toEqual(wanted.systems.map(nameOf));
+    // The others stay where they were.
+    expect(names().slice(10)).toEqual(before.slice(10));
+    expect(screen.getByTestId('exo-order-said')).toHaveTextContent(
+      `10 stops, ${wanted.after} jumps`,
+    );
+    expect(screen.getAllByTestId('exo-trip')[0]).toHaveTextContent(
+      `from ${real.start.name}`,
+    );
+    expect(screen.getAllByTestId('exo-trip')[1]).toHaveTextContent(
+      'from the stop before',
+    );
+    // The next stop is the first of them.
+    expect(screen.getByTestId('exo-next')).toHaveTextContent(
+      nameOf(wanted.systems[0]),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Best first again' }),
+    );
+    expect(names()).toEqual(before);
+    expect(screen.getByTestId('exo-order-said')).toBeEmptyDOMElement();
+  });
+
+  it('keeps the order as stops are done, and leaves one skipped off the way', async () => {
+    await openAndSearch();
+    await fireEvent.click(screen.getByTestId('exo-order'));
+    const [first, second, third] = wanted.systems.map(nameOf);
+    await fireEvent.click(
+      screen.getByRole('button', { name: `Done with ${first}` }),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: `Skip ${second}` }),
+    );
+    expect(names()[0]).toBe(third);
+    const [one, , three] = wanted.systems.map((id64) => real.places[id64]);
+    const ly = Math.hypot(one.x - three.x, one.y - three.y, one.z - three.z);
+    expect(screen.getAllByTestId('exo-trip')[0]).toHaveTextContent(
+      `${ly.toFixed(1)} ly from the stop before`,
+    );
+  });
+
+  it('is not offered for two', async () => {
+    asked.mockResolvedValue({ ...real, stops: real.stops.slice(0, 2) });
+    await openAndSearch();
+    expect(screen.queryByTestId('exo-order')).toBeNull();
+  });
+});
+
+describe('the list on the map', () => {
+  it('is handed over as it stands, and is still there on coming back', async () => {
+    signedIn();
+    await openAndSearch();
+    await fireEvent.click(
+      screen.getByRole('button', { name: `Skip ${FIRST.system.name}` }),
+    );
+    const link = screen.getByRole('link', { name: 'Show on map' });
+    expect(link).toHaveAttribute('href', '/map?buy=targets');
+    link.addEventListener('click', (event) => event.preventDefault());
+    await fireEvent.click(link);
+    const { account, shown } = keptTargets()!;
+    expect(account).toBe('me');
+    expect(shown.targets).toHaveLength(real.stops.length - 1);
+    expect(shown.targets[0]).toEqual({
+      id64: SECOND.system.id64,
+      name: SECOND.system.name,
+      way: `${SECOND.jumps === 1 ? '1 jump' : `${SECOND.jumps} jumps`} · ${SECOND.distance_ly} ly`,
+      what: expect.stringMatching(/^Planets? .+, worth about \d+ M$/u),
+    });
+    cleanup();
+    await open();
+    expect(await screen.findByTestId('exo-table')).toBeVisible();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('is gone for somebody else, and after signing out', async () => {
+    signedIn();
+    await openAndSearch();
+    cleanup();
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { ...MEMBER, account_id: 'you' },
+    });
+    await open();
+    expect(screen.queryByTestId('exo-table')).toBeNull();
+  });
 });

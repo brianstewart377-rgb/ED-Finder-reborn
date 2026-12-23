@@ -2,18 +2,14 @@
   // "My samples": what the member would lose by dying now, sample by sample,
   // and what they have been paid each month. All of it from their journals, as
   // uploaded or as the plugin sent them, so how far those go is said first.
-  import { onDestroy, onMount } from 'svelte';
   import { resolve } from '$app/paths';
-  import {
-    getExobiologyMySamples,
-    type ExobiologyMySamples,
-    type ExobiologySample,
-  } from '$lib/api/client';
+  import type { ExobiologySample } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import type { Carried } from './carried.svelte';
   import { onDay } from './exobiology';
   import IncomeChart from './IncomeChart.svelte';
   import {
@@ -24,12 +20,13 @@
     placeOf,
     worthOf,
   } from './my-samples';
+  import SellingPlaces from './SellingPlaces.svelte';
 
-  let answer = $state.raw<ExobiologyMySamples | null>(null);
-  let failed = $state(false);
+  let { carried }: { carried: Carried } = $props();
+
+  const answer = $derived(carried.answer);
   let chosen = $state(0);
   let everySample = $state(false);
-  const asking = new AbortController();
 
   const holding = $derived(answer?.holdings[chosen] ?? null);
   const samples = $derived(
@@ -40,28 +37,16 @@
   );
   const scans = $derived(holding?.scans ?? null);
 
-  onMount(() => void ask());
-  onDestroy(() => asking.abort());
-
-  async function ask(): Promise<void> {
-    failed = false;
-    try {
-      answer = await getExobiologyMySamples(asking.signal);
-    } catch {
-      if (!asking.signal.aborted) failed = true;
-    }
-  }
-
   function choose(event: Event & { currentTarget: HTMLSelectElement }): void {
     chosen = Number(event.currentTarget.value);
     everySample = false;
   }
 </script>
 
-{#if failed}
+{#if carried.failed}
   <p role="alert" data-testid="exo-mine-problem">
     Your journals could not be read right now.
-    <Key onclick={() => void ask()}>Try again</Key>
+    <Key onclick={() => void carried.ask()}>Try again</Key>
   </p>
 {:else if answer === null}
   <p role="status">Reading your journals…</p>
@@ -156,6 +141,13 @@
             </dd>
           </div>
         </dl>
+        {#if carried.places}
+          <SellingPlaces {holding} where={carried.places} />
+        {:else if carried.nowhere}
+          <p class="words" data-testid="exo-sell-problem">
+            The nearest place to sell could not be read right now.
+          </p>
+        {/if}
         <p class="words">
           Lose your ship and all of it goes. Die on foot, players report, and
           only the samples do.
