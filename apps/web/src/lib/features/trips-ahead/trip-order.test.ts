@@ -117,9 +117,7 @@ describe('a longer list', () => {
       const jumps = (order: readonly number[]) =>
         wholeWay(from, at(order, list), 25).jumps;
       const best = bestOrder(from, list.slice(0, 13), 25, list[13]);
-      expect(jumps(tripOrder(from, list, 25, true))).toBe(
-        jumps([...best, 13]),
-      );
+      expect(jumps(tripOrder(from, list, 25, true))).toBe(jumps([...best, 13]));
     },
   );
 
