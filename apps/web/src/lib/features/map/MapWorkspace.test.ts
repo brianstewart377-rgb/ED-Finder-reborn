@@ -288,6 +288,7 @@ beforeEach(() => {
     authenticated: false,
     user: null,
   });
+  vi.mocked(api.getCanClaim).mockReturnValue(new Promise(() => {}));
   vi.mocked(api.getWatchlist).mockImplementation(async (key) => ({
     sync_key: key,
     watchlist: [],
@@ -644,9 +645,9 @@ describe('the Map tab by itself', () => {
     vi.mocked(api.getCanClaim).mockImplementation(async ([id64]) => [
       { ...CLAIM_STATES[0], system_id64: id64 },
     ]);
-    open(`/map?system=${ALPHA.id64}`);
+    open(`/map?system=${SOL.id64}`);
     await theMap();
-    const shown = await card('Alpha Centauri');
+    const shown = await card('Sol');
     await fireEvent.click(
       await within(shown).findByRole('button', {
         name: 'You can claim it now',
@@ -655,7 +656,7 @@ describe('the Map tab by itself', () => {
     expect(shown).toHaveTextContent('Wregoe ZN-X c28-28');
     expect(
       vi.mocked(api.getCanClaim).mock.calls.map(([asked]) => asked),
-    ).toEqual([[ALPHA.id64]]);
+    ).toEqual([[SOL.id64]]);
   });
 
   it('says so when the stars do not load, and tries again when asked', async () => {
