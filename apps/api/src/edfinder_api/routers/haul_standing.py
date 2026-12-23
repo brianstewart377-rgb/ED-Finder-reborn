@@ -40,6 +40,10 @@ class StandingBuild(BaseModel):
     kind: Optional[str] = None
     # The whole name of the body it is at, where that is known.
     body: Optional[str] = None
+    # Where the body is not known: the ones it can be at, by the member's own
+    # journals and by how far from the star it was, the likeliest first. One
+    # alone is the only one that ever is that far. Empty when nothing says.
+    likely: list[str] = []
     # From the arrival star, when last read.
     distance_ls: Optional[float] = None
     # The system's first port.
@@ -68,8 +72,8 @@ def standing_said(system_id64: int, found: Optional[list[what_stands.Build]]) ->
     """What was found, as the address says it."""
     return StandingHere(system_id64=str(system_id64), mine=found is not None, builds=[
         StandingBuild(site_id=one.site_id, port_id=one.port_id, name=one.name, finished=one.finished, place=one.place,
-                      kind=one.kind, body=one.body, distance_ls=one.distance_ls, first=one.first, asked=one.asked,
-                      economies=one.economies, large_pads=None if one.pads is None else one.pads[2],
+                      kind=one.kind, body=one.body, likely=one.likely, distance_ls=one.distance_ls, first=one.first,
+                      asked=one.asked, economies=one.economies, large_pads=None if one.pads is None else one.pads[2],
                       finished_at=one.finished_at) for one in found or []])
 
 

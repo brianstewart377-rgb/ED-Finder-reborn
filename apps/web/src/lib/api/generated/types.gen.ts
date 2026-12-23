@@ -7558,6 +7558,10 @@ export type StandingBuild = {
      */
     body?: string | null;
     /**
+     * Likely
+     */
+    likely?: Array<string>;
+    /**
      * Distance Ls
      */
     distance_ls?: number | null;

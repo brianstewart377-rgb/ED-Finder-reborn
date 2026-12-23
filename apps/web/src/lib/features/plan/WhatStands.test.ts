@@ -144,7 +144,8 @@ describe('an own colony with no plan yet', () => {
       );
       const panel = await openTheList();
       expect(panel).toBeVisible();
-      expect(panel).toHaveTextContent('14 need a word from you');
+      expect(panel).toHaveTextContent('12 need a word from you');
+      expect(within(panel).queryByTestId('plan-standing-raven')).toBeNull();
       // Known by its type, so only its body is asked, the likely ones first.
       const coriolis = row(panel, 'Test Port 1');
       expect(coriolis).toHaveTextContent('Finished, in orbit, 111 ls from');
@@ -158,9 +159,14 @@ describe('an own colony with no plan yet', () => {
       expect(where.value).toBe('');
       expect([...where.options].slice(0, 3).map((one) => one.text)).toEqual([
         "I don't know yet",
-        '7, 111 ls',
         '8, 110 ls',
+        '7, 111 ls',
       ]);
+      // On the ground and in orbit apart.
+      const heading = (name: string) =>
+        within(panel).getByRole('list', { name });
+      expect(heading('On the ground (4)')).toBeVisible();
+      expect(heading('In orbit (7)')).toContainElement(coriolis);
       const settlement = row(panel, 'Test Port 4');
       expect(settlement).toHaveTextContent('On body 3');
       expect(
@@ -173,6 +179,118 @@ describe('an own colony with no plan yet', () => {
         rules: { 'color-contrast': { enabled: false } },
       });
       expect(result.violations.map(({ id }) => id)).toEqual([]);
+    },
+    HEAVY,
+  );
+
+  it(
+    'says one body for several builds at once, and lets a likely one be changed',
+    async () => {
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      const panel = await openTheList();
+      const tick = async (name: string) =>
+        fireEvent.click(
+          within(row(panel, name)).getByRole('checkbox', { name }),
+        );
+      const together = () =>
+        within(panel).queryByTestId(
+          'plan-standing-together',
+        ) as HTMLSelectElement | null;
+      expect(together()).toBeNull();
+      await tick('Test Site 13');
+      await tick('Test Site 18');
+      expect(panel).toHaveTextContent('2 ticked: they are on');
+      const [likely, others] = together()!.querySelectorAll('optgroup');
+      expect(likely.label).toBe('Likely for all of them');
+      expect(likely.children).toHaveLength(7);
+      const moon = [...likely.children].find((one) =>
+        one.textContent.startsWith('10 a,'),
+      ) as HTMLOptionElement;
+      // One on the ground with them: only where a ship can land.
+      await tick('Test Site 6');
+      expect(together()!.querySelector('optgroup')).toBeNull();
+      expect(together()).toHaveTextContent('14 b,');
+      await tick('Test Site 6');
+      expect(others.children.length).toBeGreaterThan(20);
+      await fireEvent.change(together()!, { target: { value: moon.value } });
+      expect(together()).toBeNull();
+      expect(panel).toHaveTextContent('2 are on body 10 a now.');
+      for (const name of ['Test Site 13', 'Test Site 18'])
+        expect(
+          within(row(panel, name)).getByRole('combobox', {
+            name: 'Which body does it circle?',
+          }),
+        ).toHaveValue(moon.value);
+      // The one chosen beforehand is marked, and can be another.
+      await fireEvent.click(within(panel).getByText('2 are known'));
+      const guessed = panel.querySelector<HTMLElement>(
+        '[data-standing-row="game:3960000009"]',
+      )!;
+      expect(guessed).toHaveTextContent('Likely');
+      expect(panel).toHaveTextContent('One goes in on its likely body.');
+      const which = within(guessed).getByRole('combobox');
+      const { value } = which as HTMLSelectElement;
+      expect((which as HTMLSelectElement).selectedOptions[0].text).toMatch(
+        /^4, /u,
+      );
+      await fireEvent.change(which, { target: { value: moon.value } });
+      expect(guessed.querySelector('.kit-badge')).toBeNull();
+      expect(panel).not.toHaveTextContent('likely body');
+      await fireEvent.change(which, { target: { value } });
+
+      await fireEvent.click(within(panel).getByTestId('plan-standing-put'));
+      await waitFor(() => expect(saved().length).toBeGreaterThan(0));
+      const at = (name: string) =>
+        saved().find((one) => one.name === name)?.body_ref;
+      expect([at('Test Site 13'), at('Test Site 9')]).toEqual([
+        moon.value,
+        value,
+      ]);
+      await fireEvent.click(screen.getByRole('button', { name: /^Undo/ }));
+      await waitFor(() => expect(saved()).toEqual([]));
+    },
+    HEAVY,
+  );
+
+  it(
+    'says that Raven Colonial knows the bodies, where many are not known',
+    async () => {
+      const [one] = standing.builds.filter(
+        ({ name }) => name === 'Test Site 6',
+      );
+      const many = (count: number) =>
+        ({
+          ...standing,
+          builds: Array.from({ length: count }, (_, place) => ({
+            ...one,
+            site_id: 4344000100 + place,
+            name: `Test Site ${100 + place}`,
+          })),
+        }) as StandingHere;
+      vi.mocked(getHaulStanding).mockResolvedValue(many(8));
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      expect(
+        within(await openTheList()).queryByTestId('plan-standing-raven'),
+      ).toBeNull();
+      cleanup();
+      queryClient.clear();
+      vi.mocked(getHaulStanding).mockResolvedValue(many(9));
+      const asked = vi.fn().mockReturnValue(new Promise(() => {}));
+      vi.stubGlobal('fetch', asked);
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      const panel = await openTheList();
+      const raven = within(panel).getByTestId('plan-standing-raven');
+      expect(raven).toHaveTextContent(
+        'The game does not say which body 9 of these are on. If this system is on Raven Colonial, import that first: it knows them. Then what is missing here is added.',
+      );
+      await fireEvent.click(
+        within(raven).getByRole('button', { name: 'Import from Raven' }),
+      );
+      expect(panel).not.toBeVisible();
+      expect(screen.getByTestId('plan-start-raven')).toHaveTextContent(
+        'Asking Raven Colonial',
+      );
+      vi.unstubAllGlobals();
     },
     HEAVY,
   );

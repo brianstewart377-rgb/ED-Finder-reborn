@@ -36,6 +36,7 @@
     joined,
     facilities,
     locations,
+    onraven,
     onput,
   }: {
     systemId: Id64;
@@ -44,6 +45,8 @@
     joined: JoinedSites;
     facilities: readonly PlanFacilityV1[];
     locations: readonly PlannerLocation[];
+    /** Brings in the system as it is on Raven Colonial. */
+    onraven: () => void;
     /** Puts the builds in the plan, as one change. False when it could not. */
     onput: (put: Put, label: string) => boolean;
   } = $props();
@@ -210,6 +213,10 @@
       {facilities}
       {locations}
       {systemName}
+      onraven={() => {
+        open = false;
+        onraven();
+      }}
       onbecame={(ship, port) => (became = { ...became, [ship]: port })}
       onput={put}
     />
