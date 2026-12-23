@@ -71,7 +71,11 @@
       </ul>
     </div>
   {/if}
-  {#if close}<p class="close" class:level={port.level.length > 0} data-port-close>
+  {#if close}<p
+      class="close"
+      class:level={port.level.length > 0}
+      data-port-close
+    >
       {close}
     </p>{/if}
   {#if perhaps.length}
