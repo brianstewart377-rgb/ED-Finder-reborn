@@ -358,6 +358,11 @@ def _in_order(found: Sequence[_Found]) -> tuple[tuple[Stop, ...], int]:
     out that saves under ``WORTH_SHOWING`` of the cargo of the next stronger
     stop shown; those are the ones counted."""
     cheapest = next((item for item in found if item.stop.cheapest), None)
+    lightest = min(found, key=lambda item: item.stop.solution.tonnes)
+    if cheapest and lightest.stop.solution.tonnes < cheapest.stop.solution.tonnes:
+        # The time ran out on the cheapest, and a lighter one was found since.
+        found = [replace(item, stop=replace(item.stop, cheapest=item is lightest)) for item in found]
+        cheapest = next(item for item in found if item.stop.cheapest)
     strongest = next((item for item in found if item.stop.strongest), None)
     if cheapest and strongest and _looks(cheapest.stop) == _looks(strongest.stop):
         return (replace(strongest.stop, cheapest=True),), 0

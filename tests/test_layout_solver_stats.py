@@ -161,21 +161,21 @@ def every_layout(problem: Problem, allowed: set[str]):
 
 
 def leads_kept(problem: Problem, new: tuple[Site, ...], leads: dict[str, dict[str, float]]) -> bool:
-    """Whether every port that stands still has its strongest economy ahead:
-    by half, or by what it led by before."""
+    """Whether the two economies that decide what a port sells still decide
+    it, at every port that stands: the strongest ahead of all the others and
+    the second ahead of the rest, each by 0.05 or by what it led by before."""
     if not new:
         return True
     ports = {port.site_id: {economy.name: economy.strength for economy in port.economies}
              for port in evaluate_economies(problem.sites + new, problem.economy_bodies, problem.system,
                                             "after_plan").ports}
     for site_id, before in leads.items():
-        if not before:
-            continue
-        first = min(before, key=lambda name: (-before[name], name))
-        for name in {*before, *ports[site_id]} - {first}:
-            gap = round(before[first] - before.get(name, 0), 2)
-            if gap > 0 and round(ports[site_id][first] - ports[site_id].get(name, 0), 2) < min(gap, 0.5):
-                return False
+        ahead = sorted(before, key=lambda name: (-before[name], name))[:2]
+        for place, first in enumerate(ahead):
+            for name in {*before, *ports[site_id]} - set(ahead[:place + 1]):
+                gap = round(before[first] - before.get(name, 0), 2)
+                if gap > 0 and round(ports[site_id][first] - ports[site_id].get(name, 0), 2) < min(gap, 0.05):
+                    return False
     return True
 
 
@@ -396,6 +396,8 @@ def test_a_proof_that_runs_out_of_time_costs_no_other_stop(monkeypatch):
     nothing = {3, 4, 5}
     found = solve_stops(problem, Options(floors=(Floor(SOL, 14),), targets=hr_w_targets(ref), time_limit=20))
     assert found.stops[0].cheapest and len(found.stops) >= 2 and not any(stop.strongest for stop in found.stops)
+    tonnes = [stop.solution.tonnes for stop in found.stops]
+    assert tonnes == sorted(tonnes) and not any(stop.cheapest for stop in found.stops[1:])
     checked(problem, found, Options(floors=(Floor(SOL, 14),)))
 
 
