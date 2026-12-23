@@ -39,6 +39,7 @@ export { default as Search } from '@lucide/svelte/icons/search';
 export { default as ShoppingCart } from '@lucide/svelte/icons/shopping-cart';
 export { default as Split } from '@lucide/svelte/icons/split';
 export { default as Star } from '@lucide/svelte/icons/star';
+export { default as Timer } from '@lucide/svelte/icons/timer';
 export { default as Trash2 } from '@lucide/svelte/icons/trash-2';
 export { default as Undo2 } from '@lucide/svelte/icons/undo-2';
 export { default as UserRound } from '@lucide/svelte/icons/user-round';
