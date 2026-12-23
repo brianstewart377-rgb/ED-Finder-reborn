@@ -6098,6 +6098,118 @@ export type PluginTargetsAsked = {
 };
 
 /**
+ * PluginTracker
+ */
+export type PluginTracker = {
+    /**
+     * Builds
+     */
+    builds: Array<PluginTrackerBuild>;
+    /**
+     * Goods
+     */
+    goods: Array<PluginTrackerGood>;
+    /**
+     * Left T
+     */
+    left_t: number;
+    /**
+     * To Buy T
+     */
+    to_buy_t: number;
+    /**
+     * Progress
+     */
+    progress: number;
+    /**
+     * Hold Size T
+     */
+    hold_size_t?: number | null;
+    /**
+     * Trips
+     */
+    trips?: number | null;
+    /**
+     * Carriers
+     */
+    carriers: Array<string>;
+};
+
+/**
+ * PluginTrackerAsked
+ */
+export type PluginTrackerAsked = {
+    /**
+     * Fid
+     */
+    fid?: string | null;
+    /**
+     * Builds
+     */
+    builds?: 'last' | 'all' | Array<number>;
+};
+
+/**
+ * PluginTrackerBuild
+ *
+ * One of the member's builds, to choose from. Newest list first.
+ */
+export type PluginTrackerBuild = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * System
+     */
+    system?: string | null;
+    /**
+     * Progress
+     */
+    progress: number;
+    /**
+     * Counted
+     */
+    counted: boolean;
+};
+
+/**
+ * PluginTrackerGood
+ */
+export type PluginTrackerGood = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Left
+     */
+    left: number;
+    /**
+     * Carrier
+     */
+    carrier?: number | null;
+    /**
+     * By Carrier
+     */
+    by_carrier?: {
+        [key: string]: number;
+    };
+    /**
+     * To Buy
+     */
+    to_buy: number;
+};
+
+/**
  * PortEconomyV1
  */
 export type PortEconomyV1 = {
@@ -8957,6 +9069,37 @@ export type AskPluginTargetsResponses = {
 };
 
 export type AskPluginTargetsResponse = AskPluginTargetsResponses[keyof AskPluginTargetsResponses];
+
+export type AskPluginTrackerData = {
+    body: PluginTrackerAsked;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/plugin/tracker';
+};
+
+export type AskPluginTrackerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AskPluginTrackerError = AskPluginTrackerErrors[keyof AskPluginTrackerErrors];
+
+export type AskPluginTrackerResponses = {
+    /**
+     * Successful Response
+     */
+    200: PluginTracker;
+};
+
+export type AskPluginTrackerResponse = AskPluginTrackerResponses[keyof AskPluginTrackerResponses];
 
 export type DownloadPluginData = {
     body?: never;

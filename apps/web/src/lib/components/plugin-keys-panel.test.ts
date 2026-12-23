@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import {
   cleanup,
   fireEvent,
@@ -67,6 +68,18 @@ describe('keys for the EDMC plugin on the Account page', () => {
     await waitFor(() =>
       expect(screen.getByTestId('plugin-steps')).toBeVisible(),
     );
+  });
+
+  it('says what the tracker is, with a picture that is there', async () => {
+    vi.mocked(api.getPluginKeys).mockResolvedValue([made]);
+    render(PluginKeysPanel);
+    const picture = await screen.findByRole('img', { name: /tracker/iu });
+    const source = picture.getAttribute('src') ?? '';
+    expect(source).toMatch(/\/assets\/plugin-tracker\.webp$/u);
+    expect(
+      existsSync(`static${source.slice(source.indexOf('/assets/'))}`),
+    ).toBe(true);
+    expect(screen.getByText(/Press Show tracker in EDMC's/u)).toBeVisible();
   });
 
   it('folds the steps away for a member who has a key', async () => {
