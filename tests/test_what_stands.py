@@ -21,6 +21,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import FastAPI
 import httpx
@@ -206,6 +207,28 @@ def test_the_types_say_where_only_when_they_do():
         "dockable_planet_station": None}
 
 
+def on_the_ground(number: int, **more) -> what_stands.Build:
+    return what_stands.Build(number, None, "Test Site", False, "surface", **more)
+
+
+def test_the_planet_the_feed_heard_is_known_unless_the_members_journals_say_another():
+    site, port = on_the_ground(7), on_the_ground(8, body="X 1")
+    port.port_id = 9
+    orbit = what_stands.Build(10, None, "Test Port", False, "orbital")
+    what_stands.by_the_feed([site, port, orbit], {7: "X 1", 9: "X 1"}, {9: "X 1"})
+    # The nightly file says the second one's too: that is settled.
+    assert [(one.body, one.only_heard) for one in (site, port, orbit)] == [("X 1", True), ("X 1", False), (None, False)]
+
+    def journals(planet: str) -> which_body.Journeys:
+        file = UUID(int=1)
+        session = which_body.Session(file, "Journal.2026-11-03T190000.01.log", BEGAN)
+        return which_body.Journeys({7: [session], 8: [session]}, {}, {file: frozenset({planet})}, {})
+    for flown, after in ((None, ("X 1", [])), ("X 1", ("X 1", [])), ("X 2", (None, ["X 1", "X 2"]))):
+        one, settled = on_the_ground(7, body="X 1", only_heard=True), on_the_ground(8, body="X 1")
+        what_stands.find_each([one, settled], {}, journals(flown) if flown else which_body.Journeys(), [])
+        assert (one.body, one.likely) == after and settled.body == "X 1"
+
+
 # -- the address, on the test database ------------------------------------------------------
 
 
@@ -295,11 +318,12 @@ def test_a_failed_or_demolished_site_is_not_there(colony):
 
 
 @pytest.mark.db
-def test_the_two_look_ups_are_for_one_system_by_its_index(colony):
+def test_the_look_ups_are_for_one_system_by_its_index(colony):
     from tests.helpers.finder_seed import _prepared, plan_nodes
     schema = galaxy_schema(colony)
     for query, index in ((what_stands.PLACES_SQL.format(schema=schema, limit=300), "stations_system"),
-                         (what_stands.DISTANCES_SQL, "station_sighting_system_idx")):
+                         (what_stands.DISTANCES_SQL, "station_sighting_system_idx"),
+                         (what_stands.PLANETS_SQL, "station_seen_system_idx")):
         with colony.transaction(force_rollback=True):
             colony.execute("SET LOCAL enable_seqscan = off")
             text = _prepared(colony, query, [SITE_SYSTEM], "EXPLAIN (FORMAT JSON) ")[0][0]

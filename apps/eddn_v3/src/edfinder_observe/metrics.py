@@ -40,6 +40,8 @@ BODY_REJECT_REASONS = (
     'invalid_flag', 'invalid_scan_type', 'invalid_signals', 'invalid_species', 'invalid_position',
     'other',
 )
+# What became of a message that a ship came near a station on the ground.
+APPROACH_RESULTS = ('known', 'looked_up', 'no_market', 'legacy', 'rejected')
 BODY_LOST_REASONS = ('no_tables', 'buffer_full', 'refused', 'stopped')
 BODY_TABLES = ('body_flag_sighting', 'body_signal_sighting', 'codex_sighting')
 # Planet sightings that have waited this long with no write even tried: the
@@ -76,6 +78,7 @@ class Metrics:
         self.seen_rows_written_total = 0
         self.seen_failures_total = 0
         self.seen_no_table = False
+        self.approaches_total = dict.fromkeys(APPROACH_RESULTS, 0)
         self.reconnects_total = 0
         self.last_message_received_at = 0.0
         self.last_flush_attempt_at = 0.0
@@ -163,6 +166,10 @@ class Metrics:
         with self._lock:
             self.seen_no_table = rows is None
             self.seen_rows_written_total += rows or 0
+
+    def approach(self, result: str) -> None:
+        with self._lock:
+            self.approaches_total[result if result in self.approaches_total else 'rejected'] += 1
 
     def seen_failed(self) -> None:
         with self._lock:
@@ -325,6 +332,10 @@ class Metrics:
             emit(p + 'rows_incomplete_total', 'counter',
                  'Sightings of a station not known yet that did not say its services.',
                  self.rows_incomplete_total)
+            for result, value in self.approaches_total.items():
+                emit(p + 'approaches_total', 'counter',
+                     'Messages that a ship came near a station on the ground, by what became of them.',
+                     value, f'{{result="{result}"}}')
             emit(p + 'seen_rows_written_total', 'counter', 'Rows of station_seen written or moved on.',
                  self.seen_rows_written_total)
             emit(p + 'seen_failures_total', 'counter', 'Batches whose rows of station_seen were not saved.',

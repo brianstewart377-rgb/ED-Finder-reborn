@@ -1,7 +1,7 @@
 """What stands in a member's colony, build by build: for Plan's "Start from
 what stands here" ("Plan" on the page asks for what nobody knows).
 
-Three places know a part of it, and this puts them side by side for one system:
+Four places know a part of it, and this puts them side by side for one system:
 
 * **the member's own building sites** (haul/builds.py): the name, finished or
   still being built, and the game's own list of goods, which most kinds of
@@ -10,6 +10,10 @@ Three places know a part of it, and this puts them side by side for one system:
 * **the nightly galaxy file and the live feed** (ports_seen.py): every port and
   settlement, whoever built it, with its type, its economies and, on the
   ground, its planet;
+* **players coming near one on the ground** (``v3_observe.station_seen``, by
+  ``station_seen_system_idx``): the game names the planet then, of a building
+  site too, by its market number. That is known, not likely, unless the
+  member's own journals say another planet: then neither is taken;
 * **how far each is from the star** (``PLACES_SQL``, ``DISTANCES_SQL``) and
   **the member's own uploaded journals**, which say or narrow down the body of
   the others (which_body.py).
@@ -74,6 +78,16 @@ SELECT market_id, (array_agg(distance_ls ORDER BY source_record_ts DESC, sightin
 """
 
 
+# The planets the feed has for the system's stations on the ground.
+PLANETS_SQL = f"""
+SELECT market_id, planet
+  FROM v3_observe.station_seen
+ WHERE system_id64 = $1 AND planet IS NOT NULL
+ ORDER BY market_id
+ LIMIT {ports_seen.MOST_STATIONS}
+"""
+
+
 @dataclass
 class Build:
     """One build that stands, or is being built."""
@@ -89,6 +103,8 @@ class Build:
     kind: Optional[str] = None
     # The planet or star it is at, by its whole name.
     body: Optional[str] = None
+    # The feed says the body, and the nightly file does not.
+    only_heard: bool = False
     # Where nobody says it: the bodies it can be at, the likeliest first.
     likely: list[str] = field(default_factory=list)
     distance_ls: Optional[float] = None
@@ -220,16 +236,28 @@ async def load(conn: Any, account_id: uuid.UUID, system_id64: int,
             distances[int(row["market_id"])] = float(row["ls"])
             spans.setdefault(int(row["market_id"]), []).append((float(row["least"]), float(row["most"])))
     found = together(readings, ports, bodies, distances)
+    if await conn.fetchval("SELECT to_regclass('v3_observe.station_seen') IS NOT NULL"):
+        planets = {int(row["market_id"]): row["planet"] for row in await conn.fetch(PLANETS_SQL, system_id64)}
+        by_the_feed(found, planets, bodies)
     if galaxy_schema:
         await say_where(conn, account_id, system_id64, galaxy_schema, found, spans)
     return found
 
 
+def by_the_feed(found: Sequence[Build], planets: Mapping[int, str], bodies: Mapping[int, Optional[str]]) -> None:
+    """The planet of each build the feed has one for, by its number."""
+    for one in found:
+        said = next((planets[number] for number in _numbers(one) if number in planets), None)
+        if said is not None:
+            one.body, one.only_heard = said, all(bodies.get(number) != said for number in _numbers(one))
+
+
 async def say_where(conn: Any, account_id: uuid.UUID, system_id64: int, galaxy_schema: str, found: Sequence[Build],
                     spans: Mapping[int, Sequence[tuple[float, float]]]) -> None:
     """Fills in the body, or the likely ones, of each build whose body no
-    station's record says."""
-    open_ones = [one for one in found if one.body is None]
+    station's record says, and asks the member's journals about each that only
+    the feed says."""
+    open_ones = [one for one in found if one.body is None or one.only_heard]
     if not open_ones:
         return
     everywhere = which_body.places(await conn.fetch(
@@ -247,9 +275,13 @@ def find_each(found: Sequence[Build], spans: Mapping[int, Sequence[tuple[float, 
               journeys: which_body.Journeys, everywhere: Sequence[which_body.Place]) -> None:
     names = Counter(plain(one.name) for one in found)
     for one in found:
-        if one.body is not None:
-            continue
         numbers = _numbers(one)
+        if one.body is not None:
+            flown = which_body.on_the_ground(numbers, one.name if names[plain(one.name)] == 1 else None,
+                                             journeys) if one.only_heard else None
+            if flown and one.body not in flown:
+                one.likely, one.body = [one.body, *sorted(flown)][:which_body.MOST_LIKELY], None
+            continue
         seen = [span for number in numbers for span in
                 (*spans.get(number, ()), *([journeys.distances[number]] if number in journeys.distances else ()))]
         if one.distance_ls is None and seen:

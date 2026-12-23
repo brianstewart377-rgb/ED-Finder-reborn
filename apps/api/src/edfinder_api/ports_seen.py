@@ -125,8 +125,8 @@ class Port:
     services: Optional[tuple[str, ...]] = None
     pads: Optional[tuple[int, int, int]] = None
     largest_pad: Optional[str] = None
-    # From the feed's last docking: when, the planet of one on the ground, by
-    # its whole name, who runs it, and whether the game called it damaged.
+    # From the feed: when somebody last docked there (or, where nobody is known
+    # to have, came near), the planet of one on the ground, by its whole name, who runs it, and whether the game called it damaged.
     docked_at: Optional[datetime] = None
     planet: Optional[str] = None
     run_by: Optional[str] = None

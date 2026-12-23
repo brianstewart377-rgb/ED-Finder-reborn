@@ -2,16 +2,18 @@
 
 What must hold: one row for each station, moved on when something it says
 changes and otherwise at most every six hours, never backwards; the planet only
-of a station on the ground, and another only when it is said twice running; and
+of a station on the ground, as the game named it to a player coming near, which
+puts right what a docking said and is written once however often it is heard; and
 nothing that goes wrong here, the table missing least of all, costs a sighting.
 
 The dockings are real (tests/fixtures/eddn_dockings), with the planet and the
-faction put on as EDMC writes them. The database tests need PostgreSQL 18 (CI).
+faction put on as EDMC writes them, and so are the approaches (tests/fixtures/eddn_approaches). The database tests need PostgreSQL 18 (CI).
 """
 from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -20,10 +22,17 @@ from tests import test_eddn_v3_station_sightings_pg18 as pg18
 from tests.test_eddn_v3_station_sightings_pg18 import scratch_database
 from tests.test_eddn_v3_worker import REAL, WINDOW
 
-from edfinder_observe.eddn_docked import normalise_docked, parse_timestamp
+from edfinder_observe.eddn_approach import Approach, normalise_approach
+from edfinder_observe.eddn_docked import Filtered, normalise_docked, parse_timestamp
 from edfinder_observe.metrics import Metrics
-from edfinder_observe.sightings import OBSERVER_ROLE, WriteResult, configure_observer_session, state_sha256
-from edfinder_observe.station_seen import REFRESH, Seen, StationSeen, moved_on
+from edfinder_observe.sightings import (
+    OBSERVER_ROLE,
+    SightingRejected,
+    WriteResult,
+    configure_observer_session,
+    state_sha256,
+)
+from edfinder_observe.station_seen import REFRESH, Seen, StationSeen, moved_on, placed, worth_writing
 from edfinder_observe.worker import PostgresWriter
 
 MIGRATION = pg18.ROOT / "sql/v3/migrations/055_v3_observe_station_seen.sql"
@@ -68,33 +77,93 @@ def test_an_odd_faction_costs_nothing_but_itself(faction):
 HELD = Seen(1, 10, AT, "Mercury", "Test Faction", None)
 
 
-@pytest.mark.parametrize("change, twice, after", [
-    ({"at": AT + HOUR}, False, None),
-    ({"at": AT + REFRESH}, False, HELD),
-    ({"at": AT + HOUR, "faction": "Another Faction"}, False, replace(HELD, faction="Another Faction")),
-    ({"at": AT + HOUR, "station_state": "DamagedHuman"}, False, replace(HELD, station_state="DamagedHuman")),
+@pytest.mark.parametrize("change, after", [
+    ({"at": AT + HOUR}, None),
+    ({"at": AT + REFRESH}, HELD),
+    ({"at": AT + HOUR, "faction": "Another Faction"}, replace(HELD, faction="Another Faction")),
+    ({"at": AT + HOUR, "station_state": "DamagedHuman"}, replace(HELD, station_state="DamagedHuman")),
     # Not said is not known, and what was known stands.
-    ({"at": AT + REFRESH, "planet": None, "faction": None}, False, HELD),
-    # Another planet: once is a doubt, twice is so.
-    ({"at": AT + HOUR, "planet": "Venus"}, False, None),
-    ({"at": AT + HOUR, "planet": "Venus"}, True, replace(HELD, planet="Venus")),
-    ({"at": AT + HOUR, "system_id64": 11, "planet": None}, False, replace(HELD, system_id64=11, planet=None)),
-    ({"at": AT}, False, None), ({"at": AT - 9 * HOUR, "faction": "Older"}, False, None)])
-def test_a_row_is_moved_on_for_news_and_otherwise_every_six_hours_and_never_back(change, twice, after):
+    ({"at": AT + REFRESH, "planet": None, "faction": None}, HELD),
+    # A docking's planet fills an empty place, and changes nothing: it may be the one flown past.
+    ({"at": AT + REFRESH, "planet": "Venus"}, HELD),
+    ({"at": AT + HOUR, "system_id64": 11, "planet": None}, replace(HELD, system_id64=11, planet=None)),
+    ({"at": AT}, None), ({"at": AT - 9 * HOUR, "faction": "Older"}, None)])
+def test_a_row_is_moved_on_for_news_and_otherwise_every_six_hours_and_never_back(change, after):
     said = replace(HELD, **change)
-    assert moved_on(HELD, said, said_twice=twice) == (after and replace(after, at=said.at))
+    assert moved_on(HELD, said) == (after and replace(after, at=said.at))
 
 
-def test_a_planet_flown_past_is_not_the_ports_and_a_batch_is_one_row_for_each_station():
-    seen = StationSeen(Metrics())
+def test_a_batch_is_one_row_for_each_station_and_an_empty_place_is_filled():
     one = docking()
     said = [replace(one, planet=planet, source_record_ts=AT + number * HOUR)
-            for number, planet in enumerate(("Mercury", "Venus", "Mercury", "Venus", None, "Venus"))]
-    (row,) = seen.worth_writing({}, said[:3])
-    assert row.planet == "Mercury"
-    (row,) = seen.worth_writing({row.market_id: row}, said[3:])
-    assert row.planet == "Venus" and row.at == said[-1].source_record_ts
-    assert seen.worth_writing({row.market_id: row}, said) == []
+            for number, planet in enumerate((None, "Mercury", "Venus"))]
+    (row,) = worth_writing({}, said)
+    assert row.planet == "Mercury" and row.at == AT + HOUR
+    assert worth_writing({row.market_id: row}, said) == []
+
+
+# -- somebody came near it ----------------------------------------------------------------------
+
+APPROACHES = {line["why"]: line for line in map(json.loads, (
+    pg18.ROOT / "tests/fixtures/eddn_approaches/approaches.jsonl").read_text(encoding="utf-8").splitlines())}
+
+
+def approach(why: str = "a building site", frame: dict | None = None):
+    frame = frame or APPROACHES[why]
+    return normalise_approach(frame, received_at=parse_timestamp(frame["header"]["gatewayTimestamp"]), **WINDOW)
+
+
+def changed(why: str = "a building site", **message) -> dict:
+    return {**APPROACHES[why], "message": {**APPROACHES[why]["message"], **message}}
+
+
+@pytest.mark.parametrize("why", ["a building site", "a port", "a settlement"])
+def test_a_real_approach_says_the_planet_of_a_station_by_its_number(why):
+    message, one = APPROACHES[why]["message"], approach(why)
+    assert (one.market_id, one.system_id64, one.planet) == (message["MarketID"], message["SystemAddress"], message["BodyName"])
+    # Nothing else is taken: not where on the planet, not the name, not who sent it.
+    assert set(one.__slots__) == {"market_id", "system_id64", "planet", "at"}
+
+
+@pytest.mark.parametrize("frame, reason", [
+    (APPROACHES["ruins"], "no_market"), (changed(MarketID=127000256), "no_market"),
+    ({**APPROACHES["a port"], "header": {**APPROACHES["a port"]["header"], "gameversion": "3.8.0.407"}}, "legacy")])
+def test_what_is_no_station_is_left_out(frame, reason):
+    with pytest.raises(Filtered, match=reason):
+        approach(frame=frame)
+
+
+@pytest.mark.parametrize("odd", [{"BodyName": None}, {"BodyName": " "}, {"BodyName": 7}, {"MarketID": -1}, {"MarketID": "x"},
+                                 {"SystemAddress": 0}, {"timestamp": "2026-12-01T00:00:00Z"}])
+def test_an_odd_approach_is_counted_and_nothing_else(odd):
+    with pytest.raises(SightingRejected):
+        approach(frame=changed(**odd))
+    metrics = Metrics()
+    StationSeen(metrics).offer(changed(**odd), parse_timestamp(APPROACHES["a port"]["header"]["gatewayTimestamp"]))
+    assert metrics.approaches_total["rejected"] == 1
+
+
+NEAR = Approach(1, 10, "Venus", AT - HOUR)
+
+
+@pytest.mark.parametrize("known, docked, after", [
+    (HELD, None, replace(HELD, planet="Venus")),
+    (replace(HELD, planet="Venus"), None, None),
+    # No row yet: the day of the last docking known, or else of the approach.
+    (None, AT - 9 * HOUR, Seen(1, 10, AT - 9 * HOUR, "Venus")),
+    (None, None, Seen(1, 10, AT - HOUR, "Venus")),
+    # In another system: only what is newer.
+    (replace(HELD, system_id64=11), None, None),
+    (replace(HELD, system_id64=11, at=AT - 2 * HOUR), None, Seen(1, 10, AT - HOUR, "Venus"))])
+def test_an_approach_puts_the_planet_right_and_never_moves_the_last_docking_on(known, docked, after):
+    assert placed(known, NEAR, docked) == after
+
+
+def test_the_approach_has_the_last_word_on_the_planet_and_the_docking_on_the_rest():
+    one = docking()
+    near = Approach(one.market_id, one.system_id64, "Venus", one.source_record_ts + HOUR)
+    (row,) = worth_writing({}, [one], [near], {one.market_id: None})
+    assert (row.planet, row.at, row.faction) == ("Venus", one.source_record_ts, "Test Faction")
 
 
 # -- it cannot cost a sighting ------------------------------------------------------------------
@@ -165,6 +234,47 @@ def test_the_listener_works_before_the_migration_and_takes_the_table_up_by_itsel
             assert owner.execute("SELECT count(*), max(last_seen_at) FROM v3_observe.station_seen").fetchone() == (
                 1, much_later.source_record_ts)
             assert metrics.seen_failures_total == 0
+        finally:
+            writer.close()
+
+
+@pytest.mark.db
+def test_a_planet_is_written_once_however_often_it_is_approached():
+    import psycopg
+
+    with scratch_database() as dsn, psycopg.connect(dsn, autocommit=True) as owner:
+        metrics = Metrics()
+        seen = StationSeen(metrics)
+        writer = PostgresWriter(dsn, last_seen=seen)
+        frame = APPROACHES["a building site"]
+        now, near = parse_timestamp(frame["header"]["gatewayTimestamp"]), approach()
+        row = "SELECT system_id64, last_seen_at, planet FROM v3_observe.station_seen WHERE market_id = %s"
+        try:
+            # Before the migration nothing is kept, and nothing is thought to be.
+            seen.offer(frame, now)
+            one = replace(docking(Body=None), economies=())
+            writer([one])
+            owner.execute(MIGRATION.read_text(encoding="utf-8"))
+            # The site itself, docked at three days before the table was there.
+            earlier = near.at - timedelta(days=3)
+            site = replace(one, market_id=near.market_id, system_id64=near.system_id64, source_record_ts=earlier,
+                           observed_at=earlier, gateway_ts=earlier)
+            alone = PostgresWriter(dsn)
+            alone([site])
+            alone.close()
+            seen.offer(frame, now)
+            writer([replace(one, source_record_ts=one.source_record_ts + HOUR)])
+            assert owner.execute(row, (near.market_id,)).fetchone() == (near.system_id64, earlier, near.planet)
+            for _ in range(3):
+                seen.offer(frame, now)
+            written = metrics.seen_rows_written_total
+            writer([replace(one, source_record_ts=one.source_record_ts + 2 * HOUR)])
+            assert metrics.seen_rows_written_total == written and metrics.seen_failures_total == 0
+            assert metrics.approaches_total == {"known": 3, "looked_up": 2, "no_market": 0, "legacy": 0, "rejected": 0}
+            # A docking that names the planet flown past does not move it.
+            wrong = replace(site, planet="Elsewhere 1", source_record_ts=near.at + HOUR, observed_at=near.at + HOUR)
+            writer([wrong])
+            assert owner.execute(row, (near.market_id,)).fetchone() == (near.system_id64, near.at + HOUR, near.planet)
         finally:
             writer.close()
 
