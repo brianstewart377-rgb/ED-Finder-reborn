@@ -1,15 +1,17 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { BOXES, NEVER_SENT, SENT_FOR_HAUL, SENT_IF_USED } from './plugin-sent';
 import PluginKeysPanel from './PluginKeysPanel.svelte';
 
 vi.mock('$lib/api/client', () => ({
@@ -70,16 +72,56 @@ describe('keys for the EDMC plugin on the Account page', () => {
     );
   });
 
-  it('says what the tracker is, with a picture that is there', async () => {
+  it('says all that is sent behind one key, with the tracker and its picture', async () => {
     vi.mocked(api.getPluginKeys).mockResolvedValue([made]);
     render(PluginKeysPanel);
-    const picture = await screen.findByRole('img', { name: /tracker/iu });
+    const open = await screen.findByRole('button', { name: 'What is sent' });
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(open);
+    const panel = screen.getByRole('dialog', { name: /What is sent/u });
+    expect(panel).toBeVisible();
+    const picture = within(panel).getByRole('img', { name: /tracker/iu });
     const source = picture.getAttribute('src') ?? '';
     expect(source).toMatch(/\/assets\/plugin-tracker\.webp$/u);
     expect(
       existsSync(`static${source.slice(source.indexOf('/assets/'))}`),
     ).toBe(true);
-    expect(screen.getByText(/Press Show tracker in EDMC's/u)).toBeVisible();
+    for (const words of [
+      "Press Show tracker in EDMC's window. It needs plugin 0.9.0 or newer, and the game in Borderless.",
+      "Your credits and your carrier's bank balance never leave your PC from version 0.8.1 on.",
+      'whether anyone has walked on a planet you scan',
+      'To stop one, untick it and press OK.',
+    ])
+      expect(panel).toHaveTextContent(words);
+    for (const box of BOXES) expect(panel).toHaveTextContent(box.sent);
+    for (const row of [...SENT_FOR_HAUL, ...SENT_IF_USED])
+      expect(panel).toHaveTextContent(`${row.when} ${row.what}`);
+    await fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    expect(open).toHaveFocus();
+  });
+
+  it("says of what is sent the same as the plugin's own README", () => {
+    const readme = readFileSync(
+      '../edmc-plugin/EDFinder/README.md',
+      'utf8',
+    ).replace(/\r/gu, '');
+    const [, part] = readme.split('\n## What it sends\n');
+    const rows = [...part.matchAll(/^\| (.+?) \| (.+?) \|$/gmu)]
+      .map(([, when, what]) => ({ when, what }))
+      .slice(1); // The heading.
+    expect(rows.length).toBeGreaterThan(5);
+    expect(SENT_FOR_HAUL).toEqual(rows);
+    const flat = readme.replace(/\s+/gu, ' ');
+    expect(flat).toContain(`**Never sent:** ${NEVER_SENT}`);
+    // Skip is kept by the site; the rest of what a target is asked for is not.
+    expect(flat).toContain(
+      'ED-Finder keeps none of it. When you press **Skip**: that system and its planets. ED-Finder keeps those as skipped, for a year at most, until you put them back on the page.',
+    );
+    expect(SENT_IF_USED.map((row) => row.when)).toContain(
+      'You press Skip on a target in EDMC',
+    );
+    // The boxes by the words they have in EDMC's settings.
+    for (const { name } of BOXES) expect(flat).toContain(`Tick **${name}**`);
   });
 
   it('folds the steps away for a member who has a key', async () => {
@@ -87,11 +129,18 @@ describe('keys for the EDMC plugin on the Account page', () => {
     render(PluginKeysPanel);
     expect(await screen.findByText('gaming PC')).toBeTruthy();
     expect(screen.getByTestId('plugin-steps')).not.toBeVisible();
-    // Downloading it again is not folded away, nor what it tells the site.
+    // Downloading it again is not folded away, nor what each box sends.
     expect(screen.getByTestId('plugin-download')).toBeVisible();
-    const said = screen.getByText(/Send my exploration to ED-Finder/u);
-    expect(said).toBeVisible();
-    expect(said).toHaveTextContent('All of these are off until you tick them.');
+    expect(screen.getByText(/All are off until you tick them/u)).toBeVisible();
+    const boxes = screen.getByRole('list', {
+      name: 'Three boxes you can tick',
+    });
+    expect(boxes).toBeVisible();
+    expect(
+      within(boxes)
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('strong')!.textContent),
+    ).toEqual(BOXES.map((box) => box.name));
     await fireEvent.click(screen.getByText('How to install and update it'));
     expect(screen.getByTestId('plugin-steps')).toBeVisible();
   });

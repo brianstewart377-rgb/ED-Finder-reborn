@@ -222,7 +222,7 @@ def test_the_settings_and_the_guide_say_what_is_sent_who_sees_it_and_how_to_stop
     for said in ("system", "when the game starts and when the carrier arrives", "every commander you play on this PC",
                  "nly you can see it", "ntick", "othing more is sent", "last place stays"):
         assert said in plugin.TELL_CARRIER_MEANS and said in guide, said
-    page = (ROOT / "apps/web/src/lib/components/PluginKeysPanel.svelte").read_text(encoding="utf-8")
+    page = (ROOT / "apps/web/src/lib/components/plugin-sent.ts").read_text(encoding="utf-8")
     for text in (guide, page, plugin.__doc__):
         assert plugin.TELL_CARRIER in " ".join(text.split())
 

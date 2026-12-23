@@ -4,7 +4,6 @@
   // copy, so it can never show it again.
   import { LANGUAGE } from '$lib/words/figures';
   import { onDestroy } from 'svelte';
-  import { asset } from '$app/paths';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     cancelPluginKey,
@@ -13,6 +12,9 @@
     type PluginKey,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import { BOXES } from './plugin-sent';
+  import PluginSent from './PluginSent.svelte';
+  import SidePanel from './SidePanel.svelte';
 
   let keys = $state<readonly PluginKey[]>([]);
   let loading = $state(false);
@@ -29,6 +31,8 @@
   // away from under the member who is following them.
   let stepsOpen = $state(false);
   let settled = false;
+  let sentOpen = $state(false);
+  let sentButton = $state<HTMLButtonElement>();
 
   const live = $derived(keys.filter((key) => !key.revoked_at));
 
@@ -147,36 +151,9 @@
   <section class="identity-panel" aria-labelledby="plugin-keys-heading">
     <h2 id="plugin-keys-heading">The EDMC plugin</h2>
     <p class="identity-panel-copy">
-      The plugin sends your construction sites' shopping lists here, and what
-      Haul needs beside them. Your credits and your carrier's bank balance never
-      leave your PC from version 0.8.1 on. It needs a key: make one for each PC.
+      It sends your construction sites to Haul as you play, and shows what to
+      load in a small window beside the game.
     </p>
-    <p class="identity-panel-copy">
-      It also says whether anyone has walked on a planet you scan. And if you
-      tick "Tell ED-Finder which system I'm in" in its settings, the Exobiology
-      page starts from where you are, and the plugin can show your next
-      exobiology target. If you tick "Tell ED-Finder where my fleet carrier is",
-      Haul and the map show which system your carrier is in, also when it jumps
-      without you. If you tick "Send my exploration to ED-Finder", your jumps,
-      scans, mapping, samples, sales of scans and samples, and deaths come here
-      as you play, and you need not upload them. All of these are off until you
-      tick them.
-    </p>
-    <figure class="plugin-tracker">
-      <img
-        src={asset('/assets/plugin-tracker.webp')}
-        alt="The tracker at a market: a build's name and how far along it is, what to buy here, and the goods still needed with what is in the ship and on the carrier."
-        width="383"
-        height="412"
-        loading="lazy"
-      />
-      <figcaption>
-        <strong>The tracker.</strong> A small window that stays on top of the game
-        while you haul: what your builds still need, what is in your ship and on your
-        carrier, and what to load now. Press Show tracker in EDMC's window. It needs
-        plugin 0.9.0 or newer, and the game in Borderless.
-      </figcaption>
-    </figure>
     <!-- eslint-disable svelte/no-navigation-without-resolve -- the API's download, not a page of the app -->
     <p>
       <a
@@ -197,8 +174,8 @@
           <code>EDFinder</code> folder there. Restart EDMC.
         </li>
         <li>
-          Make a key below. In EDMC's Settings, open the ED-Finder tab and paste
-          it.
+          Make a key below, one for each PC. In EDMC's Settings, open the
+          ED-Finder tab, paste it and press OK.
         </li>
         <li>
           With the game running, press Test connection there, then Send past
@@ -206,8 +183,8 @@
         </li>
       </ol>
       <p class="identity-panel-copy">
-        Have it already? To update, download it again, put the new folder in
-        place of the old one and restart EDMC. Your key is kept.
+        To update, download it again, put the new folder in place of the old one
+        and restart EDMC. Your key is kept.
       </p>
     </details>
     {#if notReady}
@@ -295,6 +272,39 @@
         </ul>
       {/if}
     {/if}
+    <h3 id="plugin-boxes-heading">Three boxes you can tick</h3>
+    <p class="identity-panel-copy">
+      In EDMC's Settings, on the ED-Finder tab. All are off until you tick them.
+    </p>
+    <ul class="plugin-boxes" aria-labelledby="plugin-boxes-heading">
+      {#each BOXES as box (box.name)}
+        <li>
+          <strong>{box.name}</strong>
+          <span><b>Sends:</b> {box.sends}</span>
+          <span><b>You get:</b> {box.gives}</span>
+        </li>
+      {/each}
+    </ul>
+    <button
+      type="button"
+      class="secondary-button"
+      bind:this={sentButton}
+      aria-expanded={sentOpen}
+      aria-controls="plugin-sent-panel"
+      onclick={() => (sentOpen = !sentOpen)}
+      data-testid="plugin-sent-open">What is sent</button
+    >
+    <SidePanel
+      id="plugin-sent-panel"
+      heading="What is sent"
+      subtitle="The EDMC plugin"
+      reading
+      trigger={() => sentButton}
+      open={sentOpen}
+      onclose={() => (sentOpen = false)}
+    >
+      <PluginSent />
+    </SidePanel>
   </section>
 {/if}
 
@@ -310,33 +320,37 @@
     color: var(--neon);
     cursor: pointer;
   }
-  /* The steps, in order, each with its number on a plate of its own. */
-  .plugin-tracker {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.9rem 1.2rem;
-    align-items: center;
-    margin: 0.9rem 0 1.1rem;
+  /* Three plates side by side, one under the other on a phone. */
+  .plugin-boxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(14.5rem, 100%), 1fr));
+    gap: 0.6rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9rem;
+    line-height: 1.5;
   }
-  .plugin-tracker img {
-    width: min(18rem, 100%);
-    height: auto;
+  .plugin-boxes li {
+    display: grid;
+    gap: 0.35rem;
+    align-content: start;
+    padding: 0.7rem 0.9rem 0.8rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
+    background: var(--row-face);
   }
-  .plugin-tracker figcaption {
-    flex: 1 1 16rem;
-    max-width: 34rem;
+  .plugin-boxes b {
     color: var(--text-muted);
-    font-size: 0.9rem;
-    line-height: 1.55;
+    font-weight: 650;
   }
-  .plugin-tracker strong {
-    color: var(--text);
+  #plugin-boxes-heading {
+    margin: 1.4rem 0 0.3rem;
   }
+  /* The steps, in order, each with its number on a plate of its own. */
   .plugin-steps {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(14.5rem, 100%), 1fr));
     gap: 0.6rem;
     margin: 0.75rem 0 1rem;
     padding: 0;

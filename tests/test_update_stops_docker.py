@@ -126,9 +126,12 @@ def test_cut_off_at_any_moment_the_same_command_carries_on_to_the_end(pi, seed):
         said = pi.cut_off(lines, moments.random() * 3, "go", NEW, fingerprint, "--here")
         if said is None:
             break
+        result = pi.script("result")
+        # Killed after its last word, before it had quite closed: it had done it all.
+        if result.returncode == 0 and "\nDONE. " in result.stdout:
+            break
         cuts.append(said.splitlines()[-1])
         # Where it was cut off is said, with the command to carry on.
-        result = pi.script("result")
         assert result.returncode == 1 and result.stdout.rstrip().endswith("go %s %s" % (NEW, fingerprint)), result.stdout
         assert "It was cut off before its end" in result.stdout
     print("cut off at:", *cuts, sep="\n  ")
