@@ -11,6 +11,7 @@ import {
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type {
@@ -18,6 +19,7 @@ import type {
   ExobiologyMySamples,
   ExobiologyWhereToSell,
 } from '$lib/api/client';
+import { commanderShown } from '$lib/persistence/stores';
 import { auth, type AuthState } from '$lib/auth/auth';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
 import places from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
@@ -51,6 +53,7 @@ const asked = vi.mocked(api.getExobiologyMySamples);
 
 beforeEach(() => {
   localStorage.clear();
+  commanderShown.set('all');
   session.set({ loading: false, authenticated: true });
   asked.mockReset().mockResolvedValue(real);
   vi.mocked(api.getExobiologyLastSeen).mockReset().mockResolvedValue({});
@@ -144,22 +147,32 @@ describe('what the member would lose', () => {
     );
   });
 
-  it('shows each commander apart', async () => {
+  const whose = () =>
+    within(screen.getByRole('group', { name: 'Whose samples to show' }));
+
+  it('shows whose each is, and each commander apart', async () => {
     await openAndRead();
+    expect(whose().getByRole('button', { name: 'All' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(
-      screen.getByRole('option', { name: 'All of them' }),
-    ).toBeInTheDocument();
-    await fireEvent.change(screen.getByLabelText('Commander'), {
-      target: { value: '2' },
-    });
+      screen.getAllByTestId('exo-whose').map((one) => one.textContent),
+    ).toEqual(
+      [...TOGETHER.samples, ...TOGETHER.unfinished].map((one) => one.commander),
+    );
+    await fireEvent.click(
+      whose().getByRole('button', { name: 'Second Pilot' }),
+    );
     expect(
       screen.getByRole('heading', { name: /you lose about 12\.0 M/u }),
     ).toBeVisible();
     expect(screen.getAllByTestId('exo-sample')).toHaveLength(1);
+    expect(screen.queryByTestId('exo-whose')).toBeNull();
     expect(said('exo-fresh')).toContain('up to 30 November 2026');
-    await fireEvent.change(screen.getByLabelText('Commander'), {
-      target: { value: '1' },
-    });
+    // The choice Haul, Build and the flight log go by.
+    expect(get(commanderShown).value).toBe(SECOND.journal_fid);
+    await fireEvent.click(whose().getByRole('button', { name: 'Test Pilot' }));
     expect(said('exo-lose')).toContain(
       'You last died on 3 September 2026, on foot, and kept your scans.',
     );
@@ -168,7 +181,9 @@ describe('what the member would lose', () => {
   it('has no choice of commander for a member with one', async () => {
     asked.mockResolvedValue({ holdings: [SECOND] });
     await openAndRead();
-    expect(screen.queryByLabelText('Commander')).toBeNull();
+    expect(
+      screen.queryByRole('group', { name: 'Whose samples to show' }),
+    ).toBeNull();
   });
 
   it('says so when the scans could not be added up, or not all of them', async () => {
@@ -225,7 +240,9 @@ describe('the samples', () => {
           .join(' '),
       );
     expect(lines).toHaveLength(5);
-    expect(lines[0]).toContain('Stratum Tectonicas 18 December 2026');
+    expect(lines[0]).toContain(
+      'Stratum Tectonicas 18 December 2026, Test Pilot',
+    );
     expect(lines[0]).toContain('NGC 3324 Sector YU-P d5-18');
     expect(lines[0]).toContain('Planet D 4');
     expect(lines[0]).toContain('All 3 95.1 M with the first-time bonus');

@@ -121,6 +121,16 @@ STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
 }
 
 
+# A day on which both of them flew: the second went to where the first had been,
+# and on, while the first was on the way.
+BOTH = {j.FIRST: STORY[j.FIRST], j.SECOND: [
+    jump(HOME, ETA, "2026-12-20T18:40:00Z"),
+    jump(ETA, UU_F, "2026-12-20T19:02:00Z"),
+    scan(UU_F, 1, "2026-12-20T19:03:00Z"),
+    j.sale(["Bacterium Aurasus"], "2026-12-20T21:30:00Z"),
+]}
+
+
 def rows(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The lines the log is made of, as ``EVENTS_SQL`` gives them."""
     return [one for one in j.rows(lines) if one["event_type"] in flight_log._EVENT_TYPES]
@@ -168,7 +178,13 @@ def read_day(lines: list[dict[str, Any]], day: str, zone: str = "UTC",
             (one["system_id64"], one["body_id"]) for one in earlier if one["event_type"] == "Scan"))
         flight_log.tell_what_was_lost(stops, losses(lines, [at for stop in stops for at in stop.deaths], commander))
     flight_log.fill_in(stops, known({stop.system_id64 or "" for stop in stops}))
-    return {"commander_id": str(commander), "time_zone": zone, "day": day, **flight_log.day_from(stops)}
+    return {"commander_id": str(commander), "time_zone": zone, "day": day, **flight_log.day_from(stops, commander)}
+
+
+def read_everybodys_day(story: dict[uuid.UUID, list[dict[str, Any]]], day: str, zone: str = "UTC") -> dict[str, Any]:
+    """The same for all of a member's commanders together."""
+    each = [read_day(lines, day, zone, commander) for commander, lines in story.items()]
+    return {"commander_id": None, "time_zone": zone, "day": day, **flight_log.everybodys(each)}
 
 
 def read_trip(lines: list[dict[str, Any]], first_day: str, last_day: str | None = None, zone: str = "UTC",

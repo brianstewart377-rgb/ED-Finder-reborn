@@ -1548,7 +1548,7 @@ export type Look = 'steel' | 'hud';
 export const lookCodec = rawStringCodec(
   (value) => value === 'steel' || value === 'hud',
 ) as Codec<Look>;
-/** Whose systems to show: "all", or one commander by their Frontier ID. */
+/** Whose to show: "all", or one commander by their Frontier ID. */
 export const commanderShownCodec = rawStringCodec(
   (value) => value === 'all' || /^F[0-9]{1,20}$/.test(value),
 );

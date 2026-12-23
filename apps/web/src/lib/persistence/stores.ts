@@ -296,8 +296,8 @@ export const look = createPersistedStore<Look>({
   codec: lookCodec,
   crossTab: CROSS_TAB,
 });
-/** Whose systems the Build cards, Haul and the map's colonies show, for a
- * member with more than one commander: one choice for all three. */
+/** Whose systems, samples and flights are shown, for a member with more than
+ * one commander: one choice wherever it is asked. */
 export const commanderShown = createPersistedStore({
   key: PERSISTENCE_KEYS.commanderShown,
   initial: () => 'all',

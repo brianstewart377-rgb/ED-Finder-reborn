@@ -216,7 +216,8 @@ describe('What a member does on the Exobiology page', () => {
     nothingScrollsSideways();
     cy.viewport(390, 844);
     nothingScrollsSideways();
-    cy.get('[data-testid=exo-commander]').select('Second Pilot');
+    cy.get('[data-testid=exo-whose]').should('have.length', 5);
+    cy.contains('.commander-switch button', 'Second Pilot').click();
     cy.get('[data-testid=exo-sample]').should('have.length', 1);
     // The search is as it was left.
     cy.contains('[role=tab]', 'Targets').click();

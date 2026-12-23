@@ -1,5 +1,5 @@
 // The named trips in the Map page's flight log: the list for the commander the
-// log is of, and the one that is open, with its route and its sums. The list is
+// log is of, or for all of them, and the one that is open, with its route and its sums. The list is
 // asked for with the log; a trip only while it is open.
 //
 // Everything here is keyed by the account, so a sign-out or a switch of
@@ -23,7 +23,7 @@ import { isOnTrip } from '$lib/galaxy-map/trip';
 export function createTrips(
   shown: () => Readonly<{
     open: boolean;
-    /** The commander the log is of. */
+    /** The commander the log is of, or null for all of them. */
     commander: string | null;
     /** The zone the log's days are counted in. */
     timeZone: string;
@@ -37,12 +37,12 @@ export function createTrips(
     session.current.loading ? null : (session.current.user?.account_id ?? null),
   );
   const list = createQuery(() => {
-    const [account, commander] = [accountId ?? '', shown().commander ?? ''];
+    const [account, commander] = [accountId ?? '', shown().commander];
     return {
       queryKey: queryKeys.trips(account, commander),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getTrips(commander, signal),
-      enabled: shown().open && account !== '' && commander !== '',
+      enabled: shown().open && account !== '',
       staleTime: 60_000,
       retry: 0,
     };
@@ -84,7 +84,7 @@ export function createTrips(
         queryKey: queryKeys.trip(account, trip, '').slice(0, -1),
       });
     await client.invalidateQueries({
-      queryKey: queryKeys.trips(account, '').slice(0, -1),
+      queryKey: queryKeys.trips(account, null).slice(0, -1),
     });
   }
 
@@ -113,11 +113,8 @@ export function createTrips(
       return status === 404 ? 'gone' : status === 422 ? 'too-long' : 'failed';
     },
     retry: () => (answer.isError ? answer.refetch() : list.refetch()),
-    async add(trip: JournalTripDays): Promise<JournalTrip> {
-      const made = await addTrip({
-        ...trip,
-        commander_id: shown().commander ?? '',
-      });
+    async add(commander: string, trip: JournalTripDays): Promise<JournalTrip> {
+      const made = await addTrip({ ...trip, commander_id: commander });
       await changed();
       return made;
     },

@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,6 +52,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getCanClaim: vi.fn(),
   getHaulColonies: vi.fn(),
   getHaulCarriers: vi.fn(),
+  getHaulSites: vi.fn(),
 }));
 const session = vi.hoisted(() => ({
   set: (() => {}) as (state: Partial<AuthState>) => void,
@@ -359,6 +361,8 @@ describe('the line under the name', () => {
     );
     expect(api.getHaulColonies).not.toHaveBeenCalled();
     expect(api.getHaulCarriers).not.toHaveBeenCalled();
+    expect(api.getHaulSites).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-my-place]')).toBeNull();
     expect(links()).not.toContain('Haul');
   });
 
@@ -385,6 +389,29 @@ describe('the line under the name', () => {
         },
       ],
     } as unknown as api.HaulCarriersAnswer);
+    const site = {
+      market_id: 1,
+      read_at: '2026-12-20T10:00:00Z',
+      system_id64: inspectedId,
+      system_name: 'Reference System',
+      site_name: 'Judson Depot',
+      site_type: 'SpaceConstructionDepot',
+      progress: 0.62,
+      state: 'building' as const,
+      left_t: 100,
+    };
+    vi.mocked(api.getHaulSites).mockResolvedValue({
+      sites: [site, { ...site, market_id: 2, system_id64: '1' }],
+      claims: [
+        {
+          system_id64: inspectedId,
+          claimed_at: new Date(Date.now() - 20 * 86_400_000).toISOString(),
+          due_at: new Date(Date.now() + 8 * 86_400_000).toISOString(),
+          first_port: 'building',
+        },
+      ],
+      my_commanders: [],
+    });
     // Any step makes it a plan; what it is does not matter here.
     const plan = addSite(emptyPlan(inspectedId), realPlan.sites[0] as never);
     const record = plannerToRecord(plan);
@@ -409,6 +436,64 @@ describe('the line under the name', () => {
       'href',
       `/build/haul?system=${inspectedId}`,
     );
+    // One line each for the plan, the builds and the claim's clock, and the
+    // first two are the way there.
+    const place = screen.getByRole('list', { name: 'Yours here' });
+    await waitFor(() =>
+      expect(place).toHaveTextContent(/First port due by.*8 days left/u),
+    );
+    expect(
+      within(place)
+        .getAllByRole('link')
+        .map((link) => [
+          link.textContent!.replace(/\s+/gu, ' ').trim(),
+          link.getAttribute('href'),
+        ]),
+    ).toEqual([
+      [
+        // The real site is no step of the plan, and counts beside it.
+        expect.stringMatching(/^Your plan .*1 being built/u),
+        `/build/plan?system=${inspectedId}`,
+      ],
+      [
+        'Being built Judson Depot 62%. 100 t still to deliver.',
+        `/build/haul?system=${inspectedId}`,
+      ],
+    ]);
+  });
+
+  it('shows the clock of a claim with nothing started, and the way to Haul', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    vi.mocked(api.getHaulColonies).mockResolvedValue({
+      claims_known: true,
+      colonies: [{ ...theirs, building: 0, complete: 0, left_t: 0 }],
+      planned: [],
+      my_commanders: [],
+    });
+    vi.mocked(api.getHaulCarriers).mockRejectedValue(new Error('away'));
+    vi.mocked(api.getHaulSites).mockResolvedValue({
+      sites: [],
+      claims: [
+        {
+          system_id64: inspectedId,
+          claimed_at: new Date().toISOString(),
+          due_at: new Date(Date.now() + 28 * 86_400_000).toISOString(),
+          first_port: 'waiting',
+        },
+      ],
+      my_commanders: [],
+    });
+    renderInspect();
+    const place = await screen.findByRole('list', { name: 'Yours here' });
+    expect(place).toHaveTextContent(/28 days left/u);
+    expect(place).not.toHaveTextContent('Your plan');
+    expect(
+      within(place).getByRole('link', { name: 'Open Haul' }),
+    ).toHaveAttribute('href', `/build/haul?system=${inspectedId}`);
   });
 
   it('does not call it theirs while no claim of theirs is known', async () => {

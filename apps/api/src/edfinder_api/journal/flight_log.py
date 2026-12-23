@@ -1,5 +1,6 @@
-"""The flight log: one commander's own travels, a day at a time, from the
-member's own journals. The Map page's "Flight log".
+"""The flight log: a commander's own travels, a day at a time, from the member's
+own journals; or those of all the member's commanders together, each stop with
+whose it is. The Map page's "Flight log".
 
 Two questions: which days have anything in them, and what happened on one.
 
@@ -274,8 +275,8 @@ def join(stops: Sequence[Stop]) -> None:
             stop.joined = stop.distance_ly is not None and abs(apart - stop.distance_ly) <= SAME_LENGTH_LY
 
 
-def day_from(stops: list[Stop]) -> dict[str, Any]:
-    """The stops as the page gets them, with the day's totals."""
+def day_from(stops: list[Stop], commander_id: uuid.UUID) -> dict[str, Any]:
+    """One commander's stops as the page gets them, with the day's totals."""
     join(stops)
     # Where the day began, if nothing was done there and no line starts there.
     if stops and stops[0].at is None and not (len(stops) > 1 and stops[1].joined):
@@ -287,6 +288,7 @@ def day_from(stops: list[Stop]) -> dict[str, Any]:
         'bodies_scanned': len({(stop.system_id64, body) for stop in stops for body in stop.scanned}),
         'earned_cr': sum(stop.sold_samples_cr + stop.sold_scans_cr for stop in stops),
         'stops': [{
+            'commander_id': str(commander_id),
             'system_id64': stop.system_id64,
             'system_name': stop.system_name,
             'at': stop.at.isoformat() if stop.at else None,
@@ -306,6 +308,24 @@ def day_from(stops: list[Stop]) -> dict[str, Any]:
                 'lost': took and {'samples': took.samples, 'bodies': took.bodies, 'worth_cr': took.worth_cr},
             } for at, took in stop.deaths.items()],
         } for stop in stops],
+    }
+
+
+def everybodys(days: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """The same day of several commanders as one: the totals are the sums, and
+    the stops are in the order of the clock. Whether the route comes to a stop
+    is still said of the stop before it of the same commander."""
+    timed = []
+    for whose, day in enumerate(days):
+        stops = day['stops']
+        for place, stop in enumerate(stops):
+            # Where the day began has no time: it goes before what came next.
+            at = stop['at'] or next((one['at'] for one in stops[place:] if one['at']), '')
+            timed.append(((at, whose, place), stop))
+    return {
+        **{key: sum(day[key] for day in days) for key in ('jumps', 'bodies_scanned', 'earned_cr')},
+        'light_years': round(sum(day['light_years'] for day in days), 1),
+        'stops': [stop for _, stop in sorted(timed, key=lambda one: one[0])],
     }
 
 
@@ -335,59 +355,64 @@ def events_values(account_id: uuid.UUID, commander_id: uuid.UUID, day: dt.date, 
     return [account_id, commander_id, list(_EVENT_TYPES), day, zone, MAX_EVENTS]
 
 
-async def days(
-    pool: asyncpg.Pool, account_id: uuid.UUID, zone: str, commander_id: uuid.UUID | None = None,
-) -> dict[str, Any]:
-    """The member's commanders, and the days one of them has something on,
-    newest first. With none asked for, the one with the newest day."""
+async def days(pool: asyncpg.Pool, account_id: uuid.UUID, zone: str) -> dict[str, Any]:
+    """The member's commanders, each with the days they have something on,
+    newest first."""
+    found = []
     async with pool.acquire() as conn:
-        mine = await verified_commanders(conn, account_id)
-        numbers = [one['commander_id'] for one in mine]
-        if commander_id is not None and commander_id not in numbers:
-            raise NotTheirs
-        found: dict[uuid.UUID, list[dt.date]] = {}
-        for one in [commander_id] if commander_id else numbers:
-            zone, rows = await _in_zone(conn, zone, DAYS_SQL, partial(days_values, account_id, one))
-            found[one] = [row['day'] for row in rows]
-    chosen = max(found, key=lambda one: found[one][:1], default=None)
-    return {
-        'commanders': [{'commander_id': str(one['commander_id']), 'name': one['commander_name']} for one in mine],
-        'commander_id': str(chosen) if chosen else None,
-        'time_zone': zone,
-        'days': [day.isoformat() for day in found[chosen]] if chosen else [],
-    }
+        for one in await verified_commanders(conn, account_id):
+            zone, rows = await _in_zone(conn, zone, DAYS_SQL, partial(days_values, account_id, one['commander_id']))
+            found.append({'commander_id': str(one['commander_id']), 'journal_fid': one['journal_fid'],
+                          'name': one['commander_name'], 'days': [row['day'].isoformat() for row in rows]})
+    return {'commanders': found, 'time_zone': zone}
+
+
+async def _stops_of(
+    conn: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID, day: dt.date, zone: str,
+) -> tuple[str, list[Stop]]:
+    """Where one commander was on one day, by their journals; and the zone."""
+    zone, rows = await _in_zone(conn, zone, EVENTS_SQL, partial(events_values, account_id, commander_id, day))
+    if not rows:
+        return zone, []
+    first_at = rows[0]['event_timestamp']
+    before = await conn.fetchrow(
+        BEFORE_SQL, account_id, commander_id, list(JUMPS), first_at, timeout=QUERY_TIMEOUT_SECONDS)
+    stops = stops_from(rows, before)
+    new = sorted({(stop.system_id64, body) for stop in stops for body in stop.discovered if stop.system_id64})
+    seen = await conn.fetch(
+        SCANNED_BEFORE_SQL, account_id, commander_id, [one[0] for one in new], [one[1] for one in new],
+        first_at, timeout=QUERY_TIMEOUT_SECONDS) if new else []
+    only_first_scans(stops, frozenset((row['system_id64'], row['body_id']) for row in seen))
+    # Few days have one, so few days ask for more than their own lines.
+    if deaths := [at for stop in stops for at in stop.deaths]:
+        tell_what_was_lost(stops, await lost_in(conn, account_id, commander_id, deaths))
+    return zone, stops
 
 
 async def one_day(
-    pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UUID, day: dt.date, zone: str,
+    pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UUID | None, day: dt.date, zone: str,
     galaxy_schema: str | None,
 ) -> dict[str, Any]:
-    """What one of the member's commanders did on one day."""
+    """What one of the member's commanders did on one day; with none named, all
+    of them."""
     async with pool.acquire() as conn:
-        if commander_id not in [one['commander_id'] for one in await verified_commanders(conn, account_id)]:
-            raise NotTheirs
-        zone, rows = await _in_zone(
-            conn, zone, EVENTS_SQL, partial(events_values, account_id, commander_id, day))
-        stops: list[Stop] = []
-        if rows:
-            first_at = rows[0]['event_timestamp']
-            before = await conn.fetchrow(
-                BEFORE_SQL, account_id, commander_id, list(JUMPS), first_at, timeout=QUERY_TIMEOUT_SECONDS)
-            stops = stops_from(rows, before)
-            new = sorted({(stop.system_id64, body) for stop in stops for body in stop.discovered if stop.system_id64})
-            seen = await conn.fetch(
-                SCANNED_BEFORE_SQL, account_id, commander_id, [one[0] for one in new], [one[1] for one in new],
-                first_at, timeout=QUERY_TIMEOUT_SECONDS) if new else []
-            only_first_scans(stops, frozenset((row['system_id64'], row['body_id']) for row in seen))
-            # Few days have one, so few days ask for more than their own lines.
-            if deaths := [at for stop in stops for at in stop.deaths]:
-                tell_what_was_lost(stops, await lost_in(conn, account_id, commander_id, deaths))
-        numbers = sorted({int(stop.system_id64) for stop in stops if stop.system_id64})
+        whose = [one['commander_id'] for one in await verified_commanders(conn, account_id)]
+        if commander_id is not None:
+            if commander_id not in whose:
+                raise NotTheirs
+            whose = [commander_id]
+        flown: list[tuple[uuid.UUID, list[Stop]]] = []
+        for one in whose:
+            zone, stops = await _stops_of(conn, account_id, one, day, zone)
+            flown.append((one, stops))
+        every = [stop for _, stops in flown for stop in stops]
+        numbers = sorted({int(stop.system_id64) for stop in every if stop.system_id64})
         known = await conn.fetch(
             systems_sql(galaxy_schema), [one for one in numbers if one <= BIGGEST_ID],
             timeout=QUERY_TIMEOUT_SECONDS) if galaxy_schema and numbers else []
-    fill_in(stops, known)
-    return {'commander_id': str(commander_id), 'time_zone': zone, 'day': day.isoformat(), **day_from(stops)}
+    fill_in(every, known)
+    return {'commander_id': str(commander_id) if commander_id else None, 'time_zone': zone, 'day': day.isoformat(),
+            **everybodys([day_from(stops, one) for one, stops in flown])}
 
 
 def fill_in(stops: Iterable[Stop], known: Iterable[Row]) -> None:

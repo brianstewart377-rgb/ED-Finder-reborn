@@ -1,7 +1,8 @@
 """A member's named trips (``/api/v1/journal/trips``): "Trips" in the Map
 page's flight log. See edfinder_api/journal/trips.py.
 
-- ``GET ?commander_id=``: one commander's trips, the newest first.
+- ``GET``: the member's trips, the newest first; with ``?commander_id=``, one
+  commander's.
 - ``POST``: name one. ``PUT /{trip}``: another name or other days.
   ``DELETE /{trip}``: forget it; the journals are not touched.
 - ``GET /{trip}``: its route and its sums, worked out from the journals now.
@@ -143,9 +144,10 @@ def _shown(trip: trips.Trip) -> JournalTrip:
 @router.get("", response_model=JournalTrips, operation_id="getJournalTrips")
 @limiter.limit("120/minute")
 async def get_journal_trips(
-    request: Request, response: Response, commander_id: uuid.UUID, pool: asyncpg.Pool = Depends(get_pool),
+    request: Request, response: Response, commander_id: uuid.UUID | None = None,
+    pool: asyncpg.Pool = Depends(get_pool),
 ) -> JournalTrips:
-    """The trips the member has named for one of their commanders."""
+    """The trips the member has named, for all of their commanders or for one."""
     user = await _member(request, response)
     async with pool.acquire() as conn:
         if not await trips.ready(conn):

@@ -2,6 +2,7 @@
   "holdings": [
     {
       "commander": null,
+      "journal_fid": null,
       "read_to": "2026-12-21T20:00:00Z",
       "samples": [
         {
@@ -14,7 +15,8 @@
           "value_cr": 19010800,
           "value_with_bonus_cr": 95054000,
           "bonus": "yes",
-          "worth_cr": 95054000
+          "worth_cr": 95054000,
+          "commander": "Test Pilot"
         },
         {
           "name": "Osseus Spiralis",
@@ -26,7 +28,8 @@
           "value_cr": 2404700,
           "value_with_bonus_cr": 12023500,
           "bonus": "yes",
-          "worth_cr": 12023500
+          "worth_cr": 12023500,
+          "commander": "Second Pilot"
         },
         {
           "name": "Frutexa Acus",
@@ -38,7 +41,8 @@
           "value_cr": 7774700,
           "value_with_bonus_cr": 38873500,
           "bonus": "no",
-          "worth_cr": 7774700
+          "worth_cr": 7774700,
+          "commander": "Test Pilot"
         },
         {
           "name": "Concha Labiata",
@@ -50,7 +54,8 @@
           "value_cr": 2352400,
           "value_with_bonus_cr": 11762000,
           "bonus": "unknown",
-          "worth_cr": 2352400
+          "worth_cr": 2352400,
+          "commander": "Test Pilot"
         }
       ],
       "samples_total": 4,
@@ -69,7 +74,8 @@
           "value_cr": 1766600,
           "value_with_bonus_cr": 8833000,
           "bonus": "yes",
-          "worth_cr": 0
+          "worth_cr": 0,
+          "commander": "Test Pilot"
         }
       ],
       "scans": {
@@ -116,6 +122,7 @@
     },
     {
       "commander": "Test Pilot",
+      "journal_fid": "F1000001",
       "read_to": "2026-12-21T20:00:00Z",
       "samples": [
         {
@@ -128,7 +135,8 @@
           "value_cr": 19010800,
           "value_with_bonus_cr": 95054000,
           "bonus": "yes",
-          "worth_cr": 95054000
+          "worth_cr": 95054000,
+          "commander": "Test Pilot"
         },
         {
           "name": "Frutexa Acus",
@@ -140,7 +148,8 @@
           "value_cr": 7774700,
           "value_with_bonus_cr": 38873500,
           "bonus": "no",
-          "worth_cr": 7774700
+          "worth_cr": 7774700,
+          "commander": "Test Pilot"
         },
         {
           "name": "Concha Labiata",
@@ -152,7 +161,8 @@
           "value_cr": 2352400,
           "value_with_bonus_cr": 11762000,
           "bonus": "unknown",
-          "worth_cr": 2352400
+          "worth_cr": 2352400,
+          "commander": "Test Pilot"
         }
       ],
       "samples_total": 3,
@@ -171,7 +181,8 @@
           "value_cr": 1766600,
           "value_with_bonus_cr": 8833000,
           "bonus": "yes",
-          "worth_cr": 0
+          "worth_cr": 0,
+          "commander": "Test Pilot"
         }
       ],
       "scans": {
@@ -216,6 +227,7 @@
     },
     {
       "commander": "Second Pilot",
+      "journal_fid": "F1000003",
       "read_to": "2026-11-30T12:30:00Z",
       "samples": [
         {
@@ -228,7 +240,8 @@
           "value_cr": 2404700,
           "value_with_bonus_cr": 12023500,
           "bonus": "yes",
-          "worth_cr": 12023500
+          "worth_cr": 12023500,
+          "commander": "Second Pilot"
         }
       ],
       "samples_total": 1,

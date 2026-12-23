@@ -49,10 +49,18 @@ def the_days(connection, **params) -> dict:
     return answer.json()
 
 
-def the_day(connection, day: str, commander: str, zone: str = "UTC") -> dict:
-    (answer,) = asked(connection, (f"{DAYS}/{day}", {"commander_id": commander, "time_zone": zone}))
+def the_day(connection, day: str, commander: str | None, zone: str = "UTC") -> dict:
+    """What one commander did that day; with none named, all of them."""
+    whose = {"commander_id": commander} if commander else {}
+    (answer,) = asked(connection, (f"{DAYS}/{day}", {**whose, "time_zone": zone}))
     assert answer.status_code == 200, answer.text
     return answer.json()
+
+
+def the_first(found: dict) -> dict:
+    """The commander most of the story is of."""
+    (one,) = [one for one in found["commanders"] if one["name"] == j.NAMES[j.FIRST]]
+    return one
 
 
 def numbers(found: dict) -> dict[str, str]:
@@ -70,34 +78,44 @@ def without_galaxy(day: dict) -> dict:
 @pytest.mark.parametrize("zone", ["UTC", "Europe/Paris", "America/Los_Angeles"])
 def test_the_whole_story_is_read_as_it_was_flown(site, zone):  # noqa: F811
     send(site, f.STORY)
-    newest = the_days(site, time_zone=zone)
-    mine = numbers(newest)
-    assert set(mine) == set(j.NAMES.values()) and newest["time_zone"] == zone
-    # With none asked for, the commander who did something last.
-    assert newest["commander_id"] == mine[j.NAMES[j.FIRST]]
+    found = the_days(site, time_zone=zone)
+    assert found["time_zone"] == zone
+    assert {one["journal_fid"]: (one["name"], one["days"]) for one in found["commanders"]} == {
+        j.FIDS[commander]: (j.NAMES[commander], f.read_days(lines, zone)) for commander, lines in f.STORY.items()}
     for commander, lines in f.STORY.items():
-        number = mine[j.NAMES[commander]]
-        found = the_days(site, time_zone=zone, commander_id=number)
-        assert (found["commander_id"], found["days"]) == (number, f.read_days(lines, zone))
-        for day in found["days"]:
-            expected = {**f.read_day(lines, day, zone), "commander_id": number}
+        number = numbers(found)[j.NAMES[commander]]
+        for day in f.read_days(lines, zone):
+            expected = f.read_day(lines, day, zone, uuid.UUID(number))
             assert without_galaxy(the_day(site, day, number, zone)) == without_galaxy(expected)
+
+
+def test_with_nobody_named_a_day_is_that_of_every_commander(site):  # noqa: F811
+    send(site, f.BOTH)
+    mine = numbers(the_days(site))
+    story = {uuid.UUID(mine[j.NAMES[commander]]): lines for commander, lines in f.BOTH.items()}
+    found = the_day(site, LONG, None)
+    together = without_galaxy(f.read_everybodys_day(story, LONG))
+    # Two stops at one moment may stand either way round: the commanders have no order of their own.
+    assert {**without_galaxy(found), "stops": []} == {**together, "stops": []}
+    assert sorted(map(str, without_galaxy(found)["stops"])) == sorted(map(str, together["stops"]))
+    assert {stop["commander_id"] for stop in found["stops"]} == set(mine.values())
 
 
 def test_a_member_sees_nobody_elses_log(site):  # noqa: F811
     send(site, f.STORY)
-    mine = the_days(site)["commander_id"]
-    theirs, day, days = asked(site, (DAYS, {}), (f"{DAYS}/{LONG}", {"commander_id": mine}),
-                              (DAYS, {"commander_id": mine}), headers=upload.them())
-    assert theirs.json()["days"] == [] and mine not in numbers(theirs.json()).values()
-    assert (day.status_code, days.status_code) == (404, 404)
+    mine = the_first(the_days(site))["commander_id"]
+    theirs, day, whole = asked(site, (DAYS, {}), (f"{DAYS}/{LONG}", {"commander_id": mine}),
+                               (f"{DAYS}/{LONG}", {}), headers=upload.them())
+    assert {tuple(one["days"]) for one in theirs.json()["commanders"]} == {()}
+    assert mine not in numbers(theirs.json()).values()
+    assert day.status_code == 404 and whole.json()["stops"] == []
     for answer in asked(site, (DAYS, {}), (f"{DAYS}/{LONG}", {"commander_id": mine}), headers={"X-Test-Account": ""}):
         assert answer.status_code == 401
 
 
 def test_a_day_with_nothing_has_no_stops(site):  # noqa: F811
     send(site, f.STORY)
-    found = the_day(site, "2026-12-18", the_days(site)["commander_id"])
+    found = the_day(site, "2026-12-18", the_first(the_days(site))["commander_id"])
     assert (found["stops"], found["jumps"], found["earned_cr"]) == ([], 0, 0)
 
 
@@ -108,7 +126,7 @@ def test_the_day_the_clocks_go_back_at_midnight_is_one_day(site):  # noqa: F811
     lines = [f.jump(f.ETA, f.UU_F, "2026-10-31T20:00:00Z"), f.jump(f.UU_F, f.JO_N, half_past)]
     for day in ([], [f.jump(f.JO_N, f.YU_P, again)]):
         send(site, {j.FIRST: [*lines, *day]})
-        found = the_days(site, time_zone="America/Havana")
+        found = the_first(the_days(site, time_zone="America/Havana"))
         assert found["days"] == ["2026-11-01", "2026-10-31"]
         jumps = [the_day(site, one, found["commander_id"], "America/Havana")["jumps"] for one in found["days"]]
         assert jumps == [1 + len(day), 1]
@@ -117,15 +135,16 @@ def test_the_day_the_clocks_go_back_at_midnight_is_one_day(site):  # noqa: F811
 def test_a_time_zone_postgresql_does_not_know_is_utc_and_says_so(site):  # noqa: F811
     send(site, f.STORY)
     found = the_days(site, time_zone="Mars/Olympus_Mons")
-    assert (found["time_zone"], found["days"]) == ("UTC", f.read_days(f.STORY[j.FIRST]))
-    day = the_day(site, LONG, found["commander_id"], "Mars/Olympus_Mons")
+    mine = the_first(found)
+    assert (found["time_zone"], mine["days"]) == ("UTC", f.read_days(f.STORY[j.FIRST]))
+    day = the_day(site, LONG, mine["commander_id"], "Mars/Olympus_Mons")
     assert day["time_zone"] == "UTC" and day["jumps"] == 6
 
 
-@pytest.mark.parametrize("params", [{"time_zone": "x'; --"}, {"time_zone": ""}, {"commander_id": "7"}])
-def test_only_a_zone_and_a_commanders_number_are_taken(site, params):  # noqa: F811
-    (answer,) = asked(site, (DAYS, params))
-    assert answer.status_code == 422
+def test_only_a_zone_and_a_commanders_number_are_taken(site):  # noqa: F811
+    for answer in asked(site, (DAYS, {"time_zone": "x'; --"}), (DAYS, {"time_zone": ""}),
+                        (f"{DAYS}/{LONG}", {"commander_id": "7"})):
+        assert answer.status_code == 422
 
 
 def test_the_galaxy_fills_in_what_the_journals_leave_out(site):  # noqa: F811
@@ -136,7 +155,7 @@ def test_the_galaxy_fills_in_what_the_journals_leave_out(site):  # noqa: F811
              WHERE b.is_main_star AND b.spectral_class IS NOT NULL AND s.x_ly <> 0
              ORDER BY s.id64 LIMIT 1""").fetchone()
     send(site, {j.FIRST: [j.sampled("Frutexa Acus", (str(system), 3), "2026-12-20T10:00:00Z")]})
-    (stop,) = the_day(site, LONG, the_days(site)["commander_id"])["stops"]
+    (stop,) = the_day(site, LONG, the_first(the_days(site))["commander_id"])["stops"]
     assert (stop["system_name"], stop["star_class"]) == (name, star)
     assert list(stop["position"].values()) == [float(one) for one in place]
 

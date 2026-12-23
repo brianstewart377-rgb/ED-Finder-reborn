@@ -18,6 +18,7 @@
     type SystemDetail as SystemDetailData,
   } from '$lib/api/client';
   import { createMyPlace } from '$lib/features/claims/my-place.svelte';
+  import MyPlace from '$lib/features/claims/MyPlace.svelte';
   import SystemStands from '$lib/features/claims/SystemStands.svelte';
   import { findHome, findOptions } from '$lib/features/explore/find-home';
   import {
@@ -163,6 +164,7 @@
 
 {#snippet stands(name: string)}
   <SystemStands id64={systemId!} {name} words={mine.words} />
+  <MyPlace id64={systemId!} {mine} />
 {/snippet}
 
 <svelte:head><title>System · ED-Finder</title></svelte:head>

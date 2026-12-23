@@ -168,7 +168,39 @@ describe('What a member is told about claiming a system', () => {
           },
         ],
       });
+      const inDays = (days: number) =>
+        new Date(Date.now() + days * 86_400_000).toISOString();
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: [
+          ['Judson Depot', 0.62],
+          ['Womack Landing', 0.24],
+        ].map(([site_name, progress], at) => ({
+          market_id: at + 1,
+          read_at: inDays(-1),
+          system_id64: LP_634_1,
+          system_name: 'LP 634-1',
+          site_name,
+          site_type: 'SpaceConstructionDepot',
+          progress,
+          state: 'building',
+          left_t: 600,
+        })),
+        claims: [
+          {
+            system_id64: LP_634_1,
+            system_name: 'LP 634-1',
+            claimed_at: inDays(-20),
+            due_at: inDays(8),
+            first_port: 'building',
+          },
+        ],
+        my_commanders: [],
+      });
       visit(`/system?system=${LP_634_1}`);
+      cy.get('[data-my-place]')
+        .should('contain.text', '8 days left')
+        .contains('a', 'Judson Depot 62% and 1 more. 1,200 t still to deliver.')
+        .should('have.attr', 'href', `/build/haul?system=${LP_634_1}`);
       cy.get('[data-system-stands]')
         .should('contain.text', 'Your colony')
         .and(
