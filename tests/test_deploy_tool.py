@@ -870,11 +870,15 @@ def test_the_warm_up_follows_the_jobs_that_read_the_most():
         assert unit_lines(job)["OnSuccess"] == ["edfinder-find-warmup.service"]
     # ...but not by the state refresh: the galaxy update follows it each night.
     assert "OnSuccess" not in unit_lines("edfinder-state-refresh.service")
-    # It waits for any nightly job still running, and is never on a timer of its own.
+    # It waits for any nightly job still running.
     assert set(warm["After"][0].split()) >= {
         "edfinder-state-refresh.service", "edfinder-galaxy-update.service",
         "edfinder-backup-full.service"}
-    assert not (ROOT / "deploy" / "edfinder-find-warmup.timer").exists()
+    # Its timer goes off once after the machine has started, and at no hour of the day:
+    # what a restart emptied is put back once, and the nightly jobs see to the rest.
+    timer = unit_lines("edfinder-find-warmup.timer")
+    assert timer["OnBootSec"] == ["10min"] and timer["WantedBy"] == ["timers.target"]
+    assert not {"OnCalendar", "OnUnitActiveSec", "OnUnitInactiveSec", "Persistent"} & set(timer)
 
 
 def test_find_check_can_be_switched_off_only_with_0_or_1():

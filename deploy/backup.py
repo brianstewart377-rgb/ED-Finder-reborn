@@ -14,8 +14,9 @@ Two kinds of backup, because the database is two kinds of thing.
 
   small   What cannot be made again: everything users have written (their
           accounts, watchlists and journal imports), what the EDDN listener
-          has gathered from the live feed, and this machine's own settings
-          files that hold no password or key. Every night. It began as a few
+          has gathered from the live feed, the history of the factions in
+          members' systems (the public files only have today's), and this
+          machine's own settings files that hold no password or key. Every night. It began as a few
           megabytes and a minute, and grows with what the listener gathers.
           It can be brought back on its own: the records that members'
           journals point at, in another part of the database, are in it too
@@ -129,6 +130,11 @@ DEFAULTS: Dict[str, str] = {
     # has gathered. It can only be gathered as it happens, so a lost week of
     # it is lost for good. Empty: leave it out.
     "EDFINDER_BACKUP_SIGHTINGS_SCHEMAS": "v3_observe",
+    # And single tables, in a third file, from parts of the database that are
+    # otherwise made again every night. The readings of factions are kept from
+    # day to day, and Spansh's files only have the newest one. A table that is
+    # not there yet is said and left out. Empty: none.
+    "EDFINDER_BACKUP_TABLES": "v3_state.faction_reading",
     "EDFINDER_BACKUP_SETTINGS": "/opt/edfinder/deploy.conf",
     # The folder where this machine keeps its passwords and keys. Never
     # copied (the backup drive is not locked): only the names of what is in it
@@ -147,6 +153,7 @@ DEFAULTS: Dict[str, str] = {
 }
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
+TABLE_NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$")
 COMPRESS = re.compile(r"^(none|gzip|lz4|zstd)(:[0-9]{1,2})?$")
 STAMP = "%Y%m%dT%H%M%SZ"
 # The names this tool gives its backups. Nothing else is ever removed.
@@ -292,6 +299,7 @@ class Settings:
                               "(for example zstd:3 or gzip:6)" % self.compress)
         self.schemas = values["EDFINDER_BACKUP_SCHEMAS"].split()
         self.sightings_schemas = values["EDFINDER_BACKUP_SIGHTINGS_SCHEMAS"].split()
+        self.tables = values["EDFINDER_BACKUP_TABLES"].split()
         self.settings_paths = [Path(item) for item in values["EDFINDER_BACKUP_SETTINGS"].split()]
         self.db_container = values["EDFINDER_DB_CONTAINER"]
         self.db_user = values["EDFINDER_DB_USER"]
@@ -304,6 +312,10 @@ class Settings:
                 raise BackupError("%s: %r is not a plain name" % (key, value))
         if not self.schemas:
             raise BackupError("EDFINDER_BACKUP_SCHEMAS names nothing to back up")
+        for table in self.tables:
+            if not TABLE_NAME.match(table):
+                raise BackupError("EDFINDER_BACKUP_TABLES: %r is not a schema and a table (for example "
+                                  "v3_state.faction_reading)" % table)
         for path in self.settings_paths:
             if not path.is_absolute():
                 raise BackupError("EDFINDER_BACKUP_SETTINGS: %r is not a full path" % str(path))
@@ -368,6 +380,15 @@ def tables_in(settings: Settings, schemas: Optional[Sequence[str]] = None,
         listed, " AND schemaname || '.' || tablename NOT IN (%s)" % left_out if left_out else "")))
 
 
+def single_tables(settings: Settings) -> List[str]:
+    """The single tables to back up that the database has."""
+    if not settings.tables:
+        return []
+    listed = ", ".join("('%s')" % table for table in settings.tables)
+    return query(settings, "SELECT name FROM (VALUES %s) AS wanted(name) WHERE to_regclass(name) IS NOT NULL "
+                           "ORDER BY 1" % listed).splitlines()
+
+
 def said_by(errors) -> str:
     """The end of what a program wrote on its error stream."""
     errors.seek(0)
@@ -396,14 +417,16 @@ def fingerprint(target: Path) -> str:
 
 
 def dump(settings: Settings, target: Path, schemas: Optional[Sequence[str]] = None,
-         without_rows_of: Sequence[str] = ()) -> str:
-    """One pg_dump file: the whole database, or the schemas named. Returns the
+         without_rows_of: Sequence[str] = (), tables: Sequence[str] = ()) -> str:
+    """One pg_dump file: the whole database, or the schemas or tables named. Returns the
     fingerprint of what pg_dump sent, taken before it went to the drive."""
     command = settings.tool("pg_dump", "-U", settings.db_user, "-d", settings.db_name,
                             "--format=custom", "--compress=" + settings.compress)
     if schemas is not None:
         # A schema that is not there is a mistake to hear about, not to skip.
         command += ["--strict-names", *(part for schema in schemas for part in ("-n", schema))]
+    if tables:
+        command += ["--strict-names", *(part for table in tables for part in ("-t", table))]
     command += ["--exclude-table-data=" + table for table in without_rows_of]
     return keep_output(command, target, "pg_dump")
 
@@ -865,6 +888,17 @@ def small(settings: Settings) -> int:
                 if sightings != wanted or sightings == 0:
                     raise BackupError("the backup holds %d tables of sightings, and the database has %d there"
                                       % (sightings, wanted))
+            single = single_tables(settings)
+            for table in sorted(set(settings.tables) - set(single)):
+                say("Note: the database has no %s yet, so it is left out." % table)
+            if single:
+                say("Backing up the history that cannot be had again (%s) ..." % ", ".join(single))
+                prints["history.dump"] = dump(settings, partial / "history.dump", tables=single)
+                history = rows_in_file(settings, partial / "history.dump")
+                if sorted(history) != single:
+                    raise BackupError("the backup holds the history of %s, and not of %s"
+                                      % (", ".join(sorted(history)) or "nothing", ", ".join(single)))
+                rows.update(history)
             say("Backing up this machine's settings (not its passwords or keys) ...")
             names = pack_settings(settings, partial / "settings.tar.gz")
             left_out = note_what_is_not_copied(settings)
@@ -878,6 +912,7 @@ def small(settings: Settings) -> int:
             about = {"made": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": "small",
                      "database": settings.db_name, "schemas": settings.schemas, "tables": found,
                      "sightings_schemas": settings.sightings_schemas, "sightings_tables": sightings,
+                     "single_tables": single,
                      "rows": rows, "records": records, "sha256": prints,
                      "settings_files": len(names), "not_copied": left_out, "bytes": size_of(partial)}
             with new_file(partial / "about.json") as out:
@@ -887,8 +922,9 @@ def small(settings: Settings) -> int:
         except BaseException:
             shutil.rmtree(partial, ignore_errors=True)
             raise
-        say("DONE: %s (%s; %d tables, %d of sightings, %d settings files) in %s."
-            % (folder / name, size_text(about["bytes"]), found, sightings, len(names), took(time.monotonic() - began)))
+        say("DONE: %s (%s; %d tables, %d of sightings, %d of history, %d settings files) in %s."
+            % (folder / name, size_text(about["bytes"]), found, sightings, len(single), len(names),
+               took(time.monotonic() - began)))
         keep_newest(folder, SMALL_NAME, settings.keep_small)
     return 0
 
@@ -1088,6 +1124,10 @@ def check(settings: Settings) -> int:
             else:
                 say("  And in it, what the listener has gathered: %d tables (%s)."
                     % (gathered, ", ".join(settings.sightings_schemas)))
+        single = single_tables(settings)
+        for table in settings.tables:
+            say("  And the history that cannot be had again: %s." % table if table in single
+                else "  Left out, because the database has no such table yet: %s." % table)
         needed, why = room_for_full(settings)
         free = shutil.disk_usage(nearest_existing(settings.directory)).free
         say("  The full backup: about %s of room needed at most (%s); %s free."

@@ -52,7 +52,8 @@ _spec.loader.exec_module(restore)
 
 AFTER_A_LOSS = "#### After losing the database: the full backup, then the newest small one"
 ONLY_MEMBERS = "#### Only what members have written"
-OF_MEMBERS = ("v3_identity.", "v3_private.", "v3_observe.")
+# The last is one table of a part of the database that is otherwise made again every night.
+OF_MEMBERS = ("v3_identity.", "v3_private.", "v3_observe.", "v3_state.faction_reading")
 A_WEDNESDAY = datetime(2026, 12, 23, 19, 0, tzinfo=timezone.utc)
 
 
@@ -254,7 +255,7 @@ def test_a_small_backup_from_before_the_newest_tables_comes_back(pi, lost, tmp_p
     there = pi.counts()
     newer = ("v3_private.trip", "v3_private.colony_plan")
     for table in lost.members:
-        expected = 0 if table in newer or table.startswith("v3_observe.") else lost.counts[table]
+        expected = 0 if table in newer or table.startswith(("v3_observe.", "v3_state.")) else lost.counts[table]
         assert there[table] == expected, table
     assert pi.sql("SELECT count(*) FROM v3_private.haul_site_reading WHERE journal_fid IS NULL") == "1"
 

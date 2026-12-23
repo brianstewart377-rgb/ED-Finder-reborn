@@ -377,7 +377,7 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     assert tool.SMALL_NAME.match(name)
     folder = kit.directory / "small" / name
     assert sorted(item.name for item in folder.iterdir()) == [
-        "about.json", "records.gz", "settings.tar.gz", "sightings.dump", "users.dump"]
+        "about.json", "history.dump", "records.gz", "settings.tar.gz", "sightings.dump", "users.dump"]
     about = json.loads((folder / "about.json").read_text())
     # The tables of the two schemas: 26 until migration 034 added the plugin
     # keys and Haul's four private tables, 037 added the claimed systems,
@@ -392,6 +392,8 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     # three about planets. The fifth table there is filled by migration 030.
     assert about["sightings_tables"] == 4 and about["sightings_schemas"] == ["v3_observe"]
     assert "4 of sightings" in said
+    # And the history of factions, which Spansh's files do not have.
+    assert about["single_tables"] == ["v3_state.faction_reading"] and "1 of history" in said
 
     # The settings come back byte for byte, in a file only its owner can read.
     for item in folder.iterdir():
@@ -399,7 +401,8 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
         assert item.name == "about.json" or about["sha256"][item.name] == hashlib.sha256(item.read_bytes()).hexdigest()
     # How many rows each table has in it, and the records of journals: none yet.
     held = {name: rows for name, rows in row_counts(kit.galaxy.conninfo).items()
-            if name.startswith(("v3_identity.", "v3_private.", "v3_observe.")) and name not in tool.FILLED_BY_MIGRATIONS}
+            if name.startswith(("v3_identity.", "v3_private.", "v3_observe.", "v3_state.faction_reading"))
+            and name not in tool.FILLED_BY_MIGRATIONS}
     assert about["rows"] == held and about["rows"]["v3_identity.role"] == 4
     assert about["records"] == 0 and gzip.decompress((folder / "records.gz").read_bytes()) == b""
     with tarfile.open(folder / "settings.tar.gz") as archive:
@@ -485,6 +488,23 @@ def test_a_sightings_schema_that_is_not_there_is_said_and_can_be_switched_off(ki
     assert code == 0, said
     (name,) = kit.names("small")
     assert not (kit.directory / "small" / name / "sightings.dump").exists()
+
+
+def test_a_single_table_that_is_not_there_yet_is_said_and_left_out(kit, capsys, monkeypatch):
+    """A Pi whose migrations are older than its scripts still gets its backup."""
+    monkeypatch.setenv("EDFINDER_BACKUP_TABLES", "v3_state.faction_reading v3_state.not_yet")
+    code, said = kit.run("small", capsys)
+    assert code == 0 and "Note: the database has no v3_state.not_yet yet, so it is left out." in said
+    assert "Left out, because the database has no such table yet: v3_state.not_yet." in kit.run("check", capsys)[1]
+    (name,) = kit.names("small")
+    assert json.loads((kit.directory / "small" / name / "about.json").read_text())["single_tables"] == ["v3_state.faction_reading"]
+    # None at all.
+    shutil.rmtree(kit.directory / "small")
+    monkeypatch.setenv("EDFINDER_BACKUP_TABLES", "")
+    code, said = kit.run("small", capsys)
+    assert code == 0 and "0 of history" in said
+    (name,) = kit.names("small")
+    assert not (kit.directory / "small" / name / "history.dump").exists()
 
 
 def test_the_default_settings_to_copy_hold_no_password_or_key():
@@ -575,8 +595,8 @@ def test_a_backup_that_is_not_what_was_written_is_no_backup(kit, capsys, monkeyp
     and does not notice."""
     really, noticed = tool.dump, []
 
-    def dump_to_a_bad_drive(settings, target, *more):
-        whole = really(settings, target, *more)
+    def dump_to_a_bad_drive(settings, target, *more, **named):
+        whole = really(settings, target, *more, **named)
         listed = tool.tables_in_file(settings, target)
         target.write_bytes(damaged(how, target.read_bytes()))
         noticed.append(tool.tables_in_file(settings, target) != listed)
@@ -595,7 +615,7 @@ def test_a_dump_that_ends_early_without_an_error_is_no_backup(kit, capsys, monke
     the drive is what was sent, and still not a whole backup."""
     really = tool.dump
 
-    def cut_on_the_way(settings, target, *more):
+    def cut_on_the_way(settings, target, *more, **named):
         really(settings, target, *more)
         target.write_bytes(damaged("cut short", target.read_bytes()))
         return tool.fingerprint(target)
@@ -873,6 +893,8 @@ def test_settings_that_make_no_sense_are_refused(kit, capsys, monkeypatch):
     for key, value, words in (
             ("EDFINDER_DB_CONTAINER", "db; rm -rf /", "is not a plain name"),
             ("EDFINDER_BACKUP_SCHEMAS", "v3_identity;drop", "is not a plain name"),
+            ("EDFINDER_BACKUP_TABLES", "v3_state", "is not a schema and a table"),
+            ("EDFINDER_BACKUP_TABLES", "v3_state.a');drop", "is not a schema and a table"),
             ("EDFINDER_BACKUP_DIR", "backups", "is not a full path"),
             ("EDFINDER_BACKUP_KEEP_FULL", "0", "must be 1 or more"),
             ("EDFINDER_BACKUP_COMPRESS", "zstd:3 --file=/etc/passwd", "is not a way pg_dump squeezes a file"),

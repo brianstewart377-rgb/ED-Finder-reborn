@@ -27,6 +27,8 @@ GALAXY_TABLES = ("bodies", "body_composition", "systems", "rings", "body_signal_
                  "station_service_current")
 # Ratings V4's four tables were here too until migration 036 dropped them.
 SCORE_TABLES = ("system_search",)
+# Find's facts, and which systems are in reach: about 40 million rows each.
+FIND_TABLES = ("economy_facts", "system_reach")
 
 
 @pytest.fixture(scope="module")
@@ -47,11 +49,16 @@ def settings_of(connection, schema: str, table: str) -> dict[str, str]:
 def test_the_big_tables_are_cleaned_up_after_a_million_changed_rows(database):
     connection, galaxy = database
     small = settings_of(connection, "v3_state", "system_state")
+    # Room left in each page for changed rows (migration 032): not lost by this.
+    room = {table: settings_of(connection, "v3_state", table) for table in FIND_TABLES}
+    assert room["economy_facts"] == {"fillfactor": "85"}
     connection.execute(SETTINGS_FILE.read_text(encoding="utf-8"))
     for table in GALAXY_TABLES:
         assert settings_of(connection, galaxy, table) == WANTED, table
     for table in SCORE_TABLES:
         assert settings_of(connection, "v3_derived", table) == WANTED, table
+    for table in FIND_TABLES:
+        assert settings_of(connection, "v3_state", table) == {**room[table], **WANTED}, table
     # Other tables keep what they had.
     assert settings_of(connection, "v3_state", "system_state") == small
     # Running it again changes nothing.
