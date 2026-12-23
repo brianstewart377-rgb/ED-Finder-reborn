@@ -184,6 +184,8 @@ def route_database():
 def database(route_database, asking):
     route_database.execute(MIGRATION.read_text(encoding="utf-8"))
     route_database.execute("DELETE FROM v3_private.route")
+    # A key does not go with its account by itself.
+    route_database.execute("DELETE FROM v3_identity.plugin_key")
     route_database.execute("DELETE FROM v3_identity.account WHERE account_id = ANY(%s)", ([MINE, THEIRS],))
     for account in (MINE, THEIRS):
         route_database.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
@@ -263,6 +265,7 @@ def test_only_with_a_live_key(database):
 
 def test_it_goes_with_the_account(database):
     through(database, lambda me, them: asyncio.gather(me.send(), them.send()))
+    database.execute("DELETE FROM v3_identity.plugin_key")
     database.execute("DELETE FROM v3_identity.account WHERE account_id = %s", (MINE,))
     assert database.execute("SELECT owner_account_id FROM v3_private.route").fetchall() == [(THEIRS,)]
 

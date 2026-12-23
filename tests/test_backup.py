@@ -876,7 +876,7 @@ def test_the_list_of_drives_is_read_for_the_backup_folder_only(tmp_path):
 def test_check_and_status_change_nothing_and_say_what_is_there(kit, capsys):
     code, said = kit.run("check", capsys)
     assert code == 0, said
-    assert "The small backup: 43 tables (v3_identity, v3_private)." in said and "READY." in said
+    assert "The small backup: 44 tables (v3_identity, v3_private)." in said and "READY." in said
     assert "And in it, what the listener has gathered: 5 tables (v3_observe)." in said
     assert "Not checked: whether that is the database's own drive" in said
     code, said = kit.run("status", capsys)
