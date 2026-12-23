@@ -2546,6 +2546,29 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-row]').should('have.length', 15);
   });
 
+  // The site's own answer for real planets and real journal lines moved to
+  // them (tests/test_flown_past.py holds the file to the code).
+  it('sees the life they flew past, at a desk and on a phone', () => {
+    cy.viewport(1568, 900);
+    aMemberFindsTargets();
+    cy.intercept('GET', '/api/v1/exobiology/flown-past', {
+      fixture: 'journeys/exobiology-flown-past.json',
+    });
+    cy.contains('[role=tab]', 'Flown past').click();
+    cy.get('[data-testid=exo-flown-row]')
+      .should('have.length', 4)
+      .first()
+      .contains('a', 'Show on map')
+      .should('have.attr', 'href')
+      .and('match', /^\/map\?system=\d+$/u);
+    cy.injectAxe();
+    cy.checkA11y();
+    nothingScrollsSideways();
+    cy.viewport(390, 844);
+    nothingScrollsSideways();
+    cy.checkA11y();
+  });
+
   it('fits a phone, list and panel', () => {
     cy.viewport(390, 844);
     aMemberFindsTargets();

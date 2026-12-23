@@ -1,0 +1,159 @@
+// "Flown past". The answer is the one the site's own code gives for real
+// planets and real journal lines moved to them (tests/test_flown_past.py holds
+// the file to the code).
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import * as api from '$lib/api/client';
+import type { ExobiologyFlownPast } from '$lib/api/client';
+import { auth, type AuthState } from '$lib/auth/auth';
+import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
+import { exobiology } from '$lib/persistence/stores';
+import recorded from '../../../../cypress/fixtures/journeys/exobiology-flown-past.json';
+import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
+import { bySystem, leftOut, totalPassed } from './flown-past';
+
+vi.mock('$lib/api/client', () => ({
+  getExobiologyTargets: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
+  getExobiologyMySamples: vi.fn(),
+  getExobiologyWhereToSell: vi.fn(),
+  getExobiologyFlownPast: vi.fn(),
+  autocompleteSystems: vi.fn(),
+}));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: { ...writable({}), signIn: vi.fn() } };
+});
+
+const real = recorded as ExobiologyFlownPast;
+const [FIRST] = real.planets;
+const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
+const asked = vi.mocked(api.getExobiologyFlownPast);
+
+beforeEach(() => {
+  localStorage.clear();
+  exobiology.hydrate();
+  session.set({ loading: false, authenticated: true });
+  asked.mockReset().mockResolvedValue(real);
+  vi.mocked(api.getExobiologyLastSeen).mockReset().mockResolvedValue({});
+  vi.mocked(api.getExobiologyMySamples)
+    .mockReset()
+    .mockResolvedValue({ holdings: [] });
+});
+afterEach(cleanup);
+
+async function open(): Promise<void> {
+  render(ExobiologyViews);
+  await fireEvent.click(screen.getByRole('tab', { name: 'Flown past' }));
+}
+const text = (testId: string) =>
+  screen.getByTestId(testId).textContent!.replace(/\s+/gu, ' ').trim();
+
+it('is a third view, read when it is opened, best paid first', async () => {
+  render(ExobiologyViews);
+  await screen.findByLabelText('Where you are');
+  expect(asked).not.toHaveBeenCalled();
+  await fireEvent.keyDown(screen.getByRole('tab', { name: 'Targets' }), {
+    key: 'End',
+  });
+  const list = await screen.findByTestId('exo-flown');
+  await waitFor(() =>
+    expect(screen.getByRole('tab', { name: 'Flown past' })).toHaveFocus(),
+  );
+  expect(text('exo-flown-total')).toContain(
+    '5 planets with life and no sample of yours, 4 where a high-value species may be',
+  );
+  expect(text('exo-flown-total')).toContain(
+    'Not in the journals ED-Finder has',
+  );
+  const rows = screen.getAllByTestId('exo-flown-row');
+  expect(rows).toHaveLength(4);
+  expect(rows[0]).toHaveTextContent(FIRST.system.name);
+  expect(rows[0]).toHaveTextContent(/ ly away, passed on \d+ \w+ 2026/u);
+  expect(rows[0]).toHaveTextContent('Stratum Tectonicas');
+  expect(
+    within(rows[0]).getByRole('link', {
+      name: `Show ${FIRST.system.name} on the map`,
+    }),
+  ).toHaveAttribute('href', `/map?system=${FIRST.system.id64}`);
+  const pays = bySystem(real, {}).map((one) => one.worthCr);
+  expect(pays).toEqual(pays.toSorted((one, other) => other - one));
+  expect(list).toBeVisible();
+  const found = await axe.run(document.body, {
+    rules: { 'color-contrast': { enabled: false } },
+  });
+  expect(found.violations.map((one) => one.id)).toEqual([]);
+});
+
+it('leaves out what the member marked under Targets, and says so', async () => {
+  localStorage.setItem(
+    PERSISTENCE_KEYS.exobiology,
+    JSON.stringify({
+      jumpRange: '',
+      distance: 50,
+      marks: { [FIRST.target.body_id]: 'skip' },
+    }),
+  );
+  exobiology.hydrate();
+  await open();
+  await waitFor(() =>
+    expect(screen.getAllByTestId('exo-flown-row')).toHaveLength(3),
+  );
+  expect(text('exo-flown-note')).toBe(
+    'Left out: 1 planet you marked under Targets.',
+  );
+});
+
+it('can be asked again after a failure', async () => {
+  asked.mockRejectedValueOnce(new Error('503'));
+  await open();
+  await screen.findByTestId('exo-flown-problem');
+  await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByTestId('exo-flown')).toBeVisible();
+});
+
+it('says so where there are no journals, or no life left behind', async () => {
+  const nothing = { ...real, planets: [], total: 0, with_life: 0 };
+  asked.mockResolvedValue({ ...nothing, read_to: null });
+  await open();
+  expect(await screen.findByTestId('exo-flown-empty')).toHaveTextContent(
+    'Upload your journals',
+  );
+  expect(totalPassed(nothing)).toBe('No life left behind');
+  expect(totalPassed({ ...nothing, with_life: 1 })).toBe(
+    '1 planet with life and no sample of yours, none where a high-value species may be',
+  );
+});
+
+it('puts the planets of one system together, and says what it leaves out', () => {
+  const second = {
+    ...FIRST,
+    passed_at: '2026-12-31T00:00:00Z',
+    target: { ...FIRST.target, body_id: '1' },
+  };
+  const [system, ...others] = bySystem(
+    { ...real, planets: [...real.planets, second] },
+    {},
+  );
+  expect(others).toHaveLength(3);
+  expect(system.planets).toHaveLength(2);
+  expect(system.worthCr).toBe(2 * FIRST.target.pay_cr);
+  expect(system.under).toContain('passed on 31 December 2026');
+  const [unplaced] = bySystem(
+    { ...real, planets: [{ ...FIRST, distance_ly: null }] },
+    {},
+  );
+  expect(unplaced.under).toMatch(/^passed on /u);
+  expect(leftOut(real, 0)).toBeNull();
+  expect(leftOut({ ...real, total: 90, complete: false }, 0)).toBe(
+    'These are the best 4. There are more in your journals: the newest were looked at.',
+  );
+});

@@ -1,25 +1,30 @@
 <script lang="ts">
-  // The Exobiology page's two views: where to go, and what the member has.
+  // The Exobiology page's three views: where to go, what the member has, and
+  // what they left behind.
   import { onDestroy, tick, untrack } from 'svelte';
   import { auth } from '$lib/auth/auth';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import AtRiskLine from './AtRiskLine.svelte';
   import { createCarried } from './carried.svelte';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
+  import FlownPast from './FlownPast.svelte';
   import MySamples from './MySamples.svelte';
 
   const VIEWS = [
     { id: 'targets', label: 'Targets' },
     { id: 'mine', label: 'My samples' },
+    { id: 'flown', label: 'Flown past' },
   ] as const;
   type View = (typeof VIEWS)[number]['id'];
 
-  /** The view the address asks for (?view=mine). */
+  /** The view the address asks for (?view=mine, ?view=flown). */
   let { first = 'targets' }: { first?: string | null } = $props();
-  const mineFirst = untrack(() => first) === 'mine';
+  const asked = untrack(
+    () => VIEWS.find((one) => one.id === first)?.id ?? 'targets',
+  );
 
-  let view = $state<View>(mineFirst ? 'mine' : 'targets');
-  let opened = $state<readonly View[]>(mineFirst ? ['mine'] : []);
+  let view = $state<View>(asked);
+  let opened = $state<readonly View[]>([asked]);
   const member = $derived(!$auth.loading && $auth.authenticated);
   // Read once, when the page opens: what is not sold is said above the targets
   // too.
@@ -80,7 +85,7 @@
 {/snippet}
 <PageHeader
   title="Exobiology"
-  facts="The best planets to sample near you, and the samples you carry."
+  facts="The best planets to sample near you, the samples you carry, and the life you flew past."
   switches={member ? views : undefined}
 />
 <!-- A search stays as it is while the member looks at their samples. -->
@@ -107,6 +112,14 @@
     hidden={view !== 'mine'}
   >
     {#if opened.includes('mine')}<MySamples {carried} />{/if}
+  </div>
+  <div
+    id="exo-view-flown"
+    role="tabpanel"
+    aria-labelledby="exo-tab-flown"
+    hidden={view !== 'flown'}
+  >
+    {#if opened.includes('flown')}<FlownPast />{/if}
   </div>
 {/if}
 
