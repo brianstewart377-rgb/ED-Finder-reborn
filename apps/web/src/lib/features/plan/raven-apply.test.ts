@@ -772,6 +772,20 @@ describe('a plan made here and Raven’s record of the same builds', () => {
     });
   });
 
+  it('keeps the slots the member leaves empty, which Raven knows nothing of', () => {
+    const mark = { orbital_slots: 0, surface_slots: 1 };
+    const [ref] = Object.keys(here.slots);
+    const marked = {
+      ...here,
+      slots: { ...here.slots, [`keep:${ref}`]: mark },
+    };
+    const { model } = over(marked, structuredClone(ravenReal));
+    expect(model.slots[`keep:${ref}`]).toEqual(mark);
+    expect(
+      over(here, structuredClone(ravenReal)).model.slots,
+    ).not.toHaveProperty(`keep:${ref}`);
+  });
+
   it('is still refused where Raven has another port in its place', () => {
     // As Raven would have it with the port on the next body along.
     const record = structuredClone(ravenReal);

@@ -1,5 +1,6 @@
 import realCheck from '../../src/lib/features/plan/__fixtures__/plan-evaluate-real.json';
 import realGoods from '../../src/lib/features/plan/__fixtures__/plan-goods-real.json';
+import bodyChoices from '../../src/lib/features/plan/__fixtures__/plan-body-real.json';
 import realPlan from '../../src/lib/features/plan/__fixtures__/plan-propose-real.json';
 import realSell from '../../src/lib/features/plan/__fixtures__/plan-sell-real.json';
 import statGoals from '../../src/lib/features/plan/__fixtures__/plan-stat-goals-real.json';
@@ -1130,6 +1131,56 @@ describe('What a visitor does', () => {
       order().should('contain.text', '(53)');
       cy.contains('.plan-history-button', 'Undo').click();
       order().should('contain.text', '(50)');
+    });
+
+  // The answer is the one the route gave for this plan with that slot marked.
+  for (const [width, height, look] of [
+    [1568, 1000, 'hud'],
+    [390, 844, 'steel'],
+  ] as const)
+    it(`leaves a slot empty, is offered nothing for it, and finds the mark again, ${width} wide, ${look}`, () => {
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      cy.intercept('GET', '/api/v1/haul/sites', { sites: [] });
+      const marked = bodyChoices.answers['11 c, nothing on the ground'];
+      cy.intercept('POST', '/api/v1/plan/body', (request) => {
+        expect(request.body.keep_free, 'what stays empty').to.deep.equal(
+          marked.keep_free,
+        );
+        request.reply(marked.answer);
+      }).as('body');
+      openRealPlan(width, height, look);
+      const moon = `[data-plan-body="${marked.body_ref}"]`;
+      cy.get(`${moon} [data-slot-kind=surface]`).click();
+      cy.get('button[aria-label="Leave more surface slots empty"]').click();
+      cy.get('[aria-label="Surface slots to leave empty"]').should(
+        'have.text',
+        'All',
+      );
+      cy.injectAxe();
+      cy.checkA11y('.slot-editor');
+      cy.contains('.slot-editor button', 'Done').click();
+      cy.get(`${moon} [data-slot-kind=surface]`)
+        .should('have.attr', 'aria-label')
+        .and('contain', 'all left empty');
+      cy.get(`${moon} .body-name`).click();
+      cy.contains('button', 'What could this body have?').click();
+      cy.wait('@body');
+      cy.get('[data-body-choice]').should(
+        'have.length',
+        marked.answer.choices.length,
+      );
+      cy.checkA11y('[data-plan-body-card]');
+      cy.contains('[data-body-choice]:first button', 'Add to plan').click();
+      cy.get('[data-body-could-have]').should('contain.text', 'Undo takes');
+      // The mark is the plan's: it is there when the page is opened again.
+      cy.reload();
+      cy.get(`${moon} [data-slot-kind=surface]`)
+        .should('have.attr', 'aria-label')
+        .and('contain', '0 used')
+        .and('contain', 'all left empty');
     });
 
   it('puts what needs attention in view, and opens the key and the other panels beside a big plan, one at a time', () => {

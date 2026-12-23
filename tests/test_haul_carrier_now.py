@@ -212,5 +212,8 @@ def test_the_room_left_is_what_the_games_total_leaves(garage):
         await the_build(client, key)
         return await page(client)
 
-    (found,) = session(garage, scenario)["carriers"]
+    answer = session(garage, scenario)
+    (found,) = answer["carriers"]
     assert (found["counted_t"], found["aboard_t"], found["capacity_t"]) == (300, 15_000, 25_000)
+    # What each of the member's carriers holds in all, for counting loads.
+    assert [(int(one["carrier_id"]), one["capacity_t"]) for one in answer["my_carriers"]] == [(NOW, 25_000)]

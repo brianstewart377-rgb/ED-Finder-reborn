@@ -1,5 +1,5 @@
 {
-  "source": "Plan's own answers (POST /api/v1/plan/body) for the real plan and system of plan-propose-real.json, asked of the route on 23 December 2026. Each is for the body named.",
+  "source": "Plan's own answers (POST /api/v1/plan/body) for the real plan and system of plan-propose-real.json, asked of the route on 23 December 2026. Each is for the body named, and once more with its ground slot to be left empty (keep_free).",
   "answers": {
     "3": {
       "body_ref": "288235452938003993",
@@ -1178,6 +1178,293 @@
             "tonnes": 37079,
             "t2": -1,
             "t3": 3,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "more": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "lost": []
+          }
+        ],
+        "why": null,
+        "complete": true,
+        "seconds": 0.1
+      }
+    },
+    "11 c, nothing on the ground": {
+      "body_ref": "1621300942639670809",
+      "keep_free": [
+        {
+          "body_ref": "1621300942639670809",
+          "orbital": 0,
+          "surface": 64
+        }
+      ],
+      "answer": {
+        "choices": [
+          {
+            "best_for": ["HighTech"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_scientific",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "orbital_installation_medical",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 28554,
+            "t2": 0,
+            "t3": 1,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "more": [
+              "advancedcatalysers",
+              "agriculturalmedicines",
+              "autofabricators",
+              "basicmedicines",
+              "bioreducinglichen",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "hazardousenvironmentsuits",
+              "heliostaticfurnaces",
+              "liquidoxygen",
+              "medicaldiagnosticequipment",
+              "microcontrollers",
+              "nonlethalweapons",
+              "pesticides",
+              "reactivearmour",
+              "resonatingseparators",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers",
+              "terrainenrichmentsystems"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Industrial"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_civilian",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 18473,
+            "t2": 1,
+            "t3": 0,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "basicmedicines",
+              "biowaste",
+              "buildingfabricators",
+              "computercomponents",
+              "cropharvesters",
+              "evacuationshelter",
+              "foodcartridges",
+              "geologicalequipment",
+              "liquor",
+              "mineralextractors",
+              "powergenerators",
+              "structuralregulators",
+              "surfacestabilisers",
+              "survivalequipment",
+              "thermalcoolingunits",
+              "waterpurifiers"
+            ],
+            "more": [
+              "basicmedicines",
+              "biowaste",
+              "buildingfabricators",
+              "computercomponents",
+              "cropharvesters",
+              "evacuationshelter",
+              "foodcartridges",
+              "geologicalequipment",
+              "liquor",
+              "mineralextractors",
+              "powergenerators",
+              "structuralregulators",
+              "surfacestabilisers",
+              "survivalequipment",
+              "thermalcoolingunits",
+              "waterpurifiers"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Extraction"],
+            "second_to": "Military",
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_military",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "orbital_installation_mining_outpost",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 25196,
+            "t2": 2,
+            "t3": 0,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "more": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Tourism"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_military",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "orbital_installation_space_bar",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 28549,
+            "t2": 0,
+            "t3": 1,
+            "founds": true,
+            "market": true,
+            "sells": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "more": [
+              "autofabricators",
+              "biowaste",
+              "copper",
+              "evacuationshelter",
+              "liquidoxygen",
+              "nonlethalweapons",
+              "robotics",
+              "semiconductors",
+              "structuralregulators",
+              "surfacestabilisers"
+            ],
+            "lost": []
+          },
+          {
+            "best_for": ["Military"],
+            "second_to": null,
+            "builds": [
+              {
+                "facility_id": "orbital_outpost_military",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              },
+              {
+                "facility_id": "orbital_installation_security_station",
+                "body_ref": "1621300942639670809",
+                "slot_kind": "orbital",
+                "on_predicted_slots": false
+              }
+            ],
+            "tonnes": 28555,
+            "t2": 0,
+            "t3": 1,
             "founds": true,
             "market": true,
             "sells": [

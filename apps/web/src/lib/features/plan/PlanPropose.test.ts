@@ -31,6 +31,7 @@ import statGoals from './__fixtures__/plan-stat-goals-real.json';
 import PlanPropose from './PlanProposeTestHost.svelte';
 import { resolvePlanLocations } from './locations';
 import { toPlanRequest, type PlannerModel, type PlannerSite } from './model';
+import { setKeptFree } from './kept-free';
 import { NOT_CHOSEN, remember, remembered, type Ask } from './propose';
 import type { PlanStats } from './stats-presentation';
 
@@ -520,7 +521,7 @@ describe('the layouts', () => {
     // 478,086 t at 257 t a trip, and at 25,000 t a carrier load.
     await vi.waitFor(() =>
       expect(screen.getByTestId('plan-propose-haul')).toHaveTextContent(
-        `About ${(1_861).toLocaleString()} trips at your hold of ${tonnes(257)}, or 20 carrier loads: ${tonnes(478_086)} of cargo.`,
+        `About ${(1_861).toLocaleString()} trips at your hold of ${tonnes(257)}, or 20 loads of a fleet carrier (25,000 t): ${tonnes(478_086)} of cargo.`,
       ),
     );
     const markets = within(
@@ -663,7 +664,7 @@ describe('the layouts', () => {
     // 478,086 t: 389 trips at 1,232 t (388.06) and 410 at 1,168 t (409.3).
     await vi.waitFor(() =>
       expect(screen.getByTestId('plan-propose-haul')).toHaveTextContent(
-        `About 389 trips at Test Commander One's hold of 1,232 t and 410 trips at Test Commander Two's hold of 1,168 t, or 20 carrier loads: ${tonnes(478_086)} of cargo.`,
+        `About 389 trips at Test Commander One's hold of 1,232 t and 410 trips at Test Commander Two's hold of 1,168 t, or 20 loads of a fleet carrier (25,000 t): ${tonnes(478_086)} of cargo.`,
       ),
     );
     // The table's cell has both counts, without the names.
@@ -679,7 +680,7 @@ describe('the layouts', () => {
     await proposed();
     await vi.waitFor(() =>
       expect(screen.getByTestId('plan-propose-haul')).toHaveTextContent(
-        `About 20 carrier loads: ${tonnes(478_086)} of cargo. Trips are counted once Haul knows your ship's hold size.`,
+        `About 20 loads of a fleet carrier (25,000 t): ${tonnes(478_086)} of cargo. Trips are counted once Haul knows your ship's hold size.`,
       ),
     );
     expect(
@@ -947,5 +948,51 @@ describe('when the route refuses', () => {
     );
     await proposed();
     expect(screen.queryByTestId('plan-propose-error')).toBeNull();
+  });
+});
+
+describe('slots left empty, and the port on the ground', () => {
+  const at = (short: string) =>
+    bodies.bodies.find((body) => body.name === `${real.system_name} ${short}`)!
+      .body_id;
+
+  it('sends the marks with the question, and says how many slots stay empty', async () => {
+    asked();
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(answer);
+    show({
+      model: setKeptFree(model, bodies, at('11 c'), {
+        orbital: 64,
+        surface: 64,
+      }),
+    });
+    expect(screen.getByTestId('plan-propose-kept-empty')).toHaveTextContent(
+      /^3 slots stay empty on 1 body, as you marked them/,
+    );
+    await fireEvent.click(go());
+    expect(vi.mocked(api.proposeV3Plan).mock.lastCall![0]).toEqual({
+      ...sent,
+      fill: false,
+      keep_free: [{ body_ref: at('11 c'), orbital: 64, surface: 64 }],
+    });
+  });
+
+  it('offers the port on the ground under one in orbit, and asks for that one', async () => {
+    asked([{ body_ref: '', first: 'Refinery', second: '' }]);
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(answer);
+    show();
+    expect(screen.queryByTestId('plan-propose-kept-empty')).toBeNull();
+    const port = screen.getByLabelText<HTMLSelectElement>('Market 1: the port');
+    const options = [...port.options];
+    const ground = options.find((one) => one.text.includes(', on the ground'))!;
+    expect(ground).toBeDefined();
+    // The same body is there for its port in orbit too.
+    const [ref] = ground.value.split(' ');
+    expect(options.filter((one) => one.value === ref)).toHaveLength(1);
+    await fireEvent.change(port, { target: { value: ground.value } });
+    await fireEvent.click(go());
+    expect(vi.mocked(api.proposeV3Plan).mock.lastCall![0].targets).toEqual([
+      { body_ref: ref, port: 'surface', first: 'Refinery' },
+    ]);
+    expect(remembered(model.system_id64).asks[0].ground).toBe(true);
   });
 });

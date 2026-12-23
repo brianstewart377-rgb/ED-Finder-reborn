@@ -11,7 +11,7 @@
     SHADE_GROUPS,
     shadeWords,
   } from './body-colours';
-  import { Pencil } from '@lucide/svelte';
+  import { Lock, Pencil } from '@lucide/svelte';
   import PlanIcon from './PlanIcon.svelte';
   import { resultLabel } from './presentation';
   import { STATUS_LABELS } from './site-card';
@@ -79,6 +79,14 @@
         >
       </dt>
       <dd>You entered this surface total</dd>
+    </div>
+    <div>
+      <dt>
+        <Lock size={12} aria-hidden="true" /><span class="plan-sr-only"
+          >Lock</span
+        >
+      </dt>
+      <dd>You leave free slots here empty</dd>
     </div>
     <div>
       <dt>0/~2</dt>

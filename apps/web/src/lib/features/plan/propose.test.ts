@@ -10,13 +10,11 @@ import statGoals from './__fixtures__/plan-stat-goals-real.json';
 import { resolvePlanLocations } from './locations';
 import { toPlanRequest, type PlannerModel, type PlannerSite } from './model';
 import {
-  CARRIER_TONNES,
   DEFAULT_SWITCHES,
   NOT_CHOSEN,
   STAT_NOTES,
   STAT_SWITCHES,
   askBodies,
-  carrierLoads,
   emptyAsk,
   firstPortsFor,
   isComplete,
@@ -308,13 +306,6 @@ describe("a system's first port", () => {
 });
 
 describe('how a stop reads', () => {
-  it('counts whole carrier loads', () => {
-    expect(CARRIER_TONNES).toBe(25_000);
-    expect([0, 1, 25_000, 25_001, 478_086].map(carrierLoads)).toEqual([
-      0, 1, 1, 2, 20,
-    ]);
-  });
-
   it('shows a strength as the page shows economies', () => {
     expect([0.05, 1, 3.3, 18.55].map(percent)).toEqual([
       '5%',

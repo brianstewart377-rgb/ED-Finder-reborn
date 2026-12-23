@@ -31,6 +31,7 @@
     places,
     planned,
     noOrbitalCount,
+    keptEmpty,
   }: {
     goals: Goal[];
     asks: Ask[];
@@ -43,11 +44,13 @@
      * while they are not known. */
     stats: PlanStatsV1 | null;
     /** Where a market can be asked for: a body, and what port it has. */
-    places: { body_ref: string; label: string }[];
+    places: { body_ref: string; ground?: true; label: string }[];
     /** Builds only planned, the first port left out. */
     planned: number;
     /** Bodies whose orbital slots are not counted. */
     noOrbitalCount: number;
+    /** The free slots the member leaves empty. */
+    keptEmpty: { slots: number; bodies: number };
   } = $props();
   const id = $props.id();
 
@@ -150,12 +153,23 @@
         <label class="wide">
           <span>Port</span>
           <select
-            bind:value={ask.body_ref}
+            bind:value={
+              () => (ask.ground ? `${ask.body_ref} ground` : ask.body_ref),
+              (value) => {
+                const [ref, ground] = value.split(' ');
+                ask.body_ref = ref;
+                ask.ground = ground ? true : undefined;
+              }
+            }
             aria-label={`Market ${index + 1}: the port`}
           >
             <option value="">Choose a body…</option>
-            {#each places as place (place.body_ref)}
-              <option value={place.body_ref}>{place.label}</option>
+            {#each places as place (`${place.body_ref} ${place.ground}`)}
+              <option
+                value={place.ground
+                  ? `${place.body_ref} ground`
+                  : place.body_ref}>{place.label}</option
+              >
             {/each}
           </select>
         </label>
@@ -248,6 +262,17 @@
   >
 </details>
 
+{#if keptEmpty.slots > 0}
+  <p class="under" data-testid="plan-propose-kept-empty">
+    {keptEmpty.slots}
+    {keptEmpty.slots === 1 ? 'slot stays' : 'slots stay'} empty on {keptEmpty.bodies}
+    {keptEmpty.bodies === 1 ? 'body' : 'bodies'}, as you
+    <Term
+      label="marked them"
+      help="Press a body's slot figures in System layout to change how many of its slots stay empty."
+    />.
+  </p>
+{/if}
 {#if noOrbitalCount > 0}
   <p class="under" data-testid="plan-propose-no-orbital">
     Nothing will go in orbit at {noOrbitalCount}

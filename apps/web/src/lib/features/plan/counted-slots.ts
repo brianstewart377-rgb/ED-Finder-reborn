@@ -14,6 +14,7 @@ import {
 } from '$lib/features/explore/economy-words';
 import type { ColonyProjectRecord } from '$lib/persistence/storage';
 import { findPlannerProject, recordToPlanner } from './model';
+import { isKeepMark } from './kept-free';
 
 /** What was counted at one body; null for what was not. */
 export interface CountedAt {
@@ -42,8 +43,8 @@ export function countedSlots(
   if (!project) return null;
   const { slots } = recordToPlanner(project);
   const sum = (kind: 'surface_slots' | 'orbital_slots'): CountedSum => {
-    const counts = Object.values(slots)
-      .map((one) => one[kind])
+    const counts = Object.entries(slots)
+      .flatMap(([ref, one]) => (isKeepMark(ref) ? [] : one[kind]))
       .filter((one) => one !== null);
     return {
       slots: counts.reduce((total, one) => total + one, 0),

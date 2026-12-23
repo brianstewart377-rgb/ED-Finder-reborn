@@ -29,7 +29,7 @@ from .engine import KINDS, ORBITAL
 from .problem import BadRequest, NoPlan, Options, Problem, Target
 from .solving import Solution, solution_to_json, solve
 
-Why = Literal["no_room", "not_counted", "nothing_better"]
+Why = Literal["no_room", "kept_free", "not_counted", "nothing_better"]
 
 
 @dataclass(frozen=True)
@@ -80,8 +80,11 @@ def _room(problem: Problem, body_ref: str, options: Options) -> Why | None:
              for kind in KINDS}
     if body_ref in problem.predicted_surface and not options.use_predicted_slots:
         slots["surface"] = None
-    if any(count is not None and count > taken[kind] for kind, count in slots.items()):
+    free = {kind: count - taken[kind] for kind, count in slots.items() if count is not None}
+    if any(count > options.keep_free.get((body_ref, kind), 0) for kind, count in free.items()):
         return None
+    if any(count > 0 for count in free.values()):
+        return "kept_free"
     return "not_counted" if None in slots.values() else "no_room"
 
 

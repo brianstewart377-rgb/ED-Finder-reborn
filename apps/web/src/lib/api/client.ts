@@ -77,6 +77,7 @@ export type {
   PlanEvaluationV1,
   PlanFacilityV1,
   PlanInvalidV1,
+  PlanKeepFreeV1,
   PlanIssueV1,
   PlanCannotProposeV1,
   PlanProposalV1,

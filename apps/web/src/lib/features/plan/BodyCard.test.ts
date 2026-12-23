@@ -339,6 +339,40 @@ describe('its slots and builds', () => {
     );
   });
 
+  it('leaves one slot empty, or all of the body, and says so on the figures', async () => {
+    const { changes } = show(place('11 c'));
+    const box = () =>
+      screen.getByRole('checkbox', { name: /Leave its free slots empty/ });
+    const mark = () =>
+      Object.entries(changes.at(-1)!.slots).find(([ref]) =>
+        ref.startsWith('keep:'),
+      )?.[1];
+    const figures = `Orbital slots on ${systemName} 11 c: 0 used, 2 total`;
+    expect(box()).not.toBeChecked();
+    await fireEvent.click(screen.getByRole('button', { name: figures }));
+    const more = screen.getByRole('button', {
+      name: 'Leave more orbital slots empty',
+    });
+    await fireEvent.click(more);
+    expect(mark()).toEqual({ orbital_slots: 1, surface_slots: 0 });
+    expect(
+      screen.getByRole('button', { name: `${figures}, 1 left empty` }),
+    ).toBeInTheDocument();
+    // The next step is all of them, however many there turn out to be.
+    await fireEvent.click(more);
+    expect(more).toBeDisabled();
+    expect(
+      screen.getByLabelText('Orbital slots to leave empty'),
+    ).toHaveTextContent('All');
+    expect(mark()).toEqual({ orbital_slots: 64, surface_slots: 0 });
+    expect(box()).not.toBeChecked();
+    await fireEvent.click(box());
+    expect(mark()).toEqual({ orbital_slots: 64, surface_slots: 64 });
+    expect(box()).toBeChecked();
+    await fireEvent.click(box());
+    expect(mark()).toBeUndefined();
+  });
+
   it('closes only a slot editor with Escape, then the card', async () => {
     const { onclose } = show(place('10 b'));
     await fireEvent.click(

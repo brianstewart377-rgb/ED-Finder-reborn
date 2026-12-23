@@ -36,7 +36,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
-from edfinder_api.routers.plan import PlanModel, PlanRequestV1, PlanStatsV1, PlanTotalsV1
+from edfinder_api.routers.plan import PlanKeepFreeV1, PlanModel, PlanRequestV1, PlanStatsV1, PlanTotalsV1
 
 router = APIRouter(prefix="/api/v1/plan", tags=["v3-plan"])
 
@@ -89,7 +89,8 @@ class PlanProposeRequestV1(BaseModel):
     planned sites are kept and built around; otherwise only what is built
     or being built is kept. ``use_predicted_slots``: ground slots whose
     count is the page's prediction (``predicted_surface_slots``) may be
-    built on, each such step marked as a guess."""
+    built on, each such step marked as a guess. ``keep_free``: slots nothing
+    is to be built in."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -101,6 +102,7 @@ class PlanProposeRequestV1(BaseModel):
     fill: bool = Field(default=False, strict=True)
     keep_planned: bool = Field(default=False, strict=True)
     use_predicted_slots: bool = Field(default=True, strict=True)
+    keep_free: list[PlanKeepFreeV1] = Field(default_factory=list, max_length=1000)
 
     @model_validator(mode="after")
     def something_is_asked_for(self) -> PlanProposeRequestV1:
@@ -240,14 +242,15 @@ class PlanProposalsV1(PlanModel):
 
 
 class PlanBodyRequestV1(BaseModel):
-    """``plan`` and ``predicted_surface_slots``: as for a range of layouts.
-    ``body_ref``: the body asked about."""
+    """``plan``, ``predicted_surface_slots`` and ``keep_free``: as for a range
+    of layouts. ``body_ref``: the body asked about."""
 
     model_config = ConfigDict(extra="forbid")
 
     plan: PlanRequestV1
     predicted_surface_slots: list[str] = Field(default_factory=list, max_length=1000)
     body_ref: str = Field(min_length=1, max_length=64, strict=True)
+    keep_free: list[PlanKeepFreeV1] = Field(default_factory=list, max_length=1000)
 
 
 class PlanBodyBuildV1(PlanModel):
@@ -287,12 +290,12 @@ class PlanBodyChoiceV1(PlanModel):
 
 class PlanBodyChoicesV1(PlanModel):
     """Most new goods first. ``why``: why there is none (``no_room``: no free
-    slot; ``not_counted``: nobody has entered its slots; ``nothing_better``:
+    slot; ``kept_free``: the member wants those left empty; ``not_counted``: nobody has entered its slots; ``nothing_better``:
     no build there gives its port another economy to sell by). ``complete``:
     false when the time ran out before every economy was tried."""
 
     choices: list[PlanBodyChoiceV1]
-    why: Literal["no_room", "not_counted", "nothing_better"] | None
+    why: Literal["no_room", "kept_free", "not_counted", "nothing_better"] | None
     complete: bool
     seconds: float
 
@@ -316,11 +319,12 @@ def _work(asked: dict[str, Any], options: dict[str, Any], seconds: float) -> dic
     return stops_to_json(found)
 
 
-def _work_on_body(asked: dict[str, Any], body_ref: str, seconds: float) -> dict[str, Any]:
+def _work_on_body(asked: dict[str, Any], wanted: dict[str, Any], seconds: float) -> dict[str, Any]:
     """The same for one body."""
-    from edfinder_api.layout_solver import Options, body_choices, choices_to_json, problem_from_json
+    from edfinder_api.layout_solver import body_choices, choices_to_json, options_from_json, problem_from_json
 
-    return choices_to_json(body_choices(problem_from_json(asked), body_ref, Options(time_limit=seconds, threads=1)))
+    options = replace(options_from_json({"keep_free": wanted["keep_free"]}), time_limit=seconds, threads=1)
+    return choices_to_json(body_choices(problem_from_json(asked), wanted["body_ref"], options))
 
 
 def _links(stop: dict[str, Any]) -> PlanProposedLinksV1:
@@ -379,7 +383,8 @@ async def propose(request: Request, body: PlanProposeRequestV1) -> PlanProposals
     options = {"targets": [target.model_dump(exclude_defaults=True) for target in body.targets],
                "floors": [floor.model_dump() for floor in body.floors],
                "weighted_stats": body.weighted_stats, "fill": body.fill, "keep_planned": body.keep_planned,
-               "use_predicted_slots": body.use_predicted_slots}
+               "use_predicted_slots": body.use_predicted_slots,
+               "keep_free": [one.model_dump() for one in body.keep_free]}
     found = await _worked_out(request, _work, body, options)
     return found if isinstance(found, JSONResponse) else _answer(found)
 
@@ -393,7 +398,7 @@ async def propose(request: Request, body: PlanProposeRequestV1) -> PlanProposals
 )
 @limiter.limit("60/minute")
 async def choose_for_body(request: Request, body: PlanBodyRequestV1) -> PlanBodyChoicesV1 | JSONResponse:
-    found = await _worked_out(request, _work_on_body, body, body.body_ref)
+    found = await _worked_out(request, _work_on_body, body, body.model_dump(include={"body_ref", "keep_free"}))
     if isinstance(found, JSONResponse):
         return found
     ports = {site.site_id for site in body.plan.sites}
