@@ -7,7 +7,6 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import autocompleteSo from '../../../cypress/fixtures/journeys/autocomplete-so.json';
 import autocompleteSol from '../../../cypress/fixtures/journeys/autocomplete-sol.json';
@@ -40,6 +39,17 @@ const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   },
   mockedGoto: vi.fn(),
 }));
+// Made first: some modules ask who is signed in as soon as they are read.
+const session = await vi.hoisted(async () => {
+  const { writable } = await import('svelte/store');
+  return writable<AuthState>({
+    loading: false,
+    authenticated: false,
+    user: null,
+    ownerClaimAvailable: false,
+    error: null,
+  });
+});
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({
   goto: mockedGoto,
@@ -59,13 +69,6 @@ vi.mock('$lib/auth/auth', () => ({
     subscribe: (run: (value: AuthState) => void) => session.subscribe(run),
   },
 }));
-const session = writable<AuthState>({
-  loading: false,
-  authenticated: false,
-  user: null,
-  ownerClaimAvailable: false,
-  error: null,
-});
 
 const SOL = { id64: parseId64(recordedSol.id64), name: recordedSol.name };
 const HD = { id64: parseId64(recordedHd.id64), name: recordedHd.name };
