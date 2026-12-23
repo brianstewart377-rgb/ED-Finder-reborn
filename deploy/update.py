@@ -933,9 +933,13 @@ def start_listener(settings: Settings) -> str:
     while time.monotonic() - began < 4 * settings.steady_seconds:
         well, words = listener_says(settings)
         state = inspect("container", settings.listener, form)
-        if not well or state != before:
-            since = time.monotonic() if well else None
-        elif since is not None and time.monotonic() - since >= settings.steady_seconds:
+        if not well:
+            since = None
+        elif since is None or state != before:
+            # Well for the first time, or started afresh since the last look. It is
+            # never well at the first look on the Pi: it takes some seconds to start.
+            since = time.monotonic()
+        elif time.monotonic() - since >= settings.steady_seconds:
             return words
         before = state
         time.sleep(3)
