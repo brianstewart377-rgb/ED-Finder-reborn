@@ -1,9 +1,9 @@
 import solBox from '../../src/lib/galaxy-map/fixtures/map-systems-sol-box.json';
 import {
   aMembersNotes,
+  aMembersStops,
   claimsAnswer,
   marksStayInTheBrowser,
-  noStopsSent,
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
@@ -276,7 +276,7 @@ describe('What a member does on the Map page', () => {
     it(`plans a trip and sends it to EDMC, ${width} wide, ${look}`, () => {
       cy.viewport(width, height);
       aMemberOnTheMap();
-      noStopsSent();
+      const sent = aMembersStops();
       cy.intercept('GET', '/api/v1/haul/colonies', {
         claims_known: true,
         planned: [],
@@ -344,18 +344,6 @@ describe('What a member does on the Map page', () => {
             },
           ],
         });
-        cy.intercept('PUT', '/api/v1/route', (request) => {
-          expect(request.body.kind).to.equal('trip');
-          request.reply({
-            ready: true,
-            route: {
-              route_id: id,
-              sent_at: new Date().toISOString(),
-              done: 0,
-              ...request.body,
-            },
-          });
-        });
       });
 
       cy.visit('/map?log=planned', {
@@ -420,11 +408,12 @@ describe('What a member does on the Map page', () => {
         .should('contain.text', 'Sell samples at The Pipework')
         .and('contain.text', 'jumps');
       cy.get('[data-planned-ends]').should('be.checked');
-      cy.get('[data-planned-send]').click();
+      cy.get('[data-planned-edmc] [data-testid=edmc-send]').click();
       cy.get('[data-planned-edmc]').should(
         'contain.text',
         'In EDMC: stop 1 of 9 is next.',
       );
+      cy.then(() => expect(sent[0]).to.include({ kind: 'trip', done: 0 }));
       itFits();
       cy.checkA11y('#map-tools');
 
