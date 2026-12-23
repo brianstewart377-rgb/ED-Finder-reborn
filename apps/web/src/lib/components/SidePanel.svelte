@@ -254,4 +254,17 @@
     background: var(--panel);
     box-shadow: var(--shadow-well);
   }
+  /* On a phone the words get the width that the metal round them takes. */
+  @media (max-width: 640px) {
+    header {
+      padding-inline: 0.85rem;
+    }
+    .side-panel-body {
+      margin: 0;
+      padding: 0.85rem 0.75rem 2rem;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
 </style>

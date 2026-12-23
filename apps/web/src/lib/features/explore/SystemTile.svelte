@@ -98,11 +98,9 @@
     --ball: 2.75rem;
   }
   .about {
+    --name-size: 1.15rem;
     min-width: 0;
     padding-top: 0.15rem;
-  }
-  .about :global(h3) {
-    font-size: 1.15rem;
   }
   .under {
     margin-top: 0.15rem;
@@ -144,6 +142,37 @@
   .faded {
     background: var(--row-face);
     box-shadow: none;
+  }
+
+  /* On a narrow card the name has the whole width beside the star, and the
+     gauge stands under it at the right. */
+  @container found-tile (max-width: 21.5rem) {
+    .kit-tile {
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+    }
+    .kit-tile .star {
+      grid-row: 1 / 3;
+    }
+    .kit-tile .about {
+      display: contents;
+    }
+    .kit-tile .about > :global(.kit-system-name) {
+      grid-column: 2 / -1;
+      padding-top: 0.15rem;
+    }
+    .kit-tile .under {
+      grid-row: 2;
+      grid-column: 2;
+    }
+    .kit-tile .dial {
+      --gauge-size: 5.2rem;
+      grid-row: 2;
+      grid-column: 3;
+      margin-top: 0.2rem;
+    }
+    .kit-tile .facts {
+      grid-row: 3;
+    }
   }
 
   /* The best one: its star stands behind the words, cut off by the frame. */
@@ -195,11 +224,9 @@
     box-shadow: var(--shadow-screen);
   }
   .best .about {
+    --name-size: clamp(1.7rem, 2.6vw, 2.6rem);
     grid-row: 2;
     grid-column: 1;
-  }
-  .best .about :global(h2) {
-    font-size: clamp(1.7rem, 2.6vw, 2.6rem);
   }
   .best .under {
     color: var(--text);
@@ -269,11 +296,9 @@
       margin: 0.7rem 0 0 -1.6rem;
     }
     .best .about {
+      --name-size: 1.4rem;
       grid-row: 1;
       padding-left: 3.9rem;
-    }
-    .best .about :global(h2) {
-      font-size: 1.4rem;
     }
     .best .dial {
       --gauge-size: 6.4rem;

@@ -1374,7 +1374,7 @@
     border: 0;
     background: none;
     box-shadow: none;
-    color: var(--title);
+    color: var(--name);
     font-family: var(--font-hud);
     font-size: 1.4rem;
     font-weight: 700;

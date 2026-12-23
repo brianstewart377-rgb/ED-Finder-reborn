@@ -260,6 +260,36 @@ describe('the search', () => {
     expect(screen.queryByTestId('exo-loading')).toBeNull();
   });
 
+  // That the line shows only where the page is narrow is the styles', which
+  // the journey on a phone looks at.
+  it('folds the search into one line once it has found something, and opens it again to change it', async () => {
+    await open();
+    expect(screen.queryByTestId('searched-for')).toBeNull();
+    await search();
+    const line = await screen.findByTestId('searched-for');
+    expect(line).toHaveTextContent('Near Eta Carinae, 50 ly, Stratum Tecton');
+    const change = within(line).getByRole('button', { name: 'Change' });
+    expect(change).toHaveAttribute('aria-expanded', 'false');
+    const form = document.getElementById(
+      change.getAttribute('aria-controls')!,
+    )!;
+    expect(within(form).getByLabelText('Where you are')).toBeInTheDocument();
+    const column = form.parentElement!;
+    expect(column).toHaveClass('folded');
+    await fireEvent.click(change);
+    expect(column).not.toHaveClass('folded');
+    expect(change).toHaveAttribute('aria-expanded', 'true');
+    expect(change).toHaveTextContent('Hide');
+    // The next search folds it again; one that finds nothing leaves it open,
+    // because changing it is what comes next.
+    await search('40');
+    await waitFor(() => expect(column).toHaveClass('folded'));
+    asked.mockResolvedValue({ ...real, total: 0, stops: [] });
+    await search('50');
+    await screen.findByTestId('exo-empty');
+    expect(column).not.toHaveClass('folded');
+  });
+
   it('says so when there is nothing near', async () => {
     asked.mockResolvedValue({ ...real, total: 0, total_stops: 0, stops: [] });
     await open();

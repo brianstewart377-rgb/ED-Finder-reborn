@@ -1430,7 +1430,7 @@
   }
   h2 {
     margin: 0;
-    color: var(--title);
+    color: var(--name);
     font-size: 1.55rem;
     line-height: 1.15;
   }

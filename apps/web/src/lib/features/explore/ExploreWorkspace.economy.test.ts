@@ -639,6 +639,33 @@ describe('Find by economy on the Explore page', () => {
     ).toBeNull();
   });
 
+  // That the line shows only where the page is narrow is the styles', which
+  // the journeys on a phone look at.
+  it('folds the search into one line with the results, and leaves it open while it is being changed', async () => {
+    open('');
+    const column = document.querySelector('.search-column')!;
+    expect(screen.queryByTestId('searched-for')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Refinery' }));
+    const line = await screen.findByTestId('searched-for');
+    expect(line).toHaveTextContent(
+      'Up to 250 ly from inhabited space, Refinery',
+    );
+    await waitFor(() => expect(column).toHaveClass('folded'));
+    await fireEvent.click(within(line).getByRole('button', { name: 'Change' }));
+    expect(column).not.toHaveClass('folded');
+    vi.mocked(api.findByEconomy).mockImplementation(recordedOrNever);
+    await fireEvent.change(
+      screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
+      { target: { value: '500' } },
+    );
+    await waitFor(() =>
+      expect(line).toHaveTextContent(/^Up to 500 ly .* Refinery/u),
+    );
+    expect(column).not.toHaveClass('folded');
+    await fireEvent.click(within(line).getByRole('button', { name: 'Hide' }));
+    expect(column).toHaveClass('folded');
+  });
+
   it('starts another economy from its first page', async () => {
     vi.mocked(api.findByEconomy).mockReturnValue(never());
     open('page_size=10&offset=20&by=economy&economy=Refinery');

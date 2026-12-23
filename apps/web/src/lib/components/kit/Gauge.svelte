@@ -31,7 +31,10 @@
   const elevenths = Array.from({ length: 11 }, (_, at) => at);
 </script>
 
-<figure class={['kit-gauge', kind, tone]} style:--v={share}>
+<figure
+  class={['kit-gauge', kind, tone, { below: share < 0 }]}
+  style:--v={share}
+>
   <div class="face">
     {#if kind === 'level'}
       <svg class="dial" viewBox="0 0 120 101" aria-hidden="true">
@@ -47,7 +50,7 @@
           />
         {/each}
         <path class="needle" d="M58.3 68L60 27L61.7 68Z" />
-        <circle class="hub" cx="60" cy="68" r="6" />
+        <circle class="hub" cx="60" cy="68" r="4" />
       </svg>
       <svg class="scale" viewBox="0 0 120 101" aria-hidden="true">
         <path
@@ -72,7 +75,7 @@
           />
         {/each}
         <path class="needle" d="M58.3 62L60 25L61.7 62Z" />
-        <circle class="hub" cx="60" cy="62" r="5.5" />
+        <circle class="hub" cx="60" cy="62" r="4" />
       </svg>
       <svg class="scale" viewBox="0 0 120 92" aria-hidden="true">
         <path class="rest bar" d="M4 34H116" />
@@ -171,10 +174,11 @@
     transform: rotate(calc(var(--v) * 84deg));
     transform-origin: 60px 62px;
   }
+  /* Small enough to stay clear of the figure under it. */
   .hub {
     fill: var(--accent);
     stroke: var(--accent-text);
-    stroke-width: 2;
+    stroke-width: 1.5;
   }
   .fill {
     stroke: var(--gauge-high);
@@ -182,6 +186,9 @@
     transform: scaleX(var(--v));
     transform-origin: 60px 0;
     transition: transform 0.45s var(--ease);
+  }
+  .below .fill {
+    stroke: var(--gauge-low);
   }
   .pointer {
     fill: var(--text);
@@ -199,8 +206,10 @@
     line-height: 1;
     text-shadow: var(--number-glow);
   }
+  /* On the panel, not inside a ring: it keeps the look's lit colour. */
   .balance strong {
     top: 74%;
+    color: var(--neon);
     font-size: 21cqi;
   }
   figcaption {

@@ -1,9 +1,9 @@
 .plan-workspace.product-page {
   position: relative;
-  width: calc(100% - 1.5rem);
+  width: calc(100% - min(1.5rem, var(--page-sides)));
   max-width: 1800px;
   margin: 0 auto;
-  padding: 1rem 0 2rem;
+  padding: 0 0 2rem;
   overflow-wrap: anywhere;
 }
 .plan-workspace button,
@@ -71,7 +71,7 @@
 }
 /* The page's top: its name, and under it the plan in one line. */
 .plan-header .kit-page-header {
-  padding: 0.7rem 0.35rem 0.6rem;
+  padding: 0.9rem 0.35rem 0.6rem;
 }
 .plan-facts {
   display: flex;
