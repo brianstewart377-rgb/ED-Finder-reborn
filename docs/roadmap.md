@@ -50,7 +50,8 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 
 ## Being built now
 
-- Plan's page cut into smaller files. Haul's is done.
+Nothing is half done: everything built so far is on `main`. Plan's page and Haul's
+have each had a first cut into smaller files.
 
 ## Next, in this order
 
