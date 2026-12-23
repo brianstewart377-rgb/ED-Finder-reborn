@@ -73,7 +73,8 @@
     if (beside) {
       const box = beside.getBoundingClientRect();
       const room = left + width - margin - (box.right + margin);
-      if (room >= Math.min(bounds.width, 20 * 16)) {
+      // Systems side by side need the width more than the search beside them.
+      if (room >= (kind === 'compare' ? 46 * 16 : 20 * 16)) {
         panelLeft = box.right + margin;
         panelMaxWidth = Math.max(0, Math.floor(room));
         panelTop = Math.max(top + margin, Math.min(box.top, maxTop));

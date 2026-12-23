@@ -181,6 +181,32 @@ describe('the first time signed in', () => {
     expect(names()).toEqual(['from the pc']);
   });
 
+  it('asks for the list of plans once as a page opens, with plans or without', async () => {
+    // A member with no plans yet: the first page in this browser, and the next.
+    await open(A);
+    expect(asked).toEqual(['list']);
+    for (const { close } of pages) close();
+    asked = [];
+    await open(A);
+    expect(asked).toEqual(['list']);
+    add('from the pc');
+    await vi.advanceTimersByTimeAsync(SAVE_AFTER_MS);
+    // The same member in a browser that has nothing of theirs.
+    localStorage.clear();
+    for (const { close } of pages) close();
+    asked = [];
+    const phone = await open(A);
+    expect(asked).toEqual(['list', 'read']);
+    expect(names()).toEqual(['from the pc']);
+    expect(phone.saved).toBe(true);
+    // Coming back to it still asks what is new.
+    asked = [];
+    await vi.advanceTimersByTimeAsync(5_000);
+    window.dispatchEvent(new Event('focus'));
+    await settle();
+    expect(asked).toEqual(['list']);
+  });
+
   it('asks before it sends anything of what the browser has', async () => {
     await open(null);
     add('mine');

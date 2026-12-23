@@ -232,9 +232,20 @@ export class PlanAccount {
     }
     if (list && !beenHere) {
       // The first time in this browser: read first, and shown when all of it
-      // is there.
-      await new PlanSync(own, this.#site(account)).run(true);
+      // is there. The list that has just come is not asked for again.
+      const site = this.#site(account);
+      const trouble = await new PlanSync(own, {
+        ...site,
+        list: async () => list,
+      }).run(true);
       if (turn !== this.#turn) return;
+      if (!trouble) {
+        // Also of a member with no plans yet: the next page need not begin
+        // here again.
+        own.book.set(own.book.latest());
+        this.#lookedAt = Date.now();
+        return this.#open(account, false);
+      }
     }
     return this.#open(account);
   }
@@ -244,10 +255,11 @@ export class PlanAccount {
     return this.shown !== null || !looseIn(planStores, []).keys.length;
   }
 
-  #open(account: string): Promise<void> {
+  /** `look`: what is on the account is not known yet. */
+  #open(account: string, look = true): Promise<void> {
     this.#show(account);
     this.waiting = false;
-    return this.#run(true);
+    return this.#run(look);
   }
 
   #show(whose: string | null): void {

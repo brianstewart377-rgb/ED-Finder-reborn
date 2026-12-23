@@ -191,7 +191,26 @@
   const results = finder.results;
   const resultsEnabled = $derived(finder.resultsEnabled);
   const anchorReference = $derived(finder.anchorReference);
-  const displayedResults = $derived(finder.displayedResults);
+  // What the API said where Find by economy could not answer: its own
+  // words say why (the facts are still being worked out, and how far).
+  const economyNotReady = $derived.by(() => {
+    const error = results.error;
+    if (!(error instanceof ApiError) || error.status !== 503) return null;
+    const body = error.body;
+    const detail =
+      body && typeof body === 'object' && 'detail' in body ? body.detail : null;
+    return typeof detail === 'string' && detail ? detail : null;
+  });
+  // "Only what I can claim now" while its list is not there yet: the systems
+  // from before it was switched on are not what is asked for, and go.
+  const claimableNotReady = $derived(
+    economyNotReady !== null &&
+      viewState.claimable &&
+      !finder.displayedResults?.economy.claimable,
+  );
+  const displayedResults = $derived(
+    claimableNotReady ? undefined : finder.displayedResults,
+  );
   const currentResponse = $derived(finder.currentResponse);
   const pageCorrection = $derived(finder.pageCorrection);
   const updatingResults = $derived(finder.updatingResults);
@@ -236,17 +255,6 @@
       claimable: viewState.claimable,
     }),
   );
-  // What the API said where Find by economy could not answer: its own
-  // words say why (the facts are still being worked out, and how far).
-  const economyNotReady = $derived.by(() => {
-    const error = results.error;
-    if (!(error instanceof ApiError) || error.status !== 503) return null;
-    const body = error.body;
-    const detail =
-      body && typeof body === 'object' && 'detail' in body ? body.detail : null;
-    return typeof detail === 'string' && detail ? detail : null;
-  });
-
   $effect(() => {
     const current = page.url;
     const restoredAnchor = anchor;
@@ -1003,7 +1011,8 @@
           {/if}
         </div>
         {#if results.isError}
-          <Panel role="alert" class="says">
+          <!-- Not worked out yet is no fault: it is said, not sounded. -->
+          <Panel role={claimableNotReady ? 'status' : 'alert'} class="says">
             <h3 class="says-what">
               {economyNotReady
                 ? 'Find cannot answer just now'
@@ -1013,9 +1022,15 @@
               {economyNotReady ??
                 'The results could not be loaded. Try again shortly.'}
             </p>
-            <Key kind="main" onclick={() => results.refetch()}>Retry</Key>
+            <Key
+              kind={claimableNotReady ? 'quiet' : 'main'}
+              onclick={() => results.refetch()}>Retry</Key
+            >
             {#if economyNotReady && viewState.claimable}
-              <Key onclick={() => commitClaimable(false)}>See every system</Key>
+              <Key
+                kind={claimableNotReady ? 'main' : 'quiet'}
+                onclick={() => commitClaimable(false)}>See every system</Key
+              >
             {/if}
           </Panel>
         {:else if currentResponse && !results.isFetching && results.data?.page.total === 0}
@@ -1214,18 +1229,24 @@
   .search-fields :global(.search-control input) {
     min-height: 2.6rem;
   }
+  /* Three rows for both: a name that takes two lines leaves the boxes side by
+     side. */
   .distances {
     display: grid;
+    grid-template-rows: auto auto auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem;
+    gap: 0.3rem 0.6rem;
   }
   .distance {
     display: grid;
-    align-content: start;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
     justify-items: start;
-    gap: 0.3rem;
     color: var(--text-muted);
     font-size: 0.78rem;
+  }
+  .distance > :global(:first-child) {
+    align-self: end;
   }
   .distance select {
     width: 100%;
@@ -1311,6 +1332,9 @@
   h3.says-what {
     font-size: 1.4rem;
   }
+  .results :global(.says[role='status'] h3) {
+    color: var(--heading);
+  }
   .first-choice {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1376,7 +1400,7 @@
     margin-top: 0.5rem;
     padding: 0 0 0 0.9rem;
   }
-  @media (max-width: 1000px) {
+  @container found (max-width: 45rem) {
     .first-choice {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.5rem;

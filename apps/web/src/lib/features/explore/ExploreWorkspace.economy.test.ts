@@ -651,11 +651,23 @@ describe('Find by economy on the Explore page', () => {
           throw new api.ApiError(503, '/api/find/economy', { detail: words });
         return answerTo(request);
       });
-      open('page_size=10&by=economy&economy=Refinery&claimable=now');
-      const alert = await screen.findByRole('alert');
-      expect(within(alert).getByText(words)).toBeInTheDocument();
+      open('page_size=10&by=economy&economy=Refinery');
+      await waitFor(() => expect(rows()).toHaveLength(10));
+      await fireEvent.click(theSwitch());
+      // It is no fault, so it is not an alarm; and the systems from before the
+      // switch are not what was asked for.
+      const notYet = (await screen.findByText(words)).closest<HTMLElement>(
+        '.kit-panel',
+      )!;
+      expect(notYet).toHaveAttribute('role', 'status');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(within(results()).queryAllByRole('listitem')).toHaveLength(0);
+      expect(screen.queryByText(/^Showing /u)).toBeNull();
+      expect(
+        screen.queryByRole('navigation', { name: 'Result pages' }),
+      ).toBeNull();
       await fireEvent.click(
-        within(alert).getByRole('button', { name: 'See every system' }),
+        within(notYet).getByRole('button', { name: 'See every system' }),
       );
       await waitFor(() => expect(rows()).toHaveLength(10));
       expect(theSwitch()).not.toBeChecked();
