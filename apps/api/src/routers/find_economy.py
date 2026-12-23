@@ -10,6 +10,9 @@ cannot be answered is refused (422) before the database is touched, facts
 that cannot be read yet answer 503 with the reason, and any other failure
 answers 503 as RFC 7807 problem details rather than a made-up page.
 
+At most four searches run at a time over the whole site, two of them for
+members only; one that finds no place in time answers 503 (``find_turns.py``).
+
 ``scope`` says where to look: near a point (the default), or across the whole
 band, in the ranked lists the nightly scoring writes.
 """
@@ -21,9 +24,11 @@ import asyncpg
 import redis.asyncio as aioredis
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request
 
+from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.deps import cache_get, cache_set, get_pool, get_redis, inc_metric, log_slow
 import edfinder_api.find_economy as _find
+from edfinder_api.find_turns import FindBusy, a_turn
 from edfinder_api.models_find_economy import (
     EconomySearchRequest,
     EconomySearchResponse,
@@ -36,6 +41,9 @@ router = APIRouter(tags=['search'])
 # Bump when what a kept answer holds changes.
 #   v3 (2 December 2026): each result carries its card.
 CACHE_VERSION = 'v3'
+
+# What the page shows, as it stands, when no place came free (find_turns.py).
+BUSY = 'Several searches are running at once. Try again in a moment.'
 
 
 def _cache_key(body: dict) -> str:
@@ -76,9 +84,16 @@ async def find_by_economy(
     cached = await cache_get(cache_key, redis)
     if cached:
         return cached
+
+    async def is_a_member() -> bool:
+        return await get_request_user(request) is not None
+
     try:
-        result = await _find.answer(
-            body, pool, count_budget_ms=_count_budget_ms(req.wait_for_count))
+        async with a_turn(is_a_member):
+            result = await _find.answer(
+                body, pool, count_budget_ms=_count_budget_ms(req.wait_for_count))
+    except FindBusy as exc:
+        raise HTTPException(503, BUSY, headers={'Retry-After': '5'}) from exc
     except HTTPException:
         raise
     except Exception as exc:
