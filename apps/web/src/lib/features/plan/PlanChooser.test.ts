@@ -103,6 +103,36 @@ describe('choosing the system to plan', () => {
     vi.unstubAllGlobals();
   });
 
+  it('says of a build another player docked at finished that it is, and from when', async () => {
+    const [first] = realSites().filter(
+      (site) => site.system_id64 === TWO_SITE_SYSTEM,
+    );
+    vi.mocked(api.getHaulSites).mockResolvedValue({
+      sites: realSites().map((site) =>
+        site.market_id === first.market_id
+          ? {
+              ...site,
+              state: 'building',
+              finished_seen_at: '2026-12-19T10:00:00Z',
+            }
+          : site,
+      ),
+    });
+    render(PlanChooser);
+    const card = await cardOf(TWO_SITE_SYSTEM);
+    const finished = within(card).getByRole('list', {
+      name: 'Finished, by the live feed',
+    });
+    expect(within(finished).getAllByRole('listitem')).toHaveLength(1);
+    expect(finished).toHaveTextContent('Finished: seen 19 December');
+    // The other is still being built, and has its bar.
+    expect(
+      within(
+        within(card).getByRole('list', { name: 'Being built' }),
+      ).getAllByRole('listitem'),
+    ).toHaveLength(1);
+  });
+
   it('shows a card for each system the member is building in, with a link to its plan', async () => {
     render(PlanChooser);
     const list = await screen.findByTestId('plan-choose-systems');

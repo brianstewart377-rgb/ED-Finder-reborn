@@ -33,6 +33,9 @@ export interface BuildingSite {
   name: string;
   /** From 0 to 1, the game's own figure. */
   progress: number;
+  /** When a player docked at it as a finished port, which the member's own
+   * game has not said yet. */
+  finishedAt?: string;
 }
 
 export interface SystemOverview {
@@ -144,6 +147,9 @@ export function systemOverviews(
             market_id: site.market_id,
             name: site.site_name || 'Site not named yet',
             progress: site.progress,
+            ...(site.finished_seen_at
+              ? { finishedAt: site.finished_seen_at }
+              : {}),
           }))
           .sort((a, b) => b.progress - a.progress),
         notInPlan,

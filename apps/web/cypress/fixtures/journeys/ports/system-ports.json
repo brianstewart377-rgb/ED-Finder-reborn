@@ -21,6 +21,7 @@
       "services": [],
       "pads": null,
       "largest_pad": null,
+      "finished_at": null,
       "last_seen_at": "2026-07-09T21:38:20Z",
       "goods": [],
       "market_at": null
@@ -41,6 +42,7 @@
       "services": [],
       "pads": null,
       "largest_pad": null,
+      "finished_at": null,
       "last_seen_at": "2026-07-02T11:11:47Z",
       "goods": [],
       "market_at": null
@@ -96,6 +98,7 @@
         "large": 5
       },
       "largest_pad": "L",
+      "finished_at": null,
       "last_seen_at": "2026-07-09T19:41:35Z",
       "goods": [
         {
@@ -237,6 +240,7 @@
       "services": ["outfitting", "system_colonisation"],
       "pads": null,
       "largest_pad": "M",
+      "finished_at": null,
       "last_seen_at": "2026-05-10T22:22:13Z",
       "goods": [
         {
@@ -308,6 +312,7 @@
         "large": 12
       },
       "largest_pad": "L",
+      "finished_at": null,
       "last_seen_at": "2026-09-03T17:02:04Z",
       "goods": [
         {
@@ -449,6 +454,7 @@
       "services": null,
       "pads": null,
       "largest_pad": null,
+      "finished_at": null,
       "last_seen_at": "2026-06-27T18:49:20Z",
       "goods": [],
       "market_at": null
@@ -494,6 +500,7 @@
       "services": ["shipyard", "outfitting", "system_colonisation"],
       "pads": null,
       "largest_pad": "L",
+      "finished_at": null,
       "last_seen_at": "2026-07-09T18:42:05Z",
       "goods": [
         {
@@ -670,6 +677,7 @@
       "services": [],
       "pads": null,
       "largest_pad": null,
+      "finished_at": null,
       "last_seen_at": "2026-06-28T06:32:11Z",
       "goods": [],
       "market_at": null
@@ -690,6 +698,7 @@
       "services": [],
       "pads": null,
       "largest_pad": null,
+      "finished_at": null,
       "last_seen_at": "2026-06-26T19:51:00Z",
       "goods": [],
       "market_at": null

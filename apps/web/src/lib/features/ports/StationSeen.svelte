@@ -26,6 +26,12 @@
   {#if port.building}
     <p>Being built</p>
   {:else}
+    {#if port.finished_at}<p>
+        <Term
+          label={`Finished: seen ${dayWords(port.finished_at)}`}
+          help="The day a player first docked at it as a finished port."
+        />
+      </p>{/if}
     {#if port.economies.length}
       <ul class="economies" aria-label={`Economies of ${port.name}`}>
         {#each port.economies as one (one.name)}

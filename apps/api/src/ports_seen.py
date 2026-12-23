@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional
 
+from edfinder_api import feed_news
 from edfinder_api.haul.builds import COLONISATION_SHIP, CONSTRUCTION_SITE, shown_site
 
 # The busiest colonised systems have about a hundred sites; the feed writes a
@@ -100,6 +101,11 @@ class Reading:
     services: Optional[tuple[str, ...]]
     # How many of each: small, medium, large. None: not known.
     pads: Optional[tuple[int, int, int]] = None
+    # From the feed only: when somebody first docked at it as a port, when it
+    # was first heard of at all, and whether it was a building site then.
+    opened_at: Optional[datetime] = None
+    began_at: Optional[datetime] = None
+    began_as_site: bool = False
 
 
 @dataclass
@@ -115,6 +121,9 @@ class Port:
     services: Optional[tuple[str, ...]] = None
     pads: Optional[tuple[int, int, int]] = None
     largest_pad: Optional[str] = None
+    # When somebody first docked at it finished, for a port the feed knew as a
+    # building site before.
+    finished_at: Optional[datetime] = None
     # The newest time anything was reported of it.
     last_seen_at: Optional[datetime] = None
     goods: list[Good] = field(default_factory=list)
@@ -154,7 +163,8 @@ def feed_reading(row: Mapping[str, Any]) -> Reading:
     pads = _json(row["landing_pads"])
     return Reading(row["station_name"], row["station_type"], row["source_record_ts"], tuple(economies),
                    tuple(one for one in SERVICE_ORDER if one in offered),
-                   None if pads is None else (int(pads["small"]), int(pads["medium"]), int(pads["large"])))
+                   None if pads is None else (int(pads["small"]), int(pads["medium"]), int(pads["large"])),
+                   row.get("opened_at"), row.get("began_at"), bool(row.get("began_as_site")))
 
 
 def file_reading(station: Mapping[str, Any], economies: Sequence[Mapping[str, Any]],
@@ -196,6 +206,8 @@ def port_of(market_id: Optional[int], feed: Optional[Reading], file: Optional[Re
     # What was said of the building site is not true of the port.
     found = [one for one in found if is_site(one.name, one.kind) == building]
     port = Port(market_id, newest.name, newest.kind, building, last_seen_at=newest.seen_at)
+    if feed is not None and not building and feed.began_as_site:
+        port.finished_at = feed.opened_at
     port.services = next((one.services for one in found if one.services is not None), None)
     port.pads = next((one.pads for one in found if one.pads is not None), None)
     figures = next((one for one in found if one.economies), None)
@@ -231,17 +243,46 @@ SELECT held.station_pk, service.public_code
  WHERE held.station_pk = ANY($1::bigint[]) AND service.public_code = ANY($2::text[])
 """
 
-# The newest rows of the system first, then the newest of each station's.
+# Each port's own newest row, by station_sighting_current_idx, so that one port
+# with thousands of rows cannot hide the others: the ports the nightly file has
+# here ($2), and those the system's newest rows name. And when it was first
+# docked at as a port, with whether it was a building site under that number.
 SIGHTINGS_SQL = f"""
-SELECT DISTINCT ON (market_id)
-       market_id, station_name, station_type, economies, services, landing_pads, source_record_ts
-  FROM (SELECT sighting_id, market_id, station_name, station_type, economies, services, landing_pads,
-               source_record_ts
-          FROM v3_observe.station_sighting
-         WHERE system_id64 = $1 AND source = 'eddn'
-         ORDER BY source_record_ts DESC
-         LIMIT {MOST_SIGHTINGS}) AS newest
- ORDER BY market_id, source_record_ts DESC, sighting_id DESC
+WITH told AS (
+    SELECT unnest($2::bigint[]) AS market_id
+     UNION
+    SELECT newest.market_id
+      FROM (SELECT seen.market_id
+              FROM v3_observe.station_sighting seen
+             WHERE seen.system_id64 = $1 AND seen.source = 'eddn'
+             ORDER BY seen.source_record_ts DESC
+             LIMIT {MOST_SIGHTINGS}) AS newest
+)
+SELECT told.market_id, port.station_name, port.station_type, port.economies, port.services, port.landing_pads,
+       port.source_record_ts, opened.seen_at AS opened_at, began.building AS began_as_site,
+       began.seen_at AS began_at
+  FROM told
+ CROSS JOIN LATERAL (
+       SELECT * FROM v3_observe.station_sighting seen
+        WHERE seen.source = 'eddn' AND seen.market_id = told.market_id
+        ORDER BY seen.source_record_ts DESC, seen.sighting_id DESC
+        LIMIT 1) port
+ CROSS JOIN LATERAL (
+       SELECT seen.source_record_ts AS seen_at, {feed_news.building_sql('seen')} AS building
+         FROM v3_observe.station_sighting seen
+        WHERE seen.source = 'eddn' AND seen.market_id = told.market_id
+        ORDER BY seen.source_record_ts, seen.sighting_id
+        LIMIT 1) began
+  LEFT JOIN LATERAL (
+       SELECT seen.source_record_ts AS seen_at
+         FROM v3_observe.station_sighting seen
+        WHERE seen.source = 'eddn' AND seen.market_id = told.market_id
+          AND NOT {feed_news.building_sql('seen')}
+        ORDER BY seen.source_record_ts, seen.sighting_id
+        LIMIT 1) opened ON true
+ WHERE port.system_id64 = $1
+   AND told.market_id <> ALL('{{{",".join(map(str, feed_news.NOT_A_STATION))}}}'::bigint[])
+ ORDER BY told.market_id
  LIMIT {MOST_STATIONS}
 """
 
@@ -295,12 +336,14 @@ async def load(conn: Any, system_id64: int, galaxy_schema: Optional[str]) -> Sys
             else:
                 files[int(row["market_id"])] = reading
     feeds = {} if not there["feed"] else {
-        int(row["market_id"]): feed_reading(row) for row in await conn.fetch(SIGHTINGS_SQL, system_id64)}
+        int(row["market_id"]): feed_reading(row)
+        for row in await conn.fetch(SIGHTINGS_SQL, system_id64, list(files))}
     ports = {number: port_of(number, feeds.get(number), files.get(number))
              for number in sorted(files.keys() | {number for number, one in feeds.items() if not _moves(one)})}
     if there["markets"]:
         with_markets(ports, await conn.fetch(MARKETS_SQL, system_id64))
     state = await conn.fetchrow(STATE_SQL, system_id64) if there["state"] else None
+    finished_in_orbit(ports, feeds)
     listed = [*ports.values(), *(port_of(None, None, reading) for reading in unnumbered)]
     return SystemPorts(
         None if state is None else int(state["population"]), None if state is None else state["security"],
@@ -328,6 +371,19 @@ def with_markets(ports: dict[int, Port], rows: Sequence[Mapping[str, Any]]) -> N
         if _newer(port.market_at, port.last_seen_at):
             port.last_seen_at = port.market_at
         port.goods.append(Good(row["symbol"], row["display_name"], int(row["supply"])))
+
+
+def finished_in_orbit(ports: Mapping[int, Port], feeds: Mapping[int, Reading]) -> None:
+    """A port in orbit has another market number than its building site had, and
+    its name. It was finished when it was first docked at, if the feed knew the
+    site before that."""
+    sites = {_plain(ports[number]): one.began_at for number, one in feeds.items()
+             if number in ports and ports[number].building}
+    for number, port in ports.items():
+        opened = feeds[number].opened_at if number in feeds else None
+        began = sites.get(_plain(port))
+        if not port.building and port.finished_at is None and opened and began and began < opened:
+            port.finished_at = opened
 
 
 def still_there(ports: Sequence[Port]) -> list[Port]:
