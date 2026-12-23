@@ -489,6 +489,176 @@ describe('Find by economy on the Explore page', () => {
     expect(document.querySelector('#explore-result')).toBeNull();
   });
 
+  describe('only what I can claim now', () => {
+    const [near, , far] = CLAIM_STATES;
+    const FIVE_HOURS_AGO = new Date(Date.now() - 5 * 3_600_000).toISOString();
+    const SWITCH = 'Only what I can claim now';
+    const theSwitch = () => screen.getByRole('checkbox', { name: SWITCH });
+    /** The recorded answers, for a search of either kind: which systems they
+     *  are is the API's own test (tests/test_find_claimable.py). */
+    const eitherKind: typeof api.findByEconomy = async ({
+      claimable,
+      ...request
+    }) => {
+      const answer = answerTo(request);
+      return claimable
+        ? {
+            ...answer,
+            economy: {
+              ...answer.economy,
+              claimable: { worked_out_at: FIVE_HOURS_AGO },
+            },
+          }
+        : answer;
+    };
+
+    it('is off until it is pressed, then searches again and says so everywhere', async () => {
+      vi.mocked(api.findByEconomy).mockImplementation(eitherKind);
+      open('page_size=10&by=economy&economy=Refinery');
+      await waitFor(() => expect(rows()).toHaveLength(10));
+      expect(theSwitch()).not.toBeChecked();
+      expect(theSwitch()).toHaveAccessibleDescription(
+        'Within 15 LY of a place that sells claims.',
+      );
+      expect(asked()).toEqual([RECORDED['refinery-band']]);
+      expect(document.querySelector('[data-claimable-age]')).toBeNull();
+
+      await fireEvent.click(theSwitch());
+      await waitFor(() =>
+        expect(address()).toBe(
+          '?page_size=10&by=economy&economy=Refinery&claimable=now',
+        ),
+      );
+      expect(
+        await screen.findByText(
+          'What can be claimed was worked out 5 hours ago.',
+        ),
+      ).toBeVisible();
+      expect(asked().at(-1)).toEqual({
+        ...RECORDED['refinery-band'],
+        claimable: true,
+      });
+      expect(theSwitch()).toBeChecked();
+      expect(said(document.querySelector('#results-scope'))).toContain(
+        'only what can be claimed now',
+      );
+      expect(
+        screen.getAllByText(/Refinery, only what I can claim now$/u).length,
+      ).toBeGreaterThan(0);
+
+      await fireEvent.click(theSwitch());
+      await waitFor(() =>
+        expect(address()).toBe('?page_size=10&by=economy&economy=Refinery'),
+      );
+      expect(theSwitch()).not.toBeChecked();
+    });
+
+    it('stays on when the place, the radius or the economy is changed', async () => {
+      vi.mocked(api.findByEconomy).mockImplementation(eitherKind);
+      open(
+        `page_size=10&by=economy&economy=Refinery&${NEAR_SOL}&claimable=now`,
+        { anchor: SOL_ANCHOR },
+      );
+      await waitFor(() => expect(rows()).toHaveLength(10));
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Stop searching near Sol' }),
+      );
+      await waitFor(() =>
+        expect(address()).toBe(
+          '?page_size=10&by=economy&economy=Refinery&claimable=now',
+        ),
+      );
+      await waitFor(() =>
+        expect(asked().at(-1)).toEqual({
+          ...RECORDED['refinery-band'],
+          claimable: true,
+        }),
+      );
+    });
+
+    it('is offered where nothing on the page can be claimed today', async () => {
+      vi.mocked(api.findByEconomy).mockImplementation(eitherKind);
+      vi.mocked(api.getCanClaim).mockImplementation(async (ids) =>
+        ids.map((system_id64) => ({ ...far, system_id64 })),
+      );
+      open('page_size=10&by=economy&economy=Refinery');
+      const offer = await screen.findByText(
+        'Nothing on this page can be claimed today.',
+      );
+      await fireEvent.click(screen.getByRole('button', { name: SWITCH }));
+      await waitFor(() => expect(theSwitch()).toBeChecked());
+      expect(offer).not.toBeInTheDocument();
+      expect(address()).toContain('claimable=now');
+    });
+
+    it('is not offered where one of them can be, or where nobody knows', async () => {
+      vi.mocked(api.getCanClaim).mockImplementation(async ([one, ...rest]) => [
+        { ...near, system_id64: one },
+        ...rest.map((system_id64) => ({ ...far, system_id64 })),
+      ]);
+      open('page_size=10&by=economy&economy=Refinery');
+      await waitFor(() =>
+        expect(document.querySelectorAll('[data-can-claim]')).toHaveLength(10),
+      );
+      expect(document.querySelector('[data-none-now]')).toBeNull();
+      cleanup();
+      queryClient.clear();
+      vi.mocked(api.getCanClaim).mockRejectedValue(new Error('offline'));
+      open('page_size=10&by=economy&economy=Refinery');
+      await waitFor(() =>
+        expect(document.querySelectorAll('[data-can-claim]')).toHaveLength(10),
+      );
+      expect(document.querySelector('[data-none-now]')).toBeNull();
+    });
+
+    it('says what to try when there is none, each in one press', async () => {
+      vi.mocked(api.findByEconomy).mockImplementation(
+        async ({ claimable, radius_ly, ...request }) =>
+          claimable && radius_ly === 100
+            ? answerTo(NOTHING_FOUND.request)
+            : eitherKind({ claimable, radius_ly, ...request }),
+      );
+      open(
+        `page_size=10&by=economy&economy=Refinery&${NEAR_SOL}&radius=100&claimable=now`,
+        { anchor: SOL_ANCHOR },
+      );
+      expect(
+        await screen.findByText(
+          'No system within 100 LY of Sol suits Refinery and can be claimed now. Look further away, or see what can be claimed later.',
+        ),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'See what can be claimed later' }),
+      ).toBeEnabled();
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Look up to 250 LY away' }),
+      );
+      await waitFor(() => expect(rows()).toHaveLength(10));
+      expect(asked().at(-1)).toEqual({
+        ...RECORDED['refinery-near-sol'],
+        claimable: true,
+      });
+    });
+
+    it('shows every system in one press while the list is not worked out yet', async () => {
+      const words =
+        'What can be claimed now is not worked out yet: the nightly work does it. Switch it off to see every system.';
+      vi.mocked(api.findByEconomy).mockImplementation(async (request) => {
+        if (request.claimable)
+          throw new api.ApiError(503, '/api/find/economy', { detail: words });
+        return answerTo(request);
+      });
+      open('page_size=10&by=economy&economy=Refinery&claimable=now');
+      const alert = await screen.findByRole('alert');
+      expect(within(alert).getByText(words)).toBeInTheDocument();
+      await fireEvent.click(
+        within(alert).getByRole('button', { name: 'See every system' }),
+      );
+      await waitFor(() => expect(rows()).toHaveLength(10));
+      expect(theSwitch()).not.toBeChecked();
+    });
+  });
+
   it('opens one of those to look at first from beside the list', async () => {
     open('page_size=10&by=economy&economy=Refinery');
     await waitFor(() => expect(rows()).toHaveLength(10));

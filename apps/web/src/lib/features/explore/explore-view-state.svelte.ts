@@ -84,15 +84,13 @@ export class ExploreViewState {
   readonly claimable = $derived(this.parsedSearch.claimable);
   /** What the address says about where to look: what a change of one of them
    *  starts from, so that the others stay as they are. */
-  readonly searchInputs = $derived.by(
-    (): ExploreSearchState => ({
-      near: this.nearId,
-      bodyFilters: this.bodyFilters,
-      radius: this.radius,
-      reach: this.reach,
-      claimable: this.claimable,
-    }),
-  );
+  readonly searchInputs = $derived.by((): ExploreSearchState => ({
+    near: this.nearId,
+    bodyFilters: this.bodyFilters,
+    radius: this.radius,
+    reach: this.reach,
+    claimable: this.claimable,
+  }));
   readonly parsedRanking = $derived.by(() =>
     parseRankingSearchParams(this.readLocation().url.searchParams),
   );

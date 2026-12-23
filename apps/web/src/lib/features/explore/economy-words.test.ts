@@ -915,6 +915,45 @@ describe('the search, in words', () => {
     ).toBe(`None of the best systems for Refinery can be listed.${rest}`);
   });
 
+  it('says that only what can be claimed now is looked for, and what to try when there is none', () => {
+    const refinery = { economies: ['Refinery'], claimable: true, reach: 250 };
+    const sol = (radius: number) => ({ near: { name: 'Sol', radius } });
+    expect(
+      scopeWords({
+        ...refinery,
+        ...sol(100),
+        order: 'strongest',
+        depth: null,
+        filtered: false,
+      }),
+    ).toBe(
+      'Within 100 LY of Sol · only what can be claimed now · strongest Refinery body first',
+    );
+    expect(
+      scopeWords({
+        ...refinery,
+        near: null,
+        order: 'strongest',
+        depth: 20000,
+        filtered: false,
+      }),
+    ).toBe(
+      'Up to 250 LY from inhabited space · only what can be claimed now · the best 20,000 for Refinery · strongest Refinery body first',
+    );
+    expect(emptyWords({ ...refinery, ...sol(100), filtered: false })).toBe(
+      'No system within 100 LY of Sol suits Refinery and can be claimed now. Look further away, or see what can be claimed later.',
+    );
+    expect(emptyWords({ ...refinery, ...sol(250), filtered: true })).toBe(
+      'No system within 250 LY of Sol suits Refinery, passes your body filters and can be claimed now. Search near another system, or see what can be claimed later.',
+    );
+    expect(emptyWords({ ...refinery, near: null, filtered: true })).toBe(
+      'None of the best systems for Refinery passes your body filters and can be claimed now. Ask less of the bodies, or see what can be claimed later.',
+    );
+    expect(emptyWords({ ...refinery, near: null, filtered: false })).toBe(
+      'None of the best systems for Refinery can be claimed now. See what can be claimed later.',
+    );
+  });
+
   it('says which ports "port starts with" is true of', () => {
     expect(SPECIALISED_PORT_WORDS).toBe(
       '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.',

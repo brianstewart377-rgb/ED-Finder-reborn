@@ -41,6 +41,7 @@
   import { CLAIM_REACH_LY } from '$lib/features/claims/can-claim';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
+  import { ago } from '$lib/features/haul/carrier-link';
   import EconomyPicker from './EconomyPicker.svelte';
   import EconomyResultCard from './EconomyResultCard.svelte';
   import FindGuide from './FindGuide.svelte';
@@ -534,7 +535,7 @@
   });
   // How old the list behind the switch is: the night it was written.
   const workedOut = $derived.by(() => {
-    const at = economyAnswer?.claimable?.worked_out_at;
+    const at = economyAnswer?.economy.claimable?.worked_out_at;
     return at ? ago(at, Date.now()) : null;
   });
   /** Which of them the member's own journals mention: one question a page. */
@@ -1015,9 +1016,7 @@
             </p>
             <Key kind="main" onclick={() => results.refetch()}>Retry</Key>
             {#if economyNotReady && viewState.claimable}
-              <Key onclick={() => commitClaimable(false)}
-                >See every system</Key
-              >
+              <Key onclick={() => commitClaimable(false)}>See every system</Key>
             {/if}
           </Panel>
         {:else if currentResponse && !results.isFetching && results.data?.page.total === 0}
@@ -1244,7 +1243,7 @@
     display: grid;
     gap: 0.15rem;
     padding: 0.55rem 0.7rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: var(--radius-sm);
   }
   /* Lit while it is on: it leaves systems out. */

@@ -16,4 +16,17 @@ describe('a search in one line', () => {
     expect(searchedFor({ ...asked, filters: 1 })).toMatch(/, 1 body filter$/u);
     expect(searchedFor({ ...asked, filters: 2 })).toMatch(/, 2 body filters$/u);
   });
+
+  it('never leaves out that only what can be claimed is shown', () => {
+    expect(
+      searchedFor({
+        near: { name: 'Sol', radius: 100 },
+        what: 'Refinery',
+        filters: 1,
+        claimable: true,
+      }),
+    ).toBe(
+      'Near Sol, 100 ly, Refinery, only what I can claim now, 1 body filter',
+    );
+  });
 });

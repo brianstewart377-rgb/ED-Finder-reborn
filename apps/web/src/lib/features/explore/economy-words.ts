@@ -32,6 +32,7 @@ import {
   PORTS,
 } from '$lib/features/plan/population-figures';
 import { bodiesKnownText } from './bodies-known';
+import { ECONOMY_SEARCH_RADIUS_CAP_LY } from './economy-state';
 
 export const economyLabel = ratingEconomyLabel;
 
@@ -757,14 +758,24 @@ export function emptyWords(asked: {
       ? `both ${suits} and passes your body filters`
       : 'passes your body filters'
     : (suits ?? 'can be listed');
-  if (asked.claimable)
-    return asked.near
-      ? `${where} ${found} and can be claimed now. A claim reaches ${CLAIM_REACH_LY} LY from a place that sells claims, and near ${asked.near.name} the free ones may be further off than that. ${
-          asked.near.radius < ECONOMY_SEARCH_RADIUS_CAP_LY
-            ? 'Look further away, or see what can be claimed later.'
-            : 'Search near another system, or see what can be claimed later.'
-        }`
-      : `${where} ${found} and can be claimed now. See what can be claimed later, or ask for less.`;
+  if (asked.claimable) {
+    const all = [
+      suits,
+      asked.filtered ? 'passes your body filters' : null,
+      'can be claimed now',
+    ].filter((each) => each !== null);
+    const further = asked.near
+      ? asked.near.radius < ECONOMY_SEARCH_RADIUS_CAP_LY
+        ? 'Look further away'
+        : 'Search near another system'
+      : asked.filtered
+        ? 'Ask less of the bodies'
+        : null;
+    const advice = further
+      ? `${further}, or see what can be claimed later.`
+      : 'See what can be claimed later.';
+    return `${where} ${inWords(all, 'and')}. ${advice}`;
+  }
   return `${where} ${found}. Find lists only systems that are free to claim and within ${whole(asked.reach)} LY of inhabited space.`;
 }
 
