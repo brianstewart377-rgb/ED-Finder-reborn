@@ -55,7 +55,8 @@ And only if you tick "Show my next exobiology target" as well (it is not ticked
 to start with): the system you are in, how far your ship jumps, how far away to
 look and the systems you have been to or skipped, when a new target is needed
 and at most once a minute. The site answers with the best few and keeps nothing
-of it.
+of it. When you press Skip: that system and the numbers of its planets, which
+the site keeps as it does Skip on its Exobiology page, for you alone.
 
 And only while its window is open, or its lines are drawn over the game:
 tracker.py, a small window to have beside the game with what your builds still
@@ -100,6 +101,7 @@ PLACE_ADDRESS = "/api/v1/plugin/position"
 FORGET_ADDRESS = PLACE_ADDRESS + "/forget"
 JOURNAL_ADDRESS = "/api/v1/plugin/journal"
 TARGETS_ADDRESS = "/api/v1/plugin/targets"
+SKIP_ADDRESS = "/api/v1/plugin/targets/skip"
 KEY_SETTING = "edfinder_plugin_key"
 SITE_SETTING = "edfinder_plugin_site"
 # Whether the member has ticked "Tell ED-Finder which system I'm in": YES, or
@@ -1580,6 +1582,9 @@ SETTLE_SECONDS = 3.0
 ANSWER_WITHIN_SECONDS = 30
 # The systems been to or skipped that are remembered, the newest.
 PASSED_MAX = 200
+# The presses of Skip that wait for the site, the newest, and how old one may say it is.
+SKIPS_MAX = 50
+SKIP_AGE_MAX_MINUTES = 7 * 24 * 60
 SPECIES_LINE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
 
 
@@ -1673,6 +1678,9 @@ class NextTarget:
     once every target it gave has been skipped; and at most once a minute. A
     target stays until then, so it does not change on the way there.
 
+    Skip is told to the site at once, or as soon as it answers again, so that the
+    Exobiology page skips the same planets.
+
     It has a thread and a connection of its own: a slow search holds up neither
     the sending of anything else nor EDMC's window. Nothing it meets goes to the
     window's status line, only to its own lines."""
@@ -1701,12 +1709,16 @@ class NextTarget:
         self.forget()
         self.not_before = 0.0
         self.failures = 0
+        self.skip_not_before = 0.0
+        self.skip_failures = 0
         self.wake = threading.Event()
         self.stopping = threading.Event()
         self.thread: Optional[threading.Thread] = None
 
     def forget(self) -> None:
         """Start again: nothing asked and nothing known."""
+        # Skipped here, and not told to the site yet: the system, its planets' numbers and when.
+        self.skips: "list[tuple[int, list[int], float]]" = []
         self.stops: list[Stop] = []
         self.here: Optional[Stop] = None
         # The commander and system the site last answered for.
@@ -1814,6 +1826,10 @@ class NextTarget:
 
     def skip(self, system: int) -> None:
         with self.lock:
+            planets = [planet["number"] for stop in self.stops if stop.system == system for planet in stop.planets
+                       if isinstance(planet["number"], int)]
+            if planets:
+                self.skips = [*self.skips, (system, planets, self.clock())][-SKIPS_MAX:]
             self._pass(system)
             self.used_up = self._next() is None
         self._say()
@@ -1824,6 +1840,7 @@ class NextTarget:
             self.failures = 0
             # An hour's wait may have been for another address.
             self.not_before = min(self.not_before, self.clock() + ASK_EVERY_SECONDS)
+            self.skip_failures, self.skip_not_before = 0, 0.0
         self.wake.set()
         self.changed()
 
@@ -1901,8 +1918,46 @@ class NextTarget:
                         "radius_ly": self.choice.distance(), "leave_out": list(self.passed)}
 
     def one_round(self) -> Optional[float]:
-        """Ask, if there is something to ask and it is time. How long to wait
-        for the next round; None until something happens."""
+        """Tell the site what was skipped, and ask, if there is something to ask
+        and it is time. How long to wait for the next round; None until something
+        happens."""
+        waits = [wait for wait in (self._tell_skips(), self._ask()) if wait is not None]
+        return min(waits, default=None)
+
+    def _tell_skips(self) -> Optional[float]:
+        """The oldest first. How long to wait before trying again; None when all
+        are told, or the site will not take them: they are skipped here all the same."""
+        while True:
+            with self.lock:
+                first = self.skips[0] if self.skips and self.choice.on() and self.tells.on() else None
+            key, site = self.settings()
+            if first is None or self.refused or not key or not safe_address(site):
+                return None
+            now = self.clock()
+            if now < self.skip_not_before:
+                return self.skip_not_before - now
+            system, planets, at = first
+            try:
+                answer = self.post(site.rstrip("/") + SKIP_ADDRESS, {
+                    "system": system, "planets": planets,
+                    "minutes_ago": min(int((now - at) / 60), SKIP_AGE_MAX_MINUTES)}, key)
+            except Exception as failure:  # noqa: BLE001 - any failure means "try later"
+                logger.info("ED-Finder: telling of a skipped target failed: %s", failure)
+                answer = 0
+            status, more = answer if isinstance(answer, tuple) else (answer, None)
+            if status in (200, 401, 404, 405, 422):
+                with self.lock:
+                    # An ED-Finder from before this, or a key it does not take, will not take the others either.
+                    self.skips = [one for one in self.skips if one is not first] if status == 200 else []
+                self.skip_failures = 0
+                continue
+            self.skip_failures += 1
+            wait = max(ASK_AGAIN_SECONDS[min(self.skip_failures, len(ASK_AGAIN_SECONDS)) - 1],
+                       min(more if isinstance(more, int) else 0, NO_SUCH_ADDRESS_SECONDS))
+            self.skip_not_before = self.clock() + wait
+            return float(wait)
+
+    def _ask(self) -> Optional[float]:
         with self.lock:
             question = self._question()
         if question is None:
@@ -2341,7 +2396,9 @@ SHOW_TARGET = "Show my next exobiology target"
 SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you to look for Stratum Tectonicas, from ED-Finder's own list. Needs "
     "\"Tell ED-Finder which system I'm in\" ticked too. When you need a new one it sends your system, your jump range, "
-    "the distance below and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it.")
+    "the distance below and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it. "
+    "When you press Skip it sends that system and its planets, and they are skipped on ED-Finder's Exobiology page too, "
+    "for all your commanders, until you put them back there.")
 COPY, COPIED = "Copy name", "Copied"
 
 

@@ -6818,6 +6818,16 @@ export type PluginRouteAsked = {
 };
 
 /**
+ * PluginSkipKept
+ */
+export type PluginSkipKept = {
+    /**
+     * Kept
+     */
+    kept: boolean;
+};
+
+/**
  * PluginTargetPlanet
  */
 export type PluginTargetPlanet = {
@@ -6845,6 +6855,24 @@ export type PluginTargetPlanet = {
      * Seen
      */
     seen: boolean;
+};
+
+/**
+ * PluginTargetSkipped
+ */
+export type PluginTargetSkipped = {
+    /**
+     * System
+     */
+    system: number;
+    /**
+     * Planets
+     */
+    planets: Array<number>;
+    /**
+     * Minutes Ago
+     */
+    minutes_ago?: number;
 };
 
 /**
@@ -10069,6 +10097,37 @@ export type AskPluginTargetsResponses = {
 };
 
 export type AskPluginTargetsResponse = AskPluginTargetsResponses[keyof AskPluginTargetsResponses];
+
+export type SkipPluginTargetData = {
+    body: PluginTargetSkipped;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/plugin/targets/skip';
+};
+
+export type SkipPluginTargetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkipPluginTargetError = SkipPluginTargetErrors[keyof SkipPluginTargetErrors];
+
+export type SkipPluginTargetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PluginSkipKept;
+};
+
+export type SkipPluginTargetResponse = SkipPluginTargetResponses[keyof SkipPluginTargetResponses];
 
 export type AskPluginTrackerData = {
     body: PluginTrackerAsked;
