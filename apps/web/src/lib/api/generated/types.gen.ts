@@ -3042,6 +3042,10 @@ export type HaulSellersAnswer = {
     places?: {
         [key: string]: SystemPlace;
     };
+    /**
+     * Own Systems
+     */
+    own_systems?: Array<string>;
 };
 
 /**
@@ -3269,48 +3273,6 @@ export type HealthResponse = {
      * Build Sha
      */
     build_sha: string;
-};
-
-/**
- * Invite
- */
-export type Invite = {
-    /**
-     * Invite Id
-     */
-    invite_id: string;
-    /**
-     * Note
-     */
-    note?: string | null;
-    /**
-     * Made At
-     */
-    made_at: string;
-    /**
-     * Expires At
-     */
-    expires_at: string;
-};
-
-/**
- * InviteRequest
- */
-export type InviteRequest = {
-    /**
-     * Note
-     */
-    note?: string | null;
-};
-
-/**
- * InvitedSignInRequest
- */
-export type InvitedSignInRequest = {
-    /**
-     * Secret
-     */
-    secret: string;
 };
 
 /**
@@ -3851,66 +3813,6 @@ export type MapViewportSystem = {
 };
 
 /**
- * Member
- */
-export type Member = {
-    /**
-     * Account Id
-     */
-    account_id: string;
-    /**
-     * Commander Names
-     */
-    commander_names: Array<string>;
-    /**
-     * Joined
-     */
-    joined: string;
-    /**
-     * Last Here
-     */
-    last_here?: string | null;
-    /**
-     * Stopped
-     */
-    stopped: boolean;
-    /**
-     * Is Owner
-     */
-    is_owner: boolean;
-    /**
-     * Invited As
-     */
-    invited_as?: string | null;
-    /**
-     * Invited
-     */
-    invited?: boolean | null;
-};
-
-/**
- * MembersAnswer
- */
-export type MembersAnswer = {
-    /**
-     * Invites Ready
-     */
-    invites_ready: boolean;
-    /**
-     * Recently Signed In
-     */
-    recently_signed_in: boolean;
-    /**
-     * Invites
-     */
-    invites: Array<Invite>;
-    /**
-     * Members
-     */
-    members: Array<Member>;
-};
-
-/**
  * MyFactions
  */
 export type MyFactions = {
@@ -3973,19 +3875,6 @@ export type MySystemFactions = {
      */
     journal_fid?: string | null;
     before?: FactionReading | null;
-};
-
-/**
- * NewInvite
- *
- * The link is here and nowhere else, ever: only a digest of it is kept.
- */
-export type NewInvite = {
-    invite: Invite;
-    /**
-     * Link
-     */
-    link: string;
 };
 
 /**
@@ -4501,23 +4390,6 @@ export type PlanFacilityV1 = {
 };
 
 /**
- * PlanFloorV1
- *
- * What one of the system's stats must come to, at least, with the whole
- * plan built.
- */
-export type PlanFloorV1 = {
-    /**
-     * Stat
-     */
-    stat: 'security' | 'tech_level' | 'wealth' | 'standard_of_living' | 'development_level';
-    /**
-     * At Least
-     */
-    at_least: number;
-};
-
-/**
  * PlanGoodChanceV1
  *
  * ``chance``: at how many of a hundred real ports like it the good was
@@ -4718,8 +4590,7 @@ export type PlanPortGoodsV1 = {
  *
  * One layout of the range. ``proven``: no better layout exists for its
  * place in the range; false when the time ran out on it. ``links``: how
- * its new builds reach the ports asked about. ``stats``: the system's five
- * stats with the whole plan built, counted as the request says.
+ * its new builds reach the ports asked about.
  */
 export type PlanProposalV1 = {
     /**
@@ -4752,11 +4623,6 @@ export type PlanProposalV1 = {
      * Notes
      */
     notes: Array<PlanProposedNoteV1>;
-    /**
-     * Floors
-     */
-    floors?: Array<PlanProposedFloorV1>;
-    stats?: PlanStatsV1 | null;
 };
 
 /**
@@ -4764,7 +4630,6 @@ export type PlanProposalV1 = {
  *
  * The range, least cargo first. ``missed``: how far the markets asked
  * for are missed in all, by every layout alike (0: each is reached).
- * ``missed_floors``: the same for the stats asked for, in points.
  * ``complete``: false when the time ran out before the whole range was
  * worked out. ``left_out``: how many cheaper layouts are not here because
  * each saved under a hundredth of the cargo of the next stronger one.
@@ -4801,19 +4666,12 @@ export type PlanProposalsV1 = {
      * Stops
      */
     stops: Array<PlanProposalV1>;
-    /**
-     * Missed Floors
-     */
-    missed_floors?: number;
 };
 
 /**
  * PlanProposeRequestV1
  *
- * ``plan`` is what the page sends to be checked. At least one market
- * (``targets``) or one stat (``floors``) is asked for. ``weighted_stats``:
- * the stats are counted with the weighting of the first port and of later
- * builds, as the Summary does while that is on. ``fill``: every layout
+ * ``plan`` is what the page sends to be checked. ``fill``: every layout
  * uses every free slot that can be used. ``keep_planned``: the member's
  * planned sites are kept and built around; otherwise only what is built
  * or being built is kept. ``use_predicted_slots``: ground slots whose
@@ -4829,15 +4687,7 @@ export type PlanProposeRequestV1 = {
     /**
      * Targets
      */
-    targets?: Array<PlanTargetV1>;
-    /**
-     * Floors
-     */
-    floors?: Array<PlanFloorV1>;
-    /**
-     * Weighted Stats
-     */
-    weighted_stats?: boolean;
+    targets: Array<PlanTargetV1>;
     /**
      * Fill
      */
@@ -4893,31 +4743,6 @@ export type PlanProposedEconomyV1 = {
      * Weak
      */
     weak: number;
-};
-
-/**
- * PlanProposedFloorV1
- *
- * A stat asked for: what it comes to with the whole plan built, and by
- * how much that is short of what was asked (0: reached).
- */
-export type PlanProposedFloorV1 = {
-    /**
-     * Stat
-     */
-    stat: 'security' | 'tech_level' | 'wealth' | 'standard_of_living' | 'development_level';
-    /**
-     * At Least
-     */
-    at_least: number;
-    /**
-     * Reached
-     */
-    reached: number;
-    /**
-     * Short By
-     */
-    short_by: number;
 };
 
 /**
@@ -4988,8 +4813,7 @@ export type PlanProposedShortV1 = {
  *
  * One proposed step, in the order to build. ``t2``, ``t3``: the points
  * it earns, less what it spends. ``adds``: what it does for the ports
- * asked about. ``stats``: what it adds to the system's stats, counted as
- * the request says.
+ * asked about.
  */
 export type PlanProposedSiteV1 = {
     /**
@@ -5032,7 +4856,6 @@ export type PlanProposedSiteV1 = {
      * Adds
      */
     adds: Array<PlanProposedAddsV1>;
-    stats?: PlanStatsV1 | null;
 };
 
 /**
@@ -6254,6 +6077,111 @@ export type RuleExplanation = {
 };
 
 /**
+ * SeenEconomy
+ */
+export type SeenEconomy = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Share
+     */
+    share?: number | null;
+    /**
+     * Rank
+     */
+    rank?: number | null;
+};
+
+/**
+ * SeenGood
+ */
+export type SeenGood = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Stock T
+     */
+    stock_t: number;
+};
+
+/**
+ * SeenPads
+ */
+export type SeenPads = {
+    /**
+     * Small
+     */
+    small: number;
+    /**
+     * Medium
+     */
+    medium: number;
+    /**
+     * Large
+     */
+    large: number;
+};
+
+/**
+ * SeenPort
+ */
+export type SeenPort = {
+    /**
+     * Market Id
+     */
+    market_id?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Building
+     */
+    building: boolean;
+    /**
+     * Economies
+     */
+    economies: Array<SeenEconomy>;
+    /**
+     * Economies At
+     */
+    economies_at?: string | null;
+    /**
+     * Economies From
+     */
+    economies_from?: 'docking' | 'nightly' | null;
+    /**
+     * Services
+     */
+    services?: Array<'shipyard' | 'outfitting' | 'vista_genomics' | 'universal_cartographics' | 'system_colonisation'> | null;
+    pads?: SeenPads | null;
+    /**
+     * Largest Pad
+     */
+    largest_pad?: 'S' | 'M' | 'L' | null;
+    /**
+     * Last Seen At
+     */
+    last_seen_at?: string | null;
+    /**
+     * Goods
+     */
+    goods: Array<SeenGood>;
+    /**
+     * Market At
+     */
+    market_at?: string | null;
+};
+
+/**
  * StationEconomyV1
  */
 export type StationEconomyV1 = {
@@ -6631,6 +6559,36 @@ export type SystemPlace = {
      * Z
      */
     z: number;
+};
+
+/**
+ * SystemPorts
+ */
+export type SystemPorts = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Population
+     */
+    population?: number | null;
+    /**
+     * Security
+     */
+    security?: string | null;
+    /**
+     * State At
+     */
+    state_at?: string | null;
+    /**
+     * Building Goods
+     */
+    building_goods: number;
+    /**
+     * Ports
+     */
+    ports: Array<SeenPort>;
 };
 
 /**
@@ -7072,31 +7030,6 @@ export type FrontierLoginApiV1AuthFrontierLoginGetResponses = {
     200: unknown;
 };
 
-export type StartInvitedSignInData = {
-    body: InvitedSignInRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/auth/frontier/invite';
-};
-
-export type StartInvitedSignInErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type StartInvitedSignInError = StartInvitedSignInErrors[keyof StartInvitedSignInErrors];
-
-export type StartInvitedSignInResponses = {
-    /**
-     * Successful Response
-     */
-    200: FrontierLinkResponse;
-};
-
-export type StartInvitedSignInResponse = StartInvitedSignInResponses[keyof StartInvitedSignInResponses];
-
 export type FrontierLinkApiV1AuthFrontierLinkPostData = {
     body?: never;
     path?: never;
@@ -7105,10 +7038,6 @@ export type FrontierLinkApiV1AuthFrontierLinkPostData = {
          * Return To
          */
         return_to?: string | null;
-        /**
-         * Bring Account
-         */
-        bring_account?: boolean;
     };
     url: '/api/v1/auth/frontier/link';
 };
@@ -7229,22 +7158,6 @@ export type AuthLogoutApiV1AuthLogoutPostResponses = {
 
 export type AuthLogoutApiV1AuthLogoutPostResponse = AuthLogoutApiV1AuthLogoutPostResponses[keyof AuthLogoutApiV1AuthLogoutPostResponses];
 
-export type SignOutEverywhereData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/auth/logout/everywhere';
-};
-
-export type SignOutEverywhereResponses = {
-    /**
-     * Successful Response
-     */
-    200: AuthSessionResponse;
-};
-
-export type SignOutEverywhereResponse = SignOutEverywhereResponses[keyof SignOutEverywhereResponses];
-
 export type ListVerifiedCommandersData = {
     body?: never;
     path?: never;
@@ -7335,137 +7248,6 @@ export type UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses =
 };
 
 export type UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponse = UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses[keyof UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses];
-
-export type ListMembersData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/members';
-};
-
-export type ListMembersResponses = {
-    /**
-     * Successful Response
-     */
-    200: MembersAnswer;
-};
-
-export type ListMembersResponse = ListMembersResponses[keyof ListMembersResponses];
-
-export type MakeInviteData = {
-    body: InviteRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/members/invites';
-};
-
-export type MakeInviteErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type MakeInviteError = MakeInviteErrors[keyof MakeInviteErrors];
-
-export type MakeInviteResponses = {
-    /**
-     * Successful Response
-     */
-    201: NewInvite;
-};
-
-export type MakeInviteResponse = MakeInviteResponses[keyof MakeInviteResponses];
-
-export type CancelInviteData = {
-    body?: never;
-    path: {
-        /**
-         * Invite Id
-         */
-        invite_id: string;
-    };
-    query?: never;
-    url: '/api/v1/members/invites/{invite_id}';
-};
-
-export type CancelInviteErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type CancelInviteError = CancelInviteErrors[keyof CancelInviteErrors];
-
-export type CancelInviteResponses = {
-    /**
-     * Successful Response
-     */
-    204: void;
-};
-
-export type CancelInviteResponse = CancelInviteResponses[keyof CancelInviteResponses];
-
-export type StopMemberData = {
-    body?: never;
-    path: {
-        /**
-         * Account Id
-         */
-        account_id: string;
-    };
-    query?: never;
-    url: '/api/v1/members/{account_id}/stop';
-};
-
-export type StopMemberErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type StopMemberError = StopMemberErrors[keyof StopMemberErrors];
-
-export type StopMemberResponses = {
-    /**
-     * Successful Response
-     */
-    204: void;
-};
-
-export type StopMemberResponse = StopMemberResponses[keyof StopMemberResponses];
-
-export type LetMemberBackInData = {
-    body?: never;
-    path: {
-        /**
-         * Account Id
-         */
-        account_id: string;
-    };
-    query?: never;
-    url: '/api/v1/members/{account_id}/let-back-in';
-};
-
-export type LetMemberBackInErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type LetMemberBackInError = LetMemberBackInErrors[keyof LetMemberBackInErrors];
-
-export type LetMemberBackInResponses = {
-    /**
-     * Successful Response
-     */
-    204: void;
-};
-
-export type LetMemberBackInResponse = LetMemberBackInResponses[keyof LetMemberBackInResponses];
 
 export type HealthApiHealthGetData = {
     body?: never;
@@ -9353,6 +9135,36 @@ export type PutHaulCarrierResponses = {
 };
 
 export type PutHaulCarrierResponse = PutHaulCarrierResponses[keyof PutHaulCarrierResponses];
+
+export type GetSystemPortsData = {
+    body?: never;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/systems/{system_id64}/ports';
+};
+
+export type GetSystemPortsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSystemPortsError = GetSystemPortsErrors[keyof GetSystemPortsErrors];
+
+export type GetSystemPortsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemPorts;
+};
+
+export type GetSystemPortsResponse = GetSystemPortsResponses[keyof GetSystemPortsResponses];
 
 export type GetCarrierLinkData = {
     body?: never;

@@ -31,6 +31,7 @@
   import GoodsToBuy from './GoodsToBuy.svelte';
   import { keepStations } from './kept-stations';
   import LongFlight from './LongFlight.svelte';
+  import OwnPort from './OwnPort.svelte';
   import {
     ARRIVAL_CHOICES,
     ageText,
@@ -512,6 +513,7 @@
             <li>
               <div class="stop-head">
                 <strong>{stop.station.station_name}</strong>
+                <OwnPort {answer} station={stop.station} />
                 <span
                   >{stop.station.system_name ??
                     ''}{#if stop.station.system_name}<CopyText
@@ -578,6 +580,7 @@
                   {#each one.sellers as seller (seller.station.market_id)}
                     <li class="seller" class:short={!seller.enough}>
                       <strong>{seller.station.station_name}</strong>
+                      <OwnPort {answer} station={seller.station} />
                       {#if seller.station.system_name}<span
                           >{seller.station.system_name}<CopyText
                             text={seller.station.system_name}
@@ -666,6 +669,7 @@
                       >
                       {row.station.station_name}
                     </button>
+                    <OwnPort {answer} station={row.station} />
                   </th>
                   <td data-head="Pad" title={padText(row.station.largest_pad)}
                     ><span class="pad">{row.station.largest_pad ?? '?'}</span
@@ -768,7 +772,7 @@
                           .station_name}{#if seller.station.system_name},
                           {seller.station.system_name}{/if}<small
                           >{padText(seller.station.largest_pad)}</small
-                        ></td
+                        ><OwnPort {answer} station={seller.station} /></td
                       >
                       <td data-head="Distance"
                         >{place(seller.station)}

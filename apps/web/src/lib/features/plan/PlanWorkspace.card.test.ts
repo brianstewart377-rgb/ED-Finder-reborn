@@ -16,8 +16,10 @@ import {
   getHaul,
   getHaulSites,
   getPlanSystem,
+  getSystemPorts,
   getV3PlanCatalogue,
   listV3PlanBodies,
+  type SystemPorts,
   type PlanBodiesV1,
   type PlanEvaluationV1,
   type PlanFacilityV1,
@@ -27,6 +29,7 @@ import { colonyProjects } from '$lib/persistence/stores';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
+import ports from '../../../../cypress/fixtures/journeys/ports/system-ports.json';
 import {
   findPlannerProject,
   plannerToRecord,
@@ -41,6 +44,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getHaul: vi.fn(),
   getHaulSites: vi.fn(),
   getPlanSystem: vi.fn(),
+  getSystemPorts: vi.fn(),
   getV3PlanCatalogue: vi.fn(),
   listV3PlanBodies: vi.fn(),
 }));
@@ -118,6 +122,7 @@ beforeEach(() => {
   vi.mocked(evaluateV3Plan).mockResolvedValue(
     evaluated.answer as PlanEvaluationV1,
   );
+  vi.mocked(getSystemPorts).mockResolvedValue(ports as SystemPorts);
   vi.mocked(getHaulSites).mockResolvedValue({ sites: [] });
   vi.mocked(getHaul).mockReturnValue(new Promise(() => {}));
 });
@@ -351,6 +356,49 @@ it(
     expect(
       within(card()!).getByRole('combobox', { name: 'Layout' }),
     ).toHaveValue('phorcys');
+  },
+  HEAVY,
+);
+
+it(
+  'says on a finished port’s card what it is in the game, asks once, and changes nothing in the plan',
+  async () => {
+    // Step 8 is a finished port on the ground; here it has the name of a
+    // port that players have docked at.
+    const sites = model.sites.map((site) =>
+      site.site_id === 'site-08' ? { ...site, name: 'Test Port 5' } : site,
+    );
+    const record = plannerToRecord({ ...model, sites });
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { [record.id]: record } },
+    });
+    // The tests above opened finished ports too.
+    vi.mocked(getSystemPorts).mockClear();
+    render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+    // Not finished: nothing is asked.
+    await fireEvent.click(await tile('site-49'));
+    await checkedCard();
+    expect(getSystemPorts).not.toHaveBeenCalled();
+
+    const before = JSON.stringify(kept().sites);
+    await fireEvent.click(await tile('site-08'));
+    const part = await within(card()!).findByRole('region', {
+      name: 'In the game',
+    });
+    expect(getSystemPorts).toHaveBeenCalledWith(SYSTEM, expect.anything());
+    // The plan's own figure for what is built so far: Refinery 120%.
+    const refinery = part.querySelector('[data-economy="Refinery"]')!;
+    expect(refinery).toHaveTextContent('365%');
+    expect(refinery).toHaveTextContent('120%');
+
+    // Another finished port, with no name yet: the same answer serves it.
+    await fireEvent.click(await tile('site-01'));
+    expect(
+      await within(card()!).findByText(/Give this build the port's name/),
+    ).toBeVisible();
+    expect(getSystemPorts).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(kept().sites)).toBe(before);
   },
   HEAVY,
 );
