@@ -11,8 +11,9 @@ pays, exactly as for the target list (targets.py).
 Worked out when it is asked, and bounded:
 
   * the newest ``LINES_MAX`` such lines of the member;
-  * of the planets, the ``PLANETS_MAX`` they saw last on which one of the
-    best-paid species can be, each looked up by its own number
+  * of the planets, the ``PLANETS_MAX`` nearest to where they were last seen on
+    which one of the best-paid species can be (where that is not known, the ones
+    they saw last), each looked up by its own number
     (``bodies_frontier_body_uidx``);
   * each statement is ended after ``STATEMENT_TIMEOUT_MS``.
 
@@ -35,7 +36,9 @@ from edfinder_api.exobiology import my_samples, rules, targets
 
 LINES_MAX: Final = 20_000
 PLANETS_MAX: Final = 600
+# So many are listed in each order: the best paid, and the nearest.
 LISTED_MAX: Final = 50
+NEAR_LY: Final = (100, 1_000)
 STATEMENT_TIMEOUT_MS: Final = 5_000
 BIOLOGICAL: Final = "$SAA_SignalType_Biological;"
 SPECIES: Final = rules.CHOICES["high-value"].species
@@ -133,6 +136,15 @@ def own_life(planets: Sequence[Passed]) -> list[dict[str, Any]]:
              "source_record_ts": one.seen_at} for one in planets]
 
 
+def in_reading_order(planets: Sequence[Passed], systems: Mapping[int, targets.System],
+                     nearest_first: bool) -> list[Passed]:
+    """Those in one of the systems, in the order they are looked up in, as only
+    ``PLANETS_MAX`` are read: from where the member is outwards, or where that
+    is not known, the ones they saw last."""
+    kept = [one for one in planets if one.system_id64 in systems]
+    return sorted(kept, key=lambda one: systems[one.system_id64].distance_ly) if nearest_first else kept
+
+
 async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID,
                here: tuple[float, float, float] | None) -> FlownPast:
     """The member's own planets, in one read-only picture of the database.
@@ -147,19 +159,19 @@ async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUI
         planets = [one for one in planets if (one.system_id64, one.body_id) not in done]
         if not planets:
             return FlownPast(read_to=read_to)
-        atmospheres, volcanism, quiet = await targets.words(connection)
-        bodies = await connection.fetch(
-            targets.PLANETS_BY_NUMBER_SQL.format(schema=schema), [one.system_id64 for one in planets],
-            rules.ODYSSEY, PLANETS_MAX + 1, quiet,
-            *map(list, zip(*targets.windows(SPECIES, atmospheres), strict=True)), [one.body_id for one in planets])
-        complete = len(rows) <= LINES_MAX and len(bodies) <= PLANETS_MAX
-        homes = await connection.fetch(HOMES_SQL.format(schema=schema),
-                                       sorted({row["system_id64"] for row in bodies[:PLANETS_MAX]}))
         systems = {}
-        for row in homes:
+        for row in await connection.fetch(HOMES_SQL.format(schema=schema),
+                                          sorted({one.system_id64 for one in planets})):
             at = (row["x_ly"], row["y_ly"], row["z_ly"])
             systems[row["id64"]] = targets.System(row["id64"], row["name"], math.dist(here, at) if here else 0.0, at)
-        bodies = [row for row in bodies[:PLANETS_MAX] if row["system_id64"] in systems]
+        wanted = in_reading_order(planets, systems, here is not None)
+        atmospheres, volcanism, quiet = await targets.words(connection)
+        bodies = await connection.fetch(
+            targets.PLANETS_BY_NUMBER_SQL.format(schema=schema), [one.system_id64 for one in wanted],
+            rules.ODYSSEY, PLANETS_MAX + 1, quiet,
+            *map(list, zip(*targets.windows(SPECIES, atmospheres), strict=True)), [one.body_id for one in wanted])
+        complete = len(rows) <= LINES_MAX and len(bodies) <= PLANETS_MAX
+        bodies = bodies[:PLANETS_MAX]
         parts = await targets.about(connection, schema, SPECIES, bodies, systems, atmospheres, volcanism, account_id,
                                     own_life(planets))
     return FlownPast(
@@ -173,3 +185,17 @@ def best_first(read_: FlownPast, now: datetime) -> list[targets.Target]:
     """The planets where one of the best-paid species may be: the surest
     first, and of those the best paid."""
     return sorted(targets.judged(SPECIES, read_.found, now), key=targets.surest_first) if read_.found else []
+
+
+def either_order(best: Sequence[targets.Target], read_: FlownPast) -> list[targets.Target]:
+    """Those to list: the best ``LISTED_MAX`` and the nearest ``LISTED_MAX``,
+    together, in the order of ``best``. The first so many of them by either
+    order are the first of all by that order."""
+    near = sorted(best, key=lambda one: distance(one, read_))[:LISTED_MAX]
+    listed = {one.planet.body_pk for one in (*best[:LISTED_MAX], *near)}
+    return [one for one in best if one.planet.body_pk in listed]
+
+
+def distance(one: targets.Target, read_: FlownPast) -> float:
+    """From where the member was last seen."""
+    return read_.found.systems[one.planet.system_id64].distance_ly

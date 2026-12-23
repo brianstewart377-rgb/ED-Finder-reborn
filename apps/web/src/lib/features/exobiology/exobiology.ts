@@ -1,7 +1,7 @@
 // The Exobiology page's words and small sums. The chances, the pay and the
 // time come from the site (apps/api/src/edfinder_api/exobiology); nothing is worked out
 // again here.
-import { figure, LANGUAGE } from '$lib/words/figures';
+import { figure, LANGUAGE, millions } from '$lib/words/figures';
 import type {
   ExobiologyFind,
   ExobiologyLastSeen,
@@ -10,6 +10,8 @@ import type {
   ExobiologyTargets,
 } from '$lib/api/client';
 import type { ExobiologyMark } from '$lib/persistence/storage';
+
+export { millions };
 
 /** What can be looked for (CHOICES in apps/api/src/edfinder_api/exobiology/rules.py). */
 export const SPECIES = [
@@ -21,11 +23,6 @@ export const JUMP_RANGE_MIN = 5;
 export const JUMP_RANGE_MAX = 500;
 /** How many systems the list opens with. */
 export const FIRST_ROWS = 15;
-
-/** 19010800 is "19.0 M". */
-export function millions(credits: number, digits = 1): string {
-  return `${(credits / 1_000_000).toFixed(digits)} M`;
-}
 
 /** 0.97 is "97%". A chance is never shown as certain: nobody has looked. */
 export function percent(chance: number): string {
@@ -213,6 +210,16 @@ export function starReason(target: ExobiologyTarget): string {
   return star
     ? `Class ${star}. ED-Finder cannot tell whether that suits it.`
     : 'Not known. Under a class G, A, B or O star it would not be there.';
+}
+
+/** Whether a place the member was seen in is no older than a day: then the
+ * page looks around it without being asked. */
+export function isFresh(
+  seenAt: string | null | undefined,
+  now: Date,
+): boolean {
+  const age = now.getTime() - Date.parse(seenAt ?? '');
+  return age <= 86_400_000;
 }
 
 /** Where the member was last seen, and how ED-Finder knows. */

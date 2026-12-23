@@ -1,7 +1,7 @@
 <script lang="ts">
   // "Flown past": planets in the member's own journals with life they never
-  // sampled, best paid first, each with a way back to it. Read when the view is
-  // first opened.
+  // sampled, the nearest or the best paid first, each with a way back to it.
+  // Read when the view is first opened.
   import { onDestroy, onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import {
@@ -11,6 +11,7 @@
   import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
+  import Switch from '$lib/components/kit/Switch.svelte';
   import FoundList from '$lib/features/explore/FoundList.svelte';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
@@ -26,7 +27,15 @@
     onDay,
     shortBody,
   } from './exobiology';
-  import { bySystem, leftOut, totalPassed } from './flown-past';
+  import {
+    bySystem,
+    inOrder,
+    leftOut,
+    nearLine,
+    placeKnown,
+    totalPassed,
+    type PassedOrder,
+  } from './flown-past';
 
   let answer = $state.raw<ExobiologyFlownPast | null>(null);
   let failed = $state(false);
@@ -35,12 +44,15 @@
   const asking = new AbortController();
 
   const marks = $derived($exobiology.value.marks);
-  const systems = $derived(answer ? bySystem(answer, marks) : []);
+  let chosen = $state<PassedOrder>('near');
+  const order = $derived(answer && placeKnown(answer) ? chosen : 'best');
+  const planets = $derived(answer ? inOrder(answer, order) : []);
+  const systems = $derived(bySystem(planets, marks));
   const rows = $derived(everyRow ? systems : systems.slice(0, FIRST_ROWS));
   const marked = $derived(
-    answer?.planets.filter((one) => marks[one.target.body_id]).length ?? 0,
+    planets.filter((one) => marks[one.target.body_id]).length,
   );
-  const note = $derived(answer && leftOut(answer, marked));
+  const note = $derived(answer && leftOut(answer, order, marked));
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
 
   onMount(() => {
@@ -77,6 +89,9 @@
 {:else}
   <div class="summary" data-testid="exo-flown-total">
     <h2>{totalPassed(answer)}</h2>
+    {#if nearLine(answer)}
+      <p data-testid="exo-flown-near">{nearLine(answer)}</p>
+    {/if}
     <p>
       <Term
         label="Not in the journals ED-Finder has"
@@ -87,9 +102,22 @@
     {#if note}<p data-testid="exo-flown-note">{note}</p>{/if}
   </div>
 
+  {#if placeKnown(answer) && answer.planets.length > 1}
+    <div class="order">
+      <Switch
+        label="What comes first"
+        options={[
+          { value: 'near', text: 'Nearest' },
+          { value: 'best', text: 'Best paid' },
+        ]}
+        value={order}
+        onchange={(next) => (chosen = next)}
+      />
+    </div>
+  {/if}
   {#if systems.length > 0}
     <FoundList
-      aria-label="Life you flew past, best paid first"
+      aria-label={`Life you flew past, ${order === 'near' ? 'nearest' : 'best paid'} first`}
       data-testid="exo-flown"
     >
       {#each rows as system, at (system.id64)}
@@ -100,7 +128,9 @@
             number={at + 1}
             data-testid="exo-flown-row"
           >
-            {#snippet under()}{system.under}{/snippet}
+            {#snippet under()}{order === 'best' && system.away
+                ? `${system.away} away, passed`
+                : 'Passed'} on {system.passedOn}{/snippet}
             {#snippet dial()}<ChanceDial planets={system.planets} />{/snippet}
             <ul class="planets">
               {#each system.planets as planet (planet.body_id)}
@@ -123,9 +153,17 @@
                 </li>
               {/each}
             </ul>
-            <p class="worth">
-              <strong>{millions(system.worthCr, 0)}</strong>
-              <span>{system.known ? 'worth about' : 'if it is there'}</span>
+            <p class="figure">
+              {#if order === 'near'}
+                <strong>{system.away}</strong>
+                <span
+                  >{system.known ? 'worth about' : 'if it is there'}
+                  {millions(system.worthCr, 0)}</span
+                >
+              {:else}
+                <strong>{millions(system.worthCr, 0)}</strong>
+                <span>{system.known ? 'on average' : 'if it is there'}</span>
+              {/if}
             </p>
             {#snippet actions()}
               <Key
@@ -215,23 +253,23 @@
     font-variant-numeric: tabular-nums;
     font-weight: 650;
   }
-  .worth {
-    display: flex;
-    flex-direction: row-reverse;
-    justify-content: flex-end;
-    align-items: baseline;
-    gap: 0.4rem;
+  .figure {
     margin: 0;
     color: var(--text-on-plate);
     font-size: 0.85rem;
   }
-  .worth strong {
+  .figure strong {
+    margin-right: 0.3rem;
     color: var(--heading-on-plate);
     font-family: var(--font-hud);
     font-size: 1.9rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;
+  }
+  .order {
+    display: flex;
+    margin-bottom: 0.9rem;
   }
   .more {
     margin-top: 0.9rem;

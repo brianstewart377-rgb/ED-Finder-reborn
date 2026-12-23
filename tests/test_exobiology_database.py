@@ -441,16 +441,20 @@ def test_only_so_many_of_their_lines_and_planets_are_read_and_it_says_so(no_line
     for line in flown.STORY:
         uploaded(no_lines, line, MINE, j.FIRST)
 
-    def read_now():
+    def read_now(at: int | None = None):
         async def work(connection):
             await as_the_sites_own(connection)
-            return await flown_past.read(connection, no_lines.schema, MINE, None)
+            here = at and (await targets.places(connection, no_lines.schema, [at]))[at]
+            return await flown_past.read(connection, no_lines.schema, MINE, here)
         return on_the_database(no_lines, work)
 
     monkeypatch.setattr(flown_past, "PLANETS_MAX", 1)
     cut = read_now()
     # The one they saw last, of those where something well paid may live.
     assert (flown.places(cut), cut.complete, cut.with_life) == ([flown.A_5], False, 5)
+    # From where they are known to be: the nearest, however long ago.
+    for place in (flown.C19_2, flown.ZM_U):
+        assert flown.places(read_now(place[0])) == [place]
     monkeypatch.setattr(flown_past, "PLANETS_MAX", 600)
     monkeypatch.setattr(flown_past, "LINES_MAX", 2)
     assert read_now().complete is False
