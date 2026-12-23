@@ -7,6 +7,8 @@ import realPlan from './__fixtures__/plan-propose-real.json';
 import ravenReal from './__fixtures__/raven-system-real.json';
 import { ravenLayout } from './layouts';
 import {
+  changeFirstPort,
+  otherFirstPorts,
   MAX_IMPORT_BYTES,
   OTHER_PRIMARY_PORT,
   PRIMARY_PORT_PROTECTION,
@@ -995,6 +997,51 @@ describe('planner actions', () => {
     ).toBe('Home');
   });
 
+  it('puts another port first, and only then lets go of the old one', () => {
+    const isPort = (id: string) => id !== 'mining-installation';
+    const initial = plan(
+      site('primary', { status: 'complete', body_ref: '1' }),
+      site('mine', { facility_id: 'mining-installation', status: 'complete' }),
+      site('later', { status: 'planned' }),
+      site('gone', { status: 'demolished' }),
+      site('real', { status: 'complete', body_ref: '2', name: 'Home' }),
+    );
+    const original = structuredClone(initial);
+    // The finished one before the planned one; no installation, none that is
+    // gone, and not the first itself.
+    expect(
+      otherFirstPorts(initial, isPort).map(({ site_id }) => site_id),
+    ).toEqual(['real', 'later']);
+    const changed = changeFirstPort(initial, 'real', isPort);
+    expect(changed.sites.map(({ site_id }) => site_id)).toEqual([
+      'real',
+      'mine',
+      'later',
+      'gone',
+      'primary',
+    ]);
+    // Nothing of any build changed, and the plan it came from did not either.
+    for (const one of changed.sites) expect(initial.sites).toContain(one);
+    expect(initial).toEqual(original);
+    // The old one can be changed and removed; the new one is protected.
+    expect(isProtectedPrimary(changed, 'primary')).toBe(false);
+    expect(removeSite(changed, 'primary').sites).toHaveLength(4);
+    expect(isProtectedPrimary(changed, 'real')).toBe(true);
+    expect(() => removeSite(changed, 'real')).toThrow();
+    expect(() => updateSite(changed, 'real', { body_ref: '1' })).toThrow();
+    // Only a port that is or will be there can be it.
+    for (const id of ['mine', 'gone', 'primary'])
+      expect(() => changeFirstPort(initial, id, isPort)).toThrow(
+        'Only another port of this plan can be the first port.',
+      );
+  });
+
+  it('has nothing to put right while nothing is built', () => {
+    expect(
+      otherFirstPorts(plan(site('primary'), site('second')), () => true),
+    ).toEqual([]);
+  });
+
   it.each(['planned', 'building', 'complete', 'demolished'] as const)(
     'never removes a %s Primary Port, regardless of its location or the next site',
     (primaryStatus) => {
@@ -1010,7 +1057,7 @@ describe('planner actions', () => {
           );
           const original = structuredClone(initial);
           expect(() => removeSite(initial, 'primary')).toThrow(
-            "The Primary Port can't be removed. In the game it can only be cancelled together with the whole claim; use Abandon plan, in the More menu at the top, to start this system again.",
+            "The Primary Port can't be removed. In the game it can only be cancelled together with the whole claim; use Abandon plan, in the More menu at the top, to start this system again. If it was not the first port, say so on its card.",
           );
           expect(initial).toEqual(original);
         }

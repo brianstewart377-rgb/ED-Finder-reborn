@@ -47,6 +47,7 @@
     removeSite,
     updateSite,
     abandonPlan,
+    changeFirstPort,
     isProtectedPrimary,
     setSlotCount,
     findFreeLocation,
@@ -892,6 +893,19 @@
     target?.focus({ preventScroll: true });
   }
 
+  /** Another build was the first port: said on the first port's card, which
+   * then says so itself. */
+  function putFirst(id: string): boolean {
+    const site = model.sites.find((item) => item.site_id === id);
+    return (
+      !!site &&
+      change(
+        (current) => changeFirstPort(current, id, isPort),
+        `${changeWords.site(site)} is the first port`,
+      )
+    );
+  }
+
   function removeFromCard(id: string): void {
     const site = model.sites.find((item) => item.site_id === id);
     if (!site || !change((current) => removeSite(current, id))) return;
@@ -1708,6 +1722,7 @@
         onupdate={(id, patch) =>
           change((current) => updateSite(current, id, patch))}
         onremove={removeFromCard}
+        onfirstport={putFirst}
         onselectsite={showCard}
         onwhy={showWhy}
         oneconomywhy={showEconomyWhy}

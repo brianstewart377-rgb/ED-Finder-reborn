@@ -102,13 +102,11 @@ it('uses a retired former belt cluster alias to find known slot totals', async (
     onsite: vi.fn(),
     onbody: vi.fn(),
   });
-  expect(screen.queryByText(/unknown slot counts/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/a slot count/)).not.toBeInTheDocument();
   expect(screen.getByText('No items need attention.')).toBeVisible();
 
   await rerender({ model: { ...fixture.model, slots: {} } });
-  expect(
-    screen.getByText('1 body has builds with unknown slot counts:'),
-  ).toBeVisible();
+  expect(screen.getByText('1 body still needs a slot count:')).toBeVisible();
 });
 
 // A real system's plan (20 sites complete, 5 being built, 24 planned and 1
@@ -454,7 +452,7 @@ function shownText(element: HTMLElement): string {
 describe('needs attention', () => {
   it('shows each problem on a line of its own, after a warning mark', () => {
     const { lines } = withPlan(changedModel('broken'), changedCheck('broken'));
-    expect(lines).toHaveLength(16);
+    expect(lines).toHaveLength(15);
     for (const item of lines)
       expect(item.querySelector('.attention-mark')).toHaveAttribute(
         'aria-hidden',
@@ -513,12 +511,15 @@ describe('needs attention', () => {
     await fireEvent.click(
       // The main star has a surface build too, but a star has no surface
       // slots to know: the plan's check says what is wrong with that build.
-      within(line('1 body has builds with unknown slot counts:')).getByRole(
-        'button',
-        { name: '12' },
-      ),
+      within(line('1 body still needs a slot count:')).getByRole('button', {
+        name: '12',
+      }),
     );
     expect(onbody).toHaveBeenLastCalledWith('1837473724753454617');
+    // The steps that wait for it are named beside it.
+    expect(line('1 body still needs a slot count:')).toHaveTextContent(
+      '12 waiting: 37 Space farm, 38 Space farm',
+    );
     expect(onsite).toHaveBeenCalledOnce();
   });
 
@@ -585,10 +586,11 @@ describe('needs attention', () => {
     );
     expect(list).toHaveAccessibleName('Needs attention (24)');
     cleanup();
-    // 17 steps, three bodies and two lines about the whole plan.
+    // 15 steps, three bodies (one with two more steps that wait for its slot
+    // count) and two lines about the whole plan.
     expect(
       withPlan(changedModel('broken'), changedCheck('broken')).list,
-    ).toHaveAccessibleName('Needs attention (22)');
+    ).toHaveAccessibleName('Needs attention (20)');
   });
 
   it('greys what the check said while a newer check is awaited', () => {

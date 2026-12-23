@@ -10,6 +10,7 @@
   import {
     attentionCount as countAttention,
     attentionItems,
+    waitingWords,
   } from './attention';
   import { facilityShortName } from './facility-names';
   import {
@@ -487,16 +488,21 @@
                               ><span class="plan-sr-only">needs</span>
                               {pill.short} more</span
                             >{/if}</button
-                        >{:else}<button
-                          type="button"
-                          class="review-pill"
-                          data-review-kind="body"
-                          data-body-ref={pill.body_ref}
-                          title={pill.title}
-                          disabled={!canNavigate}
-                          aria-describedby={messageId}
-                          onclick={() => onbody(pill.body_ref)}
-                          >{pill.name}</button
+                        >{:else}<span class="review-body"
+                          ><button
+                            type="button"
+                            class="review-pill"
+                            data-review-kind="body"
+                            data-body-ref={pill.body_ref}
+                            title={pill.title}
+                            disabled={!canNavigate}
+                            aria-describedby={messageId}
+                            onclick={() => onbody(pill.body_ref)}
+                            >{pill.name}</button
+                          >
+                          {#if pill.waiting?.length}<small class="pill-waiting"
+                              >{waitingWords(pill)}</small
+                            >{/if}</span
                         >{/if}
                     {/each}
                   </span>{/if}
@@ -808,6 +814,24 @@
     border-radius: var(--radius-pill);
     font-size: 0.8rem;
     line-height: 1.2;
+  }
+  /* A body with the steps that wait for it has a line of its own. */
+  .review-body {
+    display: flex;
+    gap: 0.4rem;
+    align-items: baseline;
+    min-width: 0;
+  }
+  .review-body:has(.pill-waiting) {
+    flex: 1 0 100%;
+  }
+  .review-body > .review-pill {
+    flex: none;
+  }
+  .pill-waiting {
+    flex: 1;
+    overflow-wrap: anywhere;
+    color: var(--text-muted);
   }
   .pill-step,
   .pill-short {

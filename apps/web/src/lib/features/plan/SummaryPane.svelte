@@ -10,7 +10,7 @@
   import type { PlannerModel } from './model';
   import type { JoinedSites } from './haul-sites';
   import { locationLabel, midPlace, type PlannerLocation } from './locations';
-  import { attentionCount, attentionItems } from './attention';
+  import { attentionCount, attentionItems, waitingWords } from './attention';
   import { facilityShortName, stepOnBody } from './facility-names';
   import { planStatsWeighting } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
@@ -404,6 +404,8 @@
             >{/if}
           {#if item.pills.length}<ul class="attention-pills">
               {#each open ? item.pills : item.pills.slice(0, PILLS_SHOWN) as pill (pill.kind === 'site' ? pill.site_id : pill.body_ref)}<li
+                  class:with-waiting={pill.kind === 'body' &&
+                    !!pill.waiting?.length}
                 >
                   {#if pill.kind === 'site'}<button
                       type="button"
@@ -431,7 +433,10 @@
                       title={pill.title}
                       aria-describedby={messageId}
                       onclick={() => onbody(pill.body_ref)}>{pill.name}</button
-                    >{/if}
+                    >
+                    {#if pill.waiting?.length}<small class="pill-waiting"
+                        >{waitingWords(pill)}</small
+                      >{/if}{/if}
                 </li>{/each}
               {#if !open}<li>
                   <button
@@ -691,6 +696,23 @@
   }
   .attention-pills > li {
     margin: 0;
+  }
+  /* A body with the steps that wait for it has a line of its own. */
+  .attention-pills > .with-waiting {
+    display: flex;
+    flex: 1 0 100%;
+    gap: 0.4rem;
+    align-items: baseline;
+    min-width: 0;
+  }
+  .with-waiting > .attention-pill {
+    flex: none;
+  }
+  .with-waiting > .pill-waiting {
+    flex: 1;
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--text-muted);
   }
   /* Narrower than the page's other buttons, which fill the summary. */
   .summary-pane .attention-pill {

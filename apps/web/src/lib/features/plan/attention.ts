@@ -5,7 +5,12 @@ import type {
   PlanStepV1,
 } from '$lib/api';
 import { facilityName, facilityShortName } from './facility-names';
-import { countLocationSlots, locationSlots, type PlannerModel } from './model';
+import {
+  countLocationSlots,
+  locationAliases,
+  locationSlots,
+  type PlannerModel,
+} from './model';
 import { buildBodyTree, flattenBodyTree, placeName } from './locations';
 import { pointsShort, previewReasonLabel } from './presentation';
 
@@ -29,6 +34,8 @@ export interface AttentionBodyPill {
   name: string;
   /** Its full name. */
   title: string;
+  /** The steps that wait for its slot count, where that is what it lacks. */
+  waiting?: AttentionSitePill[];
 }
 
 export type AttentionPill = AttentionSitePill | AttentionBodyPill;
@@ -118,8 +125,8 @@ function missingPrerequisites(
  * Everything in the plan that needs the member, most serious first: points
  * the plan is short of, the blocked steps by what blocks them, bodies with
  * more builds than slots, the plan's own checks, the steps waiting for
- * information, and bodies whose slot counts are not known. A step blocked
- * two ways is listed under both.
+ * information, and bodies whose slot counts are not known, each with the
+ * steps that wait for it. A step blocked two ways is listed under both.
  */
 export function attentionItems({
   model,
@@ -266,6 +273,12 @@ export function attentionItems({
     surface: [] as AttentionBodyPill[],
   };
   const unknown: AttentionBodyPill[] = [];
+  // By where each build is now: the check may be of the plan a moment ago.
+  const noCount = withReason('SLOTS_UNKNOWN');
+  function isAt(step: PlanStepV1, bodyRef: string): boolean {
+    const at = model.sites[stepNumber.get(step.site_id)! - 1].body_ref;
+    return at !== null && locationAliases(bodies, bodyRef).includes(at);
+  }
   for (const location of tree) {
     const used = countLocationSlots(model, bodies, location.body_ref);
     const slots = locationSlots(model, bodies, location.body_ref);
@@ -287,7 +300,24 @@ export function attentionItems({
       if (total === null) unknownHere ||= count > 0;
       else if (count > total) overfull[kind].push(pill);
     }
-    if (unknownHere) unknown.push(pill);
+    if (unknownHere)
+      unknown.push({
+        ...pill,
+        waiting: noCount
+          .filter((step) => isAt(step, location.body_ref))
+          .map((step) => sitePill(step)),
+      });
+  }
+  /** Its count is missing still, and its body is not in the list of those. */
+  function unlisted(step: PlanStepV1): boolean {
+    const { body_ref, slot_kind } =
+      model.sites[stepNumber.get(step.site_id)! - 1];
+    return (
+      body_ref !== null &&
+      !unknown.some((pill) => isAt(step, pill.body_ref)) &&
+      (locationSlots(model, bodies, body_ref)?.[`${slot_kind}_slots`] ??
+        null) === null
+    );
   }
   for (const kind of ['orbital', 'surface'] as const)
     if (overfull[kind].length)
@@ -302,7 +332,12 @@ export function attentionItems({
     add(`check-${check.code}`, check.message, [], true, check.rule_ids);
 
   for (const [reason, message] of MISSING_INFORMATION) {
-    const waiting = withReason(reason);
+    // A missing slot count is listed once, by its body, below. A build whose
+    // body is not listed there is named here, when nothing else names it.
+    const waiting =
+      reason === 'SLOTS_UNKNOWN'
+        ? noCount.filter((step) => step.reasons.length === 1 && unlisted(step))
+        : withReason(reason);
     if (waiting.length)
       add(
         `info-${reason}`,
@@ -324,7 +359,7 @@ export function attentionItems({
   if (unknown.length)
     add(
       'unknown-slots',
-      `${plural(unknown.length, 'body has', 'bodies have')} builds with unknown slot counts:`,
+      `${plural(unknown.length, 'body still needs', 'bodies still need')} a slot count:`,
       unknown,
       false,
     );
@@ -355,6 +390,14 @@ export function attentionCount(
   }
   for (const id of alsoSteps) named.add(`site ${id}`);
   return named.size + plan;
+}
+
+/** The steps that wait for a body's slot count, in one line beside the body:
+ * "waiting: 37 Space farm, 38 Space farm". Empty when none does. */
+export function waitingWords(pill: AttentionBodyPill): string {
+  return pill.waiting?.length
+    ? `waiting: ${pill.waiting.map(({ step, name }) => `${step} ${name}`).join(', ')}`
+    : '';
 }
 
 /** An item in one line, for a system's card: its sentence with how many builds
