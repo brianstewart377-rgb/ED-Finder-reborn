@@ -31,6 +31,7 @@ PACKAGE = ROOT / 'apps' / 'eddn_v3' / 'src'
 if str(PACKAGE) not in sys.path:
     sys.path.insert(0, str(PACKAGE))
 
+from edfinder_observe import sightings  # noqa: E402
 from edfinder_observe.config import WorkerConfig  # noqa: E402
 from edfinder_observe.eddn_docked import normalise_docked, parse_timestamp  # noqa: E402
 from edfinder_observe.metrics import Metrics  # noqa: E402
@@ -55,6 +56,7 @@ BASELINE = ROOT / 'sql/v3/migrations/001_v3_baseline.sql'
 PROPOSAL = ROOT / 'sql/v3/migrations/030_v3_observe_station_sightings.sql'
 SHARES = ROOT / 'sql/v3/migrations/052_v3_observe_economy_shares.sql'
 DOCKINGS = ROOT / 'tests/fixtures/eddn_dockings/dockings.jsonl'
+NOISE = ROOT / 'tests/fixtures/eddn_dockings/noise.jsonl'
 T0 = datetime(2026, 10, 21, 12, 0, tzinfo=UTC)
 UPLOADER = 'uploader-9d1e-must-not-be-stored'
 
@@ -315,12 +317,30 @@ def test_history_is_append_only_even_for_the_owner(owner):
 
 
 def test_current_state_lookup_uses_the_index(owner):
+    # The table is all but empty here, so the planner is told which ways not to take.
     owner.execute('SET enable_seqscan = off')
+    owner.execute('SET enable_bitmapscan = off')
     plan = '\n'.join(r[0] for r in owner.execute(
-        "EXPLAIN SELECT state_sha256 FROM v3_observe.station_current "
-        "WHERE source = 'eddn' AND market_id = ANY(ARRAY[1,2,3]::bigint[])"))
+        'EXPLAIN ' + sightings._CURRENT_SQL, {'source': 'eddn', 'market_ids': [1, 2, 3]}))
     owner.execute('RESET enable_seqscan')
-    assert 'station_sighting_current_idx' in plan
+    owner.execute('RESET enable_bitmapscan')
+    # One row for each station, however long its history.
+    assert 'station_sighting_current_idx' in plan and 'Limit' in plan and 'Sort' not in plan
+
+
+def test_the_newest_row_the_writer_reads_is_the_one_the_view_shows(observer):
+    markets = [next_market(), next_market(), next_market()]
+    for hour, services in enumerate((('dock',), ('dock', 'commodities'), ('dock', 'refuel'))):
+        record_sightings(observer, [sighting(market, ts=T0 + timedelta(hours=hour), services=services)
+                                    for market in markets[:2]])
+    record_sighting(observer, sighting(markets[0], source='spansh', services=('shop',)))
+    read = observer.execute(sightings._CURRENT_SQL, {'source': 'eddn', 'market_ids': markets}).fetchall()
+    shown = observer.execute(
+        'SELECT market_id, state_sha256, source_record_ts, station_name, station_type, economies, services, '
+        "landing_pads FROM v3_observe.station_current WHERE source = 'eddn' AND market_id = ANY(%s::bigint[])",
+        (markets,)).fetchall()
+    assert sorted(read) == sorted(shown) and len(read) == 2
+    assert read[0][6] == ['dock', 'refuel']
 
 
 # -- change-only writer --------------------------------------------------
@@ -484,13 +504,31 @@ def test_a_station_not_known_yet_is_kept_without_its_economies_or_pads_but_not_w
                             (market,)).fetchone() == (None,)
 
 
+def test_real_dockings_where_only_the_count_of_pads_differs_are_one_row(before_052):
+    owner_, observer = before_052
+    owner_.execute(SHARES.read_text(encoding='utf-8'))      # this port has an economy at 375%
+    first, second, third = dockings(NOISE, only='pads_counted').values()
+    market = {'market_id': next_market()}
+    # The same whether they come together or one at a time.
+    assert record_sightings(observer, [replace(first, **market), replace(second, **market)]) == WriteResult(1, 1, 0)
+    assert record_sighting(observer, replace(third, **market)) == WriteResult(0, 1, 0)
+    # A building site under the same number had pads of its own.
+    later = replace(third, **market, station_type='Coriolis', source_record_ts=third.source_record_ts + timedelta(hours=1))
+    assert record_sighting(observer, later) == WriteResult(1, 0, 0)
+    kept = observer.execute('SELECT landing_pads FROM v3_observe.station_sighting WHERE market_id = %s '
+                            'ORDER BY sighting_id', (market['market_id'],)).fetchall()
+    assert kept == [({'small': 7, 'medium': 12, 'large': 6},), ({'small': 8, 'medium': 10, 'large': 7},)]
+
+
 # -- shares over 100%: migration 052 -------------------------------------------
 
 
-def dockings() -> dict:
-    """The real ones the listener refused until 23 December 2026, as it reads them now."""
+def dockings(file: Path = DOCKINGS, only: str = '') -> dict:
+    """Real ones, as the listener reads them now: those it refused until 23 December 2026."""
     found = {}
-    for line in map(json.loads, DOCKINGS.read_text(encoding='utf-8').splitlines()):
+    for line in map(json.loads, file.read_text(encoding='utf-8').splitlines()):
+        if not line['why'].startswith(only):
+            continue
         found[line['why']] = normalise_docked(
             line, received_at=parse_timestamp(line['header']['gatewayTimestamp']),
             max_event_age=timedelta(days=1), max_clock_skew=timedelta(minutes=5))

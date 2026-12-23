@@ -16,6 +16,7 @@ import threading
 import urllib.error
 import urllib.request
 import zlib
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -431,12 +432,17 @@ def test_a_source_that_builds_a_sighting_itself_is_still_held_to_each_field():
 
 # -- real dockings the listener refused until 23 December 2026 -------------
 
-REAL = {line['why']: line for line in map(json.loads, (
-    ROOT / 'tests/fixtures/eddn_dockings/dockings.jsonl').read_text(encoding='utf-8').splitlines())}
+def real_lines(name: str) -> dict:
+    lines = (ROOT / 'tests/fixtures/eddn_dockings' / name).read_text(encoding='utf-8').splitlines()
+    return {line['why']: line for line in map(json.loads, lines)}
+
+
+REAL = real_lines('dockings.jsonl')
+NOISE = real_lines('noise.jsonl')
 
 
 def real(why: str):
-    frame = REAL[why]
+    frame = {**REAL, **NOISE}[why]
     return normalise_docked(frame, received_at=eddn_docked.parse_timestamp(frame['header']['gatewayTimestamp']),
                             **WINDOW)
 
@@ -461,6 +467,50 @@ def test_what_the_real_dockings_are():
     assert len(real('nine_economies').economies) == 9
     assert [(e.name, e.proportion) for e in real('named_twice_level').economies] == [('Agri', 1.0)] * 2
     assert [e.proportion for e in real('named_twice_parts').economies] == [0.2, 0.8]
+
+
+# -- real dockings that say nothing new ------------------------------------
+
+
+def last_known(s):
+    return sightings._Known(s.station_name, s.station_type, s.economies, s.services, s.landing_pads)
+
+
+def pads_kept(before, after) -> dict:
+    return dict(sightings._whole(after, last_known(before)).landing_pads)
+
+
+def test_a_new_count_of_the_same_pads_is_no_change_of_the_port():
+    first, *later = (real(f'pads_counted_{number}') for number in (1, 2, 3))
+    assert [tuple(dict(s.landing_pads).values()) for s in (first, *later)] == [(6, 12, 7), (7, 10, 7), (7, 10, 8)]
+    for one in later:
+        assert one.state_sha256 != first.state_sha256
+        assert sightings._whole(one, last_known(first)).state_sha256 == first.state_sha256
+
+
+def test_a_size_of_pad_that_comes_or_goes_is_news_and_so_is_another_port_under_the_number():
+    first, second = real('pads_counted_1'), real('pads_counted_2')
+    counted = dict(second.landing_pads)
+    for changes in ({'station_name': 'Test Port 10'}, {'station_type': 'SurfaceStation'}):
+        assert pads_kept(replace(first, **changes), second) == counted
+    for kept in ((('large', 0), ('medium', 12), ('small', 7)), None):
+        assert pads_kept(replace(first, landing_pads=kept), second) == counted
+
+
+@pytest.mark.parametrize('why', ['mission_place', 'rescue_ship'])
+def test_a_ship_the_game_puts_up_for_a_while_is_no_station(why):
+    with pytest.raises(Filtered, match='passing_place'):
+        real(why)
+    # A mission's by its name too, should the game take another number for it.
+    frame = json.loads(json.dumps(NOISE['mission_place']))
+    frame['message']['MarketID'] = 128000010
+    with pytest.raises(Filtered, match='passing_place'):
+        normalise_docked(frame, received_at=RECEIVED, **WINDOW)
+
+
+def test_the_ship_a_system_is_claimed_with_is_kept():
+    ship = docked_frame(StationName='$EXT_PANEL_ColonisationShip; Test Enterprise', StationType='SurfaceStation')
+    assert normalise(ship).station_name == '$EXT_PANEL_ColonisationShip; Test Enterprise'
 
 
 def test_the_states_kept_before_hash_as_they_did():
@@ -716,6 +766,35 @@ def test_filtered_and_rejected_frames_are_counted_by_reason():
     assert 'edfinder_eddn_v3_messages_filtered_total{reason="fleet_carrier"} 1' in text
     assert 'edfinder_eddn_v3_messages_rejected_total{reason="decode"} 1' in text
     assert text.count('# TYPE edfinder_eddn_v3_messages_rejected_total counter') == 1
+
+
+@pytest.mark.parametrize(('schema', 'message', 'kind'), [
+    ('journal/1', {'event': 'Docked'}, 'journal/1 Docked'),
+    ('journal/1', {'event': 'FSDJump'}, 'journal/1 FSDJump'),
+    ('journal/1', {'event': 'Location', 'Docked': False}, 'journal/1 Location'),
+    ('journal/1', {'event': 'Location', 'Docked': True, 'StationType': 'Orbis'}, 'journal/1 Location at a station'),
+    ('journal/1', {'event': 'Location', 'Docked': True, 'StationType': 'FleetCarrier'}, 'journal/1 Location'),
+    ('commodity/3', {}, 'commodity/3'),
+    ('commodity/3/test', {}, 'other'),
+    ('journal/1', {'event': 'Two words"}'}, 'other'),
+    ('journal/1', None, 'other'),
+])
+def test_what_kind_a_message_is(schema, message, kind):
+    assert eddn_docked.kind_of({'$schemaRef': 'https://eddn.edcd.io/schemas/' + schema, 'message': message}) == kind
+
+
+def test_every_kind_heard_is_counted_with_its_size_the_most_first_and_never_without_end():
+    worker = _worker(writer=lambda b: WriteResult(len(b), 0, 0))
+    jump = compress(docked_frame(event='FSDJump'))
+    for raw in (compress(docked_frame()), jump, jump, b'junk'):
+        worker.handle(raw)
+    heard = [line for line in worker.metrics.render().splitlines() if line.startswith('edfinder_eddn_v3_messages_heard')]
+    assert heard[:2] == ['edfinder_eddn_v3_messages_heard_total{kind="journal/1 FSDJump"} 2',
+                         'edfinder_eddn_v3_messages_heard_total{kind="journal/1 Docked"} 1']
+    assert heard[2] == f'edfinder_eddn_v3_messages_heard_bytes_total{{kind="journal/1 FSDJump"}} {2 * len(jump)}'
+    for number in range(100):
+        worker.metrics.heard(f'made_up/{number}', 1)
+    assert len(worker.metrics.heard_total) == 61 and worker.metrics.heard_total['other'][0] == 42
 
 
 class WriteBroken(RuntimeError):

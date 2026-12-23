@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Protocol
 
 from .config import WorkerConfig
-from .eddn_docked import Filtered, decode_frame, normalise_docked
+from .eddn_docked import Filtered, decode_frame, kind_of, normalise_docked
 from .metrics import Metrics
 from .sightings import (
     SeenWatermarks,
@@ -198,6 +198,7 @@ class Worker:
         self.metrics.message_received()
         try:
             frame = decode_frame(raw, max_bytes=self.config.max_message_bytes)
+            self.metrics.heard(kind_of(frame), len(raw))
             sighting = normalise_docked(
                 frame,
                 received_at=self._wall(),
