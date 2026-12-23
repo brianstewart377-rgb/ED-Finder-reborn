@@ -113,13 +113,14 @@ def together(sites: Iterable[Mapping[str, Any]], ports: Sequence[ports_seen.Port
     found = []
     for site in sites:
         name = plain(site["site_name"])
-        own = [port for port in left.values() if port.market_id == site["market_id"]]
+        same = [port for port in left.values() if port.market_id == site["market_id"]]
+        own = [port for port in same if not port.building]
         if not own and name and names[name] == 1:
             own = [port for port in left.values() if not port.building and plain(port.name) == name]
-        # A site that its ports' name cannot tell apart is its own build.
-        port = own[0] if len(own) == 1 else None
-        if port is not None:
-            del left[id(port)]
+        # Of two ports of the name neither is taken: nobody can say which.
+        port = own[0] if len(own) == 1 else same[0] if same else None
+        for one in (*same, *([port] if port is not None else [])):
+            left.pop(id(one), None)
         found.append(_own(site, port, bodies, distances))
     found += [_seen(port, bodies, distances) for port in left.values()]
     return in_order(found)
@@ -193,7 +194,8 @@ async def load(conn: Any, account_id: uuid.UUID, system_id64: int, galaxy_schema
     readings = [row for row in await builds.newest_readings(conn, account_id, galaxy_schema)
                 if row["system_id64"] == system_id64 and not row["failed"]]
     claimed = await claims.claimed(conn, account_id)
-    if system_id64 not in claimed if claimed is not None else not readings:
+    mine = bool(readings) if claimed is None else system_id64 in claimed
+    if not mine:
         return None
     ports = (await ports_seen.load(conn, system_id64, galaxy_schema)).ports
     # One the member took off their list was demolished: a port on the ground keeps the site's number.

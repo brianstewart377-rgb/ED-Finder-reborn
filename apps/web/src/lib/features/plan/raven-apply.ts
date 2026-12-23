@@ -1,4 +1,5 @@
 import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
+import { plainName } from './haul-sites';
 import { isKeepMark } from './kept-free';
 import { ravenLayout } from './layouts';
 import {
@@ -51,7 +52,9 @@ const STATUS_WORDS: Readonly<Record<PlannerSite['status'], string>> = {
 
 /**
  * Raven's builds, knowing those that are the same build as one the plan
- * already has: the same Raven site, else the same facility on the same body.
+ * already has: the same Raven site, else the same facility on the same body,
+ * else the name the game gave it. A build put in from the game may not have its
+ * body or its kind right yet; Raven's are then taken.
  *
  * A build started or finished here keeps the id it has here: the real site
  * the member joined to it is kept by that id, and the finished Primary Port
@@ -84,6 +87,11 @@ function keepOwnBuilds(
       mine.name !== '' && mine.name === theirs.name && sameBuild(mine, theirs),
     (mine, theirs) => mine.status === theirs.status && sameBuild(mine, theirs),
     sameBuild,
+    (mine, theirs) =>
+      plainName(mine.name) !== '' &&
+      plainName(mine.name) === plainName(theirs.name) &&
+      mine.slot_kind === theirs.slot_kind &&
+      theirs.status !== 'demolished',
   ];
   for (const same of ways)
     for (const mine of own) {
