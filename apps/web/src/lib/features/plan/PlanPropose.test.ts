@@ -26,12 +26,13 @@ import type {
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { tonnes } from '$lib/features/haul/haul';
-import realEvaluation from './__fixtures__/plan-evaluate-real.json';
 import real from './__fixtures__/plan-propose-real.json';
+import statGoals from './__fixtures__/plan-stat-goals-real.json';
 import PlanPropose from './PlanProposeTestHost.svelte';
 import { resolvePlanLocations } from './locations';
 import { toPlanRequest, type PlannerModel, type PlannerSite } from './model';
-import { remember, remembered, type Ask } from './propose';
+import { NOT_CHOSEN, remember, remembered, type Ask } from './propose';
+import type { PlanStats } from './stats-presentation';
 
 vi.mock('$lib/api/client', async () => {
   const { ApiError } = await import('@ed-finder/api-client/core');
@@ -68,6 +69,10 @@ const sent = real.request as PlanProposeRequestV1;
 const answer = real.answer as PlanProposalsV1;
 const locations = resolvePlanLocations(bodies);
 const PATH = '/api/v1/plan/propose';
+// The whole plan's stats, weighted as the Summary shows them to start with,
+// and what the route answered when stats were asked for.
+const stats: PlanStats = statGoals.stats_weighted.after_plan;
+const forSecurity = statGoals.security.answer as PlanProposalsV1;
 
 function haulAt(hold: number | null): HaulAnswer {
   return {
@@ -85,8 +90,8 @@ function show(
   overrides: Partial<{
     model: PlannerModel;
     bodies: PlanBodiesV1;
-    builtSoFar: { t2: number; t3: number };
     ontake: Mock<Take>;
+    onfirst: Mock<(facility: PlanFacilityV1, ref: string) => boolean>;
   }> = {},
 ) {
   const plan = overrides.model ?? model;
@@ -99,8 +104,11 @@ function show(
     locations,
     systemName: real.system_name,
     request: toPlanRequest(plan, data),
-    builtSoFar: overrides.builtSoFar ?? null,
+    stats: plan.sites.length ? stats : null,
+    weighted: true,
+    builtSoFar: statGoals.now,
     ontake,
+    onfirst: overrides.onfirst ?? vi.fn(() => true),
   });
   return ontake;
 }
@@ -110,7 +118,12 @@ function asked(
   kept: Ask[] = asks,
   switches = { fill: false, keepPlanned: false, usePredicted: true },
 ): void {
-  remember(model.system_id64, { asks: kept, switches });
+  remember(model.system_id64, {
+    asks: kept,
+    markets: true,
+    goals: [],
+    switches,
+  });
 }
 
 const go = () => screen.getByTestId('plan-propose-go');
@@ -118,11 +131,19 @@ const slider = () =>
   screen.getByTestId<HTMLInputElement>('plan-propose-slider');
 const stopHeading = () =>
   within(screen.getByTestId('plan-propose-stop')).getByRole('heading');
-
-const points = () =>
-  [...screen.getByTestId('plan-propose-points').children].map((row) =>
-    row.textContent?.replace(/\s+/g, ' ').trim(),
-  );
+const tile = (stat: string) =>
+  document.querySelector<HTMLElement>(`[data-propose-stat=${stat}]`)!;
+const wantMarkets = () =>
+  fireEvent.click(screen.getByTestId('plan-propose-markets'));
+const words = (element: Element) =>
+  element.textContent?.replace(/\s+/g, ' ').trim();
+/** What the answer's table says of each stat: its name with what was asked,
+ * the plan as it is, and with the layout. */
+const statTable = () =>
+  within(screen.getByTestId('plan-propose-stats'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => [...row.querySelectorAll('th, td')].map(words));
 
 async function proposed(): Promise<void> {
   await fireEvent.click(go());
@@ -146,7 +167,7 @@ describe('asking', () => {
     asked();
     show();
     expect(screen.getByTestId('plan-propose-sign-in')).toHaveTextContent(
-      'Sign in, with the button above, to have Plan propose builds.',
+      'Sign in, with the button above, and it can be worked out.',
     );
     expect(go()).toBeDisabled();
     await fireEvent.click(go());
@@ -157,8 +178,13 @@ describe('asking', () => {
   it('waits for a market before it can be pressed', async () => {
     show();
     expect(
-      screen.getByRole('region', { name: 'Have Plan propose builds' }),
+      screen.getByRole('region', { name: 'Work it out for me' }),
     ).toBeInTheDocument();
+    // Nothing is asked for yet, and no market is spoken of until it is wanted.
+    expect(go()).toBeDisabled();
+    expect(screen.getByText('Choose something above first.')).toBeVisible();
+    expect(screen.queryByTestId('plan-propose-ask')).toBeNull();
+    await wantMarkets();
     expect(go()).toBeDisabled();
     // The bodies to choose from say what port stands there.
     const port = screen.getByLabelText('Market 1: the port');
@@ -168,7 +194,7 @@ describe('asking', () => {
       }),
     ).toBeInTheDocument();
     expect(
-      within(port).getByRole('option', { name: '4: Scientific' }),
+      within(port).getByRole('option', { name: '4: Scientific outpost' }),
     ).toBeInTheDocument();
     // A body with no free slot and no port is not offered.
     expect(within(port).queryByRole('option', { name: /^14:/ })).toBeNull();
@@ -190,6 +216,7 @@ describe('asking', () => {
 
   it('sends the plan, the markets and the switches, as the route was really asked', async () => {
     show();
+    await wantMarkets();
     await fireEvent.change(screen.getByLabelText('Market 1: the port'), {
       target: { value: asks[0].body_ref },
     });
@@ -218,7 +245,9 @@ describe('asking', () => {
     // And what was asked is kept for next time.
     expect(remembered(model.system_id64)).toEqual({
       asks,
-      switches: { fill: false, keepPlanned: false, usePredicted: true },
+      markets: true,
+      goals: [],
+      switches: { ...NOT_CHOSEN, fill: false },
     });
   });
 
@@ -238,20 +267,23 @@ describe('asking', () => {
     expect(go()).toBeEnabled();
   });
 
-  it('says that the planned builds are set aside unless they are kept', async () => {
+  it('asks what becomes of the planned builds', async () => {
     asked();
     show();
-    expect(screen.getByTestId('plan-propose-set-aside')).toHaveTextContent(
-      'Your 24 planned builds are set aside: each layout starts from what is built or being built.',
-    );
-    await fireEvent.click(
-      screen.getByRole('checkbox', {
-        name: 'Keep my planned builds and work around them',
-      }),
-    );
-    expect(screen.queryByTestId('plan-propose-set-aside')).toBeNull();
-    // Every orbital count of this system is known.
-    expect(screen.queryByTestId('plan-propose-no-orbital')).toBeNull();
+    // For markets alone they are planned again, as the owner builds.
+    const planned = screen.getByTestId('plan-propose-planned');
+    expect(planned).toHaveTextContent('And your 24 planned builds?');
+    const keep = within(planned).getByRole('radio', { name: /^Keep and add/ });
+    const again = within(planned).getByRole('radio', { name: /^Plan them/ });
+    expect(
+      [keep, again].map((one) => (one as HTMLInputElement).checked),
+    ).toEqual([false, true]);
+    await fireEvent.click(keep);
+    await proposed();
+    expect(vi.mocked(api.proposeV3Plan).mock.calls[0][0]).toEqual({
+      ...sent,
+      keep_planned: true,
+    });
   });
 
   it('says how many bodies have no orbital count', () => {
@@ -267,20 +299,202 @@ describe('asking', () => {
     };
     show({ model: unknown });
     expect(screen.getByTestId('plan-propose-no-orbital')).toHaveTextContent(
-      'Orbital slots are never guessed. 1 body has no orbital count yet, so nothing is proposed in orbit there.',
+      'Nothing will go in orbit at 1 body: no orbital count yet.',
     );
   });
 
-  it('proposes nothing for a system with no economy data or no plan yet', () => {
+  it('works nothing out for a system with no economy data', () => {
     show({ bodies: { ...bodies, economy_facts_generation_id: null } });
     expect(screen.getByTestId('plan-propose-no-facts')).toBeInTheDocument();
     expect(screen.queryByTestId('plan-propose-go')).toBeNull();
-    cleanup();
-    show({ model: { ...model, sites: [] } });
-    expect(screen.getByTestId('plan-propose-no-plan')).toHaveTextContent(
-      "Add the system's first port to the plan, and Plan can propose the rest.",
-    );
+  });
+
+  it('asks an empty plan for its first port, and puts it in the plan', async () => {
+    const onfirst = vi.fn(() => true);
+    show({ model: { ...model, sites: [] }, onfirst });
+    const first = screen.getByTestId('plan-propose-first');
+    expect(first).toHaveTextContent('First, which port starts the system?');
     expect(screen.queryByTestId('plan-propose-go')).toBeNull();
+    const kind = screen.getByLabelText('What kind of port?');
+    const next = screen.getByRole('button', { name: 'Next' });
+    expect(kind).toBeDisabled();
+    const where = screen.getByLabelText('Where is it?');
+    // A star takes no port on the ground.
+    const star = locations.find((one) => one.body?.is_main_star)!;
+    await fireEvent.change(where, { target: { value: star.body_ref } });
+    const kinds = () =>
+      within(kind)
+        .getAllByRole('option')
+        .slice(1)
+        .map((one) => one.textContent?.trim());
+    expect(kinds().length).toBeGreaterThan(5);
+    expect(kinds().some((name) => name?.endsWith('on the ground'))).toBe(false);
+    // Another body can: the ports on offer follow it.
+    const world = locations.find((one) => one.is_landable)!;
+    await fireEvent.change(where, { target: { value: world.body_ref } });
+    expect(kinds()).toContain('Outpost Civilian, on the ground');
+    await fireEvent.change(kind, {
+      target: { value: 'orbital_outpost_civilian' },
+    });
+    await fireEvent.click(next);
+    expect(onfirst).toHaveBeenCalledWith(
+      facilities.find((one) => one.id === 'orbital_outpost_civilian'),
+      world.body_ref,
+    );
+  });
+});
+
+describe('asking for a stat', () => {
+  beforeEach(() => vi.mocked(api.proposeV3Plan).mockResolvedValue(forSecurity));
+
+  it('shows each stat as the Summary has it, and starts a step up from there', async () => {
+    show();
+    expect(tile('security')).toHaveTextContent('Security \u22125.4');
+    expect(tile('standard_of_living')).toHaveTextContent('+76');
+    await fireEvent.click(tile('security'));
+    expect(tile('security')).toHaveAttribute('aria-pressed', 'true');
+    const figure = screen.getByLabelText('Security: at least');
+    expect(figure).toHaveValue(5);
+    const more = screen.getByRole('group', { name: 'Security: how much more' });
+    await fireEvent.click(within(more).getByRole('button', { name: '+25' }));
+    expect(figure).toHaveValue(20);
+    // No source says which figure is "medium security": the note says so.
+    await fireEvent.click(
+      within(screen.getByRole('group', { name: 'Security' })).getByRole(
+        'button',
+        { name: 'Security' },
+      ),
+    );
+    expect(document.body).toHaveTextContent(
+      'The game does not say which figure makes a system low, medium or high security',
+    );
+    // An empty box asks for nothing.
+    await fireEvent.input(figure, { target: { value: '' } });
+    expect(go()).toBeDisabled();
+    await fireEvent.click(tile('security'));
+    expect(screen.queryByLabelText('Security: at least')).toBeNull();
+  });
+
+  it('asks for it as the route was really asked: added to the plan, and no more than it takes', async () => {
+    show();
+    await fireEvent.click(tile('security'));
+    await proposed();
+    expect(vi.mocked(api.proposeV3Plan).mock.calls[0][0]).toEqual({
+      ...statGoals.security.request,
+      plan: sent.plan,
+    });
+    expect(remembered(model.system_id64)).toEqual({
+      asks: [{ body_ref: '', first: '', second: '' }],
+      markets: false,
+      goals: [{ stat: 'security', at_least: 5 }],
+      switches: NOT_CHOSEN,
+    });
+  });
+
+  it('opens at the cheapest layout that does it, with every stat before and after', async () => {
+    show();
+    await fireEvent.click(tile('security'));
+    await proposed();
+    expect(screen.getByTestId('plan-propose-announcement')).toHaveTextContent(
+      '6 layouts worked out. The cheapest is shown.',
+    );
+    expect(words(screen.getByTestId('plan-propose-asked'))).toBe(
+      'Security: at least +5',
+    );
+    // The questions are out of the way while the answer is on show.
+    expect(screen.queryByTestId('plan-propose-go')).toBeNull();
+    expect(slider()).toHaveValue('0');
+    expect(stopHeading()).toHaveTextContent(
+      'Layout 1 of 6, the cheapest: 3 new builds',
+    );
+    expect(statTable()).toEqual([
+      ['Securityyou asked for +5', '\u22125.4', '+6.3'],
+      ['Tech level', '+101.1', '+103.35'],
+      ['Wealth', '+87.75', '+87.75'],
+      ['Standard of living', '+76', '+78.4'],
+      ['Development level', '+74.4', '+78'],
+    ]);
+    // Its builds say what they do for it, or why they are there.
+    const steps = within(screen.getByTestId('plan-propose-steps'))
+      .getAllByRole('listitem')
+      .map(words);
+    expect(steps).toEqual([
+      `Military T1 M at 2 (ground) Security +3.6. ${tonnes(5_684)}.`,
+      `Security Station at 1 (orbit) Security +8.1. ${tonnes(10_082)}.`,
+      `Research Bio T1 S at 3 (ground) Helps keep High Tech ahead at Scientific outpost at 3. ${tonnes(2_841)}.`,
+    ]);
+    // No port was asked about, so nothing is said of ports or weak links.
+    expect(screen.queryByTestId('plan-propose-weak')).toBeNull();
+    expect(
+      screen.queryByRole('list', { name: 'The ports you asked about' }),
+    ).toBeNull();
+    // The far end is the most there can be.
+    await fireEvent.input(slider(), { target: { value: '5' } });
+    expect(stopHeading()).toHaveTextContent(
+      'Layout 6 of 6, the most there can be: 55 new builds',
+    );
+    expect(statTable()[0]).toEqual([
+      'Securityyou asked for +5',
+      '\u22125.4',
+      '+169.2',
+    ]);
+  });
+
+  it('says plainly when no layout gets there, and by how much', async () => {
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(
+      statGoals.missed.answer as PlanProposalsV1,
+    );
+    show();
+    await fireEvent.click(tile('security'));
+    await fireEvent.input(screen.getByLabelText('Security: at least'), {
+      target: { value: '5000' },
+    });
+    await proposed();
+    expect(screen.getByTestId('plan-propose-missed-stats')).toHaveTextContent(
+      'No layout gets there. These come as near as any can.',
+    );
+    expect(statTable()[0]).toEqual([
+      'Security4830.8 short of +5000',
+      '\u22125.4',
+      '+169.2',
+    ]);
+    expect(screen.queryByTestId('plan-propose-missed')).toBeNull();
+  });
+
+  it('takes a stat and a market together', async () => {
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(
+      statGoals.both.answer as PlanProposalsV1,
+    );
+    show();
+    await fireEvent.click(tile('standard_of_living'));
+    await fireEvent.click(screen.getByRole('button', { name: '+25' }));
+    await wantMarkets();
+    await fireEvent.change(screen.getByLabelText('Market 1: the port'), {
+      target: { value: asks[1].body_ref },
+    });
+    await fireEvent.change(screen.getByLabelText('Market 1: first economy'), {
+      target: { value: 'HighTech' },
+    });
+    await proposed();
+    expect(vi.mocked(api.proposeV3Plan).mock.calls[0][0]).toEqual({
+      ...statGoals.both.request,
+      plan: sent.plan,
+    });
+    expect(
+      within(screen.getByTestId('plan-propose-asked'))
+        .getAllByRole('listitem')
+        .map(words),
+    ).toEqual(['Standard of living: at least +101', 'High Tech at 4']);
+    expect(statTable()[0]).toEqual([
+      'Standard of livingyou asked for +101',
+      '+76',
+      '+101.6',
+    ]);
+    expect(
+      screen.getByRole('list', { name: 'The ports you asked about' }),
+    ).toHaveTextContent('Scientific outpost at 4: High Tech');
+    // A build that is there for the stat is not called one that does nothing.
+    expect(screen.queryByText(/do(es)? nothing for them/)).toBeNull();
   });
 });
 
@@ -306,7 +520,7 @@ describe('the layouts', () => {
     // 478,086 t at 257 t a trip, and at 25,000 t a carrier load.
     await vi.waitFor(() =>
       expect(screen.getByTestId('plan-propose-haul')).toHaveTextContent(
-        `About ${(1_861).toLocaleString()} trips at your hold of ${tonnes(257)}, or about 20 carrier loads at a carrier's full ${tonnes(25_000)}: ${tonnes(478_086)} of cargo in all.`,
+        `About ${(1_861).toLocaleString()} trips at your hold of ${tonnes(257)}, or 20 carrier loads: ${tonnes(478_086)} of cargo.`,
       ),
     );
     const markets = within(
@@ -316,38 +530,28 @@ describe('the layouts', () => {
       markets.map((item) => item.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
       'Coriolis at 7: Tourism 330% (weak links 110%), Agriculture 245% (weak links 105%), High Tech 85% (weak links 85%)',
-      'Scientific at 4: High Tech 410% (weak links 70%), Tourism 115% (weak links 115%), Agriculture 110% (weak links 110%)',
+      'Scientific outpost at 4: High Tech 410% (weak links 70%), Tourism 115% (weak links 115%), Agriculture 110% (weak links 110%)',
     ]);
     // Both ports' own worlds are full: every build is a weak link, and the
     // layout says so before it is taken.
     expect(screen.getByTestId('plan-propose-weak')).toHaveTextContent(
-      'Builds that add to the ports you asked about only by weak links: 79 of 79 (a weak link is 5%, whatever is built).',
+      '79 of 79 builds help the ports you asked about only by weak links (5% each).',
     );
-    // The Summary's words for the same thing, and what it will show once these
-    // builds are taken into the plan.
-    expect(points()).toEqual([
+    // The points in the Summary's words: what is built, and with all of it.
+    expect(
+      [...screen.getByTestId('plan-propose-points').children].map(words),
+    ).toEqual([
+      'Built so far T2 +1 T3 \u221212',
       'Whole plan built, with these builds T2 +18 T3 +23',
     ]);
     expect(
       within(screen.getByTestId('plan-propose-steps')).getAllByRole('listitem'),
     ).toHaveLength(79);
     expect(screen.getByTestId('plan-propose-small-print')).toHaveTextContent(
-      `Worked out in ${answer.seconds.toFixed(1)} s. Every layout passed Plan's own check.`,
+      `Worked out in ${answer.seconds.toFixed(1)} s`,
     );
     expect(screen.queryByTestId('plan-propose-missed')).toBeNull();
     expect(screen.queryByTestId('plan-propose-incomplete')).toBeNull();
-  });
-
-  it('says what is built so far as the Summary does, and not with what is still being built', async () => {
-    // The same plan's own answer: five of its builds are still going up, so
-    // the solver starts from T2 3 and T3 -9, and the Summary says less.
-    expect(answer.points_before).toEqual({ t2: 3, t3: -9 });
-    show({ builtSoFar: realEvaluation.answer.now });
-    await proposed();
-    expect(points()).toEqual([
-      'Built so far T2 +1 T3 −12',
-      'Whole plan built, with these builds T2 +18 T3 +23',
-    ]);
   });
 
   it('lists every layout in a table, what each gives the ports asked about', async () => {
@@ -409,7 +613,7 @@ describe('the layouts', () => {
     );
     // Both ports already sell what was asked for.
     expect(screen.getByTestId('plan-propose-nothing')).toHaveTextContent(
-      'Nothing more needs building: the ports already sell what you asked for.',
+      'Nothing more needs building: your plan already has what you asked for.',
     );
     expect(screen.queryByTestId('plan-propose-take')).toBeNull();
     expect(screen.queryByTestId('plan-propose-weak')).toBeNull();
@@ -430,11 +634,11 @@ describe('the layouts', () => {
       steps.map((step) => step.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual(
       Array(3).fill(
-        `Tourism T1 S at 2 (ground) Tourism +5% by weak link at Coriolis at 7 and Scientific at 4. ${tonnes(2_846)}.`,
+        `Tourism T1 S at 2 (ground) Tourism +5% by weak link at Coriolis at 7 and Scientific outpost at 4. ${tonnes(2_846)}.`,
       ),
     );
     expect(screen.getByTestId('plan-propose-take')).toHaveTextContent(
-      'Take these 3 steps into my plan',
+      'Add these 3 builds to my plan',
     );
   });
 
@@ -459,7 +663,7 @@ describe('the layouts', () => {
     // 478,086 t: 389 trips at 1,232 t (388.06) and 410 at 1,168 t (409.3).
     await vi.waitFor(() =>
       expect(screen.getByTestId('plan-propose-haul')).toHaveTextContent(
-        `About 389 trips at Test Commander One's hold of 1,232 t and 410 trips at Test Commander Two's hold of 1,168 t, or about 20 carrier loads at a carrier's full ${tonnes(25_000)}: ${tonnes(478_086)} of cargo in all.`,
+        `About 389 trips at Test Commander One's hold of 1,232 t and 410 trips at Test Commander Two's hold of 1,168 t, or 20 carrier loads: ${tonnes(478_086)} of cargo.`,
       ),
     );
     // The table's cell has both counts, without the names.
@@ -475,7 +679,7 @@ describe('the layouts', () => {
     await proposed();
     await vi.waitFor(() =>
       expect(screen.getByTestId('plan-propose-haul')).toHaveTextContent(
-        `About 20 carrier loads at a carrier's full ${tonnes(25_000)}: ${tonnes(478_086)} of cargo in all. Trips are counted once Haul knows your ship's hold size.`,
+        `About 20 carrier loads: ${tonnes(478_086)} of cargo. Trips are counted once Haul knows your ship's hold size.`,
       ),
     );
     expect(
@@ -492,7 +696,7 @@ describe('the layouts', () => {
     show();
     await proposed();
     expect(screen.getByTestId('plan-propose-missed')).toHaveTextContent(
-      'No layout gives every port the market you asked for. Each one comes as near as it can; what is missed is shown below.',
+      'No layout gives every port the economy you asked for. These come as near as any can.',
     );
     expect(stopHeading()).toHaveTextContent(
       'Layout 3 of 3, the strongest: 20 new builds',
@@ -527,11 +731,8 @@ describe('the layouts', () => {
     expect(stopHeading()).toHaveTextContent(
       'Layout 1 of 1, the strongest: 20 new builds',
     );
-    expect(
-      within(screen.getByTestId('plan-propose-stops')).getByText(
-        'The one layout shown',
-      ),
-    ).toBeInTheDocument();
+    // Nor anything to compare.
+    expect(screen.queryByTestId('plan-propose-compare')).toBeNull();
     expect(screen.getByTestId('plan-propose-stop')).not.toHaveTextContent(
       'not proven the best',
     );
@@ -554,16 +755,13 @@ describe('the layouts', () => {
     expect(stopHeading()).toHaveTextContent(
       'Layout 1 of 1, the strongest: 81 new builds',
     );
-    expect(
-      within(screen.getByTestId('plan-propose-stops')).getByText(
-        'The one layout shown',
-      ),
-    ).toBeInTheDocument();
+    // Nor anything to compare.
+    expect(screen.queryByTestId('plan-propose-compare')).toBeNull();
     expect(screen.getByTestId('plan-propose-stop')).toHaveTextContent(
-      '498,359 t of cargo in all',
+      '498,359 t of cargo',
     );
     expect(screen.getByTestId('plan-propose-weak')).toHaveTextContent(
-      'Builds that add to the ports you asked about only by weak links: 77 of 81 (a weak link is 5%, whatever is built). Builds that add nothing to the ports you asked about: 4 of 81.',
+      '77 of 81 builds help the ports you asked about only by weak links (5% each). 4 of 81 do nothing for them.',
     );
   });
 
@@ -595,7 +793,7 @@ describe('taking a layout', () => {
     await proposed();
     await fireEvent.click(screen.getByTestId('plan-propose-take'));
     expect(confirm).toHaveBeenCalledWith(
-      'Take these 79 steps into the plan? Your 24 planned builds will be replaced by them. Builds that are finished or being built stay.',
+      'Add these 79 builds to the plan? They will replace your 24 planned builds. Builds that are finished or being built stay.',
     );
     expect(ontake).not.toHaveBeenCalled();
     expect(screen.queryByTestId('plan-propose-taken')).toBeNull();
@@ -605,7 +803,7 @@ describe('taking a layout', () => {
     expect(ontake).toHaveBeenCalledTimes(1);
     expect(ontake).toHaveBeenCalledWith(answer.set_aside, answer.stops[4]);
     expect(screen.getByTestId('plan-propose-taken')).toHaveTextContent(
-      '79 new builds taken into the plan. They are at the end of the build order.',
+      'Done. The 79 builds are in your plan, at the end of the build order. Undo takes them out again.',
     );
   });
 
@@ -632,25 +830,16 @@ describe('taking a layout', () => {
     expect(screen.queryByTestId('plan-propose-taken')).toBeNull();
   });
 
-  it('will not take a layout worked out before the last change', async () => {
-    const ontake = show();
+  it('goes back to the questions as they were, and asks again', async () => {
+    show();
     await proposed();
-    expect(screen.queryByTestId('plan-propose-stale')).toBeNull();
+    await fireEvent.click(screen.getByTestId('plan-propose-change'));
+    expect(screen.queryByTestId('plan-propose-result')).toBeNull();
+    expect(screen.getAllByTestId('plan-propose-ask')).toHaveLength(2);
     await fireEvent.click(
       screen.getByRole('checkbox', { name: 'Fill every free slot' }),
     );
-    expect(screen.getByTestId('plan-propose-stale')).toHaveTextContent(
-      'These layouts were worked out before your last change. Press Propose builds to work them out again.',
-    );
-    expect(screen.getByTestId('plan-propose-take')).toBeDisabled();
-    await fireEvent.click(screen.getByTestId('plan-propose-take'));
-    expect(ontake).not.toHaveBeenCalled();
-    // Asked again, it is up to date again.
-    await fireEvent.click(go());
-    await vi.waitFor(() =>
-      expect(screen.queryByTestId('plan-propose-stale')).toBeNull(),
-    );
-    expect(api.proposeV3Plan).toHaveBeenCalledTimes(2);
+    await proposed();
     expect(vi.mocked(api.proposeV3Plan).mock.calls[1][0]).toEqual({
       ...sent,
       fill: true,
@@ -695,14 +884,14 @@ describe('when the route refuses', () => {
       [
         401,
         { detail: 'Sign-in required' },
-        'Sign in, with the button above, to have Plan propose builds.',
+        'Sign in, with the button above, and it can be worked out.',
       ],
       [
         429,
         { error: 'Rate limit exceeded' },
         'That is too many requests in a minute. Wait a little, then try again.',
       ],
-      [502, null, 'Plan could not work this out just now. Try again shortly.'],
+      [502, null, 'This could not be worked out just now. Try again shortly.'],
     ] as const) {
       vi.mocked(api.proposeV3Plan).mockRejectedValue(
         new ApiError(status, PATH, body),
@@ -718,15 +907,14 @@ describe('when the route refuses', () => {
     await fireEvent.click(go());
     await vi.waitFor(() =>
       expect(screen.getByTestId('plan-propose-error')).toHaveTextContent(
-        'Plan could not work this out just now. Try again shortly.',
+        'This could not be worked out just now. Try again shortly.',
       ),
     );
   });
 
-  it('keeps the layouts it had, and clears the refusal when the next asking works', async () => {
+  it('clears the refusal when the next asking works', async () => {
     asked();
     show();
-    await proposed();
     vi.mocked(api.proposeV3Plan).mockRejectedValueOnce(
       new ApiError(503, PATH, { detail: 'Server busy, try again shortly' }),
     );
@@ -734,10 +922,7 @@ describe('when the route refuses', () => {
     expect(await screen.findByTestId('plan-propose-error')).toHaveTextContent(
       'Server busy, try again shortly',
     );
-    expect(screen.getByTestId('plan-propose-result')).toBeInTheDocument();
-    await fireEvent.click(go());
-    await vi.waitFor(() =>
-      expect(screen.queryByTestId('plan-propose-error')).toBeNull(),
-    );
+    await proposed();
+    expect(screen.queryByTestId('plan-propose-error')).toBeNull();
   });
 });

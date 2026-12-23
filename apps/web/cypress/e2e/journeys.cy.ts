@@ -23,6 +23,7 @@ import realCheck from '../../src/lib/features/plan/__fixtures__/plan-evaluate-re
 import realGoods from '../../src/lib/features/plan/__fixtures__/plan-goods-real.json';
 import realPlan from '../../src/lib/features/plan/__fixtures__/plan-propose-real.json';
 import realSell from '../../src/lib/features/plan/__fixtures__/plan-sell-real.json';
+import statGoals from '../../src/lib/features/plan/__fixtures__/plan-stat-goals-real.json';
 import realStats from '../../src/lib/features/plan/__fixtures__/plan-stats-weighted-real.json';
 import solBox from '../../src/lib/galaxy-map/fixtures/map-systems-sol-box.json';
 
@@ -57,7 +58,7 @@ function toTheMiddle($thing: JQuery<HTMLElement>): void {
 }
 
 /** Plan with a big plan in it, on a wide screen. */
-function openRealPlan(): void {
+function openRealPlan(width = 1568, height = 1000, look = 'steel'): void {
   // A real plan of 50 builds and the check Plan gave it (recorded: see
   // each file's own "source").
   const system = realPlan.bodies.system_id64;
@@ -79,10 +80,11 @@ function openRealPlan(): void {
     stats_weighted: realStats.stats_weighted,
     goods: realGoods.goods,
   });
-  cy.viewport(1568, 1000);
+  cy.viewport(width, height);
   cy.visit(`/build/plan?system=${system}`, {
     onBeforeLoad(win) {
       withoutGraphics(win);
+      win.localStorage.setItem('ed-finder:look:v1', look);
       const record = {
         id: `colony-${system}-journey`,
         system_id64: system,
@@ -1349,6 +1351,60 @@ describe('What a visitor does', () => {
     cy.contains('button', 'Undo').click();
     cy.get('[data-plan-tile]').should('have.length', 50);
   });
+  // The answer is the one the route gave for this very plan (each file's own
+  // "source" says when).
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const)
+    it(`has a low stat worked out, puts the builds in the plan, and takes them out again, ${width} wide, ${look}`, () => {
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      cy.intercept('GET', '/api/v1/haul/sites', { sites: [] });
+      cy.intercept('GET', '/api/v1/haul', {
+        fixture: 'journeys/haul/haul.json',
+      });
+      cy.intercept('POST', '/api/v1/plan/propose', (request) => {
+        expect(request.body.floors, 'what is asked').to.deep.equal([
+          { stat: 'security', at_least: 5 },
+        ]);
+        request.reply(statGoals.security.answer);
+      });
+      openRealPlan(width, height, look);
+      const order = () => cy.get('#plan-tool-order');
+      order().should('contain.text', '(50)');
+      if (width > 1100) {
+        // Security is the one stat below nothing, so it has the button.
+        cy.contains('[data-plan-stat=security] button', 'Improve').click();
+      } else {
+        cy.get('.plan-more > summary').click();
+        cy.contains('.plan-more button', 'Work it out for me').click();
+        cy.get('[data-propose-stat=security]').click();
+      }
+      cy.get('[aria-label="Security: at least"]').should('have.value', '5');
+      cy.injectAxe();
+      cy.checkA11y('#plan-panel-propose');
+      cy.contains('#plan-panel-propose button', /^Work it out$/u).click();
+      // The cheapest way that does it: three builds.
+      cy.contains('[data-testid=plan-propose-stop] h3', '3 new builds');
+      cy.get('[data-propose-result-stat=security]')
+        .should('contain.text', 'you asked for +5')
+        .and('contain.text', '+6.3');
+      cy.get('#plan-panel-propose').should(([panel]) =>
+        expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+          panel.clientWidth,
+        ),
+      );
+      cy.checkA11y('#plan-panel-propose');
+      cy.contains('button', 'Add these 3 builds to my plan').click();
+      cy.contains('[data-testid=plan-propose-taken]', 'Undo takes them out');
+      cy.get('[data-testid=plan-panel-propose-close]').click();
+      order().should('contain.text', '(53)');
+      cy.contains('.plan-history-button', 'Undo').click();
+      order().should('contain.text', '(50)');
+    });
 
   it('puts what needs attention in view, and opens the key and the other panels beside a big plan, one at a time', () => {
     openRealPlan();

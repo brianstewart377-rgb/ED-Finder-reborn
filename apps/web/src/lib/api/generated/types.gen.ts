@@ -4501,6 +4501,23 @@ export type PlanFacilityV1 = {
 };
 
 /**
+ * PlanFloorV1
+ *
+ * What one of the system's stats must come to, at least, with the whole
+ * plan built.
+ */
+export type PlanFloorV1 = {
+    /**
+     * Stat
+     */
+    stat: 'security' | 'tech_level' | 'wealth' | 'standard_of_living' | 'development_level';
+    /**
+     * At Least
+     */
+    at_least: number;
+};
+
+/**
  * PlanGoodChanceV1
  *
  * ``chance``: at how many of a hundred real ports like it the good was
@@ -4701,7 +4718,8 @@ export type PlanPortGoodsV1 = {
  *
  * One layout of the range. ``proven``: no better layout exists for its
  * place in the range; false when the time ran out on it. ``links``: how
- * its new builds reach the ports asked about.
+ * its new builds reach the ports asked about. ``stats``: the system's five
+ * stats with the whole plan built, counted as the request says.
  */
 export type PlanProposalV1 = {
     /**
@@ -4734,6 +4752,11 @@ export type PlanProposalV1 = {
      * Notes
      */
     notes: Array<PlanProposedNoteV1>;
+    /**
+     * Floors
+     */
+    floors?: Array<PlanProposedFloorV1>;
+    stats?: PlanStatsV1 | null;
 };
 
 /**
@@ -4741,6 +4764,7 @@ export type PlanProposalV1 = {
  *
  * The range, least cargo first. ``missed``: how far the markets asked
  * for are missed in all, by every layout alike (0: each is reached).
+ * ``missed_floors``: the same for the stats asked for, in points.
  * ``complete``: false when the time ran out before the whole range was
  * worked out. ``left_out``: how many cheaper layouts are not here because
  * each saved under a hundredth of the cargo of the next stronger one.
@@ -4777,12 +4801,19 @@ export type PlanProposalsV1 = {
      * Stops
      */
     stops: Array<PlanProposalV1>;
+    /**
+     * Missed Floors
+     */
+    missed_floors?: number;
 };
 
 /**
  * PlanProposeRequestV1
  *
- * ``plan`` is what the page sends to be checked. ``fill``: every layout
+ * ``plan`` is what the page sends to be checked. At least one market
+ * (``targets``) or one stat (``floors``) is asked for. ``weighted_stats``:
+ * the stats are counted with the weighting of the first port and of later
+ * builds, as the Summary does while that is on. ``fill``: every layout
  * uses every free slot that can be used. ``keep_planned``: the member's
  * planned sites are kept and built around; otherwise only what is built
  * or being built is kept. ``use_predicted_slots``: ground slots whose
@@ -4798,7 +4829,15 @@ export type PlanProposeRequestV1 = {
     /**
      * Targets
      */
-    targets: Array<PlanTargetV1>;
+    targets?: Array<PlanTargetV1>;
+    /**
+     * Floors
+     */
+    floors?: Array<PlanFloorV1>;
+    /**
+     * Weighted Stats
+     */
+    weighted_stats?: boolean;
     /**
      * Fill
      */
@@ -4854,6 +4893,31 @@ export type PlanProposedEconomyV1 = {
      * Weak
      */
     weak: number;
+};
+
+/**
+ * PlanProposedFloorV1
+ *
+ * A stat asked for: what it comes to with the whole plan built, and by
+ * how much that is short of what was asked (0: reached).
+ */
+export type PlanProposedFloorV1 = {
+    /**
+     * Stat
+     */
+    stat: 'security' | 'tech_level' | 'wealth' | 'standard_of_living' | 'development_level';
+    /**
+     * At Least
+     */
+    at_least: number;
+    /**
+     * Reached
+     */
+    reached: number;
+    /**
+     * Short By
+     */
+    short_by: number;
 };
 
 /**
@@ -4924,7 +4988,8 @@ export type PlanProposedShortV1 = {
  *
  * One proposed step, in the order to build. ``t2``, ``t3``: the points
  * it earns, less what it spends. ``adds``: what it does for the ports
- * asked about.
+ * asked about. ``stats``: what it adds to the system's stats, counted as
+ * the request says.
  */
 export type PlanProposedSiteV1 = {
     /**
@@ -4967,6 +5032,7 @@ export type PlanProposedSiteV1 = {
      * Adds
      */
     adds: Array<PlanProposedAddsV1>;
+    stats?: PlanStatsV1 | null;
 };
 
 /**

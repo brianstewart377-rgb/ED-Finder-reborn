@@ -29,6 +29,7 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from edfinder_api.cpe.catalogue import planner_facilities
+from edfinder_api.cpe.stats import STATS
 
 from . import highs
 from .problem import BadRequest, Disagreement, NoPlan, Problem, options_from_json, problem_from_json
@@ -68,6 +69,16 @@ def own_output_only() -> Iterator[None]:
         os.close(saved)
 
 
+def stat_words(solution: Solution) -> list[str]:
+    """What the stats asked for come to, and which are missed."""
+    lines = []
+    for result in solution.floors:
+        name = result.floor.stat.replace("_", " ")
+        lines.append(f"{name}: {result.reached:g}, asked for {result.floor.at_least:g} or more"
+                     + (f". NOT REACHED: short by {result.short_by:g}" if result.short_by else ""))
+    return lines
+
+
 def in_words(problem: Problem, solution: Solution) -> list[str]:
     """The solution as lines a person can read."""
     catalogue = planner_facilities()
@@ -94,6 +105,11 @@ def in_words(problem: Problem, solution: Solution) -> list[str]:
         lines.append("    " + ", ".join(f"{name} {strength:.2f}" for name, strength in result.economies.items()))
         for lead, short in result.short_by.items():
             lines.append(f"    NOT REACHED: {lead}, short by {short:.2f}")
+    lines.extend(stat_words(solution))
+    if solution.floors:
+        lines.append("All five stats, before and after: " + ", ".join(
+            f"{name.replace('_', ' ')} {solution.stats_before[name]:g} to {solution.stats_after[name]:g}"
+            for name in STATS))
     if solution.blocked_kept:
         lines.append("Kept planned steps that Plan blocks (left as they are): " + ", ".join(solution.blocked_kept))
     if solution.new_sites:
@@ -136,6 +152,9 @@ def stops_in_words(problem: Problem, result: Stops, plan: int | None) -> list[st
     if result.missed:
         lines.append(f"NOT REACHED by any layout: the markets asked for are missed by {result.missed:.2f} "
                      "in all. Every stop comes as near them as a layout can.")
+    if result.missed_floors:
+        lines.append(f"NOT REACHED by any layout: the stats asked for are missed by {result.missed_floors:g} "
+                     "points in all. Every stop comes as near them as a layout can.")
     for number, stop in enumerate(result.stops, start=1):
         solution = stop.solution
         ends = [name for name, marked in (("the cheapest", stop.cheapest), ("the strongest", stop.strongest))
@@ -149,6 +168,7 @@ def stops_in_words(problem: Problem, result: Stops, plan: int | None) -> list[st
             name = problem.body_names.get(found.body_ref, found.body_ref)
             lines.append(f"    {name}: " + ", ".join(
                 f"{economy} {strength:.2f}" for economy, strength in found.economies.items()))
+        lines.extend(f"    {words}" for words in stat_words(solution))
     if plan is not None:
         lines.append("")
         lines.append(f"Stop {plan} in full:")

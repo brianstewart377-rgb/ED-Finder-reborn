@@ -6,6 +6,7 @@
     PlanFacilityV1,
     PlanProposalV1,
     PlanRequestV1,
+    PlanStatsV1,
     PlanTotalsV1,
   } from '$lib/api/client';
   import PlanPropose from './PlanPropose.svelte';
@@ -19,8 +20,11 @@
     locations,
     systemName,
     request,
+    stats = null,
+    weighted = false,
     builtSoFar = null,
     ontake,
+    onfirst,
   }: {
     model: PlannerModel;
     bodies: PlanBodiesV1;
@@ -28,8 +32,11 @@
     locations: PlannerLocation[];
     systemName: string;
     request: PlanRequestV1 | null;
+    stats?: PlanStatsV1 | null;
+    weighted?: boolean;
     builtSoFar?: PlanTotalsV1 | null;
     ontake: (setAside: string[], stop: PlanProposalV1) => boolean;
+    onfirst?: (facility: PlanFacilityV1, bodyRef: string) => boolean;
   } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -44,7 +51,10 @@
     {locations}
     {systemName}
     {request}
+    {stats}
+    {weighted}
     {builtSoFar}
     {ontake}
+    {onfirst}
   /></QueryClientProvider
 >

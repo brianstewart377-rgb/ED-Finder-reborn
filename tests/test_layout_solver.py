@@ -791,7 +791,7 @@ def test_the_answer_as_json_goes_straight_back_into_plan():
     assert len(answer["new_sites"]) == len(solution.new_sites)
     assert answer["tonnes"] == solution.tonnes == sum(step["tonnes"] for step in answer["new_sites"])
     assert {"site_id", "facility_id", "body_ref", "slot_kind", "role", "on_predicted_slots", "t2", "t3",
-            "tonnes", "adds"} == set(answer["new_sites"][0])
+            "tonnes", "adds", "stats"} == set(answer["new_sites"][0])
     assert [target["first"] for target in answer["targets"]] == ["Refinery", "Extraction", "Extraction"]
     # Its sites are the page's own shape: put back into the request, Plan
     # evaluates them as the solver said.
@@ -850,7 +850,7 @@ def test_the_range_as_json_and_from_the_command(tmp_path, capfd):
 
     # As plain data: each stop is a solution with its marks, and its sites go
     # straight back into Plan's check.
-    assert set(written) == {"complete", "seconds", "missed", "left_out", "stops"}
+    assert set(written) == {"complete", "seconds", "missed", "missed_floors", "left_out", "stops"}
     assert written["complete"] is True and written["missed"] == 0 and written["left_out"] == 0
     first, last = written["stops"][0], written["stops"][-1]
     assert (first["cheapest"], first["strongest"], first["tonnes_a_hundredth"]) == (True, False, None)
@@ -885,7 +885,8 @@ def test_the_command_says_plainly_what_is_wrong(tmp_path, capfd):
     path = tmp_path / "request.json"
     path.write_text(json.dumps(request(PRAEA)), encoding="utf-8")
     assert command.main(["solve", str(path)]) == 2
-    assert capfd.readouterr().out == "FAILED: Nothing was asked for: name at least one target, or ask to fill every slot.\n"
+    assert capfd.readouterr().out == (
+        "FAILED: Nothing was asked for: name at least one target or stat, or ask to fill every slot.\n")
     path.write_text("{", encoding="utf-8")
     assert command.main(["solve", str(path)]) == 2
     assert capfd.readouterr().out.startswith("FAILED: ")

@@ -28,6 +28,7 @@
     type Snapshots,
   } from './snapshots';
   import { signedPoints } from './header';
+  import { lowStats, type StatName } from './propose';
   import { STAT_ROWS, signedStat, statScale } from './stats-presentation';
   import {
     inGameProgress,
@@ -56,6 +57,7 @@
     realSites = null,
     joined = {},
     snapshots = createSnapshots(),
+    onimprove,
   }: {
     model: PlannerModel;
     bodies: PlanBodiesV1;
@@ -86,6 +88,8 @@
     joined?: JoinedSites;
     /** The page's snapshots: they outlast this pane. */
     snapshots?: Snapshots;
+    /** Opens "Work it out for me" on a stat. */
+    onimprove?: (stat: StatName) => void;
   } = $props();
   /** Why the weighting is marked experimental. */
   const WEIGHTING_NOTE =
@@ -110,6 +114,13 @@
     evaluation?.stats
       ? statScale(evaluation.stats, ...(weightedStats ? [weightedStats] : []))
       : 0,
+  );
+  /** The low stats of the whole plan, each with a way to have it improved.
+   * What is built so far is no guide: the plan may put it right already. */
+  const toImprove = $derived(
+    onimprove && stats && view === 'after_plan' && model.sites.length
+      ? lowStats(stats)
+      : [],
   );
   const attention = $derived(
     attentionItems({ model, bodies, facilities, evaluation, view, systemName }),
@@ -316,7 +327,7 @@
                 help={`${WEIGHTING_NOTE} Turn this off under About these figures.`}
               /></span
             >{/if}
-          <div class="gauges">
+          <div class="gauges" class:improving={toImprove.length > 0}>
             {#each STAT_ROWS as [key, label] (key)}
               <div data-plan-stat={key}>
                 <Gauge
@@ -333,6 +344,13 @@
                       STAT_PLACES,
                     )}
                   />{/if}
+                {#if toImprove.includes(key)}<button
+                    type="button"
+                    class="improve"
+                    title={`Work out what to build for a better ${label.toLowerCase()}`}
+                    aria-label={`Improve ${label.toLowerCase()}`}
+                    onclick={() => onimprove?.(key)}>Improve</button
+                  >{/if}
               </div>
             {/each}
           </div>
@@ -715,6 +733,19 @@
   }
   .gauges > div:nth-child(n + 4) :global(figcaption) {
     width: max-content;
+  }
+  /* The buttons take their room from the gauges, so that what needs
+     attention stays as high on the page as it was. */
+  .gauges.improving {
+    --gauge-size: 4.5rem;
+    row-gap: 0;
+  }
+  .gauges .improve {
+    width: auto;
+    min-height: 1.5rem;
+    padding: 0 0.7rem;
+    font-size: 0.75rem;
+    line-height: 1;
   }
   /* The experimental weighting: a small choice under the figures it changes. */
   .stats-weighting {

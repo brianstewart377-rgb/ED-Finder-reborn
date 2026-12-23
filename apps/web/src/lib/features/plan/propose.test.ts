@@ -6,26 +6,36 @@ import type {
   PlanProposeRequestV1,
 } from '$lib/api';
 import real from './__fixtures__/plan-propose-real.json';
+import statGoals from './__fixtures__/plan-stat-goals-real.json';
 import { resolvePlanLocations } from './locations';
 import { toPlanRequest, type PlannerModel, type PlannerSite } from './model';
 import {
   CARRIER_TONNES,
   DEFAULT_SWITCHES,
+  NOT_CHOSEN,
+  STAT_NOTES,
+  STAT_SWITCHES,
   askBodies,
   carrierLoads,
   emptyAsk,
+  firstPortsFor,
   isComplete,
+  lowStats,
   marketText,
   percent,
   predictedSurfaceRefs,
   remember,
   remembered,
+  stepUp,
+  switchesFor,
   takeProposal,
   toProposeRequest,
   weakLinkNote,
   withoutOrbitalCount,
   type Ask,
+  type Remembered,
 } from './propose';
+import { STAT_ROWS } from './stats-presentation';
 
 // A real system and its plan, with Plan's own routes' answers for them (the
 // fixture says how each was asked).
@@ -42,6 +52,14 @@ const answer = real.answer as PlanProposalsV1;
 const request = toPlanRequest(model, bodies);
 const [world7, world4] = asks.map((ask) => ask.body_ref);
 const off = { ...DEFAULT_SWITCHES, fill: false };
+/** What is kept of a request for markets. */
+const kept = (value: Partial<Remembered> = {}): Remembered => ({
+  asks,
+  markets: true,
+  goals: [],
+  switches: NOT_CHOSEN,
+  ...value,
+});
 
 afterEach(() => localStorage.clear());
 
@@ -74,7 +92,7 @@ describe('what the page asks of the route', () => {
       ],
       { fill: true, keepPlanned: true, usePredicted: false },
     );
-    expect(some.targets).toEqual([sent.targets[0]]);
+    expect(some.targets).toEqual([sent.targets![0]]);
     expect([some.fill, some.keep_planned, some.use_predicted_slots]).toEqual([
       true,
       true,
@@ -217,6 +235,78 @@ describe('taking a layout into the plan', () => {
   });
 });
 
+describe('asking for a stat', () => {
+  const goals = [{ stat: 'security', at_least: 5 }] as const;
+
+  it('sends what it should come to, and how the stats are counted', () => {
+    // As the route was really asked (the fixture leaves out the plan).
+    expect(
+      toProposeRequest(request, [], [], STAT_SWITCHES, goals, true),
+    ).toEqual({ ...statGoals.security.request, plan: request });
+    // An empty box asks for nothing, and then no stat is spoken of: an older
+    // release of the API is asked just as it was.
+    const empty = [{ stat: 'security', at_least: null }] as const;
+    expect(toProposeRequest(request, [], asks, off, empty, true)).toEqual(sent);
+  });
+
+  it('adds to the plan there is, unless the member says otherwise', () => {
+    expect(switchesFor(NOT_CHOSEN, goals)).toEqual({
+      fill: false,
+      keepPlanned: true,
+      usePredicted: true,
+    });
+    expect(switchesFor(NOT_CHOSEN, [])).toEqual(DEFAULT_SWITCHES);
+    expect(
+      switchesFor({ ...NOT_CHOSEN, fill: true, keepPlanned: false }, goals),
+    ).toEqual({ fill: true, keepPlanned: false, usePredicted: true });
+  });
+
+  it('steps up to a whole figure, never short of the step', () => {
+    expect([stepUp(76, 10), stepUp(-39.2, 10), stepUp(87.75, 25)]).toEqual([
+      86, -29, 113,
+    ]);
+    // 0.1 + 0.2 is not quite 0.3 to a computer: that is no reason to go one up.
+    expect(stepUp(0.1 + 0.2 - 0.3, 10)).toBe(10);
+  });
+
+  it('knows which stats are low: any below nothing, or else the lowest', () => {
+    expect(lowStats(statGoals.stats_weighted.after_plan)).toEqual(['security']);
+    expect(
+      lowStats({ ...statGoals.stats_weighted.after_plan, wealth: -1 }),
+    ).toEqual(['security', 'wealth']);
+    expect(
+      lowStats({ ...statGoals.stats_weighted.after_plan, security: 12 }),
+    ).toEqual(['security']);
+  });
+
+  it('has a note for every stat, and promises no goods in any', () => {
+    expect(Object.keys(STAT_NOTES).sort()).toEqual(
+      STAT_ROWS.map(([key]) => key as string).sort(),
+    );
+    for (const note of Object.values(STAT_NOTES))
+      expect(note).not.toMatch(/\b(sells?|stocks?|goods|commodit)/i);
+  });
+});
+
+describe("a system's first port", () => {
+  it('is offered only where it fits, the small ones first', () => {
+    const locations = resolvePlanLocations(bodies);
+    const at = (found: (one: (typeof locations)[number]) => boolean) =>
+      firstPortsFor(facilities, locations.find(found)!);
+    const star = at((one) => one.body?.is_main_star === true);
+    expect(star.every((port) => port.is_port)).toBe(true);
+    expect(star.some((port) => port.allowed_location.includes('surface'))).toBe(
+      false,
+    );
+    expect(star.map((port) => port.tier)).toEqual(
+      star.map((port) => port.tier).sort(),
+    );
+    const world = at((one) => one.is_landable === true && !one.has_rings);
+    expect(world.length).toBeGreaterThan(star.length);
+    expect(world.some((port) => port.id === 'asteroid_base')).toBe(false);
+  });
+});
+
 describe('how a stop reads', () => {
   it('counts whole carrier loads', () => {
     expect(CARRIER_TONNES).toBe(25_000);
@@ -261,75 +351,93 @@ describe('how a stop reads', () => {
       none: 0,
     });
     expect(weakLinkNote(answer.stops.at(-1)!)).toBe(
-      'Builds that add to the ports you asked about only by weak links: 79 of 79 (a weak link is 5%, whatever is built).',
+      '79 of 79 builds help the ports you asked about only by weak links (5% each).',
     );
     // With every slot filled, some builds add nothing to the port at all.
     const filled = (real.left_out.answer as PlanProposalsV1).stops[0];
     expect(weakLinkNote(filled)).toBe(
-      'Builds that add to the ports you asked about only by weak links: 77 of 81 (a weak link is 5%, whatever is built). ' +
-        'Builds that add nothing to the ports you asked about: 4 of 81.',
+      '77 of 81 builds help the ports you asked about only by weak links (5% each). 4 of 81 do nothing for them.',
     );
   });
 });
 
 describe('what was asked for last', () => {
+  const nothing = kept({ asks: [emptyAsk()], markets: false });
+  const systems = () =>
+    (
+      JSON.parse(localStorage.getItem('ed-finder.plan-propose.v1')!) as {
+        system: string;
+      }[]
+    ).map((entry) => entry.system);
+
   it('is kept for each system on this browser', () => {
-    expect(remembered('1')).toEqual({
+    expect(remembered('1')).toEqual(nothing);
+    const one = kept({ switches: { ...NOT_CHOSEN, fill: false } });
+    const two = kept({
       asks: [emptyAsk()],
-      switches: DEFAULT_SWITCHES,
+      markets: false,
+      goals: [
+        { stat: 'standard_of_living', at_least: -29 },
+        { stat: 'wealth', at_least: null },
+      ],
+      switches: { fill: true, keepPlanned: false, usePredicted: true },
     });
-    remember('1', { asks, switches: off });
-    remember('2', { asks: [asks[1]], switches: DEFAULT_SWITCHES });
-    expect(remembered('1')).toEqual({ asks, switches: off });
-    expect(remembered('2').asks).toEqual([asks[1]]);
-    expect(remembered('3').asks).toEqual([emptyAsk()]);
+    remember('1', one);
+    remember('2', two);
+    expect(remembered('1')).toEqual(one);
+    expect(remembered('2')).toEqual(two);
+    expect(remembered('3')).toEqual(nothing);
+    // Markets that were put aside are still there, and still aside.
+    remember('1', { ...one, markets: false });
+    expect(remembered('1')).toEqual({ ...one, markets: false });
+  });
+
+  it('reads what was kept before a stat could be asked for', () => {
+    // All three switches were kept then, whether set or not: only one that is
+    // not as it starts was chosen.
+    localStorage.setItem(
+      'ed-finder.plan-propose.v1',
+      JSON.stringify([{ system: '1', asks, switches: off }]),
+    );
+    expect(remembered('1')).toEqual(
+      kept({ switches: { ...NOT_CHOSEN, fill: false } }),
+    );
   });
 
   it('keeps nothing for a system where nothing is asked', () => {
-    remember('1', { asks, switches: off });
-    // Only looked at: no market, and the usual switches.
-    remember('2', { asks: [emptyAsk()], switches: DEFAULT_SWITCHES });
-    const kept = () =>
-      (
-        JSON.parse(localStorage.getItem('ed-finder.plan-propose.v1')!) as {
-          system: string;
-        }[]
-      ).map((entry) => entry.system);
-    expect(kept()).toEqual(['1']);
-    // A switch that is not the usual one is worth keeping by itself.
-    remember('2', { asks: [emptyAsk()], switches: off });
-    expect(kept()).toEqual(['1', '2']);
+    remember('1', kept());
+    // Only looked at: nothing asked for, and no switch set.
+    remember('2', nothing);
+    expect(systems()).toEqual(['1']);
+    // A switch that was set is worth keeping by itself, and so is a stat.
+    remember('2', { ...nothing, switches: { ...NOT_CHOSEN, fill: false } });
+    remember('3', { ...nothing, goals: [{ stat: 'wealth', at_least: 1 }] });
+    expect(systems()).toEqual(['1', '2', '3']);
     // And what was asked is forgotten when it is all taken away again.
-    remember('1', { asks: [emptyAsk()], switches: DEFAULT_SWITCHES });
-    expect(kept()).toEqual(['2']);
+    remember('1', nothing);
+    expect(systems()).toEqual(['2', '3']);
   });
 
-  it('starts from the usual when what is kept is not right', () => {
-    for (const kept of [
+  it('starts afresh when what is kept is not right', () => {
+    for (const wrong of [
       'not json',
       '{}',
       '[7, null, {"system": 1}]',
-      '[{"system": "1", "asks": [{"body_ref": 4}], "switches": {"fill": "yes"}}]',
+      '[{"system": "1", "asks": [{"body_ref": 4}], "switches": {"fill": "yes"}, "goals": [{"stat": "happiness", "at_least": 1}, {"stat": "wealth", "at_least": "lots"}, 4], "markets": 1}]',
     ]) {
-      localStorage.setItem('ed-finder.plan-propose.v1', kept);
-      expect(remembered('1')).toEqual({
-        asks: [emptyAsk()],
-        switches: DEFAULT_SWITCHES,
-      });
+      localStorage.setItem('ed-finder.plan-propose.v1', wrong);
+      expect(remembered('1')).toEqual(nothing);
     }
   });
 
   it('keeps the fifty systems asked about last', () => {
     for (let system = 1; system <= 52; system += 1)
-      remember(String(system), { asks, switches: off });
-    remember('3', { asks, switches: off });
-    const kept = JSON.parse(
-      localStorage.getItem('ed-finder.plan-propose.v1')!,
-    ) as unknown[];
-    expect(kept).toHaveLength(50);
+      remember(String(system), kept());
+    remember('3', kept());
+    expect(systems()).toHaveLength(50);
     // 1 and 2 went; 3 was asked about again, so it stays.
-    expect(remembered('1').asks).toEqual([emptyAsk()]);
-    expect(remembered('2').asks).toEqual([emptyAsk()]);
+    expect(remembered('1')).toEqual(nothing);
+    expect(remembered('2')).toEqual(nothing);
     expect(remembered('3').asks).toEqual(asks);
     expect(remembered('52').asks).toEqual(asks);
   });
