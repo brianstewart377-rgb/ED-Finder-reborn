@@ -153,7 +153,7 @@
           {empty ? 'Your colony already stands here' : 'From the game'}
         </h2>
         <p>
-          {#if empty}{missing}. The game has said what most of them are.{:else}{missing}
+          {#if empty}{missing}. You only say what the game does not.{:else}{missing}
             here {offered.length === 1 ? 'is' : 'are'} not in the plan yet.{/if}
         </p>
       </div>

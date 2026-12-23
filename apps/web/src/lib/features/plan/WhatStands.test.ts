@@ -140,7 +140,7 @@ describe('an own colony with no plan yet', () => {
       render(PlanWorkspaceTestHost, { systemId: SYSTEM });
       const offer = await screen.findByTestId('plan-standing');
       expect(offer).toHaveTextContent(
-        '12 finished builds and 2 being built. The game has said what most of them are.',
+        '12 finished builds and 2 being built. You only say what the game does not.',
       );
       const panel = await openTheList();
       expect(panel).toBeVisible();
@@ -162,7 +162,7 @@ describe('an own colony with no plan yet', () => {
         '8, 110 ls',
       ]);
       const settlement = row(panel, 'Test Port 4');
-      expect(settlement).toHaveTextContent('On 3, 20 ls');
+      expect(settlement).toHaveTextContent('On body 3');
       expect(
         within(settlement).getByRole('combobox', { name: 'What is it?' }),
       ).toHaveValue('');

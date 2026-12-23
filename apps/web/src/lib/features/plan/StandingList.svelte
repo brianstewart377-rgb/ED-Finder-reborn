@@ -8,7 +8,11 @@
   import { dayWords } from '$lib/features/ports/ports';
   import { economyWords } from './economy-presentation';
   import { facilityOptionLabel } from './facility-names';
-  import { shortBodyName, type PlannerLocation } from './locations';
+  import {
+    bodyWords as placeInWords,
+    shortBodyName,
+    type PlannerLocation,
+  } from './locations';
   import type { PlannerModel } from './model';
   import {
     bodyOf,
@@ -98,6 +102,25 @@
     }).length,
   );
 
+  /** What does not go in as it stands, before the member presses. */
+  const left = $derived(
+    [
+      waiting && !answers[waiting.id].out
+        ? `Your first port, ${waiting.build.name}, is left out until you say what it is.`
+        : '',
+      open === 1
+        ? 'One you have not said is left out.'
+        : open > 1
+          ? `${open} you have not said are left out.`
+          : '',
+      unplaced === 1
+        ? 'One goes in without its body.'
+        : unplaced > 1
+          ? `${unplaced} go in without their body.`
+          : '',
+    ].filter(Boolean),
+  );
+
   const facilityById = $derived(
     new Map(facilities.map((one) => [one.id, one])),
   );
@@ -115,6 +138,8 @@
       ? `${short}, ${Math.round(ls).toLocaleString('en-GB')} ls`
       : short;
   }
+  const placeWords = (ref: string) =>
+    placeInWords(ref, locations, systemName) ?? ref;
   function stepWords(stepId: string): string {
     const at = model.sites.findIndex((one) => one.site_id === stepId);
     const step = model.sites[at];
@@ -178,74 +203,78 @@
           data-standing-row={row.id}
           aria-label={name}
         >
-          <p class="name">{name}</p>
+          <div class="head">
+            <p class="name">{name}</p>
+            <label class="leave">
+              <input
+                type="checkbox"
+                checked={answer.out}
+                onchange={(event) =>
+                  say(row, { out: event.currentTarget.checked })}
+              />
+              Leave it out for now
+            </label>
+          </div>
           <p class="facts">{factsOf(row)}</p>
           {#if !answer.out}
-            {#if steps.length > 0}
-              <label>
-                <span>In your plan</span>
-                <select
-                  value={answer.step ?? ''}
-                  onchange={(event) =>
-                    say(row, { step: event.currentTarget.value || null })}
-                >
-                  <option value="">Not in it yet</option>
-                  {#each steps as step (step)}<option value={step}
-                      >{stepWords(step)}</option
-                    >{/each}
-                </select>
-              </label>
-            {/if}
-            {#if answer.step === null}
-              {#if row.facility.known}
-                <p class="told">{facilityWords(row.facility.known)}</p>
-              {:else}
+            <div class="asks">
+              {#if steps.length > 0}
                 <label>
-                  <span>What is it?</span>
+                  <span>In your plan</span>
                   <select
-                    value={answer.facility ?? ''}
+                    value={answer.step ?? ''}
                     onchange={(event) =>
-                      sayFacility(row, event.currentTarget.value || null)}
+                      say(row, { step: event.currentTarget.value || null })}
                   >
-                    <option value="">Choose</option>
-                    {@render options(row.facility, facilityWords, 'Likely')}
+                    <option value="">Not in it yet</option>
+                    {#each steps as step (step)}<option value={step}
+                        >{stepWords(step)}</option
+                      >{/each}
                   </select>
                 </label>
               {/if}
-              {#if row.body.known}
-                <p class="told">On {bodyWords(row.body.known)}</p>
-              {:else}
-                <label>
-                  <span
-                    >{row.build.place === 'surface'
-                      ? 'On which body?'
-                      : 'Which body does it circle?'}</span
-                  >
-                  <select
-                    value={answer.body ?? ''}
-                    onchange={(event) =>
-                      say(row, { body: event.currentTarget.value || null })}
-                  >
-                    <option value="">I don't know yet</option>
-                    {@render options(
-                      body,
-                      bodyWords,
-                      'About as far from the star',
-                    )}
-                  </select>
-                </label>
+              {#if answer.step === null}
+                {#if row.facility.known}
+                  <p class="told">{facilityWords(row.facility.known)}</p>
+                {:else}
+                  <label>
+                    <span>What is it?</span>
+                    <select
+                      value={answer.facility ?? ''}
+                      onchange={(event) =>
+                        sayFacility(row, event.currentTarget.value || null)}
+                    >
+                      <option value="">Choose</option>
+                      {@render options(row.facility, facilityWords, 'Likely')}
+                    </select>
+                  </label>
+                {/if}
+                {#if row.body.known}
+                  <p class="told">On {placeWords(row.body.known)}</p>
+                {:else}
+                  <label>
+                    <span
+                      >{row.build.place === 'surface'
+                        ? 'On which body?'
+                        : 'Which body does it circle?'}</span
+                    >
+                    <select
+                      value={answer.body ?? ''}
+                      onchange={(event) =>
+                        say(row, { body: event.currentTarget.value || null })}
+                    >
+                      <option value="">I don't know yet</option>
+                      {@render options(
+                        body,
+                        bodyWords,
+                        'About as far from the star',
+                      )}
+                    </select>
+                  </label>
+                {/if}
               {/if}
-            {/if}
+            </div>
           {/if}
-          <label class="leave">
-            <input
-              type="checkbox"
-              checked={answer.out}
-              onchange={(event) =>
-                say(row, { out: event.currentTarget.checked })}
-            />
-            Leave it out for now
-          </label>
         </li>
       {/each}
     </ul>
@@ -271,7 +300,7 @@
             </label>
             <p class="facts">
               {#if row.step}{stepWords(row.step)}.
-              {:else}{facilityWords(row.facility.known ?? '')}, {bodyWords(
+              {:else}{facilityWords(row.facility.known ?? '')} on {placeWords(
                   row.body.known ?? '',
                 )}.
               {/if}
@@ -305,16 +334,7 @@
       data-testid="plan-standing-put"
       >Put {going} {going === 1 ? 'build' : 'builds'} in the plan</Key
     >
-    <p class="facts" role="status">
-      {#if waiting && !answers[waiting.id].out}Your first port, {waiting.build
-          .name}, is left out until you say what it is.
-      {/if}{#if open > 0}{open === 1
-          ? 'One you have not said is left out.'
-          : `${open} you have not said are left out.`}{/if}
-      {#if unplaced > 0}{unplaced === 1
-          ? 'One goes in without its body.'
-          : `${unplaced} go in without their body.`}{/if}
-    </p>
+    <p class="facts" role="status">{left.join(' ')}</p>
   </div>
 </div>
 
@@ -368,7 +388,22 @@
     font-size: 0.85rem;
   }
   .told {
+    align-self: end;
+    padding-block: 0.35rem;
     font-size: 0.92rem;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.2rem 1rem;
+  }
+  /* What it is and where, side by side where there is room. */
+  .asks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+    gap: 0.45rem 0.8rem;
   }
   label:not(.leave) {
     display: grid;
@@ -385,13 +420,14 @@
     gap: 0.5rem;
     font-size: 0.88rem;
   }
-  /* In view however long the list is. */
+  /* In view however long the list is, over the panel's own foot (2rem). */
   .put {
     position: sticky;
-    bottom: 0;
+    bottom: -2rem;
     display: grid;
     gap: 0.35rem;
-    padding: 0.7rem 0;
+    margin-bottom: -2rem;
+    padding: 0.7rem 0 0.9rem;
     border-top: 1px solid var(--line);
     background: var(--panel);
   }

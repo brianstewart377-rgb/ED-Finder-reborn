@@ -365,11 +365,7 @@ describe('What a member does on the Plan page', () => {
           { ...named('Test Site 6'), body: 'LP 634-1 1 a' },
           { ...named('Test Site 13'), distance_ls: 1319.6 },
         ];
-        aMemberOpensThePlan(
-          () => [inThisSystem(build)],
-          undefined,
-          standing,
-        );
+        aMemberOpensThePlan(() => [inThisSystem(build)], undefined, standing);
         cy.get('[data-testid=plan-standing]')
           .should('be.visible')
           .and('contain.text', 'Your colony already stands here')
