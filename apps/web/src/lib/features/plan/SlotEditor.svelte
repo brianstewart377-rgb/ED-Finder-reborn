@@ -216,7 +216,7 @@
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-help`}
     >
-      <h4 id={`${id}-title`}>{slotLabel} slots on {label}</h4>
+      <p class="title" id={`${id}-title`}>{slotLabel} slots on {label}</p>
       <p id={`${id}-help`}>
         {#if guessed}Our guess. Check it in Architect Mode.
         {:else if value !== null && kind === 'surface'}Entered by you. Architect
@@ -364,14 +364,16 @@
     background-image: var(--panel-gloss);
     box-shadow: var(--shadow-panel), var(--line-glow);
   }
-  h4 {
-    margin: 0;
-    font-size: 0.9rem;
-  }
   p {
     font-size: 0.8rem;
     line-height: 1.5;
     color: var(--text-muted);
+  }
+  .title {
+    margin: 0;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 650;
   }
   .stepper,
   .editor-actions {
