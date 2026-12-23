@@ -42,7 +42,6 @@
   import LeftOff from './LeftOff.svelte';
   import NextStop from './NextStop.svelte';
   import { buildInHand, hasJournals, leftOff, unsoldOf } from './now';
-  import SinceLast from './SinceLast.svelte';
   import TargetNow from './TargetNow.svelte';
   import UnsoldNow from './UnsoldNow.svelte';
   import { asOf } from '$lib/features/exobiology/as-of';
@@ -141,6 +140,8 @@
   $effect(() => {
     if (!waiting && account !== '') stands = true;
   });
+  /** Its code comes late too. Without it there is no box. */
+  const sinceLast = () => import('./SinceLast.svelte').catch(() => null);
   const failed = $derived([
     ...(builds.isError && !builds.data
       ? [{ what: 'your builds', again: builds.refetch }]
@@ -181,7 +182,11 @@
 <PageHeader title="Now" facts={heard} />
 {#each lists as of (of.route_id)}<NextStop {route} {of} />{/each}
 {#if left}<LeftOff {left} more={build !== null} />{/if}
-{#if stands && account !== ''}<SinceLast {account} answer={haul} />{/if}
+{#if stands && account !== ''}
+  {#await sinceLast() then late}
+    {#if late}<late.default {account} answer={haul} />{/if}
+  {/await}
+{/if}
 <div
   class="now"
   class:with-build={build !== null || builds.isPending}
