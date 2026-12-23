@@ -56,6 +56,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from edfinder_api import feed_news
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -329,6 +330,9 @@ class HaulSite(BaseModel):
     # The member's commander it is listed under: who claimed the system, or
     # with no claim of it known who docked there. Empty when not known.
     journal_fid: Optional[str] = None
+    # When a player docked at it as a finished port, where the member has not
+    # docked there since: their own list still says it is being built.
+    finished_seen_at: Optional[datetime] = None
 
 
 class HaulSitesAnswer(BaseModel):
@@ -355,13 +359,15 @@ async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool
             raise HTTPException(503, NOT_READY)
         readings = await builds.newest_readings(conn, user.account_id)
         found = await builds.sites(conn, user.account_id, galaxy, readings)
+        since_finished = await feed_news.finished(conn, found)
         claimed = await first_port.load(conn, user.account_id, readings)
         my_commanders = await _to_choose(conn, await verified_commanders(conn, user.account_id))
     return HaulSitesAnswer(sites=[
         HaulSite(market_id=site.market_id, read_at=site.read_at,
                  system_id64=None if site.system_id64 is None else str(site.system_id64),
                  system_name=site.system_name, site_name=site.site_name, site_type=site.site_type,
-                 progress=site.progress, state=site.state, left_t=site.left_t, journal_fid=site.journal_fid)
+                 progress=site.progress, state=site.state, left_t=site.left_t, journal_fid=site.journal_fid,
+                 finished_seen_at=since_finished.get(site.market_id))
         for site in found],
         claims=[_claim(one) for one in claimed],
         my_commanders=my_commanders)

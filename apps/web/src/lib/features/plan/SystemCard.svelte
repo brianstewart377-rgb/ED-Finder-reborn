@@ -16,6 +16,8 @@
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import StatBar from '$lib/components/kit/StatBar.svelte';
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
+  import { dayWords } from '$lib/features/ports/ports';
   import { planStatsWeighting } from '$lib/persistence/stores';
   import { attentionCount, attentionItems } from './attention';
   import { signedPoints } from './header';
@@ -172,9 +174,28 @@
 {/snippet}
 
 {#snippet beingBuilt(sites: BuildingSite[], gauges: boolean)}
-  {#if sites.length}
+  {@const finished = sites.filter((site) => site.finishedAt)}
+  {@const under = sites.filter((site) => !site.finishedAt)}
+  {#if finished.length}
+    <ul class="card-finished" aria-label="Finished, by the live feed">
+      {#each finished.slice(0, NAMED) as site (site.market_id)}<li>
+          <PlanIcon kind="complete" />
+          <span
+            ><b>{site.name}</b>
+            <Term
+              label={`Finished: seen ${dayWords(site.finishedAt)}`}
+              help="A player has docked there since it was finished. Dock there once yourself and it counts here."
+            /></span
+          >
+        </li>{/each}
+      {#if finished.length > NAMED}<li class="card-muted">
+          and {finished.length - NAMED} more finished
+        </li>{/if}
+    </ul>
+  {/if}
+  {#if under.length}
     <ul class="card-building" class:gauges aria-label="Being built">
-      {#each sites.slice(0, NAMED) as site (site.market_id)}
+      {#each under.slice(0, NAMED) as site (site.market_id)}
         {@const share = percent(site.progress)}
         <li>
           {#if gauges}<Gauge
@@ -190,8 +211,8 @@
             />{/if}
         </li>
       {/each}
-      {#if sites.length > NAMED}<li class="card-muted">
-          and {sites.length - NAMED} more
+      {#if under.length > NAMED}<li class="card-muted">
+          and {under.length - NAMED} more
         </li>{/if}
     </ul>
   {/if}
@@ -507,6 +528,7 @@
   }
   .card-counts,
   .card-building,
+  .card-finished,
   .card-attention ul {
     margin: 0;
     padding: 0;
@@ -518,6 +540,15 @@
     flex-wrap: wrap;
     gap: 0.25rem 0.9rem;
     font-variant-numeric: tabular-nums;
+  }
+  .card-finished {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .card-finished li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
   }
   .card-building {
     --stat-bar-name: minmax(6rem, 10rem);

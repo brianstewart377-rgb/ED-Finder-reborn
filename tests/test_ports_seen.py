@@ -368,7 +368,8 @@ def test_each_question_finds_one_system_by_its_index_and_has_a_limit(colony):
             (ports_seen.ECONOMIES_SQL.format(schema=schema), [keys], ("station_economy_current_pk",)),
             (ports_seen.SERVICES_SQL.format(schema=schema), [keys, list(ports_seen.SERVICE_ORDER)],
              ("station_service_current_pk",)),
-            (ports_seen.SIGHTINGS_SQL, [SITE_SYSTEM], ("station_sighting_system_idx",)),
+            (ports_seen.SIGHTINGS_SQL, [SITE_SYSTEM, keys], ("station_sighting_system_idx",)),
+            (ports_seen.SIGHTINGS_SQL, [SITE_SYSTEM, keys], ("station_sighting_current_idx",)),
             (ports_seen.MARKETS_SQL, [SITE_SYSTEM], ("haul_market_station_system_idx",)),
             (ports_seen.STATE_SQL, [SITE_SYSTEM], ("system_state_pkey", "system_state_inhabited"))):
         with colony.transaction(force_rollback=True):
@@ -397,3 +398,63 @@ def test_only_the_newest_of_each_ports_rows_is_read_and_only_so_many(colony, mon
     (answer,) = ask(colony, SITE_SYSTEM)
     dodec = port(answer.json(), DODEC)
     assert dodec["economies_at"] == "2026-12-20T12:00:00Z" and len(dodec["economies"]) == 2
+
+
+def the_listener_keeps(connection, *sightings) -> None:
+    configure_observer_session(connection)
+    try:
+        for one in sightings:
+            record_sightings(connection, [one])
+    finally:
+        for setting in ("ROLE", "lock_timeout", "statement_timeout"):
+            connection.execute(f"RESET {setting}")
+
+
+@pytest.mark.db
+def test_one_port_with_many_rows_does_not_hide_the_others(colony, monkeypatch):
+    """A busy starport wrote a row at nearly every docking until 23 December 2026."""
+    limiter.reset()
+    monkeypatch.setattr(ports_seen, "SIGHTINGS_SQL",
+                        ports_seen.SIGHTINGS_SQL.replace(f"LIMIT {ports_seen.MOST_SIGHTINGS}", "LIMIT 3"))
+    busy = docked(DODEC)
+    the_listener_keeps(colony, *(replace(busy, services=("dock", f"made up {number}"), source_record_ts=NOON + number * DAY / 24,
+                                         observed_at=NOON + number * DAY / 24) for number in range(1, 6)))
+    (answer,) = ask(colony, SITE_SYSTEM)
+    ground = port(answer.json(), GROUND_PORT)
+    assert ground["economies_from"] == "docking" and ground["economies"][0]["share"] is not None
+
+
+@pytest.mark.db
+def test_a_mission_ships_old_rows_are_no_port(colony):
+    limiter.reset()
+    ship = replace(docked(GROUND_PORT), market_id=127000256, station_name="Rescue Ship", station_type="SurfaceStation")
+    the_listener_keeps(colony, ship)
+    (answer,) = ask(colony, SITE_SYSTEM)
+    assert "127000256" not in {one["market_id"] for one in answer.json()["ports"]}
+
+
+@pytest.mark.db
+def test_the_day_a_port_was_first_docked_at_finished_is_said_where_the_feed_knew_its_site(colony):
+    limiter.reset()
+    port_, earlier = docked(DODEC), 40 * DAY
+    kept = lambda market, name, kind, when: replace(  # noqa: E731
+        port_, market_id=market, station_name=name, station_type=kind, source_record_ts=when, observed_at=when)
+    start = NOON - earlier
+    the_listener_keeps(
+        colony,
+        # On the ground: one number all along. A finished port changes later, and that is not the day.
+        kept(4400000001, "Planetary Construction Site: Test Port 21", "PlanetaryConstructionDepot", start),
+        kept(4400000001, "Test Port 21", "CraterOutpost", start + 5 * DAY),
+        kept(4400000001, "Test Port 21", "CraterPort", start + 9 * DAY),
+        # In orbit: a new number, the same name.
+        kept(4400000002, "Orbital Construction Site: Test Port 22", "SpaceConstructionDepot", start),
+        kept(4400000003, "Test Port 22", "Outpost", start + 7 * DAY),
+        # Never seen being built, and still being built.
+        kept(4400000004, "Test Port 23", "Outpost", start),
+        kept(4400000005, "Orbital Construction Site: Test Port 24", "SpaceConstructionDepot", start))
+    (answer,) = ask(colony, SITE_SYSTEM)
+    found = {one["name"]: (one["finished_at"], one["building"]) for one in answer.json()["ports"]
+             if one["name"].startswith("Test Port 2")}
+    day = lambda days: (start + days * DAY).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    assert found == {"Test Port 21": (day(5), False), "Test Port 22": (day(7), False),
+                     "Test Port 23": (None, False), "Test Port 24": (None, True)}
