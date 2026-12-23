@@ -7,7 +7,8 @@ only when a new target is needed and at most once a minute; a target stays until
 the member arrives, skips it or goes far away; nothing of it can hold up the
 window or the sending of anything else, and an ED-Finder that is slow, old or
 away is told of only in its own line. The site answers the Exobiology page's own
-order, for a live key, with that member's samples left out, and keeps nothing.
+order, for a live key, with that member's samples and what they marked done or
+skipped left out, and keeps nothing.
 
 The planets are the real ones around Eta Carinae
 (tests/helpers/exobiology_systems.py). The jumps are made up from the game's own
@@ -33,6 +34,7 @@ from slowapi.errors import RateLimitExceeded
 
 os.environ.setdefault("CORS_ORIGINS", "https://plugin-targets-test.invalid")
 
+from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import ranking, targets  # noqa: E402
@@ -83,6 +85,11 @@ def site(monkeypatch):
     async def places(_, schema, systems):
         return {id64: tuple(real.records()[id64]["coords"][a] for a in "xyz") for id64 in systems}
 
+    async def planets(_, account_id):
+        assert account_id == MEMBER
+        return frozenset(ask.marked)
+
+    monkeypatch.setattr(member_marks, "planets", planets)
     monkeypatch.setattr(keys, "ready", ready)
     monkeypatch.setattr(keys, "account_for_key", account_for_key)
     monkeypatch.setattr(route, "current_generation_schema", the_galaxy)
@@ -102,7 +109,7 @@ def site(monkeypatch):
                 return [await client.post(ADDRESS, json=body, headers=headers) for _ in range(times)]
         answers = asyncio.run(run())
         return answers[0] if times == 1 else answers
-    ask.read, ask.sampled = looked_up, {}
+    ask.read, ask.sampled, ask.marked = looked_up, {}, set()
     yield ask
     limiter.reset()
 
@@ -151,6 +158,31 @@ def test_what_the_member_has_sampled_is_left_out(site):
     assert [one["name"] for one in first["planets"]] == ["D 6"]
     site.sampled[planets[name + " D 6"]] = {"stratum_07": at}
     assert str(FIRST) not in [one["id64"] for one in site(ASKED).json()["stops"]]
+
+
+def test_what_the_member_marked_on_the_page_is_left_out(site):
+    """So that the window names the target that is next on the page."""
+    first, second = the_pages_list()[:2]
+    done, left = first.targets
+    site.marked = {done.planet.body_pk}
+    now = site(ASKED).json()["stops"][0]
+    assert (now["id64"], len(now["planets"]), now["pay_cr"]) == (str(first.system.id64), 1, round(left.pay_cr))
+    site.marked = {one.planet.body_pk for one in first.targets}
+    answer = site(ASKED).json()
+    assert answer["stops"][0]["id64"] == str(second.system.id64)
+    assert str(first.system.id64) not in [one["id64"] for one in answer["stops"]]
+    assert len(answer["stops"]) == route.STOPS_MAX
+    # Not where they are either: there is nothing left to do there.
+    assert site({**ASKED, "system": first.system.id64}).json()["here"] is None
+
+
+def test_what_is_left_is_worth_what_its_surest_planets_are(site):
+    stop = next(one for one in the_pages_list() if len(one.targets) > 1)
+    known, other = stop.targets[0], replace(stop.targets[1], evidence="possible")
+    both = replace(stop, targets=[known, other])
+    assert route.left_to_do(both, ()).pay_cr == known.pay_cr
+    assert route.left_to_do(both, {known.planet.body_pk}).pay_cr == other.pay_cr
+    assert route.left_to_do(both, {one.planet.body_pk for one in both.targets}) is None
 
 
 def test_a_system_ed_finder_does_not_have_is_an_answer_not_a_missing_address(site):
@@ -686,6 +718,9 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
                 try:
                     async with pool.acquire() as conn, conn.transaction():
                         _, key = await keys.make_key(conn, MEMBER, "gaming PC")
+                        await member_marks.change(conn, MEMBER, [
+                            member_marks.Change("planet", str(one.planet.body_pk), "skip")
+                            for one in the_pages_list()[1].targets])
                     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
                                                  base_url="http://plugin.test") as client:
                         return [await client.post(ADDRESS, json={**ASKED, **more}, headers={
@@ -698,7 +733,7 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
             near, there, unknown, stranger = asyncio.run(scenario())
     assert near.status_code == 200, near.text
     assert [one["id64"] for one in near.json()["stops"]] == [
-        str(one.system.id64) for one in the_pages_list()[:route.STOPS_MAX]]
+        str(one.system.id64) for one in the_pages_list() if one.system.id64 != SECOND][:route.STOPS_MAX]
     coords = real.records()[FIRST]["coords"]
     first = near.json()["stops"][0]
     assert (first["x_ly"], first["y_ly"], first["z_ly"]) == tuple(coords[axis] for axis in "xyz")

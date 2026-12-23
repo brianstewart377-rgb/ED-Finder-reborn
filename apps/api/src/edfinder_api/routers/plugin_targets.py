@@ -6,9 +6,10 @@ settings (both off to start with).
 It is the Exobiology page's own search and its own order
 (``edfinder_api.exobiology.targets``), for the species that page opens with,
 and it answers the best few systems instead of the whole list. What the member
-has sampled is left out, as on the page. What they marked done or skipped on
-the page is kept in their browser and is not known here; the plugin sends the
-systems to leave out itself. Nothing that is asked is kept.
+has sampled is left out, as on the page, and so is what they marked done or
+skipped there (``edfinder_api.member_marks``), so the window and the page name
+the same next target. What was skipped in the window itself is not known here:
+the plugin sends those systems with each question. Nothing that is asked is kept.
 
 The search is the heavy part, and this is asked by a program and not by a
 person who is waiting. So one runs at a time: another is told to come back in a
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Collection, Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime, timezone
 import time
 from typing import Annotated, Final, Optional
@@ -28,6 +30,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from edfinder_api import member_marks
 from edfinder_api.config import limiter, log
 from edfinder_api.deps import get_pool, log_slow
 from edfinder_api.exobiology import rules, targets
@@ -106,9 +109,20 @@ class PluginTargets(BaseModel):
     stops: list[PluginTargetStop]
 
 
-def chosen(stops: Sequence[targets.Stop], system: int, leave_out: Collection[int]) -> list[targets.Stop]:
+def left_to_do(stop: targets.Stop, marked: Collection[int]) -> Optional[targets.Stop]:
+    """The stop with only the planets that are neither sampled nor marked, and
+    what those are worth; None where there is none."""
+    left = [one for one in stop.targets if one.sampled_at is None and one.planet.body_pk not in marked]
+    if not left:
+        return None
+    # The surest come first, and only those as sure as they are count.
+    return replace(stop, targets=left, pay_cr=sum(one.pay_cr for one in left if one.evidence == left[0].evidence))
+
+
+def chosen(stops: Sequence[targets.Stop], system: int, leave_out: Collection[int],
+           marked: Collection[int] = ()) -> list[targets.Stop]:
     """The system they are in, where it is a target, and the best few others."""
-    open_ones = [one for one in stops if not one.sampled]
+    open_ones = [left for one in stops if (left := left_to_do(one, marked)) is not None]
     here = [one for one in open_ones if one.system.id64 == system]
     others = [one for one in open_ones if one.system.id64 != system and one.system.id64 not in leave_out]
     return here + others[:STOPS_MAX]
@@ -119,7 +133,7 @@ def _stop(one: targets.Stop, places: Mapping[int, tuple[float, float, float]]) -
     x, y, z = places[one.system.id64]
     return PluginTargetStop(
         id64=str(one.system.id64), name=name, x_ly=x, y_ly=y, z_ly=z, pay_cr=round(one.pay_cr),
-        planets=[_planet(target, name) for target in one.targets if target.sampled_at is None])
+        planets=[_planet(target, name) for target in one.targets])
 
 
 def _planet(target: targets.Target, system: str) -> PluginTargetPlanet:
@@ -146,6 +160,7 @@ async def ask_plugin_targets(
         if not await keys.ready(conn):
             raise HTTPException(503, NOT_READY, headers=LATER)
         account = await keys.account_for_key(conn, secret)
+        marked = await member_marks.planets(conn, account) if account else frozenset()
     if account is None:
         raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
     schema = await current_generation_schema(pool)
@@ -161,7 +176,7 @@ async def ask_plugin_targets(
                 found = await targets.read(conn, schema, SPECIES, (start["x_ly"], start["y_ly"], start["z_ly"]),
                                            body.radius_ly, account)
                 best = chosen(targets.ranked(SPECIES, found, body.jump_range_ly, datetime.now(timezone.utc)),
-                              body.system, frozenset(body.leave_out))
+                              body.system, frozenset(body.leave_out), marked)
                 places = await targets.places(conn, schema, [one.system.id64 for one in best])
         except asyncpg.exceptions.QueryCanceledError as error:
             log.warning("exobiology: the plugin's search of %s ly was ended after %s ms",

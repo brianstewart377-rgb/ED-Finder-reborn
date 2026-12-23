@@ -178,6 +178,10 @@ ROWS: list[tuple[str, str, tuple]] = [
     ("v3_private.system_note",
      "INSERT INTO v3_private.system_note (owner_account_id, system_id64, bookmarked, note, changed_at) "
      "VALUES (%s, %s, true, %s, %s), (%s, %s, true, '', %s)", (ONE, SOL, AWKWARD, WHEN, TWO, SOL, WHEN)),
+    ("v3_private.member_mark",
+     "INSERT INTO v3_private.member_mark (owner_account_id, kind, thing, mark, changed_at) "
+     "VALUES (%s, 'planet', '1261058275786010', 'done', %s), (%s, 'build', %s, 'off', %s), "
+     "(%s, 'planned', 'site-7c1d-2', 'on', %s)", (ONE, WHEN, ONE, str(MARKET), WHEN, TWO, WHEN)),
     ("v3_private.trip",
      "INSERT INTO v3_private.trip (trip_id, owner_account_id, commander_id, name, first_day, last_day) "
      "SELECT %s, account_id, commander_id, 'Out to the nebula', '2026-11-15', NULL "
