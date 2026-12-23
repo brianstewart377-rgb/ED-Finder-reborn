@@ -669,7 +669,8 @@ export const getHaulSellersTogether = <ThrowOnError extends boolean = false>(opt
  * Get Sellers Of Goods
  *
  * Where to buy a list of goods, for builds that are only planned. The same search with the same
- * limits as for a real build; nothing of the member's is read or kept.
+ * limits as for a real build, the member's own new ports looked in too. No build of theirs is read,
+ * and nothing is kept.
  */
 export const getHaulSellersOfGoods = <ThrowOnError extends boolean = false>(options: Options<GetHaulSellersOfGoodsData, ThrowOnError>): RequestResult<GetHaulSellersOfGoodsResponses, GetHaulSellersOfGoodsErrors, ThrowOnError> => (options.client ?? client).get<GetHaulSellersOfGoodsResponses, GetHaulSellersOfGoodsErrors, ThrowOnError>({ url: '/api/v1/haul/sellers/goods', ...options });
 

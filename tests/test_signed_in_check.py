@@ -52,6 +52,7 @@ FOR_EVERYBODY = {
     "POST /api/v1/can-claim": "where the systems it is asked about can be claimed from, the same for anybody",
     "GET /api/v1/systems/{system_id64}/factions": "who runs a system, as the game shows everybody",
     "GET /api/v1/plan/catalogue": "what can be built",
+    "GET /api/v1/plan/cargo": "what each of them takes to build",
     "GET /api/v1/plan/systems/{system_id}/bodies": "its bodies, for Plan",
     "POST /api/v1/plan/evaluate": "works out the plan it is sent and keeps nothing",
     "POST /api/v1/plan/sell": "works out the plan it is sent and keeps nothing",
