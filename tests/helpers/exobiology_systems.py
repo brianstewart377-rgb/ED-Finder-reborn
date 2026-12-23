@@ -17,7 +17,7 @@ from typing import Any
 import uuid
 import zipfile
 
-from edfinder_api.exobiology import cells, regions, rules, targets
+from edfinder_api.exobiology import along, cells, regions, rules, targets
 from v3_spansh.adapter import VOCABULARY, SpanshAdapter
 from v3_spansh.contracts import COPY_COLUMNS
 
@@ -75,15 +75,50 @@ def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, r
     centre = [everything[start]["coords"][axis] for axis in "xyz"]
     near = sorted((math.dist(centre, [record["coords"][axis] for axis in "xyz"]), id64)
                   for id64, record in everything.items())
-    systems = {id64: targets.System(id64, everything[id64]["name"], distance,
-                                    tuple(everything[id64]["coords"][axis] for axis in "xyz"))
-               for distance, id64 in near if distance <= radius_ly}
+    systems = {id64: _system(everything[id64], distance) for distance, id64 in near if distance <= radius_ly}
+    # A planet asked for by its own number is read wherever it is.
+    possible = species if only is not None else cells.that_can_be_within(species, regions.within(centre, radius_ly))
+    return _found_in(species, systems, possible, name, only, centre=tuple(centre), searched_ly=float(radius_ly))
+
+
+def found_along(species: Sequence[Mapping[str, Any]], piece: along.Piece,
+                name: str = "spansh-system-dumps") -> tuple[targets.Found, dict[int, float]]:
+    """What ``exobiology.along.read`` gives for a piece of a way where no limit
+    is reached, less what is the member's own; and how far along each system is."""
+    near = []
+    for id64, record in records(name).items():
+        at = [record["coords"][axis] for axis in "xyz"]
+        off, there = min(_nearest_point(at, leg) for leg in piece.legs)
+        if off <= along.REACH_LY and piece.from_ly <= there <= piece.to_ly:
+            near.append((there, id64, _system(record, off)))
+    near.sort(key=lambda one: one[:2])
+    possible = cells.that_can_be_within(species, along.regions_along(piece))
+    found = _found_in(species, {id64: system for _, id64, system in near}, possible, name,
+                      centre=piece.legs[0].start, searched_ly=piece.to_ly)
+    return found, {id64: there for there, id64, _ in near}
+
+
+def _nearest_point(at: Sequence[float], leg: along.Leg) -> tuple[float, float]:
+    """How far a place is from a line, and how far along the way that is."""
+    ly = min(max(math.sumprod([here - start for here, start in zip(at, leg.start, strict=True)], leg.ahead), 0), leg.ly)
+    point = [start + ahead * ly for start, ahead in zip(leg.start, leg.ahead, strict=True)]
+    return math.dist(at, point), leg.begins_ly + ly
+
+
+def _system(record: dict[str, Any], distance: float) -> targets.System:
+    return targets.System(record["id64"], record["name"], distance,
+                          tuple(record["coords"][axis] for axis in "xyz"))
+
+
+def _found_in(species: Sequence[Mapping[str, Any]], systems: dict[int, targets.System],
+              possible: Sequence[Mapping[str, Any]], name: str, only: Collection[tuple[int, int]] | None = None,
+              **where: Any) -> targets.Found:
+    """What is read of these systems."""
+    everything = records(name)
     atmospheres = _names("atmosphere_classification", 1)
     signal_names, genus_names = _names("signal_type", 1), _names("genus", 1)
     volcanism = _names("volcanism_type", 1)
     quiet = next(number for number, text in volcanism.items() if text == "No volcanism")
-    # A planet asked for by its own number is read wherever it is.
-    possible = species if only is not None else cells.that_can_be_within(species, regions.within(centre, radius_ly))
     windows = targets.windows(possible, atmospheres)
     kinds = {number: "_".join(token.split()) for number, token in _names("body_type", 0).items()}
     planets, signals, genera, neighbours, made_of = [], [], [], [], []
@@ -104,7 +139,7 @@ def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, r
     wanted = {row["body_pk"] for row in planets}
     homes = {row["system_id64"] for row in planets}
     return targets.Found(
-        centre=tuple(centre), systems_looked_at=len(systems), searched_ly=float(radius_ly), systems=systems,
+        **where, systems_looked_at=len(systems), systems=systems,
         planets=targets.planets_from(planets, systems, atmospheres, volcanism,
                                      [row for row in signals if row["body_pk"] in wanted],
                                      [row for row in genera if row["body_pk"] in wanted],

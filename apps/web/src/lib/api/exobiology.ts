@@ -11,6 +11,7 @@ import type {
   ExobiologyLastSeenThere,
   ExobiologyMySamples,
   ExobiologyOlder,
+  ExobiologyOnTheWay,
   ExobiologyPassed,
   ExobiologySample,
   ExobiologySellingPlaces,
@@ -24,6 +25,7 @@ import {
   getExobiologyFlownPast as getExobiologyFlownPastCall,
   getExobiologyLastSeen as getExobiologyLastSeenCall,
   getExobiologyMySamples as getExobiologyMySamplesCall,
+  getExobiologyOnTheWay as getExobiologyOnTheWayCall,
   getExobiologyTargets as getExobiologyTargetsCall,
   getExobiologyWhereToSell as getExobiologyWhereToSellCall,
 } from './generated/sdk.gen';
@@ -36,6 +38,7 @@ export type {
   ExobiologyLastSeen,
   ExobiologyMySamples,
   ExobiologyOlder,
+  ExobiologyOnTheWay,
   ExobiologyPassed,
   ExobiologySample,
   ExobiologySellingPlaces,
@@ -67,6 +70,21 @@ export const getExobiologyTargets = async (
         jump_range_ly: jumpRangeLy,
         species,
       },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** What is worth a stop near the next piece of a way through these systems,
+ * from so many light years along it on. */
+export const getExobiologyOnTheWay = async (
+  way: readonly string[],
+  fromLy: number,
+  signal?: AbortSignal,
+): Promise<ExobiologyOnTheWay> =>
+  (
+    await getExobiologyOnTheWayCall({
+      query: { way: [...way], from_ly: fromLy },
       throwOnError: true,
       signal,
     })

@@ -10,6 +10,9 @@ scale", has the exception). So it is bounded at every step:
     nearest first, and at most ``TARGETS_MAX`` targets are answered;
   * each statement is ended after ``STATEMENT_TIMEOUT_MS``.
 
+The same is asked along the line of a planned trip (along.py), which chooses
+the systems another way and leaves the rest to what is here.
+
 Where a limit cuts the search short, the answer says how far out everything
 was looked at. The lookups that make 10,000 systems affordable were timed on
 the Pi on 13 November 2026: one look into ``bodies`` for each of 55,775
@@ -35,7 +38,7 @@ Planets of one system share the way there, so the list is one of systems: a
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 import hashlib
@@ -217,6 +220,17 @@ class Stop:
 
 START_SQL = "SELECT id64, name, x_ly, y_ly, z_ly FROM {schema}.systems WHERE id64 = $1"
 
+# Which systems ``s`` may be looked at; $6 the member.
+WORTH_LOOKING_AT = f"""s.lifecycle_state <> 'RETIRED'
+   AND {not_fake_sql("s.id64")}
+   AND NOT EXISTS (SELECT 1 FROM v3_state.system_state lived_in WHERE lived_in.system_id64 = s.id64)
+   AND NOT EXISTS (SELECT 1 FROM v3_private.haul_system_claim mine
+                    WHERE mine.owner_account_id = $6::uuid AND mine.system_id64 = s.id64
+                      -- Not given up since, or claimed again after that, as haul/claims.py has it. (Asked
+                      -- this way the column of migration 053 may be missing.)
+                      AND (to_jsonb(mine) ->> 'released_at' IS NULL
+                           OR (to_jsonb(mine) ->> 'released_at')::timestamptz < mine.claimed_at))"""
+
 # $1 the cells, $2 to $4 the centre, $5 the radius squared, $6 the member,
 # $7 one more than the most systems looked at.
 _SQUARED = "(s.x_ly - $2) ^ 2 + (s.y_ly - $3) ^ 2 + (s.z_ly - $4) ^ 2"
@@ -225,15 +239,7 @@ SELECT s.id64, s.name, sqrt({_SQUARED}) AS distance, s.x_ly, s.y_ly, s.z_ly
   FROM {{schema}}.systems s
  WHERE s.macro_grid_key = ANY($1::bigint[])
    AND {_SQUARED} <= $5
-   AND s.lifecycle_state <> 'RETIRED'
-   AND {not_fake_sql("s.id64")}
-   AND NOT EXISTS (SELECT 1 FROM v3_state.system_state lived_in WHERE lived_in.system_id64 = s.id64)
-   AND NOT EXISTS (SELECT 1 FROM v3_private.haul_system_claim mine
-                    WHERE mine.owner_account_id = $6::uuid AND mine.system_id64 = s.id64
-                      -- Not given up since, or claimed again after that, as haul/claims.py has it. (Asked
-                      -- this way the column of migration 053 may be missing.)
-                      AND (to_jsonb(mine) ->> 'released_at' IS NULL
-                           OR (to_jsonb(mine) ->> 'released_at')::timestamptz < mine.claimed_at))
+   AND {WORTH_LOOKING_AT}
  ORDER BY distance, s.id64
  LIMIT $7
 """
@@ -388,21 +394,38 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
         searched = float(radius_ly)
         if len(rows) > SYSTEMS_MAX:
             searched, rows = float(rows[SYSTEMS_MAX]["distance"]), rows[:SYSTEMS_MAX]
-        systems = {row["id64"]: System(row["id64"], row["name"], float(row["distance"]),
-                                       (row["x_ly"], row["y_ly"], row["z_ly"])) for row in rows}
+        systems = systems_from(rows)
         atmospheres, volcanism, quiet = await words(connection)
-        # Planets of a kind that only a species of other regions lives on are
-        # not read: they would take the room of those worth a look.
-        possible = cells.that_can_be_within(species, regions.within(centre, radius_ly))
-        planets = await connection.fetch(
-            PLANETS_SQL.format(schema=schema), list(systems), rules.ODYSSEY, PLANETS_MAX + 1, quiet,
-            *map(list, zip(*windows(possible, atmospheres), strict=True)))
-        if len(planets) > PLANETS_MAX:
-            searched = systems[planets[PLANETS_MAX]["system_id64"]].distance_ly
-            planets = planets[:PLANETS_MAX]
+        planets, left_out = await planets_in(connection, schema, species, systems,
+                                             regions.within(centre, radius_ly), atmospheres, quiet)
+        if left_out is not None:
+            searched = systems[left_out].distance_ly
         parts = await about(connection, schema, species, planets, systems, atmospheres, volcanism, account_id)
     return Found(centre=(centre[0], centre[1], centre[2]), systems_looked_at=len(systems), searched_ly=searched,
                  systems=systems, **parts)
+
+
+def systems_from(rows: Sequence[Mapping[str, Any]]) -> dict[int, System]:
+    """The systems, by their numbers, in the order of ``rows``."""
+    return {row["id64"]: System(row["id64"], row["name"], float(row["distance"]),
+                                (row["x_ly"], row["y_ly"], row["z_ly"])) for row in rows}
+
+
+async def planets_in(connection: asyncpg.Connection, schema: str, species: Sequence[Mapping[str, Any]],
+                     systems: Mapping[int, System], near: Collection[str], atmospheres: Mapping[int, str],
+                     quiet: int) -> tuple[Sequence[Mapping[str, Any]], int | None]:
+    """The planets of the right kind in these systems, in the order of the
+    systems, and the system of the first there was no room for. ``near``: the
+    regions of the galaxy looked in."""
+    # Planets of a kind that only a species of other regions lives on are
+    # not read: they would take the room of those worth a look.
+    possible = cells.that_can_be_within(species, near)
+    planets = await connection.fetch(
+        PLANETS_SQL.format(schema=schema), list(systems), rules.ODYSSEY, PLANETS_MAX + 1, quiet,
+        *map(list, zip(*windows(possible, atmospheres), strict=True)))
+    if len(planets) <= PLANETS_MAX:
+        return planets, None
+    return planets[:PLANETS_MAX], planets[PLANETS_MAX]["system_id64"]
 
 
 async def words(connection: asyncpg.Connection) -> tuple[dict[int, str], dict[int, str], int]:
@@ -525,12 +548,8 @@ def surest_first(one: Target) -> tuple:
     return one.sampled_at is not None, _EVIDENCE.index(one.evidence), -one.pay_cr, one.planet.body_pk
 
 
-def ranked(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: float, now: datetime) -> list[Stop]:
-    """The stops: first those where something is known to be there or its
-    chance has been measured, then those where something can grow and there is
-    life, then those where nobody has counted the life. Within each, the best
-    credits an hour first, the trip as a whole. What the member has sampled
-    adds nothing to a trip, and a system with nothing left comes last."""
+def _stops(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: float, now: datetime) -> list[Stop]:
+    """The systems with a target, in no order."""
     in_system: dict[int, list[Target]] = {}
     for one in judged(species, found, now):
         in_system.setdefault(one.planet.system_id64, []).append(one)
@@ -547,9 +566,26 @@ def ranked(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: fl
             system=system, jumps=jumps, planets_known=planets_known, evidence=evidence, targets=targets,
             pay_cr=sum(one.pay_cr for one in counting),
             minutes=ranking.trip_minutes(jumps, planets_known) + sum(one.landing_minutes for one in counting)))
-    stops.sort(key=lambda one: (one.sampled, _EVIDENCE.index(one.evidence), -round(one.cr_per_hour),
-                                one.system.distance_ly, one.system.id64))
     return stops
+
+
+def ranked(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: float, now: datetime) -> list[Stop]:
+    """The stops: first those where something is known to be there or its
+    chance has been measured, then those where something can grow and there is
+    life, then those where nobody has counted the life. Within each, the best
+    credits an hour first, the trip as a whole. What the member has sampled
+    adds nothing to a trip, and a system with nothing left comes last."""
+    return sorted(_stops(species, found, jump_range_ly, now), key=lambda one: (
+        one.sampled, _EVIDENCE.index(one.evidence), -round(one.cr_per_hour), one.system.distance_ly,
+        one.system.id64))
+
+
+def best_paid(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) -> list[Stop]:
+    """The stops where the way there is flown anyway (along.py): as sure ones
+    first as in ``ranked``, and within each the best paid first. A system
+    with nothing left for the member is not among them."""
+    return sorted((one for one in _stops(species, found, math.inf, now) if not one.sampled),
+                  key=lambda one: (_EVIDENCE.index(one.evidence), -round(one.pay_cr), one.system.id64))
 
 
 def listed(stops: Sequence[Stop]) -> list[Stop]:

@@ -56,6 +56,8 @@ SELECT e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS b
  ORDER BY e.event_timestamp DESC
  LIMIT $2
 """
+# The same in the systems of $3 alone (journal_event_system_idx).
+LIFE_IN_SQL = LIFE_SQL.replace(" ORDER BY", "   AND e.event_key->>'SystemAddress' = ANY($3::text[])\n ORDER BY")
 # There is no first-time bonus where people live, so those are left out, as in
 # the target list.
 HOMES_SQL = """
@@ -134,6 +136,12 @@ def own_life(planets: Sequence[Passed]) -> list[dict[str, Any]]:
              "origin": "system_scan",
              "genera": one.genera and [_GENUS_CODES.get(code, code) for code in one.genera],
              "source_record_ts": one.seen_at} for one in planets]
+
+
+async def passed_in(connection: asyncpg.Connection, account_id: uuid.UUID, systems: Sequence[int]) -> list[Passed]:
+    """The planets in these systems that the member's own lines count life on,
+    sampled since or not."""
+    return passed(await connection.fetch(LIFE_IN_SQL, account_id, LINES_MAX, [str(one) for one in systems]))
 
 
 def in_reading_order(planets: Sequence[Passed], systems: Mapping[int, targets.System],

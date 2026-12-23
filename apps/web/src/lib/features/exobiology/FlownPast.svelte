@@ -8,7 +8,6 @@
     getExobiologyFlownPast,
     type ExobiologyFlownPast,
   } from '$lib/api/client';
-  import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Switch from '$lib/components/kit/Switch.svelte';
@@ -19,15 +18,7 @@
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import BringButton from './BringButton.svelte';
   import ChanceDial from './ChanceDial.svelte';
-  import {
-    bonusChip,
-    chanceText,
-    countedNames,
-    FIRST_ROWS,
-    millions,
-    onDay,
-    shortBody,
-  } from './exobiology';
+  import { FIRST_ROWS, millions, onDay } from './exobiology';
   import {
     bySystem,
     inOrder,
@@ -37,6 +28,7 @@
     totalPassed,
     type PassedOrder,
   } from './flown-past';
+  import PlanetLines from './PlanetLines.svelte';
   import { markedPlanets, planetMarks } from './planet-marks';
 
   let {
@@ -63,7 +55,6 @@
     planets.filter((one) => marks[one.target.body_id]).length,
   );
   const note = $derived(answer && leftOut(answer, order, marked));
-  const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
 
   onMount(() => void ask());
   onDestroy(() => asking.abort());
@@ -142,27 +133,7 @@
                 ? `${system.away} away, passed`
                 : 'Passed'} on {system.passedOn}{/snippet}
             {#snippet dial()}<ChanceDial planets={system.planets} />{/snippet}
-            <ul class="planets">
-              {#each system.planets as planet (planet.body_id)}
-                {@const badge = bonusChip(planet, now)}
-                <li>
-                  <span class="which"
-                    ><strong>Planet {shortBody(planet, system.name)}</strong>
-                    {#if planet.landing === 'old_record'}<span class="check"
-                        >check you can land</span
-                      >{/if}
-                    <small>{countedNames(planet)}</small></span
-                  >
-                  <span class="figures"
-                    >{chanceText(planet.finds[0])} · {millions(
-                      planet.pay_cr,
-                      0,
-                    )}</span
-                  >
-                  <Badge tone={TONES[badge.tone]}>{badge.text}</Badge>
-                </li>
-              {/each}
-            </ul>
+            <PlanetLines planets={system.planets} system={system.name} {now} />
             <p class="figure">
               {#if order === 'near'}
                 <strong>{system.away}</strong>
@@ -222,46 +193,6 @@
     color: var(--neon-hi);
     text-decoration: underline;
     text-underline-offset: 0.2rem;
-  }
-  .planets {
-    display: grid;
-    align-content: start;
-    gap: 0.45rem;
-    margin: 0;
-    padding: 0.55rem 0.7rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--well-face);
-    box-shadow: var(--shadow-well);
-    font-size: 0.85rem;
-    list-style: none;
-  }
-  .planets li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.15rem 0.7rem;
-  }
-  .planets li + li {
-    padding-top: 0.45rem;
-    border-top: 1px solid var(--line);
-  }
-  .which {
-    flex: 1 1 8rem;
-    min-width: 0;
-  }
-  .which small {
-    display: block;
-    color: var(--text-muted);
-    font-size: 0.78rem;
-  }
-  .check {
-    color: var(--warn);
-    font-size: 0.78rem;
-  }
-  .figures {
-    font-variant-numeric: tabular-nums;
-    font-weight: 650;
   }
   .figure {
     margin: 0;

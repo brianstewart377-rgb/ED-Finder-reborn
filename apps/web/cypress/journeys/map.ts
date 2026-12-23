@@ -464,4 +464,127 @@ describe('What a member does on the Map page', () => {
       cy.location('search').should('eq', '?log=planned');
     });
   }
+
+  // From Eta Carinae by a stop 46 ly off to the station, 3,201 ly in all. What
+  // is worth a stop on the way is the answer of the site's own code for the
+  // real systems there (tests/test_on_the_way.py holds the file to it): twelve
+  // in the first piece, and nothing anybody has reported in the second.
+  for (const [width, height, look] of [
+    [1568, 1000, 'hud'],
+    [390, 844, 'steel'],
+  ] as const) {
+    it(`finds what is worth a stop on the way, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOnTheMap();
+      aMembersStops();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: [],
+      });
+      cy.intercept('GET', '/api/v1/journal/flight-log/days?*', {
+        commanders: [],
+        time_zone: 'Europe/London',
+      });
+      const id = '00000000-0000-4000-8000-000000000059';
+      const way = ['11304103', '371145512098', '2957217181161'];
+      const places: Record<string, unknown> = {
+        [way[1]]: { x: 7375.75, y: -75.96875, z: 2301.46875 },
+        [way[2]]: { x: 6497.40625, y: -638.625, z: 5278.8125 },
+      };
+      let trip = {
+        trip_id: id,
+        name: 'Home by the long way',
+        version: 1,
+        changed_at: new Date().toISOString(),
+        ends_there: true,
+        stops: [
+          { system_id64: way[1], system: 'NGC 3324 Sector WU-F c11-1' },
+          { system_id64: way[2], system: 'NGC 5315 Sector PD-S b4-1' },
+        ],
+      };
+      cy.intercept('GET', '/api/v1/exobiology/last-seen', {
+        system: { id64: way[0], name: 'Eta Carinae' },
+        seen_at: new Date().toISOString(),
+        source: 'plugin',
+        longest_jump: { ly: 60, at: new Date().toISOString() },
+        place: { x: 7339.25, y: -84.625, z: 2327.6875 },
+      });
+      cy.intercept('GET', '/api/v1/trips-ahead', (request) =>
+        request.reply({ ready: true, trips: [trip], places }),
+      );
+      cy.intercept('PUT', `/api/v1/trips-ahead/${id}`, (request) => {
+        const { was, ...plan } = request.body;
+        trip = { ...trip, ...plan, version: was + 1 };
+        request.reply({ saved: true, now: trip, places });
+      }).as('kept');
+      cy.fixture('journeys/exobiology-on-the-way.json').then((pieces) => {
+        Object.assign(places, pieces[0].places);
+        cy.intercept('GET', '/api/v1/exobiology/on-the-way?*', (request) => {
+          const { searchParams } = new URL(request.url);
+          expect(searchParams.getAll('way')).to.deep.equal(way);
+          const from = Number(searchParams.get('from_ly'));
+          request.reply(
+            pieces.find((one: { from_ly: number }) => one.from_ly === from),
+          );
+        });
+      });
+      cy.visit(`/map?log=planned-${id}`, {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      if (width < 901) cy.get('[data-map-log-show]').click();
+      cy.get('[data-worth-a-stop]').click();
+      cy.get('[data-testid=worth-a-stop]').as('panel').should('be.visible');
+      cy.get('[data-way-found]').should(
+        'have.text',
+        '20 planets in 11 systems so far',
+      );
+      cy.get('@panel')
+        .should('contain.text', '500 of 3,201 ly')
+        .and('contain.text', 'only 14 systems near this much of the way')
+        .and('contain.text', 'You flew past on 19 December 2026');
+      cy.get('[data-way-stop]').should('have.length', 10);
+      cy.injectAxe();
+      const itFits = () => {
+        cy.window().should((page) =>
+          expect(
+            page.document.documentElement.scrollWidth,
+            'width of the page',
+          ).to.be.at.most(width),
+        );
+        cy.get('.side-panel-body').should(([body]) =>
+          expect(body.scrollWidth, 'width of the panel').to.be.at.most(
+            body.clientWidth,
+          ),
+        );
+        cy.checkA11y('#worth-a-stop');
+      };
+      itFits();
+
+      // The best paid goes between the two stops, and can be taken off again.
+      cy.get('[data-way-stop]').first().as('best');
+      cy.get('@best').should('contain.text', 'About 1 jump more');
+      cy.get('@best').find('[data-way-add]').click();
+      cy.wait('@kept');
+      cy.get('@best')
+        .should('contain.text', 'Stop 2 of your trip')
+        .find('[data-way-add]')
+        .should('have.text', 'Take off')
+        .and('have.focus');
+
+      cy.get('[data-way-next]').click();
+      cy.get('@panel').should('contain.text', '1,000 of 3,201 ly');
+      itFits();
+      cy.get('[data-testid=worth-a-stop-close]').click();
+      cy.get('[data-worth-a-stop]').should('have.focus');
+      cy.get('[data-planned-stop]')
+        .should('have.length', 3)
+        .eq(1)
+        .should('contain.text', 'Bleia Eork XR-U c19-6')
+        .and('contain.text', 'worth about 240 M');
+    });
+  }
 });

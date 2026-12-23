@@ -4,7 +4,6 @@
   // only what is needed to choose; the rest is one press away, in the panel
   // (TargetPanel).
   import { onDestroy, onMount, tick, untrack } from 'svelte';
-  import { ApiError } from '@ed-finder/api-client/core';
   import {
     getExobiologyLastSeen,
     getExobiologyTargets,
@@ -62,6 +61,7 @@
     totalLine,
     unsampled,
     whatIsThere,
+    whyNoAnswer,
     worthTogether,
   } from './exobiology';
   import {
@@ -337,19 +337,6 @@
     if (mine === generation) ready = true;
   }
 
-  function explain(cause: unknown): string {
-    if (cause instanceof ApiError) {
-      if (cause.status === 429)
-        return 'That is a lot of searches in one minute. Wait a moment, then try again.';
-      const detail =
-        cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-          ? (cause.body as { detail: unknown }).detail
-          : null;
-      if (typeof detail === 'string') return detail;
-    }
-    return 'The site could not be reached. Try again in a minute.';
-  }
-
   async function findTargets(): Promise<void> {
     const range = jumpRange(typedRange);
     problems = {
@@ -397,7 +384,7 @@
       answer = null;
       searchFolded = false;
       opened = null;
-      failed = explain(cause);
+      failed = whyNoAnswer(cause);
     }
     loading = false;
   }

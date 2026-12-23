@@ -62,6 +62,7 @@
   } from './trip-ahead';
   import { legsFrom, wholeWay } from './trip-order';
   import type { TripsAheadState } from './trips-ahead.svelte';
+  import WorthAStop from './WorthAStop.svelte';
 
   let {
     trip,
@@ -142,7 +143,7 @@
   });
   const done = $derived(doneOf(tripPart(running, stops), stops));
 
-  type Start = { value: string; text: string; at: Point };
+  type Start = { value: string; text: string; at: Point; id64: string };
   const starts = $derived.by((): Start[] => [
     ...(seen.data?.system && seen.data.place
       ? [
@@ -150,6 +151,7 @@
             value: 'here',
             text: `${seen.data.system.name} (where you are)`,
             at: seen.data.place,
+            id64: seen.data.system.id64,
           },
         ]
       : []),
@@ -160,6 +162,7 @@
               value: one.carrier_id,
               text: `${one.system_name ?? one.system_id64} (carrier ${one.callsign})`,
               at: one.place,
+              id64: one.system_id64,
             },
           ]
         : [],
@@ -474,6 +477,17 @@
       {#if onwhole}
         <Key onclick={onwhole} data-planned-show>Show whole trip</Key>
       {/if}
+      <WorthAStop
+        {stops}
+        {done}
+        {places}
+        start={start?.id64 ?? null}
+        {startAt}
+        rangeLy={range}
+        endsThere={trip.ends_there}
+        noted={planned.noted}
+        onstops={(next, words) => changeAndUndo({ stops: next }, words)}
+      />
     </div>
   {/if}
   <p class="said" role="status" data-planned-said>{said ?? ''}</p>

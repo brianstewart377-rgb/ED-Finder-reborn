@@ -1,6 +1,7 @@
 // The Exobiology page's words and small sums. The chances, the pay and the
 // time come from the site (apps/api/src/edfinder_api/exobiology); nothing is worked out
 // again here.
+import { ApiError } from '@ed-finder/api-client/core';
 import { figure, LANGUAGE, millions } from '$lib/words/figures';
 import type {
   ExobiologyFind,
@@ -227,6 +228,20 @@ export function lastSeenLine(seen: ExobiologyLastSeen, now: Date): string {
   return seen.source === 'construction_site'
     ? `The last construction site you docked at, ${when}.`
     : `From your journals, ${when}.`;
+}
+
+/** Why a search has no answer. */
+export function whyNoAnswer(cause: unknown): string {
+  if (cause instanceof ApiError) {
+    if (cause.status === 429)
+      return 'That is a lot of searches in one minute. Wait a moment, then try again.';
+    const detail =
+      cause.body && typeof cause.body === 'object' && 'detail' in cause.body
+        ? (cause.body as { detail: unknown }).detail
+        : null;
+    if (typeof detail === 'string') return detail;
+  }
+  return 'The site could not be reached. Try again in a minute.';
 }
 
 /** How much was searched, when that is less than was asked for. */
