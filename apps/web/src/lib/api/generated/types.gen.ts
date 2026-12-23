@@ -6833,6 +6833,22 @@ export type SeenPort = {
      */
     largest_pad?: 'S' | 'M' | 'L' | null;
     /**
+     * Docked At
+     */
+    docked_at?: string | null;
+    /**
+     * Planet
+     */
+    planet?: string | null;
+    /**
+     * Run By
+     */
+    run_by?: string | null;
+    /**
+     * Damaged
+     */
+    damaged?: boolean;
+    /**
      * Finished At
      */
     finished_at?: string | null;

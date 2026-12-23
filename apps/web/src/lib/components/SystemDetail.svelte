@@ -1001,7 +1001,11 @@
                   <p class="station-name">{station.name}</p>
                   <p>{stationFacts(station)}</p>
                   {#if port}
-                    <StationSeen {port} of={seen?.building_goods ?? 0} />
+                    <StationSeen
+                      {port}
+                      of={seen?.building_goods ?? 0}
+                      placed={station.bodyKey != null}
+                    />
                   {:else}
                     <p
                       data-unavailable-fields={economies === null

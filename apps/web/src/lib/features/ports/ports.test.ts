@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 import type { SeenPort, SystemPorts } from '$lib/api/client';
 import told from '../../../../cypress/fixtures/journeys/ports/system-ports.json';
 import {
+  figuresSeen,
+  seenWords,
   beside,
   dayWords,
   economiesWords,
@@ -145,4 +147,28 @@ it('without figures compares only the main economy', () => {
   expect(
     sameMain({ economies: onlyFiled.economies.slice(1) }, plan),
   ).toBeNull();
+});
+
+it('says yesterday where somebody docked yesterday and nothing had changed', () => {
+  const now = new Date(2026, 11, 23, 9);
+  const at = (day: number, hour = 12) =>
+    new Date(2026, 11, day, hour).toISOString();
+  expect(seenWords(at(23, 1), now)).toBe('today');
+  expect(seenWords(at(22, 23), now)).toBe('yesterday');
+  expect(seenWords(at(21), now)).toBe('21 December');
+  expect(seenWords(null, now)).toBe('');
+  const port = {
+    economies_from: 'docking' as const,
+    economies_at: at(10),
+    last_seen_at: at(22),
+    docked_at: at(22),
+  };
+  expect(figuresSeen(port)).toBe(at(22));
+  expect(seenHelp(port)).toBe(
+    'The day a player last docked there. The figures have been these since 10 December.',
+  );
+  // The nightly file's economies are not vouched for by a docking.
+  expect(figuresSeen({ ...port, economies_from: 'nightly' })).toBe(at(10));
+  // Before the table is there.
+  expect(figuresSeen({ ...port, docked_at: null })).toBe(at(10));
 });
