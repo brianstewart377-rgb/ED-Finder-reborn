@@ -1,7 +1,12 @@
 // Who gets in: an invited player's sign-in, and the owner's page of invites
 // and members.
 // Offered to the app through ./client, like everything in this folder.
-import type { Invite, Member, MembersAnswer, NewInvite } from './generated';
+import type {
+  Invite,
+  Member,
+  MembersAnswer,
+  NewInvite,
+} from './generated/types.gen';
 import {
   cancelInvite as cancelInviteCall,
   frontierLinkApiV1AuthFrontierLinkPost,

@@ -12,7 +12,7 @@ import type {
   JournalTripDays,
   JournalTripNew,
   V3JournalImportRequest,
-} from './generated';
+} from './generated/types.gen';
 import {
   addJournalTrip,
   changeJournalTrip,

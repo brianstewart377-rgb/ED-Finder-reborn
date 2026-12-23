@@ -4,7 +4,10 @@
 // Every request names the account the plans are of, so that a tab left open
 // while another member signs in is refused by the site.
 import { parseId64, type Id64 } from '@ed-finder/api-client/id64';
-import type { ColonyPlanContentInput, ColonyPlanKept } from './generated';
+import type {
+  ColonyPlanContentInput,
+  ColonyPlanKept,
+} from './generated/types.gen';
 import {
   deleteMyPlanCopy,
   getMyPlans,

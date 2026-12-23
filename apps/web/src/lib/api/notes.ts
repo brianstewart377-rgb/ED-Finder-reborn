@@ -1,7 +1,7 @@
 // The signed-in member's own notes and bookmarks on systems. Offered to the
 // app through ./client, like everything in this folder.
 import { parseId64, type Id64 } from '@ed-finder/api-client/id64';
-import type { SystemNote as SystemNoteAnswer } from './generated';
+import type { SystemNote as SystemNoteAnswer } from './generated/types.gen';
 import {
   addSystemBookmarks as addBookmarks,
   getSystemNotes as getNotes,

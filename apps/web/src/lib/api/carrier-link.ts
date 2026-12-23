@@ -1,7 +1,7 @@
 // The carrier link ("Carrier link", step 3): what a member has agreed, the
 // button that begins agreeing, and removing. Offered to the app through
 // ./client, like everything in this folder.
-import type { CarrierLink, CarrierLinkAnswer } from './generated';
+import type { CarrierLink, CarrierLinkAnswer } from './generated/types.gen';
 import {
   getCarrierLink as getCarrierLinkCall,
   removeCarrierLink as removeCarrierLinkCall,

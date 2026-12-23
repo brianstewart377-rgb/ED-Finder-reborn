@@ -17,7 +17,7 @@ import type {
   EconomySearchRow,
   EconomySystemResponse,
   RuleExplanation,
-} from './generated';
+} from './generated/types.gen';
 import {
   findByEconomyApiFindEconomyPost,
   findEconomySystemApiFindEconomySystemId64Get,

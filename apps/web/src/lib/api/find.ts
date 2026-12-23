@@ -10,7 +10,7 @@ import type {
   AutocompleteHit,
   AutocompleteResponse,
   CoordsModel,
-} from './generated';
+} from './generated/types.gen';
 import { autocompleteApiLocalAutocompleteGet } from './generated/sdk.gen';
 import { SOL_ID64, SOL_NAME } from './sol';
 import { losslessId64 } from './values';

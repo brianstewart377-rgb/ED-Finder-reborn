@@ -95,7 +95,7 @@ export type {
   PlanStatsV1,
   PlanTotalsV1,
   PortEconomyV1,
-} from './generated';
+} from './generated/types.gen';
 
 function sessionAdminToken(): string {
   if (typeof window === 'undefined') return '';
