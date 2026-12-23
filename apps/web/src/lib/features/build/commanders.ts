@@ -5,6 +5,7 @@
 // The site says whose each is (claims.whose in the API): the commander who
 // claimed the system, whoever hauls there; with no claim of it known, the one
 // who docked. Until that is known it is nobody's, and only All shows it.
+import { figure } from '$lib/words/figures';
 import type { HaulCommander } from '$lib/api/client';
 
 type Whose = Readonly<{
@@ -83,6 +84,6 @@ export function notKnownText(count: number): string {
   return `${
     count === 1
       ? '1 system is only under All, because it is not known yet whose it is.'
-      : `${count.toLocaleString('en-GB')} systems are only under All, because it is not known yet whose they are.`
+      : `${figure(count)} systems are only under All, because it is not known yet whose they are.`
   } To find out, press Send past journals in the plugin once.`;
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   // The factions of the member's own systems: the ones that need a look first,
   // each on a card that says why, then a line for each of the others.
+  import { figure } from '$lib/words/figures';
   import { createQuery } from '@tanstack/svelte-query';
   import { resolve } from '$app/paths';
   import { getMyFactions, type MySystemFactions } from '$lib/api/client';
@@ -69,10 +70,10 @@
   const under = $derived(
     [
       answer?.left_out
-        ? `${answer.left_out.toLocaleString('en-GB')} more of your systems do not fit here.`
+        ? `${figure(answer.left_out)} more of your systems do not fit here.`
         : '',
       answer?.without_factions
-        ? `${answer.without_factions.toLocaleString('en-GB')} more ${answer.without_factions === 1 ? 'has' : 'have'} no factions yet.`
+        ? `${figure(answer.without_factions)} more ${answer.without_factions === 1 ? 'has' : 'have'} no factions yet.`
         : '',
       answer && !answer.ready ? 'This site does not keep history yet.' : '',
     ].filter(Boolean),

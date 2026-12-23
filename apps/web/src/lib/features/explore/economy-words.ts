@@ -12,6 +12,7 @@
  * every bonus and penalty of the rulebook and every facility a card can name
  * has words here.
  */
+import { figure } from '$lib/words/figures';
 import type {
   EconomyCardBody,
   EconomyCardItem,
@@ -61,8 +62,6 @@ export function amount(value: number): string {
 /** A bonus or a penalty: "+0.4", "−0.4". */
 export const signedAmount = (delta: number): string =>
   `${delta < 0 ? '−' : '+'}${amount(Math.abs(delta))}`;
-
-const whole = (value: number): string => value.toLocaleString('en-US');
 
 /**
  * "p. 56" or "p. 88, 93"; nothing for no pages. The guide's pages are named
@@ -118,7 +117,7 @@ export const bodyKindWords = (
 
 /** "6 ground builds", "1 ground build", "7 or more ground builds". */
 const groundBuilds = (count: number, orMore: boolean): string =>
-  `${whole(count)}${orMore ? ' or more' : ''} ground ${count === 1 && !orMore ? 'build' : 'builds'}`;
+  `${figure(count)}${orMore ? ' or more' : ''} ground ${count === 1 && !orMore ? 'build' : 'builds'}`;
 
 /**
  * "Sol 3 has room for 5 ground builds (predicted)", or why there are none to
@@ -150,7 +149,7 @@ export function arrivalWords(
   const distance = body.distance_from_arrival_ls;
   if (typeof distance !== 'number' || !Number.isFinite(distance)) return null;
   if (distance < 0.5) return 'at the arrival star';
-  return `${whole(Math.round(distance))} ls from the arrival star`;
+  return `${figure(Math.round(distance))} ls from the arrival star`;
 }
 
 // -- the numbers ------------------------------------------------------------------------
@@ -504,10 +503,10 @@ export function warningWords(
 /** "3.1 billion", "100 million". */
 export function peopleWords(people: number): string {
   if (people >= 1_000_000_000)
-    return `${(Math.round(people / 100_000_000) / 10).toLocaleString('en-US')} billion`;
+    return `${figure(Math.round(people / 100_000_000) / 10)} billion`;
   if (people >= 1_000_000)
-    return `${Math.round(people / 1_000_000).toLocaleString('en-US')} million`;
-  return whole(people);
+    return `${figure(Math.round(people / 1_000_000))} million`;
+  return figure(people);
 }
 
 /** What the big ports in orbit hold here once they are full, at the two kinds
@@ -543,14 +542,14 @@ export const allBodiesKnown = (room: EconomyCardRoom): boolean =>
 export function roomBrief(room: EconomyCardRoom): string {
   // Nothing can be landed on in a system none of whose bodies are known.
   if (room.bodies_known === 0) return 'no bodies known';
-  const known = `${whole(room.bodies_known)} ${room.bodies_known === 1 ? 'body' : 'bodies'}`;
+  const known = `${figure(room.bodies_known)} ${room.bodies_known === 1 ? 'body' : 'bodies'}`;
   const bodies =
     room.bodies_total == null
       ? `${known} known`
       : room.bodies_total > room.bodies_known
-        ? `${whole(room.bodies_known)} of ${whole(room.bodies_total)} bodies known`
+        ? `${figure(room.bodies_known)} of ${figure(room.bodies_total)} bodies known`
         : known;
-  return `${bodies} · ${whole(room.landable_bodies)} landable`;
+  return `${bodies} · ${figure(room.landable_bodies)} landable`;
 }
 
 /**
@@ -568,7 +567,7 @@ export function systemGroundWords(room: EconomyCardRoom): string {
   if (room.landable_bodies === 1)
     return `${has}, all on the one landable body (predicted)`;
   const each = room.ground_slots / room.landable_bodies;
-  return `${has} in total, across ${whole(room.landable_bodies)} landable bodies (${each < 1 ? 'fewer than 1' : `about ${whole(Math.round(each))}`} each, predicted)`;
+  return `${has} in total, across ${figure(room.landable_bodies)} landable bodies (${each < 1 ? 'fewer than 1' : `about ${figure(Math.round(each))}`} each, predicted)`;
 }
 
 /** "81 or more ground builds": the system's, all its bodies together. */
@@ -580,7 +579,7 @@ export const groundTotalWords = (
 export function orbitalWords(room: EconomyCardRoom): string {
   if (!room.orbital_slots)
     return `orbital slots very uncertain with fewer than ${room.orbital_min_bodies} bodies known; check in game`;
-  return `orbital slots probably ${whole(room.orbital_slots.low)} to ${whole(room.orbital_slots.high)} across these ${whole(room.bodies_known)} bodies; check each body in game`;
+  return `orbital slots probably ${figure(room.orbital_slots.low)} to ${figure(room.orbital_slots.high)} across these ${figure(room.bodies_known)} bodies; check each body in game`;
 }
 
 /** How many of the system's bodies are known, as a plain fact. */
@@ -600,7 +599,7 @@ export function roomLineWords(room: EconomyCardRoom): string {
 export function roomWords(room: EconomyCardRoom): string {
   const line = `${systemGroundWords(room)}; ${orbitalWords(room)}.`;
   if (!bodiesMissing(room)) return line;
-  return `${line} Only ${whole(room.bodies_known)} of its ${whole(room.bodies_total ?? 0)} bodies ${room.bodies_known === 1 ? 'is' : 'are'} known, so it may be better than this.`;
+  return `${line} Only ${figure(room.bodies_known)} of its ${figure(room.bodies_total ?? 0)} bodies ${room.bodies_known === 1 ? 'is' : 'are'} known, so it may be better than this.`;
 }
 
 /**
@@ -685,13 +684,13 @@ export function scopeWords(asked: {
   const order = orderWords(asked);
   const only = asked.claimable ? ' · only what can be claimed now' : '';
   if (asked.near)
-    return `Within ${whole(asked.near.radius)} LY of ${asked.near.name}${only} · ${order}`;
-  const reach = `Up to ${whole(asked.reach)} LY from inhabited space${only}`;
+    return `Within ${figure(asked.near.radius)} LY of ${asked.near.name}${only} · ${order}`;
+  const reach = `Up to ${figure(asked.reach)} LY from inhabited space${only}`;
   if (asked.depth === null) return `${reach} · ${order}`;
   const filters = asked.filtered ? ', then your body filters' : '';
   return asked.economies.length
-    ? `${reach} · the best ${whole(asked.depth)} for ${economiesLabel(asked.economies)}${filters} · ${order}`
-    : `${reach} · the ${whole(asked.depth)} systems with the most ground slots${filters}`;
+    ? `${reach} · the best ${figure(asked.depth)} for ${economiesLabel(asked.economies)}${filters} · ${order}`
+    : `${reach} · the ${figure(asked.depth)} systems with the most ground slots${filters}`;
 }
 
 /**
@@ -757,7 +756,7 @@ export function emptyWords(asked: {
 }): string {
   const named = economiesLabel(asked.economies);
   const where = asked.near
-    ? `No system within ${whole(asked.near.radius)} LY of ${asked.near.name}`
+    ? `No system within ${figure(asked.near.radius)} LY of ${asked.near.name}`
     : named
       ? `None of the best systems for ${named}`
       : 'None of the systems with the most ground slots';
@@ -785,7 +784,7 @@ export function emptyWords(asked: {
       : 'See what can be claimed later.';
     return `${where} ${inWords(all, 'and')}. ${advice}`;
   }
-  return `${where} ${found}. Find lists only systems that are free to claim and within ${whole(asked.reach)} LY of inhabited space.`;
+  return `${where} ${found}. Find lists only systems that are free to claim and within ${figure(asked.reach)} LY of inhabited space.`;
 }
 
 /**

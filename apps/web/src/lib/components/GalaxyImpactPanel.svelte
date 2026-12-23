@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { figure } from '$lib/words/figures';
   import { createQuery } from '@tanstack/svelte-query';
   import { getGalaxyImpact, type GalaxyImpactSummary } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
@@ -7,7 +8,6 @@
   let { accountId }: { accountId: string | undefined } = $props();
   const componentId = $props.id();
   const headingId = `${componentId}-impact-title`;
-  const numbers = new Intl.NumberFormat('en-GB');
   const notableFinds = [
     ['earth_like_worlds', 'Earth-Like Worlds'],
     ['water_worlds', 'Water Worlds'],
@@ -55,11 +55,11 @@
             help="Every system in your journals that you scanned something in, whether or not you were the first there."
           />
         </dt>
-        <dd>{numbers.format(impact.data.systems_discovered)}</dd>
+        <dd>{figure(impact.data.systems_discovered)}</dd>
       </div>
       <div>
         <dt>Bodies scanned</dt>
-        <dd>{numbers.format(impact.data.bodies_scanned)}</dd>
+        <dd>{figure(impact.data.bodies_scanned)}</dd>
       </div>
     </dl>
     <h3>Notable finds</h3>
@@ -74,7 +74,7 @@
               />
             {:else}{label}{/if}
           </dt>
-          <dd>{numbers.format(impact.data[key])}</dd>
+          <dd>{figure(impact.data[key])}</dd>
         </div>
       {/each}
     </dl>

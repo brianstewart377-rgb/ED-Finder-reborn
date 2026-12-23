@@ -12,6 +12,7 @@
  * "Not in the journals you have uploaded" is all that can be said of a system
  * the journals do not mention: never "not visited".
  */
+import { figure, LANGUAGE } from '$lib/words/figures';
 import { asset } from '$app/paths';
 import {
   JOURNEY_LINE_COLOUR,
@@ -147,14 +148,13 @@ const NOT_IN_JOURNALS_COLOUR: Rgb = [233, 196, 106];
 export const COLONIES_LIMITS =
   'A claim you gave up stays in the list. A build counts as finished once you have docked there afterwards.';
 
-const count = (value: number) => value.toLocaleString('en-GB');
 const several = (value: number, one: string, more: string) =>
-  `${count(value)} ${value === 1 ? one : more}`;
+  `${figure(value)} ${value === 1 ? one : more}`;
 const inARow = (parts: readonly (string | null)[]) =>
   parts.filter((part) => part).join(' · ');
 
 export function day(stamp: string): string {
-  return new Date(stamp).toLocaleDateString('en-GB', {
+  return new Date(stamp).toLocaleDateString(LANGUAGE, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -193,8 +193,8 @@ export function coloniesInWords(colonies: readonly Colony[]): string {
     colonies.reduce((total, one) => total + one[key], 0);
   return inARow([
     several(colonies.length, 'system', 'systems'),
-    `${count(sum('building'))} being built`,
-    `${count(sum('left'))} t still to deliver`,
+    `${figure(sum('building'))} being built`,
+    `${figure(sum('left'))} t still to deliver`,
   ]);
 }
 
@@ -203,9 +203,9 @@ export function colonyNote(colony: Colony): string {
   return inARow([
     colony.whose ?? null,
     colony.claimedAt && `Claimed ${day(colony.claimedAt)}`,
-    colony.building ? `${count(colony.building)} being built` : null,
-    colony.finished ? `${count(colony.finished)} finished` : null,
-    colony.building ? `${count(colony.left)} t still to deliver` : null,
+    colony.building ? `${figure(colony.building)} being built` : null,
+    colony.finished ? `${figure(colony.finished)} finished` : null,
+    colony.building ? `${figure(colony.left)} t still to deliver` : null,
     colony.building || colony.finished ? null : 'no builds known yet',
   ]);
 }
@@ -348,9 +348,9 @@ export function beenInWords(here: BeenHere, showing: Showing | null): string {
   const been = [...here.been.values()];
   const every = been.filter((one) => one.everyBody).length;
   return inARow([
-    `${count(been.length - every)} visited`,
-    `${count(every)} with every body scanned`,
-    `${count(here.asked.size - been.length)} not in the journals you have uploaded`,
+    `${figure(been.length - every)} visited`,
+    `${figure(every)} with every body scanned`,
+    `${figure(here.asked.size - been.length)} not in the journals you have uploaded`,
     showing?.stars.some((star) => !here.asked.has(star.id64))
       ? 'only the nearest stars are marked'
       : null,
@@ -391,7 +391,7 @@ export function stillToScanNote(
   return inARow([
     star ? `${star.distance.toFixed(2)} ly` : 'The chosen system',
     been
-      ? `visited, ${count(been.bodiesScanned)} scanned`
+      ? `visited, ${figure(been.bodiesScanned)} scanned`
       : 'not in your journals',
     onRecordInWords(here, id64),
   ]);

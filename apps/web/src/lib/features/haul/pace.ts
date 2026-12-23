@@ -5,6 +5,7 @@
 //
 // A week away does not make the pace look slower: only days with deliveries
 // count, and the guess is for one such day after another from now on.
+import { figure, LANGUAGE } from '$lib/words/figures';
 import type { HaulDelivery } from '$lib/api/client';
 
 /** Fewer than these say nothing of a pace. */
@@ -80,8 +81,8 @@ export function paceOf(
   };
 }
 
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
-const date = new Intl.DateTimeFormat('en-GB', {
+const weekday = new Intl.DateTimeFormat(LANGUAGE, { weekday: 'long' });
+const date = new Intl.DateTimeFormat(LANGUAGE, {
   day: 'numeric',
   month: 'long',
 });
@@ -98,7 +99,7 @@ export function paceHelp({ days, share }: Pace, asked: number): string {
   const tonnes = Math.round((share * asked) / 100) * 100;
   const much =
     tonnes > 0
-      ? `about ${tonnes.toLocaleString('en-GB')} t a day`
+      ? `about ${figure(tonnes)} t a day`
       : `about ${Math.max(1, Math.round(share * 100))}% a day`;
   return `A guess. On the last ${days} days with deliveries ${much} came in, whoever brought it. This is one such day after another from now on.`;
 }

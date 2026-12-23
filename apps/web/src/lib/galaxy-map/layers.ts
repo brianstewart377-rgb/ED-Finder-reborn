@@ -16,6 +16,7 @@
  * The order matters twice: it is the order inside a group of the panel, and a
  * system that two layers hold is drawn in the colour of the first of them.
  */
+import { figure } from '$lib/words/figures';
 import {
   journeysDrawing,
   JOURNEYS_GROUP,
@@ -141,7 +142,7 @@ export type MapLayer = Readonly<{
 
 /** A count for a layer's row: nothing at all for none. */
 const number = (count: number | undefined): string | null =>
-  count ? count.toLocaleString('en-GB') : null;
+  count ? figure(count) : null;
 
 export const MAP_LAYERS = [
   {
@@ -334,7 +335,7 @@ export const MAP_LAYERS = [
     list: ({ showing }) => showing?.stars ?? [],
     tells: ({ showing }, id64) =>
       showing?.chosen.id64 === id64 && showing.starsState === 'ready'
-        ? `${showing.stars.length.toLocaleString('en-GB')}${showing.starsCutShort ? ' or more' : ''} real ${showing.stars.length === 1 ? 'star' : 'stars'} within 15 ly.`
+        ? `${figure(showing.stars.length)}${showing.starsCutShort ? ' or more' : ''} real ${showing.stars.length === 1 ? 'star' : 'stars'} within 15 ly.`
         : null,
   },
   {
@@ -347,7 +348,7 @@ export const MAP_LAYERS = [
     draw: ({ journeys }) => (journeys ? journeysDrawing(journeys) : null),
     count: ({ journeys }) => number(journeys?.length),
     says: ({ journeys }) =>
-      journeys ? `${journeys.length.toLocaleString('en-GB')} systems` : '',
+      journeys ? `${figure(journeys.length)} systems` : '',
     // The flight log is its list, a day at a time.
     list: () => [],
     tells: ({ journeys }, id64) => {

@@ -2,6 +2,7 @@
   // Keys for ED-Finder's EDMC plugin ("Haul — design", step 2a). A key is
   // shown once, straight after it is made; the site keeps only a scrambled
   // copy, so it can never show it again.
+  import { LANGUAGE } from '$lib/words/figures';
   import { onDestroy } from 'svelte';
   import { asset } from '$app/paths';
   import { ApiError } from '@ed-finder/api-client/core';
@@ -35,7 +36,7 @@
     if (!value) return never;
     const date = new Date(value);
     if (Number.isNaN(date.valueOf())) return never;
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(LANGUAGE, {
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(date);

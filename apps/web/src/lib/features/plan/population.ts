@@ -1,3 +1,4 @@
+import { figure } from '$lib/words/figures';
 import type { PlanFacilityV1, PlanSystemBodyV1 } from '$lib/api';
 import { bodyClassWords } from './body-card';
 import type { PlannerLocation } from './locations';
@@ -144,7 +145,7 @@ function amount(value: number): { figure: string; unit: string } {
       : value >= 1_000_000
         ? [1_000_000, ' million']
         : [1, ''];
-  return { figure: (value / size).toLocaleString('en'), unit };
+  return { figure: figure(value / size), unit };
 }
 
 /**

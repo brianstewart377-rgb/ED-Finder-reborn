@@ -2,6 +2,7 @@
   // The plan's named copies: the box that asks for a name (Save a copy…, in
   // the More menu), and the side panel that lists them, where each can be
   // opened over the plan, renamed or deleted.
+  import { LANGUAGE } from '$lib/words/figures';
   import { tick } from 'svelte';
   import { planAccount } from './account/plan-account.svelte';
   import { registerPopout } from '$lib/components/popout-stack';
@@ -63,7 +64,7 @@
 
   const builds = (count: number) =>
     `${count} ${count === 1 ? 'build' : 'builds'}`;
-  const savedTime = new Intl.DateTimeFormat('en-GB', {
+  const savedTime = new Intl.DateTimeFormat(LANGUAGE, {
     dateStyle: 'medium',
     timeStyle: 'short',
   });

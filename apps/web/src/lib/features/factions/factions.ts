@@ -1,6 +1,7 @@
 // What the factions of a system come to: who runs it, by how much, who is in
 // conflict, and whether it needs a look. The site sends only what was read in
 // the game; every rule about what matters is in this file.
+import { figure, LANGUAGE } from '$lib/words/figures';
 import type {
   FactionReading,
   MySystemFactions,
@@ -305,12 +306,12 @@ export function signed(lead: number): string {
   return `${lead < 0 ? '−' : '+'}${text}`;
 }
 
-const DAY_MONTH = new Intl.DateTimeFormat('en-GB', {
+const DAY_MONTH = new Intl.DateTimeFormat(LANGUAGE, {
   day: 'numeric',
   month: 'short',
 });
 export const day = (when: string): string => DAY_MONTH.format(new Date(when));
-const CLOCK = new Intl.DateTimeFormat('en-GB', {
+const CLOCK = new Intl.DateTimeFormat(LANGUAGE, {
   hour: '2-digit',
   minute: '2-digit',
 });
@@ -321,7 +322,7 @@ export function readAgo(when: string | null | undefined, now: Date): string {
   const time = when ? Date.parse(when) : NaN;
   if (Number.isNaN(time)) return 'not known when';
   const ago = (count: number, what: string) =>
-    `${count.toLocaleString('en-GB')} ${what}${count === 1 ? '' : 's'} ago`;
+    `${figure(count)} ${what}${count === 1 ? '' : 's'} ago`;
   const hours = Math.floor((now.getTime() - time) / 3_600_000);
   if (hours < 1) return 'just now';
   return hours < 24 ? ago(hours, 'hour') : ago(Math.floor(hours / 24), 'day');

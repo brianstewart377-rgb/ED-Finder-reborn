@@ -3,6 +3,7 @@
  * the ones to look at first among those on the page. Every number is the
  * API's; here they are only set against each other.
  */
+import { figure } from '$lib/words/figures';
 import type {
   EconomyCardPick,
   EconomyFindContext,
@@ -10,14 +11,12 @@ import type {
 } from '$lib/api/client';
 import { amount, bodiesMissing, economyLabel } from './economy-words';
 
-const whole = (value: number): string => value.toLocaleString('en-US');
-
 /** "81+": where a body may have more slots than the rule can predict. */
 const slotsText = (room: {
   ground_slots: number;
   ground_slots_at_limit: boolean;
 }): string =>
-  `${whole(room.ground_slots)}${room.ground_slots_at_limit ? '+' : ''}`;
+  `${figure(room.ground_slots)}${room.ground_slots_at_limit ? '+' : ''}`;
 
 /** What a gauge of the ground slots says under it. */
 export const SLOTS = 'ground slots';
@@ -94,7 +93,7 @@ function arrivalOf(system: EconomySystem): number | null {
 }
 
 const farText = (arrival: number | null): string | null =>
-  arrival === null ? null : `${whole(Math.round(arrival))} ls`;
+  arrival === null ? null : `${figure(Math.round(arrival))} ls`;
 
 function slotsDial(system: EconomySystem, page: PageFigures): Dial[] {
   const room = system.card?.room;
@@ -166,7 +165,7 @@ export function barsOf(
   bars.push(
     {
       label: 'Landable',
-      text: whole(room.landable_bodies),
+      text: figure(room.landable_bodies),
       value: room.landable_bodies,
       max: page.landable,
       cool: false,
@@ -174,8 +173,8 @@ export function barsOf(
     {
       label: bodiesMissing(room) ? 'Bodies known' : 'Bodies',
       text: bodiesMissing(room)
-        ? `${whole(room.bodies_known)} of ${whole(room.bodies_total ?? 0)}`
-        : whole(room.bodies_known),
+        ? `${figure(room.bodies_known)} of ${figure(room.bodies_total ?? 0)}`
+        : figure(room.bodies_known),
       value: room.bodies_known,
       max: page.bodies,
       cool: false,
@@ -280,7 +279,7 @@ export function leaders(
   lead(
     'Most landable bodies',
     (system) => system.card?.room.landable_bodies ?? null,
-    whole,
+    (landable) => figure(landable),
     'most',
   );
   const pure = systems.filter((system) => isPure(system, context));

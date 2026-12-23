@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LANGUAGE } from '$lib/words/figures';
   // "Let ED-Finder read my carrier's goods" ("Carrier link", step 3). The
   // button begins a Frontier sign-in whose key the site keeps, locked; each
   // commander the member has agreed shows a line about it and a Remove button.
@@ -82,7 +83,7 @@
   );
   const fresh = $derived(answer !== null && leftMs > 0);
   const pressBefore = $derived(
-    new Date(clock + leftMs).toLocaleTimeString([], {
+    new Date(clock + leftMs).toLocaleTimeString(LANGUAGE, {
       hour: '2-digit',
       minute: '2-digit',
     }),

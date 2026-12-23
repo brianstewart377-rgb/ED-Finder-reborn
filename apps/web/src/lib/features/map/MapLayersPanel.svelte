@@ -6,6 +6,7 @@
   // that opens the rest (what it is, how it stands, its colours, its list).
   // The lines are in groups that fold. A layer in trouble says so whatever is
   // folded. What was opened and shut is kept in the browser.
+  import { figure } from '$lib/words/figures';
   import type { Snippet } from 'svelte';
   import { ChevronRight } from '@lucide/svelte';
   import CopyText from '$lib/components/CopyText.svelte';
@@ -188,7 +189,7 @@
                               aria-hidden="true"
                             ></span>
                             {colour.name}{colour.count
-                              ? ` (${colour.count.toLocaleString('en-GB')})`
+                              ? ` (${figure(colour.count)})`
                               : ''}
                           </label>
                         </li>
@@ -200,9 +201,9 @@
                   <details data-map-list={layer.id} open>
                     <summary
                       >{layer.notes
-                        ? `${layer.notes.title} (${layer.systems.length > LISTED ? `first ${LISTED} of ` : ''}${layer.systems.length.toLocaleString('en-GB')})`
+                        ? `${layer.notes.title} (${layer.systems.length > LISTED ? `first ${LISTED} of ` : ''}${figure(layer.systems.length)})`
                         : layer.systems.length > LISTED
-                          ? `First ${LISTED} of ${layer.systems.length.toLocaleString('en-GB')} systems`
+                          ? `First ${LISTED} of ${figure(layer.systems.length)} systems`
                           : layer.systems.length === 1
                             ? 'The 1 system'
                             : `The ${layer.systems.length} systems`}</summary

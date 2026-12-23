@@ -1,6 +1,7 @@
 <script lang="ts">
   // What a member was paid each month for samples and for scans: a column for
   // each of the last twelve months, and every month's figures in a table.
+  import { figure } from '$lib/words/figures';
   import type { ExobiologyHolding } from '$lib/api/client';
   import Panel from '$lib/components/kit/Panel.svelte';
   import {
@@ -109,9 +110,9 @@
           {#each every as one (one.key)}
             <tr>
               <th scope="row">{one.long}</th>
-              <td>{one.samples.toLocaleString('en-GB')}</td>
-              <td>{one.scans.toLocaleString('en-GB')}</td>
-              <td>{(one.samples + one.scans).toLocaleString('en-GB')}</td>
+              <td>{figure(one.samples)}</td>
+              <td>{figure(one.scans)}</td>
+              <td>{figure(one.samples + one.scans)}</td>
             </tr>
           {/each}
         </tbody>

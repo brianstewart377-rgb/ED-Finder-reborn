@@ -6,6 +6,7 @@
   // What the map shows is worked out from the address (the chosen system),
   // the results Find handed over (../explore/kept-results.ts) and the list of
   // layers ($lib/galaxy-map/layers.ts).
+  import { figure } from '$lib/words/figures';
   import { onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
@@ -995,7 +996,7 @@
               {:else if myJourneys.state === 'empty'}
                 No travel in your imported journals yet
               {:else}
-                {myJourneys.count.toLocaleString()} visited systems{myJourneys.truncated
+                {figure(myJourneys.count)} visited systems{myJourneys.truncated
                   ? ' · your most recent'
                   : ''}{myJourneys.haveLines
                   ? ` · ${JOURNEY_LINES_IN_SHORT}`

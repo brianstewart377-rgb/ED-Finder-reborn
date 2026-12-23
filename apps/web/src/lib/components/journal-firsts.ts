@@ -1,5 +1,6 @@
 // What the member's own journals say of a body, in words: what they did there,
 // and who was there first.
+import { LANGUAGE } from '$lib/words/figures';
 import type {
   JournalBodyDone,
   JournalBodyFact,
@@ -56,7 +57,7 @@ export function doneMark(done: JournalBodyDone): string | null {
   return words.length ? `You: ${words.join(', ')}` : null;
 }
 
-const day = new Intl.DateTimeFormat('en-GB', {
+const day = new Intl.DateTimeFormat(LANGUAGE, {
   day: 'numeric',
   month: 'short',
   year: 'numeric',

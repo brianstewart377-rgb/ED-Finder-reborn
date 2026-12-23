@@ -1,6 +1,7 @@
 // "Flown past", in words: planets in the member's own journals with life they
 // never sampled. The planets and their worth come from the site
 // (apps/api/src/edfinder_api/exobiology/flown_past.py), as those of the target list do.
+import { figure } from '$lib/words/figures';
 import type {
   ExobiologyFlownPast,
   ExobiologyPassed,
@@ -67,7 +68,7 @@ export function totalPassed(answer: ExobiologyFlownPast): string {
   return `${counted(with_life, 'planet')} with life and no sample of yours${
     total === with_life
       ? ''
-      : `, ${total === 0 ? 'none' : total.toLocaleString('en-GB')} where a high-value species may be`
+      : `, ${total === 0 ? 'none' : figure(total)} where a high-value species may be`
   }`;
 }
 

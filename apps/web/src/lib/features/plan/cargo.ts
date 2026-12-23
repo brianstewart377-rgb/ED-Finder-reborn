@@ -1,5 +1,6 @@
 // A plan's cargo for the Plan page: what the planned sites take to build, as
 // the check sends it (`cargo` in its answer), and the trips that is.
+import { figure } from '$lib/words/figures';
 import type { PlanCargoV1, PlanFacilityV1 } from '$lib/api';
 import type { HaulAnswer } from '$lib/api/client';
 import {
@@ -84,7 +85,7 @@ export function tripsShort(
   ];
   if (counts.length === 0) return null;
   if (counts.length === 1) return tripsText(counts[0]);
-  return `${counts.map((count) => count.toLocaleString()).join(' or ')} trips`;
+  return `${counts.map((count) => figure(count)).join(' or ')} trips`;
 }
 
 /** A planned site for the page: its place in the plan and what to call it

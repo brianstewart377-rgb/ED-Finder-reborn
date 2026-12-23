@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LANGUAGE } from '$lib/words/figures';
   import { onDestroy } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
@@ -27,7 +28,7 @@
   function linkedAt(identity: AuthIdentity): string {
     const date = new Date(identity.linked_at);
     if (Number.isNaN(date.valueOf())) return 'Linked recently';
-    return `Linked ${new Intl.DateTimeFormat(undefined, {
+    return `Linked ${new Intl.DateTimeFormat(LANGUAGE, {
       dateStyle: 'medium',
     }).format(date)}`;
   }

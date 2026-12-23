@@ -4,6 +4,7 @@
  * route and its sums come from the site, which works them out from the
  * member's journals each time (apps/api/src/edfinder_api/journal/trips.py).
  */
+import { LANGUAGE } from '$lib/words/figures';
 import type {
   JournalTrip,
   JournalTripFlown,
@@ -99,7 +100,7 @@ export function tripOnCard(
   const days = visits.flatMap(({ at }) =>
     at
       ? [
-          new Date(at).toLocaleDateString('en-GB', {
+          new Date(at).toLocaleDateString(LANGUAGE, {
             day: 'numeric',
             month: 'short',
             year: 'numeric',

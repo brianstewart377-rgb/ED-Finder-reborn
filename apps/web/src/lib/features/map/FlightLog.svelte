@@ -3,6 +3,7 @@
   // travels, its sums at the top and its stops in the order they were flown;
   // or their named trips (./TripsLog.svelte). The route is on the map while this
   // is open; pressing a stop looks at it there.
+  import { figure } from '$lib/words/figures';
   import { tick } from 'svelte';
   import { resolve } from '$app/paths';
   import {
@@ -345,17 +346,17 @@
           <BigNumber
             label="Jumps"
             value={day.jumps}
-            format={(one) => one.toLocaleString('en-GB')}
+            format={(one) => figure(one)}
           />
           <BigNumber
             label="Light years"
             value={day.light_years}
-            format={(one) => Math.round(one).toLocaleString('en-GB')}
+            format={(one) => figure(Math.round(one))}
           />
           <BigNumber
             label="Bodies scanned"
             value={day.bodies_scanned}
-            format={(one) => one.toLocaleString('en-GB')}
+            format={(one) => figure(one)}
           />
           <BigNumber label="Earned" value={day.earned_cr} format={credits} />
         </div>

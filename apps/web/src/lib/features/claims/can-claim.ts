@@ -2,6 +2,7 @@
 // system: one short line, and what stands behind it, a sentence each. The
 // facts are the site's (apps/api/src/edfinder_api/can_claim.py). Whoever claimed a system
 // is never said.
+import { figure, figureTo, LANGUAGE } from '$lib/words/figures';
 import type { ClaimSeller, SystemClaimState } from '$lib/api/client';
 import { ago } from '$lib/features/haul/carrier-link';
 
@@ -41,20 +42,17 @@ export function dayOf(
   if (!when || Number.isNaN(when.getTime())) return null;
   const thisYear = when.getUTCFullYear() === new Date(nowMs).getUTCFullYear();
   return when.toLocaleDateString(
-    'en-GB',
+    LANGUAGE,
     thisYear ? DAY : { ...DAY, year: 'numeric' },
   );
 }
 
 /** "4.8 ly", "114 ly", "4,993 ly". */
 export const lightYearsAway = (ly: number): string =>
-  `${ly.toLocaleString('en-GB', {
-    minimumFractionDigits: ly < 100 ? 1 : 0,
-    maximumFractionDigits: ly < 100 ? 1 : 0,
-  })} ly`;
+  `${figureTo(ly, ly < 100 ? 1 : 0)} ly`;
 
 const several = (claims: number): string =>
-  `at least ${claims.toLocaleString('en-GB')} claims in a row`;
+  `at least ${figure(claims)} claims in a row`;
 
 const CHECK = 'Check it in the game before you fly.';
 
@@ -201,7 +199,7 @@ export function sellerWords(
       seller.station_type,
       arrival == null
         ? null
-        : `${Math.round(arrival).toLocaleString('en-GB')} ls from its star`,
+        : `${figure(Math.round(arrival))} ls from its star`,
     ]
       .filter(Boolean)
       .join(', '),

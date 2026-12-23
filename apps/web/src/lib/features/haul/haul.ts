@@ -1,6 +1,7 @@
 // Words and numbers for the Haul page ("Haul — design", step 4). The figures
 // themselves come from the site: the game's own lists, never sums of
 // deliveries.
+import { figure, LANGUAGE } from '$lib/words/figures';
 import type {
   CarrierFigure,
   HaulBuild,
@@ -32,17 +33,16 @@ export function percentDone(progress: number): number {
   return Math.floor(share * 100 + 1e-9);
 }
 
-export function tonnes(amount: number, locale?: string): string {
-  return `${amount.toLocaleString(locale)} t`;
+export function tonnes(amount: number): string {
+  return `${figure(amount)} t`;
 }
 
 /** "1 trip" or "12 trips". */
 export function tripsText(trips: number): string {
-  return trips === 1 ? '1 trip' : `${trips.toLocaleString()} trips`;
+  return trips === 1 ? '1 trip' : `${figure(trips)} trips`;
 }
 
 export interface TimeOptions {
-  locale?: string;
   timeZone?: string;
 }
 
@@ -71,12 +71,12 @@ function isLater(
 export function asOf(
   value: string | null | undefined,
   now: Date = new Date(),
-  { locale, timeZone }: TimeOptions = {},
+  { timeZone }: TimeOptions = {},
 ): string {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.valueOf())) return '';
-  const clock = new Intl.DateTimeFormat(locale, {
+  const clock = new Intl.DateTimeFormat(LANGUAGE, {
     timeZone,
     hour: '2-digit',
     minute: '2-digit',
@@ -85,7 +85,7 @@ export function asOf(
   if (day(date, timeZone) === day(now, timeZone)) return `as of ${clock} today`;
   if (day(date, timeZone) === day(yesterday, timeZone))
     return `as of ${clock} yesterday`;
-  const when = new Intl.DateTimeFormat(locale, {
+  const when = new Intl.DateTimeFormat(LANGUAGE, {
     timeZone,
     day: 'numeric',
     month: 'short',
@@ -341,7 +341,7 @@ export function buildNames(build: HaulBuild): { system: string; site: string } {
 /** "12.3 ly"; "0 ly" for a station in the build's own system. */
 export function lightYears(distance: number): string {
   if (distance < 0.05) return '0 ly';
-  return `${distance.toLocaleString(undefined, { maximumFractionDigits: 1 })} ly`;
+  return `${figure(distance, 1)} ly`;
 }
 
 /** "1,234 ls from the star", or that it is not known: a player must not take
@@ -349,7 +349,7 @@ export function lightYears(distance: number): string {
 export function fromArrival(distance: number | null | undefined): string {
   if (distance === null || distance === undefined)
     return 'distance from the star not known';
-  return `${Math.round(distance).toLocaleString()} ls from the star`;
+  return `${figure(Math.round(distance))} ls from the star`;
 }
 
 /** Further than this from the arrival star is a long flight in. The site uses
@@ -366,7 +366,7 @@ export function isLongFlight(distance: number | null | undefined): boolean {
 /** "1,234 ls" for a column of distances from the arrival star. */
 export function lightSeconds(distance: number | null | undefined): string {
   if (distance === null || distance === undefined) return 'not known';
-  return `${Math.round(distance).toLocaleString()} ls`;
+  return `${figure(Math.round(distance))} ls`;
 }
 
 const PAD_NAMES: Readonly<Record<string, string>> = {
@@ -564,7 +564,7 @@ export function ageText(
   if (Number.isNaN(date.valueOf())) return '';
   const days = Math.max(0, Math.floor((now.valueOf() - date.valueOf()) / DAY));
   if (days === 0) return 'today';
-  return days === 1 ? '1 day old' : `${days.toLocaleString()} days old`;
+  return days === 1 ? '1 day old' : `${figure(days)} days old`;
 }
 
 /** How the stations are listed: the ones with the most of the goods first
@@ -602,7 +602,7 @@ export function orderedStations<T extends Placed>(
 
 /** "13 of 18", the goods a station has enough of out of all still to buy. */
 export function matchesText(matches: number, goods: number): string {
-  return `${matches.toLocaleString()} of ${goods.toLocaleString()}`;
+  return `${figure(matches)} of ${figure(goods)}`;
 }
 
 /** What a station can supply of one good: "all 1,200 t" when it has enough,
@@ -614,12 +614,12 @@ export function coverText(good: {
 }): string {
   return good.enough
     ? `all ${tonnes(good.to_buy)}`
-    : `only ${good.supply.toLocaleString()} of ${tonnes(good.to_buy)}`;
+    : `only ${figure(good.supply)} of ${tonnes(good.to_buy)}`;
 }
 
 /** "5,000 cr". */
 export function credits(price: number): string {
-  return `${price.toLocaleString()} cr`;
+  return `${figure(price)} cr`;
 }
 
 /** The search options a member picks, other than the system to search
@@ -848,7 +848,5 @@ export function shorterFlightsText(answer: HaulSellersAnswer): string | null {
 
 /** "within 1,000 ls of the star", or empty for no limit. */
 export function arrivalText(limit: number | null): string {
-  return limit === null
-    ? ''
-    : `within ${limit.toLocaleString()} ls of the star`;
+  return limit === null ? '' : `within ${figure(limit)} ls of the star`;
 }

@@ -3,6 +3,7 @@
 // changed. A snapshot is a check's answer that is held on to. It is kept in
 // memory while the Plan page is open, never in the browser's storage, and it
 // is no part of the plan, so Undo knows nothing of it.
+import { figure, LANGUAGE } from '$lib/words/figures';
 import { SvelteMap } from 'svelte/reactivity';
 import type { EconomyV1, PlanEvaluationV1, PortEconomyV1 } from '$lib/api';
 import { marketLinks, type MarketLinkRow } from './site-card';
@@ -62,13 +63,9 @@ export function createSnapshots(): Snapshots {
   };
 }
 
-/** "21:40", in the reader's own way of writing the time. */
-export function snapshotTime(
-  taken: Date,
-  locale?: string,
-  timeZone?: string,
-): string {
-  return new Intl.DateTimeFormat(locale, {
+/** "21:40". */
+export function snapshotTime(taken: Date, timeZone?: string): string {
+  return new Intl.DateTimeFormat(LANGUAGE, {
     timeZone,
     hour: '2-digit',
     minute: '2-digit',
@@ -101,25 +98,19 @@ export const STAT_PLACES = 2;
 /** Economies are shown in per cent, to at most six decimal places. */
 const PERCENT_PLACES = 6;
 
-function size(change: number, locale?: string): string {
-  return Math.abs(change).toLocaleString(locale, {
-    maximumFractionDigits: PERCENT_PLACES,
-  });
+function size(change: number): string {
+  return figure(Math.abs(change), PERCENT_PLACES);
 }
 
 /** "+3", "−18,476" (a true minus sign) or "0". */
-export function signedChange(change: number, locale?: string): string {
-  return `${change > 0 ? '+' : change < 0 ? '−' : ''}${size(change, locale)}`;
+export function signedChange(change: number): string {
+  return `${change > 0 ? '+' : change < 0 ? '−' : ''}${size(change)}`;
 }
 
 /** The same in words, for a screen reader: "up 3 since the snapshot". */
-export function changeInWords(
-  change: number,
-  unit = '',
-  locale?: string,
-): string {
+export function changeInWords(change: number, unit = ''): string {
   if (change === 0) return 'no change since the snapshot';
-  return `${change > 0 ? 'up' : 'down'} ${size(change, locale)}${unit} since the snapshot`;
+  return `${change > 0 ? 'up' : 'down'} ${size(change)}${unit} since the snapshot`;
 }
 
 export interface EconomyShift {

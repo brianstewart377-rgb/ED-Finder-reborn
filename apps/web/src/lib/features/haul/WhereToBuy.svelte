@@ -6,6 +6,7 @@
   // member presses Find stations, and the last answer for each build (and for
   // the ticked builds) is kept on the browser. Nothing is asked of another
   // site.
+  import { figure } from '$lib/words/figures';
   import { onDestroy, tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { Map as MapIcon } from '@lucide/svelte';
@@ -348,7 +349,7 @@
             <option value={choice}
               >{choice === null
                 ? 'Any distance'
-                : `Up to ${choice.toLocaleString()} ls`}</option
+                : `Up to ${figure(choice)} ls`}</option
             >
           {/each}
         </select>

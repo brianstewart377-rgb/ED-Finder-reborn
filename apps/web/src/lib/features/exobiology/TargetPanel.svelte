@@ -1,6 +1,7 @@
 <script lang="ts">
   // One target, in the page's side panel: why it is on the list, and what to
   // check before landing on it.
+  import { figure } from '$lib/words/figures';
   import { resolve } from '$app/paths';
   import type { ExobiologyStop, ExobiologyTarget } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
@@ -57,7 +58,7 @@
       : [
           {
             label: 'from arrival',
-            text: `${Math.round(arrival).toLocaleString('en-GB')} ls`,
+            text: `${figure(Math.round(arrival))} ls`,
           },
         ]),
   ]);
@@ -110,9 +111,8 @@
       <dt>Planet</dt>
       <dd>
         {target.gravity_g.toFixed(2)} g, {Math.round(target.temperature_k)} K, {target.atmosphere.toLowerCase()}
-        atmosphere{#if arrival !== null}, {Math.round(arrival).toLocaleString(
-            'en-GB',
-          )} ls from the arrival star{/if}
+        atmosphere{#if arrival !== null}, {figure(Math.round(arrival))} ls from the
+          arrival star{/if}
       </dd>
       <dt>Worth</dt>
       <dd>

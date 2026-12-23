@@ -2,6 +2,7 @@
 // carrier panel and the map's "My carriers". The site says where each was last
 // seen and when (apps/api/src/edfinder_api/haul/carrier_place.py). A jump that
 // was asked for is said as that, never as one that was made.
+import { LANGUAGE } from '$lib/words/figures';
 import type { HaulCarrierPlace } from '$lib/api/client';
 import { ago } from './carrier-link';
 import { lightYears } from './haul';
@@ -35,13 +36,13 @@ export const seenWhen = (carrier: Whereabouts, nowMs: number): string | null =>
 /** "15:40", with the day where that is not today's. */
 function atTime(iso: string, nowMs: number): string {
   const when = new Date(iso);
-  const time = when.toLocaleTimeString('en-GB', {
+  const time = when.toLocaleTimeString(LANGUAGE, {
     hour: '2-digit',
     minute: '2-digit',
   });
   return when.toDateString() === new Date(nowMs).toDateString()
     ? time
-    : `${time} on ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+    : `${time} on ${when.toLocaleDateString(LANGUAGE, { day: 'numeric', month: 'short' })}`;
 }
 
 /** The jump that was asked for. Once its time has passed all that is known is

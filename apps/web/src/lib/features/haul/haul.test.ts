@@ -92,7 +92,7 @@ describe('a long flight in from the star', () => {
   });
 });
 
-const utc = { locale: 'en-GB', timeZone: 'UTC' };
+const utc = { timeZone: 'UTC' };
 const now = new Date('2025-04-11T15:00:00Z');
 
 describe('the Haul page’s words and numbers', () => {
@@ -125,7 +125,7 @@ describe('the Haul page’s words and numbers', () => {
   });
 
   it('counts tonnes and trips', () => {
-    expect(tonnes(10593, 'en-GB')).toBe('10,593 t');
+    expect(tonnes(10593)).toBe('10,593 t');
     expect(tripsText(1)).toBe('1 trip');
     expect(tripsText(42)).toBe('42 trips');
   });

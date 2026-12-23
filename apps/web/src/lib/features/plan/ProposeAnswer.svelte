@@ -3,6 +3,7 @@
   // cargo to the most that can be done, what the chosen layout makes of the
   // system, and one button that puts its builds in the plan. The builds one by
   // one, and the table of every layout, are folded away.
+  import { figure } from '$lib/words/figures';
   import type {
     PlanBodiesV1,
     PlanFacilityV1,
@@ -156,7 +157,7 @@
           : '';
   }
   function builds(count: number): string {
-    return `${count.toLocaleString('en')} new build${count === 1 ? '' : 's'}`;
+    return `${figure(count)} new build${count === 1 ? '' : 's'}`;
   }
   // Whether there is any hold to count trips by.
   const counts = $derived(tripsPhrase(1, ships) !== null);
@@ -262,7 +263,7 @@
     <h3>
       <span class="plan-sr-only">{stopText(stop, number)}</span>
       <span aria-hidden="true"
-        ><strong>{stop.new_sites.length.toLocaleString('en')}</strong>
+        ><strong>{figure(stop.new_sites.length)}</strong>
         new build{stop.new_sites.length === 1 ? '' : 's'}</span
       >
     </h3>
@@ -453,7 +454,7 @@
                     >{index + 1}{ends(item) ? ` (${ends(item)})` : ''}</button
                   >
                 </th>
-                <td>{item.new_sites.length.toLocaleString('en')}</td>
+                <td>{figure(item.new_sites.length)}</td>
                 {#each floors as floor (floor.stat)}
                   <td>{reached(item, floor.stat)}</td>
                 {/each}

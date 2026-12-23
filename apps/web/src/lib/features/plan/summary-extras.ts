@@ -1,6 +1,7 @@
 // What the Summary shows under System stats, as Raven Colonial's system card
 // has it: what the system's builds unlock, and the haul (what the planned
 // builds still take, and how far along the real sites being built are).
+import { figure } from '$lib/words/figures';
 import type { PlanCargoV1, PlanFacilityV1 } from '$lib/api';
 import type { HaulSite } from '$lib/api/client';
 import { percentDone, tonnes } from '$lib/features/haul/haul';
@@ -105,9 +106,7 @@ export function stillToHaul(
 
 /** "1 planned build", "24 planned builds". */
 function plannedBuilds(count: number): string {
-  return count === 1
-    ? '1 planned build'
-    : `${count.toLocaleString()} planned builds`;
+  return count === 1 ? '1 planned build' : `${figure(count)} planned builds`;
 }
 
 /** "about 715,807 t (estimate) for 24 planned builds". */
@@ -148,5 +147,5 @@ export function inGameProgressText(progress: {
 }): string {
   return progress.builds === 1
     ? `1 build, ${progress.percent}% delivered`
-    : `${progress.builds.toLocaleString()} builds, ${progress.percent}% delivered on average`;
+    : `${figure(progress.builds)} builds, ${progress.percent}% delivered on average`;
 }

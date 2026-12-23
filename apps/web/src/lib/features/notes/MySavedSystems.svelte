@@ -2,6 +2,7 @@
   // The one list of a member's bookmarks and notes, kept on their account: in
   // Find's "Saved systems". What this browser had saved by itself is offered
   // once, and stays where it is.
+  import { figure } from '$lib/words/figures';
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -185,9 +186,7 @@
             <SystemName {name} level={3} />
             <span class="facts"
               >{[
-                far === null
-                  ? null
-                  : `${far.toLocaleString('en-GB', { maximumFractionDigits: 1 })} ly from Sol`,
+                far === null ? null : `${figure(far, 1)} ly from Sol`,
                 whenInWords(one.changed_at),
               ]
                 .filter(Boolean)

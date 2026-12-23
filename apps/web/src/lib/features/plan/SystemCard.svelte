@@ -6,6 +6,7 @@
   // The figures are Plan's own check of the plan, asked for only once the
   // card has been on the screen for a moment, and kept, so that scrolling
   // past a long list or coming back to it asks nothing more.
+  import { LANGUAGE } from '$lib/words/figures';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { Star } from '@lucide/svelte';
   import { resolve } from '$app/paths';
@@ -158,7 +159,7 @@
   ] as const;
   const changed = $derived(
     system.changedAt
-      ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
+      ? new Intl.DateTimeFormat(LANGUAGE, { dateStyle: 'medium' }).format(
           new Date(system.changedAt),
         )
       : null,
