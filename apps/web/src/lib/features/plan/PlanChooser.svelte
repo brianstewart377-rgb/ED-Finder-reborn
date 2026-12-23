@@ -161,7 +161,7 @@
 {#snippet switches()}<BuildSwitch on="plan" />{/snippet}
 
 <main class="product-page plan-chooser">
-  <PageHeader title="Colony planner" {facts} {switches} />
+  <PageHeader title="Plan" {facts} {switches} />
   <PlanAccountNotice />
   {#if problem}<p role="alert">{problem}</p>{/if}
 

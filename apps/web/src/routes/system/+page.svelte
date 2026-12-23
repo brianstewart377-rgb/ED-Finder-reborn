@@ -156,7 +156,7 @@
       <Key href={resolve(`/build/haul?system=${systemId}`)}>Haul</Key>
     {/if}
     <Key kind="main" href={resolve(`/build/plan?system=${systemId}`)}
-      >{mine.planned ? 'Open your plan' : 'Continue to Plan'}</Key
+      >{mine.planned ? 'Open your plan' : 'Plan here'}</Key
     >
   </nav>
 {/snippet}

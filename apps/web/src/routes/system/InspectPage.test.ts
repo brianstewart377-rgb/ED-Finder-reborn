@@ -455,7 +455,7 @@ describe('Inspect Explore navigation', () => {
       'Back to Find',
       'Search near this system',
       'Show on map',
-      'Continue to Plan',
+      'Plan here',
     ]);
     expect(screen.getByRole('link', { name: 'Show on map' })).toHaveAttribute(
       'href',
