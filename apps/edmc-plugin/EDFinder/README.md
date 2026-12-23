@@ -62,6 +62,24 @@ there. While the window is open, and only when something has changed, the plugin
 asks ED-Finder for them, with the builds you chose and your commander's Frontier
 ID. What is in your ship is not sent: EDMC knows it, and it stays on your PC.
 
+### The same, drawn over the game
+
+If you have the plugin **EDMCModernOverlay** (or the older **EDMCOverlay**), a few
+of these lines can be drawn over the game itself: the build, what to load now, and
+the five goods most needed that are still to be fetched. This is off until you
+switch it on:
+
+1. Press **Show tracker**, then **Options**, and tick **Draw it over the game**. If
+   that line is not there, EDMC has no overlay plugin.
+2. Open **Options** again to put it **On the left** or **On the right**, or to move
+   it **Up a bit**, **Down a bit** or away from the edge. It never comes near the
+   middle of the screen.
+
+You can close the tracker's window: the lines stay. They go when the build you
+docked at last is done, when the game closes, or when you untick the box.
+EDMCModernOverlay puts a dark ground behind them. The older one cannot, so there
+they are harder to read over a bright planet.
+
 ## Has anyone walked here?
 
 When you scan a planet that has an atmosphere and can be landed on, EDMC's main

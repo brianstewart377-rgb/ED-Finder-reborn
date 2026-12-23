@@ -14,11 +14,11 @@ Where each figure comes from:
 
 ``Tracker`` follows the game, asks ED-Finder and says what there is to show
 (``View``, plain words and numbers). ``Window`` draws a ``View`` with Tk and
-knows nothing else, so another way of showing it (drawn over the game, Haul's
-step 11) can draw the same ``View``.
+knows nothing else; over_game.py draws a few lines of the same ``View`` over the
+game.
 
-ED-Finder is asked only while the window is open, only when something has
-changed and at most every ``ASK_EVERY_SECONDS``, on a thread and a connection of
+ED-Finder is asked only while the window is open (or its lines are drawn over
+the game), only when something has changed and at most every ``ASK_EVERY_SECONDS``, on a thread and a connection of
 its own. The window looks for something new to draw on EDMC's main thread, a few
 times a second; no other thread touches Tk. Nothing that goes wrong here reaches
 EDMC: it is written to EDMC's log.
@@ -133,64 +133,64 @@ class Choices:
     def __init__(self, config: Callable[[], Any]):
         self.config = config
 
-    def _kept(self, setting: str) -> str:
+    def kept(self, setting: str) -> str:
         return str(self.config().get_str(setting) or "")
 
-    def _keep(self, setting: str, value: str) -> None:
-        if self._kept(setting) != value:
+    def keep(self, setting: str, value: str) -> None:
+        if self.kept(setting) != value:
             self.config().set(setting, value)
 
     def open(self) -> bool:
-        return self._kept(OPEN_SETTING) == YES
+        return self.kept(OPEN_SETTING) == YES
 
     def set_open(self, on: bool) -> None:
-        self._keep(OPEN_SETTING, YES if on else "")
+        self.keep(OPEN_SETTING, YES if on else "")
 
     def builds(self) -> Any:
         """LAST, ALL, or a tuple of market numbers."""
-        kept = self._kept(BUILDS_SETTING)
+        kept = self.kept(BUILDS_SETTING)
         if kept == ALL:
             return ALL
         ticked = tuple(sorted({number for number in map(whole, kept.split(",")) if number is not None}))
         return ticked[:TICKED_MAX] or LAST
 
     def set_builds(self, builds: Any) -> None:
-        self._keep(BUILDS_SETTING, builds if isinstance(builds, str) else
+        self.keep(BUILDS_SETTING, builds if isinstance(builds, str) else
                    ",".join(str(one) for one in sorted(builds)[:TICKED_MAX]) or LAST)
 
     def site(self) -> Optional[int]:
-        return whole(self._kept(SITE_SETTING))
+        return whole(self.kept(SITE_SETTING))
 
     def set_site(self, market: int) -> None:
-        self._keep(SITE_SETTING, str(market))
+        self.keep(SITE_SETTING, str(market))
 
     def only_here(self) -> bool:
-        return self._kept(ONLY_HERE_SETTING) == YES
+        return self.kept(ONLY_HERE_SETTING) == YES
 
     def set_only_here(self, on: bool) -> None:
-        self._keep(ONLY_HERE_SETTING, YES if on else "")
+        self.keep(ONLY_HERE_SETTING, YES if on else "")
 
     def size(self) -> str:
-        kept = self._kept(SIZE_SETTING)
+        kept = self.kept(SIZE_SETTING)
         return kept if kept in SIZES else SIZE_USUAL
 
     def set_size(self, size: str) -> None:
-        self._keep(SIZE_SETTING, size)
+        self.keep(SIZE_SETTING, size)
 
     def see_through(self) -> str:
-        kept = self._kept(SEE_THROUGH_SETTING)
+        kept = self.kept(SEE_THROUGH_SETTING)
         return kept if kept in SEE_THROUGH else SEE_THROUGH_USUAL
 
     def set_see_through(self, how: str) -> None:
-        self._keep(SEE_THROUGH_SETTING, how)
+        self.keep(SEE_THROUGH_SETTING, how)
 
     def spot(self) -> "Optional[tuple[int, int]]":
         """Where the window's corner was last."""
-        found = SPOT.fullmatch(self._kept(SPOT_SETTING))
+        found = SPOT.fullmatch(self.kept(SPOT_SETTING))
         return (int(found.group(1)), int(found.group(2))) if found else None
 
     def set_spot(self, x: int, y: int) -> None:
-        self._keep(SPOT_SETTING, "%d,%d" % (x, y))
+        self.keep(SPOT_SETTING, "%d,%d" % (x, y))
 
 
 # -- what ED-Finder answers ------------------------------------------------------------
@@ -302,6 +302,9 @@ class View:
         # What is wrong, or what to do; and how old the figures are.
         self.note = note
         self.time = ""
+        # The build docked at last is not among ED-Finder's: finished, or a
+        # friend's. What is shown is another one.
+        self.other = False
 
 
 def fill(wanted: "list[tuple[str, int]]", room: Optional[int]) -> "list[tuple[str, int]]":
@@ -377,6 +380,8 @@ class Tracker:
         self.clock = clock
         self.say_time = say_time or (lambda: time.strftime("%H:%M"))
         self.window: "Optional[Window]" = None
+        # over_game.py's OverGame, for those with an overlay plugin.
+        self.over: Any = None
         # Held for a moment at a time, never while ED-Finder is asked or a file is read.
         self.lock = threading.Lock()
         # Goes up with everything that may change what is shown.
@@ -558,7 +563,7 @@ class Tracker:
         The seconds until the next round; None until something happens."""
         self._read_market()
         again = 1.0 if self.to_read is not None else None
-        if not self.choices.open():
+        if not self.choices.open() and not (self.over is not None and self.over.on()):
             return again
         now = self.clock()
         with self.lock:
@@ -655,6 +660,8 @@ class Tracker:
         """EDMC is closing. Whether the window is open, and where, is kept already."""
         self.stopping.set()
         self.wake.set()
+        if self.over is not None:
+            self.over.stop()
 
     def run(self) -> None:
         pause: Optional[float] = None
@@ -696,6 +703,8 @@ class Tracker:
             here, at_site = self._here(), any(one.market == self.dock for one in told.builds)
             view = View(counted[0].name if len(counted) == 1 else "%d builds" % len(counted), self.problem)
             view.progress = told.progress
+            site = self.choices.site() if self.choices.builds() == LAST else None
+            view.other = site is not None and all(one.market != site for one in counted)
             view.time = "Updating…" if self.behind and not self.problem else self.answered_at
             view.summary = "%s left" % tonnes(told.left) if told.left else "Everything is delivered"
             if told.trips:
@@ -726,6 +735,9 @@ class Tracker:
         is a label there, whose colours are those of EDMC's theme."""
         self.window = Window(self, button, like)
         button["command"] = self.window.open_or_close
+        if self.over is not None:
+            # By now EDMC has loaded every plugin, an overlay too.
+            self.over.begin()
         # EDMC paints its theme once every plugin's part is made.
         button.after(LOOK_EVERY_MS, self.window.open_as_left)
 
@@ -733,8 +745,12 @@ class Tracker:
     def opened(self, on: bool) -> None:
         self.choices.set_open(on)
         if on:
-            with self.lock:
-                self._want(0.0)
+            self.wanted()
+
+    def wanted(self) -> None:
+        """Something shows the figures from now on: ask for them."""
+        with self.lock:
+            self._want(0.0)
 
 
 # -- the window --------------------------------------------------------------------------
@@ -1045,6 +1061,8 @@ class Window:
             for name in names:
                 menu.add_radiobutton(label=name, value=name, variable=kept,
                                      command=quietly(functools.partial(chosen, name)))
+        if self.tracker.over is not None:
+            self.tracker.over.menu(menu, tk, self.held, quietly)
 
     def _choose_size(self, size: str) -> None:
         self.choices.set_size(size)
