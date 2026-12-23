@@ -125,11 +125,20 @@ server {
         try_files $uri =404;
     }
 
-    # Pages. One that the build wrote out as a file is served as it is
-    # (/account is account.html); every other address gets the app's own start
-    # page. Folders are never looked into: /account/members makes a folder
-    # called "account", and looking in that for the page at /account answered
-    # "forbidden".
+    # The letters and the pictures that the pages name themselves. Their names
+    # say nothing about their contents, so a browser may keep one for 30 days
+    # and no longer. One that is changed gets a new name.
+    location ~ ^/(fonts|assets)/ {
+        expires 30d;
+        try_files $uri =404;
+    }
+
+    # Pages. The build writes every page out as a file (/build/plan is
+    # build/plan.html), which names what that page needs, so a browser asks for
+    # all of it at once. Any other address, an old one among them, gets the
+    # app's own start page. Folders are never looked into: /account/members
+    # makes a folder called "account", and looking in that for the page at
+    # /account answered "forbidden".
     location = / {
         expires -1;
         try_files /index.html =404;
