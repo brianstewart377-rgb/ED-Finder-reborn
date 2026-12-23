@@ -271,7 +271,11 @@
     if (!shown || !ready || !canAsk) return;
     canAsk = false;
     untrack(() => {
-      if (firstAsk(account)) void search();
+      if (!firstAsk(account)) return;
+      // On a phone it gives its search as one line from the start, so that
+      // nothing moves, and the focus least of all, when the answer comes.
+      searchFolded = true;
+      void findTargets();
     });
   });
 
@@ -316,7 +320,7 @@
     return 'The site could not be reached. Try again in a minute.';
   }
 
-  async function search(): Promise<void> {
+  async function findTargets(): Promise<void> {
     const range = jumpRange(typedRange);
     problems = {
       ...(start ? {} : { start: 'Choose a system from the list.' }),
@@ -361,6 +365,7 @@
     } catch (cause) {
       if (mine !== generation) return;
       answer = null;
+      searchFolded = false;
       opened = null;
       failed = explain(cause);
     }
@@ -430,10 +435,13 @@
   >
     {#snippet search()}
       <Panel title="Search">
-        <form novalidate onsubmit={(event) => {
+        <form
+          novalidate
+          onsubmit={(event) => {
             event.preventDefault();
-            void search();
-          }}>
+            void findTargets();
+          }}
+        >
           <div class="wide">
             <ReferenceSystemCombobox
               bind:selected={start}

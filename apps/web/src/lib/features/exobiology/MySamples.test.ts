@@ -33,6 +33,7 @@ import {
   worthOf,
 } from './my-samples';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
+import { forgetSearch } from './last-search';
 
 vi.mock('$lib/api/client', () => ({
   getExobiologyTargets: vi.fn(),
@@ -104,6 +105,30 @@ describe('the two views', () => {
     expect(screen.getByLabelText('Where you are')).toBeVisible();
     await fireEvent.click(screen.getByRole('tab', { name: 'My samples' }));
     expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('looks for no targets while the samples are what is open', async () => {
+    forgetSearch();
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      system: { id64: '11304103', name: 'Eta Carinae' },
+      seen_at: new Date().toISOString(),
+      source: 'journal',
+      longest_jump: { ly: 65, at: new Date().toISOString() },
+    });
+    const targets = vi.mocked(api.getExobiologyTargets);
+    targets.mockReset().mockRejectedValue(new ApiError(503, '', null));
+    render(ExobiologyViews, { first: 'mine' });
+    await screen.findByTestId('exo-lose');
+    await waitFor(() =>
+      expect(document.querySelector('#exo-start')).toHaveValue('Eta Carinae'),
+    );
+    expect(targets).not.toHaveBeenCalled();
+    // The first look at them is when it asks.
+    await fireEvent.click(screen.getByRole('tab', { name: 'Targets' }));
+    await waitFor(() => expect(targets).toHaveBeenCalledTimes(1));
+    await fireEvent.click(screen.getByRole('tab', { name: 'My samples' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Targets' }));
+    expect(targets).toHaveBeenCalledTimes(1);
   });
 
   it('goes by the arrow keys', async () => {

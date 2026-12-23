@@ -98,8 +98,7 @@ export function nearLine(answer: ExobiologyFlownPast): string | null {
   if (typeof close !== 'number' || typeof near !== 'number' || total === 0)
     return null;
   if (near === 0) return 'None within 1,000 ly of where you were last seen.';
-  const count = (many: number) =>
-    many === 0 ? 'None' : figure(many);
+  const count = (many: number) => (many === 0 ? 'None' : figure(many));
   return close === near
     ? `${count(close)} within 100 ly of where you were last seen.`
     : `${count(close)} within 100 ly of where you were last seen, ${figure(near)} within 1,000 ly.`;

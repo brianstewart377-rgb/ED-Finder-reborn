@@ -214,10 +214,7 @@ export function starReason(target: ExobiologyTarget): string {
 
 /** Whether a place the member was seen in is no older than a day: then the
  * page looks around it without being asked. */
-export function isFresh(
-  seenAt: string | null | undefined,
-  now: Date,
-): boolean {
+export function isFresh(seenAt: string | null | undefined, now: Date): boolean {
   const age = now.getTime() - Date.parse(seenAt ?? '');
   return age <= 86_400_000;
 }

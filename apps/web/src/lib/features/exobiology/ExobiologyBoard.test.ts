@@ -22,7 +22,7 @@ import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import { inGoodOrder } from './good-order';
 import { forgetTargets, keptTargets } from './kept-targets';
-import { rememberSearch } from './last-search';
+import { forgetSearch } from './last-search';
 import {
   bonusBadge,
   bonusChip,
@@ -78,7 +78,7 @@ const copied = vi.fn();
 
 beforeEach(() => {
   localStorage.clear();
-  rememberSearch(null);
+  forgetSearch();
   forgetTargets();
   session.set({ loading: false, authenticated: true });
   asked.mockReset().mockResolvedValue(real);
@@ -1000,6 +1000,75 @@ describe('planets the member has sampled already', () => {
 const MEMBER = { account_id: 'me', commander_name: null, is_owner: false };
 const signedIn = () =>
   session.set({ loading: false, authenticated: true, user: MEMBER });
+
+describe('a page that knows where they are', () => {
+  const JUMP = { ly: 65.3, at: '2026-12-03T10:00:00Z' };
+  const hoursAgo = (hours: number) =>
+    new Date(Date.now() - hours * 3_600_000).toISOString();
+  const seenLately = {
+    ...SEEN,
+    seen_at: hoursAgo(20),
+    longest_jump: JUMP,
+  };
+
+  it('looks for targets by itself, once, and not again on coming back', async () => {
+    signedIn();
+    lastSeen.mockResolvedValue(seenLately);
+    await open();
+    expect(await screen.findByTestId('exo-table')).toBeVisible();
+    expect(asked.mock.calls.map(([search]) => search)).toEqual([
+      {
+        system: real.start.id64,
+        radiusLy: 50,
+        jumpRangeLy: 65.3,
+        species: 'stratum-tectonicas',
+      },
+    ]);
+    // Nobody pressed anything, so the keyboard stays where it was.
+    expect(document.body).toHaveFocus();
+    cleanup();
+    await open();
+    expect(await screen.findByTestId('exo-table')).toBeVisible();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks once even where the answer did not come', async () => {
+    signedIn();
+    lastSeen.mockResolvedValue(seenLately);
+    asked.mockRejectedValue(new ApiError(503, '', null));
+    await open();
+    await screen.findByTestId('exo-problem');
+    cleanup();
+    await open();
+    expect(await screen.findByTestId('exo-before')).toBeVisible();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['they were seen there more than a day ago', { seen_at: hoursAgo(25) }],
+    ['nothing says how far they jump', { longest_jump: null }],
+    ['nobody knows where they are', { system: null, seen_at: null }],
+  ])('waits to be asked where %s', async (_, change) => {
+    lastSeen.mockResolvedValue({ ...seenLately, ...change });
+    await open();
+    expect(await screen.findByTestId('exo-before')).toBeVisible();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('goes by a jump range that was typed', async () => {
+    localStorage.setItem(
+      PERSISTENCE_KEYS.exobiology,
+      JSON.stringify({ jumpRange: '40', distance: 25, marks: {} }),
+    );
+    lastSeen.mockResolvedValue({ ...seenLately, longest_jump: null });
+    await open();
+    await screen.findByTestId('exo-table');
+    expect(asked.mock.calls[0][0]).toMatchObject({
+      jumpRangeLy: 40,
+      radiusLy: 25,
+    });
+  });
+});
 
 describe('the jump range, filled in', () => {
   const JUMP = { ly: 65.3, at: '2026-12-03T10:00:00Z' };
