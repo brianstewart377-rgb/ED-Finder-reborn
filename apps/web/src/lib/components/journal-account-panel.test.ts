@@ -23,9 +23,6 @@ import JournalAccountPanel from './JournalAccountPanelTestHost.svelte';
 vi.mock('$lib/api/client', () => ({
   getVerifiedCommanders: vi.fn(),
   importVerifiedJournals: vi.fn(),
-  offerGalaxyFacts: vi.fn(),
-  getGalaxyContributions: vi.fn(),
-  withdrawGalaxyContribution: vi.fn(),
   getGalaxyImpact: vi.fn(),
   getFilesToSendAgain: vi.fn(),
 }));
@@ -74,7 +71,7 @@ async function selectFile() {
   });
 }
 
-describe('private journal import and explicit sharing', () => {
+describe('private journal import', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     (auth as typeof auth & { set: (value: AuthState) => void }).set({
@@ -105,14 +102,8 @@ describe('private journal import and explicit sharing', () => {
         verified_at: '2026-01-01T00:00:00Z',
       },
     ]);
-    vi.mocked(api.getGalaxyContributions).mockResolvedValue([]);
     vi.mocked(api.getFilesToSendAgain).mockResolvedValue(0);
     vi.mocked(api.importVerifiedJournals).mockResolvedValue(saved);
-    vi.mocked(api.offerGalaxyFacts).mockResolvedValue({
-      new_offers: 1,
-      already_offered: 0,
-      skipped: {},
-    });
     vi.mocked(streamJournals).mockReturnValue(
       (async function* () {})() as unknown as AsyncIterable<never>,
     );
@@ -120,9 +111,11 @@ describe('private journal import and explicit sharing', () => {
   });
   afterEach(cleanup);
 
-  it('keeps sharing off by default and reports held files alongside successful imports', async () => {
+  it('asks nothing about sharing, and reports held files alongside successful imports', async () => {
     render(JournalAccountPanel);
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    // The box did nothing since November, so it is gone.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/sharing|share/i)).not.toBeInTheDocument();
     await selectFile();
     await fireEvent.click(
       screen.getByRole('button', { name: 'Import journals' }),
@@ -131,69 +124,6 @@ describe('private journal import and explicit sharing', () => {
     expect(
       screen.getByText(/another.log: commander not linked/),
     ).toBeInTheDocument();
-    expect(api.offerGalaxyFacts).not.toHaveBeenCalled();
-  });
-
-  it('offers only the committed batch hashes for the returned import ids', async () => {
-    mockUpload(result(), [{ shas: [hash], importIds: ['original-import'] }]);
-    vi.mocked(api.offerGalaxyFacts).mockRejectedValueOnce(new Error('offline'));
-    render(JournalAccountPanel);
-    await selectFile();
-    await fireEvent.click(screen.getByRole('checkbox'));
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Import journals' }),
-    );
-    await screen.findByText(/Your Journal is saved. Sharing needs a retry/);
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Retry sharing saved import' }),
-    );
-    await waitFor(() => expect(api.offerGalaxyFacts).toHaveBeenCalledTimes(2));
-    expect(api.offerGalaxyFacts).toHaveBeenLastCalledWith(
-      'original-import',
-      [hash],
-      expect.any(AbortSignal),
-    );
-  });
-
-  it('bounds merged sharing retries and retains only unsuccessful hash chunks', async () => {
-    const hashes = (start: number) =>
-      Array.from({ length: 200 }, (_, index) =>
-        (start + index).toString(16).padStart(64, '0'),
-      );
-    vi.mocked(api.offerGalaxyFacts)
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ new_offers: 1, already_offered: 0, skipped: {} })
-      .mockRejectedValueOnce(new Error('second chunk offline'));
-    render(JournalAccountPanel);
-    await screen.findByText(/F123/);
-    await fireEvent.click(screen.getByRole('checkbox'));
-
-    const importBatch = async (shas: string[]) => {
-      mockUpload(result({ committedShas: shas }), [
-        { shas, importIds: ['original-import'] },
-      ]);
-      await fireEvent.change(screen.getByLabelText('Select journal logs'), {
-        target: { files: [new File(['journal'], 'batch.log')] },
-      });
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Import journals' }),
-      );
-    };
-
-    await importBatch(hashes(1));
-    await screen.findByText(/Your Journal is saved. Sharing needs a retry/);
-    await importBatch(hashes(200));
-    await waitFor(() => expect(api.offerGalaxyFacts).toHaveBeenCalledTimes(3));
-    expect(
-      vi.mocked(api.offerGalaxyFacts).mock.calls.map((call) => call[1].length),
-    ).toEqual([200, 200, 199]);
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Retry sharing saved import' }),
-    );
-    await waitFor(() => expect(api.offerGalaxyFacts).toHaveBeenCalledTimes(4));
-    expect(vi.mocked(api.offerGalaxyFacts).mock.calls[3][1]).toEqual(
-      hashes(200).slice(1),
-    );
   });
 
   it('aborts work on account-panel removal and ignores a late response', async () => {
@@ -209,7 +139,6 @@ describe('private journal import and explicit sharing', () => {
     );
     const panel = render(JournalAccountPanel);
     await selectFile();
-    await fireEvent.click(screen.getByRole('checkbox'));
     await fireEvent.click(
       screen.getByRole('button', { name: 'Import journals' }),
     );
@@ -218,19 +147,23 @@ describe('private journal import and explicit sharing', () => {
     expect(seen.aborted).toBe(true);
     complete(result());
     await Promise.resolve();
-    expect(api.offerGalaxyFacts).not.toHaveBeenCalled();
+    // It asked for the commanders when it opened, and not again.
+    expect(api.getVerifiedCommanders).toHaveBeenCalledOnce();
   });
 
-  it('keeps verified commanders usable if loading contribution history fails', async () => {
-    vi.mocked(api.getGalaxyContributions).mockRejectedValue(
+  it('says so when the commanders cannot be loaded, and tries again', async () => {
+    vi.mocked(api.getVerifiedCommanders).mockRejectedValueOnce(
       new Error('offline'),
     );
     render(JournalAccountPanel);
-    await selectFile();
-    expect(
-      screen.getByRole('button', { name: 'Import journals' }),
-    ).toBeEnabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('Some account data');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Some account data',
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Refresh account' }),
+    );
+    await screen.findByText(/F123/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows a recovery message without exposing raw import errors', async () => {

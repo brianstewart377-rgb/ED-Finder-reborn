@@ -8,6 +8,7 @@ import {
 } from '$lib/api/client';
 import { showingFor, whenSomebodyElse } from '$lib/api/shown-for';
 import { adminToken } from '$lib/persistence/stores';
+import { forgetInvite, keptInvite, signInWithInvite } from './invite';
 
 export interface AuthUser {
   account_id: string;
@@ -46,6 +47,8 @@ export function createAuthStore(
   let operationGeneration = 0;
   const accept = (session: Awaited<ReturnType<AuthApi['session']>>) => {
     showingFor(session.user?.account_id ?? null);
+    // Somebody is in: an invite this tab still holds has done its work.
+    if (session.authenticated) forgetInvite();
     state.set({
       loading: false,
       authenticated: session.authenticated,
@@ -88,10 +91,23 @@ export function createAuthStore(
         if (generation === operationGeneration) fail(error);
       }
     },
-    signIn() {
+    /** Goes to Frontier, and comes back to `returnTo`: this page, if not said. */
+    signIn(returnTo?: string) {
       if (!browser) return;
-      const returnTo = `${location.pathname}${location.search}${location.hash}`;
-      location.assign(frontierLoginUrl(returnTo));
+      // Somebody who came with an invite link needs it, whichever button of
+      // the site they press.
+      const invite = keptInvite();
+      if (invite) {
+        void signInWithInvite(invite).then((why) => {
+          if (why) location.assign(`/sign-in?why=${why}`);
+        });
+        return;
+      }
+      location.assign(
+        frontierLoginUrl(
+          returnTo ?? `${location.pathname}${location.search}${location.hash}`,
+        ),
+      );
     },
     async signOut() {
       const generation = ++operationGeneration;

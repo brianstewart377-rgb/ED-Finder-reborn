@@ -80,9 +80,19 @@ ROWS: list[tuple[str, str, tuple]] = [
     ("v3_identity.legacy_sync_claim",
      "INSERT INTO v3_identity.legacy_sync_claim (legacy_sync_claim_id, sync_key_sha256, account_id, claim_state) "
      "VALUES (%s, %s, %s, 'PENDING')", (UUID(int=0xB8), _sha("an old key"), TWO)),
+    # One that somebody came in with, and one that waits.
+    ("v3_identity.invite",
+     "INSERT INTO v3_identity.invite (invite_id, secret_sha256, made_by_account_id, note, made_at, expires_at, "
+     "used_at, used_by_account_id) VALUES (%s, %s, %s, 'a friend, from the squadron', %s, %s, %s, %s), "
+     "(%s, %s, %s, NULL, %s, %s, NULL, NULL)",
+     (UUID(int=0xBA), _sha("an invite"), ONE, WHEN, LATER, WHEN, TWO, UUID(int=0xBB), _sha("another"), ONE, WHEN, LATER)),
     ("v3_identity.oauth_login_state",
      "INSERT INTO v3_identity.oauth_login_state (state_sha256, code_verifier, intent, account_id, expires_at) "
      "VALUES (%s, 'made up for a test', 'CARRIER', %s, now() + interval '10 minutes')", (_sha("state"), ONE)),
+    ("v3_identity.oauth_login_state",
+     "INSERT INTO v3_identity.oauth_login_state (state_sha256, code_verifier, intent, invite_id, expires_at) "
+     "VALUES (%s, 'made up for a test', 'LOGIN', %s, now() + interval '10 minutes')",
+     (_sha("an invited player's state"), UUID(int=0xBB))),
     ("v3_identity.plugin_key",
      "INSERT INTO v3_identity.plugin_key (plugin_key_id, account_id, key_sha256, label) VALUES (%s, %s, %s, %s)",
      (UUID(int=0xB9), TWO, _sha("a plugin key"), "gaming PC, upstairs")),

@@ -118,6 +118,10 @@ export function applyLegacyHash(
   location: Location,
   replace: (url: string) => void,
 ): boolean {
+  // What stands behind the # of an invite link is its secret, and no old
+  // address. It must never be written into another address: the part before the
+  // # is sent to the server and kept in its log.
+  if (/^\/invite\/?$/u.test(location.pathname)) return false;
   const destination = legacyHashDestination(location.hash, location.search);
   if (!destination) return false;
   replace(`${destination.pathname}${destination.search}`);

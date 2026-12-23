@@ -41,9 +41,12 @@ again fill in a row from before that, and never change a commander a row has.
 
 The systems the member has claimed are kept from ``ColonisationSystemClaim``
 (haul/claims.py, migration 037), so that the page lists the member's own
-builds. Only the kinds in ``KINDS`` may be sent. The other kinds there
-(deliveries, and the rest of the carrier and cargo events) are accepted and
-left for later steps; "send past journals" sends them again then.
+builds. Only the kinds in ``KINDS`` may be sent. Nothing is done with six of
+them (deliveries, the hold's cargo, market sales, a claim given up, a beacon,
+and the Commander line): plugins from before 0.8.1 send those, and they are
+accepted and dropped. Those plugins also send whole lines where newer ones send
+only the fields read here. A line is never kept: only what is read from it is,
+in the columns named below.
 
 All SQL is parameterised.
 """

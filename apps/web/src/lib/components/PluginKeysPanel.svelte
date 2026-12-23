@@ -145,8 +145,9 @@
   <section class="identity-panel" aria-labelledby="plugin-keys-heading">
     <h2 id="plugin-keys-heading">The EDMC plugin</h2>
     <p class="identity-panel-copy">
-      The plugin sends your construction sites' shopping lists here. It needs a
-      key: make one for each PC.
+      The plugin sends your construction sites' shopping lists here, and what
+      Haul needs beside them. Your credits and your carrier's bank balance never
+      leave your PC from version 0.8.1 on. It needs a key: make one for each PC.
     </p>
     <p class="identity-panel-copy">
       It also says whether anyone has walked on a planet you scan. And if you

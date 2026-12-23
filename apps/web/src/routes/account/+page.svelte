@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { auth } from '$lib/auth/auth';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import AccountIdentityPanel from '$lib/components/AccountIdentityPanel.svelte';
   import JournalAccountPanel from '$lib/components/JournalAccountPanel.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
 </script>
@@ -13,7 +15,16 @@
   <PageHeader
     title="Account"
     facts="The plugin, your journals, and who you sign in as"
-  />
+  >
+    {#snippet actions()}
+      {#if $auth.user?.is_owner}
+        <Key href={resolve('/account/members')}>Members and invites</Key>
+      {:else if $auth.ownerClaimAvailable}
+        <!-- Only until this ED-Finder has an owner. -->
+        <Key href={resolve('/account/members')}>Set the owner</Key>
+      {/if}
+    {/snippet}
+  </PageHeader>
   {#if $auth.loading}
     <p role="status">Loading your account…</p>
   {:else if $auth.authenticated}

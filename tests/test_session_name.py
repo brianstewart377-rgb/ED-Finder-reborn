@@ -20,7 +20,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://carrier-link-test.invalid")
 from edfinder_api.config import settings  # noqa: E402
 from edfinder_api.routers import auth as auth_route  # noqa: E402
 from tests.test_carrier_link import (  # noqa: E402,F401
-    REAL_CLIENT, Frontier, carrier_database, database, lock_key, plain_sign_in, through_the_routes,
+    REAL_CLIENT, Frontier, an_invite, carrier_database, database, lock_key, plain_sign_in, through_the_routes,
 )
 
 SESSION = "/api/v1/auth/session"
@@ -123,7 +123,8 @@ def test_the_sign_in_itself_names_the_commander_who_just_signed_in(database, one
             identity = auth_route.FrontierIdentity(
                 issuer=auth_route.FRONTIER_ISSUER, subject=one_login.parent,
                 commander_name=name, journal_fid=f"F{number}")
-            user, _, _ = await auth_route._upsert_account_and_session(pool, identity)
+            user, _, _ = await auth_route._upsert_account_and_session(
+                pool, identity, invite_id=await an_invite(pool))
             named.append(user.commander_name)
         return named
 
