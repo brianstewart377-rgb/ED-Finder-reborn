@@ -70,6 +70,10 @@ class FacilityTemplate:
     # ── Derived helpers ───────────────────────────────────────────────────
 
     @property
+    def needs_orbital(self) -> bool:
+        return self.allowed_location in (LOC_ORBITAL, LOC_RINGED_ORBITAL)
+
+    @property
     def needs_surface(self) -> bool:
         return self.allowed_location == LOC_SURFACE
 
