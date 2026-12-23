@@ -343,7 +343,7 @@ def test_each_night_keeps_the_members_systems_and_only_a_new_reading(database):
     # A station's news is not the factions': the time of theirs is what counts.
     busy = read("32 Lyncis", 3)
     busy["timestamps"]["factions"] = text_of(rows(database, LYNCIS)[0][1])
-    busy["date"] = text_of(datetime.now(timezone.utc))
+    busy["date"] = text_of(datetime.now(timezone.utc) - DAY)
     assert a_night(database, busy).rows_written == 0
     # And a new reading, with other shares.
     third = a_night(database, read("32 Lyncis", 0.2, The_Armory_Coalition=0.46, The_Fatherhood=0.47))
