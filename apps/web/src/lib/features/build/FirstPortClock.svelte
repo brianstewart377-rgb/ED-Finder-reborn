@@ -59,11 +59,13 @@
     <div>
       <p>
         {clock.daysLeft < 0 ? 'First port was due' : 'First port due by'}
-        <Term
-          label={byWhen(clock)}
-          help={whoseCount(clock)}
-        />{#if timeLeft(clock)}:
-          <strong>{timeLeft(clock)}</strong>{/if}
+        <span class="day"
+          ><Term
+            label={byWhen(clock)}
+            help={whoseCount(clock)}
+          />{#if timeLeft(clock)}:{/if}</span
+        >
+        <strong>{timeLeft(clock)}</strong>
       </p>
       {#if setting}
         <form onsubmit={keep}>
@@ -132,7 +134,7 @@
     margin: 0;
   }
   strong,
-  p :global(.term-word) {
+  .day {
     white-space: nowrap;
   }
   .choices {
