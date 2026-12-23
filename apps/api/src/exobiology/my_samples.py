@@ -556,7 +556,6 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
     """The member's own rows, and those of nobody else, in one read-only
     picture of the database."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
-        await connection.execute("SET LOCAL jit = off")
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
         commanders = {row["commander_id"]: row["commander_name"]
                       for row in await verified_commanders(connection, account_id)}
@@ -613,7 +612,6 @@ async def lost_in(connection: asyncpg.Connection, account_id: uuid.UUID, command
     member's own journals say; None where it could not be worked out."""
     try:
         async with connection.transaction(isolation="repeatable_read", readonly=True):
-            await connection.execute("SET LOCAL jit = off")
             await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
             rows = await connection.fetch(EVENTS_SQL, account_id, [commander_id], list(_EVENTS), EVENTS_MAX + 1)
             if len(rows) > EVENTS_MAX:

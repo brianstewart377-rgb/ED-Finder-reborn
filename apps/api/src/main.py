@@ -33,7 +33,6 @@ import asyncpg
 import sentry_sdk
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse as _FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
@@ -105,13 +104,7 @@ async def init_connection(conn: asyncpg.Connection) -> None:
     original dict. Registering the codec at pool-init time fixes
     every JSONB read across the app.
 
-    NOTE: `statement_timeout` is NOT set here — pgBouncer's
-    transaction-pool mode wipes session-level SETs when it returns
-    a server connection to its own pool (verified in prod
-    2026-05-09: `SHOW statement_timeout` came back `0` over a
-    pooled connection). Instead, it lives in the
-    `server_settings={'statement_timeout': …}` startup parameters
-    on `asyncpg.create_pool()` above, which pgBouncer preserves.
+    What PostgreSQL itself is told is in connection_settings, below.
     """
     import json as _json
     await conn.set_type_codec(
@@ -126,6 +119,22 @@ async def init_connection(conn: asyncpg.Connection) -> None:
         decoder=_json.loads,
         schema='pg_catalog',
     )
+
+
+def connection_settings(application_name: str) -> dict[str, str]:
+    """What each of the API's connections tells PostgreSQL as it opens.
+
+    Told then, they are the connection's own defaults: the reset between two
+    requests puts them back. A `SET` sent from init_connection would be lost.
+    """
+    return {
+        'application_name': application_name,
+        'statement_timeout': str(settings.statement_timeout_ms),
+        # PostgreSQL can first build a faster program for a question it thinks
+        # is costly ("jit"). The API's questions stop long before the work it
+        # expects, so building one is time wasted. The nightly work keeps it.
+        'jit': 'off',
+    }
 
 
 @asynccontextmanager
@@ -148,22 +157,10 @@ async def lifespan(app: FastAPI):
             # backstop. The real query budget is enforced server-side via
             # `statement_timeout` below.
             command_timeout=300,
-            # pgBouncer transaction-pool mode requires prepared-statement cache off.
+            # No prepared statements are kept, so each question is planned for
+            # the values it is asked with.
             statement_cache_size=0,
-            server_settings={
-                'application_name': application_name,
-                # `statement_timeout` MUST live here, not in `init=init_connection`.
-                # asyncpg sends `server_settings` as protocol-level startup
-                # parameters which pgBouncer transaction-pool mode preserves
-                # across pooled connections, whereas a `SET statement_timeout`
-                # issued from the init callback is wiped by pgBouncer's
-                # implicit `DISCARD ALL` / `RESET` between transactions.
-                # Verified in prod 2026-05-09: `SHOW statement_timeout` over
-                # an asyncpg+pgbouncer pooled conn returned `0` (= unlimited)
-                # despite the init callback running. Making it a startup
-                # parameter fixes this without disabling pgbouncer pooling.
-                'statement_timeout': str(settings.statement_timeout_ms),
-            },
+            server_settings=connection_settings(application_name),
             init=init_connection,
         )
 
@@ -269,7 +266,8 @@ app.add_middleware(
     allow_headers=['Content-Type', 'X-Admin-Token', 'Authorization'],
     allow_credentials=True,
 )
-app.add_middleware(GZipMiddleware, minimum_size=1024)
+# Answers are not packed here: the web server in front does it (apps/web/nginx),
+# and packing a big one here would keep everybody else's requests waiting.
 
 
 @app.middleware('http')
