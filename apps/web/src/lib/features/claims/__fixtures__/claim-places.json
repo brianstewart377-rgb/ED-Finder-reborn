@@ -1,0 +1,47 @@
+{
+  "places": [
+    {
+      "seller": {
+        "station_name": "Soundproof Hidden Basement Dungeon",
+        "station_type": "Planetary Port",
+        "system_id64": "7780836610810",
+        "system_name": "Wregoe ZN-X c28-28",
+        "distance_ly": 4.791553440691234,
+        "distance_to_arrival_ls": 71.950871,
+        "seen_at": "2026-09-03T17:02:04Z"
+      },
+      "run_by": "Interspecies Friendship Society",
+      "run_by_seen_at": "2026-09-03T17:02:04Z",
+      "system_run_by": "Alliance Rapid-reaction Corps"
+    },
+    {
+      "seller": {
+        "station_name": "Mackenzie Shirilla Driving School",
+        "station_type": "Dodec Starport",
+        "system_id64": "7780836610810",
+        "system_name": "Wregoe ZN-X c28-28",
+        "distance_ly": 4.791553440691234,
+        "distance_to_arrival_ls": 71.923002,
+        "seen_at": "2026-07-09T19:41:35Z"
+      },
+      "run_by": "Alliance Rapid-reaction Corps",
+      "run_by_seen_at": "2026-07-09T19:41:35Z",
+      "system_run_by": "Alliance Rapid-reaction Corps"
+    },
+    {
+      "seller": {
+        "station_name": "Matsubayashi Town",
+        "station_type": "Outpost",
+        "system_id64": "7780836610810",
+        "system_name": "Wregoe ZN-X c28-28",
+        "distance_ly": 4.791553440691234,
+        "distance_to_arrival_ls": 12.542652,
+        "seen_at": "2026-05-10T22:22:13Z"
+      },
+      "run_by": "Aisling's Angels",
+      "run_by_seen_at": "2026-05-10T22:22:13Z",
+      "system_run_by": "Alliance Rapid-reaction Corps"
+    }
+  ],
+  "more": 0
+}

@@ -2,15 +2,22 @@
 // ./client, like everything in this folder.
 import { parseId64, type Id64 } from '@ed-finder/api-client/id64';
 import type {
+  ClaimPlace as PlaceAnswer,
+  ClaimPlaces as PlacesAnswer,
   ClaimSeller as SellerAnswer,
   SystemClaimState as StateAnswer,
 } from './generated/types.gen';
-import { getCanClaim as getCanClaimCall } from './generated/sdk.gen';
+import {
+  getCanClaim as getCanClaimCall,
+  getClaimPlaces as getClaimPlacesCall,
+} from './generated/sdk.gen';
 
 /** The most systems in one question: the API's own limit. */
 export const CAN_CLAIM_AT_ONCE = 200;
 
 export type ClaimSeller = SellerAnswer;
+export type ClaimPlace = PlaceAnswer;
+export type ClaimPlaces = PlacesAnswer;
 export type SystemClaimState = Omit<StateAnswer, 'system_id64'> & {
   system_id64: Id64;
   /** How far a claim reaches, in light years. */
@@ -32,4 +39,17 @@ export const getCanClaim = async (
     system_id64: parseId64(one.system_id64),
     reach_ly: data.reach_ly,
   }));
+};
+
+/** Every place in reach that sells a claim on one system, and who runs it. */
+export const getClaimPlaces = async (
+  system: Id64,
+  signal?: AbortSignal,
+): Promise<ClaimPlaces> => {
+  const { data } = await getClaimPlacesCall({
+    path: { system_id64: system as unknown as number },
+    throwOnError: true,
+    signal,
+  });
+  return data;
 };

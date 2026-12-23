@@ -64,6 +64,12 @@ export function claimsAnswer(): void {
       ),
     });
   }).as('claims');
+  // Who runs the stations in reach of LP 634-1, from Spansh's records of the
+  // same day: 21 factions, each by its nearest station.
+  cy.intercept('GET', '/api/v1/can-claim/*/sellers', { places: [], more: 0 });
+  cy.intercept('GET', `/api/v1/can-claim/${LP_634_1}/sellers`, {
+    fixture: 'journeys/claim-places.json',
+  });
   // A member with no colony and no carrier. A visitor's page asks neither.
   cy.intercept('GET', '/api/v1/haul/colonies*', {
     claims_known: true,

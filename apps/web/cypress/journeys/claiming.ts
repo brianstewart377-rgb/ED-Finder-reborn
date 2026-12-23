@@ -81,7 +81,21 @@ describe('What a member is told about claiming a system', () => {
         .should('contain.text', 'Cook Terminal')
         .and('contain.text', 'Furbaide')
         .and('contain.text', '5.3 ly away')
+        .and('contain.text', 'Run by Gold Legal Solutions')
+        .and('contain.text', 'The colony will be theirs')
         .and('contain.text', 'Check it in the game');
+      // The other factions in reach are there to choose from, and the box with
+      // all of them stays inside the window.
+      cy.get('[data-claim-others] [role=listitem]').should('have.length', 20);
+      cy.contains('[data-claim-others] strong', 'Run by Chukchu Future')
+        .scrollIntoView()
+        .should('be.visible');
+      cy.get('[data-can-claim-more]').should(($box) => {
+        const { top, bottom, left, right } = $box[0].getBoundingClientRect();
+        expect(Math.min(top, left)).to.be.at.least(0);
+        expect(bottom).to.be.at.most(height);
+        expect(right).to.be.at.most(width);
+      });
       cy.injectAxe();
       cy.checkA11y();
       nothingScrollsSideways();

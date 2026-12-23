@@ -27,6 +27,7 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import { floatBy } from '$lib/features/explore/term-place';
   import { sellerWords, type ClaimLine } from './can-claim';
+  import ClaimPlaces from './ClaimPlaces.svelte';
 
   let {
     line,
@@ -132,6 +133,9 @@
               ></span
             >
             <span class="quiet">{said.seen}</span>
+            {#if line.inReach}
+              <ClaimPlaces system={line.inReach} {seller} {now} />
+            {/if}
           {/if}
           {#each line.behind as sentence (sentence)}
             <span class="sentence">{sentence}</span>
