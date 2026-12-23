@@ -39,8 +39,8 @@ export const LOOK = {
 } as const;
 
 /** Two shares this near are the same one: the game gives six figures. */
-const SAME = 0.0005;
-const DAY = 86_400_000;
+export const SAME = 0.0005;
+export const DAY = 86_400_000;
 const CONFLICTS = ['War', 'Civil War', 'Election'];
 
 type Factions = readonly SystemFaction[];
@@ -151,7 +151,7 @@ export interface Change {
   days: number;
 }
 
-type Seen = Pick<MySystemFactions, 'factions' | 'read_at' | 'before'>;
+export type Seen = Pick<MySystemFactions, 'factions' | 'read_at' | 'before'>;
 
 /** How the lead has changed since the earlier reading; null when there is none. */
 export function change({ factions, read_at, before }: Seen): Change | null {
@@ -166,17 +166,35 @@ export function change({ factions, read_at, before }: Seen): Change | null {
   };
 }
 
+/** Whether two factions this far apart may soon stand level, at the pace they
+ * come together. Shares move once a day in the game, so two readings on one day
+ * are a day's change and no faster. */
+export const soonLevel = (apart: number, changed: Change): boolean =>
+  apart < LOOK.smallLead ||
+  (apart / Math.abs(changed.lead)) * Math.max(1, changed.days) <=
+    LOOK.goneWithinDays;
+
 /** Whether a conflict seen in a reading from then is over by now. */
 export const isOld = (readAt: string | null | undefined, now: Date): boolean =>
   !readAt || now.getTime() - Date.parse(readAt) > LOOK.conflictDays * DAY;
 
 export interface Reason {
-  key: 'taken' | 'conflict' | 'behind' | 'shrinking';
+  key:
+    | 'taken'
+    | 'conflict'
+    | 'behind'
+    | 'shrinking'
+    // From the side of a faction the member follows (side.ts).
+    | 'retreat'
+    | 'ahead'
+    | 'closing'
+    | 'losing';
   /** A word or two for the badge. */
   badge: string;
   text: string;
-  /** Nothing is more pressing than a system that may change hands. */
-  tone: 'bad' | 'plain';
+  /** Nothing is more pressing than a system that may change hands. Good is
+   * only for the faction whose side is taken: its chance, not its worry. */
+  tone: 'bad' | 'good' | 'plain';
 }
 
 /** Why a system needs a look, the most pressing first; none when it does not. */
@@ -224,8 +242,7 @@ export function reasonsToLook(seen: Seen, now: Date): Reason[] {
     else if (
       changed &&
       changed.lead <= -LOOK.shrunkBy &&
-      (lead < LOOK.smallLead ||
-        (lead / -changed.lead) * changed.days <= LOOK.goneWithinDays)
+      soonLevel(lead, changed)
     )
       reasons.push({
         key: 'shrinking',
@@ -234,34 +251,41 @@ export function reasonsToLook(seen: Seen, now: Date): Reason[] {
         tone: 'plain',
       });
   }
-  return reasons.sort(
-    (a, b) => Number(b.tone === 'bad') - Number(a.tone === 'bad'),
-  );
+  return pressingFirst(reasons);
 }
 
+const PRESSING = { bad: 0, good: 1, plain: 2 } as const;
+export const pressingFirst = (reasons: Reason[]): Reason[] =>
+  reasons.sort((a, b) => PRESSING[a.tone] - PRESSING[b.tone]);
+
 /** The systems that need a look, the most pressing first, and the others, the
- * smallest lead first. */
+ * smallest lead first. `judge` says why one needs a look, and by how much it is
+ * from changing hands: from the side of the faction in control, unless another
+ * side is taken. */
 export function sorted<T extends Seen & { system_name: string }>(
   systems: readonly T[],
   now: Date,
+  judge: (system: T) => { reasons: Reason[]; gap: number | null } = (one) => ({
+    reasons: reasonsToLook(one, now),
+    gap: standing(one.factions).lead,
+  }),
 ): { look: { system: T; reasons: Reason[] }[]; rest: T[] } {
   const all = systems
-    .map((system) => ({
-      system,
-      reasons: reasonsToLook(system, now),
-      lead: standing(system.factions).lead ?? Infinity,
-    }))
+    .map((system) => {
+      const { reasons, gap } = judge(system);
+      return { system, reasons, gap: gap ?? Infinity };
+    })
     .sort(
       (a, b) =>
-        a.lead - b.lead ||
+        a.gap - b.gap ||
         a.system.system_name.localeCompare(b.system.system_name),
     );
   const urgent = ({ reasons }: { reasons: Reason[] }) =>
-    Number(reasons[0]?.tone === 'bad');
+    PRESSING[reasons[0]?.tone ?? 'plain'];
   return {
     look: all
       .filter(({ reasons }) => reasons.length > 0)
-      .sort((a, b) => urgent(b) - urgent(a)),
+      .sort((a, b) => urgent(a) - urgent(b)),
     rest: all
       .filter(({ reasons }) => reasons.length === 0)
       .map(({ system }) => system),

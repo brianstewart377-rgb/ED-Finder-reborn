@@ -3,11 +3,14 @@
 - ``GET /api/v1/systems/{system}/factions``: the factions of any system, from
   the newest picture. Works signed out.
 - ``GET /api/v1/my-factions``: the member's own systems with their factions,
-  each with an earlier reading to measure a change from.
+  each with an earlier reading to measure a change from, and after them the ones
+  that a faction they follow is in. Which they follow is a mark
+  (routers/member_marks.py).
 - ``GET /api/v1/my-factions/{system}/history``: the last weeks of one of them.
 
 The first says only what the game shows everybody. History is given only to a
-member who has the system as their own, and only from when they had it: see
+member who has the system as their own, or follows a faction that is in it, and
+only from when that was so: see
 edfinder_api/factions.py for why. For any other system the answer is that it is
 not theirs, whether or not the site keeps its history for somebody else.
 """
@@ -71,13 +74,25 @@ class FactionReading(BaseModel):
 
 class MySystemFactions(SystemFactions):
     system_name: str
-    # What makes it the member's own. A bookmark, when it is neither of these.
+    # What makes it the member's own. None of the three: it is not, and a
+    # faction they follow is in it.
     claimed: bool
     planned: bool
+    bookmarked: bool
     # The commander who claimed it, when known.
     journal_fid: Optional[str] = None
     # To measure a change from: about a week older, or the last one before.
     before: Optional[FactionReading] = None
+
+
+class FollowedFaction(BaseModel):
+    """A faction the member follows, in every system it is in."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    systems: int
+    # How many of them it is in control of.
+    runs: int
 
 
 class MyFactions(BaseModel):
@@ -85,6 +100,8 @@ class MyFactions(BaseModel):
 
     # False until the site's database has a place for the history.
     ready: bool
+    # The factions the member follows, two at most.
+    followed: list[FollowedFaction]
     systems: list[MySystemFactions]
     # How many more of the member's systems there are than are listed.
     left_out: int
@@ -136,12 +153,14 @@ async def get_system_factions(
 async def get_my_factions(
     request: Request, response: Response, pool: asyncpg.Pool = Depends(get_pool),
 ) -> MyFactions:
-    """The member's own systems and who runs them. Only the member's own."""
+    """The member's own systems and who runs them, and the systems of the factions
+    they follow. Which systems are theirs is told to nobody else."""
     user = await _member(request)
     response.headers.update(PRIVATE)
     async with pool.acquire() as conn:
         mine, left_out, without = await kept.own_systems(conn, user.account_id)
         now = await kept.pictures(conn, [one.system_id64 for one in mine]) if mine else {}
+        followed = await kept.followed(conn, user.account_id)
         ready = await kept.ready(conn)
         before = await kept.before(conn, user.account_id, list(now.values())) if ready and now else {}
         commanders = await _to_choose(conn, await verified_commanders(conn, user.account_id))
@@ -153,10 +172,12 @@ async def get_my_factions(
         systems.append(MySystemFactions(
             system_id64=str(one.system_id64), system_name=picture.name, population=picture.population,
             read_at=picture.read_at, factions=_factions(picture),
-            claimed=one.claimed, planned=one.planned, journal_fid=one.journal_fid,
+            claimed=one.claimed, planned=one.planned, bookmarked=one.bookmarked, journal_fid=one.journal_fid,
             before=FactionReading(read_at=earlier.read_at, controlling=earlier.controlling,
                                   shares=_rounded(earlier.shares)) if earlier else None))
-    return MyFactions(ready=ready, systems=systems, left_out=left_out, without_factions=without,
+    return MyFactions(ready=ready, systems=systems,
+                      followed=[FollowedFaction(name=one.name, systems=one.systems, runs=one.runs) for one in followed],
+                      left_out=left_out, without_factions=without,
                       my_commanders=commanders)
 
 

@@ -4,7 +4,8 @@
 state refresh writes over. Straight after it, at the start of the run that
 keeps Haul's markets (``haul_markets``), this copies the picture of the systems
 that some member has as their own (``edfinder_api.factions``: claimed, planned
-or starred, bookmarked) into ``v3_state.faction_reading``.
+or starred, bookmarked), or that a faction some member follows is in, into
+``v3_state.faction_reading``.
 
   1. Each member's list of such systems (``v3_private.faction_watch``) is
      brought up to date. A system new on it starts from the reading that is the

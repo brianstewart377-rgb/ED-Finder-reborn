@@ -1,5 +1,5 @@
 """What a member marks on the site (``/api/v1/marks``): Exobiology's Done and
-Skip, and which builds Haul adds up.
+Skip, which builds Haul adds up, and the factions they follow.
 
 - ``GET``: the marks of the kinds a page needs.
 - ``POST``: mark things or take their marks off, many at once, and the marks as
@@ -12,6 +12,7 @@ the browser. See edfinder_api/member_marks.py.
 """
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal, Optional
 
 import asyncpg
@@ -28,10 +29,11 @@ router = APIRouter(prefix="/api/v1/marks", tags=["marks"])
 PRIVATE = {"Cache-Control": "private, no-store"}
 CHANGES_MAX = 1000
 BIGGEST_NUMBER = (1 << 63) - 1
+AN_ID = re.compile(r"[A-Za-z0-9_.:-]{1,100}")
 
-Kind = Literal["planet", "build", "planned", "finished"]
-Mark = Literal["done", "skip", "on", "off", "put_back"]
-Kinds = Annotated[list[Kind], Query(min_length=1, max_length=4, description="The kinds of things to give the marks of.")]
+Kind = Literal["planet", "build", "planned", "finished", "faction"]
+Mark = Literal["done", "skip", "on", "off", "put_back", "follow"]
+Kinds = Annotated[list[Kind], Query(min_length=1, max_length=5, description="The kinds of things to give the marks of.")]
 
 
 class MemberMarks(BaseModel):
@@ -48,8 +50,9 @@ class MemberMarkChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Kind
-    # The planet's number, the build's market number, or the planned step's id.
-    thing: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,100}$")
+    # The planet's number, the build's market number, the planned step's id, or
+    # the faction's name as the game writes it.
+    thing: str = Field(min_length=1, max_length=100)
     # None takes the mark off.
     mark: Optional[Mark] = None
     # In whole minutes, for one that could not be sent when it was made. Of two
@@ -60,6 +63,12 @@ class MemberMarkChange(BaseModel):
     def of_its_kind(self) -> MemberMarkChange:
         if self.mark is not None and self.mark not in member_marks.MARKS[self.kind]:
             raise ValueError("This cannot be said of such a thing")
+        if self.kind == member_marks.FACTION:
+            if not self.thing.isprintable() or self.thing != self.thing.strip():
+                raise ValueError("No faction has such a name")
+            return self
+        if AN_ID.fullmatch(self.thing) is None:
+            raise ValueError("Nothing of this kind has such an id")
         if self.kind != "planned" and not (
                 self.thing.isascii() and self.thing.isdigit() and int(self.thing) <= BIGGEST_NUMBER):
             raise ValueError("Nothing of this kind has such a number")

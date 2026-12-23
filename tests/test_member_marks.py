@@ -124,6 +124,8 @@ def test_another_site_cannot_mark_anything(monkeypatch, origin):
     said("system", "1", "done"), said("planet", ONE, "gone"), said("planet", "D 4", "done"), said("build", STEP, "on"),
     said("planet", str(2 ** 63), "done"), said("planned", "", "on"), said("planned", "x" * 101, "on"),
     said("planned", "a step", "on"), said("planet", ONE, "done", -1),
+    said("faction", "Mother Gaia", "done"), said("planet", ONE, "follow"), said("faction", " Mother Gaia", "follow"),
+    said("faction", "Mother\nGaia", "follow"), said("faction", "x" * 101, "follow"), said("faction", "", "follow"),
     {**said("planet", ONE, "done"), "owner_account_id": str(THEIRS)}], ids=lambda one: repr(one)[:60])
 def test_only_what_can_be_said_of_such_a_thing_is_taken(monkeypatch, change):
     async def scenario(client):
@@ -281,6 +283,26 @@ def test_old_marks_go_and_so_do_the_oldest_of_too_many(database, monkeypatch):
     after_a_year, last, theirs = through(database, scenario)
     assert after_a_year == {"planet": {ONE: "done"}, "build": {}, "planned": {}, "finished": {}}
     assert last == {"planet": {TWO: "done", THREE: "done"}} and theirs == {"planet": {ONE: "done"}}
+
+
+@pg
+def test_a_faction_followed_stays_for_good_and_two_at_most(database):
+    names = ("The Fatherhood", "Sol Workers' Party", "78 o Virginis Ltd.")
+
+    async def scenario(me, them):
+        await me.mark(said("faction", names[0], "follow", 800 * DAY), kinds=("faction",))
+        await me.mark(said("faction", names[1], "follow", 2), kinds=("faction",))
+        # Another mark, years later, clears the old ones of other kinds only.
+        await me.mark(said("planet", ONE, "done"))
+        two = await me.marks("faction")
+        await me.mark(said("faction", names[2], "follow"), kinds=("faction",))
+        three = await me.marks("faction")
+        await me.mark(said("faction", names[1], None), kinds=("faction",))
+        return two, three, await me.marks("faction"), await them.marks("faction")
+    two, three, one, theirs = through(database, scenario)
+    assert two == {"faction": {names[0]: "follow", names[1]: "follow"}}
+    assert three == {"faction": {names[1]: "follow", names[2]: "follow"}}
+    assert one == {"faction": {names[2]: "follow"}} and theirs == {"faction": {}}
 
 
 @pg

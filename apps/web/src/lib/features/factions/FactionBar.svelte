@@ -14,6 +14,7 @@
     kind = 'other',
     chips = [],
     full = false,
+    followed = false,
   }: {
     faction: SystemFaction;
     /** The share that fills the bar. */
@@ -24,6 +25,8 @@
     /** With its line in the chart, its government and allegiance, and whether it
      * is in control. */
     full?: boolean;
+    /** The member follows it. */
+    followed?: boolean;
   } = $props();
 
   const share = $derived(
@@ -41,6 +44,7 @@
   <div class="who">
     <span class="name">{faction.name}</span>
     {#if full && faction.controlling}<Badge tone="good">In control</Badge>{/if}
+    {#if followed}<Badge>You follow it</Badge>{/if}
     {#if full && about}<small>{about}</small>{/if}
   </div>
   <i aria-hidden="true"><b></b></i>

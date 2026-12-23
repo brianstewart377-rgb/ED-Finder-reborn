@@ -52,6 +52,7 @@ MIGRATION = ROOT / "sql/v3/migrations/048_v3_faction_history.sql"
 FIXTURES = ROOT / "tests/fixtures/factions"
 FOR_THE_WEB = ROOT / "apps/web/cypress/fixtures/journeys"
 RECORDS = {one["name"]: one for one in json.loads((FIXTURES / "spansh-systems.json").read_text("utf-8"))}
+ONE_FACTION = json.loads((FIXTURES / "one-faction.json").read_text("utf-8"))
 EARLIER = json.loads((FIXTURES / "earlier-readings.json").read_text("utf-8"))
 MINE, THEIRS = uuid.uuid4(), uuid.uuid4()
 ACCOUNTS = {"mine": MINE, "theirs": THEIRS}
@@ -133,6 +134,9 @@ def test_only_the_tables_that_are_there_are_asked():
     assert factions.own_systems_sql((), True, "$1") is None
     one = factions.own_systems_sql(everything, True, "$1", only="$2")
     assert one.count("owner_account_id = $1 AND system_id64 = $2") == 3
+    # A faction they follow is asked of only where the marks are kept.
+    assert factions.MARKS not in whole and "followed.owner_account_id = $1" in factions.own_systems_sql(
+        (factions.MARKS,), True, "$1")
     # A claim given up is not theirs; before 053 there is no column to ask.
     assert "released_at" not in whole
     assert factions.own_systems_sql(everything, True, "$1", with_release=True).count("released_at") == 2
@@ -214,7 +218,7 @@ def database(factions_database, monkeypatch):
     # Again, over tables that are there: the owner may press it twice.
     factions_database.execute(MIGRATION.read_text(encoding="utf-8"))
     for table in (factions.READINGS, factions.WATCH, factions.CLAIMS, factions.PLANS, factions.NOTES,
-                  "v3_state.system_state"):
+                  factions.MARKS, "v3_state.system_state"):
         factions_database.execute(f"DELETE FROM {table}")
     limiter.reset()
     who_is_asking_from_a_header(monkeypatch)
@@ -255,6 +259,14 @@ def planned(connection, system: int, builds: int = 1, starred: bool = False, cop
     connection.execute(
         f"INSERT INTO {factions.PLANS} (owner_account_id, system_id64, copy_id, plan, favourite, version, changed_at) "
         "VALUES (%s, %s, %s, %s::jsonb, %s, 1, now())", (MINE, system, uuid.UUID(int=copy_id), plan, starred))
+
+
+def follows(connection, *names: str, account: uuid.UUID = MINE) -> None:
+    for place, name in enumerate(names):
+        connection.execute(
+            f"INSERT INTO {factions.MARKS} (owner_account_id, kind, thing, mark, changed_at) "
+            "VALUES (%s, 'faction', %s, 'follow', now() - interval '400 days' + %s * interval '1 day')",
+            (account, name, place))
 
 
 def rows(connection, system: int | None = None) -> list[tuple]:
@@ -428,6 +440,91 @@ def test_a_member_with_very_many_systems_is_told_how_many_do_not_fit(database, m
 
 
 @pg
+def test_a_faction_they_follow_brings_the_systems_it_is_in(database):
+    the_refresh(database, *ONE_FACTION["systems"], RECORDS["Sol"])
+    expected = json.loads((FOR_THE_WEB / "factions/my-factions-followed.json").read_text("utf-8"))
+    follows(database, ONE_FACTION["faction"])
+    for one in expected["systems"]:
+        system = int(one["system_id64"])
+        if one["claimed"]:
+            claimed(database, system, fid=one["journal_fid"])
+        if one["planned"]:
+            planned(database, system)
+        database.execute(f"INSERT INTO {factions.WATCH} VALUES (%s, %s, '2026-01-01T00:00:00Z')", (MINE, system))
+        ruler = next(faction["name"] for faction in one["factions"] if faction["controlling"])
+        for reading in ONE_FACTION["earlier"][one["system_id64"]]:
+            for name, share in reading["shares"].items():
+                database.execute(f"INSERT INTO {factions.READINGS} VALUES (%s, %s, %s, %s, %s)",
+                                 (system, reading["read_at"], name, share, name == ruler))
+    not_theirs = int(expected["systems"][-1]["system_id64"])
+    question = f"/my-factions/{not_theirs}/history"
+    mine, theirs, kept, nothing = ask(database, ("mine", "/my-factions"), ("theirs", "/my-factions"),
+                                      ("mine", question), ("theirs", question))
+    assert mine == {**expected, "my_commanders": []}
+    # The other member follows nobody, and learns nothing of who does.
+    assert theirs["systems"] == theirs["followed"] == []
+    assert kept["mine"] and len(kept["readings"]) == 6
+    assert nothing == {"ready": True, "mine": False, "readings": []}
+    # They stop: its other systems are gone from the page at once.
+    database.execute(f"DELETE FROM {factions.MARKS}")
+    after, kept = ask(database, ("mine", "/my-factions"), ("mine", question))
+    assert after["followed"] == [] and len(after["systems"]) == 3 and kept["mine"] is False
+
+
+@pg
+def test_the_systems_of_a_faction_they_follow_are_kept_each_night_from_then_on(database, monkeypatch):
+    everyone = [*ONE_FACTION["systems"], *RECORDS.values()]
+    ids = {one["id64"] for one in ONE_FACTION["systems"]}
+    claimed(database, LYNCIS)
+    assert a_night(database, *everyone).systems == 1
+    follows(database, ONE_FACTION["faction"], "The Fatherhood")
+    report = a_night(database)
+    assert (report.members, report.systems, report.systems_written) == (1, 1 + len(ids), len(ids))
+    assert {row[0] for row in rows(database)} == ids | {LYNCIS}
+    answer = ask(database, ("mine", "/my-factions"))[0]
+    assert [(one["name"], one["systems"]) for one in answer["followed"]] == [
+        (ONE_FACTION["faction"], len(ids)), ("The Fatherhood", 1)]
+    # No room for all of a large one: the ones it runs come first, the count is
+    # the true one, and none of the member's own is said to be left out.
+    monkeypatch.setattr(factions, "MAX_FOLLOWED", 2)
+    answer = ask(database, ("mine", "/my-factions"))[0]
+    assert len(answer["systems"]) == 3 and answer["left_out"] == 0 and answer["followed"][0]["systems"] == len(ids)
+    assert all(faction["controlling"] for one in answer["systems"][1:] for faction in one["factions"]
+               if faction["name"] == ONE_FACTION["faction"])
+
+
+@pg
+def test_the_systems_of_a_faction_are_found_by_its_name(database):
+    # Made-up rows, only for their number: 6,000 systems with 6 factions each.
+    the_refresh(database, read("32 Lyncis", 0.1))
+    database.execute(
+        "INSERT INTO v3_state.system_state SELECT copy.* FROM v3_state.system_state AS real "
+        "CROSS JOIN generate_series(1, 6000) AS system "
+        "CROSS JOIN LATERAL jsonb_populate_record(real, jsonb_build_object('system_id64', system)) AS copy")
+    database.execute(
+        "INSERT INTO v3_state.system_faction (system_id64, faction_name, influence) "
+        "SELECT system, 'Faction ' || (system * 6 + faction) / 4, 0.1 "
+        "FROM generate_series(1, 6000) AS system, generate_series(1, 6) AS faction ON CONFLICT DO NOTHING")
+    follows(database, "Faction 77", "The Fatherhood")
+    for table in ("v3_state.system_faction", factions.MARKS):
+        database.execute(f"ANALYZE {table}")
+    asked = Written()
+
+    async def fetchval(*_values):
+        return True
+    asked.fetchval = fetchval
+    asyncio.run(factions.followed(asked, MINE))
+    statements = [*asked.statements, (factions.own_systems_sql((factions.MARKS,), True, "$1"), [MINE])]
+    assert len(statements) == 2
+    for statement, values in statements:
+        plan = _prepared(database, statement, values, "EXPLAIN (FORMAT JSON) ")[0][0]
+        nodes = list(plan_nodes((json.loads(plan) if isinstance(plan, str) else plan)[0]["Plan"]))
+        assert any(node.get("Index Name") == "system_faction_by_name" for node in nodes), nodes
+        assert not [node for node in nodes if node["Node Type"] == "Seq Scan"
+                    and node["Relation Name"] == "system_faction"], nodes
+
+
+@pg
 def test_a_year_is_kept_and_what_nobody_has_goes_after_a_month(database, monkeypatch):
     monkeypatch.setattr(faction_history, "DROP_ROWS", 2)
     monkeypatch.setattr(faction_history, "BATCH_SYSTEMS", 1)
@@ -469,14 +566,14 @@ def test_a_night_when_nobody_has_a_system(database):
 
 
 @pg
-@pytest.mark.parametrize("missing", ["048", "048 and 047", "037 to 047"])
+@pytest.mark.parametrize("missing", ["048", "048 and 047", "037 to 047", "057"])
 def test_the_night_and_the_pages_do_without_the_tables(database, missing):
     claimed(database, LYNCIS)
     bookmarked(database, ACHENAR)
     the_refresh(database, read("32 Lyncis", 1), read("Achenar", 1))
     gone = {"048": (factions.READINGS, factions.WATCH),
             "048 and 047": (factions.READINGS, factions.WATCH, factions.PLANS),
-            "037 to 047": (factions.PLANS, factions.CLAIMS, factions.NOTES)}[missing]
+            "037 to 047": (factions.PLANS, factions.CLAIMS, factions.NOTES), "057": (factions.MARKS,)}[missing]
     renamed = [(table, table.split(".")[1], table.split(".")[1] + "_away") for table in gone]
     for table, _, away in renamed:
         database.execute(f"ALTER TABLE {table} RENAME TO {away}")
@@ -489,6 +586,8 @@ def test_the_night_and_the_pages_do_without_the_tables(database, missing):
     if missing == "037 to 047":
         assert report.skipped is None and (report.systems, report.rows_written) == (0, 0)
         assert answer["systems"] == [] and one == {"ready": True, "mine": False, "readings": []}
+    elif missing == "057":
+        assert report.systems == len(answer["systems"]) == 2 and answer["followed"] == [] and one["mine"] is True
     else:
         assert report.lines() == ["Faction history: " + faction_history.NOT_KEPT]
         assert len(answer["systems"]) == 2 and answer["ready"] is False

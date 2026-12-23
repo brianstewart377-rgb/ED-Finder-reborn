@@ -1,0 +1,1152 @@
+{
+ "about": "One small faction of the game, \"Partnership of HIP 67086\", in nine of the systems it is in: Spansh's records of 23 December 2026, and what EDSM had read of the same systems before. Real, and nobody's.",
+ "faction": "Partnership of HIP 67086",
+ "systems": [
+  {
+   "id64": 1178708511083,
+   "name": "HIP 67120",
+   "coords": {
+    "x": 13.5625,
+    "y": 143.09375,
+    "z": 52.34375
+   },
+   "allegiance": "Federation",
+   "government": "Democracy",
+   "security": "High",
+   "population": 296409254,
+   "controllingFaction": {
+    "allegiance": "Federation",
+    "government": "Democracy",
+    "name": "Workers of HIP 67882 Democrats"
+   },
+   "factions": [
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.223447,
+     "name": "Federal Republican Guard",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.337675,
+     "name": "Partnership of HIP 67086",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.438878,
+     "name": "Workers of HIP 67882 Democrats",
+     "state": "None"
+    }
+   ],
+   "timestamps": {
+    "controllingPower": "2026-12-23T15:55:05Z",
+    "factions": "2026-12-23T15:55:05Z",
+    "powerState": "2026-12-23T15:55:05Z",
+    "powers": "2026-12-23T15:55:05Z"
+   },
+   "date": "2026-12-23T15:55:05Z"
+  },
+  {
+   "id64": 5069269902785,
+   "name": "Col 285 Sector KZ-S b19-2",
+   "coords": {
+    "x": 23.53125,
+    "y": 139.75,
+    "z": 55.59375
+   },
+   "allegiance": "Federation",
+   "government": "Democracy",
+   "security": "Low",
+   "population": 1599083,
+   "controllingFaction": {
+    "activeStates": [
+     {
+      "state": "Boom"
+     }
+    ],
+    "allegiance": "Federation",
+    "government": "Democracy",
+    "name": "Workers of HIP 67882 Democrats",
+    "state": "Boom"
+   },
+   "factions": [
+    {
+     "allegiance": "Empire",
+     "government": "Patronage",
+     "influence": 0.210421,
+     "name": "Cubeo Patron's Principles",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.282565,
+     "name": "Partnership of HIP 67086",
+     "state": "Boom"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Boom"
+      }
+     ],
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.507014,
+     "name": "Workers of HIP 67882 Democrats",
+     "state": "Boom"
+    }
+   ],
+   "timestamps": {
+    "factions": "2026-12-22T20:08:42Z",
+    "powerState": "2026-12-22T20:08:42Z",
+    "powers": "2026-12-22T20:08:42Z"
+   },
+   "date": "2026-12-22T20:08:49Z"
+  },
+  {
+   "id64": 7268561593785,
+   "name": "Col 285 Sector HT-U b18-3",
+   "coords": {
+    "x": 38.3125,
+    "y": 150.15625,
+    "z": 51.59375
+   },
+   "allegiance": "Federation",
+   "government": "Confederacy",
+   "security": "Low",
+   "population": 1956798,
+   "controllingFaction": {
+    "allegiance": "Federation",
+    "government": "Confederacy",
+    "name": "Partnership of HIP 67086",
+    "state": "War"
+   },
+   "factions": [
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.242,
+     "name": "Federal Congress",
+     "recoveringStates": [
+      {
+       "state": "Election",
+       "trend": 0.0
+      }
+     ],
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.447,
+     "name": "Partnership of HIP 67086",
+     "state": "War"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Civil Unrest"
+      }
+     ],
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.311,
+     "name": "Workers of HIP 67882 Democrats",
+     "recoveringStates": [
+      {
+       "state": "Infrastructure Failure",
+       "trend": 0.0
+      },
+      {
+       "state": "Election",
+       "trend": 0.0
+      }
+     ],
+     "state": "Civil Unrest"
+    }
+   ],
+   "timestamps": {
+    "controllingPower": "2026-12-23T18:27:14Z",
+    "factions": "2026-12-23T18:27:14Z",
+    "powerState": "2026-12-23T18:27:14Z",
+    "powers": "2026-12-23T18:27:14Z"
+   },
+   "date": "2026-12-23T18:27:14Z"
+  },
+  {
+   "id64": 83852661474,
+   "name": "HIP 67882",
+   "coords": {
+    "x": 13.0625,
+    "y": 147.21875,
+    "z": 61.125
+   },
+   "allegiance": "Federation",
+   "government": "Confederacy",
+   "security": "Medium",
+   "population": 3968851,
+   "controllingFaction": {
+    "activeStates": [
+     {
+      "state": "Boom"
+     }
+    ],
+    "allegiance": "Federation",
+    "government": "Confederacy",
+    "name": "Partnership of HIP 67086",
+    "state": "Boom"
+   },
+   "factions": [
+    {
+     "allegiance": "Independent",
+     "government": "Corporate",
+     "influence": 0.128614,
+     "name": "HIP 67882 Energy Industry",
+     "state": "None"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Boom"
+      },
+      {
+       "state": "Infrastructure Failure"
+      }
+     ],
+     "allegiance": "Independent",
+     "government": "Anarchy",
+     "influence": 0.101695,
+     "name": "HIP 67882 Jet Dragons",
+     "state": "Boom"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Dictatorship",
+     "influence": 0.101695,
+     "name": "HIP 67882 Nationalists",
+     "state": "None"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Corporate",
+     "influence": 0.113659,
+     "name": "HIP 67882 Partners",
+     "recoveringStates": [
+      {
+       "state": "Drought",
+       "trend": 0.0
+      }
+     ],
+     "state": "None"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Boom"
+      }
+     ],
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.29013,
+     "name": "Partnership of HIP 67086",
+     "state": "Boom"
+    },
+    {
+     "allegiance": "Alliance",
+     "government": "Communism",
+     "influence": 0.097707,
+     "name": "Revolutionary Wolf 510 Republic Party",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.1665,
+     "name": "Workers of HIP 67882 Democrats",
+     "state": "Boom"
+    }
+   ],
+   "timestamps": {
+    "controllingPower": "2026-12-23T14:45:42Z",
+    "factions": "2026-12-23T14:45:42Z",
+    "powerState": "2026-12-23T14:45:42Z",
+    "powers": "2026-12-23T14:45:42Z"
+   },
+   "date": "2026-12-23T14:45:42Z"
+  },
+  {
+   "id64": 7268293158337,
+   "name": "Col 285 Sector KZ-S b19-3",
+   "coords": {
+    "x": 24.6875,
+    "y": 138.21875,
+    "z": 65.96875
+   },
+   "allegiance": "Federation",
+   "government": "Confederacy",
+   "security": "Low",
+   "population": 47559594,
+   "controllingFaction": {
+    "allegiance": "Federation",
+    "government": "Confederacy",
+    "name": "Partnership of HIP 67086",
+    "recoveringStates": [
+     {
+      "state": "Boom",
+      "trend": 0.0
+     }
+    ]
+   },
+   "factions": [
+    {
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.289579,
+     "name": "Chakpa Purple Travel Exchange",
+     "state": "None"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Anarchy",
+     "influence": 0.074148,
+     "name": "Chakpa Syndicate",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.355711,
+     "name": "Partnership of HIP 67086",
+     "recoveringStates": [
+      {
+       "state": "Boom",
+       "trend": 0.0
+      }
+     ],
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.280561,
+     "name": "Workers of HIP 67882 Democrats",
+     "state": "None"
+    }
+   ],
+   "timestamps": {
+    "controllingPower": "2026-12-23T16:16:10Z",
+    "factions": "2026-12-23T16:16:10Z",
+    "powerState": "2026-12-23T16:16:10Z",
+    "powers": "2026-12-23T16:16:10Z"
+   },
+   "date": "2026-12-23T16:16:20Z"
+  },
+  {
+   "id64": 908553491170,
+   "name": "HIP 68165",
+   "coords": {
+    "x": 19.0,
+    "y": 146.125,
+    "z": 68.875
+   },
+   "allegiance": "Federation",
+   "government": "Democracy",
+   "security": "Low",
+   "population": 398970,
+   "controllingFaction": {
+    "activeStates": [
+     {
+      "state": "Boom"
+     }
+    ],
+    "allegiance": "Federation",
+    "government": "Confederacy",
+    "name": "Partnership of HIP 67086",
+    "recoveringStates": [
+     {
+      "state": "Election",
+      "trend": 0.0
+     }
+    ],
+    "state": "Boom"
+   },
+   "factions": [
+    {
+     "allegiance": "Independent",
+     "government": "Corporate",
+     "influence": 0.256743,
+     "name": "HIP 67882 Partners",
+     "state": "None"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Boom"
+      }
+     ],
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.425574,
+     "name": "Partnership of HIP 67086",
+     "recoveringStates": [
+      {
+       "state": "Election",
+       "trend": 0.0
+      }
+     ],
+     "state": "Boom"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Boom"
+      }
+     ],
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.317682,
+     "name": "Workers of HIP 67882 Democrats",
+     "recoveringStates": [
+      {
+       "state": "Election",
+       "trend": 0.0
+      }
+     ],
+     "state": "Boom"
+    }
+   ],
+   "timestamps": {
+    "controllingPower": "2026-12-22T20:00:06Z",
+    "factions": "2026-12-22T20:00:06Z",
+    "powerState": "2026-12-22T20:00:06Z",
+    "powers": "2026-12-22T20:00:06Z"
+   },
+   "date": "2026-12-22T20:01:08Z"
+  },
+  {
+   "id64": 7268024722881,
+   "name": "Col 285 Sector JZ-S b19-3",
+   "coords": {
+    "x": 14.84375,
+    "y": 154.8125,
+    "z": 67.3125
+   },
+   "allegiance": "Federation",
+   "government": "Confederacy",
+   "security": "High",
+   "population": 154576,
+   "controllingFaction": {
+    "activeStates": [
+     {
+      "state": "Boom"
+     }
+    ],
+    "allegiance": "Federation",
+    "government": "Confederacy",
+    "name": "Partnership of HIP 67086",
+    "state": "Boom"
+   },
+   "factions": [
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.272727,
+     "name": "Confederation of Medu",
+     "state": "None"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Pirate Attack"
+      }
+     ],
+     "allegiance": "Independent",
+     "government": "Anarchy",
+     "influence": 0.068931,
+     "name": "HIP 67882 Jet Dragons",
+     "state": "Pirate Attack"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Boom"
+      }
+     ],
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.337662,
+     "name": "Partnership of HIP 67086",
+     "state": "Boom"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Boom"
+      }
+     ],
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.320679,
+     "name": "Workers of HIP 67882 Democrats",
+     "state": "Boom"
+    }
+   ],
+   "timestamps": {
+    "controllingPower": "2026-12-20T14:03:48Z",
+    "factions": "2026-12-20T14:03:48Z",
+    "powerState": "2026-12-20T14:03:48Z",
+    "powers": "2026-12-20T14:03:48Z"
+   },
+   "date": "2026-12-20T14:03:48Z"
+  },
+  {
+   "id64": 18490598588,
+   "name": "78 o Virginis",
+   "coords": {
+    "x": 41.34375,
+    "y": 165.96875,
+    "z": 69.875
+   },
+   "allegiance": "Federation",
+   "government": "Democracy",
+   "security": "Low",
+   "population": 2198114,
+   "controllingFaction": {
+    "allegiance": "Federation",
+    "government": "Democracy",
+    "name": "Union of Igbonii Values Party",
+    "pendingStates": [
+     {
+      "state": "Election",
+      "trend": 0.0
+     }
+    ]
+   },
+   "factions": [
+    {
+     "activeStates": [
+      {
+       "state": "Civil Unrest"
+      },
+      {
+       "state": "Expansion"
+      }
+     ],
+     "allegiance": "Independent",
+     "government": "Corporate",
+     "influence": 0.227683,
+     "name": "HIP 67470 Ltd",
+     "recoveringStates": [
+      {
+       "state": "Outbreak",
+       "trend": 0.0
+      }
+     ],
+     "state": "Expansion"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.386158,
+     "name": "Partnership of HIP 67086",
+     "pendingStates": [
+      {
+       "state": "Election",
+       "trend": 0.0
+      }
+     ],
+     "state": "Boom"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.386158,
+     "name": "Union of Igbonii Values Party",
+     "pendingStates": [
+      {
+       "state": "Election",
+       "trend": 0.0
+      }
+     ],
+     "state": "None"
+    }
+   ],
+   "timestamps": {
+    "controllingPower": "2026-12-23T01:34:21Z",
+    "factions": "2026-12-23T01:34:21Z",
+    "powerState": "2026-12-23T01:34:21Z",
+    "powers": "2026-12-23T01:34:21Z"
+   },
+   "date": "2026-12-23T01:34:21Z"
+  },
+  {
+   "id64": 671760393673,
+   "name": "Col 285 Sector MP-R b20-0",
+   "coords": {
+    "x": 59.375,
+    "y": 175.25,
+    "z": 76.15625
+   },
+   "allegiance": "Independent",
+   "government": "Corporate",
+   "security": "Low",
+   "population": 402125,
+   "controllingFaction": {
+    "activeStates": [
+     {
+      "state": "Expansion"
+     }
+    ],
+    "allegiance": "Independent",
+    "government": "Corporate",
+    "name": "HIP 67470 Ltd",
+    "state": "Expansion"
+   },
+   "factions": [
+    {
+     "activeStates": [
+      {
+       "state": "Expansion"
+      }
+     ],
+     "allegiance": "Independent",
+     "government": "Corporate",
+     "influence": 0.336345,
+     "name": "HIP 67470 Ltd",
+     "state": "Expansion"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Anarchy",
+     "influence": 0.075301,
+     "name": "Igbonii Jet Family",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.384538,
+     "name": "Partnership of HIP 67086",
+     "state": "None"
+    },
+    {
+     "activeStates": [
+      {
+       "state": "Boom"
+      }
+     ],
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.203815,
+     "name": "Union of Igbonii Values Party",
+     "state": "Boom"
+    }
+   ],
+   "timestamps": {
+    "factions": "2026-12-20T15:17:21Z",
+    "powerState": "2026-12-20T15:17:21Z",
+    "powers": "2026-12-20T15:17:21Z"
+   },
+   "date": "2026-12-20T15:17:21Z"
+  }
+ ],
+ "earlier": {
+  "1178708511083": [
+   {
+    "read_at": "2026-11-04T08:21:36Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.537074,
+     "Partnership of HIP 67086": 0.189379,
+     "Federal Republican Guard": 0.273547
+    }
+   },
+   {
+    "read_at": "2026-11-05T02:36:39Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.513026,
+     "Partnership of HIP 67086": 0.206413,
+     "Federal Republican Guard": 0.280561
+    }
+   },
+   {
+    "read_at": "2026-11-11T07:54:50Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.438561,
+     "Partnership of HIP 67086": 0.26973,
+     "Federal Republican Guard": 0.291708
+    }
+   },
+   {
+    "read_at": "2026-11-13T16:30:32Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.416583,
+     "Partnership of HIP 67086": 0.280719,
+     "Federal Republican Guard": 0.302697
+    }
+   },
+   {
+    "read_at": "2026-11-14T20:50:05Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.397602,
+     "Partnership of HIP 67086": 0.290709,
+     "Federal Republican Guard": 0.311688
+    }
+   },
+   {
+    "read_at": "2026-12-22T18:38:52Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.433433,
+     "Partnership of HIP 67086": 0.346346,
+     "Federal Republican Guard": 0.22022
+    }
+   }
+  ],
+  "5069269902785": [
+   {
+    "read_at": "2026-11-23T09:14:14Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.401795,
+     "Partnership of HIP 67086": 0.42672,
+     "Cubeo Patron's Principles": 0.171486
+    }
+   },
+   {
+    "read_at": "2026-11-24T07:47:07Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.403194,
+     "Partnership of HIP 67086": 0.419162,
+     "Cubeo Patron's Principles": 0.177645
+    }
+   },
+   {
+    "read_at": "2026-11-25T13:44:04Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.413174,
+     "Partnership of HIP 67086": 0.413174,
+     "Cubeo Patron's Principles": 0.173653
+    }
+   },
+   {
+    "read_at": "2026-12-02T23:08:12Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.356287,
+     "Partnership of HIP 67086": 0.441118,
+     "Cubeo Patron's Principles": 0.202595
+    }
+   },
+   {
+    "read_at": "2026-12-04T18:17:46Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.364271,
+     "Partnership of HIP 67086": 0.424152,
+     "Cubeo Patron's Principles": 0.211577
+    }
+   },
+   {
+    "read_at": "2026-12-05T12:20:40Z",
+    "shares": {
+     "Workers of HIP 67882 Democrats": 0.370259,
+     "Partnership of HIP 67086": 0.43014,
+     "Cubeo Patron's Principles": 0.199601
+    }
+   }
+  ],
+  "7268561593785": [
+   {
+    "read_at": "2026-11-27T05:27:56Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.463928,
+     "Workers of HIP 67882 Democrats": 0.305611,
+     "Federal Congress": 0.230461
+    }
+   },
+   {
+    "read_at": "2026-12-05T13:51:22Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.44,
+     "Workers of HIP 67882 Democrats": 0.28,
+     "Federal Congress": 0.28
+    }
+   },
+   {
+    "read_at": "2026-12-13T22:21:24Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.443883,
+     "Workers of HIP 67882 Democrats": 0.273003,
+     "Federal Congress": 0.283114
+    }
+   },
+   {
+    "read_at": "2026-12-15T22:49:33Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.452525,
+     "Workers of HIP 67882 Democrats": 0.258586,
+     "Federal Congress": 0.288889
+    }
+   },
+   {
+    "read_at": "2026-12-17T21:47:00Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.487879,
+     "Workers of HIP 67882 Democrats": 0.264646,
+     "Federal Congress": 0.247475
+    }
+   },
+   {
+    "read_at": "2026-12-18T18:34:18Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.492857,
+     "Workers of HIP 67882 Democrats": 0.257143,
+     "Federal Congress": 0.25
+    }
+   }
+  ],
+  "83852661474": [
+   {
+    "read_at": "2026-12-06T12:56:08Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.269697,
+     "Workers of HIP 67882 Democrats": 0.215152,
+     "HIP 67882 Energy Industry": 0.129293,
+     "HIP 67882 Partners": 0.117172,
+     "HIP 67882 Nationalists": 0.088889,
+     "HIP 67882 Jet Dragons": 0.038384,
+     "Revolutionary Wolf 510 Republic Party": 0.141414
+    }
+   },
+   {
+    "read_at": "2026-12-07T18:41:22Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.264286,
+     "Workers of HIP 67882 Democrats": 0.205102,
+     "HIP 67882 Energy Industry": 0.139796,
+     "HIP 67882 Partners": 0.121429,
+     "HIP 67882 Nationalists": 0.094898,
+     "HIP 67882 Jet Dragons": 0.042857,
+     "Revolutionary Wolf 510 Republic Party": 0.131633
+    }
+   },
+   {
+    "read_at": "2026-12-09T18:15:01Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.266055,
+     "Workers of HIP 67882 Democrats": 0.229358,
+     "HIP 67882 Energy Industry": 0.133537,
+     "HIP 67882 Partners": 0.106014,
+     "HIP 67882 Nationalists": 0.093782,
+     "HIP 67882 Jet Dragons": 0.056065,
+     "Revolutionary Wolf 510 Republic Party": 0.115189
+    }
+   },
+   {
+    "read_at": "2026-12-15T18:42:24Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.282,
+     "Workers of HIP 67882 Democrats": 0.195,
+     "HIP 67882 Energy Industry": 0.125,
+     "HIP 67882 Partners": 0.102,
+     "HIP 67882 Nationalists": 0.103,
+     "HIP 67882 Jet Dragons": 0.081,
+     "Revolutionary Wolf 510 Republic Party": 0.112
+    }
+   },
+   {
+    "read_at": "2026-12-21T16:31:00Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.288711,
+     "Workers of HIP 67882 Democrats": 0.190809,
+     "HIP 67882 Energy Industry": 0.118881,
+     "HIP 67882 Partners": 0.107892,
+     "HIP 67882 Nationalists": 0.105894,
+     "HIP 67882 Jet Dragons": 0.07992,
+     "Revolutionary Wolf 510 Republic Party": 0.107892
+    }
+   },
+   {
+    "read_at": "2026-12-22T20:04:19Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.285429,
+     "Workers of HIP 67882 Democrats": 0.186627,
+     "HIP 67882 Energy Industry": 0.121756,
+     "HIP 67882 Partners": 0.10479,
+     "HIP 67882 Nationalists": 0.107784,
+     "HIP 67882 Jet Dragons": 0.088822,
+     "Revolutionary Wolf 510 Republic Party": 0.10479
+    }
+   }
+  ],
+  "908553491170": [
+   {
+    "read_at": "2026-11-28T20:36:07Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.39,
+     "Workers of HIP 67882 Democrats": 0.402,
+     "HIP 67882 Partners": 0.208
+    }
+   },
+   {
+    "read_at": "2026-11-30T18:45:36Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.382617,
+     "Workers of HIP 67882 Democrats": 0.40959,
+     "HIP 67882 Partners": 0.207792
+    }
+   },
+   {
+    "read_at": "2026-12-03T21:40:48Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.373626,
+     "Workers of HIP 67882 Democrats": 0.396603,
+     "HIP 67882 Partners": 0.22977
+    }
+   },
+   {
+    "read_at": "2026-12-06T19:51:44Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.354935,
+     "Workers of HIP 67882 Democrats": 0.407777,
+     "HIP 67882 Partners": 0.237288
+    }
+   },
+   {
+    "read_at": "2026-12-08T11:54:22Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.376376,
+     "Workers of HIP 67882 Democrats": 0.376376,
+     "HIP 67882 Partners": 0.247247
+    }
+   },
+   {
+    "read_at": "2026-12-14T01:47:32Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.339,
+     "Workers of HIP 67882 Democrats": 0.43,
+     "HIP 67882 Partners": 0.231
+    }
+   }
+  ],
+  "7268024722881": [
+   {
+    "read_at": "2026-12-07T12:41:14Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.404,
+     "Workers of HIP 67882 Democrats": 0.299,
+     "Confederation of Medu": 0.21,
+     "HIP 67882 Jet Dragons": 0.087
+    }
+   },
+   {
+    "read_at": "2026-12-08T22:02:24Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.393606,
+     "Workers of HIP 67882 Democrats": 0.308691,
+     "Confederation of Medu": 0.218781,
+     "HIP 67882 Jet Dragons": 0.078921
+    }
+   },
+   {
+    "read_at": "2026-12-10T17:13:30Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.402196,
+     "Workers of HIP 67882 Democrats": 0.328343,
+     "Confederation of Medu": 0.189621,
+     "HIP 67882 Jet Dragons": 0.07984
+    }
+   },
+   {
+    "read_at": "2026-12-16T22:15:39Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.383616,
+     "Workers of HIP 67882 Democrats": 0.32967,
+     "Confederation of Medu": 0.224775,
+     "HIP 67882 Jet Dragons": 0.061938
+    }
+   },
+   {
+    "read_at": "2026-12-17T22:06:51Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.355644,
+     "Workers of HIP 67882 Democrats": 0.331668,
+     "Confederation of Medu": 0.238761,
+     "HIP 67882 Jet Dragons": 0.073926
+    }
+   },
+   {
+    "read_at": "2026-12-19T15:07:48Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.351648,
+     "Workers of HIP 67882 Democrats": 0.31968,
+     "Confederation of Medu": 0.257742,
+     "HIP 67882 Jet Dragons": 0.070929
+    }
+   }
+  ],
+  "18490598588": [
+   {
+    "read_at": "2026-12-02T19:00:23Z",
+    "shares": {
+     "Union of Igbonii Values Party": 0.470411,
+     "Partnership of HIP 67086": 0.37011,
+     "HIP 67470 Ltd": 0.159478
+    }
+   },
+   {
+    "read_at": "2026-12-04T22:36:13Z",
+    "shares": {
+     "Union of Igbonii Values Party": 0.438315,
+     "Partnership of HIP 67086": 0.381143,
+     "HIP 67470 Ltd": 0.180542
+    }
+   },
+   {
+    "read_at": "2026-12-06T18:36:25Z",
+    "shares": {
+     "Union of Igbonii Values Party": 0.416249,
+     "Partnership of HIP 67086": 0.395186,
+     "HIP 67470 Ltd": 0.188566
+    }
+   },
+   {
+    "read_at": "2026-12-07T09:31:01Z",
+    "shares": {
+     "Union of Igbonii Values Party": 0.408225,
+     "Partnership of HIP 67086": 0.397192,
+     "HIP 67470 Ltd": 0.194584
+    }
+   },
+   {
+    "read_at": "2026-12-19T20:27:24Z",
+    "shares": {
+     "Union of Igbonii Values Party": 0.378134,
+     "Partnership of HIP 67086": 0.365095,
+     "HIP 67470 Ltd": 0.25677
+    }
+   },
+   {
+    "read_at": "2026-12-22T18:39:20Z",
+    "shares": {
+     "Union of Igbonii Values Party": 0.389167,
+     "Partnership of HIP 67086": 0.377131,
+     "HIP 67470 Ltd": 0.233701
+    }
+   }
+  ],
+  "671760393673": [
+   {
+    "read_at": "2026-10-07T14:16:47Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.42,
+     "HIP 67470 Ltd": 0.278,
+     "Union of Igbonii Values Party": 0.238,
+     "Igbonii Jet Family": 0.064
+    }
+   },
+   {
+    "read_at": "2026-10-11T10:15:51Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.387776,
+     "HIP 67470 Ltd": 0.340681,
+     "Union of Igbonii Values Party": 0.189379,
+     "Igbonii Jet Family": 0.082164
+    }
+   },
+   {
+    "read_at": "2026-10-20T17:12:26Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.382766,
+     "HIP 67470 Ltd": 0.335671,
+     "Union of Igbonii Values Party": 0.200401,
+     "Igbonii Jet Family": 0.081162
+    }
+   },
+   {
+    "read_at": "2026-10-23T14:55:02Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.409228,
+     "HIP 67470 Ltd": 0.322969,
+     "Union of Igbonii Values Party": 0.190572,
+     "Igbonii Jet Family": 0.077232
+    }
+   },
+   {
+    "read_at": "2026-11-29T15:02:44Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.409639,
+     "HIP 67470 Ltd": 0.323293,
+     "Union of Igbonii Values Party": 0.190763,
+     "Igbonii Jet Family": 0.076305
+    }
+   },
+   {
+    "read_at": "2026-12-16T14:54:02Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.407631,
+     "HIP 67470 Ltd": 0.324297,
+     "Union of Igbonii Values Party": 0.188755,
+     "Igbonii Jet Family": 0.079317
+    }
+   }
+  ],
+  "7268293158337": [
+   {
+    "read_at": "2026-12-11T17:27:30Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.343656,
+     "Chakpa Purple Travel Exchange": 0.318681,
+     "Workers of HIP 67882 Democrats": 0.265734,
+     "Chakpa Syndicate": 0.071928
+    }
+   },
+   {
+    "read_at": "2026-12-14T03:08:58Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.346653,
+     "Chakpa Purple Travel Exchange": 0.317682,
+     "Workers of HIP 67882 Democrats": 0.274725,
+     "Chakpa Syndicate": 0.060939
+    }
+   },
+   {
+    "read_at": "2026-12-15T00:39:50Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.347,
+     "Chakpa Purple Travel Exchange": 0.318,
+     "Workers of HIP 67882 Democrats": 0.28,
+     "Chakpa Syndicate": 0.055
+    }
+   },
+   {
+    "read_at": "2026-12-17T01:16:10Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.346,
+     "Chakpa Purple Travel Exchange": 0.329,
+     "Workers of HIP 67882 Democrats": 0.276,
+     "Chakpa Syndicate": 0.049
+    }
+   },
+   {
+    "read_at": "2026-12-17T06:47:03Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.355355,
+     "Chakpa Purple Travel Exchange": 0.32032,
+     "Workers of HIP 67882 Democrats": 0.28028,
+     "Chakpa Syndicate": 0.044044
+    }
+   },
+   {
+    "read_at": "2026-12-19T15:44:31Z",
+    "shares": {
+     "Partnership of HIP 67086": 0.343687,
+     "Chakpa Purple Travel Exchange": 0.309619,
+     "Workers of HIP 67882 Democrats": 0.285571,
+     "Chakpa Syndicate": 0.061122
+    }
+   }
+  ]
+ }
+}

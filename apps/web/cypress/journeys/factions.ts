@@ -1,4 +1,5 @@
 import {
+  aMembersMarks,
   aMembersNotes,
   aSignedOutVisitor,
   plansStayInTheBrowser,
@@ -167,6 +168,76 @@ describe('What a member sees of the factions of their systems', () => {
       cy.visit('/system/factions', { onBeforeLoad: withoutGraphics });
       cy.get('[data-testid=my-factions-sign-in]').should('be.visible');
       cy.get('[data-needs-look]').should('not.exist');
+    });
+  }
+
+  for (const [width, height, look] of [
+    [929, 900, 'hud'],
+    [390, 844, 'steel'],
+  ] as const) {
+    it(`follows a faction, and sees its systems from its side, ${width} wide, ${look}`, () => {
+      const FACTION = 'Partnership of HIP 67086';
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      aMembersNotes();
+      const marks = aMembersMarks();
+      cy.fixture('journeys/factions/my-factions-followed.json').then(
+        (answer: {
+          followed: unknown[];
+          systems: { claimed: boolean; planned: boolean }[];
+        }) =>
+          cy.intercept('GET', '/api/v1/my-factions', (request) =>
+            request.reply(
+              marks.faction?.[FACTION]
+                ? answer
+                : {
+                    ...answer,
+                    followed: [],
+                    systems: answer.systems.filter(
+                      (one) => one.claimed || one.planned,
+                    ),
+                  },
+            ),
+          ),
+      );
+      cy.clock(Date.parse('2026-12-23T19:00:00Z'), ['Date']);
+      cy.visit('/system/factions', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      cy.get('[data-needs-look], [data-faction-row]').should('have.length', 3);
+      cy.contains('button', 'Follow a faction').click();
+      cy.injectAxe();
+      cy.checkA11y();
+      cy.get(`[data-follow="${FACTION}"]`).contains('button', 'Follow').click();
+      cy.contains('button', FACTION).should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      cy.get('[data-testid=my-factions-facts]')
+        .should('contain.text', 'In 9')
+        .and('contain.text', 'Runs 5');
+      cy.get('[data-needs-look], [data-faction-row]').should('have.length', 9);
+      cy.contains('[data-needs-look]', '78 o Virginis').should(
+        'contain.text',
+        'For control, against Union of Igbonii Values Party',
+      );
+      cy.checkA11y();
+      cy.document().should((page) =>
+        expect(
+          page.documentElement.scrollWidth,
+          'width of the page',
+        ).to.be.at.most(width),
+      );
+      cy.contains('button', 'All your systems').click();
+      cy.get('[data-needs-look], [data-faction-row]').should('have.length', 3);
     });
   }
 });
