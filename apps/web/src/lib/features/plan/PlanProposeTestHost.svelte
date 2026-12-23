@@ -10,6 +10,7 @@
     PlanTotalsV1,
   } from '$lib/api/client';
   import PlanPropose from './PlanPropose.svelte';
+  import type { GoodsTable } from './goods';
   import type { PlannerLocation } from './locations';
   import type { PlannerModel } from './model';
 
@@ -23,6 +24,7 @@
     stats = null,
     weighted = false,
     builtSoFar = null,
+    goods = null,
     ontake,
     onfirst,
   }: {
@@ -35,6 +37,7 @@
     stats?: PlanStatsV1 | null;
     weighted?: boolean;
     builtSoFar?: PlanTotalsV1 | null;
+    goods?: GoodsTable | null;
     ontake: (setAside: string[], stop: PlanProposalV1) => boolean;
     onfirst?: (facility: PlanFacilityV1, bodyRef: string) => boolean;
   } = $props();
@@ -54,6 +57,7 @@
     {stats}
     {weighted}
     {builtSoFar}
+    {goods}
     {ontake}
     {onfirst}
   /></QueryClientProvider

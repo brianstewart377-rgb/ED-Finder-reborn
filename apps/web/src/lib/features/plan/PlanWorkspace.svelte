@@ -2675,10 +2675,11 @@
               ?.after_plan ?? null)}
         weighted={weightedStats}
         builtSoFar={stale ? null : (evaluation?.now ?? null)}
+        {goods}
         ontake={(setAside, stop) =>
           change(
             (current) => takeProposal(current, setAside, stop),
-            `${stop.new_sites.length} worked-out build${stop.new_sites.length === 1 ? '' : 's'} added`,
+            `${stop.new_sites.length} worked-out build${stop.new_sites.length === 1 ? '' : 's'} added${stop.taken_down?.length ? `, ${stop.taken_down.length} demolished` : ''}`,
           )}
         onfirst={add}
       />

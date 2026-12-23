@@ -49,6 +49,7 @@
     type StatName,
   } from './propose';
   import { signedStat } from './stats-presentation';
+  import type { GoodsTable } from './goods';
   import { keepFreeOf, keptInAll } from './kept-free';
 
   let {
@@ -61,6 +62,7 @@
     stats = null,
     weighted = false,
     builtSoFar = null,
+    goods = null,
     ontake,
     onfirst = () => false,
   }: {
@@ -78,6 +80,8 @@
     /** The points the Summary shows as built so far; null while they are not
      * known. */
     builtSoFar?: PlanTotalsV1 | null;
+    /** The goods' names, for what a demolished build costs a port. */
+    goods?: GoodsTable | null;
     /** Take a layout into the plan; false when the plan could not be changed. */
     ontake: (setAside: string[], stop: PlanProposalV1) => boolean;
     /** Put the system's first port in an empty plan. */
@@ -366,15 +370,27 @@
     const count = stop.new_sites.length;
     const replaced = result.set_aside.length;
     const these = count === 1 ? 'this build' : `these ${count} builds`;
-    if (
-      replaced > 0 &&
-      !window.confirm(
-        `Add ${these} to the plan? ${count === 1 ? 'It' : 'They'} will replace your ${replaced} planned build${replaced === 1 ? '' : 's'}. Builds that are finished or being built stay.`,
-      )
-    )
+    const down = (stop.taken_down ?? []).flatMap((gone) => {
+      const site = model.sites.find((one) => one.site_id === gone.site_id);
+      return site ? [`${siteName(site)} at ${bodyName(site.body_ref)}`] : [];
+    });
+    const asks = [
+      ...(count ? [`Add ${these} to the plan?`] : []),
+      ...(replaced > 0
+        ? [
+            `${count === 1 ? 'It' : 'They'} will replace your ${replaced} planned build${replaced === 1 ? '' : 's'}.`,
+          ]
+        : []),
+      down.length
+        ? `Marked as demolished: ${down.join(', ')}. The rest that is finished or being built stays.`
+        : 'Builds that are finished or being built stay.',
+    ];
+    if ((replaced > 0 || down.length > 0) && !window.confirm(asks.join(' ')))
       return;
     if (ontake(result.set_aside, stop))
-      taken = `Done. ${count === 1 ? 'The build is' : `The ${count} builds are`} in your plan, at the end of the build order. Undo takes ${count === 1 ? 'it' : 'them'} out again.`;
+      taken = down.length
+        ? `Done. ${count ? `${count === 1 ? 'The build is' : `The ${count} builds are`} in your plan, and ` : ''}${down.length} ${down.length === 1 ? 'is' : 'are'} marked as demolished. Undo puts it all back.`
+        : `Done. ${count === 1 ? 'The build is' : `The ${count} builds are`} in your plan, at the end of the build order. Undo takes ${count === 1 ? 'it' : 'them'} out again.`;
   }
 </script>
 
@@ -436,6 +452,7 @@
       {builtSoFar}
       {outOfDate}
       {taken}
+      {goods}
       ontake={take}
     />
   {:else}

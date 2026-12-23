@@ -5298,6 +5298,9 @@ export type PlanPortGoodsV1 = {
  * place in the range; false when the time ran out on it. ``links``: how
  * its new builds reach the ports asked about. ``stats``: the system's five
  * stats with the whole plan built, counted as the request says.
+ * ``taken_down``: what has to go first, only where the request allows it;
+ * ``lost_goods``: by port, the goods it sells now and would then no longer
+ * be sure of.
  */
 export type PlanProposalV1 = {
     /**
@@ -5335,6 +5338,14 @@ export type PlanProposalV1 = {
      */
     floors?: Array<PlanProposedFloorV1>;
     stats?: PlanStatsV1 | null;
+    /**
+     * Taken Down
+     */
+    taken_down?: Array<PlanTakenDownV1>;
+    /**
+     * Lost Goods
+     */
+    lost_goods?: Array<PlanBodyLostV1>;
 };
 
 /**
@@ -5397,7 +5408,9 @@ export type PlanProposalsV1 = {
  * or being built is kept. ``use_predicted_slots``: ground slots whose
  * count is the page's prediction (``predicted_surface_slots``) may be
  * built on, each such step marked as a guess. ``keep_free``: slots nothing
- * is to be built in.
+ * is to be built in. ``may_demolish``: installations, settlements and hubs
+ * that are built or being built may be taken down (never a port); each is
+ * named in the answer.
  */
 export type PlanProposeRequestV1 = {
     plan: PlanRequestV1;
@@ -5429,6 +5442,10 @@ export type PlanProposeRequestV1 = {
      * Use Predicted Slots
      */
     use_predicted_slots?: boolean;
+    /**
+     * May Demolish
+     */
+    may_demolish?: boolean;
     /**
      * Keep Free
      */
@@ -6264,6 +6281,46 @@ export type PlanSystemEconomyV1 = {
 export type PlanSystemStatsV1 = {
     now: PlanStatsV1;
     after_plan: PlanStatsV1;
+};
+
+/**
+ * PlanTakenDownV1
+ *
+ * A build that stands and has to go before the new ones. ``tonnes``: the
+ * cargo hauled into it, which is lost. ``t2``, ``t3``: what the points change
+ * by. ``adds``: what it does for the ports now. ``stats``: what the system's
+ * stats change by.
+ */
+export type PlanTakenDownV1 = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Facility Id
+     */
+    facility_id: string;
+    /**
+     * Body Ref
+     */
+    body_ref: string;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * T2
+     */
+    t2: number;
+    /**
+     * T3
+     */
+    t3: number;
+    /**
+     * Adds
+     */
+    adds: Array<PlanProposedAddsV1>;
+    stats: PlanStatsV1;
 };
 
 /**

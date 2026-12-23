@@ -19,6 +19,7 @@ import * as api from '$lib/api/client';
 import type {
   HaulAnswer,
   PlanBodiesV1,
+  PlanCatalogueV1,
   PlanFacilityV1,
   PlanProposalV1,
   PlanProposalsV1,
@@ -26,13 +27,25 @@ import type {
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { tonnes } from '$lib/features/haul/haul';
+import axe from 'axe-core';
+import catalogue from '../../../../cypress/fixtures/journeys/plan-catalogue.json';
+import demolishing from './__fixtures__/plan-demolish-real.json';
+import goodsFile from './__fixtures__/plan-goods-real.json';
 import real from './__fixtures__/plan-propose-real.json';
+import { goodsTable, type GoodsTable } from './goods';
 import statGoals from './__fixtures__/plan-stat-goals-real.json';
 import PlanPropose from './PlanProposeTestHost.svelte';
 import { resolvePlanLocations } from './locations';
 import { toPlanRequest, type PlannerModel, type PlannerSite } from './model';
 import { setKeptFree } from './kept-free';
-import { NOT_CHOSEN, remember, remembered, type Ask } from './propose';
+import {
+  NOT_CHOSEN,
+  remember,
+  remembered,
+  type Ask,
+  takeProposal,
+  type ChosenSwitches,
+} from './propose';
 import type { PlanStats } from './stats-presentation';
 
 vi.mock('$lib/api/client', async () => {
@@ -91,6 +104,7 @@ function show(
   overrides: Partial<{
     model: PlannerModel;
     bodies: PlanBodiesV1;
+    goods: GoodsTable | null;
     ontake: Mock<Take>;
     onfirst: Mock<(facility: PlanFacilityV1, ref: string) => boolean>;
   }> = {},
@@ -108,6 +122,7 @@ function show(
     stats: plan.sites.length ? stats : null,
     weighted: true,
     builtSoFar: statGoals.now,
+    goods: overrides.goods ?? null,
     ontake,
     onfirst: overrides.onfirst ?? vi.fn(() => true),
   });
@@ -117,13 +132,17 @@ function show(
 /** A member who asked for the fixture's two markets before, with Fill off. */
 function asked(
   kept: Ask[] = asks,
-  switches = { fill: false, keepPlanned: false, usePredicted: true },
+  switches: Partial<ChosenSwitches> = {
+    fill: false,
+    keepPlanned: false,
+    usePredicted: true,
+  },
 ): void {
   remember(model.system_id64, {
     asks: kept,
     markets: true,
     goals: [],
-    switches,
+    switches: { ...NOT_CHOSEN, ...switches },
   });
 }
 
@@ -994,5 +1013,101 @@ describe('slots left empty, and the port on the ground', () => {
       { body_ref: ref, port: 'surface', first: 'Refinery' },
     ]);
     expect(remembered(model.system_id64).asks[0].ground).toBe(true);
+  });
+});
+
+describe('may demolish', () => {
+  const recorded = demolishing.answer as unknown as PlanProposalsV1;
+  const table = goodsTable({
+    ...catalogue,
+    ...goodsFile.catalogue,
+  } as unknown as PlanCatalogueV1);
+  const box = () =>
+    screen.getByRole('checkbox', { name: /May demolish builds that stand/ });
+
+  async function worked(ontake = vi.fn<Take>(() => true)) {
+    asked([
+      {
+        body_ref: demolishing.request.targets[0].body_ref,
+        first: 'Military',
+        second: '',
+      },
+    ]);
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(recorded);
+    show({ goods: table, ontake });
+    await fireEvent.click(screen.getByText('More choices'));
+    await fireEvent.click(box());
+    await fireEvent.click(go());
+    await screen.findByTestId('plan-propose-result');
+    // The cheapest: one build, and one to go first.
+    await fireEvent.input(slider(), { target: { value: '0' } });
+    return ontake;
+  }
+
+  it('is off, takes a tick each time, and is sent only then', async () => {
+    asked();
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(answer);
+    show();
+    await fireEvent.click(screen.getByText('More choices'));
+    expect(box()).not.toBeChecked();
+    await fireEvent.click(go());
+    expect(vi.mocked(api.proposeV3Plan).mock.lastCall![0]).not.toHaveProperty(
+      'may_demolish',
+    );
+    cleanup();
+    await worked();
+    expect(vi.mocked(api.proposeV3Plan).mock.lastCall![0]).toMatchObject({
+      may_demolish: true,
+    });
+    expect(remembered(model.system_id64).switches.mayDemolish).toBeNull();
+  });
+
+  it('names what goes and what is lost with it, before anything is taken', async () => {
+    await worked();
+    const part = screen.getByTestId('plan-propose-taken-down');
+    const [gone, ...none] = part.querySelectorAll('[data-taken-down]');
+    expect(none).toEqual([]);
+    expect(gone).toHaveTextContent(/^Refinery at 14 b/);
+    expect(gone).toHaveTextContent(
+      'You lose 9,919 t of goods hauled into it, 1 T3 in points, Refinery 120% at',
+    );
+    expect(gone).toHaveTextContent('5% at 9 ports');
+    expect(part).toHaveTextContent('7 ports no longer sure of some goods');
+    // The port it fed no longer sells steel: said in words.
+    expect(part).toHaveTextContent(/14 b:.*Steel/);
+    expect(part.textContent).not.toMatch(/[–—]/);
+    const { violations } = await axe.run(part);
+    expect(violations).toEqual([]);
+  });
+
+  it('asks once more by name, and marks it as demolished with the new build', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    const ontake = await worked();
+    const button = screen.getByRole('button', {
+      name: 'Demolish 1 and add this build to my plan',
+    });
+    await fireEvent.click(button);
+    expect(ontake).not.toHaveBeenCalled();
+    expect(confirm.mock.calls[0][0]).toContain(
+      'Marked as demolished: Refinery at 14 b.',
+    );
+    confirm.mockReturnValueOnce(true);
+    await fireEvent.click(button);
+    const [setAside, stop] = ontake.mock.lastCall!;
+    const after = takeProposal(model, setAside, stop, () => 'new');
+    const [{ site_id }] = stop.taken_down!;
+    expect(after.sites.find((site) => site.site_id === site_id)).toEqual({
+      ...model.sites.find((site) => site.site_id === site_id),
+      status: 'demolished',
+    });
+    expect(
+      after.sites.filter((site) => site.status === 'demolished'),
+    ).toHaveLength(
+      1 + model.sites.filter((site) => site.status === 'demolished').length,
+    );
+    expect(screen.getByTestId('plan-propose-taken')).toHaveTextContent(
+      'The build is in your plan, and 1 is marked as demolished. Undo puts it all back.',
+    );
+    confirm.mockRestore();
   });
 });

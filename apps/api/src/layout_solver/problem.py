@@ -96,7 +96,9 @@ class Options:
     how far a target's first economy must lead its second (or every other,
     where no second is named), and a protected one the rest; how far the
     second must lead the rest goes with it (``second_lead``). ``fill``: use as many free slots as
-    can be used. ``budget``: the most cargo the new builds may take
+    can be used. ``may_demolish``: may take down what is built or being
+    built, where that wins enough (demolish.py says which builds; never a
+    port). ``budget``: the most cargo the new builds may take
     together, in tonnes (Plan's own figure for each facility: cpe/cargo.py).
     ``cost_weight``: how many hundredths of strength a tonne of cargo has to
     win to be worth hauling (None: 0.005, which is 200 tonnes a hundredth).
@@ -119,6 +121,7 @@ class Options:
     protect_other_ports: bool = True
     lead: float = CLEAR_LEAD
     fill: bool = False
+    may_demolish: bool = False
     budget: float | None = None
     cost_weight: float | None = None
     forbid: frozenset[str] = frozenset()
@@ -167,7 +170,7 @@ _TARGET_KEYS = {"first", "second", "body_ref", "port", "site_id", "lead"}
 _FLOOR_KEYS = {"stat", "at_least"}
 _KEEP_KEYS = {"body_ref", "orbital", "surface"}
 _SWITCHES = ("weighted_stats", "keep_planned", "use_predicted_slots", "big_ports", "nested_ports", "criminal",
-             "protect_other_ports", "fill")
+             "protect_other_ports", "fill", "may_demolish")
 
 
 def _mapping(value: Any, where: str, allowed: set[str] | None = None) -> Mapping[str, Any]:

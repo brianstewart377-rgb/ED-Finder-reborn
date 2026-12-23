@@ -90,7 +90,9 @@ class PlanProposeRequestV1(BaseModel):
     or being built is kept. ``use_predicted_slots``: ground slots whose
     count is the page's prediction (``predicted_surface_slots``) may be
     built on, each such step marked as a guess. ``keep_free``: slots nothing
-    is to be built in."""
+    is to be built in. ``may_demolish``: installations, settlements and hubs
+    that are built or being built may be taken down (never a port); each is
+    named in the answer."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -102,6 +104,7 @@ class PlanProposeRequestV1(BaseModel):
     fill: bool = Field(default=False, strict=True)
     keep_planned: bool = Field(default=False, strict=True)
     use_predicted_slots: bool = Field(default=True, strict=True)
+    may_demolish: bool = Field(default=False, strict=True)
     keep_free: list[PlanKeepFreeV1] = Field(default_factory=list, max_length=1000)
 
     @model_validator(mode="after")
@@ -199,11 +202,35 @@ class PlanProposedLinksV1(PlanModel):
     none: int
 
 
+class PlanBodyLostV1(PlanModel):
+    site_id: str
+    goods: list[str]
+
+
+class PlanTakenDownV1(PlanModel):
+    """A build that stands and has to go before the new ones. ``tonnes``: the
+    cargo hauled into it, which is lost. ``t2``, ``t3``: what the points change
+    by. ``adds``: what it does for the ports now. ``stats``: what the system's
+    stats change by."""
+
+    site_id: str
+    facility_id: str
+    body_ref: str
+    tonnes: int
+    t2: int
+    t3: int
+    adds: list[PlanProposedAddsV1]
+    stats: PlanStatsV1
+
+
 class PlanProposalV1(PlanModel):
     """One layout of the range. ``proven``: no better layout exists for its
     place in the range; false when the time ran out on it. ``links``: how
     its new builds reach the ports asked about. ``stats``: the system's five
-    stats with the whole plan built, counted as the request says."""
+    stats with the whole plan built, counted as the request says.
+    ``taken_down``: what has to go first, only where the request allows it;
+    ``lost_goods``: by port, the goods it sells now and would then no longer
+    be sure of."""
 
     cheapest: bool
     strongest: bool
@@ -217,6 +244,8 @@ class PlanProposalV1(PlanModel):
     # Always sent, and not required, for the same reason.
     floors: list[PlanProposedFloorV1] = Field(default_factory=list)
     stats: PlanStatsV1 | None = None
+    taken_down: list[PlanTakenDownV1] = Field(default_factory=list)
+    lost_goods: list[PlanBodyLostV1] = Field(default_factory=list)
 
 
 class PlanProposalsV1(PlanModel):
@@ -258,11 +287,6 @@ class PlanBodyBuildV1(PlanModel):
     body_ref: str
     slot_kind: Literal["orbital", "surface"]
     on_predicted_slots: bool
-
-
-class PlanBodyLostV1(PlanModel):
-    site_id: str
-    goods: list[str]
 
 
 class PlanBodyChoiceV1(PlanModel):
@@ -364,6 +388,10 @@ def _answer(found: dict[str, Any]) -> PlanProposalsV1:
             ) for target in stop["targets"]],
             floors=[PlanProposedFloorV1(**floor) for floor in stop["floors"]],
             stats=PlanStatsV1(**stop["stats_after"]),
+            taken_down=[PlanTakenDownV1(**{
+                **gone, "stats": PlanStatsV1(**{name: gone["stats"].get(name, 0.0) for name in stop["stats_after"]}),
+            }) for gone in stop["taken_down"]],
+            lost_goods=[PlanBodyLostV1(**lost) for lost in stop["lost_goods"]],
             notes=[PlanProposedNoteV1(**note) for note in stop["notes"]],
         ) for stop in found["stops"]],
     )
@@ -383,7 +411,7 @@ async def propose(request: Request, body: PlanProposeRequestV1) -> PlanProposals
     options = {"targets": [target.model_dump(exclude_defaults=True) for target in body.targets],
                "floors": [floor.model_dump() for floor in body.floors],
                "weighted_stats": body.weighted_stats, "fill": body.fill, "keep_planned": body.keep_planned,
-               "use_predicted_slots": body.use_predicted_slots,
+               "use_predicted_slots": body.use_predicted_slots, "may_demolish": body.may_demolish,
                "keep_free": [one.model_dump() for one in body.keep_free]}
     found = await _worked_out(request, _work, body, options)
     return found if isinstance(found, JSONResponse) else _answer(found)

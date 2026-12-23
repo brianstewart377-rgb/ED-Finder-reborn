@@ -117,7 +117,12 @@ beforeEach(() => {
     asks: real.asks as Ask[],
     markets: true,
     goals: [],
-    switches: { fill: false, keepPlanned: null, usePredicted: null },
+    switches: {
+      fill: false,
+      keepPlanned: null,
+      usePredicted: null,
+      mayDemolish: null,
+    },
   });
 });
 
