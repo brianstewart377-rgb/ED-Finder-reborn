@@ -214,14 +214,17 @@ def test_a_first_port_with_no_first_port_figure_is_at_its_only_figure():
     assert built.first_port is None and built.tonnes == 9_919
 
 
-def ask(plan: dict) -> httpx.Response:
-    """The Plan page's own request, put to its route."""
+def ask(plan: dict | None) -> httpx.Response:
+    """The Plan page's own request, put to its route; with no plan, the Haul
+    page's, for what every facility takes."""
     async def run() -> httpx.Response:
         limiter.reset()
         app = FastAPI()
         app.state.limiter = limiter
         app.include_router(plan_route.router)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://plan.test') as client:
+            if plan is None:
+                return await client.get('/api/v1/plan/cargo')
             return await client.post('/api/v1/plan/evaluate', json=plan)
     return asyncio.run(run())
 
@@ -262,3 +265,20 @@ def test_the_plan_page_is_sent_a_planned_first_port_apart():
     # The other 49 sites are counted without it.
     assert len(found['sites']) == 49 and first['site_id'] not in {each['site_id'] for each in found['sites']}
     assert found['tonnes'] == sum(each['tonnes'] for each in found['sites']) == 544_872
+
+
+def test_the_haul_page_is_sent_what_every_facility_takes():
+    answer = ask(None)
+    assert answer.status_code == 200
+    found = answer.json()
+    assert (found['source'], found['goods']) == (SOURCE, dict(cargo.good_names()))
+    assert found['facilities'] == {
+        facility_id: {'goods': entry['goods'], 'first_port': (entry.get('first_port') or {}).get('goods')}
+        for facility_id, entry in figures().items()}
+    # Added up for the planned builds of a real plan, they are the plan's own cargo.
+    plan = real_plan()
+    summed: Counter[str] = Counter()
+    for each in plan['sites']:
+        if each['status'] == 'planned':
+            summed.update(found['facilities'][each['facility_id']]['goods'])
+    assert dict(summed) == {good['symbol']: good['tonnes'] for good in ask(plan).json()['cargo']['goods']}

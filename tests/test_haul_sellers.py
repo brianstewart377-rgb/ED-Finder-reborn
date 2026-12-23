@@ -7,6 +7,10 @@ Where to buy for the builds the member counts, together
 page's total adds up, from the system of the newest-read counted build that
 has a known system.
 
+Where to buy a list of goods, for a build that is only planned
+(``GET /api/v1/haul/sellers/goods``): the same lookup, given the goods and
+the system by the page.
+
 What must hold: for each good still to buy, only fixed stations within the
 chosen reach of the build's system, with the good in stock and a pad at least
 the chosen size; those with enough for all of it first, then the nearest (or
@@ -986,6 +990,72 @@ def test_the_search_for_counted_builds_answers_503_until_the_tables_exist(market
     monkeypatch.setattr(sellers, "ready", not_yet)
     _, _, _, scenario = ask_together(single=False)
     assert [response.status_code for response in session(markets, scenario)] == [503]
+
+
+# -- a list of goods, for a build that is only planned -------------------------------------------
+
+
+def goods_text(to_buy: dict[str, int]) -> str:
+    return ",".join("%s:%d" % one for one in to_buy.items())
+
+
+def ask_for_goods(each, who="mine"):
+    """Read EDDI's first depot list at the real site, then ask where to buy lists of goods, once for each
+    set of options in ``each``; and, last, for the real site's build."""
+    site = the_site()
+    first = depot_lists()[0]
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        headers = {"X-Test-Account": who} if who else {}
+        return [await client.get("/api/v1/haul/sellers/goods", params=options, headers=headers) for options in each] + [
+            await client.get("/api/v1/haul/builds/%d/sellers" % site["id"], headers=headers)]
+    return site, first, scenario
+
+
+def test_a_list_of_goods_is_searched_as_a_build_that_needs_the_same_is(markets):
+    wanted = to_buy_of(depot_lists()[0])
+    asked = {"goods": goods_text(wanted), "system": str(SITE_SYSTEM)}
+    site, first, scenario = ask_for_goods([asked, {**asked, "near": str(SOL), "pad": "S", "reach": 150}])
+    listed, near_sol, build = (answered(response) for response in session(markets, scenario))
+    # The same goods for the same system: the same answer, but for saying which build it was.
+    assert listed.pop("market_id") is None and build.pop("market_id") == site["id"]
+    assert any(listed["stops"]) and any(listed["stations"])
+    assert listed == build
+    # And narrowed in the same way.
+    assert near_sol["near_id64"] == str(SOL) and near_sol["system_id64"] == str(SITE_SYSTEM)
+    assert sellers_of(near_sol) == expected_sellers(site, first, "S", 150, centre=SOL)
+
+
+def test_a_list_for_no_known_system_or_of_goods_nobody_knows_finds_nothing(markets):
+    _, _, scenario = ask_for_goods([{"goods": "steel:10"}, {"goods": "steel:10", "system": "1"},
+                                    {"goods": "nosuchgood:10", "system": str(SITE_SYSTEM)}])
+    nowhere, unknown, odd, _ = (answered(response) for response in session(markets, scenario))
+    assert not nowhere["position_known"] and not unknown["position_known"]
+    assert [good["to_buy"] for good in nowhere["goods"]] == [10] and nowhere["stops"] == []
+    assert odd["position_known"] and sellers_of(odd) == {"nosuchgood": []}
+
+
+def test_a_list_of_goods_needs_a_sign_in_and_is_kept_to_what_a_build_could_ask_for(markets):
+    steel = {"goods": "steel:10", "system": str(SITE_SYSTEM)}
+    _, _, nobody = ask_for_goods([steel], who=None)
+    assert [response.status_code for response in session(markets, nobody)] == [401, 401]
+    many = ",".join("good%d:1" % number for number in range(61))
+    refused = [{}, {"goods": ""}, {"goods": "steel"}, {"goods": "steel:0"}, {"goods": "steel:-5"},
+               {"goods": "steel:100000000"}, {"goods": "Steel:10"}, {"goods": "steel:10,steel:20"}, {"goods": many},
+               {**steel, "system": "0"}, {**steel, "system": str(2 ** 63)}, {**steel, "reach": 100},
+               {**steel, "pad": "XL"}]
+    _, _, scenario = ask_for_goods(refused)
+    assert [response.status_code for response in session(markets, scenario)][:-1] == [422] * len(refused)
+
+
+def test_a_list_of_goods_answers_503_until_the_tables_exist(markets, monkeypatch):
+    async def not_yet(conn):
+        return False
+    monkeypatch.setattr(sellers, "ready", not_yet)
+    _, _, scenario = ask_for_goods([{"goods": "steel:10", "system": str(SITE_SYSTEM)}])
+    assert [response.status_code for response in session(markets, scenario)] == [503, 503]
 
 
 # -- narrowing the search, as Raven Colonial's market search offers ------------------------------

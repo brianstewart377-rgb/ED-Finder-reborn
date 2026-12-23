@@ -10,6 +10,7 @@ import type {
 } from './generated';
 import {
   evaluateV3Plan as evaluatePlanSdk,
+  getV3PlanCargoFigures as getPlanCargoFiguresSdk,
   getV3PlanCatalogue as getPlanCatalogueSdk,
   getV3System,
   listV3PlanBodies as listPlanBodiesSdk,
@@ -19,6 +20,11 @@ import {
 
 export const getV3PlanCatalogue = async (signal?: AbortSignal) =>
   (await getPlanCatalogueSdk({ throwOnError: true, signal })).data;
+
+/** What every facility takes to build, good by good: an estimate, the same
+ * for everybody. */
+export const getPlanCargoFigures = async (signal?: AbortSignal) =>
+  (await getPlanCargoFiguresSdk({ throwOnError: true, signal })).data;
 
 export const listV3PlanBodies = async (
   systemId: string,

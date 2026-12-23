@@ -1199,7 +1199,7 @@ describe('the Haul page', () => {
     return answer;
   }
 
-  it('opens on the system named in the address, before the one looked at last time, and on the newest when it is not here', async () => {
+  it('opens on the system named in the address, before the one looked at last time, and says so when it has no builds', async () => {
     vi.mocked(api.getHaul).mockResolvedValue(twoKnownSystems());
     localStorage.setItem('edfinder.haul.system', '10477373803');
     render(HaulBoard, { system: '148100877195' });
@@ -1208,15 +1208,14 @@ describe('the Haul page', () => {
       (screen.getByTestId('haul-system-select') as HTMLSelectElement).value,
     ).toBe('148100877195');
     cleanup();
-    // A system the address names that is not here is not taken for the one
-    // looked at last time: with that one remembered as the older system, the
-    // page still opens on the newest.
+    // A system the address names that has no builds is not taken for another
+    // one, nor for the one looked at last time.
     localStorage.setItem('edfinder.haul.system', '148100877195');
     render(HaulBoard, { system: '999' });
-    await screen.findByTestId('haul-table');
+    await screen.findByTestId('haul-none-here');
     expect(
       (screen.getByTestId('haul-system-select') as HTMLSelectElement).value,
-    ).toBe('10477373803');
+    ).toBe('999');
   });
 
   describe('with two commanders on one account', () => {

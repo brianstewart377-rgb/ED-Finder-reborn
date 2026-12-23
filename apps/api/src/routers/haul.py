@@ -33,6 +33,10 @@ carrier, which the game never says, or has it after all
 one of those builds still needs, and the fewest stops that cover it, from the
 markets the Pi keeps each night (``edfinder_api.haul.sellers``).
 
+``GET /api/v1/haul/sellers/goods``: the same search for a list of goods and
+tonnes, for a build that is only planned: the page knows what it takes, and
+there is no site of it yet to ask about.
+
 ``DELETE /api/v1/haul/builds/{market_id}``: remove one of the member's builds
 from their list, for a site demolished in the game, which the journal never
 says (``edfinder_api.haul.removed``, migration 041). Nothing is deleted, and
@@ -70,6 +74,11 @@ NOT_READY = "Haul is not ready on this site yet."
 # number the code turns it into. (A string of over 4,300 digits cannot be turned
 # into a number at all: Python refuses, and that was an error page, not a 422.)
 COUNTED_PATTERN = r"^([0-9]{1,18}(,[0-9]{1,18})*)?$"
+
+# A list of goods to buy, "steel:4000,titanium:300": at most 60 of them (there
+# are 55 building goods, and a search for all of them at once is what was
+# measured on the Pi), each of 1 t to 99,999,999 t.
+GOODS_PATTERN = r"^[a-z0-9_]{1,64}:[1-9][0-9]{0,7}(,[a-z0-9_]{1,64}:[1-9][0-9]{0,7}){0,59}$"
 
 
 class HaulCommander(BaseModel):
@@ -180,6 +189,9 @@ class HaulCarrier(BaseModel):
     # What is on it in all, as far as is known. More than what Haul counts
     # where only some of the goods were typed.
     aboard_t: Optional[int] = None
+    # What Haul counts aboard, good by good, for the builds that are only
+    # planned: the page works out for itself what is still to buy for those.
+    goods: dict[str, int] = Field(default_factory=dict)
 
 
 class HaulMyCarrier(BaseModel):
@@ -285,7 +297,8 @@ async def get_haul(
         plugin_seen_at=found.plugin_seen_at,
         carriers=[HaulCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
                               commander_name=names.get(one.journal_fid) if one.journal_fid else None,
-                              counted_t=one.counted_t, capacity_t=one.capacity_t, aboard_t=one.aboard_t)
+                              counted_t=one.counted_t, capacity_t=one.capacity_t, aboard_t=one.aboard_t,
+                              goods={symbol: held for symbol, held in one.goods.items() if held})
                   for one in found.carriers],
         my_carriers=[HaulMyCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
                                    commander_name=names.get(one.journal_fid) if one.journal_fid else None)
@@ -724,7 +737,8 @@ def sellers_ask(
 
 
 async def sellers_answer(request: Request, pool: asyncpg.Pool, ask: SellersAsk, market_id: Optional[int],
-                         counted: Optional[set[int]] = None) -> HaulSellersAnswer:
+                         counted: Optional[set[int]] = None,
+                         listed: Optional[sellers.Listed] = None) -> HaulSellersAnswer:
     if ask.reach not in sellers.RADII:
         raise HTTPException(422, "reach must be 50 or 150")
     near_id64 = None if ask.near is None else int(ask.near)
@@ -741,7 +755,8 @@ async def sellers_answer(request: Request, pool: asyncpg.Pool, ask: SellersAsk, 
             found = await sellers.load(conn, user.account_id, market_id, galaxy, radius_ly=ask.reach, pad=ask.pad,
                                        cheapest_first=ask.order == "cheapest", hide_old=ask.old == "hide",
                                        only_enough=ask.enough == "only", no_surface=ask.surface == "hide",
-                                       max_arrival_ls=ask.arrival, near_id64=near_id64, counted=counted)
+                                       max_arrival_ls=ask.arrival, near_id64=near_id64, counted=counted,
+                                       listed=listed)
         except sellers.NoSuchBuild:
             raise HTTPException(404, "No unfinished build of yours at that site") from None
     return sellers_said(found)
@@ -812,6 +827,27 @@ async def get_sellers_together(
 ) -> HaulSellersAnswer:
     only = None if counted is None else {int(one) for one in counted.split(",") if one}
     return await sellers_answer(request, pool, ask, None, only)
+
+
+@router.get("/sellers/goods", response_model=HaulSellersAnswer, operation_id="getHaulSellersOfGoods")
+async def get_sellers_of_goods(
+    request: Request,
+    goods: str = Query(max_length=4500, pattern=GOODS_PATTERN,
+                       description="The goods to buy and the tonnes of each: 'steel:4000,titanium:300'"),
+    system: Optional[str] = Query(None, pattern=r"^[1-9][0-9]{0,18}$",
+                                  description="The system's number the goods are for"),
+    ask: SellersAsk = Depends(sellers_ask),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> HaulSellersAnswer:
+    """Where to buy a list of goods, for builds that are only planned. The same search with the same
+    limits as for a real build; nothing of the member's is read or kept."""
+    to_buy = [(symbol, int(tonnes)) for symbol, tonnes in (one.split(":") for one in goods.split(","))]
+    if len(dict(to_buy)) != len(to_buy):
+        raise HTTPException(422, "Each good may be given once.")
+    if system is not None and int(system) >= 1 << 63:
+        raise HTTPException(422, "system is not a system's id64")
+    return await sellers_answer(request, pool, ask, None, listed=sellers.Listed(
+        dict(to_buy), None if system is None else int(system)))
 
 
 class CarrierFigure(BaseModel):

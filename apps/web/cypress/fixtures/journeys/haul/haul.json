@@ -720,14 +720,16 @@
       "callsign": "ABC-011",
       "commander_name": "Test Commander One",
       "counted_t": 340,
-      "capacity_t": 25000
+      "capacity_t": 25000,
+      "goods": { "cmmcomposite": 300, "steel": 40 }
     },
     {
       "carrier_id": "3700000012",
       "callsign": "ABC-012",
       "commander_name": "Test Commander Two",
       "counted_t": 200,
-      "capacity_t": 1200
+      "capacity_t": 1200,
+      "goods": { "cmmcomposite": 200 }
     }
   ],
   "commanders": []

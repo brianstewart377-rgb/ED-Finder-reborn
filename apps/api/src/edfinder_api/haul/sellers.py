@@ -296,6 +296,16 @@ class Sellers:
     own_systems: list[int] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class Listed:
+    """Goods to look for that are no real build's: what a build that is only
+    planned takes, less what the page knows is on the member's carriers."""
+    # Tonnes of each good, by the game's own name for it.
+    to_buy: Mapping[str, int]
+    # The system they are for, which distances are measured from.
+    system_id64: Optional[int] = None
+
+
 class NoSuchBuild(LookupError):
     """The member has no unfinished build at that site."""
 
@@ -663,11 +673,19 @@ async def ready(conn: Any) -> bool:
         "AND to_regclass('v3_state.reach_anchor') IS NOT NULL"))
 
 
+async def _wanted(conn: Any, to_buy: Mapping[str, int]) -> builds.Table:
+    """A list of goods as a build's table, with nothing delivered or aboard."""
+    names = {row["symbol"]: row["display_name"] for row in await conn.fetch(
+        "SELECT symbol, display_name FROM v3_vocab.commodity WHERE symbol = ANY($1::text[])", sorted(to_buy))}
+    return builds.table([{"symbol": symbol, "required": tonnes, "provided": 0} for symbol, tonnes in to_buy.items()],
+                        names, None, None)
+
+
 async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_schema: Optional[str], *,
                radius_ly: int = 50, pad: str = "L", cheapest_first: bool = False,
                hide_old: bool = False, only_enough: bool = False, no_surface: bool = False,
                max_arrival_ls: Optional[int] = None, near_id64: Optional[int] = None,
-               counted: Optional[Collection[int]] = None,
+               counted: Optional[Collection[int]] = None, listed: Optional[Listed] = None,
                now: Optional[datetime] = None) -> Sellers:
     """Where to buy what the member's build at ``market_id`` still needs.
     Raises NoSuchBuild when the member has no unfinished build there.
@@ -676,7 +694,10 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
     the member's open builds when None) still need together, as the Haul page's
     total has it, with the carriers counted once. Distances are
     measured from the system of the newest-read of those builds that has a
-    known system, unless ``near_id64`` names another."""
+    known system, unless ``near_id64`` names another.
+
+    With ``listed``: those goods instead, for the system it names, and none of
+    the member's builds is read."""
     if radius_ly not in RADII:
         raise ValueError("radius_ly must be one of %s" % (RADII,))
     if pad not in PADS:
@@ -684,7 +705,10 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
     if max_arrival_ls is not None and not 0 < max_arrival_ls <= MAX_ARRIVAL_LS:
         raise ValueError("max_arrival_ls must be from 1 to %d" % MAX_ARRIVAL_LS)
     now = now or datetime.now(timezone.utc)
-    if market_id is None:
+    around = None
+    if listed is not None:
+        wanted = await _wanted(conn, listed.to_buy)
+    elif market_id is None:
         haul = await builds.load(conn, account_id, galaxy_schema, counted)
         wanted = haul.together
         # The newest read first, as builds.load lists them.
@@ -696,7 +720,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
         if around is None:
             raise NoSuchBuild(market_id)
         wanted = around.table
-    system_id64 = around.system_id64 if around is not None else None
+    system_id64 = around.system_id64 if around is not None else listed.system_id64 if listed is not None else None
     system_name = around.system_name if around is not None else None
     to_buy = {good.symbol: good.to_buy for good in wanted.goods if good.to_buy > 0}
     names = {good.symbol: good.name for good in wanted.goods}
@@ -777,6 +801,8 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
                 shown):
             system_names[int(row["id64"])] = row["name"]
             places[int(row["id64"])] = (float(row["x_ly"]), float(row["y_ly"]), float(row["z_ly"]))
+    if listed is not None and system_id64 is not None:
+        system_name = system_names.get(system_id64)
     return Sellers(market_id, system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
                    no_surface, max_arrival_ls, near_id64, near_name, markets_as_of,
                    position is not None, goods, stops, not_covered, stations, system_names, elsewhere,

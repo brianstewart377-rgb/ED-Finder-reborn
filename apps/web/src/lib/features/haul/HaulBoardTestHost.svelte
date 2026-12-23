@@ -6,11 +6,18 @@
 
   let {
     system = null,
+    step = null,
     buy = null,
-  }: { system?: string | null; buy?: string | null } = $props();
+  }: {
+    system?: string | null;
+    step?: string | null;
+    buy?: string | null;
+  } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 </script>
 
-<QueryClientProvider {client}><HaulBoard {system} {buy} /></QueryClientProvider>
+<QueryClientProvider {client}
+  ><HaulBoard {system} {step} {buy} /></QueryClientProvider
+>

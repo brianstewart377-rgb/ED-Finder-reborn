@@ -2615,6 +2615,12 @@ export type HaulCarrier = {
      * Aboard T
      */
     aboard_t?: number | null;
+    /**
+     * Goods
+     */
+    goods?: {
+        [key: string]: number;
+    };
 };
 
 /**
@@ -4252,6 +4258,31 @@ export type PlanCannotProposeV1 = {
 };
 
 /**
+ * PlanCargoFiguresV1
+ *
+ * What every facility takes to build: the figures ``PlanCargoV1`` is
+ * added up from, for the Haul page's planned builds.
+ */
+export type PlanCargoFiguresV1 = {
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Goods
+     */
+    goods: {
+        [key: string]: string;
+    };
+    /**
+     * Facilities
+     */
+    facilities: {
+        [key: string]: PlanFacilityCargoV1;
+    };
+};
+
+/**
  * PlanCargoFirstPortV1
  */
 export type PlanCargoFirstPortV1 = {
@@ -4431,6 +4462,28 @@ export type PlanEvaluationV1 = {
     stats?: PlanSystemStatsV1 | null;
     stats_weighted?: PlanSystemStatsV1 | null;
     goods?: PlanGoodsV1 | null;
+};
+
+/**
+ * PlanFacilityCargoV1
+ *
+ * Tonnes of each good a facility takes, by the game's own name for the
+ * good; and what the same port takes as a system's first, where the sheet
+ * has that figure.
+ */
+export type PlanFacilityCargoV1 = {
+    /**
+     * Goods
+     */
+    goods: {
+        [key: string]: number;
+    };
+    /**
+     * First Port
+     */
+    first_port: {
+        [key: string]: number;
+    } | null;
 };
 
 /**
@@ -8448,6 +8501,22 @@ export type GetV3PlanCatalogueResponses = {
 
 export type GetV3PlanCatalogueResponse = GetV3PlanCatalogueResponses[keyof GetV3PlanCatalogueResponses];
 
+export type GetV3PlanCargoFiguresData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/plan/cargo';
+};
+
+export type GetV3PlanCargoFiguresResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanCargoFiguresV1;
+};
+
+export type GetV3PlanCargoFiguresResponse = GetV3PlanCargoFiguresResponses[keyof GetV3PlanCargoFiguresResponses];
+
 export type ListV3PlanBodiesData = {
     body?: never;
     path: {
@@ -9613,6 +9682,90 @@ export type GetHaulSellersTogetherResponses = {
 };
 
 export type GetHaulSellersTogetherResponse = GetHaulSellersTogetherResponses[keyof GetHaulSellersTogetherResponses];
+
+export type GetHaulSellersOfGoodsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Goods
+         *
+         * The goods to buy and the tonnes of each: 'steel:4000,titanium:300'
+         */
+        goods: string;
+        /**
+         * System
+         *
+         * The system's number the goods are for
+         */
+        system?: string | null;
+        /**
+         * Reach
+         *
+         * Light years from the build's system: 50 or 150
+         */
+        reach?: number;
+        /**
+         * Pad
+         *
+         * The ship's pad size; bigger pads count too
+         */
+        pad?: 'S' | 'M' | 'L';
+        /**
+         * Order
+         */
+        order?: 'nearest' | 'cheapest';
+        /**
+         * Old
+         *
+         * Markets not reported for over 30 days
+         */
+        old?: 'show' | 'hide';
+        /**
+         * Enough
+         *
+         * Only stations with enough for all of a good
+         */
+        enough?: 'any' | 'only';
+        /**
+         * Surface
+         *
+         * Ports and settlements on a body's surface
+         */
+        surface?: 'show' | 'hide';
+        /**
+         * Arrival
+         *
+         * The furthest from the arrival star, in light seconds
+         */
+        arrival?: number | null;
+        /**
+         * Near
+         *
+         * A system's id64 to measure distances from, instead of the build's
+         */
+        near?: string | null;
+    };
+    url: '/api/v1/haul/sellers/goods';
+};
+
+export type GetHaulSellersOfGoodsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulSellersOfGoodsError = GetHaulSellersOfGoodsErrors[keyof GetHaulSellersOfGoodsErrors];
+
+export type GetHaulSellersOfGoodsResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulSellersAnswer;
+};
+
+export type GetHaulSellersOfGoodsResponse = GetHaulSellersOfGoodsResponses[keyof GetHaulSellersOfGoodsResponses];
 
 export type DeleteHaulBuildData = {
     body?: never;
