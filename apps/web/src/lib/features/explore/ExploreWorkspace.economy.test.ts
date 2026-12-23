@@ -592,22 +592,25 @@ describe('Find by economy on the Explore page', () => {
     });
 
     it('is not offered where one of them can be, or where nobody knows', async () => {
+      // Answered, not on their way: nothing is offered before that either.
+      const tones = () =>
+        rows().map((one) =>
+          one.querySelector('[data-can-claim]')?.getAttribute('data-can-claim'),
+        );
       vi.mocked(api.getCanClaim).mockImplementation(async ([one, ...rest]) => [
         { ...near, system_id64: one },
         ...rest.map((system_id64) => ({ ...far, system_id64 })),
       ]);
       open('page_size=10&by=economy&economy=Refinery');
       await waitFor(() =>
-        expect(document.querySelectorAll('[data-can-claim]')).toHaveLength(10),
+        expect(tones()).toEqual(['yes', ...Array(9).fill('not-yet')]),
       );
       expect(document.querySelector('[data-none-now]')).toBeNull();
       cleanup();
       queryClient.clear();
       vi.mocked(api.getCanClaim).mockRejectedValue(new Error('offline'));
       open('page_size=10&by=economy&economy=Refinery');
-      await waitFor(() =>
-        expect(document.querySelectorAll('[data-can-claim]')).toHaveLength(10),
-      );
+      await waitFor(() => expect(tones()).toEqual(Array(10).fill('not-known')));
       expect(document.querySelector('[data-none-now]')).toBeNull();
     });
 
