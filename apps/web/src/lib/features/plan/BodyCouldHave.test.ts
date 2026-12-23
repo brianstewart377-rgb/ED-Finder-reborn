@@ -104,7 +104,7 @@ it('names the goods in words, and which ports would lose some', async () => {
   expect(goods.split(', ')).toHaveLength(22);
   expect(goods).toContain('Robotics');
   const industrial = document.querySelector('[data-body-choice="Industrial"]')!;
-  expect(industrial).toHaveTextContent('9 ports lose goods');
+  expect(industrial).toHaveTextContent('9 ports no longer sure of some goods');
   expect(industrial.querySelectorAll('[data-body-lost] li')).toHaveLength(9);
   expect(industrial.querySelector('[data-body-lost] li')).toHaveTextContent(
     /\(step 2\):\s*[A-Z]/,

@@ -125,9 +125,8 @@
     {:else}<p class="muted">{sellsLine(choice)}</p>{/if}
     {#if choice.lost.length}<details data-body-lost>
         <summary class="care"
-          >{choice.lost.length === 1
-            ? '1 port loses goods'
-            : `${choice.lost.length} ports lose goods`}</summary
+          >{choice.lost.length === 1 ? '1 port' : `${choice.lost.length} ports`} no
+          longer sure of some goods</summary
         >
         <ul>
           {#each choice.lost as lost (lost.site_id)}<li>
