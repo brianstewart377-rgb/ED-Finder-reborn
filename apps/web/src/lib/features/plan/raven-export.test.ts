@@ -186,7 +186,7 @@ describe('each build’s own layout', () => {
   it('is written over Raven’s own site, which keeps its id and the rest', () => {
     const model = imported();
     // Raven's fourth site, a complete quad_truss Coriolis, made dual_truss
-    // here; its 49th, a planned euthenia Mining Outpost, phorcys.
+    // here; its 49th, a planned euthenia Mining installation, phorcys.
     const changed: PlannerModel = {
       ...model,
       sites: model.sites.map((site, index) =>

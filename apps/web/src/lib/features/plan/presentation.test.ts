@@ -62,7 +62,7 @@ describe('a shortfall of points, said one way', () => {
   });
 
   it('works out how many a blocked step is short, from the check', () => {
-    // site-26, a Space Bar: costs 1 Tier 2 point, with none left.
+    // site-26, a Space bar: costs 1 Tier 2 point, with none left.
     expect(pointsShort(step('site-26'), 2)).toBe(1);
     expect(pointsShort(step('site-26'), 3)).toBeNull();
     // site-48, a Dodecahedron at 18 Tier 3 points, with 6 to spend.
@@ -86,7 +86,7 @@ describe('a shortfall of points, said one way', () => {
 
 describe('what a step being built will earn', () => {
   it('is the catalogue’s reward, for a step being built only', () => {
-    // site-13, a Security Station being built: the check gives it 0 now.
+    // site-13, a Security station being built: the check gives it 0 now.
     expect(step('site-13')).toMatchObject({ reward_t2: 0, reward_t3: 0 });
     expect(earnsWhenFinished(step('site-13'), facility('site-13'))).toEqual({
       t2: 0,

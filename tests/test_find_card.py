@@ -937,10 +937,12 @@ WEB = Path(__file__).resolve().parents[1] / "apps" / "web" / "src" / "lib" / "fe
 
 
 def test_the_page_has_words_for_everything_a_card_can_name():
-    """Find's page writes a card out in words (economy-words.ts). A kind of
+    """Find's page writes a card out in words (economy-words.ts, and
+    words/facilities.ts for what can be built). A kind of
     body, a bonus or penalty of the rulebook or a facility that it has no
     words for would be shown to a player as a code."""
     words = (WEB / "economy-words.ts").read_text(encoding="utf-8")
+    words += (WEB.parents[1] / "words" / "facilities.ts").read_text(encoding="utf-8")
     kinds = typing.get_args(engine.BodyKind)
     conditions = {condition["condition"]
                   for economy in rule("RB-0018").value["economies"].values()

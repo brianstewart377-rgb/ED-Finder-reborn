@@ -242,7 +242,9 @@ it(
       document.querySelector<HTMLElement>('[data-plan-tile="site-49"]')!,
     );
     expect(bodyCard()).toBeNull();
-    expect(siteCard()).toHaveAccessibleName('Selected site: Mining Outpost');
+    expect(siteCard()).toHaveAccessibleName(
+      'Selected site: Mining installation',
+    );
   },
   HEAVY,
 );
@@ -287,9 +289,7 @@ it(
       '.facility-picker-dialog',
     )!;
     expect(picker).toBeVisible();
-    expect(picker).toHaveTextContent(
-      `Add a facility on ${real.system_name} 10 b`,
-    );
+    expect(picker).toHaveTextContent('Add a facility on body 10 b');
     const plus = screen.getByRole('button', {
       name: `Add a build on ${real.system_name} 10 b`,
     });

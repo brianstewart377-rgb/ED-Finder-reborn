@@ -170,7 +170,7 @@ it('lists the main ports whose strongest economies changed, largest first, and o
   expect(ports).toHaveLength(4);
   // A port taken out of the plan keeps the name it had, and opens nothing.
   expect(ports[0]).toHaveTextContent(
-    'Commercial (step 45) removed from the plan',
+    'Commercial outpost (step 45) removed from the plan',
   );
   expect(within(ports[0]).queryByRole('button')).toBeNull();
   expect(ports[1]).toHaveTextContent(

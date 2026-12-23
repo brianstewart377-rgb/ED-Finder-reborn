@@ -684,7 +684,7 @@ describe('the layout of each imported site', () => {
   });
 
   it('is none where Raven has the facility but not its layout', () => {
-    // Raven's "euthenia?" (417 real sites): a Mining Outpost of either layout.
+    // Raven's "euthenia?" (417 real sites): a Mining installation of either layout.
     const record = structuredClone(ravenReal);
     record.sites[48].buildType = 'euthenia?';
     const sites = imported(record);

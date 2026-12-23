@@ -167,7 +167,7 @@ describe('Bodies or Table', () => {
       });
       await fireEvent.click(
         screen.getByRole('button', {
-          name: 'Remove build, step 26, Space Bar',
+          name: 'Remove build, step 26, Space bar',
         }),
       );
       expect(given.onremove).toHaveBeenCalledWith('site-26');

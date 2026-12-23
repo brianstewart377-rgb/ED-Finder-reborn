@@ -1,4 +1,5 @@
 import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
+import { facilityName } from './facility-names';
 import { plainName } from './haul-sites';
 import { isKeepMark } from './kept-free';
 import { ravenLayout } from './layouts';
@@ -272,7 +273,7 @@ export function ravenToPlannerModel(
     if (facility && location && !facilityFitsLocation(facility, location))
       warn(
         'facility_location_mismatch',
-        `Site "${site.name}" (${facility.name}) does not fit "${location.name}"; it remains there for the plan check.`,
+        `Site "${site.name}" (${facilityName(facility, facilities ?? [])}) does not fit "${location.name}"; it remains there for the plan check.`,
       );
     sites.push(site);
   }

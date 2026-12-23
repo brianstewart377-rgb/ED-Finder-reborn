@@ -9,11 +9,11 @@ import {
 import {
   economiesLabel,
   economyLabel,
-  FACILITY_WORDS,
   facilityWords,
   inWords,
   mainWay,
 } from '$lib/features/explore/economy-words';
+import { FACILITY_NAMES } from '$lib/words/facilities';
 import type { CountedSlots } from './counted-slots';
 import type { Ask } from './propose';
 
@@ -62,7 +62,7 @@ export function readFindAdvice(params: URLSearchParams): FindAdvice | null {
   const builds = rest.flatMap((one): AdvisedBuilds[] => {
     const [economy, facility, count, ...more] = one.split('*');
     return isEconomyName(economy) &&
-      (facility === '' || Object.hasOwn(FACILITY_WORDS, facility)) &&
+      (facility === '' || Object.hasOwn(FACILITY_NAMES, facility)) &&
       /^\d{1,2}$/u.test(count) &&
       !more.length
       ? [{ economy, facility, count: Number(count) }]

@@ -132,7 +132,7 @@ describe('a row of the table', () => {
     expect(row('surface_settlement_agriculture_t1_m').pad?.words).toBe(
       'Small or Large',
     );
-    expect(row('surface_hub_outpost').needs).toEqual(['Space Farm']);
+    expect(row('surface_hub_outpost').needs).toEqual(['Space farm']);
   });
 });
 
@@ -297,8 +297,8 @@ describe('sorting', () => {
 
   it('sorts by name, A to Z and back', () => {
     const names = sorted('name').map((item) => item.name);
-    expect(names[0]).toBe('Agriculture T1 M');
-    expect(names.at(-1)).toBe('Tourist');
+    expect(names[0]).toBe('Asteroid base');
+    expect(names.at(-1)).toBe('Tourist installation');
     expect(names).toEqual(
       [...names].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
     );

@@ -214,7 +214,7 @@ describe('Facility picker tabs and list', () => {
         name: /Previous facilities|More facilities|Next facilities/i,
       }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText('Asteroid Base')).not.toBeInTheDocument();
+    expect(screen.queryByText('Asteroid base')).not.toBeInTheDocument();
     expect(screen.queryByText('Requires: None')).not.toBeInTheDocument();
     // The prerequisite is checked against the plan, which has no Mining
     // Outpost yet.
@@ -253,7 +253,7 @@ describe('Facility picker tabs and list', () => {
       'orbis_t3',
     ]);
     await rerender(props);
-    expect(screen.queryByText('Asteroid Base')).not.toBeInTheDocument();
+    expect(screen.queryByText('Asteroid base')).not.toBeInTheDocument();
   });
 
   it('disables Surface with an explanation on non-landable locations and skips it with arrow keys', async () => {

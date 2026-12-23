@@ -19,6 +19,8 @@
   import {
     facilityKind,
     facilityName,
+    facilitySearch,
+    searchFinds,
     type FacilityKind,
   } from './facility-names';
   import {
@@ -41,6 +43,7 @@
 
   let {
     location,
+    where = location.name,
     facilities,
     model,
     bodies,
@@ -49,6 +52,8 @@
     titleId,
   }: {
     location: PlannerLocation;
+    /** The body in words: "body 2", "the star". */
+    where?: string;
     facilities: PlanFacilityV1[];
     model: PlannerModel;
     bodies: PlanBodiesV1;
@@ -141,7 +146,7 @@
       return (
         facilityFitsLocation(facility, location) &&
         (tab === 'Both' || (tab === 'Surface' ? surface : !surface)) &&
-        nameOf(facility).toLowerCase().includes(search.toLowerCase())
+        searchFinds(facilitySearch(facility, facilities), search)
       );
     });
     return sectionNames
@@ -443,7 +448,7 @@
 
 <section class="facility-picker" aria-label={`Facilities for ${location.name}`}>
   <div class="picker-heading">
-    <h3 id={titleId}>Add a facility on {location.name}</h3>
+    <h3 id={titleId}>Add a facility on {where}</h3>
     <button
       type="button"
       class="picker-compare"
@@ -460,6 +465,7 @@
     <FacilityTable
       {facilities}
       {location}
+      place={where}
       canAdd={(facility) =>
         !atLimit && (model.sites.length > 0 || facility.is_port)}
       onadd={(facility) => {
@@ -677,7 +683,7 @@
             Preview: {name}
           </h4>
           <p>
-            On {location.name}. Nothing is added until you choose Add to plan.
+            On {where}. Nothing is added until you choose Add to plan.
           </p>
           {#if layouts.length}
             <!-- The layout it is built in, as the game names it: chosen now

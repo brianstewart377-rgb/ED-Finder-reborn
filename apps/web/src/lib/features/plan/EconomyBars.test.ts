@@ -559,6 +559,6 @@ describe('the words, on a real plan', () => {
     // "Industrial".
     expect(
       container.querySelector('[data-economy-port="site-01"] h3'),
-    ).toHaveTextContent(/^Industrial outpost\s*Primary Port$/);
+    ).toHaveTextContent(/^Industrial outpost, in orbit\s*Primary Port$/);
   });
 });

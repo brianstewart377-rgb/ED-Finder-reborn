@@ -11,10 +11,11 @@
     PlanFacilityV1,
   } from '$lib/api';
   import {
+    bodyWords,
     buildBodyTree,
     flattenBodyTree,
     nonCurrentLocation,
-    shortBodyName,
+    placeName,
     type PlannerLocation,
   } from './locations';
   import {
@@ -26,7 +27,7 @@
     type PlannerSite,
   } from './model';
   import { bodyLook } from './body-colours';
-  import { facilityName as nameOf } from './facility-names';
+  import { facilityShortName as nameOf } from './facility-names';
   import { withLayout } from './layouts';
   import BuildTile from './BuildTile.svelte';
   import { drawnSize, families, type BodyRow } from './families';
@@ -254,6 +255,13 @@
   const pickerLocation = $derived(
     tree.find((location) => location.body_ref === picker),
   );
+  /** That body in words: "body 2", "the star". */
+  const pickerWhere = $derived(
+    pickerLocation
+      ? (bodyWords(pickerLocation.body_ref, tree, systemName) ??
+          pickerLocation.name)
+      : '',
+  );
   const schematic = $derived(buildSchematic(tree, model.sites, facilities));
   const schematicSelected = $derived(
     selectedBody ? drawnRefResolver(tree)(selectedBody) : null,
@@ -347,13 +355,8 @@
         : null,
     ].filter((item): item is Feature => !!item);
   }
-  /** A body's name without the system's; a system's one main star, which has
-   * the system's own name, is "Star". */
-  function shortName(location: PlannerLocation): string {
-    return location.name === systemName
-      ? 'Star'
-      : shortBodyName(location.name, systemName);
-  }
+  const shortName = (location: PlannerLocation): string =>
+    placeName(location, systemName);
   const lookAt = (location: PlannerLocation) =>
     looks.get(location.body_ref) ?? bodyLook(location);
   /** The builds on each body of the drawing, those on its moons with them. */
@@ -974,13 +977,14 @@
         <FacilityPicker
           bind:this={pickerComponent}
           location={pickerLocation}
+          where={pickerWhere}
           {facilities}
           {model}
           {bodies}
           titleId={`${pickerId}-title`}
           onclose={closePicker}
           onadd={async (facility, layout) => {
-            const locationName = pickerLocation.name;
+            const locationName = pickerWhere;
             if (onadd(facility, pickerLocation.body_ref, layout) === false)
               return;
             closePicker();

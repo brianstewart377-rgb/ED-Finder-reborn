@@ -14,7 +14,7 @@
 // 6,557 K, and LHS 3447, a K4 star, is 3,803 K.)
 import type { PlanSystemBodyV1 } from '$lib/api';
 import {
-  bodyCardHeading,
+  bodyKind,
   bodyClassWords,
   GAS_GIANT_CLASSES,
   KIND_WORDS,
@@ -213,7 +213,7 @@ function kindOf(body: PlanSystemBodyV1): BodyKind | null {
 
 /** How a body's circle is drawn, and what it is in words. */
 export function bodyLook(location: PlannerLocation): BodyLook {
-  const words = bodyCardHeading(location, location.name).kind ?? 'Not known';
+  const words = bodyKind(location) ?? 'Not known';
   if (location.belt || location.kind === 'belt')
     return {
       kind: null,

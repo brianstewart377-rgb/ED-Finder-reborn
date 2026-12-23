@@ -93,10 +93,10 @@ describe('system unlocks', () => {
       'Tourist Installations',
       'Tourist Settlements',
       'Exploration Hub',
-      // Step 24, a Space Bar: two unlocks in one text of the sheet.
+      // Step 24, a Space bar: two unlocks in one text of the sheet.
       'Crew Lounge at non-Civilian Tier 1 ports',
       'Commodities at Pirate, Scientific or Military Outposts',
-      // Steps 36 to 38, Space Farms.
+      // Steps 36 to 38, Space farms.
       'Outpost Hub',
       // Steps 39 to 43, Bio settlements.
       'Scientific Installations',
@@ -124,7 +124,7 @@ describe('system unlocks', () => {
   });
 
   it('never counts a demolished build', () => {
-    // Step 7 is a demolished Space Farm already; demolish the planned ones
+    // Step 7 is a demolished Space farm already; demolish the planned ones
     // too, and nothing unlocks the Outpost Hub.
     const changed = withStatus(['site-36', 'site-37', 'site-38'], 'demolished');
     expect(systemUnlocks(changed, facilities, 'after_plan')).not.toContain(

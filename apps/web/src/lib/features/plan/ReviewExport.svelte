@@ -11,18 +11,14 @@
     attentionCount as countAttention,
     attentionItems,
   } from './attention';
-  import { facilityName } from './facility-names';
+  import { facilityShortName } from './facility-names';
   import {
     locationAliases,
     locationSlots,
     surfaceSlotPrediction,
     type PlannerModel,
   } from './model';
-  import {
-    locationLabel,
-    shortBodyName,
-    type PlannerLocation,
-  } from './locations';
+  import { locationLabel, placeName, type PlannerLocation } from './locations';
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS, restatesStatus, resultLabel } from './presentation';
   import { STATUS_LABELS } from './site-card';
@@ -230,7 +226,9 @@
     const site = model.sites.find((site) => site.site_id === id);
     const facility = facilities.find((item) => item.id === site?.facility_id);
     return (
-      site?.name || (facility ? facilityName(facility, facilities) : null) || id
+      site?.name ||
+      (facility ? facilityShortName(facility, facilities) : null) ||
+      id
     );
   }
 
@@ -486,7 +484,8 @@
                               class="plan-sr-only">,</span
                             >
                             <span class="pill-short"
-                              >needs {pill.short} more</span
+                              ><span class="plan-sr-only">needs</span>
+                              {pill.short} more</span
                             >{/if}</button
                         >{:else}<button
                           type="button"
@@ -560,7 +559,7 @@
                           data-body-ref={location.body_ref}
                           title={location.name}
                           onclick={() => onbody(location.body_ref)}
-                          >{shortBodyName(location.name, systemName)}</button
+                          >{placeName(location, systemName)}</button
                         >
                         <span class:stale
                           >{#if unknown.names.length}Not known: {unknown.names.join(

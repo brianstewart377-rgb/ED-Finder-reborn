@@ -321,7 +321,7 @@ describe('build order points columns', () => {
 describe('a step being built', () => {
   it('shows, muted, what it will earn once finished, so each column adds up to the total after the plan', () => {
     const { container } = renderReal();
-    // site-13, a Security Station being built: it has cost its Tier 2
+    // site-13, a Security station being built: it has cost its Tier 2
     // point, and earns its Tier 3 point once finished (the catalogue's).
     // The plan check counts that point in "Whole plan built" but not on the
     // step, so its running totals stay as they are.
@@ -406,7 +406,7 @@ describe('the words of a row', () => {
     );
     expect(row('site-03').querySelector('.step-description')).toHaveAttribute(
       'title',
-      `Military outpost · Orbital · ${realPlan.system_name}`,
+      'Military outpost · Orbital · Star',
     );
   });
 
@@ -437,11 +437,11 @@ describe('the words of a row', () => {
     );
     expect(row('site-06').querySelector('h3')).toHaveTextContent(/^Kilo Echo$/);
     expect(row('site-06').querySelector('.step-description')).toHaveTextContent(
-      /^Refinery \(Silenus\) · Surface · /,
+      /^Refinery hub \(Silenus\) · Surface · /,
     );
     // A site with no layout chosen is as it was.
     expect(row('site-05').querySelector('h3')).toHaveTextContent(
-      /^Commercial$/,
+      /^Commercial outpost$/,
     );
   });
 
@@ -509,7 +509,9 @@ describe('build order drag and keyboard moves', () => {
     expect(grip('site-01')).toBeNull();
     expect(grip('site-13')).toBeNull(); // building
     expect(grip('site-35')).toBeNull(); // complete
-    expect(grip('site-17')).toHaveAccessibleName('Reorder Tourism T2 L');
+    expect(grip('site-17')).toHaveAccessibleName(
+      'Reorder Large tourism settlement',
+    );
   });
 
   it('moves a dragged step as it passes planned rows, past built ones, and saves once on drop', async () => {
@@ -555,7 +557,7 @@ describe('build order drag and keyboard moves', () => {
     expect(onmoveto).toHaveBeenCalledTimes(1);
     expect(onmoveto).toHaveBeenCalledWith('site-17', 25);
     expect(liveRegion(container)).toHaveTextContent(
-      'Moved Tourism T2 L to step 26',
+      'Moved Large tourism settlement to step 26',
     );
     expect(container.querySelector('.dragging')).toBeNull();
   });
@@ -750,8 +752,16 @@ describe('build order drag and keyboard moves', () => {
   it('says so when a step is already first or last, and leaves other keys alone', async () => {
     const { container, onmoveto } = renderReal();
     for (const [id, key, said] of [
-      ['site-17', 'ArrowUp', 'Tourism T2 L is already the first planned step'],
-      ['site-17', 'Home', 'Tourism T2 L is already the first planned step'],
+      [
+        'site-17',
+        'ArrowUp',
+        'Large tourism settlement is already the first planned step',
+      ],
+      [
+        'site-17',
+        'Home',
+        'Large tourism settlement is already the first planned step',
+      ],
       ['site-50', 'ArrowDown', 'Dodecahedron is already the last planned step'],
       ['site-50', 'End', 'Dodecahedron is already the last planned step'],
     ]) {
@@ -779,18 +789,22 @@ describe('build order drag and keyboard moves', () => {
     // cannot drag, or a screen reader on a phone, which has no arrow keys.
     await fireEvent.click(grip('site-19'));
     expect(grip('site-19')).toHaveAttribute('aria-expanded', 'true');
-    const group = screen.getByRole('group', { name: 'Move Tourism T2 L' });
+    const group = screen.getByRole('group', {
+      name: 'Move Large tourism settlement',
+    });
     expect(group.closest('li')).toBe(row('site-19'));
     expect(grip('site-19')).toHaveAttribute('aria-controls', group.id);
     expect(moves()).toHaveLength(2);
     // site-19 sits under a finished site: Move up passes it, as the up arrow
     // does, to the planned place above.
     await fireEvent.click(
-      within(group).getByRole('button', { name: 'Move up Tourism T2 L' }),
+      within(group).getByRole('button', {
+        name: 'Move up Large tourism settlement',
+      }),
     );
     expect(onmoveto).toHaveBeenCalledExactlyOnceWith('site-19', 16);
     expect(liveRegion(container)).toHaveTextContent(
-      'Moved Tourism T2 L to step 17',
+      'Moved Large tourism settlement to step 17',
     );
     // Another step's handle takes them; pressed again, it puts them away.
     await fireEvent.click(grip('site-24'));
@@ -813,7 +827,7 @@ describe('build order drag and keyboard moves', () => {
     });
     const button = (direction: 'up' | 'down') =>
       within(row('site-19')).getByRole('button', {
-        name: `Move ${direction} Tourism T2 L`,
+        name: `Move ${direction} Large tourism settlement`,
       });
     await fireEvent.click(grip('site-19'));
     expect(button('up')).toBeEnabled();
@@ -897,11 +911,11 @@ describe('a row as lean as Raven Colonial’s Order list', () => {
       [...planned.querySelectorAll('button')].map((button) =>
         button.getAttribute('aria-label'),
       ),
-    ).toEqual(['Reorder Tourism T2 L', null]);
+    ).toEqual(['Reorder Large tourism settlement', null]);
     expect(planned.querySelector('.step-number')).toHaveTextContent(/^17$/);
     expect(planned.querySelector('.step-state')).toHaveTextContent('Planned');
     expect(planned.querySelector('h3 button')).toHaveTextContent(
-      /^Tourism T2 L$/,
+      /^Large tourism settlement$/,
     );
     expect(planned.querySelector('.step-description')).toHaveTextContent(
       'Surface · 12 e',
@@ -961,7 +975,7 @@ describe('a row as lean as Raven Colonial’s Order list', () => {
     expect(row('site-04')).toHaveClass('selected');
     // Another step's name moves the card to that step.
     await fireEvent.click(
-      within(row('site-13')).getByRole('button', { name: 'Security Station' }),
+      within(row('site-13')).getByRole('button', { name: 'Security station' }),
     );
     expect(name).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('card-open')).toHaveTextContent('site-13');

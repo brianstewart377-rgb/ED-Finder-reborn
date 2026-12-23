@@ -9,9 +9,9 @@
   import type { HaulSite } from '$lib/api/client';
   import type { PlannerModel } from './model';
   import type { JoinedSites } from './haul-sites';
-  import { locationLabel, type PlannerLocation } from './locations';
+  import { locationLabel, midPlace, type PlannerLocation } from './locations';
   import { attentionCount, attentionItems } from './attention';
-  import { facilityName } from './facility-names';
+  import { facilityShortName, stepOnBody } from './facility-names';
   import { planStatsWeighting } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
@@ -191,13 +191,15 @@
   const building = $derived(
     model.sites.filter((site) => site.status === 'building'),
   );
-  /** Its own name, else its facility's as the picker and the card call it
-   * ("Scientific outpost"). */
+  /** Its own name, else its facility's ("Scientific outpost"): its step's
+   * number stands beside it and tells it from any other. */
   function name(id: string): string {
     const site = model.sites.find((site) => site.site_id === id);
     const facility = facilities.find((item) => item.id === site?.facility_id);
     return (
-      site?.name || (facility ? facilityName(facility, facilities) : null) || id
+      site?.name ||
+      (facility ? facilityShortName(facility, facilities) : null) ||
+      id
     );
   }
   /** "on A 5", or "not placed" for a build with no body yet: the body is
@@ -206,7 +208,19 @@
     const site = model.sites.find((site) => site.site_id === id);
     if (!site) return '';
     if (site.body_ref === null) return 'not placed';
-    return `on ${locationLabel(site.body_ref, locations, bodies, systemName)}`;
+    return `on ${midPlace(locationLabel(site.body_ref, locations, bodies, systemName))}`;
+  }
+  /** "Civilian outpost on the ground at 1 a", "Coriolis on 5". */
+  function portName(id: string): string {
+    const site = model.sites.find((site) => site.site_id === id);
+    if (!site) return id;
+    return stepOnBody(
+      site,
+      facilities.find((item) => item.id === site.facility_id),
+      facilities,
+      site.body_ref &&
+        midPlace(locationLabel(site.body_ref, locations, bodies, systemName)),
+    );
   }
   /** A step's number in the build order, from 1. */
   function stepOf(id: string): number {
@@ -406,7 +420,9 @@
                       >{#if pill.short !== undefined}<span class="plan-sr-only"
                           >,</span
                         >
-                        <span class="pill-short">needs {pill.short} more</span
+                        <span class="pill-short"
+                          ><span class="plan-sr-only">needs</span>
+                          {pill.short} more</span
                         >{/if}</button
                     >{:else}<button
                       type="button"
@@ -472,11 +488,7 @@
     <div class="summary-extras" data-summary-extras>
       {#if people.ports.length || people.leftOut}
         <h3 id="plan-people-title">Population</h3>
-        <PeopleWhenFull
-          {people}
-          name={(siteId) => `${name(siteId)} ${where(siteId)}`}
-          {onsite}
-        />
+        <PeopleWhenFull {people} name={portName} {onsite} />
       {/if}
       {#if unlocks.length}<details data-summary-unlocks>
           <summary

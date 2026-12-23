@@ -70,7 +70,7 @@ describe('stepPoints', () => {
       shown: '0',
       said: 'No construction points.',
     });
-    // A demolished Space Farm is not counted.
+    // A demolished Space farm is not counted.
     expect(stepPoints(steps.get('site-07')!)).toEqual({
       shown: 'not counted',
       said: 'Not counted.',

@@ -11,6 +11,7 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
+import { FACILITY_NAMES } from '$lib/words/facilities';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -78,8 +79,7 @@ const model: PlannerModel = {
 };
 /** The plan's last step, a planned build, and the name the page gives it. */
 const LAST = model.sites.at(-1)!;
-const facilityName = (site: PlannerSite) =>
-  facilities.find((item) => item.id === site.facility_id)!.name;
+const facilityName = (site: PlannerSite) => FACILITY_NAMES[site.facility_id];
 const LAST_NAME = facilityName(LAST);
 /** The step before it. */
 const LAST_NAME_BEFORE = facilityName(model.sites.at(-2)!);

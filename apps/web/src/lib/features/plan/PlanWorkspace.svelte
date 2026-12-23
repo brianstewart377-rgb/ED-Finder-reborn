@@ -33,11 +33,7 @@
     Redo2,
     Undo2,
   } from '@lucide/svelte';
-  import {
-    locationLabel,
-    resolvePlanLocations,
-    shortBodyName,
-  } from './locations';
+  import { locationLabel, midPlace, resolvePlanLocations } from './locations';
   import { createPlanFiles, RAVEN_IMPORTED } from './plan-files.svelte';
   import {
     emptyPlan,
@@ -112,7 +108,7 @@
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS } from './presentation';
   import { attentionCount, attentionItems } from './attention';
-  import { facilityName } from './facility-names';
+  import { facilityName, facilityShortName } from './facility-names';
   import { findHome } from '$lib/features/explore/find-home';
   import type { PlanTab } from './tabs';
   import {
@@ -595,9 +591,7 @@
     locations.find((location) => location.body_ref === cardBodyRef),
   );
   const bodyHeading = $derived(
-    cardBody
-      ? bodyCardHeading(cardBody, shortBodyName(cardBody.name, systemName))
-      : null,
+    cardBody ? bodyCardHeading(cardBody, systemName) : null,
   );
   const cardOpen = $derived(!!card || !!cardBody);
   /**
@@ -901,11 +895,7 @@
   function removeFromCard(id: string): void {
     const site = model.sites.find((item) => item.site_id === id);
     if (!site || !change((current) => removeSite(current, id))) return;
-    announcement = `${
-      site.name ||
-      facilities.find((item) => item.id === site.facility_id)?.name ||
-      site.facility_id
-    } removed from the plan.`;
+    announcement = `${changeWords.site(site)} removed from the plan.`;
     void closeCard(site.body_ref);
   }
   /** A step named in a side panel (Your sites, Cargo for planned builds): the panel
@@ -1143,13 +1133,17 @@
    * (another tab, say), and the steps no longer lead back from it. */
   let lastWritten: string | null = null;
   let historySystem: Id64 | null = null;
+  /** A facility by its id. */
+  const nameOfFacility = (id: string, words = facilityName): string => {
+    const facility = facilities.find((item) => item.id === id);
+    return facility ? words(facility, facilities) : id;
+  };
   const changeWords: ChangeWords = {
     site: (site) =>
-      site.name ||
-      facilities.find((item) => item.id === site.facility_id)?.name ||
-      site.facility_id,
-    facility: (id) => facilities.find((item) => item.id === id)?.name ?? id,
-    body: (ref) => locationLabel(ref, locations, bodies.data, systemName),
+      site.name || nameOfFacility(site.facility_id, facilityShortName),
+    facility: (id) => nameOfFacility(id, facilityShortName),
+    body: (ref) =>
+      midPlace(locationLabel(ref, locations, bodies.data, systemName)),
   };
   const undoTitle = $derived.by(() => {
     const last = past.at(-1);
@@ -2467,11 +2461,7 @@
         onstatus={(id, status) =>
           change((current) => updateSite(current, id, { status }))}
         onstep={goToStep}
-        facilityName={(id) => {
-          // As the picker and the card call it: "Industrial outpost".
-          const facility = facilities.find((item) => item.id === id);
-          return facility ? facilityName(facility, facilities) : id;
-        }}
+        facilityName={(id) => nameOfFacility(id)}
       />
     </SidePanel>
     <SidePanel
@@ -2585,9 +2575,7 @@
     </details>{/if}
   {#if whyEconomy && whyBuild && evaluation}
     <WhyDrawer
-      name={whyBuild.name ||
-        facilities.find((item) => item.id === whyBuild.facility_id)?.name ||
-        whyBuild.facility_id}
+      name={changeWords.site(whyBuild)}
       economy={{ name: whyEconomy.economyName, ruleIds: economyRules }}
       {evaluation}
       {stale}
@@ -2597,9 +2585,7 @@
     <WhyDrawer
       step={whyStep}
       index={model.sites.indexOf(whyBuild)}
-      name={whyBuild.name ||
-        facilities.find((item) => item.id === whyBuild.facility_id)?.name ||
-        whyBuild.facility_id}
+      name={changeWords.site(whyBuild)}
       {evaluation}
       {facilities}
       {stale}

@@ -473,25 +473,25 @@ describe('needs attention', () => {
   it('names each step by its number and name, and says what it is about', () => {
     const { line } = withPlan(changedModel('broken'), changedCheck('broken'));
     const slot = within(line('No free slot on its body:')).getByRole('button');
-    expect(slot).toHaveAccessibleName('Step 36: Space Farm');
+    expect(slot).toHaveAccessibleName('Step 36: Space farm');
     expect(slot).toHaveAccessibleDescription('No free slot on its body:');
-    expect(shownText(slot)).toBe('36 Space Farm');
+    expect(shownText(slot)).toBe('36 Space farm');
     const points = within(line('Needs more Tier 2 points:')).getByRole(
       'button',
     );
-    expect(points).toHaveAccessibleName('Step 47: Asteroid Base, needs 3 more');
-    expect(shownText(points)).toBe('47 Asteroid Base needs 3 more');
+    expect(points).toHaveAccessibleName('Step 47: Asteroid base, needs 3 more');
+    expect(shownText(points)).toBe('47 Asteroid base 3 more');
     expect(
       within(line('Missing a prerequisite (needs a Satellite):'))
         .getAllByRole('button')
         .map(shownText),
     ).toEqual([
-      '17 Tourism T2 L',
-      '19 Tourism T2 L',
-      '28 Tourism T2 L',
-      '30 Tourism T2 L',
-      '32 Tourism T2 L',
-      '34 Tourism T2 L',
+      '17 Large tourism settlement',
+      '19 Large tourism settlement',
+      '28 Large tourism settlement',
+      '30 Large tourism settlement',
+      '32 Large tourism settlement',
+      '34 Large tourism settlement',
     ]);
   });
 
@@ -501,7 +501,7 @@ describe('needs attention', () => {
       changedCheck('broken'),
     );
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Step 36: Space Farm' }),
+      screen.getByRole('button', { name: 'Step 36: Space farm' }),
     );
     expect(onsite).toHaveBeenCalledExactlyOnceWith('site-36');
     const body = within(
@@ -529,12 +529,12 @@ describe('needs attention', () => {
     );
     const unplaced = line('Not placed on a body:');
     expect(within(unplaced).getAllByRole('button').map(shownText)).toEqual([
-      '17 Tourism T2 L',
-      '19 Tourism T2 L',
-      '24 Space Bar',
-      '26 Space Bar',
-      '28 Tourism T2 L',
-      '30 Tourism T2 L',
+      '17 Large tourism settlement',
+      '19 Large tourism settlement',
+      '24 Space bar',
+      '26 Space bar',
+      '28 Large tourism settlement',
+      '30 Large tourism settlement',
       '+18 more',
     ]);
     // A line of six or fewer has nothing more to show.
@@ -550,7 +550,7 @@ describe('needs attention', () => {
     expect(shown).toHaveLength(24);
     expect(shown.at(-1)).toHaveAccessibleName('Step 50: Dodecahedron');
     // The first step it adds takes the focus from the button that is gone.
-    expect(shown[6]).toHaveAccessibleName('Step 32: Tourism T2 L');
+    expect(shown[6]).toHaveAccessibleName('Step 32: Large tourism settlement');
     expect(shown[6]).toHaveFocus();
     expect(await axe.run(document.body)).toHaveProperty('violations', []);
   });
@@ -735,18 +735,18 @@ describe('building now', () => {
 
   it('lists each build in progress on one line: its step, its name, and the body it is on', () => {
     const { rows } = building();
-    // The real plan has five builds in progress; two Security Stations on
+    // The real plan has five builds in progress; two Security stations on
     // one body are told apart by their steps.
     expect(rows.map(shownText)).toEqual([
-      '13 Security Station on 10',
-      '14 Security Station on 10',
+      '13 Security station on 10',
+      '14 Security station on 10',
       // A facility the catalogue names more than once is called as the
       // picker and the card call it.
       '15 Scientific outpost on 3',
-      '16 Security Station on 3',
-      '27 Commercial on 7',
+      '16 Security station on 3',
+      '27 Commercial outpost on 7',
     ]);
-    expect(rows[0]).toHaveAccessibleName('Step 13: Security Station, on 10');
+    expect(rows[0]).toHaveAccessibleName('Step 13: Security station, on 10');
     // Every one can be pressed, with or without a check of the plan.
     for (const row of rows) expect(row).toBeEnabled();
   });
@@ -755,8 +755,10 @@ describe('building now', () => {
     const sites = structuredClone(realModel.sites);
     sites[26].body_ref = null;
     const { rows } = building({ ...realModel, sites });
-    expect(shownText(rows[4])).toBe('27 Commercial not placed');
-    expect(rows[4]).toHaveAccessibleName('Step 27: Commercial, not placed');
+    expect(shownText(rows[4])).toBe('27 Commercial outpost not placed');
+    expect(rows[4]).toHaveAccessibleName(
+      'Step 27: Commercial outpost, not placed',
+    );
   });
 
   it('opens the build’s card when pressed, not Why', async () => {

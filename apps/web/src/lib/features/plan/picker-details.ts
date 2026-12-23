@@ -4,6 +4,7 @@
 // the plan already has what it needs first, and whether the plan has the
 // points for it (from the server's check of the plan with it added).
 import type { PlanFacilityV1, PlanStepV1 } from '$lib/api';
+import { withoutSize } from '$lib/words/facilities';
 import { economyColour, economyWords } from './economy-presentation';
 import { facilityKind, facilityName } from './facility-names';
 import type { PlannerSite } from './model';
@@ -134,38 +135,29 @@ export function facilityUnlocks(
   }));
 }
 
-/** "a Relay Station", "an Agriculture settlement". */
+/** "a Relay station", "an Agriculture settlement". */
 function withArticle(name: string): string {
   return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 }
 
 /**
  * One group of a prerequisite in words. A single facility goes by its name
- * ("Relay Station", "Military installation"). A group of one kind whose names
- * start the same ("Military T1 M", "Military T1 S", "Military T2 L") goes by
- * that start and the kind: "Military settlement". Anything else is each
+ * ("Relay station", "Military installation"), and several sizes of one
+ * settlement by the settlement's: "Military settlement". Anything else is each
  * name, joined by "or".
  */
 export function requirementName(
   group: readonly string[],
   facilities: readonly PlanFacilityV1[],
 ): string {
-  const members = group.map((id) => facilities.find((item) => item.id === id));
-  const names = members.map((member, index) =>
-    member ? facilityName(member, facilities) : group[index],
-  );
-  if (members.length < 2 || !members.every((member) => member))
-    return names.join(' or ');
-  const known = members as PlanFacilityV1[];
-  const kinds = new Set(known.map(facilityKind));
-  const words = known.map((member) => member.name.split(' '));
-  const start: string[] = [];
-  for (const [index, word] of words[0].entries()) {
-    if (!words.every((other) => other[index] === word)) break;
-    start.push(word);
-  }
-  return kinds.size === 1 && start.length
-    ? `${start.join(' ')} ${[...kinds][0]}`
+  const names = group.map((id) => {
+    const member = facilities.find((item) => item.id === id);
+    return member ? facilityName(member, facilities) : id;
+  });
+  const anySize = new Set(names.map(withoutSize));
+  const [only] = anySize;
+  return names.length > 1 && anySize.size === 1 && only
+    ? only
     : names.join(' or ');
 }
 

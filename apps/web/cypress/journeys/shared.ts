@@ -421,7 +421,7 @@ export function aBuild(site_id: string, facility_id: string) {
 }
 
 /** The member's plan for LP 634-1, kept in this browser as the page keeps
- * one: a Coriolis (the Primary Port) and a Mining Outpost, both in orbit of
+ * one: a Coriolis (the Primary Port) and a Mining installation, both in orbit of
  * planet 1 and both finished. No slot counts are entered: the game's are not
  * known here. */
 export const A_SMALL_PLAN = {

@@ -224,7 +224,7 @@ describe('What a member does on the Plan page', () => {
       // At the top it asks whether the new site is that port: its goods are.
       cy.get('[data-testid=new-site]')
         .should('contain.text', `New site: ${build.site_name}.`)
-        .and('contain.text', 'Is it step 1, Civilian outpost on ');
+        .and('contain.text', 'Is it step 1, Civilian outpost in orbit at ');
       // The page says, once, that a site here is not in the plan yet.
       cy.get('#plan-tool-order').click();
       cy.get('[data-testid=plan-docked-notice]')
@@ -453,7 +453,7 @@ describe('What a member does on the Plan page', () => {
     cy.get('.facility-picker-dialog')
       .should('be.visible')
       .within(() => {
-        cy.contains('h3', 'Add a facility on LP 634-1 2');
+        cy.contains('h3', 'Add a facility on body 2');
         cy.get('[data-preview-id=coriolis_station]').within(() => {
           cy.get('.picker-pad').should(
             'have.attr',
@@ -475,9 +475,9 @@ describe('What a member does on the Plan page', () => {
               'Security \u22122 · Wealth +3 · Standard of living +3',
             );
             cy.get('.picker-cost').should('contain.text', '-1 T2 · +1 T3');
-            cy.contains('button', 'Space Bar').click();
+            cy.contains('button', 'Space bar').click();
           });
-        cy.contains('h4', 'Preview: Space Bar').should('have.focus');
+        cy.contains('h4', 'Preview: Space bar').should('have.focus');
         cy.get('[data-add-to-plan]').click();
       });
     cy.get('.facility-picker-dialog').should('not.exist');
@@ -485,7 +485,7 @@ describe('What a member does on the Plan page', () => {
     // It is on planet 2 in System layout, with its economy's square, and the
     // Summary's points and stats are the plan's with it.
     cy.get(`[data-plan-body="${PLANET_2}"] [data-plan-tile="${ADDED}"]`)
-      .should('contain.text', 'Space Bar')
+      .should('contain.text', 'Space bar')
       .find('.economy-square')
       .should('have.attr', 'data-economy', 'Tourism')
       .and('have.attr', 'title', 'Tourism economy');
@@ -503,7 +503,7 @@ describe('What a member does on the Plan page', () => {
       cy.get('h2')
         .should('be.visible')
         .and('have.focus')
-        .and('contain.text', 'Space Bar');
+        .and('contain.text', 'Space bar');
       cy.contains('Step 3');
       // What it adds: its stats, and what it unlocks.
       cy.get('[data-plan-site-adds]').within(() => {
@@ -568,7 +568,7 @@ describe('What a member does on the Plan page', () => {
       .should('be.visible');
     theSummary().within(() => {
       cy.contains('h3', 'Building now');
-      cy.contains('button', 'Space Bar').should('be.visible');
+      cy.contains('button', 'Space bar').should('be.visible');
     });
     cy.get('[data-testid=plan-panel-summary-close]').click();
     cy.get('[data-testid=plan-panel-summary]').should('not.be.visible');
@@ -596,11 +596,11 @@ describe('What a member does on the Plan page', () => {
     // status stays as it was set.
     cy.get('.plan-header-actions').within(() => {
       cy.contains('button', 'Undo')
-        .should('have.attr', 'title', 'Undo: Space Bar renamed to Night Lounge')
+        .should('have.attr', 'title', 'Undo: Space bar renamed to Night Lounge')
         .click();
     });
     cy.get(`[data-plan-site-card="${ADDED}"]`).within(() => {
-      cy.get('h2').should('contain.text', 'Space Bar');
+      cy.get('h2').should('contain.text', 'Space bar');
       cy.get('.site-card-name').should('contain.text', 'No name yet');
       cy.contains('label', 'Status')
         .find('select')
@@ -608,11 +608,11 @@ describe('What a member does on the Plan page', () => {
     });
     cy.get(`[data-plan-tile="${ADDED}"] .site-name`).should(
       'have.text',
-      'Space Bar',
+      'Space bar',
     );
     cy.get('.plan-header-actions').within(() => {
       cy.contains('button', 'Redo')
-        .should('have.attr', 'title', 'Redo: Space Bar renamed to Night Lounge')
+        .should('have.attr', 'title', 'Redo: Space bar renamed to Night Lounge')
         .click();
     });
     cy.get(`[data-plan-site-card="${ADDED}"] h2`).should(

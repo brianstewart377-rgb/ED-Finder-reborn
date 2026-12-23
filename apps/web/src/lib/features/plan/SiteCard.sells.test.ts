@@ -116,10 +116,10 @@ describe('what it sells, on the card', () => {
   });
 
   it('says a port has no market, and what opens it', () => {
-    // A scientific outpost whose Comm Station is not built yet.
+    // A scientific outpost whose Comm station is not built yet.
     show('site-02', { view: 'now' });
     expect(card()).toHaveTextContent(
-      'No market yet. A Comm Station or Relay Station at this body opens it, or a Space Bar, Outpost hub or Tourist installation anywhere in the system.',
+      'No market yet. A Comm station or Relay station at this body opens it, or a Space bar, Outpost hub or Tourist installation anywhere in the system.',
     );
     expect(within(card()).getByText('What it would sell')).toBeVisible();
     cleanup();

@@ -34,7 +34,7 @@ describe('facility names on the card', () => {
     ).toBe('Military hub · T2');
     expect(
       facilityOptionLabel(facility('orbital_outpost_civilian'), facilities),
-    ).toBe('Civilian outpost · T1');
+    ).toBe('Civilian outpost, in orbit · T1');
     expect(facilityOptionLabel(facility('coriolis_station'), facilities)).toBe(
       'Coriolis · T2',
     );

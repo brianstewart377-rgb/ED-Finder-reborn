@@ -364,7 +364,7 @@ describe('a plan that lacks some of them', () => {
       }) as HTMLSelectElement;
       expect([...which.options].map((one) => one.text)).toEqual([
         'Choose',
-        'Step 6, Refinery · T2 on body 14 b',
+        'Step 6, Refinery hub on body 14 b',
         'Not in it yet',
       ]);
       // Only a new one is asked where it is.

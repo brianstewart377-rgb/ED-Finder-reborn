@@ -26,7 +26,7 @@
     economyWords,
     type EconomyWhySelection,
   } from './economy-presentation';
-  import { facilityName } from './facility-names';
+  import { facilityShortName } from './facility-names';
   import {
     progressText,
     siteOfStep,
@@ -35,10 +35,11 @@
   } from './haul-sites';
   import { facilityLayouts, layoutChoiceWords } from './layouts';
   import {
+    bodyWords,
     facilityFitsLocation,
     locationLabel,
     nonCurrentLocation,
-    shortBodyName,
+    placeName,
     type PlannerLocation,
   } from './locations';
   import {
@@ -345,14 +346,7 @@
     const tier = facility ? `Tier ${facility.tier}, ` : '';
     if (!location) return `${tier}not on a body yet`;
     const place = site.slot_kind === 'surface' ? 'surface of' : 'orbiting';
-    const short = shortBodyName(location.name, systemName);
-    return `${tier}${place} ${
-      location.kind === 'belt'
-        ? short
-        : location.name === systemName
-          ? 'the star'
-          : `body ${short}`
-    }`;
+    return `${tier}${place} ${bodyWords(location.body_ref, locations, systemName)}`;
   });
   const nowEconomies = $derived(
     evaluation?.economies.now.find((port) => port.site_id === site.site_id)
@@ -499,10 +493,10 @@
       blocked,
   );
 
-  /** The facility's name, as the picker calls it. */
+  /** The facility's name: where it is, or its step, stands beside it. */
   function facilityWords(facilityId: string): string {
     const found = facilityById.get(facilityId);
-    return found ? facilityName(found, facilities) : facilityId;
+    return found ? facilityShortName(found, facilities) : facilityId;
   }
 
   function siteName(item: PlannerSite): string {
@@ -766,8 +760,7 @@
           >{/if}
         <option value="">Unplaced</option>
         {#each bodyOptions as option (option.body_ref)}<option
-            value={option.body_ref}
-            >{shortBodyName(option.name, systemName)}</option
+            value={option.body_ref}>{placeName(option, systemName)}</option
           >{/each}
       </select>
     </label>
@@ -991,13 +984,7 @@
             {facilities}
             {want}
             portName={siteLabel}
-            bodyName={(ref) => {
-              const name =
-                locations.find((item) => item.body_ref === ref)?.name ?? ref;
-              return name === systemName
-                ? 'the star'
-                : `body ${shortBodyName(name, systemName)}`;
-            }}
+            bodyName={(ref) => bodyWords(ref, locations, systemName) ?? ref}
           />
         {/if}
       {/if}

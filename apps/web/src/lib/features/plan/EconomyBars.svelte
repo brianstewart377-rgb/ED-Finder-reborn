@@ -10,7 +10,7 @@
   import Switch from '$lib/components/kit/Switch.svelte';
   import EconomyBar from './EconomyBar.svelte';
   import type { GoodsTable } from './goods';
-  import { shortBodyName } from './locations';
+  import { midPlace, placeName } from './locations';
   import SystemSells from './SystemSells.svelte';
   import {
     ECONOMY_CHANGE_THRESHOLD,
@@ -19,7 +19,7 @@
     OWN_STRENGTH,
     type EconomyWhySelection,
   } from './economy-presentation';
-  import { facilityName } from './facility-names';
+  import { facilityName, stepOnBody } from './facility-names';
   import { PLAN_WORDS } from './presentation';
 
   type Props = {
@@ -85,11 +85,16 @@
   );
   /** "Coriolis at 5 a": ports of one kind are told apart by their body. */
   function portName(siteId: string): string {
-    const ref = model.sites.find((site) => site.site_id === siteId)?.body_ref;
-    const body = bodies.bodies.find((item) => item.body_id === ref);
-    const name = siteNames[siteId] ?? siteId;
-    if (!body) return name;
-    return `${name} at ${body.name === systemName ? 'the star' : shortBodyName(body.name, systemName)}`;
+    const site = model.sites.find((one) => one.site_id === siteId);
+    if (!site) return siteId;
+    const body = bodies.bodies.find((item) => item.body_id === site.body_ref);
+    return stepOnBody(
+      site,
+      facilities.find((item) => item.id === site.facility_id),
+      facilities,
+      body ? midPlace(placeName({ name: body.name, body }, systemName)) : null,
+      'at',
+    );
   }
   const grouped = $derived(
     currentEvaluation

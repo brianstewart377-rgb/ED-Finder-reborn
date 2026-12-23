@@ -24,10 +24,14 @@
     roomHelp,
     type Carriers,
   } from './carrier-loads';
-  import { facilityName as nameOf } from './facility-names';
+  import {
+    facilityName as nameOf,
+    facilityShortName as shortNameOf,
+    stepOnBody,
+  } from './facility-names';
   import { signedPoints } from './header';
-  import { locationLabel, type PlannerLocation } from './locations';
-  import type { PlannerModel, PlannerSite } from './model';
+  import { locationLabel, midPlace, type PlannerLocation } from './locations';
+  import type { PlannerModel } from './model';
   import PeopleWhenFull from './PeopleWhenFull.svelte';
   import { systemPeople } from './population';
   import { PLAN_WORDS } from './presentation';
@@ -133,22 +137,26 @@
   }
 
   function bodyName(ref: string | null): string {
-    return locationLabel(ref, locations, bodies, systemName);
+    return midPlace(locationLabel(ref, locations, bodies, systemName));
   }
-  function facilityName(facilityId: string): string {
+  function facilityName(facilityId: string, words = nameOf): string {
     const facility = facilities.find((item) => item.id === facilityId);
-    return facility ? nameOf(facility, facilities) : facilityId;
+    return facility ? words(facility, facilities) : facilityId;
   }
-  function siteName(site: PlannerSite): string {
-    return site.name || facilityName(site.facility_id);
-  }
+  /** "Coriolis at 7", and for one that is not built yet "the new …". */
   function portName(siteId: string): string {
     const own = model.sites.find((site) => site.site_id === siteId);
-    if (own) return `${siteName(own)} at ${bodyName(own.body_ref)}`;
     const added = ownSites.get(siteId);
-    return added
-      ? `the new ${facilityName(added.facility_id)} at ${bodyName(added.body_ref)}`
-      : siteId;
+    const port = own ?? (added && { ...added, name: '' });
+    if (!port) return siteId;
+    const words = stepOnBody(
+      port,
+      facilities.find((item) => item.id === port.facility_id),
+      facilities,
+      bodyName(port.body_ref),
+      'at',
+    );
+    return own ? words : `the new ${words}`;
   }
   function ends(item: PlanProposalV1): string {
     const most = forStats ? 'the most there can be' : 'the strongest';
@@ -393,10 +401,9 @@
             {@const does = adds(site)}
             <li>
               <span
-                >{facilityName(site.facility_id)} at {bodyName(site.body_ref)} ({site.slot_kind ===
-                'surface'
-                  ? 'ground'
-                  : 'orbit'})</span
+                >{facilityName(site.facility_id, shortNameOf)} at {bodyName(
+                  site.body_ref,
+                )} ({site.slot_kind === 'surface' ? 'ground' : 'orbit'})</span
               >
               <span class="plan-muted">
                 {#if site.role === 'port'}Becomes the port there.{/if}

@@ -727,14 +727,14 @@ describe('What a member does on the Haul page', () => {
       );
       cy.get(`[data-testid=haul-finished-${LP_634_1}]`).should(
         'contain.text',
-        'Womack Landing is finished. Next in your plan: step 2, Mining Outpost, about 6,700 t.',
+        'Womack Landing is finished. Next in your plan: step 2, Mining installation, about 6,700 t.',
       );
       cy.get('[data-testid=haul-plan-mining-outpost]').should(
         'have.attr',
         'aria-pressed',
         'true',
       );
-      // By the sheet a Mining Outpost takes 6,723 t.
+      // By the sheet a Mining installation takes 6,723 t.
       cy.get('[data-testid=haul-left-total]').should('contain.text', '6,723 t');
       nothingScrollsSideways();
       cy.injectAxe();

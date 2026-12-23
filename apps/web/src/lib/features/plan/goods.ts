@@ -12,7 +12,7 @@ import type {
   PlanPortGoodsV1,
 } from '$lib/api/client';
 import { economyWords } from './economy-presentation';
-import { facilityKind } from './facility-names';
+import { facilityName } from './facility-names';
 import { ordinal } from './presentation';
 
 export type Place = 'orbital' | 'surface';
@@ -212,7 +212,7 @@ export function notSold(
   ].filter((line) => line.goods.length);
 }
 
-/** "A Comm Station or Relay Station at this body opens it, or a Space Bar,
+/** "A Comm station or Relay station at this body opens it, or a Space bar,
  * Outpost hub or Tourist installation anywhere in the system." */
 export function opensWords(
   openers: PlanMarketOpenersV1,
@@ -222,10 +222,7 @@ export function opensWords(
     listed(
       ids.flatMap((id) => {
         const facility = facilities.find((item) => item.id === id);
-        if (!facility) return [];
-        return /(Station|Bar)$/.test(facility.name)
-          ? [facility.name]
-          : [`${facility.name} ${facilityKind(facility)}`];
+        return facility ? [facilityName(facility, facilities)] : [];
       }),
       'or',
     );

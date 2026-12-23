@@ -22,6 +22,7 @@ import {
   planLinks,
 } from '$lib/persistence/stores';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
+import { FACILITY_NAMES } from '$lib/words/facilities';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import {
   BODIES,
@@ -139,7 +140,7 @@ const finished = (more: Partial<HaulSite> = {}): HaulSite => ({
   ...more,
 });
 const place = STEPS.indexOf(NEXT) + 1;
-const facility = FACILITIES.find(({ id }) => id === NEXT.facility_id)!.name;
+const facility = FACILITY_NAMES[NEXT.facility_id];
 
 describe('a finished site, on Haul', () => {
   it('is said with the next step of the plan, which one press shops for', async () => {

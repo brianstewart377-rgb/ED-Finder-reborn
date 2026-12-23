@@ -3,7 +3,7 @@
 // another of the same name, and the market links read from the ports'
 // economies (the check sends no list of links of its own).
 import type { EconomyItemV1, PlanFacilityV1, PortEconomyV1 } from '$lib/api';
-import { facilityName } from './facility-names';
+import { facilityShortName } from './facility-names';
 import { withLayout } from './layouts';
 import type { PlannerSite } from './model';
 
@@ -24,7 +24,7 @@ export function siteCardTitle(
   return (
     site.name ||
     withLayout(
-      facility ? facilityName(facility, facilities) : site.facility_id,
+      facility ? facilityShortName(facility, facilities) : site.facility_id,
       site.layout,
     )
   );

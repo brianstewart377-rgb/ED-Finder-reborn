@@ -22,18 +22,14 @@
     siteOfStep,
     type JoinedSites,
   } from './haul-sites';
-  import {
-    locationLabel,
-    shortBodyName,
-    type PlannerLocation,
-  } from './locations';
+  import { locationLabel, midPlace, type PlannerLocation } from './locations';
   import {
     moveSiteTo,
     plannedPlaces,
     type PlannerModel,
     type PlannerSite,
   } from './model';
-  import { facilityName } from './facility-names';
+  import { facilityName, facilityShortName } from './facility-names';
   import { planKey } from './history';
   import { withLayout } from './layouts';
   import { buildEconomy, economyColour } from './economy-presentation';
@@ -151,9 +147,6 @@
   const facilityById = $derived(
     new Map(facilities.map((facility) => [facility.id, facility])),
   );
-  const locationById = $derived(
-    new Map(locations.map((location) => [location.body_ref, location])),
-  );
   /** A step being dragged: where it started and the place it is over now. */
   let drag = $state<{
     id: string;
@@ -190,7 +183,7 @@
   function facilityWords(site: PlannerSite): string {
     const facility = facilityById.get(site.facility_id);
     return withLayout(
-      facility ? facilityName(facility, facilities) : site.facility_id,
+      facility ? facilityShortName(facility, facilities) : site.facility_id,
       site.layout,
     );
   }
@@ -645,7 +638,7 @@
     <p class="order-result" data-testid="plan-order-result">{ordered.text}</p>
   {/if}
   <div class="plan-filters" role="group" aria-label="Filter build order">
-    {#each [['All', 'All'], ['BLOCKED', 'Blocked'], ['NEEDS_INFO', 'Needs info'], ['body', `On ${selectedBody ? shortBodyName(locationById.get(selectedBody)?.name ?? selectedBody, systemName) : 'selected body'}`]] as [value, label] (value)}
+    {#each [['All', 'All'], ['BLOCKED', 'Blocked'], ['NEEDS_INFO', 'Needs info'], ['body', `On ${selectedBody ? midPlace(locationName(selectedBody)) : 'selected body'}`]] as [value, label] (value)}
       <button
         type="button"
         aria-pressed={filter === value}

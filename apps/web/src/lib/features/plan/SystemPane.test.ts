@@ -578,7 +578,7 @@ describe('System pane site groups', () => {
     ).toBeVisible();
     expect(
       screen.getByRole('heading', {
-        name: `Add a facility on ${currentBody.name}`,
+        name: 'Add a facility on star A',
       }),
     ).toBeVisible();
   });
@@ -594,7 +594,7 @@ describe('System pane facility popup', () => {
     opener.focus();
     await fireEvent.click(opener);
     const dialog = screen.getByRole('dialog', {
-      name: `Add a facility on ${fixture.bodies.bodies[1].name}`,
+      name: 'Add a facility on body A 1',
     });
     expect(dialog).toHaveAttribute('aria-modal', 'false');
     expect(dialog.closest('.plan-body-tree')).toBeNull();
@@ -686,7 +686,7 @@ describe('System pane facility popup', () => {
     await fireEvent.click(second);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.getByRole('dialog')).toHaveAccessibleName(
-      `Add a facility on ${fixture.bodies.bodies[1].name}`,
+      'Add a facility on body A 1',
     );
     expect(first).toHaveAttribute('aria-expanded', 'false');
     expect(second).toHaveAttribute('aria-expanded', 'true');
@@ -730,7 +730,7 @@ describe('System pane facility popup', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Primary Outpost added to plan on Compact Test System A 1.',
+      'Primary Outpost added to plan on body A 1.',
     );
   });
 
@@ -863,7 +863,7 @@ describe('adding a build from the body list', () => {
     expect(plus).toHaveAttribute('aria-expanded', 'false');
     await fireEvent.click(plus);
     expect(
-      screen.getByRole('dialog', { name: `Add a facility on ${second.name}` }),
+      screen.getByRole('dialog', { name: 'Add a facility on body A 1' }),
     ).toBeVisible();
     expect(plus).toHaveAttribute('aria-expanded', 'true');
     expect(plus).toHaveAttribute(
@@ -988,7 +988,7 @@ describe('economies on the system layout', () => {
       economyColour('Extraction'),
     );
     expect(siteButton(31)).toHaveAccessibleName(
-      'Step 31, Finished, Commercial, Extraction economy, Orbital',
+      'Step 31, Finished, Commercial outpost, Extraction economy, Orbital',
     );
     // Planned, so not there now.
     expect(square(44)).toBeNull();
@@ -999,7 +999,7 @@ describe('economies on the system layout', () => {
       economyColour('Tourism'),
     );
     expect(siteButton(31)).toHaveAccessibleName(
-      'Step 31, Finished, Commercial, Tourism economy, Orbital',
+      'Step 31, Finished, Commercial outpost, Tourism economy, Orbital',
     );
     expect(square(44)).toHaveAttribute('title', 'Tourism economy');
   });
