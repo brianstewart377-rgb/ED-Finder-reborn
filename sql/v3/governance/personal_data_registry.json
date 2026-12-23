@@ -451,7 +451,7 @@
       "schema": "v3_private",
       "relation": "member_mark",
       "relation_fq": "v3_private.member_mark",
-      "logical_domain": "The planets a member marked done or skipped on Exobiology, and which builds they have Haul add up",
+      "logical_domain": "The planets a member marked done or skipped on Exobiology or skipped in EDMC's window, and which builds they have Haul add up",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id.",
       "export_behavior": "Include what was marked, what it was marked as, and when.",

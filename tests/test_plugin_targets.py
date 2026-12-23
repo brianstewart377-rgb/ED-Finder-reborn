@@ -8,7 +8,9 @@ the member arrives, skips it or goes far away; nothing of it can hold up the
 window or the sending of anything else, and an ED-Finder that is slow, old or
 away is told of only in its own line. The site answers the Exobiology page's own
 order, for a live key, with that member's samples and what they marked done or
-skipped left out, and keeps nothing.
+skipped left out, and keeps nothing. Skip in the window is told at once and
+marks the same planets on the page, and a site that cannot take it changes
+nothing in the window.
 
 The planets are the real ones around Eta Carinae
 (tests/helpers/exobiology_systems.py). The jumps are made up from the game's own
@@ -47,13 +49,30 @@ from tests.test_edmc_plugin import (  # noqa: E402
 )
 from tests.test_exobiology import NoDatabase  # noqa: E402
 
-ADDRESS = plugin.TARGETS_ADDRESS
+ADDRESS, SKIP = plugin.TARGETS_ADDRESS, plugin.SKIP_ADDRESS
 MY_FID, OTHER_FID = "F1000041", "F1000042"
 MEMBER, KEY = uuid.UUID(int=41), "edfp_live"
 HOME = real.ETA_CARINAE
 # The first two systems on the page's list from there, with a 30 ly ship.
 FIRST, SECOND = 630496135763, 371145512098
 ASKED = {"system": HOME, "jump_range_ly": 30, "radius_ly": 50}
+
+
+class Bodies(NoDatabase):
+    """The real systems' planets, by the game's numbers."""
+
+    async def fetch(self, sql, system, numbers):
+        assert sql == route.BODIES_SQL.format(schema="v3_gen_test")
+        return [{"body_pk": pk} for number, pk in planets_of(system).items() if number in numbers]
+
+    def transaction(self):
+        return self
+
+
+def planets_of(system: int) -> dict[int, int]:
+    """The likely ones of a system: the game's number of each, and ED-Finder's."""
+    return {one.planet.frontier_body_id: one.planet.body_pk
+            for stop in the_pages_list() if stop.system.id64 == system for one in stop.targets}
 
 
 @pytest.fixture(autouse=True)
@@ -89,27 +108,38 @@ def site(monkeypatch):
         assert account_id == MEMBER
         return frozenset(ask.marked)
 
+    async def marks_ready(_):
+        return ask.has_marks
+
+    async def change(_, account_id, changes, from_before):
+        # Only where the page says nothing: what is marked there stays as it is.
+        assert account_id == MEMBER and from_before is True
+        ask.told += changes
+
     monkeypatch.setattr(member_marks, "planets", planets)
+    monkeypatch.setattr(member_marks, "ready", marks_ready)
+    monkeypatch.setattr(member_marks, "change", change)
     monkeypatch.setattr(keys, "ready", ready)
     monkeypatch.setattr(keys, "account_for_key", account_for_key)
     monkeypatch.setattr(route, "current_generation_schema", the_galaxy)
     for name, stand_in in (("start_system", start_system), ("read", read), ("places", places)):
         monkeypatch.setattr(targets, name, stand_in)
 
-    def ask(body, key=KEY, times=1, pool=None):
+    def ask(body, key=KEY, times=1, pool=None, address=ADDRESS):
         app = FastAPI()
         app.state.limiter = limiter
         app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
         app.include_router(route.router)
-        app.dependency_overrides[get_pool] = lambda: pool or NoDatabase()
+        app.dependency_overrides[get_pool] = lambda: pool or Bodies()
         headers = {"Authorization": "Bearer %s" % key} if key else {}
 
         async def run():
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://plugin.test") as client:
-                return [await client.post(ADDRESS, json=body, headers=headers) for _ in range(times)]
+                return [await client.post(address, json=body, headers=headers) for _ in range(times)]
         answers = asyncio.run(run())
         return answers[0] if times == 1 else answers
     ask.read, ask.sampled, ask.marked = looked_up, {}, set()
+    ask.told, ask.has_marks = [], True
     yield ask
     limiter.reset()
 
@@ -219,6 +249,39 @@ def test_a_search_that_takes_too_long_or_is_not_ready_says_when_to_come_back(sit
     assert site(ASKED).status_code == 503
 
 
+def skip(site, body, **more):
+    return site(body, address=SKIP, **more)
+
+
+def test_skip_in_the_window_marks_the_planets_it_named_and_no_other(site):
+    numbers = planets_of(FIRST)
+    assert list(numbers) == [35, 39]
+    answer = skip(site, {"system": FIRST, "planets": [39, 35, 39, 7], "minutes_ago": 3})
+    assert answer.json() == {"kept": True}
+    assert site.told == [member_marks.Change("planet", str(pk), "skip", 3) for pk in numbers.values()]
+    # The numbers are the game's within their own system.
+    assert skip(site, {"system": HOME, "planets": [35]}).json() == {"kept": False}
+    # Before migration 057 there is no place for it.
+    site.has_marks = False
+    assert skip(site, {"system": FIRST, "planets": [35]}).json() == {"kept": False}
+    assert len(site.told) == 2
+
+
+def test_skip_needs_a_live_key_and_takes_nothing_else(site, monkeypatch):
+    fine = {"system": FIRST, "planets": [35]}
+    for key in ("", "edfp_stranger"):
+        assert skip(site, fine, key=key).status_code == 401
+    for change in ({"system": 0}, {"system": str(FIRST)}, {"planets": []}, {"planets": ["35"]}, {"planets": [-1]},
+                   {"planets": list(range(101))}, {"minutes_ago": -1}, {"minutes_ago": 10_081}, {"fid": MY_FID}):
+        assert skip(site, {**fine, **change}, pool=NoDatabase(may_be_used=False)).status_code == 422, change
+
+    async def none_yet(_):
+        return None
+    monkeypatch.setattr(route, "current_generation_schema", none_yet)
+    answer = skip(site, fine)
+    assert (answer.status_code, answer.headers["Retry-After"]) == (503, "60") and site.told == []
+
+
 def test_one_search_at_a_time_and_ten_a_minute(site, monkeypatch):
     class Taken:
         locked = staticmethod(lambda: True)
@@ -233,7 +296,9 @@ def test_one_search_at_a_time_and_ten_a_minute(site, monkeypatch):
 def test_the_plugin_asks_the_address_the_site_has_within_its_limits():
     from edfinder_api.main import app
 
-    assert ADDRESS in app.openapi()["paths"]
+    assert {ADDRESS, SKIP} <= set(app.openapi()["paths"])
+    longest = route.PluginTargetSkipped.model_fields["minutes_ago"].metadata
+    assert plugin.SKIP_AGE_MAX_MINUTES in {getattr(limit, "le", None) for limit in longest}
     assert (plugin.JUMP_RANGE_MIN, plugin.JUMP_RANGE_MAX) == (targets.JUMP_RANGE_MIN_LY, targets.JUMP_RANGE_MAX_LY)
     assert (plugin.DISTANCE_USUAL, plugin.DISTANCE_MAX) == (targets.RADIUS_DEFAULT_LY, targets.RADIUS_MAX_LY)
     assert plugin.PASSED_MAX == route.LEAVE_OUT_MAX
@@ -251,6 +316,8 @@ class Pilot:
         plugin.PlaceChoice(lambda: self.config).choose(tells)
         plugin.TargetChoice(lambda: self.config).choose(shows, jump_range, distance)
         self.asked, self.answers, self.changes = [], [], 0
+        # What was told of Skip, and what the site is to say to it.
+        self.told, self.replies = [], []
         self.key = KEY
         self.target = plugin.NextTarget(
             self.post, lambda: (self.key, "https://ed-finder.test/"), self.changed,
@@ -264,15 +331,17 @@ class Pilot:
         self.changes += 1
 
     def post(self, url, body, key):
-        assert url == "https://ed-finder.test" + ADDRESS and not self.target.lock.locked()
-        self.asked.append(body)
-        answer = self.answers.pop(0) if self.answers else None
+        address = url.removeprefix("https://ed-finder.test")
+        assert address in (ADDRESS, SKIP) and not self.target.lock.locked()
+        asked, answers = (self.told, self.replies) if address == SKIP else (self.asked, self.answers)
+        asked.append(body)
+        answer = answers.pop(0) if answers else None
         if isinstance(answer, Exception):
             raise answer
         if answer is not None:
             return answer
         limiter.reset()
-        given = self.site(json.loads(json.dumps(body)), key=key)
+        given = self.site(json.loads(json.dumps(body)), key=key, address=address)
         return (200, given.json()) if given.status_code == 200 else given.status_code
 
     def line(self, entry, fid=MY_FID):
@@ -406,6 +475,82 @@ def test_skipping_goes_down_the_list_and_only_an_empty_one_asks_again(site):
     pilot.later()
     assert pilot.asked[-1]["leave_out"] == best[:route.STOPS_MAX]
     assert pilot.target.view().system == best[route.STOPS_MAX]
+
+
+def at_the_first(site) -> Pilot:
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.target.one_round()
+    return pilot
+
+
+def test_what_is_skipped_is_told_at_once_without_asking_for_more(site):
+    pilot = at_the_first(site)
+    pilot.target.skip(FIRST)
+    # Not at the next minute, which is for asking.
+    assert pilot.target.one_round() is None
+    assert pilot.told == [{"system": FIRST, "planets": [35, 39], "minutes_ago": 0}] and len(pilot.asked) == 1
+    assert [change.thing for change in site.told] == [str(pk) for pk in planets_of(FIRST).values()]
+    assert pilot.target.view().system == SECOND
+    pilot.later()
+    assert len(pilot.told) == 1
+
+
+@pytest.mark.parametrize("reply, wait", [(OSError("away"), 60), (500, 60), ((503, 120), 120), ((503, 90_000), 3600)],
+                         ids=str)
+def test_what_could_not_be_told_waits_and_the_window_goes_on(site, reply, wait):
+    pilot = at_the_first(site)
+    pilot.replies = [reply]
+    pilot.target.skip(FIRST)
+    assert pilot.target.one_round() == wait and pilot.target.view().system == SECOND
+    # One more meanwhile: it goes with the first, and not before.
+    pilot.target.skip(SECOND)
+    assert pilot.later(wait - 1) == 1 and len(pilot.told) == 1
+    assert pilot.later(1) is None
+    assert [(one["system"], one["minutes_ago"]) for one in pilot.told[1:]] == [
+        (FIRST, wait // 60), (SECOND, wait // 60)]
+
+
+@pytest.mark.parametrize("reply", [401, 404, 405, 422])
+def test_a_site_that_will_not_take_it_is_not_told_again(site, reply):
+    pilot = at_the_first(site)
+    pilot.replies = [reply]
+    pilot.target.skip(FIRST)
+    pilot.target.skip(SECOND)
+    pilot.target.one_round()
+    pilot.later()
+    assert len(pilot.told) == 1 and pilot.target.skips == []
+    # Skipped here all the same, and nothing is said of it.
+    assert pilot.target.view().system not in (FIRST, SECOND, None)
+
+
+def test_nothing_skipped_is_told_with_a_box_unticked_or_to_another_address(site):
+    pilot = at_the_first(site)
+    pilot.replies = [500]
+    pilot.target.skip(FIRST)
+    pilot.target.one_round()
+    plugin.TargetChoice(lambda: pilot.config).choose(False, "30", "")
+    pilot.later(3600)
+    assert len(pilot.told) == 1
+    # The key or the address may be another's now.
+    plugin.TargetChoice(lambda: pilot.config).choose(True, "30", "")
+    pilot.target.settings_changed()
+    pilot.later(3600)
+    assert len(pilot.told) == 1
+
+
+def test_only_the_newest_of_very_many_wait(site):
+    pilot = at_the_first(site)
+    for _ in range(plugin.SKIPS_MAX + 5):
+        pilot.target.skip(FIRST)
+    assert len(pilot.target.skips) == plugin.SKIPS_MAX
+    # One that it does not name, or without a number, has nothing to tell.
+    pilot.target.skips = []
+    pilot.target.skip(HOME)
+    pilot.target.stops[1].planets[0]["number"] = None
+    pilot.target.skip(SECOND)
+    assert [one[1] for one in pilot.target.skips] == [
+        numbers for numbers in [list(planets_of(SECOND))[1:]] if numbers]
 
 
 def test_a_place_with_nothing_is_asked_about_once(site):
@@ -682,7 +827,8 @@ def test_the_settings_and_the_guide_say_what_it_does_and_what_is_sent():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     assert plugin.SHOW_TARGET in guide.replace("**", "") and plugin.SHOW_TARGET in " ".join(plugin.__doc__.split())
     for said in ("Stratum Tectonicas", "best system near you", "our jump range", "you skipped or have been to",
-                 "at most once a minute", "keeps none of it"):
+                 "at most once a minute", "keeps none of it", "hat system and its planets", "Exobiology page too",
+                 "for all your commanders"):
         words = plugin.SHOW_TARGET_MEANS + " the systems you skipped or have been to"
         assert said in words and said.lower() in guide.lower(), said
 
@@ -726,11 +872,25 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
                         return [await client.post(ADDRESS, json={**ASKED, **more}, headers={
                             "Authorization": "Bearer %s" % secret})
                             for secret, more in ((key, {}), (key, {"system": FIRST, "leave_out": [FIRST]}),
-                                                 (key, {"system": 1}), ("edfp_" + "x" * 43, {}))]
+                                                 (key, {"system": 1}), ("edfp_" + "x" * 43, {}))] + [
+                                await skipped(client, conn_pool=pool, key=key)]
                 finally:
                     await pool.close()
 
-            near, there, unknown, stranger = asyncio.run(scenario())
+            async def skipped(client, conn_pool, key):
+                """Skip in the window, for the best one; one of its planets is Done on the page."""
+                done, other = planets_of(FIRST).values()
+                async with conn_pool.acquire() as conn, conn.transaction():
+                    await member_marks.change(conn, MEMBER, [member_marks.Change("planet", str(done), "done")])
+                signed = {"Authorization": "Bearer %s" % key}
+                kept = [(await client.post(SKIP, json={"system": FIRST, "planets": numbers}, headers=signed)).json()
+                        for numbers in ([*planets_of(FIRST)], [9999])]
+                async with conn_pool.acquire() as conn:
+                    marks = (await member_marks.load(conn, MEMBER, ["planet"]))["planet"]
+                after = await client.post(ADDRESS, json=ASKED, headers=signed)
+                return kept, marks[str(done)], marks[str(other)], [one["id64"] for one in after.json()["stops"]]
+
+            near, there, unknown, stranger, skips = asyncio.run(scenario())
     assert near.status_code == 200, near.text
     assert [one["id64"] for one in near.json()["stops"]] == [
         str(one.system.id64) for one in the_pages_list() if one.system.id64 != SECOND][:route.STOPS_MAX]
@@ -738,4 +898,7 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
     first = near.json()["stops"][0]
     assert (first["x_ly"], first["y_ly"], first["z_ly"]) == tuple(coords[axis] for axis in "xyz")
     assert there.json()["here"]["id64"] == str(FIRST)
+    kept, done, other, after = skips
+    assert kept == [{"kept": True}, {"kept": False}] and (done, other) == ("done", "skip")
+    assert str(FIRST) not in after and len(after) == route.STOPS_MAX
     assert unknown.json() == {"known": False, "here": None, "stops": []} and stranger.status_code == 401

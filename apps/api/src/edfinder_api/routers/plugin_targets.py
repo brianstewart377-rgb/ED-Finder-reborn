@@ -1,5 +1,5 @@
 """The next exobiology target, for the EDMC plugin's window
-(``POST /api/v1/plugin/targets``). Only for members who have ticked both "Tell
+(``POST /api/v1/plugin/targets``), and its Skip (``.../targets/skip``). Only for members who have ticked both "Tell
 ED-Finder which system I'm in" and "Show my next exobiology target" in its
 settings (both off to start with).
 
@@ -8,8 +8,13 @@ It is the Exobiology page's own search and its own order
 and it answers the best few systems instead of the whole list. What the member
 has sampled is left out, as on the page, and so is what they marked done or
 skipped there (``edfinder_api.member_marks``), so the window and the page name
-the same next target. What was skipped in the window itself is not known here:
-the plugin sends those systems with each question. Nothing that is asked is kept.
+the same next target. Nothing that is asked is kept.
+
+Skip in the window is Skip on the page: the plugin sends the system and the
+game's numbers of the planets it named there, which are looked up and marked
+for the member. One that is marked already stays as it is. The plugin also
+sends the systems it has passed with each question, for a site that could not
+keep it.
 
 The search is the heavy part, and this is asked by a program and not by a
 person who is waiting. So one runs at a time: another is told to come back in a
@@ -62,6 +67,23 @@ class PluginTargetsAsked(BaseModel):
     radius_ly: int = Field(default=targets.RADIUS_DEFAULT_LY, ge=1, le=targets.RADIUS_MAX_LY)
     # Systems skipped, or been to already.
     leave_out: list[SystemNumber] = Field(default_factory=list, max_length=LEAVE_OUT_MAX)
+
+
+class PluginTargetSkipped(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    system: SystemNumber
+    # The planets the window named there, by the game's own numbers in the system.
+    planets: list[Annotated[int, Field(strict=True, ge=0, le=100_000)]] = Field(min_length=1, max_length=100)
+    # In whole minutes, when it could not be sent at once.
+    minutes_ago: int = Field(default=0, ge=0, le=60 * 24 * 7)
+
+
+class PluginSkipKept(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # False where ED-Finder does not have those planets, or no place for marks yet.
+    kept: bool
 
 
 class PluginTargetPlanet(BaseModel):
@@ -186,3 +208,36 @@ async def ask_plugin_targets(
     stops = [_stop(one, places) for one in best if one.system.id64 in places]
     here = next((one for one in stops if one.id64 == str(body.system)), None)
     return PluginTargets(known=True, here=here, stops=[one for one in stops if one is not here])
+
+
+# The unique index on these two columns finds each at once.
+BODIES_SQL: Final = "SELECT body_pk FROM {schema}.bodies WHERE system_id64 = $1 AND frontier_body_id = ANY($2::bigint[])"
+
+
+@router.post("/targets/skip", response_model=PluginSkipKept, operation_id="skipPluginTarget")
+@limiter.limit("60/minute")
+async def skip_plugin_target(
+    request: Request, body: PluginTargetSkipped, authorization: Optional[str] = Header(default=None),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> PluginSkipKept:
+    secret = key_from(authorization)
+    if secret is None:
+        raise HTTPException(401, "A plugin key is needed", headers={"WWW-Authenticate": "Bearer"})
+    schema = await current_generation_schema(pool)
+    async with pool.acquire() as conn:
+        if schema is None or not await keys.ready(conn):
+            raise HTTPException(503, NOT_READY, headers=LATER)
+        account = await keys.account_for_key(conn, secret)
+        if account is None:
+            raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
+        if not await member_marks.ready(conn):
+            return PluginSkipKept(kept=False)
+        # The schema name is checked by v3_schema.current_generation_schema.
+        found = await conn.fetch(BODIES_SQL.format(schema=schema), body.system, sorted(set(body.planets)))
+        if found:
+            async with conn.transaction():
+                # Only where the page says nothing of the planet: Done there stays Done.
+                await member_marks.change(conn, account, [
+                    member_marks.Change(member_marks.PLANET, str(row["body_pk"]), "skip", body.minutes_ago)
+                    for row in found], from_before=True)
+        return PluginSkipKept(kept=bool(found))

@@ -188,20 +188,22 @@ Then in EDMC's main window:
 
 - **Copy name** puts the system's name on the clipboard, to paste into the
   game's galaxy map.
-- **Skip** goes on to the next one. A system you skipped or have been to does not
-  come back until you restart EDMC.
+- **Skip** goes on to the next one, and skips its planets on ED-Finder's
+  Exobiology page too, for all your commanders. **Put back** there undoes it, and
+  the window can name it again after you restart EDMC. A system you have been to
+  does not come back until then either.
 - When you arrive, the line **Here** says which planets to look at, until you have
   sampled them, and below it is the next system.
 
 It is the first part of the list on ED-Finder's Exobiology page, in the same
-order. Planets you marked Done or Skip on that page are left out here too. The
-**Skip** here is not known on that page. Planets you have sampled are left out if
-ED-Finder has those journals, by the box below or by an upload. If you die before
-you sell a sample, its planet can come back.
+order. Planets you marked Done or Skip on that page are left out here too. Planets
+you have sampled are left out if ED-Finder has those journals, by the box below or
+by an upload. If you die before you sell a sample, its planet can come back.
 
 - **What is sent:** the system you are in, your jump range, the distance to look
   within, and the systems you skipped or have been to. ED-Finder keeps none of
-  it.
+  it. When you press **Skip**: that system and its planets. ED-Finder keeps
+  those as skipped, for a year at most, until you put them back on the page.
 - **When:** only when you need a new target: on arriving at one, when the last
   one is too far away, or when you have skipped them all. At most once a minute.
   If ED-Finder is slow or away, it tries again later by itself.

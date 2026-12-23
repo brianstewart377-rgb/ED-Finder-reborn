@@ -2,7 +2,8 @@
 same on every device and in EDMC's window (``v3_private.member_mark``,
 migration 057).
 
-- ``planet``: a planet on the Exobiology page, "done" or "skip".
+- ``planet``: a planet on the Exobiology page, "done" or "skip"; also with
+  Skip in EDMC's window (routers/plugin_targets.py).
 - ``build``: whether Haul adds a build up, "on" or "off".
 - ``planned``: a planned build that Haul adds up, "on".
 - ``finished``: a finished build put back in Haul's list, "put_back".
@@ -75,8 +76,8 @@ async def planets(conn: Any, account_id: uuid.UUID) -> frozenset[int]:
 
 async def change(conn: Any, account_id: uuid.UUID, changes: Sequence[Change], *, from_before: bool = False) -> None:
     """Mark things, or take their marks off. ``from_before``: these are what a
-    browser held before the account did, and are only added where the account
-    says nothing. Call it in a transaction."""
+    browser held before the account did, or a plugin's Skip, and are only added
+    where the account says nothing. Call it in a transaction."""
     # The member's own changes wait for each other until the transaction ends.
     await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"member-mark:{account_id}")
     # Of two for one thing, the last.
