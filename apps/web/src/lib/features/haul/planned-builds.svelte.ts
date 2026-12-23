@@ -1,7 +1,7 @@
 // The member's planned builds for the Haul page: their plans, which this
 // browser has from their account, with what each facility takes (asked for
 // once), less the steps that are real sites by now. Which of them count in the
-// goods is the member's own tick, kept in this browser.
+// goods is the member's own tick, kept on their account (build-marks.ts).
 import { createQuery } from '@tanstack/svelte-query';
 import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
@@ -30,9 +30,8 @@ import {
 } from '$lib/features/plan/model';
 import { createSiteLinks } from '$lib/features/plan/site-links.svelte';
 import { colonyProjects } from '$lib/persistence/stores';
+import { countPlanned, plannedTicks } from './build-marks';
 import {
-  loadTicks,
-  saveTicks,
   savedName,
   stepLabel,
   systemPlans,
@@ -48,8 +47,7 @@ export function createPlannedBuilds(page: {
   const signedIn = fromStore(auth);
   const projects = fromStore(colonyProjects);
   const links = createSiteLinks();
-  const storage = typeof localStorage === 'undefined' ? null : localStorage;
-  let ticks = $state.raw(loadTicks(storage));
+  const ticks = fromStore(plannedTicks);
 
   const authenticated = $derived(signedIn.current.authenticated);
   const plans = $derived(projects.current.value.state.projects);
@@ -132,7 +130,7 @@ export function createPlannedBuilds(page: {
   });
   const builds = $derived(systems.flatMap(({ planned }) => planned));
   const counted = $derived(
-    builds.filter(({ planned }) => ticks.includes(planned.id)),
+    builds.filter(({ planned }) => ticks.current.includes(planned.id)),
   );
 
   // Which body each is on, by name: Plan's own question, for the system being
@@ -251,13 +249,10 @@ export function createPlannedBuilds(page: {
       return counted;
     },
     count(these: readonly PlannedBuild[], on: boolean): void {
-      const changed = these.map(({ planned }) => planned.id);
-      // Ticks of steps that are not planned any more go too.
-      const kept = builds.flatMap(({ planned: { id } }) =>
-        ticks.includes(id) && !changed.includes(id) ? id : [],
+      void countPlanned(
+        these.map(({ planned }) => planned.id),
+        on,
       );
-      ticks = on ? [...kept, ...changed] : kept;
-      saveTicks(storage, ticks);
     },
     /** The real site among these that is the step with this id. */
     siteOf(

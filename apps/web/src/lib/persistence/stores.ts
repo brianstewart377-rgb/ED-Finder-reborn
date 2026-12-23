@@ -25,6 +25,7 @@ import {
   generateSyncKey,
   id64StringCodec,
   lookCodec,
+  marksBookCodec,
   myWorkCodec,
   nextTargetsCodec,
   nullableCodec,
@@ -41,6 +42,7 @@ import {
   type ExpansionPlanCollection,
   type FcState,
   type Look,
+  type MarksBook,
   type MyWorkCollection,
   type NextTargets,
   type PinnedEntry,
@@ -174,8 +176,9 @@ export const planSchematic = createPersistedStore({
   crossTab: CROSS_TAB,
 });
 /**
- * The Exobiology page's jump range and distance, and the planets marked done
- * or skipped. This browser's own: not synced with a profile.
+ * The Exobiology page's jump range and distance. This browser's own: not synced
+ * with a profile. The planets marked done or skipped are here only until the
+ * member's account has them (features/exobiology/planet-marks.ts).
  */
 export const exobiology = createPersistedStore<ExobiologyChoices>({
   key: PERSISTENCE_KEYS.exobiology,
@@ -322,6 +325,21 @@ export const createClaimMarks = (of: () => string | undefined) =>
     key: PERSISTENCE_KEYS.claimMarks,
     initial: () => ({}),
     codec: claimMarksCodec,
+    crossTab: CROSS_TAB,
+    of,
+  });
+/** What a member has marked, for each account that uses this browser apart: what
+ * their account said it has, and what it does not have yet. */
+export type MarksBookKey =
+  typeof PERSISTENCE_KEYS.planetMarks | typeof PERSISTENCE_KEYS.buildMarks;
+export const createMarksBook = (
+  key: MarksBookKey,
+  of: () => string | undefined,
+) =>
+  createPersistedStore<MarksBook>({
+    key,
+    initial: () => ({ kept: {}, waiting: [] }),
+    codec: marksBookCodec,
     crossTab: CROSS_TAB,
     of,
   });

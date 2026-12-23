@@ -1,0 +1,121 @@
+"""What a member marks on the site, kept on their account so that it is the
+same on every device and in EDMC's window (``v3_private.member_mark``,
+migration 057).
+
+- ``planet``: a planet on the Exobiology page, "done" or "skip".
+- ``build``: whether Haul adds a build up, "on" or "off".
+- ``planned``: a planned build that Haul adds up, "on".
+- ``finished``: a finished build put back in Haul's list, "put_back".
+
+A thing without a row is not marked. Every statement here names the member
+whose rows they are, so nobody can read or change another member's.
+
+Two devices may mark the same thing, and one of them may have been away. Each
+change says how long ago it was made, and the last made is kept.
+
+Marks do not pile up: with each change the member's own older than ``MAX_AGE``
+go, and the oldest beyond ``MAX_OF_A_KIND``.
+
+Until migration 057 has been applied the table is missing; ``ready`` says so,
+and the pages keep the marks in the browser as they did before, so the build
+and the migration can come in either order.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from datetime import timedelta
+from typing import Any, Final, NamedTuple, Optional
+import uuid
+
+TABLE = "v3_private.member_mark"
+PLANET: Final = "planet"
+# What can be said of each kind of thing.
+MARKS: Final[dict[str, frozenset[str]]] = {
+    PLANET: frozenset({"done", "skip"}),
+    "build": frozenset({"on", "off"}),
+    "planned": frozenset({"on"}),
+    "finished": frozenset({"put_back"}),
+}
+MAX_AGE: Final = timedelta(days=365)
+MAX_OF_A_KIND: Final = 5000
+
+
+class Change(NamedTuple):
+    kind: str
+    thing: str
+    # None takes the mark off.
+    mark: Optional[str]
+    minutes_ago: int = 0
+
+
+async def ready(conn: Any) -> bool:
+    """Whether migration 057 has made the table."""
+    return bool(await conn.fetchval("SELECT to_regclass($1) IS NOT NULL", TABLE))
+
+
+async def load(conn: Any, account_id: uuid.UUID, kinds: Iterable[str]) -> dict[str, dict[str, str]]:
+    """The member's marks: for each of these kinds, what each thing is marked."""
+    found: dict[str, dict[str, str]] = {kind: {} for kind in kinds}
+    for row in await conn.fetch(
+            "SELECT kind, thing, mark FROM v3_private.member_mark WHERE owner_account_id = $1 AND kind = ANY($2::text[])",
+            account_id, list(found)):
+        # One that a later build of the site has written is not known to this one.
+        if row["mark"] in MARKS[row["kind"]]:
+            found[row["kind"]][row["thing"]] = row["mark"]
+    return found
+
+
+async def planets(conn: Any, account_id: uuid.UUID) -> frozenset[int]:
+    """The planets the member has marked done or skipped, by number. None
+    before the table is there."""
+    if not await ready(conn):
+        return frozenset()
+    return frozenset(int(one) for one in (await load(conn, account_id, [PLANET]))[PLANET])
+
+
+async def change(conn: Any, account_id: uuid.UUID, changes: Sequence[Change], *, from_before: bool = False) -> None:
+    """Mark things, or take their marks off. ``from_before``: these are what a
+    browser held before the account did, and are only added where the account
+    says nothing. Call it in a transaction."""
+    # The member's own changes wait for each other until the transaction ends.
+    await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"member-mark:{account_id}")
+    # Of two for one thing, the last.
+    asked = list({(one.kind, one.thing): one for one in changes}.values())
+    off = [one for one in asked if one.mark is None]
+    if off and not from_before:
+        await conn.execute(
+            """
+            DELETE FROM v3_private.member_mark kept
+             USING unnest($2::text[], $3::text[], $4::int[]) AS gone(kind, thing, minutes_ago)
+             WHERE kept.owner_account_id = $1 AND kept.kind = gone.kind AND kept.thing = gone.thing
+               AND kept.changed_at <= now() - gone.minutes_ago * interval '1 minute'
+            """,
+            account_id, [one.kind for one in off], [one.thing for one in off], [one.minutes_ago for one in off])
+    on = [one for one in asked if one.mark is not None]
+    if on:
+        await conn.execute(
+            """
+            INSERT INTO v3_private.member_mark AS kept (owner_account_id, kind, thing, mark, changed_at)
+            SELECT $1::uuid, made.kind, made.thing, made.mark, now() - made.minutes_ago * interval '1 minute'
+              FROM unnest($2::text[], $3::text[], $4::text[], $5::int[]) AS made(kind, thing, mark, minutes_ago)
+            ON CONFLICT (owner_account_id, kind, thing) DO UPDATE
+               SET mark = excluded.mark, changed_at = excluded.changed_at
+             WHERE NOT $6::boolean AND kept.changed_at <= excluded.changed_at
+            """,
+            account_id, [one.kind for one in on], [one.thing for one in on], [one.mark for one in on],
+            [one.minutes_ago for one in on], from_before)
+    await _clear_old(conn, account_id)
+
+
+async def _clear_old(conn: Any, account_id: uuid.UUID) -> None:
+    await conn.execute(
+        """
+        DELETE FROM v3_private.member_mark kept
+         USING (SELECT kind, thing, changed_at,
+                       row_number() OVER (PARTITION BY kind ORDER BY changed_at DESC, thing) AS place
+                  FROM v3_private.member_mark
+                 WHERE owner_account_id = $1) AS mine
+         WHERE kept.owner_account_id = $1 AND kept.kind = mine.kind AND kept.thing = mine.thing
+           AND (mine.place > $2 OR mine.changed_at < now() - $3::interval)
+        """,
+        account_id, MAX_OF_A_KIND, MAX_AGE)

@@ -36,9 +36,10 @@
       said = 'Copy it by hand';
     }
   }
-  // Another target is not copied yet.
+  // Another target is not copied yet. The same one, read again, still is.
+  const which = $derived(stop.id64);
   $effect(() => {
-    void stop.id64;
+    void which;
     said = '';
   });
 </script>

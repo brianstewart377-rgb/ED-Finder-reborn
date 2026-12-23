@@ -15,6 +15,7 @@ import * as api from '$lib/api/client';
 import type { ExobiologyTarget, ExobiologyTargets } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import recordedAll from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import recordedCucumisis from '../../../../cypress/fixtures/journeys/exobiology-cucumisis.json';
@@ -42,7 +43,8 @@ import {
   whatToCheck,
 } from './exobiology';
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('$lib/api/client', async () => ({
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   getExobiologyTargets: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   autocompleteSystems: vi.fn(),
@@ -78,6 +80,7 @@ const copied = vi.fn();
 
 beforeEach(() => {
   localStorage.clear();
+  theAccount.clear();
   forgetSearch();
   forgetTargets();
   session.set({ loading: false, authenticated: true });
@@ -355,6 +358,72 @@ describe('the list', () => {
     expect(alone).toHaveTextContent('87 M 129 M an hour');
     await fireEvent.click(screen.getByTestId('exo-every-row'));
     expect(rowsShown()).toHaveLength(real.stops.length);
+  });
+
+  describe('for a member whose account keeps them', () => {
+    const signIn = (...commander_names: string[]) =>
+      session.set({
+        loading: false,
+        authenticated: true,
+        user: {
+          account_id: 'me',
+          commander_name: commander_names[0] ?? null,
+          commander_names,
+          is_owner: false,
+        },
+      });
+    const next = () => screen.getByTestId('exo-next');
+
+    it('leaves out what was marked on another device, and marks for it', async () => {
+      theAccount.has.me = {
+        planet: Object.fromEntries(
+          FIRST.targets.map((planet) => [planet.body_id, 'done']),
+        ),
+      };
+      signIn('Test Commander One');
+      await openAndSearch();
+      await waitFor(() => expect(next()).toHaveTextContent(SECOND.system.name));
+      const skip = within(next()).getByRole('button', { name: 'Skip' });
+      expect(skip).toHaveAccessibleDescription(
+        'Off the list until you put it back',
+      );
+      await fireEvent.click(skip);
+      expect(next()).toHaveTextContent(THIRD.system.name);
+      await waitFor(() =>
+        expect(theAccount.has.me.planet?.[SECOND.targets[0].body_id]).toBe(
+          'skip',
+        ),
+      );
+      expect(screen.queryByTestId('marks-unreachable')).toBeNull();
+      // Put back on the other one, it is back when they come back to this one.
+      theAccount.has.me = {};
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => expect(next()).toHaveTextContent(FIRST.system.name));
+    });
+
+    it('goes on when the account cannot be reached, and says so', async () => {
+      signIn('Test Commander One', 'Test Commander Two');
+      theAccount.reachable = false;
+      await openAndSearch();
+      const skip = within(next()).getByRole('button', { name: 'Skip' });
+      expect(skip).toHaveAccessibleDescription(
+        'Off the list for all your commanders, until you put it back',
+      );
+      await fireEvent.click(skip);
+      expect(next()).toHaveTextContent(SECOND.system.name);
+      expect(await screen.findByTestId('marks-unreachable')).toHaveTextContent(
+        'Your account cannot be reached. Done and Skip are kept in this browser until it can.',
+      );
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      theAccount.reachable = true;
+      window.dispatchEvent(new Event('online'));
+      await waitFor(() =>
+        expect(screen.queryByTestId('marks-unreachable')).toBeNull(),
+      );
+      expect(Object.values(theAccount.has.me.planet ?? {})).toEqual(
+        FIRST.targets.map(() => 'skip'),
+      );
+    });
   });
 
   it('keeps done and skipped in this browser, and can put them back', async () => {

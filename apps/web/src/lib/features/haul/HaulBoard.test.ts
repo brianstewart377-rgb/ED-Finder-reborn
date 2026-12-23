@@ -18,6 +18,8 @@ import type {
   HaulTable,
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
+import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { jumpFuel } from './carrier-fuel';
@@ -25,7 +27,8 @@ import { CONSENT_LINE } from './carrier-link';
 import { tripsText } from './haul';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('$lib/api/client', async () => ({
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulPace: vi.fn(),
@@ -194,6 +197,7 @@ describe('the Haul page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
+    theAccount.clear();
     commanderShown.hydrate();
     vi.mocked(api.getPluginKeys).mockResolvedValue([]);
     // The carrier link box has its own tests (CarrierLinkBox.test.ts); here the
@@ -897,9 +901,12 @@ describe('the Haul page', () => {
     await waitFor(() =>
       expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([oldId]),
     );
-    expect(
-      JSON.parse(localStorage.getItem('edfinder.haul.counted') ?? ''),
-    ).toEqual({ [String(oldId)]: true, [String(recentId)]: false });
+    await waitFor(() =>
+      expect(theAccount.has['account-one'].build).toEqual({
+        [oldId]: 'on',
+        [recentId]: 'off',
+      }),
+    );
 
     // Next visit: the member's own ticks win over how old a reading is, and
     // the page opens on the system looked at last (the recent build's).
@@ -913,6 +920,87 @@ describe('the Haul page', () => {
     expect(screen.getByTestId(`haul-count-${oldId}`)).toBeChecked();
     await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
     expect(vi.mocked(api.getHaul).mock.calls[1][1]).toEqual([oldId]);
+  });
+
+  it('counts what was ticked on another device, from the next look on', async () => {
+    const answer = oneRecentOneOld();
+    const [recentId, oldId] = answer.builds.map((build) => build.market_id);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    theAccount.has['account-one'] = { build: { [oldId]: 'on' } };
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    const lastAsked = () => vi.mocked(api.getHaul).mock.calls.at(-1)?.[1];
+    // All of them: none need naming.
+    expect(lastAsked()).toBeUndefined();
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds');
+    // Unticked on the phone, and the member comes back to the PC.
+    theAccount.has['account-one'] = {
+      build: { [oldId]: 'on', [recentId]: 'off' },
+    };
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 2 builds'),
+    );
+    await waitFor(() => expect(lastAsked()).toEqual([oldId]));
+  });
+
+  it('shows no other total while a slow account still has to say what is ticked', async () => {
+    const answer = oneRecentOneOld();
+    const [recentId, oldId] = answer.builds.map((build) => build.market_id);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    theAccount.has['account-one'] = {
+      build: { [oldId]: 'on', [recentId]: 'off' },
+    };
+    theAccount.takes = 30;
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(vi.mocked(api.getHaul).mock.calls.map((call) => call[1])).toEqual([
+      undefined,
+      [oldId],
+    ]);
+  });
+
+  it('adds up again when a build is ticked in another tab', async () => {
+    const answer = oneRecentOneOld();
+    const [recentId, oldId] = answer.builds.map((build) => build.market_id);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    const key = `${PERSISTENCE_KEYS.buildMarks}:account-one`;
+    const kept = { build: { [recentId]: 'off', [oldId]: 'on' } };
+    theAccount.has['account-one'] = structuredClone(kept) as never;
+    localStorage.setItem(key, JSON.stringify({ kept, waiting: [] }));
+    window.dispatchEvent(
+      new StorageEvent('storage', { key, storageArea: localStorage }),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([oldId]),
+    );
+  });
+
+  it('keeps a tick while the account cannot be reached, and says so', async () => {
+    const answer = oneRecentOneOld();
+    const [recentId, oldId] = answer.builds.map((build) => build.market_id);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    theAccount.reachable = false;
+    render(HaulBoard);
+    await showSystemOf(answer.builds[1]);
+    await fireEvent.click(await screen.findByTestId(`haul-count-${oldId}`));
+    await waitFor(() =>
+      expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([
+        recentId,
+        oldId,
+      ]),
+    );
+    expect(await screen.findByTestId('marks-unreachable')).toHaveTextContent(
+      'Your account cannot be reached. Your ticks are kept in this browser until it can.',
+    );
+    theAccount.reachable = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('marks-unreachable')).toBeNull(),
+    );
+    expect(theAccount.has['account-one']).toEqual({ build: { [oldId]: 'on' } });
   });
 
   it('counts none when every build is unticked', async () => {
@@ -1147,9 +1235,12 @@ describe('the Haul page', () => {
     expect(screen.getByTestId('haul-all')).toHaveTextContent('0 of 2 builds');
     expect(heading.checked).toBe(false);
     expect(heading.indeterminate).toBe(false);
-    expect(
-      JSON.parse(localStorage.getItem('edfinder.haul.counted') ?? ''),
-    ).toEqual({ [String(recentId)]: false, [String(oldId)]: false });
+    await waitFor(() =>
+      expect(theAccount.has['account-one'].build).toEqual({
+        [recentId]: 'off',
+        [oldId]: 'off',
+      }),
+    );
   });
 
   it('follows the ticks of single builds, and shows one system at a time', async () => {
@@ -1171,6 +1262,7 @@ describe('the Haul page', () => {
     expect(screen.queryByTestId('haul-system-select')).toBeNull();
     cleanup();
     localStorage.clear();
+    theAccount.clear();
     // Two systems, one build each: a drop-down chooses which is shown, and
     // only that system's box is on the page.
     const two = oneRecentOneOld();
@@ -1409,6 +1501,7 @@ describe('the Haul page', () => {
     );
     cleanup();
     localStorage.clear();
+    theAccount.clear();
     // A site whose system the game has not named has no number, so no plan.
     vi.mocked(api.getHaul).mockResolvedValue(oneRecentOneOld());
     render(HaulBoard);
@@ -1443,6 +1536,7 @@ describe('the Haul page', () => {
 
   it('says in the system drop-down how many builds each system has in the total, as they are ticked', async () => {
     localStorage.clear();
+    theAccount.clear();
     // The first build was read lately, so it counts; the second is old.
     const two = oneRecentOneOld();
     vi.mocked(api.getHaul).mockResolvedValue(two);
@@ -2499,6 +2593,7 @@ describe('the Haul page', () => {
     describe('where to buy a load', () => {
       it('opens Where to buy for the sites of the load alone, and asks the site about those', async () => {
         localStorage.clear();
+        theAccount.clear();
         const { small, big } = sizes(fillable([carrierOf(0)]));
         const room = small.needs.left_t + 10;
         vi.mocked(api.getHaul).mockResolvedValue(

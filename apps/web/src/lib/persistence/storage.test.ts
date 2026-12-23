@@ -91,6 +91,8 @@ describe('persistence compatibility', () => {
       'ed-finder:old-journals-note:v1',
       'ed-finder:claim-marks:v1',
       'ed-finder:next-targets:v1',
+      'ed-finder:planet-marks:v1',
+      'ed-finder:build-marks:v1',
     ]);
     expect(SESSION_STORAGE_KEYS).toEqual([
       'ed_admin_token',

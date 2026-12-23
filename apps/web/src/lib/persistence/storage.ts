@@ -1,6 +1,7 @@
 import { get, writable, type Readable } from 'svelte/store';
 import { ADMIN_TOKEN_SESSION_KEY as SHARED_ADMIN_TOKEN_SESSION_KEY } from '@ed-finder/api-client/core';
 
+import type { Mark, MarkKind, Marks } from '../api/marks';
 import { parseId64, type Id64 } from '../domain/id64';
 
 /**
@@ -43,6 +44,8 @@ export const PERSISTENCE_KEYS = {
   oldJournalsNote: 'ed-finder:old-journals-note:v1',
   claimMarks: 'ed-finder:claim-marks:v1',
   nextTargets: 'ed-finder:next-targets:v1',
+  planetMarks: 'ed-finder:planet-marks:v1',
+  buildMarks: 'ed-finder:build-marks:v1',
   invite: 'ed-finder:invite:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
@@ -83,6 +86,8 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.oldJournalsNote,
   PERSISTENCE_KEYS.claimMarks,
   PERSISTENCE_KEYS.nextTargets,
+  PERSISTENCE_KEYS.planetMarks,
+  PERSISTENCE_KEYS.buildMarks,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [
@@ -1394,7 +1399,8 @@ export const selectedRouteCodec = jsonCodec<{
 export type ExobiologyMark = 'done' | 'skip';
 
 /** What this browser remembers for the Exobiology page: the jump range and
- * distance typed last, and the planets marked done or skipped, by number. */
+ * distance typed last. The planets marked done or skipped, by number, are here
+ * only until the member's account has them. */
 export interface ExobiologyChoices {
   jumpRange: string;
   distance: number | null;
@@ -1413,6 +1419,74 @@ export const exobiologyCodec = jsonCodec<ExobiologyChoices>((value) => {
     jumpRange: typeof value.jumpRange === 'string' ? value.jumpRange : '',
     distance: finiteNumberOrNull(value.distance),
     marks,
+  };
+});
+
+/** What a member has marked, as this browser has it from their account, and
+ * what the account does not have yet. */
+export interface MarksBook {
+  kept: Marks;
+  /** The oldest first; one for each thing. */
+  waiting: WaitingMark[];
+}
+export interface WaitingMark {
+  kind: MarkKind;
+  thing: string;
+  /** Null for a mark taken off. */
+  mark: Mark | null;
+  /** When it was made, in milliseconds. */
+  at: number;
+}
+/** What can be said of each kind of thing (MARKS in
+ * apps/api/src/edfinder_api/member_marks.py). */
+const MARKS_OF: Readonly<Record<MarkKind, readonly Mark[]>> = {
+  planet: ['done', 'skip'],
+  build: ['on', 'off'],
+  planned: ['on'],
+  finished: ['put_back'],
+};
+
+export const marksBookCodec = jsonCodec<MarksBook>((value) => {
+  if (!isRecord(value)) return null;
+  const known = (kind: unknown, mark: unknown): mark is Mark =>
+    typeof kind === 'string' &&
+    Object.hasOwn(MARKS_OF, kind) &&
+    MARKS_OF[kind as MarkKind].includes(mark as Mark);
+  const kept = isRecord(value.kept) ? value.kept : {};
+  return {
+    kept: Object.fromEntries(
+      Object.entries(kept).flatMap(([kind, things]) =>
+        isRecord(things)
+          ? [
+              [
+                kind,
+                Object.fromEntries(
+                  Object.entries(things).filter(([, mark]) =>
+                    known(kind, mark),
+                  ),
+                ),
+              ],
+            ]
+          : [],
+      ),
+    ) as Marks,
+    waiting: (Array.isArray(value.waiting) ? value.waiting : []).flatMap(
+      (one): WaitingMark[] =>
+        isRecord(one) &&
+        typeof one.thing === 'string' &&
+        typeof one.at === 'number' &&
+        Object.hasOwn(MARKS_OF, String(one.kind)) &&
+        (one.mark === null || known(one.kind, one.mark))
+          ? [
+              {
+                kind: one.kind as MarkKind,
+                thing: one.thing,
+                mark: one.mark as Mark | null,
+                at: one.at,
+              },
+            ]
+          : [],
+    ),
   };
 });
 

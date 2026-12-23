@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,7 @@ import {
   nextTargets,
 } from '$lib/features/exobiology/next-targets';
 import { saveChoices } from '$lib/features/haul/haul';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { exobiology } from '$lib/persistence/stores';
 import HomeNow from './HomeNowTestHost.svelte';
 import { mostNeeded, tripsLeft } from './now';
@@ -37,6 +39,7 @@ vi.mock('$lib/api/client', async (original) => ({
   getExobiologyMySamples: vi.fn(),
   getExobiologyTargets: vi.fn(),
   autocompleteSystems: vi.fn(),
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
 }));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -90,6 +93,7 @@ describe('the front page of a member', () => {
     vi.resetAllMocks();
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     localStorage.clear();
+    theAccount.clear();
     exobiology.hydrate();
     vi.mocked(api.getHaul).mockResolvedValue(HAUL);
     vi.mocked(api.getHaulCarriers).mockResolvedValue({
@@ -230,6 +234,26 @@ describe('the front page of a member', () => {
     await screen.findByTestId('now-unsold');
     expect(screen.queryByTestId('now-target')).toBeNull();
     expect(nextTargets.read().value?.stops.length).toBeGreaterThan(1);
+  });
+
+  it('goes by what was marked and ticked on another device', async () => {
+    keepNextTargets(TARGETS, NOW);
+    const [first, second] = TARGETS.stops;
+    theAccount.has.one = {
+      planet: Object.fromEntries(
+        first.targets.map((planet) => [planet.body_id, 'skip']),
+      ),
+      build: { [SITE.market_id]: 'off' },
+    };
+    render(HomeNow);
+    await waitFor(() => {
+      expect(screen.getByTestId('now-target')).toHaveTextContent(
+        second.system.name,
+      );
+      expect(screen.getByTestId('now-build')).toHaveTextContent(
+        SHIP.site_name!,
+      );
+    });
   });
 
   it('waits for nothing slow, and says what could not be read', async () => {

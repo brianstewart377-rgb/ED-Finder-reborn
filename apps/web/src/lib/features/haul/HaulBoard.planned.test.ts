@@ -16,6 +16,7 @@ import * as api from '$lib/api/client';
 import type { HaulAnswer, HaulSite } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import type { ColonyProjectRecord } from '$lib/persistence/storage';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import {
   colonyProjects,
   commanderShown,
@@ -35,7 +36,8 @@ import {
 } from './__fixtures__/plans';
 import { tonnes } from './haul';
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('$lib/api/client', async () => ({
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulSites: vi.fn(),
@@ -98,6 +100,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-15T00:20:40Z'));
   vi.resetAllMocks();
   localStorage.clear();
+  theAccount.clear();
   planLinks.set({});
   commanderShown.set('all');
   keepPlans(beside());

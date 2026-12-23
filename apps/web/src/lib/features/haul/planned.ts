@@ -263,8 +263,8 @@ export function isPlanned(build: HaulBuild): build is PlannedBuild {
 
 const TICKS_KEY = 'edfinder.haul.planned';
 
-/** The planned steps the member has ticked, by the steps' ids, kept in this
- * browser as the ticks of the real builds are. None is ticked until they do. */
+/** The planned steps ticked in this browser, by the steps' ids, until the
+ * member's account has them (build-marks.ts). None is ticked until they do. */
 export function loadTicks(
   storage: Pick<Storage, 'getItem'> | null | undefined,
 ): string[] {

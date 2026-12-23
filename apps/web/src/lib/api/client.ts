@@ -166,6 +166,7 @@ export * from './journal';
 export * from './map';
 export * from './members';
 export * from './my-plans';
+export * from './marks';
 export * from './notes';
 export * from './plan';
 export * from './plugin';
