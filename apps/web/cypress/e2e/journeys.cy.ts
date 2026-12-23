@@ -2696,6 +2696,11 @@ describe('What a member meets first', () => {
       });
       plansStayInTheBrowser();
       noPaceYet();
+      // Haul's page asks these two as well.
+      cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+      cy.intercept('GET', '/api/v1/haul/carrier-link', {
+        fixture: 'journeys/haul/carrier-link.json',
+      });
       cy.intercept('GET', '/api/v1/exobiology/my-samples', {
         fixture: 'journeys/exobiology-my-samples.json',
       });
