@@ -10,10 +10,11 @@ import { get } from 'svelte/store';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseId64 } from '$lib/domain/id64';
-import { ApiError, getSystemEconomies } from '$lib/api/client';
+import { ApiError, getCanClaim, getSystemEconomies } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { recordedSystemEconomies } from './economy-fixtures';
-import { compare } from '$lib/persistence/stores';
+import { claimAnswer } from '$lib/features/claims/fixtures';
+import { compare, pins } from '$lib/persistence/stores';
 import {
   PERSISTENCE_KEYS,
   SNAPSHOT_SOL_ID64,
@@ -27,9 +28,15 @@ const { mockedPage, mockedGoto } = vi.hoisted(() => ({
 }));
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
+// A visitor, whom the site has already found not to be signed in.
+vi.mock('$lib/auth/auth', async () => {
+  const { readable } = await import('svelte/store');
+  return { auth: readable({ loading: false, user: null }) };
+});
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getSystemEconomies: vi.fn(),
+  getCanClaim: vi.fn(),
 }));
 
 // One system's economies, as the live site answered on 5 December 2026.
@@ -113,9 +120,12 @@ describe('comparison panel', () => {
     mockedGoto.mockClear();
     vi.mocked(getSystemEconomies).mockReset();
     answerRecorded();
+    vi.mocked(getCanClaim).mockReset();
+    vi.mocked(getCanClaim).mockImplementation(claimAnswer);
     queryClient.clear();
     localStorage.clear();
     compare.set([]);
+    pins.set([]);
   });
   afterEach(() => {
     cleanup();
@@ -156,10 +166,10 @@ describe('comparison panel', () => {
       }),
     ]);
     render(CompareTestHost);
-    expect(metricRow(/^Captured at$/)).toHaveTextContent(
+    expect(metricRow(/^Saved on$/)).toHaveTextContent(
       '2026-11-02 12:00:00 UTC',
     );
-    expect(metricRow(/^Distance captured at$/)).toHaveTextContent(
+    expect(metricRow(/^Distance measured on$/)).toHaveTextContent(
       '2026-11-01 11:00:00 UTC',
     );
   });
@@ -190,6 +200,52 @@ describe('comparison panel', () => {
     expect(
       JSON.parse(localStorage.getItem(PERSISTENCE_KEYS.compare)!),
     ).toHaveLength(1);
+  });
+
+  it('says first whether each can be claimed, asked for once, and last when it was saved', async () => {
+    const [sol, lp] = ['10477373803', '6131166483162'].map(parseId64);
+    compare.set([
+      { id64: sol, name: 'Sol' },
+      { id64: lp, name: 'LP 634-1' },
+    ]);
+    const readCsv = captureCsv();
+    render(CompareTestHost);
+    const row = metricRow(/^Can I claim it\?$/);
+    await waitFor(() => expect(row).toHaveTextContent('Somebody lives here'));
+    expect(
+      within(row).getByRole('button', {
+        name: 'Not yet: at least 8 claims in a row',
+      }),
+    ).toBeInTheDocument();
+    expect(getCanClaim).toHaveBeenCalledOnce();
+    expect(vi.mocked(getCanClaim).mock.calls[0][0]).toEqual([sol, lp]);
+    const labels = screen
+      .getAllByRole('rowheader')
+      .map((header) => header.textContent);
+    expect(labels[0]).toBe('Can I claim it?');
+    // Only the links to other sites are under it.
+    expect(labels.slice(-2)).toEqual(['Saved on', 'Links']);
+    expect((await readCsv()).split('\r\n')[1]).toBe(
+      '"Can I claim it?","Somebody lives here","Not yet: 114 ly from the nearest place that sells claims, at least 8 claims in a row"',
+    );
+  });
+
+  it('goes on from each system: to its plan, to the map, and to the saved ones', async () => {
+    const id64 = parseId64('6131166483162');
+    compare.set([{ id64, name: 'LP 634-1' }]);
+    render(CompareTestHost);
+    expect(
+      screen.getByRole('link', { name: 'Plan here: LP 634-1' }),
+    ).toHaveAttribute('href', `/build/plan?system=${id64}`);
+    const map = screen.getByRole('link', { name: 'Show on map: LP 634-1' });
+    expect(map).toHaveAttribute('href', `/map?system=${id64}`);
+    await fireEvent.click(map);
+    expect(mockedGoto).toHaveBeenCalledWith(`/map?system=${id64}`);
+    await fireEvent.click(screen.getByRole('button', { name: 'Pin LP 634-1' }));
+    expect(get(pins).value.map((pin) => pin.id64)).toEqual([id64]);
+    expect(
+      screen.getByRole('button', { name: 'Unpin LP 634-1' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('confirms clearing all snapshots and exports CSV', async () => {

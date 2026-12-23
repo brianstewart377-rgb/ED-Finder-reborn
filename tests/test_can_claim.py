@@ -36,6 +36,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://can-claim-test.invalid")
 from edfinder_api import can_claim, claim_rule  # noqa: E402
 from edfinder_api.routers import can_claim as route  # noqa: E402
 from tests.helpers.finder_seed import _prepared, as_if_it_held, plan_nodes  # noqa: E402
+from v3_spansh.adapter import VOCABULARY  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 WEB = (Path(__file__).resolve().parents[1]
@@ -93,7 +94,7 @@ def row_of(record: dict, everything: dict[int, dict], neighbours: int = can_clai
         if that_sell(other):
             station = that_sell(other)[0]
             row.update(system_id64=other["id64"], system_name=other["name"], ly=ly, station_name=station["name"],
-                       station_type=station["type"], distance_from_arrival_ls=station["distanceToArrival"],
+                       station_type=VOCABULARY["station_type"][station["type"].casefold()][1], distance_from_arrival_ls=station["distanceToArrival"],
                        seen_at=when(station["updateTime"]))
             break
     return row

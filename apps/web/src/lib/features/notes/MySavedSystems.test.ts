@@ -21,7 +21,9 @@ import type { AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import SystemActionsTestHost from '$lib/features/explore/SystemActionsTestHost.svelte';
 import WatchlistTestHost from '$lib/features/explore/WatchlistTestHost.svelte';
+import { CLAIM_STATES, claimAnswer } from '$lib/features/claims/fixtures';
 import { broughtOver } from '$lib/persistence/brought-over';
+import { savedFree } from '$lib/persistence/saved-free';
 import { compare, pins, syncKey } from '$lib/persistence/stores';
 
 const session = vi.hoisted(() => ({
@@ -42,6 +44,8 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemNotes: vi.fn(),
   setSystemBookmark: vi.fn(),
   addSystemBookmarks: vi.fn(),
+  getCanClaim: vi.fn(),
+  getHaulColonies: vi.fn(),
 }));
 
 const real = (one: {
@@ -86,6 +90,14 @@ beforeEach(() => {
   pins.set([]);
   compare.set([]);
   broughtOver.set([]);
+  savedFree.set({});
+  vi.mocked(api.getCanClaim).mockImplementation(claimAnswer);
+  vi.mocked(api.getHaulColonies).mockResolvedValue({
+    claims_known: true,
+    colonies: [],
+    planned: [],
+    my_commanders: [],
+  });
   syncKey.set({ state: { syncKey: KEY }, version: 0 });
   session.set({
     loading: false,
@@ -164,6 +176,85 @@ describe('the member’s own list', () => {
     expect(names()[0]).toBe(SOL.name);
     // Nothing is saved in this browser, so nothing is said of it.
     expect(container.querySelector('[data-in-browser]')).toBeNull();
+  });
+
+  /** The line on one system's card, once it is there. */
+  const claimOn = async (one: typeof LP): Promise<HTMLElement> => {
+    const card = document.querySelector<HTMLElement>(
+      `[data-saved-system="${one.id64}"]`,
+    )!;
+    await waitFor(() =>
+      expect(
+        card.querySelector('[data-can-claim]:not([data-can-claim=waiting])'),
+      ).not.toBeNull(),
+    );
+    return card.querySelector<HTMLElement>('[data-can-claim]')!;
+  };
+
+  it('says how each can be claimed, asked for once, and what was claimed since it was saved', async () => {
+    kept = [row(LP), row(SOL)];
+    const first = render(WatchlistTestHost);
+    await ready();
+    expect(await claimOn(LP)).toHaveTextContent(
+      'Not yet: at least 8 claims in a row',
+    );
+    // Nothing says that Sol was ever free, so nothing says "since".
+    expect(await claimOn(SOL)).toHaveTextContent('Somebody lives here');
+    expect(api.getCanClaim).toHaveBeenCalledOnce();
+    const today = new Date().toISOString().slice(0, 10);
+    await waitFor(() =>
+      expect(get(savedFree).value).toEqual({ [LP.id64]: today }),
+    );
+    first.unmount();
+
+    // Later, somebody has claimed it.
+    savedFree.set({ [LP.id64]: '2025-12-20' });
+    queryClient.clear();
+    vi.mocked(api.getCanClaim).mockResolvedValue(
+      CLAIM_STATES.map((state) =>
+        state.system_id64 === LP.id64
+          ? { ...state, status: 'being_claimed', building: true }
+          : state,
+      ),
+    );
+    const second = render(WatchlistTestHost);
+    await ready();
+    expect(await claimOn(LP)).toHaveTextContent(
+      'Claimed since you saved it (free on 20 December 2025)',
+    );
+    second.unmount();
+
+    // The member's own colony is theirs, and is no news.
+    queryClient.clear();
+    vi.mocked(api.getHaulColonies).mockResolvedValue({
+      claims_known: true,
+      colonies: [
+        {
+          system_id64: LP.id64,
+          system_name: LP.name,
+          building: 1,
+          complete: 0,
+          left_t: 5,
+        },
+      ],
+      planned: [],
+      my_commanders: [],
+    });
+    render(WatchlistTestHost);
+    await ready();
+    expect(await claimOn(LP)).toHaveTextContent('Your colony');
+  });
+
+  it('asks about 200 systems at once at the most', async () => {
+    kept = Array.from({ length: 201 }, (_, at) =>
+      row({ ...LP, id64: parseId64(String(1000 + at)) }),
+    );
+    render(WatchlistTestHost);
+    await ready();
+    await waitFor(() => expect(api.getCanClaim).toHaveBeenCalledTimes(2));
+    expect(
+      vi.mocked(api.getCanClaim).mock.calls.map(([systems]) => systems.length),
+    ).toEqual([200, 1]);
   });
 
   it('keeps a system whose bookmark is taken off while it has a note', async () => {

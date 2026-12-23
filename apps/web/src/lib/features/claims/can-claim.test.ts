@@ -2,20 +2,12 @@
 // (tests/test_can_claim.py writes the fixture and checks it).
 import { describe, expect, it } from 'vitest';
 import type { SystemClaimState } from '$lib/api/client';
-import { parseId64 } from '$lib/domain/id64';
-import answer from './__fixtures__/can-claim.json';
 import { claimLine, dayOf, lightYearsAway, sellerWords } from './can-claim';
+import { CLAIM_STATES } from './fixtures';
 import { placeWords } from './my-place.svelte';
 
 const NOW = Date.parse('2026-12-23T00:00:00Z');
-const [NEAR, RUINS, FAR, SOL] = answer.systems.map(
-  (one) =>
-    ({
-      ...one,
-      system_id64: parseId64(one.system_id64),
-      reach_ly: answer.reach_ly,
-    }) as SystemClaimState,
-);
+const [NEAR, RUINS, FAR, SOL] = CLAIM_STATES;
 const said = (
   state: SystemClaimState | null,
   more?: Parameters<typeof claimLine>[2],

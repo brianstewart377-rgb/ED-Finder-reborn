@@ -46,6 +46,7 @@ import {
 } from '$lib/galaxy-map/layers';
 import { whereToBuyFrom } from '$lib/galaxy-map/where-to-buy';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
+import { CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { emptyPlan, plannerToRecord } from '$lib/features/plan/model';
 import { colonyProjects } from '$lib/persistence/stores';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
@@ -88,6 +89,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemsHistory: vi.fn(),
   getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
+  getCanClaim: vi.fn(),
   getWatchlist: vi.fn(),
 }));
 
@@ -631,6 +633,29 @@ describe('the Map tab by itself', () => {
     ).toHaveAttribute('href', `/system?system=${SOL.id64}`);
     expect(screen.getByRole('button', { name: 'Whole galaxy' })).toBeDisabled();
     expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
+  });
+
+  it('says on the card whether the picked system can be claimed, asked for that one alone', async () => {
+    vi.mocked(api.getAuthSession).mockResolvedValue({
+      authenticated: false,
+      user: null,
+    });
+    await auth.bootstrap();
+    vi.mocked(api.getCanClaim).mockImplementation(async ([id64]) => [
+      { ...CLAIM_STATES[0], system_id64: id64 },
+    ]);
+    open(`/map?system=${ALPHA.id64}`);
+    await theMap();
+    const shown = await card('Alpha Centauri');
+    await fireEvent.click(
+      await within(shown).findByRole('button', {
+        name: 'You can claim it now',
+      }),
+    );
+    expect(shown).toHaveTextContent('Wregoe ZN-X c28-28');
+    expect(vi.mocked(api.getCanClaim).mock.calls.map(([asked]) => asked)).toEqual(
+      [[ALPHA.id64]],
+    );
   });
 
   it('says so when the stars do not load, and tries again when asked', async () => {
@@ -1501,6 +1526,11 @@ describe('My colonies on the map', () => {
     await fireEvent.click(line);
     const shown = await card('Alpha Centauri');
     expect(shown).toHaveTextContent('Your colony · Claimed 14 Nov 2026');
+    await waitFor(() =>
+      expect(shown.querySelector('[data-can-claim]')).toHaveTextContent(
+        'Your colony',
+      ),
+    );
     const link = (name: string) => within(shown).getByRole('link', { name });
     expect(link('System page')).toHaveAttribute(
       'href',

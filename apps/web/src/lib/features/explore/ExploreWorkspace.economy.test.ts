@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
+import { CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { applicationStores } from '$lib/persistence/stores';
 import {
   answerTo,
@@ -49,6 +50,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getCommanderTravelHeatmap: vi.fn(),
     getCommanderJournalSummary: vi.fn(),
     getAuthSession: vi.fn(),
+    getCanClaim: vi.fn(),
     getWatchlist: vi.fn(),
   };
 });
@@ -175,6 +177,7 @@ beforeEach(() => {
   );
   vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
   vi.mocked(api.getSystemSummary).mockReturnValue(never());
+  vi.mocked(api.getCanClaim).mockReturnValue(never());
   vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
     systems: [],
     truncated: false,
@@ -440,6 +443,48 @@ describe('Find by economy on the Explore page', () => {
     expect(
       screen.getByText('All reach 9.8, so the gauges show ground slots.'),
     ).toBeVisible();
+  });
+
+  it('says on each card whether it can be claimed, asked for once a page, and again beside the list', async () => {
+    const [near, , far] = CLAIM_STATES;
+    // The first is in reach, the second taken since, the third not known.
+    vi.mocked(api.getCanClaim).mockImplementation(async ([one, two, , ...rest]) => [
+      { ...near, system_id64: one },
+      {
+        ...near,
+        system_id64: two,
+        status: 'being_claimed',
+        building: true,
+        seller: null,
+        claims: null,
+        station_seen_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      },
+      ...rest.map((system_id64) => ({ ...far, system_id64 })),
+    ]);
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() => expect(rows().length).toBeGreaterThan(3));
+    const said = () =>
+      rows().map((one) =>
+        one.querySelector('[data-can-claim]')?.textContent?.trim(),
+      );
+    await waitFor(() =>
+      expect(said().slice(0, 4)).toEqual([
+        'You can claim it now: 4.8 ly from Wregoe ZN-X c28-28',
+        'Being claimed, seen 3 days ago',
+        'Not known if it can be claimed',
+        'Not yet: at least 8 claims in a row',
+      ]),
+    );
+    const asked = vi.mocked(api.getCanClaim).mock.calls;
+    expect(asked).toHaveLength(1);
+    expect(asked[0][0]).toEqual(
+      rows().map((one) => one.getAttribute('data-system-result')),
+    );
+    // Its own press does not open "Why here?".
+    await fireEvent.click(
+      within(rows()[0]).getByRole('button', { name: /^You can claim/u }),
+    );
+    expect(document.querySelector('#explore-result')).toBeNull();
   });
 
   it('opens one of those to look at first from beside the list', async () => {
