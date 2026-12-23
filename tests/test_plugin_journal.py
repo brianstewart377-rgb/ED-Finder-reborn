@@ -259,7 +259,7 @@ def test_the_settings_and_the_guide_say_what_is_sent_and_how_to_stop():
                  "ntick", "already sent stays"):
         assert said in plugin.SEND_EXPLORATION_MEANS and said in guide, said
     # Which boxes there are is said wherever the plugin says what it sends.
-    page = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/components/PluginKeysPanel.svelte").read_text(
+    page = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/components/plugin-sent.ts").read_text(
         encoding="utf-8")
     assert plugin.SEND_EXPLORATION in " ".join(page.split())
     assert plugin.SEND_EXPLORATION in " ".join(plugin.__doc__.split())
