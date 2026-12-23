@@ -781,7 +781,7 @@ def chosen(menu, label):
     """Open a menu and choose what has this label."""
     menu["postcommand"]()
     entry = next(one for one in menu.entries if one["label"] == label)
-    if "value" not in entry:
+    if "value" not in entry and "variable" in entry:
         entry["variable"].set(not entry["variable"].get())
     entry["command"]()
 
