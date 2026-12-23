@@ -6,6 +6,7 @@
     type AutocompleteSystem,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import MySystems from '$lib/features/my-systems/MySystems.svelte';
 
   let {
     selected = $bindable<AutocompleteSystem | null>(null),
@@ -34,10 +35,15 @@
     enabled: normalizedQuery.length >= 2 && selected === null,
     staleTime: 60_000,
   }));
+  // Pressed while it is empty, it offers the member's own systems.
+  const empty = $derived(query === '' && selected === null);
+  let mine = $state.raw<readonly AutocompleteSystem[]>([]);
   const rows = $derived(
-    suggestions.isError ? [] : (suggestions.data?.results ?? []),
+    empty ? mine : suggestions.isError ? [] : (suggestions.data?.results ?? []),
   );
-  const expanded = $derived(open && normalizedQuery.length >= 2);
+  const expanded = $derived(
+    open && (empty ? rows.length > 0 : normalizedQuery.length >= 2),
+  );
 
   $effect(() => {
     if (expanded && rows[activeIndex]) {
@@ -73,7 +79,13 @@
       activeIndex = -1;
       return;
     }
-    if (!rows.length || normalizedQuery.length < 2) return;
+    if (empty && !open && event.key === 'ArrowDown') {
+      event.preventDefault();
+      open = true;
+      activeIndex = -1;
+      return;
+    }
+    if (!rows.length || (!empty && normalizedQuery.length < 2)) return;
     if (!expanded) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
@@ -95,7 +107,8 @@
       event.preventDefault();
       activeIndex = rows.length - 1;
     } else if (event.key === 'Enter') {
-      const hit = rows[Math.max(0, activeIndex)];
+      // Of the member's own systems none is taken before it is marked.
+      const hit = rows[empty ? activeIndex : Math.max(0, activeIndex)];
       if (hit) {
         event.preventDefault();
         choose(hit);
@@ -125,10 +138,23 @@
     aria-describedby={describedBy}
     oninput={handleInput}
     onfocus={() => (open = selected === null && normalizedQuery.length >= 2)}
+    onclick={() => {
+      if (!empty || open) return;
+      open = true;
+      activeIndex = -1;
+    }}
     onblur={() => (open = false)}
     onkeydown={handleKeydown}
   />
-  {#if expanded}
+  {#if open && empty}
+    <MySystems
+      id={listId}
+      optionId={(index) => `${listId}-${index}`}
+      active={activeIndex}
+      onlist={(systems) => (mine = systems)}
+      onchoose={choose}
+    />
+  {:else if expanded}
     <div class="suggestions">
       {#if suggestions.isPending}
         <p role="status">Searching catalogue…</p>

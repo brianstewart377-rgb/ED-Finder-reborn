@@ -669,7 +669,8 @@
     const committedAnchor = readExploreAnchor({ anchor: hit });
     const params = serializeExploreSearchParams(
       {
-        near: committedAnchor?.id64 ?? null,
+        // Where it is may not have come with its name: Find looks it up.
+        near: hit.id64,
         bodyFilters: viewState.bodyFilters,
         radius: viewState.radius,
         reach: viewState.reach,

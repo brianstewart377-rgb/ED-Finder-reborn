@@ -141,5 +141,11 @@
       overscroll-behavior: contain;
       scrollbar-width: thin;
     }
+    /* The column scrolls, so a name box's list would be cut off at its foot:
+       while one is open the column is tall enough for it. */
+    .search-column:has(:global(.suggestions)) {
+      align-content: start;
+      min-height: min(27rem, 100dvh - 1rem);
+    }
   }
 </style>

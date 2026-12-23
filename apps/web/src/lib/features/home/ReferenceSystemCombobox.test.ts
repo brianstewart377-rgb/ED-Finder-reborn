@@ -18,7 +18,10 @@ import { queryKeys } from '$lib/api/query';
 import { parseId64 } from '$lib/domain/id64';
 import ReferenceSystemComboboxTestHost from './ReferenceSystemComboboxTestHost.svelte';
 
-vi.mock('$lib/api/client', () => ({ autocompleteSystems: vi.fn() }));
+vi.mock('$lib/api/client', async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  autocompleteSystems: vi.fn(),
+}));
 
 const sol: AutocompleteSystem = {
   id64: parseId64('10477373803'),
