@@ -60,6 +60,7 @@ import {
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import type { HaulSellersAnswer, HaulTable } from '$lib/api/client';
+import CASES from './__fixtures__/which-builds-count.json';
 
 describe('a long flight in from the star', () => {
   it('is long past 10,000 ls, and an unknown one is not called long or near', () => {
@@ -279,6 +280,19 @@ describe('which builds count', () => {
     expect(countedIds(builds, {}, today)).toEqual([1]);
     expect(countedIds(builds, { '1': false }, today)).toEqual([]);
   });
+
+  // The site counts them for EDMC's tracker: tests/test_plugin_tracker.py reads
+  // the same file.
+  it.each(CASES)(
+    'counts as the tracker does: $build',
+    ({ days, becomes_port, tick, counts }) => {
+      const read = new Date(today.valueOf() - days * 24 * 60 * 60 * 1000);
+      const one = { ...build(7, read.toISOString()), becomes_port };
+      expect(
+        countedIds([one], tick ? { '7': tick === 'on' } : {}, today),
+      ).toEqual(counts ? [7] : []);
+    },
+  );
 
   it('adds up what some builds still need as the site does: what is left at each, with the carrier taken off once', () => {
     const good = (symbol: string, left: number, carrier: number | null) => ({

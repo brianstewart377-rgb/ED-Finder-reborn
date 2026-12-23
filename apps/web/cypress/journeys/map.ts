@@ -308,6 +308,16 @@ describe('What a member does on the Map page', () => {
           longest_jump: { ly: 20, at: new Date().toISOString() },
           place: places[start.id64],
         });
+        aMembersNotes([
+          {
+            system_id64: systems[7].system_id64,
+            system_name: systems[7].system,
+            place: null,
+            bookmarked: true,
+            note: 'Two moons near the ring',
+            changed_at: new Date().toISOString(),
+          },
+        ]);
         let trip: Record<string, unknown> | null = null;
         cy.intercept('GET', '/api/v1/trips-ahead', (request) =>
           request.reply({ ready: true, trips: trip ? [trip] : [], places }),
@@ -382,6 +392,20 @@ describe('What a member does on the Map page', () => {
       cy.get('#system-search').type('Bleia');
       cy.get('#system-suggestions [role=option]').first().click();
       cy.get('[data-planned-stop]').should('have.length', 8);
+      // What they wrote about it on Saved systems comes along.
+      cy.get('[data-planned-stop]')
+        .last()
+        .should('contain.text', 'Two moons near the ring');
+      // And a line of their own at the first one.
+      cy.get('[data-planned-stop]').first().find('[data-write]').click();
+      cy.focused().type('Land by the lake, on the day side');
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.focused().type('{enter}');
+      cy.get('[data-planned-stop]')
+        .first()
+        .should('contain.text', 'Land by the lake, on the day side');
+      cy.focused().should('have.attr', 'data-write');
       cy.get('[data-planned-order]').click();
       cy.get('[data-planned-said]').should('contain.text', 'instead of');
       cy.get('[data-planned-undo]').should('be.visible');
@@ -413,7 +437,18 @@ describe('What a member does on the Map page', () => {
         'contain.text',
         'In EDMC: stop 1 of 9 is next.',
       );
-      cy.then(() => expect(sent[0]).to.include({ kind: 'trip', done: 0 }));
+      cy.then(() => {
+        expect(sent[0]).to.include({ kind: 'trip', done: 0 });
+        expect(
+          (sent[0].stops as { words?: string }[]).flatMap(({ words }) =>
+            words && !words.startsWith('Sell ') ? [words] : [],
+          ),
+          'their own lines',
+        ).to.have.members([
+          'Land by the lake, on the day side',
+          'Two moons near the ring',
+        ]);
+      });
       itFits();
       cy.checkA11y('#map-tools');
 

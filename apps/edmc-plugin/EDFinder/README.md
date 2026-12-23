@@ -21,7 +21,9 @@ exobiology's first-time bonus, and can show where to go next for it.
 5. With the game running, press **Test connection** in that tab. EDMC's main
    window should say "Connected to ED-Finder".
 6. Press **Send past journals** once (in EDMC's main window, or in that tab),
-   so builds you started before installing the plugin appear too.
+   so builds you started before installing the plugin appear too. The newest
+   journals go first. When ED-Finder has them all, the window says **Done**, and
+   how many of the lines were new.
 
 ## Updating
 
@@ -34,7 +36,7 @@ gives the plugin's version.
 
 Press **Show tracker** in EDMC's main window. A small window opens that stays on
 top while you haul. There is a picture of it on ED-Finder's Account page. It
-shows, for the construction site you docked at last:
+shows, for the builds you have ticked on the Haul page, added together:
 
 - how far along it is, how many tonnes are left and how many trips that is;
 - **Next load**: what to load now, by what fits in your ship. At a market it says
@@ -49,8 +51,12 @@ move goods.
 The game must not be in full screen, or it covers the window. In Elite's
 **Options**, **Graphics**, **Display**, choose **Borderless**.
 
-- **Builds** in the window chooses what is counted: **The site I docked at last**,
-  **All of them**, or the ones you tick, added together.
+- **Builds** in the window chooses what is counted. It starts with **The ones I
+  ticked in Haul**: tick or untick a build on the Haul page, and the window follows
+  within a minute. A build you never ticked or unticked counts there when it will
+  be a port, or when you docked at it in the last two weeks. The steps of a plan are
+  not in it. Or choose **The site I docked at last**, **All of them**, or tick builds
+  in the window.
 - **Options** has **Only what this market sells**, **Text size** and
   **See-through**.
 - Drag it where you like: it comes back there. Close it and it stays closed until
@@ -58,9 +64,9 @@ The game must not be in full screen, or it covers the window. In Elite's
 
 What is needed and what is on your carrier are ED-Finder's figures, the same as
 on the Haul page. If the carrier's column is missing or wrong, put it right
-there. While the window is open, and only when something has changed, the plugin
-asks ED-Finder for them, with the builds you chose and your commander's Frontier
-ID. What is in your ship is not sent: EDMC knows it, and it stays on your PC.
+there. While the window is open, the plugin asks ED-Finder for them when something
+has changed, and once a minute for what you ticked in Haul, with the builds you
+chose and your commander's Frontier ID. What is in your ship is not sent: EDMC knows it, and it stays on your PC.
 
 ### The same, drawn over the game
 
@@ -94,7 +100,8 @@ clipboard, to paste into the game's galaxy map.
   be coming back for the rest.
 - **A trip** goes the same way. On the Map page, under **Flight log**, **Planned**, you
   make a list of systems and put it in a good order. **Send to EDMC** there shows them
-  one after another, and it moves on when you have been in a system and jumped out.
+  one after another, with your note for the stop if it has one, and it moves on when
+  you have been in a system and jumped out.
   There is one list at a time: a trip takes the place of the stops to buy at, and the
   other way round.
 - **With two commanders** each has a list of their own. ED-Finder's page asks whom
@@ -221,7 +228,8 @@ you switch it on:
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
 2. Tick **Send my exploration to ED-Finder** and press **OK**.
 3. To send what you did before today too, press **Send past journals**. A few
-   years of journals can take half an hour. EDMC's main window counts the lines.
+   years of journals can take half an hour, the newest first. EDMC's main window
+   counts the lines, and says **Done** at the end.
    ED-Finder takes 200,000 new lines a day: with more than that, press it again
    the next day.
 

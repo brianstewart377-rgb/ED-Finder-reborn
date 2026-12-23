@@ -5,8 +5,9 @@ The figures are the Haul page's own (``edfinder_api.haul.builds``), cut down to
 what a small window shows. What is in the ship is not here: the site does not
 keep it, and the plugin has it from EDMC on the member's own PC, where it stays.
 
-The plugin asks only while its window is open and something has changed, and at
-most every ten seconds; an answer is kept for a moment (haul/tracker.py). It
+The plugin asks only while its window is open and something has changed (once a
+minute for the builds ticked on the page, since a tick there is not told to it),
+and at most every ten seconds; an answer is kept for a moment (haul/tracker.py). It
 signs in with the member's key (routers/plugin_events.py). Nothing asked is kept.
 """
 from __future__ import annotations
@@ -41,9 +42,9 @@ class PluginTrackerAsked(BaseModel):
     # The commander who is flying, for the trips in their own ship.
     fid: Optional[str] = Field(default=None, max_length=24)
     # Which builds to add up: the one whose list the game wrote last, all of
-    # them, or these, by their market numbers.
-    builds: Union[Literal["last", "all"], Annotated[list[MarketNumber], Field(min_length=1, max_length=ASKED_MAX)]] = (
-        tracker.LAST)
+    # them, the ones ticked on the Haul page, or these, by their market numbers.
+    builds: Union[Literal["last", "all", "ticked"],
+                  Annotated[list[MarketNumber], Field(min_length=1, max_length=ASKED_MAX)]] = tracker.LAST
 
 
 class PluginTrackerBuild(BaseModel):
@@ -94,7 +95,8 @@ class PluginTracker(BaseModel):
 
 def shown(found: builds.Haul, asked: tracker.Asked, fid: Optional[str]) -> PluginTracker:
     picked = tracker.chosen(found, asked, fid)
-    listed = [one for place, one in enumerate(tracker.listed_in(found)) if place < LISTED_MAX or one.market_id in picked.counted]
+    every = [*tracker.listed_in(found), *tracker.back_in(found, asked)]
+    listed = [one for place, one in enumerate(every) if place < LISTED_MAX or one.market_id in picked.counted]
     return PluginTracker(
         builds=[PluginTrackerBuild(market_id=one.market_id, name=one.site_name, system=one.system_name,
                                    progress=one.progress, counted=one.market_id in picked.counted)
@@ -123,16 +125,18 @@ async def ask_plugin_tracker(
         account = await keys.account_for_key(conn, secret)
     if account is None:
         raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
-    asked: tracker.Asked = body.builds if isinstance(body.builds, str) else tuple(sorted(set(body.builds)))
+    asked = body.builds if isinstance(body.builds, str) else tuple(sorted(set(body.builds)))
+    question = (asked, body.fid)
     mine = tracker.kept.of(account)
-    answer = tracker.kept.get(mine, (asked, body.fid))
+    answer = tracker.kept.get(mine, question)
     if answer is not None:
         return answer
     started = time.monotonic()
     galaxy = await current_generation_schema(pool)
     async with pool.acquire() as conn:
-        found = await builds.load(conn, account, galaxy, None if isinstance(asked, str) else asked)
-    answer = shown(found, asked, body.fid)
-    tracker.kept.put(mine, (asked, body.fid), answer)
+        which: tracker.Asked = await tracker.ticks_of(conn, account) if asked == tracker.TICKED else asked
+        found = await builds.load(conn, account, galaxy, None if isinstance(which, str) else which)
+    answer = shown(found, which, body.fid)
+    tracker.kept.put(mine, question, answer)
     log_slow("plugin_tracker", (time.monotonic() - started) * 1000)
     return answer

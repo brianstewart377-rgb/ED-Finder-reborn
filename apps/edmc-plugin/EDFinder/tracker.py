@@ -19,7 +19,8 @@ game.
 
 ED-Finder is asked only while the window is open (or its lines are drawn over
 the game), only when something has changed and at most every ``ASK_EVERY_SECONDS``, on a thread and a connection of
-its own. The window looks for something new to draw on EDMC's main thread, a few
+its own. Which builds are ticked on the Haul page only ED-Finder knows: while those are shown and the game runs, it is
+asked once a minute. The window looks for something new to draw on EDMC's main thread, a few
 times a second; no other thread touches Tk. Nothing that goes wrong here reaches
 EDMC: it is written to EDMC's log.
 
@@ -43,7 +44,7 @@ EVENTS_ADDRESS = "/api/v1/plugin/events"
 
 # What EDMC keeps of the member's choices, on this PC.
 OPEN_SETTING = "edfinder_tracker_open"
-# LAST, ALL, or the market numbers of the builds ticked.
+# TICKED, LAST, ALL, or the market numbers of the builds ticked here.
 BUILDS_SETTING = "edfinder_tracker_builds"
 # The construction site docked at last.
 SITE_SETTING = "edfinder_tracker_site"
@@ -52,6 +53,8 @@ SIZE_SETTING = "edfinder_tracker_size"
 SEE_THROUGH_SETTING = "edfinder_tracker_see_through"
 SPOT_SETTING = "edfinder_tracker_spot"
 YES = "yes"
+# The builds ticked on the Haul page: so it starts.
+TICKED = "ticked"
 LAST, ALL = "last", "all"
 # In points, and how solid the window is.
 SIZES = {"Small": 8, "Medium": 10, "Large": 12, "Very large": 15}
@@ -62,6 +65,8 @@ SEE_THROUGH_USUAL = "Not at all"
 TICKED_MAX = 100
 
 ASK_EVERY_SECONDS = 10.0
+# For a tick on the Haul page, which nobody tells the plugin of.
+TICKS_EVERY_SECONDS = 60.0
 # After something the member chose, so that a tick is answered at once.
 ASK_BY_HAND_SECONDS = 2.0
 # After a failure, longer each time.
@@ -147,12 +152,12 @@ class Choices:
         self.keep(OPEN_SETTING, YES if on else "")
 
     def builds(self) -> Any:
-        """LAST, ALL, or a tuple of market numbers."""
+        """TICKED, LAST, ALL, or a tuple of market numbers."""
         kept = self.kept(BUILDS_SETTING)
-        if kept == ALL:
-            return ALL
+        if kept in (LAST, ALL):
+            return kept
         ticked = tuple(sorted({number for number in map(whole, kept.split(",")) if number is not None}))
-        return ticked[:TICKED_MAX] or LAST
+        return ticked[:TICKED_MAX] or TICKED
 
     def set_builds(self, builds: Any) -> None:
         self.keep(BUILDS_SETTING, builds if isinstance(builds, str) else
@@ -373,7 +378,8 @@ class Tracker:
 
     def __init__(self, ask: Callable[[str, dict, str], Any], settings: Callable[[], "tuple[str, str]"],
                  safe: Callable[[str], bool], folder: Callable[[], Optional[Path]], choices: Choices,
-                 clock: Callable[[], float] = time.monotonic, say_time: Optional[Callable[[], str]] = None):
+                 clock: Callable[[], float] = time.monotonic, say_time: Optional[Callable[[], str]] = None,
+                 running: Callable[[], bool] = lambda: True):
         self.ask = ask
         self.settings = settings
         self.safe = safe
@@ -381,6 +387,8 @@ class Tracker:
         self.choices = choices
         self.clock = clock
         self.say_time = say_time or (lambda: time.strftime("%H:%M"))
+        # Whether the game is.
+        self.running = running
         self.window: "Optional[Window]" = None
         # over_game.py's OverGame, for those with an overlay plugin.
         self.over: Any = None
@@ -412,6 +420,8 @@ class Tracker:
         self.refused = False
         # Goods have moved and ED-Finder has not answered since.
         self.behind = False
+        # Whether ED-Finder knows of TICKED: one from before plugin 0.11.0 does not.
+        self.knows_ticks = True
         self.wake = threading.Event()
         self.stopping = threading.Event()
         self.thread: Optional[threading.Thread] = None
@@ -554,7 +564,7 @@ class Tracker:
 
     def _question(self) -> dict:
         builds = self.choices.builds()
-        if builds == LAST:
+        if builds == LAST or (builds == TICKED and not self.knows_ticks):
             site = self.choices.site()
             builds = [site] if site is not None else LAST
         body = {"builds": builds if isinstance(builds, str) else list(builds)}
@@ -598,6 +608,10 @@ class Tracker:
                 self._take(question, told)
             elif status == 401:
                 self._failed("ED-Finder did not accept the key: check it in Settings", stop=True)
+            elif status == 422 and question["builds"] == TICKED:
+                # Then it is the site docked at last, as it was before.
+                self.knows_ticks = False
+                self._chosen()
             elif status in (404, 405, 422):
                 self._failed("This ED-Finder has no tracker yet", NO_SUCH_ADDRESS_SECONDS)
             else:
@@ -619,6 +633,8 @@ class Tracker:
             self.failures = 0
             self.behind = self.due is not None and self.behind
             self.changes += 1
+            if question["builds"] == TICKED and self.running():
+                self._want(TICKS_EVERY_SECONDS)
 
     def _failed(self, problem: str, at_least: int = 0, stop: bool = False) -> None:
         with self.lock:
@@ -1063,7 +1079,8 @@ class Window:
         kept, tracker = self.choices.builds(), self.tracker
         # Tk forgets a variable that nothing holds.
         self.held = [tk.StringVar(menu, kept if isinstance(kept, str) else "")]
-        for name, value in (("The site I docked at last", LAST), ("All of them", ALL)):
+        for name, value in (("The ones I ticked in Haul", TICKED), ("The site I docked at last", LAST),
+                            ("All of them", ALL)):
             menu.add_radiobutton(label=name, value=value, variable=self.held[0],
                                  command=quietly(functools.partial(tracker.choose, value)))
         builds = tracker.builds()

@@ -28,7 +28,7 @@ import types
 import uuid
 import zipfile
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -91,9 +91,12 @@ def market_file(folder: Path, market=PORT, sold=None, **changes) -> None:
     (folder / "Market.json").write_text(json.dumps(told), encoding="utf-8")
 
 
+NOW = datetime(2026, 12, 22, 10, tzinfo=timezone.utc)
+
+
 def the_haul(counted=None, hold=784, commanders=(), carriers=ON_CARRIER, listed=(FIRST, SECOND)) -> builds.Haul:
     """What ``builds.load`` gives for the two sites, by its own ``table``."""
-    now = datetime(2026, 12, 22, 10, tzinfo=timezone.utc)
+    now = NOW
     needs = {depot["MarketID"]: readings.reading_of(depot).needs for depot in listed}
     total = {}
     for stock in carriers.values():
@@ -102,12 +105,12 @@ def the_haul(counted=None, hold=784, commanders=(), carriers=ON_CARRIER, listed=
 
     def table(rows):
         return builds.table(rows, NAMES, total if carriers else None, hold, carriers)
+    every = [builds.Build(depot["MarketID"], now, 5, "LP 634-1", name, "SpaceConstructionDepot",
+                          depot["ConstructionProgress"], table(needs[depot["MarketID"]]))
+             for depot, name in ((FIRST, "Womack Landing"), (SECOND, "Alcock Reach")) if depot in listed]
     return builds.Haul(
-        hold, now, now,
-        [builds.Build(depot["MarketID"], now, 5, "LP 634-1", name, "SpaceConstructionDepot",
-                      depot["ConstructionProgress"], table(needs[depot["MarketID"]]))
-         for depot, name in ((FIRST, "Womack Landing"), (SECOND, "Alcock Reach")) if depot in listed],
-        table(builds.added_up([rows for market, rows in needs.items() if counted is None or market in counted])),
+        hold, now, now, every,
+        table(builds.added_up([needs[one.market_id] for one in every if builds.is_counted(one, counted)])),
         carriers=[builds.CarrierShare(number, "T3S-T01", None, sum(stock.values()), 25000, sum(stock.values()))
                   for number, stock in carriers.items()],
         commanders=[builds.CommanderHold(fid, tonnes, now) for fid, tonnes in commanders])
@@ -136,6 +139,10 @@ def site(monkeypatch):
             ask.meanwhile.pop()()
         return the_haul(counted, **ask.haul)
 
+    async def ticks_of(_, account_id):
+        assert account_id == MEMBER
+        return sums.Ticks(ask.ticks, frozenset(), NOW)
+
     def ask(body, key=KEY, times=1, pool=None):
         app = FastAPI()
         app.state.limiter = limiter
@@ -150,9 +157,9 @@ def site(monkeypatch):
                         for _ in range(times)]
         answers = asyncio.run(run())
         return answers[0] if times == 1 else answers
-    ask.loaded, ask.meanwhile, ask.haul = [], [], {}
+    ask.loaded, ask.meanwhile, ask.haul, ask.ticks = [], [], {}, {}
     ask.stand_in = [(keys, "ready", ready), (builds, "ready", ready), (keys, "account_for_key", account_for_key),
-                    (route, "current_generation_schema", the_galaxy), (builds, "load", load)]
+                    (route, "current_generation_schema", the_galaxy), (builds, "load", load), (sums, "ticks_of", ticks_of)]
     with monkeypatch.context() as patch:
         for where, name, stand_in in ask.stand_in:
             patch.setattr(where, name, stand_in)
@@ -216,6 +223,70 @@ def test_the_last_one_may_be_a_friends_when_the_member_docked_there(site, monkey
     whole = the_haul()
     only_theirs = replace(whole, builds=[], shared=[replace(whole.builds[1], told=told(False, "A Friend"))])
     assert sums.chosen(only_theirs, sums.LAST, None).counted == {ALCOCK}
+
+
+def told(mine=False, helping=False):
+    return types.SimpleNamespace(mine=mine, helping=helping, read_by=None)
+
+
+def test_the_ones_ticked_in_haul_are_the_ones_the_page_counts():
+    womack, alcock = the_haul().builds
+    old = NOW - sums.COUNTS_FOR - timedelta(minutes=1)
+
+    def counts(build, ticks=(), put_back=(), **changed):
+        return sums.Ticks(dict(ticks), put_back, NOW)(replace(build, **changed))
+    number = str(WOMACK)
+    # A tick is a tick; without one a build counts for a fortnight after it was read.
+    assert counts(womack) and not counts(womack, read_at=old)
+    assert counts(womack, {number: "on"}, read_at=old) and not counts(womack, {number: "off"})
+    assert counts(alcock, {number: "off"})
+    # Finished: only when it was put back, and then like any other.
+    assert not counts(womack, {number: "on"}, standing_at=NOW)
+    assert counts(womack, put_back={number}, standing_at=NOW)
+    assert not counts(womack, {number: "off"}, {number}, standing_at=NOW)
+    # A friend's: the tick is the one that the sharing keeps, whatever the member's own list says.
+    assert counts(womack, {number: "off"}, told=told(helping=True), read_at=old)
+    assert not counts(womack, {number: "on"}, told=told())
+    assert not counts(womack, {number: "off"}, told=told(mine=True, helping=True))
+
+
+def test_the_page_and_the_window_count_the_same_builds():
+    """The page's own test reads the same file (features/haul/haul.test.ts)."""
+    cases = json.loads((Path(__file__).parents[1] / "apps/web/src/lib/features/haul/__fixtures__/which-builds-count.json")
+                       .read_text(encoding="utf-8"))
+    build = the_haul().builds[0]
+    said = {case["build"]: sums.Ticks({str(WOMACK): case["tick"]} if case["tick"] else {}, (), NOW)(
+        replace(build, read_at=NOW - timedelta(days=case["days"]), becomes_port=case["becomes_port"])) for case in cases}
+    assert said == {case["build"]: case["counts"] for case in cases} and len(said) == len(cases) > 5
+
+
+def test_the_window_adds_up_the_ones_ticked_in_haul(site):
+    both = site({"builds": "ticked"}).json()
+    assert [one["counted"] for one in both["builds"]] == [True, True]
+    assert both["left_t"] == site({"builds": "all"}).json()["left_t"]
+    # Another tick is seen as soon as the page has told the site of it.
+    site.ticks[str(WOMACK)] = "off"
+    assert site({"builds": "ticked"}).json() == both
+    sums.changed(MEMBER)
+    one = site({"builds": "ticked"}).json()
+    assert [build["counted"] for build in one["builds"]] == [False, True]
+    assert one["left_t"] == site({"builds": [ALCOCK]}).json()["left_t"]
+    # With none ticked at all it is the one docked at last, as for the others.
+    site.ticks[str(ALCOCK)] = "off"
+    sums.changed(MEMBER)
+    assert site({"builds": "ticked"}).json()["left_t"] == site({}).json()["left_t"]
+
+
+def test_a_finished_build_that_was_put_back_is_there_and_another_is_not():
+    found = the_haul(lambda _: True)
+    womack, alcock = found.builds
+    found = replace(found, builds=[alcock], finished=[replace(womack, standing_at=NOW)])
+    back = sums.Ticks({}, {str(WOMACK)}, NOW)
+    assert sums.chosen(found, back, None).counted == {WOMACK, ALCOCK}
+    assert [one.market_id for one in route.shown(found, back, None).builds] == [ALCOCK, WOMACK]
+    gone = sums.Ticks({}, (), NOW)
+    assert sums.chosen(found, gone, None).counted == {ALCOCK}
+    assert [one.market_id for one in route.shown(found, gone, None).builds] == [ALCOCK]
 
 
 def test_with_none_of_those_asked_for_left_it_is_the_last_one(site):
@@ -289,7 +360,8 @@ def test_the_plugin_asks_the_address_the_site_has_within_its_limits():
     from edfinder_api.main import app
 
     assert ADDRESS in app.openapi()["paths"] and tracker.EVENTS_ADDRESS == plugin.ADDRESS
-    assert (tracker.LAST, tracker.ALL, tracker.TICKED_MAX) == (sums.LAST, sums.ALL, route.ASKED_MAX)
+    assert (tracker.TICKED, tracker.LAST, tracker.ALL, tracker.TICKED_MAX) == (
+        sums.TICKED, sums.LAST, sums.ALL, route.ASKED_MAX)
     assert 60 / tracker.ASK_EVERY_SECONDS * 3 < 40
     assert tracker.DEPOT == plugin.DEPOT and tracker.plugin_name == plugin.plugin_name
 
@@ -298,17 +370,20 @@ def test_the_plugin_asks_the_address_the_site_has_within_its_limits():
 
 
 class Hauler:
-    """A member on one PC with the window open, whose plugin asks the site above."""
+    """A member on one PC with the window open, whose plugin asks the site above.
+    They have chosen "The site I docked at last", unless ``chose`` says otherwise."""
 
-    def __init__(self, site, folder, is_open=True):
+    def __init__(self, site, folder, is_open=True, chose=tracker.LAST):
         self.site, self.folder, self.clock = site, folder, Clock(1000.0)
-        self.config = FakeConfig(**({tracker.OPEN_SETTING: tracker.YES} if is_open else {}))
+        self.config = FakeConfig(**({tracker.OPEN_SETTING: tracker.YES} if is_open else {}),
+                                 **({tracker.BUILDS_SETTING: chose} if chose else {}))
+        self.playing = True
         self.asked, self.answers = [], []
         self.key, self.address = KEY, "https://ed-finder.test/"
         self.state = {"FID": MY_FID, "Cargo": {}, "CargoCapacity": 784}
         self.tracker = tracker.Tracker(self.post, lambda: (self.key, self.address), plugin.safe_address,
                                        lambda: self.folder, tracker.Choices(lambda: self.config), self.clock,
-                                       lambda: "12:00")
+                                       lambda: "12:00", lambda: self.playing)
         if is_open:
             self.tracker.opened(True)
 
@@ -638,6 +713,48 @@ def test_ticked_builds_stay_whatever_is_docked_at_until_they_are_finished(hauler
     assert hauler.tracker.choices.builds() == tracker.LAST
 
 
+def test_somebody_who_never_chose_sees_the_ones_ticked_in_haul(site, tmp_path):
+    hauler = Hauler(site, tmp_path, chose=None)
+    hauler.later()
+    assert hauler.asked == [{"builds": "ticked"}] and hauler.shows().title == "2 builds"
+    # Docking at one of them changes nothing of that.
+    hauler.line(tracker.DEPOT, MarketID=ALCOCK)
+    hauler.later()
+    assert hauler.asked[-1] == {"builds": "ticked", "fid": MY_FID} and hauler.shows().title == "2 builds"
+    assert not hauler.shows().other
+
+
+def test_a_tick_on_the_page_is_seen_within_a_minute_while_the_game_runs(site, tmp_path):
+    hauler = Hauler(site, tmp_path, chose=None)
+    assert hauler.later() == tracker.TICKS_EVERY_SECONDS
+    site.ticks[str(WOMACK)] = "off"
+    sums.changed(MEMBER)
+    hauler.later(tracker.TICKS_EVERY_SECONDS - 1)
+    assert len(hauler.asked) == 1
+    hauler.later(1)
+    assert len(hauler.asked) == 2 and hauler.shows().title == "Alcock Reach"
+    # Something new is asked for at once all the same, and the minute starts again.
+    sent(hauler, kept=1)
+    assert hauler.later() == tracker.TICKS_EVERY_SECONDS and len(hauler.asked) == 3
+    # Without the game nobody is hauling.
+    hauler.playing = False
+    assert hauler.later(tracker.TICKS_EVERY_SECONDS) is None and len(hauler.asked) == 4
+    # Nor once a minute for any other choice.
+    hauler.playing = True
+    hauler.tracker.choose(tracker.ALL)
+    assert hauler.later() is None and hauler.asked[-1]["builds"] == "all"
+
+
+def test_a_site_from_before_the_ticks_shows_the_one_docked_at_last(site, tmp_path):
+    hauler = Hauler(site, tmp_path, chose=None)
+    hauler.answers = [422]
+    assert hauler.later() == tracker.ASK_BY_HAND_SECONDS
+    hauler.later(tracker.ASK_BY_HAND_SECONDS)
+    assert [one["builds"] for one in hauler.asked] == ["ticked", "last"]
+    assert hauler.shows().title == "Womack Landing" and not hauler.shows().note
+    assert hauler.tracker.choices.builds() == tracker.TICKED
+
+
 def test_no_builds_and_everything_delivered_are_said_in_words(hauler, site):
     done = copy.deepcopy(FIRST)
     for good in done["ResourcesRequired"]:
@@ -674,7 +791,7 @@ def test_what_is_kept_wrongly_counts_as_not_chosen():
                            tracker.SEE_THROUGH_SETTING: "0", tracker.SPOT_SETTING: "5", tracker.OPEN_SETTING: "1"})
     choices = tracker.Choices(lambda: config)
     assert (choices.open(), choices.builds(), choices.site(), choices.size(), choices.see_through(), choices.spot()) == (
-        False, tracker.LAST, None, "Medium", "Not at all", None)
+        False, tracker.TICKED, None, "Medium", "Not at all", None)
     choices.set_spot(-1200, 40)
     assert choices.spot() == (-1200, 40)
 
@@ -874,6 +991,8 @@ def test_the_choices_in_the_menus_are_kept_and_done(screen):
     assert hauler.tracker.choices.builds() == tracker.ALL
     chosen(builds_menu, "The site I docked at last")
     assert hauler.tracker.choices.builds() == tracker.LAST
+    chosen(builds_menu, "The ones I ticked in Haul")
+    assert hauler.tracker.choices.builds() == tracker.TICKED
     chosen(options, "Large")
     assert window.plain.size == 12 and hauler.tracker.choices.size() == "Large"
     chosen(options, "Half")
@@ -938,7 +1057,7 @@ def test_it_stops_with_edmc(hauler):
 def test_the_guide_says_what_it_is_and_what_is_sent():
     guide = " ".join((Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     for said in (tracker.SHOW, "Only what this market sells", "Text size", "See-through", "The site I docked at last",
-                 "Borderless", "What is in your ship is not sent"):
+                 "The ones I ticked in Haul", "Borderless", "What is in your ship is not sent"):
         assert said in guide, said
 
 
