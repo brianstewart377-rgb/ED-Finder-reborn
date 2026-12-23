@@ -458,6 +458,17 @@ describe('the front page of a member', () => {
       await waitFor(() => expect(next).toHaveTextContent(trip.at(-1)!.system));
     });
 
+    it('is done, and not all of one, when it was the only one', async () => {
+      const [{ system, system_id64 }] = stops;
+      theRoutes.has({ kind: 'trip', stops: [{ system, system_id64 }] });
+      render(HomeNow);
+      const next = await screen.findByTestId('now-next-stop');
+      await fireEvent.click(within(next).getByRole('button', { name: 'Done' }));
+      await waitFor(() =>
+        expect(within(next).getByRole('status')).toHaveTextContent(/^Done$/u),
+      );
+    });
+
     it('is not said again once the list is done', async () => {
       theRoutes.has({ stops, done: stops.length });
       render(HomeNow);
