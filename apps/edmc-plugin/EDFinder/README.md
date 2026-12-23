@@ -3,8 +3,8 @@
 Sends your construction sites' shopping lists to your ED-Finder account, and
 shows the site you are docked at in EDMC's main window: how far along it is,
 what it still needs, as the game itself writes it, and how many trips that is
-in the ship you are flying. Below it are two buttons: **Send past journals**
-and **Open Haul page**.
+in the ship you are flying. Below it are three buttons: **Send past journals**,
+**Open Haul page** and **Show tracker**.
 
 It also says whether anyone has walked on the planets you scan, for
 exobiology's first-time bonus, and can show where to go next for it.
@@ -29,6 +29,38 @@ On ED-Finder's Account page press **Download the EDMC plugin**, unzip it, and
 put the `EDFinder` folder in EDMC's plugins folder in place of the old one.
 Restart EDMC. Your key stays in EDMC's settings. The **ED-Finder** tab there
 gives the plugin's version.
+
+## The tracker: a small window beside the game
+
+Press **Show tracker** in EDMC's main window. A small window opens that stays on
+top while you haul. There is a picture of it on ED-Finder's Account page. It
+shows, for the construction site you docked at last:
+
+- how far along it is, how many tonnes are left and how many trips that is;
+- **Next load**: what to load now, by what fits in your ship. At a market it says
+  **Buy here**, at your own carrier **Load here**;
+- the goods still needed, most needed first, with how much is in your ship and
+  how much is on your carrier. A good you have enough of already is dimmed.
+
+At a market that sells something you still need, that good is bold, with "sold
+here" beside it. The window changes by itself when you dock, buy, deliver or
+move goods.
+
+The game must not be in full screen, or it covers the window. In Elite's
+**Options**, **Graphics**, **Display**, choose **Borderless**.
+
+- **Builds** in the window chooses what is counted: **The site I docked at last**,
+  **All of them**, or the ones you tick, added together.
+- **Options** has **Only what this market sells**, **Text size** and
+  **See-through**.
+- Drag it where you like: it comes back there. Close it and it stays closed until
+  you press **Show tracker** again.
+
+What is needed and what is on your carrier are ED-Finder's figures, the same as
+on the Haul page. If the carrier's column is missing or wrong, put it right
+there. While the window is open, and only when something has changed, the plugin
+asks ED-Finder for them, with the builds you chose and your commander's Frontier
+ID. What is in your ship is not sent: EDMC knows it, and it stays on your PC.
 
 ## Has anyone walked here?
 

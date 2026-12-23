@@ -1,0 +1,96 @@
+"""What the EDMC plugin's tracker window shows (Haul, step 10): the builds the
+member chose, added up as the Haul page adds them up.
+
+The sums are ``builds.load``'s own. This only picks which of them the window
+asked for, and counts trips at the ship of the commander who is flying.
+
+An answer is kept for a few seconds for the member it is for, since a window may
+ask more often than anything changes. It is thrown away the moment that member's
+plugin sends something the site keeps (``changed``, called by
+routers/plugin_events.py), which is when the window asks. What changes another
+way (a figure typed on the page, Frontier's own list) is seen when the few
+seconds are over. The API is one process, so one list is enough.
+"""
+from __future__ import annotations
+
+import time
+import uuid
+from collections.abc import Callable, Hashable
+from dataclasses import dataclass
+from typing import Any, Optional, Union
+
+from . import builds, readings
+
+LAST, ALL = "last", "all"
+Asked = Union[str, tuple[int, ...]]
+
+
+@dataclass(frozen=True)
+class Chosen:
+    """The builds counted, what they need between them, and how far along they are."""
+    counted: frozenset[int]
+    table: builds.Table
+    progress: float
+    hold_size_t: Optional[int]
+    trips: Optional[int]
+
+
+def hold_of(found: builds.Haul, fid: Optional[str]) -> Optional[int]:
+    """The hold trips are counted at: the commander's own hauler, else the
+    member's. As on the page, a ship too small to haul with is no measure."""
+    own = next((one.hold_size_t for one in found.commanders if one.journal_fid == fid), None)
+    return own if own is not None and own >= readings.HAULER_HOLD_T else found.hold_size_t
+
+
+def progress_of(table: builds.Table) -> float:
+    """The share of the tonnes delivered: how the game works out a site's own."""
+    required = sum(good.required for good in (*table.goods, *table.delivered))
+    return (required - table.left_t) / required if required else 0.0
+
+
+def chosen(found: builds.Haul, asked: Asked, fid: Optional[str]) -> Chosen:
+    """``found`` was loaded counting the builds in ``asked``, or all of them.
+    When none of those asked for is still being built, or for LAST, it is the
+    one whose list the game wrote last."""
+    listed = {one.market_id: one for one in found.builds}
+    counted = frozenset(listed) if asked == ALL else frozenset(listed) & frozenset(() if asked == LAST else asked)
+    table = found.together
+    if not counted and found.builds:
+        counted, table = frozenset({found.builds[0].market_id}), found.builds[0].table
+    only = listed[next(iter(counted))] if len(counted) == 1 else None
+    hold = hold_of(found, fid)
+    return Chosen(counted, table, only.progress if only is not None else progress_of(table), hold,
+                  builds.trips(table.left_t, hold))
+
+
+class Kept:
+    """Each member's last few answers, for a moment."""
+
+    SECONDS = 30.0
+    EACH = 8
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self.clock = clock
+        self.members: dict[uuid.UUID, dict[Hashable, tuple[float, Any]]] = {}
+
+    def of(self, account: uuid.UUID) -> dict[Hashable, tuple[float, Any]]:
+        """The member's own answers. Take this before reading the database and
+        ``put`` into it after: if something changed meanwhile it has been let go
+        of, and the answer that missed the change is kept nowhere."""
+        return self.members.setdefault(account, {})
+
+    def get(self, mine: dict[Hashable, tuple[float, Any]], question: Hashable) -> Optional[Any]:
+        until, answer = mine.get(question, (0.0, None))
+        return answer if self.clock() < until else None
+
+    def put(self, mine: dict[Hashable, tuple[float, Any]], question: Hashable, answer: Any) -> None:
+        if len(mine) >= self.EACH:
+            mine.clear()
+        mine[question] = (self.clock() + self.SECONDS, answer)
+
+    def changed(self, account: uuid.UUID) -> None:
+        self.members.pop(account, None)
+
+
+kept = Kept()
+changed = kept.changed

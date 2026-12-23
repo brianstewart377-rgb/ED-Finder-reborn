@@ -74,6 +74,7 @@ from edfinder_api.routers.plugin_events import router as plugin_events_router
 from edfinder_api.routers.plugin_position import router as plugin_position_router
 from edfinder_api.routers.plugin_journal import router as plugin_journal_router
 from edfinder_api.routers.plugin_targets import router as plugin_targets_router
+from edfinder_api.routers.plugin_tracker import router as plugin_tracker_router
 from edfinder_api.routers.plugin_download import router as plugin_download_router
 from edfinder_api.routers.haul import router as haul_router
 from edfinder_api.routers.carrier_link import router as carrier_link_router
@@ -354,6 +355,7 @@ app.include_router(plugin_events_router)
 app.include_router(plugin_position_router)
 app.include_router(plugin_journal_router)
 app.include_router(plugin_targets_router)
+app.include_router(plugin_tracker_router)
 app.include_router(plugin_download_router)
 app.include_router(haul_router)
 app.include_router(carrier_link_router)

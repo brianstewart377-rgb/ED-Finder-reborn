@@ -56,6 +56,10 @@ look and the systems you have been to or skipped, when a new target is needed
 and at most once a minute. The site answers with the best few and keeps nothing
 of it.
 
+And only while its window is open: tracker.py, a small window to have beside the
+game with what your builds still need. It asks the site for the builds you chose
+there, with your commander's Frontier ID; what is in your ship stays on this PC.
+
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
 
@@ -72,6 +76,7 @@ import math
 import os
 import queue
 import re
+import sys
 import threading
 import time
 from collections import deque
@@ -79,7 +84,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -1960,6 +1965,32 @@ _status: "queue.Queue[str]" = queue.Queue()
 _ui: dict = {}
 _session: Any = None
 _target_session: Any = None
+_tracker_session: Any = None
+
+
+def _own_file(name: str) -> Any:
+    """Another file of this plugin. It is loaded from this folder under a name of
+    its own, since all of EDMC's plugins share one list of names and another may
+    have a ``tracker`` too. None when it is missing or broken: the plugin then
+    works without it."""
+    import importlib.util
+    full = "edfinder_plugin_%s" % name
+    try:
+        spec = importlib.util.spec_from_file_location(full, Path(__file__).resolve().with_name(name + ".py"))
+        if spec is None or spec.loader is None:
+            raise ImportError("no such file")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[full] = module
+        spec.loader.exec_module(module)
+        return module
+    except Exception:  # noqa: BLE001 - see the docstring
+        sys.modules.pop(full, None)
+        logger.exception("ED-Finder: could not load %s.py: put the whole EDFinder folder in place again", name)
+        return None
+
+
+tracker = _own_file("tracker")
+_tracker: Any = None
 
 
 def _config():
@@ -2009,6 +2040,15 @@ def _ask(url: str, body: dict, key: str) -> Any:
         import timeout_session
         _target_session = timeout_session.new_session()
     return _answer(_target_session, url, body, key, timeout=ANSWER_WITHIN_SECONDS)
+
+
+def _ask_tracker(url: str, body: dict, key: str) -> Any:
+    """The same again, for the thread of the tracker window."""
+    global _tracker_session
+    if _tracker_session is None:
+        import timeout_session
+        _tracker_session = timeout_session.new_session()
+    return _answer(_tracker_session, url, body, key)
 
 
 def _answer(session: Any, url: str, body: dict, key: str, **more: Any) -> Any:
@@ -2120,8 +2160,10 @@ def _journal_folder() -> Optional[Path]:
 
 
 def plugin_start3(plugin_dir: str) -> str:
-    global _sender, _watcher, _follower, _target
-    _sender = Sender(_post, _settings, _tell, _choice(), explore=_explore_choice(),
+    global _sender, _watcher, _follower, _target, _tracker
+    if tracker is not None:
+        _tracker = tracker.Tracker(_ask_tracker, _settings, safe_address, _journal_folder, tracker.Choices(_config))
+    _sender = Sender(_tracker.listening(_post) if _tracker is not None else _post, _settings, _tell, _choice(), explore=_explore_choice(),
                      carrier=_carrier_choice())
     _watcher = Watcher()
     _follower = Follower(_journal_folder, _sender)
@@ -2130,6 +2172,8 @@ def plugin_start3(plugin_dir: str) -> str:
     _sender.start()
     _target.start()
     _follower.start()
+    if _tracker is not None:
+        _tracker.start()
     return PLUGIN_NAME
 
 
@@ -2140,6 +2184,8 @@ def plugin_stop() -> None:
         _sender.stop()
     if _target is not None:
         _target.stop()
+    if _tracker is not None:
+        _tracker.stop()
 
 
 def haul_page(site: str) -> str:
@@ -2185,6 +2231,10 @@ def plugin_app(parent: Any) -> Any:
     buttons.grid(row=6, column=0, columnspan=2, sticky=tk.W)
     tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)
     tk.Button(buttons, text="Open Haul page", command=_open_haul_page).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+    if _tracker is not None:
+        show = tk.Button(buttons)
+        show.grid(row=0, column=2, sticky=tk.W, padx=(6, 0))
+        _tracker.attach(show, _ui["status"])
     _ui["frame"] = frame
     frame.bind("<<EDFinderStatus>>", _show_status)
     frame.bind("<<EDFinderTarget>>", _show_target)
@@ -2292,6 +2342,8 @@ def _save_settings() -> None:
         _sender.settings_changed()
     if _target is not None:
         _target.settings_changed()
+    if _tracker is not None:
+        _tracker.settings_changed()
 
 
 def prefs_changed(cmdr: str, is_beta: bool) -> None:
@@ -2479,6 +2531,16 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
         _last_fid["cmdr"] = cmdr
         if _target is not None:
             _target.follow(fid)
+    if _tracker is not None:
+        _tracker.entry(entry, state, is_beta)
     if _watcher.entry(entry, is_beta):
         _show_site()
+    return None
+
+
+def cmdr_data(data: Any, is_beta: bool) -> Optional[str]:
+    """EDMC has just fetched Frontier's data on the station you are docked at.
+    The tracker window marks what its market sells; none of it is sent."""
+    if _tracker is not None:
+        _tracker.frontiers_list(data, is_beta)
     return None
