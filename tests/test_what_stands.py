@@ -42,7 +42,7 @@ from edfinder_api.routers import haul_standing as route  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 STORY = ROOT / "apps/web/cypress/fixtures/journeys/haul/standing.json"
 PLAN = json.loads((ROOT / "apps/web/src/lib/features/plan/__fixtures__/plan-propose-real.json").read_text("utf-8"))
-CARGO = json.loads((ROOT / "apps/api/src/cpe/data/cargo.json").read_text("utf-8"))["facilities"]
+CARGO = json.loads((ROOT / "apps/api/src/edfinder_api/cpe/data/cargo.json").read_text("utf-8"))["facilities"]
 COLONY = int(PLAN["bodies"]["system_id64"])
 BEGAN = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
 SPACE, PLANET, SHIP = "SpaceConstructionDepot", "PlanetaryConstructionDepot", "ColonisationShip"
