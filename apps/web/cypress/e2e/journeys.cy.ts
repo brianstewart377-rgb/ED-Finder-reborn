@@ -1332,9 +1332,9 @@ describe('What a visitor does', () => {
     cy.injectAxe();
     cy.checkA11y();
     cy.get('[data-sell-way]').last().contains('button', 'Add to plan').click();
-    cy.contains('2 builds added, to sell Power Generators').should(
-      'be.visible',
-    );
+    cy.contains('[data-port-want] p', '2 builds added, to sell Power Gen')
+      .then(toTheMiddle)
+      .should('be.visible');
     cy.get('[data-plan-tile]').should('have.length', 52);
     cy.contains('button', 'Undo').click();
     cy.get('[data-plan-tile]').should('have.length', 50);
