@@ -34,6 +34,7 @@ from tests.helpers.finder_seed import apply_migration, as_if_it_held, plan_nodes
 from tests.test_can_claim import (  # noqa: E402
     GUARDIANS,
     IN_REACH,
+    OUTPOST_NEAR_THEM,
     WREGOE,
     ask as ask_for_the_line,
     asked_for,
@@ -56,7 +57,14 @@ from tests.test_reach import copy_of, inhabit, waiting, work_out  # noqa: E402
 
 CLAIMABLE_FROM = find_numbers.CLAIMABLE_LISTS_FROM
 RECORDED = datetime(2026, 12, 22, 23, 45, tzinfo=timezone.utc)
-AT_WREGOE = dict(zip("xyz", place(records()[WREGOE]), strict=True))
+# Two free systems within 250 ly of it, one of them in reach of a claim.
+BORANN = 5070611621289
+
+
+def at(id64: int) -> dict:
+    return dict(zip("xyz", place(records()[id64]), strict=True))
+
+
 
 
 def the_nights_work(galaxy, directory):
@@ -196,21 +204,30 @@ def found(galaxy, body: dict) -> list[int]:
 @pytest.mark.db
 @pytest.mark.parametrize("body", [
     band(("Refinery",), claimable=True), band(("HighTech",), "purest", claimable=True),
-    band((), claimable=True), request(("Refinery",), centre=AT_WREGOE, claimable=True),
-    request((), centre=AT_WREGOE, claimable=True)], ids=["band", "band-purest", "band-none", "near", "near-none"])
+    band((), claimable=True), request(("Refinery",), centre=at(BORANN), claimable=True),
+    request((), centre=at(BORANN), claimable=True)], ids=["band", "band-purest", "band-none", "near", "near-none"])
 def test_only_what_can_be_claimed_is_found_and_the_line_says_the_same_of_it(claimed, body):
     galaxy, _ = claimed
     answer = ask(galaxy, body)
     # The other one in reach has signals the game refuses, players report.
     assert [row["id64"] for row in answer["results"]] == [IN_REACH] and answer["total"] == 1
-    at = galaxy.one("SELECT claimable_at FROM v3_state.economy_top_build WHERE is_current")[0]
-    assert datetime.fromisoformat(answer["claimable"]["worked_out_at"]) == at
+    written = galaxy.one("SELECT claimable_at FROM v3_state.economy_top_build WHERE is_current")[0]
+    assert datetime.fromisoformat(answer["claimable"]["worked_out_at"]) == written
     (line,) = ask_for_the_line(galaxy, asked_for(*(row["id64"] for row in answer["results"])))
     assert all(one["claims"] == 1 and one["special_signals"] == [] for one in line.json()["systems"])
     # With the switch off, the same search finds more, and says nothing of claims.
     everything = ask(galaxy, {**body, "claimable": False})
     assert IN_REACH in [row["id64"] for row in everything["results"]] and everything["total"] > 1
     assert everything["claimable"] is None
+
+
+@pytest.mark.db
+def test_near_a_system_what_has_signals_the_game_refuses_is_left_out(claimed):
+    """In reach of a seller 2 ly away, and with Guardian ruins."""
+    galaxy, _ = claimed
+    near = request((), centre=at(OUTPOST_NEAR_THEM))
+    assert found(galaxy, near) == [GUARDIANS]
+    assert found(galaxy, {**near, "claimable": True}) == []
 
 
 @pytest.mark.db
@@ -221,7 +238,7 @@ def test_a_system_claimed_since_the_lists_were_made_is_not_shown(tonight):
         "stations_updated_at, content_hash, source) VALUES (%s, %s, %s, %s, %s, 1, now(), now(), 'test', 'test')",
         (IN_REACH, record["name"], *place(record)))
     assert found(tonight, band(("Refinery",), claimable=True)) == []
-    assert found(tonight, request(("Refinery",), centre=AT_WREGOE, claimable=True)) == []
+    assert found(tonight, request(("Refinery",), centre=at(WREGOE), claimable=True)) == []
 
 
 @pytest.mark.db
