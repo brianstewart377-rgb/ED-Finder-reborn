@@ -1890,14 +1890,14 @@ describe('What a member does on the Haul page', () => {
 
   it('lets the list of builds and the goods table each be scrolled without losing the other', () => {
     // A window too short for the list of builds: it must scroll on its own.
-    cy.viewport(1280, 700);
+    cy.viewport(1280, 660);
     aMemberOpensHaul();
     cy.get('[data-testid=haul-table]').should('be.visible');
     const list = () => cy.get('nav.haul-builds');
     // All of the list is in the window, and there is more of it than fits.
     list().should(($list) => {
       const box = $list[0].getBoundingClientRect();
-      expect(box.bottom, 'foot of the list').to.be.at.most(700);
+      expect(box.bottom, 'foot of the list').to.be.at.most(660);
       expect($list[0].scrollHeight, 'what the list holds').to.be.greaterThan(
         $list[0].clientHeight,
       );
@@ -1909,7 +1909,7 @@ describe('What a member does on the Haul page', () => {
       .should(($row) => {
         const box = $row[0].getBoundingClientRect();
         expect(box.top, 'top of the last build').to.be.at.least(0);
-        expect(box.bottom, 'foot of the last build').to.be.at.most(700);
+        expect(box.bottom, 'foot of the last build').to.be.at.most(660);
       });
     cy.window().its('scrollY').should('equal', 0);
     // Scrolling the page moves the goods table up by as much; the list keeps
@@ -1927,7 +1927,7 @@ describe('What a member does on the Haul page', () => {
     list().should(($list) => {
       const box = $list[0].getBoundingClientRect();
       expect(box.top, 'top of the list').to.be.within(0, 30);
-      expect(box.bottom, 'foot of the list').to.be.at.most(700);
+      expect(box.bottom, 'foot of the list').to.be.at.most(660);
     });
   });
 
@@ -2951,6 +2951,9 @@ describe('What a member notes about systems', () => {
       // Find marks it on its results and has it in Saved systems.
       suggestionsForSol();
       visit('/find?page_size=10&by=economy');
+      // On a phone the search is one line above the results.
+      if (width < 900)
+        cy.contains('[data-testid=searched-for] button', 'Change').click();
       searchNearSol();
       cy.get(`[data-note-mark="${LP_634_1}"]`)
         .contains('button', 'Your note')
