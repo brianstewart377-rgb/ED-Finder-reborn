@@ -14,6 +14,7 @@ import type {
   ExobiologyTargets,
   HaulAnswer,
   HaulClaim,
+  HaulSellersAnswer,
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { claimMarks, markClaim } from '$lib/features/build/claim-marks';
@@ -22,12 +23,18 @@ import {
   nextTargets,
 } from '$lib/features/exobiology/next-targets';
 import { saveChoices } from '$lib/features/haul/haul';
-import { theRoutes } from '$lib/features/route/__fixtures__/the-routes';
+import {
+  ONE,
+  theRoutes,
+  TWO,
+} from '$lib/features/route/__fixtures__/the-routes';
+import { stopsOf } from '$lib/features/route/my-route.svelte';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { exobiology } from '$lib/persistence/stores';
 import HomeNow from './HomeNowTestHost.svelte';
-import { mostNeeded, tripsLeft } from './now';
+import { leftOff, mostNeeded, tripsLeft } from './now';
 import haulAnswer from '../../../../cypress/fixtures/journeys/haul/haul.json';
+import whereToBuy from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import samples from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
 import targets from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import WHERE from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
@@ -382,6 +389,166 @@ describe('the front page of a member', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('now-carriers')).toBeVisible();
     expect(screen.queryByTestId('now-failed')).toBeNull();
+  });
+
+  describe('the next stop', () => {
+    const stops = stopsOf(
+      whereToBuy.within_150 as unknown as HaulSellersAnswer,
+    );
+    it('is not there until some were sent', async () => {
+      render(HomeNow);
+      await screen.findByTestId('now-build');
+      expect(screen.queryByTestId('now-next-stop')).toBeNull();
+    });
+
+    it('says where to go and what to buy, and moves on and back', async () => {
+      theRoutes.has({ stops });
+      render(HomeNow);
+      const next = await screen.findByTestId('now-next-stop');
+      expect(next).toHaveTextContent(`Next stop 1 of ${stops.length}`);
+      expect(next).toHaveTextContent(stops[0].station!);
+      expect(next).toHaveTextContent(stops[0].goods![0].name);
+      expect(
+        within(next).getByRole('button', { name: /^Copy/u }),
+      ).toBeVisible();
+      expect(within(next).getByRole('link')).toHaveAttribute(
+        'href',
+        '/build/haul',
+      );
+      // Taking the stops off is Haul's, where all of them are seen.
+      expect(within(next).queryByTestId('route-off')).toBeNull();
+      expect(within(next).queryByTestId('route-back')).toBeNull();
+      await fireEvent.click(within(next).getByTestId('route-next'));
+      await waitFor(() => expect(next).toHaveTextContent(stops[1].station!));
+      await fireEvent.click(within(next).getByTestId('route-back'));
+      await waitFor(() => expect(next).toHaveTextContent(stops[0].station!));
+      expect((await axe.run(document.body)).violations).toEqual([]);
+    });
+
+    it('is a system of a trip, with what to do there, and the last one can be taken back', async () => {
+      const trip = stops.map(({ system, system_id64 }, place) => ({
+        system,
+        system_id64,
+        words: place === stops.length - 1 ? 'Sell the samples' : null,
+      }));
+      theRoutes.has({ kind: 'trip', stops: trip, done: trip.length - 1 });
+      render(HomeNow);
+      const next = await screen.findByTestId('now-next-stop');
+      expect(next).toHaveTextContent(trip.at(-1)!.system);
+      expect(next).toHaveTextContent('Sell the samples');
+      expect(within(next).getByRole('link')).toHaveAttribute(
+        'href',
+        '/map?log=planned',
+      );
+      await fireEvent.click(within(next).getByRole('button', { name: 'Done' }));
+      await waitFor(() =>
+        expect(next).toHaveTextContent(`All ${trip.length} done`),
+      );
+      await fireEvent.click(within(next).getByRole('button', { name: 'Back' }));
+      await waitFor(() => expect(next).toHaveTextContent(trip.at(-1)!.system));
+    });
+
+    it('is not said again once the list is done', async () => {
+      theRoutes.has({ stops, done: stops.length });
+      render(HomeNow);
+      await screen.findByTestId('now-build');
+      expect(screen.queryByTestId('now-next-stop')).toBeNull();
+    });
+
+    it('is said for each of two commanders, by name, and only theirs moves on', async () => {
+      theRoutes.commanders = [ONE, TWO];
+      theRoutes.has({ stops, commander: ONE.journal_fid });
+      theRoutes.has({
+        kind: 'trip',
+        stops: [{ system_id64: '1', system: 'Sol' }],
+        commander: TWO.journal_fid,
+      });
+      render(HomeNow);
+      const [trip, buying] = await screen.findAllByTestId('now-next-stop');
+      expect(trip).toHaveTextContent(`Next stop: ${TWO.commander_name}`);
+      expect(trip).toHaveTextContent('Sol');
+      expect(buying).toHaveTextContent(`Next stop: ${ONE.commander_name}`);
+      await fireEvent.click(within(buying).getByTestId('route-next'));
+      await waitFor(() => expect(buying).toHaveTextContent(stops[1].station!));
+      expect(trip).toHaveTextContent('1 of 1');
+      expect((await axe.run(document.body)).violations).toEqual([]);
+    });
+  });
+
+  describe('where they left off', () => {
+    /** Three weeks after both builds were read. */
+    const LATER = new Date('2027-01-05T00:20:40Z');
+    const total = HAUL.builds.reduce((sum, one) => sum + one.needs.left_t, 0);
+
+    it('is one line after a long trip, and one press goes on with them', async () => {
+      vi.setSystemTime(LATER);
+      render(HomeNow);
+      const left = await screen.findByTestId('now-left-off');
+      expect(left).toHaveTextContent(
+        /^Where you left off 2 builds, last read 1[34] December, [\d,]+ t to go\./u,
+      );
+      expect(left).toHaveTextContent(total.toLocaleString('en-GB'));
+      expect(left).toHaveTextContent(SITE.site_name!);
+      expect(screen.queryByTestId('now-build')).toBeNull();
+      expect(screen.queryByTestId('now-first-steps')).toBeNull();
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      await fireEvent.click(
+        within(left).getByRole('button', { name: 'Go on with them' }),
+      );
+      expect(await screen.findByTestId('now-build')).toHaveTextContent(
+        SITE.site_name!,
+      );
+      expect(screen.queryByTestId('now-left-off')).toBeNull();
+      await waitFor(() =>
+        expect(theAccount.has.one?.build).toEqual({
+          [SITE.market_id]: 'on',
+          [SHIP.market_id]: 'on',
+        }),
+      );
+    });
+
+    it('goes when they leave them, for good', async () => {
+      vi.setSystemTime(LATER);
+      render(HomeNow);
+      const left = await screen.findByTestId('now-left-off');
+      await fireEvent.click(
+        within(left).getByRole('button', { name: 'Leave them' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('now-left-off')).toBeNull(),
+      );
+      expect(screen.queryByTestId('now-build')).toBeNull();
+    });
+
+    it('stays in hand by itself when it will be a port', async () => {
+      vi.setSystemTime(LATER);
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...HAUL,
+        builds: [{ ...SITE, becomes_port: true }, SHIP],
+      });
+      render(HomeNow);
+      expect(await screen.findByTestId('now-build')).toHaveTextContent(
+        SITE.site_name!,
+      );
+      const left = screen.getByTestId('now-left-off');
+      expect(left).toHaveTextContent('1 more build, last read');
+      expect(left).not.toHaveTextContent(SITE.site_name!);
+      expect(
+        within(left).getByRole('button', { name: 'Go on with it' }),
+      ).toBeVisible();
+    });
+
+    it('is only what was in hand when they went, and only after a fortnight without any', () => {
+      const long = { ...SHIP, market_id: 1, read_at: '2026-08-01T10:00:00Z' };
+      expect(
+        leftOff([SITE, long], {}, LATER)?.builds.map((one) => one.market_id),
+      ).toEqual([SITE.market_id]);
+      const lately = { ...SHIP, read_at: '2027-01-02T10:00:00Z' };
+      expect(leftOff([SITE, lately], {}, LATER)).toBeNull();
+      expect(leftOff([SITE], { [SITE.market_id]: true }, LATER)).toBeNull();
+      expect(leftOff([], {}, LATER)).toBeNull();
+      expect(leftOff(HAUL.builds, {}, NOW)).toBeNull();
+    });
   });
 
   describe('with nothing yet', () => {

@@ -22,7 +22,8 @@ export type PutAway = Readonly<Record<string, string>>;
 const finishedAt = (site: HaulSite): string => site.finished_at ?? site.read_at;
 
 /** The systems with a site finished in the last fortnight that the member has
- * not put away yet, the newest first. `mine` is the systems the member has
+ * not put away yet, the newest first. A port's news waits for a member who was
+ * away: it is told from `from` on (away.ts). `mine` is the systems the member has
  * claimed, once any claim is known: a friend's site they helped with is not
  * theirs to go on from. */
 export function finishedLately(
@@ -30,6 +31,7 @@ export function finishedLately(
   putAway: PutAway,
   mine: ReadonlySet<string> | null,
   now: Date,
+  from: Date = now,
 ): FinishedHere[] {
   const found = new Map<string, FinishedHere>();
   for (const site of [...sites].sort((a, b) =>
@@ -40,7 +42,8 @@ export function finishedLately(
     if (
       site.state !== 'complete' ||
       !system ||
-      isStale(at, now) ||
+      (isStale(at, now) &&
+        !(site.becomes_port === true && Date.parse(at) >= from.valueOf())) ||
       (mine !== null && !mine.has(system)) ||
       at <= (putAway[system] ?? '')
     )

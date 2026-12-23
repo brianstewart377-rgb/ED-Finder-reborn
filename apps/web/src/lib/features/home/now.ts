@@ -11,13 +11,16 @@ import type {
 import { credits } from '$lib/features/exobiology/my-samples';
 import {
   countedIds,
+  isForgotten,
   isHauler,
+  isStale,
   tripsAtHold,
   type CountChoices,
 } from '$lib/features/haul/haul';
 
 /** The build the member docked at last, of those that count in Haul: what
- * they unticked there, or have not been at for a fortnight, is not in hand. */
+ * they unticked there, or an installation they have not been at for a
+ * fortnight, is not in hand. */
 export function buildInHand(
   builds: readonly HaulBuild[],
   choices: CountChoices,
@@ -33,6 +36,49 @@ export function buildInHand(
           : best,
       null,
     );
+}
+
+/** What was being built when the member went away, and no longer counts by
+ * itself. */
+export interface LeftOff {
+  builds: HaulBuild[];
+  /** When they were last read. */
+  at: string;
+  left_t: number;
+}
+
+/** "Where you left off": after more than a fortnight in which no build was read,
+ * the ones of the member's last fortnight that have dropped out of Haul's sum
+ * since. One they have ticked or unticked themselves is not asked about. */
+export function leftOff(
+  builds: readonly HaulBuild[],
+  choices: CountChoices,
+  now: Date,
+): LeftOff | null {
+  const newest = builds.reduce<HaulBuild | null>(
+    (best, build) =>
+      !best || Date.parse(build.read_at) > Date.parse(best.read_at)
+        ? build
+        : best,
+    null,
+  );
+  if (!newest || !isStale(newest.read_at, now)) return null;
+  const last = new Date(newest.read_at);
+  const left = builds
+    .filter(
+      (build) =>
+        choices[String(build.market_id)] === undefined &&
+        isForgotten(build, now) &&
+        !isStale(build.read_at, last),
+    )
+    .sort((a, b) => Date.parse(b.read_at) - Date.parse(a.read_at));
+  return left.length === 0
+    ? null
+    : {
+        builds: left,
+        at: left[0].read_at,
+        left_t: left.reduce((sum, { needs }) => sum + needs.left_t, 0),
+      };
 }
 
 /** The three goods to see to first: what is still to buy, or, once the

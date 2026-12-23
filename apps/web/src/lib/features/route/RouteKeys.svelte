@@ -8,11 +8,14 @@
     route,
     of,
     main = false,
+    off = true,
   }: {
     route: MyRouteState;
     /** Which list they are for. */
     of: MyRoute;
     main?: boolean;
+    /** With the key that takes the stops off. */
+    off?: boolean;
   } = $props();
 
   const done = $derived(of.done);
@@ -40,12 +43,14 @@
       data-testid="route-back">Back</Key
     >
   {/if}
-  <Key
-    disabled={route.busy}
-    aria-label={label('Take it off')}
-    onclick={() => void route.takeOff(of)}
-    data-testid="route-off">Take it off</Key
-  >
+  {#if off}
+    <Key
+      disabled={route.busy}
+      aria-label={label('Take it off')}
+      onclick={() => void route.takeOff(of)}
+      data-testid="route-off">Take it off</Key
+    >
+  {/if}
 </div>
 {#if route.problem}<p role="alert" class="problem">{route.problem}</p>{/if}
 

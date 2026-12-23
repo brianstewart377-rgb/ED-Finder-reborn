@@ -100,7 +100,7 @@
     HAULER_HOLD_T,
     holdLine,
     isHauler,
-    isStale,
+    isForgotten,
     loadSystemKey,
     percentDone,
     pluginLine,
@@ -1305,7 +1305,7 @@
                             >{sharedWithText(build.sharing)}</small
                           >
                         {/if}
-                        {#if isStale(build.read_at, now)}
+                        {#if isForgotten(build, now)}
                           <small class="haul-stale" data-testid="haul-stale"
                             >Not read for over {STALE_AFTER_DAYS} days: it may be
                             finished.</small

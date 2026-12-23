@@ -449,6 +449,28 @@ function shownText(element: HTMLElement): string {
   return copy.textContent!.replace(/\s+/g, ' ').trim();
 }
 
+it('says beside Security that a criminal faction may turn it round, only where one may', async () => {
+  const onsite = vi.fn();
+  const { rerender } = render(SummaryPane, {
+    model: realModel,
+    bodies: realBodies,
+    facilities: realPlan.facilities as PlanFacilityV1[],
+    locations: resolvePlanLocations(realBodies),
+    evaluation: realEvaluation(),
+    view: 'after_plan',
+    error: '',
+    pending: false,
+    stale: false,
+    onsite,
+    onbody: vi.fn(),
+  });
+  expect(screen.queryByTestId('plan-security-note')).toBeNull();
+  await rerender({ criminal: true });
+  expect(screen.getByTestId('plan-security-note')).toHaveTextContent(
+    'Security: Under a criminal faction this figure may be turned round; it waits for a check in the game.',
+  );
+});
+
 describe('needs attention', () => {
   it('shows each problem on a line of its own, after a warning mark', () => {
     const { lines } = withPlan(changedModel('broken'), changedCheck('broken'));

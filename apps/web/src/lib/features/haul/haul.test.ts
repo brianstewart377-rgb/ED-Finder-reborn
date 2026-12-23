@@ -269,6 +269,17 @@ describe('which builds count', () => {
     expect(countedIds([], { '2': true }, today)).toEqual([]);
   });
 
+  it('goes on counting a port after a fortnight: it leaves by itself once it stands', () => {
+    const old = '2026-11-01T09:00:00Z';
+    const builds = [
+      { ...build(1, old), becomes_port: true },
+      { ...build(2, old), becomes_port: false },
+      { ...build(3, old), becomes_port: null },
+    ];
+    expect(countedIds(builds, {}, today)).toEqual([1]);
+    expect(countedIds(builds, { '1': false }, today)).toEqual([]);
+  });
+
   it('adds up what some builds still need as the site does: what is left at each, with the carrier taken off once', () => {
     const good = (symbol: string, left: number, carrier: number | null) => ({
       symbol,

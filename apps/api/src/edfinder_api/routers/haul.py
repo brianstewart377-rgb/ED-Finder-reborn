@@ -160,6 +160,9 @@ class HaulBuild(BaseModel):
     read_by: Optional[str] = None
     # What is being brought to it, by the member or others who see it.
     bringing: list[HaulBringing] = Field(default_factory=list)
+    # Whether it will be a port, by the goods it asks for: a port leaves the list by itself
+    # once it stands, an installation does not. Empty when its goods do not say.
+    becomes_port: Optional[bool] = None
 
 
 class HaulSharedBuild(HaulBuild):
@@ -310,7 +313,8 @@ def _said(build: builds.Build) -> dict:
         if told and told.audience else None,
         "read_by": told.read_by if told else None,
         "bringing": [HaulBringing(symbol=one.symbol, who=one.who, tonnes=one.tonnes, until=one.until)
-                     for one in told.bringing] if told else []}
+                     for one in told.bringing] if told else [],
+        "becomes_port": build.becomes_port}
 
 
 @router.get("", response_model=HaulAnswer, operation_id="getHaul")
@@ -388,6 +392,8 @@ class HaulSite(BaseModel):
     # The member's commander it is listed under: who claimed the system, or
     # with no claim of it known who docked there. Empty when not known.
     journal_fid: Optional[str] = None
+    # Whether it is or will be a port, by its goods. Empty when they do not say.
+    becomes_port: Optional[bool] = None
 
 
 class HaulSitesAnswer(BaseModel):
@@ -421,7 +427,7 @@ async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool
                  system_id64=None if site.system_id64 is None else str(site.system_id64),
                  system_name=site.system_name, site_name=site.site_name, site_type=site.site_type,
                  progress=site.progress, state=site.state, left_t=site.left_t, journal_fid=site.journal_fid,
-                 finished_at=site.finished_at)
+                 finished_at=site.finished_at, becomes_port=site.becomes_port)
         for site in found],
         claims=[_claim(one) for one in claimed],
         my_commanders=my_commanders)

@@ -42,6 +42,8 @@ import { RAVEN_EXPORT_NO_SYSTEM } from './raven-export';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  // Who runs the system is another matter (security-note.test.ts).
+  getSystemFactions: vi.fn(() => new Promise(() => {})),
   evaluateV3Plan: vi.fn(),
   getCanClaim: vi.fn(async () => []),
   getHaul: vi.fn(),

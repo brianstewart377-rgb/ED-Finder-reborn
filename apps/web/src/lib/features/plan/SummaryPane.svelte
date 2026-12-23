@@ -20,6 +20,7 @@
   import PlanIcon from './PlanIcon.svelte';
   import { systemPeople } from './population';
   import SnapshotBar from './SnapshotBar.svelte';
+  import { SECURITY_NOTE } from './security-note';
   import SnapshotChange from './SnapshotChange.svelte';
   import SnapshotPorts from './SnapshotPorts.svelte';
   import {
@@ -59,6 +60,7 @@
     realSites = null,
     joined = {},
     snapshots = createSnapshots(),
+    criminal = false,
     onimprove,
   }: {
     model: PlannerModel;
@@ -90,6 +92,8 @@
     joined?: JoinedSites;
     /** The page's snapshots: they outlast this pane. */
     snapshots?: Snapshots;
+    /** A criminal faction runs the system, or may: Security says so. */
+    criminal?: boolean;
     /** Opens "Work it out for me" on a stat. */
     onimprove?: (stat: StatName) => void;
   } = $props();
@@ -372,6 +376,13 @@
               </div>
             {/each}
           </div>
+          {#if criminal && model.sites.length}<p
+              class="security-note"
+              data-testid="plan-security-note"
+            >
+              <strong>Security:</strong>
+              {SECURITY_NOTE}
+            </p>{/if}
         </div>{/if}
     </div>{/if}
   <h3 id="plan-attention-title" tabindex="-1">
@@ -751,6 +762,12 @@
   }
   .plan-stats > :not(h3, .experimental-mark) {
     grid-column: 1 / -1;
+  }
+  .security-note {
+    margin: 0.35rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
   }
   .plan-stats h3 {
     margin: 0 0 0.3rem;

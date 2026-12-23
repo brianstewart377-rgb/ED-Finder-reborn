@@ -2,6 +2,7 @@
   // At the top of Haul, only when the game has something to say about a plan:
   // a site that is finished, with the next step of the plan there; and a new
   // site that no step of a plan is yet, with the step it probably is.
+  import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import type { HaulAnswer } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
@@ -21,7 +22,8 @@
     nextText,
     savePutAway,
   } from './finished';
-  import { isStale } from './haul';
+  import { looksNow, newsFrom } from './away';
+  import { isForgotten } from './haul';
   import type { PlannedBuild } from './planned';
   import type { PlannedBuilds } from './planned-builds.svelte';
 
@@ -45,6 +47,11 @@
 
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let putAway = $state.raw(loadPutAway(storage));
+  // Kept as the page is opened, before the news is worked out.
+  const looks = looksNow(
+    storage,
+    untrack(() => now),
+  );
   const mine = $derived(
     answer.claims_known
       ? new Set((planned.sites?.claims ?? []).map((one) => one.system_id64))
@@ -59,6 +66,7 @@
           putAway,
           mine,
           now,
+          newsFrom(looks, now),
         )
       : [],
   );
@@ -71,7 +79,7 @@
       const steps = planned.stepsOf(site.system_id64);
       if (
         steps.length === 0 ||
-        isStale(site.read_at, now) ||
+        isForgotten(site, now) ||
         left.includes(site.market_id) ||
         planStep(site, steps, planned.joined) !== null
       )

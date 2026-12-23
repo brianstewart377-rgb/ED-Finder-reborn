@@ -7,6 +7,7 @@
   // say is not there.
   import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
   import {
     getExobiologyMySamples,
@@ -30,6 +31,7 @@
   } from '$lib/features/exobiology/planet-marks';
   import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
   import { countedIds } from '$lib/features/haul/haul';
+  import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import BuildNow from './BuildNow.svelte';
   import CarriersNow from './CarriersNow.svelte';
@@ -37,7 +39,9 @@
   import FirstSteps from './FirstSteps.svelte';
   import HomeFind from './HomeFind.svelte';
   import { carriedBy } from '$lib/features/exobiology/selling';
-  import { buildInHand, hasJournals, unsoldOf } from './now';
+  import LeftOff from './LeftOff.svelte';
+  import NextStop from './NextStop.svelte';
+  import { buildInHand, hasJournals, leftOff, unsoldOf } from './now';
   import TargetNow from './TargetNow.svelte';
   import UnsoldNow from './UnsoldNow.svelte';
   import { asOf } from '$lib/features/exobiology/as-of';
@@ -84,8 +88,26 @@
     return () => clearInterval(timer);
   });
 
+  // The stops sent to EDMC. Once one has been shown here the list stays until
+  // the page closes: the last "Done" can be taken back.
+  const route = createMyRoute();
+  const withStops = $derived(
+    route.routes.filter((one) => one.done < one.stops.length),
+  );
+  const hadStops = new SvelteSet<string>();
+  $effect(() => {
+    for (const { route_id } of withStops) hadStops.add(route_id);
+  });
+  /** With two commanders each has a list of their own. */
+  const lists = $derived(
+    route.routes.filter(
+      (one) => withStops.includes(one) || hadStops.has(one.route_id),
+    ),
+  );
+
   const haul = $derived(builds.data);
   const build = $derived(buildInHand(haul?.builds ?? [], choices, now));
+  const left = $derived(leftOff(haul?.builds ?? [], choices, now));
   const others = $derived(
     build ? countedIds(haul?.builds ?? [], choices, now).length - 1 : 0,
   );
@@ -128,7 +150,9 @@
       clocks.length > 0 ||
       placed.length > 0 ||
       unsold !== null ||
-      target !== null,
+      target !== null ||
+      left !== null ||
+      withStops.length > 0,
   );
   /** Nothing to say at all, and that is known. */
   const empty = $derived(!anything && !waiting && failed.length === 0);
@@ -148,6 +172,8 @@
 </script>
 
 <PageHeader title="Now" facts={heard} />
+{#each lists as of (of.route_id)}<NextStop {route} {of} />{/each}
+{#if left}<LeftOff {left} more={build !== null} />{/if}
 <div
   class="now"
   class:with-build={build !== null || builds.isPending}

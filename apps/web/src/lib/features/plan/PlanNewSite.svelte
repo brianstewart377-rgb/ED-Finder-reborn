@@ -10,7 +10,7 @@
     type HaulSite,
     type PlanFacilityV1,
   } from '$lib/api/client';
-  import { isStale } from '$lib/features/haul/haul';
+  import { isForgotten } from '$lib/features/haul/haul';
   import { HAUL_HOLD_KEY } from './cargo';
   import { stepOnBody } from './facility-names';
   import { linkPatch, planStep, type JoinedSites } from './haul-sites';
@@ -56,7 +56,7 @@
     for (const site of sites) {
       if (
         site.state !== 'building' ||
-        isStale(site.read_at) ||
+        isForgotten(site) ||
         left.includes(site.market_id) ||
         planStep(site, steps, joined) !== null
       )

@@ -44,6 +44,7 @@ from datetime import datetime, timezone
 from typing import Any, Collection, Mapping, Optional, Sequence
 
 from edfinder_api.haul import keys
+from edfinder_api.haul.becomes import becomes_port
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,8 @@ class Build:
     # What there is to say of a build that is shared, the member's own or
     # another's (haul/sharing.py); None for one that is not.
     told: Optional[Any] = None
+    # Whether it will be a port, by its goods (haul/becomes.py); None when they do not say.
+    becomes_port: Optional[bool] = None
 
 
 @dataclass
@@ -131,6 +134,8 @@ class Site:
     journal_fid: Optional[str] = None
     # For a complete one, when it was read or seen so.
     finished_at: Optional[datetime] = None
+    # Whether it is or will be a port, by its goods (haul/becomes.py).
+    becomes_port: Optional[bool] = None
 
 
 @dataclass(frozen=True)
@@ -363,7 +368,8 @@ async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
                           system_names.get(row["system_id64"]), *shown_site(row["site_name"], row["site_type"]),
                           1.0 if row["standing_at"] else float(row["progress"]), state, left,
                           claims.whose(claimed, row["system_id64"], row["journal_fid"]),
-                          (row["standing_at"] or row["read_at"]) if state == "complete" else None))
+                          (row["standing_at"] or row["read_at"]) if state == "complete" else None,
+                          becomes_port(_json(row["needs"]))))
     found.sort(key=lambda site: site.read_at, reverse=True)
     return found
 
@@ -453,7 +459,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         return Build(market, row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
                      *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
                      table(needs_of[market], names, carrier, hold_size_t, per_carrier), whose, row["standing_at"],
-                     told.get(market))
+                     told.get(market), becomes_port(needs_of[market]))
 
     builds = [build_of(row, claims.whose(claimed, row["system_id64"], row["journal_fid"])) for row in open_ones]
     # The Frontier number of another member's commander stays here.
