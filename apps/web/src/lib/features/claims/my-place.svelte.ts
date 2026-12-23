@@ -175,9 +175,16 @@ export function createMyPlace(
     get claim(): HaulClaim | null {
       return known?.claims?.find((one) => one.system_id64 === system()) ?? null;
     },
-    /** What is said of the member beside whether it can be claimed. */
+    /** What is said of the member beside whether it can be claimed. With a plan,
+     * its own line counts the builds: two counts would only raise the question
+     * why they differ. */
     get words() {
-      return placeWords(colony, mine, here, now());
+      return placeWords(
+        mine && overview?.plan ? null : colony,
+        mine,
+        here,
+        now(),
+      );
     },
     /** Haul has something of theirs to say here. */
     get building() {
