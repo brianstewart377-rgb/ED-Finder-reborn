@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+from types import SimpleNamespace
 from uuid import uuid4
 
 import psycopg
@@ -197,3 +198,46 @@ def test_ci_gives_the_two_commands_for_every_build():
     text = (ROOT / ".github/workflows/images.yml").read_text()
     job = text[text.index("\n  pi-commands:"):]
     assert "needs: publish" in job and 'python3 deploy/update.py commands "$GITHUB_SHA"' in job
+
+
+def a_listener_that_says(monkeypatch, answers, states=("running",)):
+    """start_listener with a clock of its own. Each look takes two seconds, as on the
+    Pi; the last answer and the last state stay."""
+    clock = SimpleNamespace(now=0.0, looks=0)
+    monkeypatch.setattr(update.time, "monotonic", lambda: clock.now)
+    monkeypatch.setattr(update.time, "sleep", lambda seconds: setattr(clock, "now", clock.now + seconds))
+    monkeypatch.setattr(update, "must", lambda *_, **__: "")
+    monkeypatch.setattr(update, "inspect", lambda *_: states[min(clock.looks, len(states)) - 1])
+
+    def says(_settings):
+        clock.now, clock.looks = clock.now + 2, clock.looks + 1
+        return answers[min(clock.looks, len(answers)) - 1]
+    monkeypatch.setattr(update, "listener_says", says)
+    settings = SimpleNamespace(tools=Path("/nowhere"), listener="a-listener", steady_seconds=45.0)
+    return clock, lambda: update.start_listener(settings)
+
+
+STARTING, WELL = (False, ""), (True, "ok")
+
+
+@pytest.mark.parametrize("answers", [[WELL], [STARTING, WELL], [STARTING] * 6 + [WELL], [WELL, STARTING, STARTING, WELL]])
+def test_a_listener_that_needs_a_while_to_start_is_well_in_the_end(monkeypatch, answers):
+    """On 23 December 2026 the first look on the Pi came before it had started, and no
+    number of good ones after that was enough."""
+    clock, start = a_listener_that_says(monkeypatch, answers)
+    assert start() == "ok"
+    first_well = max((number for number, one in enumerate(answers) if one is STARTING), default=-1) + 1
+    assert 45 <= clock.now - 5 * first_well < 60
+
+
+@pytest.mark.parametrize("answers, states", [
+    ([STARTING], ["running 1"]),
+    ([WELL, WELL, WELL, STARTING] * 30, ["running 1"]),
+    # It says that it is well, and is started afresh time and again.
+    ([WELL], ["running %d" % (number // 4) for number in range(200)]),
+])
+def test_a_listener_that_does_not_stay_well_is_not_taken_for_well(monkeypatch, answers, states):
+    clock, start = a_listener_that_says(monkeypatch, answers, states)
+    with pytest.raises(update.UpdateError, match="was not well for 45 seconds in a row"):
+        start()
+    assert clock.now >= 180

@@ -37,7 +37,8 @@ update = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(update)
 
 OLD, NEW, SAME, SICK, BAD = ("%s%s" % (letter * 8, "0" * 32) for letter in "12345")
-# What each build's listener is, and whether its site is well.
+# What each build's listener is, and whether its site is well. A listener is not
+# well in its first two seconds: the real one takes a while to start too.
 BUILDS = {OLD: ("one", True), NEW: ("two", True), SAME: ("two", True), SICK: ("sick", True), BAD: ("two", False)}
 MADE = {OLD: 1_766_000_000, NEW: 1_766_400_000, SAME: 1_766_500_000, SICK: 1_766_450_000, BAD: 1_766_450_001}
 
@@ -45,7 +46,7 @@ LISTENER = '''ARG BASE
 FROM ${BASE}
 ARG PROGRAM
 USER root
-RUN printf '#!/bin/sh\\necho "ok, program %s"\\n[ "%s" != sick ]\\n' "$PROGRAM" "$PROGRAM" > /usr/local/bin/python && chmod 755 /usr/local/bin/python
+RUN printf '#!/bin/sh\\nup=$(cut -d. -f1 /proc/uptime)\\nbegan=$(cut -d" " -f22 /proc/1/stat)\\n[ $((up - began / 100)) -ge 2 ] || { echo "starting"; exit 1; }\\necho "ok, program %s"\\n[ "%s" != sick ]\\n' "$PROGRAM" "$PROGRAM" > /usr/local/bin/python && chmod 755 /usr/local/bin/python
 ENTRYPOINT []
 CMD ["sh", "-c", "trap 'exit 0' TERM QUIT; while :; do sleep 1; done"]
 ARG BUILD_SHA
