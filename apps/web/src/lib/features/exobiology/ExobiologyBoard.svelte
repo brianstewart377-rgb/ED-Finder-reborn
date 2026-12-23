@@ -86,11 +86,14 @@
   let {
     shown = true,
     sampledUpTo = null,
+    sampledBy = null,
   }: {
     /** The view is open: nothing is asked for a member who looks elsewhere. */
     shown?: boolean;
     /** Until when it is known what they have sampled, when that is not now. */
     sampledUpTo?: string | null;
+    /** Of whom, where it is known longer of their other commanders. */
+    sampledBy?: string | null;
   } = $props();
 
   const myNotes = createMyNotes();
@@ -573,7 +576,8 @@
         </p>
         {#if sampledUpTo && answer.total > 0}
           <p data-testid="exo-sampled-up-to">
-            What you sampled after {sampledUpTo} is still on this list.
+            What {sampledBy ?? 'you'} sampled after {sampledUpTo} is still on this
+            list.
           </p>
         {/if}
         {#if searchedLine(answer)}

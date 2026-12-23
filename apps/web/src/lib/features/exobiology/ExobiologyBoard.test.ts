@@ -319,6 +319,18 @@ describe('the search', () => {
     expect(screen.queryByTestId('exo-table')).toBeNull();
   });
 
+  it.each([
+    [undefined, 'What you sampled after'],
+    ['Test Commander Two', 'What Test Commander Two sampled after'],
+  ])('says of whom samples may still be on it: %s', async (sampledBy, said) => {
+    render(ExobiologyBoard, { sampledUpTo: '30 November, 12:30', sampledBy });
+    await screen.findByLabelText('Where you are');
+    await search();
+    expect(await screen.findByTestId('exo-sampled-up-to')).toHaveTextContent(
+      `${said} 30 November, 12:30 is still on this list.`,
+    );
+  });
+
   it('says how far it got when a limit stopped it', async () => {
     asked.mockResolvedValue({ ...real, searched_ly: 38.2 });
     await openAndSearch();

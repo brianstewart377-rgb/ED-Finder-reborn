@@ -54,11 +54,20 @@ describe('one commander’s figure', () => {
       false,
       'tick',
     ]);
-    // It did send them, and has been running for hours without.
-    expect(of({ read_to: ago(30), by_plugin: true }, ago(1))).toEqual([
+    // It did send them, and saw them play for hours without.
+    expect(
+      of({ read_to: ago(30), by_plugin: true, seen_at: ago(1) }, ago(1)),
+    ).toEqual([false, 'tick']);
+  });
+
+  it('does not take EDMC left open with the game shut for a box not ticked', () => {
+    expect(of({ read_to: ago(8), by_plugin: true }, ago(0))).toEqual([
       false,
-      'tick',
+      'plugin',
     ]);
+    expect(
+      of({ read_to: ago(8), by_plugin: true, seen_at: ago(8.2) }, ago(0)),
+    ).toEqual([false, 'plugin']);
   });
 });
 
@@ -90,8 +99,16 @@ describe('with two commanders', () => {
       now: false,
       at: ago(50),
       whose: 'Second Pilot',
+      apart: true,
       how: 'upload',
     });
+    // One evening of both, or only one who has anything: it is of one moment.
+    expect(
+      together({ read_to: ago(50.2) }, { read_to: ago(50) }),
+    ).toMatchObject({ now: false, at: ago(50.2), apart: false });
+    expect(
+      together({ read_to: ago(5), total_cr: 0 }, { read_to: ago(50) }),
+    ).toMatchObject({ at: ago(50), apart: false });
     expect(
       together({ read_to: ago(1) }, { read_to: ago(50), total_cr: 0 }),
     ).toMatchObject({ now: true, at: ago(1) });

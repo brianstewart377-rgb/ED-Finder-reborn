@@ -249,7 +249,7 @@ describe('What a member does on the Exobiology page', () => {
     cy.viewport(1568, 900);
     aMemberFindsTargets();
     cy.get('[data-testid=exo-at-risk]')
-      .should('contain.text', '120 M on board on 30 November')
+      .should('contain.text', '120 M on board, as far as is known')
       .and('contain.text', 'Sold or lost since?')
       .and('contain.text', 'Nearest place to sell: 3,118.5 ly.')
       .contains('button', 'See My samples')
@@ -267,7 +267,7 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-next-in-edmc=no]').should('have.length', 2);
     cy.get('[data-testid=exo-lose]').should(
       'contain.text',
-      'On board on 30 November',
+      'On board, as far as is known',
     );
     // What this very member has to do. Two commanders: the oldest journals.
     cy.get('[data-testid=exo-lose]')

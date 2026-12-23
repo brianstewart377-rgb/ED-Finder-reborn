@@ -13,7 +13,7 @@
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { commanderShown } from '$lib/persistence/stores';
-  import { asOf as asOfWhen, atTime } from './as-of';
+  import { asOf as asOfWhen, onBoard, whoseEnd } from './as-of';
   import type { Carried } from './carried.svelte';
   import { onDay } from './exobiology';
   import IncomeChart from './IncomeChart.svelte';
@@ -64,7 +64,7 @@
   const now = $derived(carried.now);
   const asOf = $derived(answer && holding && asOfWhen(answer, holding, now));
   /** The moment every figure here is of, when that is not now. */
-  const on = $derived(asOf?.at && !asOf.now ? atTime(asOf.at, now) : null);
+  const old = $derived(onBoard(asOf, now));
   const older = $derived(holding?.older ?? []);
   const samples = $derived(
     holding ? [...holding.samples, ...holding.unfinished] : [],
@@ -102,7 +102,7 @@
   <div class="top">
     <p data-testid="exo-fresh">
       {freshLine(holding)}
-      {#if !on}<a href={resolve('/account')}>Upload newer ones</a>{/if}
+      {#if old === null}<a href={resolve('/account')}>Upload newer ones</a>{/if}
     </p>
     <CommanderSwitch
       {commanders}
@@ -117,25 +117,26 @@
         {#if holding.total_cr > 0}
           <div role="heading" aria-level="3">
             <BigNumber
-              label={on
-                ? `On board on ${on}`
-                : `If you die now you lose ${older.length > 0 ? 'at least' : 'about'}`}
+              label={old === null
+                ? `If you die now you lose ${older.length > 0 ? 'at least' : 'about'}`
+                : `On board${old}`}
               value={holding.total_cr}
               format={credits}
-              quiet={on !== null}
+              quiet={old !== null}
             />
           </div>
         {:else}
           <h3 class="nothing">
             {older.length > 0
-              ? `Nothing on board for certain${on ? ` on ${on}` : ''}`
-              : on
-                ? `Nothing on board on ${on}`
-                : 'You are carrying nothing to lose'}
+              ? `Nothing on board for certain${asOf?.apart ? '' : (old ?? '')}`
+              : old === null
+                ? 'You are carrying nothing to lose'
+                : `Nothing on board${old}`}
           </h3>
         {/if}
-        {#if on}
+        {#if old !== null}
           <SoldSince
+            end={whoseEnd(asOf, now)}
             nothing={holding.total_cr === 0 && older.length === 0}
             onbring={() => onbring(holding.journal_fid ?? null)}
           />
@@ -171,7 +172,7 @@
                   holding.samples_total,
                   'sample',
                 )}{#if holding.samples_with_bonus > 0}, {holding.samples_with_bonus}
-                  with the bonus{/if}{#if older.length === 1 && holding.samples_total > 0},
+                  with the bonus{/if}{#if older.length === 1 && !everybodys && holding.samples_total > 0},
                   since {onDay(older[0].hole_to)}{/if}</small
               >
             </dd>
@@ -225,11 +226,11 @@
     </Panel>
     <IncomeChart
       {holding}
-      upTo={on && holding.read_to ? onDay(holding.read_to) : null}
+      upTo={old !== null && holding.read_to ? onDay(holding.read_to) : null}
     />
   </div>
 
-  <Panel title={on ? `Samples on board on ${on}` : 'Samples on board'}>
+  <Panel title={`Samples on board${old ?? ''}`}>
     {#if every === 0}
       <p class="words">None, by these journals.</p>
     {:else}

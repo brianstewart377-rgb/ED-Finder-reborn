@@ -3,7 +3,7 @@
   // far it is to sell it. Not there while there is little to lose.
   import type { ExobiologyHolding } from '$lib/api/client';
   import type { ExobiologyWhereToSell } from '$lib/api/client';
-  import { atTime, type AsOf } from './as-of';
+  import { onBoard, whoseEnd, type AsOf } from './as-of';
   import { onDay } from './exobiology';
   import { atRiskLine } from './selling';
   import SoldSince from './SoldSince.svelte';
@@ -26,14 +26,17 @@
     onbring: () => void;
   } = $props();
 
-  const old = $derived(asOf && !asOf.now && asOf.at ? asOf.at : null);
-  const line = $derived(atRiskLine(holding, where, old && atTime(old, now)));
+  const old = $derived(onBoard(asOf, now));
+  const line = $derived(atRiskLine(holding, where, old));
 </script>
 
 {#if line}
   <div class="at-risk" data-testid="exo-at-risk">
-    <strong class:old>{line.sum}</strong>
-    {#if old}<SoldSince {onbring} />{:else if holding?.read_to}<span
+    <strong class:old={old !== null}>{line.sum}</strong>
+    {#if old !== null}<SoldSince
+        end={whoseEnd(asOf, now)}
+        {onbring}
+      />{:else if holding?.read_to}<span
         >by your journals up to {onDay(holding.read_to)}.</span
       >{/if}
     {#if line.nearest}<span>{line.nearest}</span>{/if}

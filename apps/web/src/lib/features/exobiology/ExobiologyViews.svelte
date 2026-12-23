@@ -143,7 +143,11 @@
       onbring={() => bring(null)}
     />
   {/if}
-  <ExobiologyBoard shown={view === 'targets'} sampledUpTo={upTo} />
+  <ExobiologyBoard
+    shown={view === 'targets'}
+    sampledUpTo={upTo}
+    sampledBy={together?.apart ? together.whose : null}
+  />
 </div>
 {#if member}
   <div

@@ -3,7 +3,7 @@
   import { resolve } from '$app/paths';
   import type { ExobiologyHolding } from '$lib/api/client';
   import { onDay } from '$lib/features/exobiology/exobiology';
-  import { atTime, type AsOf } from '$lib/features/exobiology/as-of';
+  import { onBoard, whoseEnd, type AsOf } from '$lib/features/exobiology/as-of';
   import { counted, credits } from '$lib/features/exobiology/my-samples';
   import SoldSince from '$lib/features/exobiology/SoldSince.svelte';
   import Term from '$lib/features/explore/Term.svelte';
@@ -27,24 +27,24 @@
     onbring: () => void;
   } = $props();
   /** The moment it was so, when that is not now. */
-  const on = $derived(asOf.at && !asOf.now ? atTime(asOf.at, now) : null);
+  const old = $derived(onBoard(asOf, now));
   const older = $derived(
     (holding.older ?? []).reduce((sum, one) => sum + one.samples_total, 0),
   );
 </script>
 
 <NowTile
-  title={on ? `On board on ${on}` : 'Not sold yet'}
+  title={old === null ? 'Not sold yet' : `On board${old}`}
   href={resolve('/exobiology?view=mine' as '/exobiology')}
   data-testid="now-unsold"
 >
   <p class="sum">
-    <strong class:old={on !== null}
+    <strong class:old={old !== null}
       >{holding.scans && !holding.scans.complete ? 'at least ' : ''}{credits(
         holding.total_cr,
       )}</strong
     >
-    {#if !on}
+    {#if old === null}
       <Term
         label="at risk"
         help={`Lose your ship and all of it goes. The scans are a rough guess. From your journals${holding.read_to ? `, up to ${onDay(holding.read_to)}` : ''}.`}
@@ -58,7 +58,7 @@
       is missing.
     </p>
   {/if}
-  {#if on}<SoldSince {onbring} />{/if}
+  {#if old !== null}<SoldSince end={whoseEnd(asOf, now)} {onbring} />{/if}
   <SellNow {holding} {commander} />
 </NowTile>
 
