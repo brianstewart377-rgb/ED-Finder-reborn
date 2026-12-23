@@ -6,6 +6,7 @@
   import type { PlanFacilityV1 } from '$lib/api';
   import Key from '$lib/components/kit/Key.svelte';
   import { dayWords } from '$lib/features/ports/ports';
+  import { figure } from '$lib/words/figures';
   import { economyWords } from './economy-presentation';
   import { facilityOptionLabel } from './facility-names';
   import {
@@ -135,7 +136,7 @@
     const short =
       at.name === systemName ? 'The star' : shortBodyName(at.name, systemName);
     return typeof ls === 'number' && ls > 0
-      ? `${short}, ${Math.round(ls).toLocaleString('en-GB')} ls`
+      ? `${short}, ${figure(ls, 0)} ls`
       : short;
   }
   const placeWords = (ref: string) =>
@@ -156,7 +157,7 @@
           ? 'on the ground'
           : null,
       typeof build.distance_ls === 'number' && !build.body
-        ? `${Math.round(build.distance_ls).toLocaleString('en-GB')} ls from the star`
+        ? `${figure(build.distance_ls, 0)} ls from the star`
         : null,
     ].filter(Boolean);
     const economies = build.economies.slice(0, 3).map(economyWords).join(', ');
