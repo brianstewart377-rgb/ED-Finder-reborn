@@ -1,0 +1,17 @@
+# Warm Find up after the machine has started (edfinder-find-warmup.service).
+# What the first searches of the day read is kept in memory, and a restart or a
+# power cut empties that: until the next nightly job had ended, each kind of
+# search then waited once for the drive.
+#
+# Ten minutes after the start, when the database has put itself right and the
+# site has long been up. If a nightly job that was missed is running then, the
+# service waits for it to end (its After= line). A database started again by
+# itself needs nothing: most of what Find reads stays in the system's memory.
+[Unit]
+Description=ED-Finder: run Find's usual first searches once, after the machine has started
+
+[Timer]
+OnBootSec=10min
+
+[Install]
+WantedBy=timers.target

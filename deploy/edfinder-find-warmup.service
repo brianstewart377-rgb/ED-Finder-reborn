@@ -8,11 +8,12 @@
 # the drive again. Reads only; changes nothing. Asked 20 a minute, under the
 # API's limit of 30: a little over two minutes.
 #
-# Started when the galaxy update or the weekly full backup has ended well
-# (the OnSuccess= line in their units). The state refresh has no such line:
+# Started ten minutes after the machine has (edfinder-find-warmup.timer), and
+# when the galaxy update or the weekly full backup has ended well (the
+# OnSuccess= line in their units). The state refresh has no such line:
 # the galaxy update starts an hour after it every night.
 #
-# By hand, after the machine has been restarted for example:
+# By hand:
 #     sudo systemctl start edfinder-find-warmup.service
 [Unit]
 Description=ED-Finder: run Find's usual first searches once, after a nightly job

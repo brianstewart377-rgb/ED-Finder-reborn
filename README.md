@@ -135,7 +135,8 @@ prints how long each took. A nightly job that reads a lot of the database
 pushes what those searches need out of memory, so
 `deploy/edfinder-find-warmup.service` runs `warm` whenever the galaxy update
 or the weekly full backup has ended well (the `OnSuccess=` line in their
-units). To run it by hand, after the machine has been restarted say:
+units), and `deploy/edfinder-find-warmup.timer` runs it ten minutes after the
+machine has started. To run it by hand:
 
 ```bash
 sudo systemctl start edfinder-find-warmup.service
