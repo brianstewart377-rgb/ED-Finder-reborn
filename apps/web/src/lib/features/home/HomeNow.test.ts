@@ -171,8 +171,11 @@ describe('the front page of a member', () => {
       '/build/haul?open=carrier',
     );
     const unsold = await screen.findByTestId('now-unsold');
-    // The second commander's journals are the oldest.
-    expect(unsold).toHaveTextContent('On board on 30 November, 12:30');
+    // Of two commanders whose journals end apart.
+    expect(unsold).toHaveTextContent('On board, as far as is known');
+    expect(unsold).toHaveTextContent(
+      'Second Pilot’s journals end on 30 November, 12:30.',
+    );
     expect(unsold).toHaveTextContent('120 M');
     expect(unsold).toHaveTextContent('117 M in samples, 3.0 M in scans');
     expect(within(unsold).getByRole('link')).toHaveAttribute(

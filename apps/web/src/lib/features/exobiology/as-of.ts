@@ -25,6 +25,9 @@ export interface AsOf {
   at: string | null;
   /** Whose they are, when the figure is of several commanders. */
   whose: string | null;
+  /** Those commanders' journals end at different times: the figure is of no one
+   * moment, and `at` is where the oldest of them end. */
+  apart: boolean;
   how: HowTo;
 }
 
@@ -33,8 +36,11 @@ const time = (when: string | null | undefined): number =>
 
 /** When this commander was last seen at the game, journals apart. The plugin
  * alone does not say who was playing: it is taken for this one, unless another
- * of theirs was at that very time. */
+ * of theirs was at that very time. Nor does it say that anybody was: EDMC asks
+ * for stops every few minutes with the game shut too. So of a commander whose
+ * journals it sends it says nothing: had they played, lines would have come. */
 function lastSeen(answer: ExobiologyMySamples, one: ExobiologyHolding): number {
+  if (one.by_plugin) return time(one.seen_at);
   const heard = time(answer.plugin_heard_at);
   const another = answer.holdings.some(
     (other) =>
@@ -63,6 +69,7 @@ function ofOne(
     now: now.valueOf() - end <= FRESH_MS && !without,
     at: one.read_to ?? null,
     whose: null,
+    apart: false,
     how: without ? 'tick' : one.by_plugin ? 'plugin' : 'upload',
   };
 }
@@ -80,17 +87,36 @@ export function asOf(
   const loaded = each.filter(
     (one) => one.total_cr > 0 || (one.older ?? []).length > 0,
   );
-  const [oldest] = (loaded.length > 0 ? loaded : each)
+  const counting = loaded.length > 0 ? loaded : each;
+  const ends = counting.map((one) => time(one.read_to));
+  const apart = Math.max(...ends) - Math.min(...ends) > TOGETHER_MS;
+  const [oldest] = counting
     .map((one) => ({
       ...ofOne(answer, one, now),
       whose: each.length > 1 ? (one.commander ?? null) : null,
+      apart,
     }))
     .toSorted(
       (one, other) =>
         Number(one.now) - Number(other.now) || time(one.at) - time(other.at),
     );
-  return oldest ?? { now: true, at: null, whose: null, how: 'upload' };
+  return (
+    oldest ?? { now: true, at: null, whose: null, apart: false, how: 'upload' }
+  );
 }
+
+/** What stands after "on board": the moment it was so, or that it is of no one
+ * moment. Null while it is today's. */
+export function onBoard(asOf: AsOf | null, now: Date): string | null {
+  if (!asOf?.at || asOf.now) return null;
+  return asOf.apart ? ', as far as is known' : ` on ${atTime(asOf.at, now)}`;
+}
+
+/** Under such a figure of no one moment: whose journals end first. */
+export const whoseEnd = (asOf: AsOf | null, now: Date): string | null =>
+  asOf?.at && asOf.apart && asOf.whose && !asOf.now
+    ? `${asOf.whose}’s journals end on ${atTime(asOf.at, now)}.`
+    : null;
 
 /** "22 December, 15:03", on the member's own clock; with the year when it is
  * not this one. */

@@ -281,18 +281,21 @@ describe('a figure that is not today’s', () => {
       within(since()).getByRole('button', { name: 'Bring it up to date' }),
     );
 
-  it('says when it was so, and of all commanders goes by the oldest', async () => {
+  it('gives no one moment for two commanders whose journals end apart, and says whose end first', async () => {
     await openAndRead();
-    expect(headings()[0]).toContain('On board on 30 November, 12:30');
+    // Most of it was sampled in December: it was not there on 30 November.
+    expect(said('exo-samples')).toContain('21 December 2026');
+    expect(headings()[0]).toContain('On board, as far as is known');
     expect(said('exo-lose')).not.toContain('If you die now');
     expect(since()).toHaveTextContent(
-      'Sold or lost since? Bring it up to date',
+      'Second Pilot’s journals end on 30 November, 12:30. Sold or lost since? Bring it up to date',
     );
     expect(
       screen.getByRole('heading', {
-        name: 'Samples on board on 30 November, 12:30',
+        name: 'Samples on board, as far as is known',
       }),
     ).toBeVisible();
+    expect(said('exo-lose')).not.toContain('On board on');
     expect(said('exo-income-said')).toMatch(
       / months, up to 21 December 2026$/u,
     );
@@ -442,6 +445,8 @@ describe('a part of the journals that is missing', () => {
     expect(said('exo-older')).toContain(
       '13 older samples, 812 M, may be sold or lost: part of Test Pilot’s journals is missing',
     );
+    // The other one's may be from long before that.
+    expect(said('exo-lose')).not.toContain('since 21 December');
     cleanup();
     asked.mockResolvedValue(
       only({

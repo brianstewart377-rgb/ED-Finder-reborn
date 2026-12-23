@@ -219,7 +219,7 @@ describe('above the target list', () => {
     render(ExobiologyViews);
     await waitFor(() =>
       expect(text('exo-at-risk')).toMatch(
-        /^120 M on board on 30 November, 12:30 Sold or lost since\? Bring it up to date Nearest place to sell/u,
+        /^120 M on board, as far as is known Second Pilot’s journals end on 30 November, 12:30\. Sold or lost since\? Bring it up to date Nearest place to sell/u,
       ),
     );
     await fireEvent.click(
