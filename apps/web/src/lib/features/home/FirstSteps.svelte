@@ -16,7 +16,8 @@
     /** Whether the plugin has ever been heard from. */
     plugin: boolean;
     journals: boolean;
-    /** The builds others share with them, the one read last first. */
+    /** The builds others share with them that were read lately, the one read
+     * last first. An older one may well be finished. */
     shared: readonly HaulSharedBuild[];
   } = $props();
 

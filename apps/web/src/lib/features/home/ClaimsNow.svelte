@@ -30,8 +30,11 @@
   const rest = $derived(clocks.slice(1, NAMED));
 
   colonyProjects.hydrate();
-  const planned = (claim: HaulClaim) =>
-    plannedFirstPort($colonyProjects.value.state.projects, claim);
+  /** Not once its day has passed: then it is finished, or the claim is lost. */
+  const planned = ({ claim, clock }: { claim: HaulClaim; clock: Clock }) =>
+    clock.daysLeft < 0
+      ? null
+      : plannedFirstPort($colonyProjects.value.state.projects, claim);
   /** Haul, on that planned build; and it counts there from now on. */
   const shopHref = (claim: HaulClaim, step: string) =>
     resolve(
@@ -60,7 +63,7 @@
     {first.clock.daysLeft < 0 ? 'Was due' : 'By'}
     <Term label={byWhen(first.clock)} help={whoseCount(first.clock)} />
   </p>
-  {@const port = planned(first.claim)}
+  {@const port = planned(first)}
   {#if port !== null}
     <div>
       <Key
@@ -74,7 +77,7 @@
     </div>
   {/if}
   {#each rest as { claim, clock } (claim.system_id64)}
-    {@const step = planned(claim)}
+    {@const step = planned({ claim, clock })}
     <p class:late={isLate(clock)}>
       {claimName(claim)}: {timeLeft(clock) || `was due ${byWhen(clock)}`}
       {#if step !== null}<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above --><a
