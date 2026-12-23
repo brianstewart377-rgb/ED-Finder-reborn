@@ -14,7 +14,6 @@ import {
   canMoveSite,
   canMoveSiteTo,
   countLocationSlots,
-  countUsedSlots,
   locationAliases,
   locationSlots,
   emptyPlan,
@@ -757,22 +756,6 @@ describe('planner request and slots', () => {
         bodies(),
       ),
     ).not.toThrow();
-  });
-
-  it('counts all occupied statuses except demolished, separately per location and slot kind', () => {
-    expect(
-      countUsedSlots(
-        [
-          site('1'),
-          site('2', { status: 'building' }),
-          site('3', { status: 'complete', slot_kind: 'surface' }),
-          site('4', { status: 'demolished' }),
-          site('5', { body_ref: null }),
-          site('6', { body_ref: 'other' }),
-        ],
-        '1',
-      ),
-    ).toEqual({ orbital_slots: 2, surface_slots: 1 });
   });
 
   it.each([

@@ -9,17 +9,3 @@ export function losslessId64(value: unknown): Id64 {
   }
   return parseId64(value);
 }
-
-/** A whole-number score from 0 to 100. */
-export const isScore = (value: unknown): value is number =>
-  typeof value === 'number' &&
-  Number.isInteger(value) &&
-  value >= 0 &&
-  value <= 100;
-
-/** A share from 0 to 1. */
-export const isUnitInterval = (value: unknown): value is number =>
-  typeof value === 'number' &&
-  Number.isFinite(value) &&
-  value >= 0 &&
-  value <= 1;

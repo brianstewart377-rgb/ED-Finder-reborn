@@ -26,13 +26,6 @@ export function signedStat(value: number): string {
   return `${shown > 0 ? '+' : '\u2212'}${size}`;
 }
 
-/** Which way a figure's bar grows: right for plus, left for minus, none
- * for a figure that shows as 0. */
-export function statDirection(value: number): 'plus' | 'minus' | null {
-  const shown = hundredths(value);
-  return shown > 0 ? 'plus' : shown < 0 ? 'minus' : null;
-}
-
 /** The largest figure, either way, of every stat in both views, and in the
  * weighted answer too where there is one: one scale, so that bars can be
  * compared between rows, between Now and After the plan, and with the
@@ -49,9 +42,4 @@ export function statScale(
       ]),
     ),
   );
-}
-
-/** How much of its half of the track a figure's bar fills, in per cent. */
-export function statBarPercent(value: number, scale: number): number {
-  return scale > 0 ? (Math.abs(hundredths(value)) / scale) * 100 : 0;
 }

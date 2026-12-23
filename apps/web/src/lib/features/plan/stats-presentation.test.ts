@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlanEvaluationV1 } from '$lib/api';
 import real from './__fixtures__/plan-stats-real.json';
 import weighted from './__fixtures__/plan-stats-weighted-real.json';
-import {
-  STAT_ROWS,
-  signedStat,
-  statBarPercent,
-  statDirection,
-  statScale,
-} from './stats-presentation';
+import { STAT_ROWS, signedStat, statScale } from './stats-presentation';
 
 // Plan's own check of a real system's plan (the fixture says how it was asked).
 const stats: NonNullable<PlanEvaluationV1['stats']> = real.evaluation.stats;
@@ -30,8 +24,6 @@ describe('how a system stat is written', () => {
     expect(signedStat(-0.125)).toBe('\u22120.13');
     expect(signedStat(3.004)).toBe('+3');
     expect(signedStat(-0.004)).toBe('0');
-    expect(statDirection(-0.004)).toBeNull();
-    expect(statDirection(-0.05)).toBe('minus');
   });
 });
 
@@ -53,16 +45,6 @@ describe('the bars of the system stats', () => {
     // The largest is the tech level after the plan: 133.
     expect(stats.after_plan.tech_level).toBe(133);
     expect(statScale(stats)).toBe(133);
-    expect(statBarPercent(stats.after_plan.tech_level, 133)).toBe(100);
-    expect(statBarPercent(stats.now.tech_level, 133)).toBeCloseTo(
-      (68 / 133) * 100,
-    );
-    // A minus figure's bar is as long as a plus one of the same size.
-    expect(statBarPercent(stats.after_plan.security, 133)).toBeCloseTo(
-      (6 / 133) * 100,
-    );
-    expect(statDirection(stats.after_plan.security)).toBe('minus');
-    expect(statDirection(stats.after_plan.wealth)).toBe('plus');
   });
 
   it('keeps the same scale with the weighting on and off', () => {
@@ -81,6 +63,5 @@ describe('the bars of the system stats', () => {
       development_level: 0,
     };
     expect(statScale({ now: none, after_plan: none })).toBe(0);
-    expect(statBarPercent(0, 0)).toBe(0);
   });
 });

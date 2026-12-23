@@ -447,18 +447,6 @@ export function countLocationSlots(
   return counts;
 }
 
-export function countUsedSlots(
-  sites: PlannerSite[],
-  bodyRef: string | null,
-): { orbital_slots: number; surface_slots: number } {
-  const counts = { orbital_slots: 0, surface_slots: 0 };
-  for (const site of sites) {
-    if (site.body_ref === bodyRef && site.status !== 'demolished')
-      counts[`${site.slot_kind}_slots`]++;
-  }
-  return counts;
-}
-
 function siteIndex(model: PlannerModel, siteId: string): number {
   const index = model.sites.findIndex((site) => site.site_id === siteId);
   if (index < 0) throw new Error('This build is no longer in the plan.');
