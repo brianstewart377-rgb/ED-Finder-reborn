@@ -422,7 +422,7 @@ describe('the line under the name', () => {
     renderInspect();
     await waitFor(() =>
       expect(stands()).toHaveTextContent(
-        /^Your colony\s*2 being built, 4 finished\. Your carrier is here, seen 2 hours ago\.$/u,
+        /^Your colony\s*Your carrier is here, seen 2 hours ago\.$/u,
       ),
     );
     expect(links()).toEqual([
