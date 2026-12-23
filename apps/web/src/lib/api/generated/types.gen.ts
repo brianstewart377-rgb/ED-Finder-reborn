@@ -1876,9 +1876,21 @@ export type ExobiologyFlownPast = {
      */
     total: number;
     /**
+     * Within 100 Ly
+     */
+    within_100_ly?: number | null;
+    /**
+     * Within 1000 Ly
+     */
+    within_1000_ly?: number | null;
+    /**
      * Planets
      */
     planets: Array<ExobiologyPassed>;
+    /**
+     * Listed
+     */
+    listed: number;
     /**
      * Complete
      */

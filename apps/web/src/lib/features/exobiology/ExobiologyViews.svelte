@@ -102,7 +102,7 @@
       onshow={() => void go('mine')}
     />
   {/if}
-  <ExobiologyBoard />
+  <ExobiologyBoard shown={view === 'targets'} />
 </div>
 {#if member}
   <div

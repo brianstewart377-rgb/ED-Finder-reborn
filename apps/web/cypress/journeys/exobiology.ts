@@ -18,7 +18,7 @@ import {
 // another place than the one asked for.
 // ---------------------------------------------------------------------------
 
-function aMemberFindsTargets(): void {
+function aMemberOnExobiology(seen: Record<string, unknown> = {}): void {
   aSignedOutVisitor();
   cy.intercept('GET', '/api/v1/auth/session', {
     fixture: 'journeys/haul/session-member.json',
@@ -30,6 +30,7 @@ function aMemberFindsTargets(): void {
       system: { id64: '11304103', name: 'Eta Carinae' },
       seen_at: '2026-12-21T20:00:00Z',
       source: 'journal',
+      ...seen,
     },
   });
   cy.intercept('GET', '/api/v1/exobiology/targets*', {
@@ -45,6 +46,10 @@ function aMemberFindsTargets(): void {
     fixture: 'journeys/exobiology-where-to-sell.json',
   });
   visit('/exobiology');
+}
+
+function aMemberFindsTargets(): void {
+  aMemberOnExobiology();
   cy.get('#exo-start').should('have.value', 'Eta Carinae');
   cy.get('#exo-range').type('30');
   cy.contains('button', 'Find targets').click();
@@ -242,9 +247,29 @@ describe('What a member does on the Exobiology page', () => {
     cy.injectAxe();
     cy.checkA11y();
     nothingScrollsSideways();
+    cy.contains('button', 'Best paid').click();
+    cy.get('[data-testid=exo-flown-row]')
+      .first()
+      .should('contain.text', 'ly away, passed on');
     cy.viewport(390, 844);
     nothingScrollsSideways();
     cy.checkA11y();
+  });
+
+  it('is shown targets without asking, where their plugin saw them today', () => {
+    cy.viewport(390, 844);
+    aMemberOnExobiology({
+      seen_at: new Date(Date.now() - 3_600_000).toISOString(),
+      source: 'plugin',
+      longest_jump: { ly: 30, at: new Date().toISOString() },
+    });
+    cy.wait('@targets');
+    cy.get('[data-testid=exo-row]').should('have.length', 15);
+    cy.window().its('scrollY').should('equal', 0);
+    cy.contains('[role=tab]', 'My samples').click();
+    cy.contains('[role=tab]', 'Targets').click();
+    cy.get('[data-testid=exo-row]').should('have.length', 15);
+    cy.get('@targets.all').should('have.length', 1);
   });
 
   it('fits a phone, list and panel', () => {

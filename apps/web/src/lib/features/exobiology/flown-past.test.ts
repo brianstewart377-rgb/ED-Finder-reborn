@@ -18,7 +18,13 @@ import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import { exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-flown-past.json';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
-import { bySystem, leftOut, totalPassed } from './flown-past';
+import {
+  bySystem,
+  inOrder,
+  leftOut,
+  nearLine,
+  totalPassed,
+} from './flown-past';
 
 vi.mock('$lib/api/client', () => ({
   getExobiologyTargets: vi.fn(),
@@ -57,7 +63,7 @@ async function open(): Promise<void> {
 const text = (testId: string) =>
   screen.getByTestId(testId).textContent!.replace(/\s+/gu, ' ').trim();
 
-it('is a third view, read when it is opened, best paid first', async () => {
+it('is a third view, read when it is opened, the nearest first', async () => {
   render(ExobiologyViews);
   await screen.findByLabelText('Where you are');
   expect(asked).not.toHaveBeenCalled();
@@ -76,21 +82,82 @@ it('is a third view, read when it is opened, best paid first', async () => {
   );
   const rows = screen.getAllByTestId('exo-flown-row');
   expect(rows).toHaveLength(4);
-  expect(rows[0]).toHaveTextContent(FIRST.system.name);
-  expect(rows[0]).toHaveTextContent(/ ly away, passed on \d+ \w+ 2026/u);
+  const [near] = inOrder(real, 'near');
+  expect(near).not.toBe(FIRST);
+  expect(rows[0]).toHaveTextContent(near.system.name);
+  expect(rows[0]).toHaveTextContent(/Passed on \d+ \w+ 2026/u);
+  // How far it is, is the figure to go by.
+  expect(within(rows[0]).getByText(`${near.distance_ly} ly`).tagName).toBe(
+    'STRONG',
+  );
   expect(rows[0]).toHaveTextContent('Stratum Tectonicas');
   expect(
     within(rows[0]).getByRole('link', {
-      name: `Show ${FIRST.system.name} on the map`,
+      name: `Show ${near.system.name} on the map`,
     }),
-  ).toHaveAttribute('href', `/map?system=${FIRST.system.id64}`);
-  const pays = bySystem(real, {}).map((one) => one.worthCr);
-  expect(pays).toEqual(pays.toSorted((one, other) => other - one));
+  ).toHaveAttribute('href', `/map?system=${near.system.id64}`);
+  expect(text('exo-flown-near')).toBe(
+    '4 within 100 ly of where you were last seen.',
+  );
   expect(list).toBeVisible();
   const found = await axe.run(document.body, {
     rules: { 'color-contrast': { enabled: false } },
   });
   expect(found.violations.map((one) => one.id)).toEqual([]);
+});
+
+it('puts the best paid first when that is chosen', async () => {
+  await open();
+  await screen.findByTestId('exo-flown');
+  const names = () =>
+    screen
+      .getAllByTestId('exo-flown-row')
+      .map((row) => within(row).getByRole('heading').textContent);
+  const nearest = names();
+  await fireEvent.click(screen.getByRole('button', { name: 'Best paid' }));
+  expect(names()).toEqual(real.planets.map((one) => one.system.name));
+  const [best] = screen.getAllByTestId('exo-flown-row');
+  expect(within(best).getByText('62 M').tagName).toBe('STRONG');
+  expect(best).toHaveTextContent(`${FIRST.distance_ly} ly away, passed on`);
+  await fireEvent.click(screen.getByRole('button', { name: 'Nearest' }));
+  expect(names()).toEqual(nearest);
+});
+
+it('is best paid first, with no choice, where nobody knows where they are', async () => {
+  asked.mockResolvedValue({
+    ...real,
+    last_seen: {},
+    within_100_ly: null,
+    within_1000_ly: null,
+    planets: real.planets.map((one) => ({ ...one, distance_ly: null })),
+  });
+  await open();
+  const [first] = await screen.findAllByTestId('exo-flown-row');
+  expect(first).toHaveTextContent(FIRST.system.name);
+  expect(first).not.toHaveTextContent('ly away');
+  expect(screen.queryByRole('button', { name: 'Nearest' })).toBeNull();
+  expect(screen.queryByTestId('exo-flown-near')).toBeNull();
+});
+
+it('says how many are near, and lists the first of them all by either order', () => {
+  const near = (close: number, further: number) =>
+    nearLine({ ...real, within_100_ly: close, within_1000_ly: further });
+  expect(near(3, 1200)).toBe(
+    '3 within 100 ly of where you were last seen, 1,200 within 1,000 ly.',
+  );
+  expect(near(0, 7)).toBe(
+    'None within 100 ly of where you were last seen, 7 within 1,000 ly.',
+  );
+  expect(near(0, 0)).toBe('None within 1,000 ly of where you were last seen.');
+  const two = { ...real, listed: 2 };
+  expect(inOrder(two, 'best')).toEqual(real.planets.slice(0, 2));
+  const ways = inOrder(two, 'near').map((one) => one.distance_ly);
+  expect(ways).toEqual(
+    real.planets
+      .map((one) => one.distance_ly!)
+      .toSorted((one, other) => one - other)
+      .slice(0, 2),
+  );
 });
 
 it('leaves out what the member marked under Targets, and says so', async () => {
@@ -139,21 +206,20 @@ it('puts the planets of one system together, and says what it leaves out', () =>
     passed_at: '2026-12-31T00:00:00Z',
     target: { ...FIRST.target, body_id: '1' },
   };
-  const [system, ...others] = bySystem(
-    { ...real, planets: [...real.planets, second] },
-    {},
-  );
+  const [system, ...others] = bySystem([...real.planets, second], {});
   expect(others).toHaveLength(3);
   expect(system.planets).toHaveLength(2);
   expect(system.worthCr).toBe(2 * FIRST.target.pay_cr);
-  expect(system.under).toContain('passed on 31 December 2026');
-  const [unplaced] = bySystem(
-    { ...real, planets: [{ ...FIRST, distance_ly: null }] },
-    {},
+  expect(system.passedOn).toBe('31 December 2026');
+  expect(system.away).toBe(`${FIRST.distance_ly} ly`);
+  const [unplaced] = bySystem([{ ...FIRST, distance_ly: null }], {});
+  expect(unplaced.away).toBeNull();
+  expect(leftOut(real, 'near', 0)).toBeNull();
+  const more = { ...real, total: 90, complete: false };
+  expect(leftOut(more, 'near', 0)).toBe(
+    'These are the nearest 50. There are more in your journals: the nearest were looked at.',
   );
-  expect(unplaced.under).toMatch(/^passed on /u);
-  expect(leftOut(real, 0)).toBeNull();
-  expect(leftOut({ ...real, total: 90, complete: false }, 0)).toBe(
-    'These are the best 4. There are more in your journals: the newest were looked at.',
+  expect(leftOut({ ...more, within_100_ly: null }, 'best', 0)).toBe(
+    'These are the best 50. There are more in your journals: the newest were looked at.',
   );
 });

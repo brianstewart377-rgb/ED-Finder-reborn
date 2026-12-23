@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { figure, figureTo } from './figures';
+import { figure, figureTo, millions } from './figures';
 
 describe('how the site writes a number', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -14,6 +14,12 @@ describe('how the site writes a number', () => {
     expect(figure(1999.6, 0)).toBe('2,000');
     expect(figureTo(4, 1)).toBe('4.0');
     expect(figureTo(4992.6, 0)).toBe('4,993');
+  });
+
+  it('writes a sum in millions in short, thousands of them with a comma', () => {
+    expect(millions(19_010_800)).toBe('19.0 M');
+    expect(millions(1_643_000_000, 0)).toBe('1,643 M');
+    expect(millions(999_600_000, 0)).toBe('1,000 M');
   });
 
   it('is the same in a browser set to another language', () => {

@@ -3,7 +3,7 @@
   // likely, best credits an hour first, each with its planets. The list says
   // only what is needed to choose; the rest is one press away, in the panel
   // (TargetPanel).
-  import { onDestroy, onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     getExobiologyLastSeen,
@@ -38,6 +38,7 @@
     countedNames,
     DISTANCES,
     FIRST_ROWS,
+    isFresh,
     JUMP_RANGE_MAX,
     JUMP_RANGE_MIN,
     jumpRange,
@@ -68,10 +69,22 @@
     type GoodOrder,
   } from './good-order';
   import { keepTargets, TARGETS_ON_MAP } from './kept-targets';
-  import { lastSearch, rememberSearch } from './last-search';
+  import {
+    firstAsk,
+    forgetSearch,
+    lastSearch,
+    rememberSearch,
+  } from './last-search';
   import { keepNextTargets } from './next-targets';
   import NextStop from './NextStop.svelte';
   import TargetPanel from './TargetPanel.svelte';
+
+  let {
+    shown = true,
+  }: {
+    /** The view is open: nothing is asked for a member who looks elsewhere. */
+    shown?: boolean;
+  } = $props();
 
   const myNotes = createMyNotes();
 
@@ -81,6 +94,9 @@
   // The system that is said of: another one chosen since has no such line.
   let startNoteOf = $state<string | null>(null);
   let ready = $state(false);
+  /** Where they are and how far they jump is known, so there is nothing to wait
+   * for. */
+  let canAsk = $state(false);
   let typedRange = $state('');
   /** How far the member jumped lately, by their own journals. */
   let longestJump = $state.raw<ExobiologyLastSeen['longest_jump']>(null);
@@ -236,7 +252,8 @@
       failed = null;
       longestJump = null;
       order = null;
-      rememberSearch(null);
+      canAsk = false;
+      forgetSearch();
       return;
     }
     if (welcomed) return;
@@ -247,6 +264,19 @@
       ready = true;
     }
     void findStart();
+  });
+
+  // Once for each visit, the first time the targets are looked at.
+  $effect(() => {
+    if (!shown || !ready || !canAsk) return;
+    canAsk = false;
+    untrack(() => {
+      if (!firstAsk(account)) return;
+      // On a phone it gives its search as one line from the start, so that
+      // nothing moves, and the focus least of all, when the answer comes.
+      searchFolded = true;
+      void findTargets();
+    });
   });
 
   onDestroy(() => {
@@ -268,6 +298,8 @@
         };
         startNote = lastSeenLine(seen, new Date());
         startNoteOf = start.id64;
+        canAsk =
+          isFresh(seen.seen_at, new Date()) && jumpRange(typedRange) !== null;
       }
     } catch {
       // Not worth a word: the member types where they are instead.
@@ -288,8 +320,7 @@
     return 'The site could not be reached. Try again in a minute.';
   }
 
-  async function findTargets(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
+  async function findTargets(): Promise<void> {
     const range = jumpRange(typedRange);
     problems = {
       ...(start ? {} : { start: 'Choose a system from the list.' }),
@@ -334,6 +365,7 @@
     } catch (cause) {
       if (mine !== generation) return;
       answer = null;
+      searchFolded = false;
       opened = null;
       failed = explain(cause);
     }
@@ -403,7 +435,13 @@
   >
     {#snippet search()}
       <Panel title="Search">
-        <form novalidate onsubmit={(event) => void findTargets(event)}>
+        <form
+          novalidate
+          onsubmit={(event) => {
+            event.preventDefault();
+            void findTargets();
+          }}
+        >
           <div class="wide">
             <ReferenceSystemCombobox
               bind:selected={start}

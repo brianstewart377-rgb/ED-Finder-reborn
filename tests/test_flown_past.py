@@ -158,10 +158,41 @@ def test_the_answer_says_how_far_only_where_they_are_is_known():
     assert (nothing.read_to, nothing.with_life, nothing.planets) == (None, 0, [])
 
 
-def test_only_so_many_are_listed(monkeypatch):
-    monkeypatch.setattr(flown_past, "LISTED_MAX", 2)
+def test_the_best_paid_and_the_nearest_are_both_listed(monkeypatch):
+    every = route.flown_past_answer(SEEN, read(STORY), NOW).planets
+    near = sorted(every, key=lambda one: one.distance_ly)
+    # The nearest is not the best paid.
+    assert near[0] is not every[0]
+    monkeypatch.setattr(flown_past, "LISTED_MAX", 1)
     answer = route.flown_past_answer(SEEN, read(STORY), NOW)
-    assert (answer.total, len(answer.planets)) == (4, 2)
+    assert (answer.total, answer.listed) == (4, 1)
+    assert answer.planets == [one for one in every if one in (every[0], near[0])]
+
+
+def test_the_answer_says_how_many_are_near(monkeypatch):
+    here = route.flown_past_answer(SEEN, read(STORY), NOW)
+    assert (here.within_100_ly, here.within_1000_ly) == (4, 4)
+    monkeypatch.setattr(flown_past, "NEAR_LY", (41, 45))
+    fewer = route.flown_past_answer(SEEN, read(STORY), NOW)
+    assert (fewer.within_100_ly, fewer.within_1000_ly) == tuple(
+        sum(one.distance_ly <= reach for one in here.planets) for reach in (41, 45)) == (2, 3)
+    nowhere = route.flown_past_answer(None, read(STORY), NOW)
+    assert (nowhere.within_100_ly, nowhere.within_1000_ly) == (None, None)
+
+
+def test_the_near_ones_are_read_first_where_the_member_is_known():
+    """Only so many planets are read, so the order they are looked up in says
+    which can be shown at all."""
+    planets = flown_past.passed(life_rows(STORY))
+    systems = read(STORY).found.systems
+    near = flown_past.in_reading_order(planets, systems, True)
+    ways = [systems[one.system_id64].distance_ly for one in near]
+    assert ways == sorted(ways) and len({one.system_id64 for one in near}) == 5
+    last = flown_past.in_reading_order(planets, systems, False)
+    assert [one.seen_at for one in last] == sorted((one.seen_at for one in last), reverse=True)
+    assert near != last
+    # One in a system that people live in, or that nobody can place, is not read.
+    assert flown_past.in_reading_order(planets, {}, True) == []
 
 
 def recorded() -> dict[str, Any]:

@@ -361,10 +361,15 @@ class ExobiologyFlownPast(_Model):
     # Planets with life in their journals and no sample of theirs, whatever
     # may live there.
     with_life: int
-    # Of those, the ones where a high-value species may be; the best of them
-    # are listed.
+    # Of those, the ones where a high-value species may be; and how many of
+    # them are near where the member was last seen, None where that is not known.
     total: int
+    within_100_ly: Optional[int] = None
+    within_1000_ly: Optional[int] = None
+    # The best paid of them and the nearest, the best paid first: by either
+    # order the first ``listed`` are the first of them all.
     planets: list[ExobiologyPassed]
+    listed: int
     # False where there are more in the journals than were looked at.
     complete: bool
 
@@ -599,9 +604,13 @@ async def exobiology_my_samples(request: Request, response: Response,
 def flown_past_answer(seen: targets.LastSeen | None, read: flown_past.FlownPast, now: datetime) -> ExobiologyFlownPast:
     """The answer, from what was read."""
     best = flown_past.best_first(read, now)
+    near = [sum(flown_past.distance(one, read) <= reach for one in best) if seen else None
+            for reach in flown_past.NEAR_LY]
     return ExobiologyFlownPast(
         read_to=read.read_to, last_seen=last_seen_answer(seen), with_life=read.with_life, total=len(best),
-        planets=[_passed(one, seen, read) for one in best[:flown_past.LISTED_MAX]], complete=read.complete)
+        within_100_ly=near[0], within_1000_ly=near[1],
+        planets=[_passed(one, seen, read) for one in flown_past.either_order(best, read)],
+        listed=flown_past.LISTED_MAX, complete=read.complete)
 
 
 def _passed(one: targets.Target, seen: targets.LastSeen | None, read: flown_past.FlownPast) -> ExobiologyPassed:

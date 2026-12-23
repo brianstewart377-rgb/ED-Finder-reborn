@@ -32,3 +32,8 @@ export function figureTo(value: number, decimals: number): string {
     maximumFractionDigits: decimals,
   });
 }
+
+/** A sum in millions, in short: 19010800 is "19.0 M", and 1643000000 is
+ * "1,643 M" with no decimals. */
+export const millions = (value: number, decimals = 1): string =>
+  `${figureTo(value / 1_000_000, decimals)} M`;

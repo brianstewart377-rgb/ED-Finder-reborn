@@ -11,6 +11,8 @@
   },
   "with_life": 5,
   "total": 4,
+  "within_100_ly": 4,
+  "within_1000_ly": 4,
   "planets": [
     {
       "system": {
@@ -241,5 +243,6 @@
       }
     }
   ],
+  "listed": 50,
   "complete": true
 }
