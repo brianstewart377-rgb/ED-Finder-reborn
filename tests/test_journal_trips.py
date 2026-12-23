@@ -86,8 +86,10 @@ def test_the_stops_visited_are_those_they_came_to_or_set_out_from():
         whole = f.read_trip(MINE, first, last, planned=planned)
         return whole["stops_planned"], whole["stops_visited"]
     assert said(system_numbers(*PLANNED)) == (4, 3)
-    # Where the day before had left them.
-    assert said(system_numbers(f.ETA, PLANNED[-1]), LAST_DAY) == (2, 1)
+    # Where the day before had left them, and they never came back to.
+    away = {"system_id64": "7", "at": "2026-12-20T19:10:00+00:00"}
+    assert trips.visited(["7", "8", "9"], [away], [{"system_id64": "8", "at": None}, away]) == 2
+    assert trips.visited(["7", "8", "9"], [away], [away]) == 1
     # Not one of these days is in the journals: how many is not known.
     assert said(system_numbers(*PLANNED), "2026-12-21", None) == (4, None)
     assert said(None) == (None, None) and said([]) == (0, 0)
