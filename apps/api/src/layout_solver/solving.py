@@ -21,7 +21,17 @@ from . import highs
 from .engine import ORBITAL, SURFACE, Kept, Probes, economy_names, hundredths, plan_stats, read_kept
 from .model import Build, Model, Watched, build_model, resolve_targets
 from .order import build_order
-from .problem import BadRequest, Disagreement, Floor, NoPlan, Options, Problem, Target, check_options
+from .problem import (
+    BadRequest,
+    Disagreement,
+    Floor,
+    NoPlan,
+    Options,
+    Problem,
+    Target,
+    check_options,
+    second_lead,
+)
 
 _LINKS = {"own": "own", "strong_link": "strong", "passed_on_link": "strong",
           "planetary_port_link": "planetary", "weak_links": "weak"}
@@ -253,7 +263,7 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
     for watched in model.watched:
         site_id = _port_of(watched, founded)
         for economy in ports[site_id].economies:
-            if watched.asked is None and economy.name != watched.strongest:
+            if watched.asked is None and economy.name not in watched.ahead:
                 continue
             for item in economy.items:
                 if watched.asked is None and item.kind == "weak_links":
@@ -312,9 +322,9 @@ def _short_by(target: Target, strengths: Mapping[str, int], options: Options) ->
     "over the rest": it only says the economy in front is itself too weak."""
     lead = round(100 * (options.lead if target.lead is None else target.lead))
     others = [name for name in economy_names() if name not in (target.first, target.second)]
-    wanted = ([(target.first, name, lead) for name in others] if target.second is None else
+    wanted = ([(target.first, name, lead) for name in others if name != target.behind] if target.second is None else
               [(target.first, target.second, lead),
-               *((target.second, name, max(1, lead // 2)) for name in others)])
+               *((target.second, name, second_lead(lead)) for name in others)])
     short: dict[str, float] = {}
     for front, behind, gap in wanted:
         missing = gap - (strengths.get(front, 0) - strengths.get(behind, 0))
@@ -349,7 +359,7 @@ def solution_to_json(solution: Solution) -> dict:
         } for step in solution.new_sites],
         "targets": [{
             "site_id": result.site_id, "body_ref": result.body_ref, "first": result.target.first,
-            "second": result.target.second, "economies": dict(result.economies),
+            "second": result.target.second, "second_to": result.target.behind, "economies": dict(result.economies),
             "short_by": dict(result.short_by), "weak": dict(result.weak),
         } for result in solution.targets],
         "set_aside": list(solution.set_aside),

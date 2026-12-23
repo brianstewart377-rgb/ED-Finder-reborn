@@ -286,6 +286,11 @@
           <li>
             <strong>{portName(target.site_id)}:</strong>
             {marketText(target.economies)}
+            {#if target.second_to}<small data-propose-second
+                >{ratingEconomyLabel(target.first)} can only be second here, behind
+                {ratingEconomyLabel(target.second_to)}. That is enough: a port
+                sells what its two strongest economies make.</small
+              >{/if}
             {#each target.short_by as short (short.lead)}
               <span class="plan-error"
                 >Not reached: {short.lead}, short by {percent(short.by)}.</span
@@ -578,6 +583,11 @@
     margin: 0;
     padding-left: 1.1rem;
     font-size: 0.9rem;
+  }
+  .plan-propose-markets small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.8rem;
   }
   .plan-propose-markets .plan-error {
     display: inline-block;

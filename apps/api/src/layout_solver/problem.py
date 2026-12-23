@@ -20,6 +20,12 @@ from edfinder_api.cpe.stats import STATS
 from .engine import MAX_SITES, economy_names
 
 PortChoice = Literal["main", "orbital", "surface"]
+# How far ahead an economy has to be: one weak link's worth, so that it is
+# clearly ahead. A real port sells what its two strongest economies make, and
+# by how much they lead does not come into it: with the second 5 points or
+# less ahead of the third, 99.90% of those goods were on sale, and with it
+# more than 50 ahead 99.91% (6,810 ports, docs/development/what-ports-sell.md).
+CLEAR_LEAD = 0.05
 # No plan comes near this, either way.
 MOST_STAT = 100_000
 
@@ -46,7 +52,10 @@ class Target:
     ``body_ref`` and ``port``: the body's main port, or the port that leads
     in orbit or on the ground there. Where the body has no such port yet, the
     solver builds one. ``lead``: how far the first economy must stay ahead
-    (None: the options' lead).
+    (None: the options' lead). ``behind``: an economy that may be ahead of
+    the first, which is then asked to be the second strongest. The range
+    settles for that where no layout can make it the strongest (stops.py); a
+    request cannot ask for it.
     """
 
     first: str
@@ -55,6 +64,7 @@ class Target:
     port: PortChoice = "main"
     site_id: str | None = None
     lead: float | None = None
+    behind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -82,9 +92,10 @@ class Options:
     that leads it (what such a port sends is not measured in the game: see
     the engine's notes). ``criminal``: may build pirate bases and criminal
     outposts. ``protect_other_ports``: a port that is not a target keeps its
-    strongest economy ahead. ``lead``: how far a target's first economy must
-    lead its second (or every other, where no second is named); the second
-    must lead the rest by half of it. ``fill``: use as many free slots as
+    two strongest economies ahead, as they decide what it sells. ``lead``:
+    how far a target's first economy must lead its second (or every other,
+    where no second is named), and a protected one the rest; how far the
+    second must lead the rest goes with it (``second_lead``). ``fill``: use as many free slots as
     can be used. ``budget``: the most cargo the new builds may take
     together, in tonnes (Plan's own figure for each facility: cpe/cargo.py).
     ``cost_weight``: how many hundredths of strength a tonne of cargo has to
@@ -104,7 +115,7 @@ class Options:
     nested_ports: bool = False
     criminal: bool = False
     protect_other_ports: bool = True
-    lead: float = 0.5
+    lead: float = CLEAR_LEAD
     fill: bool = False
     budget: float | None = None
     cost_weight: float | None = None
@@ -112,6 +123,13 @@ class Options:
     max_big_ports: int = 6
     time_limit: float = 60.0
     threads: int | None = None
+
+
+def second_lead(lead: int) -> int:
+    """How far a target's second economy must lead the rest, in hundredths,
+    where its first must lead the second by ``lead``: half of that, but never
+    less than is clearly ahead, nor more than was asked of the first."""
+    return max(1, min(lead, max(round(100 * CLEAR_LEAD), lead // 2)))
 
 
 @dataclass(frozen=True)

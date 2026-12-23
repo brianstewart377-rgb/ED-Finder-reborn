@@ -66,8 +66,10 @@ export function listed(words: readonly string[], joining = 'and'): string {
     : `${words.slice(0, -1).join(', ')} ${joining} ${words.at(-1)}`;
 }
 
-/** Two economies level, or nearly: the one thing about its goods that a
- * single build elsewhere could change. Null where the lead is clear. */
+/** Two economies level, or one weak link apart. Real ports sell the goods of
+ * a second economy 5 points ahead as surely as of one 50 ahead (what-ports-
+ * sell.md), so that is no warning, only what one more build could change.
+ * Null where the lead is more. */
 export function closeWords(
   port: Pick<PlanPortGoodsV1, 'deciding' | 'level' | 'lead'>,
   economies: readonly EconomyV1[],
@@ -79,7 +81,7 @@ export function closeWords(
     .filter((economy) => !port.deciding.includes(economy.name))
     .sort((a, b) => b.strength - a.strength)[0];
   return third
-    ? `${economyWords(port.deciding[1])} is only ${port.lead} points ahead of ${economyWords(third.name)}.`
+    ? `${economyWords(port.deciding[1])} is ${port.lead} ${port.lead === 1 ? 'point' : 'points'} ahead of ${economyWords(third.name)}: enough, until one more build for ${economyWords(third.name)}.`
     : null;
 }
 
