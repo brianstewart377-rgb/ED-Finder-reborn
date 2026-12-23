@@ -2598,6 +2598,50 @@ export type HaulAnswer = {
      * First Ports
      */
     first_ports?: Array<HaulClaim>;
+    /**
+     * Sharing Ready
+     */
+    sharing_ready?: boolean;
+    /**
+     * Shared
+     */
+    shared?: Array<HaulSharedBuild>;
+};
+
+/**
+ * HaulBringing
+ */
+export type HaulBringing = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Who
+     */
+    who?: string | null;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * Until
+     */
+    until: string;
+};
+
+/**
+ * HaulBringingSaid
+ */
+export type HaulBringingSaid = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
 };
 
 /**
@@ -2637,6 +2681,15 @@ export type HaulBuild = {
      * Journal Fid
      */
     journal_fid?: string | null;
+    sharing?: HaulSharing | null;
+    /**
+     * Read By
+     */
+    read_by?: string | null;
+    /**
+     * Bringing
+     */
+    bringing?: Array<HaulBringing>;
 };
 
 /**
@@ -2964,6 +3017,15 @@ export type HaulFinishedBuild = {
      * Journal Fid
      */
     journal_fid?: string | null;
+    sharing?: HaulSharing | null;
+    /**
+     * Read By
+     */
+    read_by?: string | null;
+    /**
+     * Bringing
+     */
+    bringing?: Array<HaulBringing>;
     /**
      * Standing At
      */
@@ -3229,6 +3291,100 @@ export type HaulSellersAnswer = {
 };
 
 /**
+ * HaulShareChange
+ *
+ * One change: exactly one of these.
+ */
+export type HaulShareChange = {
+    /**
+     * Everyone
+     */
+    everyone?: boolean;
+    /**
+     * Add
+     */
+    add?: string | null;
+    /**
+     * Remove
+     */
+    remove?: string | null;
+};
+
+/**
+ * HaulSharedBuild
+ *
+ * A build another member shares with this one.
+ */
+export type HaulSharedBuild = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Read At
+     */
+    read_at: string;
+    /**
+     * System Id64
+     */
+    system_id64?: string | null;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Site Name
+     */
+    site_name?: string | null;
+    /**
+     * Site Type
+     */
+    site_type?: string | null;
+    /**
+     * Progress
+     */
+    progress: number;
+    needs: HaulTable;
+    /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
+    sharing?: HaulSharing | null;
+    /**
+     * Read By
+     */
+    read_by?: string | null;
+    /**
+     * Bringing
+     */
+    bringing?: Array<HaulBringing>;
+    /**
+     * Owner Name
+     */
+    owner_name: string;
+    /**
+     * Helping
+     */
+    helping: boolean;
+};
+
+/**
+ * HaulSharing
+ *
+ * Who a build of the member's is shared with.
+ */
+export type HaulSharing = {
+    /**
+     * Everyone
+     */
+    everyone: boolean;
+    /**
+     * Names
+     */
+    names: Array<string>;
+};
+
+/**
  * HaulShorterFlights
  *
  * Stops that cover as much of every good with no flight in from the star longer than max_arrival_ls:
@@ -3435,6 +3591,16 @@ export type HaulTable = {
      * Delivered
      */
     delivered?: Array<HaulGood>;
+};
+
+/**
+ * HaulTicked
+ */
+export type HaulTicked = {
+    /**
+     * Ticked
+     */
+    ticked: boolean;
 };
 
 /**
@@ -9746,7 +9912,7 @@ export type GetHaulData = {
         /**
          * Counted
          *
-         * Market ids of the builds that 'together' adds up, comma separated. Absent: all of them. Empty: none. A finished one counts when it is named.
+         * Market ids of the builds that 'together' adds up, comma separated. Absent: all of the member's own, and those shared with them that they have ticked. Empty: none. A finished one counts when it is named.
          */
         counted?: string | null;
     };
@@ -10234,6 +10400,126 @@ export type GetSystemPortsResponses = {
 };
 
 export type GetSystemPortsResponse = GetSystemPortsResponses[keyof GetSystemPortsResponses];
+
+export type StopSharingHaulBuildData = {
+    body?: never;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/builds/{market_id}/share';
+};
+
+export type StopSharingHaulBuildErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StopSharingHaulBuildError = StopSharingHaulBuildErrors[keyof StopSharingHaulBuildErrors];
+
+export type StopSharingHaulBuildResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type StopSharingHaulBuildResponse = StopSharingHaulBuildResponses[keyof StopSharingHaulBuildResponses];
+
+export type ShareHaulBuildData = {
+    body: HaulShareChange;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/builds/{market_id}/share';
+};
+
+export type ShareHaulBuildErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ShareHaulBuildError = ShareHaulBuildErrors[keyof ShareHaulBuildErrors];
+
+export type ShareHaulBuildResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulSharing;
+};
+
+export type ShareHaulBuildResponse = ShareHaulBuildResponses[keyof ShareHaulBuildResponses];
+
+export type TickSharedHaulBuildData = {
+    body: HaulTicked;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/shared/{market_id}/ticked';
+};
+
+export type TickSharedHaulBuildErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TickSharedHaulBuildError = TickSharedHaulBuildErrors[keyof TickSharedHaulBuildErrors];
+
+export type TickSharedHaulBuildResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type TickSharedHaulBuildResponse = TickSharedHaulBuildResponses[keyof TickSharedHaulBuildResponses];
+
+export type BringToHaulBuildData = {
+    body: HaulBringingSaid;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/builds/{market_id}/bringing';
+};
+
+export type BringToHaulBuildErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BringToHaulBuildError = BringToHaulBuildErrors[keyof BringToHaulBuildErrors];
+
+export type BringToHaulBuildResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type BringToHaulBuildResponse = BringToHaulBuildResponses[keyof BringToHaulBuildResponses];
 
 export type GetCarrierLinkData = {
     body?: never;

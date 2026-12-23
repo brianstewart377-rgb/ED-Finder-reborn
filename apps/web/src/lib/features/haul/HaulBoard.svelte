@@ -47,12 +47,14 @@
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
   import { commanderShown } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
+  import BringForm from './BringForm.svelte';
   import BuildPace from './BuildPace.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
   import { carrierHeading, carrierRoom } from './carrier-fit';
   import { carrierState } from './carrier-link';
   import CarrierPanel from './CarrierPanel.svelte';
   import FinishedBuilds from './FinishedBuilds.svelte';
+  import OnTheWay from './OnTheWay.svelte';
   import { fitToWindow } from './pane-height';
   import { PHONE_PX, tableShape } from './table-shape';
   import PlannedBuilds from './PlannedBuilds.svelte';
@@ -72,10 +74,19 @@
     withPutBack,
   } from './put-back';
   import RemoveBuild from './RemoveBuild.svelte';
+  import ShareBuild from './ShareBuild.svelte';
+  import SharedWithMe from './SharedWithMe.svelte';
   import SiteNews from './SiteNews.svelte';
+  import {
+    canBring,
+    isSharedWithMe,
+    onTheWay,
+    readText,
+    sharedWithText,
+    tickedIds,
+  } from './sharing';
   import WhereToBuy from './WhereToBuy.svelte';
   import {
-    asOf,
     buildNames,
     carrierNote,
     addsUpWanted,
@@ -191,7 +202,12 @@
   // in systems they have claimed, so everything here is theirs to list.
   const builds = $derived(answer?.builds ?? []);
   const shown = $derived(builds);
-  const counted = $derived(countedIds(shown, choices, now));
+  // The builds other members share with this one: listed apart, and counted
+  // only once they are ticked. The site keeps those ticks.
+  const shared = $derived(answer?.shared ?? []);
+  const ticked = $derived(tickedIds(shared));
+  const sharedGroups = $derived(systemGroups(shared));
+  const counted = $derived([...countedIds(shown, choices, now), ...ticked]);
   // Whose systems the list shows: everyone's, or one commander's. It changes
   // the list alone. What is counted, and so every figure and what is to buy,
   // stays as it was ticked, and the page says when some of it is not listed.
@@ -242,9 +258,10 @@
     ),
   );
   const countedElsewhere = $derived(
-    [...counted, ...planned.counted.map((build) => build.market_id)].filter(
-      (market) => !listed.has(market),
-    ).length,
+    [
+      ...counted.filter((market) => !ticked.includes(market)),
+      ...planned.counted.map((build) => build.market_id),
+    ].filter((market) => !listed.has(market)).length,
   );
   const notKnown = $derived(
     picked
@@ -255,7 +272,7 @@
       : 0,
   );
   const somethingListed = $derived(
-    builds.length > 0 || planned.builds.length > 0,
+    builds.length + shared.length > 0 || planned.builds.length > 0,
   );
   const active = $derived(
     groups.find((group) => group.key === systemKey) ?? firstGroup(groups),
@@ -289,11 +306,13 @@
       : null,
   );
   const chosenBuild = $derived(
-    typeof chosen !== 'number' || !active
+    typeof chosen !== 'number'
       ? null
-      : ([...active.builds, ...active.planned].find(
-          (build) => build.market_id === chosen,
-        ) ?? null),
+      : ([
+          ...(active?.builds ?? []),
+          ...(active?.planned ?? []),
+          ...shared,
+        ].find((build) => build.market_id === chosen) ?? null),
   );
   // Everything planned in the system being looked at, together.
   const allPlanned = $derived<PlannedBuild[]>(
@@ -314,10 +333,14 @@
   const together = $derived(
     answer && withPlanned(answer.together, planned.counted, answer.hold_size_t),
   );
-  // The one build the figures at the top are about, for its pace.
+  const chosenShared = $derived(
+    chosenBuild && isSharedWithMe(chosenBuild) ? chosenBuild : null,
+  );
+  // The one build of the member's own the figures at the top are about, for its
+  // pace: a friend's is not told, as only the friend's own list has it.
   const oneBuild = $derived(
     chosenBuild
-      ? isPlanned(chosenBuild)
+      ? isPlanned(chosenBuild) || chosenShared
         ? null
         : chosenBuild
       : counted.length === 1 && estimated.length === 0
@@ -366,19 +389,47 @@
     table ? table.goods.some((good) => good.to_buy > 0) : false,
   );
   // The builds Fill a carrier offers: the ones being counted in the system
-  // being looked at, because a carrier is in one system.
-  const fitBuilds = $derived(
-    active
-      ? [
-          ...active.builds.filter((build) => counted.includes(build.market_id)),
-          ...active.planned.filter((build) => planned.counted.includes(build)),
-        ]
-      : [],
+  // being looked at, because a carrier is in one system. A shared build's
+  // system is looked at when it is chosen, or when there is no other.
+  const fitGroup = $derived.by((): { key: string; name: string } | null => {
+    const holds = (market: number | undefined) =>
+      sharedGroups.find((group) =>
+        group.builds.some((build) => build.market_id === market),
+      ) ?? null;
+    return chosenShared
+      ? holds(chosenShared.market_id)
+      : (active ?? holds(ticked[0]));
+  });
+  const fitBuilds = $derived.by(() => {
+    const own = everyGroup.find((group) => group.key === fitGroup?.key);
+    const theirs = sharedGroups.find((group) => group.key === fitGroup?.key);
+    return [
+      ...[...(own?.builds ?? []), ...(theirs?.builds ?? [])].filter((build) =>
+        counted.includes(build.market_id),
+      ),
+      ...(own?.planned ?? []).filter((build) =>
+        planned.counted.includes(build),
+      ),
+    ];
+  });
+  // Where what is being looked at is, for how far each carrier is from it.
+  const haulingKey = $derived(chosenShared?.system_id64 ?? planKey);
+  // What is on its way, under each good: of the build being looked at, or of
+  // all that are being counted.
+  const coming = $derived(
+    chosenBuild
+      ? onTheWay([chosenBuild], false)
+      : onTheWay(
+          [...builds, ...shared].filter((build) =>
+            counted.includes(build.market_id),
+          ),
+          true,
+        ),
   );
   // The load's sites that are still listed, and what they need together.
   const loadBuilds = $derived(
     loadMarkets
-      ? [...builds, ...planned.builds].filter((build) =>
+      ? [...builds, ...shared, ...planned.builds].filter((build) =>
           loadMarkets?.includes(build.market_id),
         )
       : [],
@@ -473,14 +524,14 @@
     try {
       const next = await getHaulCarriers(to);
       // Another system may have been chosen meanwhile.
-      if (to === planKey) carriers = next;
+      if (to === haulingKey) carriers = next;
     } catch {
-      if (to === planKey) carriersFailed = true;
+      if (to === haulingKey) carriersFailed = true;
     }
   }
   $effect(() => {
     if (panel !== 'carrier' && panel !== 'where') return;
-    const to = planKey;
+    const to = haulingKey;
     untrack(() => void askForCarriers(to));
   });
 
@@ -543,20 +594,29 @@
       // count. They are nearly always the ones that counted last time, so
       // those are asked for at once.
       const listed = answer?.builds ?? [];
-      const last = countedIds(listed, choices, new Date());
-      const asked = isEveryBuild(last, given ?? { builds: [] })
-        ? undefined
-        : last;
+      const last = [...countedIds(listed, choices, new Date()), ...ticked];
+      const every = [
+        ...(given?.builds ?? []),
+        ...shared.filter((build) => build.helping),
+      ];
+      const asked = isEveryBuild(last, { builds: every }) ? undefined : last;
       let next = await (asked ? getHaul(undefined, asked) : getHaul());
       if (mine !== generation) return;
       const when = new Date();
       // Asked again only where that was not it: at the first look, or when the
       // list of builds, or how old one's reading is, has changed. A finished
       // one the member put back counts too, and is in the total only when it is
-      // asked for.
+      // asked for. Of the builds shared with them, the ticked ones count.
       const shownNow = withPutBack(next, putBack).builds;
-      const wanted = countedIds(shownNow, choices, when);
-      if (!addsUpWanted(asked ? shownNow : next.builds, asked, wanted)) {
+      const theirs = next.shared ?? [];
+      const wanted = [
+        ...countedIds(shownNow, choices, when),
+        ...tickedIds(theirs),
+      ];
+      const added = asked
+        ? [...shownNow, ...theirs]
+        : [...next.builds, ...theirs.filter((build) => build.helping)];
+      if (!addsUpWanted(added, asked, wanted)) {
         next = await getHaul(undefined, wanted);
         if (mine !== generation) return;
       }
@@ -571,7 +631,7 @@
       if (
         typeof chosen === 'number' &&
         chosen > 0 &&
-        !builds.some((build) => build.market_id === chosen)
+        ![...builds, ...shared].some((build) => build.market_id === chosen)
       )
         chosen = 'all';
     } catch (cause) {
@@ -641,7 +701,7 @@
     const mine = ++generation;
     adding = true;
     try {
-      const next = await getHaul(undefined, countedIds(shown, choices, now));
+      const next = await getHaul(undefined, counted);
       if (mine !== generation) return;
       given = next;
       problem = null;
@@ -762,8 +822,8 @@
       const group = everyGroup.find((one) =>
         one.builds.some((build) => build.market_id === market),
       );
-      if (!group) return;
-      asked = systemKey = group.key;
+      if (group) asked = systemKey = group.key;
+      else if (!shared.some((build) => build.market_id === market)) return;
       chosen = market;
       // Choosing a build shuts the panel; it opens once that is done.
       await tick();
@@ -893,7 +953,7 @@
   {#if problem}
     <p role="alert" data-testid="haul-problem">{problem}</p>
   {/if}
-  {#if builds.length === 0}
+  {#if builds.length + shared.length === 0}
     <section class="identity-panel" data-testid="haul-empty">
       {#if answer?.claims_known}
         <h2>No builds in your systems</h2>
@@ -988,9 +1048,14 @@
                 Planned, an estimate: a real site asks a little more or less.
                 Once you have docked there, the game's own list takes over.
               {:else if chosenBuild}
-                The game's own list from your last docking there, {asOf(
-                  chosenBuild.read_at,
-                )}.
+                {#if chosenShared}
+                  <strong data-testid="haul-whose-build"
+                    >{chosenShared.owner_name}'s build.</strong
+                  >
+                {/if}
+                The game's own list from {chosenBuild.read_by
+                  ? 'the last docking'
+                  : 'your last docking'} there, {readText(chosenBuild)}.
               {:else}
                 The builds you have ticked, added up. What is on your carrier is
                 counted once.
@@ -1033,6 +1098,18 @@
                   To see trips, fly a cargo ship with EDMC running.
                 {/if}
               </p>
+            {/if}
+            {#if chosenBuild && !chosenShared && answer.sharing_ready}
+              {#key chosenBuild.market_id}
+                <div class="haul-sharing">
+                  <ShareBuild
+                    marketId={chosenBuild.market_id}
+                    title={buildTitle(chosenBuild)}
+                    sharing={chosenBuild.sharing}
+                    onchanged={() => refresh(true)}
+                  />
+                </div>
+              {/key}
             {/if}
           </div>
           {#if table.goods.length > 0}
@@ -1112,9 +1189,10 @@
             >
               <strong>Builds you are counting</strong>
               <span
-                >{counted.length} of {shown.length === 1
+                >{counted.length} of {shown.length + ticked.length === 1
                   ? '1 build'
-                  : `${shown.length} builds`}{planned.counted.length > 0
+                  : `${shown.length + ticked.length} builds`}{planned.counted
+                  .length > 0
                   ? ` and ${planned.counted.length} planned`
                   : ''}
                 · {tonnes(together?.left_t ?? 0)} still to deliver</span
@@ -1234,7 +1312,12 @@
                         <span class="haul-build-left"
                           >{tonnes(build.needs.left_t)} still to deliver</span
                         >
-                        <small>{asOf(build.read_at)}</small>
+                        <small>{readText(build)}</small>
+                        {#if sharedWithText(build.sharing)}
+                          <small data-testid="haul-shared-mark"
+                            >{sharedWithText(build.sharing)}</small
+                          >
+                        {/if}
                         {#if isStale(build.read_at, now)}
                           <small class="haul-stale" data-testid="haul-stale"
                             >Not read for over {STALE_AFTER_DAYS} days: it may be
@@ -1286,11 +1369,20 @@
           >
         {/if}
         <FinishedBuilds builds={answer.finished ?? []} onputback={bringBack} />
-        {#if answer.claims_known === false}
+        {#if answer.claims_known === false && builds.length > 0}
           <p class="haul-notice" data-testid="haul-claims-unknown">
             This list may include other commanders' sites. To fix it, press Send
             past journals in the plugin once.
           </p>
+        {/if}
+        {#if shared.length > 0}
+          <SharedWithMe
+            builds={shared}
+            {chosen}
+            {now}
+            onpick={(market) => (chosen = market)}
+            onticked={() => refresh()}
+          />
         {/if}
       </nav>
       {#if table}
@@ -1306,9 +1398,15 @@
               {/if}
             </p>
           {:else}
+            {#if chosenBuild && canBring(chosenBuild)}
+              {#key chosenBuild.market_id}
+                <BringForm build={chosenBuild} onsaid={() => refresh(true)} />
+              {/key}
+            {/if}
             <div
               class="haul-table-scroll"
               class:haul-table-lifted={shape === 'whole' &&
+                !(chosenBuild && canBring(chosenBuild)) &&
                 (splitCarriers.length > 0 || onlyCarrierRoom !== null)}
               {@attach measure}
             >
@@ -1396,7 +1494,11 @@
                                 />Covered</span
                               >{/if}</span
                           ><span class="haul-share"></span></span
-                        ></th
+                        >{#if coming.has(good.symbol)}<OnTheWay
+                            lines={coming.get(good.symbol) ?? []}
+                            good={good.name ?? good.symbol}
+                            ontaken={() => refresh(true)}
+                          />{/if}</th
                       >
                       <td class="haul-cell-needed" data-label="Still to deliver"
                         >{tonnes(good.left)}</td
@@ -1557,7 +1659,7 @@
                   system: estimatedFor([
                     ...(chosenBuild || allPlanned.length > 0
                       ? []
-                      : builds.filter((build) =>
+                      : [...builds, ...shared].filter((build) =>
                           counted.includes(build.market_id),
                         )),
                     ...estimated,
@@ -1573,8 +1675,8 @@
     <SidePanel
       id="haul-fit-panel"
       heading="Fill a carrier"
-      subtitle={active
-        ? `${active.name}: the builds you are counting`
+      subtitle={fitGroup
+        ? `${fitGroup.name}: the builds you are counting`
         : 'The builds you are counting'}
       width="wide"
       open={panel === 'fit'}
@@ -1584,7 +1686,7 @@
         builds={fitBuilds}
         carriers={answer.carriers ?? []}
         carrierAt={answer.carrier_at}
-        systemName={active?.name ?? 'this system'}
+        systemName={fitGroup?.name ?? 'this system'}
         onwhere={(markets) => {
           loadMarkets = markets;
           panel = 'where';
@@ -1611,8 +1713,9 @@
         bind:failed={linkFailed}
         {carriers}
         {carriersFailed}
-        haulingTo={planKey ? (active?.name ?? null) : null}
-        oncarriers={() => void askForCarriers(planKey)}
+        haulingTo={chosenShared?.system_name ??
+          (planKey ? (active?.name ?? null) : null)}
+        oncarriers={() => void askForCarriers(haulingKey)}
         counted={{ carriers: answer.carriers ?? [], at: answer.carrier_at }}
         onreturned={backFromFrontier}
         onsaved={() => refresh()}
@@ -1771,6 +1874,21 @@
     color: var(--name);
     font-size: 1.55rem;
     line-height: 1.15;
+  }
+  .haul-sharing {
+    margin-top: 0.6rem;
+  }
+  /* A commander's name is as long as it is: it takes a second line rather
+     than running off the side. */
+  .haul-sharing :global(.kit-key) {
+    max-width: 100%;
+    padding-block: 0.35rem;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal;
+  }
+  .haul-sharing :global(.kit-key svg) {
+    flex: none;
   }
   .haul-numbers {
     display: grid;

@@ -156,6 +156,15 @@ ROWS: list[tuple[str, str, tuple]] = [
     ("v3_private.haul_build_removed",
      "INSERT INTO v3_private.haul_build_removed (owner_account_id, market_id, removed_at) VALUES (%s, %s, %s)",
      (ONE, MARKET + 1, WHEN)),
+    # One build for a commander by name, and another for all members, which one of them helps with.
+    ("v3_private.haul_build_share",
+     "INSERT INTO v3_private.haul_build_share (owner_account_id, market_id, with_commander_id, shared_at) "
+     "SELECT %s, %s, commander_id, %s FROM v3_identity.account_commander_access WHERE account_id = %s "
+     "UNION ALL SELECT %s, %s, NULL, %s", (ONE, MARKET, WHEN, TWO, ONE, MARKET + 2, WHEN)),
+    ("v3_private.haul_build_helper",
+     "INSERT INTO v3_private.haul_build_helper (owner_account_id, market_id, helper_account_id, bringing) "
+     "VALUES (%s, %s, %s, '{\"titanium\": {\"tonnes\": 400, \"provided\": 1240, \"at\": \"2026-12-20T19:30:00+00:00\"}}')",
+     (ONE, MARKET, TWO)),
     ("v3_private.commander_position",
      "INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) "
      "VALUES (%s, %s, %s, %s)", (TWO, FIDS[TWO], SOL, WHEN)),

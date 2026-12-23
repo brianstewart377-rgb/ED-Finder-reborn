@@ -4,8 +4,9 @@
 
 A signed-in member's unfinished builds, each with what it still needs, what
 is already on their carriers, and so what is still to buy; and all of them
-added up. Only the member's own readings are read: a build
-is private until a later step lets a member share one.
+added up. A build is private until its owner shares it; what others
+share with the member comes apart from their own (``edfinder_api.haul.sharing``
+says who can see what; ``routers/haul_sharing.py`` has the addresses).
 
 ``GET /api/v1/haul/sites``: every construction site the member has a reading
 of, finished ones too, for Plan to list beside a system's plan; and every system
@@ -60,9 +61,10 @@ from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.haul import (
-    builds, carrier, carrier_place, claims, colonies, first_port, pace, removed, sellers)
+    builds, carrier, carrier_place, claims, colonies, first_port, pace, removed, sellers, sharing, tracker)
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
+from edfinder_api.routers.haul_sharing import HaulBringing, HaulSharing
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/haul", tags=["haul"])
@@ -148,8 +150,23 @@ class HaulBuild(BaseModel):
     progress: float
     needs: HaulTable
     # The member's commander it is listed under: who claimed the system, or
-    # with no claim known who docked there. Empty when not known.
+    # with no claim known who docked there. Empty when not known, and for
+    # another member's build.
     journal_fid: Optional[str] = None
+    # Who the member shares it with; empty when with nobody.
+    sharing: Optional[HaulSharing] = None
+    # The commander whose docking the list is from, when it was not the member's own.
+    read_by: Optional[str] = None
+    # What is being brought to it, by the member or others who see it.
+    bringing: list[HaulBringing] = Field(default_factory=list)
+
+
+class HaulSharedBuild(HaulBuild):
+    """A build another member shares with this one."""
+
+    owner_name: str
+    # Ticked: it counts in "together", and the member's dockings there are used for all who see it.
+    helping: bool
 
 
 class HaulFinishedBuild(HaulBuild):
@@ -179,13 +196,6 @@ class HaulClaim(BaseModel):
 def _claim(one: first_port.FirstPort) -> HaulClaim:
     return HaulClaim(system_id64=str(one.system_id64), journal_fid=one.journal_fid, system_name=one.system_name,
                      claimed_at=one.claimed_at, first_port=one.standing, due_at=one.due_at)
-
-
-def _build(one: builds.Build) -> dict:
-    return {"market_id": one.market_id, "read_at": one.read_at,
-            "system_id64": None if one.system_id64 is None else str(one.system_id64),
-            "system_name": one.system_name, "site_name": one.site_name, "site_type": one.site_type,
-            "progress": one.progress, "needs": _table(one.table), "journal_fid": one.journal_fid}
 
 
 class HaulCarrier(BaseModel):
@@ -266,6 +276,10 @@ class HaulAnswer(BaseModel):
     # The claims whose first port is not finished yet, as far as the site
     # knows, the newest first.
     first_ports: list[HaulClaim] = Field(default_factory=list)
+    # False until the site's database has room for what is shared (migration 050).
+    sharing_ready: bool = False
+    # The builds other members share with this one: never among "builds".
+    shared: list[HaulSharedBuild] = Field(default_factory=list)
 
 
 def _good(good: builds.Good) -> HaulGood:
@@ -281,13 +295,29 @@ def _table(found: builds.Table) -> HaulTable:
         delivered=[_good(good) for good in found.delivered])
 
 
+def _said(build: builds.Build) -> dict:
+    """A build's fields, as the answer has them."""
+    told = build.told
+    return {
+        "market_id": build.market_id, "read_at": build.read_at,
+        "system_id64": None if build.system_id64 is None else str(build.system_id64),
+        "system_name": build.system_name, "site_name": build.site_name, "site_type": build.site_type,
+        "progress": build.progress, "needs": _table(build.table), "journal_fid": build.journal_fid,
+        "sharing": HaulSharing(everyone=told.audience.everyone, names=told.audience.names)
+        if told and told.audience else None,
+        "read_by": told.read_by if told else None,
+        "bringing": [HaulBringing(symbol=one.symbol, who=one.who, tonnes=one.tonnes, until=one.until)
+                     for one in told.bringing] if told else []}
+
+
 @router.get("", response_model=HaulAnswer, operation_id="getHaul")
 async def get_haul(
     request: Request,
     counted: Optional[str] = Query(
         None, max_length=8000, pattern=COUNTED_PATTERN,
         description="Market ids of the builds that 'together' adds up, comma separated. "
-                    "Absent: all of them. Empty: none. A finished one counts when it is named."),
+                    "Absent: all of the member's own, and those shared with them that they "
+                    "have ticked. Empty: none. A finished one counts when it is named."),
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> HaulAnswer:
     user = await get_request_user(request)
@@ -308,8 +338,8 @@ async def get_haul(
         carrier_at=found.carrier_at,
         carrier_total_t=found.carrier_total_t, carrier_total_at=found.carrier_total_at,
         carrier_counted_t=found.carrier_counted_t,
-        builds=[HaulBuild(**_build(one)) for one in found.builds],
-        finished=[HaulFinishedBuild(**_build(one), standing_at=one.standing_at) for one in found.finished],
+        builds=[HaulBuild(**_said(one)) for one in found.builds],
+        finished=[HaulFinishedBuild(**_said(one), standing_at=one.standing_at) for one in found.finished],
         together=_table(found.together), claims_known=found.claims_known,
         plugin_seen_at=found.plugin_seen_at,
         carriers=[HaulCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
@@ -325,7 +355,10 @@ async def get_haul(
                                       hold_size_t=holds[c["journal_fid"]].hold_size_t,
                                       hold_size_at=holds[c["journal_fid"]].hold_size_at)
                     for c in _in_order(linked) if c["journal_fid"] in holds],
-        my_commanders=my_commanders, first_ports=[_claim(one) for one in found.first_ports])
+        my_commanders=my_commanders, first_ports=[_claim(one) for one in found.first_ports],
+        sharing_ready=found.sharing_ready,
+        shared=[HaulSharedBuild(**_said(build), owner_name=build.told.owner_name, helping=build.told.helping)
+                for build in found.shared])
 
 
 class HaulSite(BaseModel):
@@ -924,7 +957,12 @@ async def delete_haul_build(
             raise HTTPException(503, NOT_READY)
         if not await removed.ready(conn):
             raise HTTPException(503, "Removing a build is not set up on the site yet.")
-        when = await removed.remove(conn, user.account_id, market_id, datetime.now(timezone.utc))
+        async with conn.transaction():
+            when = await removed.remove(conn, user.account_id, market_id, datetime.now(timezone.utc))
+            # Off the member's list is off everybody's.
+            if when is not None and await sharing.ready(conn):
+                await sharing.stop(conn, user.account_id, market_id)
+    tracker.changed_for_all()
     if when is None:
         raise HTTPException(404, "That is not one of your builds.")
     return HaulBuildRemoved(market_id=market_id, removed_at=when)
