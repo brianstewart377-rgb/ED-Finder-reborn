@@ -6,8 +6,10 @@
 // test file took 35 s and now takes 15, with 380 MB less memory.
 //
 // A new icon needs a line here; icons.test.ts says so when one is missing.
+export { default as ArrowDown } from '@lucide/svelte/icons/arrow-down';
 export { default as ArrowDownUp } from '@lucide/svelte/icons/arrow-down-up';
 export { default as ArrowLeft } from '@lucide/svelte/icons/arrow-left';
+export { default as ArrowUp } from '@lucide/svelte/icons/arrow-up';
 export { default as Bookmark } from '@lucide/svelte/icons/bookmark';
 export { default as CalendarDays } from '@lucide/svelte/icons/calendar-days';
 export { default as Camera } from '@lucide/svelte/icons/camera';
@@ -36,6 +38,7 @@ export { default as Package } from '@lucide/svelte/icons/package';
 export { default as PackageCheck } from '@lucide/svelte/icons/package-check';
 export { default as PanelLeftClose } from '@lucide/svelte/icons/panel-left-close';
 export { default as Pencil } from '@lucide/svelte/icons/pencil';
+export { default as Plus } from '@lucide/svelte/icons/plus';
 export { default as Redo2 } from '@lucide/svelte/icons/redo-2';
 export { default as Route } from '@lucide/svelte/icons/route';
 export { default as Rows3 } from '@lucide/svelte/icons/rows-3';

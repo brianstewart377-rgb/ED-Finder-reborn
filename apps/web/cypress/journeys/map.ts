@@ -3,6 +3,7 @@ import {
   aMembersNotes,
   claimsAnswer,
   marksStayInTheBrowser,
+  noStopsSent,
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
@@ -265,6 +266,177 @@ describe('What a member does on the Map page', () => {
         .and('contain.text', '40 bodies on record');
       cy.checkA11y('#map-tools');
       theWindowIsTheWholePage();
+    });
+  }
+
+  // The systems and where they are: the site's own answer for the space round
+  // Eta Carinae (tests/test_exobiology.py holds the file to the code), and
+  // where to sell from there (tests/test_to_sell.py).
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [929, 900, 'hud'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`plans a trip and sends it to EDMC, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOnTheMap();
+      noStopsSent();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: [],
+      });
+      // No journals: a trip can be planned without any.
+      cy.intercept('GET', '/api/v1/journal/flight-log/days?*', {
+        commanders: [],
+        time_zone: 'Europe/London',
+      });
+      cy.intercept('GET', '/api/v1/exobiology/where-to-sell?near=*', {
+        fixture: 'journeys/exobiology-where-to-sell.json',
+      });
+      const id = '00000000-0000-4000-8000-000000000059';
+      cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
+        const { places, start } = found;
+        // Where the station is, by the galaxy data.
+        places['2957217181161'] = { x: 6497.40625, y: -638.625, z: 5278.8125 };
+        const systems = found.stops
+          .slice(0, 8)
+          .map(({ system }: { system: { id64: string; name: string } }) => ({
+            system_id64: system.id64,
+            system: system.name,
+          }));
+        cy.intercept('GET', '/api/v1/exobiology/last-seen', {
+          system: start,
+          seen_at: new Date().toISOString(),
+          source: 'plugin',
+          longest_jump: { ly: 20, at: new Date().toISOString() },
+          place: places[start.id64],
+        });
+        let trip: Record<string, unknown> | null = null;
+        cy.intercept('GET', '/api/v1/trips-ahead', (request) =>
+          request.reply({ ready: true, trips: trip ? [trip] : [], places }),
+        );
+        cy.intercept('POST', '/api/v1/trips-ahead', (request) => {
+          trip = {
+            ...request.body,
+            // As if they had been added one by one.
+            stops: systems.slice(0, 7),
+            trip_id: id,
+            version: 1,
+            changed_at: new Date().toISOString(),
+          };
+          request.reply({ saved: true, now: trip, places });
+        });
+        cy.intercept('PUT', `/api/v1/trips-ahead/${id}`, (request) => {
+          const { was, ...plan } = request.body;
+          expect(was, 'the version it was changed from').to.equal(
+            trip!.version,
+          );
+          trip = { ...trip, ...plan, version: was + 1 };
+          request.reply({ saved: true, now: trip, places });
+        }).as('kept');
+        cy.intercept('DELETE', `/api/v1/trips-ahead/${id}`, (request) => {
+          trip = null;
+          request.reply(204);
+        });
+        cy.intercept('GET', '/api/local/autocomplete?*', {
+          results: [
+            {
+              id64: systems[7].system_id64,
+              name: systems[7].system,
+              ...places[systems[7].system_id64],
+            },
+          ],
+        });
+        cy.intercept('PUT', '/api/v1/route', (request) => {
+          expect(request.body.kind).to.equal('trip');
+          request.reply({
+            ready: true,
+            route: {
+              route_id: id,
+              sent_at: new Date().toISOString(),
+              done: 0,
+              ...request.body,
+            },
+          });
+        });
+      });
+
+      cy.visit('/map?log=planned', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      if (width < 901) cy.get('[data-map-log-show]').click();
+      const itFits = () => {
+        cy.window().should((page) => {
+          const { scrollWidth, scrollHeight } = page.document.documentElement;
+          expect(scrollWidth, 'width of the page').to.be.at.most(width);
+          expect(scrollHeight, 'height of the page').to.be.at.most(height);
+        });
+        cy.get('#map-tools').should(([panel]) =>
+          expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+            panel.clientWidth,
+          ),
+        );
+      };
+      cy.get('[data-planned-empty]').should('be.visible');
+      itFits();
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+      cy.get('[data-planned-new]').click();
+      cy.get('[data-planned-name]').clear();
+      cy.get('[data-planned-name]').type('Round Carina{enter}');
+      cy.wait('@kept');
+      cy.get('[data-planned-stop]').should('have.length', 7);
+      cy.get('[data-planned-whole]').should('contain.text', 'jumps');
+      itFits();
+      cy.checkA11y('#map-tools');
+
+      // One more by its name, then all of them in order, and one by hand.
+      cy.get('#system-search').type('Bleia');
+      cy.get('#system-suggestions [role=option]').first().click();
+      cy.get('[data-planned-stop]').should('have.length', 8);
+      cy.get('[data-planned-order]').click();
+      cy.get('[data-planned-said]').should('contain.text', 'instead of');
+      cy.get('[data-planned-undo]').should('be.visible');
+      cy.get('[data-planned-stop]').eq(1).find('.name button').as('second');
+      cy.get('@second')
+        .invoke('text')
+        .then((name) => {
+          cy.get(`[aria-label="Move ${name} up"]`).focus();
+          cy.get(`[aria-label="Move ${name} up"]`).click();
+          cy.focused().should('have.attr', 'aria-label', `Move ${name} down`);
+          cy.get('[data-planned-stop]').first().should('contain.text', name);
+        });
+
+      // It ends where samples are sold, and goes to EDMC.
+      cy.get('[data-planned-sell]').click();
+      cy.get('[data-planned-stop]')
+        .should('have.length', 9)
+        .last()
+        .should('contain.text', 'Sell samples at The Pipework')
+        .and('contain.text', 'jumps');
+      cy.get('[data-planned-ends]').should('be.checked');
+      cy.get('[data-planned-send]').click();
+      cy.get('[data-planned-edmc]').should(
+        'contain.text',
+        'In EDMC: stop 1 of 9 is next.',
+      );
+      itFits();
+      cy.checkA11y('#map-tools');
+
+      cy.contains('button', 'All planned trips').click();
+      cy.get('[data-planned-trip]')
+        .should('contain.text', 'Round Carina')
+        .and('contain.text', '9 systems')
+        .and('contain.text', 'In EDMC')
+        .click();
+      cy.get('[data-planned-remove]').click();
+      cy.contains('[data-planned-delete] button', 'Delete trip').click();
+      cy.get('[data-planned-empty]').should('be.visible');
+      cy.location('search').should('eq', '?log=planned');
     });
   }
 });

@@ -14,6 +14,7 @@
 
   let {
     query = $bindable(''),
+    label = 'System name',
     onchoose,
     onemptied,
     clearLabel = null,
@@ -21,6 +22,7 @@
   }: {
     /** What is typed in the box. */
     query?: string;
+    label?: string;
     /** A suggestion was chosen, by click or with Enter. */
     onchoose: (hit: AutocompleteSystem) => void;
     /** The box was emptied by typing. */
@@ -115,7 +117,7 @@
 </script>
 
 <div class="combobox-wrap">
-  <label for="system-search">System name</label>
+  <label for="system-search">{label}</label>
   <div class="search-control">
     <Search aria-hidden="true" size={19} />
     <input

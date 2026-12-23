@@ -92,6 +92,11 @@ clipboard, to paste into the game's galaxy map.
 - **It moves on by itself** when you have docked at the stop and left. If you
   bought some of it and not all, it stays, with what is left to buy, since you may
   be coming back for the rest.
+- **A trip** goes the same way. On the Map page, under **Flight log**, **Planned**, you
+  make a list of systems and put it in a good order. **Send to EDMC** there shows them
+  one after another, and it moves on when you have been in a system and jumped out.
+  There is one list at a time: a trip takes the place of the stops to buy at, and the
+  other way round.
 - **Next** and **Back** move it by hand. ED-Finder's page shows the same place, and
   **Take it off** there takes it away.
 - **What is sent:** nothing until you press the button on the page. After that, only
@@ -189,10 +194,10 @@ Then in EDMC's main window:
   sampled them, and below it is the next system.
 
 It is the first part of the list on ED-Finder's Exobiology page, in the same
-order. What you marked Done or Skip on that page stays in your browser, so the
-plugin does not know it. Planets you have sampled are left out if ED-Finder has
-those journals, by the box below or by an upload. If you die before you sell a
-sample, its planet can come back.
+order. Planets you marked Done or Skip on that page are left out here too. The
+**Skip** here is not known on that page. Planets you have sampled are left out if
+ED-Finder has those journals, by the box below or by an upload. If you die before
+you sell a sample, its planet can come back.
 
 - **What is sent:** the system you are in, your jump range, the distance to look
   within, and the systems you skipped or have been to. ED-Finder keeps none of
@@ -265,7 +270,7 @@ account, and show whose each colony is if you play two. Every line has its time.
 | You buy at a market | That you did, and nothing else |
 | You buy a fleet carrier | That you did, and nothing else |
 
-And if you have sent stops from the Haul page: which stop is next, when you leave
+And if you have sent stops from the Haul page, or a trip: which stop is next, when you leave
 one or press **Next** or **Back**.
 
 **Never sent:** your credits and loans, your carrier's bank balance, prices and

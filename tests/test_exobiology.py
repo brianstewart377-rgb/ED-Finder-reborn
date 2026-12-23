@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import json
 import math
 import os
@@ -29,7 +29,8 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import cells, ranking, regions, rules, sightings, targets  # noqa: E402
+from edfinder_api.exobiology import cells, ranking, regions, rules, sightings, targets, to_sell  # noqa: E402
+from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
@@ -932,6 +933,67 @@ def test_a_request_past_the_limits_is_refused_before_the_database(site, change):
 
 def test_a_system_nobody_has_is_said(site):
     assert site(**{**ASKED, "system": "1"}).status_code == 404
+
+
+SEEN_AT = datetime(2026, 12, 21, 20, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def places(site, monkeypatch):
+    """The member was last seen in ``places.seen``; each system of ``places.where``
+    has a place. ``places.looked_from`` is what the search for a station began from."""
+    class Placed:
+        seen: int | None = real.ETA_CARINAE
+        where = {real.ETA_CARINAE: (1.0, 2.0, 3.0), 5: (40.0, 0.0, 9.5), 6: (0.0, 0.0, 0.0), SOL: (0.0, 0.0, 0.0)}
+        looked_from: list
+
+    placed = Placed()
+    placed.looked_from = []
+
+    async def last_seen(*_):
+        return placed.seen and targets.LastSeen(placed.seen, "Somewhere", SEEN_AT, "journal")
+
+    async def where(_, schema, systems):
+        return {id64: placed.where[id64] for id64 in systems if id64 in placed.where}
+
+    async def nearest(_, schema, here):
+        placed.looked_from.append(here)
+        return to_sell.Nearest(looked_to_ly=9.0)
+
+    async def no_jump(*_):
+        return None
+
+    monkeypatch.setattr(targets, "last_seen", last_seen)
+    monkeypatch.setattr(targets, "places", where)
+    monkeypatch.setattr(to_sell, "nearest", nearest)
+    monkeypatch.setattr(route, "_longest_jump", no_jump)
+    return placed
+
+
+def test_where_they_were_last_seen_comes_with_its_place(site, places):
+    def place():
+        answer = site("/api/v1/exobiology/last-seen")
+        assert answer.status_code == 200
+        return answer.json()["place"]
+    assert place() == {"x": 1.0, "y": 2.0, "z": 3.0}
+    # Sol is at nought. Any other system there has no known place, and one the galaxy does not have has none either.
+    for system, said in ((SOL, {"x": 0.0, "y": 0.0, "z": 0.0}), (6, None), (7, None), (None, None)):
+        places.seen = system
+        assert place() == said
+
+
+def test_where_to_sell_is_looked_for_from_a_system_when_one_is_named(site, places):
+    address = "/api/v1/exobiology/where-to-sell"
+    assert site(address).json()["looked_to_ly"] == 9.0
+    assert site(address, near="5").status_code == 200
+    assert places.looked_from == [(1.0, 2.0, 3.0), (40.0, 0.0, 9.5)]
+    # From no other place than the one that was named.
+    for nowhere in ("6", "7", "9" * 19):
+        assert site(address, near=nowhere).json()["looked_to_ly"] is None
+    assert len(places.looked_from) == 2
+    for wrong in ("0", "-1", "Sol", ""):
+        assert site(address, near=wrong).status_code == 422
+    assert site(address, signed_in=False, pool=NoDatabase(may_be_used=False), near="5").status_code == 401
 
 
 def test_a_search_that_takes_too_long_says_what_to_do(site, monkeypatch):

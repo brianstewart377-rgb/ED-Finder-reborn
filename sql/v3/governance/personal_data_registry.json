@@ -438,7 +438,7 @@
       "schema": "v3_private",
       "relation": "route",
       "relation_fq": "v3_private.route",
-      "logical_domain": "One ordered list of stations a member at most, with what to buy at each and how many are behind them",
+      "logical_domain": "One ordered list of stations or systems a member at most, with what to buy or do at each and how many are behind them",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id.",
       "export_behavior": "Include the stops, how many are done and when they were sent.",
@@ -458,6 +458,19 @@
       "delete_withdraw_behavior": "Deleted at once when the member takes the mark off; with each new mark the member's own older than a year go, and the oldest beyond 5,000 of a kind; the rows go with the account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Only the latest mark on a thing is kept; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "The trips a member is planning",
+      "schema": "v3_private",
+      "relation": "trip_ahead",
+      "relation_fq": "v3_private.trip_ahead",
+      "logical_domain": "Lists of systems to visit, in order, each list with a name and a few words on what to do in a system",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id.",
+      "export_behavior": "Include each list with its name, its systems in order and when it was last changed.",
+      "delete_withdraw_behavior": "Deleted at once when the member deletes the trip; the rows go with the account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Lists that were deleted are not kept; backups expire under the nightly retention."
     }
   ]
 }

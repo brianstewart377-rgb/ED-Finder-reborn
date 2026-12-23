@@ -61,8 +61,8 @@ describe('the stops sent to EDMC', () => {
     vi.mocked(api.getMyRoute).mockResolvedValue(at(0));
     render(RouteTestHost);
     const box = await screen.findByTestId('route-box');
-    expect(box).toHaveTextContent(stops[0].station);
-    expect(box).toHaveTextContent(stops[0].goods[0].name);
+    expect(box).toHaveTextContent(stops[0].station!);
+    expect(box).toHaveTextContent(stops[0].goods![0].name);
     expect(screen.getByTestId('route-place')).toHaveTextContent('Stop 1 of 4');
     expect(screen.queryByTestId('route-back')).toBeNull();
     await fireEvent.click(screen.getByTestId('route-next'));
@@ -106,7 +106,7 @@ describe('the stops sent to EDMC', () => {
     expect(sameStops(at(2), stops.slice(1))).toBe(false);
     expect(
       sameStops(at(2), [
-        { ...stops[0], goods: stops[0].goods.slice(1) },
+        { ...stops[0], goods: stops[0].goods!.slice(1) },
         ...stops.slice(1),
       ]),
     ).toBe(false);

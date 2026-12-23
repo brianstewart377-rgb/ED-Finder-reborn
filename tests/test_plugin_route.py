@@ -197,7 +197,11 @@ def test_edmc_closed_at_the_stop_does_not_lose_the_place_or_what_was_bought(pilo
     again.later()
     assert again.lines()[2] == buys(STOPS[0])
     again.config.set(route.BOUGHT_SETTING, "[1")
-    assert Pilot(again.config).route._read_bought() == {}
+    # What this plugin cannot read is as good as nothing.
+    third = Pilot(again.config)
+    third.site.now = again.site.now
+    third.later(0)
+    assert third.lines()[2] == buys(STOPS[0])
 
 
 def the_next_day(pilot) -> Pilot:
@@ -316,6 +320,85 @@ def test_next_and_back_and_the_end(pilot):
     assert again.lines() == []
 
 
+def left_of(pilot, tonnes: int) -> bool:
+    """Whether so much of the first stop's first good is still to buy."""
+    good = STOPS[0]["goods"][0]
+    return "%s %s t" % (good["name"], "{:,}".format(good["tonnes"] - tonnes)) in pilot.lines()[2]
+
+
+def test_next_by_mistake_and_back_has_what_was_bought_as_it_was(pilot):
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    pilot.route.next()
+    assert pilot.lines()[2] == buys(STOPS[1])
+    # A stop too far, and there and back again.
+    pilot.route.next()
+    pilot.route.back()
+    pilot.route.back()
+    assert pilot.lines()[0].startswith("At stop 1") and left_of(pilot, 5)
+    # And it was on this visit: they are coming back for the rest.
+    pilot.line("Undocked")
+    assert pilot.place() == 0 and left_of(pilot, 5)
+    # The page has a Next and a Back as well, and EDMC may be closed between the two.
+    pilot.later()
+    pilot.site.now["done"] = 1
+    pilot.later()
+    assert pilot.lines()[2] == buys(STOPS[1])
+    again = the_next_day(pilot)
+    again.later(0)
+    again.site.now["done"] = 0
+    again.later()
+    assert again.place() == 0 and left_of(again, 5)
+    # The next visit is another one: nothing bought on it, and it moves on.
+    again.route.next()
+    again.dock(ELSEWHERE)
+    again.line("Undocked")
+    again.route.back()
+    again.dock(FIRST)
+    again.line("Undocked")
+    assert again.place() == 1
+
+
+def test_gone_from_the_stop_before_back_there_is_another_visit(pilot):
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    pilot.route.next()
+    pilot.line("Undocked")
+    pilot.route.back()
+    assert left_of(pilot, 5)
+    # Nothing is bought on this one, so it moves on, as always.
+    pilot.dock(FIRST)
+    pilot.line("Undocked")
+    assert pilot.place() == 1
+
+
+def test_what_was_bought_at_the_stop_before_is_forgotten_with_the_first_good_of_the_next(pilot):
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    pilot.route.next()
+    pilot.dock(STOPS[1]["market_id"])
+    pilot.buy(0, stop=1, tonnes=1)
+    pilot.route.back()
+    assert pilot.lines()[2] == buys(STOPS[0])
+    # And with another list, also the same stops sent again.
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    pilot.route.next()
+    pilot.site.send()
+    pilot.later()
+    assert pilot.place() == 0 and pilot.lines()[2] == buys(STOPS[0])
+
+
+def test_what_is_lost_with_the_ship_was_not_bought_at_the_stop_before_either(pilot):
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=50)
+    pilot.route.next()
+    pilot.line("Undocked")
+    pilot.line("Died", {"OnFoot": False, "Cargo": {STOPS[0]["goods"][0]["symbol"]: 30}})
+    pilot.route.back()
+    assert left_of(pilot, 20)
+
+
 def test_moved_on_the_page_it_follows_and_does_not_take_it_back(pilot):
     pilot.site.now["done"] = 2
     pilot.later()
@@ -365,7 +448,7 @@ def test_once_a_minute_with_the_game_and_every_five_without(pilot):
 
 @pytest.mark.parametrize("answer, wait", [
     (OSError("no way"), 60), (503, 60), ((503, 3600), 3600), ((503, 10 ** 8), 3600), (429, 60), (404, 3600), (422, 3600),
-    (200, 60), ((200, {"route": {"kind": "trip"}}), 60)], ids=str)
+    (200, 60), ((200, {"route": {"kind": "scouting"}}), 60)], ids=str)
 def test_a_site_that_is_old_slow_or_away_is_left_alone_and_the_stop_stays(pilot, answer, wait):
     pilot.site.answers = [answer]
     assert pilot.later() == wait and pilot.lines()[0].startswith("Next stop 1")
@@ -415,6 +498,104 @@ def test_it_runs_and_stops_with_edmc(pilot):
     pilot.route.stop()
     pilot.route.thread.join(5)
     assert not pilot.route.thread.is_alive()
+
+
+# -- a trip -------------------------------------------------------------------------------------
+
+SOL, ACHENAR, FAR = 10477373803, 164098653, 5
+TRIP = [{"system_id64": str(ACHENAR), "system": "Achenar", "words": "Planet 3, worth about 19 M"},
+        {"system_id64": str(SOL), "system": "Sol"}]
+
+
+@pytest.fixture
+def tripper():
+    one = Pilot()
+    one.site.send(TRIP)
+    one.site.now["kind"] = "trip"
+    one.later(0)
+    return one
+
+
+def test_a_trip_says_the_system_and_what_to_do_in_it(tripper):
+    assert tripper.lines() == ["Next stop 1 of 2: Achenar", "Planet 3, worth about 19 M"]
+    assert tripper.route.said().system == "Achenar"
+    tripper.route.next()
+    assert tripper.lines() == ["Next stop 2 of 2: Sol"]
+
+
+@pytest.mark.parametrize("jump", ["FSDJump", "CarrierJump"])
+def test_a_trip_moves_on_when_they_have_been_in_the_system_and_left(tripper, jump):
+    tripper.line(jump, SystemAddress=FAR)
+    assert tripper.place() == 0
+    tripper.line(jump, SystemAddress=ACHENAR)
+    assert tripper.lines()[0] == "At stop 1 of 2: Achenar" and tripper.place() == 0
+    # Docking, buying and leaving a station there is not leaving the system.
+    tripper.dock(FIRST)
+    tripper.line("MarketBuy", MarketID=FIRST, Type="steel", Count=5)
+    tripper.line("Undocked")
+    tripper.line("Died")
+    tripper.line("Location", SystemAddress=ACHENAR)
+    assert tripper.place() == 0
+    tripper.line(jump, SystemAddress=FAR)
+    assert tripper.lines() == ["Next stop 2 of 2: Sol"]
+    tripper.later(0)
+    assert tripper.site.now["done"] == 1
+    tripper.line(jump, SystemAddress=SOL)
+    tripper.line(jump, SystemAddress=FAR)
+    assert tripper.lines() == ["All 2 stops done"]
+    tripper.line(jump, SystemAddress=6)
+    assert tripper.lines() == []
+
+
+def test_from_one_stop_straight_to_the_next(tripper):
+    tripper.line("FSDJump", SystemAddress=ACHENAR)
+    tripper.line("FSDJump", SystemAddress=SOL)
+    assert tripper.lines()[0] == "At stop 2 of 2: Sol" and tripper.place() == 1
+
+
+def test_waking_up_elsewhere_after_the_ship_was_lost_is_not_leaving(tripper):
+    tripper.line("FSDJump", SystemAddress=ACHENAR)
+    # Killed on foot, the ship is where it was.
+    tripper.line("Died", {"OnFoot": True})
+    tripper.line("Location", SystemAddress=FAR, OnFoot=True)
+    assert tripper.lines()[0].startswith("At stop 1")
+    tripper.line("Died", {"OnFoot": False})
+    assert tripper.lines()[0].startswith("Next stop 1")
+    tripper.line("Location", SystemAddress=FAR, Docked=True, MarketID=5)
+    tripper.line("FSDJump", SystemAddress=6)
+    assert tripper.place() == 0
+    # Back there, it goes on as always.
+    tripper.line("FSDJump", SystemAddress=ACHENAR)
+    tripper.line("FSDJump", SystemAddress=FAR)
+    assert tripper.place() == 1
+
+
+@pytest.mark.parametrize("how", ["Taxi", "Multicrew"])
+def test_a_trip_is_flown_in_their_own_ship_by_the_same_commander(tripper, how):
+    tripper.line("FSDJump", SystemAddress=ACHENAR, **{how: True})
+    assert tripper.lines()[0].startswith("Next stop 1")
+    tripper.line("FSDJump", {"FID": "F1"}, SystemAddress=ACHENAR)
+    tripper.line("FSDJump", {"FID": "F1"}, SystemAddress=FAR, **{how: True})
+    tripper.line("LoadGame", FID="F2")
+    tripper.line("Location", {"FID": "F2"}, SystemAddress=FAR)
+    tripper.line("FSDJump", {"FID": "F2"}, SystemAddress=SOL)
+    assert tripper.place() == 0
+    tripper.line("LoadGame", FID="F1")
+    tripper.line("Location", {"FID": "F1"}, SystemAddress=ACHENAR)
+    assert tripper.lines()[0].startswith("At stop 1")
+    tripper.line("FSDJump", {"FID": "F1"}, SystemAddress=FAR)
+    assert tripper.place() == 1
+
+
+def test_edmc_started_in_the_system_of_a_trip():
+    one = Pilot()
+    one.line("StartUp", {"SystemAddress": ACHENAR, "IsDocked": True, "MarketID": 5})
+    one.site.send(TRIP)
+    one.site.now["kind"] = "trip"
+    one.later(0)
+    assert one.lines()[0] == "At stop 1 of 2: Achenar"
+    one.line("FSDJump", SystemAddress=None)
+    assert one.place() == 1
 
 
 # -- where it is shown ------------------------------------------------------------------------
@@ -517,6 +698,6 @@ def test_a_window_that_fails_and_a_broken_config_go_no_further(monkeypatch):
 def test_the_settings_and_the_guide_say_what_is_sent():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     assert route.ADDRESS == PLUGIN and MIGRATION.exists()
-    assert "stops from the Haul page, which of them is next" in plugin.ALWAYS_SENT
+    assert "stops from the Haul page, or a trip, which of them is next" in plugin.ALWAYS_SENT
     for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", route.COPY, "Take it off"):
         assert said in guide, said

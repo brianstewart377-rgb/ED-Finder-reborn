@@ -1,0 +1,676 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import axe from 'axe-core';
+import { tick } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@ed-finder/api-client/core';
+import * as api from '$lib/api/client';
+import { queryClient } from '$lib/api/query';
+import { auth } from '$lib/auth/auth';
+import FindAndMapTestHost from '$lib/features/map/FindAndMapTestHost.svelte';
+import { fakeMaps, resetFakeMaps } from '$lib/galaxy-map/fake-almanac';
+import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
+import { TRIP_AHEAD_GROUP } from '$lib/galaxy-map/trip-ahead';
+import { exobiology } from '$lib/persistence/stores';
+import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
+import selling from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
+
+// Planned trips on the real Map page. The network and the map's graphics are
+// stood in for: the site here keeps what it is sent, as the real one does.
+
+const { mockedPage, mockedGoto } = vi.hoisted(() => ({
+  mockedPage: {
+    url: new URL('http://localhost/map'),
+    state: {} as App.PageState,
+  },
+  mockedGoto: vi.fn(),
+}));
+vi.mock('$app/state', () => ({ page: mockedPage }));
+vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
+vi.mock(
+  '@elite-dangerous-almanac/galaxy-map',
+  () => import('$lib/galaxy-map/fake-almanac'),
+);
+vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({ nebulae: {} }));
+vi.mock('$lib/api/client', async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  addTrip: vi.fn(),
+  addTripAhead: vi.fn(),
+  autocompleteSystems: vi.fn(),
+  changeTripAhead: vi.fn(),
+  getAuthSession: vi.fn(),
+  getCanClaim: vi.fn(),
+  getCatalogueViewportSystems: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
+  getFlightDay: vi.fn(),
+  getFlightDays: vi.fn(),
+  getHaulCarriers: vi.fn(),
+  getHaulColonies: vi.fn(),
+  getMyRoute: vi.fn(),
+  getSystemNotes: vi.fn(),
+  getTrips: vi.fn(),
+  getTripsAhead: vi.fn(),
+  getWatchlist: vi.fn(),
+  getWhereToSellFrom: vi.fn(),
+  moveMyRoute: vi.fn(),
+  removeTripAhead: vi.fn(),
+  sendMyRoute: vi.fn(),
+  takeOffMyRoute: vi.fn(),
+}));
+
+const PLACES = recorded.places as api.TripsAhead['places'];
+const STOPS: api.TripAheadStop[] = recorded.stops
+  .slice(0, 6)
+  .map(({ system }) => ({ system_id64: system.id64, system: system.name }));
+const HERE = recorded.start;
+const ID = '00000000-0000-4000-8000-000000000059';
+const SELL = selling.samples.nearest;
+
+const trip = (more: Partial<api.TripAhead> = {}): api.TripAhead => ({
+  trip_id: ID,
+  name: 'Carina, twice',
+  stops: STOPS,
+  ends_there: false,
+  version: 1,
+  changed_at: '2026-12-23T12:00:00Z',
+  ...more,
+});
+/** What the site keeps. */
+let kept: api.TripAhead[] = [];
+let sent: api.MyRoute | null = null;
+let ready = true;
+
+function open(path: string) {
+  mockedGoto.mockImplementation(async (to: string) => {
+    mockedPage.url = new URL(to, 'http://localhost');
+  });
+  return render(FindAndMapTestHost, {
+    path,
+    installPage(model) {
+      Object.defineProperties(mockedPage, {
+        url: {
+          configurable: true,
+          get: () => model.url,
+          set: (url: URL) => (model.url = url),
+        },
+      });
+    },
+  });
+}
+async function session(signedIn: boolean): Promise<void> {
+  vi.mocked(api.getAuthSession).mockResolvedValue(
+    signedIn
+      ? {
+          authenticated: true,
+          user: {
+            account_id: 'account-a',
+            commander_name: 'Test Commander One',
+            is_owner: false,
+          },
+        }
+      : { authenticated: false, user: null },
+  );
+  await auth.bootstrap();
+}
+const log = () => screen.getByRole('region', { name: 'Flight log' });
+const button = (name: string | RegExp) =>
+  within(log()).getByRole('button', { name });
+const press = (name: string | RegExp) => fireEvent.click(button(name));
+/** The first system under the box; a list to pick from has options too. */
+const suggested = () =>
+  waitFor(() => {
+    const found = document.querySelector('#system-suggestions [role=option]');
+    expect(found).not.toBeNull();
+    return found!;
+  });
+const rows = () => [
+  ...log().querySelectorAll<HTMLElement>('[data-planned-stop]'),
+];
+const names = () =>
+  rows().map(
+    (row) => row.querySelector('.name')!.firstElementChild!.textContent,
+  );
+const said = () => log().querySelector('[data-planned-said]')!.textContent;
+const whole = () =>
+  log()
+    .querySelector('[data-planned-whole]')!
+    .textContent!.replaceAll(/\s+/gu, ' ')
+    .trim();
+const theTrip = async (path = `/map?log=planned-${ID}`) => {
+  open(path);
+  await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+};
+const drawn = () =>
+  waitFor(() => {
+    const map = fakeMaps.at(-1);
+    expect(map).toBeDefined();
+    return map!;
+  });
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  queryClient.clear();
+  localStorage.clear();
+  sessionStorage.clear();
+  exobiology.set({ ...exobiology.read().value, jumpRange: '' });
+  resetFakeMaps();
+  forgetMapLeftAt();
+  [kept, sent, ready] = [[trip()], null, true];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      unobserve = vi.fn();
+    },
+  );
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('reduced-motion'),
+  }));
+  vi.stubGlobal('scrollTo', vi.fn());
+  vi.mocked(api.getTripsAhead).mockImplementation(async () => ({
+    ready,
+    trips: structuredClone(kept),
+    places: PLACES,
+  }));
+  vi.mocked(api.addTripAhead).mockImplementation(async (_, plan) => {
+    const now = trip({
+      ...plan,
+      trip_id: `00000000-0000-4000-8000-0000000000${60 + kept.length}`,
+    });
+    kept = [now, ...kept];
+    return { saved: true, now, places: PLACES };
+  });
+  vi.mocked(api.changeTripAhead).mockImplementation(
+    async (_, id, was, { name, stops, ends_there }) => {
+      const before = kept.find((one) => one.trip_id === id) ?? null;
+      if (before?.version !== was)
+        return { saved: false, now: before, places: PLACES };
+      const now = {
+        ...before,
+        name,
+        stops: [...stops],
+        ends_there,
+        version: was + 1,
+      };
+      kept = [now, ...kept.filter((one) => one.trip_id !== id)];
+      return { saved: true, now, places: PLACES };
+    },
+  );
+  vi.mocked(api.removeTripAhead).mockImplementation(async (_, id) => {
+    kept = kept.filter((one) => one.trip_id !== id);
+  });
+  vi.mocked(api.getMyRoute).mockImplementation(async () => sent);
+  vi.mocked(api.sendMyRoute).mockImplementation(
+    async (_, { kind, stops, done = 0 }) =>
+      (sent = {
+        route_id: '00000000-0000-4000-8000-000000000056',
+        kind,
+        stops,
+        done,
+        sent_at: '2026-12-23T12:00:00Z',
+      }),
+  );
+  vi.mocked(api.moveMyRoute).mockImplementation(
+    async (_, route, done) => (sent = { ...route, done }),
+  );
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+    system: HERE,
+    seen_at: '2026-12-23T11:00:00Z',
+    source: 'plugin',
+    longest_jump: { ly: 30, at: '2026-12-23T11:00:00Z' },
+    place: PLACES[HERE.id64],
+  });
+  vi.mocked(api.getHaulCarriers).mockResolvedValue({
+    ready: true,
+    carriers: [
+      {
+        carrier_id: '3700000000',
+        callsign: 'AAA-000',
+        system_id64: STOPS[5].system_id64,
+        system_name: STOPS[5].system,
+        place: PLACES[STOPS[5].system_id64],
+      },
+    ],
+  });
+  vi.mocked(api.getFlightDays).mockResolvedValue({
+    commanders: [],
+    time_zone: 'Europe/London',
+  });
+  vi.mocked(api.getTrips).mockResolvedValue({ ready: true, trips: [] });
+  vi.mocked(api.getHaulColonies).mockResolvedValue({
+    colonies: [],
+    claims_known: true,
+    planned: [],
+  });
+  vi.mocked(api.getSystemNotes).mockResolvedValue([]);
+  vi.mocked(api.getCanClaim).mockRejectedValue(new Error('not asked here'));
+  vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
+    systems: [],
+    truncated: false,
+  });
+  vi.mocked(api.getWatchlist).mockImplementation(async (key) => ({
+    sync_key: key,
+    watchlist: [],
+  }));
+  await session(true);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the planned trips', () => {
+  it('are under Planned, whatever the journals say, and ask for no day', async () => {
+    open('/map?log=trips');
+    await waitFor(() => button('Planned'));
+    expect(api.getTripsAhead).not.toHaveBeenCalled();
+    await press('Planned');
+    expect(mockedPage.url.search).toBe('?log=planned');
+    await waitFor(() => expect(log()).toHaveTextContent('6 systems'));
+    expect(log()).toHaveTextContent('Carina, twice');
+    expect(api.getFlightDay).not.toHaveBeenCalled();
+    await press(/Carina, twice/u);
+    expect(mockedPage.url.search).toBe(`?log=planned-${ID}`);
+    expect(names()).toEqual(STOPS.map((one) => one.system));
+    await press('All planned trips');
+    expect(mockedPage.url.search).toBe('?log=planned');
+  });
+
+  it('start with one press, and a second has a name of its own', async () => {
+    kept = [trip({ name: 'My trip' })];
+    open('/map?log=planned');
+    await waitFor(() => button(/New trip/u));
+    await press(/New trip/u);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name')).toHaveValue('My trip 2'),
+    );
+    expect(api.addTripAhead).toHaveBeenCalledExactlyOnceWith('account-a', {
+      name: 'My trip 2',
+      stops: [],
+      ends_there: false,
+    });
+    // Nothing to order or to send yet.
+    expect(log().querySelector('[data-planned-order]')).toBeNull();
+    expect(log().querySelector('[data-planned-send]')).toBeNull();
+  });
+
+  it('are for members, and wait for the site to have a place for them', async () => {
+    await session(false);
+    open('/map?log=planned');
+    await waitFor(() =>
+      expect(log()).toHaveTextContent('Sign in to keep a trip.'),
+    );
+    expect(api.getTripsAhead).not.toHaveBeenCalled();
+    cleanup();
+    ready = false;
+    await session(true);
+    open('/map?log=planned');
+    await waitFor(() =>
+      expect(log()).toHaveTextContent('Planned trips are not ready on this'),
+    );
+  });
+});
+
+describe('one trip', () => {
+  it('says how far it is in all and to each, from where they are', async () => {
+    await theTrip();
+    await waitFor(() =>
+      expect(whole()).toMatch(/^[\d.]+ ly about \d+ jumps$/u),
+    );
+    const from = screen.getByLabelText('From');
+    expect(from).toHaveValue('here');
+    expect(from).toHaveTextContent('Eta Carinae (where you are)');
+    expect(rows()[0]).toHaveTextContent('2 jumps');
+    // A longer range, kept with the one of the Exobiology page.
+    const before = Number(/(\d+) jump/u.exec(whole())![1]);
+    await fireEvent.input(screen.getByLabelText('Jump range, ly'), {
+      target: { value: '8' },
+    });
+    await fireEvent.change(screen.getByLabelText('Jump range, ly'));
+    expect(Number(/(\d+) jump/u.exec(whole())![1])).toBeGreaterThan(before);
+    expect(exobiology.read().value.jumpRange).toBe('8');
+    // From the first stop there is no way to it.
+    await fireEvent.change(from, { target: { value: 'first' } });
+    expect(rows()[0]).not.toHaveTextContent('ly');
+  });
+
+  it('says no jumps where nothing is known of the ship', async () => {
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({ system: null });
+    await theTrip();
+    await waitFor(() => expect(whole()).toMatch(/^[\d.]+ ly$/u));
+    expect(rows()[1]).not.toHaveTextContent('jump');
+  });
+
+  it('is put in a good order in one press, and back in another', async () => {
+    kept = [
+      trip({
+        stops: [...STOPS].sort((a, b) => (a.system > b.system ? 1 : -1)),
+      }),
+    ];
+    await theTrip();
+    await waitFor(() => expect(whole()).toContain('jumps'));
+    const before = names();
+    await press('Put in a good order');
+    await waitFor(() =>
+      expect(said()).toMatch(/^[\d,]+ (jumps|ly) instead of [\d,]+/u),
+    );
+    const after = names();
+    expect(after).not.toEqual(before);
+    await waitFor(() =>
+      expect(kept[0].stops.map((one) => one.system)).toEqual(after),
+    );
+    await press('Undo');
+    expect(names()).toEqual(before);
+    expect(log().querySelector('[data-planned-undo]')).toBeNull();
+    await waitFor(() =>
+      expect(kept[0].stops.map((one) => one.system)).toEqual(before),
+    );
+  });
+
+  it('is moved by hand from the keyboard, which stays on the stop', async () => {
+    await theTrip();
+    const [first, second, third] = STOPS.map((one) => one.system);
+    expect(button(`Move ${first} up`)).toBeDisabled();
+    button(`Move ${third} up`).focus();
+    await press(`Move ${third} up`);
+    await waitFor(() => expect(button(`Move ${third} up`)).toHaveFocus());
+    expect(names().slice(0, 3)).toEqual([first, third, second]);
+    expect(said()).toBe(`${third} is now stop 2 of 6.`);
+    // At the top there is only down.
+    await press(`Move ${third} up`);
+    await waitFor(() => expect(button(`Move ${third} down`)).toHaveFocus());
+    await press(`Take ${third} off`);
+    expect(names().slice(0, 2)).toEqual([first, second]);
+    await waitFor(() => expect(button(`Take ${first} off`)).toHaveFocus());
+    await press('Undo');
+    expect(names()[0]).toBe(third);
+    // Several quick ones are kept one after another, and end as the last.
+    await waitFor(() =>
+      expect(kept[0].stops.map((one) => one.system)).toEqual(names()),
+    );
+  });
+
+  it('gets systems by their name, before an end that stays the end', async () => {
+    kept = [trip({ stops: STOPS.slice(0, 2), ends_there: true })];
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({
+      results: [
+        { id64: STOPS[2].system_id64, name: STOPS[2].system, x: 0, y: 0, z: 0 },
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.autocompleteSystems>>);
+    await theTrip();
+    const box = screen.getByLabelText('Add a system');
+    const choose = async () => {
+      await fireEvent.input(box, { target: { value: 'NGC' } });
+      await fireEvent.click(await suggested());
+    };
+    await choose();
+    expect(names()).toEqual(
+      [STOPS[0], STOPS[2], STOPS[1]].map((one) => one.system),
+    );
+    expect(box).toHaveValue('');
+    await choose();
+    expect(said()).toBe(`${STOPS[2].system} is in the trip already.`);
+    expect(names()).toHaveLength(3);
+  });
+
+  it('can end where samples are sold, near its last stop', async () => {
+    vi.mocked(api.getWhereToSellFrom).mockResolvedValue(
+      selling as api.ExobiologyWhereToSell,
+    );
+    await theTrip();
+    await press('End where I can sell samples');
+    await waitFor(() => expect(names()).toHaveLength(7));
+    expect(api.getWhereToSellFrom).toHaveBeenCalledExactlyOnceWith(
+      STOPS[5].system_id64,
+    );
+    expect(said()).toContain(`It ends at ${SELL.name} in ${SELL.system.name}`);
+    expect(rows()[6]).toHaveTextContent(`Sell samples at ${SELL.name}`);
+    expect(screen.getByLabelText('The last one stays last')).toBeChecked();
+    // The site here does not know where that is, and it is not counted as Sol.
+    await waitFor(() => expect(rows()[6]).toHaveTextContent('No known place'));
+    expect(log().querySelector('[data-planned-lost]')).toHaveTextContent(
+      '1 system with no known place: not counted.',
+    );
+  });
+
+  it('says it when another device changed it, and shows that one', async () => {
+    await theTrip();
+    kept = [trip({ version: 4, stops: STOPS.slice(0, 3) })];
+    await press(`Take ${STOPS[5].system} off`);
+    await waitFor(() =>
+      expect(log()).toHaveTextContent('It was changed on another device'),
+    );
+    expect(names()).toHaveLength(3);
+    expect(kept[0].version).toBe(4);
+  });
+
+  it('keeps a change on the screen that could not be kept, to try again', async () => {
+    await theTrip();
+    vi.mocked(api.changeTripAhead).mockRejectedValueOnce(new Error('offline'));
+    await press(`Take ${STOPS[5].system} off`);
+    await waitFor(() => button('Try again'));
+    expect(names()).toHaveLength(5);
+    expect(kept[0].stops).toHaveLength(6);
+    await press('Try again');
+    await waitFor(() => expect(kept[0].stops).toHaveLength(5));
+    await waitFor(() => expect(within(log()).queryByRole('alert')).toBeNull());
+  });
+
+  it('is deleted after a question', async () => {
+    await theTrip();
+    await press('Delete');
+    await waitFor(() => expect(button('Keep it')).toHaveFocus());
+    expect(api.removeTripAhead).not.toHaveBeenCalled();
+    await press('Delete trip');
+    await waitFor(() => expect(mockedPage.url.search).toBe('?log=planned'));
+    expect(kept).toEqual([]);
+  });
+
+  it('has nothing for axe to say', async () => {
+    kept = [trip({ ends_there: true })];
+    await theTrip();
+    const { violations } = await axe.run(log(), {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('sent to EDMC', () => {
+  it('goes as a trip, says what it takes the place of, and moves on', async () => {
+    sent = {
+      route_id: '00000000-0000-4000-8000-000000000001',
+      kind: 'buying',
+      done: 0,
+      stops: [{ system_id64: '1', system: 'Sol', market_id: 1, station: 'A' }],
+      sent_at: '2026-12-23T12:00:00Z',
+    };
+    await theTrip();
+    await waitFor(() => button('Send to EDMC'));
+    expect(log().querySelector('[data-planned-edmc]')).toHaveTextContent(
+      'In the place of the stops you sent before.',
+    );
+    await press('Send to EDMC');
+    await waitFor(() =>
+      expect(log()).toHaveTextContent('In EDMC: stop 1 of 6 is next.'),
+    );
+    expect(sent).toMatchObject({ kind: 'trip', done: 0, stops: STOPS });
+    expect(rows()[0]).toHaveTextContent('Next');
+    await press('Next stop');
+    await waitFor(() => expect(rows()[0]).toHaveTextContent('Done'));
+    expect(whole()).toContain('still to go');
+  });
+
+  it('keeps what is behind them when it changes and is sent again', async () => {
+    sent = {
+      route_id: '00000000-0000-4000-8000-000000000056',
+      kind: 'trip',
+      done: 2,
+      stops: STOPS,
+      sent_at: '2026-12-23T12:00:00Z',
+    };
+    await theTrip();
+    await waitFor(() => expect(rows()[1]).toHaveTextContent('Done'));
+    await press(`Take ${STOPS[4].system} off`);
+    await press('Send the changes to EDMC');
+    await waitFor(() =>
+      expect(log()).toHaveTextContent('In EDMC: stop 3 of 5 is next.'),
+    );
+    expect(sent).toMatchObject({ kind: 'trip', done: 2 });
+  });
+});
+
+describe('on the map', () => {
+  it('is numbered stops and one line through them, and goes with the log', async () => {
+    await theTrip();
+    const map = await drawn();
+    await waitFor(() => expect(map.groups.has(TRIP_AHEAD_GROUP)).toBe(true));
+    // The member's carrier is on the map as well, with a line of its own.
+    const ours = () =>
+      map.lines.filter((one) => one.name === 'The way of Carina, twice');
+    await waitFor(() => expect(ours()).toHaveLength(1));
+    expect(ours()[0].points).toEqual(
+      STOPS.map((one) => {
+        const { x, y, z } = PLACES[one.system_id64];
+        return [x, y, z];
+      }),
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
+    await waitFor(() => expect(ours()).toHaveLength(0));
+    expect(map.groups.has(TRIP_AHEAD_GROUP)).toBe(false);
+  });
+
+  it('adds the system of a card to the trip that is open', async () => {
+    kept = [
+      trip({ stops: STOPS.slice(0, 2) }),
+      trip({ trip_id: ID.replace('59', '58'), name: 'Another', stops: [] }),
+    ];
+    await theTrip();
+    // A stop's own card says which it is, and has no "Add to trip".
+    await press(STOPS[1].system);
+    const card = () => document.querySelector<HTMLElement>('[data-map-card]')!;
+    await waitFor(() =>
+      expect(card()).toHaveTextContent('Carina, twice: stop 2 of 2'),
+    );
+    expect(card().querySelector('[data-add-to-trip]')).toBeNull();
+  });
+});
+
+describe('Add to trip, on a card', () => {
+  const card = () => document.querySelector<HTMLElement>('[data-map-card]')!;
+  const SYSTEM = STOPS[3];
+  async function theCard(): Promise<void> {
+    const { x, y, z } = PLACES[SYSTEM.system_id64];
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
+      systems: [
+        {
+          id64: SYSTEM.system_id64,
+          name: SYSTEM.system,
+          x,
+          y,
+          z,
+          mainStarClass: 'K',
+          populated: false,
+        },
+      ],
+      truncated: false,
+    } as unknown as api.CatalogueViewportResponse);
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({
+      results: [{ id64: SYSTEM.system_id64, name: SYSTEM.system, x, y, z }],
+    } as unknown as Awaited<ReturnType<typeof api.autocompleteSystems>>);
+    open('/map');
+    await fireEvent.input(await screen.findByLabelText('System name'), {
+      target: { value: 'Bleia' },
+    });
+    await fireEvent.click(await suggested());
+    await waitFor(() => expect(card()).not.toBeNull());
+  }
+  const add = () =>
+    fireEvent.click(
+      within(card()).getByRole('button', { name: 'Add to trip' }),
+    );
+  const answer = () => card().querySelector('[data-added-to-trip]');
+
+  it('asks for nothing before it is pressed, and says where it went', async () => {
+    kept = [trip({ stops: STOPS.slice(0, 2) })];
+    await theCard();
+    expect(api.getTripsAhead).not.toHaveBeenCalled();
+    await add();
+    await waitFor(() =>
+      expect(answer()).toHaveTextContent('Added to Carina, twice'),
+    );
+    expect(
+      within(card()).getByRole('link', { name: 'Carina, twice' }),
+    ).toHaveAttribute('href', `/map?log=planned-${ID}`);
+    expect(kept[0].stops).toEqual([...STOPS.slice(0, 2), SYSTEM]);
+    await add();
+    await waitFor(() =>
+      expect(answer()).toHaveTextContent('Already in Carina, twice'),
+    );
+    expect(kept[0].stops).toHaveLength(3);
+  });
+
+  it('goes before the end of a trip that ends somewhere', async () => {
+    kept = [trip({ stops: STOPS.slice(0, 2), ends_there: true })];
+    await theCard();
+    await add();
+    await waitFor(() =>
+      expect(kept[0].stops).toEqual([STOPS[0], SYSTEM, STOPS[1]]),
+    );
+  });
+
+  it('makes a first trip where there is none', async () => {
+    kept = [];
+    await theCard();
+    await add();
+    await waitFor(() => expect(answer()).toHaveTextContent('Added to My trip'));
+    expect(kept[0]).toMatchObject({ name: 'My trip', stops: [SYSTEM] });
+  });
+
+  it('adds it to what another device made of the trip meanwhile', async () => {
+    kept = [trip({ stops: STOPS.slice(0, 2) })];
+    await theCard();
+    await add();
+    await waitFor(() => expect(kept[0].stops).toHaveLength(3));
+    kept = [trip({ version: 9, stops: STOPS.slice(4) })];
+    // Still the old one, as far as this page knows; it is the site that says.
+    await waitFor(() => expect(answer()).not.toBeNull());
+    await add();
+    await waitFor(() => expect(answer()).toHaveTextContent('Already in'));
+    queryClient.setQueryData(
+      ['ed-finder', 'auth', 'account-a', 'trips-ahead'],
+      {
+        ready: true,
+        trips: [trip({ version: 1, stops: STOPS.slice(0, 2) })],
+        places: PLACES,
+      },
+    );
+    await add();
+    await waitFor(() =>
+      expect(kept[0].stops).toEqual([...STOPS.slice(4), SYSTEM]),
+    );
+    expect(kept[0].version).toBe(10);
+  });
+
+  it('says why when there is no room, or nobody is signed in', async () => {
+    kept = [];
+    vi.mocked(api.addTripAhead).mockRejectedValue(
+      new ApiError(409, 'Conflict', { detail: 'You have 20 planned trips.' }),
+    );
+    await theCard();
+    await add();
+    await waitFor(() =>
+      expect(answer()).toHaveTextContent('You have 20 planned trips.'),
+    );
+    await session(false);
+    await tick();
+    expect(card().querySelector('[data-add-to-trip]')).toBeNull();
+  });
+});

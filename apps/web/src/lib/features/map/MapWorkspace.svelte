@@ -49,6 +49,8 @@
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { notKnownText } from '$lib/features/build/commanders';
+  import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
+  import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
   import {
     aimAtAll,
@@ -65,6 +67,15 @@
     tripInAddress,
     tripOnCard,
   } from '$lib/galaxy-map/trip';
+  import {
+    isPlanned,
+    planAimKey,
+    planDrawing,
+    plannedInAddress,
+    planOnCard,
+    systemsOfPlan,
+    type TripOnMap,
+  } from '$lib/galaxy-map/trip-ahead';
   import GalaxyMap, { type MapAim } from '$lib/galaxy-map/GalaxyMap.svelte';
   import {
     MAP_LAYERS,
@@ -169,17 +180,23 @@
     }
   });
   /** The flight log is open when the address has it: on a day, the newest
-   *  ("latest"), the list of trips ("trips") or one of them, by its number. */
+   *  ("latest"), the list of trips ("trips") or one of them, by its number;
+   *  or on the trips they are planning ($lib/galaxy-map/trip-ahead.ts). */
   const loggedDay = $derived(page.url.searchParams.get('log'));
   const logOpen = $derived(loggedDay !== null);
   const tripOpen = $derived(tripInAddress(loggedDay));
+  const planOpen = $derived(plannedInAddress(loggedDay));
   const logView = $derived(
-    tripOpen || loggedDay === 'trips' ? ('trips' as const) : ('days' as const),
+    isPlanned(loggedDay)
+      ? ('planned' as const)
+      : tripOpen || loggedDay === 'trips'
+        ? ('trips' as const)
+        : ('days' as const),
   );
   const flightLog = createFlightLog(() => ({
     open: logOpen,
     day: loggedDay,
-    trips: logView === 'trips',
+    trips: logView !== 'days',
   }));
   const trips = createTrips(() => ({
     // Until the log says whose commanders there are, "all" may not be meant.
@@ -189,6 +206,19 @@
     // Its days are counted in the log's own zone, which comes with the log.
     trip: flightLog.state === 'ready' ? tripOpen : null,
   }));
+  const planned = createTripsAhead(() => logView === 'planned');
+  /** The planned trip that is open, as the map draws it. */
+  const plan = $derived.by((): TripOnMap | null => {
+    const one = planned.trips.find((each) => each.trip_id === planOpen);
+    return one
+      ? {
+          id: one.trip_id,
+          name: one.name,
+          stops: one.stops,
+          places: planned.places,
+        }
+      : null;
+  });
   /** What the map was on when the log was opened, to go back to. */
   let beforeLog: { id: Id64 | null; buy: string | null } = {
     id: null,
@@ -348,6 +378,7 @@
       // The day that is being read, before anything else on the map.
       ...(flightLog.flown ? [flightDrawing(flightLog.flown)] : []),
       ...(trips.flown ? [tripDrawing(trips.flown)] : []),
+      ...(plan ? [planDrawing(plan)] : []),
       ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
         const drawing = on[layer.id] ? layer.draw(mapData) : null;
         return drawing ? [drawing] : [];
@@ -404,7 +435,13 @@
                   systemsOfTrip(trips.flown),
                   onPhone() ? 1.6 : 1,
                 )
-              : null,
+              : plan
+                ? aimAtAll(
+                    planAimKey(plan.id),
+                    systemsOfPlan(plan),
+                    onPhone() ? 1.6 : 1,
+                  )
+                : null,
   );
 
   /** What the page was opened on, as the camera names it. */
@@ -413,13 +450,15 @@
       id ??
       (tripOpen
         ? tripAimKey(tripOpen)
-        : loggedDay
-          ? flightAimKey(loggedDay)
-          : buy !== null
-            ? onTargets
-              ? TARGETS_ON_MAP
-              : handed && `buy ${handed.buying.searchedAt}`
-            : (resultsAim?.key ?? null)),
+        : planOpen
+          ? planAimKey(planOpen)
+          : loggedDay
+            ? flightAimKey(loggedDay)
+            : buy !== null
+              ? onTargets
+                ? TARGETS_ON_MAP
+                : handed && `buy ${handed.buying.searchedAt}`
+              : (resultsAim?.key ?? null)),
   );
 
   // Where the map cannot start (or has not yet), the chosen system still has
@@ -447,7 +486,9 @@
     const that = pickedSystem.id64;
     const flown = flightLog.flown
       ? flightOnCard(flightLog.flown, that, flightLog.whose)
-      : trips.flown && tripOnCard(trips.flown, that);
+      : trips.flown
+        ? tripOnCard(trips.flown, that)
+        : plan && planOnCard(plan, that);
     return [
       ...(flown ? [flown] : []),
       ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
@@ -458,6 +499,8 @@
   });
   /** What the map is on, in the page's header. */
   const facts = $derived.by((): string => {
+    if (logOpen && logView === 'planned')
+      return plan ? `Planned trip · ${plan.name}` : 'Your planned trips';
     if (logOpen && logView === 'trips')
       return trips.flown ? `Trip · ${trips.flown.trip.name}` : 'Your trips';
     if (logOpen)
@@ -711,8 +754,10 @@
         <FlightLog
           log={flightLog}
           {trips}
+          {planned}
           view={logView}
           trip={tripOpen}
+          plan={planOpen}
           {picked}
           ongo={goInLog}
           onpick={pickFromList}
@@ -1122,7 +1167,22 @@
                   ? undefined
                   : () => choose(pickedSystem)}
                 onclose={closeCard}
-              />
+              >
+                {#snippet more()}
+                  {#if !plan?.stops.some((one) => one.system_id64 === pickedSystem.id64)}
+                    <AddToTrip
+                      stops={[
+                        {
+                          system_id64: pickedSystem.id64,
+                          system: pickedSystem.name,
+                        },
+                      ]}
+                      into={planOpen}
+                      trips={planned}
+                    />
+                  {/if}
+                {/snippet}
+              </MapSystemCard>
             </div>
           {/if}
         {/snippet}

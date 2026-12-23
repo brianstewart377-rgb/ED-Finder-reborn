@@ -1,0 +1,768 @@
+<script lang="ts">
+  // One planned trip: its systems in order, put in a good order or moved by
+  // hand, and sent to EDMC, which then shows them one at a time.
+  import { onMount, tick } from 'svelte';
+  import { createQuery } from '@tanstack/svelte-query';
+  import {
+    ArrowDown,
+    ArrowUp,
+    Flag,
+    Route,
+    Trash2,
+    Undo2,
+    X,
+  } from '@lucide/svelte';
+  import {
+    getExobiologyLastSeen,
+    getHaulCarriers,
+    getWhereToSellFrom,
+    TRIP_NAME_MAX,
+    TRIP_STOPS_MAX,
+    type AutocompleteSystem,
+    type TripAhead,
+    type TripAheadPlan,
+    type TripAheadStop,
+  } from '$lib/api/client';
+  import { queryKeys } from '$lib/api/query';
+  import CopyText from '$lib/components/CopyText.svelte';
+  import Badge from '$lib/components/kit/Badge.svelte';
+  import Field from '$lib/components/kit/Field.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
+  import Select from '$lib/components/kit/Select.svelte';
+  import SystemSearchBox from '$lib/features/explore/SystemSearchBox.svelte';
+  import { jumpRange } from '$lib/features/exobiology/exobiology';
+  import type { Point } from '$lib/features/exobiology/good-order';
+  import { lightYears } from '$lib/features/haul/haul';
+  import TripForm from '$lib/features/map/TripForm.svelte';
+  import type { Trips } from '$lib/features/map/trips.svelte';
+  import {
+    placeOf,
+    sameStops,
+    type MyRouteState,
+  } from '$lib/features/route/my-route.svelte';
+  import RouteKeys from '$lib/features/route/RouteKeys.svelte';
+  import { PLANNED } from '$lib/galaxy-map/trip-ahead';
+  import { exobiology } from '$lib/persistence/stores';
+  import { figure } from '$lib/words/figures';
+  import {
+    doneOf,
+    inGoodOrder,
+    moved,
+    orderInWords,
+    toRoute,
+  } from './trip-ahead';
+  import { legsFrom, wholeWay } from './trip-order';
+  import type { TripsAheadState } from './trips-ahead.svelte';
+
+  let {
+    trip,
+    planned,
+    route,
+    account,
+    picked,
+    commanders,
+    flown,
+    named,
+    ongo,
+    onpick,
+    onwhole,
+  }: {
+    trip: TripAhead;
+    planned: TripsAheadState;
+    route: MyRouteState;
+    account: string;
+    picked: string | null;
+    commanders: readonly { commander_id: string; commander_name: string }[];
+    flown: Trips;
+    /** False for one just made: its name is asked for first. */
+    named: boolean;
+    ongo: (log: string) => void;
+    onpick: (id64: string) => void;
+    onwhole?: () => void;
+  } = $props();
+
+  exobiology.hydrate();
+  let typedRange = $state(exobiology.read().value.jumpRange);
+  let from = $state<string | null>(null);
+  let typed = $state('');
+  /** What the last press did, in words. */
+  let said = $state<string | null>(null);
+  let undo = $state.raw<Partial<TripAheadPlan> | null>(null);
+  let looking = $state(false);
+  let deleting = $state(false);
+  let logging = $state(false);
+  let nameBox = $state<HTMLInputElement>();
+  let keep = $state<HTMLElement>();
+  let list = $state<HTMLOListElement>();
+
+  const seen = createQuery(() => ({
+    queryKey: queryKeys.lastSeen(account),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getExobiologyLastSeen(signal),
+    staleTime: 60_000,
+    retry: 0,
+  }));
+  const carriers = createQuery(() => ({
+    queryKey: queryKeys.carriers(account),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getHaulCarriers(null, signal),
+    staleTime: 60_000,
+    retry: 0,
+  }));
+
+  const stops = $derived(trip.stops);
+  const places = $derived(planned.places);
+  const done = $derived(doneOf(route.now, stops));
+  const inEdmc = $derived(sameStops(route.now, toRoute(stops)));
+  const changedSince = $derived(!inEdmc && done > 0);
+
+  type Start = { value: string; text: string; at: Point };
+  const starts = $derived.by((): Start[] => [
+    ...(seen.data?.system && seen.data.place
+      ? [
+          {
+            value: 'here',
+            text: `${seen.data.system.name} (where you are)`,
+            at: seen.data.place,
+          },
+        ]
+      : []),
+    ...(carriers.data?.carriers ?? []).flatMap((one) =>
+      one.place && one.system_id64
+        ? [
+            {
+              value: one.carrier_id,
+              text: `${one.system_name ?? one.system_id64} (carrier ${one.callsign})`,
+              at: one.place,
+            },
+          ]
+        : [],
+    ),
+  ]);
+  const FIRST = 'first';
+  const start = $derived(
+    from === FIRST
+      ? null
+      : (starts.find((one) => one.value === from) ??
+          (starts[0]?.value === 'here' ? starts[0] : null)),
+  );
+  /** Where the way that is left begins. */
+  const startAt = $derived(
+    start?.at ?? (done ? (places[stops[done - 1].system_id64] ?? null) : null),
+  );
+
+  const longest = $derived(seen.data?.longest_jump?.ly ?? null);
+  const range = $derived(jumpRange(typedRange) ?? longest);
+  const ahead = $derived(
+    stops.slice(done).filter((one) => places[one.system_id64]),
+  );
+  const points = $derived(ahead.map((one) => places[one.system_id64]));
+  const way = $derived(wholeWay(startAt, points, range ?? Infinity));
+  const legs = $derived(
+    new Map(
+      legsFrom(startAt, points, range ?? Infinity).map((one, at) => [
+        ahead[at].system_id64,
+        one,
+      ]),
+    ),
+  );
+  const lost = $derived(
+    planned.keeping(trip.trip_id) ? 0 : stops.length - done - ahead.length,
+  );
+
+  onMount(() => {
+    if (!named) nameBox?.select();
+  });
+
+  /** A change by hand: what an Undo would bring back is no longer it. */
+  function change(plan: Partial<TripAheadPlan>, words: string | null): void {
+    undo = null;
+    said = words;
+    planned.change(trip.trip_id, plan);
+  }
+  function changeAndUndo(plan: Partial<TripAheadPlan>, words: string): void {
+    const before = { stops, ends_there: trip.ends_there };
+    change(plan, words);
+    undo = before;
+  }
+
+  function rename(event: Event): void {
+    const box = event.currentTarget as HTMLInputElement;
+    const name = box.value.trim();
+    if (name && name !== trip.name) change({ name }, null);
+    else box.value = trip.name;
+  }
+
+  function keepRange(): void {
+    const text = typedRange.trim();
+    if (text && jumpRange(text) === null) return;
+    exobiology.set({ ...exobiology.read().value, jumpRange: text });
+  }
+
+  function add(hit: AutocompleteSystem): void {
+    typed = '';
+    const stop = { system_id64: String(hit.id64), system: hit.name };
+    if (stops.some((one) => one.system_id64 === stop.system_id64)) {
+      said = `${hit.name} is in the trip already.`;
+      return;
+    }
+    if (stops.length >= TRIP_STOPS_MAX) {
+      said = `A trip has at most ${TRIP_STOPS_MAX} systems.`;
+      return;
+    }
+    const at = trip.ends_there ? stops.length - 1 : stops.length;
+    change(
+      { stops: [...stops.slice(0, at), stop, ...stops.slice(at)] },
+      `${hit.name} is stop ${at + 1}.`,
+    );
+  }
+
+  function order(): void {
+    const found = inGoodOrder(stops, {
+      places,
+      start: startAt,
+      rangeLy: range,
+      endsThere: trip.ends_there,
+      from: done,
+    });
+    const words = orderInWords(found, range);
+    if (found.better) changeAndUndo({ stops: found.stops }, words);
+    else said = words;
+  }
+
+  async function move(at: number, by: -1 | 1): Promise<void> {
+    const { system, system_id64 } = stops[at];
+    const count = stops.length;
+    change(
+      { stops: moved(stops, at, by) },
+      `${system} is now stop ${at + by + 1} of ${count}.`,
+    );
+    await tick();
+    // The row went somewhere else, and the keyboard with it.
+    const row = list?.querySelector(`[data-planned-stop="${system_id64}"]`);
+    const key = row?.querySelector<HTMLButtonElement>(
+      `[data-move="${by}"]:not(:disabled)`,
+    );
+    (
+      key ?? row?.querySelector<HTMLButtonElement>('[data-move]:not(:disabled)')
+    )?.focus({ preventScroll: true });
+  }
+
+  async function remove(at: number): Promise<void> {
+    changeAndUndo(
+      {
+        stops: stops.filter((_, one) => one !== at),
+        // It was the end: the one before it is not.
+        ...(at === stops.length - 1 ? { ends_there: false } : {}),
+      },
+      `${stops[at].system} is off the trip.`,
+    );
+    await tick();
+    const rows = list?.querySelectorAll<HTMLButtonElement>('[data-take-off]');
+    rows?.[Math.min(at, rows.length - 1)]?.focus({ preventScroll: true });
+  }
+
+  function takeBack(): void {
+    if (undo) change(undo, 'As it was before.');
+  }
+
+  async function sellAtTheEnd(): Promise<void> {
+    // From the last place there is something to look at.
+    const last = ahead.at(-1);
+    if (!last || looking) return;
+    looking = true;
+    said = null;
+    try {
+      const { samples } = await getWhereToSellFrom(last.system_id64);
+      const station = samples.nearest;
+      if (!station) {
+        said = `Nobody buys samples near ${last.system}, as far as is known.`;
+        return;
+      }
+      const end: TripAheadStop = {
+        system_id64: station.system.id64,
+        system: station.system.name,
+        words: `Sell samples at ${station.name}`,
+      };
+      const others = stops.filter((one) => one.system_id64 !== end.system_id64);
+      if (others.length >= TRIP_STOPS_MAX) {
+        said = `A trip has at most ${TRIP_STOPS_MAX} systems.`;
+        return;
+      }
+      changeAndUndo(
+        { stops: [...others, end], ends_there: true },
+        `It ends at ${station.name} in ${station.system.name}, ${lightYears(station.distance_ly)} from ${last.system}.`,
+      );
+    } catch {
+      said = 'The site did not answer. Try again.';
+    } finally {
+      looking = false;
+    }
+  }
+
+  async function askToDelete(): Promise<void> {
+    deleting = true;
+    await tick();
+    // The safe answer is the one under the member's hand.
+    keep?.querySelector('button')?.focus();
+  }
+
+  const today = () => {
+    const now = new Date();
+    const two = (one: number) => String(one).padStart(2, '0');
+    return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  };
+</script>
+
+<div class="trip-ahead" data-planned-open={trip.trip_id}>
+  <Field label="Name">
+    <input
+      bind:this={nameBox}
+      type="text"
+      value={trip.name}
+      maxlength={TRIP_NAME_MAX}
+      autocomplete="off"
+      onchange={rename}
+      onkeydown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+      }}
+      data-planned-name
+    />
+  </Field>
+
+  <div class="add">
+    <SystemSearchBox
+      bind:query={typed}
+      label="Add a system"
+      onchoose={add}
+      onemptied={() => {}}
+    />
+  </div>
+
+  {#if stops.length}
+    <div class="setting-out">
+      <Select
+        label="From"
+        options={[
+          ...starts.map(({ value, text }) => ({ value, text })),
+          { value: FIRST, text: 'The first stop' },
+        ]}
+        value={start?.value ?? FIRST}
+        onchange={(event) =>
+          (from = (event.currentTarget as HTMLSelectElement).value)}
+        data-planned-from
+      />
+      <Field label="Jump range, ly">
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder={longest === null ? '' : figure(longest, 2)}
+          bind:value={typedRange}
+          onchange={keepRange}
+          data-planned-range
+        />
+      </Field>
+    </div>
+
+    <p class="whole" data-planned-whole>
+      {#if done === stops.length}
+        You have been everywhere on it.
+      {:else}
+        <strong>{lightYears(way.ly)}</strong>
+        {#if range !== null}
+          <span>about</span>
+          <strong
+            >{figure(way.jumps)} {way.jumps === 1 ? 'jump' : 'jumps'}</strong
+          >
+        {/if}
+        {#if done}<span>still to go</span>{/if}
+      {/if}
+    </p>
+    {#if lost}
+      <p data-planned-lost>
+        {lost === 1 ? '1 system' : `${lost} systems`} with no known place: not counted.
+      </p>
+    {/if}
+
+    <div class="keys">
+      <Key disabled={ahead.length < 2} onclick={order} data-planned-order
+        >{#snippet icon()}<Route aria-hidden="true" size={15} />{/snippet}Put in
+        a good order</Key
+      >
+      {#if undo}
+        <Key onclick={takeBack} data-planned-undo>
+          {#snippet icon()}<Undo2 aria-hidden="true" size={15} />{/snippet}
+          Undo
+        </Key>
+      {/if}
+      {#if onwhole}
+        <Key onclick={onwhole} data-planned-show>Show whole trip</Key>
+      {/if}
+    </div>
+  {/if}
+  <p class="said" role="status" data-planned-said>{said ?? ''}</p>
+  {#if planned.problem}
+    <p role="alert">
+      {planned.problem}
+      {#if planned.unsaved}<Key onclick={() => planned.again(trip.trip_id)}
+          >Try again</Key
+        >{/if}
+    </p>
+  {/if}
+
+  {#if stops.length}
+    {#if route.ready}
+      <div class="edmc" data-planned-edmc>
+        {#if inEdmc}
+          <p>
+            {#if done === stops.length}In EDMC: all done.
+            {:else}In EDMC: stop {done + 1} of {stops.length} is next.{/if}
+          </p>
+          <RouteKeys {route} />
+        {:else}
+          <Key
+            kind="main"
+            disabled={route.busy}
+            onclick={() =>
+              void route.send(toRoute(stops), { kind: 'trip', done })}
+            data-planned-send
+            >{changedSince ? 'Send the changes to EDMC' : 'Send to EDMC'}</Key
+          >
+          <small
+            >{changedSince
+              ? 'You changed it since you sent it.'
+              : (placeOf(route.now) ??
+                'One system at a time, with a key to copy its name.')}</small
+          >
+          {#if route.problem}<p role="alert">{route.problem}</p>{/if}
+        {/if}
+      </div>
+    {/if}
+
+    <ol bind:this={list} class="stops">
+      {#each stops as stop, at (stop.system_id64)}
+        {@const leg = legs.get(stop.system_id64)}
+        {@const known = places[stop.system_id64] !== undefined}
+        <li
+          class:here={stop.system_id64 === picked}
+          class:done={at < done}
+          data-planned-stop={stop.system_id64}
+        >
+          <span class="number" aria-hidden="true">{at + 1}</span>
+          <div class="what">
+            <div class="name">
+              {#if known}
+                <button
+                  type="button"
+                  aria-current={stop.system_id64 === picked
+                    ? 'true'
+                    : undefined}
+                  onclick={() => onpick(stop.system_id64)}
+                  >{#each stop.system.split(' ') as part, i (i)}{i
+                      ? ' '
+                      : ''}<span>{part}</span>{/each}</button
+                >
+              {:else}<span>{stop.system}</span>{/if}<CopyText
+                text={stop.system}
+              />
+            </div>
+            {#if stop.words}<p>{stop.words}</p>{/if}
+            <p>
+              {#if at < done}<Badge tone="good">Done</Badge>
+              {:else}
+                {#if at === done && (inEdmc || changedSince)}<Badge>Next</Badge
+                  >{/if}
+                {#if !known}{planned.keeping(trip.trip_id)
+                    ? ''
+                    : 'No known place'}
+                {:else if leg}
+                  {lightYears(leg.ly)}{range === null
+                    ? ''
+                    : `, ${leg.jumps === 1 ? '1 jump' : `${leg.jumps} jumps`}`}
+                {/if}
+              {/if}
+            </p>
+          </div>
+          <div class="hands">
+            <button
+              type="button"
+              disabled={at === 0}
+              aria-label={`Move ${stop.system} up`}
+              data-move="-1"
+              onclick={() => void move(at, -1)}
+              ><ArrowUp aria-hidden="true" size={16} /></button
+            >
+            <button
+              type="button"
+              disabled={at === stops.length - 1}
+              aria-label={`Move ${stop.system} down`}
+              data-move="1"
+              onclick={() => void move(at, 1)}
+              ><ArrowDown aria-hidden="true" size={16} /></button
+            >
+            <button
+              type="button"
+              aria-label={`Take ${stop.system} off`}
+              data-take-off
+              onclick={() => void remove(at)}
+              ><X aria-hidden="true" size={16} /></button
+            >
+          </div>
+        </li>
+      {/each}
+    </ol>
+    <label class="tick">
+      <input
+        type="checkbox"
+        checked={trip.ends_there}
+        onchange={(event) =>
+          change({ ends_there: event.currentTarget.checked }, null)}
+        data-planned-ends
+      />
+      <span>The last one stays last</span>
+    </label>
+    <div class="keys">
+      <Key
+        disabled={looking || !ahead.length}
+        onclick={() => void sellAtTheEnd()}
+        data-planned-sell
+        >{looking ? 'Looking…' : 'End where I can sell samples'}</Key
+      >
+    </div>
+  {/if}
+
+  {#if logging}
+    <TripForm
+      trip={{ name: trip.name, first_day: today() }}
+      action="Start trip"
+      whose={commanders}
+      onsave={async (next, whose) => {
+        const made = await flown.add(whose, next);
+        ongo(made.trip_id);
+      }}
+      oncancel={() => (logging = false)}
+    />
+  {:else if deleting}
+    <div class="delete" bind:this={keep} data-planned-delete>
+      <p>Delete “{trip.name}”?</p>
+      <div class="keys">
+        <Key onclick={() => (deleting = false)}>Keep it</Key>
+        <Key
+          kind="danger"
+          onclick={() =>
+            void planned.remove(trip.trip_id).then((gone) => {
+              if (gone) ongo(PLANNED);
+            })}>Delete trip</Key
+        >
+      </div>
+    </div>
+  {:else}
+    <div class="keys">
+      {#if stops.length && commanders.length && flown.state === 'ready'}
+        <Key onclick={() => (logging = true)} data-planned-log>
+          {#snippet icon()}<Flag aria-hidden="true" size={15} />{/snippet}
+          Start it in the flight log
+        </Key>
+      {/if}
+      <Key onclick={() => void askToDelete()} data-planned-remove>
+        {#snippet icon()}<Trash2 aria-hidden="true" size={15} />{/snippet}
+        Delete
+      </Key>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .trip-ahead {
+    display: grid;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+  .setting-out {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6.5rem;
+    gap: 0.6rem;
+  }
+  .whole {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.4rem;
+    color: var(--text-muted);
+  }
+  .whole strong {
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 1.35rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .said:empty {
+    position: absolute;
+  }
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .stops {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stops li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding: 0.45rem 0.2rem 0.55rem 0.2rem;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.16s var(--ease);
+  }
+  /* The way itself, down through the numbers. */
+  .stops li::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 1rem;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--line-strong);
+    content: '';
+  }
+  .stops li:first-child::before {
+    top: 1.2rem;
+  }
+  .stops li:last-child::before {
+    bottom: calc(100% - 1.2rem);
+  }
+  .stops li:hover,
+  .stops li.here {
+    background: var(--neon-soft);
+  }
+  .number {
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--panel);
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .what {
+    display: grid;
+    align-content: start;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+  .name {
+    display: flex;
+    align-items: flex-start;
+    font-size: 0.92rem;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  .name > :first-child {
+    min-width: 0;
+    padding: 0.05rem 0;
+    overflow-wrap: anywhere;
+  }
+  .name > button:first-child {
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  /* Each part of a long name stays whole when it breaks over two lines. */
+  .name > button span {
+    white-space: nowrap;
+  }
+  .name > button:first-child:hover {
+    color: var(--neon-hi);
+  }
+  .done .name {
+    font-weight: 500;
+  }
+  .what p {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+  .hands {
+    display: flex;
+    align-items: flex-start;
+  }
+  .hands button {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .hands button:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .hands button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .tick {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2rem;
+    font-size: 0.88rem;
+    cursor: pointer;
+  }
+  .edmc {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+    padding: 0.8rem 0;
+    border: solid var(--line);
+    border-width: 1px 0;
+  }
+  small {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  .delete {
+    display: grid;
+    gap: 0.7rem;
+    padding: 0.8rem;
+    border: 1px solid var(--danger-line);
+    border-radius: var(--radius);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stops li {
+      transition: none;
+    }
+  }
+</style>
