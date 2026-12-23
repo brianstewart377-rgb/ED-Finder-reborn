@@ -30,7 +30,7 @@
     markedPlanets,
   } from '$lib/features/exobiology/planet-marks';
   import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
-  import { countedIds } from '$lib/features/haul/haul';
+  import { countedIds, isStale } from '$lib/features/haul/haul';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import BuildNow from './BuildNow.svelte';
@@ -240,7 +240,9 @@
       <FirstSteps
         plugin={Boolean(haul?.plugin_seen_at)}
         journals={hasJournals(journals.data)}
-        shared={haul?.shared ?? []}
+        shared={(haul?.shared ?? []).filter(
+          (one) => !isStale(one.read_at, now),
+        )}
       />
     </div>
   {/if}

@@ -390,6 +390,23 @@ describe('the front page of a member', () => {
       expect(shop()).toBeNull();
     });
 
+    it('is not offered once its day has passed: it is finished or lost', async () => {
+      plan();
+      const late = { ...claim, due_at: '2026-12-10T12:00:00Z' };
+      claimed(late);
+      render(HomeNow);
+      expect(await screen.findByTestId('now-claims')).toHaveTextContent(
+        'Was due about 10 December',
+      );
+      expect(shop()).toBeNull();
+      cleanup();
+      claimed(late, { ...CLAIM, due_at: '2026-12-09T12:00:00Z' });
+      render(HomeNow);
+      const tile = await screen.findByTestId('now-claims');
+      expect(tile).toHaveTextContent('LP 634-1: was due about 10 December');
+      expect(within(tile).queryByRole('link', { name: /Shop/u })).toBeNull();
+    });
+
     it('is not offered once they have docked there, or the port is being built', async () => {
       plan();
       claimed({ ...claim, first_port: 'building' });
@@ -729,6 +746,23 @@ describe('the front page of a member', () => {
       expect(await screen.findByTestId('now-first-steps')).toHaveTextContent(
         '1 more build is shared with you.',
       );
+    });
+
+    it('sends nobody to a friend’s build that was not read for a fortnight', async () => {
+      const shared: HaulSharedBuild = {
+        ...SITE,
+        read_at: '2026-04-03T20:00:00Z',
+        owner_name: 'Test Commander Two',
+        helping: false,
+      };
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...NO_BUILDS,
+        shared: [shared],
+      });
+      render(HomeNow);
+      const steps = await screen.findByTestId('now-first-steps');
+      expect(steps).toHaveTextContent('Find a system');
+      expect(steps).not.toHaveTextContent('Test Commander Two');
     });
 
     it('ticks what is done, and does not call the page empty before it knows', async () => {
