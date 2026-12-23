@@ -389,7 +389,7 @@
       "logical_domain": "Which systems a member has claimed, planned, starred or bookmarked, or a faction they follow is in, and from when their factions' history is shown to them",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id.",
-      "export_behavior": "Include each system with the time its history starts. The readings themselves (v3_state.faction_reading) are public game data and name no member.",
+      "export_behavior": "Include each system with the time its history starts. The readings themselves (v3_state.faction_reading, v3_observe.system_seen) are public game data and name no member.",
       "delete_withdraw_behavior": "Worked out again every night from the member's claims, plans, bookmarks and the factions they follow: a system taken off those goes that night. The rows go with the account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Only the present list is kept, so a backup holds one row for each system; backups expire under the nightly retention."

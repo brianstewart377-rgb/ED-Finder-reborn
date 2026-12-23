@@ -1,7 +1,7 @@
 # V3 EDDN station-sighting worker (`apps/eddn_v3`)
 
 **Running on the Raspberry Pi since 14 November 2026.** Its image is built with
-the others, its database changes are migrations `030`, `042`, `052`, `055` and `061`, and its
+the others, its database changes are migrations `030`, `042`, `052`, `055`, `061` and `062`, and its
 start-up file is `deploy/pi/eddn.yml`. The steps are in the main README, "The
 EDDN listener".
 
@@ -82,10 +82,24 @@ station state:
    about a day's stations. `markets_total` counts them by what became of them,
    `markets_unknown_total` those of no station known.
 
+   And who runs members' systems, `system_seen` (migration `062`): with every
+   jump into a system people live in, with a carrier's jump and with starting the
+   game there, the game says who runs it, every faction's influence and states,
+   and the population. One row for each system that is on some member's own list
+   (`v3_private.faction_watch`, which the nightly work keeps), written over at
+   once for news and else at most every hour. Any other arrival is let go unread:
+   about a hundred thousand a day.
+   **The listener is told the systems and never whose they are:** its role
+   cannot read the list, only ask `v3_observe.systems_wanted()` for the numbers.
+   They stay in memory and are in no log line and no counter.
+   **A message is taken whole or not at all:** it names all of a system's
+   factions, so a picture is always of one moment. Shares that do not come to the
+   whole leave it out. `arrivals_total` counts them by what became of them.
+
 6. Keeps what the feed says about planets as well ("Planets", below).
 
 It writes `v3_observe` only, and reads beside it the site's list of goods
-(`v3_vocab.commodity`). It never touches canonical (`v3_gen_*`), derived
+(`v3_vocab.commodity`) and the numbers of the systems to keep. It never touches canonical (`v3_gen_*`), derived
 (`v3_derived`, `v3_spatial`), application (`v3_app`) or V2 relations. It is
 **not** the V2 listener (`apps/eddn`), **not** the API-lifespan simulation
 ingest (`apps/api/src/ingest/eddn_client.py`), and **not** journal-import

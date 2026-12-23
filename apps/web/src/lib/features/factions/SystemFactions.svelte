@@ -13,6 +13,7 @@
   import type { Id64 } from '$lib/domain/id64';
   import Term from '$lib/features/explore/Term.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
+  import { thisMinute } from '$lib/words/this-minute';
   import {
     HELP,
     isOld,
@@ -32,13 +33,14 @@
   let {
     id64,
     active,
-    now = new Date(),
+    now: given,
   }: {
     id64: Id64;
     /** The tab is the one that is open. */
     active: boolean;
     now?: Date;
   } = $props();
+  const now = $derived(given ?? thisMinute());
 
   // Asked whichever tab is open: the Overview says who runs the system.
   const asked = createQuery(() => ({

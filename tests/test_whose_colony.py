@@ -109,6 +109,22 @@ def test_one_factions_stations_in_two_systems_are_one_choice_and_unknown_ones_ar
     assert whose_colony.one_of_each([known, further, unknown, away, unknown]).listed == [known, unknown, away]
 
 
+def test_who_runs_the_system_is_as_of_the_last_player_there_where_the_member_has_it():
+    from edfinder_api.factions import Picture
+
+    places = whose_colony.one_of_each(from_the_records(IN_REACH))
+    system = places.listed[0].seller.system_id64
+
+    def runs(controlling) -> list:
+        seen = {system: Picture(system, "", 5, None, [], controlling), SOL: Picture(SOL, "", 5, None, [], "Mother Gaia")}
+        told = whose_colony.with_who_runs_the_system(places, seen)
+        assert told.more == places.more and [one.run_by for one in told.listed] == [one.run_by for one in places.listed]
+        return [one.system_run_by for one in told.listed]
+    assert runs(ANGELS) == [ANGELS if one.seller.system_id64 == system else one.system_run_by for one in places.listed]
+    # Where the game named nobody, the night's file stands.
+    assert runs(None) == [one.system_run_by for one in places.listed]
+
+
 def test_beyond_the_most_that_are_listed_it_says_how_many_more():
     places = whose_colony.one_of_each(from_the_records(IN_REACH), most=1)
     assert (len(places.listed), places.more) == (1, 2)
@@ -138,7 +154,7 @@ def ask(database, *systems) -> list:
     import httpx
 
     from edfinder_api.config import limiter
-    from edfinder_api.deps import get_readonly_pool
+    from edfinder_api.deps import get_pool, get_readonly_pool
 
     settings = conninfo_to_dict(database.conninfo)
     limiter.reset()
@@ -150,7 +166,7 @@ def ask(database, *systems) -> list:
         app = FastAPI()
         app.state.limiter = limiter
         app.include_router(route.router)
-        app.dependency_overrides[get_readonly_pool] = lambda: pool
+        app.dependency_overrides[get_pool] = app.dependency_overrides[get_readonly_pool] = lambda: pool
         try:
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://claim.test") as client:
                 return [await client.get(f"/api/v1/can-claim/{one}/sellers") for one in systems] + [

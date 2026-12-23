@@ -521,6 +521,13 @@ a carrier's fuel go by the newer of that and Spansh's nightly file
 stops" says what has sold out since. The nightly work clears what its file
 knows as well. Until `061` is applied it is the file alone.
 
+Since migration `062` it does the same for who runs a system, its factions and
+its population (`v3_observe.system_seen`), but only for the systems on members' own
+lists. That a system is there tells that somebody has it, so the site gives the
+newer figures to a member who has the system themselves, and everybody else the
+night's (`seen_since` in `apps/api/src/edfinder_api/factions.py`). Until `062` is
+applied it is the night's for all.
+
 An economy's share is its strength, so it can be over 100%: 1.55 is 155%. Until
 migration `052` the table refused any share over 100%, and until the listener
 that came with it so did the listener, with the whole docking: two in five, at
@@ -736,7 +743,7 @@ sudo systemctl start edfinder-galaxy-update.timer edfinder-state-refresh.timer e
 
 Into a database that has every table: a galaxy built again from all the migrations
 and Spansh's files, say. (Without `052` the first port with an economy over 100% is
-refused, and without `055` and `061` the tables of when each was last seen and what it had in stock; nothing is changed then.) Look first. This prints every table with its rows in the
+refused, and without `055`, `061` and `062` the tables of when each was last seen, what it had in stock and who runs members' systems; nothing is changed then.) Look first. This prints every table with its rows in the
 backup and in the database, and changes nothing:
 
 ```bash
