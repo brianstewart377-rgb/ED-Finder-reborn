@@ -3,6 +3,7 @@
   // of the member's own carriers was last seen in, when, and how far that is
   // from the system being hauled to.
   import { setCarrierMine, type HaulCarriersAnswer } from '$lib/api/client';
+  import { tick } from 'svelte';
   import CopyText from '$lib/components/CopyText.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import CarrierGone from './CarrierGone.svelte';
@@ -37,9 +38,30 @@
   // The clock as the answer came: the panel is shut most of the time.
   const read = $derived(answer ? now() : 0);
 
-  // The carrier just said to be gone, until the panel shuts: to put it back.
-  let gone = $state.raw<{ id: string; name: string } | null>(null);
+  // The carrier just said to be gone, to put it back. It leaves the list at
+  // once, not only when the site has said the list again (`from` is the list
+  // it was in).
+  let gone = $state.raw<{
+    id: string;
+    name: string;
+    from: HaulCarriersAnswer | null;
+  } | null>(null);
   let problem = $state<string | null>(null);
+  let back = $state<HTMLButtonElement | null>(null);
+  const listed = $derived(
+    (answer?.carriers ?? []).filter(
+      ({ carrier_id }) => gone?.from !== answer || gone?.id !== carrier_id,
+    ),
+  );
+
+  async function noLonger(id: string, name: string): Promise<void> {
+    gone = { id, name, from: answer };
+    problem = null;
+    onchanged();
+    // What was pressed is not there any more: the way back has the focus.
+    await tick();
+    back?.focus();
+  }
 
   async function putBack(id: string): Promise<void> {
     problem = null;
@@ -62,6 +84,7 @@
       <button
         type="button"
         class="quiet-button"
+        bind:this={back}
         onclick={() => void putBack(id)}>Put it back</button
       >
     </p>
@@ -78,14 +101,16 @@
     <p role="status">Looking…</p>
   {:else if !answer.ready}
     <p>Not ready on this site yet.</p>
-  {:else if answer.carriers.length === 0}
-    <p>
-      No carrier known yet. Open Carrier Management in the game with EDMC
-      running.
-    </p>
+  {:else if listed.length === 0}
+    {#if !gone}
+      <p>
+        No carrier known yet. Open Carrier Management in the game with EDMC
+        running.
+      </p>
+    {/if}
   {:else}
     <ul>
-      {#each answer.carriers as carrier (carrier.carrier_id)}
+      {#each listed as carrier (carrier.carrier_id)}
         {@const system = carrierSystem(carrier)}
         {@const jump = jumpLine(carrier, read)}
         {@const way = haulingTo ? wayTo(carrier.distance_ly, haulingTo) : null}
@@ -104,11 +129,8 @@
           <CarrierGone
             carrierId={carrier.carrier_id}
             name={carrierName(carrier)}
-            ongone={() => {
-              gone = { id: carrier.carrier_id, name: carrierName(carrier) };
-              problem = null;
-              onchanged();
-            }}
+            ongone={() =>
+              void noLonger(carrier.carrier_id, carrierName(carrier))}
           />
         </li>
       {/each}

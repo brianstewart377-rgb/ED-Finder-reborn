@@ -55,7 +55,7 @@
 {#if !open}
   <button
     type="button"
-    class="quiet-button"
+    class="sold"
     bind:this={button}
     aria-label={`I no longer have this carrier: ${name}`}
     onclick={() => void ask()}
@@ -104,6 +104,24 @@
 {/if}
 
 <style>
+  /* Pressed once in a carrier's life: words, not a key. */
+  .sold {
+    min-height: 1.9rem;
+    margin-top: 0.15rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .sold:hover,
+  .sold:focus-visible {
+    color: var(--text);
+  }
   .ask {
     display: grid;
     gap: 0.5rem;

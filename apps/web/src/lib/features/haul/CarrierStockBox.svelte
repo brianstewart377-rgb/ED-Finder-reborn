@@ -145,6 +145,7 @@
     margin-bottom: 0.75rem;
   }
   .which select {
+    width: 100%;
     min-height: 2.6rem;
     padding: 0 0.7rem;
   }

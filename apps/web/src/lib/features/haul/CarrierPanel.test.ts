@@ -173,6 +173,20 @@ describe('a carrier the member no longer has', () => {
     );
     expect(oncarriers).toHaveBeenCalledOnce();
     expect(onsaved).toHaveBeenCalledOnce();
+    // It is off the list before the site has said the list again, the other
+    // one is still there, and the way back has the focus.
+    expect(screen.queryByRole('group', { name: /Stop counting/ })).toBeNull();
+    expect(
+      within(screen.getByTestId('haul-carrier-where')).queryByText(
+        'AAA-000, Test Commander One',
+      ),
+    ).toBeNull();
+    expect(
+      screen.getByTestId(`haul-carrier-gone-${TWO.carrier_id}`),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Put it back' })).toHaveFocus(),
+    );
     // The way back stays when the site's new answer has come without it.
     await page.rerender(panel([TWO]));
     await fireEvent.click(screen.getByRole('button', { name: 'Put it back' }));
