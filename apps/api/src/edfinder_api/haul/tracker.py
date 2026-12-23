@@ -48,15 +48,22 @@ def progress_of(table: builds.Table) -> float:
     return (required - table.left_t) / required if required else 0.0
 
 
+def listed_in(found: builds.Haul) -> list[builds.Build]:
+    """The builds the window can show: the member's own, then the ones shared
+    with them that they have ticked."""
+    return [*found.builds, *(one for one in found.shared if one.told.helping)]
+
+
 def chosen(found: builds.Haul, asked: Asked, fid: Optional[str]) -> Chosen:
     """``found`` was loaded counting the builds in ``asked``, or all of them.
     When none of those asked for is still being built, or for LAST, it is the
     one whose list the game wrote last."""
-    listed = {one.market_id: one for one in found.builds}
+    listed = {one.market_id: one for one in listed_in(found)}
     counted = frozenset(listed) if asked == ALL else frozenset(listed) & frozenset(() if asked == LAST else asked)
     table = found.together
-    if not counted and found.builds:
-        counted, table = frozenset({found.builds[0].market_id}), found.builds[0].table
+    if not counted and listed:
+        first = next(iter(listed.values()))
+        counted, table = frozenset({first.market_id}), first.table
     only = listed[next(iter(counted))] if len(counted) == 1 else None
     hold = hold_of(found, fid)
     return Chosen(counted, table, only.progress if only is not None else progress_of(table), hold,
@@ -91,6 +98,10 @@ class Kept:
     def changed(self, account: uuid.UUID) -> None:
         self.members.pop(account, None)
 
+    def changed_for_all(self) -> None:
+        self.members.clear()
+
 
 kept = Kept()
 changed = kept.changed
+changed_for_all = kept.changed_for_all

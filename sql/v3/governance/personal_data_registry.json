@@ -406,6 +406,32 @@
       "delete_withdraw_behavior": "Clear the note when the member it names asks for deletion; used_by_account_id is emptied when that account's row goes (ON DELETE SET NULL), and the rows go with the owner's account (ON DELETE CASCADE).",
       "retention_class": "AUTHORIZATION_HISTORY",
       "backup_deletion_ledger_behavior": "A link in a backup can let nobody in after its 14 days, and never holds the secret; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "Who a Haul build is shared with",
+      "schema": "v3_private",
+      "relation": "haul_build_share",
+      "relation_fq": "v3_private.haul_build_share",
+      "logical_domain": "The builds a member shares, each with the commanders they named or with all members",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id; with_commander_id names another member's commander.",
+      "export_behavior": "Include each shared build with the names of the commanders it is shared with, or that it is for all members, and since when.",
+      "delete_withdraw_behavior": "Deleted at once when the member stops sharing or removes the build; the rows go with the account and with the commander named (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Sharing that was stopped is not kept; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "Help with another member's Haul build",
+      "schema": "v3_private",
+      "relation": "haul_build_helper",
+      "relation_fq": "v3_private.haul_build_helper",
+      "logical_domain": "The shared builds a member has ticked, and the goods and tonnes they say they are bringing to each",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through helper_account_id; owner_account_id is the member whose build it is.",
+      "export_behavior": "Include each build the member has ticked and what they said they were bringing, with the time.",
+      "delete_withdraw_behavior": "Deleted at once when the member unticks the build or it is no longer shared with them; what is being brought is not shown after two days; the rows go with either account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "What was taken back is not kept; backups expire under the nightly retention."
     }
   ]
 }

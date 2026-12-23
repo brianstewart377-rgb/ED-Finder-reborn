@@ -687,6 +687,121 @@ describe('What a member does on the Haul page', () => {
       });
   });
 
+  for (const width of [1568, 390]) {
+    it(`counts a friend's build, tells them what is coming and shares one back, at ${width} wide`, () => {
+      cy.viewport(width, 1000);
+      cy.fixture('journeys/haul/haul.json').then((answer) => {
+        // The recorded answer's second site as a friend's, and what the site
+        // would say after each press.
+        const [mine, theirs] = answer.builds;
+        const friend = 'Test Commander Two';
+        const now = {
+          helping: false,
+          bringing: [] as object[],
+          sharing: null as object | null,
+        };
+        aMemberOpensHaul();
+        const inBothLooks = (): void => {
+          for (const look of ['hud', 'steel']) {
+            cy.document().then((page) => {
+              page.documentElement.dataset.look = look;
+            });
+            cy.checkA11y();
+          }
+        };
+        cy.intercept('PUT', '/api/v1/haul/shared/*/ticked', (request) => {
+          now.helping = request.body.ticked;
+          request.reply({ statusCode: 204 });
+        }).as('ticked');
+        cy.intercept('PUT', '/api/v1/haul/builds/*/bringing', (request) => {
+          const until = new Date(AN_HOUR_AFTER + 172_800_000).toISOString();
+          now.bringing = [{ ...request.body, who: null, until }];
+          request.reply({ statusCode: 204 });
+        });
+        cy.intercept('PUT', '/api/v1/haul/builds/*/share', (request) => {
+          now.sharing = { everyone: false, names: [request.body.add] };
+          request.reply(now.sharing);
+        });
+        cy.intercept(
+          'GET',
+          /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u,
+          (request) => {
+            request.reply({
+              ...answer,
+              sharing_ready: true,
+              builds: [{ ...mine, sharing: now.sharing }],
+              shared: [
+                {
+                  ...theirs,
+                  owner_name: friend,
+                  read_by: friend,
+                  helping: now.helping,
+                  bringing: now.bringing,
+                },
+              ],
+            });
+          },
+        );
+        cy.get('[data-testid=haul-refresh]').click();
+        cy.contains('section', 'Shared with me').should(
+          'contain.text',
+          `${friend}'s build`,
+        );
+        cy.get('[data-testid=haul-all]').should('contain.text', '1 of 1 build');
+        cy.get(`[data-testid=haul-shared-tick-${theirs.market_id}]`).check();
+        cy.wait('@ticked');
+        cy.get('[data-testid=haul-all]').should(
+          'contain.text',
+          '2 of 2 builds',
+        );
+
+        cy.get(`[data-testid=haul-shared-${theirs.market_id}]`).click();
+        const [good] = theirs.needs.goods;
+        cy.get('[data-testid=haul-bring-good]').select(good.symbol);
+        cy.get('[data-testid=haul-bring-tonnes]').type('90');
+        cy.get('[data-testid=haul-bring-say]').click();
+        cy.get('[data-testid=haul-on-the-way]').should(
+          'contain.text',
+          'You are bringing 90 t',
+        );
+        nothingScrollsSideways();
+        cy.injectAxe();
+        inBothLooks();
+
+        cy.get(`[data-testid=haul-build-${mine.market_id}]`).click();
+        cy.get('[data-testid=haul-share-open]').click();
+        cy.get('[data-testid=haul-share-named]').check();
+        // As long a name as the game allows, near enough.
+        const long = 'Test Commander Longname';
+        cy.get('[data-testid=haul-share-name]').type(`${long}{enter}`);
+        cy.get('[data-testid=haul-share-said]').should(
+          'contain.text',
+          `${long} can see it now.`,
+        );
+        cy.get('#haul-share-panel .side-panel-body').should(([body]) =>
+          expect(body.scrollWidth).to.be.at.most(body.clientWidth),
+        );
+        inBothLooks();
+        cy.get('[data-testid=haul-share-panel-close]').click();
+        cy.get('[data-testid=haul-share-open]')
+          .should('have.focus')
+          .and('contain.text', `Shared with ${long}`);
+        nothingScrollsSideways();
+        // What is said above the goods never lies over their headings.
+        cy.get('[data-testid=haul-bring-say]').then(([say]) =>
+          cy
+            .get('[data-testid=haul-table] thead')
+            .should(([head]) =>
+              expect(
+                head.getBoundingClientRect().top,
+                'top of the headings',
+              ).to.be.at.least(say.getBoundingClientRect().bottom),
+            ),
+        );
+      });
+    });
+  }
+
   it('sets up a carrier in a side panel, beside the goods at a desk and over the whole screen on a phone', () => {
     const panel = '[data-testid=haul-carrier-panel]';
     cy.viewport(1568, 1000);

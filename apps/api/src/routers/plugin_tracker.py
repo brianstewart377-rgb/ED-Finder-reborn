@@ -94,7 +94,7 @@ class PluginTracker(BaseModel):
 
 def shown(found: builds.Haul, asked: tracker.Asked, fid: Optional[str]) -> PluginTracker:
     picked = tracker.chosen(found, asked, fid)
-    listed = [one for place, one in enumerate(found.builds) if place < LISTED_MAX or one.market_id in picked.counted]
+    listed = [one for place, one in enumerate(tracker.listed_in(found)) if place < LISTED_MAX or one.market_id in picked.counted]
     return PluginTracker(
         builds=[PluginTrackerBuild(market_id=one.market_id, name=one.site_name, system=one.system_name,
                                    progress=one.progress, counted=one.market_id in picked.counted)

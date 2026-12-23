@@ -5,6 +5,7 @@ import type {
   CarrierFigure,
   CarrierFiguresSaved,
   HaulAnswer,
+  HaulBringing,
   HaulBuild,
   HaulBuildRemoved,
   HaulCarrier,
@@ -22,6 +23,8 @@ import type {
   HaulPace,
   HaulSeller,
   HaulSellersAnswer,
+  HaulSharedBuild,
+  HaulSharing,
   HaulSite,
   HaulSitesAnswer,
   HaulStation,
@@ -31,6 +34,7 @@ import type {
   HaulTable,
 } from './generated/types.gen';
 import {
+  bringToHaulBuild as bringToHaulBuildCall,
   deleteHaulBuild as deleteHaulBuildCall,
   getHaul as getHaulCall,
   getHaulCarriers as getHaulCarriersCall,
@@ -42,12 +46,16 @@ import {
   getHaulSites as getHaulSitesCall,
   putHaulCarrier as putHaulCarrierCall,
   putHaulCarrierStock as putHaulCarrierStockCall,
+  shareHaulBuild as shareHaulBuildCall,
+  stopSharingHaulBuild as stopSharingHaulBuildCall,
+  tickSharedHaulBuild as tickSharedHaulBuildCall,
 } from './generated/sdk.gen';
 
 export type {
   CarrierFigure,
   CarrierFiguresSaved,
   HaulAnswer,
+  HaulBringing,
   HaulBuild,
   HaulBuildRemoved,
   HaulCarrier,
@@ -65,6 +73,8 @@ export type {
   HaulPace,
   HaulSeller,
   HaulSellersAnswer,
+  HaulSharedBuild,
+  HaulSharing,
   HaulSite,
   HaulSitesAnswer,
   HaulStation,
@@ -92,8 +102,9 @@ export interface HaulSellersOptions {
 }
 
 /** The member's builds. Every open build is listed; "together" adds up only
- * the builds in `counted` (market ids), or all of them when it is left out.
- * An empty list counts none. */
+ * the builds in `counted` (market ids), or, when it is left out, all of the
+ * member's own and the ticked ones of those shared with them. An empty list
+ * counts none. */
 export const getHaul = async (
   signal?: AbortSignal,
   counted?: readonly number[],
@@ -273,6 +284,54 @@ export const setCarrierMine = async (
   await putHaulCarrierCall({
     path: { carrier_id: Number(carrierId) },
     body: { mine },
+    throwOnError: true,
+  });
+};
+
+/** One change to who sees a build of the member's: all members, one commander
+ * more by name, or one fewer. Gives who sees it now. */
+export const shareHaulBuild = async (
+  marketId: number,
+  change: { everyone: true } | { add: string } | { remove: string },
+): Promise<HaulSharing> =>
+  (
+    await shareHaulBuildCall({
+      path: { market_id: marketId },
+      body: change,
+      throwOnError: true,
+    })
+  ).data;
+
+/** Shares a build of the member's with nobody. */
+export const stopSharingHaulBuild = async (marketId: number): Promise<void> => {
+  await stopSharingHaulBuildCall({
+    path: { market_id: marketId },
+    throwOnError: true,
+  });
+};
+
+/** Ticks or unticks a build another member shares. */
+export const tickSharedHaulBuild = async (
+  marketId: number,
+  ticked: boolean,
+): Promise<void> => {
+  await tickSharedHaulBuildCall({
+    path: { market_id: marketId },
+    body: { ticked },
+    throwOnError: true,
+  });
+};
+
+/** Tells those who see a shared build how much of a good the member is
+ * bringing; 0 takes it back. */
+export const bringToHaulBuild = async (
+  marketId: number,
+  symbol: string,
+  tonnes: number,
+): Promise<void> => {
+  await bringToHaulBuildCall({
+    path: { market_id: marketId },
+    body: { symbol, tonnes },
     throwOnError: true,
   });
 };

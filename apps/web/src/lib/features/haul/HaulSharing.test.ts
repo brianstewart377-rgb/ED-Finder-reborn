@@ -1,0 +1,501 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@ed-finder/api-client/core';
+import * as api from '$lib/api/client';
+import type {
+  HaulAnswer,
+  HaulBuild,
+  HaulSharedBuild,
+  HaulSharing,
+} from '$lib/api/client';
+import { auth, type AuthState } from '$lib/auth/auth';
+import { commanderShown } from '$lib/persistence/stores';
+import HaulBoard from './HaulBoardTestHost.svelte';
+import { togetherTable } from './haul';
+import {
+  onTheWay,
+  problemText,
+  readText,
+  sharedWithText,
+  tickedIds,
+  typedTonnes,
+} from './sharing';
+import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
+
+vi.mock('$lib/api/client', () => ({
+  getHaul: vi.fn(),
+  getHaulCarriers: vi.fn(),
+  getHaulPace: vi.fn(),
+  putCarrierStock: vi.fn(),
+  removeHaulBuild: vi.fn(),
+  shareHaulBuild: vi.fn(),
+  stopSharingHaulBuild: vi.fn(),
+  tickSharedHaulBuild: vi.fn(),
+  bringToHaulBuild: vi.fn(),
+  getHaulSellers: vi.fn(),
+  getHaulSellersTogether: vi.fn(),
+  autocompleteSystems: vi.fn(),
+  getPluginKeys: vi.fn(),
+  makePluginKey: vi.fn(),
+  cancelPluginKey: vi.fn(),
+  getCarrierLink: vi.fn(),
+  startCarrierLink: vi.fn(),
+  removeCarrierLink: vi.fn(),
+}));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: { ...writable({}), signIn: vi.fn() } };
+});
+
+const FRIEND = 'Test Commander Two';
+const lately = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+const until = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+// The recorded answer's two real sites: the first is the member's own, the
+// second is the friend's.
+const [first, second] = (journey as unknown as HaulAnswer).builds;
+const mine: HaulBuild = { ...first, read_at: lately };
+const theirs: HaulSharedBuild = {
+  ...second,
+  read_at: lately,
+  owner_name: FRIEND,
+  read_by: FRIEND,
+  helping: false,
+};
+
+function answerOf(
+  own: HaulBuild[],
+  shared: HaulSharedBuild[],
+  more: Partial<HaulAnswer> = {},
+): HaulAnswer {
+  const counted = [...own, ...shared.filter((build) => build.helping)];
+  return {
+    ...(journey as unknown as HaulAnswer),
+    claims_known: true,
+    sharing_ready: true,
+    builds: own,
+    shared,
+    together: { ...togetherTable(counted), delivered: [] },
+    ...more,
+  };
+}
+
+/** Opens the page, on one build of the list when one is given. */
+async function open(answer: HaulAnswer, market?: number): Promise<void> {
+  vi.mocked(api.getHaul).mockResolvedValue(answer);
+  render(HaulBoard);
+  await screen.findByTestId('haul-all');
+  if (market === undefined) return;
+  await fireEvent.click(
+    screen.queryByTestId(`haul-shared-${market}`) ??
+      screen.getByTestId(`haul-build-${market}`),
+  );
+}
+
+const refused = (status: number, detail: string): ApiError =>
+  new ApiError(status, '/api/v1/haul', { detail });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  localStorage.clear();
+  commanderShown.hydrate();
+  vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+  vi.mocked(api.getHaulCarriers).mockResolvedValue({
+    ready: true,
+    carriers: [],
+  });
+  vi.mocked(api.getHaulPace).mockReturnValue(new Promise(() => {}));
+  vi.mocked(api.getCarrierLink).mockResolvedValue({
+    available: false,
+    recently_signed_in: true,
+    recent_seconds_left: 600,
+    consent_version: 1,
+    links: [],
+  });
+  vi.mocked(api.getHaulSellers).mockReturnValue(new Promise(() => {}));
+  vi.mocked(api.getHaulSellersTogether).mockReturnValue(new Promise(() => {}));
+  (auth as typeof auth & { set: (value: AuthState) => void }).set({
+    authenticated: true,
+    loading: false,
+    user: {
+      account_id: 'account-one',
+      commander_name: 'Test Commander One',
+      is_owner: false,
+    },
+    ownerClaimAvailable: false,
+    error: null,
+  });
+});
+afterEach(() => cleanup());
+
+describe('sharing a build of your own', () => {
+  it('is not offered until the site is ready for it, nor on all builds together', async () => {
+    await open(
+      answerOf([mine], [], { sharing_ready: false, shared: undefined }),
+      mine.market_id,
+    );
+    expect(screen.queryByTestId('haul-share-open')).toBeNull();
+    expect(screen.queryByText('Shared with me')).toBeNull();
+    cleanup();
+    await open(answerOf([mine], []));
+    expect(screen.queryByTestId('haul-share-open')).toBeNull();
+    await fireEvent.click(screen.getByTestId(`haul-build-${mine.market_id}`));
+    expect(screen.getByTestId('haul-share-open')).toHaveTextContent('Share');
+  });
+
+  it('starts with nobody, says what the others will see, and shares with all members in one press', async () => {
+    await open(answerOf([mine], []), mine.market_id);
+    await fireEvent.click(screen.getByTestId('haul-share-open'));
+    const panel = screen.getByTestId('haul-share-panel');
+    expect(panel).toHaveTextContent(
+      'They see the system, the site, what is still to deliver, and when you last docked there.',
+    );
+    expect(panel).toHaveTextContent(
+      'Not your carrier, your ship, your other builds or where you are.',
+    );
+    expect(screen.getByTestId('haul-share-nobody')).toBeChecked();
+    expect(api.shareHaulBuild).not.toHaveBeenCalled();
+
+    const sharing: HaulSharing = { everyone: true, names: [] };
+    vi.mocked(api.shareHaulBuild).mockImplementation(async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(
+        answerOf([{ ...mine, sharing }], []),
+      );
+      return sharing;
+    });
+    await fireEvent.click(screen.getByTestId('haul-share-all'));
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-share-open')).toHaveTextContent(
+        'Shared with all members',
+      ),
+    );
+    expect(api.shareHaulBuild).toHaveBeenCalledWith(mine.market_id, {
+      everyone: true,
+    });
+    expect(screen.getByTestId('haul-share-all')).toBeChecked();
+    expect(screen.getByTestId('haul-share-said')).toHaveTextContent(
+      'All members can see it now.',
+    );
+    // The card in the list says so too.
+    expect(await screen.findByTestId('haul-shared-mark')).toHaveTextContent(
+      'Shared with all members',
+    );
+  });
+
+  it('stops sharing with all before a name is asked for, then takes names one at a time', async () => {
+    let sharing: HaulSharing | null = { everyone: true, names: [] };
+    const now = (): HaulAnswer => answerOf([{ ...mine, sharing }], []);
+    vi.mocked(api.stopSharingHaulBuild).mockImplementation(async () => {
+      sharing = null;
+      vi.mocked(api.getHaul).mockResolvedValue(now());
+    });
+    vi.mocked(api.shareHaulBuild).mockImplementation(async (_, change) => {
+      const names =
+        'add' in change
+          ? [...(sharing?.names ?? []), FRIEND]
+          : (sharing?.names ?? []).filter(
+              (name) => 'remove' in change && name !== change.remove,
+            );
+      const next = { everyone: false, names };
+      sharing = names.length > 0 ? next : null;
+      vi.mocked(api.getHaul).mockResolvedValue(now());
+      return next;
+    });
+    await open(now(), mine.market_id);
+    await fireEvent.click(screen.getByTestId('haul-share-open'));
+    await fireEvent.click(screen.getByTestId('haul-share-named'));
+    await screen.findByTestId('haul-share-none-named');
+    expect(api.stopSharingHaulBuild).toHaveBeenCalledWith(mine.market_id);
+    expect(screen.getByTestId('haul-share-open')).toHaveTextContent('Share');
+
+    expect(screen.getByTestId('haul-share-add')).toBeDisabled();
+    await fireEvent.input(screen.getByTestId('haul-share-name'), {
+      target: { value: ` ${FRIEND.toLowerCase()} ` },
+    });
+    await fireEvent.click(screen.getByTestId('haul-share-add'));
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-share-open')).toHaveTextContent(
+        `Shared with ${FRIEND}`,
+      ),
+    );
+    expect(api.shareHaulBuild).toHaveBeenCalledWith(mine.market_id, {
+      add: FRIEND.toLowerCase(),
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-share-name')).toHaveValue(''),
+    );
+
+    const remove = screen.getByRole('button', {
+      name: `Stop sharing with ${FRIEND}`,
+    });
+    // Not until the page has asked again.
+    await waitFor(() => expect(remove).toBeEnabled());
+    await fireEvent.click(remove);
+    await screen.findByTestId('haul-share-none-named');
+    expect(api.shareHaulBuild).toHaveBeenLastCalledWith(mine.market_id, {
+      remove: FRIEND,
+    });
+    // Nobody is left, and the box for a name is still there.
+    expect(screen.getByTestId('haul-share-named')).toBeChecked();
+  });
+
+  it('says why when the site will not, and never shows a choice that was not kept', async () => {
+    vi.mocked(api.shareHaulBuild).mockRejectedValue(
+      refused(409, 'Press Send past journals in the plugin once.'),
+    );
+    await open(answerOf([mine], []), mine.market_id);
+    await fireEvent.click(screen.getByTestId('haul-share-open'));
+    await fireEvent.click(screen.getByTestId('haul-share-all'));
+    expect(await screen.findByTestId('haul-share-problem')).toHaveTextContent(
+      'Press Send past journals in the plugin once.',
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-share-nobody')).toBeChecked(),
+    );
+    expect(screen.getByTestId('haul-share-all')).not.toBeChecked();
+    expect(screen.getByTestId('haul-share-open')).toHaveTextContent('Share');
+  });
+
+  it("says whose docking the list is from when it was a helper's", async () => {
+    await open(answerOf([{ ...mine, read_by: FRIEND }], []), mine.market_id);
+    expect(screen.getByTestId('haul-now')).toHaveTextContent(
+      new RegExp(`from the last docking there, as of .+, by ${FRIEND}\\.`, 'u'),
+    );
+    expect(
+      screen.getByTestId(`haul-build-${mine.market_id}`),
+    ).toHaveTextContent(`by ${FRIEND}`);
+  });
+});
+
+it('leaves the next name alone when it is typed while the page asks again', async () => {
+  vi.mocked(api.shareHaulBuild).mockResolvedValue({
+    everyone: false,
+    names: [FRIEND],
+  });
+  await open(answerOf([mine], []), mine.market_id);
+  await fireEvent.click(screen.getByTestId('haul-share-open'));
+  await fireEvent.click(screen.getByTestId('haul-share-named'));
+  // The page's own question after the change is still under way.
+  let answered = (): void => {};
+  vi.mocked(api.getHaul).mockReturnValue(
+    new Promise((resolve) => {
+      answered = () => resolve(answerOf([mine], []));
+    }),
+  );
+  const box = await screen.findByTestId('haul-share-name');
+  await fireEvent.input(box, { target: { value: FRIEND } });
+  await fireEvent.click(screen.getByTestId('haul-share-add'));
+  await waitFor(() => expect(box).toHaveValue(''));
+  await fireEvent.input(box, { target: { value: 'N' } });
+  answered();
+  await screen.findByText(`${FRIEND} can see it now.`);
+  await waitFor(() =>
+    expect(screen.getByTestId('haul-share-add')).toBeEnabled(),
+  );
+  expect(box).toHaveValue('N');
+});
+
+describe('a build shared with you', () => {
+  it('stands apart from your own, says whose it is, and is in no sum until it is ticked', async () => {
+    await open(answerOf([mine], [theirs]));
+    const section = screen.getByRole('region', { name: 'Shared with me' });
+    const card = within(section).getByTestId(`haul-shared-${theirs.market_id}`);
+    expect(card).toHaveTextContent(`${FRIEND}'s build`);
+    expect(card).toHaveTextContent('Judson Depot');
+    expect(screen.queryByTestId(`haul-build-${theirs.market_id}`)).toBeNull();
+    expect(section).toHaveTextContent('then see when you dock there');
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 1 build');
+    // The site is not asked again: what it added up is right.
+    expect(api.getHaul).toHaveBeenCalledTimes(1);
+
+    vi.mocked(api.tickSharedHaulBuild).mockImplementation(async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(
+        answerOf([mine], [{ ...theirs, helping: true }]),
+      );
+    });
+    await fireEvent.click(
+      screen.getByTestId(`haul-shared-tick-${theirs.market_id}`),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds'),
+    );
+    expect(api.tickSharedHaulBuild).toHaveBeenCalledWith(
+      theirs.market_id,
+      true,
+    );
+    // It is not one that the commander switch hides.
+    expect(screen.queryByTestId('haul-counted-elsewhere')).toBeNull();
+    // Unticking one of the member's own asks for the sum with the shared one still in it.
+    await fireEvent.click(screen.getByTestId(`haul-count-${mine.market_id}`));
+    await waitFor(() =>
+      expect(api.getHaul).toHaveBeenLastCalledWith(undefined, [
+        theirs.market_id,
+      ]),
+    );
+  });
+
+  it('puts the tick back when the site could not keep it', async () => {
+    vi.mocked(api.tickSharedHaulBuild).mockRejectedValue(
+      refused(404, 'No such build is shared with you.'),
+    );
+    await open(answerOf([mine], [theirs]));
+    const box = screen.getByTestId(`haul-shared-tick-${theirs.market_id}`);
+    await fireEvent.click(box);
+    expect(await screen.findByTestId('haul-shared-problem')).toHaveTextContent(
+      'No such build is shared with you.',
+    );
+    expect(box).not.toBeChecked();
+  });
+
+  it('opens like any build, with Where to buy, and cannot be shared on or removed', async () => {
+    await open(answerOf([mine], [theirs]), theirs.market_id);
+    expect(screen.getByTestId('haul-whose-build')).toHaveTextContent(
+      `${FRIEND}'s build.`,
+    );
+    expect(screen.getByTestId('haul-left-total')).toHaveTextContent(
+      `${theirs.needs.left_t.toLocaleString()} t`,
+    );
+    expect(screen.queryByTestId('haul-share-open')).toBeNull();
+    expect(screen.queryByTestId(`haul-remove-${theirs.market_id}`)).toBeNull();
+    // Its pace would be worked out from the member's own dockings there alone.
+    expect(api.getHaulPace).not.toHaveBeenCalledWith(
+      theirs.market_id,
+      expect.anything(),
+    );
+    await fireEvent.click(screen.getByTestId('haul-where-open'));
+    expect(screen.getByTestId('haul-where-panel')).toHaveTextContent(
+      'Judson Depot',
+    );
+  });
+
+  it('is all there is for a member with no build of their own, and Fill a carrier takes it once ticked', async () => {
+    await open(answerOf([], [{ ...theirs, helping: true }]));
+    expect(screen.queryByTestId('haul-empty')).toBeNull();
+    await fireEvent.click(screen.getByTestId('haul-fit-open'));
+    const panel = screen.getByTestId('haul-fit-panel');
+    expect(panel).toHaveTextContent(
+      `${theirs.system_name}: the builds you are counting`,
+    );
+    expect(panel).toHaveTextContent('Judson Depot');
+  });
+});
+
+describe('who is bringing what', () => {
+  const good = theirs.needs.goods[0];
+  const row = (): HTMLElement =>
+    within(screen.getByTestId('haul-table'))
+      .getByText(good.name ?? '')
+      .closest('tr')!;
+
+  it('is said on the good, and your own can be taken back there', async () => {
+    const bringing = [
+      { symbol: good.symbol, who: FRIEND, tonnes: 90, until },
+      { symbol: good.symbol, who: null, tonnes: 40, until },
+    ];
+    await open(answerOf([mine], [{ ...theirs, bringing }]), theirs.market_id);
+    expect(row()).toHaveTextContent(`${FRIEND} is bringing 90 t`);
+    expect(row()).toHaveTextContent('You are bringing 40 t');
+    vi.mocked(api.bringToHaulBuild).mockImplementation(async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(
+        answerOf([mine], [{ ...theirs, bringing: [bringing[0]] }]),
+      );
+    });
+    // Only the member's own has the button.
+    await fireEvent.click(screen.getByTestId('haul-take-back'));
+    expect(api.bringToHaulBuild).toHaveBeenCalledWith(
+      theirs.market_id,
+      good.symbol,
+      0,
+    );
+    await waitFor(() =>
+      expect(row()).not.toHaveTextContent('You are bringing'),
+    );
+  });
+
+  it('can be told on a shared build, up to what it still needs', async () => {
+    vi.mocked(api.bringToHaulBuild).mockResolvedValue(undefined);
+    await open(answerOf([mine], [theirs]), theirs.market_id);
+    const say = screen.getByTestId('haul-bring-say');
+    expect(say).toBeDisabled();
+    await fireEvent.change(screen.getByTestId('haul-bring-good'), {
+      target: { value: good.symbol },
+    });
+    const tonnes = screen.getByTestId('haul-bring-tonnes');
+    for (const nothing of ['', '0', '-5', '1.5', 'lots']) {
+      await fireEvent.input(tonnes, { target: { value: nothing } });
+      expect(say).toBeDisabled();
+    }
+    await fireEvent.input(tonnes, { target: { value: '99,999' } });
+    await fireEvent.click(say);
+    await waitFor(() =>
+      expect(api.bringToHaulBuild).toHaveBeenCalledWith(
+        theirs.market_id,
+        good.symbol,
+        good.left,
+      ),
+    );
+  });
+
+  it('has no place on a build nobody else sees', async () => {
+    await open(answerOf([mine], []), mine.market_id);
+    expect(screen.queryByTestId('haul-bring')).toBeNull();
+    cleanup();
+    const sharing = { everyone: false, names: [FRIEND] };
+    await open(answerOf([{ ...mine, sharing }], []), mine.market_id);
+    expect(screen.getByTestId('haul-bring')).toBeVisible();
+  });
+});
+
+describe('the words', () => {
+  it('say who a build is shared with', () => {
+    expect(sharedWithText(null)).toBeNull();
+    expect(sharedWithText({ everyone: false, names: [] })).toBeNull();
+    expect(sharedWithText({ everyone: true, names: [] })).toBe(
+      'Shared with all members',
+    );
+    expect(sharedWithText({ everyone: false, names: ['A', 'B'] })).toBe(
+      'Shared with 2 members',
+    );
+  });
+
+  it('name who read the list only when it was somebody else', () => {
+    expect(readText({ read_at: lately, read_by: null })).not.toContain('by');
+    expect(readText({ read_at: lately, read_by: FRIEND })).toMatch(
+      /, by Test Commander Two$/u,
+    );
+  });
+
+  it('name the site when several builds are added up', () => {
+    const bringing = [{ symbol: 'steel', who: FRIEND, tonnes: 5, until }];
+    const lines = onTheWay([mine, { ...theirs, bringing }], true);
+    expect(lines.get('steel')).toMatchObject([
+      { site: 'Judson Depot', marketId: theirs.market_id, who: FRIEND },
+    ]);
+    expect(
+      onTheWay([{ ...theirs, bringing }], false).get('steel'),
+    ).toMatchObject([{ site: null }]);
+  });
+
+  it('take whole tonnes, and pass on what the site says', () => {
+    expect(['1,200', ' 7 ', '0', '', '1.5', '1e3'].map(typedTonnes)).toEqual([
+      1200,
+      7,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(problemText(refused(404, 'No.'))).toBe('No.');
+    expect(problemText(new ApiError(502, '/x', '<html>'))).toContain(
+      'could not be reached',
+    );
+    expect(tickedIds(undefined)).toEqual([]);
+  });
+});
