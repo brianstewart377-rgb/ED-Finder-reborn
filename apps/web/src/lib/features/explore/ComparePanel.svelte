@@ -13,7 +13,9 @@
   import BookmarkKey from '$lib/features/notes/BookmarkKey.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
+  import { countedSlots } from '$lib/features/plan/counted-slots';
   import type { CompareEntry } from '$lib/persistence/storage';
+  import { colonyProjects } from '$lib/persistence/stores';
   import {
     buildCompareNotes,
     buildCompareRows,
@@ -80,11 +82,19 @@
       ]),
     ),
   );
+  const counted = $derived(
+    Object.fromEntries(
+      entries.map((entry) => [
+        entry.id64,
+        countedSlots($colonyProjects.value.state.projects, entry.id64),
+      ]),
+    ),
+  );
   // Signed in, a bookmark on the account; else a pin in this browser.
   const myNotes = createMyNotes();
   let pinError = $state<string | null>(null);
   const rows = $derived(
-    buildCompareRows(entries, { economies, claims: claimWords }),
+    buildCompareRows(entries, { economies, claims: claimWords, counted }),
   );
   const notes = $derived(buildCompareNotes(entries));
   const componentId = $props.id();
@@ -121,7 +131,7 @@
 
   function exportCsv(): void {
     const blob = new Blob(
-      [compareCsv(entries, { economies, claims: claimWords })],
+      [compareCsv(entries, { economies, claims: claimWords, counted })],
       {
         type: 'text/csv;charset=utf-8',
       },

@@ -135,7 +135,9 @@ export function spokenOf(node: MapNode): string {
   if (node.orbit.length > 0) parts.push(`${node.orbit.length} in orbit`);
   if (node.ground.length > 0) parts.push(`${node.ground.length} on the ground`);
   if (slots !== null)
-    parts.push(`${slots} ground ${slots === 1 ? 'slot' : 'slots'} predicted`);
+    parts.push(
+      `${slots} ground ${slots === 1 ? 'slot' : 'slots'}${node.groundSlots.why === 'counted' ? ', you counted' : ' predicted'}`,
+    );
   if (node.ringWords) parts.push(node.ringWords);
   if (node.guessedParent === 'name') parts.push('placed by its name');
   else if (node.guessedParent === 'distance')

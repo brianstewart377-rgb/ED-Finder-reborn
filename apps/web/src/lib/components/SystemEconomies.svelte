@@ -21,7 +21,12 @@
   } from '$lib/features/explore/economy-words';
   import EconomyWhy from '$lib/features/explore/EconomyWhy.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import {
+    countedSlots,
+    countedSystemWords,
+  } from '$lib/features/plan/counted-slots';
   import { economyColour } from '$lib/features/plan/economy-presentation';
+  import { colonyProjects } from '$lib/persistence/stores';
   import type { FactsSourceState } from './source-freshness';
 
   // Inspect's Overview leads with what each of the seven economies can do in
@@ -61,6 +66,11 @@
   const answer = $derived(economies.data);
   const card = $derived(answer?.card);
   const picks = $derived(card?.picks ?? []);
+  const mine = $derived(
+    countedSystemWords(
+      countedSlots($colonyProjects.value.state.projects, id64),
+    ),
+  );
   // Economies no body here suits, in the game's order, after the others.
   const unsuited = $derived(
     ECONOMY_NAMES.filter(
@@ -253,7 +263,9 @@
       </p>
     {/if}
     <p class="room" data-economies-room>
-      <Term label="Room" help={HELP.room} />: {roomWords(card.room)}
+      <Term label="Room" help={HELP.room} />: {roomWords(card.room)}{mine
+        ? ` ${mine}.`
+        : ''}
     </p>
     {#if picks.length}
       <details class="how" data-economies-how>

@@ -93,6 +93,9 @@
   import InspectPopout from '$lib/components/InspectPopout.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import Term from './Term.svelte';
+  import { countedSlots } from '$lib/features/plan/counted-slots';
+  import { planHereQuery } from '$lib/features/plan/find-advice';
+  import { colonyProjects } from '$lib/persistence/stores';
   import SystemSearchBox from './SystemSearchBox.svelte';
   import { createFinderResults } from './finder-results.svelte';
 
@@ -1135,8 +1138,9 @@
             <nav aria-label={`Where to go from ${name}`}>
               <Key
                 kind="main"
-                href={resolve(`/build/plan?system=${system.id64}`)}
-                >Plan here</Key
+                href={resolve(
+                  `/build/plan?${planHereQuery(system, countedSlots($colonyProjects.value.state.projects, system.id64))}`,
+                )}>Plan here</Key
               >
               <Key
                 href={inspectHref(system.id64, page.url)}

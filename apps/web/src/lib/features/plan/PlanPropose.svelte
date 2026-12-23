@@ -322,6 +322,22 @@
     error = '';
   }
 
+  /** From what Find advised: that port's market. What was asked for at other
+   * bodies stays, after it. */
+  export function market(ask: Ask): void {
+    asks = [
+      ask,
+      ...asks.filter(
+        (one) => one.body_ref !== '' && one.body_ref !== ask.body_ref,
+      ),
+    ];
+    markets = true;
+    goals = [];
+    answering = false;
+    taken = '';
+    error = '';
+  }
+
   function take(): void {
     const stop = result?.stops[Math.min(chosen, result.stops.length - 1)];
     if (!result || !stop || outOfDate) return;
