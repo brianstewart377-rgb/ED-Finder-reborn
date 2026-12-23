@@ -84,6 +84,8 @@ export type {
   PlanProposedTargetV1,
   PlanTargetV1,
   PlanRequestV1,
+  PlanSellV1,
+  PlanSellWayV1,
   PlanRuleExplanationV1,
   PlanSiteV1,
   PlanStepV1,

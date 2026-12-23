@@ -3,13 +3,18 @@
 // Offered to the app through ./client, like everything in this folder.
 import { ApiError } from '@ed-finder/api-client/core';
 import { parseId64 } from '@ed-finder/api-client/id64';
-import type { PlanProposeRequestV1, PlanRequestV1 } from './generated';
+import type {
+  PlanProposeRequestV1,
+  PlanRequestV1,
+  PlanSellRequestV1,
+} from './generated';
 import {
   evaluateV3Plan as evaluatePlanSdk,
   getV3PlanCatalogue as getPlanCatalogueSdk,
   getV3System,
   listV3PlanBodies as listPlanBodiesSdk,
   proposeV3Plan as proposePlanSdk,
+  sellV3Plan as sellPlanSdk,
 } from './generated/sdk.gen';
 
 export const getV3PlanCatalogue = async (signal?: AbortSignal) =>
@@ -62,6 +67,16 @@ export const proposeV3Plan = async (
   const result = await proposePlanSdk({ body, throwOnError: false, signal });
   if (result.data !== undefined) return result.data;
   throw refused(result, '/api/v1/plan/propose');
+};
+
+/** The smallest changes to a plan that have one of its ports sell a good. */
+export const sellV3Plan = async (
+  body: PlanSellRequestV1,
+  signal?: AbortSignal,
+) => {
+  const result = await sellPlanSdk({ body, throwOnError: false, signal });
+  if (result.data !== undefined) return result.data;
+  throw refused(result, '/api/v1/plan/sell');
 };
 
 /** Identity only: Plan does not load Inspect's map, stations or ratings. */

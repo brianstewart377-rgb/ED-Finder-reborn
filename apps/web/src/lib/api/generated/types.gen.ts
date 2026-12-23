@@ -4890,6 +4890,196 @@ export type PlanRuleExplanationV1 = {
 };
 
 /**
+ * PlanSellBuildV1
+ */
+export type PlanSellBuildV1 = {
+    /**
+     * Facility Id
+     */
+    facility_id: string;
+    /**
+     * Body Ref
+     */
+    body_ref: string;
+    /**
+     * Slot Kind
+     */
+    slot_kind: 'orbital' | 'surface';
+};
+
+/**
+ * PlanSellEconomyV1
+ */
+export type PlanSellEconomyV1 = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Strength
+     */
+    strength: number;
+};
+
+/**
+ * PlanSellPortV1
+ *
+ * The goods one port of the plan would then sell and does not now, and
+ * the other way round.
+ */
+export type PlanSellPortV1 = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Gains
+     */
+    gains: Array<string>;
+    /**
+     * Losses
+     */
+    losses: Array<string>;
+};
+
+/**
+ * PlanSellRequestV1
+ *
+ * ``plan`` is what the page sends to be checked; ``site_id`` a port in
+ * it; ``good`` the game's own name for one of the 55 goods.
+ */
+export type PlanSellRequestV1 = {
+    plan: PlanRequestV1;
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Good
+     */
+    good: string;
+};
+
+/**
+ * PlanSellV1
+ *
+ * ``already``: the good stands there as well as at any port. ``sold_at``:
+ * the plan's other ports that sell it. ``cannot_here`` and
+ * ``cannot_elsewhere``: why there is no such way.
+ */
+export type PlanSellV1 = {
+    /**
+     * Word
+     */
+    word: 'sells' | 'perhaps' | 'too_close' | 'no';
+    /**
+     * Chance
+     */
+    chance: number | null;
+    /**
+     * Already
+     */
+    already: boolean;
+    /**
+     * Sold At
+     */
+    sold_at: Array<string>;
+    /**
+     * Ways
+     */
+    ways: Array<PlanSellWayV1>;
+    /**
+     * Cannot Here
+     */
+    cannot_here: 'only_on_ground' | 'only_in_orbit' | 'passes_its_goods_on' | 'not_placed' | 'no_room' | 'not_enough_room' | null;
+    /**
+     * Cannot Elsewhere
+     */
+    cannot_elsewhere: 'only_on_ground' | 'only_in_orbit' | 'passes_its_goods_on' | 'not_placed' | 'no_room' | 'not_enough_room' | null;
+};
+
+/**
+ * PlanSellWayV1
+ *
+ * One way: ``builds``, one entry for each, to add at the end of the
+ * plan. ``here``: at the port's own body. ``t2_after`` and ``t3_after``:
+ * the points the whole plan is then left with. ``blocked`` and
+ * ``reasons``: as Plan's check of the new steps has them. ``word`` and
+ * ``chance``: how the good then stands at the port. ``before`` and
+ * ``after``: the port's economies, strongest first.
+ */
+export type PlanSellWayV1 = {
+    /**
+     * Where
+     */
+    where: 'here' | 'elsewhere';
+    /**
+     * Builds
+     */
+    builds: Array<PlanSellBuildV1>;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * Cost T2
+     */
+    cost_t2: number;
+    /**
+     * Cost T3
+     */
+    cost_t3: number;
+    /**
+     * Earn T2
+     */
+    earn_t2: number;
+    /**
+     * Earn T3
+     */
+    earn_t3: number;
+    /**
+     * T2 After
+     */
+    t2_after: number;
+    /**
+     * T3 After
+     */
+    t3_after: number;
+    /**
+     * Blocked
+     */
+    blocked: boolean;
+    /**
+     * Reasons
+     */
+    reasons: Array<string>;
+    /**
+     * Word
+     */
+    word: 'sells' | 'perhaps' | 'too_close' | 'no';
+    /**
+     * Chance
+     */
+    chance: number | null;
+    /**
+     * Lead
+     */
+    lead: number | null;
+    /**
+     * Before
+     */
+    before: Array<PlanSellEconomyV1>;
+    /**
+     * After
+     */
+    after: Array<PlanSellEconomyV1>;
+    /**
+     * Ports
+     */
+    ports: Array<PlanSellPortV1>;
+};
+
+/**
  * PlanSiteV1
  */
 export type PlanSiteV1 = {
@@ -7596,6 +7786,35 @@ export type ProposeV3PlanResponses = {
 };
 
 export type ProposeV3PlanResponse = ProposeV3PlanResponses[keyof ProposeV3PlanResponses];
+
+export type SellV3PlanData = {
+    body: PlanSellRequestV1;
+    path?: never;
+    query?: never;
+    url: '/api/v1/plan/sell';
+};
+
+export type SellV3PlanErrors = {
+    /**
+     * Bad Request
+     */
+    400: PlanInvalidV1;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SellV3PlanError = SellV3PlanErrors[keyof SellV3PlanErrors];
+
+export type SellV3PlanResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanSellV1;
+};
+
+export type SellV3PlanResponse = SellV3PlanResponses[keyof SellV3PlanResponses];
 
 export type CreateVerifiedJournalImportData = {
     body: V3JournalImportRequest;
