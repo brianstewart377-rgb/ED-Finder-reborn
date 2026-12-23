@@ -802,3 +802,24 @@ def test_leftover_test_containers_of_this_tool_are_cleared_by_the_next_run(site)
     assert result.returncode == 0, result.stdout
     assert site.serving() == SHA_A
     assert leftover not in site.names()
+
+
+@pytest.mark.parametrize("service", ["api", "web"])
+@pytest.mark.parametrize("old_one", ["still there", "gone"])
+def test_a_container_left_half_made_by_a_cut_does_not_stop_the_next_release(site, service, old_one):
+    """Seen in CI on 23 December 2026, after the updater had been killed in the middle of
+    the switch: "The container name is already in use"."""
+    assert site.tool("live", tag(SHA_A)).returncode == 0
+    name = "%s-%s" % (site.project, service)
+    replaced = json.loads(docker("inspect", name))[0]
+    labels = [part for key, value in replaced["Config"]["Labels"].items()
+              for part in ("--label", "%s=%s" % (key, value))]
+    half_made = "%s_%s" % (replaced["Id"][:12], name)
+    docker("create", "--name", half_made, "--network", site.network, *labels, replaced["Config"]["Image"])
+    if old_one == "gone":
+        docker("rm", "-f", name)
+    result = site.tool("live", tag(SHA_B))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "had left half made" in result.stdout
+    assert site.serving() == SHA_B and site.page_build() == SHA_B
+    assert half_made not in docker("ps", "-a", "--format", "{{.Names}}").split()

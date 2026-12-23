@@ -496,6 +496,22 @@ def compose_env(settings: Settings, project: str, api: str, web: str, bind: str,
     return env
 
 
+def remove_half_made(project: str) -> None:
+    """Remove the containers that Compose was cut off over (a power cut, say).
+
+    It makes the one that is to replace another under a name of its own, the
+    other's number and the name ("0123456789ab_edfinder-api"), and gives it the
+    name when the other is gone. One left so is never what serves the site, and
+    the next time Compose stumbles over it."""
+    listed = docker("ps", "-a", "--no-trunc", "--filter", "label=com.docker.compose.project=" + project,
+                    "--format", "{{.ID}} {{.Names}}")
+    half_made = [number for number, _, name in (line.partition(" ") for line in listed.splitlines())
+                 if re.fullmatch(r"[0-9a-f]{12}_%s-(api|web)" % re.escape(project), name)]
+    if half_made:
+        docker("rm", "-f", *half_made)
+        say("  Cleared away what an update that was cut off had left half made.")
+
+
 def compose_up(settings: Settings, project: str, release: Release, bind: str,
                restart: str) -> None:
     require_keys_folder(settings)  # also checked up front by try, live and rollback
@@ -503,6 +519,7 @@ def compose_up(settings: Settings, project: str, release: Release, bind: str,
         # The folder shown to a copy that is not the live site. Made by this
         # tool, so Docker never makes it (open to every user); it stays empty.
         settings.empty_keys_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    remove_half_made(project)
     env = compose_env(settings, project, release.api, release.web, bind, restart)
     run(["docker", "compose", "-f", settings.compose_file, "-p", project,
          "up", "-d", "--no-build", "--pull", "never", "--force-recreate", "--remove-orphans"],
