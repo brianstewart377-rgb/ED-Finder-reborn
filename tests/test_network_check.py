@@ -211,6 +211,15 @@ def test_rounds_without_the_router_reconnect_the_wi_fi_then_restart_the_pi(pi):
     assert tool.load(pi[0])["restarted_at"] == 1000.0 + 15 * MINUTE
 
 
+def test_a_restore_test_and_an_update_hold_it_too():
+    """They are started through systemd-run, and are "active" while they run. A
+    timer's job is "activating"."""
+    asked = []
+    tool.backup_running(lambda command: (asked.append(list(command)), (0, ""))[1])
+    assert "--state=activating,active" in asked[0]
+    assert asked[0][-2:] == ["edfinder-backup-*.service", "edfinder-update.service"]
+
+
 def test_a_running_backup_holds_the_restart(pi):
     ask = PlayedBack(ping=1, backups="edfinder-backup-full.service loaded activating start x")
     one(ask, pi, 1000.0)

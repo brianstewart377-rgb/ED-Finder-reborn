@@ -273,3 +273,22 @@ jobs:
               *) echo "$exact is missing $wanted" >&2; exit 1 ;;
             esac
           done
+
+  pi-commands:
+    # The two lines the owner types on the Pi, for this build. Worked out the way
+    # the Pi does it: from what it will fetch, so this also shows that it can.
+    name: The two commands for the Pi
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Work out the fingerprint of this build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 deploy/update.py commands "$GITHUB_SHA" | tee commands.txt
+          { echo '```'; cat commands.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -15,12 +15,7 @@ RUN python -c "import platform, sys; assert platform.python_implementation() == 
 
 FROM ghcr.io/brianstewart377-rgb/ed-finder/mirror/python:3.14-slim@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6 AS runtime
 
-ARG BUILD_SHA
 WORKDIR /app
-
-RUN case "$BUILD_SHA" in \
-      *[!0-9a-f]*|'') exit 64 ;; \
-    esac && [ "${#BUILD_SHA}" -eq 40 ]
 
 RUN groupadd --system --gid 10017 observer && \
     useradd --system --uid 10017 --gid observer --no-create-home --shell /usr/sbin/nologin observer
@@ -28,6 +23,13 @@ RUN groupadd --system --gid 10017 observer && \
 COPY --from=build /app/.venv /app/.venv
 RUN /app/.venv/bin/python -c "import platform, sys; assert platform.python_implementation() == 'CPython'; assert sys.version_info[:2] == (3, 14)"
 COPY apps/eddn_v3/src/edfinder_observe/ ./edfinder_observe/
+
+# Down here, so that two builds with the same program have the same layers: the Pi's
+# updater (deploy/update.py) then leaves a listener running that has not changed.
+ARG BUILD_SHA
+RUN case "$BUILD_SHA" in \
+      *[!0-9a-f]*|'') exit 64 ;; \
+    esac && [ "${#BUILD_SHA}" -eq 40 ]
 
 ENV PATH="/app/.venv/bin:$PATH" \
     BUILD_SHA="$BUILD_SHA" \
