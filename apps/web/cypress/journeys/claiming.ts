@@ -92,10 +92,7 @@ describe('What a member is told about claiming a system', () => {
       // The one of the faction they follow is named first.
       cy.get('[data-claim-others] [role=listitem]')
         .first()
-        .should(
-          'contain.text',
-          'Roberts Platform, 9.1 ly, is run by yours',
-        )
+        .should('contain.text', 'Roberts Platform, 9.1 ly, is run by yours')
         .and('contain.text', 'Run by Chukchu Future');
       cy.contains('[data-claim-others] strong', 'Run by Sirius Special Forces')
         .scrollIntoView()

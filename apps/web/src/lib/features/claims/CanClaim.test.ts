@@ -229,7 +229,10 @@ describe('whose colony it will be', () => {
   });
 
   it('never calls a station theirs because its system is', () => {
-    const place = { run_by: null, system_run_by: 'Alliance Rapid-reaction Corps' };
+    const place = {
+      run_by: null,
+      system_run_by: 'Alliance Rapid-reaction Corps',
+    };
     const said = runBy(place, NOW, ['Alliance Rapid-reaction Corps']);
     expect([said.of, said.yours, said.words]).toEqual([
       'system',
