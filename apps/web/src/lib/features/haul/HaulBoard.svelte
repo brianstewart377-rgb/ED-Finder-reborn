@@ -62,6 +62,7 @@
   import CarrierPanel from './CarrierPanel.svelte';
   import FinishedBuilds from './FinishedBuilds.svelte';
   import GoodsTable from './GoodsTable.svelte';
+  import type { LoadToBuy } from './load-to-buy';
   import { fitToWindow } from './pane-height';
   import PlannedBuilds from './PlannedBuilds.svelte';
   import {
@@ -103,6 +104,7 @@
     loadSystemKey,
     percentDone,
     pluginLine,
+    rememberSearch,
     saveSystemKey,
     shareDelivered,
     showsCarrier,
@@ -181,6 +183,8 @@
   // opened from Fill a carrier for them; null when it is about what is being
   // looked at.
   let loadMarkets = $state<number[] | null>(null);
+  // One load of many, when Where to buy was opened for that.
+  let oneLoad = $state.raw<LoadToBuy | null>(null);
   // What the carrier panel has been told about the Frontier links, for the
   // Carrier button, which the panel gives the focus back to.
   let link = $state<CarrierLinkAnswer | null>(null);
@@ -450,15 +454,17 @@
   );
   // What the Where to buy panel is about.
   const whereAbout = $derived(
-    loadTable
-      ? loadBuilds.length === 1
-        ? `A carrier load: ${buildTitle(loadBuilds[0])}`
-        : `A carrier load: ${loadBuilds.length} sites`
-      : chosenBuild
-        ? buildTitle(chosenBuild)
-        : allPlanned.length > 0
-          ? `Planned in ${active?.name}`
-          : 'Builds you are counting',
+    oneLoad
+      ? oneLoad.about
+      : loadTable
+        ? loadBuilds.length === 1
+          ? `A carrier load: ${buildTitle(loadBuilds[0])}`
+          : `A carrier load: ${loadBuilds.length} sites`
+        : chosenBuild
+          ? buildTitle(chosenBuild)
+          : allPlanned.length > 0
+            ? `Planned in ${active?.name}`
+            : 'Builds you are counting',
   );
   // The search kept for what is being looked at. A planned build has no
   // market number, so its step's id names it.
@@ -710,6 +716,7 @@
     void chosen;
     untrack(() => shut('where'));
     loadMarkets = null;
+    oneLoad = null;
   });
 
   /** Another commander's builds, or everyone's, have been picked: when the
@@ -889,6 +896,7 @@
       disabled={!somethingToBuy}
       onclick={() => {
         loadMarkets = null;
+        oneLoad = null;
         panel = 'where';
       }}
       data-testid="haul-where-open"
@@ -1415,7 +1423,28 @@
       open={panel === 'where'}
       onclose={() => shut('where')}
     >
-      {#if loadTable}
+      {#if oneLoad}
+        {@const { needs, system: forSystem } = oneLoad}
+        <!-- Opened from Fill a carrier, for one load of many. -->
+        <p class="state-copy" data-testid="haul-where-one-load">
+          For this load alone.
+          <button
+            type="button"
+            class="haul-text-button"
+            onclick={() => (panel = 'fit')}
+            data-testid="haul-back-to-loads">Back to the loads</button
+          >
+        </p>
+        {#key oneLoad}
+          <WhereToBuy
+            carriers={carriers?.carriers}
+            marketId={null}
+            {needs}
+            memory="load"
+            listed={{ system: forSystem }}
+          />
+        {/key}
+      {:else if loadTable}
         <!-- Opened from Fill a carrier: the sites of the load alone. -->
         {#if loadTable.to_buy_t === 0}
           <p class="state-copy" data-testid="haul-where-load-nothing">
@@ -1489,8 +1518,17 @@
         carrierAt={answer.carrier_at}
         systemName={fitGroup?.name ?? 'this system'}
         places={fitGroup?.key === haulingKey ? carriers?.carriers : []}
+        shown={panel === 'fit'}
         onwhere={(markets) => {
+          oneLoad = null;
           loadMarkets = markets;
+          panel = 'where';
+        }}
+        onload={(load) => {
+          // What the load's card has looked up is Where to buy's first answer.
+          if (load.found) rememberSearch('load', load.found);
+          loadMarkets = null;
+          oneLoad = load;
           panel = 'where';
         }}
       />

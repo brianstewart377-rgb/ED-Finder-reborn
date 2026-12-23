@@ -563,6 +563,8 @@ def test_a_carrier_its_own_status_line_says_is_empty_is_listed_as_holding_nothin
         "source_at) VALUES (%s, %s, %s, 7, 'frontier', '2026-12-14T09:00:00Z')", (MINE, loaded, steel))
     answer = session(database, scenario)
     assert [(c["carrier_id"], c["counted_t"]) for c in answer["carriers"]] == [(str(empty), 0), (str(loaded), 7)]
+    # Each says how old its own figures are.
+    assert [c["read_at"][:13] for c in answer["carriers"]] == ["2026-12-13T22", "2026-12-14T09"]
     assert answer["carrier_counted_t"] == 7 and answer["carrier_at"].startswith("2026-12-14T09:00:00")
     goods = {good["symbol"]: good for good in answer["together"]["goods"]}
     assert goods[steel]["carrier"] == 7 and goods[steel]["by_carrier"] == {str(empty): 0, str(loaded): 7}

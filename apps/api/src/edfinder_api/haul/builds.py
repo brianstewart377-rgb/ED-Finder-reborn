@@ -86,6 +86,8 @@ class CarrierShare:
     # The same, good by good: the page takes it off builds that are only
     # planned, which ask for goods no real build here may need.
     goods: Mapping[str, int] = field(default_factory=dict)
+    # When that was so: the oldest of its figures, or when it was seen empty.
+    read_at: Optional[datetime] = None
 
 
 @dataclass
@@ -523,9 +525,10 @@ async def _carriers(conn: Any, account_id: uuid.UUID, now: Sequence[Any],
     before, since what is on it is not known."""
     numbers = [one.carrier_id for one in now]
     per_carrier = await stock_of(conn, account_id, numbers)
-    some = {row["carrier_id"] for row in await conn.fetch(
-        "SELECT DISTINCT carrier_id FROM v3_private.haul_carrier_stock "
-        " WHERE owner_account_id = $1 AND carrier_id = ANY($2::bigint[])", account_id, numbers)}
+    some = {row["carrier_id"]: row["read_at"] for row in await conn.fetch(
+        "SELECT carrier_id, min(source_at) FILTER (WHERE " + COUNTS + ") AS read_at "
+        "  FROM v3_private.haul_carrier_stock "
+        " WHERE owner_account_id = $1 AND carrier_id = ANY($2::bigint[]) GROUP BY carrier_id", account_id, numbers)}
     empty = [one for one in now if one.total_t == 0 and one.carrier_id not in some]
     for one in empty:
         per_carrier.setdefault(one.carrier_id, {})
@@ -535,7 +538,8 @@ async def _carriers(conn: Any, account_id: uuid.UUID, now: Sequence[Any],
         if one.carrier_id in per_carrier:
             counted_t = sum(per_carrier[one.carrier_id].values())
             shares.append(CarrierShare(one.carrier_id, one.callsign, one.journal_fid, counted_t, one.capacity_t,
-                                       aboard(one, counted_t), per_carrier[one.carrier_id]))
+                                       aboard(one, counted_t), per_carrier[one.carrier_id],
+                                       some.get(one.carrier_id, one.total_at)))
     return per_carrier, shares, empty_at
 
 

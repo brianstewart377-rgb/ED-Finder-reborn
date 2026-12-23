@@ -9,7 +9,7 @@
   import { figure } from '$lib/words/figures';
   import { onDestroy, tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
-  import { Map as MapIcon, Route as RouteIcon } from '@lucide/svelte';
+  import { Map as MapIcon } from '@lucide/svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     getHaulSellers,
@@ -17,31 +17,23 @@
     getHaulSellersTogether,
     type AutocompleteSystem,
     type HaulCarrierPlace,
-    type HaulOffer,
     type HaulPad,
     type HaulSellersAnswer,
     type HaulTable,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
-  import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import { parseId64 } from '$lib/domain/id64';
   import { mapHref } from '$lib/features/map/map-href';
-  import { marketAge, whereToBuyFrom } from '$lib/galaxy-map/where-to-buy';
-  import RouteKeys from '$lib/features/route/RouteKeys.svelte';
-  import {
-    createMyRoute,
-    placeOf,
-    sameStops,
-    stopsOf,
-  } from '$lib/features/route/my-route.svelte';
+  import { whereToBuyFrom } from '$lib/galaxy-map/where-to-buy';
   import { carrierName, carrierSystem } from './carrier-where';
-  import GoodsToBuy from './GoodsToBuy.svelte';
   import { keepStations } from './kept-stations';
   import LongFlight from './LongFlight.svelte';
   import OwnPort from './OwnPort.svelte';
+  import { stationAge, stationPlace } from './station-words';
+  import StopsToSend from './StopsToSend.svelte';
   import {
     ARRIVAL_CHOICES,
     ageText,
@@ -49,7 +41,6 @@
     asOf,
     coverText,
     credits,
-    fromArrival,
     lightSeconds,
     lightYears,
     matchesText,
@@ -158,12 +149,6 @@
       : null,
   );
 
-  // The stops as they would be sent to EDMC, and whether they are the ones
-  // that were.
-  const route = createMyRoute();
-  const toSend = $derived(answer?.stops ? stopsOf(answer) : []);
-  const sent = $derived(sameStops(route.now, toSend) ? route.now : null);
-
   /** Hands the map the answer that is on screen, so that it asks for nothing. */
   function showOnMap(): void {
     const account = $auth.user?.account_id;
@@ -258,17 +243,6 @@
   // The furthest the site looks for a good that nothing in reach sells.
   const FURTHEST_LY = 500;
 
-  function place(station: HaulOffer): string {
-    return [
-      lightYears(station.distance_ly),
-      fromArrival(station.distance_to_arrival_ls),
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  }
-
-  const ageOf = ({ market_updated_at, old }: HaulOffer): string =>
-    marketAge({ updatedAt: market_updated_at, old });
   /** "14:02 today", where "as of" would not read. */
   const when = (stamp: string): string => asOf(stamp).replace(/^as of /u, '');
 
@@ -531,69 +505,7 @@
             >
           </div>
         {/if}
-        {#if sent}
-          <div class="to-edmc" data-testid="haul-sent">
-            <p role="status">
-              {sent.done < sent.stops.length
-                ? `Sent. Stop ${sent.done + 1} of ${sent.stops.length} is next.`
-                : sent.stops.length === 1
-                  ? 'The stop is done.'
-                  : `All ${sent.stops.length} stops are done.`}
-            </p>
-            <RouteKeys {route} />
-          </div>
-        {:else if route.ready && !stale}
-          <div class="to-edmc">
-            <Key
-              kind="main"
-              disabled={route.busy}
-              onclick={() => void route.send(toSend)}
-              data-testid="haul-send"
-            >
-              {#snippet icon()}<RouteIcon
-                  size={18}
-                  aria-hidden="true"
-                />{/snippet}
-              Send to EDMC
-            </Key>
-            <small
-              >{placeOf(route.now) ??
-                'One stop at a time, in EDMC and at the top of this page.'}</small
-            >
-            {#if route.problem}<p role="alert">{route.problem}</p>{/if}
-          </div>
-        {/if}
-        <ol class="haul-stops" data-testid="haul-stops">
-          {#each answer.stops as stop, index (stop.station.market_id)}
-            <li>
-              <div class="stop-head">
-                <strong>{stop.station.station_name}</strong>
-                {#if sent && index < sent.done}<Badge tone="good">Done</Badge>
-                {:else if sent && index === sent.done}<Badge>Next</Badge>{/if}
-                <OwnPort {answer} station={stop.station} />
-                <span
-                  >{stop.station.system_name ??
-                    ''}{#if stop.station.system_name}<CopyText
-                      text={stop.station.system_name}
-                    />{/if}</span
-                >
-                <span>{place(stop.station)}</span>
-                <LongFlight ls={stop.station.distance_to_arrival_ls} />
-                <small class:careful={stop.station.old}
-                  >{ageOf(stop.station)}</small
-                >
-              </div>
-              <GoodsToBuy
-                goods={stop.goods.map((good) => ({
-                  name: good.name ?? good.symbol,
-                  tonnes: good.tonnes,
-                  short: good.short,
-                }))}
-                label={`Buy at ${stop.station.station_name}`}
-              />
-            </li>
-          {/each}
-        </ol>
+        <StopsToSend {answer} {stale} />
         {#if answer.not_covered.length > 0 && !answer.elsewhere?.length}
           <!-- An answer kept on this browser from before each good said
                where the rest of it can be had. -->
@@ -643,7 +555,7 @@
                             text={seller.station.system_name}
                           /></span
                         >{/if}
-                      <span>{place(seller.station)}</span>
+                      <span>{stationPlace(seller.station)}</span>
                       <LongFlight ls={seller.station.distance_to_arrival_ls} />
                       <b
                         >{tonnes(seller.supply)} in stock{seller.enough
@@ -651,7 +563,7 @@
                           : ' (not enough)'}</b
                       >
                       <small class:careful={seller.station.old}
-                        >{ageOf(seller.station)}</small
+                        >{stationAge(seller.station)}</small
                       >
                     </li>
                   {/each}
@@ -832,7 +744,7 @@
                         ><OwnPort {answer} station={seller.station} /></td
                       >
                       <td data-head="Distance"
-                        >{place(seller.station)}
+                        >{stationPlace(seller.station)}
                         <LongFlight
                           ls={seller.station.distance_to_arrival_ls}
                         /></td
@@ -1031,38 +943,7 @@
   .where-controls .primary-button {
     margin-left: auto;
   }
-  .haul-stops {
-    display: grid;
-    gap: 0.5rem;
-    margin: 0;
-    padding: 0;
-    counter-reset: stop;
-    list-style: none;
-  }
   /* Each stop on a plate of its own, with its number on it. */
-  .haul-stops > li {
-    position: relative;
-    padding: 0.7rem 0.9rem 0.8rem 3.2rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--row-face);
-    counter-increment: stop;
-  }
-  .haul-stops > li::before {
-    content: counter(stop);
-    position: absolute;
-    top: 0.45rem;
-    left: 1rem;
-    color: var(--number);
-    font-family: var(--font-hud);
-    font-size: 1.8rem;
-    font-weight: 700;
-    line-height: 1.1;
-  }
-  .stop-head strong {
-    font-family: var(--font-hud);
-    font-size: 1.1rem;
-  }
   .haul-elsewhere {
     display: grid;
     gap: 0.6rem;
@@ -1073,7 +954,6 @@
   .haul-elsewhere .none {
     color: var(--text-dim);
   }
-  .stop-head,
   .elsewhere-head {
     display: flex;
     flex-wrap: wrap;
@@ -1081,20 +961,11 @@
     gap: 0.1rem 0.75rem;
     margin-bottom: 0.3rem;
   }
-  .stop-head > span:not([data-long-flight]),
-  .stop-head small,
   .elsewhere-head span,
   .haul-sellers small,
   .haul-stations small {
     color: var(--text-muted);
   }
-  .stop-head > span:not([data-long-flight]) {
-    font-size: 0.92rem;
-  }
-  .stop-head small {
-    font-size: 0.82rem;
-  }
-  .stop-head small.careful,
   .haul-sellers small.careful,
   .haul-stations small.careful {
     color: var(--warn);
@@ -1218,19 +1089,6 @@
     border-radius: 0.25rem;
     text-align: center;
     font-size: 0.85rem;
-  }
-  .to-edmc {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.9rem;
-    margin: 0.6rem 0 0.8rem;
-  }
-  .to-edmc p {
-    margin: 0;
-  }
-  .to-edmc small {
-    color: var(--text-muted);
   }
   .haul-by-good {
     margin-top: 1.25rem;

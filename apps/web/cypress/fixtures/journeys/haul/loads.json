@@ -1,0 +1,5081 @@
+{
+  "first_ports": {
+    "orbital_outpost_commercial": {
+      "within_50": [
+        {
+          "station": {
+            "market_id": 3534391808,
+            "station_name": "Furukawa Enterprise",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 176.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T08:02:29Z",
+            "old": false
+          },
+          "tonnes": 213,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "tonnes": 94,
+              "short": false
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "tonnes": 62,
+              "short": false
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "tonnes": 38,
+              "short": false
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "tonnes": 19,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128016384,
+            "station_name": "Daedalus",
+            "station_type": "Orbis Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 186.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:55:40Z",
+            "old": false
+          },
+          "tonnes": 15776,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "tonnes": 6660,
+              "short": false
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "tonnes": 5534,
+              "short": false
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "tonnes": 1792,
+              "short": false
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "tonnes": 521,
+              "short": false
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "tonnes": 500,
+              "short": false
+            },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "tonnes": 347,
+              "short": false
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "tonnes": 242,
+              "short": false
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "tonnes": 112,
+              "short": false
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "tonnes": 68,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3534390272,
+            "station_name": "Haberlandt Survey",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2622.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-07T20:59:14Z",
+            "old": false
+          },
+          "tonnes": 13,
+          "goods": [
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "tonnes": 13,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802408960,
+            "station_name": "Grebby Prospecting",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2625.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-30T02:08:10Z",
+            "old": false
+          },
+          "tonnes": 741,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "tonnes": 741,
+              "short": false
+            }
+          ]
+        }
+      ],
+      "within_150": [
+        {
+          "station": {
+            "market_id": 3534391808,
+            "station_name": "Furukawa Enterprise",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 176.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T08:02:29Z",
+            "old": false
+          },
+          "tonnes": 213,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "tonnes": 94,
+              "short": false
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "tonnes": 62,
+              "short": false
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "tonnes": 38,
+              "short": false
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "tonnes": 19,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128016384,
+            "station_name": "Daedalus",
+            "station_type": "Orbis Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 186.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:55:40Z",
+            "old": false
+          },
+          "tonnes": 347,
+          "goods": [
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "tonnes": 347,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3930406913,
+            "station_name": "Stronghold Carrier",
+            "station_type": "Planetary Outpost",
+            "system_id64": "1109989017963",
+            "system_name": "Alioth",
+            "distance_ly": 82.53,
+            "distance_to_arrival_ls": 4812.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T09:15:32Z",
+            "old": false
+          },
+          "tonnes": 26,
+          "goods": [
+            {
+              "symbol": "medicaldiagnosticequipment",
+              "name": "Medical Diagnostic Equipment",
+              "tonnes": 13,
+              "short": false
+            },
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "tonnes": 13,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3531252224,
+            "station_name": "Stillman Settlement",
+            "station_type": "Planetary Outpost",
+            "system_id64": "2037701937507",
+            "system_name": "Deriv-Dar",
+            "distance_ly": 83.57,
+            "distance_to_arrival_ls": 124809.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-06-23T03:08:06Z",
+            "old": true
+          },
+          "tonnes": 20458,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "tonnes": 6660,
+              "short": false
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "tonnes": 5534,
+              "short": false
+            },
+            {
+              "symbol": "cmmcomposite",
+              "name": "CMM Composite",
+              "tonnes": 4508,
+              "short": false
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "tonnes": 1792,
+              "short": false
+            },
+            {
+              "symbol": "ceramiccomposites",
+              "name": "Ceramic Composites",
+              "tonnes": 521,
+              "short": false
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "tonnes": 521,
+              "short": false
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "tonnes": 500,
+              "short": false
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "tonnes": 242,
+              "short": false
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "tonnes": 112,
+              "short": false
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "tonnes": 68,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3227946496,
+            "station_name": "Thomas Gateway",
+            "station_type": "Orbis Starport",
+            "system_id64": "2037701937507",
+            "system_name": "Deriv-Dar",
+            "distance_ly": 83.57,
+            "distance_to_arrival_ls": 124855.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-05-19T16:03:40Z",
+            "old": true
+          },
+          "tonnes": 791,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "tonnes": 741,
+              "short": false
+            },
+            {
+              "symbol": "fruitandvegetables",
+              "name": "Fruit and Vegetables",
+              "tonnes": 50,
+              "short": false
+            }
+          ]
+        }
+      ]
+    },
+    "coriolis_station": {
+      "within_50": [
+        {
+          "station": {
+            "market_id": 3534391808,
+            "station_name": "Furukawa Enterprise",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 176.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T08:02:29Z",
+            "old": false
+          },
+          "tonnes": 617,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "tonnes": 242,
+              "short": false
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "tonnes": 205,
+              "short": false
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "tonnes": 105,
+              "short": false
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "tonnes": 65,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128016384,
+            "station_name": "Daedalus",
+            "station_type": "Orbis Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 186.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:55:40Z",
+            "old": false
+          },
+          "tonnes": 51944,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "tonnes": 19436,
+              "short": false
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "tonnes": 12555,
+              "short": false
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "tonnes": 11660,
+              "short": false
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "tonnes": 4976,
+              "short": false
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "tonnes": 1166,
+              "short": false
+            },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "tonnes": 824,
+              "short": false
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "tonnes": 764,
+              "short": false
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "tonnes": 342,
+              "short": false
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "tonnes": 221,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3534390272,
+            "station_name": "Haberlandt Survey",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2622.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-07T20:59:14Z",
+            "old": false
+          },
+          "tonnes": 25,
+          "goods": [
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "tonnes": 25,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802408960,
+            "station_name": "Grebby Prospecting",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2625.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-30T02:08:10Z",
+            "old": false
+          },
+          "tonnes": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "tonnes": 2209,
+              "short": false
+            }
+          ]
+        }
+      ],
+      "within_150": [
+        {
+          "station": {
+            "market_id": 3534391808,
+            "station_name": "Furukawa Enterprise",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 176.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T08:02:29Z",
+            "old": false
+          },
+          "tonnes": 617,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "tonnes": 242,
+              "short": false
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "tonnes": 205,
+              "short": false
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "tonnes": 105,
+              "short": false
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "tonnes": 65,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128016384,
+            "station_name": "Daedalus",
+            "station_type": "Orbis Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 186.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:55:40Z",
+            "old": false
+          },
+          "tonnes": 824,
+          "goods": [
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "tonnes": 824,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3930406913,
+            "station_name": "Stronghold Carrier",
+            "station_type": "Planetary Outpost",
+            "system_id64": "1109989017963",
+            "system_name": "Alioth",
+            "distance_ly": 82.53,
+            "distance_to_arrival_ls": 4812.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T09:15:32Z",
+            "old": false
+          },
+          "tonnes": 50,
+          "goods": [
+            {
+              "symbol": "medicaldiagnosticequipment",
+              "name": "Medical Diagnostic Equipment",
+              "tonnes": 25,
+              "short": false
+            },
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "tonnes": 25,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3531252224,
+            "station_name": "Stillman Settlement",
+            "station_type": "Planetary Outpost",
+            "system_id64": "2037701937507",
+            "system_name": "Deriv-Dar",
+            "distance_ly": 83.57,
+            "distance_to_arrival_ls": 124809.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-06-23T03:08:06Z",
+            "old": true
+          },
+          "tonnes": 66688,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "tonnes": 19436,
+              "short": false
+            },
+            {
+              "symbol": "cmmcomposite",
+              "name": "CMM Composite",
+              "tonnes": 14241,
+              "short": false
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "tonnes": 12555,
+              "short": false
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "tonnes": 11660,
+              "short": false
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "tonnes": 4976,
+              "short": false
+            },
+            {
+              "symbol": "ceramiccomposites",
+              "name": "Ceramic Composites",
+              "tonnes": 1327,
+              "short": false
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "tonnes": 1166,
+              "short": false
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "tonnes": 764,
+              "short": false
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "tonnes": 342,
+              "short": false
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "tonnes": 221,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3227946496,
+            "station_name": "Thomas Gateway",
+            "station_type": "Orbis Starport",
+            "system_id64": "2037701937507",
+            "system_name": "Deriv-Dar",
+            "distance_ly": 83.57,
+            "distance_to_arrival_ls": 124855.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-05-19T16:03:40Z",
+            "old": true
+          },
+          "tonnes": 2354,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "tonnes": 2209,
+              "short": false
+            },
+            {
+              "symbol": "fruitandvegetables",
+              "name": "Fruit and Vegetables",
+              "tonnes": 145,
+              "short": false
+            }
+          ]
+        }
+      ]
+    },
+    "dodecahedron_t3": {
+      "within_50": [
+        {
+          "station": {
+            "market_id": 3534391808,
+            "station_name": "Furukawa Enterprise",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 176.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T08:02:29Z",
+            "old": false
+          },
+          "tonnes": 1514,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "tonnes": 605,
+              "short": false
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "tonnes": 483,
+              "short": false
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "tonnes": 263,
+              "short": false
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "tonnes": 163,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128016384,
+            "station_name": "Daedalus",
+            "station_type": "Orbis Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 186.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:55:40Z",
+            "old": false
+          },
+          "tonnes": 196859,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "tonnes": 74062,
+              "short": false
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "tonnes": 50248,
+              "short": false
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "tonnes": 43833,
+              "short": false
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "tonnes": 19405,
+              "short": false
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "tonnes": 3138,
+              "short": false
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "tonnes": 2855,
+              "short": false
+            },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "tonnes": 1970,
+              "short": false
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "tonnes": 825,
+              "short": false
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "tonnes": 523,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3534390272,
+            "station_name": "Haberlandt Survey",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2622.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-07T20:59:14Z",
+            "old": false
+          },
+          "tonnes": 63,
+          "goods": [
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "tonnes": 63,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802408960,
+            "station_name": "Grebby Prospecting",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2625.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-30T02:08:10Z",
+            "old": false
+          },
+          "tonnes": 8441,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "tonnes": 8441,
+              "short": false
+            }
+          ]
+        }
+      ],
+      "within_150": [
+        {
+          "station": {
+            "market_id": 3534391808,
+            "station_name": "Furukawa Enterprise",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 176.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T08:02:29Z",
+            "old": false
+          },
+          "tonnes": 1514,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "tonnes": 605,
+              "short": false
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "tonnes": 483,
+              "short": false
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "tonnes": 263,
+              "short": false
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "tonnes": 163,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128016384,
+            "station_name": "Daedalus",
+            "station_type": "Orbis Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 186.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:55:40Z",
+            "old": false
+          },
+          "tonnes": 196859,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "tonnes": 74062,
+              "short": false
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "tonnes": 50248,
+              "short": false
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "tonnes": 43833,
+              "short": false
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "tonnes": 19405,
+              "short": false
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "tonnes": 3138,
+              "short": false
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "tonnes": 2855,
+              "short": false
+            },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "tonnes": 1970,
+              "short": false
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "tonnes": 825,
+              "short": false
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "tonnes": 523,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3930406913,
+            "station_name": "Stronghold Carrier",
+            "station_type": "Planetary Outpost",
+            "system_id64": "1109989017963",
+            "system_name": "Alioth",
+            "distance_ly": 82.53,
+            "distance_to_arrival_ls": 4812.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T09:15:32Z",
+            "old": false
+          },
+          "tonnes": 440,
+          "goods": [
+            {
+              "symbol": "autofabricators",
+              "name": "Auto-Fabricators",
+              "tonnes": 314,
+              "short": false
+            },
+            {
+              "symbol": "medicaldiagnosticequipment",
+              "name": "Medical Diagnostic Equipment",
+              "tonnes": 63,
+              "short": false
+            },
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "tonnes": 63,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3531252224,
+            "station_name": "Stillman Settlement",
+            "station_type": "Planetary Outpost",
+            "system_id64": "2037701937507",
+            "system_name": "Deriv-Dar",
+            "distance_ly": 83.57,
+            "distance_to_arrival_ls": 124809.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-06-23T03:08:06Z",
+            "old": true
+          },
+          "tonnes": 21901,
+          "goods": [
+            {
+              "symbol": "cmmcomposite",
+              "name": "CMM Composite",
+              "tonnes": 16229,
+              "short": true
+            },
+            {
+              "symbol": "ceramiccomposites",
+              "name": "Ceramic Composites",
+              "tonnes": 5672,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3227946496,
+            "station_name": "Thomas Gateway",
+            "station_type": "Orbis Starport",
+            "system_id64": "2037701937507",
+            "system_name": "Deriv-Dar",
+            "distance_ly": 83.57,
+            "distance_to_arrival_ls": 124855.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-05-19T16:03:40Z",
+            "old": true
+          },
+          "tonnes": 8804,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "tonnes": 8441,
+              "short": false
+            },
+            {
+              "symbol": "fruitandvegetables",
+              "name": "Fruit and Vegetables",
+              "tonnes": 363,
+              "short": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "still_to_buy": {
+    "goods": {
+      "liquidoxygen": 4976,
+      "water": 2209,
+      "foodcartridges": 242,
+      "fruitandvegetables": 145,
+      "ceramiccomposites": 1327,
+      "cmmcomposite": 13741,
+      "insulatingmembrane": 824,
+      "polymers": 1166,
+      "semiconductors": 221,
+      "superconductors": 342,
+      "powergenerators": 65,
+      "waterpurifiers": 105,
+      "aluminium": 12555,
+      "copper": 764,
+      "steel": 19396,
+      "titanium": 11660,
+      "computercomponents": 205,
+      "medicaldiagnosticequipment": 25,
+      "nonlethalweapons": 25
+    },
+    "answer": {
+      "market_id": 3954301442,
+      "system_name": "Wregoe ZN-X c28-28",
+      "radius_ly": 50,
+      "pad": "L",
+      "cheapest_first": false,
+      "hide_old": false,
+      "only_enough": false,
+      "no_surface": false,
+      "max_arrival_ls": null,
+      "near_id64": "10477373803",
+      "near_name": "Sol",
+      "markets_as_of": "2026-09-20T02:00:00Z",
+      "position_known": true,
+      "goods": [
+        {
+          "symbol": "liquidoxygen",
+          "name": "Liquid oxygen",
+          "to_buy": 4976,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128016384,
+                "station_name": "Daedalus",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 186.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:55:40Z",
+                "old": false
+              },
+              "price": 1087,
+              "supply": 161253,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128016640,
+                "station_name": "Galileo",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 500.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:13:06Z",
+                "old": false
+              },
+              "price": 1087,
+              "supply": 158418,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128017920,
+                "station_name": "Columbus",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2620.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T18:49:20Z",
+                "old": false
+              },
+              "price": 1087,
+              "supply": 2721,
+              "enough": false
+            },
+            {
+              "station": {
+                "market_id": 128018176,
+                "station_name": "Titan City",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4724.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:40:15Z",
+                "old": false
+              },
+              "price": 1087,
+              "supply": 1952,
+              "enough": false
+            }
+          ]
+        },
+        {
+          "symbol": "water",
+          "name": "Water",
+          "to_buy": 2209,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 3802404096,
+                "station_name": "Vadamootoo Mining Base",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2621.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-08-09T17:26:45Z",
+                "old": true
+              },
+              "price": 48,
+              "supply": 11484,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3802408960,
+                "station_name": "Grebby Prospecting",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2625.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-08-30T02:08:10Z",
+                "old": false
+              },
+              "price": 38,
+              "supply": 15960,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3802404352,
+                "station_name": "Dewsnap Prospecting Station",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2626.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-01T13:50:45Z",
+                "old": false
+              },
+              "price": 48,
+              "supply": 11484,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3802407424,
+                "station_name": "Mathibeli Excavation Station",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4730.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-06T05:01:56Z",
+                "old": false
+              },
+              "price": 48,
+              "supply": 11484,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3802400512,
+                "station_name": "Shen Extraction Rigs",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 9142.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-08-15T17:24:13Z",
+                "old": true
+              },
+              "price": 48,
+              "supply": 9377,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "foodcartridges",
+          "name": "Food Cartridges",
+          "to_buy": 242,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 3534391808,
+                "station_name": "Furukawa Enterprise",
+                "station_type": "Planetary Outpost",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 176.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-05T08:02:29Z",
+                "old": false
+              },
+              "price": 63,
+              "supply": 91790,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3534389760,
+                "station_name": "Walz Depot",
+                "station_type": "Planetary Outpost",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 181.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-06T13:31:48Z",
+                "old": false
+              },
+              "price": 63,
+              "supply": 86322,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3534390016,
+                "station_name": "Ehrlich City",
+                "station_type": "Planetary Port",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 184.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-07T21:23:15Z",
+                "old": false
+              },
+              "price": 63,
+              "supply": 206856,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3802403328,
+                "station_name": "Alasa Industries",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2618.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-08-19T18:19:25Z",
+                "old": true
+              },
+              "price": 52,
+              "supply": 5229,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3802403584,
+                "station_name": "Fraser Industrial Moulding",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2622.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-08-22T23:23:56Z",
+                "old": false
+              },
+              "price": 131,
+              "supply": 5229,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "fruitandvegetables",
+          "name": "Fruit and Vegetables",
+          "to_buy": 145,
+          "sellers": []
+        },
+        {
+          "symbol": "ceramiccomposites",
+          "name": "Ceramic Composites",
+          "to_buy": 1327,
+          "sellers": []
+        },
+        {
+          "symbol": "cmmcomposite",
+          "name": "CMM Composite",
+          "to_buy": 13741,
+          "sellers": []
+        },
+        {
+          "symbol": "insulatingmembrane",
+          "name": "Insulating Membrane",
+          "to_buy": 824,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128016384,
+                "station_name": "Daedalus",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 186.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:55:40Z",
+                "old": false
+              },
+              "price": 10630,
+              "supply": 6083,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128016640,
+                "station_name": "Galileo",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 500.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:13:06Z",
+                "old": false
+              },
+              "price": 10630,
+              "supply": 5975,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128017920,
+                "station_name": "Columbus",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2620.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T18:49:20Z",
+                "old": false
+              },
+              "price": 10411,
+              "supply": 103,
+              "enough": false
+            },
+            {
+              "station": {
+                "market_id": 128018176,
+                "station_name": "Titan City",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4724.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:40:15Z",
+                "old": false
+              },
+              "price": 10410,
+              "supply": 74,
+              "enough": false
+            }
+          ]
+        },
+        {
+          "symbol": "polymers",
+          "name": "Polymers",
+          "to_buy": 1166,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128016384,
+                "station_name": "Daedalus",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 186.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:55:40Z",
+                "old": false
+              },
+              "price": 383,
+              "supply": 2257611,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128016640,
+                "station_name": "Galileo",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 500.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:13:06Z",
+                "old": false
+              },
+              "price": 383,
+              "supply": 2211057,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128017920,
+                "station_name": "Columbus",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2620.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T18:49:20Z",
+                "old": false
+              },
+              "price": 383,
+              "supply": 25029,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128018176,
+                "station_name": "Titan City",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4724.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:40:15Z",
+                "old": false
+              },
+              "price": 383,
+              "supply": 17964,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "semiconductors",
+          "name": "Semiconductors",
+          "to_buy": 221,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128016384,
+                "station_name": "Daedalus",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 186.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:55:40Z",
+                "old": false
+              },
+              "price": 1287,
+              "supply": 200806,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128016640,
+                "station_name": "Galileo",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 500.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:13:06Z",
+                "old": false
+              },
+              "price": 1287,
+              "supply": 197277,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128017920,
+                "station_name": "Columbus",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2620.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T18:49:20Z",
+                "old": false
+              },
+              "price": 1287,
+              "supply": 3388,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128018176,
+                "station_name": "Titan City",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4724.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:40:15Z",
+                "old": false
+              },
+              "price": 1287,
+              "supply": 2432,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "superconductors",
+          "name": "Superconductors",
+          "to_buy": 342,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128016384,
+                "station_name": "Daedalus",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 186.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:55:40Z",
+                "old": false
+              },
+              "price": 6808,
+              "supply": 705443,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128016640,
+                "station_name": "Galileo",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 500.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:13:06Z",
+                "old": false
+              },
+              "price": 6808,
+              "supply": 692599,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128017920,
+                "station_name": "Columbus",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2620.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T18:49:20Z",
+                "old": false
+              },
+              "price": 6808,
+              "supply": 6905,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128018176,
+                "station_name": "Titan City",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4724.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:40:15Z",
+                "old": false
+              },
+              "price": 6808,
+              "supply": 4956,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "powergenerators",
+          "name": "Power Generators",
+          "to_buy": 65,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 3534391808,
+                "station_name": "Furukawa Enterprise",
+                "station_type": "Planetary Outpost",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 176.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-05T08:02:29Z",
+                "old": false
+              },
+              "price": 2123,
+              "supply": 5378,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3534389760,
+                "station_name": "Walz Depot",
+                "station_type": "Planetary Outpost",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 181.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-06T13:31:48Z",
+                "old": false
+              },
+              "price": 2123,
+              "supply": 5065,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3534390016,
+                "station_name": "Ehrlich City",
+                "station_type": "Planetary Port",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 184.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-07T21:23:15Z",
+                "old": false
+              },
+              "price": 1995,
+              "supply": 16431,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "waterpurifiers",
+          "name": "Water Purifiers",
+          "to_buy": 105,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 3534391808,
+                "station_name": "Furukawa Enterprise",
+                "station_type": "Planetary Outpost",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 176.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-05T08:02:29Z",
+                "old": false
+              },
+              "price": 300,
+              "supply": 3193,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3534389760,
+                "station_name": "Walz Depot",
+                "station_type": "Planetary Outpost",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 181.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-06T13:31:48Z",
+                "old": false
+              },
+              "price": 300,
+              "supply": 3005,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3534390016,
+                "station_name": "Ehrlich City",
+                "station_type": "Planetary Port",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 184.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-07T21:23:15Z",
+                "old": false
+              },
+              "price": 300,
+              "supply": 7097,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3802403328,
+                "station_name": "Alasa Industries",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2618.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-08-19T18:19:25Z",
+                "old": true
+              },
+              "price": 309,
+              "supply": 5645,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3802403584,
+                "station_name": "Fraser Industrial Moulding",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2622.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-08-22T23:23:56Z",
+                "old": false
+              },
+              "price": 673,
+              "supply": 2823,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "aluminium",
+          "name": "Aluminium",
+          "to_buy": 12555,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128016384,
+                "station_name": "Daedalus",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 186.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:55:40Z",
+                "old": false
+              },
+              "price": 2548,
+              "supply": 266885,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128016640,
+                "station_name": "Galileo",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 500.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:13:06Z",
+                "old": false
+              },
+              "price": 2550,
+              "supply": 261346,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128017920,
+                "station_name": "Columbus",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2620.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T18:49:20Z",
+                "old": false
+              },
+              "price": 2695,
+              "supply": 14886,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128018176,
+                "station_name": "Titan City",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4724.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:40:15Z",
+                "old": false
+              },
+              "price": 2695,
+              "supply": 2135,
+              "enough": false
+            }
+          ]
+        },
+        {
+          "symbol": "copper",
+          "name": "Copper",
+          "to_buy": 764,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128016384,
+                "station_name": "Daedalus",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 186.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:55:40Z",
+                "old": false
+              },
+              "price": 641,
+              "supply": 5442584,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128016640,
+                "station_name": "Galileo",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 500.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:13:06Z",
+                "old": false
+              },
+              "price": 642,
+              "supply": 5331809,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128017920,
+                "station_name": "Columbus",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2620.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T18:49:20Z",
+                "old": false
+              },
+              "price": 735,
+              "supply": 29778,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128018176,
+                "station_name": "Titan City",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4724.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:40:15Z",
+                "old": false
+              },
+              "price": 735,
+              "supply": 42747,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "steel",
+          "name": "Steel",
+          "to_buy": 19396,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128016384,
+                "station_name": "Daedalus",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 186.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:55:40Z",
+                "old": false
+              },
+              "price": 4151,
+              "supply": 489524,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128016640,
+                "station_name": "Galileo",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 500.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:13:06Z",
+                "old": false
+              },
+              "price": 4151,
+              "supply": 480356,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128017920,
+                "station_name": "Columbus",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2620.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T18:49:20Z",
+                "old": false
+              },
+              "price": 4386,
+              "supply": 19764,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128018176,
+                "station_name": "Titan City",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4724.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:40:15Z",
+                "old": false
+              },
+              "price": 4386,
+              "supply": 7111,
+              "enough": false
+            }
+          ]
+        },
+        {
+          "symbol": "titanium",
+          "name": "Titanium",
+          "to_buy": 11660,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128016384,
+                "station_name": "Daedalus",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 186.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:55:40Z",
+                "old": false
+              },
+              "price": 4404,
+              "supply": 464023,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128016640,
+                "station_name": "Galileo",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 500.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:13:06Z",
+                "old": false
+              },
+              "price": 4405,
+              "supply": 455332,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128017920,
+                "station_name": "Columbus",
+                "station_type": "Ocellus Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2620.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T18:49:20Z",
+                "old": false
+              },
+              "price": 4644,
+              "supply": 18791,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128018176,
+                "station_name": "Titan City",
+                "station_type": "Orbis Starport",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4724.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T19:40:15Z",
+                "old": false
+              },
+              "price": 4644,
+              "supply": 6742,
+              "enough": false
+            }
+          ]
+        },
+        {
+          "symbol": "computercomponents",
+          "name": "Computer Components",
+          "to_buy": 205,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 3534391808,
+                "station_name": "Furukawa Enterprise",
+                "station_type": "Planetary Outpost",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 176.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-05T08:02:29Z",
+                "old": false
+              },
+              "price": 513,
+              "supply": 9200,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3534389760,
+                "station_name": "Walz Depot",
+                "station_type": "Planetary Outpost",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 181.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-06T13:31:48Z",
+                "old": false
+              },
+              "price": 513,
+              "supply": 8669,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3534390016,
+                "station_name": "Ehrlich City",
+                "station_type": "Planetary Port",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 184.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-07T21:23:15Z",
+                "old": false
+              },
+              "price": 436,
+              "supply": 25421,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "medicaldiagnosticequipment",
+          "name": "Medical Diagnostic Equipment",
+          "to_buy": 25,
+          "sellers": []
+        },
+        {
+          "symbol": "nonlethalweapons",
+          "name": "Non-Lethal Weapons",
+          "to_buy": 25,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 3534390272,
+                "station_name": "Haberlandt Survey",
+                "station_type": "Planetary Outpost",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 2622.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-07T20:59:14Z",
+                "old": false
+              },
+              "price": 1511,
+              "supply": 10975,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3802407936,
+                "station_name": "Banyard Command Outpost",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4733.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-01T20:01:48Z",
+                "old": false
+              },
+              "price": 1591,
+              "supply": 15,
+              "enough": false
+            },
+            {
+              "station": {
+                "market_id": 3802407680,
+                "station_name": "Aithal Garrison",
+                "station_type": "Settlement",
+                "system_id64": "10477373803",
+                "system_name": "Sol",
+                "distance_ly": 0.0,
+                "distance_to_arrival_ls": 4734.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-08-22T19:50:14Z",
+                "old": false
+              },
+              "price": 1589,
+              "supply": 15,
+              "enough": false
+            }
+          ]
+        }
+      ],
+      "stops": [
+        {
+          "station": {
+            "market_id": 3534391808,
+            "station_name": "Furukawa Enterprise",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 176.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T08:02:29Z",
+            "old": false
+          },
+          "tonnes": 617,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "tonnes": 242,
+              "short": false
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "tonnes": 205,
+              "short": false
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "tonnes": 105,
+              "short": false
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "tonnes": 65,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128016384,
+            "station_name": "Daedalus",
+            "station_type": "Orbis Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 186.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:55:40Z",
+            "old": false
+          },
+          "tonnes": 51904,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "tonnes": 19396,
+              "short": false
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "tonnes": 12555,
+              "short": false
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "tonnes": 11660,
+              "short": false
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "tonnes": 4976,
+              "short": false
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "tonnes": 1166,
+              "short": false
+            },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "tonnes": 824,
+              "short": false
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "tonnes": 764,
+              "short": false
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "tonnes": 342,
+              "short": false
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "tonnes": 221,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3534390272,
+            "station_name": "Haberlandt Survey",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2622.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-07T20:59:14Z",
+            "old": false
+          },
+          "tonnes": 25,
+          "goods": [
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "tonnes": 25,
+              "short": false
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802408960,
+            "station_name": "Grebby Prospecting",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2625.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-30T02:08:10Z",
+            "old": false
+          },
+          "tonnes": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "tonnes": 2209,
+              "short": false
+            }
+          ]
+        }
+      ],
+      "shorter_flights": null,
+      "not_covered": [
+        {
+          "symbol": "cmmcomposite",
+          "name": "CMM Composite",
+          "tonnes": 13741,
+          "short": true
+        },
+        {
+          "symbol": "ceramiccomposites",
+          "name": "Ceramic Composites",
+          "tonnes": 1327,
+          "short": true
+        },
+        {
+          "symbol": "fruitandvegetables",
+          "name": "Fruit and Vegetables",
+          "tonnes": 145,
+          "short": true
+        },
+        {
+          "symbol": "medicaldiagnosticequipment",
+          "name": "Medical Diagnostic Equipment",
+          "tonnes": 25,
+          "short": true
+        }
+      ],
+      "elsewhere": [
+        {
+          "symbol": "cmmcomposite",
+          "name": "CMM Composite",
+          "tonnes": 13741,
+          "within_ly": 150,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 3531252224,
+                "station_name": "Stillman Settlement",
+                "station_type": "Planetary Outpost",
+                "system_id64": "2037701937507",
+                "system_name": "Deriv-Dar",
+                "distance_ly": 83.57,
+                "distance_to_arrival_ls": 124809.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-06-23T03:08:06Z",
+                "old": true
+              },
+              "price": 5568,
+              "supply": 16229,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "ceramiccomposites",
+          "name": "Ceramic Composites",
+          "tonnes": 1327,
+          "within_ly": 150,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 3531252224,
+                "station_name": "Stillman Settlement",
+                "station_type": "Planetary Outpost",
+                "system_id64": "2037701937507",
+                "system_name": "Deriv-Dar",
+                "distance_ly": 83.57,
+                "distance_to_arrival_ls": 124809.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-06-23T03:08:06Z",
+                "old": true
+              },
+              "price": 859,
+              "supply": 14011,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "fruitandvegetables",
+          "name": "Fruit and Vegetables",
+          "tonnes": 145,
+          "within_ly": 150,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 3867296000,
+                "station_name": "Goto Horticultural Farm",
+                "station_type": "Settlement",
+                "system_id64": "1109989017963",
+                "system_name": "Alioth",
+                "distance_ly": 82.53,
+                "distance_to_arrival_ls": 2275.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-01-06T20:24:03Z",
+                "old": true
+              },
+              "price": 283,
+              "supply": 1581,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3867302144,
+                "station_name": "Crosby Agricultural Hub",
+                "station_type": "Settlement",
+                "system_id64": "1109989017963",
+                "system_name": "Alioth",
+                "distance_ly": 82.53,
+                "distance_to_arrival_ls": 2297.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-03-09T10:11:19Z",
+                "old": true
+              },
+              "price": 305,
+              "supply": 2092,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3867303424,
+                "station_name": "Sherlock Hydroponics Exchange",
+                "station_type": "Settlement",
+                "system_id64": "1109989017963",
+                "system_name": "Alioth",
+                "distance_ly": 82.53,
+                "distance_to_arrival_ls": 2299.0,
+                "largest_pad": "L",
+                "market_updated_at": "2025-06-04T23:02:42Z",
+                "old": true
+              },
+              "price": 315,
+              "supply": 1976,
+              "enough": true
+            }
+          ]
+        },
+        {
+          "symbol": "medicaldiagnosticequipment",
+          "name": "Medical Diagnostic Equipment",
+          "tonnes": 25,
+          "within_ly": 150,
+          "sellers": [
+            {
+              "station": {
+                "market_id": 128975463,
+                "station_name": "Lakon Spaceways Central",
+                "station_type": "Planetary Outpost",
+                "system_id64": "1109989017963",
+                "system_name": "Alioth",
+                "distance_ly": 82.53,
+                "distance_to_arrival_ls": 1243.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-08-17T15:54:01Z",
+                "old": true
+              },
+              "price": 2433,
+              "supply": 64028,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 3930406913,
+                "station_name": "Stronghold Carrier",
+                "station_type": "Planetary Outpost",
+                "system_id64": "1109989017963",
+                "system_name": "Alioth",
+                "distance_ly": 82.53,
+                "distance_to_arrival_ls": 4812.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-05T09:15:32Z",
+                "old": false
+              },
+              "price": 2433,
+              "supply": 17429,
+              "enough": true
+            },
+            {
+              "station": {
+                "market_id": 128141816,
+                "station_name": "Golden Gate",
+                "station_type": "Coriolis Starport",
+                "system_id64": "1109989017963",
+                "system_name": "Alioth",
+                "distance_ly": 82.53,
+                "distance_to_arrival_ls": 7782.0,
+                "largest_pad": "L",
+                "market_updated_at": "2026-09-08T16:57:24Z",
+                "old": false
+              },
+              "price": 2433,
+              "supply": 59310,
+              "enough": true
+            }
+          ]
+        }
+      ],
+      "stations": [
+        {
+          "station": {
+            "market_id": 128016384,
+            "station_name": "Daedalus",
+            "station_type": "Orbis Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 186.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:55:40Z",
+            "old": false
+          },
+          "matches": 9,
+          "partial": 0,
+          "covered_t": 51904,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "price": 4151,
+              "supply": 489524,
+              "to_buy": 19396,
+              "enough": true,
+              "tonnes": 19396
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "price": 2548,
+              "supply": 266885,
+              "to_buy": 12555,
+              "enough": true,
+              "tonnes": 12555
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "price": 4404,
+              "supply": 464023,
+              "to_buy": 11660,
+              "enough": true,
+              "tonnes": 11660
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "price": 1087,
+              "supply": 161253,
+              "to_buy": 4976,
+              "enough": true,
+              "tonnes": 4976
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "price": 383,
+              "supply": 2257611,
+              "to_buy": 1166,
+              "enough": true,
+              "tonnes": 1166
+            },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "price": 10630,
+              "supply": 6083,
+              "to_buy": 824,
+              "enough": true,
+              "tonnes": 824
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "price": 641,
+              "supply": 5442584,
+              "to_buy": 764,
+              "enough": true,
+              "tonnes": 764
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "price": 6808,
+              "supply": 705443,
+              "to_buy": 342,
+              "enough": true,
+              "tonnes": 342
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "price": 1287,
+              "supply": 200806,
+              "to_buy": 221,
+              "enough": true,
+              "tonnes": 221
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128016640,
+            "station_name": "Galileo",
+            "station_type": "Ocellus Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 500.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:13:06Z",
+            "old": false
+          },
+          "matches": 9,
+          "partial": 0,
+          "covered_t": 51904,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "price": 4151,
+              "supply": 480356,
+              "to_buy": 19396,
+              "enough": true,
+              "tonnes": 19396
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "price": 2550,
+              "supply": 261346,
+              "to_buy": 12555,
+              "enough": true,
+              "tonnes": 12555
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "price": 4405,
+              "supply": 455332,
+              "to_buy": 11660,
+              "enough": true,
+              "tonnes": 11660
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "price": 1087,
+              "supply": 158418,
+              "to_buy": 4976,
+              "enough": true,
+              "tonnes": 4976
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "price": 383,
+              "supply": 2211057,
+              "to_buy": 1166,
+              "enough": true,
+              "tonnes": 1166
+            },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "price": 10630,
+              "supply": 5975,
+              "to_buy": 824,
+              "enough": true,
+              "tonnes": 824
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "price": 642,
+              "supply": 5331809,
+              "to_buy": 764,
+              "enough": true,
+              "tonnes": 764
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "price": 6808,
+              "supply": 692599,
+              "to_buy": 342,
+              "enough": true,
+              "tonnes": 342
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "price": 1287,
+              "supply": 197277,
+              "to_buy": 221,
+              "enough": true,
+              "tonnes": 221
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128017920,
+            "station_name": "Columbus",
+            "station_type": "Ocellus Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2620.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T18:49:20Z",
+            "old": false
+          },
+          "matches": 7,
+          "partial": 2,
+          "covered_t": 48928,
+          "goods": [
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "price": 4386,
+              "supply": 19764,
+              "to_buy": 19396,
+              "enough": true,
+              "tonnes": 19396
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "price": 2695,
+              "supply": 14886,
+              "to_buy": 12555,
+              "enough": true,
+              "tonnes": 12555
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "price": 4644,
+              "supply": 18791,
+              "to_buy": 11660,
+              "enough": true,
+              "tonnes": 11660
+            },
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "price": 383,
+              "supply": 25029,
+              "to_buy": 1166,
+              "enough": true,
+              "tonnes": 1166
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "price": 735,
+              "supply": 29778,
+              "to_buy": 764,
+              "enough": true,
+              "tonnes": 764
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "price": 6808,
+              "supply": 6905,
+              "to_buy": 342,
+              "enough": true,
+              "tonnes": 342
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "price": 1287,
+              "supply": 3388,
+              "to_buy": 221,
+              "enough": true,
+              "tonnes": 221
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "price": 1087,
+              "supply": 2721,
+              "to_buy": 4976,
+              "enough": false,
+              "tonnes": 2721
+            },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "price": 10411,
+              "supply": 103,
+              "to_buy": 824,
+              "enough": false,
+              "tonnes": 103
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 128018176,
+            "station_name": "Titan City",
+            "station_type": "Orbis Starport",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 4724.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-08T19:40:15Z",
+            "old": false
+          },
+          "matches": 4,
+          "partial": 5,
+          "covered_t": 20507,
+          "goods": [
+            {
+              "symbol": "polymers",
+              "name": "Polymers",
+              "price": 383,
+              "supply": 17964,
+              "to_buy": 1166,
+              "enough": true,
+              "tonnes": 1166
+            },
+            {
+              "symbol": "copper",
+              "name": "Copper",
+              "price": 735,
+              "supply": 42747,
+              "to_buy": 764,
+              "enough": true,
+              "tonnes": 764
+            },
+            {
+              "symbol": "superconductors",
+              "name": "Superconductors",
+              "price": 6808,
+              "supply": 4956,
+              "to_buy": 342,
+              "enough": true,
+              "tonnes": 342
+            },
+            {
+              "symbol": "semiconductors",
+              "name": "Semiconductors",
+              "price": 1287,
+              "supply": 2432,
+              "to_buy": 221,
+              "enough": true,
+              "tonnes": 221
+            },
+            {
+              "symbol": "steel",
+              "name": "Steel",
+              "price": 4386,
+              "supply": 7111,
+              "to_buy": 19396,
+              "enough": false,
+              "tonnes": 7111
+            },
+            {
+              "symbol": "titanium",
+              "name": "Titanium",
+              "price": 4644,
+              "supply": 6742,
+              "to_buy": 11660,
+              "enough": false,
+              "tonnes": 6742
+            },
+            {
+              "symbol": "aluminium",
+              "name": "Aluminium",
+              "price": 2695,
+              "supply": 2135,
+              "to_buy": 12555,
+              "enough": false,
+              "tonnes": 2135
+            },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "price": 1087,
+              "supply": 1952,
+              "to_buy": 4976,
+              "enough": false,
+              "tonnes": 1952
+            },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "price": 10410,
+              "supply": 74,
+              "to_buy": 824,
+              "enough": false,
+              "tonnes": 74
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3534391808,
+            "station_name": "Furukawa Enterprise",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 176.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-05T08:02:29Z",
+            "old": false
+          },
+          "matches": 4,
+          "partial": 0,
+          "covered_t": 617,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "price": 63,
+              "supply": 91790,
+              "to_buy": 242,
+              "enough": true,
+              "tonnes": 242
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "price": 513,
+              "supply": 9200,
+              "to_buy": 205,
+              "enough": true,
+              "tonnes": 205
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "price": 300,
+              "supply": 3193,
+              "to_buy": 105,
+              "enough": true,
+              "tonnes": 105
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "price": 2123,
+              "supply": 5378,
+              "to_buy": 65,
+              "enough": true,
+              "tonnes": 65
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3534389760,
+            "station_name": "Walz Depot",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 181.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-06T13:31:48Z",
+            "old": false
+          },
+          "matches": 4,
+          "partial": 0,
+          "covered_t": 617,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "price": 63,
+              "supply": 86322,
+              "to_buy": 242,
+              "enough": true,
+              "tonnes": 242
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "price": 513,
+              "supply": 8669,
+              "to_buy": 205,
+              "enough": true,
+              "tonnes": 205
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "price": 300,
+              "supply": 3005,
+              "to_buy": 105,
+              "enough": true,
+              "tonnes": 105
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "price": 2123,
+              "supply": 5065,
+              "to_buy": 65,
+              "enough": true,
+              "tonnes": 65
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3534390016,
+            "station_name": "Ehrlich City",
+            "station_type": "Planetary Port",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 184.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-07T21:23:15Z",
+            "old": false
+          },
+          "matches": 4,
+          "partial": 0,
+          "covered_t": 617,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "price": 63,
+              "supply": 206856,
+              "to_buy": 242,
+              "enough": true,
+              "tonnes": 242
+            },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "price": 436,
+              "supply": 25421,
+              "to_buy": 205,
+              "enough": true,
+              "tonnes": 205
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "price": 300,
+              "supply": 7097,
+              "to_buy": 105,
+              "enough": true,
+              "tonnes": 105
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "price": 1995,
+              "supply": 16431,
+              "to_buy": 65,
+              "enough": true,
+              "tonnes": 65
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802403584,
+            "station_name": "Fraser Industrial Moulding",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2622.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-22T23:23:56Z",
+            "old": false
+          },
+          "matches": 2,
+          "partial": 0,
+          "covered_t": 347,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "price": 131,
+              "supply": 5229,
+              "to_buy": 242,
+              "enough": true,
+              "tonnes": 242
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "price": 673,
+              "supply": 2823,
+              "to_buy": 105,
+              "enough": true,
+              "tonnes": 105
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802403328,
+            "station_name": "Alasa Industries",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2618.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-19T18:19:25Z",
+            "old": true
+          },
+          "matches": 2,
+          "partial": 0,
+          "covered_t": 347,
+          "goods": [
+            {
+              "symbol": "foodcartridges",
+              "name": "Food Cartridges",
+              "price": 52,
+              "supply": 5229,
+              "to_buy": 242,
+              "enough": true,
+              "tonnes": 242
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "price": 309,
+              "supply": 5645,
+              "to_buy": 105,
+              "enough": true,
+              "tonnes": 105
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802408960,
+            "station_name": "Grebby Prospecting",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2625.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-30T02:08:10Z",
+            "old": false
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 38,
+              "supply": 15960,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802404352,
+            "station_name": "Dewsnap Prospecting Station",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2626.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-01T13:50:45Z",
+            "old": false
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 48,
+              "supply": 11484,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802407424,
+            "station_name": "Mathibeli Excavation Station",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 4730.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-06T05:01:56Z",
+            "old": false
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 48,
+              "supply": 11484,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802400000,
+            "station_name": "Navarrete's Prospect",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 9142.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-06T04:59:11Z",
+            "old": false
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 48,
+              "supply": 11484,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802404096,
+            "station_name": "Vadamootoo Mining Base",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2621.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-09T17:26:45Z",
+            "old": true
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 48,
+              "supply": 11484,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802400512,
+            "station_name": "Shen Extraction Rigs",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 9142.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-15T17:24:13Z",
+            "old": true
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 48,
+              "supply": 9377,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802400256,
+            "station_name": "Amos Mining Hub",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 9142.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-07-11T17:01:35Z",
+            "old": true
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 48,
+              "supply": 11484,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802401536,
+            "station_name": "Abimbola Metallurgic Reserve",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 9143.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-04T05:41:59Z",
+            "old": true
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 48,
+              "supply": 11484,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3807124736,
+            "station_name": "Awolowo Mineralogic Base",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 18615.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-07-21T02:34:36Z",
+            "old": true
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 48,
+              "supply": 11484,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3807124480,
+            "station_name": "Florianz Mining Prospect",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 18615.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-19T19:29:59Z",
+            "old": true
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 46,
+              "supply": 12058,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802405888,
+            "station_name": "Ponomarenko's Drilling",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 21084.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-16T04:14:34Z",
+            "old": true
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 2209,
+          "goods": [
+            {
+              "symbol": "water",
+              "name": "Water",
+              "price": 48,
+              "supply": 11484,
+              "to_buy": 2209,
+              "enough": true,
+              "tonnes": 2209
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802402304,
+            "station_name": "Avery Manufacturing Hub",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 9144.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-04T08:57:08Z",
+            "old": false
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 105,
+          "goods": [
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "price": 318,
+              "supply": 4391,
+              "to_buy": 105,
+              "enough": true,
+              "tonnes": 105
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3534390272,
+            "station_name": "Haberlandt Survey",
+            "station_type": "Planetary Outpost",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 2622.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-07T20:59:14Z",
+            "old": false
+          },
+          "matches": 1,
+          "partial": 0,
+          "covered_t": 25,
+          "goods": [
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "price": 1511,
+              "supply": 10975,
+              "to_buy": 25,
+              "enough": true,
+              "tonnes": 25
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802407936,
+            "station_name": "Banyard Command Outpost",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 4733.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-09-01T20:01:48Z",
+            "old": false
+          },
+          "matches": 0,
+          "partial": 1,
+          "covered_t": 15,
+          "goods": [
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "price": 1591,
+              "supply": 15,
+              "to_buy": 25,
+              "enough": false,
+              "tonnes": 15
+            }
+          ]
+        },
+        {
+          "station": {
+            "market_id": 3802407680,
+            "station_name": "Aithal Garrison",
+            "station_type": "Settlement",
+            "system_id64": "10477373803",
+            "system_name": "Sol",
+            "distance_ly": 0.0,
+            "distance_to_arrival_ls": 4734.0,
+            "largest_pad": "L",
+            "market_updated_at": "2026-08-22T19:50:14Z",
+            "old": false
+          },
+          "matches": 0,
+          "partial": 1,
+          "covered_t": 15,
+          "goods": [
+            {
+              "symbol": "nonlethalweapons",
+              "name": "Non-Lethal Weapons",
+              "price": 1589,
+              "supply": 15,
+              "to_buy": 25,
+              "enough": false,
+              "tonnes": 15
+            }
+          ]
+        }
+      ],
+      "system_id64": "7780836610810",
+      "places": {
+        "1109989017963": {
+          "x": -33.65625,
+          "y": 72.46875,
+          "z": -20.65625
+        },
+        "2037701937507": {
+          "x": -4.46875,
+          "y": 11.0,
+          "z": -82.71875
+        },
+        "7780836610810": {
+          "x": 233.875,
+          "y": 30.53125,
+          "z": 181.28125
+        },
+        "10477373803": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "own_systems": []
+    }
+  },
+  "loads": {
+    "one": {
+      "goods": {
+        "steel": 19396,
+        "aluminium": 5264
+      },
+      "answer": {
+        "market_id": 3954301442,
+        "system_name": "Wregoe ZN-X c28-28",
+        "radius_ly": 50,
+        "pad": "L",
+        "cheapest_first": false,
+        "hide_old": false,
+        "only_enough": false,
+        "no_surface": false,
+        "max_arrival_ls": null,
+        "near_id64": "10477373803",
+        "near_name": "Sol",
+        "markets_as_of": "2026-09-20T02:00:00Z",
+        "position_known": true,
+        "goods": [
+          {
+            "symbol": "steel",
+            "name": "Steel",
+            "to_buy": 19396,
+            "sellers": [
+              {
+                "station": {
+                  "market_id": 128016384,
+                  "station_name": "Daedalus",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 186.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:55:40Z",
+                  "old": false
+                },
+                "price": 4151,
+                "supply": 489524,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128016640,
+                  "station_name": "Galileo",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 500.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:13:06Z",
+                  "old": false
+                },
+                "price": 4151,
+                "supply": 480356,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128017920,
+                  "station_name": "Columbus",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 2620.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T18:49:20Z",
+                  "old": false
+                },
+                "price": 4386,
+                "supply": 19764,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128018176,
+                  "station_name": "Titan City",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 4724.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:40:15Z",
+                  "old": false
+                },
+                "price": 4386,
+                "supply": 7111,
+                "enough": false
+              }
+            ]
+          },
+          {
+            "symbol": "aluminium",
+            "name": "Aluminium",
+            "to_buy": 5264,
+            "sellers": [
+              {
+                "station": {
+                  "market_id": 128016384,
+                  "station_name": "Daedalus",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 186.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:55:40Z",
+                  "old": false
+                },
+                "price": 2548,
+                "supply": 266885,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128016640,
+                  "station_name": "Galileo",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 500.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:13:06Z",
+                  "old": false
+                },
+                "price": 2550,
+                "supply": 261346,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128017920,
+                  "station_name": "Columbus",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 2620.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T18:49:20Z",
+                  "old": false
+                },
+                "price": 2695,
+                "supply": 14886,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128018176,
+                  "station_name": "Titan City",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 4724.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:40:15Z",
+                  "old": false
+                },
+                "price": 2695,
+                "supply": 2135,
+                "enough": false
+              }
+            ]
+          }
+        ],
+        "stops": [
+          {
+            "station": {
+              "market_id": 128016384,
+              "station_name": "Daedalus",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 186.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:55:40Z",
+              "old": false
+            },
+            "tonnes": 24660,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "tonnes": 19396,
+                "short": false
+              },
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "tonnes": 5264,
+                "short": false
+              }
+            ]
+          }
+        ],
+        "shorter_flights": null,
+        "not_covered": [],
+        "elsewhere": [],
+        "stations": [
+          {
+            "station": {
+              "market_id": 128016384,
+              "station_name": "Daedalus",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 186.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:55:40Z",
+              "old": false
+            },
+            "matches": 2,
+            "partial": 0,
+            "covered_t": 24660,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "price": 4151,
+                "supply": 489524,
+                "to_buy": 19396,
+                "enough": true,
+                "tonnes": 19396
+              },
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "price": 2548,
+                "supply": 266885,
+                "to_buy": 5264,
+                "enough": true,
+                "tonnes": 5264
+              }
+            ]
+          },
+          {
+            "station": {
+              "market_id": 128016640,
+              "station_name": "Galileo",
+              "station_type": "Ocellus Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 500.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:13:06Z",
+              "old": false
+            },
+            "matches": 2,
+            "partial": 0,
+            "covered_t": 24660,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "price": 4151,
+                "supply": 480356,
+                "to_buy": 19396,
+                "enough": true,
+                "tonnes": 19396
+              },
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "price": 2550,
+                "supply": 261346,
+                "to_buy": 5264,
+                "enough": true,
+                "tonnes": 5264
+              }
+            ]
+          },
+          {
+            "station": {
+              "market_id": 128017920,
+              "station_name": "Columbus",
+              "station_type": "Ocellus Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 2620.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T18:49:20Z",
+              "old": false
+            },
+            "matches": 2,
+            "partial": 0,
+            "covered_t": 24660,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "price": 4386,
+                "supply": 19764,
+                "to_buy": 19396,
+                "enough": true,
+                "tonnes": 19396
+              },
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "price": 2695,
+                "supply": 14886,
+                "to_buy": 5264,
+                "enough": true,
+                "tonnes": 5264
+              }
+            ]
+          },
+          {
+            "station": {
+              "market_id": 128018176,
+              "station_name": "Titan City",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 4724.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:40:15Z",
+              "old": false
+            },
+            "matches": 0,
+            "partial": 2,
+            "covered_t": 9246,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "price": 4386,
+                "supply": 7111,
+                "to_buy": 19396,
+                "enough": false,
+                "tonnes": 7111
+              },
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "price": 2695,
+                "supply": 2135,
+                "to_buy": 5264,
+                "enough": false,
+                "tonnes": 2135
+              }
+            ]
+          }
+        ],
+        "system_id64": "7780836610810",
+        "places": {
+          "7780836610810": {
+            "x": 233.875,
+            "y": 30.53125,
+            "z": 181.28125
+          },
+          "10477373803": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        },
+        "own_systems": []
+      }
+    },
+    "both_1": {
+      "goods": {
+        "steel": 19396,
+        "liquidoxygen": 4976
+      },
+      "answer": {
+        "market_id": 3954301442,
+        "system_name": "Wregoe ZN-X c28-28",
+        "radius_ly": 50,
+        "pad": "L",
+        "cheapest_first": false,
+        "hide_old": false,
+        "only_enough": false,
+        "no_surface": false,
+        "max_arrival_ls": null,
+        "near_id64": "10477373803",
+        "near_name": "Sol",
+        "markets_as_of": "2026-09-20T02:00:00Z",
+        "position_known": true,
+        "goods": [
+          {
+            "symbol": "steel",
+            "name": "Steel",
+            "to_buy": 19396,
+            "sellers": [
+              {
+                "station": {
+                  "market_id": 128016384,
+                  "station_name": "Daedalus",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 186.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:55:40Z",
+                  "old": false
+                },
+                "price": 4151,
+                "supply": 489524,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128016640,
+                  "station_name": "Galileo",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 500.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:13:06Z",
+                  "old": false
+                },
+                "price": 4151,
+                "supply": 480356,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128017920,
+                  "station_name": "Columbus",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 2620.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T18:49:20Z",
+                  "old": false
+                },
+                "price": 4386,
+                "supply": 19764,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128018176,
+                  "station_name": "Titan City",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 4724.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:40:15Z",
+                  "old": false
+                },
+                "price": 4386,
+                "supply": 7111,
+                "enough": false
+              }
+            ]
+          },
+          {
+            "symbol": "liquidoxygen",
+            "name": "Liquid oxygen",
+            "to_buy": 4976,
+            "sellers": [
+              {
+                "station": {
+                  "market_id": 128016384,
+                  "station_name": "Daedalus",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 186.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:55:40Z",
+                  "old": false
+                },
+                "price": 1087,
+                "supply": 161253,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128016640,
+                  "station_name": "Galileo",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 500.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:13:06Z",
+                  "old": false
+                },
+                "price": 1087,
+                "supply": 158418,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128017920,
+                  "station_name": "Columbus",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 2620.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T18:49:20Z",
+                  "old": false
+                },
+                "price": 1087,
+                "supply": 2721,
+                "enough": false
+              },
+              {
+                "station": {
+                  "market_id": 128018176,
+                  "station_name": "Titan City",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 4724.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:40:15Z",
+                  "old": false
+                },
+                "price": 1087,
+                "supply": 1952,
+                "enough": false
+              }
+            ]
+          }
+        ],
+        "stops": [
+          {
+            "station": {
+              "market_id": 128016384,
+              "station_name": "Daedalus",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 186.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:55:40Z",
+              "old": false
+            },
+            "tonnes": 24372,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "tonnes": 19396,
+                "short": false
+              },
+              {
+                "symbol": "liquidoxygen",
+                "name": "Liquid oxygen",
+                "tonnes": 4976,
+                "short": false
+              }
+            ]
+          }
+        ],
+        "shorter_flights": null,
+        "not_covered": [],
+        "elsewhere": [],
+        "stations": [
+          {
+            "station": {
+              "market_id": 128016384,
+              "station_name": "Daedalus",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 186.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:55:40Z",
+              "old": false
+            },
+            "matches": 2,
+            "partial": 0,
+            "covered_t": 24372,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "price": 4151,
+                "supply": 489524,
+                "to_buy": 19396,
+                "enough": true,
+                "tonnes": 19396
+              },
+              {
+                "symbol": "liquidoxygen",
+                "name": "Liquid oxygen",
+                "price": 1087,
+                "supply": 161253,
+                "to_buy": 4976,
+                "enough": true,
+                "tonnes": 4976
+              }
+            ]
+          },
+          {
+            "station": {
+              "market_id": 128016640,
+              "station_name": "Galileo",
+              "station_type": "Ocellus Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 500.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:13:06Z",
+              "old": false
+            },
+            "matches": 2,
+            "partial": 0,
+            "covered_t": 24372,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "price": 4151,
+                "supply": 480356,
+                "to_buy": 19396,
+                "enough": true,
+                "tonnes": 19396
+              },
+              {
+                "symbol": "liquidoxygen",
+                "name": "Liquid oxygen",
+                "price": 1087,
+                "supply": 158418,
+                "to_buy": 4976,
+                "enough": true,
+                "tonnes": 4976
+              }
+            ]
+          },
+          {
+            "station": {
+              "market_id": 128017920,
+              "station_name": "Columbus",
+              "station_type": "Ocellus Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 2620.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T18:49:20Z",
+              "old": false
+            },
+            "matches": 1,
+            "partial": 1,
+            "covered_t": 22117,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "price": 4386,
+                "supply": 19764,
+                "to_buy": 19396,
+                "enough": true,
+                "tonnes": 19396
+              },
+              {
+                "symbol": "liquidoxygen",
+                "name": "Liquid oxygen",
+                "price": 1087,
+                "supply": 2721,
+                "to_buy": 4976,
+                "enough": false,
+                "tonnes": 2721
+              }
+            ]
+          },
+          {
+            "station": {
+              "market_id": 128018176,
+              "station_name": "Titan City",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 4724.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:40:15Z",
+              "old": false
+            },
+            "matches": 0,
+            "partial": 2,
+            "covered_t": 9063,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "price": 4386,
+                "supply": 7111,
+                "to_buy": 19396,
+                "enough": false,
+                "tonnes": 7111
+              },
+              {
+                "symbol": "liquidoxygen",
+                "name": "Liquid oxygen",
+                "price": 1087,
+                "supply": 1952,
+                "to_buy": 4976,
+                "enough": false,
+                "tonnes": 1952
+              }
+            ]
+          }
+        ],
+        "system_id64": "7780836610810",
+        "places": {
+          "7780836610810": {
+            "x": 233.875,
+            "y": 30.53125,
+            "z": 181.28125
+          },
+          "10477373803": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        },
+        "own_systems": []
+      }
+    },
+    "both_2": {
+      "goods": {
+        "aluminium": 12555,
+        "titanium": 11660,
+        "superconductors": 342,
+        "semiconductors": 221
+      },
+      "answer": {
+        "market_id": 3954301442,
+        "system_name": "Wregoe ZN-X c28-28",
+        "radius_ly": 50,
+        "pad": "L",
+        "cheapest_first": false,
+        "hide_old": false,
+        "only_enough": false,
+        "no_surface": false,
+        "max_arrival_ls": null,
+        "near_id64": "10477373803",
+        "near_name": "Sol",
+        "markets_as_of": "2026-09-20T02:00:00Z",
+        "position_known": true,
+        "goods": [
+          {
+            "symbol": "aluminium",
+            "name": "Aluminium",
+            "to_buy": 12555,
+            "sellers": [
+              {
+                "station": {
+                  "market_id": 128016384,
+                  "station_name": "Daedalus",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 186.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:55:40Z",
+                  "old": false
+                },
+                "price": 2548,
+                "supply": 266885,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128016640,
+                  "station_name": "Galileo",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 500.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:13:06Z",
+                  "old": false
+                },
+                "price": 2550,
+                "supply": 261346,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128017920,
+                  "station_name": "Columbus",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 2620.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T18:49:20Z",
+                  "old": false
+                },
+                "price": 2695,
+                "supply": 14886,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128018176,
+                  "station_name": "Titan City",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 4724.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:40:15Z",
+                  "old": false
+                },
+                "price": 2695,
+                "supply": 2135,
+                "enough": false
+              }
+            ]
+          },
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "to_buy": 11660,
+            "sellers": [
+              {
+                "station": {
+                  "market_id": 128016384,
+                  "station_name": "Daedalus",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 186.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:55:40Z",
+                  "old": false
+                },
+                "price": 4404,
+                "supply": 464023,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128016640,
+                  "station_name": "Galileo",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 500.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:13:06Z",
+                  "old": false
+                },
+                "price": 4405,
+                "supply": 455332,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128017920,
+                  "station_name": "Columbus",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 2620.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T18:49:20Z",
+                  "old": false
+                },
+                "price": 4644,
+                "supply": 18791,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128018176,
+                  "station_name": "Titan City",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 4724.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:40:15Z",
+                  "old": false
+                },
+                "price": 4644,
+                "supply": 6742,
+                "enough": false
+              }
+            ]
+          },
+          {
+            "symbol": "superconductors",
+            "name": "Superconductors",
+            "to_buy": 342,
+            "sellers": [
+              {
+                "station": {
+                  "market_id": 128016384,
+                  "station_name": "Daedalus",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 186.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:55:40Z",
+                  "old": false
+                },
+                "price": 6808,
+                "supply": 705443,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128016640,
+                  "station_name": "Galileo",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 500.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:13:06Z",
+                  "old": false
+                },
+                "price": 6808,
+                "supply": 692599,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128017920,
+                  "station_name": "Columbus",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 2620.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T18:49:20Z",
+                  "old": false
+                },
+                "price": 6808,
+                "supply": 6905,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128018176,
+                  "station_name": "Titan City",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 4724.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:40:15Z",
+                  "old": false
+                },
+                "price": 6808,
+                "supply": 4956,
+                "enough": true
+              }
+            ]
+          },
+          {
+            "symbol": "semiconductors",
+            "name": "Semiconductors",
+            "to_buy": 221,
+            "sellers": [
+              {
+                "station": {
+                  "market_id": 128016384,
+                  "station_name": "Daedalus",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 186.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:55:40Z",
+                  "old": false
+                },
+                "price": 1287,
+                "supply": 200806,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128016640,
+                  "station_name": "Galileo",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 500.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:13:06Z",
+                  "old": false
+                },
+                "price": 1287,
+                "supply": 197277,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128017920,
+                  "station_name": "Columbus",
+                  "station_type": "Ocellus Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 2620.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T18:49:20Z",
+                  "old": false
+                },
+                "price": 1287,
+                "supply": 3388,
+                "enough": true
+              },
+              {
+                "station": {
+                  "market_id": 128018176,
+                  "station_name": "Titan City",
+                  "station_type": "Orbis Starport",
+                  "system_id64": "10477373803",
+                  "system_name": "Sol",
+                  "distance_ly": 0.0,
+                  "distance_to_arrival_ls": 4724.0,
+                  "largest_pad": "L",
+                  "market_updated_at": "2026-09-08T19:40:15Z",
+                  "old": false
+                },
+                "price": 1287,
+                "supply": 2432,
+                "enough": true
+              }
+            ]
+          }
+        ],
+        "stops": [
+          {
+            "station": {
+              "market_id": 128016384,
+              "station_name": "Daedalus",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 186.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:55:40Z",
+              "old": false
+            },
+            "tonnes": 24778,
+            "goods": [
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "tonnes": 12555,
+                "short": false
+              },
+              {
+                "symbol": "titanium",
+                "name": "Titanium",
+                "tonnes": 11660,
+                "short": false
+              },
+              {
+                "symbol": "superconductors",
+                "name": "Superconductors",
+                "tonnes": 342,
+                "short": false
+              },
+              {
+                "symbol": "semiconductors",
+                "name": "Semiconductors",
+                "tonnes": 221,
+                "short": false
+              }
+            ]
+          }
+        ],
+        "shorter_flights": null,
+        "not_covered": [],
+        "elsewhere": [],
+        "stations": [
+          {
+            "station": {
+              "market_id": 128016384,
+              "station_name": "Daedalus",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 186.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:55:40Z",
+              "old": false
+            },
+            "matches": 4,
+            "partial": 0,
+            "covered_t": 24778,
+            "goods": [
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "price": 2548,
+                "supply": 266885,
+                "to_buy": 12555,
+                "enough": true,
+                "tonnes": 12555
+              },
+              {
+                "symbol": "titanium",
+                "name": "Titanium",
+                "price": 4404,
+                "supply": 464023,
+                "to_buy": 11660,
+                "enough": true,
+                "tonnes": 11660
+              },
+              {
+                "symbol": "superconductors",
+                "name": "Superconductors",
+                "price": 6808,
+                "supply": 705443,
+                "to_buy": 342,
+                "enough": true,
+                "tonnes": 342
+              },
+              {
+                "symbol": "semiconductors",
+                "name": "Semiconductors",
+                "price": 1287,
+                "supply": 200806,
+                "to_buy": 221,
+                "enough": true,
+                "tonnes": 221
+              }
+            ]
+          },
+          {
+            "station": {
+              "market_id": 128016640,
+              "station_name": "Galileo",
+              "station_type": "Ocellus Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 500.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:13:06Z",
+              "old": false
+            },
+            "matches": 4,
+            "partial": 0,
+            "covered_t": 24778,
+            "goods": [
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "price": 2550,
+                "supply": 261346,
+                "to_buy": 12555,
+                "enough": true,
+                "tonnes": 12555
+              },
+              {
+                "symbol": "titanium",
+                "name": "Titanium",
+                "price": 4405,
+                "supply": 455332,
+                "to_buy": 11660,
+                "enough": true,
+                "tonnes": 11660
+              },
+              {
+                "symbol": "superconductors",
+                "name": "Superconductors",
+                "price": 6808,
+                "supply": 692599,
+                "to_buy": 342,
+                "enough": true,
+                "tonnes": 342
+              },
+              {
+                "symbol": "semiconductors",
+                "name": "Semiconductors",
+                "price": 1287,
+                "supply": 197277,
+                "to_buy": 221,
+                "enough": true,
+                "tonnes": 221
+              }
+            ]
+          },
+          {
+            "station": {
+              "market_id": 128017920,
+              "station_name": "Columbus",
+              "station_type": "Ocellus Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 2620.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T18:49:20Z",
+              "old": false
+            },
+            "matches": 4,
+            "partial": 0,
+            "covered_t": 24778,
+            "goods": [
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "price": 2695,
+                "supply": 14886,
+                "to_buy": 12555,
+                "enough": true,
+                "tonnes": 12555
+              },
+              {
+                "symbol": "titanium",
+                "name": "Titanium",
+                "price": 4644,
+                "supply": 18791,
+                "to_buy": 11660,
+                "enough": true,
+                "tonnes": 11660
+              },
+              {
+                "symbol": "superconductors",
+                "name": "Superconductors",
+                "price": 6808,
+                "supply": 6905,
+                "to_buy": 342,
+                "enough": true,
+                "tonnes": 342
+              },
+              {
+                "symbol": "semiconductors",
+                "name": "Semiconductors",
+                "price": 1287,
+                "supply": 3388,
+                "to_buy": 221,
+                "enough": true,
+                "tonnes": 221
+              }
+            ]
+          },
+          {
+            "station": {
+              "market_id": 128018176,
+              "station_name": "Titan City",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 4724.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:40:15Z",
+              "old": false
+            },
+            "matches": 2,
+            "partial": 2,
+            "covered_t": 9440,
+            "goods": [
+              {
+                "symbol": "superconductors",
+                "name": "Superconductors",
+                "price": 6808,
+                "supply": 4956,
+                "to_buy": 342,
+                "enough": true,
+                "tonnes": 342
+              },
+              {
+                "symbol": "semiconductors",
+                "name": "Semiconductors",
+                "price": 1287,
+                "supply": 2432,
+                "to_buy": 221,
+                "enough": true,
+                "tonnes": 221
+              },
+              {
+                "symbol": "titanium",
+                "name": "Titanium",
+                "price": 4644,
+                "supply": 6742,
+                "to_buy": 11660,
+                "enough": false,
+                "tonnes": 6742
+              },
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "price": 2695,
+                "supply": 2135,
+                "to_buy": 12555,
+                "enough": false,
+                "tonnes": 2135
+              }
+            ]
+          }
+        ],
+        "system_id64": "7780836610810",
+        "places": {
+          "7780836610810": {
+            "x": 233.875,
+            "y": 30.53125,
+            "z": 181.28125
+          },
+          "10477373803": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        },
+        "own_systems": []
+      }
+    }
+  }
+}

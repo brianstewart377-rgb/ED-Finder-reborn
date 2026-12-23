@@ -218,6 +218,8 @@ class HaulCarrier(BaseModel):
     # What Haul counts aboard, good by good, for the builds that are only
     # planned: the page works out for itself what is still to buy for those.
     goods: dict[str, int] = Field(default_factory=dict)
+    # When that was so. "carrier_at" is the oldest of all the carriers.
+    read_at: Optional[datetime] = None
 
 
 class HaulMyCarrier(BaseModel):
@@ -346,7 +348,8 @@ async def get_haul(
         carriers=[HaulCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
                               commander_name=names.get(one.journal_fid) if one.journal_fid else None,
                               counted_t=one.counted_t, capacity_t=one.capacity_t, aboard_t=one.aboard_t,
-                              goods={symbol: held for symbol, held in one.goods.items() if held})
+                              goods={symbol: held for symbol, held in one.goods.items() if held},
+                              read_at=one.read_at)
                   for one in found.carriers],
         my_carriers=[HaulMyCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
                                    commander_name=names.get(one.journal_fid) if one.journal_fid else None,
