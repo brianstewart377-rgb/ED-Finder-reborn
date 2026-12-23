@@ -234,7 +234,8 @@
     <div class="card-name">
       <h3 id={`${uid}-name`}>
         <a href={resolve(`/build/plan?system=${system.id64}`)}>{label}</a>
-      </h3>{#if system.name}<CopyText text={system.name} />{:else}<CopyText
+      </h3>
+      {#if system.name}<CopyText text={system.name} />{:else}<CopyText
           text={system.id64}
           what="ID64"
         />{/if}

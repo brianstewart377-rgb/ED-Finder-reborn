@@ -527,7 +527,8 @@
         <div class="system-name">
           <h1 id={headingId} tabindex="-1" bind:this={heading}>
             {detail.data.name}
-          </h1><CopyText text={detail.data.name} />
+          </h1>
+          <CopyText text={detail.data.name} />
         </div>
         <p class="system-identity">
           <span>ID64 <code>{detail.data.id64}</code></span>
