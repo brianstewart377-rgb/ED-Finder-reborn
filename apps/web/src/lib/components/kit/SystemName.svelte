@@ -1,6 +1,8 @@
 <script lang="ts">
   // A system's name in the site's lettering, with the button that copies it.
-  // Each part of a long name stays whole when the name breaks over two lines.
+  // Each part of a long name stays whole when the name breaks over two lines,
+  // and the button stays beside the last of them. Where a page wants it larger
+  // or smaller, it sets --name-size.
   import CopyText from '../CopyText.svelte';
 
   let {
@@ -22,30 +24,38 @@
 
 <style>
   .kit-system-name {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
     min-width: 0;
+    font-size: var(--name-size, 1.35rem);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+  .level-1 {
+    font-size: clamp(1.6rem, 2.4vw, 2.15rem);
+  }
+  .level-3 {
+    font-size: var(--name-size, 1.1rem);
   }
   h1,
   h2,
   h3 {
-    min-width: 0;
+    display: inline;
     margin: 0;
-    color: var(--title);
+    /* The room the button takes: it goes with the last word to the next line,
+       so that the button is never alone on one. */
+    padding-right: 1.9rem;
+    color: var(--name);
     font-family: var(--font-hud);
-    font-size: 1.35rem;
+    font-size: inherit;
     font-weight: 700;
-    line-height: 1.1;
-    overflow-wrap: anywhere;
+    line-height: inherit;
   }
   h1 {
-    font-size: clamp(1.6rem, 2.4vw, 2.15rem);
-  }
-  h3 {
-    font-size: 1.1rem;
+    color: var(--title);
   }
   span {
     white-space: nowrap;
+  }
+  .kit-system-name > :global(.copy-text) {
+    margin: -0.3rem 0 -0.3rem -1.65rem;
   }
 </style>

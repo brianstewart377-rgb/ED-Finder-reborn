@@ -231,13 +231,15 @@
   bind:this={card}
 >
   <div class="card-head">
-    <h3 id={`${uid}-name`}>
-      <a href={resolve(`/build/plan?system=${system.id64}`)}>{label}</a>
-    </h3>
-    {#if system.name}<CopyText text={system.name} />{:else}<CopyText
-        text={system.id64}
-        what="ID64"
-      />{/if}
+    <div class="card-name">
+      <h3 id={`${uid}-name`}>
+        <a href={resolve(`/build/plan?system=${system.id64}`)}>{label}</a>
+      </h3>
+      {#if system.name}<CopyText text={system.name} />{:else}<CopyText
+          text={system.id64}
+          what="ID64"
+        />{/if}
+    </div>
     <button
       type="button"
       class="card-star"
@@ -388,15 +390,23 @@
     align-items: flex-start;
     gap: 0.25rem;
   }
-  .card-head h3 {
+  .card-name {
     min-width: 0;
-    margin: 0;
     font-size: 1.3rem;
     line-height: 1.5rem;
     overflow-wrap: anywhere;
   }
+  /* The button stays beside the last word of a name on two lines, as in the
+     kit's SystemName. */
+  .card-head h3 {
+    display: inline;
+    margin: 0;
+    padding-right: 1.9rem;
+    font-size: inherit;
+    line-height: inherit;
+  }
   .card-head h3 a {
-    color: var(--title);
+    color: var(--name);
     text-decoration: none;
   }
   /* The whole card opens the plan; what else can be pressed lies over that. */
@@ -412,12 +422,15 @@
   .card-head h3 a:focus-visible::after {
     outline: 3px solid var(--focus);
   }
-  .card-head > :global(.copy-text),
+  .card-name > :global(.copy-text),
   .card-star,
   .card-again,
   .card-open {
     position: relative;
     z-index: 1;
+  }
+  .card-name > :global(.copy-text) {
+    margin: -0.3rem 0 -0.3rem -1.65rem;
   }
   .card-star {
     display: inline-grid;

@@ -86,6 +86,7 @@
   --text-dim: #93a5bd;
   --text-on-plate: #e6ecf4;
   --title: #ffffff;
+  --name: #ffffff;
   --heading: #ffab4d;
   --heading-on-plate: #ffe4c6;
   --accent: #ff7a14;
@@ -348,6 +349,7 @@
   --gauge-rim: rgba(255, 150, 60, 0.5);
   --gauge-tick: #ffc98a;
   --gauge-number: #ffa23c;
+  --gauge-number-good: #4fe08a;
   --gauge-low: #ff4b33;
   --gauge-high: #38d67a;
   --bar-rest: #1a2434;
@@ -403,6 +405,7 @@
   --text-dim: #c99c6c;
   --text-on-plate: #ffe2c0;
   --title: #ff9d3b;
+  --name: #fff1df;
   --heading: #ffbf47;
   --heading-on-plate: #ffbf47;
   --accent: #ff7a14;
@@ -570,7 +573,8 @@
   --gauge-face: #160a04;
   --gauge-rim: #b85a14;
   --gauge-tick: #ffbf47;
-  --gauge-number: #ffbf47;
+  --gauge-number: #fff1df;
+  --gauge-number-good: #fff1df;
   --gauge-low: #ff3d2e;
   --gauge-high: #6ef09a;
   --bar-rest: #4a260c;
@@ -995,9 +999,16 @@ footer {
 .placeholder h1 {
   margin-block: 4rem 1rem;
 }
+/* Every page starts at the same height, and on a phone leaves the same edge:
+   both are set here and nowhere else. */
 .product-page {
-  width: min(100rem, calc(100% - 2rem));
-  padding: 1.25rem 0 4rem;
+  --page-sides: 2rem;
+  width: min(100rem, calc(100% - var(--page-sides)));
+  padding: 0 0 4rem;
+}
+/* What a page says while it waits, where its header will be. */
+.product-page > [role='status']:first-child {
+  padding: 1rem 0.35rem;
 }
 .product-intro {
   display: grid;
@@ -1192,7 +1203,7 @@ footer {
 /* The Bodies tab's System Map takes the whole window: a system with many
    bodies runs wide, and every bit of width shows more of it at once. */
 .inspect-page.inspect-wide {
-  width: calc(100% - 2rem);
+  width: calc(100% - var(--page-sides));
   max-width: none;
 }
 .system-detail {
@@ -1608,6 +1619,9 @@ footer {
   }
 }
 @media (max-width: 700px) {
+  .product-page {
+    --page-sides: 1rem;
+  }
   .status-panel {
     align-items: flex-start;
     flex-direction: column;

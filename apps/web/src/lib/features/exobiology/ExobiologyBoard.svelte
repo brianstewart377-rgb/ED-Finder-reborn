@@ -21,6 +21,7 @@
   import { parseId64 } from '$lib/domain/id64';
   import AmongThese from '$lib/features/explore/AmongThese.svelte';
   import FoundList from '$lib/features/explore/FoundList.svelte';
+  import { searchedFor } from '$lib/features/explore/searched-for';
   import SearchStage from '$lib/features/explore/SearchStage.svelte';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
@@ -96,6 +97,8 @@
     stop: ExobiologyStop;
     target: ExobiologyTarget;
   } | null>(null);
+  // On a phone: the search is one line once it has found something.
+  let searchFolded = $state(false);
   let everyRow = $state(false);
   let order = $state.raw<GoodOrder | null>(null);
   let showMarked = $state(false);
@@ -321,6 +324,7 @@
       );
       if (mine !== generation) return;
       answer = found;
+      searchFolded = found.stops.length > 0;
       now = new Date();
       keepNextTargets(found, now);
       everyRow = false;
@@ -388,7 +392,15 @@
 {:else if !ready}
   <p role="status">Looking for where you were last seen…</p>
 {:else}
-  <SearchStage beside={opened !== null}>
+  <SearchStage
+    asked={answer &&
+      searchedFor({
+        near: { name: answer.start.name, radius: answer.radius_ly },
+        what: answer.looking_for.name,
+      })}
+    bind:folded={searchFolded}
+    beside={opened !== null}
+  >
     {#snippet search()}
       <Panel title="Search">
         <form novalidate onsubmit={(event) => void findTargets(event)}>

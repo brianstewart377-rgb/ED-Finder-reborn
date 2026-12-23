@@ -1039,10 +1039,18 @@
     min-width: 0;
     margin: 0;
   }
+  /* The button stays beside the last word of a name on two lines, as in the
+     kit's SystemName. */
   .system-name {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
+    font-size: clamp(1.6rem, 2.4vw, 2.15rem);
+    line-height: 1.1;
+  }
+  .system-name h1 {
+    display: inline;
+    padding-right: 1.9rem;
+  }
+  .system-name > :global(.copy-text) {
+    margin: -0.3rem 0 -0.3rem -1.65rem;
   }
   .system-title h1 {
     min-width: 0;

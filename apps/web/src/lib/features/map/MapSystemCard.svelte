@@ -189,7 +189,7 @@
     flex: 1;
     min-width: 0;
     margin: 0;
-    color: var(--title);
+    color: var(--name);
     font-size: 1.3rem;
     line-height: 1.15;
     overflow-wrap: anywhere;

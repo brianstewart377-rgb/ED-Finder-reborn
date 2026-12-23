@@ -60,11 +60,11 @@
   data-testid="copy-text"
 >
   {#if outcome === 'copied'}
-    <Check size={14} aria-hidden="true" />
+    <Check size={16} aria-hidden="true" />
   {:else if outcome === 'failed'}
-    <X size={14} aria-hidden="true" />
+    <X size={16} aria-hidden="true" />
   {:else}
-    <Copy size={14} aria-hidden="true" />
+    <Copy size={16} aria-hidden="true" />
   {/if}
 </button><span class="copy-said" role="status"
   >{outcome === 'copied'
@@ -76,6 +76,7 @@
 
 <style>
   .copy-text {
+    position: relative;
     display: inline-grid;
     place-items: center;
     width: 1.5rem;
@@ -88,6 +89,13 @@
     color: var(--text-muted);
     vertical-align: middle;
     cursor: pointer;
+  }
+  /* What can be pressed is 36 px each way, for a thumb: an edge that is not
+     seen and moves nothing. */
+  .copy-text::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
   }
   .copy-text:hover,
   .copy-text:focus-visible {

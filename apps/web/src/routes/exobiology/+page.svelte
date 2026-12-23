@@ -6,17 +6,6 @@
 
 <svelte:head><title>Exobiology · ED-Finder</title></svelte:head>
 <WorkspaceHeader />
-<main class="product-page exo-page">
+<main class="product-page">
   <ExobiologyViews first={page.url.searchParams.get('view')} />
 </main>
-
-<style>
-  .exo-page {
-    padding-top: 0;
-  }
-  @media (max-width: 700px) {
-    .exo-page {
-      width: calc(100% - 1rem);
-    }
-  }
-</style>

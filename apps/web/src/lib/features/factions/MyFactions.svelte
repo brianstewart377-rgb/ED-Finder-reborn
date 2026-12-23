@@ -291,7 +291,7 @@
     overflow-wrap: anywhere;
   }
   .my-factions a:not(:global(.kit-key)) {
-    color: var(--title);
+    color: var(--name);
     text-decoration: none;
   }
   .my-factions a:not(:global(.kit-key)):is(:hover, :focus-visible) {

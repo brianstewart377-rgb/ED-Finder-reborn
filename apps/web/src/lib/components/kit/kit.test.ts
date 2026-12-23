@@ -105,6 +105,9 @@ describe('the kit', () => {
     expect(level).toHaveTextContent('24% done');
     // Below nothing, and further than its scale goes.
     expect(at(balance)).toBe(-1);
+    // Below nothing is red in both looks (the bar and the needle's side).
+    expect(balance).toHaveClass('balance', 'below');
+    expect(level).not.toHaveClass('below');
     await rerender({ share: 0.9 });
     // The same drawing with a new value, so that it moves there.
     expect(container.querySelector('figure')).toBe(level);
