@@ -6,6 +6,7 @@ import type {
   MyRoute,
   RouteAnswer,
   RouteStop,
+  TripStarted,
 } from './generated/types.gen';
 import {
   getMyRoute as getCall,
@@ -45,6 +46,9 @@ export interface RouteToSend {
   done?: number;
   /** Which of their commanders flies them: needed when there are two. */
   commander?: string;
+  /** The planned trip they are, to be started in that commander's flight log
+   *  as well. Not while a trip of theirs is still going. */
+  starts?: TripStarted;
 }
 
 /** Send these stops, in the place of any sent before to that commander, for the

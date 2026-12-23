@@ -14,7 +14,8 @@ import { pickedCommander } from '$lib/features/build/commanders';
 import { nearestDay } from '$lib/galaxy-map/flight-log';
 import { commanderShown } from '$lib/persistence/stores';
 
-const timeZone = (): string =>
+/** The browser's own time zone. */
+export const timeZone = (): string =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 export function createFlightLog(

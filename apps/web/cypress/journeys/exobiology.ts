@@ -25,7 +25,7 @@ import {
 function aMemberOnExobiology(
   seen: Record<string, unknown> = {},
   marks: () => void = () => {},
-): void {
+): ReturnType<typeof aMembersTrips> {
   aSignedOutVisitor();
   marks();
   cy.intercept('GET', '/api/v1/auth/session', {
@@ -51,11 +51,13 @@ function aMemberOnExobiology(
   });
   placesToSell();
   noStopsSent();
+  const trips = aMembersTrips();
   visit('/exobiology');
+  return trips;
 }
 
-function aMemberFindsTargets(): void {
-  aMemberOnExobiology();
+function aMemberFindsTargets(): ReturnType<typeof aMembersTrips> {
+  const trips = aMemberOnExobiology();
   cy.get('#exo-start').should('have.value', 'Eta Carinae');
   cy.get('#exo-range').type('30');
   cy.contains('button', 'Find targets').click();
@@ -65,6 +67,7 @@ function aMemberFindsTargets(): void {
     );
   });
   cy.get('[data-testid=exo-row]').should('have.length', 15);
+  return trips;
 }
 
 describe('What a member does on the Exobiology page', () => {
@@ -200,8 +203,8 @@ describe('What a member does on the Exobiology page', () => {
   ] as const)
     it(`puts targets in a planned trip and opens it, ${width} wide`, () => {
       cy.viewport(width, height);
-      aMemberFindsTargets();
-      const trips = aMembersTrips();
+      const trips = aMemberFindsTargets();
+      cy.get('[data-testid=exo-planned]').should('not.exist');
       cy.get('[data-testid=exo-row] [data-add-to-trip]').first().click();
       cy.get('[data-testid=exo-row] [data-added-to-trip]')
         .should('contain.text', 'Added to My trip.')
@@ -210,6 +213,12 @@ describe('What a member does on the Exobiology page', () => {
       // The one that is in already is counted out.
       cy.contains('button', 'Add these 10 to trip').click();
       cy.contains('[data-added-to-trip]', '9 added to My trip.');
+      // And a way to it that stays, at the top of the page.
+      cy.contains('[data-testid=exo-planned]', 'Your trip: My trip').should(
+        'have.attr',
+        'href',
+        '/map?log=planned-00000000-0000-4000-8000-000000000010',
+      );
       nothingScrollsSideways();
       cy.injectAxe();
       cy.checkA11y();

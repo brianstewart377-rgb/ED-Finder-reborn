@@ -34,8 +34,9 @@ import {
 } from './my-samples';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import { forgetSearch } from './last-search';
+import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('$lib/api/client', async () => ({
   getExobiologyTargets: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
@@ -43,6 +44,8 @@ vi.mock('$lib/api/client', () => ({
   getMyRoute: vi.fn(),
   sendMyRoute: vi.fn(),
   autocompleteSystems: vi.fn(),
+  ...(await import('$lib/features/trips-ahead/__fixtures__/the-trips'))
+    .tripsApi,
 }));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -114,6 +117,26 @@ describe('the two views', () => {
     expect(screen.getByLabelText('Where you are')).toBeVisible();
     await fireEvent.click(screen.getByRole('tab', { name: 'My samples' }));
     expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('lead to the planned trip that Add to trip adds to', async () => {
+    theTrips.clear();
+    theTrips.has({ name: 'The older one' });
+    const { trip_id } = theTrips.has({ name: 'Week out' });
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'one', commander_name: null, is_owner: false },
+    });
+    render(ExobiologyViews);
+    expect(
+      await screen.findByRole('link', { name: 'Your trip: Week out' }),
+    ).toHaveAttribute('href', `/map?log=planned-${trip_id}`);
+    cleanup();
+    theTrips.clear();
+    render(ExobiologyViews);
+    await waitFor(() => expect(theTrips.asked).toBe(1));
+    expect(screen.queryByRole('link', { name: /^Your trip/u })).toBeNull();
   });
 
   it('looks for no targets while the samples are what is open', async () => {

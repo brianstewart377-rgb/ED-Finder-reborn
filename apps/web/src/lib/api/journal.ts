@@ -14,6 +14,7 @@ import type {
 import {
   addJournalTrip,
   changeJournalTrip,
+  endJournalTrip,
   createVerifiedJournalImport,
   getJournalFilesToSendAgain,
   getJournalFlightDay,
@@ -141,6 +142,16 @@ export const changeTrip = async (id: string, body: JournalTripDays) =>
     await changeJournalTrip({
       path: { trip_id: id },
       body,
+      throwOnError: true,
+    })
+  ).data;
+
+/** Ends a trip in the system of its last stop, on the day they were last there. */
+export const endTrip = async (id: string, system: string, timeZone: string) =>
+  (
+    await endJournalTrip({
+      path: { trip_id: id },
+      body: { system_id64: system, time_zone: timeZone },
       throwOnError: true,
     })
   ).data;

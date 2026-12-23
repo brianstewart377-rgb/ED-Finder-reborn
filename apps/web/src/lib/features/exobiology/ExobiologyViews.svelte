@@ -2,9 +2,14 @@
   // The Exobiology page's three views: where to go, what the member has, and
   // what they left behind.
   import { onDestroy, tick, untrack } from 'svelte';
+  import { Route } from '@lucide/svelte';
   import type { ExobiologyOlder } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
+  import { mapHref } from '$lib/features/map/map-href';
+  import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
+  import { plannedHref } from '$lib/galaxy-map/trip-ahead';
   import AtRiskLine from './AtRiskLine.svelte';
   import { asOf, atTime } from './as-of';
   import { createCarried } from './carried.svelte';
@@ -33,6 +38,9 @@
   // Read once, when the page opens: what is not sold is said above the targets
   // too.
   const carried = createCarried();
+  /** The planned trip that "Add to trip" adds to: the one changed last. */
+  const trips = createTripsAhead(() => member);
+  const trip = $derived(trips.trips[0] ?? null);
 
   /** How old what is known of the member's commanders is, all together. */
   const everybody = $derived(carried.answer?.holdings[0] ?? null);
@@ -127,10 +135,24 @@
     {/each}
   </div>
 {/snippet}
+{#snippet toTheTrip()}
+  {#if trip}
+    <Key
+      href={mapHref(null, plannedHref(trip.trip_id))}
+      class="exo-trip"
+      title={trip.name}
+      data-testid="exo-planned"
+    >
+      {#snippet icon()}<Route aria-hidden="true" size={15} />{/snippet}
+      <span>Your trip: {trip.name}</span>
+    </Key>
+  {/if}
+{/snippet}
 <PageHeader
   title="Exobiology"
   facts="The best planets to sample near you, the samples you carry, and the life you flew past."
   switches={member ? views : undefined}
+  actions={trip ? toTheTrip : undefined}
 />
 <!-- A search stays as it is while the member looks at their samples. -->
 <div
@@ -193,6 +215,12 @@
     gap: 0.15rem;
     width: fit-content;
     max-width: 100%;
+  }
+  /* A trip can be called anything, 80 letters long. */
+  :global(.exo-trip) span {
+    max-width: min(16rem, 60vw);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   [role='tab'] {
     min-height: 2.5rem;

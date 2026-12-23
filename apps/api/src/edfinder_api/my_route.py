@@ -22,7 +22,7 @@ table; before that one there is none. ``kept`` says which.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Container
-from datetime import datetime
+from datetime import date, datetime
 import json
 from typing import Annotated, Any, Literal, NamedTuple, Optional
 import uuid
@@ -81,6 +81,17 @@ Stops = Annotated[list[RouteStop], Field(min_length=1, max_length=STOPS_MAX)]
 _STOPS: TypeAdapter[list[RouteStop]] = TypeAdapter(Stops)
 
 
+class TripStarted(BaseModel):
+    """The planned trip that these stops are, to go into the flight log as one
+    that is flown from this day on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    planned: uuid.UUID
+    # Today, where the member is.
+    first_day: date = Field(ge=date(2014, 1, 1), le=date(2200, 1, 1))
+
+
 class RouteToSend(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -90,6 +101,8 @@ class RouteToSend(BaseModel):
     done: int = Field(default=0, ge=0, le=STOPS_MAX)
     # Which of their commanders flies them. Not needed with one.
     commander: Optional[Fid] = None
+    # Empty: nothing is written in the flight log.
+    starts: Optional[TripStarted] = None
 
     @model_validator(mode="after")
     def _of_its_kind(self) -> RouteToSend:
@@ -97,6 +110,8 @@ class RouteToSend(BaseModel):
             raise ValueError("a stop is not one for " + self.kind)
         if self.done > len(self.stops):
             raise ValueError("more stops are done than there are")
+        if self.starts is not None and self.kind != TRIP:
+            raise ValueError("only a trip is started")
         return self
 
 

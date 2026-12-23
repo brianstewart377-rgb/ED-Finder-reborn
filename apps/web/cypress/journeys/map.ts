@@ -154,6 +154,7 @@ describe('What a member does on the Map page', () => {
       cy.checkA11y('#map-tools');
       cy.contains('[data-trip-form] button', 'Cancel').click();
       cy.contains('[data-flight-trip]', 'Carina, the long way').click();
+      cy.get('[data-trip-came]').should('contain.text', 'at least 3 visited');
       cy.get('[data-trip-sums]')
         .should('contain.text', '329')
         .and('contain.text', 'First discoveries');
@@ -276,7 +277,11 @@ describe('What a member does on the Map page', () => {
     it(`plans a trip and sends it to EDMC, ${width} wide, ${look}`, () => {
       cy.viewport(width, height);
       aMemberOnTheMap();
-      const sent = aMembersStops();
+      const pilot = {
+        journal_fid: 'F1000001',
+        commander_name: 'Test Commander One',
+      };
+      const sent = aMembersStops([pilot]);
       cy.intercept('GET', '/api/v1/haul/colonies', {
         claims_known: true,
         planned: [],
@@ -284,8 +289,49 @@ describe('What a member does on the Map page', () => {
       });
       // No journals: a trip can be planned without any.
       cy.intercept('GET', '/api/v1/journal/flight-log/days?*', {
-        commanders: [],
+        commanders: [
+          {
+            commander_id: '00000000-0000-0000-0000-000000000065',
+            journal_fid: pilot.journal_fid,
+            name: pilot.commander_name,
+            days: [],
+          },
+        ],
         time_zone: 'Europe/London',
+      });
+      // Sending it starts it in the flight log, as the site does it
+      // (tests/test_my_route.py). What came of it is the recorded trip's.
+      const flown: Record<string, unknown>[] = [];
+      cy.intercept('PUT', '/api/v1/route', ({ body }) => {
+        if (body.starts)
+          flown.push({
+            trip_id: '00000000-0000-4000-8000-000000000046',
+            commander_id: '00000000-0000-0000-0000-000000000065',
+            journal_fid: pilot.journal_fid,
+            name: 'Round Carina',
+            first_day: body.starts.first_day,
+            last_day: null,
+            planned: body.starts.planned,
+          });
+      });
+      cy.intercept('GET', /\/journal\/trips(\?.*)?$/u, (request) =>
+        request.reply({ ready: true, trips: flown }),
+      );
+      cy.intercept('POST', '/api/v1/journal/trips/*/end', (request) => {
+        expect(request.body).to.deep.equal({
+          system_id64: '2957217181161',
+          time_zone: 'Europe/London',
+        });
+        flown[0].last_day = flown[0].first_day;
+        request.reply(flown[0]);
+      });
+      cy.fixture('journeys/trips.json').then(({ trip }) => {
+        const [came] = Object.values(trip as Record<string, object>).filter(
+          (one) => (one as { stops_planned: unknown }).stops_planned !== null,
+        );
+        cy.intercept('GET', /\/journal\/trips\/[0-9a-f-]{36}/u, (request) =>
+          request.reply({ ...came, trip: flown[0] }),
+        );
       });
       cy.intercept('GET', '/api/v1/exobiology/where-to-sell?near=*', {
         fixture: 'journeys/exobiology-where-to-sell.json',
@@ -432,6 +478,7 @@ describe('What a member does on the Map page', () => {
         .should('contain.text', 'Sell samples at The Pipework')
         .and('contain.text', 'jumps');
       cy.get('[data-planned-ends]').should('be.checked');
+      cy.get('[data-planned-start]').should('be.checked');
       cy.get('[data-planned-edmc] [data-testid=edmc-send]').click();
       cy.get('[data-planned-edmc]').should(
         'contain.text',
@@ -449,6 +496,12 @@ describe('What a member does on the Map page', () => {
           'Two moons near the ring',
         ]);
       });
+      // One trip: it is in the flight log by the same press.
+      cy.get('[data-in-the-log=going]').should(
+        'contain.text',
+        'in the flight log since',
+      );
+      cy.get('[data-planned-start]').should('not.exist');
       itFits();
       cy.checkA11y('#map-tools');
 
@@ -458,6 +511,27 @@ describe('What a member does on the Map page', () => {
         .and('contain.text', '9 systems')
         .and('contain.text', 'In EDMC')
         .click();
+
+      // They fly it, and after the last stop it is asked whether it ends here.
+      for (let stop = 2; stop <= 9; stop += 1) {
+        cy.get('[data-planned-edmc] [data-testid=route-next]').click();
+        cy.get('[data-planned-edmc]').should(
+          'contain.text',
+          `stop ${stop} of 9 is next.`,
+        );
+      }
+      cy.get('[data-end-trip]').should('not.exist');
+      cy.get('[data-planned-edmc] [data-testid=route-next]').click();
+      cy.get('[data-end-trip]').should('contain.text', 'End the trip here?');
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.contains('[data-end-trip] button', 'End it').click();
+      cy.get('[data-end-trip]').should('not.exist');
+      cy.get('[data-in-the-log=ended]').should(
+        'contain.text',
+        '4 stops planned, at least 3 visited, 105 M sampled',
+      );
+      itFits();
       cy.get('[data-planned-remove]').click();
       cy.contains('[data-planned-delete] button', 'Delete trip').click();
       cy.get('[data-planned-empty]').should('be.visible');

@@ -734,11 +734,23 @@ class Lost:
     older: int = 0
 
 
+def worth_of(samples: Iterable[Sample], read: Read) -> int:
+    return sum(_unsold(one, read).worth_cr for one in samples)
+
+
+async def worth_sampled(connection: asyncpg.Connection, rows: Rows) -> int:
+    """What the samples finished in some of one commander's ``ScanOrganic``
+    lines pay, by the rules of what they carry; sold or lost since makes no
+    difference. One with no price here adds nothing."""
+    samples = carried(rows).samples
+    return worth_of(samples, Read({}, {}, {}, (), lived_in=await _lived_in(connection, samples)))
+
+
 def lost(mine: Carried, scans: Rows | None, lived_in: Collection[str]) -> Lost | None:
     """What ``mine``, as it was when the member died, came to. None where the
     scans are not known: a sum without them would be too little."""
     read = Read({}, {}, {}, (), lived_in=frozenset(lived_in))
-    samples = sum(_unsold(one, read).worth_cr for one in mine.samples)
+    samples = worth_of(mine.samples, read)
     if mine.last_death is None or not mine.last_death.ship_lost:
         return Lost(len(mine.samples), 0, samples, len(mine.older))
     if scans is None or len(scans) > BODIES_MAX:

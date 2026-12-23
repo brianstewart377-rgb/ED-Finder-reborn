@@ -4390,6 +4390,10 @@ export type JournalTrip = {
      */
     commander_id: string;
     /**
+     * Journal Fid
+     */
+    journal_fid: string | null;
+    /**
      * Name
      */
     name: string;
@@ -4401,6 +4405,10 @@ export type JournalTrip = {
      * Last Day
      */
     last_day: string | null;
+    /**
+     * Planned
+     */
+    planned: string | null;
 };
 
 /**
@@ -4419,6 +4427,20 @@ export type JournalTripDays = {
      * Last Day
      */
     last_day?: string | null;
+};
+
+/**
+ * JournalTripEnd
+ */
+export type JournalTripEnd = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Time Zone
+     */
+    time_zone?: string;
 };
 
 /**
@@ -4455,9 +4477,21 @@ export type JournalTripFlown = {
      */
     samples: number;
     /**
+     * Sampled Cr
+     */
+    sampled_cr: number;
+    /**
      * Earned Cr
      */
     earned_cr: number;
+    /**
+     * Stops Planned
+     */
+    stops_planned: number | null;
+    /**
+     * Stops Visited
+     */
+    stops_visited: number | null;
     /**
      * Route
      */
@@ -4488,6 +4522,10 @@ export type JournalTripNew = {
      * Commander Id
      */
     commander_id: string;
+    /**
+     * Planned
+     */
+    planned?: string | null;
 };
 
 /**
@@ -7649,6 +7687,7 @@ export type RouteToSend = {
      * Commander
      */
     commander?: string | null;
+    starts?: TripStarted | null;
 };
 
 /**
@@ -8384,6 +8423,23 @@ export type TripPlace = {
      * Z
      */
     z: number;
+};
+
+/**
+ * TripStarted
+ *
+ * The planned trip that these stops are, to go into the flight log as one
+ * that is flown from this day on.
+ */
+export type TripStarted = {
+    /**
+     * Planned
+     */
+    planned: string;
+    /**
+     * First Day
+     */
+    first_day: string;
 };
 
 /**
@@ -10155,6 +10211,36 @@ export type ChangeJournalTripResponses = {
 };
 
 export type ChangeJournalTripResponse = ChangeJournalTripResponses[keyof ChangeJournalTripResponses];
+
+export type EndJournalTripData = {
+    body: JournalTripEnd;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/journal/trips/{trip_id}/end';
+};
+
+export type EndJournalTripErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EndJournalTripError = EndJournalTripErrors[keyof EndJournalTripErrors];
+
+export type EndJournalTripResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalTrip;
+};
+
+export type EndJournalTripResponse = EndJournalTripResponses[keyof EndJournalTripResponses];
 
 export type ListPluginKeysData = {
     body?: never;

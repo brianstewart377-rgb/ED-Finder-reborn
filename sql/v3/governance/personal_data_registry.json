@@ -347,7 +347,7 @@
       "schema": "v3_private",
       "relation": "trip",
       "relation_fq": "v3_private.trip",
-      "logical_domain": "The trips a member has named in their flight log: a name and two days, and which of their commanders flew it",
+      "logical_domain": "The trips a member has named in their flight log, or that began when they sent a planned one to EDMC: a name and two days, and which of their commanders flew it",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id; commander_id names the commander.",
       "export_behavior": "Include the name, the first day and the last day.",

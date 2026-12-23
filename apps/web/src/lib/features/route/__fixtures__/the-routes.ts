@@ -2,6 +2,7 @@
 // show them: it keeps a list for each commander as the site does
 // (tests/test_my_route.py holds the site to it).
 import type { HaulCommander, MyRoute, MyRoutes } from '$lib/api/client';
+import type { TripStarted } from '$lib/api/generated/types.gen';
 import type { RouteToSend } from '$lib/api/route';
 
 export const ONE: HaulCommander = {
@@ -21,11 +22,14 @@ export const theRoutes = {
   /** False: the site has no place for stops yet. */
   ready: true,
   sent: 0,
+  /** The planned trips that were to be started in the flight log. */
+  started: [] as (TripStarted & { commander: string | null })[],
   clear(): void {
     this.routes = [];
     this.commanders = [];
     this.ready = true;
     this.sent = 0;
+    this.started = [];
   },
   /** One that is there already, or that is sent now. */
   has(route: Partial<MyRoute> & Pick<MyRoute, 'stops'>): MyRoute {
@@ -60,14 +64,16 @@ export const theRoutes = {
 export const routesApi = {
   getMyRoute: async (): Promise<MyRoutes | undefined> =>
     theRoutes.ready ? theRoutes.now() : undefined,
-  async sendMyRoute(_: string, route: RouteToSend): Promise<MyRoutes> {
+  async sendMyRoute(
+    _: string,
+    { starts, ...route }: RouteToSend,
+  ): Promise<MyRoutes> {
     const { commanders } = theRoutes;
-    theRoutes.has({
-      ...route,
-      commander:
-        route.commander ??
-        (commanders.length === 1 ? commanders[0].journal_fid : null),
-    });
+    const commander =
+      route.commander ??
+      (commanders.length === 1 ? commanders[0].journal_fid : null);
+    theRoutes.has({ ...route, commander });
+    if (starts) theRoutes.started.push({ ...starts, commander });
     return theRoutes.now();
   },
   async moveMyRoute(

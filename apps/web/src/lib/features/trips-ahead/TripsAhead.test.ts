@@ -17,7 +17,14 @@ import FindAndMapTestHost from '$lib/features/map/FindAndMapTestHost.svelte';
 import { fakeMaps, resetFakeMaps } from '$lib/galaxy-map/fake-almanac';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import { TRIP_AHEAD_GROUP } from '$lib/galaxy-map/trip-ahead';
-import { theRoutes } from '$lib/features/route/__fixtures__/the-routes';
+import {
+  ONE,
+  theRoutes,
+  TWO,
+} from '$lib/features/route/__fixtures__/the-routes';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
+import flownTrips from '../../../../cypress/fixtures/journeys/trips.json';
+import { cameOfInWords, dayToday } from './flown';
 import { exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import selling from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
@@ -46,6 +53,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   addTripAhead: vi.fn(),
   autocompleteSystems: vi.fn(),
   changeTripAhead: vi.fn(),
+  endTrip: vi.fn(),
   getAuthSession: vi.fn(),
   getCanClaim: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
@@ -55,11 +63,13 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getHaulCarriers: vi.fn(),
   getHaulColonies: vi.fn(),
   getSystemNotes: vi.fn(),
+  getTrip: vi.fn(),
   getTrips: vi.fn(),
   getTripsAhead: vi.fn(),
   getWhereToSellFrom: vi.fn(),
   ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
   removeTripAhead: vi.fn(),
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
 }));
 
 const PLACES = recorded.places as api.TripsAhead['places'];
@@ -600,6 +610,237 @@ describe('sent to EDMC', () => {
       expect(log()).toHaveTextContent('In EDMC: stop 3 of 5 is next.'),
     );
     expect(theRoutes.routes).toMatchObject([{ kind: 'trip', done: 2 }]);
+  });
+});
+
+describe('one trip, planned and flown', () => {
+  const IDS = { [ONE.journal_fid]: 'one', [TWO.journal_fid]: 'two' };
+  const FLOWN_ID = '00000000-0000-4000-8000-000000000046';
+  const logged = (more: Partial<api.JournalTrip> = {}): api.JournalTrip => ({
+    trip_id: FLOWN_ID,
+    commander_id: 'one',
+    journal_fid: ONE.journal_fid,
+    name: 'Carina, twice',
+    first_day: '2026-12-20',
+    last_day: null,
+    planned: ID,
+    ...more,
+  });
+  /** What came of it, as the site's own code said it (tests/test_journal_trips.py). */
+  const CAME = Object.values(flownTrips.trip).find(
+    (one) => one.stops_planned !== null,
+  ) as unknown as api.JournalTripFlown;
+  let flightLog: api.JournalTrip[];
+
+  beforeEach(() => {
+    theAccount.clear();
+    flightLog = [];
+    theRoutes.commanders = [ONE];
+    vi.mocked(api.getFlightDays).mockImplementation(async () => ({
+      commanders: theRoutes.commanders.map((one) => ({
+        commander_id: IDS[one.journal_fid],
+        journal_fid: one.journal_fid,
+        name: one.commander_name,
+        days: [],
+      })),
+      time_zone: 'Europe/London',
+    }));
+    // The site starts one where none of that commander's is going.
+    vi.mocked(api.getTrips).mockImplementation(async () => {
+      for (const one of theRoutes.started.splice(0))
+        if (
+          one.commander &&
+          !flightLog.some(
+            (is) => is.journal_fid === one.commander && !is.last_day,
+          )
+        )
+          flightLog.unshift(
+            logged({
+              trip_id: FLOWN_ID.replace('46', `4${flightLog.length}`),
+              commander_id: IDS[one.commander],
+              journal_fid: one.commander,
+              first_day: one.first_day,
+              planned: one.planned,
+            }),
+          );
+      return { ready: true, trips: structuredClone(flightLog) };
+    });
+    vi.mocked(api.endTrip).mockImplementation(async (id) => {
+      flightLog = flightLog.map((one) =>
+        one.trip_id === id ? { ...one, last_day: '2026-12-22' } : one,
+      );
+      return flightLog.find((one) => one.trip_id === id)!;
+    });
+    vi.mocked(api.getTrip).mockImplementation(async (id) => ({
+      ...CAME,
+      trip: flightLog.find((one) => one.trip_id === id)!,
+    }));
+  });
+  const tickBox = () =>
+    within(log()).findByRole('checkbox', {
+      name: 'Start it in the flight log too',
+    });
+  const noTick = () => log().querySelector('[data-planned-start]');
+  const inTheLog = () =>
+    [...log().querySelectorAll('[data-in-the-log]')].map((one) =>
+      one.textContent!.replaceAll(/\s+/gu, ' ').trim(),
+    );
+
+  it('is started in the flight log as it is sent to EDMC', async () => {
+    await theTrip();
+    expect(await tickBox()).toBeChecked();
+    await press('Send to EDMC');
+    await waitFor(() => expect(flightLog).toHaveLength(1));
+    expect(flightLog[0]).toMatchObject({
+      first_day: dayToday(),
+      planned: ID,
+    });
+    await waitFor(() =>
+      expect(inTheLog()[0]).toMatch(/^in the flight log since .* Open it$/u),
+    );
+    // Said once: no box, and no other key for it.
+    expect(noTick()).toBeNull();
+    expect(log().querySelector('[data-planned-log]')).toBeNull();
+    // A change on the way is not another trip.
+    await press('Next stop');
+    await waitFor(() => expect(rows()[0]).toHaveTextContent('Done'));
+    await press(`Take ${STOPS[4].system} off`);
+    await press('Send the changes to EDMC');
+    await waitFor(() => expect(log()).toHaveTextContent('stop 2 of 5 is next'));
+    expect(theRoutes.started).toEqual([]);
+    expect(flightLog).toHaveLength(1);
+  });
+
+  it('is only sent when they say no, and can be started later', async () => {
+    await theTrip();
+    await fireEvent.click(await tickBox());
+    await press('Send to EDMC');
+    await waitFor(() => expect(log()).toHaveTextContent('stop 1 of 6 is next'));
+    expect(flightLog).toEqual([]);
+    vi.mocked(api.addTrip).mockResolvedValue(logged());
+    await press('Start it in the flight log');
+    await press('Start trip');
+    await waitFor(() =>
+      expect(api.addTrip).toHaveBeenCalledExactlyOnceWith({
+        name: 'Carina, twice',
+        first_day: dayToday(),
+        last_day: null,
+        commander_id: 'one',
+        planned: ID,
+      }),
+    );
+  });
+
+  it('is not started beside another that is going, and says so', async () => {
+    flightLog = [logged({ name: 'All winter', planned: null })];
+    await theTrip();
+    await waitFor(() =>
+      expect(log()).toHaveTextContent(
+        '“All winter” is still going in the flight log, so this one is not started there.',
+      ),
+    );
+    expect(noTick()).toBeNull();
+    await press('Send to EDMC');
+    await waitFor(() => expect(log()).toHaveTextContent('stop 1 of 6 is next'));
+    expect(flightLog).toHaveLength(1);
+    expect(inTheLog()).toEqual([]);
+  });
+
+  it('is started for the commander it is sent to, and each has their own', async () => {
+    theRoutes.commanders = [ONE, TWO];
+    await theTrip();
+    await tickBox();
+    await press('Send to EDMC');
+    await press('Test Commander Two');
+    await waitFor(() =>
+      expect(inTheLog()[0]).toContain('Test Commander Two: in the flight log'),
+    );
+    await press('Send to Test Commander One too');
+    await waitFor(() => expect(inTheLog()).toHaveLength(2));
+    expect(flightLog.map((one) => one.commander_id)).toEqual(['one', 'two']);
+  });
+
+  it('asks once whether it ends at the last stop, and says what came of it', async () => {
+    flightLog = [logged()];
+    const { route_id } = theRoutes.has({
+      kind: 'trip',
+      stops: toRoute(STOPS),
+      done: 5,
+      commander: ONE.journal_fid,
+    });
+    await theTrip();
+    await waitFor(() => expect(inTheLog()).toHaveLength(1));
+    const question = () => log().querySelector('[data-end-trip]');
+    expect(question()).toBeNull();
+    await press('Done');
+    await waitFor(() =>
+      expect(question()).toHaveTextContent('End the trip here?'),
+    );
+    // Which says that it is going.
+    expect(inTheLog()).toEqual([]);
+    const { violations } = await axe.run(log(), {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(violations).toEqual([]);
+    await press('End it');
+    await waitFor(() => expect(question()).toBeNull());
+    expect(api.endTrip).toHaveBeenCalledExactlyOnceWith(
+      FLOWN_ID,
+      STOPS[5].system_id64,
+      'Europe/London',
+    );
+    await waitFor(() =>
+      expect(inTheLog()).toEqual([
+        '4 stops planned, at least 3 visited, 105 M sampled flown 20 Dec 2026 to 22 Dec 2026. Open it',
+      ]),
+    );
+    expect(theRoutes.routes[0]).toMatchObject({ route_id, done: 6 });
+  });
+
+  it('is not asked again after not yet, on this device or another', async () => {
+    flightLog = [logged()];
+    theRoutes.has({ kind: 'trip', stops: toRoute(STOPS), done: 6 });
+    await theTrip();
+    await waitFor(() => button('Not yet'));
+    await press('Not yet');
+    await waitFor(() =>
+      expect(
+        within(log()).queryByRole('button', { name: 'End it' }),
+      ).toBeNull(),
+    );
+    expect(theAccount.has['account-a']).toEqual({
+      news: { [`trip.${FLOWN_ID}`]: 'seen' },
+    });
+    expect(api.endTrip).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(inTheLog()[0]).toContain('in the flight log since 20 Dec 2026'),
+    );
+  });
+
+  it('says of what came of it only what the journals know', () => {
+    // The story's journals have a part of the way missing; here they have not.
+    const whole = CAME.route.map((stop) => ({ ...stop, joined: true }));
+    const said = (more: Partial<api.JournalTripFlown>) =>
+      cameOfInWords({ ...CAME, route: whole, ...more });
+    expect(said({})).toBe('4 stops planned, 3 visited, 105 M sampled');
+    // Not one jump of these days is there.
+    expect(said({ stops_visited: null, sampled_cr: 0, route: [] })).toBe(
+      '4 stops planned',
+    );
+    expect(said({ stops_planned: 1, stops_visited: 1, sampled_cr: 0 })).toBe(
+      '1 stop planned, 1 visited',
+    );
+    expect(
+      said({ stops_planned: null, stops_visited: null, sampled_cr: 2_981_833 }),
+    ).toBe('3.0 M sampled');
+    expect(
+      said({ stops_planned: null, stops_visited: null, sampled_cr: 0 }),
+    ).toBeNull();
+    // They may have been at the others where the journals are missing.
+    expect(said({ route: CAME.route })).toContain('at least 3 visited');
+    expect(said({ route: CAME.route, stops_visited: 4 })).toContain(
+      ', 4 visited',
+    );
   });
 });
 

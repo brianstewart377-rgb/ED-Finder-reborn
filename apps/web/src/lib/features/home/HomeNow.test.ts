@@ -53,6 +53,8 @@ vi.mock('$lib/api/client', async (original) => ({
   getHaulCarriers: vi.fn(),
   getHaulPace: vi.fn(),
   visitHome: vi.fn(),
+  endTrip: vi.fn(),
+  getTrips: vi.fn(),
   getExobiologyMySamples: vi.fn(),
   getExobiologyTargets: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
@@ -572,6 +574,70 @@ describe('the front page of a member', () => {
       await waitFor(() =>
         expect(within(next).getByRole('status')).toHaveTextContent(/^Done$/u),
       );
+    });
+
+    it('asks after the last stop of a trip whether it ends here, once', async () => {
+      const [first, last] = stops.map(({ system, system_id64 }) => ({
+        system,
+        system_id64,
+      }));
+      const flown: api.JournalTrip = {
+        trip_id: '00000000-0000-4000-8000-000000000046',
+        commander_id: 'one',
+        journal_fid: ONE.journal_fid,
+        name: 'Week out',
+        first_day: '2026-12-10',
+        last_day: null,
+        planned: '00000000-0000-4000-8000-000000000059',
+      };
+      // Another's trip, and one that was not planned: neither is this one.
+      let there: api.JournalTrip[] = [
+        { ...flown, trip_id: 'x', journal_fid: TWO.journal_fid },
+        { ...flown, trip_id: 'y', planned: null },
+      ];
+      vi.mocked(api.getTrips).mockImplementation(async () => ({
+        ready: true,
+        trips: there,
+      }));
+      vi.mocked(api.endTrip).mockImplementation(async () => {
+        there = [{ ...flown, last_day: '2026-12-14' }];
+        return there[0];
+      });
+      theRoutes.commanders = [ONE, TWO];
+      theRoutes.has({
+        kind: 'trip',
+        stops: [first, last],
+        done: 2,
+        commander: ONE.journal_fid,
+      });
+      const { unmount } = render(HomeNow);
+      await screen.findByTestId('now-build');
+      await waitFor(() =>
+        expect(api.getTrips).toHaveBeenCalledWith(null, expect.anything()),
+      );
+      expect(screen.queryByTestId('now-next-stop')).toBeNull();
+      unmount();
+
+      there = [flown, ...there];
+      render(HomeNow);
+      const next = await screen.findByTestId('now-next-stop');
+      expect(next).toHaveTextContent(
+        '“Week out” is still going in the flight log. End the trip here?',
+      );
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      await fireEvent.click(
+        within(next).getByRole('button', { name: 'End it' }),
+      );
+      await waitFor(() =>
+        expect(next).toHaveTextContent('“Week out” has ended.'),
+      );
+      expect(vi.mocked(api.endTrip).mock.calls[0].slice(0, 2)).toEqual([
+        flown.trip_id,
+        last.system_id64,
+      ]);
+      expect(
+        within(next).getByRole('link', { name: 'See what came of it' }),
+      ).toHaveAttribute('href', `/map?log=${flown.trip_id}`);
     });
 
     it('is not said again once the list is done', async () => {

@@ -202,6 +202,11 @@ Then in EDMC's main window:
   Exobiology page too, for all your commanders. **Put back** there undoes it, and
   the window can name it again after you restart EDMC. A system you have been to
   does not come back until then either.
+- **While a trip has stops left** (a list you sent from ED-Finder's Map page, or one
+  place to sell at), EDMC shows only the trip's **Next stop**, so that there are
+  never two different systems to go to. **Next target** is back after the last stop,
+  or when you press **Take it off** on the page. The line **Here** stays. Stops to buy
+  at do not hide it.
 - When you arrive, the line **Here** says which planets to look at, until you have
   sampled them, and below it is the next system.
 
@@ -215,7 +220,8 @@ by an upload. If you die before you sell a sample, its planet can come back.
   it. When you press **Skip**: that system and its planets. ED-Finder keeps
   those as skipped, for a year at most, until you put them back on the page.
 - **When:** only when you need a new target: on arriving at one, when the last
-  one is too far away, or when you have skipped them all. At most once a minute.
+  one is too far away, or when you have skipped them all. At most once a minute,
+  and not while a trip has stops left.
   If ED-Finder is slow or away, it tries again later by itself.
 
 ## Send your exploration

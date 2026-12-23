@@ -181,6 +181,8 @@ class Route:
         self.lock = threading.Lock()
         # Goes up with everything that may change what is shown.
         self.changes = 0
+        # Called on EDMC's main thread when something else may be shown now.
+        self.on_change: Callable[[], None] = lambda: None
         # Its part of EDMC's main window.
         self.panel: Any = None
         self.drawn = -1
@@ -579,6 +581,12 @@ class Route:
             buy = "Buy %s%s" % (", ".join(names), more) if left else "All bought: it moves on when you leave"
             return Said(title, stop.where(), buy, stop.system, back=route.done > 0)
 
+    def on_trip(self) -> bool:
+        """Whether a system of a trip is next."""
+        with self.lock:
+            stop = self._stop()
+            return stop is not None and stop.trip
+
     # -- its part of EDMC's main window; on EDMC's main thread
 
     @quietly
@@ -603,6 +611,7 @@ class Route:
         if self.drawn == self.changes:
             return
         self.drawn = self.changes
+        self.on_change()
         said = self.said()
         # No empty line in the window while there is nothing to say.
         if said is None:

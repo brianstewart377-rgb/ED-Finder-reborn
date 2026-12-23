@@ -18,9 +18,18 @@ log's own rules:
 - A trip can be months long. Of its jumps only the few fields the route needs
   are read, and the scans are counted by PostgreSQL and never leave it. Each
   question has the time limit the flight log's have.
+- What was sampled is worth what My samples would say of it
+  (exobiology/my_samples.py).
 - The route the map gets has at most ``MAX_ROUTE_STOPS`` stops. A longer one is
   thinned to every second, third... stop, and the answer says so. The sums are
   always of all of it.
+
+A trip can be the flying of one that was planned (``v3_private.trip_ahead``,
+edfinder_api/trips_ahead.py), and then says how many of its stops were visited.
+Neither table has a column for it: the flown trip's own number is made from the
+planned one's, the commander's and a count (``flown_number``), so each is found
+from the other for as long as both are there. Sending a planned trip to EDMC
+starts one (``start``), unless one of the commander's trips is still going.
 
 Every statement names the account. Until migration 046 has been applied
 ``ready`` says no.
@@ -29,15 +38,17 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import json
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any
 
 import asyncpg
 
-from edfinder_api.exobiology.my_samples import SALES, sale_income
+from edfinder_api import trips_ahead
+from edfinder_api.exobiology.my_samples import SALES, sale_income, worth_sampled
 from edfinder_api.journal import flight_log
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.firsts import JUMPS
@@ -49,8 +60,14 @@ MAX_NAME = 80
 # Years of travel. A trip with more is not added up, and the answer says so.
 MAX_JUMPS = 40_000
 MAX_SALES = 5_000
+# Three for each sample.
+MAX_SAMPLE_LINES = 60_000
+# How often one commander can fly the same planned trip and each time be known by it.
+FLOWN_MOST = 30
 # The most stops the map is given: a line through this many looks the same.
 MAX_ROUTE_STOPS = 2_000
+# One change at a time to how many trips a member has.
+LOCK = "SELECT pg_advisory_xact_lock(hashtext('trip:' || $1::text)::bigint)"
 # Stands for the last day of a trip that is still going.
 STILL_GOING = dt.date(9999, 1, 1)
 
@@ -85,10 +102,13 @@ SALES_SQL = f'''
 '''
 
 SAMPLES_SQL = f'''
-    SELECT count(*) AS samples
+    SELECT e.event_type, e.event_timestamp,
+           e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS body_id,
+           e.event_payload AS payload
       FROM v3_private.journal_event e
      WHERE {_ON_THE_TRIP}
-       AND e.event_payload->>'ScanType' = 'Analyse'
+     ORDER BY e.event_timestamp, e.source_offset, e.journal_event_id
+     LIMIT $7
 '''
 
 # A body with no WasDiscovered was scanned before the game said so.
@@ -121,6 +141,21 @@ SCANS_SQL = f'''
       ) earlier ON TRUE
 '''
 
+# The last day a commander did something in a system since a trip began; with
+# nothing of that in their journals, today.
+LAST_DAY_THERE_SQL = '''
+    SELECT (coalesce((
+        SELECT max(e.event_timestamp)
+          FROM v3_private.journal_event e
+         WHERE e.owner_account_id = $1
+           AND e.owner_commander_id = $2
+           AND e.event_type = ANY($3::text[])
+           AND e.event_key->>'SystemAddress' = $4
+           AND e.event_timestamp >= ($5::date::timestamp AT TIME ZONE $6::text)
+    ), now()) AT TIME ZONE $6::text)::date AS day
+'''
+_DONE_IN_A_SYSTEM = (*JUMPS, 'Scan', 'SAAScanComplete', 'ScanOrganic')
+
 
 class NoSuchTrip(LookupError):
     """The member has no trip of that number."""
@@ -141,6 +176,16 @@ class Trip:
     name: str
     first_day: dt.date
     last_day: dt.date | None
+    # The commander's number in the game's journals (their FID).
+    journal_fid: str | None = None
+    # The planned trip it is the flying of, while the member still has that.
+    planned: uuid.UUID | None = None
+
+
+def flown_number(plan: uuid.UUID, commander_id: uuid.UUID, time: int) -> uuid.UUID:
+    """The number of a planned trip as this commander flew it for the first
+    time (1), the second..."""
+    return uuid.uuid5(plan, f'{commander_id}:{time}')
 
 
 # -- the trips themselves -----------------------------------------------------------------
@@ -148,6 +193,19 @@ class Trip:
 async def ready(conn: Any) -> bool:
     """Whether migration 046 has made the table."""
     return bool(await conn.fetchval("SELECT to_regclass('v3_private.trip') IS NOT NULL"))
+
+
+async def _told(conn: Any, account_id: uuid.UUID, found: Sequence[Trip]) -> list[Trip]:
+    """The member's own trips, each with whose it is by the game's journals and
+    which planned one it was."""
+    if not found:
+        return []
+    fids = {one['commander_id']: one['journal_fid'] for one in await verified_commanders(conn, account_id)}
+    plans = await conn.fetch('SELECT trip_id FROM v3_private.trip_ahead WHERE owner_account_id = $1',
+                             account_id) if await trips_ahead.ready(conn) else []
+    planned = {flown_number(plan['trip_id'], whose, time): plan['trip_id'] for plan in plans
+               for whose in {one.commander_id for one in found} for time in range(1, FLOWN_MOST + 1)}
+    return [replace(one, journal_fid=fids.get(one.commander_id), planned=planned.get(one.trip_id)) for one in found]
 
 
 async def _is_mine(conn: Any, account_id: uuid.UUID, commander_id: uuid.UUID) -> None:
@@ -162,26 +220,74 @@ async def listed(conn: Any, account_id: uuid.UUID, commander_id: uuid.UUID | Non
         await _is_mine(conn, account_id, commander_id)
     whose = [commander_id] if commander_id else [
         one['commander_id'] for one in await verified_commanders(conn, account_id)]
-    return [Trip(*row.values()) for row in await conn.fetch(
+    return await _told(conn, account_id, [Trip(*row.values()) for row in await conn.fetch(
         '''SELECT trip_id, commander_id, name, first_day, last_day
              FROM v3_private.trip
             WHERE owner_account_id = $1 AND commander_id = ANY($2::uuid[])
             ORDER BY first_day DESC, last_day DESC NULLS FIRST, name, trip_id''',
-        account_id, whose)]
+        account_id, whose)])
 
 
-async def add(conn: Any, account_id: uuid.UUID, trip: Trip) -> None:
-    """Keep a new trip. Run inside a transaction."""
+async def _number_for(conn: Any, account_id: uuid.UUID, plan: uuid.UUID, commander_id: uuid.UUID) -> uuid.UUID:
+    """The number of the next flying of a planned trip. Any number, where the
+    member has no such plan."""
+    if await trips_ahead.ready(conn) and await conn.fetchval(
+            'SELECT true FROM v3_private.trip_ahead WHERE owner_account_id = $1 AND trip_id = $2', account_id, plan):
+        numbers = [flown_number(plan, commander_id, time) for time in range(1, FLOWN_MOST + 1)]
+        taken = {row['trip_id'] for row in await conn.fetch(
+            'SELECT trip_id FROM v3_private.trip WHERE trip_id = ANY($1::uuid[])', numbers)}
+        free = [one for one in numbers if one not in taken]
+        if free:
+            return free[0]
+    return uuid.uuid4()
+
+
+async def add(conn: Any, account_id: uuid.UUID, trip: Trip) -> Trip:
+    """Keep a new trip, by a number of its own; with ``planned``, as the flying
+    of that one. Run inside a transaction."""
     await _is_mine(conn, account_id, trip.commander_id)
     # Two at once must not both be the last there is room for.
-    await conn.execute("SELECT pg_advisory_xact_lock(hashtext('trip:' || $1::text)::bigint)", str(account_id))
+    await conn.execute(LOCK, str(account_id))
     if await conn.fetchval(
             'SELECT count(*) FROM v3_private.trip WHERE owner_account_id = $1', account_id) >= MAX_TRIPS:
         raise TooMany
+    if trip.planned is not None:
+        trip = replace(trip, trip_id=await _number_for(conn, account_id, trip.planned, trip.commander_id))
     await conn.execute(
         '''INSERT INTO v3_private.trip (trip_id, owner_account_id, commander_id, name, first_day, last_day)
            VALUES ($1, $2, $3, $4, $5, $6)''',
         trip.trip_id, account_id, trip.commander_id, trip.name, trip.first_day, trip.last_day)
+    return (await _told(conn, account_id, [trip]))[0]
+
+
+async def start(conn: Any, account_id: uuid.UUID, commander_id: uuid.UUID, plan: uuid.UUID,
+                first_day: dt.date) -> None:
+    """A planned trip is being flown from this day on: it goes into the flight
+    log by its name. Not while a trip of this commander's is still going, and
+    not where there is no room for it. Run inside a transaction."""
+    if not await ready(conn) or not await trips_ahead.ready(conn):
+        return
+    await conn.execute(LOCK, str(account_id))
+    name = await conn.fetchval(
+        'SELECT name FROM v3_private.trip_ahead WHERE owner_account_id = $1 AND trip_id = $2', account_id, plan)
+    if name is None or await conn.fetchval(
+            '''SELECT EXISTS (SELECT 1 FROM v3_private.trip
+                               WHERE owner_account_id = $1 AND commander_id = $2
+                                 AND (last_day IS NULL OR last_day > $3))''', account_id, commander_id, first_day):
+        return
+    try:
+        await add(conn, account_id, Trip(uuid.uuid4(), commander_id, name, first_day, None, planned=plan))
+    except TooMany:
+        pass
+
+
+async def _one(conn: Any, account_id: uuid.UUID, trip_id: uuid.UUID) -> Trip:
+    row = await conn.fetchrow(
+        '''SELECT trip_id, commander_id, name, first_day, last_day FROM v3_private.trip
+            WHERE owner_account_id = $1 AND trip_id = $2''', account_id, trip_id)
+    if row is None:
+        raise NoSuchTrip
+    return Trip(*row.values())
 
 
 async def change(conn: Any, account_id: uuid.UUID, trip_id: uuid.UUID, name: str, first_day: dt.date,
@@ -194,7 +300,21 @@ async def change(conn: Any, account_id: uuid.UUID, trip_id: uuid.UUID, name: str
         account_id, trip_id, name, first_day, last_day)
     if row is None:
         raise NoSuchTrip
-    return Trip(*row.values())
+    return (await _told(conn, account_id, [Trip(*row.values())]))[0]
+
+
+async def end(conn: Any, account_id: uuid.UUID, trip_id: uuid.UUID, system_id64: str, zone: str) -> Trip:
+    """End a trip in this system, on the last day its commander did something
+    there. One that has ended by then stays as it is."""
+    trip = await _one(conn, account_id, trip_id)
+    _, there = await flight_log._in_zone(conn, zone, LAST_DAY_THERE_SQL, lambda known: [
+        account_id, trip.commander_id, list(_DONE_IN_A_SYSTEM), system_id64, trip.first_day, known])
+    day = max(trip.first_day, there[0]['day'])
+    await conn.execute(
+        '''UPDATE v3_private.trip SET last_day = $3
+            WHERE owner_account_id = $1 AND trip_id = $2 AND (last_day IS NULL OR last_day > $3)''',
+        account_id, trip_id, day)
+    return (await _told(conn, account_id, [await _one(conn, account_id, trip_id)]))[0]
 
 
 async def remove(conn: Any, account_id: uuid.UUID, trip_id: uuid.UUID) -> None:
@@ -237,13 +357,9 @@ def trip_values(account_id: uuid.UUID, commander_id: uuid.UUID, kinds: Sequence[
 async def one_trip(pool: asyncpg.Pool, account_id: uuid.UUID, trip_id: uuid.UUID, zone: str) -> dict[str, Any]:
     """One of the member's trips: its route and its sums."""
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            '''SELECT trip_id, commander_id, name, first_day, last_day FROM v3_private.trip
-                WHERE owner_account_id = $1 AND trip_id = $2''', account_id, trip_id)
-        if row is None:
-            raise NoSuchTrip
-        trip = Trip(*row.values())
+        trip = await _one(conn, account_id, trip_id)
         await _is_mine(conn, account_id, trip.commander_id)
+        trip = (await _told(conn, account_id, [trip]))[0]
 
         def values(kinds: Sequence[str], *more: Any) -> Any:
             return partial(_values, account_id, trip, kinds, more)
@@ -253,22 +369,56 @@ async def one_trip(pool: asyncpg.Pool, account_id: uuid.UUID, trip_id: uuid.UUID
         if len(jumps) > MAX_JUMPS:
             raise TooLong
         _, scans = await ask(zone, SCANS_SQL, values(['Scan']))
-        _, samples = await ask(zone, SAMPLES_SQL, values(['ScanOrganic']))
+        _, samples = await ask(zone, SAMPLES_SQL, values(['ScanOrganic'], MAX_SAMPLE_LINES + 1))
+        if len(samples) > MAX_SAMPLE_LINES:
+            raise TooLong
         _, sales = await ask(zone, SALES_SQL, values(SALES, MAX_SALES))
         before = await conn.fetchrow(
             flight_log.BEFORE_SQL, account_id, trip.commander_id, list(JUMPS), jumps[0]['event_timestamp'],
             timeout=flight_log.QUERY_TIMEOUT_SECONDS) if jumps else None
+        sampled = await worth_sampled(conn, samples)
+        planned = await _stops_planned(conn, account_id, trip, zone)
+    # A long trip takes the processor a while: not on the thread that answers
+    # everybody else.
+    sums = await asyncio.to_thread(sums_from, jumps, before)
     return {
         'trip': trip,
         'time_zone': zone,
-        # A long trip takes the processor a while: not on the thread that answers
-        # everybody else.
-        **await asyncio.to_thread(sums_from, jumps, before),
+        **sums,
         'bodies_scanned': scans[0]['bodies_scanned'],
         'first_discoveries': scans[0]['first_discoveries'],
-        'samples': samples[0]['samples'],
+        'samples': sum(one['payload'].get('ScanType') == 'Analyse' for one in samples),
+        'sampled_cr': sampled,
         'earned_cr': sum(sale_income(one['event_type'], one['payload']) for one in sales),
+        'stops_planned': None if planned is None else len(planned),
+        'stops_visited': visited(planned, jumps, sums['route']),
     }
+
+
+async def _stops_planned(conn: Any, account_id: uuid.UUID, trip: Trip, zone: str) -> list[str] | None:
+    """The systems of the planned trip this was the flying of. None where that
+    is not known: there is no such trip any more, or it was changed after this
+    one had ended, and may be for the next."""
+    row = await conn.fetchrow(
+        '''SELECT stops, (changed_at AT TIME ZONE $3::text)::date AS changed_on
+             FROM v3_private.trip_ahead WHERE owner_account_id = $1 AND trip_id = $2''',
+        account_id, trip.planned, zone) if trip.planned else None
+    if row is None or (trip.last_day is not None and row['changed_on'] > trip.last_day):
+        return None
+    stops = row['stops']
+    return [one['system_id64'] for one in (json.loads(stops) if isinstance(stops, str) else stops)]
+
+
+def visited(planned: Sequence[str] | None, jumps: Sequence[Any], route: Sequence[dict[str, Any]]) -> int | None:
+    """How many of the planned systems the commander came to, or set out from,
+    by their journals. None without a plan, and without a jump: then these days
+    are not in the journals."""
+    if planned is None or not jumps:
+        return None
+    been = {row['system_id64'] for row in jumps}
+    if route and route[0]['at'] is None:
+        been.add(route[0]['system_id64'])
+    return len(been.intersection(planned))
 
 
 def _values(account_id: uuid.UUID, trip: Trip, kinds: Sequence[str], more: Sequence[Any], zone: str) -> list[Any]:

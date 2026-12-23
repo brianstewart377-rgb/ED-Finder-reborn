@@ -754,6 +754,37 @@ def test_edmc_started_in_the_system_of_a_trip():
     assert one.place() == 1
 
 
+def test_only_a_system_of_a_trip_still_to_go_to_is_being_on_a_trip(tripper, pilot):
+    # Stations to buy at are not, and nor is nothing at all.
+    assert pilot.route.on_trip() is False and Pilot().route.on_trip() is False
+    assert tripper.route.on_trip() is True
+    tripper.route.next()
+    assert tripper.route.on_trip() is True
+    tripper.route.next()
+    assert tripper.route.on_trip() is False
+    tripper.route.back()
+    assert tripper.route.on_trip() is True
+
+
+def test_the_next_target_goes_with_a_trip_and_comes_back_after_it(screen, tripper, monkeypatch):  # noqa: F811
+    config, seen = FakeConfig(**{plugin.PLACE_SETTING: plugin.YES, plugin.TARGET_SETTING: plugin.YES}), []
+    monkeypatch.setattr(plugin, "_target", plugin.NextTarget(
+        None, lambda: ("", ""), lambda: None, plugin.PlaceChoice(lambda: config), plugin.TargetChoice(lambda: config),
+        on_trip=tripper.route.on_trip))
+    monkeypatch.setattr(plugin, "_show_target", lambda: seen.append(plugin._target.view().lines))
+    tripper.route.on_change = plugin._stops_changed
+    window = Widget()
+    window.clipboard = []
+    tripper.route.attach(window, 3)
+    assert seen == [[]]
+    for _ in range(2):
+        plugin._target.wake.clear()
+        tripper.route.next()
+        tripper.route.panel.waiting.pop()()
+    # It is looked for again at once.
+    assert seen == [[], [], ["Next target: after your next jump"]] and plugin._target.wake.is_set()
+
+
 # -- where it is shown ------------------------------------------------------------------------
 
 
