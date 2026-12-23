@@ -77,7 +77,7 @@ def close_up_stars_sql(schema: str) -> str:
 
 
 def _edge(what: str) -> Any:
-    return Query(..., ge=-FARTHEST_LY, le=FARTHEST_LY, allow_inf_nan=False,
+    return Query(..., ge=-FARTHEST_LY, le=FARTHEST_LY,
                  description=f'The box: {what}, in light years')
 
 
