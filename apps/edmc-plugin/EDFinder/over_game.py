@@ -8,7 +8,8 @@ Off until the member ticks it in the tracker's Options, where it is offered only
 if an overlay plugin is there. Nothing of an overlay is loaded before that.
 
 What is drawn is the tracker's own ``View``, cut down to a few lines: the build,
-what to load now, and the goods most needed that are still to be fetched. It
+what to load now, and the goods most needed that are still to be fetched; or, with
+stops sent from the Haul page, the next of them. It
 stays in the left or the right third of the screen, whatever is chosen, and it is
 gone when the build docked at last is done.
 
@@ -48,6 +49,7 @@ ACROSS_MOST = 3
 UP_MOST, DOWN_MOST = -5, 11
 GOODS_MAX = 5
 LOAD_LINES = 2
+BUY_LINES = 3
 # Letters that fit across the block, and in a good's name.
 LETTERS, NAME_LETTERS = 40, 21
 # Where the columns begin in the block: name, left, ship, carrier.
@@ -113,7 +115,9 @@ def lines_of(view: Any, place: Place, dark: bool) -> "dict[str, Any]":
     """The lines to draw, by their ids; none when there is nothing to fetch.
     ``dark``: whether there is a dark ground behind them."""
     normal, marked, quiet = ON_DARK if dark else ON_NOTHING
-    if view.other or view.progress is None or not view.rows:
+    stop = view.stop
+    done = view.other or view.progress is None or not view.rows
+    if done and stop is None:
         return {}
     left, top = place.corner()
     out: "dict[str, Any]" = {}
@@ -122,11 +126,23 @@ def lines_of(view: Any, place: Place, dark: bool) -> "dict[str, Any]":
         if text:
             out[PREFIX + name] = (text, colour, left + COLUMNS[column], top)
 
-    share = " %d%%" % int(view.progress * 100)
-    line("title", textwrap.shorten(view.title, LETTERS - len(share), placeholder="…") + share, normal)
+    if not done:
+        share = " %d%%" % int(view.progress * 100)
+        line("title", textwrap.shorten(view.title, LETTERS - len(share), placeholder="…") + share, normal)
+    if stop is not None:
+        # The stop says what to buy, so it takes the place of the goods.
+        for name, words, most, colour in (("stop", stop.title, 1, marked), ("where", stop.where, 1, normal),
+                                          ("buy", stop.buy, BUY_LINES, normal)):
+            for number, text in enumerate(textwrap.wrap(words, LETTERS, max_lines=most, placeholder="…")):
+                top += LINE_HIGH
+                line("%s%d" % (name, number), text, colour)
+    if done or (stop is not None and not view.mark):
+        return out
     for number, text in enumerate(textwrap.wrap(view.load, LETTERS, max_lines=LOAD_LINES, placeholder="…")):
         top += LINE_HIGH
         line("load%d" % number, text, marked)
+    if stop is not None:
+        return out
     # What can be had here first, else as the tracker has them: most needed first.
     rows = sorted((row for row in view.rows if not row.covered), key=lambda row: not row.here)[:GOODS_MAX]
     if rows:
@@ -275,7 +291,7 @@ class OverGame:
         return LOOK_EVERY_SECONDS
 
     def draw(self, now: float) -> None:
-        seen = (self.tracker.changes, self.choices.kept(SIDE_SETTING), self.choices.kept(MOVED_SETTING))
+        seen = (self.tracker.seen(), self.choices.kept(SIDE_SETTING), self.choices.kept(MOVED_SETTING))
         if seen != self.seen:
             view, place = self.tracker.view(), self.place()
             self.lines = lines_of(view, place, self.dark)

@@ -432,6 +432,19 @@
       "delete_withdraw_behavior": "Deleted at once when the member unticks the build or it is no longer shared with them; what is being brought is not shown after two days; the rows go with either account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "What was taken back is not kept; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "The stops a member has sent to EDMC",
+      "schema": "v3_private",
+      "relation": "route",
+      "relation_fq": "v3_private.route",
+      "logical_domain": "One ordered list of stations a member at most, with what to buy at each and how many are behind them",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id.",
+      "export_behavior": "Include the stops, how many are done and when they were sent.",
+      "delete_withdraw_behavior": "Deleted at once when the member takes it off; replaced when they send other stops; the row goes with the account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Stops that were taken off or replaced are not kept; backups expire under the nightly retention."
     }
   ]
 }

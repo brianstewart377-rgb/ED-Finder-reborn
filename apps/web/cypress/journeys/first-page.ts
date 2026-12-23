@@ -2,6 +2,7 @@ import {
   AN_HOUR_AFTER,
   aSignedOutVisitor,
   noPaceYet,
+  noStopsSent,
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
@@ -40,6 +41,7 @@ describe('What a member meets first', () => {
       });
       plansStayInTheBrowser();
       noPaceYet();
+      noStopsSent();
       // Haul's page asks these three as well.
       cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
       cy.intercept('GET', '/api/v1/haul/carrier-link', {

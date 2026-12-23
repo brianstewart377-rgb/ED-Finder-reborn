@@ -80,6 +80,25 @@ docked at last is done, when the game closes, or when you untick the box.
 EDMCModernOverlay puts a dark ground behind them. The older one cannot, so there
 they are harder to read over a bright planet.
 
+## The stops you send from ED-Finder
+
+On ED-Finder's Haul page, **Where to buy** finds the stations for what your builds
+still need. Press **Send to EDMC** there, and within a minute EDMC's main window
+says which stop is next, how far it is from its star when that is a long flight,
+and what to buy there. The tracker's window says it too, and so do the lines over
+the game, if you have those on. **Copy name** puts the system's name on the
+clipboard, to paste into the game's galaxy map.
+
+- **It moves on by itself** when you have docked at the stop and left. If you
+  bought some of it and not all, it stays, with what is left to buy, since you may
+  be coming back for the rest.
+- **Next** and **Back** move it by hand. ED-Finder's page shows the same place, and
+  **Take it off** there takes it away.
+- **What is sent:** nothing until you press the button on the page. After that, only
+  which stop is next. What you buy is counted on your PC and stays there.
+- **When it asks:** once a minute while the game runs, and every five minutes
+  otherwise, with your key and nothing else.
+
 ## Has anyone walked here?
 
 When you scan a planet that has an atmosphere and can be landed on, EDMC's main
@@ -245,6 +264,9 @@ account, and show whose each colony is if you play two. Every line has its time.
 | You move goods to or from a carrier | Which goods, how many and which way |
 | You buy at a market | That you did, and nothing else |
 | You buy a fleet carrier | That you did, and nothing else |
+
+And if you have sent stops from the Haul page: which stop is next, when you leave
+one or press **Next** or **Back**.
 
 **Never sent:** your credits and loans, your carrier's bank balance, prices and
 crew, your ship and what is fitted to it, your cargo, what you buy or sell and

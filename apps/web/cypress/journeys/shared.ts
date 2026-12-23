@@ -234,6 +234,11 @@ export function noPaceYet(): void {
   );
 }
 
+/** The member has sent no stops to EDMC. */
+export function noStopsSent(): void {
+  cy.intercept('GET', '/api/v1/route', { ready: true, route: null });
+}
+
 export function searchNearSol(): void {
   cy.get('#system-search').type('Sol');
   cy.wait('@suggestions');
@@ -346,6 +351,7 @@ export function aMemberOpensThePlan(
   theCargoFigures();
   cy.intercept('GET', '/api/v1/haul', { fixture: 'journeys/haul/haul.json' });
   noPaceYet();
+  noStopsSent();
   cy.intercept('GET', '/api/v1/haul/sites', (request) =>
     request.reply({ sites: sites() }),
   ).as('sites');

@@ -1,0 +1,114 @@
+<script lang="ts">
+  // The stops sent to EDMC, at the top of Haul: the one that is next, large
+  // enough for a phone beside the game, and the whole list under it. Nothing
+  // stands here until some have been sent.
+  import Badge from '$lib/components/kit/Badge.svelte';
+  import Panel from '$lib/components/kit/Panel.svelte';
+  import CopyText from '$lib/components/CopyText.svelte';
+  import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
+  import LongFlight from '$lib/features/haul/LongFlight.svelte';
+  import { fromArrival } from '$lib/features/haul/haul';
+  import RouteKeys from './RouteKeys.svelte';
+  import { createMyRoute } from './my-route.svelte';
+
+  const route = createMyRoute();
+  const total = $derived(route.now?.stops.length ?? 0);
+  const done = $derived(route.now?.done ?? 0);
+  const stop = $derived(route.now?.stops[done] ?? null);
+</script>
+
+{#if route.now}
+  <div class="route">
+    <Panel title="Your stops" data-testid="route-box">
+      {#snippet actions()}
+        <span class="place" role="status" data-testid="route-place"
+          >{stop
+            ? `Stop ${done + 1} of ${total}`
+            : total === 1
+              ? 'Done'
+              : `All ${total} done`}</span
+        >
+      {/snippet}
+      {#if stop}
+        <div class="next">
+          <strong class="station">{stop.station}</strong>
+          <span class="where"
+            >{stop.system}<CopyText text={stop.system} />
+            {#if stop.arrival_ls != null}<span
+                >{fromArrival(stop.arrival_ls)}</span
+              >{/if}
+            <LongFlight ls={stop.arrival_ls} /></span
+          >
+          <GoodsToBuy
+            goods={stop.goods.map((good) => ({ ...good, short: false }))}
+            label={`Buy at ${stop.station}`}
+            first={8}
+          />
+        </div>
+      {/if}
+      <RouteKeys {route} main={stop !== null} />
+      {#if total > 1}
+        <details>
+          <summary>All {total} stops</summary>
+          <ol>
+            {#each route.now.stops as one, place (one.market_id)}
+              <li class:behind={place < done}>
+                <span>{one.station}, {one.system}</span>
+                {#if place < done}<Badge tone="good">Done</Badge>
+                {:else if place === done}<Badge>Next</Badge>{/if}
+              </li>
+            {/each}
+          </ol>
+        </details>
+      {/if}
+    </Panel>
+  </div>
+{/if}
+
+<style>
+  .route {
+    margin-bottom: 1rem;
+  }
+  .place {
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .next {
+    margin-bottom: 0.8rem;
+  }
+  .station {
+    display: block;
+    color: var(--text);
+    font-size: 1.25rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .where {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.6rem;
+    margin-bottom: 0.4rem;
+    color: var(--text-muted);
+  }
+  details {
+    margin-top: 0.8rem;
+  }
+  summary {
+    width: fit-content;
+    cursor: pointer;
+  }
+  ol {
+    margin: 0.4rem 0 0;
+    padding-left: 1.6rem;
+  }
+  li {
+    padding: 0.2rem 0;
+  }
+  li > span {
+    margin-right: 0.4rem;
+  }
+  .behind > span:first-child {
+    color: var(--text-muted);
+  }
+</style>
