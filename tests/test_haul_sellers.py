@@ -1050,7 +1050,8 @@ def test_the_lookup_leaves_out_the_real_settlements_when_asked(markets):
             async with pool.acquire() as conn:
                 rows = await conn.fetch(sellers.OFFERS_SQL, *where, ["waterpurifiers"], [1], 50.0, ["S", "M", "L"],
                                         True, False, True, 50, False, no_surface, None,
-                                        ["%" + word + "%" for word in sellers.SURFACE_WORDS])
+                                        ["%" + word + "%" for word in sellers.SURFACE_WORDS],
+                                        [], [], [], [])
         finally:
             await pool.close()
         return {row["station_type"] for row in rows}
