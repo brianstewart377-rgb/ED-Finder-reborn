@@ -27,7 +27,7 @@ COPY apps/web/ ./
 RUN pnpm run shared:build
 RUN VITE_BUILD_SHA="$BUILD_SHA" pnpm build
 # Bind the HTML itself to the image source, including the SPA fallback.
-RUN BUILD_SHA="$BUILD_SHA" node -e 'const fs=require("node:fs"); for (const file of ["build/index.html","build/200.html"]) { const html=fs.readFileSync(file,"utf8"); if (!html.includes("</head>") || html.includes("edfinder-build-sha")) process.exit(64); fs.writeFileSync(file,html.replace("</head>",`<meta name="edfinder-build-sha" content="${process.env.BUILD_SHA}"></head>`)); }'
+RUN BUILD_SHA="$BUILD_SHA" node -e 'const fs=require("node:fs"); for (const file of fs.readdirSync("build",{recursive:true}).filter((name) => name.endsWith(".html")).map((name) => "build/"+name)) { const html=fs.readFileSync(file,"utf8"); if (!html.includes("</head>") || html.includes("edfinder-build-sha")) process.exit(64); fs.writeFileSync(file,html.replace("</head>",`<meta name="edfinder-build-sha" content="${process.env.BUILD_SHA}"></head>`)); }'
 
 # nginx's own stable line, straight from Docker Hub, by its fingerprint. This is
 # the one program strangers reach: when https://nginx.org/en/security_advisories.html

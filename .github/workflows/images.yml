@@ -170,6 +170,14 @@ jobs:
           [ "$count" -eq 1 ] || { echo "page does not carry build $SHA exactly once" >&2; exit 1; }
           # An unknown page must fall back to the app, not a 404.
           curl -fsS http://127.0.0.1:18080/plan -o /dev/null
+          # Every page of the site opens when its own address is asked for, as
+          # it is on a reload. The journeys do not see this web server.
+          pages="$(cd apps/web/src/routes && find . -name '+page.svelte' ! -path '*[[]*' -printf '%h\n' | sed 's/^\.//' | sort)"
+          [ "$(echo "$pages" | wc -l)" -gt 10 ] || { echo "the list of pages came out too short" >&2; exit 1; }
+          for page in $pages; do
+            curl -fsS "http://127.0.0.1:18080$page" -o page.html || { echo "$page does not open" >&2; exit 1; }
+            grep -q "content=\"$SHA\"" page.html || { echo "$page is not a page of this build" >&2; exit 1; }
+          done
           echo "web image serves the app for build $SHA"
 
       - name: Smoke-test the EDDN listener image

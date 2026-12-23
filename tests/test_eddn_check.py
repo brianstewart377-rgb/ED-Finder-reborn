@@ -330,7 +330,8 @@ def test_the_real_docker_is_read_rightly_about_a_real_unwell_container(monkeypat
         wait_for("healthy")
         started = real_docker("inspect", "--format", "{{.State.StartedAt}}", name)
         assert tool.main([], ask=tool.docker, timers=Timers()) == 0
-        assert capsys.readouterr().out == "The listener is running and healthy.\n" + REST_WELL
+        assert capsys.readouterr().out == (
+            "The listener is running and healthy.\n" + REST_WELL + "Over since the last look: listener.\n")
         assert real_docker("inspect", "--format", "{{.State.StartedAt}}", name) == started
 
         # Stopped by hand: said, and not started.

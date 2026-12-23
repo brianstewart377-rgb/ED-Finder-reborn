@@ -125,8 +125,18 @@ server {
         try_files $uri =404;
     }
 
+    # Pages. One that the build wrote out as a file is served as it is
+    # (/account is account.html); every other address gets the app's own start
+    # page. Folders are never looked into: /account/members makes a folder
+    # called "account", and looking in that for the page at /account answered
+    # "forbidden".
+    location = / {
+        expires -1;
+        try_files /index.html =404;
+    }
+
     location / {
         expires $edfinder_keep_for;
-        try_files $uri $uri/ /200.html;
+        try_files $uri $uri.html /200.html;
     }
 }
