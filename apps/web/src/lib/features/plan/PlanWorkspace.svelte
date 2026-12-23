@@ -1995,7 +1995,7 @@
   {/if}
   <!-- What the page is about: the system's name, then the plan in one line. -->
   <div class="plan-header">
-    <p class="plan-sr-only">Colony planner</p>
+    <p class="plan-sr-only">Plan</p>
     <PageHeader title={systemName} system={nameKnown}>
       {#snippet facts()}
         <div class="plan-facts">

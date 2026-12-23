@@ -160,7 +160,7 @@ describe('What a member is told about claiming a system', () => {
           '2 being built, 4 finished. Your carrier is here.',
         );
       cy.get('nav[aria-label="System actions"]').within(() => {
-        cy.contains('a', 'Continue to Plan');
+        cy.contains('a', 'Plan here');
         cy.contains('a', 'Haul').should(
           'have.attr',
           'href',

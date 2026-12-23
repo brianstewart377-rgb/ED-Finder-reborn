@@ -353,9 +353,7 @@ describe('Inspect with an address that is no system of ours', () => {
       expect(
         screen.getByRole('link', { name: 'Back to results' }),
       ).toHaveAttribute('href', '/find?by=economy');
-      expect(
-        screen.queryByRole('link', { name: 'Continue to Plan' }),
-      ).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Plan here' })).toBeNull();
       expect(api.getSystem).toHaveBeenCalledTimes(1);
       expect(recentSystems.read().value).toEqual([]);
     },

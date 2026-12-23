@@ -831,7 +831,7 @@ def test_the_window_shows_the_games_own_figures_for_the_site():
     left = sorted(((good["RequiredAmount"] - good["ProvidedAmount"], good.get("Name_Localised") or "")
                    for good in real["ResourcesRequired"]), key=lambda item: (-item[0], item[1]))
     total = sum(amount for amount, _ in left if amount > 0)
-    assert first == "Construction site: %d%% done, %s t still needed" % (
+    assert first == "Construction site: %d%% done, %s t still to deliver" % (
         int(real["ConstructionProgress"] * 100), "{:,}".format(total))
     assert second == " · ".join("%s %s" % (name, "{:,}".format(amount)) for amount, name in left[:3])
     assert plugin.site_summary({**real, "ConstructionComplete": True}, "X") == ("X: finished", "")
@@ -908,7 +908,7 @@ def test_the_window_says_how_many_trips_the_site_needs_in_the_ship_flown():
     assert watcher.entry(lakon) is False and watcher.site_lines == ("", "")
     assert plugin.site_summary({**real, "ResourcesRequired": [{**real["ResourcesRequired"][0],
                                                                "RequiredAmount": 10, "ProvidedAmount": 0}]},
-                               "X", hold=257)[0] == "X: %d%% done, 10 t still needed, 1 trip in this ship" % int(
+                               "X", hold=257)[0] == "X: %d%% done, 10 t still to deliver, 1 trip in this ship" % int(
         real["ConstructionProgress"] * 100)
 
 
