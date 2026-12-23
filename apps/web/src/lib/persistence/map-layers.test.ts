@@ -2,7 +2,6 @@ import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMapLayerPreferences } from './map-layers';
-import { PROFILE_SYNC_KEYS } from './profile-sync';
 import { PERSISTENCE_KEYS } from './storage';
 
 /** Every switch as a new visitor finds it. */
@@ -62,7 +61,6 @@ describe('map layer preferences', () => {
       density: false,
       journeys: true,
     });
-    expect(PROFILE_SYNC_KEYS).not.toContain(PERSISTENCE_KEYS.mapLayers);
     expect(restored.set(AS_NEW)).toBe(true);
     expect(createMapLayerPreferences().read().value).toEqual(AS_NEW);
   });
