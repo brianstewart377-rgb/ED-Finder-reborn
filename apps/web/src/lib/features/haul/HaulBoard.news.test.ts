@@ -179,6 +179,95 @@ describe('a finished site, on Haul', () => {
   });
 });
 
+describe('a build whose port has been seen standing', () => {
+  // As the site answers it: out of the list, and with it as before once asked
+  // to count it.
+  const gone = { ...SECOND, standing_at: '2026-12-14T09:00:00Z' };
+  const without: HaulAnswer = { ...answer, builds: [FIRST], finished: [gone] };
+  const line = `haul-finished-${SECOND.system_id64}`;
+  const card = `haul-build-${SECOND.market_id}`;
+  const siteOf = (state: 'complete' | 'building') =>
+    finished({
+      market_id: SECOND.market_id,
+      system_id64: SECOND.system_id64,
+      system_name: SECOND.system_name,
+      site_name: SECOND.site_name,
+      read_at: '2026-11-20T10:00:00Z',
+      state,
+      finished_at: state === 'complete' ? gone.standing_at : null,
+    });
+  beforeEach(() => {
+    keepPlans();
+    vi.mocked(api.getHaul).mockResolvedValue(without);
+    ofMine([siteOf('complete')]);
+  });
+
+  it('is no longer listed, is said to be finished, and Undo puts it back', async () => {
+    const { unmount } = render(HaulBoard);
+    const said = await screen.findByTestId(line);
+    // By the day it was seen, though the member read it long before.
+    expect(said).toHaveTextContent(`${SECOND.site_name} is finished.`);
+    expect(screen.queryByTestId(card)).toBeNull();
+    expect(api.getHaul).toHaveBeenCalledTimes(1);
+
+    await fireEvent.click(within(said).getByTestId('haul-finished-undo'));
+    expect(screen.queryByTestId(line)).toBeNull();
+    expect(screen.getByTestId(card)).toHaveAttribute('aria-pressed', 'true');
+    expect(api.getHaul).toHaveBeenLastCalledWith(undefined, [
+      ...[FIRST, SECOND]
+        .sort((a, b) => b.read_at.localeCompare(a.read_at))
+        .map((build) => build.market_id),
+    ]);
+    // It is still there when the page is opened again, and counted.
+    unmount();
+    render(HaulBoard, { system: SECOND.system_id64 });
+    expect(await screen.findByTestId(card)).toBeVisible();
+    expect(screen.queryByTestId(line)).toBeNull();
+    expect(screen.queryByTestId('haul-finished-builds')).toBeNull();
+    expect(screen.getByTestId(`haul-count-${SECOND.market_id}`)).toBeChecked();
+  });
+
+  it('can be put back from the foot of the list once the line is gone', async () => {
+    render(HaulBoard);
+    const said = await screen.findByTestId(line);
+    await fireEvent.click(within(said).getByTestId('haul-finished-seen'));
+    expect(screen.getByTestId('haul-finished-builds')).toHaveTextContent(
+      `Show finished (1) ${SECOND.site_name} ${SECOND.system_name}. Its port was seen on`,
+    );
+    await fireEvent.click(
+      screen.getByTestId(`haul-put-back-${SECOND.market_id}`),
+    );
+    expect(screen.getByTestId(card)).toBeVisible();
+    expect(screen.queryByTestId('haul-finished-builds')).toBeNull();
+  });
+
+  it('is forgotten as put back once the site lists it by itself, so it can finish', async () => {
+    localStorage.setItem(
+      'edfinder.haul.put-back',
+      JSON.stringify([SECOND.market_id]),
+    );
+    vi.mocked(api.getHaul).mockResolvedValue({ ...answer, finished: [] });
+    ofMine([siteOf('building')]);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(localStorage.getItem('edfinder.haul.put-back')).toBe('[]');
+  });
+
+  it('is found on a page with nothing else on it', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue({ ...without, builds: [] });
+    render(HaulBoard);
+    expect(await screen.findByTestId('haul-empty')).toBeVisible();
+    expect(await screen.findByText('Show finished (1)')).toBeVisible();
+  });
+
+  it('has no way back when the game itself has said so', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue({ ...without, finished: [] });
+    render(HaulBoard);
+    const said = await screen.findByTestId(line);
+    expect(within(said).queryByTestId('haul-finished-undo')).toBeNull();
+  });
+});
+
 describe('a new site that no step of the plan is', () => {
   const [port] = untouched();
   beforeEach(() => {

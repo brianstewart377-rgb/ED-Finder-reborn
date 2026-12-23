@@ -101,7 +101,7 @@ def sender(site, key="edfp_key", told=None):
 
 # What plugins before 0.8.1 sent as well. The site still takes them, for a
 # member who has not updated, and does nothing with them.
-NO_LONGER_SENT = {"ColonisationContribution", "ColonisationSystemClaimRelease", "ColonisationBeaconDeployed",
+NO_LONGER_SENT = {"ColonisationContribution", "ColonisationBeaconDeployed",
                   "Cargo", "MarketSell", "Commander"}
 
 
@@ -235,6 +235,9 @@ def what_the_site_reads() -> "list[tuple[str, list[dict], object]]":
         ("Docked", [colonisation_ship(), at_carrier], dock),
         ("Location", [located(True)], dock),
         ("ColonisationSystemClaim", real_lines("bgs-tally-system-claim.jsonl"),
+         lambda event: (moment(event), claims.claim_of(event))),
+        # The same two fields, by jixxed/ed-journal-schemas; we have no whole real line.
+        (claims.RELEASE, [{**line, "event": claims.RELEASE} for line in real_lines("bgs-tally-system-claim.jsonl")],
          lambda event: (moment(event), claims.claim_of(event))),
         ("Loadout", loadouts(), lambda event: (moment(event), readings.hold_size_of(event))),
         ("CargoTransfer", [line for line in real_lines("carrier-journal-samples.jsonl")

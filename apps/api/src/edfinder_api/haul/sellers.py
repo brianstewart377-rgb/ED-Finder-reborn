@@ -711,12 +711,12 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
     elif market_id is None:
         haul = await builds.load(conn, account_id, galaxy_schema, counted)
         wanted = haul.together
-        # The newest read first, as builds.load lists them.
-        around = next((found for found in haul.builds
+        # The newest read first, as builds.load lists them, then one the member has back.
+        around = next((found for found in [*haul.builds, *(haul.finished if counted is not None else [])]
                        if (counted is None or found.market_id in counted) and found.system_id64 is not None), None)
     else:
         haul = await builds.load(conn, account_id, galaxy_schema)
-        around = next((found for found in haul.builds if found.market_id == market_id), None)
+        around = next((found for found in [*haul.builds, *haul.finished] if found.market_id == market_id), None)
         if around is None:
             raise NoSuchBuild(market_id)
         wanted = around.table

@@ -4,7 +4,9 @@ A build is a construction site the member has docked at. Its list is the
 member's newest reading of the site: the game's own figures, so what is left
 of a good is simply needed minus delivered (the first rule of Haul; deliveries
 are never added up). A build whose newest reading says it is complete or
-failed is no longer listed.
+failed is no longer listed. Nor is one whose port has been seen standing since
+(haul/standing.py): it is given apart, so that a member who knows better can
+have it back.
 
 Beside each good, what is already on the member's own carriers, and so what
 is still to buy. Those figures are counted toward each build on its own, and
@@ -95,6 +97,9 @@ class Build:
     table: Table
     # The commander it is listed under (claims.whose); None when not known.
     journal_fid: Optional[str] = None
+    # When its port was seen standing (haul/standing.py), for one the game's
+    # own list has not called finished.
+    standing_at: Optional[datetime] = None
 
 
 @dataclass
@@ -108,11 +113,14 @@ class Site:
     site_name: Optional[str]
     site_type: Optional[str]
     progress: float
-    # "building", "complete" or "failed", by the game's own flags.
+    # "building", "complete" or "failed": by the game's own flags, and complete
+    # as well once its port has been seen standing.
     state: str
     left_t: int
     # The commander it is listed under (claims.whose); None when not known.
     journal_fid: Optional[str] = None
+    # For a complete one, when it was read or seen so.
+    finished_at: Optional[datetime] = None
 
 
 @dataclass(frozen=True)
@@ -155,6 +163,9 @@ class Haul:
     # The systems the member has claimed whose first port is not finished yet
     # as far as the site knows (haul/first_port.py), the newest claim first.
     first_ports: list[Any] = field(default_factory=list)
+    # The builds whose port has been seen standing since the member last read
+    # the site: no longer listed, and counted only when asked for by number.
+    finished: list[Build] = field(default_factory=list)
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -255,14 +266,22 @@ def newest_readings_sql(with_commander: bool) -> str:
 """
 
 
-async def newest_readings(conn: Any, account_id: uuid.UUID) -> list[Mapping[str, Any]]:
+async def newest_readings(conn: Any, account_id: uuid.UUID,
+                          galaxy_schema: Optional[str] = None) -> list[Mapping[str, Any]]:
     """Each of the member's sites at its newest reading, without the ones they
-    removed from their list (haul/removed.py)."""
-    from . import claims, removed  # claims.py takes its helpers from readings.py
+    removed from their list (haul/removed.py) and the ones in a system whose
+    claim they have given up since. One whose port has been seen standing since
+    counts as complete, and ``standing_at`` says when (haul/standing.py)."""
+    from . import claims, removed, standing  # these take their helpers from readings.py, or from here
 
-    return removed.still_listed(
+    given_up = await claims.given_up(conn, account_id)
+    rows = [row for row in removed.still_listed(
         await conn.fetch(newest_readings_sql(await claims.has_commander(conn)), account_id),
         await removed.removed(conn, account_id))
+        if row["system_id64"] not in given_up or row["read_at"] > given_up[row["system_id64"]]]
+    seen = await standing.finished(conn, galaxy_schema, rows)
+    return [{**row, "standing_at": seen.get(row["market_id"]),
+             "complete": row["complete"] or row["market_id"] in seen} for row in rows]
 
 
 async def _system_names(conn: Any, galaxy_schema: Optional[str], rows: Sequence[Mapping[str, Any]]) -> dict[int, str]:
@@ -290,16 +309,19 @@ async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     from . import claims  # claims.py takes its helpers from readings.py
 
     if readings is None:
-        readings = await newest_readings(conn, account_id)
+        readings = await newest_readings(conn, account_id, galaxy_schema)
     claimed = await claims.claimed(conn, account_id)
     system_names = await _system_names(conn, galaxy_schema, readings)
     found = []
     for row in readings:
-        left = sum(max(0, int(need["required"]) - int(need["provided"])) for need in _json(row["needs"]))
+        left = 0 if row["standing_at"] else sum(
+            max(0, int(need["required"]) - int(need["provided"])) for need in _json(row["needs"]))
+        state = state_of(row["complete"], row["failed"])
         found.append(Site(row["market_id"], row["read_at"], row["system_id64"],
                           system_names.get(row["system_id64"]), *shown_site(row["site_name"], row["site_type"]),
-                          float(row["progress"]), state_of(row["complete"], row["failed"]), left,
-                          claims.whose(claimed, row["system_id64"], row["journal_fid"])))
+                          1.0 if row["standing_at"] else float(row["progress"]), state, left,
+                          claims.whose(claimed, row["system_id64"], row["journal_fid"]),
+                          (row["standing_at"] or row["read_at"]) if state == "complete" else None))
     found.sort(key=lambda site: site.read_at, reverse=True)
     return found
 
@@ -318,9 +340,12 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
 
     A build the member removed from their list is left out, until the game
     writes a newer list for it (haul/removed.py): the game says nothing when a
-    site is demolished."""
-    readings = await newest_readings(conn, account_id)
-    open_ones = [row for row in readings if not row["complete"] and not row["failed"]]
+    site is demolished.
+
+    A build whose port has been seen standing is in ``finished`` instead, and
+    is added up only when ``counted`` names it: the member has it back."""
+    readings = await newest_readings(conn, account_id, galaxy_schema)
+    open_ones = [row for row in readings if not row["failed"] and (not row["complete"] or row["standing_at"])]
     open_ones.sort(key=lambda row: row["read_at"], reverse=True)
 
     # Any commander can dock at any site, and a member who helps a friend build
@@ -387,16 +412,18 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
               *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
               table(needs_of[row["market_id"]], names, carrier, hold_size_t, per_carrier),
-              claims.whose(claimed, row["system_id64"], row["journal_fid"]))
+              claims.whose(claimed, row["system_id64"], row["journal_fid"]), row["standing_at"])
         for row in open_ones]
     together = table(added_up([needs_of[row["market_id"]] for row in open_ones
-                               if counted is None or row["market_id"] in counted]),
+                               if (row["standing_at"] is None if counted is None else row["market_id"] in counted)]),
                      names, carrier, hold_size_t, per_carrier)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None,
-                carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None, plugin_seen_at,
+                carrier_at, [one for one in builds if one.standing_at is None], together, total_t, total_at,
+                counted_t, claimed is not None, plugin_seen_at,
                 carriers=shares, commanders=await _commander_holds(conn, account_id), my_carriers=now,
                 first_ports=[one for one in await first_port.load(conn, account_id, readings)
-                             if one.due_at is not None])
+                             if one.due_at is not None],
+                finished=[one for one in builds if one.standing_at is not None])
 
 
 async def _commander_holds(conn: Any, account_id: uuid.UUID) -> list[CommanderHold]:

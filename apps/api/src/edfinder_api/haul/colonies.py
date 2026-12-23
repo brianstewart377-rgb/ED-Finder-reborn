@@ -50,13 +50,15 @@ class Place:
     z: float
 
 
-def colonies_from(claimed: Iterable[Any], sites: Iterable[builds.Site]) -> list[Colony]:
+def colonies_from(claimed: Iterable[Any], sites: Iterable[builds.Site],
+                  any_claim: Optional[bool] = None) -> list[Colony]:
     """One entry for each system, the most still to deliver first, then the
-    newest claim."""
+    newest claim. ``any_claim``: whether a claim is known, for a member who has
+    given up every one they made."""
     found = {row["system_id64"]: Colony(
         row["system_id64"], row["system_name"], row["claimed_at"],
         journal_fids=[row["journal_fid"]] if row["journal_fid"] else []) for row in claimed}
-    any_claim = bool(found)
+    any_claim = bool(found) if any_claim is None else any_claim
     for site in sites:
         if site.system_id64 is None or (any_claim and site.system_id64 not in found):
             continue
@@ -75,7 +77,8 @@ def colonies_from(claimed: Iterable[Any], sites: Iterable[builds.Site]) -> list[
 async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -> tuple[list[Colony], bool]:
     """The member's colonies, and whether any claim of theirs is known."""
     claimed = await claims.rows(conn, account_id)
-    return colonies_from(claimed, await builds.sites(conn, account_id, galaxy_schema)), bool(claimed)
+    known = await claims.claimed(conn, account_id) is not None
+    return colonies_from(claimed, await builds.sites(conn, account_id, galaxy_schema), known), known
 
 
 async def places(conn: Any, galaxy_schema: Optional[str], systems: Iterable[int]) -> dict[int, Place]:

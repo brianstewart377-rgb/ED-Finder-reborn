@@ -847,8 +847,7 @@ def test_a_region_filled_in_by_another_job_is_kept_and_is_not_a_difference(galax
      "table rings has required columns this tool does not fill: ['colour']"),
     ("ALTER TABLE {s}.station_economy_current DROP COLUMN is_secondary",
      "table station_economy_current lacks columns ['is_secondary']"),
-    ("DELETE FROM v3_vocab.station_service WHERE station_service_id = "
-     "(SELECT max(station_service_id) FROM v3_vocab.station_service)",
+    ("DELETE FROM v3_vocab.station_service WHERE station_service_id = 42",
      "vocabulary v3_vocab.station_service lacks ids"),
     ("UPDATE v3_vocab.atmosphere_classification SET public_code = 'renumbered' "
      "WHERE atmosphere_classification_id = 3",
@@ -1057,3 +1056,64 @@ def test_without_migration_029_the_update_refuses_and_says_what_is_missing(galax
 
     assert snapshot(galaxy) == before
 
+
+# -- a station service of December 2026 (migration 053) ----------------------------
+
+MIGRATION_053 = ROOT / "sql" / "v3" / "migrations" / "053_v3_haul_claim_released.sql"
+
+
+def with_a_record_cleaner(record: dict, word: str) -> dict:
+    """A real record whose first station offers it too. Spansh passed the game's own word on at
+    first, and has a name of its own for it since."""
+    changed = deepcopy(record)
+    changed["stations"][0]["services"].append(word)
+    return changed
+
+
+def cleaners(galaxy: Galaxy) -> int:
+    return galaxy.one("SELECT count(*) FROM {s}.station_service_current WHERE station_service_id = 43")[0]
+
+
+def test_migration_053_adds_the_service_as_the_importer_knows_it(galaxy: Galaxy):
+    migration = MIGRATION_053.read_text(encoding="utf-8")
+    galaxy.connection.execute("DELETE FROM v3_vocab.station_service WHERE station_service_id = 43")
+    for _ in range(2):                                                    # safe to run more than once
+        galaxy.connection.execute(migration)
+        assert galaxy.all("SELECT station_service_id, public_code, display_name, active FROM v3_vocab.station_service "
+                          "WHERE station_service_id > 42") == [(43, "record_cleaner", "Record Cleaner", True)]
+    assert VOCABULARY["station_service"]["record cleaner"] == (43, "Record Cleaner")
+    assert galaxy_update.vocabulary_code("record cleaner") == "record_cleaner"
+
+
+@pytest.mark.parametrize("already_there, complaint", [
+    ("UPDATE v3_vocab.station_service SET public_code = 'something_else' WHERE station_service_id = 43",
+     'station service 43 is already "something_else"'),
+    ("UPDATE v3_vocab.station_service SET station_service_id = 99 WHERE station_service_id = 43",
+     '"record_cleaner" is already station service 99'),
+], ids=["the number is taken", "the code has another number"])
+def test_migration_053_stops_and_changes_nothing_when_its_word_is_taken(galaxy: Galaxy, already_there, complaint):
+    galaxy.connection.execute(already_there)
+    before = galaxy.all("SELECT * FROM v3_vocab.station_service ORDER BY 1")
+    with pytest.raises(psycopg.errors.RaiseException, match=complaint):
+        galaxy.connection.execute(MIGRATION_053.read_text(encoding="utf-8"))
+    galaxy.connection.execute("ROLLBACK")
+    assert galaxy.all("SELECT * FROM v3_vocab.station_service ORDER BY 1") == before
+
+
+@pytest.mark.parametrize("word", ["Record Cleaner", "UnderworldContact"])
+def test_without_migration_053_the_update_runs_and_leaves_the_word_out_until_it_is_there(
+        galaxy: Galaxy, tmp_path, word):
+    """The build may be live before the migration: a night without it is a night as before."""
+    galaxy.connection.execute("DELETE FROM v3_vocab.station_service WHERE station_service_id = 43")
+    offering = next(one for one in galaxy.records.values() if (one.get("stations") or [{}])[0].get("services"))
+    record = with_a_record_cleaner(offering, word)
+    first = run(galaxy, tmp_path, [record], made_at=SEPTEMBER + timedelta(days=1))
+    assert ("station_service", word) in first.unknown_words and not first.set_aside
+    held = galaxy.one("SELECT count(*) FROM {s}.station_service_current")[0]
+
+    galaxy.connection.execute(MIGRATION_053.read_text(encoding="utf-8"))
+    assert cleaners(galaxy) == 0
+    second = run(galaxy, tmp_path, [record], made_at=SEPTEMBER + timedelta(days=2))
+    assert ("station_service", word) not in second.unknown_words and second.changed == 1
+    assert cleaners(galaxy) == 1
+    assert galaxy.one("SELECT count(*) FROM {s}.station_service_current")[0] == held + 1

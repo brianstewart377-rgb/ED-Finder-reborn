@@ -65,7 +65,7 @@ from uuid import UUID, uuid4
 import psycopg
 from psycopg import sql
 
-from v3_spansh.adapter import VOCABULARY, CanonicalBatch, SpanshAdapter, plain_class
+from v3_spansh.adapter import VOCABULARY, WAITING, CanonicalBatch, SpanshAdapter, plain_class
 from v3_spansh.contracts import COPY_COLUMNS, NORMALIZER_VERSION
 
 from .normalize import (
@@ -144,6 +144,11 @@ assert len(UNSCORED_BODY_TYPES) == 2 and all(UNSCORED_BODY_TYPES.values())
 # range) is set aside. Any other database error stops the run at once.
 ROW_ERRORS = (psycopg.errors.IntegrityError, psycopg.errors.DataError,
               psycopg.errors.CardinalityViolation)
+
+
+# Words a migration adds, for a build that may be live before it: 053. The
+# update runs without them and says so in its list of unknown words.
+NEW_WORDS = {"station_service": (43,)}
 
 
 def vocabulary_code(token: str) -> str:
@@ -401,7 +406,11 @@ def preflight(connection: psycopg.Connection[Any], *, need_queue: bool = True) -
         have = dict(connection.execute(
             sql.SQL("SELECT {}, public_code FROM v3_vocab.{}").format(
                 sql.Identifier(f"{table}_id"), sql.Identifier(table))).fetchall())
-        missing_ids = sorted(set(wanted) - set(have))
+        # A new word may wait for its migration: it is left out, as before.
+        waiting = {identifier for identifier in NEW_WORDS.get(domain, ()) if identifier not in have}
+        WAITING.difference_update({one for one in WAITING if one[0] == domain})
+        WAITING.update((domain, identifier) for identifier in waiting)
+        missing_ids = sorted(set(wanted) - set(have) - waiting)
         if missing_ids:
             problems.append(f"vocabulary v3_vocab.{table} lacks ids {missing_ids[:10]}"
                             + (" ..." if len(missing_ids) > 10 else ""))
