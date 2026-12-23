@@ -76,6 +76,5 @@
   "tests/test_update.py": 2,
   "tests/test_update_docker.py": 238,
   "tests/test_update_stops_docker.py": 339,
-  "tests/test_v3_derived_product_publication.py": 12,
-  "tests/test_watchlist.py": 2
+  "tests/test_v3_derived_product_publication.py": 12
 }

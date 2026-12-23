@@ -51,7 +51,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getCommanderJournalSummary: vi.fn(),
     getAuthSession: vi.fn(),
     getCanClaim: vi.fn(),
-    getWatchlist: vi.fn(),
   };
 });
 const SOL_ANCHOR: ExploreAnchor = { ...SOL, x: 0, y: 0, z: 0 };
@@ -182,10 +181,6 @@ beforeEach(() => {
     systems: [],
     truncated: false,
   });
-  vi.mocked(api.getWatchlist).mockImplementation(async (key) => ({
-    sync_key: key,
-    watchlist: [],
-  }));
   vi.mocked(api.getAuthSession).mockResolvedValue({
     authenticated: false,
     user: null,
@@ -769,13 +764,15 @@ describe('Find by economy on the Explore page', () => {
         new RegExp(`^/system\\?system=${chosen}&from=.*by%3Deconomy`, 'u'),
       ),
     );
-    for (const name of ['Pin HD 52057', 'Compare HD 52057', 'Watch HD 52057'])
-      expect(within(panel).getByRole('button', { name })).toBeVisible();
-    await fireEvent.click(
-      within(panel).getByRole('button', { name: 'Pin HD 52057' }),
-    );
+    // Signed out, there is no list to keep it on.
     expect(
-      screen.getByRole('button', { name: 'Saved systems (1 pinned)' }),
+      within(panel).getByRole('button', { name: 'Compare HD 52057' }),
+    ).toBeVisible();
+    expect(
+      within(panel).queryByRole('button', { name: /^(Pin|Watch|Bookmark)/u }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Saved systems' }),
     ).toBeInTheDocument();
   });
 

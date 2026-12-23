@@ -2,8 +2,8 @@
 // they are, their carriers, their colonies and plans, their bookmarks, and
 // what they looked at lately. Asked for only once a box is pressed empty.
 //
-// Signed out, it is what this browser keeps: its plans, its pins and the
-// systems looked at. What the account says is keyed by the account, so a
+// Signed out, it is what this browser keeps: its plans and the systems looked
+// at. What the account says is keyed by the account, so a
 // sign-out or a switch of account never shows another's.
 import { createQuery } from '@tanstack/svelte-query';
 import { fromStore } from 'svelte/store';
@@ -22,7 +22,7 @@ import { ago } from '$lib/features/haul/carrier-link';
 import { carrierSystem } from '$lib/features/haul/carrier-where';
 import { systemOverviews } from '$lib/features/plan/overview';
 import { recentSystems } from '$lib/persistence/recent-systems';
-import { colonyProjects, pins } from '$lib/persistence/stores';
+import { colonyProjects } from '$lib/persistence/stores';
 
 export interface MySystem {
   readonly system: AutocompleteSystem;
@@ -65,7 +65,6 @@ export function groupsOf(
 export function createMySystems(now: () => number = Date.now) {
   const session = fromStore(auth);
   const projects = fromStore(colonyProjects);
-  const pinned = fromStore(pins);
   const recent = fromStore(recentSystems);
   const marks = fromStore(claimMarks);
   recentSystems.hydrate();
@@ -108,7 +107,6 @@ export function createMySystems(now: () => number = Date.now) {
     if (waiting) return [];
     const at = now();
     const seen = said(here);
-    const marked = said(notes);
     return groupsOf([
       {
         title: 'Where you are',
@@ -148,14 +146,12 @@ export function createMySystems(now: () => number = Date.now) {
           ),
         ],
       },
-      marked
-        ? {
-            title: 'Your bookmarks',
-            systems: marked
-              .filter((one) => one.bookmarked)
-              .map((one) => ({ id64: one.system_id64, name: one.system_name })),
-          }
-        : { title: 'Pinned', systems: pinned.current.value },
+      {
+        title: 'Your bookmarks',
+        systems: (said(notes) ?? [])
+          .filter((one) => one.bookmarked)
+          .map((one) => ({ id64: one.system_id64, name: one.system_name })),
+      },
       { title: 'Looked at lately', systems: recent.current.value },
     ]);
   });

@@ -61,7 +61,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getHaulColonies: vi.fn(),
   getTrip: vi.fn(),
   getTrips: vi.fn(),
-  getWatchlist: vi.fn(),
   removeTrip: vi.fn(),
 }));
 
@@ -166,10 +165,6 @@ beforeEach(async () => {
     systems: [],
     truncated: false,
   });
-  vi.mocked(api.getWatchlist).mockImplementation(async (key) => ({
-    sync_key: key,
-    watchlist: [],
-  }));
   await aMember();
 });
 afterEach(() => {

@@ -230,10 +230,8 @@ describe('Explore load and interaction work budget', () => {
       auth: 0,
     };
     expect(loaded).toEqual({
-      // Watched but not asked: nothing is chosen. The watchlist is not among
-      // them until a result's Watch button, or the Saved systems panel,
-      // needs it. Two of them are the member's own history and notes, never
-      // asked for a visitor.
+      // Watched but not asked: nothing is chosen. Two of them are the
+      // member's own history and notes, never asked for a visitor.
       activeQueries: 6,
       api: { ...quiet, finder: 0, claims: 0, autocomplete: 0 },
     });
@@ -243,10 +241,9 @@ describe('Explore load and interaction work budget', () => {
       activeQueries: 7,
       api: { ...quiet, finder: 1, claims: 1, autocomplete: 1 },
     });
-    // Selecting a result: no new search. Its panel opens, whose
-    // Watch button watches the watchlist.
+    // Selecting a result: no new search. Its panel opens.
     expect(selected).toEqual({
-      activeQueries: 8,
+      activeQueries: 7,
       api: { ...quiet, finder: 1, claims: 1, autocomplete: 1 },
     });
     expect(refreshed).toEqual({
@@ -279,12 +276,10 @@ describe('Explore load and interaction work budget', () => {
     await settle();
     // Five more searches (three pages, the failed economy, back to none), one
     // question about each of the two systems now alone on a page, and nothing
-    // else asked for. The result's details shut when its line
-    // left the page, and with them its Watch button.
+    // else asked for.
     const left = work();
     expect(left).toEqual({
       ...refreshed,
-      activeQueries: refreshed.activeQueries - 1,
       api: { ...refreshed.api, finder: 7, claims: 4 },
     });
     mounted.unmount();

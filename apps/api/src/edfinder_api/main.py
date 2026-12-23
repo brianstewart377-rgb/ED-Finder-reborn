@@ -12,7 +12,6 @@ Endpoint surface (see individual router docstrings for detail):
   routers/meta.py       health and metrics
   routers/auth.py       Frontier sign-in and sessions; a new account needs an invite
   routers/members.py    the owner's page: invites, and who the members are
-  routers/watchlist.py  each browser's watchlist, kept under its own key
   routers/search.py     the system-name search (autocomplete)
   routers/find_economy.py  Find by economy
   routers/v3.py         system, body and station pages (Inspect)
@@ -62,7 +61,6 @@ from edfinder_api.routers.members import router as members_router
 from edfinder_api.routers.meta import router as meta_router
 from edfinder_api.routers.search import router as search_router
 from edfinder_api.routers.find_economy import router as find_economy_router
-from edfinder_api.routers.watchlist import router as watchlist_router
 from edfinder_api.routers.v3 import router as v3_router
 from edfinder_api.routers.plan import router as plan_router
 from edfinder_api.routers.plan_propose import router as plan_propose_router
@@ -353,7 +351,6 @@ app.include_router(auth_router)
 app.include_router(frontier_callback_compat_router)
 app.include_router(members_router)
 app.include_router(meta_router)
-app.include_router(watchlist_router)
 app.include_router(search_router)
 app.include_router(find_economy_router)
 app.include_router(map_router)

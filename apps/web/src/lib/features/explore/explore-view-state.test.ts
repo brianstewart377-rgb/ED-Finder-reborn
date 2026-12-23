@@ -10,9 +10,7 @@ import {
   createPersistedStore,
   id64StringCodec,
   nullableCodec,
-  pinnedCodec,
   type CompareEntry,
-  type PinnedEntry,
 } from '$lib/persistence/storage';
 import { ExploreViewState } from './explore-view-state.svelte';
 import type { ExploreAnchor } from './navigation';
@@ -23,10 +21,7 @@ vi.mock('$app/state', () => ({ page: { state: {} } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 type Page = { url: URL; state: App.PageState };
-type Selections = Pick<
-  PersistenceContext,
-  'selectedSystem' | 'pins' | 'compare'
->;
+type Selections = Pick<PersistenceContext, 'selectedSystem' | 'compare'>;
 
 function selections(): Selections {
   return {
@@ -34,11 +29,6 @@ function selections(): Selections {
       key: PERSISTENCE_KEYS.selectedSystem,
       initial: () => null,
       codec: nullableCodec(id64StringCodec),
-    }),
-    pins: createPersistedStore<PinnedEntry[]>({
-      key: PERSISTENCE_KEYS.pins,
-      initial: () => [],
-      codec: pinnedCodec,
     }),
     compare: createPersistedStore<CompareEntry[]>({
       key: PERSISTENCE_KEYS.compare,
@@ -110,7 +100,6 @@ describe('Explore view lifetime', () => {
       rankingUrlReady: true,
     });
     expect(view.selectedSystem).toBe(persistence.selectedSystem);
-    expect(view.pins).toBe(persistence.pins);
     expect(view.compare).toBe(persistence.compare);
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
@@ -495,11 +484,7 @@ describe('Find by economy in the address', () => {
 });
 
 describe('existing Explore browser preferences', () => {
-  it('loads legacy saved, compare, and selected-system keys without a new persistence format', () => {
-    localStorage.setItem(
-      PERSISTENCE_KEYS.pins,
-      legacyPersistenceFixtures.pinnedBareArray,
-    );
+  it('loads legacy compare and selected-system keys without a new persistence format', () => {
     localStorage.setItem(
       PERSISTENCE_KEYS.compare,
       legacyPersistenceFixtures.compareV2,
@@ -510,14 +495,11 @@ describe('existing Explore browser preferences', () => {
     );
     const { view, persistence } = createView();
     for (const store of Object.values(persistence)) store.hydrate();
-    expect(get(view.pins).value).toMatchObject([
-      { id64: '12345', name: 'Test System' },
-    ]);
     expect(get(view.compare).value).toMatchObject([
       { id64: '42', name: 'Persisted' },
     ]);
     expect(get(view.selectedSystem).value).toBe('456');
-    expect(localStorage.length).toBe(3);
+    expect(localStorage.length).toBe(2);
     expect(sessionStorage.length).toBe(0);
   });
 });

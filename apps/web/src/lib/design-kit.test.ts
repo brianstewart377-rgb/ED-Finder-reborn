@@ -351,10 +351,6 @@ describe('design-kit action opt-in', () => {
       'tab',
       '<div role="tablist"><button role="tab" aria-selected="true">Details</button></div>',
     ],
-    [
-      'watchlist action',
-      '<section class="saved-systems"><button class="kit-pill">Watch</button></section>',
-    ],
   ])('dresses an opted-in %s as a key', (_name, markup) => {
     main.innerHTML = markup;
     const action = main.querySelector('button, a')!;
@@ -377,10 +373,6 @@ describe('design-kit action opt-in', () => {
     [
       'Inspect body row',
       '<div class="system-map-browser"><ol><li><button>Body</button></li></ol></div>',
-    ],
-    [
-      'watchlist row',
-      '<section class="saved-systems"><div class="row-actions"><button>Saved system</button></div></section>',
     ],
     [
       'compare system name',

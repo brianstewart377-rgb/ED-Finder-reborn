@@ -24,12 +24,7 @@ import type { AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { recentSystems, rememberSystem } from '$lib/persistence/recent-systems';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
-import {
-  colonyProjects,
-  pins,
-  selectedSystem,
-  syncKey,
-} from '$lib/persistence/stores';
+import { colonyProjects, selectedSystem } from '$lib/persistence/stores';
 import InspectPageTestHost from './InspectPageTestHost.svelte';
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
@@ -61,7 +56,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemSummary: vi.fn(),
   getSystemEconomies: vi.fn(() => new Promise(() => {})),
   autocompleteSystems: vi.fn(),
-  getWatchlist: vi.fn(),
   getSystemNotes: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', () => ({
@@ -116,18 +110,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   queryClient.clear();
-  for (const store of [
-    pins,
-    colonyProjects,
-    selectedSystem,
-    syncKey,
-    recentSystems,
-  ])
+  for (const store of [colonyProjects, selectedSystem, recentSystems])
     store.hydrate();
-  vi.mocked(api.getWatchlist).mockResolvedValue({
-    sync_key: 'none',
-    watchlist: [],
-  } as never);
   vi.mocked(api.getSystem).mockResolvedValue(lpDetail);
   vi.mocked(api.getSystemSummary).mockResolvedValue({
     name: recordedSol.name,
@@ -206,14 +190,6 @@ describe('Inspect with no system chosen', () => {
   it('lists what this browser keeps, each system once in its list', async () => {
     rememberSystem(SOL);
     rememberSystem(HD);
-    pins.set([{ ...HD, pinned_at: '2026-12-01T00:00:00Z' }]);
-    vi.mocked(api.getWatchlist).mockResolvedValue({
-      sync_key: 'none',
-      watchlist: [HD, LP].map(({ id64, name }) => ({
-        system_id64: id64,
-        name,
-      })),
-    } as never);
     const project = (
       id: string,
       system: typeof SOL,
@@ -242,15 +218,14 @@ describe('Inspect with no system chosen', () => {
     });
     const { container } = open();
     await waitFor(() =>
-      expect(listed('Pinned and watched')).toEqual([link(HD), link(LP)]),
+      expect(listed('Looked at recently')).toEqual([link(HD), link(SOL)]),
     );
-    expect(listed('Looked at recently')).toEqual([link(HD), link(SOL)]);
     expect(listed('Your plans')).toEqual([link(LP)]);
+    expect(screen.queryByText('Saved systems')).toBeNull();
     await noViolations(container);
   }, 20_000);
 
-  it('puts the member’s bookmarks and notes before what this browser has', async () => {
-    pins.set([{ ...LP }, { ...HD }] as never);
+  it('lists the member’s bookmarks and notes, and nobody’s once they have signed out', async () => {
     vi.mocked(api.getSystemNotes).mockResolvedValue([
       {
         system_id64: SOL.id64,
@@ -276,7 +251,7 @@ describe('Inspect with no system chosen', () => {
     });
     open();
     await waitFor(() =>
-      expect(listed('Saved systems')).toEqual([link(SOL), link(HD), link(LP)]),
+      expect(listed('Saved systems')).toEqual([link(SOL), link(HD)]),
     );
     session.set({
       loading: false,
@@ -285,9 +260,7 @@ describe('Inspect with no system chosen', () => {
       ownerClaimAvailable: false,
       error: null,
     });
-    await waitFor(() =>
-      expect(listed('Pinned and watched')).toEqual([link(LP), link(HD)]),
-    );
+    await waitFor(() => expect(screen.queryByText('Saved systems')).toBeNull());
   });
 
   it('puts the selected system first, by name, and leaves it out with no name', async () => {

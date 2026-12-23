@@ -12,7 +12,6 @@ export const PERSISTENCE_KEYS = {
   pins: 'ed_pinned',
   compare: 'ed_compare_v2',
   legacyColony: 'ed_colony_v2',
-  syncKey: 'ed_sync_key',
   selectedRoute: 'ed_selected_route',
   myWork: 'ed_my_work_v1',
   colonyProjects: 'ed_colony_projects_v1',
@@ -54,7 +53,6 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.pins,
   PERSISTENCE_KEYS.compare,
   PERSISTENCE_KEYS.legacyColony,
-  PERSISTENCE_KEYS.syncKey,
   PERSISTENCE_KEYS.selectedRoute,
   PERSISTENCE_KEYS.myWork,
   PERSISTENCE_KEYS.colonyProjects,
@@ -1338,42 +1336,6 @@ export const opaqueJsonCodec: Codec<unknown> = {
 };
 
 export const SYNC_KEY_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
-const SYNC_KEY_ALPHABET =
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-
-export function generateSyncKey(length = 32): string {
-  if (!Number.isInteger(length) || length < 16 || length > 128)
-    throw new RangeError('Sync-key length must be an integer from 16 to 128');
-  const bytes = new Uint8Array(length);
-  if (typeof crypto === 'undefined' || !('getRandomValues' in crypto))
-    throw new Error('Secure random generation is unavailable');
-  crypto.getRandomValues(bytes);
-  return Array.from(
-    bytes,
-    (byte) => SYNC_KEY_ALPHABET[byte % SYNC_KEY_ALPHABET.length],
-  ).join('');
-}
-
-export const syncKeyCodec = jsonCodec<{
-  state: { syncKey: string };
-  version: number;
-}>((value) => {
-  if (
-    !isRecord(value) ||
-    !isRecord(value.state) ||
-    value.version !== 0 ||
-    typeof value.state.syncKey !== 'string' ||
-    !SYNC_KEY_PATTERN.test(value.state.syncKey) ||
-    value.state.syncKey === 'legacy'
-  )
-    return null;
-  return {
-    ...value,
-    state: { ...value.state, syncKey: value.state.syncKey },
-    version: 0,
-  } as { state: { syncKey: string }; version: number };
-});
-
 export const profileSyncKeyCodec = rawStringCodec((value) =>
   SYNC_KEY_PATTERN.test(value),
 );

@@ -14,7 +14,7 @@ import { ApiError, getCanClaim, getSystemEconomies } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { recordedSystemEconomies } from './economy-fixtures';
 import { claimAnswer } from '$lib/features/claims/fixtures';
-import { compare, pins } from '$lib/persistence/stores';
+import { compare } from '$lib/persistence/stores';
 import {
   PERSISTENCE_KEYS,
   SNAPSHOT_SOL_ID64,
@@ -125,7 +125,6 @@ describe('comparison panel', () => {
     queryClient.clear();
     localStorage.clear();
     compare.set([]);
-    pins.set([]);
   });
   afterEach(() => {
     cleanup();
@@ -230,7 +229,7 @@ describe('comparison panel', () => {
     );
   });
 
-  it('goes on from each system: to its plan, to the map, and to the saved ones', async () => {
+  it('goes on from each system: to its plan and to the map', async () => {
     const id64 = parseId64('6131166483162');
     compare.set([{ id64, name: 'LP 634-1' }]);
     render(CompareTestHost);
@@ -241,11 +240,6 @@ describe('comparison panel', () => {
     expect(map).toHaveAttribute('href', `/map?system=${id64}`);
     await fireEvent.click(map);
     expect(mockedGoto).toHaveBeenCalledWith(`/map?system=${id64}`);
-    await fireEvent.click(screen.getByRole('button', { name: 'Pin LP 634-1' }));
-    expect(get(pins).value.map((pin) => pin.id64)).toEqual([id64]);
-    expect(
-      screen.getByRole('button', { name: 'Unpin LP 634-1' }),
-    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('confirms clearing all snapshots and exports CSV', async () => {

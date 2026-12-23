@@ -64,10 +64,6 @@ FOR_EVERYBODY = {
     "GET /api/auth/frontier/callback": "the same, at its older address",
     "GET /api/v1/auth/session": "says who is asking, which is nobody when signed out",
     "POST /api/v1/auth/logout": "ends the asker's own session",
-    # Kept under a key that only that browser has.
-    "GET /api/v2/watchlist/{sync_key}": "a browser's own list",
-    "POST /api/v2/watchlist/{sync_key}/{id64}": "the same",
-    "DELETE /api/v2/watchlist/{sync_key}/{id64}": "the same",
 }
 
 
@@ -144,6 +140,15 @@ def test_the_whole_api_is_walked():
     assert {"GET /api/v1/haul", "PUT /api/v1/my-plans/{system_id64}/plan", "GET /api/health"} <= set(ADDRESSES)
     gone = sorted(set(FOR_EVERYBODY) - set(ADDRESSES))
     assert not gone, "take these off the list of addresses for everybody: they are not there any more"
+
+
+def test_what_can_be_sent_signed_out_is_worked_out_or_signs_in_or_out():
+    """What is kept for somebody is kept on their account, so nothing else takes anything from a signed-out browser.
+    A new one here needs a better reason than that it is easier so."""
+    assert {name for name in ADDRESSES if not name.startswith("GET ")} & set(FOR_EVERYBODY) == {
+        # Answers a question too long for an address, and keeps nothing.
+        "POST /api/find/economy", "POST /api/v1/can-claim", "POST /api/v1/plan/evaluate", "POST /api/v1/plan/sell",
+        "POST /api/v1/auth/frontier/invite", "POST /api/v1/auth/logout"}
 
 
 @pytest.mark.parametrize("name", sorted(set(ADDRESSES) - set(FOR_EVERYBODY)))

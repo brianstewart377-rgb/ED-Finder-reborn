@@ -56,7 +56,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemNotes: vi.fn(),
   getTrips: vi.fn(),
   getTripsAhead: vi.fn(),
-  getWatchlist: vi.fn(),
   getWhereToSellFrom: vi.fn(),
   moveMyRoute: vi.fn(),
   removeTripAhead: vi.fn(),
@@ -255,10 +254,6 @@ beforeEach(async () => {
     systems: [],
     truncated: false,
   });
-  vi.mocked(api.getWatchlist).mockImplementation(async (key) => ({
-    sync_key: key,
-    watchlist: [],
-  }));
   await session(true);
 });
 afterEach(() => {

@@ -14,7 +14,6 @@ import {
   densityCodec,
   expansionPlansCodec,
   fcCodec,
-  generateSyncKey,
   id64StringCodec,
   myWorkCodec,
   normalisePlanRecord,
@@ -26,7 +25,6 @@ import {
   normaliseSnapshotDistanceReference,
   selectedRouteCodec,
   snapshotDistanceReference,
-  syncKeyCodec,
   type ExpansionPlanRecord,
 } from './storage';
 import { legacyPersistenceFixtures } from './fixtures';
@@ -59,7 +57,6 @@ describe('persistence compatibility', () => {
       'ed_pinned',
       'ed_compare_v2',
       'ed_colony_v2',
-      'ed_sync_key',
       'ed_selected_route',
       'ed_my_work_v1',
       'ed_colony_projects_v1',
@@ -121,7 +118,6 @@ describe('persistence compatibility', () => {
       [pinnedCodec, fixtures.pinnedBareArray],
       [compareCodec, fixtures.compareV2],
       [opaqueJsonCodec, fixtures.legacyColonyV2],
-      [syncKeyCodec, fixtures.syncKey],
       [selectedRouteCodec, fixtures.selectedRoute],
       [myWorkCodec, fixtures.myWorkV1],
       [colonyProjectsCodec, fixtures.colonyProjectsV1],
@@ -261,31 +257,6 @@ describe('persistence compatibility', () => {
       });
     },
   );
-
-  it('validates the current URL-safe sync-key contract', () => {
-    expect(
-      syncKeyCodec.decode(
-        '{"state":{"syncKey":"abcdefghijklmnop"},"version":0}',
-      ),
-    ).toMatchObject({ ok: true });
-    for (const syncKey of [
-      'legacy',
-      'short',
-      'invalid key!',
-      'a'.repeat(129),
-    ]) {
-      expect(
-        syncKeyCodec.decode(JSON.stringify({ state: { syncKey }, version: 0 })),
-      ).toMatchObject({ ok: false, problem: 'invalid-shape' });
-    }
-  });
-
-  it('fails closed when secure randomness is unavailable', () => {
-    vi.stubGlobal('crypto', undefined);
-    expect(() => generateSyncKey()).toThrow(
-      'Secure random generation is unavailable',
-    );
-  });
 
   it('migrates FC waypoint ids and merges legacy config without losing unknown fields', () => {
     const result = fcCodec.decode(

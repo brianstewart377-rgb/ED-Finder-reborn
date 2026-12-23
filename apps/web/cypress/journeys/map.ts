@@ -45,10 +45,6 @@ describe('What a member does on the Map page', () => {
       fixture: 'journeys/haul/session-member.json',
     });
     plansStayInTheBrowser();
-    cy.intercept('GET', /^\/api\/v2\/watchlist\//u, (request) => {
-      const key = new URL(request.url).pathname.split('/').pop();
-      request.reply({ sync_key: key, watchlist: [] });
-    });
     aMembersNotes();
     cy.intercept('GET', '/api/v1/haul/carriers*', {
       ready: true,

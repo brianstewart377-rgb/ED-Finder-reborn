@@ -69,10 +69,6 @@ export const legacyPersistenceFixtures = {
       updated_at: '2026-05-01T00:00:00.000Z',
     },
   ]),
-  syncKey: JSON.stringify({
-    state: { syncKey: 'reviewwatchlistkey000000000000' },
-    version: 0,
-  }),
   selectedRoute: JSON.stringify({
     state: { selectedRouteId: null },
     version: 0,

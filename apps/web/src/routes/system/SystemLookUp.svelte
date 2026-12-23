@@ -10,7 +10,6 @@
   import type { Id64 } from '$lib/domain/id64';
   import { findHome } from '$lib/features/explore/find-home';
   import SystemSwitch from '$lib/features/factions/SystemSwitch.svelte';
-  import { createWatchlistQuery } from '$lib/features/explore/watchlist-query.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
@@ -28,8 +27,7 @@
 
   type Pick = { id64: Id64; name: string };
 
-  const { selectedSystem, pins, colonyProjects } = usePersistenceContext();
-  const watchlist = createWatchlistQuery();
+  const { selectedSystem, colonyProjects } = usePersistenceContext();
   const notes = createMyNotes();
   recentSystems.hydrate();
 
@@ -68,15 +66,10 @@
   );
   const saved = $derived(
     once([
-      // The account's bookmarks and notes, then what is in this browser.
+      // The account's bookmarks and notes.
       ...notes.notes.map((one) => ({
         id64: one.system_id64,
         name: one.system_name ?? `System ${one.system_id64}`,
-      })),
-      ...$pins.value,
-      ...(watchlist.query.data?.watchlist ?? []).map((entry) => ({
-        id64: entry.system_id64,
-        name: entry.name,
       })),
     ]),
   );
@@ -102,11 +95,7 @@
   const lists = $derived(
     [
       { key: 'recent', title: 'Looked at recently', picks: recent },
-      {
-        key: 'saved',
-        title: notes.onAccount ? 'Saved systems' : 'Pinned and watched',
-        picks: saved,
-      },
+      { key: 'saved', title: 'Saved systems', picks: saved },
       { key: 'planned', title: 'Your plans', picks: planned },
     ].filter((list) => list.picks.length > 0),
   );

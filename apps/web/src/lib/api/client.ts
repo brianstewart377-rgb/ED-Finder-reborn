@@ -176,4 +176,3 @@ export * from './haul';
 export * from './sol';
 export * from './system-detail';
 export * from './trips-ahead';
-export * from './watchlist';

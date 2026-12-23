@@ -22,7 +22,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { plannerToRecord } from '$lib/features/plan/model';
 import { recentSystems } from '$lib/persistence/recent-systems';
-import { colonyProjects, pins } from '$lib/persistence/stores';
+import { colonyProjects } from '$lib/persistence/stores';
 import { groupsOf, MOST_OF_A_KIND } from './my-systems.svelte';
 import NameBoxesTestHost from './NameBoxesTestHost.svelte';
 
@@ -223,19 +223,14 @@ describe.each(['reference', 'search'] as const)('the %s box', (which) => {
 describe('what is offered', () => {
   it('is what the browser keeps for somebody signed out, and nothing is asked', async () => {
     signedIn(false);
-    pins.set([
-      { id64: LHS, name: 'LHS 3447', pinned_at: '2026-12-01T10:00:00Z' },
-    ]);
     render(NameBoxesTestHost, { which: 'reference', onchoose: vi.fn() });
     await fireEvent.click(box());
     expect(shown(await list())).toEqual([
       ['Your colonies and plans', 'LP 634-1 plan'],
-      ['Pinned', 'LHS 3447'],
       ['Looked at lately', 'Achenar', 'LHS 1047'],
     ]);
     for (const ask of [getHaulCarriers, getHaulColonies, getSystemNotes])
       expect(ask).not.toHaveBeenCalled();
-    pins.set([]);
   });
 
   it('leaves out what could not be read, and is no list with nothing in it', async () => {
