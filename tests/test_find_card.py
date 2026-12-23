@@ -189,6 +189,9 @@ def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
 
     ``edfinder.2`` changed two of the eight systems' numbers, and only
     Agriculture's (the terraformable boost, RB-0018).
+    ``edfinder.3`` changes systems with no reserve level on record, those
+    with an Earth-like world or a water giant, and icy bodies with life that
+    are locked to their star (docs/development/rulebook-real-colonies.md).
 
     So: do not put a new fingerprint here on its own. A change to what
     ``cpe/body_facts.py`` gives needs a new layout name
@@ -204,7 +207,7 @@ def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
           [int(n) for n in by_pair]] for system, known, ground, by_strength, by_purity, by_pair in stored],
         separators=(",", ":"))
     assert hashlib.sha256(written.encode()).hexdigest() == \
-        "49e19e7746b4312e770037d99fbe27a5aeb1c5c83000fe44d05fcd3da7ef2d81"
+        "5df55c5cb8ac9028abf26bdfd888cf1860d32588331a0e687cf8122d8a796a51"
 
 
 # -- what a card says, worked out by hand ---------------------------------------------------------
@@ -279,7 +282,7 @@ def test_farms_at_sol_carry_the_icy_penalty_and_the_guides_bug(near):
     assert [way["value"] for way in pick["numbers"][0]["ways"]] == [0.4, 0.8]
 
 
-def test_earth_shows_its_population_and_what_its_farms_do_to_the_others(near):
+def test_earths_farms_push_its_other_economies_down(near):
     """An Earth-like world gives a port Agriculture, High Tech, Military and
     Tourism; the second and last are raised to 1.4 (guide p. 71), and the
     first to 1.8, as an Earth-like world counts as terraformable too
@@ -299,10 +302,9 @@ def test_earth_shows_its_population_and_what_its_farms_do_to_the_others(near):
         [], [{"against": "Military", "colour": "red"}, {"against": "Agriculture", "colour": "red"}],
         [{"against": "Military", "colour": "orange"}, {"against": "Agriculture", "colour": "red"}]]
     assert pick["third_economies"] == 2
-    assert pick["population"] == [{"port": "Tier 3 orbital", "people": 3_100_000_000},
-                                  {"port": "Tier 2 orbital", "people": 100_000_000}]
-    assert find_card._population("water_world") == [{"port": "Tier 3 orbital", "people": 1_825_000_000}]
-    assert find_card._population("icy_body") == []
+    # Its people are the page's own figures now, so none are sent; why more
+    # people matter is still a rule the answer explains.
+    assert pick["population"] == [] and "RB-0023" in find_card.rule_ids_of({"picks": [pick]})
 
 
 def test_reserves_that_are_not_known_are_given_as_a_range(near):
@@ -631,8 +633,8 @@ def test_every_rule_a_card_cites_is_explained_with_the_answer(near, economies, o
             cited.update(rule_id for other in pick["also_at_that_port"] for rule_id in other["rule_ids"])
             if pick["also_at_that_port"]:
                 cited.add("RB-0021")
-            if pick["population"]:
-                cited.update(("RB-0023", "RB-0024"))
+            if pick["body"]["kind"] in ("earth_like_world", "water_world"):
+                cited.add("RB-0023")
     assert cited and set(response["rules"]) == cited
     for rule_id, told in response["rules"].items():
         assert told["id"] == rule_id and told["title"] == rule(rule_id).title

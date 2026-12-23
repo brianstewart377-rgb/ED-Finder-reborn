@@ -44,6 +44,8 @@ export const BODY_COLOURS: Readonly<Record<BodyKind, string>> = {
   water_world: '#62a0f2',
   ammonia_world: '#de8a40',
   gas_giant: '#eb9a86',
+  // The kind and the class are the same thing here, so the colour is too.
+  water_giant: '#9a9cff',
   high_metal_content_world: '#aba69f',
   metal_rich_body: '#b07f5f',
   rocky_body: '#cfa676',

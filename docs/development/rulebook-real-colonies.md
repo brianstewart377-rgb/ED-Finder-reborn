@@ -54,6 +54,14 @@ The game changed around the end of June; no patch note was found.
 
 A second port on the ground stays "not measured": 6 figures, 1 right.
 
+## Retired
+
+RB-0022 and RB-0024 held the guide's figures for population: how fast it grows, and
+six measured sizes. Real colonies gave better ones for every kind of port. Those
+have one home, outside the rulebook, so that they can change without Find's facts
+being written again: `docs/development/population.md`. The two numbers stay in the
+rulebook with a pointer to it.
+
 ## Seen once, and left alone
 
 One port each is too little to change a rule on. Both are noted in RB-0018.

@@ -1428,21 +1428,12 @@
     {
       "id": "RB-0022",
       "topic": "population",
-      "title": "Population growth phases",
+      "title": "Population growth phases (retired)",
       "status": "Disputed",
-      "statement": "Population grows in two phases: a fixed-value phase of 14 ticks, then a logistic curve that approaches its asymptote (K) after about a year. The fixed-value ticks are daily, usually spread over 15 days (13 full ticks plus partial ticks on day C+1 and C+15, sometimes C+16). The logistic phase inflects at 100 days for space ports; for planetary ports the guide says the formula 'appears similar' with the inflection at 120 days. A station reaches about 20% of K and 44.72% of its population-driven production after the first phase.",
+      "statement": "Retired in release edfinder.3. These were the guide's figures for how a port's population grows. Real colonies follow one curve with other days, set out with its evidence in docs/development/population.md. Those figures are kept outside this rulebook, because its release tag is part of the version of Find's facts and population is no part of them.",
       "value": {
-        "kind": "population_growth",
-        "fixed_phase_ticks": 14,
-        "fixed_phase_tick_cadence": "daily",
-        "fixed_phase_days": 15,
-        "inflection_days": {
-          "space_port": 100,
-          "planetary_port": 120
-        },
-        "share_of_k_after_fixed_phase": 0.2,
-        "share_of_production_after_fixed_phase": 0.4472,
-        "years_to_approach_k": 1
+        "kind": "retired",
+        "see": "docs/development/population.md"
       },
       "sources": [
         {
@@ -1470,6 +1461,10 @@
         {
           "source_id": "FD-0001",
           "quote": "Populations will grow on each weekly maintenance tick."
+        },
+        {
+          "source_id": "EV-0009",
+          "note": "Checked against 21,070 colonised systems, 56 of them with every build known."
         }
       ],
       "related": [
@@ -1485,9 +1480,7 @@
         "C-0010"
       ],
       "caveats": [
-        "The exact growth formula is an image in the guide and is not in this rulebook.",
-        "Frontier's post says populations grow on each weekly maintenance tick; the guide's measured data says the first-phase ticks are daily (C-0010). Daily is the working rule.",
-        "The guide counts the first phase as '13 \"full ticks\"' in footnote 27 (page 77) and '(14 full ticks)' on page 79."
+        "Kept only so that its number still leads somewhere. Nothing reads it."
       ]
     },
     {
@@ -1532,74 +1525,19 @@
       "contradictions": [],
       "caveats": [
         "The first-party wording (quoted by the guide on page 76) says output follows population but gives no exponent; the square root is the guide's measurement.",
-        "18.11% is the square root of 100m / 3.05bn: the Earth-like-world Tier 2 and Tier 3 orbital K values, with the Tier 3 K taken from the image caption on page 78 rather than the table's 3,100m (which would give 17.96%)."
+        "18.11% is the square root of 100m / 3.05bn: the Earth-like-world Tier 2 and Tier 3 orbital K values, with the Tier 3 K taken from the image caption on page 78 rather than the table's 3,100m (which would give 17.96%).",
+        "Real colonies give 2 million for a Coriolis and 60 million for an Orbis at a plain body (EV-0009; docs/development/population.md), which makes it 18.26%."
       ]
     },
     {
       "id": "RB-0024",
       "topic": "population",
-      "title": "Population by body and port",
+      "title": "Population by body and port (retired)",
       "status": "Extracted",
-      "statement": "Measured population values by local body and port, as printed in the guide's table. 'Rapid build' is the population at day C+15; 'inflection' is at day C+100 (space ports) or C+120 (planetary ports); 'K' is the asymptotic population after about a year. Values the guide marks TBD are null.",
+      "statement": "Retired in release edfinder.3. These were the guide's measured populations by port and body, six rows. Real colonies give a figure for every kind of port and body, and some of them differ: a Tier 3 port in orbit of an Earth-like world is 3.0 billion for an Orbis or Ocellus and 7.0 billion for a Dodecahedron. The figures and their evidence are in docs/development/population.md, outside this rulebook, because its release tag is part of the version of Find's facts and population is no part of them.",
       "value": {
-        "kind": "population_table",
-        "unit": "people",
-        "rows": [
-          {
-            "body": "earth_like_world",
-            "port": "Tier 3 orbital",
-            "mapping_value": 957230,
-            "rapid_build_c15": 610000000,
-            "inflection": 1525000000,
-            "k": 3100000000,
-            "body_multiplier_vs_main_sequence": null
-          },
-          {
-            "body": "earth_like_world",
-            "port": "Tier 2 orbital",
-            "mapping_value": null,
-            "rapid_build_c15": 20000000,
-            "inflection": 50000000,
-            "k": 100000000,
-            "body_multiplier_vs_main_sequence": null
-          },
-          {
-            "body": "water_world",
-            "port": "Tier 3 orbital",
-            "mapping_value": null,
-            "rapid_build_c15": 365000000,
-            "inflection": 912500000,
-            "k": 1825000000,
-            "body_multiplier_vs_main_sequence": null
-          },
-          {
-            "body": "main_sequence_star",
-            "port": "Tier 1 orbital (criminal)",
-            "mapping_value": 4581,
-            "rapid_build_c15": 1960,
-            "inflection": 27370,
-            "k": 136850,
-            "body_multiplier_vs_main_sequence": 1.0
-          },
-          {
-            "body": "high_metal_content_world",
-            "port": "Tier 1 planetary",
-            "mapping_value": null,
-            "rapid_build_c15": 9600000,
-            "inflection": 24000000,
-            "k": 48000000,
-            "body_multiplier_vs_main_sequence": null
-          },
-          {
-            "body": "icy_body",
-            "port": "Tier 1 orbital (commercial)",
-            "mapping_value": 2221,
-            "rapid_build_c15": 5430,
-            "inflection": 76020,
-            "k": 380010,
-            "body_multiplier_vs_main_sequence": null
-          }
-        ]
+        "kind": "retired",
+        "see": "docs/development/population.md"
       },
       "sources": [
         {
@@ -1636,6 +1574,10 @@
           "source_id": "MG-0001",
           "page": 79,
           "quote": "at the very least it applies to the main spaceport in orbit and to the largest planetary port on the surface."
+        },
+        {
+          "source_id": "EV-0009",
+          "note": "Checked against 21,070 colonised systems, 56 of them with every build known."
         }
       ],
       "related": [
@@ -1646,10 +1588,7 @@
       ],
       "contradictions": [],
       "caveats": [
-        "The image caption on page 78 gives K as 3.05 billion for an ELW Tier 3 port; the table prints 3,100m.",
-        "For the two Tier 1 orbital rows the printed ratios differ from the Tier 3 rows (C+15 is about 1.4% of K and the inflection column about 20% of K), so those rows may be shifted or measured differently; use them with care.",
-        "Rows the guide lists entirely as TBD (for example water world Tier 2) are omitted.",
-        "The guide does not know which ports the body population multiplier applies to: 'at the very least' the main spaceport in orbit and the largest planetary port (MG-0001 page 79)."
+        "Kept only so that its number still leads somewhere. Nothing reads it."
       ]
     },
     {

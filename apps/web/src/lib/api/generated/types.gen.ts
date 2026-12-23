@@ -510,8 +510,8 @@ export type CardPick = {
 /**
  * CardPopulation
  *
- * What a port of this kind at this kind of body grows to in about a
- * year, as the guide measured it (RB-0024).
+ * What a port of this kind at this kind of body grows to. None is sent
+ * since rulebook release edfinder.3: the page has the figures itself.
  */
 export type CardPopulation = {
     /**
