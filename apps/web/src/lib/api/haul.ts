@@ -32,6 +32,7 @@ import type {
   HaulStop,
   HaulStopGood,
   HaulTable,
+  StandingBuild,
   StandingHere,
 } from './generated/types.gen';
 import {

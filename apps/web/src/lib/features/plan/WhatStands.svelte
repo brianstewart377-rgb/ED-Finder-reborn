@@ -19,7 +19,13 @@
   import type { PlannerModel } from './model';
   import { leaveOut, sitesLeftOut } from './new-site';
   import StandingList from './StandingList.svelte';
-  import { countWords, putIn, rowsFor, type Answer, type Put } from './what-stands';
+  import {
+    countWords,
+    putIn,
+    rowsFor,
+    type Answer,
+    type Put,
+  } from './what-stands';
 
   let {
     systemId,

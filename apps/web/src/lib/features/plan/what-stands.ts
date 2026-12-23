@@ -158,8 +158,7 @@ function byEconomy(
     const place = build.economies.indexOf(facility.economy ?? '');
     const large = facility.pad_size === 'L';
     const pads =
-      typeof build.large_pads === 'number' &&
-      large !== build.large_pads > 0
+      typeof build.large_pads === 'number' && large !== build.large_pads > 0
         ? 0.5
         : 0;
     return (place === -1 ? build.economies.length : place) + pads;
@@ -199,9 +198,7 @@ export function bodyOf(
   };
   return choice(
     fits
-      .filter(
-        (one) => away(one) <= Math.max(NEAR_LS, (at ?? 0) * 0.005),
-      )
+      .filter((one) => away(one) <= Math.max(NEAR_LS, (at ?? 0) * 0.005))
       .sort((a, b) => away(a) - away(b))
       .slice(0, 8)
       .map((one) => one.body_ref),
@@ -316,8 +313,6 @@ export function goesIn(answer: Answer): boolean {
   return !answer.out && (answer.step !== null || answer.facility !== null);
 }
 
-const STATUS = { true: 'complete', false: 'building' } as const;
-
 export interface Put {
   model: PlannerModel;
   /** Each real site and the step it now is. */
@@ -345,7 +340,7 @@ export function putIn(
     const answer = answers[row.id] ?? startOf(row);
     if (!goesIn(answer)) continue;
     const { build } = row;
-    const status = STATUS[`${build.finished}`];
+    const status = build.finished ? 'complete' : 'building';
     const name = (build.name ?? '').trim().slice(0, 64);
     let id = row.id;
     if (answer.step !== null) {

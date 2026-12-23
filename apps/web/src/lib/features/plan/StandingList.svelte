@@ -46,6 +46,24 @@
   function say(row: StandingRow, more: Partial<Answer>): void {
     said.set(row.id, { ...said.get(row.id), ...more });
   }
+  /** Another kind of build: the body stays only if it can stand there. */
+  function sayFacility(row: StandingRow, facility: string | null): void {
+    const { body } = answerOf(row);
+    const at = bodyOf(row.build, facilityById.get(facility ?? ''), locations);
+    const fits =
+      body === null ||
+      at.known === body ||
+      at.likely.includes(body) ||
+      at.others.includes(body);
+    say(row, fits ? { facility } : { facility, body: null });
+  }
+  /** The steps it may be, without those said to be another build. */
+  function stepsOf(row: StandingRow): string[] {
+    const others = rows
+      .filter((one) => one !== row && goesIn(answerOf(one)))
+      .map((one) => answerOf(one).step);
+    return row.steps.filter((step) => !others.includes(step));
+  }
   const asked = $derived(rows.filter(isAsked));
   const known = $derived(rows.filter((row) => !isAsked(row)));
   const going = $derived(rows.filter((row) => goesIn(answerOf(row))).length);
@@ -130,6 +148,7 @@
       {#each asked as row (row.id)}
         {@const answer = answerOf(row)}
         {@const name = row.build.name ?? 'Not named yet'}
+        {@const steps = stepsOf(row)}
         {@const body = bodyOf(
           row.build,
           facilityById.get(answer.facility ?? ''),
@@ -144,7 +163,7 @@
           <p class="name">{name}</p>
           <p class="facts">{factsOf(row)}</p>
           {#if !answer.out}
-            {#if row.steps.length > 0}
+            {#if steps.length > 0}
               <label>
                 <span>In your plan</span>
                 <select
@@ -153,7 +172,7 @@
                     say(row, { step: event.currentTarget.value || null })}
                 >
                   <option value="">Not in it yet</option>
-                  {#each row.steps as step (step)}<option value={step}
+                  {#each steps as step (step)}<option value={step}
                       >{stepWords(step)}</option
                     >{/each}
                 </select>
@@ -168,7 +187,7 @@
                   <select
                     value={answer.facility ?? ''}
                     onchange={(event) =>
-                      say(row, { facility: event.currentTarget.value || null })}
+                      sayFacility(row, event.currentTarget.value || null)}
                   >
                     <option value="">Choose</option>
                     {@render options(row.facility, facilityWords, 'Likely')}
@@ -233,9 +252,10 @@
               <span class="name">{row.build.name ?? 'Not named yet'}</span>
             </label>
             <p class="facts">
-              {#if row.step}{stepWords(row.step)}. {:else}{facilityWords(
-                  row.facility.known ?? '',
-                )}, {bodyWords(row.body.known ?? '')}.
+              {#if row.step}{stepWords(row.step)}.
+              {:else}{facilityWords(row.facility.known ?? '')}, {bodyWords(
+                  row.body.known ?? '',
+                )}.
               {/if}
               {factsOf(row)}
             </p>

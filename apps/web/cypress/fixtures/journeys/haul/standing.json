@@ -242,9 +242,7 @@
       "distance_ls": null,
       "first": false,
       "asked": {},
-      "economies": [
-        "Extraction"
-      ],
+      "economies": ["Extraction"],
       "large_pads": null,
       "finished_at": null
     },
@@ -259,12 +257,7 @@
       "distance_ls": 60.660948,
       "first": false,
       "asked": {},
-      "economies": [
-        "Agriculture",
-        "Tourism",
-        "Extraction",
-        "Military"
-      ],
+      "economies": ["Agriculture", "Tourism", "Extraction", "Military"],
       "large_pads": null,
       "finished_at": null
     },
@@ -279,9 +272,7 @@
       "distance_ls": 20.119233,
       "first": false,
       "asked": {},
-      "economies": [
-        "Industrial"
-      ],
+      "economies": ["Industrial"],
       "large_pads": null,
       "finished_at": null
     },
@@ -296,9 +287,7 @@
       "distance_ls": 10.922435,
       "first": false,
       "asked": {},
-      "economies": [
-        "Industrial"
-      ],
+      "economies": ["Industrial"],
       "large_pads": null,
       "finished_at": null
     },
@@ -313,9 +302,7 @@
       "distance_ls": 10.922434,
       "first": false,
       "asked": {},
-      "economies": [
-        "Industrial"
-      ],
+      "economies": ["Industrial"],
       "large_pads": null,
       "finished_at": null
     },
