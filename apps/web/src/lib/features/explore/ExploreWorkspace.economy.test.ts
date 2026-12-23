@@ -654,9 +654,10 @@ describe('Find by economy on the Explore page', () => {
     await fireEvent.click(within(line).getByRole('button', { name: 'Change' }));
     expect(column).not.toHaveClass('folded');
     vi.mocked(api.findByEconomy).mockImplementation(recordedOrNever);
-    await fireEvent.change(screen.getByLabelText('From inhabited space'), {
-      target: { value: '500' },
-    });
+    await fireEvent.change(
+      screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
+      { target: { value: '500' } },
+    );
     await waitFor(() =>
       expect(line).toHaveTextContent(/^Up to 500 ly .* Refinery/u),
     );

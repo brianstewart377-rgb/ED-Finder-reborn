@@ -2483,6 +2483,16 @@ describe('What a member does on the Exobiology page', () => {
     cy.viewport(390, 844);
     aMemberFindsTargets();
     nothingScrollsSideways();
+    // The search is one line above what it found, until it is asked for.
+    cy.get('#exo-start').should('not.be.visible');
+    cy.get('[data-testid=searched-for]')
+      .should('contain.text', 'Near Eta Carinae, 50 ly, Stratum Tectonicas')
+      .contains('button', 'Change')
+      .click();
+    cy.get('#exo-start').should('be.visible');
+    cy.contains('button', 'Find targets').click();
+    cy.get('#exo-start').should('not.be.visible');
+    cy.focused().should('have.text', 'Change');
     cy.get('[data-testid=exo-planet]').first().should('contain.text', '97%');
     cy.get('[data-testid=exo-row]')
       .first()
