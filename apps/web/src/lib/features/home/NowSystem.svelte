@@ -6,7 +6,13 @@
   let { name }: { name: string } = $props();
 </script>
 
-<p class="now-system"><strong>{name}</strong><CopyText text={name} /></p>
+<!-- Each part of a long name stays whole when it breaks over two lines. -->
+<p class="now-system">
+  <strong
+    >{#each name.split(' ') as part, at (at)}{at ? ' ' : ''}<span>{part}</span
+      >{/each}</strong
+  ><CopyText text={name} />
+</p>
 
 <style>
   .now-system {
@@ -22,6 +28,9 @@
     font-weight: 700;
     line-height: 1.15;
     overflow-wrap: anywhere;
+  }
+  span {
+    white-space: nowrap;
   }
   /* Room for a thumb. */
   .now-system :global(.copy-text) {

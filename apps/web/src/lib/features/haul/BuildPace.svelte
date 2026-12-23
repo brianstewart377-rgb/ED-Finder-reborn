@@ -43,10 +43,10 @@
 
 {#if pace}
   <p class="build-pace" class:late={tooLate} data-testid="build-pace">
-    <Term
-      label="At the pace of your last evenings"
-      help={paceHelp(pace, asked)}
-    />: {doneText(pace)}{tooLate ? ', after the claim runs out' : ''}
+    At the pace of your last evenings:
+    <Term label={doneText(pace)} help={paceHelp(pace, asked)} />{tooLate
+      ? ', after the claim runs out'
+      : ''}
   </p>
 {/if}
 
@@ -58,5 +58,9 @@
   }
   .late {
     color: var(--warn);
+  }
+  /* The words that can be pressed go to the next line together. */
+  .build-pace :global(.term-word) {
+    white-space: nowrap;
   }
 </style>

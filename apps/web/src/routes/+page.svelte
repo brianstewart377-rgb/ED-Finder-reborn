@@ -44,7 +44,7 @@
 </svelte:head>
 
 <WorkspaceHeader />
-<main class="home-page">
+<main class="home-page" class:for-member={member}>
   {#if member}
     <HomeNow />
   {:else}
@@ -109,6 +109,12 @@
     display: grid;
     gap: 0.9rem;
     padding-top: 1.1rem;
+  }
+
+  /* The header of a member's page has room above it, as on every tab. */
+  .home-page.for-member {
+    gap: 0;
+    padding-top: 0;
   }
 
   .home-hero {

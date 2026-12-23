@@ -8,6 +8,7 @@
   import { claimMarks, markClaim } from './claim-marks';
   import {
     byWhen,
+    claimName,
     clockOf,
     dayText,
     isLate,
@@ -18,9 +19,13 @@
   let {
     claim,
     now = new Date(),
+    canLeave = false,
   }: {
     claim: HaulClaim | null | undefined;
     now?: Date;
+    /** Offers "No longer mine": the game tells the site of a claim, and not of
+     * one that was given up. */
+    canLeave?: boolean;
   } = $props();
 
   const uid = $props.id();
@@ -78,9 +83,19 @@
             >{/if}
         </form>
       {:else}
-        <button type="button" class="as-link" onclick={open}
-          >{clock.own ? 'Change the date' : 'Set the date'}</button
-        >
+        <div class="choices">
+          <button type="button" class="as-link" onclick={open}
+            >{clock.own ? 'Change the date' : 'Set the date'}</button
+          >
+          {#if canLeave}<button
+              type="button"
+              class="as-link"
+              aria-label={`No longer mine: ${claimName(claim)}`}
+              title="For a claim you gave up or lost. It is taken off your lists in this browser."
+              onclick={() => markClaim(claim, { gone: true })}
+              >No longer mine</button
+            >{/if}
+        </div>
       {/if}
     </div>
   </div>
@@ -116,8 +131,14 @@
   p {
     margin: 0;
   }
-  strong {
+  strong,
+  p :global(.term-word) {
     white-space: nowrap;
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
   }
   form {
     display: flex;

@@ -46,8 +46,7 @@
 <section aria-label="Next exobiology target" data-testid="now-target">
   <SystemTile name={stop.name} star={stop.star}>
     {#snippet above()}<h2>Next target</h2>{/snippet}
-    {#snippet under()}{jumpsText(stop.jumps)} · {stop.distance_ly} ly from {start},
-      {ago(foundAt, now.valueOf())}{/snippet}
+    {#snippet under()}{jumpsText(stop.jumps)} · {stop.distance_ly} ly{/snippet}
     {#snippet dial()}{#if worth > 0}<p class="worth">
           <strong>{millions(worth, 0)}</strong>
           <span>{stop.known ? 'worth about' : 'if it is there'}</span>
@@ -60,6 +59,9 @@
           and {stop.planets.length - LINES} more
         </li>{/if}
     </ul>
+    <p class="from">
+      From your search near <span>{start}</span>, {ago(foundAt, now.valueOf())}
+    </p>
     {#snippet actions()}
       <Key onclick={() => void copy()} data-testid="now-copy-target">
         {#snippet icon()}<Copy size={16} aria-hidden="true" />{/snippet}
@@ -105,5 +107,13 @@
   }
   li strong {
     color: var(--ok);
+  }
+  .from {
+    margin: 0;
+    color: var(--text-on-plate);
+    font-size: 0.78rem;
+  }
+  .from span {
+    white-space: nowrap;
   }
 </style>

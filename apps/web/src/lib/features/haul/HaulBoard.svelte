@@ -753,14 +753,6 @@
                 {/if}
               </p>
             {/if}
-            {#if oneBuild}
-              <BuildPace
-                build={oneBuild}
-                dueOn={clockOf(oneClaim, $claimMarks.value, now)?.day}
-                {now}
-              />
-              <FirstPortClock claim={oneClaim} {now} />
-            {/if}
           </div>
           {#if table.goods.length > 0}
             <div class="haul-numbers">
@@ -782,6 +774,16 @@
                   ? '1 good'
                   : `${table.goods.length} goods`}
               />
+            </div>
+          {/if}
+          {#if oneBuild}
+            <div class="haul-when">
+              <BuildPace
+                build={oneBuild}
+                dueOn={clockOf(oneClaim, $claimMarks.value, now)?.day}
+                {now}
+              />
+              <FirstPortClock claim={oneClaim} {now} />
             </div>
           {/if}
         </section>
@@ -1414,6 +1416,17 @@
   }
   .haul-about p[data-testid='haul-trips'] {
     color: var(--text);
+  }
+  /* When it would be done, and by when it has to be: a line of their own. */
+  .haul-when {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+  }
+  .haul-when:not(:has(*)) {
+    display: none;
   }
   h2 {
     margin: 0;

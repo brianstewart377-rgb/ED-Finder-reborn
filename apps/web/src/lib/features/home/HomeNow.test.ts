@@ -215,7 +215,9 @@ describe('the front page of a member', () => {
     render(HomeNow);
     const target = await screen.findByTestId('now-target');
     expect(target).toHaveTextContent(second.system.name);
-    expect(target).toHaveTextContent(`ly from ${TARGETS.start.name}`);
+    expect(target).toHaveTextContent(
+      `From your search near ${TARGETS.start.name}, less than a minute ago`,
+    );
     await fireEvent.click(within(target).getByTestId('now-copy-target'));
     expect(writeText).toHaveBeenCalledWith(second.system.name);
     expect(await within(target).findByText('Copied')).toBeVisible();

@@ -63,6 +63,7 @@
 <style>
   h2 {
     margin: 0 0 0.7rem;
+    padding-inline: 0.35rem;
     font-size: 1.35rem;
   }
   ol {
