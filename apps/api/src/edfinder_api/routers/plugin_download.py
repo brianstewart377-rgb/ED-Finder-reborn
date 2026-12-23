@@ -21,7 +21,7 @@ from fastapi.responses import Response
 router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
 
 FOLDER = "EDFinder"
-FILES = ("load.py", "tracker.py", "over_game.py", "LICENSE", "README.md")
+FILES = ("load.py", "tracker.py", "over_game.py", "route.py", "LICENSE", "README.md")
 _HERE = Path(__file__).resolve()
 # In the API image the plugin is beside the API's code (/app/edmc_plugin); in
 # the repository it is in apps/edmc-plugin, five folders up from this file.

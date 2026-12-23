@@ -165,6 +165,12 @@ ROWS: list[tuple[str, str, tuple]] = [
      "INSERT INTO v3_private.haul_build_helper (owner_account_id, market_id, helper_account_id, bringing) "
      "VALUES (%s, %s, %s, '{\"titanium\": {\"tonnes\": 400, \"provided\": 1240, \"at\": \"2026-12-20T19:30:00+00:00\"}}')",
      (ONE, MARKET, TWO)),
+    ("v3_private.route",
+     "INSERT INTO v3_private.route (owner_account_id, route_id, kind, stops, stops_done, sent_at) "
+     "VALUES (%s, %s, 'buying', %s, 1, %s)",
+     (ONE, UUID(int=0xCB), json.dumps([{"system_id64": str(SOL), "system": "Sol", "market_id": MARKET, "station": AWKWARD,
+                                        "arrival_ls": 505, "goods": [{"symbol": "steel", "name": "Steel", "tonnes": 784}]}]),
+      WHEN)),
     ("v3_private.commander_position",
      "INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) "
      "VALUES (%s, %s, %s, %s)", (TWO, FIDS[TWO], SOL, WHEN)),

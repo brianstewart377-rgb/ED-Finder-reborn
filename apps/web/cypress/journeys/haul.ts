@@ -5,6 +5,7 @@ import {
   claimsAnswer,
   LP_634_1,
   noPaceYet,
+  noStopsSent,
   nothingScrollsSideways,
   plansStayInTheBrowser,
   theCargoFigures,
@@ -51,6 +52,7 @@ function aMemberOpensHaul(): void {
     },
   );
   noPaceYet();
+  noStopsSent();
   // The page asks once for everything, then again for the builds it counts.
   cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
     fixture: 'journeys/haul/haul.json',
@@ -520,6 +522,111 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=haul-where-panel]').should('be.visible');
         cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
         cy.get('@sellers.all').should('have.length', 1);
+      });
+    });
+  }
+
+  // The site is played by its own rule here: a move counts only from where the
+  // list is (tests/test_my_route.py holds the real one to it).
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [929, 900, 'hud'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`sends the stops to EDMC and follows them, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      cy.window().then((page) =>
+        page.localStorage.setItem('ed-finder:look:v1', look),
+      );
+      let kept: { route_id: string; done: number; stops: unknown[] } | null =
+        null;
+      cy.intercept('GET', '/api/v1/route', (request) =>
+        request.reply({ ready: true, route: kept }),
+      );
+      cy.intercept('PUT', '/api/v1/route', (request) => {
+        kept = {
+          route_id: '00000000-0000-4000-8000-000000000056',
+          kind: request.body.kind,
+          stops: request.body.stops,
+          done: 0,
+          sent_at: '2026-12-23T14:00:00Z',
+        } as typeof kept;
+        request.reply({ ready: true, route: kept });
+      }).as('send');
+      cy.intercept('POST', '/api/v1/route/move', (request) => {
+        const moved = request.body.was === kept?.done;
+        if (moved) kept = { ...kept!, done: request.body.done };
+        request.reply({ moved, route: kept });
+      }).as('move');
+      cy.intercept('DELETE', '/api/v1/route', (request) => {
+        kept = null;
+        request.reply({ ready: true, route: null });
+      }).as('off');
+      cy.get('[data-testid=route-box]').should('not.exist');
+      cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
+        const answer = told.within_150;
+        const names = answer.stops.map(
+          (stop: { station: { station_name: string } }) =>
+            stop.station.station_name,
+        );
+        cy.intercept(
+          'GET',
+          `/api/v1/haul/builds/${answer.market_id}/sellers*`,
+          answer,
+        );
+        cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
+        cy.get('[data-testid=haul-where-open]').click();
+        cy.get('[data-testid=haul-find]').click();
+        // Nothing has left the page until the button is pressed.
+        cy.get('[data-testid=haul-send]').should('be.visible');
+        cy.get('@send.all').should('have.length', 0);
+        cy.get('[data-testid=haul-send]').click();
+        cy.wait('@send')
+          .its('request.body.stops')
+          .should('have.length', names.length);
+        cy.get('[data-testid=haul-sent]').should('contain.text', 'Stop 1 of 4');
+        cy.contains('[data-testid=haul-stops] > li', names[0]).should(
+          'contain.text',
+          'Next',
+        );
+        cy.injectAxe();
+        cy.checkA11y('#haul-where-panel');
+        cy.get('[data-testid=haul-where-panel-close]').click();
+
+        // At the top of the page, for a phone beside the game.
+        cy.get('[data-testid=route-box]')
+          .scrollIntoView()
+          .should('contain.text', names[0])
+          .and('contain.text', 'Stop 1 of 4');
+        nothingScrollsSideways();
+        cy.checkA11y('[data-testid=route-box]');
+        cy.get('[data-testid=route-box] [data-testid=route-next]').click();
+        cy.get('[data-testid=route-place]').should('have.text', 'Stop 2 of 4');
+        // EDMC moved it on meanwhile: the page does not take that back.
+        cy.then(() => {
+          kept = { ...kept!, done: 3 };
+        });
+        cy.get('[data-testid=route-box] [data-testid=route-next]').click();
+        cy.get('[data-testid=route-place]').should('have.text', 'Stop 4 of 4');
+        cy.get('[data-testid=route-box]')
+          .should('contain.text', names[3])
+          .and('contain.text', 'A long flight in');
+        cy.contains('[data-testid=route-box] summary', 'All 4 stops').click();
+        cy.get('[data-testid=route-box] ol > li').should(
+          ([first, , , last]) => {
+            expect(first.textContent).to.contain('Done');
+            expect(last.textContent).to.contain('Next');
+          },
+        );
+        nothingScrollsSideways();
+        cy.checkA11y('[data-testid=route-box]');
+        cy.get('[data-testid=route-box] [data-testid=route-next]').click();
+        cy.get('[data-testid=route-place]').should('have.text', 'All 4 done');
+        cy.get('[data-testid=route-box] [data-testid=route-back]').click();
+        cy.get('[data-testid=route-place]').should('have.text', 'Stop 4 of 4');
+        cy.get('[data-testid=route-box] [data-testid=route-off]').click();
+        cy.get('[data-testid=route-box]').should('not.exist');
       });
     });
   }

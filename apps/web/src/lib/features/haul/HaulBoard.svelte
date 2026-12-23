@@ -73,6 +73,7 @@
   import ShareBuild from './ShareBuild.svelte';
   import SharedWithMe from './SharedWithMe.svelte';
   import SiteNews from './SiteNews.svelte';
+  import RouteBox from '$lib/features/route/RouteBox.svelte';
   import {
     canBring,
     isSharedWithMe,
@@ -932,6 +933,7 @@
         onputback={bringBack}
       /><PluginKeysPanel />{/if}
   {/if}
+  <RouteBox />
   <SiteNews
     {answer}
     {planned}

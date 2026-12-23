@@ -170,6 +170,7 @@ export * from './notes';
 export * from './plan';
 export * from './plugin';
 export * from './ports';
+export * from './route';
 export * from './haul';
 export * from './sol';
 export * from './system-detail';

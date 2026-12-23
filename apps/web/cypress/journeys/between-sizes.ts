@@ -4,6 +4,7 @@ import {
   aSignedOutVisitor,
   LP_634_1,
   noPaceYet,
+  noStopsSent,
   plansStayInTheBrowser,
   theSystemsPageAnswers,
   unanswered,
@@ -99,6 +100,7 @@ describe('What a member sees in a window between a phone and a desk', () => {
     });
     plansStayInTheBrowser();
     noPaceYet();
+    noStopsSent();
     aMembersNotes();
     theSystemsPageAnswers();
     cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {

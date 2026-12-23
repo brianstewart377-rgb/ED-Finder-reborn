@@ -305,6 +305,8 @@ class View:
         # The build docked at last is not among ED-Finder's: finished, or a
         # friend's. What is shown is another one.
         self.other = False
+        # route.py's words for the stop that is next, when the member has sent some.
+        self.stop: Any = None
 
 
 def fill(wanted: "list[tuple[str, int]]", room: Optional[int]) -> "list[tuple[str, int]]":
@@ -382,6 +384,8 @@ class Tracker:
         self.window: "Optional[Window]" = None
         # over_game.py's OverGame, for those with an overlay plugin.
         self.over: Any = None
+        # route.py's Route: the stops sent from the Haul page.
+        self.route: Any = None
         # Held for a moment at a time, never while ED-Finder is asked or a file is read.
         self.lock = threading.Lock()
         # Goes up with everything that may change what is shown.
@@ -688,7 +692,16 @@ class Tracker:
             return Here(MARKET, self.market[1])
         return None
 
+    def seen(self) -> "tuple[int, int]":
+        """Different whenever there may be something new to show."""
+        return self.changes, self.route.changes if self.route is not None else 0
+
     def view(self) -> View:
+        view = self._view()
+        view.stop = self.route.said() if self.route is not None else None
+        return view
+
+    def _view(self) -> View:
         only_here = self.choices.only_here()
         with self.lock:
             told = self.answer
@@ -799,7 +812,7 @@ class Window:
         self.button = button
         self.like = like
         self.top: Any = None
-        self.drawn = -1
+        self.drawn: Any = None
         self.width: Optional[int] = None
         self.saving: Any = None
         button["text"] = SHOW
@@ -877,16 +890,27 @@ class Window:
         self.summary.grid(row=2, column=0, columnspan=2, sticky=tk.EW)
         self.load = tk.Label(body, anchor=tk.W, justify=tk.LEFT, font=self.bold)
         self.load.grid(row=3, column=0, columnspan=2, sticky=tk.EW, pady=(4, 4))
+        # The stop that is next, from the Haul page: its words, and its keys.
+        self.stop = tk.Frame(body)
+        self.stop.grid(row=4, column=0, columnspan=2, sticky=tk.EW, pady=(0, 6))
+        self.stop_name = tk.Label(self.stop, anchor=tk.W, justify=tk.LEFT, font=self.bold)
+        self.stop_name.grid(row=0, column=0, sticky=tk.EW)
+        self.stop_text = tk.Label(self.stop, anchor=tk.W, justify=tk.LEFT, font=self.plain)
+        self.stop_text.grid(row=1, column=0, sticky=tk.EW)
+        self.stop_keys = tk.Frame(self.stop)
+        self.stop_keys.grid(row=2, column=0, sticky=tk.W, pady=(3, 0))
+        self.keys = self.tracker.route.keys_in(tk, self.stop_keys, font=self.small, relief=tk.GROOVE, borderwidth=1,
+                                               padx=8, pady=1) if self.tracker.route is not None else None
         self.table = tk.Frame(body)
-        self.table.grid(row=4, column=0, columnspan=2, sticky=tk.EW)
+        self.table.grid(row=5, column=0, columnspan=2, sticky=tk.EW)
         self.table.columnconfigure(0, weight=1)
         self.lines: "list[list[Any]]" = []
         self.more = tk.Label(body, anchor=tk.W, font=self.small)
-        self.more.grid(row=5, column=0, columnspan=2, sticky=tk.EW)
+        self.more.grid(row=6, column=0, columnspan=2, sticky=tk.EW)
         self.note = tk.Label(body, anchor=tk.W, justify=tk.LEFT, font=self.small)
-        self.note.grid(row=6, column=0, columnspan=2, sticky=tk.EW, pady=(4, 0))
+        self.note.grid(row=7, column=0, columnspan=2, sticky=tk.EW, pady=(4, 0))
         foot = self.foot = tk.Frame(body)
-        foot.grid(row=7, column=0, columnspan=2, sticky=tk.EW, pady=(6, 0))
+        foot.grid(row=8, column=0, columnspan=2, sticky=tk.EW, pady=(6, 0))
         foot.columnconfigure(2, weight=1)
         self.menus = []
         for place, (name, filled) in enumerate((("Builds", self._builds_menu), ("Options", self._options_menu))):
@@ -921,7 +945,7 @@ class Window:
             one.configure(size=points + more)
         # As wide as the longest rows are at that size; longer lines go on below.
         width = self.plain.measure("0") * 40
-        for label in (self.load, self.note, self.summary):
+        for label in (self.load, self.note, self.summary, self.stop_name, self.stop_text):
             label["wraplength"] = width
         self.title["wraplength"] = int(width * 0.8)
         self.body.columnconfigure(0, minsize=int(width * 0.8))
@@ -937,9 +961,10 @@ class Window:
         # Also bold and with a word beside it: never the colour alone.
         self.marked = "#ffffff" if self.dark else "#005a9e"
         self.trough = mixed(top, fore, back, 0.2)
-        for widget in (top, self.body, self.table, self.foot):
+        for widget in (top, self.body, self.table, self.foot, self.stop, self.stop_keys):
             widget["background"] = back
-        for label in (self.title, self.percent, self.summary, self.more, self.note, self.time):
+        for label in (self.title, self.percent, self.summary, self.more, self.note, self.time, self.stop_name,
+                      self.stop_text):
             label.configure(background=back, foreground=fore)
         self.load.configure(background=back, foreground=self.marked)
         for label in (self.more, self.time):
@@ -949,11 +974,13 @@ class Window:
             opener.configure(background=back, foreground=fore, activebackground=self.trough, activeforeground=fore)
             menu.configure(background=back, foreground=fore, activebackground=fore, activeforeground=back,
                            selectcolor=fore)
+        for key in self.keys.all if self.keys is not None else ():
+            key.configure(background=back, foreground=fore, activebackground=self.trough, activeforeground=fore)
         for line in self.lines:
             for label in line:
                 label["background"] = back
         self.back = back
-        self.drawn = -1
+        self.drawn: Any = None
 
     @quietly
     def recolour(self) -> None:
@@ -976,11 +1003,11 @@ class Window:
         if self.top is None:
             return
         self.top.after(LOOK_EVERY_MS, self._look)
-        if self.drawn != self.tracker.changes:
+        if self.drawn != self.tracker.seen():
             self.draw()
 
     def draw(self) -> None:
-        self.drawn = self.tracker.changes
+        self.drawn = self.tracker.seen()
         view = self.tracker.view()
         self.title["text"] = view.title
         self.percent["text"] = "" if view.progress is None else "%d%%" % int(view.progress * 100)
@@ -992,6 +1019,13 @@ class Window:
                 label["text"] = text
             # No empty line while there is nothing to say.
             (label.grid if text else label.grid_remove)()
+        if view.stop is not None and self.keys is not None:
+            self.stop_name["text"] = view.stop.title
+            self.stop_text["text"] = "\n".join(view.stop.lines()[1:])
+            self.keys.show(view.stop)
+            self.stop.grid()
+        else:
+            self.stop.grid_remove()
         self.time["text"] = view.time
         self._draw_rows(view)
         self._stay_in_view()

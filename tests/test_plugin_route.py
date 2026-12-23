@@ -1,0 +1,428 @@
+"""The stops a member has sent from the Haul page, in the plugin
+(apps/edmc-plugin/EDFinder/route.py), in EDMC's window, the tracker's and over
+the game.
+
+What must hold: with nothing sent nothing is shown; it moves on when the member
+has docked at the stop and left, but not while they are fetching it load by load;
+Next and Back do what they say at once, and the site is told; what is bought is
+never sent; the site is asked at most once a minute, less with no game, and less
+again when it does not answer; and nothing that fails here is seen by EDMC.
+
+The site here is a stand-in with the real one's rule for a move (tests/
+test_my_route.py holds the real one to it), Tk is another, and there is no game:
+what the windows look like, and what the game really writes, is not tested.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import uuid
+
+import pytest
+
+from tests.test_edmc_plugin import Clock, FakeConfig, plugin
+from tests.test_my_route import MIGRATION, PLUGIN, STOPS
+from tests.test_plugin_over_game import game, overlay  # noqa: F401 - fixtures
+from tests.test_plugin_tracker import Widget, hauler, screen, site  # noqa: F401 - fixtures
+
+route = plugin.route
+FIRST, SECOND, THIRD = (stop["market_id"] for stop in STOPS)
+ELSEWHERE = 3200000009
+
+
+class Site:
+    """ED-Finder's address, with the real one's rule: a move counts only from where the list is."""
+
+    def __init__(self):
+        self.now, self.asked, self.answers = None, [], []
+
+    def send(self, stops=STOPS, done=0):
+        self.now = {"route_id": str(uuid.uuid4()), "kind": "buying", "stops": stops, "done": done,
+                    "sent_at": "2026-12-23T14:00:00Z"}
+
+    def post(self, url, body, key):
+        assert url == "https://ed-finder.test" + PLUGIN and key == "edfp_key"
+        self.asked.append(json.loads(json.dumps(body)))
+        answer = self.answers.pop(0) if self.answers else None
+        if callable(answer):
+            answer = answer()
+        if isinstance(answer, Exception):
+            raise answer
+        if answer is not None:
+            return answer
+        move, moved = body.get("move"), False
+        if move and self.now and (move["route_id"], move["was"]) == (self.now["route_id"], self.now["done"]):
+            self.now, moved = {**self.now, "done": move["done"]}, True
+        return 200, {"moved": moved, "route": json.loads(json.dumps(self.now))}
+
+
+class Pilot:
+    def __init__(self, config=None):
+        self.site, self.clock, self.config, self.game = Site(), Clock(1000.0), config or FakeConfig(), True
+        self.key = "edfp_key"
+        self.route = route.Route(self.site.post, lambda: (self.key, "https://ed-finder.test/"), plugin.safe_address,
+                                 lambda: self.config, lambda: self.game, self.clock)
+
+    def later(self, seconds=61.0):
+        self.clock.now += seconds
+        wait = self.route.one_round()
+        assert not self.route.lock.locked()
+        return wait
+
+    def line(self, kind, state=None, is_beta=False, **entry):
+        self.route.entry({"event": kind, **entry}, state or {}, is_beta)
+
+    def dock(self, market):
+        self.line("Docked", MarketID=market, StationName="Test Port")
+
+    def buy(self, good, tonnes=None, stop=0):
+        good = STOPS[stop]["goods"][good]
+        self.line("MarketBuy", MarketID=STOPS[stop]["market_id"], Type=good["symbol"], Count=tonnes or good["tonnes"])
+
+    def lines(self):
+        said = self.route.said()
+        return said.lines() if said is not None else []
+
+    def place(self):
+        return self.route.route.done
+
+
+@pytest.fixture
+def pilot():
+    one = Pilot()
+    one.site.send()
+    one.later(0)
+    return one
+
+
+def buys(stop) -> str:
+    return "Buy " + ", ".join("%s %s t" % (good["name"], "{:,}".format(good["tonnes"])) for good in stop["goods"])
+
+
+def test_the_next_stop_its_system_and_what_to_buy_there(pilot):
+    assert pilot.site.asked == [{}]
+    assert pilot.lines() == ["Next stop, 1 of 3: ".replace(",", "") + STOPS[0]["station"], STOPS[0]["system"], buys(STOPS[0])]
+    said = pilot.route.said()
+    assert said.system == STOPS[0]["system"] and said.back is False
+
+
+def test_a_long_flight_in_is_said_and_a_short_one_is_not():
+    pilot = Pilot()
+    pilot.site.send([{**STOPS[0], "arrival_ls": 124809}, {**STOPS[1], "arrival_ls": route.LONG_FLIGHT_LS}])
+    pilot.later(0)
+    assert pilot.lines()[1] == STOPS[0]["system"] + " · 124,809 ls from its star"
+    pilot.route.next()
+    assert pilot.lines()[1] == STOPS[1]["system"]
+
+
+def test_with_nothing_sent_nothing_is_shown():
+    pilot = Pilot()
+    pilot.later(0)
+    pilot.dock(FIRST)
+    pilot.line("Undocked")
+    pilot.route.next()
+    pilot.route.back()
+    assert pilot.lines() == [] and pilot.later() == 60 and pilot.site.asked == [{}, {}]
+
+
+def test_it_moves_on_when_they_have_docked_there_bought_it_and_left(pilot):
+    pilot.dock(ELSEWHERE)
+    pilot.line("Undocked")
+    assert pilot.place() == 0
+    pilot.dock(FIRST)
+    assert pilot.lines()[0].startswith("At stop 1 of 3") and pilot.place() == 0
+    for good in range(len(STOPS[0]["goods"])):
+        pilot.buy(good)
+    assert pilot.lines()[2] == "All bought: it moves on when you leave"
+    pilot.line("Undocked")
+    assert pilot.lines()[0] == "Next stop 2 of 3: " + STOPS[1]["station"]
+    # At once, not at the next minute; and nothing of what was bought is in it.
+    pilot.later(0)
+    assert pilot.site.asked[-1] == {"move": {"route_id": pilot.site.now["route_id"], "was": 0, "done": 1}}
+    assert pilot.site.now["done"] == 1
+
+
+def test_a_stop_fetched_load_by_load_stays_until_the_rest_is_bought(pilot):
+    """A stop often has more than a ship carries: they come back for the rest."""
+    whole = STOPS[0]["goods"][0]
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=whole["tonnes"] - 10)
+    pilot.line("Undocked")
+    assert pilot.place() == 0
+    assert pilot.lines()[0].startswith("Next stop 1 of 3") and "%s 10 t" % whole["name"] in pilot.lines()[2]
+    # The rest, and more than was asked for of one of them.
+    pilot.dock(FIRST)
+    for good in range(len(STOPS[0]["goods"])):
+        pilot.buy(good)
+    pilot.line("Undocked")
+    assert pilot.place() == 1 and pilot.lines()[2] == buys(STOPS[1])
+
+
+def test_leaving_with_nothing_bought_moves_on(pilot):
+    """The station had none left, or it was for something else."""
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=1)
+    pilot.line("Undocked")
+    pilot.dock(FIRST)
+    pilot.line("MarketBuy", MarketID=FIRST, Type="hydrogenfuel", Count=50)
+    pilot.line("Undocked")
+    assert pilot.place() == 1
+
+
+def test_docking_at_a_later_stop_or_dying_moves_nothing(pilot):
+    pilot.dock(THIRD)
+    pilot.line("Undocked")
+    pilot.dock(FIRST)
+    pilot.line("Died")
+    pilot.line("Undocked")
+    assert pilot.place() == 0
+
+
+def test_edmc_closed_at_the_stop_does_not_lose_the_place_or_what_was_bought(pilot):
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    again = Pilot(pilot.config)
+    again.site.now = pilot.site.now
+    # The game is running and docked there: EDMC's own account says so before the list has come.
+    again.line("StartUp", {"IsDocked": True, "MarketID": str(FIRST)})
+    again.later(0)
+    good = STOPS[0]["goods"][0]
+    assert again.lines()[0].startswith("At stop 1") and "%s %s t" % (
+        good["name"], "{:,}".format(good["tonnes"] - 5)) in again.lines()[2]
+    again.buy(0)
+    again.line("Undocked")
+    assert again.place() == 0
+    # Other stops, and what was bought for these is forgotten.
+    again.site.send()
+    again.later()
+    assert again.lines()[2] == buys(STOPS[0])
+    again.config.set(route.BOUGHT_SETTING, "[1")
+    assert Pilot(again.config).route._read_bought() == {}
+
+
+def test_next_and_back_and_the_end(pilot):
+    pilot.route.next()
+    pilot.route.next()
+    assert pilot.place() == 2 and pilot.route.said().back
+    pilot.later(0)
+    assert pilot.site.now["done"] == 2 and len(pilot.site.asked) == 2
+    pilot.route.next()
+    pilot.route.next()
+    assert pilot.lines() == ["All 3 stops done"] and pilot.route.said().system == ""
+    pilot.route.back()
+    assert pilot.lines()[0].startswith("Next stop 3 of 3")
+    pilot.route.next()
+    pilot.later(0)
+    # Said until they dock somewhere, and not when EDMC is started again.
+    pilot.dock(ELSEWHERE)
+    assert pilot.lines() == []
+    again = Pilot()
+    again.site.now = pilot.site.now
+    again.later(0)
+    assert again.lines() == []
+
+
+def test_moved_on_the_page_it_follows_and_does_not_take_it_back(pilot):
+    pilot.site.now["done"] = 2
+    pilot.later()
+    assert pilot.place() == 2 and pilot.lines()[0].startswith("Next stop 3 of 3")
+    # Moved there and here in the same minute: the page's counts, and nothing goes round in circles.
+    pilot.site.now["done"] = 0
+    pilot.route.back()
+    pilot.later(0)
+    assert pilot.place() == 0
+    asked = len(pilot.site.asked)
+    pilot.later()
+    assert pilot.site.asked[asked:] == [{}]
+
+
+def test_pressed_while_the_site_is_answering_it_goes_with_the_next_round(pilot):
+    pilot.route.next()
+    real = pilot.site.post
+
+    def pressed():
+        pilot.route.next()
+    pilot.site.answers = [pressed]
+    pilot.route.ask = real
+    assert pilot.later(0) == 0.0 and pilot.place() == 2
+    pilot.later(0)
+    assert pilot.site.now["done"] == 2 and pilot.site.asked[-1]["move"]["was"] == 1
+
+
+def test_taken_off_or_replaced_on_the_page(pilot):
+    pilot.route.next()
+    pilot.site.send(STOPS[1:])
+    pilot.later(0)
+    assert pilot.lines()[0] == "Next stop 1 of 2: " + STOPS[1]["station"]
+    pilot.site.now = None
+    pilot.later()
+    assert pilot.lines() == []
+
+
+def test_once_a_minute_with_the_game_and_every_five_without(pilot):
+    asked = len(pilot.site.asked)
+    for _ in range(600):
+        pilot.later(1.0)
+        pilot.line("Music")
+    assert len(pilot.site.asked) - asked == 10
+    pilot.game = False
+    assert pilot.later() == 300
+
+
+@pytest.mark.parametrize("answer, wait", [
+    (OSError("no way"), 60), (503, 60), ((503, 3600), 3600), ((503, 10 ** 8), 3600), (429, 60), (404, 3600), (422, 3600),
+    (200, 60), ((200, {"route": {"kind": "trip"}}), 60)], ids=str)
+def test_a_site_that_is_old_slow_or_away_is_left_alone_and_the_stop_stays(pilot, answer, wait):
+    pilot.site.answers = [answer]
+    assert pilot.later() == wait and pilot.lines()[0].startswith("Next stop 1")
+    asked = len(pilot.site.asked)
+    pilot.route.next()
+    pilot.later(wait - 1)
+    assert len(pilot.site.asked) == asked and pilot.lines()[0].startswith("Next stop 2")
+    pilot.later(1)
+    assert pilot.site.now["done"] == 1
+
+
+def test_failing_again_and_again_waits_longer_and_a_refused_key_waits_for_the_settings(pilot):
+    pilot.site.answers = [OSError("no way")] * 4 + [401]
+    waits = [pilot.later()]
+    for _ in range(3):
+        waits.append(pilot.later(waits[-1]))
+    assert waits == [60, 300, 900, 900]
+    pilot.later(900)
+    asked = len(pilot.site.asked)
+    pilot.later(10 ** 6)
+    assert len(pilot.site.asked) == asked
+    pilot.key = ""
+    pilot.route.settings_changed()
+    pilot.later(0)
+    assert len(pilot.site.asked) == asked
+    pilot.key = "edfp_key"
+    pilot.route.settings_changed()
+    pilot.later(0)
+    assert len(pilot.site.asked) == asked + 1
+
+
+def test_nothing_of_the_beta_and_nothing_odd_is_followed(pilot):
+    pilot.line("Docked", is_beta=True, MarketID=FIRST)
+    pilot.line("Undocked", is_beta=True)
+    pilot.route.entry(None, None)
+    pilot.line("Docked", MarketID="?")
+    pilot.dock(FIRST)
+    pilot.line("MarketBuy", Type=None, Count="x")
+    pilot.line("MarketBuy", MarketID=ELSEWHERE, Type=STOPS[0]["goods"][0]["symbol"], Count=5)
+    assert pilot.place() == 0 and pilot.lines()[2] == buys(STOPS[0])
+
+
+def test_it_runs_and_stops_with_edmc(pilot):
+    pilot.route.clock = __import__("time").monotonic
+    pilot.route.not_before = 0.0
+    pilot.route.start()
+    pilot.route.stop()
+    pilot.route.thread.join(5)
+    assert not pilot.route.thread.is_alive()
+
+
+# -- where it is shown ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def on_screen(screen, pilot):  # noqa: F811
+    """EDMC's main window with the stops in it, and the tracker's window made anew with them."""
+    screen.hauler.tracker.route = pilot.route
+    screen.window.close()
+    screen.window.open()
+    window = Widget()
+    window.clipboard = []
+    pilot.route.attach(window, 3)
+    return screen
+
+
+def press(key):
+    key["command"]()
+
+
+def test_edmcs_window_shows_it_with_its_keys(on_screen, pilot, monkeypatch):
+    panel, keys = pilot.route.panel, pilot.route.keys
+    assert panel.shown and pilot.route.text["text"].splitlines() == pilot.lines()
+    assert [key.shown for key in keys.all] == [True, True, False]
+    copied = []
+    monkeypatch.setattr(keys.frame, "clipboard_clear", copied.clear, raising=False)
+    monkeypatch.setattr(keys.frame, "clipboard_append", copied.append, raising=False)
+    press(keys.copy)
+    assert copied == [STOPS[0]["system"]] and keys.copy["text"] == route.COPIED
+    press(keys.next)
+    panel.waiting.pop()()
+    assert pilot.route.text["text"].startswith("Next stop 2 of 3") and [key.shown for key in keys.all] == [True] * 3
+    press(keys.back)
+    panel.waiting.pop()()
+    assert pilot.place() == 0
+    pilot.site.now = None
+    pilot.later()
+    panel.waiting.pop()()
+    assert panel.shown is False
+
+
+def test_the_trackers_window_shows_it_too_and_moves_it(on_screen, pilot):
+    window = on_screen.window
+    assert window.stop.shown and window.stop_name["text"] == pilot.lines()[0]
+    assert window.stop_text["text"].splitlines() == pilot.lines()[1:]
+    press(window.keys.next)
+    window.top.waiting.pop()()
+    assert window.stop_name["text"].startswith("Next stop 2 of 3")
+    pilot.site.now = None
+    pilot.later()
+    window.top.waiting.pop()()
+    assert window.stop.shown is False
+
+
+def test_over_the_game_it_takes_the_place_of_the_goods(game, hauler, overlay, pilot):  # noqa: F811
+    hauler.tracker.route = pilot.route
+    hauler.clock.now += 1
+    game.one_round()
+    rows = overlay.rows()
+    assert rows[0] == "Womack Landing 24%" and rows[1].startswith("Next stop 1 of 3")
+    assert rows[2] == STOPS[0]["system"] and rows[3].startswith("Buy ") and len(rows) <= 6
+    assert all(8 * len(text) <= plugin.over_game.BLOCK_WIDE for text, *_ in overlay.shown.values())
+    # At a market what fits in the ship is said too, and still no list of goods.
+    hauler.dock()
+    hauler.open_market()
+    hauler.clock.now += 1
+    game.one_round()
+    assert overlay.rows()[-1].startswith("Buy here: ") and "Left | Ship | Carrier" not in overlay.rows()
+    hauler.line("Undocked")
+    pilot.route.next()
+    hauler.clock.now += 1
+    game.one_round()
+    assert overlay.rows()[1].startswith("Next stop 2 of 3")
+    pilot.site.now = None
+    pilot.later()
+    hauler.clock.now += 1
+    game.one_round()
+    assert overlay.rows()[2] == "Left | Ship | Carrier"
+
+
+def test_a_window_that_fails_and_a_broken_config_go_no_further(monkeypatch):
+    class Broken:
+        def __getattr__(self, _):
+            raise RuntimeError("broken")
+    one = route.Route(None, None, None, Broken, None)
+    monkeypatch.setattr(plugin, "_route", one)
+    monkeypatch.setattr(plugin, "_watcher", plugin.Watcher())
+    one.route = route.Stops({"route_id": "a", "kind": "buying", "done": 0, "stops": STOPS})
+    for entry in ({"event": "Docked", "MarketID": FIRST},
+                  {"event": "MarketBuy", "Type": STOPS[0]["goods"][0]["symbol"], "Count": 5}, {"event": "Undocked"}):
+        assert plugin.journal_entry("Test Pilot", False, None, None, entry, {}) is None
+    monkeypatch.setitem(sys.modules, "tkinter", None)
+    one.attach(Widget(), 3)
+    assert not one.lock.locked()
+    plugin.plugin_stop()
+    assert one.stopping.is_set()
+
+
+def test_the_settings_and_the_guide_say_what_is_sent():
+    guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    assert route.ADDRESS == PLUGIN and MIGRATION.exists()
+    assert "stops from the Haul page, which of them is next" in plugin.ALWAYS_SENT
+    for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", route.COPY, "Take it off"):
+        assert said in guide, said

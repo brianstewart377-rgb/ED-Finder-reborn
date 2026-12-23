@@ -63,6 +63,11 @@ need, and over_game.py, a few lines of it for those who have an overlay plugin.
 It asks the site for the builds you chose there, with your commander's Frontier
 ID; what is in your ship stays on this PC.
 
+And once a minute while the game runs, every five minutes otherwise: whether you
+have sent stops from the Haul page (route.py). It is asked with your key and
+nothing else. When you leave a stop, or press Next or Back, the site is told
+which stop is next, so that the page shows the same; not what you bought there.
+
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
 
@@ -87,7 +92,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -1993,6 +1998,7 @@ _ui: dict = {}
 _session: Any = None
 _target_session: Any = None
 _tracker_session: Any = None
+_route_session: Any = None
 
 
 def _own_file(name: str) -> Any:
@@ -2018,7 +2024,9 @@ def _own_file(name: str) -> Any:
 
 tracker = _own_file("tracker")
 over_game = _own_file("over_game")
+route = _own_file("route")
 _tracker: Any = None
+_route: Any = None
 
 
 def _config():
@@ -2077,6 +2085,19 @@ def _ask_tracker(url: str, body: dict, key: str) -> Any:
         import timeout_session
         _tracker_session = timeout_session.new_session()
     return _answer(_tracker_session, url, body, key)
+
+
+def _ask_route(url: str, body: dict, key: str) -> Any:
+    """And again, for the thread of the stops sent from the Haul page."""
+    global _route_session
+    if _route_session is None:
+        import timeout_session
+        _route_session = timeout_session.new_session()
+    return _answer(_route_session, url, body, key)
+
+
+def _game_running() -> bool:
+    return over_game.game_running() if over_game is not None else True
 
 
 def _answer(session: Any, url: str, body: dict, key: str, **more: Any) -> Any:
@@ -2188,11 +2209,14 @@ def _journal_folder() -> Optional[Path]:
 
 
 def plugin_start3(plugin_dir: str) -> str:
-    global _sender, _watcher, _follower, _target, _tracker
+    global _sender, _watcher, _follower, _target, _tracker, _route
+    if route is not None:
+        _route = route.Route(_ask_route, _settings, safe_address, _config, _game_running)
     if tracker is not None:
         _tracker = tracker.Tracker(_ask_tracker, _settings, safe_address, _journal_folder, tracker.Choices(_config))
         if over_game is not None:
             _tracker.over = over_game.OverGame(_tracker)
+        _tracker.route = _route
     _sender = Sender(_tracker.listening(_post) if _tracker is not None else _post, _settings, _tell, _choice(), explore=_explore_choice(),
                      carrier=_carrier_choice())
     _watcher = Watcher()
@@ -2204,6 +2228,8 @@ def plugin_start3(plugin_dir: str) -> str:
     _follower.start()
     if _tracker is not None:
         _tracker.start()
+    if _route is not None:
+        _route.start()
     return PLUGIN_NAME
 
 
@@ -2216,6 +2242,8 @@ def plugin_stop() -> None:
         _target.stop()
     if _tracker is not None:
         _tracker.stop()
+    if _route is not None:
+        _route.stop()
 
 
 def haul_page(site: str) -> str:
@@ -2240,11 +2268,13 @@ def plugin_app(parent: Any) -> Any:
     _ui["site"].grid(row=1, column=0, columnspan=2, sticky=tk.EW)
     _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=320)
     _ui["goods"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
+    if _route is not None:
+        _route.attach(frame, 3)
     _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
-    _ui["planets"].grid(row=3, column=0, columnspan=2, sticky=tk.EW)
+    _ui["planets"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
     _ui["planets"].grid_remove()
     _ui["target"] = tk.Frame(frame)
-    _ui["target"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
+    _ui["target"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
     _ui["target_text"] = tk.Label(_ui["target"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
     _ui["target_text"].grid(row=0, column=0, sticky=tk.W)
     _ui["target_buttons"] = tk.Frame(_ui["target"])
@@ -2253,12 +2283,12 @@ def plugin_app(parent: Any) -> Any:
     _ui["target_copy"].grid(row=0, column=0, sticky=tk.W)
     tk.Button(_ui["target_buttons"], text="Skip", command=_skip_target).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["deaths"] = tk.Frame(frame)
-    _ui["deaths"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
+    _ui["deaths"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
     tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=420).grid(
         row=0, column=0, sticky=tk.W)
     tk.Button(_ui["deaths"], text="OK, send deaths too", command=_agree_to_deaths).grid(row=1, column=0, sticky=tk.W)
     buttons = tk.Frame(frame)
-    buttons.grid(row=6, column=0, columnspan=2, sticky=tk.W)
+    buttons.grid(row=7, column=0, columnspan=2, sticky=tk.W)
     tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)
     tk.Button(buttons, text="Open Haul page", command=_open_haul_page).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     if _tracker is not None:
@@ -2280,7 +2310,8 @@ ALWAYS_SENT = (
     "Sent as you play, with the time and your commander's Frontier ID: the stations you dock at and their systems; a "
     "construction site's list of goods; the systems you claim and give up; your ship's cargo space; your fleet carrier's number, "
     "call sign, cargo and free space, and the goods you move to or from it. And that you started the game, bought "
-    "something at a market or bought a carrier: only that, not what or for how much. Your credits and your carrier's "
+    "something at a market or bought a carrier: only that, not what or for how much. If you have sent stops from the "
+    "Haul page, which of them is next. Your credits and your carrier's "
     "bank balance are never sent.")
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (
@@ -2383,6 +2414,8 @@ def _save_settings() -> None:
         _target.settings_changed()
     if _tracker is not None:
         _tracker.settings_changed()
+    if _route is not None:
+        _route.settings_changed()
 
 
 def prefs_changed(cmdr: str, is_beta: bool) -> None:
@@ -2572,6 +2605,8 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
             _target.follow(fid)
     if _tracker is not None:
         _tracker.entry(entry, state, is_beta)
+    if _route is not None:
+        _route.entry(entry, state, is_beta)
     if _watcher.entry(entry, is_beta):
         _show_site()
     return None

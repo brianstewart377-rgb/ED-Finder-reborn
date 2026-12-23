@@ -9,7 +9,7 @@
   import { figure } from '$lib/words/figures';
   import { onDestroy, tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
-  import { Map as MapIcon } from '@lucide/svelte';
+  import { Map as MapIcon, Route as RouteIcon } from '@lucide/svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     getHaulSellers,
@@ -24,11 +24,18 @@
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
+  import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import { parseId64 } from '$lib/domain/id64';
   import { mapHref } from '$lib/features/map/map-href';
   import { marketAge, whereToBuyFrom } from '$lib/galaxy-map/where-to-buy';
+  import RouteKeys from '$lib/features/route/RouteKeys.svelte';
+  import {
+    createMyRoute,
+    sameStops,
+    stopsOf,
+  } from '$lib/features/route/my-route.svelte';
   import { carrierName, carrierSystem } from './carrier-where';
   import GoodsToBuy from './GoodsToBuy.svelte';
   import { keepStations } from './kept-stations';
@@ -148,6 +155,15 @@
     answer && searchedAt && Array.isArray(answer.stations)
       ? whereToBuyFrom(answer, searchedAt, stale)
       : null,
+  );
+
+  // The stops as they would be sent to EDMC, and whether they are the ones
+  // that were.
+  const route = createMyRoute();
+  const toSend = $derived(answer?.stops ? stopsOf(answer) : []);
+  const sent = $derived(sameStops(route.now, toSend) ? route.now : null);
+  const others = $derived(
+    route.now && !sent && route.now.done < route.now.stops.length,
   );
 
   /** Hands the map the answer that is on screen, so that it asks for nothing. */
@@ -517,11 +533,46 @@
             >
           </div>
         {/if}
+        {#if sent}
+          <div class="to-edmc" data-testid="haul-sent">
+            <p role="status">
+              {sent.done < sent.stops.length
+                ? `Sent. Stop ${sent.done + 1} of ${sent.stops.length} is next.`
+                : sent.stops.length === 1
+                  ? 'The stop is done.'
+                  : `All ${sent.stops.length} stops are done.`}
+            </p>
+            <RouteKeys {route} />
+          </div>
+        {:else if route.ready && !stale}
+          <div class="to-edmc">
+            <Key
+              kind="main"
+              disabled={route.busy}
+              onclick={() => void route.send(toSend)}
+              data-testid="haul-send"
+            >
+              {#snippet icon()}<RouteIcon
+                  size={18}
+                  aria-hidden="true"
+                />{/snippet}
+              Send to EDMC
+            </Key>
+            <small
+              >{others
+                ? 'In the place of the stops you sent before.'
+                : 'One stop at a time, in EDMC and at the top of this page.'}</small
+            >
+            {#if route.problem}<p role="alert">{route.problem}</p>{/if}
+          </div>
+        {/if}
         <ol class="haul-stops" data-testid="haul-stops">
-          {#each answer.stops as stop (stop.station.market_id)}
+          {#each answer.stops as stop, index (stop.station.market_id)}
             <li>
               <div class="stop-head">
                 <strong>{stop.station.station_name}</strong>
+                {#if sent && index < sent.done}<Badge tone="good">Done</Badge>
+                {:else if sent && index === sent.done}<Badge>Next</Badge>{/if}
                 <OwnPort {answer} station={stop.station} />
                 <span
                   >{stop.station.system_name ??
@@ -1170,6 +1221,19 @@
     border-radius: 0.25rem;
     text-align: center;
     font-size: 0.85rem;
+  }
+  .to-edmc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    margin: 0.6rem 0 0.8rem;
+  }
+  .to-edmc p {
+    margin: 0;
+  }
+  .to-edmc small {
+    color: var(--text-muted);
   }
   .haul-by-good {
     margin-top: 1.25rem;

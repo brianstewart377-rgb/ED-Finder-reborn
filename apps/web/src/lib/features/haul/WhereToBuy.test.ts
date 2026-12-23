@@ -35,6 +35,8 @@ vi.mock('$lib/api/client', () => ({
   getHaulSellers: vi.fn(),
   getHaulSellersTogether: vi.fn(),
   autocompleteSystems: vi.fn(),
+  getMyRoute: vi.fn(),
+  sendMyRoute: vi.fn(),
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$lib/auth/auth', async () => {
@@ -271,8 +273,50 @@ describe('where to buy', () => {
     vi.resetAllMocks();
     localStorage.clear();
     vi.mocked(api.getHaulSellers).mockResolvedValue(answer);
+    // A site that has no place for stops yet: nothing is offered.
+    vi.mocked(api.getMyRoute).mockResolvedValue(undefined);
   });
   afterEach(() => cleanup());
+
+  it('sends the stops to EDMC only when that is pressed, and marks the one that is next', async () => {
+    vi.mocked(api.getMyRoute).mockResolvedValue(null);
+    vi.mocked(api.sendMyRoute).mockImplementation(async (_, stops) => ({
+      route_id: '00000000-0000-4000-8000-000000000056',
+      kind: 'buying',
+      stops,
+      done: 0,
+      sent_at: '2026-12-23T14:00:00Z',
+    }));
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const send = await screen.findByTestId('haul-send');
+    expect(api.sendMyRoute).not.toHaveBeenCalled();
+    await fireEvent.click(send);
+    expect(await screen.findByTestId('haul-sent')).toHaveTextContent(
+      `Stop 1 of ${answer.stops.length} is next`,
+    );
+    const [account, stops] = vi.mocked(api.sendMyRoute).mock.calls[0];
+    expect(account).toBe('account-a');
+    expect(
+      stops.map((stop) => [stop.market_id, stop.station, stop.goods.length]),
+    ).toEqual(
+      answer.stops.map(({ station, goods }) => [
+        station.market_id,
+        station.station_name,
+        goods.length,
+      ]),
+    );
+    expect(screen.queryByTestId('haul-send')).toBeNull();
+    expect(
+      screen.getByTestId('haul-stops').querySelector('li'),
+    ).toHaveTextContent('Next');
+  });
+
+  it('offers no sending to a site that has no place for the stops yet', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    expect(screen.queryByTestId('haul-send')).toBeNull();
+  });
 
   it('asks nothing until Find stations, then large pads within 50 ly of the build', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
