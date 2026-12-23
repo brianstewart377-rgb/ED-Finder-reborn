@@ -4486,6 +4486,43 @@ export type JournalTrips = {
 };
 
 /**
+ * LastVisit
+ *
+ * What happened after ``since`` and by ``until``. Both are empty when there
+ * is nothing to tell: the member has not been away, or has put it away.
+ */
+export type LastVisit = {
+    /**
+     * Since
+     */
+    since?: string | null;
+    /**
+     * Until
+     */
+    until?: string | null;
+    /**
+     * Box
+     */
+    box?: string | null;
+    /**
+     * Lived In
+     */
+    lived_in: Array<NewsSystem>;
+    /**
+     * Fights
+     */
+    fights: Array<NewsFight>;
+    /**
+     * Claimed
+     */
+    claimed: Array<NewsSystem>;
+    /**
+     * Shared
+     */
+    shared: Array<number>;
+};
+
+/**
  * MapViewportResponse
  *
  * Response envelope for viewport system query.
@@ -4583,7 +4620,7 @@ export type MemberMarkChange = {
     /**
      * Kind
      */
-    kind: 'planet' | 'build' | 'planned' | 'finished' | 'faction';
+    kind: 'planet' | 'build' | 'planned' | 'finished' | 'faction' | 'news';
     /**
      * Thing
      */
@@ -4591,7 +4628,7 @@ export type MemberMarkChange = {
     /**
      * Mark
      */
-    mark?: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow' | null;
+    mark?: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow' | 'seen' | null;
     /**
      * Minutes Ago
      */
@@ -4625,7 +4662,7 @@ export type MemberMarks = {
      */
     marks: {
         [key: string]: {
-            [key: string]: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow';
+            [key: string]: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow' | 'seen';
         };
     };
 };
@@ -4779,6 +4816,38 @@ export type NewPluginKey = {
      * Secret
      */
     secret: string;
+};
+
+/**
+ * NewsFight
+ */
+export type NewsFight = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'war' | 'civil_war' | 'election';
+};
+
+/**
+ * NewsSystem
+ */
+export type NewsSystem = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
 };
 
 /**
@@ -11470,7 +11539,7 @@ export type GetMemberMarksData = {
          *
          * The kinds of things to give the marks of.
          */
-        kinds: Array<'planet' | 'build' | 'planned' | 'finished' | 'faction'>;
+        kinds: Array<'planet' | 'build' | 'planned' | 'finished' | 'faction' | 'news'>;
     };
     url: '/api/v1/marks';
 };
@@ -11502,7 +11571,7 @@ export type ChangeMemberMarksData = {
          *
          * The kinds of things to give the marks of.
          */
-        kinds: Array<'planet' | 'build' | 'planned' | 'finished' | 'faction'>;
+        kinds: Array<'planet' | 'build' | 'planned' | 'finished' | 'faction' | 'news'>;
     };
     url: '/api/v1/marks';
 };
@@ -11524,6 +11593,22 @@ export type ChangeMemberMarksResponses = {
 };
 
 export type ChangeMemberMarksResponse = ChangeMemberMarksResponses[keyof ChangeMemberMarksResponses];
+
+export type VisitHomeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/last-visit';
+};
+
+export type VisitHomeResponses = {
+    /**
+     * Successful Response
+     */
+    200: LastVisit;
+};
+
+export type VisitHomeResponse = VisitHomeResponses[keyof VisitHomeResponses];
 
 export type GetTripsAheadData = {
     body?: never;

@@ -46,6 +46,7 @@ export const PERSISTENCE_KEYS = {
   planetMarks: 'ed-finder:planet-marks:v1',
   buildMarks: 'ed-finder:build-marks:v1',
   followedFactions: 'ed-finder:followed-factions:v1',
+  newsMarks: 'ed-finder:news-marks:v1',
   invite: 'ed-finder:invite:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
@@ -88,6 +89,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planetMarks,
   PERSISTENCE_KEYS.buildMarks,
   PERSISTENCE_KEYS.followedFactions,
+  PERSISTENCE_KEYS.newsMarks,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [
@@ -1409,6 +1411,7 @@ const MARKS_OF: Readonly<Record<MarkKind, readonly Mark[]>> = {
   planned: ['on'],
   finished: ['put_back'],
   faction: ['follow'],
+  news: ['seen'],
 };
 
 export const marksBookCodec = jsonCodec<MarksBook>((value) => {

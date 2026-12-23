@@ -8,10 +8,12 @@
     system = null,
     step = null,
     buy = null,
+    build = null,
   }: {
     system?: string | null;
     step?: string | null;
     buy?: string | null;
+    build?: string | null;
   } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -19,5 +21,5 @@
 </script>
 
 <QueryClientProvider {client}
-  ><HaulBoard {system} {step} {buy} /></QueryClientProvider
+  ><HaulBoard {system} {step} {buy} {build} /></QueryClientProvider
 >

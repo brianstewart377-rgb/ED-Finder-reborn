@@ -15,23 +15,26 @@ export interface FinishedHere {
   at: string;
 }
 
-/** By system: when the newest site was finished whose line has been put away. */
-export type PutAway = Readonly<Record<string, string>>;
+/** What the member has put away. */
+export interface PutAway {
+  /** By market number, on their account. */
+  markets: ReadonlySet<number>;
+  /** By system, in this browser alone, from before the account kept it: when
+   * the newest site was finished whose line was put away. */
+  before: Readonly<Record<string, string>>;
+}
 
 /** When a site was finished: read so, or its port seen standing. */
 const finishedAt = (site: HaulSite): string => site.finished_at ?? site.read_at;
 
-/** The systems with a site finished in the last fortnight that the member has
- * not put away yet, the newest first. A port's news waits for a member who was
- * away: it is told from `from` on (away.ts). `mine` is the systems the member has
- * claimed, once any claim is known: a friend's site they helped with is not
- * theirs to go on from. */
-export function finishedLately(
+/** The finished sites that are still to be told of, one line for each system,
+ * the newest first. `mine` is the systems the member has claimed, once any claim
+ * is known: a friend's site they helped with is not theirs to go on from. */
+function toTell(
   sites: readonly HaulSite[],
   putAway: PutAway,
   mine: ReadonlySet<string> | null,
-  now: Date,
-  from: Date = now,
+  isNews: (site: HaulSite, at: string) => boolean,
 ): FinishedHere[] {
   const found = new Map<string, FinishedHere>();
   for (const site of [...sites].sort((a, b) =>
@@ -42,10 +45,10 @@ export function finishedLately(
     if (
       site.state !== 'complete' ||
       !system ||
-      (isStale(at, now) &&
-        !(site.becomes_port === true && Date.parse(at) >= from.valueOf())) ||
+      !isNews(site, at) ||
       (mine !== null && !mine.has(system)) ||
-      at <= (putAway[system] ?? '')
+      putAway.markets.has(site.market_id) ||
+      at <= (putAway.before[system] ?? '')
     )
       continue;
     const name = site.site_name ?? 'A site';
@@ -65,13 +68,50 @@ export function finishedLately(
   return [...found.values()];
 }
 
-/** "Judson Depot is finished.", "Judson Depot and Womack Landing are
- * finished.", "Judson Depot and 3 more are finished." */
-export function finishedText({ names }: Pick<FinishedHere, 'names'>): string {
-  const [first, second] = names;
-  if (names.length === 1) return `${first} is finished.`;
-  return `${first} and ${names.length === 2 ? second : `${names.length - 1} more`} are finished.`;
-}
+/** The sites finished in the last fortnight. A port's news waits for a member
+ * who was away: it is told from `from` on (away.ts). */
+export const finishedLately = (
+  sites: readonly HaulSite[],
+  putAway: PutAway,
+  mine: ReadonlySet<string> | null,
+  now: Date,
+  from: Date = now,
+): FinishedHere[] =>
+  toTell(
+    sites,
+    putAway,
+    mine,
+    (site, at) =>
+      !isStale(at, now) ||
+      (site.becomes_port === true && Date.parse(at) >= from.valueOf()),
+  );
+
+/** The sites finished after one time and by another. */
+export const finishedBetween = (
+  sites: readonly HaulSite[],
+  putAway: PutAway,
+  mine: ReadonlySet<string> | null,
+  since: string,
+  until: string,
+): FinishedHere[] =>
+  toTell(
+    sites,
+    putAway,
+    mine,
+    (_, at) =>
+      Date.parse(at) > Date.parse(since) && Date.parse(at) <= Date.parse(until),
+  );
+
+/** "Judson Depot", "Judson Depot and Womack Landing", "Judson Depot and 3
+ * more". */
+export const named = ([first, second, ...rest]: readonly string[]): string =>
+  second === undefined
+    ? first
+    : `${first} and ${rest.length === 0 ? second : `${rest.length + 1} more`}`;
+
+/** "Judson Depot is finished.", "Judson Depot and 3 more are finished." */
+export const finishedText = ({ names }: Pick<FinishedHere, 'names'>): string =>
+  `${named(names)} ${names.length === 1 ? 'is' : 'are'} finished.`;
 
 const about = (amount: number): string =>
   tonnes(amount < 1000 ? amount : Math.round(amount / 100) * 100);
@@ -96,9 +136,11 @@ export function nextText(next: PlannedBuild, counting: HaulTable): string {
 
 const KEY = 'edfinder.haul.finished-seen';
 
-export function loadPutAway(
+/** What this browser had put away before the account kept it. It is only read:
+ * what is put away now is a mark (marks/news-marks.ts). */
+export function putAwayBefore(
   storage: Pick<Storage, 'getItem'> | null | undefined,
-): PutAway {
+): PutAway['before'] {
   try {
     const kept: unknown = JSON.parse(storage?.getItem(KEY) ?? '{}');
     if (!kept || typeof kept !== 'object' || Array.isArray(kept)) return {};
@@ -109,16 +151,5 @@ export function loadPutAway(
     );
   } catch {
     return {};
-  }
-}
-
-export function savePutAway(
-  storage: Pick<Storage, 'setItem'> | null | undefined,
-  putAway: PutAway,
-): void {
-  try {
-    storage?.setItem(KEY, JSON.stringify(putAway));
-  } catch {
-    // Private windows and full storage: it lasts until the page closes.
   }
 }

@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { HaulSite } from '$lib/api/client';
 import { FACILITIES, cargoFigures, planRecord } from './__fixtures__/plans';
 import {
+  finishedBetween,
   finishedLately,
   finishedText,
-  loadPutAway,
   nextText,
-  savePutAway,
+  putAwayBefore,
+  type PutAway,
 } from './finished';
 import { systemPlans } from './planned';
 
@@ -27,6 +28,7 @@ const site = (
   left_t: 0,
   ...more,
 });
+const NONE: PutAway = { markets: new Set(), before: {} };
 const names = (found: ReturnType<typeof finishedLately>) =>
   found.map((one) => [one.system, one.names]);
 
@@ -43,36 +45,42 @@ describe('sites finished lately', () => {
       }),
       site(7, 'Nowhere', '2026-12-15T09:00:00Z', { system_id64: null }),
     ];
-    expect(names(finishedLately(sites, {}, null, NOW))).toEqual([
+    expect(names(finishedLately(sites, NONE, null, NOW))).toEqual([
       ['164098653', ['Elsewhere']],
       ['10477373803', ['Womack Landing', 'Judson Depot']],
     ]);
     // A friend's system is not the member's to go on from.
     expect(
-      names(finishedLately(sites, {}, new Set(['10477373803']), NOW)),
+      names(finishedLately(sites, NONE, new Set(['10477373803']), NOW)),
     ).toEqual([['10477373803', ['Womack Landing', 'Judson Depot']]]);
   });
 
   it('go when they are put away, and only the next one brings the line back', () => {
     const first = site(1, 'Judson Depot', '2026-12-13T10:00:00Z');
-    const [line] = finishedLately([first], {}, null, NOW);
-    localStorage.clear();
-    savePutAway(localStorage, { [line.system]: line.at });
-    const kept = loadPutAway(localStorage);
-    expect(finishedLately([first], kept, null, NOW)).toEqual([]);
     const next = site(2, 'Womack Landing', '2026-12-14T10:00:00Z');
-    expect(names(finishedLately([next, first], kept, null, NOW))).toEqual([
-      ['10477373803', ['Womack Landing']],
-    ]);
+    // On the account; or in this browser, from before it kept them.
+    localStorage.setItem(
+      'edfinder.haul.finished-seen',
+      JSON.stringify({ [first.system_id64!]: first.read_at }),
+    );
+    for (const kept of [
+      { ...NONE, markets: new Set([1]) },
+      { ...NONE, before: putAwayBefore(localStorage) },
+    ]) {
+      expect(finishedLately([first], kept, null, NOW)).toEqual([]);
+      expect(names(finishedLately([next, first], kept, null, NOW))).toEqual([
+        ['10477373803', ['Womack Landing']],
+      ]);
+    }
     localStorage.setItem('edfinder.haul.finished-seen', '[1]');
-    expect(loadPutAway(localStorage)).toEqual({});
+    expect(putAwayBefore(localStorage)).toEqual({});
   });
 
   it('count from the day the port was seen, for one that was not read finished', () => {
     const seen = site(1, 'Judson Depot', '2026-11-01T10:00:00Z', {
       finished_at: '2026-12-14T10:00:00Z',
     });
-    const [line] = finishedLately([seen], {}, null, NOW);
+    const [line] = finishedLately([seen], NONE, null, NOW);
     expect([line.at, line.markets]).toEqual(['2026-12-14T10:00:00Z', [1]]);
   });
 
@@ -84,14 +92,33 @@ describe('sites finished lately', () => {
     });
     const other = site(2, 'Womack Landing', '2026-11-01T10:00:00Z', done);
     const left = new Date('2026-11-20T12:00:00Z');
-    expect(finishedLately([port, other], {}, null, NOW)).toEqual([]);
-    expect(names(finishedLately([port, other], {}, null, NOW, left))).toEqual([
-      ['10477373803', ['Judson Depot']],
-    ]);
+    expect(finishedLately([port, other], NONE, null, NOW)).toEqual([]);
+    expect(names(finishedLately([port, other], NONE, null, NOW, left))).toEqual(
+      [['10477373803', ['Judson Depot']]],
+    );
     // Finished before they left: they had their fortnight.
     expect(
-      finishedLately([port], {}, null, NOW, new Date('2026-11-26T12:00:00Z')),
+      finishedLately([port], NONE, null, NOW, new Date('2026-11-26T12:00:00Z')),
     ).toEqual([]);
+  });
+
+  it('are told for the time a member was away: neither what they saw before nor what came since', () => {
+    const sites = [
+      site(1, 'Before', '2026-12-10T10:00:00Z'),
+      site(2, 'Meanwhile', '2026-12-10T10:00:01Z'),
+      site(3, 'As they came', '2026-12-14T10:00:00Z'),
+      site(4, 'Since', '2026-12-14T10:00:01Z'),
+    ];
+    const told = (away: PutAway) =>
+      finishedBetween(
+        sites,
+        away,
+        null,
+        '2026-12-10T10:00:00Z',
+        '2026-12-14T10:00:00Z',
+      ).flatMap((one) => one.names);
+    expect(told(NONE)).toEqual(['As they came', 'Meanwhile']);
+    expect(told({ ...NONE, markets: new Set([3]) })).toEqual(['Meanwhile']);
   });
 
   it('are said in words', () => {

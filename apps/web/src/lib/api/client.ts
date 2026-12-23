@@ -164,6 +164,7 @@ export * from './factions';
 export * from './find';
 export * from './find-economy';
 export * from './journal';
+export * from './last-visit';
 export * from './map';
 export * from './members';
 export * from './my-plans';

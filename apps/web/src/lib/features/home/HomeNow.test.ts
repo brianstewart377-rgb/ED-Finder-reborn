@@ -45,6 +45,7 @@ vi.mock('$lib/api/client', async (original) => ({
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulPace: vi.fn(),
+  visitHome: vi.fn(),
   getExobiologyMySamples: vi.fn(),
   getExobiologyTargets: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
@@ -107,6 +108,12 @@ describe('the front page of a member', () => {
     theAccount.clear();
     exobiology.hydrate();
     vi.mocked(api.getHaul).mockResolvedValue(HAUL);
+    vi.mocked(api.visitHome).mockResolvedValue({
+      lived_in: [],
+      fights: [],
+      claimed: [],
+      shared: [],
+    });
     vi.mocked(api.getHaulCarriers).mockResolvedValue({
       ready: true,
       carriers: [CARRIER],

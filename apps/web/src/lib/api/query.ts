@@ -41,6 +41,9 @@ export const queryKeys = {
   /** The deliveries to one build, as they stood at its newest reading. */
   haulPace: (accountId: string, marketId: number, readAt: string) =>
     [...queryKeys.auth(), accountId, 'haul-pace', marketId, readAt] as const,
+  /** What is new since the account was last on the front page. */
+  lastVisit: (accountId: string) =>
+    [...queryKeys.auth(), accountId, 'last-visit'] as const,
   /** What the account has not sold yet, by its journals. */
   mySamples: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'my-samples'] as const,

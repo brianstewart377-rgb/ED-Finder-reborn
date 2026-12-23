@@ -8,6 +8,13 @@
   import Key from '$lib/components/kit/Key.svelte';
   import NewSite from '$lib/features/plan/NewSite.svelte';
   import { planStep } from '$lib/features/plan/haul-sites';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
+  import {
+    finishedNews,
+    finishedPutAway,
+    newsMarks,
+    putNewsAway,
+  } from '$lib/marks/news-marks';
   import {
     askedFor,
     leaveOut,
@@ -18,9 +25,8 @@
   import {
     finishedLately,
     finishedText,
-    loadPutAway,
     nextText,
-    savePutAway,
+    putAwayBefore,
   } from './finished';
   import { looksNow, newsFrom } from './away';
   import { isForgotten } from './haul';
@@ -46,7 +52,9 @@
   } = $props();
 
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
-  let putAway = $state.raw(loadPutAway(storage));
+  // Here, on another device, or on the front page.
+  lookWhileOpen(newsMarks);
+  const before = putAwayBefore(storage);
   // Kept as the page is opened, before the news is worked out.
   const looks = looksNow(
     storage,
@@ -63,7 +71,7 @@
           (planned.sites?.sites ?? []).filter(
             (site) => !putBack.includes(site.market_id),
           ),
-          putAway,
+          { markets: $finishedPutAway, before },
           mine,
           now,
           newsFrom(looks, now),
@@ -140,10 +148,7 @@
           : 'Plan what is next'}</Key
       >
       <Key
-        onclick={() => {
-          putAway = { ...putAway, [one.system]: one.at };
-          savePutAway(storage, putAway);
-        }}
+        onclick={() => void putNewsAway(one.markets.map(finishedNews))}
         data-testid="haul-finished-seen">Got it</Key
       >
       {#if undo.length > 0}

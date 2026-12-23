@@ -42,6 +42,7 @@
   import LeftOff from './LeftOff.svelte';
   import NextStop from './NextStop.svelte';
   import { buildInHand, hasJournals, leftOff, unsoldOf } from './now';
+  import SinceLast from './SinceLast.svelte';
   import TargetNow from './TargetNow.svelte';
   import UnsoldNow from './UnsoldNow.svelte';
   import { asOf } from '$lib/features/exobiology/as-of';
@@ -134,6 +135,12 @@
   const waiting = $derived(
     builds.isPending || carriers.isPending || journals.isPending,
   );
+  /** All of the page stands, or could not be read: what is new is asked for
+   * only then, and holds up nothing. */
+  let stands = $state(false);
+  $effect(() => {
+    if (!waiting && account !== '') stands = true;
+  });
   const failed = $derived([
     ...(builds.isError && !builds.data
       ? [{ what: 'your builds', again: builds.refetch }]
@@ -174,6 +181,7 @@
 <PageHeader title="Now" facts={heard} />
 {#each lists as of (of.route_id)}<NextStop {route} {of} />{/each}
 {#if left}<LeftOff {left} more={build !== null} />{/if}
+{#if stands && account !== ''}<SinceLast {account} answer={haul} />{/if}
 <div
   class="now"
   class:with-build={build !== null || builds.isPending}

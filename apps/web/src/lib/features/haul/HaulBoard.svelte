@@ -47,6 +47,7 @@
   import Term from '$lib/features/explore/Term.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
+  import { tellAgain } from '$lib/marks/news-marks';
   import BringForm from './BringForm.svelte';
   import {
     buildChoices,
@@ -131,6 +132,7 @@
     system = null,
     step = null,
     buy = null,
+    build = null,
     open = null,
     switches,
     onpick,
@@ -143,6 +145,9 @@
     step?: string | null;
     /** The search the map was sent from (?buy=): Where to buy opens on it. */
     buy?: string | null;
+    /** The real build the page opens on (?build=), the member's own or one
+     * shared with them: its market number. */
+    build?: string | null;
     /** The panel to open at once (?open=carrier). */
     open?: string | null;
     /** The page's own switches, in its header: Plan | Haul. */
@@ -702,6 +707,7 @@
   /** Lists builds again that were taken for finished, and opens the first. */
   function bringBack(marketIds: number[]): void {
     void putBuildsBack(marketIds, true);
+    void tellAgain(marketIds);
     void count(marketIds, true);
     const group = everyGroup.find((one) =>
       one.builds.some((build) => build.market_id === marketIds[0]),
@@ -788,11 +794,23 @@
     }
   });
 
+  /** Looks at a real build that is listed; false when it is not. */
+  function lookAt(market: number): boolean {
+    const group = everyGroup.find((one) =>
+      one.builds.some((build) => build.market_id === market),
+    );
+    if (group) asked = systemKey = group.key;
+    else if (!shared.some((build) => build.market_id === market)) return false;
+    chosen = market;
+    return true;
+  }
+
   /** Back from the map: Where to buy opens on the search it was sent from, a
    * build's own or the ticked builds'. A carrier load is made anew, so there
    * the panel it is made in opens. */
   async function openAsked(): Promise<void> {
     if (answer && open === 'carrier') panel = 'carrier';
+    if (build && answer) lookAt(Number(build));
     if (!buy || !answer) return;
     if (buy === 'load') {
       panel = 'fit';
@@ -801,13 +819,7 @@
     // A planned build's search opens once the plans are here.
     if (/^plan(ned)?:/u.test(buy)) return;
     if (buy !== 'together') {
-      const market = Number(buy);
-      const group = everyGroup.find((one) =>
-        one.builds.some((build) => build.market_id === market),
-      );
-      if (group) asked = systemKey = group.key;
-      else if (!shared.some((build) => build.market_id === market)) return;
-      chosen = market;
+      if (!lookAt(Number(buy))) return;
       // Choosing a build shuts the panel; it opens once that is done.
       await tick();
     }

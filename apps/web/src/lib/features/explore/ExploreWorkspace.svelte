@@ -139,7 +139,10 @@
   // Saved systems opens in the side panel, over the end of the results'
   // lines. Compare sets up to six systems side by side, which needs more
   // width than the panel has, so it is a pop-out.
-  let savedOpen = $state(false);
+  // `?open=saved` opens it at once.
+  let savedOpen = $state(
+    untrack(() => page.url.searchParams.get('open')) === 'saved',
+  );
   let compareOpen = $state(false);
   let savedTrigger = $state<HTMLButtonElement>();
   // All there is to know of a result opens in the side panel when it is
