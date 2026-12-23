@@ -53,6 +53,9 @@ export interface PlanPage {
   fail(text: string): void;
 }
 
+/** What Undo calls an import from Raven Colonial. */
+export const RAVEN_IMPORTED = 'Plan imported from Raven Colonial';
+
 export interface PlanFiles {
   /** Raven Colonial is being asked. */
   readonly busy: boolean;
@@ -152,6 +155,7 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
         candidate = unplaceMissingLocations(candidate, page.bodies);
       }
       rejectInvalidLocations(candidate, page.bodies);
+      replacePlan(page.model, candidate);
       if (
         !window.confirm(
           `Replace this system's planner sites and slot counts with ${candidate.sites.length} imported sites? Older plan items will be kept.`,
@@ -266,21 +270,20 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
         "This plan's first site is not a port, so it cannot be the Primary Port.",
       );
     rejectInvalidLocations(candidate, page.bodies);
+    // Before the question: nobody is asked to say yes to what cannot be done.
+    replacePlan(page.model, candidate);
     const count = candidate.sites.length;
     const unplaced = candidate.sites.filter(
       (site) => site.body_ref === null,
     ).length;
     if (
       !window.confirm(
-        `Replace this system's planner sites and slot counts with ${count} sites from Raven Colonial? ${unplaced} will be Unplaced and ${warnings.length} items need checking. The first site becomes the Primary Port.`,
+        `Replace this system's planner sites and slot counts with ${count} sites from Raven Colonial? ${unplaced} will be Unplaced and ${warnings.length} ${warnings.length === 1 ? 'item needs' : 'items need'} checking. The first site becomes the Primary Port.`,
       )
     )
       return;
     if (
-      !page.change(
-        (current) => replacePlan(current, candidate),
-        'Plan imported from Raven Colonial',
-      )
+      !page.change((current) => replacePlan(current, candidate), RAVEN_IMPORTED)
     )
       return;
     notes = warnings;

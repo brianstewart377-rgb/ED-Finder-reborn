@@ -246,10 +246,16 @@ describe('asking for a stat', () => {
     expect(
       toProposeRequest(request, [], [], STAT_SWITCHES, goals, true),
     ).toEqual({ ...statGoals.security.request, plan: request });
-    // An empty box asks for nothing, and then no stat is spoken of: an older
-    // release of the API is asked just as it was.
+    // An empty box asks for nothing. The answer's stats still stand beside the
+    // Summary's, so they are counted as those are.
     const empty = [{ stat: 'security', at_least: null }] as const;
-    expect(toProposeRequest(request, [], asks, off, empty, true)).toEqual(sent);
+    expect(toProposeRequest(request, [], asks, off, empty, true)).toEqual({
+      ...sent,
+      weighted_stats: true,
+    });
+    expect(toProposeRequest(request, [], asks, off, empty, false)).toEqual(
+      sent,
+    );
   });
 
   it('adds to the plan there is, unless the member says otherwise', () => {

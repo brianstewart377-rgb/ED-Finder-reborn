@@ -100,6 +100,8 @@
   let resultFor = $state('');
   let resultWords = $state<string[]>([]);
   let resultStats = $state<PlanStatsV1 | null>(null);
+  /** The plan it was worked out for. */
+  let resultPlan = $state.raw<PlannerModel | null>(null);
   /** The answer is on show; otherwise the questions are. */
   let answering = $state(false);
   let error = $state('');
@@ -300,6 +302,7 @@
     const key = askingKey;
     const words = inBrief();
     const before = stats;
+    const plan = model;
     controller?.abort();
     const own = (controller = new AbortController());
     busy = true;
@@ -313,6 +316,7 @@
       resultFor = key;
       resultWords = words;
       resultStats = before;
+      resultPlan = plan;
       // A stat is asked for "at least", so its answer opens at just enough.
       // For markets alone the owner builds to the strongest end.
       chosen = sent.floors?.length ? 0 : found.stops.length - 1;
@@ -387,10 +391,15 @@
     ];
     if ((replaced > 0 || down.length > 0) && !window.confirm(asks.join(' ')))
       return;
-    if (ontake(result.set_aside, stop))
+    if (ontake(result.set_aside, stop)) {
       taken = down.length
         ? `Done. ${count ? `${count === 1 ? 'The build is' : `The ${count} builds are`} in your plan, and ` : ''}${down.length} ${down.length === 1 ? 'is' : 'are'} marked as demolished. Undo puts it all back.`
         : `Done. ${count === 1 ? 'The build is' : `The ${count} builds are`} in your plan, at the end of the build order. Undo takes ${count === 1 ? 'it' : 'them'} out again.`;
+      // The button that was pressed is gone: to what is said in its place.
+      void tick().then(() =>
+        element?.querySelector<HTMLElement>('[data-propose-taken]')?.focus(),
+      );
+    }
   }
 </script>
 
@@ -411,7 +420,11 @@
       {locations}
       {bodies}
       {systemName}
-      onadd={onfirst}
+      onadd={(facility, bodyRef) => {
+        const added = onfirst(facility, bodyRef);
+        if (added) void toTop();
+        return added;
+      }}
     />
   {:else if answering && result}
     <div class="asked">
@@ -442,6 +455,7 @@
       {result}
       bind:chosen
       {model}
+      asked={resultPlan ?? model}
       {bodies}
       {facilities}
       {locations}

@@ -57,13 +57,21 @@ export function slotTotals(
   return totals;
 }
 
+/** Orbital slots are never guessed: until one body is counted there is no
+ * total at all, and "0" would say that nothing can be built in orbit. */
+const noneCounted = (kind: 'orbital' | 'surface', sum: SlotTotal) =>
+  kind === 'orbital' && sum.total === 0;
+
 /** "Orbital 42 / 75", with a "?" after the total when a count is not known. */
 export function slotTotalText(kind: 'orbital' | 'surface', sum: SlotTotal) {
+  if (noneCounted(kind, sum)) return `Orbital ${sum.used} / ?`;
   return `${kind === 'orbital' ? 'Orbital' : 'Surface'} ${sum.used} / ${sum.total}${sum.unknown ? '?' : ''}`;
 }
 
 /** The hover text: "Orbital slots: 75, free: 33", and what is not known. */
 export function slotTotalTitle(kind: 'orbital' | 'surface', sum: SlotTotal) {
+  if (noneCounted(kind, sum))
+    return 'Orbital slots: not counted yet. Type them in on each body.';
   const said = `${kind === 'orbital' ? 'Orbital' : 'Surface'} slots: ${sum.total}, free: ${sum.free}`;
   if (!sum.unknown) return said;
   return `${said}. ${sum.unknown} ${

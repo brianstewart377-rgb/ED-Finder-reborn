@@ -38,7 +38,7 @@
     resolvePlanLocations,
     shortBodyName,
   } from './locations';
-  import { createPlanFiles } from './plan-files.svelte';
+  import { createPlanFiles, RAVEN_IMPORTED } from './plan-files.svelte';
   import {
     emptyPlan,
     recordToPlanner,
@@ -203,6 +203,18 @@
     { id: string; was: PlannerSite['status']; now: PlannerSite['status'] }[]
   >([]);
   let putBack = $state.raw(movesPutBack(storage));
+  /** "Step 4, Refinery hub, is now finished": a step that has gone from the
+   * plan since is not spoken of. */
+  const movedWords = $derived(
+    moved.flatMap(({ id, now }) => {
+      const at = model.sites.findIndex((site) => site.site_id === id);
+      return at < 0
+        ? []
+        : [
+            `Step ${at + 1}, ${changeWords.site(model.sites[at])}, is now ${statusWord(now)}`,
+          ];
+    }),
+  );
   function noteMove(
     id: string,
     was: PlannerSite['status'],
@@ -996,6 +1008,9 @@
       evaluationError = '';
       evaluationIssues = [];
       announcement = '';
+      // An empty plan has no results: those of the plan before go with it.
+      evaluation = null;
+      evaluatedRequest = '';
       return;
     }
     const controller = new AbortController();
@@ -1015,7 +1030,8 @@
           if (!current) return;
           evaluation = result;
           evaluatedRequest = fingerprint;
-          announcement = `${result.summary.BLOCKED} blocked steps. ${result.summary.NEEDS_INFO} steps need information.`;
+          const { BLOCKED, NEEDS_INFO } = result.summary;
+          announcement = `${BLOCKED} blocked ${BLOCKED === 1 ? 'step' : 'steps'}. ${NEEDS_INFO} ${NEEDS_INFO === 1 ? 'step needs' : 'steps need'} information.`;
         })
         .catch((error: unknown) => {
           if (!current) return;
@@ -1289,6 +1305,8 @@
     if (direction === 'undo') {
       past = past.slice(0, -1);
       future = pushHistory(future, back);
+      // What to look at after an import is about a plan that is gone.
+      if (entry.label === RAVEN_IMPORTED) files.dismissNotes();
     } else {
       future = future.slice(0, -1);
       past = pushHistory(past, back);
@@ -1940,13 +1958,9 @@
     system={systemId}
     oncopies={() => void openPanel('copies')}
   />
-  {#if moved.length > 0}
+  {#if movedWords.length > 0}
     <PlanMoved
-      moved={moved.map(({ id, now }) => {
-        const at = model.sites.findIndex((site) => site.site_id === id);
-        const name = at < 0 ? '' : `, ${changeWords.site(model.sites[at])},`;
-        return `Step ${at + 1}${name} is now ${statusWord(now)}`;
-      })}
+      moved={movedWords}
       onundo={undoMoves}
       onclose={() => (moved = [])}
     />

@@ -351,3 +351,16 @@ export function attentionCount(
   for (const id of alsoSteps) named.add(`site ${id}`);
   return named.size + plan;
 }
+
+/** An item in one line, for a system's card: its sentence with how many builds
+ * or bodies it is about ("Needs more Tier 2 points: 4 builds", as 4 alone
+ * would be read as the points). Some sentences start with the number. */
+export function attentionLine({ message, pills }: AttentionItem): string {
+  const words = message.replace(/:$/u, '');
+  if (pills.length === 0 || /^\d/u.test(words)) return words;
+  return `${words}: ${
+    pills[0].kind === 'site'
+      ? plural(pills.length, 'build', 'builds')
+      : plural(pills.length, 'body', 'bodies')
+  }`;
+}

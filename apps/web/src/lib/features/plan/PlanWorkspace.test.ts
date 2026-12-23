@@ -405,7 +405,7 @@ describe('Raven layout import', () => {
     await uploadRaven(JSON.stringify(ravenLayout));
 
     expect(confirm).toHaveBeenCalledExactlyOnceWith(
-      "Replace this system's planner sites and slot counts with 3 sites from Raven Colonial? 1 will be Unplaced and 1 items need checking. The first site becomes the Primary Port.",
+      "Replace this system's planner sites and slot counts with 3 sites from Raven Colonial? 1 will be Unplaced and 1 item needs checking. The first site becomes the Primary Port.",
     );
     expect(
       screen.getByText('3 sites imported from Raven Colonial.'),
@@ -454,6 +454,16 @@ describe('Raven layout import', () => {
     ).toBeInTheDocument();
   });
 
+  it('takes the import notes away when the import is undone', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(PlanWorkspaceTestHost);
+    await uploadRaven(JSON.stringify(ravenLayout));
+    expect(screen.getByText('Import notes (1)')).toBeInTheDocument();
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Undo' })[0]);
+    await advance(0);
+    expect(screen.queryByText('Import notes (1)')).not.toBeInTheDocument();
+  });
+
   it('refuses a different system before confirmation and preserves the current plan', async () => {
     const record = seedPrimary();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -483,14 +493,16 @@ describe('Raven layout import', () => {
     expect(screen.queryByText(/Import notes/)).not.toBeInTheDocument();
   });
 
-  it('keeps a completed Primary Port locked through replacePlan (RB-0008)', async () => {
+  it('says that a finished Primary Port stays before it asks anything (RB-0008)', async () => {
     const record = seedPrimary({ status: 'complete' });
     const before = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(PlanWorkspaceTestHost);
     await uploadRaven(JSON.stringify(ravenLayout));
-    expect(confirm).toHaveBeenCalledOnce();
-    expect(screen.getByRole('alert')).toHaveTextContent('RB-0008');
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Nothing was changed. The Primary Port of this plan is finished',
+    );
     expect(get(colonyProjects).value.state.projects[record.id]).toEqual(record);
     expect(localStorage.getItem(PERSISTENCE_KEYS.colonyProjects)).toBe(before);
     expect(
@@ -618,7 +630,7 @@ describe('Raven layout import', () => {
     // Nothing of the member's goes to Raven Colonial with the question.
     expect(options.credentials).toBe('omit');
     expect(confirm).toHaveBeenCalledExactlyOnceWith(
-      "Replace this system's planner sites and slot counts with 3 sites from Raven Colonial? 1 will be Unplaced and 1 items need checking. The first site becomes the Primary Port.",
+      "Replace this system's planner sites and slot counts with 3 sites from Raven Colonial? 1 will be Unplaced and 1 item needs checking. The first site becomes the Primary Port.",
     );
     expect(
       screen.getByText('3 sites imported from Raven Colonial.'),
@@ -796,6 +808,9 @@ describe('Build order’s side panel', () => {
     const button = orderButton();
     const panel = orderPanel();
     expect(button).toHaveAccessibleName('Build order (1) · 1 blocked');
+    expect(
+      screen.getByText('1 blocked step. 0 steps need information.'),
+    ).toBeInTheDocument();
     expect(button).toHaveAttribute('aria-controls', panel.id);
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(panel).not.toBeVisible();
@@ -2266,7 +2281,7 @@ describe('planner workspace evaluation and browser state', () => {
     expect(note).not.toHaveTextContent('Add a facility');
   });
 
-  it('keeps the last evaluation greyed when the plan is abandoned', async () => {
+  it('says nothing more of the plan that was, once it is abandoned', async () => {
     seedPrimary();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(PlanWorkspaceTestHost);
@@ -2278,7 +2293,9 @@ describe('planner workspace evaluation and browser state', () => {
     await advance(1000);
     expect(evaluateV3Plan).not.toHaveBeenCalled();
     const summary = screen.getByRole('complementary', { name: 'Summary' });
-    expect(tierTwo(summary, '+17')!.closest('.stale')).not.toBeNull();
+    expect(summary).toHaveTextContent('Add a Primary Port');
+    expect(summary).not.toHaveTextContent('17');
+    expect(summary).not.toHaveTextContent('before your last change');
     expect(summary).toHaveAttribute('aria-busy', 'false');
   });
 

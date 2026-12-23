@@ -45,6 +45,7 @@
     result,
     chosen = $bindable(),
     model,
+    asked,
     bodies,
     facilities,
     locations,
@@ -62,6 +63,9 @@
     /** Which layout is shown, from 0. */
     chosen: number;
     model: PlannerModel;
+    /** The plan as it was when this was worked out: once the layout is in the
+     * plan, it is not counted again on top of it. */
+    asked: PlannerModel;
     bodies: PlanBodiesV1;
     facilities: PlanFacilityV1[];
     locations: PlannerLocation[];
@@ -91,11 +95,11 @@
    * and of the plan as it is. */
   const layout = $derived.by(() => {
     const ids = stop.new_sites.map((site) => site.site_id);
-    return takeProposal(model, result.set_aside, stop, () => ids.shift()!);
+    return takeProposal(asked, result.set_aside, stop, () => ids.shift()!);
   });
   const people = $derived(systemPeople(layout.sites, locations, 'after_plan'));
   const peopleBefore = $derived(
-    systemPeople(model.sites, locations, 'after_plan'),
+    systemPeople(asked.sites, locations, 'after_plan'),
   );
   const forStats = $derived(stop.targets.length === 0);
   const floors = $derived(stop.floors ?? []);
@@ -358,7 +362,13 @@
 
     <TakeDown {stop} {facilities} table={goods} {portName} />
     {#if taken}
-      <p class="done" role="status" data-testid="plan-propose-taken">
+      <p
+        class="done"
+        role="status"
+        tabindex="-1"
+        data-propose-taken
+        data-testid="plan-propose-taken"
+      >
         {taken}
       </p>
     {:else if stop.new_sites.length + down === 0}

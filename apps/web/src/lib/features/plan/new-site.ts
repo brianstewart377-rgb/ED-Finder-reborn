@@ -109,7 +109,23 @@ export function leaveOut(
   storage: Pick<Storage, 'getItem' | 'setItem'> | null | undefined,
   market: number,
 ): number[] {
-  const kept = [...new Set([...sitesLeftOut(storage), market])].slice(-200);
+  return keepLeftOut(storage, [...new Set([...sitesLeftOut(storage), market])]);
+}
+/** The member has thought again: these are asked about as before. */
+export function takeBackIn(
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null | undefined,
+  markets: readonly number[],
+): number[] {
+  return keepLeftOut(
+    storage,
+    sitesLeftOut(storage).filter((market) => !markets.includes(market)),
+  );
+}
+function keepLeftOut(
+  storage: Pick<Storage, 'setItem'> | null | undefined,
+  markets: readonly number[],
+): number[] {
+  const kept = markets.slice(-200);
   try {
     storage?.setItem(LEFT_KEY, JSON.stringify(kept));
   } catch {

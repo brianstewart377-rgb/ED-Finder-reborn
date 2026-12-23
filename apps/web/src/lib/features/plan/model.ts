@@ -21,7 +21,10 @@ import {
 export const MAX_SITES = 300;
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 export const PRIMARY_PORT_PROTECTION =
-  "The Primary Port can't be removed, and once it is being built its type and body can't change (RB-0008).";
+  "The Primary Port can't be removed, and once it is being built its type and body can't change.";
+/** A plan to put in the place of this one, whose first port is another. */
+export const OTHER_PRIMARY_PORT =
+  'Nothing was changed. The Primary Port of this plan is finished, and that plan starts with another one. Both must start with the same port, on the same body, and finished.';
 
 export interface PlannerSite extends PlanSiteV1 {
   schema: 'cpe_site_v1';
@@ -644,7 +647,7 @@ export function updateSite(
   if (index === 0) {
     const locks = primaryPortLocks(current);
     if ('status' in patch && !locks.allowedStatuses.includes(updated.status))
-      throw new Error("The Primary Port can't be demolished (RB-0008).");
+      throw new Error("The Primary Port can't be demolished.");
     if (
       (locks.body && updated.body_ref !== current.body_ref) ||
       (locks.facility &&
@@ -687,7 +690,7 @@ export function replacePlan(
       next.slot_kind !== primary.slot_kind ||
       next.status !== 'complete')
   )
-    throw new Error(PRIMARY_PORT_PROTECTION);
+    throw new Error(OTHER_PRIMARY_PORT);
   return replacement;
 }
 
