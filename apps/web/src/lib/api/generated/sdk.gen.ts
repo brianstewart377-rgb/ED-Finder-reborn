@@ -462,6 +462,10 @@ export const getV3JournalTravelHeatmap = <ThrowOnError extends boolean = false>(
 
 /**
  * Get V3 Journal Summary
+ *
+ * How many journal files the member has sent: the Map says something else to
+ * one who has sent none. (Until 23 December 2026 it also counted all of their
+ * journal six times over, which no page read.)
  */
 export const getV3JournalSummary = <ThrowOnError extends boolean = false>(options?: Options<GetV3JournalSummaryData, ThrowOnError>): RequestResult<GetV3JournalSummaryResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetV3JournalSummaryResponses, unknown, ThrowOnError>({ url: '/api/v1/journal/summary', ...options });
 

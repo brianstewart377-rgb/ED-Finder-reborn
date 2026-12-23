@@ -227,12 +227,6 @@ describe('typed V3 API facade over the generated Hey API SDK', () => {
   it('reads account-wide journal import metadata with session credentials', async () => {
     const summary = {
       imported_files: 0,
-      events_stored: 0,
-      systems_observed: 0,
-      unique_bodies: 0,
-      unique_bio_observations: 0,
-      last_imported_at: null,
-      event_counts: {},
     };
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')

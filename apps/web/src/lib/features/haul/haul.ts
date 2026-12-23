@@ -417,6 +417,22 @@ export function countedIds(
     .map((build) => build.market_id);
 }
 
+/** Whether a total that was asked for with these builds (all of them, where none
+ * were named) adds up just the wanted ones of the builds that came back. */
+export function addsUpWanted(
+  builds: readonly HaulBuild[],
+  asked: readonly number[] | undefined,
+  wanted: readonly number[],
+): boolean {
+  const added = asked
+    ? builds.filter((build) => asked.includes(build.market_id))
+    : builds;
+  return (
+    added.length === wanted.length &&
+    added.every((build) => wanted.includes(build.market_id))
+  );
+}
+
 /** The builds in one system, as the page groups them. */
 export interface SystemGroup {
   key: string;

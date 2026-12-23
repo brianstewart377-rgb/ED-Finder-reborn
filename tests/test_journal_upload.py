@@ -253,7 +253,7 @@ def test_a_journal_is_kept_and_its_receipt_says_what_was_taken(database):
     assert len(receipt["import_ids"]) == 1 and receipt["held_files"] == []
     assert (receipt["files_admitted"], receipt["files_skipped"]) == (1, 0)
     assert (receipt["events_inserted"], receipt["duplicates_skipped"]) == (8, 0)
-    assert summary["events_stored"] == 8
+    assert summary == {"imported_files": 1}
     assert stored(database) == 8
     # What is kept is the real system, under the account and the commander
     # that sent it, and the commander has the name its journal gives it.
@@ -294,8 +294,8 @@ def test_what_one_account_sent_another_cannot_read(database):
         return their_summary.json(), my_summary.json()
 
     their_summary, my_summary = through_the_routes(database, scenario)
-    assert my_summary["events_stored"] == 8
-    assert their_summary["events_stored"] == 0 and their_summary["systems_observed"] == 0
+    assert stored(database) == 8
+    assert (my_summary, their_summary) == ({"imported_files": 1}, {"imported_files": 0})
 
 
 @pytest.mark.parametrize("whose, reason", [
