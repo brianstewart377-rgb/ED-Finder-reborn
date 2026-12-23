@@ -22,9 +22,8 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **Written so far:** migrations up to `049`, and `052` to `054`; plugin 0.9.0; rulebook
-  `cre-knowledge-v0.5.0+edfinder.2`. (`050` belongs to sharing a build, which
-  waits for the owner; `051` was not needed.)
+- **Written so far:** migrations up to `055` (`051` was not needed); plugin 0.9.0; rulebook
+  `cre-knowledge-v0.5.0+edfinder.3`.
 
 ## What each page does today
 
@@ -51,14 +50,12 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 ## Being built now
 
 - One command for the Pi that says what is new and puts it in, in place of twenty.
-- When each station was last seen by anybody, which planet it is on and who runs
-  it, from the live feed (`055`).
-- Clearing away the old ratings code (ratings step 8.7).
+- A build shared with a friend (`050`, #380).
+- One choice of commander for My samples and the flight log too.
 
 ## Next, in this order
 
-1. **The solver:** leave a slot empty; may demolish (S3); loads by your own
-   carrier's room; a port on the ground under one in orbit.
+1. **The solver:** may demolish (S3), only what is named and ticked.
 2. **Small joins between pages:** jump range from the game, a system's page that
    knows it is yours, one choice of commander for the samples and the flight log.
 3. **From the live feed:** jumps and markets, when its counters have run for a day.
@@ -67,12 +64,8 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 
 ## Waits for the owner
 
-- **One rulebook release for what real colonies showed** (#402: reserves not on
-  record, water giants, Earth-like worlds, locked icy bodies with life)? It is
-  written and tested. Advice: yes. Security under a criminal faction needs a look
-  in the game first, and can be left for later: it changes nothing in Find.
-- **A build shared with a friend** (#380, `050`)? It is written and tested. He
-  dropped it on 12 December and has not said otherwise.
+- **Security under a criminal faction** in the rulebook: needs a look in the game
+  first. It changes nothing in Find.
 - **May Find, Map, System and Plan stay open to people who are not signed in?**
   Advice: yes; what is a member's own is behind the sign-in.
 - **Where an encrypted copy of the small backup may live outside the house.**
