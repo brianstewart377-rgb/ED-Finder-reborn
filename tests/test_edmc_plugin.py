@@ -1654,9 +1654,9 @@ def test_the_settings_and_the_guide_say_what_is_sent_who_sees_it_and_how_to_stop
 
 def test_the_settings_and_the_guide_say_all_that_goes_with_no_box_ticked():
     guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
-    for said in ("bank balance", "Your credits", "never sent", "free space", "call sign", "the systems you claim"):
+    for said in ("bank balance", "Your credits", "never sent", "free space and fuel", "call sign", "the systems you claim"):
         assert said in plugin.ALWAYS_SENT, said
-    for said in ("bank balance", "Never sent", "free space", "call sign", "You claim a system", "and nothing else"):
+    for said in ("bank balance", "Never sent", "the fuel in its tank", "call sign", "You claim a system", "and nothing else"):
         assert said in guide, said
     # One row of the guide's table for each kind of line; a session's start is two lines, Location and LoadGame.
     table = guide[guide.index("| The game's line |"):guide.index("**Never sent:**")]

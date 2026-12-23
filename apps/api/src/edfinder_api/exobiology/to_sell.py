@@ -22,7 +22,7 @@ What it does not know:
     are left out, as Haul leaves them out (spansh_delta/haul_markets.py).
   * A service is as somebody last reported it: the day is given.
   * The largest pad is known for stations with a market that sells building
-    goods (``v3_state.haul_market_station``), and for the kinds of station that
+    goods or tritium (``v3_state.haul_market_station``), and for the kinds of station that
     are all alike. For the others it is not known, and said so.
 """
 from __future__ import annotations

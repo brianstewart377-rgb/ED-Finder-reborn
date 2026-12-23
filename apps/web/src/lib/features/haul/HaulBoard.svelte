@@ -502,7 +502,7 @@
     }
   }
   $effect(() => {
-    if (panel !== 'carrier' && panel !== 'where') return;
+    if (panel === null) return;
     const to = haulingKey;
     untrack(() => void askForCarriers(to));
   });
@@ -1466,6 +1466,7 @@
         carriers={answer.carriers ?? []}
         carrierAt={answer.carrier_at}
         systemName={fitGroup?.name ?? 'this system'}
+        places={fitGroup?.key === haulingKey ? carriers?.carriers : []}
         onwhere={(markets) => {
           loadMarkets = markets;
           panel = 'where';

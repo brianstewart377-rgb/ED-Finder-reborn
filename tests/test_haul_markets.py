@@ -46,6 +46,12 @@ def construction_ids() -> set[int]:
         return {int(row["commodity_id"]) for row in csv.DictReader(handle) if row["symbol"] in building}
 
 
+def fuel_id() -> int:
+    """Tritium's number: a carrier's fuel, kept beside the goods for builds."""
+    (found,) = [good.commodity_id for good in commodities.read() if good.symbol == commodities.FUEL]
+    return found
+
+
 def every_station(record: dict) -> list[dict]:
     """A record's stations, wherever Spansh lists them: the system's own list
     (the ones it has not placed at a body), then each body's (every port and
@@ -61,8 +67,8 @@ def moving(station: dict) -> bool:
 
 def expected(records) -> dict[int, dict[int, tuple[int, int]]]:
     """Worked out here the plain way: for each fixed station with a market,
-    the construction goods it has in stock, at price and stock."""
-    wanted = construction_ids()
+    the construction goods and the tritium it has in stock, at price and stock."""
+    wanted = construction_ids() | {fuel_id()}
     found = {}
     for record in records:
         for station in every_station(record):
@@ -273,6 +279,39 @@ def test_a_change_to_the_construction_list_writes_every_station_again(pi, monkey
     first = run(pi, records)
     monkeypatch.setattr(commodities, "CONSTRUCTION_LIST_SINCE", datetime.now(timezone.utc) + timedelta(days=1))
     assert run(pi, records).stations_written == first.stations_written
+
+
+# -- tritium, a carrier's fuel ------------------------------------------------------
+
+
+def test_tritium_is_no_building_good_wherever_goods_for_builds_are_read():
+    assert commodities.FUEL not in commodities.construction_goods()
+    # The look-ups for builds ask for goods by name or by the list's own mark, and never for "all that is kept".
+    from edfinder_api import ports_seen
+    assert "WHERE good.construction" in ports_seen.MARKETS_SQL and "WHERE construction" in ports_seen.BUILDING_GOODS_SQL
+
+
+def test_the_stations_held_already_are_given_tritium_and_nothing_else_is_written(pi, monkeypatch):
+    """As on the first night: every station is held at the same market time, and none has it."""
+    records = list(pi.records.values())
+    run(pi, records)
+    fuel = fuel_id()
+    want = expected(records)
+    selling = {market_id for market_id, goods in want.items() if fuel in goods}
+    assert len(selling) > 10
+    # Before tritium was kept, one that sells nothing else of Haul's had no row at all.
+    alone = {market_id for market_id in selling if set(want[market_id]) == {fuel}}
+    pi.connection.execute("DELETE FROM v3_state.haul_market WHERE commodity_id = %s", (fuel,))
+    pi.connection.execute("DELETE FROM v3_state.haul_market_station WHERE market_id = ANY(%s)", (sorted(alone),))
+    before = stations(pi)
+    monkeypatch.setattr(haul_markets, "BATCH_STATIONS", 7)
+    report = run(pi, records)
+    assert (report.fuel_added, report.stations_written) == (len(selling - alone), len(alone))
+    assert report.goods_written == len(selling) and held(pi) == want
+    # The stations' own rows were not touched, and the next night writes nothing.
+    assert {market_id: row for market_id, row in stations(pi).items() if market_id in before} == before
+    again = run(pi, records)
+    assert (again.fuel_added, again.stations_written, again.goods_written) == (0, 0, 0)
 
 
 # -- the file, and the database ------------------------------------------------------

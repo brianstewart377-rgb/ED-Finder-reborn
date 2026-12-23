@@ -260,7 +260,7 @@ account, and show whose each colony is if you play two. Every line has its time.
 | You claim a system | The system |
 | You give a claim up | The system |
 | You change ship or its modules | How much cargo the ship holds |
-| Your fleet carrier's status | The carrier's number and call sign, the tonnes aboard and the free space |
+| Your fleet carrier's status | The carrier's number and call sign, the tonnes aboard, the free space and the fuel in its tank |
 | You move goods to or from a carrier | Which goods, how many and which way |
 | You buy at a market | That you did, and nothing else |
 | You buy a fleet carrier | That you did, and nothing else |

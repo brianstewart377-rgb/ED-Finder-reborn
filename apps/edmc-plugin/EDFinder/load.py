@@ -248,7 +248,7 @@ SLIM: "dict[str, tuple]" = {
     "ColonisationSystemClaimRelease": (*_WHEN, "StarSystem", "SystemAddress"),
     "Loadout": (*_WHEN, "CargoCapacity"),
     "CargoTransfer": (*_WHEN, ("Transfers", ("Type", "Count", "Direction"))),
-    "CarrierStats": (*_WHEN, "CarrierID", "Callsign", ("SpaceUsage", ("Cargo", "FreeSpace"))),
+    "CarrierStats": (*_WHEN, "CarrierID", "Callsign", "FuelLevel", ("SpaceUsage", ("Cargo", "FreeSpace"))),
     "CarrierBuy": _WHEN,
     "MarketBuy": _WHEN,
     "LoadGame": _WHEN,
@@ -2309,7 +2309,7 @@ def plugin_app(parent: Any) -> Any:
 ALWAYS_SENT = (
     "Sent as you play, with the time and your commander's Frontier ID: the stations you dock at and their systems; a "
     "construction site's list of goods; the systems you claim and give up; your ship's cargo space; your fleet carrier's number, "
-    "call sign, cargo and free space, and the goods you move to or from it. And that you started the game, bought "
+    "call sign, cargo, free space and fuel, and the goods you move to or from it. And that you started the game, bought "
     "something at a market or bought a carrier: only that, not what or for how much. If you have sent stops from the "
     "Haul page, which of them is next. Your credits and your carrier's "
     "bank balance are never sent.")

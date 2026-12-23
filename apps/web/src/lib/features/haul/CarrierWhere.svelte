@@ -6,6 +6,7 @@
   import { tick } from 'svelte';
   import CopyText from '$lib/components/CopyText.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import CarrierFuelLine from './CarrierFuelLine.svelte';
   import CarrierGone from './CarrierGone.svelte';
   import { siteSaid } from './site-said';
   import {
@@ -121,7 +122,7 @@
               <strong>{system}</strong><CopyText text={system} />
               <small>{seenWhen(carrier, read)}</small>
             </p>
-            {#if way}<p>{way}</p>{/if}
+            {#if way}<CarrierFuelLine {carrier} {way} now={read} />{/if}
           {:else}
             <p>Not seen yet. Dock at it with EDMC running.</p>
           {/if}

@@ -138,7 +138,8 @@ ROWS: list[tuple[str, str, tuple]] = [
      "VALUES (%s, 784, %s, '[{\"symbol\": \"steel\", \"tonnes\": 700}]', %s)", (ONE, WHEN, WHEN)),
     ("v3_private.haul_carrier",
      "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign, total_cargo_t, total_seen_at, system_id64, "
-     "system_name, system_seen_at) VALUES (%s, %s, 'T3T-T3T', 1200, %s, %s, 'Sol', %s)", (ONE, CARRIER, WHEN, SOL, WHEN)),
+     "system_name, system_seen_at, fuel_t, fuel_at) VALUES (%s, %s, 'T3T-T3T', 1200, %s, %s, 'Sol', %s, 290, %s)",
+     (ONE, CARRIER, WHEN, SOL, WHEN, WHEN)),
     ("v3_private.haul_carrier_stock",
      "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, source_at) "
      "VALUES (%s, %s, 'steel', 1000, 'market', %s), (%s, %s, 'titanium', 200, 'typed', %s)",

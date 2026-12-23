@@ -49,7 +49,7 @@ def one(**fields) -> carrier.Mine:
     ({"listed_at": NOON + timedelta(hours=1)}, 300),
     ({"listed_at": NOON - timedelta(hours=1)}, 15_000)])
 def test_what_is_aboard_is_the_games_total_unless_its_own_list_is_newer(fields, aboard):
-    assert builds._aboard(one(**fields), 300) == aboard
+    assert builds.aboard(one(**fields), 300) == aboard
 
 
 # -- in the database -------------------------------------------------------------------------------

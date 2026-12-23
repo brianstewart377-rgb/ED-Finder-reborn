@@ -5,9 +5,15 @@
   // and picks the sites it could finish together: the most sites, then the
   // least to load. Nothing is asked of the site; every figure is already on
   // the page.
-  import type { HaulBuild, HaulCarrier } from '$lib/api/client';
+  import type {
+    HaulBuild,
+    HaulCarrier,
+    HaulCarrierPlace,
+  } from '$lib/api/client';
   import { asOf, buildNames, carrierLabel, siteType, tonnes } from './haul';
   import { Check } from '@lucide/svelte';
+  import { jumpsTo } from './carrier-fuel';
+  import CarrierFuelLine from './CarrierFuelLine.svelte';
   import {
     aboardAll,
     carrierRoom,
@@ -21,17 +27,20 @@
   // counting; a carrier is in one system, so the sites of other systems are
   // not offered. `carrierAt` is when the site last read the carriers.
   // `onwhere` opens Where to buy for the sites of the load, by market number.
+  // `places` says where the carriers are from this system, with their fuel.
   let {
     builds,
     carriers,
     carrierAt = null,
     systemName,
+    places = [],
     onwhere,
   }: {
     builds: readonly HaulBuild[];
     carriers: readonly HaulCarrier[];
     carrierAt?: string | null;
     systemName: string;
+    places?: readonly HaulCarrierPlace[];
     onwhere?: (markets: number[]) => void;
   } = $props();
 
@@ -47,6 +56,10 @@
   const name = $derived(
     carrier ? carrierLabel(carrier, carriers.indexOf(carrier)) : '',
   );
+  const place = $derived(
+    places.find((one) => one.carrier_id === carrier?.carrier_id) ?? null,
+  );
+  const jumps = $derived(jumpsTo(place?.distance_ly));
   const capacity = $derived(carrier?.capacity_t ?? null);
   const room = $derived(carrier ? carrierRoom(carrier) : null);
   const open = $derived(builds.filter(isUnfinished));
@@ -166,6 +179,13 @@
             )} of room.
           {/if}
         </p>
+        {#if place && jumps}
+          <CarrierFuelLine
+            carrier={place}
+            way={`To ${systemName}: ${jumps}`}
+            loadT={fit.loadT}
+          />
+        {/if}
         {#if !fit.exact}
           <p class="state-copy" data-testid="haul-fit-inexact">
             There are too many ways to choose to look at them all, so this is a

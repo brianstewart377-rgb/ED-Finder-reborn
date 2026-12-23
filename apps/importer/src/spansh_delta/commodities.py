@@ -41,6 +41,10 @@ CONSTRUCTION_FILE = Path(__file__).with_name("construction_goods.txt")
 # The day construction_goods.txt last changed: stations kept before it are
 # written again by the nightly markets.
 CONSTRUCTION_LIST_SINCE = datetime(2026, 11, 29, tzinfo=timezone.utc)
+# A fleet carrier's fuel. No site asks for it, so its row says construction =
+# false, and what reads the markets for builds goes by that. Haul keeps who
+# sells it for the page's line about a carrier's jumps, and for nothing else.
+FUEL = "tritium"
 TABLE = "v3_vocab.commodity"
 NOT_KEPT = "not kept in this database (migration 034 has not been applied)"
 _SYMBOL = re.compile(r"[a-z0-9_]+\Z")

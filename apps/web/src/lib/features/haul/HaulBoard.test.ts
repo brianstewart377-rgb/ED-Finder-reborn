@@ -20,6 +20,7 @@ import type {
 import { auth, type AuthState } from '$lib/auth/auth';
 import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
+import { jumpFuel } from './carrier-fuel';
 import { CONSENT_LINE } from './carrier-link';
 import { tripsText } from './haul';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
@@ -2151,6 +2152,46 @@ describe('the Haul page', () => {
           `haul-fit-site-${sizes(fillable([carrierOf(0)])).big.market_id}`,
         ),
       ).toHaveTextContent(/Does not fit: 16,201 t to load, and the room is /);
+    });
+
+    it('says what the way there takes with that load aboard', async () => {
+      const { small } = sizes(fillable([carrierOf(0)]));
+      const room = small.needs.left_t + 10;
+      const answer = fillable([
+        carrierOf(0, { counted_t: 340, capacity_t: 340 + room }),
+      ]);
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answer,
+        // The system by its number, which the carrier's way is asked for by.
+        builds: answer.builds.map((build) => ({
+          ...build,
+          system_id64: '1458040738922',
+        })),
+      });
+      vi.mocked(api.getHaulCarriers).mockResolvedValue({
+        ready: true,
+        carriers: [
+          {
+            carrier_id: IDS[0],
+            callsign: 'ABC-011',
+            system_id64: '1694121347427',
+            system_name: 'HR 3635',
+            distance_ly: 900,
+            fuel_t: 100,
+            fuel_at: ago(1 / 24),
+            used_t: 10_000,
+          },
+        ],
+      });
+      render(HaulBoard);
+      const panel = await open();
+      const line = await within(panel).findByTestId('haul-carrier-fuel');
+      // 10,000 t taken and 2,117 t to load, by the sum of carrier-fuel.ts.
+      const jump = jumpFuel(450, 10_000 + small.needs.left_t, 100);
+      expect(line).toHaveTextContent(
+        `To ${SYSTEM}: 2 jumps, about ${Math.ceil((2 * jump) / 10) * 10} t of tritium. In the tank: 100 t.`,
+      );
+      expect(line).not.toHaveTextContent('enough');
     });
 
     it('lists what to load, good by good, with a total, and nothing already aboard twice', async () => {
