@@ -8,6 +8,7 @@ import type {
   ExobiologyHolding,
   ExobiologyIncome,
   ExobiologyLastSeen,
+  ExobiologyLastSeenThere,
   ExobiologyMySamples,
   ExobiologyPassed,
   ExobiologySample,
@@ -72,7 +73,7 @@ export const getExobiologyTargets = async (
 /** The newest system the member's own journals or plugin put them in. */
 export const getExobiologyLastSeen = async (
   signal?: AbortSignal,
-): Promise<ExobiologyLastSeen> =>
+): Promise<ExobiologyLastSeenThere> =>
   (await getExobiologyLastSeenCall({ throwOnError: true, signal })).data;
 
 /** What the member has not sold yet, and what they have sold month by month,

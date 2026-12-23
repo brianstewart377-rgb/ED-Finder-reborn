@@ -35,7 +35,9 @@ it('draws the stops in order, the first ten with their numbers, and one line', (
   // Each has its number in the list, whoever is missing before it.
   expect(
     systems.map(({ icons }) =>
-      (icons ?? []).map((one) => /target-(\d+)/u.exec(one.url)![1]).join(),
+      (icons ?? [])
+        .map((one) => /target-(\d+)/u.exec(JSON.stringify(one))![1])
+        .join(),
     ),
   ).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', '10', '', '', '']);
   expect(lines).toHaveLength(1);
