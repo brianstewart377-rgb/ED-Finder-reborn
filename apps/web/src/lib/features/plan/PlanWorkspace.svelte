@@ -38,16 +38,7 @@
     resolvePlanLocations,
     shortBodyName,
   } from './locations';
-  import { parseRavenLayout } from './raven-import';
-  import { ravenToPlannerModel } from './raven-apply';
-  import { fetchRavenLayout, keepId64Digits } from './raven-fetch';
-  import {
-    planToRaven,
-    ravenExportError,
-    ravenExportNote,
-    ravenFileName,
-    readRavenRecord,
-  } from './raven-export';
+  import { createPlanFiles } from './plan-files.svelte';
   import {
     emptyPlan,
     recordToPlanner,
@@ -63,13 +54,8 @@
     isProtectedPrimary,
     setSlotCount,
     findFreeLocation,
-    exportPlan,
-    importPlan,
     replacePlan,
-    rejectInvalidLocations,
-    unplaceMissingLocations,
     MAX_SITES,
-    MAX_IMPORT_BYTES,
     type PlannerModel,
     type PlannerSite,
   } from './model';
@@ -942,10 +928,6 @@
     reviewOpen = false;
     void go();
   }
-  let importNotes = $state<{ code: string; detail: string }[]>([]);
-  let ravenBusy = $state(false);
-  /** What the last "Download for Raven Colonial" saved, and what it left out. */
-  let ravenNote = $state('');
   let active = true;
   onDestroy(() => {
     active = false;
@@ -1631,53 +1613,10 @@
       ),
     );
   }
-  function saveFile(name: string, text: string): void {
-    const url = URL.createObjectURL(
-      new Blob([text], { type: 'application/json' }),
-    );
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = name;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-  function download(): void {
-    saveFile(`colony-plan-DRAFT-${systemId}.json`, exportPlan(model));
-  }
-  /** "Download for Raven Colonial": Raven's own record of this system, asked
-   * for once, with the plan's builds written into it (raven-export.ts). */
-  async function downloadForRaven(): Promise<void> {
-    closeMore();
-    if (ravenBusy || !bodies.data) return;
-    const data = bodies.data;
-    ravenBusy = true;
-    actionError = '';
-    ravenNote = '';
-    try {
-      const text = await fetchRavenLayout(systemId);
-      if (!active) return;
-      const result = planToRaven(
-        model,
-        data,
-        readRavenRecord(text, systemId),
-        Date.now(),
-      );
-      // The line says what is left out before the file is saved.
-      ravenNote = ravenExportNote(result);
-      announcement = ravenNote;
-      await tick();
-      if (!active || !result.written) return;
-      saveFile(ravenFileName(nameKnown ? systemName : systemId), result.text);
-    } catch (error) {
-      if (active) actionError = ravenExportError(error);
-    } finally {
-      ravenBusy = false;
-    }
-  }
   /** "Export plan (draft)" from the More menu: the menu closes first. */
   function exportFromMenu(): void {
     closeMore();
-    download();
+    files.download();
   }
   /** "Abandon plan" from the More menu: the menu closes as the question is
    * answered (the page cannot redraw while the browser's question is up). */
@@ -1685,169 +1624,34 @@
     closeMore();
     await abandon();
   }
-  async function upload(event: Event): Promise<void> {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    try {
-      if (file.size > MAX_IMPORT_BYTES)
-        throw new Error('Plan files must be no larger than 2 MB.');
-      const text = await file.text();
-      if (!active) return;
-      // Validate the entire file before presenting a replacement confirmation.
-      let candidate = importPlan(text, systemId, { confirmOtherSystem: true });
-      const source = (JSON.parse(text) as { system_id64: string }).system_id64;
-      if (!bodies.data)
-        throw new Error(
-          'Wait for the system bodies to load before importing a plan.',
-        );
-      if (candidate.sites[0] && !isPort(candidate.sites[0].facility_id))
-        throw new Error(
-          "This plan's first site is not a port, so it cannot be the Primary Port.",
-        );
-      if (source !== systemId) {
-        if (
-          !window.confirm(
-            `This file belongs to system ${source}. Import its sites and slot counts into ${systemName} (${systemId})? Missing or non-current locations will become Unplaced. A completed Primary Port without a location here will stay editable until you give it one.`,
-          )
-        )
-          return;
-        candidate = unplaceMissingLocations(candidate, bodies.data);
-      }
-      rejectInvalidLocations(candidate, bodies.data);
-      if (
-        !window.confirm(
-          `Replace this system's planner sites and slot counts with ${candidate.sites.length} imported sites? Older plan items will be kept.`,
-        )
-      )
-        return;
-      change(
-        (current) => replacePlan(current, candidate),
-        'Plan imported from a file',
-      );
-    } catch (error) {
-      actionError =
-        error instanceof Error
-          ? error.message
-          : 'The plan file could not be read.';
-    }
-  }
-  async function uploadRaven(event: Event): Promise<void> {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    try {
-      if (file.size > MAX_IMPORT_BYTES)
-        throw new Error('Plan files must be no larger than 2 MB.');
-      const text = await file.text();
-      if (!active) return;
-      await applyRaven(keepId64Digits(text), 'This file');
-    } catch (error) {
-      actionError =
-        error instanceof Error
-          ? error.message
-          : 'The Raven layout file could not be read.';
-    }
-  }
-  /** Import from Raven: asks Raven Colonial for this system, with no file. */
-  async function fetchRaven(): Promise<void> {
-    closeMore();
-    if (ravenBusy) return;
-    ravenBusy = true;
-    actionError = '';
-    try {
-      const text = await fetchRavenLayout(systemId);
-      if (!active) return;
-      await applyRaven(text, "Raven Colonial's answer");
-    } catch (error) {
-      if (active)
-        actionError =
-          error instanceof Error
-            ? error.message
-            : 'Raven Colonial could not be read.';
-    } finally {
-      ravenBusy = false;
-    }
-  }
-  /** Checks a Raven layout's text, asks before replacing, and applies it.
-   * ``what`` names where the text came from, for the messages. */
-  async function applyRaven(text: string, what: string): Promise<void> {
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text, (key: string, value: unknown) => {
-        // Reject rounded numeric identifiers at the boundary. A system's
-        // number has already been quoted (keepId64Digits); string
-        // identifiers keep their exact digits through JSON decoding.
-        if (
-          ['id64', 'id', 'num', 'bodyNum'].includes(key) &&
-          typeof value === 'number' &&
-          !Number.isSafeInteger(value)
-        )
-          throw new Error(
-            `This Raven layout contains a numeric ${key} that is not a safe integer; its exact digits cannot be imported. Use a string for a large system or site id.`,
-          );
-        return value;
-      });
-    } catch (error) {
-      if (error instanceof SyntaxError)
-        throw new Error(
-          `${what} is not a Raven Colonial layout (it is not valid JSON).`,
-        );
-      throw error;
-    }
-    const result = parseRavenLayout(raw);
-    if (!result.ok || !result.system)
-      throw new Error(
-        result.errors[0]?.detail ?? `${what} is not a Raven Colonial layout.`,
-      );
-    if (!bodies.data)
-      throw new Error(
-        'Wait for the system bodies to load before importing a plan.',
-      );
-    if (result.system.id64 !== systemId)
-      throw new Error(
-        `This Raven layout is for ${result.system.name} (${result.system.id64}). Open that system's planner to import it.`,
-      );
-    if (!catalogue.data)
-      throw new Error(
-        'Wait for the planner catalogue to load before importing a Raven layout.',
-      );
-    const { model: candidate, warnings } = ravenToPlannerModel(
-      result,
-      bodies.data,
-      facilities,
-      model,
-    );
-    if (candidate.sites.length === 0)
-      throw new Error('Raven Colonial has no sites for this system yet.');
-    if (candidate.sites[0] && !isPort(candidate.sites[0].facility_id))
-      throw new Error(
-        "This plan's first site is not a port, so it cannot be the Primary Port.",
-      );
-    rejectInvalidLocations(candidate, bodies.data);
-    const count = candidate.sites.length;
-    const unplaced = candidate.sites.filter(
-      (site) => site.body_ref === null,
-    ).length;
-    if (
-      !window.confirm(
-        `Replace this system's planner sites and slot counts with ${count} sites from Raven Colonial? ${unplaced} will be Unplaced and ${warnings.length} items need checking. The first site becomes the Primary Port.`,
-      )
-    )
-      return;
-    if (
-      !change(
-        (current) => replacePlan(current, candidate),
-        'Plan imported from Raven Colonial',
-      )
-    )
-      return;
-    importNotes = warnings;
-    await tick();
-    if (active) announcement = `${count} sites imported from Raven Colonial.`;
-  }
+  const files = createPlanFiles({
+    get systemId() {
+      return systemId;
+    },
+    get systemName() {
+      return systemName;
+    },
+    get nameKnown() {
+      return nameKnown;
+    },
+    get model() {
+      return model;
+    },
+    get bodies() {
+      return bodies.data;
+    },
+    get facilities() {
+      return catalogue.data?.facilities;
+    },
+    get open() {
+      return active;
+    },
+    isPort,
+    change,
+    closeMore,
+    say: (text) => (announcement = text),
+    fail: (text) => (actionError = text),
+  });
 </script>
 
 <svelte:window onclick={moreOutside} onkeydown={historyKeydown} />
@@ -2257,9 +2061,10 @@
             <button
               type="button"
               onkeydown={moreKeydown}
-              disabled={ravenBusy || !model.sites.length || !bodies.data}
+              disabled={files.busy || !model.sites.length || !bodies.data}
               title="Save this plan as a file. On Raven, press the pencil, then Restore."
-              onclick={downloadForRaven}>Download for Raven Colonial</button
+              onclick={files.downloadForRaven}
+              >Download for Raven Colonial</button
             >
           </div>
           <div class="plan-more-group" role="group" aria-label="Copies">
@@ -2287,8 +2092,8 @@
             <button
               type="button"
               onkeydown={moreKeydown}
-              disabled={ravenBusy}
-              onclick={fetchRaven}>Import from Raven</button
+              disabled={files.busy}
+              onclick={files.fetchRaven}>Import from Raven</button
             >
             <button
               type="button"
@@ -2366,7 +2171,7 @@
         aria-label="Import plan file"
         class="plan-file-input"
         tabindex="-1"
-        onchange={upload}
+        onchange={files.upload}
       /><input
         bind:this={ravenFileInput}
         type="file"
@@ -2374,27 +2179,28 @@
         aria-label="Import Raven Colonial layout file"
         class="plan-file-input"
         tabindex="-1"
-        onchange={uploadRaven}
+        onchange={files.uploadRaven}
       />
     </div>
   </div>
   <p class="plan-sr-only" aria-live="polite" aria-atomic="true">
     {announcement}
   </p>
-  {#if importNotes.length}
+  {#if files.notes.length}
     <details class="plan-pane plan-import-notes">
-      <summary>Import notes ({importNotes.length})</summary>
+      <summary>Import notes ({files.notes.length})</summary>
       <ul>
-        {#each importNotes as note, index (index)}
+        {#each files.notes as note, index (index)}
           <li>{note.detail}</li>
         {/each}
       </ul>
-      <button type="button" onclick={() => (importNotes = [])}>Dismiss</button>
+      <button type="button" onclick={() => files.dismissNotes()}>Dismiss</button
+      >
     </details>
   {/if}
   {#if actionError}<p class="plan-error" role="alert">{actionError}</p>{/if}
-  {#if ravenNote}<p class="plan-muted" data-testid="plan-raven-note">
-      {ravenNote}
+  {#if files.note}<p class="plan-muted" data-testid="plan-raven-note">
+      {files.note}
     </p>{/if}
   {#key systemId}
     <PlanCopies
@@ -2476,10 +2282,10 @@
           >
           <button
             type="button"
-            disabled={ravenBusy}
-            onclick={fetchRaven}
+            disabled={files.busy}
+            onclick={files.fetchRaven}
             data-testid="plan-start-raven"
-            >{ravenBusy
+            >{files.busy
               ? 'Asking Raven Colonial…'
               : 'Import from Raven'}</button
           >
@@ -2750,7 +2556,7 @@
     issues={evaluationIssues}
     canNavigate={plannerDataAvailable}
     onclose={() => (reviewOpen = false)}
-    onexport={download}
+    onexport={files.download}
     onstep={(id) => fromReview(() => goToSite(id))}
     onbody={(ref, kind) => fromReview(() => selectBody(ref, kind))}
   />
