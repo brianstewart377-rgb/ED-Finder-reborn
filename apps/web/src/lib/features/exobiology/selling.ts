@@ -5,6 +5,7 @@ import type {
   ExobiologySellingPlaces,
   ExobiologySellingStation,
   ExobiologyWhereToSell,
+  RouteStop,
 } from '$lib/api/client';
 import { lightSeconds, lightYears, padText } from '$lib/features/haul/haul';
 import { onDay } from './exobiology';
@@ -40,7 +41,8 @@ export function toSell(
     scans &&
     where.samples.nearest &&
     same(where.samples.nearest, where.scans.nearest) &&
-    same(where.samples.large_pad, where.scans.large_pad)
+    same(where.samples.large_pad, where.scans.large_pad) &&
+    same(where.samples.own, where.scans.own)
   )
     return [
       {
@@ -119,3 +121,27 @@ export function atRiskLine(
       : null,
   };
 }
+
+/** Beside the member's own port: when it is worth the way. */
+export const OWN_HELP =
+  "Samples pay the same at every station. Scans you sell lift the influence of the faction that runs the station, samples do not. So players' guides say.";
+
+/** The member's own port, where it is not the nearest one already named. */
+export const ownElsewhere = (
+  places: ExobiologySellingPlaces,
+): ExobiologySellingStation | null =>
+  places.own && !same(places.own, places.nearest) ? places.own : null;
+
+/** The nearest of all is the member's own. */
+export const nearestIsOwn = (places: ExobiologySellingPlaces): boolean =>
+  Boolean(places.own) && same(places.own, places.nearest);
+
+/** A place to sell as a stop in EDMC. "Sell samples and scans at ...". */
+export const sellingStop = (
+  station: ExobiologySellingStation,
+  what: string,
+): RouteStop => ({
+  system_id64: station.system.id64,
+  system: station.system.name,
+  words: `Sell ${what.toLowerCase()} at ${station.name}`,
+});

@@ -20,6 +20,7 @@ import { TRIP_AHEAD_GROUP } from '$lib/galaxy-map/trip-ahead';
 import { exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import selling from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
+import { toRoute, tripPart } from './trip-ahead';
 
 // Planned trips on the real Map page. The network and the map's graphics are
 // stood in for: the site here keeps what it is sent, as the real one does.
@@ -421,9 +422,10 @@ describe('one trip', () => {
   });
 
   it('can end where samples are sold, near its last stop', async () => {
-    vi.mocked(api.getWhereToSellFrom).mockResolvedValue(
-      selling as api.ExobiologyWhereToSell,
-    );
+    vi.mocked(api.getWhereToSellFrom).mockResolvedValue({
+      ...(selling as api.ExobiologyWhereToSell),
+      samples: { nearest: SELL as api.ExobiologySellingStation },
+    });
     await theTrip();
     await press('End where I can sell samples');
     await waitFor(() => expect(names()).toHaveLength(7));
@@ -438,6 +440,28 @@ describe('one trip', () => {
     expect(log().querySelector('[data-planned-lost]')).toHaveTextContent(
       '1 system with no known place: not counted.',
     );
+  });
+
+  it('can end at their own port instead, with how far each is and when it was seen', async () => {
+    vi.mocked(api.getWhereToSellFrom).mockResolvedValue(
+      selling as api.ExobiologyWhereToSell,
+    );
+    await theTrip();
+    await press('End where I can sell samples');
+    const choice = await screen.findByRole('group', { name: 'Where to end' });
+    const [nearest, own] = [...choice.querySelectorAll('p')].map((one) =>
+      one.textContent!.replace(/\s+/gu, ' ').trim(),
+    );
+    expect(nearest).toMatch(/^The nearest The Pipework NGC 5315/u);
+    expect(own).toMatch(
+      /^Your own port Zhuravleva Landing CPD-65 2513, [\d,.]+ ly from .+ Vista Genomics seen on \d+ \w+ 2026\./u,
+    );
+    // Nothing is changed before one is chosen.
+    expect(names()).toHaveLength(6);
+    await press('End at Zhuravleva Landing');
+    await waitFor(() => expect(names()).toHaveLength(7));
+    expect(rows()[6]).toHaveTextContent('Sell samples at Zhuravleva Landing');
+    expect(screen.queryByRole('group', { name: 'Where to end' })).toBeNull();
   });
 
   it('says it when another device changed it, and shows that one', async () => {
@@ -524,6 +548,25 @@ describe('sent to EDMC', () => {
       expect(log()).toHaveTextContent('In EDMC: stop 3 of 5 is next.'),
     );
     expect(sent).toMatchObject({ kind: 'trip', done: 2 });
+  });
+});
+
+describe('a place to sell put before its next stop, from another page', () => {
+  const at = (stops: api.RouteStop[], done: number) =>
+    ({ kind: 'trip', stops, done }) as api.MyRoute;
+  const SOLD = { system_id64: '9', system: 'Sol', words: 'Sell samples at A' };
+
+  it('is no change of the trip, and none of its stops', () => {
+    const [one, two, ...rest] = toRoute(STOPS);
+    const sent = at([one, SOLD, two, ...rest], 1);
+    expect(tripPart(sent, STOPS)).toEqual(at([one, two, ...rest], 1));
+    // Behind the member, it is not one of the trip's own that are done.
+    expect(tripPart(at([one, SOLD, two, ...rest], 2), STOPS)!.done).toBe(1);
+    // The trip's own end is one of its stops.
+    const end = { ...SOLD, system_id64: '10' };
+    const ends = at([one, end], 0);
+    expect(tripPart(ends, [STOPS[0], end])).toBe(ends);
+    expect(tripPart(null, STOPS)).toBeNull();
   });
 });
 

@@ -5,6 +5,7 @@ import {
   aSignedOutVisitor,
   noStopsSent,
   nothingScrollsSideways,
+  placesToSell,
   plansStayInTheBrowser,
   unanswered,
   visit,
@@ -44,14 +45,12 @@ function aMemberOnExobiology(
     fixture: 'journeys/exobiology-near-eta-carinae.json',
   }).as('targets');
   // What the site's own code says of real journal lines, most of them moved to
-  // another time and place (tests/test_my_samples.py), and of the real stations
-  // nearest to where the member was last seen (tests/test_to_sell.py).
+  // another time and place (tests/test_my_samples.py).
   cy.intercept('GET', '/api/v1/exobiology/my-samples', {
     fixture: 'journeys/exobiology-my-samples.json',
   });
-  cy.intercept('GET', '/api/v1/exobiology/where-to-sell', {
-    fixture: 'journeys/exobiology-where-to-sell.json',
-  });
+  placesToSell();
+  noStopsSent();
   visit('/exobiology');
 }
 
@@ -259,6 +258,12 @@ describe('What a member does on the Exobiology page', () => {
       .and('contain.text', 'large pad')
       .contains('a', 'Show on map')
       .should('have.attr', 'href', '/map?system=2957217181161');
+    // Their own port beside it, and one press from being next in EDMC.
+    cy.get('[data-testid=exo-sell-own]')
+      .should('contain.text', 'Your own port')
+      .and('contain.text', 'Zhuravleva Landing')
+      .and('contain.text', 'seen on');
+    cy.get('[data-next-in-edmc=no]').should('have.length', 2);
     cy.get('[data-testid=exo-lose]').should(
       'contain.text',
       'If you die now you lose about 120 M',

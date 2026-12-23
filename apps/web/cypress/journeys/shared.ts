@@ -314,6 +314,14 @@ export function noStopsSent(): void {
   cy.intercept('GET', '/api/v1/route', { ready: true, route: null });
 }
 
+/** The real stations nearest to where the member was last seen, and one that
+ *  is as if in a system of theirs (tests/test_to_sell.py). */
+export function placesToSell(): void {
+  cy.intercept('GET', '/api/v1/exobiology/where-to-sell', {
+    fixture: 'journeys/exobiology-where-to-sell.json',
+  });
+}
+
 export function searchNearSol(): void {
   cy.get('#system-search').type('Sol');
   cy.wait('@suggestions');

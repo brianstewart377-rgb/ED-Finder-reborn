@@ -1,6 +1,6 @@
 <script lang="ts">
   // Under "At risk": the nearest station that buys the samples and the scans,
-  // with all it takes to go there.
+  // and the nearest of the member's own, with all it takes to go there.
   import type {
     ExobiologyHolding,
     ExobiologySellingStation,
@@ -11,8 +11,20 @@
   import Term from '$lib/features/explore/Term.svelte';
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import { mapHref } from '$lib/features/map/map-href';
+  import { createMyRoute } from '$lib/features/route/my-route.svelte';
+  import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
+  import { asNextStop } from '$lib/features/route/next-stop';
   import { onDay } from './exobiology';
-  import { measuredFrom, nothingKnown, stationFacts, toSell } from './selling';
+  import {
+    measuredFrom,
+    nearestIsOwn,
+    nothingKnown,
+    OWN_HELP,
+    ownElsewhere,
+    sellingStop,
+    stationFacts,
+    toSell,
+  } from './selling';
 
   let {
     holding,
@@ -21,6 +33,19 @@
 
   const parts = $derived(toSell(holding, where));
   const from = $derived(measuredFrom(where));
+  const route = createMyRoute();
+  const first = $derived(
+    parts
+      .map(({ places, what }) => {
+        const station = places.nearest ?? places.own;
+        return station ? sellingStop(station, what) : null;
+      })
+      .find((one) => one !== null),
+  );
+  /** Said before it is sent. */
+  const replaces = $derived(
+    route.ready && first ? asNextStop(route.now, first).replaces : false,
+  );
 </script>
 
 {#snippet station(one: ExobiologySellingStation, service: string)}
@@ -33,6 +58,16 @@
     <LongFlight ls={one.distance_to_arrival_ls} /></small
   >
   <small>{service} seen on {onDay(one.seen_at)}</small>
+{/snippet}
+
+{#snippet keys(one: ExobiologySellingStation, what: string)}
+  <span class="keys">
+    <NextInEdmc {route} stop={sellingStop(one, what)} />
+    <Key
+      href={mapHref(one.system.id64)}
+      aria-label={`Show ${one.system.name} on the map`}>Show on map</Key
+    >
+  </span>
 {/snippet}
 
 {#if parts.length > 0}
@@ -50,12 +85,12 @@
           {@const nearest = part.places.nearest}
           <div class="station">
             {@render station(nearest, part.service)}
+            {#if nearestIsOwn(part.places)}
+              <small><Term label="It is your own port" help={OWN_HELP} /></small
+              >
+            {/if}
           </div>
-          <Key
-            href={mapHref(nearest.system.id64)}
-            aria-label={`Show ${nearest.system.name} on the map`}
-            >Show on map</Key
-          >
+          {@render keys(nearest, part.what)}
           {#if part.places.large_pad}
             <div class="station" data-testid="exo-sell-large">
               <small>With a large pad for certain</small>
@@ -65,8 +100,20 @@
         {:else}
           <p class="none">{nothingKnown(where)}</p>
         {/if}
+        {#if ownElsewhere(part.places)}
+          {@const own = ownElsewhere(part.places)!}
+          <div class="station" data-testid="exo-sell-own">
+            <small><Term label="Your own port" help={OWN_HELP} /></small>
+            {@render station(own, part.service)}
+          </div>
+          {@render keys(own, part.what)}
+        {/if}
       </div>
     {/each}
+    {#if replaces}
+      <small>In EDMC it takes the place of the stops you sent before.</small>
+    {/if}
+    {#if route.problem}<p role="alert" class="none">{route.problem}</p>{/if}
     {#if from}<small>{from}</small>{/if}
   </section>
 {/if}
@@ -103,6 +150,12 @@
     flex-basis: 100%;
     color: var(--text-muted);
     font-size: 0.82rem;
+  }
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
   }
   .station {
     flex: 1 1 14rem;

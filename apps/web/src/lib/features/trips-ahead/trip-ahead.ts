@@ -104,6 +104,27 @@ export const toRoute = (stops: readonly TripAheadStop[]): RouteStop[] =>
     ...(words ? { words } : {}),
   }));
 
+/** What EDMC has, as far as it is this trip: without a place to sell that was
+ *  put before the next stop from another page. That is still in EDMC, and it
+ *  neither changes the trip nor counts as one of its stops. */
+export function tripPart(
+  route: MyRoute | null,
+  stops: readonly TripAheadStop[],
+): MyRoute | null {
+  if (route?.kind !== 'trip') return route;
+  const own = (one: RouteStop) =>
+    !one.words?.startsWith('Sell ') ||
+    stops.some((stop) => stop.system_id64 === one.system_id64);
+  const kept = route.stops.filter(own);
+  return kept.length === route.stops.length || !kept.length
+    ? route
+    : {
+        ...route,
+        stops: kept,
+        done: route.stops.slice(0, route.done).filter(own).length,
+      };
+}
+
 /** How many of this trip's stops are behind the member: as many as EDMC has
  *  done of what was sent, while the trip still begins with the same ones. */
 export function doneOf(

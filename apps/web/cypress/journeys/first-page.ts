@@ -3,6 +3,7 @@ import {
   aSignedOutVisitor,
   noPaceYet,
   noStopsSent,
+  placesToSell,
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
@@ -42,6 +43,7 @@ describe('What a member meets first', () => {
       plansStayInTheBrowser();
       noPaceYet();
       noStopsSent();
+      placesToSell();
       // Haul's page asks these three as well.
       cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
       cy.intercept('GET', '/api/v1/haul/carrier-link', {
@@ -111,6 +113,31 @@ describe('What a member meets first', () => {
           'Jumping to Shinrarta Dezhra',
         );
         cy.get('[data-testid=now-unsold]').should('contain.text', '120 M');
+        // Their own port is one press from being next in EDMC; the press
+        // stays on the page.
+        cy.intercept('PUT', '/api/v1/route', (request) =>
+          request.reply({
+            ready: true,
+            route: {
+              route_id: '00000000-0000-4000-8000-000000000005',
+              sent_at: new Date(AN_HOUR_AFTER).toISOString(),
+              ...request.body,
+            },
+          }),
+        ).as('sent');
+        cy.get('[data-testid=now-sell] [data-sell=nearest]').should(
+          'contain.text',
+          'The Pipework',
+        );
+        cy.get('[data-testid=now-sell] [data-sell=own]').within(() => {
+          cy.contains('button', 'Your own port');
+          cy.contains('button', 'Next stop in EDMC').click();
+          cy.contains('Next in EDMC').should('be.visible');
+        });
+        cy.get('@sent')
+          .its('request.body.stops.0')
+          .should('include', { system: 'CPD-65 2513' });
+        cy.location('pathname').should('eq', '/');
         cy.get('.home-find-form').should('be.visible');
         cy.window().then((page) =>
           expect(
