@@ -20,7 +20,9 @@ import time
 from collections.abc import Callable, Iterable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-FILTER_REASONS = ('schema', 'event', 'fleet_carrier', 'legacy')
+FILTER_REASONS = ('schema', 'event', 'fleet_carrier', 'passing_place', 'legacy')
+# Kinds of message counted by name; the feed has about 25. More are "other".
+MAX_KINDS = 60
 REJECT_REASONS = (
     'decode', 'oversize', 'invalid_message', 'invalid_timestamp', 'invalid_market_id',
     'invalid_system_id64', 'invalid_system_name', 'invalid_station_name',
@@ -51,6 +53,8 @@ class Metrics:
         self._lock = threading.Lock()
         self.started_at = clock()
         self.messages_received_total = 0
+        # Every kind of message on the feed, read or not: [how many, bytes].
+        self.heard_total: dict[str, list[int]] = {}
         self.sightings_accepted_total = 0
         self.filtered_total = dict.fromkeys(FILTER_REASONS, 0)
         self.rejected_total = dict.fromkeys(REJECT_REASONS, 0)
@@ -93,6 +97,14 @@ class Metrics:
         with self._lock:
             self.messages_received_total += 1
             self.last_message_received_at = self._clock()
+
+    def heard(self, kind: str, size: int) -> None:
+        with self._lock:
+            if kind not in self.heard_total and len(self.heard_total) >= MAX_KINDS:
+                kind = 'other'
+            count = self.heard_total.setdefault(kind, [0, 0])
+            count[0] += 1
+            count[1] += size
 
     def filtered(self, reason: str) -> None:
         with self._lock:
@@ -257,6 +269,13 @@ class Metrics:
             p = 'edfinder_eddn_v3_'
             emit(p + 'messages_received_total', 'counter', 'Relay frames received.',
                  self.messages_received_total)
+            most_first = sorted(self.heard_total.items(), key=lambda item: (-item[1][0], item[0]))
+            for kind, (count, _) in most_first:
+                emit(p + 'messages_heard_total', 'counter', 'Messages by kind, read or not.',
+                     count, f'{{kind="{kind}"}}')
+            for kind, (_, size) in most_first:
+                emit(p + 'messages_heard_bytes_total', 'counter',
+                     'Size of those messages as they arrive (compressed).', size, f'{{kind="{kind}"}}')
             emit(p + 'sightings_accepted_total', 'counter', 'Docked sightings buffered for writing.',
                  self.sightings_accepted_total)
             for reason, value in self.filtered_total.items():

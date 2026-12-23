@@ -12,7 +12,8 @@ masquerade as a change.
 
 One odd value costs a docking that one field, never the rest of it: a field
 the docking did not give, or gave in a form that cannot be read, is ``unsaid``,
-and the last one known of the station stands (``_whole``).
+and the last one known of the station stands (``_whole``). So does the number
+of pads of each size, which the game gives differently at each docking.
 
 Nothing here accepts, stores or logs an uploader identifier: the model has no
 field for one.
@@ -338,17 +339,18 @@ def configure_observer_session(conn) -> None:
         conn.commit()
 
 
+# Each station's newest row, by station_sighting_current_idx. It is the row the
+# view station_current has, but one row is read for each station however long its
+# history; the view reads them all, and a busy starport has thousands.
 _CURRENT_SQL = """
-    SELECT market_id, state_sha256, source_record_ts
-    FROM v3_observe.station_current
-    WHERE source = %s::v3_observe.sighting_source AND market_id = ANY(%s::bigint[])
-"""
-
-# What is known of the stations a docking left something unsaid about.
-_KNOWN_SQL = """
-    SELECT market_id, economies, services, landing_pads
-    FROM v3_observe.station_current
-    WHERE source = %s::v3_observe.sighting_source AND market_id = ANY(%s::bigint[])
+    SELECT asked.market_id, newest.state_sha256, newest.source_record_ts, newest.station_name,
+           newest.station_type, newest.economies, newest.services, newest.landing_pads
+    FROM unnest(%(market_ids)s::bigint[]) AS asked(market_id)
+    CROSS JOIN LATERAL (
+        SELECT * FROM v3_observe.station_sighting AS one
+        WHERE one.source = %(source)s::v3_observe.sighting_source AND one.market_id = asked.market_id
+        ORDER BY one.source_record_ts DESC, one.sighting_id DESC
+        LIMIT 1) AS newest
 """
 
 # Whether the table would take these economies, by the rule it checks each row
@@ -383,30 +385,49 @@ def _row(s: StationSighting, digest: bytes) -> tuple:
 
 @dataclass(frozen=True, slots=True)
 class _Known:
-    """The state fields last known of a station that a docking may leave unsaid."""
+    """What was last known of a station, for what a docking leaves unsaid."""
+    station_name: str
+    station_type: str | None
     economies: tuple[Economy, ...]
     services: tuple[str, ...]
     landing_pads: tuple[tuple[str, int], ...] | None
 
 
-def _known(economies: object, services: Sequence[str], landing_pads: object) -> _Known:
+def _known(station_name: str, station_type: str | None, economies: object, services: Sequence[str],
+           landing_pads: object) -> _Known:
     def read(value: object) -> object:
         return json.loads(value) if isinstance(value, str) else value
 
     pads = read(landing_pads)
     return _Known(
+        station_name, station_type,
         tuple(Economy(e['name'], float(e['proportion'])) for e in read(economies)),
         tuple(services), None if pads is None else tuple(sorted(pads.items())))
+
+
+def _sizes(pads: tuple[tuple[str, int], ...] | None) -> tuple[str, ...]:
+    """The sizes there are pads of."""
+    return tuple(size for size, count in pads or () if count)
 
 
 def _whole(sighting: StationSighting, known: _Known | None) -> StationSighting | None:
     """The sighting with what the docking did not say as last known. Of a
     station not known yet, no economies and pads "not known" are written, as
-    every station has an economy; None when it is the services that are unsaid."""
-    if not sighting.unsaid:
-        return sighting
+    every station has an economy; None when it is the services that are unsaid.
+
+    How many pads there are of each size stands as first counted, while the
+    sizes are the same. Of most starports the game gives other numbers at each
+    docking (12, 6 and 7; then 10, 7 and 7; then 10, 7 and 8): the free pads, by
+    the look of it. In a week of real dockings that was two in three of the
+    rows. A new name or type is a port where a building site was, or the ship
+    its system was claimed with: its pads are its own."""
     if known is None:
         return None if 'services' in sighting.unsaid else sighting
+    if ((sighting.station_name, sighting.station_type) == (known.station_name, known.station_type)
+            and _sizes(sighting.landing_pads) == _sizes(known.landing_pads)):
+        sighting = replace(sighting, landing_pads=known.landing_pads)
+    if not sighting.unsaid:
+        return sighting
     return replace(sighting, **{field: getattr(known, field) for field in sighting.unsaid})
 
 
@@ -506,20 +527,16 @@ def record_sightings(conn, sightings: Sequence[StationSighting], *,
                 items = sorted(by_source[source],
                                key=lambda pair: (pair[1].source_record_ts, pair[0]))
                 market_ids = sorted({s.market_id for _, s in items})
-                cur.execute(_CURRENT_SQL, (source, market_ids))
+                cur.execute(_CURRENT_SQL, {'source': source, 'market_ids': market_ids})
                 stored = cur.fetchall()
-                current = {mid: bytes(digest) for mid, digest, _ in stored}
-                latest = {mid: ts for mid, _, ts in stored}
+                current = {mid: bytes(digest) for mid, digest, *_ in stored}
+                latest = {mid: ts for mid, _, ts, *_ in stored}
+                known = {mid: _known(*state) for mid, _, _, *state in stored}
                 if seen is not None:
                     for mid in market_ids:
                         mark = seen.get(source, mid)
                         if mark is not None and (mid not in latest or mark > latest[mid]):
                             latest[mid] = mark
-                known: dict[int, _Known] = {}
-                gaps = sorted({s.market_id for _, s in items if s.unsaid})
-                if gaps:
-                    cur.execute(_KNOWN_SQL, (source, gaps))
-                    known = {mid: _known(*state) for mid, *state in cur.fetchall()}
                 refused = _not_taken(cur, [s for _, s in items])
                 pending = []
                 for place, (_, said) in enumerate(items):
@@ -535,7 +552,8 @@ def record_sightings(conn, sightings: Sequence[StationSighting], *,
                         # Not the ones known before: these are known to differ.
                         sighting = replace(sighting, economies=())
                         not_taken += 1
-                    known[mid] = _Known(sighting.economies, sighting.services, sighting.landing_pads)
+                    known[mid] = _Known(sighting.station_name, sighting.station_type, sighting.economies,
+                                        sighting.services, sighting.landing_pads)
                     digest = sighting.state_sha256
                     latest[mid] = ts
                     advanced.append((source, mid, ts))

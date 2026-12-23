@@ -1,10 +1,9 @@
 # V3 EDDN station-sighting worker (`apps/eddn_v3`)
 
-**Status (13 November 2026): ready to be switched on, on the Raspberry Pi,
-and not yet switched on.** Its image is built with the others, its database
-change is migration `030`, and its start-up file is `deploy/pi/eddn.yml`. The
-steps are in the main README, "The EDDN listener". It has never run against
-the live feed: the first days are for watching it.
+**Running on the Raspberry Pi since 14 November 2026.** Its image is built with
+the others, its database changes are migrations `030`, `042` and `052`, and its
+start-up file is `deploy/pi/eddn.yml`. The steps are in the main README, "The
+EDDN listener".
 
 ## What it does
 
@@ -14,8 +13,10 @@ station state:
 
 1. Accepts only `$schemaRef == https://eddn.edcd.io/schemas/journal/1`
    (this rejects `/test`) with `event == "Docked"`.
-2. Drops fleet carriers (`StationType` FleetCarrier / Drake-Class Carrier) and
-   Legacy-galaxy game versions.
+2. Drops fleet carriers (`StationType` FleetCarrier / Drake-Class Carrier),
+   Legacy-galaxy game versions, and the ships the game puts up for a mission or
+   a rescue (`$Operations_...`, `Rescue Ship`): those share three market numbers
+   over some hundreds of systems, so each docking read as a station that moved.
 3. Validates and bounds everything: decompressed size, positive `MarketID` and
    `SystemAddress`, at most 16 economies with proportions in 0..100 (1.55 is
    155%: a proportion is a strength, not a part of 1), at most 128 services,
@@ -31,6 +32,10 @@ station state:
    system name or header value is left empty. A frame is refused whole only
    when it does not say which station, what type, or when, or all three of
    those fields are gone.
+   **How many pads there are of each size is not news either, only which sizes
+   there are.** Of most starports the game gives other numbers at each docking,
+   as if it counted the free ones. The first count stands, until the station's
+   name, its type or the sizes change.
    Hashes the research state (system, station name, type, economies, services,
    landing pads; the system is included because megaships move) and writes
    a row to `v3_observe.station_sighting` **only when that hash differs
@@ -54,8 +59,16 @@ It writes `v3_observe` only. It never touches canonical (`v3_gen_*`), derived
 ingest (`apps/api/src/ingest/eddn_client.py`), and **not** journal-import
 automation or journal-import canonical promotion.
 
-EDDN carries no colonisation events. Colonisation shows up only indirectly, as
-station types (construction depots) and as economy/service changes over time.
+EDDN carries no colonisation events. Colonisation shows up indirectly, and
+plainly: the ship a system is claimed with is a station
+(`$EXT_PANEL_ColonisationShip`), and so is each building site. A site on the
+ground, and a system's first port, keep their market number when they are
+finished.
+
+**What it hears and does not read** is counted by kind, with its size:
+`messages_heard_total` and `messages_heard_bytes_total` on `/metrics`, for
+example `{kind="journal/1 FSDJump"}`. `Location at a station` is a player
+starting the game docked, which says as much of the station as a docking does.
 
 ## Planets
 
@@ -124,8 +137,9 @@ migration `042` that reason is `no_tables`.
 validates one station, `record_sightings(conn, batch)` / `record_sighting(conn,
 row)` apply the change-only rule, and `configure_observer_session(conn)` drops
 to the restricted role. The Spansh one-shot loader is meant to reuse them with
-`source='spansh'` (it may also fill `body_id` / `body_name`, which EDDN `Docked`
-does not carry).
+`source='spansh'` (it may also fill `body_id` / `body_name`. Of EDDN's
+dockings one in five names the planet, because EDMC adds it on the ground; the
+table does not take it from EDDN yet).
 
 ## Configuration (environment)
 
