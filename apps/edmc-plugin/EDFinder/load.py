@@ -2273,7 +2273,7 @@ def plugin_app(parent: Any) -> Any:
 # What goes with none of the boxes ticked. The guide says the same, line by line.
 ALWAYS_SENT = (
     "Sent as you play, with the time and your commander's Frontier ID: the stations you dock at and their systems; a "
-    "construction site's list of goods; the systems you claim; your ship's cargo space; your fleet carrier's number, "
+    "construction site's list of goods; the systems you claim and give up; your ship's cargo space; your fleet carrier's number, "
     "call sign, cargo and free space, and the goods you move to or from it. And that you started the game, bought "
     "something at a market or bought a carrier: only that, not what or for how much. Your credits and your carrier's "
     "bank balance are never sent.")

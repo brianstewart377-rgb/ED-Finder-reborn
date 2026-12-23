@@ -2203,7 +2203,7 @@ describe('What a member does on the Haul page', () => {
       // last read the site: it has left the list by itself.
       const seen = new Date(AN_HOUR_AFTER - 24 * 3_600_000).toISOString();
       cy.fixture('journeys/haul/haul.json').then((haul) =>
-        cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+        cy.intercept('GET', /^\/api\/v1\/haul(\?counted=.*)?$/u, {
           ...haul,
           finished: [
             {
