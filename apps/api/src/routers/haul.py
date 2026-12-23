@@ -840,7 +840,8 @@ async def get_sellers_of_goods(
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> HaulSellersAnswer:
     """Where to buy a list of goods, for builds that are only planned. The same search with the same
-    limits as for a real build; nothing of the member's is read or kept."""
+    limits as for a real build, the member's own new ports looked in too. No build of theirs is read,
+    and nothing is kept."""
     to_buy = [(symbol, int(tonnes)) for symbol, tonnes in (one.split(":") for one in goods.split(","))]
     if len(dict(to_buy)) != len(to_buy):
         raise HTTPException(422, "Each good may be given once.")
