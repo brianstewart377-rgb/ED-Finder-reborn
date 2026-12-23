@@ -4,8 +4,6 @@ import { chosenFromFind } from '$lib/galaxy-map/map-content';
 import {
   ADMIN_TOKEN_SESSION_KEY,
   ApiError,
-  LEGACY_ADMIN_ENDPOINTS,
-  apiRequest,
   autocompleteSystems,
   claimOwner,
   getAuthIdentities,
@@ -19,9 +17,6 @@ import {
   startFrontierLink,
   unlinkAuthIdentity,
 } from './client';
-// Allowed only in a .test. file: exercise the generated client configuration
-// (interceptors) the facade installs, on a route the facade does not wrap.
-import { statusApiStatusGet } from './generated/sdk.gen';
 import { parseId64 } from '@ed-finder/api-client/id64';
 import { v3Body, v3System } from './v3-system-fixtures';
 
@@ -433,18 +428,6 @@ describe('typed V3 API facade over the generated Hey API SDK', () => {
     expect(unlinkRequest.method).toBe('DELETE');
   });
 
-  it('injects the bounded session admin token only for require_admin routes', async () => {
-    sessionStorage.setItem(ADMIN_TOKEN_SESSION_KEY, 'session-admin');
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(jsonResponse({ ok: true }));
-
-    // /api/status is in the require_admin inventory.
-    await statusApiStatusGet({ throwOnError: true });
-    const request = fetchMock.mock.calls[0]?.[0] as Request;
-    expect(request.headers.get('X-Admin-Token')).toBe('session-admin');
-  });
-
   it('keeps the one-time owner secret in the body and off reusable headers', async () => {
     sessionStorage.setItem(ADMIN_TOKEN_SESSION_KEY, 'session-admin');
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -456,19 +439,12 @@ describe('typed V3 API facade over the generated Hey API SDK', () => {
 
     await claimOwner('one-time-owner-secret');
     const request = fetchMock.mock.calls[0]?.[0] as Request;
-    // /api/v1/auth/owner/claim is not an admin-classified route: the reusable
-    // session token must not be attached, and the one-time secret rides only
-    // in the body.
+    // The secret travels in the body alone, and what the tab holds is not sent.
     expect(request).toBeInstanceOf(Request);
     expect(request.headers.has('X-Admin-Token')).toBe(false);
     expect(await request.clone().text()).toBe(
       JSON.stringify({ admin_token: 'one-time-owner-secret' }),
     );
     expect(request.url).toContain('/api/v1/auth/owner/claim');
-  });
-
-  it('re-exports the single shared transport inventory rather than duplicating it', () => {
-    expect(LEGACY_ADMIN_ENDPOINTS).toHaveLength(28);
-    expect(apiRequest).toBeTypeOf('function');
   });
 });

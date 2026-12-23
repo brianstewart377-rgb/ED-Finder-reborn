@@ -11,7 +11,6 @@
  * `client` is configured here (once) so every operation carries the application
  * normalization the raw SDK does not:
  *   - same-origin `credentials: 'include'`;
- *   - bounded session-only `X-Admin-Token` injected only for require_admin routes;
  *   - lossless Id64 preservation BEFORE the SDK's `JSON.parse` can round a token;
  *   - structured `ApiError` on any non-2xx / transport failure.
  * Application-shaped concerns (system-envelope unwrapping) stay here in the
@@ -20,11 +19,7 @@
  * Components never import generated modules directly
  * (tests/test_svelte_generated_client_boundary.py).
  */
-import {
-  ADMIN_TOKEN_SESSION_KEY,
-  ApiError,
-  adminEndpointClass,
-} from '@ed-finder/api-client/core';
+import { ApiError } from '@ed-finder/api-client/core';
 import { parseLosslessJson } from '@ed-finder/api-client/lossless-json';
 
 import { client } from './generated/client.gen';
@@ -101,15 +96,6 @@ export type {
   PortEconomyV1,
 } from './generated/types.gen';
 
-function sessionAdminToken(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    return window.sessionStorage.getItem(ADMIN_TOKEN_SESSION_KEY)?.trim() ?? '';
-  } catch {
-    return '';
-  }
-}
-
 function requestPathname(url: string): string {
   try {
     return new URL(url, 'https://ed-finder.invalid').pathname;
@@ -130,15 +116,7 @@ client.setConfig({
   credentials: 'include',
 });
 
-// Bounded session-only admin token: injected only for require_admin routes,
-// and never carried in from a caller (a one-time owner secret must not become
-// a reusable header).
 client.interceptors.request.use((request) => {
-  request.headers.delete('X-Admin-Token');
-  if (adminEndpointClass(requestPathname(request.url), request.method)) {
-    const token = sessionAdminToken();
-    if (token) request.headers.set('X-Admin-Token', token);
-  }
   sayWhose(request);
   return request;
 });

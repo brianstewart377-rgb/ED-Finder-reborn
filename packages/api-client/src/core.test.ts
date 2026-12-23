@@ -3,8 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ADMIN_TOKEN_SESSION_KEY,
   ApiError,
-  LEGACY_ADMIN_ENDPOINTS,
-  adminEndpointClass,
   apiRequest,
   canonicalApiPath,
 } from './core';
@@ -14,9 +12,6 @@ const jsonResponse = (body: unknown, init: ResponseInit = {}) =>
     ...init,
     headers: { 'content-type': 'application/json', ...init.headers },
   });
-
-const concretePath = (template: string) =>
-  template.replace(/\{[^{}]+\}/g, 'test-value');
 
 describe('canonical browser API transport', () => {
   beforeEach(() => {
@@ -37,37 +32,17 @@ describe('canonical browser API transport', () => {
     ]) expect(() => canonicalApiPath(hostile)).toThrow();
   });
 
-  it('matches the exact method-specific admin compatibility inventory', () => {
-    expect(LEGACY_ADMIN_ENDPOINTS).toHaveLength(28);
-    for (const endpoint of LEGACY_ADMIN_ENDPOINTS) {
-      expect(adminEndpointClass(
-        `${concretePath(endpoint.path)}?ignored=yes`, endpoint.method,
-      )).toBe(endpoint.endpointClass);
-    }
-    expect(adminEndpointClass('/api/admin/not-an-endpoint')).toBeNull();
-    expect(adminEndpointClass('/api/cache/stats', 'POST')).toBeNull();
-    expect(adminEndpointClass('/api/admin/../auth/session')).toBeNull();
-  });
-
-  it('uses cookie credentials and injects only the bounded session token', async () => {
-    sessionStorage.setItem(ADMIN_TOKEN_SESSION_KEY, ' token-123 ');
+  it('sends the sign-in cookie, and never the owner secret as a header', async () => {
+    sessionStorage.setItem(ADMIN_TOKEN_SESSION_KEY, 'token-123');
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => jsonResponse({}));
 
-    await apiRequest('/cache/stats', {
-      headers: { 'X-Admin-Token': 'caller-secret' },
-    });
-    await apiRequest('/auth/owner/claim', {
-      method: 'POST',
-      headers: { 'X-Admin-Token': 'one-time-owner-secret' },
-      body: '{}',
-    });
+    await apiRequest('/auth/owner/claim', { method: 'POST', body: '{}' });
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/cache/stats');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/auth/owner/claim');
     expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe('include');
-    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('X-Admin-Token')).toBe('token-123');
-    expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).has('X-Admin-Token')).toBe(false);
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).has('X-Admin-Token')).toBe(false);
   });
 
   it('parses uint64 response fields before JavaScript can round them', async () => {

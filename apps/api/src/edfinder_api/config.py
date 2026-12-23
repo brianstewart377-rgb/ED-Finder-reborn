@@ -37,8 +37,6 @@ class Settings(BaseSettings):
     log_level:          str  = 'INFO'
     redis_max_connections: int = 20
     ttl_search:         int  = 3600
-    ttl_system:         int  = 86400
-    ttl_status:         int  = 60
     ttl_autocomplete:   int  = 86400
     rate_limit_search:  str  = '30/minute'
     rate_limit_default: str  = '120/minute'
@@ -75,20 +73,6 @@ class Settings(BaseSettings):
     auth_recent_auth_ttl_seconds: int = 900
     auth_state_ttl_seconds: int = 600
     auth_cookie_secure: bool = True
-    # Optional read-only station enrichment status artifact. This should point
-    # at JSON produced by `scripts/station_enrichment_status.py --json` on a
-    # filesystem mounted into the API container, for example under /data/logs.
-    enrichment_status_json_path: Optional[str] = None
-    # Optional read-only warehouse reconciliation/status artifact. This should
-    # point at prepublished JSON, usually a warehouse reconciliation report.
-    # The API reads and sanitizes it only; it never invokes importer scripts.
-    enrichment_warehouse_status_json_path: Optional[str] = None
-    # Read-only receipts produced by run_data_invariants_receipted.sh. The API
-    # only parses these fixed files to publish freshness/status metrics.
-    data_invariants_receipt_paths: str = (
-        '/data/receipts/data-invariants/post-deploy/latest.json,'
-        '/data/receipts/data-invariants/weekly-latest.json'
-    )
     # Per-connection PostgreSQL `statement_timeout` (milliseconds).
     # Applied at pool init by main.py::_init_conn so every query —
     # search, map, status — is bounded server-side. Picked to match the
@@ -119,8 +103,6 @@ class Settings(BaseSettings):
 
     @field_validator(
         'database_readonly_url',
-        'enrichment_status_json_path',
-        'enrichment_warehouse_status_json_path',
         'sentry_dsn',
         'frontier_client_id',
         'frontier_client_secret',

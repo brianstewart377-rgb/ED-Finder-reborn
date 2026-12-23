@@ -41,7 +41,7 @@ def redact_frontier_oauth_target(target: str) -> str:
 
 # Addresses that carry the browser's own key as part of their path:
 #   /api/v2/watchlist/<key>[/more]     the watchlist
-#   /api/profile/sync/<key>            settings kept in step between browsers
+#   /api/profile/sync/<key>            gone since December 2026; an old tab may ask
 KEY_IN_PATH = (
     re.compile(r'^(/api/v2/watchlist/)[^/]+'),
     re.compile(r'^(/api/profile/sync/)[^/]+'),

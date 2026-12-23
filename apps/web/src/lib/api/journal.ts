@@ -3,8 +3,6 @@
 import {
   ADMIN_TOKEN_SESSION_KEY,
   ApiError,
-  LEGACY_ADMIN_ENDPOINTS,
-  adminEndpointClass,
   apiRequest,
   canonicalApiPath,
 } from '@ed-finder/api-client/core';
@@ -152,11 +150,4 @@ export const removeTrip = async (id: string): Promise<void> => {
   await removeJournalTrip({ path: { trip_id: id }, throwOnError: true });
 };
 
-export {
-  ADMIN_TOKEN_SESSION_KEY,
-  ApiError,
-  LEGACY_ADMIN_ENDPOINTS,
-  adminEndpointClass,
-  apiRequest,
-  canonicalApiPath,
-};
+export { ADMIN_TOKEN_SESSION_KEY, ApiError, apiRequest, canonicalApiPath };
