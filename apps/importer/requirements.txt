@@ -1,7 +1,0 @@
-# apps/importer — runtime dependencies for the Spansh pipelines (v3_spansh,
-# v3_spansh_classified, spansh_delta).
-# Psycopg 3 is the synchronous PostgreSQL authority for importer code.
-# ijson handles streaming JSON.
-psycopg[binary]==3.3.4
-ijson==3.5.1
-pydantic==2.13.5

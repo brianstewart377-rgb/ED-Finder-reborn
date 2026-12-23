@@ -800,13 +800,19 @@ wrong:
 
 ## Running the Python tests
 
+With Python 3.14, from the repo's own folder:
+
 ```bash
-python -m pip install -r tests/requirements-ci.txt
-python -m ruff check .
-python -m pytest -q tests
+export UV_PROJECT_ENVIRONMENT="$HOME/edfinder-python"
+python -m pip install uv==0.11.33
+python -m uv sync --project apps/api --frozen --group test --no-install-project
+"$UV_PROJECT_ENVIRONMENT/bin/python" -m ruff check .
+"$UV_PROJECT_ENVIRONMENT/bin/python" -m pytest -q tests
 ```
 
-The second line is the linter (settings in `pyproject.toml`). CI runs it
+It installs the very versions the API image holds (`apps/api/uv.lock`).
+
+The fourth line is the linter (settings in `pyproject.toml`). CI runs it
 before the tests. Among other things it refuses an error that is caught and
 then dropped without a word (`except: pass`): one that is meant has to say
 why, beside it.

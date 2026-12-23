@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   python:
-    name: Python, database and deploy-tool tests (${{ matrix.share }} of 4)
+    name: Python, database and deploy-tool tests (${{ matrix.share }} of 5)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # One machine took 16 minutes. Each of these runs its share of the files
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2, 3, 4]
+        share: [1, 2, 3, 4, 5]
     services:
       postgres:
         # Same major version as the real database.
@@ -52,13 +52,16 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.14"
-          cache: pip
-          cache-dependency-path: |
-            tests/requirements-ci.txt
-            apps/api/requirements.txt
-            apps/importer/requirements.txt
-      - name: Install test dependencies
-        run: python -m pip install -r tests/requirements-ci.txt
+      # The versions in the API's lock file, so the tests run on what the image
+      # holds. Outside the repo: some tests look through every file in it.
+      - name: Install the locked packages
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/python
+          UV_PYTHON_DOWNLOADS: never
+        run: |
+          python -m pip install --quiet uv==0.11.33
+          python -m uv sync --project apps/api --frozen --group test --no-install-project
+          echo "$UV_PROJECT_ENVIRONMENT/bin" >> "$GITHUB_PATH"
       - name: Show tool versions
         run: |
           python --version
@@ -73,12 +76,12 @@ jobs:
       - name: Run tests
         run: |
           set -euo pipefail
-          python tests/ci_share.py ${{ matrix.share }} 4 > share.txt
+          python tests/ci_share.py ${{ matrix.share }} 5 > share.txt
           cat share.txt
           xargs python -m pytest -q --durations=5 < share.txt
 
   web:
-    name: Web app checks, tests and build
+    name: Web app checks and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -110,13 +113,40 @@ jobs:
         run: pnpm lint
       - name: Check the web app's formatting
         run: pnpm format:check
-      - name: Run the web app's unit and component tests (Vitest)
-        run: pnpm test
       - name: Build the web app
         run: pnpm build
       - name: Test the map recorder's own logic (no browser needed)
         working-directory: scripts/map-recorder
         run: node --test
+
+  web-tests:
+    name: Web app tests (${{ matrix.share }} of 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Each test file is in exactly one half (apps/web/vitest-share.ts).
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2]
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+      - name: Enable pnpm 11.25.0
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.25.0 --activate
+      - name: Install the locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the shared packages
+        run: pnpm run shared:build
+      - name: Run this half of the unit and component tests (Vitest)
+        run: pnpm test --config vitest.ci.config.ts --shard=${{ matrix.share }}/2
 
   journeys:
     name: Browser journeys (Cypress)
