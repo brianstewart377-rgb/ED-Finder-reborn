@@ -152,6 +152,53 @@ def test_past_journals_sent_after_newer_ones_do_not_move_a_figure_back(database)
     assert stock(database) == before
 
 
+def test_past_journals_newest_first_end_where_the_same_in_order_do(database, tmp_path, monkeypatch):
+    """The plugin sends the newest files first ("Send past journals"). What the site
+    adds up, and a claim that was given up later, come out as if it had not."""
+    from tests.test_edmc_plugin import plugin
+    from tests.test_plugin_events import ADDRESS, MY_FID
+    stats = next(line for line in lines() if line["event"] == "CarrierStats")
+    system = {"StarSystem": the_site()["system_name"], "SystemAddress": the_site()["system_id64"]}
+    days = {
+        "2026-11-07": [
+            {**stats, "timestamp": "2026-11-07T09:00:00Z"}, docked_at_a_carrier(CARRIER, "2026-11-07T09:01:00Z"),
+            transfer("2026-11-07T09:02:00Z", "steel", 700), transfer("2026-11-07T09:03:00Z", "copper", 50),
+            {"timestamp": "2026-11-07T09:04:00Z", "event": "ColonisationSystemClaim", **system}],
+        "2026-11-08": the_morning(),
+        "2026-11-09": [
+            {"timestamp": "2026-11-09T09:00:00Z", "event": "ColonisationSystemClaimRelease", **system},
+            located_at_a_carrier(CARRIER, "2026-11-09T09:01:00Z"), transfer("2026-11-09T09:02:00Z", "steel", 100)]}
+    for day, events in days.items():
+        start = {"timestamp": day + "T07:00:00Z", "event": "Commander", "FID": MY_FID}
+        (tmp_path / ("Journal.%sT070000.01.log" % day)).write_text(
+            "\n".join(map(json.dumps, [start, *events])) + "\n", encoding="utf-8")
+
+    def ends_as(send_them) -> tuple:
+        for table in ("haul_carrier_stock", "haul_carrier", "haul_system_claim"):
+            database.execute("DELETE FROM v3_private.%s" % table)
+        send_them()
+        return stock(database), database.execute(
+            "SELECT released_at > claimed_at FROM v3_private.haul_system_claim").fetchall()
+
+    def by_the_plugin():
+        monkeypatch.setattr(plugin, "PAST_FILES_TOGETHER", 1)
+        bodies = []
+        out = plugin.Sender(lambda url, body, key: bodies.append(body) or 200,
+                            lambda: ("a key", "https://ed-finder.test"), lambda text: None)
+        plugin.queue_past_journals(tmp_path, out, lambda text: None)
+        out.one_round()
+        assert bodies[0]["events"][0]["timestamp"].startswith("2026-11-09") and len(bodies) > 3
+        database.execute("DELETE FROM v3_identity.plugin_key")
+
+        async def scenario(client, pool, key):
+            return [await client.post(ADDRESS, json=body, headers={"Authorization": "Bearer %s" % key}) for body in bodies]
+        assert {answer.status_code for answer in through_the_address(database, scenario)} == {200}
+
+    in_order = ends_as(lambda: run(database, *days.values()))
+    assert in_order[0]["copper"] == (50, "transfers", False) and in_order[1] == [(True,)]
+    assert ends_as(by_the_plugin) == in_order
+
+
 def test_only_the_members_own_carrier_counts(database):
     site_dock = docked_at_a_carrier(ANOTHER, "2026-11-08T09:00:00Z")
     stats = [line for line in lines() if line["event"] == "CarrierStats"][0]

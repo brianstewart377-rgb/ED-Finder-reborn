@@ -7,7 +7,7 @@ itself writes it, and how many trips that is in the ship you are flying.
 It also says, of each planet you scan that has an atmosphere and can be landed
 on, whether anyone has walked there, from the game's own line for the scan.
 The main window also has "Send past journals", which sends what is already
-on this PC, and "Open Haul page".
+on this PC, the newest first, and says when it is done; and "Open Haul page".
 
 Set up: make a key on ED-Finder's Account page, open EDMC's settings, the
 "ED-Finder" tab, and paste the key there. "Test connection" says whether it
@@ -211,6 +211,14 @@ QUEUE_MAX = 20_000
 # The past-journals thread waits while this many events are queued, so that the
 # oldest are not pushed out of the queue before they are sent.
 PAST_JOURNALS_ROOM = QUEUE_MAX // 2
+# Past journals go newest first, so that the last days are there soon. So many
+# files at a time, each lot in its own order: the lines of many go in one batch.
+PAST_FILES_TOGETHER = 20
+# The site puts these on top of what it has, so one that comes after a newer one
+# would be lost. They go last, the oldest first, with the lines that say where the
+# ship was.
+IN_ORDER = frozenset({"CargoTransfer", "ColonisationSystemClaimRelease"})
+SENT_IN_ORDER = IN_ORDER | {"Docked", "Location", "LoadGame"}
 RETRY_SECONDS = (5, 15, 60, 300)
 # The statuses after which a batch is kept and sent again: the site or the
 # connection to it is not ready (a Cloudflare tunnel with the Pi down answers
@@ -679,6 +687,8 @@ class Batch:
         # carrier's goods is not one: it is made by EDMC's hook, which cannot say
         # where the ship is docked.
         self.placed = False
+        # The time of its last journal line.
+        self.until = ""
 
     def body(self) -> dict:
         body = {"fid": self.fid, "plugin_version": VERSION, "events": self.events}
@@ -690,14 +700,17 @@ class Batch:
 def batches(items: list[tuple[int, str, dict, Optional[dict]]]) -> list[Batch]:
     """Group queued (number, fid, event, docked-before) items into batches, in
     order, one commander, at most ``BATCH_MAX`` events and about
-    ``BATCH_BYTES`` bytes of events each."""
+    ``BATCH_BYTES`` bytes of events each. The site takes a batch by its lines'
+    times, so where they go back in time (past journals) another one starts:
+    ``docked`` is true only of what comes after it."""
     out: list[Batch] = []
     size = 0
     for number, fid, event, docked in items:
         weight = len(json.dumps(event, separators=(",", ":"))) + 1
         from_journal = event.get("event") != CAPI_CARRIER
+        at = str(event.get("timestamp") or "")
         if (not out or out[-1].fid != fid or len(out[-1].events) >= BATCH_MAX
-                or (out[-1].events and size + weight > BATCH_BYTES)):
+                or (out[-1].events and (size + weight > BATCH_BYTES or (from_journal and at < out[-1].until)))):
             out.append(Batch(fid, docked))
             out[-1].placed = from_journal
             size = 0
@@ -708,6 +721,8 @@ def batches(items: list[tuple[int, str, dict, Optional[dict]]]) -> list[Batch]:
             out[-1].placed = True
         out[-1].events.append(event)
         out[-1].last = number
+        if from_journal:
+            out[-1].until = at
         size += weight
     return out
 
@@ -801,6 +816,9 @@ class CarrierChoice:
         self.config().set(CARRIER_SETTING, YES if on else "")
 
 
+NOT_LINKED = "one commander is not linked to your ED-Finder account"
+
+
 class Sender:
     """Sends queued events to ED-Finder on its own thread.
 
@@ -867,6 +885,13 @@ class Sender:
         self.sent = 0
         self.refused = 0
         self.failures = 0
+        # "Send past journals": whether they are being read, the last of what was
+        # queued once they are, how many lines were new to the site, and what
+        # it would not take.
+        self.reading_past = False
+        self.past_last: "Optional[tuple[int, Optional[Exploration]]]" = None
+        self.past_new = 0
+        self.past_refusal = ""
         # Why nothing is being sent, as last said in the window.
         self.held: Optional[str] = None
         self.thread: Optional[threading.Thread] = None
@@ -951,6 +976,41 @@ class Sender:
         while len(self.items) > room and not self.stopping.wait(1.0):
             pass
 
+    def past_begins(self) -> None:
+        self.reading_past, self.past_last = True, None
+        self.past_new, self.past_refusal = 0, ""
+
+    def past_is_read(self) -> None:
+        """All of the past is queued. What is queued after this is new."""
+        with self.lock:
+            self.past_last = (self.numbered, self.explored[-1] if self.explored else None)
+        self.reading_past = False
+        self.wake.set()
+
+    def past_is_sent(self) -> None:
+        """Say so, once the last line of the past is on its way no more."""
+        with self.lock:
+            if self.past_last is None:
+                return
+            number, line = self.past_last
+            if (self.items and self.items[0][0] <= number) or any(one is line for one in self.explored):
+                return
+            self.past_last = None
+        text = "Done: %s new line%s sent" % ("{:,}".format(self.past_new), "" if self.past_new == 1 else "s")
+        if self.past_new == 0:
+            text = "Done: ED-Finder has all of it already"
+        if self.past_refusal:
+            text += " · " + self.past_refusal
+        self.tell(self.with_refused(text))
+
+    def answered(self, batch: Any, receipt: Any, refused: int) -> int:
+        """How many of the batch's lines were sent, for the window. How many of
+        those were new to the site is added up too."""
+        kept = receipt.get("kept") if isinstance(receipt, dict) else None
+        sent = len(batch.events) - refused
+        self.past_new += kept if isinstance(kept, int) and not isinstance(kept, bool) else sent
+        return sent
+
     def start(self) -> None:
         self.thread = threading.Thread(target=self.run, name="ED-Finder sender", daemon=True)
         self.thread.start()
@@ -973,6 +1033,7 @@ class Sender:
         self.pause = SEND_EVERY_SECONDS
         try:
             self.send_waiting()
+            self.past_is_sent()
             left = self.exploration_wait()
             if left is not None:
                 self.pause = min(SEND_EVERY_SECONDS, max(left, EXPLORE_PAUSE_SECONDS))
@@ -1062,14 +1123,14 @@ class Sender:
         if status == 200:
             batch.taken()
             refused = self.refused_in(batch, receipt)
-            self.explore_sent += len(batch.events) - refused
+            self.explore_sent += self.answered(batch, receipt, refused)
             self.refused += refused
             self.tell(self.with_refused("Sent %s line%s of exploration · %s" % (
                 "{:,}".format(self.explore_sent), "" if self.explore_sent == 1 else "s", time.strftime("%H:%M"))))
         elif status == 403:
-            self.tell("This commander is not linked to your ED-Finder account")
+            self.not_taken("This commander is not linked to your ED-Finder account", NOT_LINKED)
         else:
-            self.tell("ED-Finder refused some of your exploration (%d)" % status)
+            self.not_taken("ED-Finder refused some of your exploration (%d)" % status)
 
     def exploration_later(self, problem: str, at_least: int = 0) -> None:
         self.explore_failures += 1
@@ -1189,17 +1250,23 @@ class Sender:
             self.forget(batch.last)
             if status == 200:
                 refused = self.refused_in(batch, receipt)
-                self.sent += len(batch.events) - refused
+                self.sent += self.answered(batch, receipt, refused)
                 self.refused += refused
                 self.tell(self.with_refused("Sent %s events · %s" % (
                     "{:,}".format(self.sent), time.strftime("%H:%M"))))
             elif status == 403:
-                self.tell("This commander is not linked to your ED-Finder account")
+                self.not_taken("This commander is not linked to your ED-Finder account", NOT_LINKED)
             elif status == 413:
-                self.tell("ED-Finder found some events too big to take (413)")
+                self.not_taken("ED-Finder found some events too big to take (413)")
             else:
-                self.tell("ED-Finder refused some events (%d)" % status)
+                self.not_taken("ED-Finder refused some events (%d)" % status)
         return True
+
+    def not_taken(self, text: str, at_the_end: str = "") -> None:
+        """A batch that the site will not have: said now, and again when the
+        past is sent, since the next batch's line takes this one's place."""
+        self.past_refusal = at_the_end or text
+        self.tell(text)
 
     def refused_in(self, batch: Any, receipt: Any) -> int:
         """How many of the batch's events the site refused, from its receipt
@@ -1296,10 +1363,12 @@ class Reader:
     """Reads one journal file's lines in order, knowing whose file it is (its
     Commander or LoadGame line) and where that commander last docked, and
     queues the events ED-Finder takes. ``live`` for a file the game is
-    writing: only there does a jump say where the commander is now."""
+    writing: only there does a jump say where the commander is now. ``wants``
+    leaves out kinds of lines."""
 
-    def __init__(self, sender: Sender, live: bool = False):
+    def __init__(self, sender: Sender, live: bool = False, wants: Callable[[str], bool] = lambda kind: True):
         self.sender = sender
+        self.wants = wants
         self.live = live
         self.fid: Optional[str] = None
         self.docked: Optional[dict] = None
@@ -1317,7 +1386,7 @@ class Reader:
             self.fid = entry["FID"]
         queued = False
         wanted = kind in KINDS or (about_my_carrier(entry) and self.sender.telling_carrier())
-        if wanted and self.fid and FID.fullmatch(self.fid):
+        if wanted and self.wants(str(kind)) and self.fid and FID.fullmatch(self.fid):
             self.sender.add(self.fid, slim(entry), self.docked)
             queued = True
         if self.live and self.fid and FID.fullmatch(self.fid):
@@ -1336,36 +1405,59 @@ class Reader:
         return queued
 
 
+def newest_first(files: list[Path]) -> list[Path]:
+    """The files in lots, the newest lot first, each lot in its own order."""
+    lots = [files[max(0, end - PAST_FILES_TOGETHER):end] for end in range(len(files), 0, -PAST_FILES_TOGETHER)]
+    return [path for lot in lots for path in lot]
+
+
 def queue_past_journals(folder: Path, sender: Sender, tell: Callable[[str], None]) -> int:
     """Queue the events ED-Finder takes from every journal file in the folder,
-    each with the commander and docking of its own file. Returns how many."""
+    each with the commander and docking of its own file, and then the
+    exploration in them. The newest go first. Returns how many events."""
+    sender.past_begins()
+    try:
+        files = journal_files(folder)
+        in_order: list[Path] = []
+        count = _queue_files(newest_first(files), sender, tell, lambda kind: kind not in IN_ORDER, in_order)
+        count += _queue_files(sorted(in_order), sender, None, lambda kind: kind in SENT_IN_ORDER)
+        tell("Past journals queued: %s events from %d files" % ("{:,}".format(count), len(files)))
+        sender.wake.set()
+        queue_past_exploration(files, sender, tell)
+        return count
+    finally:
+        sender.past_is_read()
+
+
+def _queue_files(files: list[Path], sender: Sender, tell: Optional[Callable[[str], None]],
+                 wants: Callable[[str], bool], in_order: Optional[list[Path]] = None) -> int:
+    """Queue these files' events of the kinds that ``wants`` says. The files
+    that hold any of IN_ORDER are added to ``in_order``."""
     count = 0
-    files = journal_files(folder)
     for number, path in enumerate(files, start=1):
         sender.wait_for_room(PAST_JOURNALS_ROOM)
-        reader = Reader(sender)
+        reader = Reader(sender, wants=wants)
         try:
-            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            text = path.read_text(encoding="utf-8", errors="replace")
         except OSError as failure:
             logger.info("ED-Finder: could not read %s: %s", path.name, failure)
             continue
-        count += sum(1 for line in lines if reader.line(line))
-        if number % 20 == 0:
+        count += sum(1 for line in text.splitlines() if reader.line(line))
+        if in_order is not None and any('"%s"' % kind in text for kind in IN_ORDER):
+            in_order.append(path)
+        if tell is not None and number % 20 == 0:
             tell("Reading past journals: %d of %d files" % (number, len(files)))
-    tell("Past journals queued: %s events from %d files" % ("{:,}".format(count), len(files)))
-    sender.wake.set()
-    queue_past_exploration(files, sender, tell)
     return count
 
 
 def queue_past_exploration(files: list[Path], sender: Sender, tell: Callable[[str], None]) -> int:
     """Queue the exploration in these journal files, if the member has chosen to
-    send it. After Haul's events, and stopped by nothing of theirs. Returns how
-    many lines."""
+    send it, the newest first. After Haul's events, and stopped by nothing of
+    theirs. Returns how many lines."""
     count = 0
     if not sender.exploring():
         return count
-    for number, path in enumerate(files, start=1):
+    for number, path in enumerate(reversed(files), start=1):
         while len(sender.explored) > PAST_JOURNALS_ROOM and sender.exploring():
             if sender.explore_no_address:
                 # It may be hours before it can: nothing is left waiting for that.
@@ -2555,10 +2647,14 @@ def _send_past_journals_now() -> None:
 def _queue_past_journals(say: Callable[[str], None]) -> bool:
     if _sender is None:
         return False
+    if _sender.reading_past:
+        say("Your past journals are being read already.")
+        return False
     folder = _journal_folder()
     if folder is None:
         say("EDMC does not know where the game's journals are: set the folder in EDMC's Configuration tab.")
         return False
+    _sender.reading_past = True
     _tell("Reading past journals…")
     threading.Thread(target=queue_past_journals, args=(folder, _sender, _tell),
                      name="ED-Finder past journals", daemon=True).start()

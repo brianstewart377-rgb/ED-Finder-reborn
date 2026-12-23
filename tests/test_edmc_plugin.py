@@ -756,9 +756,10 @@ def test_sending_past_journals_saves_the_key_they_go_with(settings_tab, tmp_path
     write(tmp_path / "Journal.2025-04-11T070000.01.log", loaded(MY_FID), sent_lines()[0])
     plugin._send_past_journals()
     deadline = time.monotonic() + 5
-    while len(out.items) < 2 and time.monotonic() < deadline:
+    while out.past_last is None and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert len(out.items) == 2
+    # The move of goods goes in its own order, with the line that starts its session once more.
+    assert [item[2]["event"] for item in out.items] == ["LoadGame", "LoadGame", "CargoTransfer"]
     assert plugin._settings()[0] == "edfp_new" and not out.key_refused
 
 
@@ -820,6 +821,93 @@ def test_past_journals_go_with_their_own_files_commander_and_docking(tmp_path):
         + [(MY_FID, line["event"], "Docked") for line in lines[3:]]
         + [(OTHER_FID, "LoadGame", None), (OTHER_FID, plugin.DEPOT, None)])
     assert told[-1] == "Past journals queued: 5 events from 3 files"
+
+
+def journal_of(folder: Path, day: int, *lines: dict, fid: str = MY_FID) -> Path:
+    path = folder / ("Journal.2025-05-%02dT070000.01.log" % day)
+    start = {"timestamp": "2025-05-%02dT07:00:00Z" % day, "event": "Commander", "FID": fid}
+    path.write_text("\n".join(json.dumps(line) for line in (start, *lines)) + "\n", encoding="utf-8")
+    return path
+
+
+def a_line(day: int, kind: str, minute: int = 1, **fields) -> dict:
+    return {"timestamp": "2025-05-%02dT07:%02d:00Z" % (day, minute), "event": kind, **fields}
+
+
+def test_the_newest_past_journals_go_first_and_no_batch_mixes_the_times(tmp_path, monkeypatch):
+    monkeypatch.setattr(plugin, "PAST_FILES_TOGETHER", 3)
+    for day in range(1, 9):
+        journal_of(tmp_path, day, a_line(day, "Docked", MarketID=day), a_line(day, "Loadout", 2, CargoCapacity=day))
+    site = Site(200)
+    out, told = sender(site)
+    plugin.queue_past_journals(tmp_path, out, told.append)
+    assert [item[2]["MarketID"] for item in out.items if item[2]["event"] == "Docked"] == [6, 7, 8, 3, 4, 5, 1, 2]
+    out.one_round()
+    # The site takes a batch by its lines' times, so within one they never go back.
+    times = [[event["timestamp"] for event in body["events"]] for _, body, _ in site.posted]
+    assert len(times) == 3 and all(one == sorted(one) for one in times)
+
+
+def test_what_is_added_up_goes_in_its_own_order_and_with_where_the_ship_was(tmp_path):
+    """A move of goods, or a claim given up, that came before an older one of the
+    same would lose the older one (haul/carrier.py, haul/claims.py)."""
+    for day in (1, 30):
+        journal_of(tmp_path, day, a_line(day, "Docked", MarketID=day, StationType="FleetCarrier"),
+                   a_line(day, "CargoTransfer", 2, Transfers=[]), a_line(day, plugin.DEPOT, 3, MarketID=day))
+    for day in range(2, 30):
+        journal_of(tmp_path, day, a_line(day, "Loadout", CargoCapacity=8))
+    journal_of(tmp_path, 15, a_line(15, "ColonisationSystemClaimRelease", SystemAddress=5))
+    out, told = sender(Site())
+    plugin.queue_past_journals(tmp_path, out, told.append)
+    kinds = [(item[2]["event"], item[2]["timestamp"][8:10]) for item in out.items]
+    assert kinds.index(("Loadout", "29")) < kinds.index(("Loadout", "02"))
+    assert kinds[-5:] == [("Docked", "01"), ("CargoTransfer", "01"), ("ColonisationSystemClaimRelease", "15"),
+                          ("Docked", "30"), ("CargoTransfer", "30")]
+    assert [one for one in kinds[:-5] if one[0] in plugin.IN_ORDER] == []
+    # Each knows where the ship was docked by then, for the batch it may start.
+    moved = [item for item in out.items if item[2]["event"] == "CargoTransfer"]
+    assert [item[3]["MarketID"] for item in moved] == [1, 30]
+
+
+def test_the_window_says_when_all_of_the_past_is_sent_and_how_much_was_new(tmp_path, monkeypatch):
+    monkeypatch.setattr(plugin, "BATCH_MAX", 2)
+    for day in (1, 2, 3):
+        journal_of(tmp_path, day, a_line(day, "Loadout", CargoCapacity=8))
+    receipt = {"received": 2, "kept": 602, "repeated": 0, "refused": 0, "reasons": []}
+    site = Site((200, receipt), 503)
+    out, told = sender(site)
+    monkeypatch.setattr(out.stopping, "wait", lambda seconds: False)
+    plugin.queue_past_journals(tmp_path, out, told.append)
+    out.one_round()
+    # The second batch was not taken yet.
+    assert not [text for text in told if text.startswith("Done")]
+    site.answers = [(200, {**receipt, "kept": 602, "refused": 1})]
+    out.one_round()
+    assert told[-1] == "Done: 1,204 new lines sent · 1 refused, see EDMC's log"
+    # It is said once, and not of what is played after it.
+    out.add(MY_FID, samples()[0], None)
+    out.one_round()
+    assert len([text for text in told if text.startswith("Done")]) == 1
+    # The same again: nothing is new.
+    out.refused, site.answers = 0, [(200, {**receipt, "kept": 0})] * 2
+    plugin.queue_past_journals(tmp_path, out, told.append)
+    out.one_round()
+    assert told[-1] == "Done: ED-Finder has all of it already"
+    # Whose lines the site would not have is said at the end too: the next line took its place.
+    journal_of(tmp_path, 1, a_line(1, "Loadout", CargoCapacity=8), fid=OTHER_FID)
+    site.answers = [403, (200, {**receipt, "kept": 1})]
+    plugin.queue_past_journals(tmp_path, out, told.append)
+    out.one_round()
+    assert told[-1] == "Done: 1 new line sent · one commander is not linked to your ED-Finder account"
+
+
+def test_the_past_is_read_once_at_a_time(monkeypatch, tmp_path):
+    out, told = sender(Site())
+    out.past_begins()
+    monkeypatch.setattr(plugin, "_sender", out)
+    monkeypatch.setattr(plugin, "_journal_folder", lambda: tmp_path)
+    assert plugin._queue_past_journals(told.append) is False
+    assert told == ["Your past journals are being read already."]
 
 
 # -- what EDMC's window shows -----------------------------------------------------------------
@@ -927,9 +1015,10 @@ def test_the_main_windows_send_button_keeps_a_key_typed_but_not_saved_out(settin
     monkeypatch.setattr(plugin, "_tell", told.append)
     plugin._send_past_journals_now()
     deadline = time.monotonic() + 5
-    while len(out.items) < 2 and time.monotonic() < deadline:
+    while out.past_last is None and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert len(out.items) == 2
+    # The move of goods goes in its own order, with the line that starts its session once more.
+    assert [item[2]["event"] for item in out.items] == ["LoadGame", "LoadGame", "CargoTransfer"]
     assert plugin._settings()[0] == "edfp_old"
     assert told[0] == "Reading past journals…"
 

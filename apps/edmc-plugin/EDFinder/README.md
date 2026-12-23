@@ -21,7 +21,9 @@ exobiology's first-time bonus, and can show where to go next for it.
 5. With the game running, press **Test connection** in that tab. EDMC's main
    window should say "Connected to ED-Finder".
 6. Press **Send past journals** once (in EDMC's main window, or in that tab),
-   so builds you started before installing the plugin appear too.
+   so builds you started before installing the plugin appear too. The newest
+   journals go first. When ED-Finder has them all, the window says **Done**, and
+   how many of the lines were new.
 
 ## Updating
 
@@ -224,7 +226,8 @@ you switch it on:
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
 2. Tick **Send my exploration to ED-Finder** and press **OK**.
 3. To send what you did before today too, press **Send past journals**. A few
-   years of journals can take half an hour. EDMC's main window counts the lines.
+   years of journals can take half an hour, the newest first. EDMC's main window
+   counts the lines, and says **Done** at the end.
    ED-Finder takes 200,000 new lines a day: with more than that, press it again
    the next day.
 
