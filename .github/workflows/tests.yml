@@ -150,10 +150,20 @@ jobs:
       - name: Run this half of the unit and component tests (Vitest)
         run: pnpm test --config vitest.ci.config.ts --shard=${{ matrix.share }}/2
 
+  # All of them in Chrome, and beside it a visitor's in Firefox, which some
+  # members use. (Both browsers are on GitHub's machine already.)
   journeys:
-    name: Browser journeys (Cypress)
+    name: Browser journeys (Cypress, ${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chrome
+            file: journeys
+          - browser: firefox
+            file: visitor
     defaults:
       run:
         working-directory: apps/web
@@ -173,7 +183,7 @@ jobs:
         run: pnpm build
       # The journeys play back recorded real answers (cypress/fixtures/journeys),
       # so only the built site is served: no API and no database.
-      - name: Serve the build and run the journeys in Chrome
+      - name: Serve the build and run the journeys
         run: |
           pnpm preview --port 4174 --host 127.0.0.1 > preview.log 2>&1 &
           for attempt in $(seq 1 30); do
@@ -181,12 +191,12 @@ jobs:
             sleep 1
           done
           curl -fsS -o /dev/null http://127.0.0.1:4174/
-          pnpm exec cypress run --browser chrome
+          pnpm exec cypress run --browser ${{ matrix.browser }} --config specPattern=cypress/e2e/${{ matrix.file }}.cy.ts
       - name: Keep the videos and screenshots, whichever way it ended
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cypress-journeys
+          name: cypress-journeys-${{ matrix.browser }}
           path: |
             apps/web/cypress/artifacts
             apps/web/preview.log

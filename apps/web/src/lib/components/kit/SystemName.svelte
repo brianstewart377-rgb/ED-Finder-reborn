@@ -39,9 +39,6 @@
   h3 {
     display: inline;
     margin: 0;
-    /* The room the button takes: it goes with the last word to the next line,
-       so that the button is never alone on one. */
-    padding-right: 1.75rem;
     color: var(--name);
     font-family: var(--font-hud);
     font-size: inherit;
@@ -53,6 +50,12 @@
   }
   span {
     white-space: nowrap;
+  }
+  /* The room the button takes: it goes with the last word to the next line,
+     so that the button is never alone on one. (Kept for the whole heading,
+     Firefox keeps it free on every line.) */
+  span:last-child {
+    padding-right: 1.75rem;
   }
   .kit-system-name > :global(.copy-text) {
     margin: -0.3rem 0 -0.3rem -1.5rem;

@@ -79,6 +79,12 @@ describe('What a member notes about systems', () => {
         'have.value',
         'From the phone\n\nTwo rings.\nCheck A 1 and A 2',
       );
+      // The box is as tall as the note: nothing in it is scrolled away.
+      cy.get('[data-your-notes] textarea').should(([box]) =>
+        expect(box.scrollHeight, 'the note').to.be.at.most(
+          box.clientHeight + 1,
+        ),
+      );
       cy.get('[data-note-status]').should('contain.text', 'Saved');
 
       // Find marks it on its results and has it in Saved systems.

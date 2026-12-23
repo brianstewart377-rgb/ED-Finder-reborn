@@ -74,18 +74,22 @@
       <p role="alert">Your notes could not be read just now.</p>
       <Key onclick={() => void notes.retry()}>Retry</Key>
     {:else}
-      <textarea
-        aria-labelledby={uid}
-        aria-describedby={`${uid}-about`}
-        rows="3"
-        maxlength={NOTE_MAX}
-        placeholder={open
-          ? 'What do you want to remember about this system?'
-          : 'Reading your notes…'}
-        disabled={!open}
-        value={editor?.text ?? ''}
-        oninput={(event) => editor?.type(event.currentTarget.value)}
-        onblur={() => void editor?.save()}></textarea>
+      <!-- The same words, unseen behind the box, make it as tall as they are:
+           not every browser does that for a box by itself. -->
+      <div class="box" data-words={`${editor?.text ?? ''} `}>
+        <textarea
+          aria-labelledby={uid}
+          aria-describedby={`${uid}-about`}
+          rows="3"
+          maxlength={NOTE_MAX}
+          placeholder={open
+            ? 'What do you want to remember about this system?'
+            : 'Reading your notes…'}
+          disabled={!open}
+          value={editor?.text ?? ''}
+          oninput={(event) => editor?.type(event.currentTarget.value)}
+          onblur={() => void editor?.save()}></textarea>
+      </div>
       {#if editor && editor.other !== null}
         <div class="changed" role="alert" data-note-changed>
           <p>
@@ -160,17 +164,31 @@
     line-height: 1.15;
   }
   /* As tall as what is in it, up to a point. */
+  .box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .box::after,
   textarea {
-    field-sizing: content;
-    width: 100%;
+    grid-area: 1 / 1;
     min-height: 6rem;
     max-height: 22rem;
     padding: 0.6rem 0.75rem;
     font: inherit;
     font-size: 0.95rem;
     line-height: 1.5;
-    resize: vertical;
     overflow-wrap: anywhere;
+  }
+  .box::after {
+    content: attr(data-words);
+    overflow: hidden;
+    border: 1.5px solid transparent;
+    white-space: pre-wrap;
+    visibility: hidden;
+  }
+  textarea {
+    width: 100%;
+    resize: vertical;
   }
   .under {
     display: flex;
