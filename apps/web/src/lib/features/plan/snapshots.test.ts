@@ -43,10 +43,10 @@ describe('how far a figure has moved', () => {
 
   it('is written with a sign, and in words', () => {
     expect(signedChange(3)).toBe('+3');
-    expect(signedChange(-18476, 'en')).toBe('−18,476');
+    expect(signedChange(-18476)).toBe('−18,476');
     expect(signedChange(0)).toBe('0');
     expect(changeInWords(3)).toBe('up 3 since the snapshot');
-    expect(changeInWords(-18476, ' t', 'en')).toBe(
+    expect(changeInWords(-18476, ' t')).toBe(
       'down 18,476 t since the snapshot',
     );
     expect(changeInWords(0)).toBe('no change since the snapshot');
@@ -54,7 +54,7 @@ describe('how far a figure has moved', () => {
 });
 
 it('writes the time it was taken on the clock', () => {
-  expect(snapshotTime(taken.taken_at, 'en-GB', 'UTC')).toBe('21:40');
+  expect(snapshotTime(taken.taken_at, 'UTC')).toBe('21:40');
 });
 
 describe('a port’s economies', () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { figure, LANGUAGE } from '$lib/words/figures';
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, untrack, type Snippet } from 'svelte';
   import {
@@ -284,9 +285,7 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime())
       ? null
-      : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
-          date,
-        );
+      : new Intl.DateTimeFormat(LANGUAGE, { dateStyle: 'medium' }).format(date);
   });
   // Who runs it, for the Overview. The Factions tab asks; this only watches the
   // same answer.
@@ -420,11 +419,7 @@
   });
 
   const integer = (value: number | null | undefined) =>
-    typeof value === 'number'
-      ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(
-          value,
-        )
-      : null;
+    typeof value === 'number' ? figure(value, 0) : null;
 
   function bodyClass(body: SystemDetailBody): string {
     if (body.bodyType === 'planet' && body.bodyClass != null)

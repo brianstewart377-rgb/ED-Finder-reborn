@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { figure, LANGUAGE } from '$lib/words/figures';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import type { WatchlistEntry } from '$lib/api/client';
@@ -128,7 +129,7 @@
       return row.is_colonised === true || row.is_being_colonised === true
         ? 'Population unknown'
         : 'Uninhabited';
-    return value.toLocaleString();
+    return figure(value);
   }
   function dateValue(value: unknown): number {
     return typeof value === 'string' ? Date.parse(value) || 0 : 0;
@@ -154,7 +155,7 @@
   }
   function formattedDate(value: unknown): string {
     return typeof value === 'string' && Number.isFinite(Date.parse(value))
-      ? new Date(value).toLocaleDateString()
+      ? new Date(value).toLocaleDateString(LANGUAGE)
       : 'Unknown';
   }
   function compareEntry(entry: CompareEntry): void {

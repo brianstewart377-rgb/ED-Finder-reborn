@@ -1,8 +1,10 @@
+import { figure } from '$lib/words/figures';
+
 const count = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 const bodies = (n: number): string =>
-  `${n.toLocaleString('en-US')} ${n === 1 ? 'body' : 'bodies'}`;
+  `${figure(n)} ${n === 1 ? 'body' : 'bodies'}`;
 
 /**
  * How much of a system we hold, as a plain fact: how many of its bodies
@@ -19,5 +21,5 @@ export function bodiesKnownText(
     return `${bodies(loaded)} known; the game's total is not on record`;
   if (loaded >= source)
     return loaded === 1 ? 'Its 1 body is known' : `All ${bodies(loaded)} known`;
-  return `${loaded.toLocaleString('en-US')} of ${bodies(source)} known`;
+  return `${figure(loaded)} of ${bodies(source)} known`;
 }

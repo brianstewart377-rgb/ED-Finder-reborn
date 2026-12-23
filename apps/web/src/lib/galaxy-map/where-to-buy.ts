@@ -7,6 +7,7 @@
  * Nothing is asked of the site for it: Haul hands its answer over
  * (`$lib/features/haul/kept-stations`), and the places came with that answer.
  */
+import { figure } from '$lib/words/figures';
 import type { HaulOffer, HaulSellersAnswer } from '$lib/api/client';
 import {
   ageText,
@@ -276,7 +277,7 @@ export const othersOf = (buying: WhereToBuy): StationToBuyAt[] =>
   buying.stations.filter((one) => one.stop === null);
 
 export const howMany = (count: number, one: string, more: string): string =>
-  `${count.toLocaleString('en-GB')} ${count === 1 ? one : more}`;
+  `${figure(count)} ${count === 1 ? one : more}`;
 
 /** "Market 3 days old", always said: a market is only as good as its age. */
 export function marketAge(

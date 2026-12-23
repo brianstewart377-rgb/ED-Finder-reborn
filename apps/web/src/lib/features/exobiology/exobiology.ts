@@ -1,6 +1,7 @@
 // The Exobiology page's words and small sums. The chances, the pay and the
 // time come from the site (apps/api/src/edfinder_api/exobiology); nothing is worked out
 // again here.
+import { figure, LANGUAGE } from '$lib/words/figures';
 import type {
   ExobiologyFind,
   ExobiologyLastSeen,
@@ -20,10 +21,6 @@ export const JUMP_RANGE_MIN = 5;
 export const JUMP_RANGE_MAX = 500;
 /** How many systems the list opens with. */
 export const FIRST_ROWS = 15;
-
-const wholeNumber = new Intl.NumberFormat('en-GB', {
-  maximumFractionDigits: 0,
-});
 
 /** 19010800 is "19.0 M". */
 export function millions(credits: number, digits = 1): string {
@@ -86,7 +83,7 @@ export function bonusChip(target: ExobiologyTarget, now: Date): BonusBadge {
     : { ...badge, text: `Bonus: ${badge.text.toLowerCase()}` };
 }
 
-const day = new Intl.DateTimeFormat('en-GB', {
+const day = new Intl.DateTimeFormat(LANGUAGE, {
   day: 'numeric',
   month: 'long',
   year: 'numeric',
@@ -96,7 +93,7 @@ export function onDay(when: string): string {
   return day.format(new Date(when));
 }
 
-const month = new Intl.DateTimeFormat('en-GB', {
+const month = new Intl.DateTimeFormat(LANGUAGE, {
   month: 'long',
   year: 'numeric',
   timeZone: 'UTC',
@@ -163,7 +160,7 @@ export function chanceReason(
   if (basis === 'seen')
     return `A player logged it here${find.seen_at ? ` on ${onDay(find.seen_at)}` : ''}.`;
   if (typeof chance !== 'number') {
-    const found = `Players have found it on ${wholeNumber.format(find.sightings ?? 0)} planets of this kind.`;
+    const found = `Players have found it on ${figure(find.sightings ?? 0, 0)} planets of this kind.`;
     if (basis === 'genus_list')
       return `Someone has mapped this planet, and ${genus} is on the map. ${found} It could still be another ${genus}.`;
     const life =
@@ -235,7 +232,7 @@ export function searchedLine(answer: ExobiologyTargets): string | null {
 }
 
 function count(number: number, word: string): string {
-  return `${wholeNumber.format(number)} ${word}${number === 1 ? '' : 's'}`;
+  return `${figure(number, 0)} ${word}${number === 1 ? '' : 's'}`;
 }
 
 export function totalLine(answer: ExobiologyTargets): string {

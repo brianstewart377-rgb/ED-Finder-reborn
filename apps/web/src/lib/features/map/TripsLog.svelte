@@ -2,6 +2,7 @@
   // "Trips" in the Map page's flight log: the list of them, or one with its
   // sums. The open trip's route is on the map. Nothing here is kept but a
   // trip's name and days.
+  import { figure } from '$lib/words/figures';
   import { tick } from 'svelte';
   import { ChevronLeft, ChevronRight, Pencil, Trash2 } from '@lucide/svelte';
   import type { JournalTrip } from '$lib/api/client';
@@ -53,7 +54,7 @@
       ? log.daysOf(trip.commander_id).filter((day) => isOnTrip(day, trip))
       : [],
   );
-  const figure = (one: number) => Math.round(one).toLocaleString('en-GB');
+  const rounded = (one: number) => figure(one, 0);
   const inFull = (day: string) =>
     dayInWords(day, { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -170,23 +171,23 @@
         <p role="status">Adding up your trip…</p>
       {:else}
         <div class="sums" data-trip-sums>
-          <BigNumber label="Jumps" value={flown.jumps} format={figure} />
+          <BigNumber label="Jumps" value={flown.jumps} format={rounded} />
           <BigNumber
             label="Light years"
             value={flown.light_years}
-            format={figure}
+            format={rounded}
           />
           <BigNumber
             label="Bodies scanned"
             value={flown.bodies_scanned}
-            format={figure}
+            format={rounded}
           />
           <BigNumber
             label="First discoveries"
             value={flown.first_discoveries}
-            format={figure}
+            format={rounded}
           />
-          <BigNumber label="Samples" value={flown.samples} format={figure} />
+          <BigNumber label="Samples" value={flown.samples} format={rounded} />
           <BigNumber label="Earned" value={flown.earned_cr} format={credits} />
         </div>
         {#if flown.jumps === 0}

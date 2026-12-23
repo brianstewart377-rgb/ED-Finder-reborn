@@ -2,6 +2,7 @@
 // what a port built there would start with. That last part is read from
 // Plan's own check of a port that is not in the plan; nothing here works out
 // an economy or adds a rule of its own.
+import { figure } from '$lib/words/figures';
 import type {
   EconomyNoteV1,
   PlanBodiesV1,
@@ -24,8 +25,6 @@ export interface BodyFact {
   label: string;
   value: string;
 }
-
-const whole = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
 
 function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -261,7 +260,7 @@ function isStar(body: PlanSystemBodyV1): boolean {
 function measured(value: number | null, unit: string): string {
   return value === null || !Number.isFinite(value)
     ? NOT_KNOWN
-    : `${whole.format(value)} ${unit}`;
+    : `${figure(value, 0)} ${unit}`;
 }
 
 /** "0.45 g": the body's surface gravity, to two places. */
@@ -287,7 +286,7 @@ function atmosphereWords(value: string | null): string {
 }
 
 function signalWords(count: number, complete: boolean | null): string {
-  if (count > 0) return whole.format(count);
+  if (count > 0) return figure(count, 0);
   // A body whose signals were never all read may still have some: the plan
   // sends such a nought to Plan's check as not known, and so does the card.
   return complete === true ? 'None' : NOT_KNOWN;

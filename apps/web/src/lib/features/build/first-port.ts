@@ -2,6 +2,7 @@
 // many days that leaves. The four weeks are players' count and not Frontier's
 // (haul/first_port.py), so they are said with "about" until the member has set
 // the day the game itself shows.
+import { LANGUAGE } from '$lib/words/figures';
 import type { HaulClaim } from '$lib/api/client';
 import type { ClaimMarks } from '$lib/persistence/storage';
 import { isGone, markOf } from './claim-marks';
@@ -53,7 +54,7 @@ export function clockOf(
   return { day, daysLeft, own: own !== undefined };
 }
 
-const dayAndMonth = new Intl.DateTimeFormat('en-GB', {
+const dayAndMonth = new Intl.DateTimeFormat(LANGUAGE, {
   day: 'numeric',
   month: 'long',
 });

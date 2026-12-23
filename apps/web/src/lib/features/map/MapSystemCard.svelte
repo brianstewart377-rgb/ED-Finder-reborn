@@ -1,6 +1,7 @@
 <script lang="ts">
   // The small card about the system picked on the map: what it is, how far,
   // and where to go from it. It lies over the map's corner.
+  import { figureTo } from '$lib/words/figures';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { X } from '@lucide/svelte';
@@ -59,14 +60,10 @@
       .filter((one) => one.id64 !== system.id64)
       .map(
         (one) =>
-          `${Math.hypot(
-            system.x - one.x,
-            system.y - one.y,
-            system.z - one.z,
-          ).toLocaleString('en-GB', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })} ly from ${one.name}`,
+          `${figureTo(
+            Math.hypot(system.x - one.x, system.y - one.y, system.z - one.z),
+            2,
+          )} ly from ${one.name}`,
       ),
   );
   const nearHref = $derived(findNearHref(system.id64, search));

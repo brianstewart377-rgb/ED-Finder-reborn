@@ -1,8 +1,9 @@
 // Words for the owner's page of invites and members.
+import { LANGUAGE } from '$lib/words/figures';
 import { ApiError } from '@ed-finder/api-client/core';
 import type { Member } from '$lib/api/client';
 
-const DAY = new Intl.DateTimeFormat('en-GB', {
+const DAY = new Intl.DateTimeFormat(LANGUAGE, {
   day: 'numeric',
   month: 'long',
   year: 'numeric',

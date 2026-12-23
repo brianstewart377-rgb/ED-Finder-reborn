@@ -1,3 +1,4 @@
+import { figure } from '$lib/words/figures';
 import type {
   EconomyItemV1,
   EconomyNoteV1,
@@ -54,13 +55,12 @@ export const CONTRIBUTION_LABELS: Record<EconomyItemV1['kind'], string> = {
   weak_links: 'Weak link',
 };
 
-const numberFormat = new Intl.NumberFormat('en', {
-  maximumFractionDigits: 6,
-});
+/** As many decimals as a strength in per cent is ever shown with. */
+const DECIMALS = 6;
 
 /** The rulebook's strength 1.0 is 100%; never normalise a port to 100%. */
 export function economyPercent(strength: number): string {
-  return `${numberFormat.format(strength * 100)}%`;
+  return `${figure(strength * 100, DECIMALS)}%`;
 }
 
 export function economyTotal(economies: EconomyV1[]): number {
@@ -87,7 +87,7 @@ export function economyChange(
   const change = (next.strength - before.strength) * 100;
   // Ignore only floating point noise at the documented strict threshold.
   if (Math.abs(change) <= ECONOMY_CHANGE_THRESHOLD + 1e-9) return null;
-  return `${change > 0 ? 'Up' : 'Down'} ${numberFormat.format(Math.abs(change))} ${view === 'now' ? 'with the whole plan built' : 'from what is built so far'}`;
+  return `${change > 0 ? 'Up' : 'Down'} ${figure(Math.abs(change), DECIMALS)} ${view === 'now' ? 'with the whole plan built' : 'from what is built so far'}`;
 }
 
 /** Why a port's economies seldom add up to 100%. */

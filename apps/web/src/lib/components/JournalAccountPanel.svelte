@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { figure } from '$lib/words/figures';
   import { onMount, onDestroy, tick, type Snippet } from 'svelte';
   import { useQueryClient } from '@tanstack/svelte-query';
   import { auth } from '$lib/auth/auth';
@@ -60,7 +61,7 @@
   const olderFiles = $derived(
     filesToSendAgain === 1
       ? 'older file'
-      : `${filesToSendAgain.toLocaleString('en-GB')} older files`,
+      : `${figure(filesToSendAgain)} older files`,
   );
 
   // Maps the exact held-reason sentences produced by import-worker.ts to a

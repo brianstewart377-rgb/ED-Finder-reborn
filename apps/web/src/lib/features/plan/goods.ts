@@ -1,6 +1,7 @@
 // What a port sells, of the 55 goods construction sites ask for: the words and
 // the sorting. What is sold is Plan's own answer (apps/api/src/edfinder_api/cpe/goods.py);
 // nothing here works that out.
+import { figure, LANGUAGE } from '$lib/words/figures';
 import type {
   EconomyV1,
   PlanCatalogueV1,
@@ -38,7 +39,7 @@ export function goodsTable(
 }
 
 const day = (date: string, year: boolean) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${date}T00:00:00Z`).toLocaleDateString(LANGUAGE, {
     day: 'numeric',
     month: 'long',
     ...(year ? { year: 'numeric' } : {}),
@@ -47,7 +48,7 @@ const day = (date: string, year: boolean) =>
 
 /** "From 6,810 real ports, read 10 December to 22 December 2026." */
 export function readWords(read: PlanGoodsReadV1): string {
-  return `From ${read.ports.toLocaleString('en-GB')} real ports, read ${day(read.first, false)} to ${day(read.last, true)}.`;
+  return `From ${figure(read.ports)} real ports, read ${day(read.first, false)} to ${day(read.last, true)}.`;
 }
 
 /** Why the list is as it is, wherever goods are shown. */

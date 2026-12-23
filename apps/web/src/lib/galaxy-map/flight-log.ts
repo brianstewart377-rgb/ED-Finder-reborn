@@ -8,6 +8,7 @@
  * A day's route joins its stops one jump at a time. "My journeys" draws every
  * day at once, so there only the trips over 1,000 ly are lines.
  */
+import { figure, LANGUAGE } from '$lib/words/figures';
 import type {
   JournalFlightDay,
   JournalFlightDeath,
@@ -139,7 +140,7 @@ export function aimAtAll(
 
 /** "19:14", on the clock of the day's own time zone. */
 export const clock = (stamp: string, timeZone: string): string =>
-  new Date(stamp).toLocaleTimeString('en-GB', {
+  new Date(stamp).toLocaleTimeString(LANGUAGE, {
     hour: '2-digit',
     minute: '2-digit',
     timeZone,
@@ -155,13 +156,13 @@ export const dayInWords = (
     year: 'numeric',
   },
 ): string =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${day}T00:00:00Z`).toLocaleDateString(LANGUAGE, {
     ...style,
     timeZone: 'UTC',
   });
 
 export const lightYears = (distance: number): string =>
-  `${distance.toLocaleString('en-GB', { maximumFractionDigits: 1 })} ly`;
+  `${figure(distance, 1)} ly`;
 
 export const nameOfStop = (stop: JournalFlightStop): string =>
   stop.system_name ??
@@ -217,7 +218,7 @@ export function stopMarks(stop: JournalFlightStop): StopMark[] {
 }
 
 const counted = (number: number, one: string, many: string): string =>
-  `${number.toLocaleString('en-GB')} ${number === 1 ? one : many}`;
+  `${figure(number)} ${number === 1 ? one : many}`;
 
 /** One death, for the day's list: when, and what went with it unsold where the
  *  journals say. What a scan pays is an estimate, so the sum is "about". */

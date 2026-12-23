@@ -1,3 +1,4 @@
+import { LANGUAGE } from '$lib/words/figures';
 import type { SystemEconomies } from '$lib/api/client';
 import type { Id64 } from '$lib/domain/id64';
 
@@ -23,7 +24,7 @@ export function sourceDate(value: string | null | undefined): string | null {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return (
-    new Intl.DateTimeFormat(undefined, {
+    new Intl.DateTimeFormat(LANGUAGE, {
       dateStyle: 'medium',
       timeStyle: 'short',
       timeZone: 'UTC',

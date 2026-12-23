@@ -6,6 +6,7 @@
 // What stays the browser's own is how the page looks (view, tiling, charts,
 // "Favourites only"), and the "older plan items" of the site before this one,
 // which only the browser they were made in has ever had.
+import { LANGUAGE } from '$lib/words/figures';
 import type { PlanBuild, PlanContent, PlanRef } from '$lib/api/client';
 import { parseId64, type Id64 } from '$lib/domain/id64';
 import type {
@@ -379,7 +380,7 @@ export function freeName(
   return name;
 }
 
-const WHEN = new Intl.DateTimeFormat('en-GB', {
+const WHEN = new Intl.DateTimeFormat(LANGUAGE, {
   day: 'numeric',
   month: 'short',
   hour: '2-digit',

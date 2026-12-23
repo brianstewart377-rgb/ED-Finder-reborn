@@ -18,6 +18,7 @@
  * (`$lib/spatial/stellar-presentation`), read directly so the two cannot
  * drift apart.
  */
+import { figure, LANGUAGE } from '$lib/words/figures';
 import { stellarPresentation } from '$lib/spatial/stellar-presentation';
 
 /** How far around the chosen system the real stars are shown: the claim distance. */
@@ -57,14 +58,14 @@ export const JOURNEY_LINE_WIDTH_PX = 2;
  * this the lines around home are a scribble.
  */
 export const JOURNEY_LINE_STEP_LY = 1_000;
-const STEP_IN_WORDS = `${JOURNEY_LINE_STEP_LY.toLocaleString('en-GB')} ly`;
+const STEP_IN_WORDS = `${figure(JOURNEY_LINE_STEP_LY)} ly`;
 /**
  * The group the lines belong to in the map's panel. Its name says what is
  * drawn, so nobody takes the lines for the whole of their travel.
  */
 export const JOURNEY_LINES_GROUP = `My trips over ${STEP_IN_WORDS}`;
 /** What the page says of the visited systems and of the lines. */
-export const JOURNEYS_WORDS = `Systems you have visited, from your imported journals. Only you see these. Their markers show within ${JOURNEY_MARKERS_WITHIN_LY.toLocaleString('en-GB')} ly of where the map is centred.`;
+export const JOURNEYS_WORDS = `Systems you have visited, from your imported journals. Only you see these. Their markers show within ${figure(JOURNEY_MARKERS_WITHIN_LY)} ly of where the map is centred.`;
 /** The same, short, for the page's line about the journeys. */
 export const JOURNEY_LINES_IN_SHORT = `lines are trips over ${STEP_IN_WORDS}`;
 export const JOURNEY_LINES_WORDS = `Your trips of over ${STEP_IN_WORDS}, from your imported journals: the systems you visited, joined in the order you first reached them. Shorter travel has no line, only its markers. Only you see these.`;
@@ -562,7 +563,7 @@ function day(stamp: string | null): string | null {
   const when = new Date(stamp);
   return Number.isNaN(when.getTime())
     ? null
-    : when.toLocaleDateString('en-GB', {
+    : when.toLocaleDateString(LANGUAGE, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -575,9 +576,7 @@ export function visitsInWords(
   journey: Pick<Journey, 'visits' | 'firstVisit' | 'lastVisit'>,
 ): string {
   const times =
-    journey.visits === 1
-      ? 'once'
-      : `${journey.visits.toLocaleString('en-GB')} times`;
+    journey.visits === 1 ? 'once' : `${figure(journey.visits)} times`;
   const first = day(journey.firstVisit);
   const last = day(journey.lastVisit);
   if (first && last && first !== last)
@@ -594,7 +593,7 @@ export function showingInWords(showing: Showing | null): string {
     return `Flying to ${chosen.name}. Looking for the real stars within ${RANGE_LY} ly of it…`;
   if (showing.starsState === 'failed')
     return `${chosen.name} is on the map. The stars within ${RANGE_LY} ly of it did not load.`;
-  const count = stars.length.toLocaleString('en-GB');
+  const count = figure(stars.length);
   if (showing.starsCutShort)
     return `${chosen.name} and ${count} of the real stars within ${RANGE_LY} ly of it: more than the site returns at once.`;
   return stars.length === 1

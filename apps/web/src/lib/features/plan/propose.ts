@@ -3,6 +3,7 @@
 // the system's stats should be better, and by how much, or what market a port
 // should have, or both. The route gives a range of layouts, from the cheapest
 // that does it to the strongest; the page shows them as the stops of a slider.
+import { figure } from '$lib/words/figures';
 import type {
   PlanBodiesV1,
   PlanFacilityV1,
@@ -312,7 +313,7 @@ export function takeProposal(
 
 /** A strength as the page shows economies: 1 is 100%. */
 export function percent(strength: number): string {
-  return `${Math.round(strength * 100).toLocaleString('en')}%`;
+  return `${figure(Math.round(strength * 100))}%`;
 }
 
 /** A port's economies in words, strongest first, each with what weak

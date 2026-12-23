@@ -2,6 +2,7 @@
   // At the foot of Haul's list: the builds that have left it because their
   // port has been seen standing, with the way back for one that is not
   // finished after all.
+  import { LANGUAGE } from '$lib/words/figures';
   import type { HaulAnswer } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import { buildNames } from './haul';
@@ -15,7 +16,7 @@
   } = $props();
 
   const on = (when: string): string =>
-    new Intl.DateTimeFormat(undefined, {
+    new Intl.DateTimeFormat(LANGUAGE, {
       day: 'numeric',
       month: 'long',
     }).format(new Date(when));

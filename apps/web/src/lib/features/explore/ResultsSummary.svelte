@@ -2,6 +2,7 @@
   // How many of Find's results are shown, and of how many: the summary
   // above the list. Taken from FinderResultRanking, the colony types' Find's
   // card, when that Find was retired (ratings rebuild, step 8).
+  import { figure } from '$lib/words/figures';
   import type { FinderPageEnvelope } from '$lib/api/client';
 
   let {
@@ -20,14 +21,13 @@
   );
   const first = $derived(page.count === 0 ? 0 : page.offset + 1);
   const last = $derived(page.count === 0 ? 0 : page.offset + page.count);
-  const number = (value: number) => value.toLocaleString('en-US');
   const shown = $derived.by(() => {
-    const here = `Showing ${number(first)} to ${number(last)}`;
+    const here = `Showing ${figure(first)} to ${figure(last)}`;
     if (uncounted) return here;
-    const all = `${here} of ${number(page.total)}`;
+    const all = `${here} of ${figure(page.total)}`;
     return page.truncation.source === 'local-search' &&
       page.truncation.total_is_capped
-      ? `${all}+, the first ${number(page.navigation_limit)} listed`
+      ? `${all}+, the first ${figure(page.navigation_limit)} listed`
       : all;
   });
 </script>
@@ -39,7 +39,7 @@
       {#if counting}
         Counting the matches…
       {:else}
-        At least {number(page.total)}
+        At least {figure(page.total)}
         {page.total === 1 ? 'match' : 'matches'}; they could not be counted in
         time.
       {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { figure } from '$lib/words/figures';
   import { createQuery } from '@tanstack/svelte-query';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -865,7 +866,7 @@
                     value={option}
                     disabled={!radiusDisabled &&
                       option > ECONOMY_SEARCH_RADIUS_CAP_LY}
-                    >{option.toLocaleString('en-US')} LY</option
+                    >{figure(option)} LY</option
                   >
                 {/each}
               </select>
@@ -888,9 +889,7 @@
                   commitReach(Number(event.currentTarget.value))}
               >
                 {#each REACH_OPTIONS as option (option)}
-                  <option value={option}
-                    >{option.toLocaleString('en-US')} LY</option
-                  >
+                  <option value={option}>{figure(option)} LY</option>
                 {/each}
               </select>
             </div>

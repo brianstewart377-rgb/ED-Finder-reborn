@@ -1,6 +1,7 @@
 // A port as players last saw it in the game: the words for it, which port a
 // finished step of a plan became, and how that stands beside the plan's own
 // figures. Nothing here changes a plan.
+import { figure, LANGUAGE } from '$lib/words/figures';
 import type { HaulSite, SeenPort } from '$lib/api/client';
 import { economyWords } from '$lib/features/plan/economy-presentation';
 import { plainName } from '$lib/features/plan/haul-sites';
@@ -15,7 +16,7 @@ export function dayWords(
 ): string {
   const date = new Date(time ?? '');
   if (Number.isNaN(date.valueOf())) return '';
-  return date.toLocaleDateString('en-GB', {
+  return date.toLocaleDateString(LANGUAGE, {
     day: 'numeric',
     month: 'long',
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
@@ -125,8 +126,8 @@ export function padWords(
 
 /** "1,234" under ten thousand, then "1.2 million". */
 export function peopleWords(people: number): string {
-  if (people < 10_000) return people.toLocaleString('en-GB');
-  return new Intl.NumberFormat('en-GB', {
+  if (people < 10_000) return figure(people);
+  return new Intl.NumberFormat(LANGUAGE, {
     notation: 'compact',
     compactDisplay: 'long',
     maximumSignificantDigits: people < 1_000_000 ? 3 : 2,

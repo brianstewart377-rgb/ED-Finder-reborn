@@ -1,6 +1,7 @@
 // The words and the shapes of "My samples". Every sum comes from the site
 // (apps/api/src/edfinder_api/exobiology/my_samples.py); the only one made here is that of
 // the months the chart shows.
+import { figure, LANGUAGE } from '$lib/words/figures';
 import type {
   ExobiologyHolding,
   ExobiologyIncome,
@@ -13,16 +14,14 @@ export const FIRST_SAMPLES = 12;
 /** How many months the chart shows; the table has them all. */
 export const CHART_MONTHS = 12;
 
-const plain = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
-
 /** 120186433 is "120 M", 2981833 "3.0 M", 65018 "65,018". */
 export function credits(amount: number): string {
-  if (amount < 100_000) return plain.format(amount);
+  if (amount < 100_000) return figure(amount, 0);
   return millions(amount, amount < 99_950_000 ? 1 : 0);
 }
 
 export function counted(number: number, one: string, more = `${one}s`): string {
-  return `${plain.format(number)} ${number === 1 ? one : more}`;
+  return `${figure(number, 0)} ${number === 1 ? one : more}`;
 }
 
 /** How fresh it is, and what that means. */
@@ -84,7 +83,7 @@ export type Month = Readonly<{
 }>;
 
 const name = (style: 'short' | 'long') =>
-  new Intl.DateTimeFormat('en-GB', { month: style, timeZone: 'UTC' });
+  new Intl.DateTimeFormat(LANGUAGE, { month: style, timeZone: 'UTC' });
 const [shortName, longName] = [name('short'), name('long')];
 
 function month(key: string, income?: ExobiologyIncome): Month {

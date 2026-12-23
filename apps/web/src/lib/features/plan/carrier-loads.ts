@@ -1,6 +1,7 @@
 // How many times a fleet carrier must be filled to bring that much cargo: at
 // the member's own carriers' room where Haul knows it, and otherwise at the
 // most any carrier holds. The words always say which.
+import { figure } from '$lib/words/figures';
 import type { HaulAnswer } from '$lib/api/client';
 import { tonnes } from '$lib/features/haul/haul';
 
@@ -24,7 +25,7 @@ function rooms(
 
 const loads = (amount: number, room: number) => Math.ceil(amount / room);
 const counted = (count: number) =>
-  `${count.toLocaleString('en')} load${count === 1 ? '' : 's'}`;
+  `${figure(count)} load${count === 1 ? '' : 's'}`;
 
 /** "4 loads of your carrier (18,740 t)", for two "4 loads of Test Commander
  * One's carrier (18,740 t) or 3 loads of …", and with none known "3 loads of a
@@ -53,9 +54,7 @@ export function loadsShort(
   const counts = (known.length ? known : [{ room: CARRIER_TONNES }]).map(
     ({ room }) => loads(amount, room),
   );
-  return [...new Set(counts)]
-    .map((count) => count.toLocaleString('en'))
-    .join(' or ');
+  return [...new Set(counts)].map((count) => figure(count)).join(' or ');
 }
 
 /** Where the figure for a load comes from. */
