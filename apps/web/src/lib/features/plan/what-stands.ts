@@ -24,6 +24,9 @@ export interface Choice<T extends string = string> {
   likely: T[];
   /** Every other one that is possible. */
   others: T[];
+  /** The likely one where there is only one: chosen to start with, and said to
+   * be no more than likely. */
+  guess?: T;
 }
 
 /** A finished colonisation ship the game gave no name: which port it became,
@@ -209,9 +212,10 @@ function byEconomy(
 const NEAR_LS = 25;
 
 /**
- * Which body it is at. The game says it for a port on the ground. For one in
- * orbit it says only how far from the star it is, so the bodies at about that
- * distance are the likely ones.
+ * Which body it is at. The game says it for a finished port on the ground. Of
+ * the others the site says which bodies it can be at, by the member's journals
+ * and by how far each ever is from the star (haul/which_body.py). Where that
+ * says nothing, the ones about as far from the star are the likely ones.
  */
 export function bodyOf(
   build: StandingBuild,
@@ -227,6 +231,22 @@ export function bodyOf(
     ? locations.find((one) => plainName(one.name) === plainName(build.body))
     : undefined;
   if (named) return known(named.body_ref);
+  // An asteroid base is at a belt or a ring, which the site does not tell apart.
+  const inRing = facility?.allowed_location.toLowerCase().includes('ring');
+  const left = inRing
+    ? []
+    : (build.likely ?? []).flatMap(
+        (name) =>
+          fits.find((one) => plainName(one.name) === plainName(name))
+            ?.body_ref ?? [],
+      );
+  if (left.length > 0) {
+    const all = choice(
+      left,
+      fits.map((one) => one.body_ref),
+    );
+    return left.length === 1 ? { ...all, guess: left[0] } : all;
+  }
   const at = build.distance_ls;
   const away = (one: PlannerLocation) => {
     const from = one.body?.distance_from_arrival_ls;
@@ -262,6 +282,7 @@ function asOne(ship: StandingBuild, port: StandingBuild): StandingBuild {
     first: true,
     asked: ship.asked,
     body: port.body ?? ship.body,
+    likely: port.likely?.length ? port.likely : ship.likely,
     distance_ls: port.distance_ls ?? ship.distance_ls,
     finished_at: days.sort()[0] ?? null,
   };
@@ -431,7 +452,7 @@ export function isOpenShip(row: StandingRow): boolean {
 export function startOf(row: StandingRow): Answer {
   return {
     facility: row.facility.known,
-    body: row.body.known,
+    body: row.body.known ?? row.body.guess ?? null,
     step:
       row.step ?? (row.steps.length > 0 || isOpenShip(row) ? undefined : null),
     out: false,

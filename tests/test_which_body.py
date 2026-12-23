@@ -100,6 +100,11 @@ def test_near_the_star_it_may_circle_the_star():
     (star,) = [row["name"] for row in rows if row["is_main_star"]]
     assert star in find([1], None, None, [(12.5, 12.5)], Journeys(), places(rows)).likely
     assert star not in find([1], None, True, [(12.5, 12.5)], Journeys(), places(rows)).likely
+    # At a planet's own distance it is the planet's.
+    planet = min((row for row in rows if row["kind"] == "planet"), key=lambda row: row["ls"])
+    assert planet["ls"] < 40
+    near = find([1], None, None, [(planet["ls"] + 0.2, planet["ls"] + 0.2)], Journeys(), places(rows)).likely
+    assert planet["name"] in near and star not in near
 
 
 def body(key: int, name: str, kind="planet", parent=None, **more) -> dict:

@@ -23,7 +23,8 @@ was. A body's own orbit says the nearest and the farthest it ever is from that
 star (``reach``): a body that never is that far is not the one. Checked on
 every station of twelve real systems whose planet Spansh names (255 of them;
 tests/test_which_body.py): the right one was always among those left, and where
-one was left it was the right one. Which body is NEAREST that distance in the
+one was left it was the right one. (A station that circles the star itself, and is
+just as far from it as a planet, would be taken for the planet's.) Which body is NEAREST that distance in the
 galaxy file says little: moons move, and it was the wrong one half the time.
 
 Nothing is guessed: ``Found.body`` is what the journals say, ``Found.likely``
@@ -65,6 +66,7 @@ KM_PER_LS = 299_792.458
 ROUND_A_PLANET_LS = 2.0
 # Round a star it is farther out: at least this, or so many of its radii.
 ROUND_A_STAR_LS, STAR_RADII = 40.0, 20.0
+AT_THE_PLANET_LS = 1.0
 
 # $1 the account, $2 the system. A docking is one line for each time.
 DOCKINGS_SQL = f"""
@@ -201,6 +203,7 @@ class Place:
     # Where it was when somebody scanned it.
     ls: Optional[float]
     landable: bool
+    star: bool = False
 
     def can_be(self, least: float, most: float) -> bool:
         return self.least <= least and most <= self.most
@@ -220,7 +223,7 @@ def places(bodies: Sequence[Mapping[str, Any]]) -> list[Place]:
             round_it = max(ROUND_A_STAR_LS, STAR_RADII * (body["radius_km"] or 0) / KM_PER_LS)
         least, most = reach(body, main, by_key)
         found.append(Place(body["name"], least - round_it, most + round_it, body["ls"],
-                           "planet" in kind and body["is_landable"] is not False))
+                           "planet" in kind and body["is_landable"] is not False, "star" in kind))
     return found
 
 
@@ -276,7 +279,11 @@ def find(numbers: Sequence[int], name: Optional[str], ground: Optional[bool], sp
     if spans:
         least, most = min(span[0] for span in spans), max(span[1] for span in spans)
         can = [place for place in can if place.can_be(least, most)]
-        can.sort(key=lambda place: abs((place.ls if place.ls is not None else least) - (least + most) / 2))
+        middle = (least + most) / 2
+        can.sort(key=lambda place: abs((place.ls if place.ls is not None else least) - middle))
+        if any(not place.star and place.ls is not None and abs(place.ls - middle) <= AT_THE_PLANET_LS for place in can):
+            # Round a star it can be at any distance; that it is just a planet's would be chance.
+            can = [place for place in can if not place.star]
     flown = on_the_ground(numbers, name, journeys) if ground else frozenset()
     if flown:
         left = [place.name for place in can if place.name in flown]
