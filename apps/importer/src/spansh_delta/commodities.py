@@ -97,6 +97,8 @@ class CommoditiesReport:
 
     # Why nothing was done, when nothing was.
     skipped: str | None = None
+    # Why it went wrong, when it did: the list is as it was.
+    failed: str | None = None
     in_file: int = 0
     construction: int = 0
     added: int = 0
@@ -106,12 +108,17 @@ class CommoditiesReport:
     def as_dict(self) -> dict[str, Any]:
         if self.skipped is not None:
             return {"skipped": self.skipped}
+        if self.failed is not None:
+            return {"failed": self.failed}
         return {"in_file": self.in_file, "construction": self.construction, "added": self.added,
                 "changed": self.changed, "no_longer_listed": self.no_longer_listed}
 
     def lines(self) -> list[str]:
         if self.skipped is not None:
             return ["Haul's commodity list: " + self.skipped]
+        if self.failed is not None:
+            return [f"Haul's commodity list could NOT be brought up to date: {self.failed}. "
+                    "It is as it was; the next run tries again."]
         return ["Haul's commodity list: %d goods in the file (%d for construction), %d added, %d changed, "
                 "%d no longer listed"
                 % (self.in_file, self.construction, self.added, self.changed, self.no_longer_listed)]
@@ -128,11 +135,11 @@ def keep(connection: psycopg.Connection[Any], path: Path = FILE,
         goods = read(path)
         building = construction_goods(construction_path)
     except (OSError, ValueError) as error:
-        return CommoditiesReport(skipped="the file could not be read: %s" % error)
+        return CommoditiesReport(failed="the file could not be read: %s" % error)
     unknown = building - {good.symbol for good in goods}
     if unknown:
-        return CommoditiesReport(skipped="the construction list names goods the list of goods does not "
-                                         "have: %s" % ", ".join(sorted(unknown)))
+        return CommoditiesReport(failed="the construction list names goods the list of goods does not "
+                                        "have: %s" % ", ".join(sorted(unknown)))
     report = CommoditiesReport(in_file=len(goods), construction=len(building))
     flags = [good.symbol in building for good in goods]
     try:
@@ -167,5 +174,5 @@ def keep(connection: psycopg.Connection[Any], path: Path = FILE,
                 " WHERE active AND NOT (commodity_id = ANY(%s::bigint[]))",
                 ([good.commodity_id for good in goods],)).rowcount
     except psycopg.Error as error:
-        return CommoditiesReport(skipped="could not be written: %s" % str(error).splitlines()[0])
+        return CommoditiesReport(failed="it could not be written: %s" % str(error).splitlines()[0])
     return report

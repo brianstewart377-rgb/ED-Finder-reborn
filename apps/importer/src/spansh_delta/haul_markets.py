@@ -395,16 +395,16 @@ def _remove_missing(connection: psycopg.Connection[Any], seen: set[int]) -> int:
                 "DELETE FROM v3_state.haul_market_station WHERE market_id = ANY(%s::bigint[])", (gone,)).rowcount
 
 
-def _keep_faction_history(connection: psycopg.Connection[Any]) -> bool:
-    """The other thing this run is for. False when it went wrong."""
+def _keep_faction_history(connection: psycopg.Connection[Any]) -> list[str]:
+    """The other thing this run is for. What went wrong with it, if anything."""
     try:
         report = faction_history.keep(connection)
     except psycopg.Error as error:
         galaxy.say(f"Faction history: FAILED: {galaxy._reason(error)}")
-        return False
+        return [f"The factions' history is not up to date: {galaxy._reason(error)}."]
     for line in report.lines():
         galaxy.say(line)
-    return True
+    return []
 
 
 def _when(text: str) -> datetime:
@@ -436,22 +436,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     if connection is None:
         return galaxy.EXIT_NO_CONNECTION
     with connection:
-        history_kept = _keep_faction_history(connection)
+        failures = _keep_faction_history(connection)
         galaxy.say(f"Keeping Haul's markets from {args.file.name} (made {made:%Y-%m-%d %H:%M} UTC)")
         try:
             report = keep(connection, args.file, made, minutes=args.minutes)
         except (galaxy.UpdateError, ValueError, OSError, psycopg.Error) as error:
+            for line in failures:
+                galaxy.say(line)
             galaxy.say(f"FAILED: {galaxy._reason(error) if isinstance(error, psycopg.Error) else error}")
             return 1
+    if report.commodities is not None and report.commodities.failed:
+        failures.append(f"Haul's list of goods is not up to date: {report.commodities.failed}.")
     for line in report.lines():
         galaxy.say(line)
     if os.environ.get("EDFINDER_GALAXY_JSON") == "1":
         galaxy.say("JSON " + json.dumps(report.as_dict(), sort_keys=True))
-    if not history_kept:
-        galaxy.say("The markets are kept, but the faction history is not: see its line above.")
-        return 1
-    galaxy.say("DONE")
-    return 0
+    return galaxy.ended(failures)
 
 
 if __name__ == "__main__":

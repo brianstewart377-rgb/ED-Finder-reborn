@@ -487,6 +487,34 @@ class ApplyReport:
             found["commodities"] = self.commodities.as_dict()
         return found
 
+    def failures(self) -> list[str]:
+        """What went wrong, a line for each part. A part that fails does not
+        stop the others, but the run counts as failed, and these are the last
+        lines it prints: the email about it holds those (deploy/report_in.py).
+        A few odd systems, which stay as they were, are no failure."""
+        found = []
+        if self.commodities is not None and self.commodities.failed:
+            found.append(f"Haul's list of goods is not up to date: {self.commodities.failed}.")
+        unwritten = len(self.not_written) - self.not_written_reasons[UNKNOWN_CLASS]
+        if galaxy.too_many(unwritten, self.systems_read + self.without_find_row):
+            found.append(f"Find's rows: {unwritten:,} systems could not be written, and wait for the next run.")
+        if self.facts is not None:
+            facts = self.facts
+            if galaxy.too_many(len(facts.failed), len(facts.failed) + facts.changed + facts.came_within_reach
+                               + facts.filled):
+                found.append(f"Find's facts could not be worked out for {len(facts.failed):,} systems, "
+                             f"the first because of {next(iter(facts.failed.values()))}.")
+            if facts.tidy_failed:
+                found.append(f"Find's facts are not in order on disk, so searches near a system are slow: "
+                             f"{facts.tidy_failed}.")
+        if self.sellers is not None and self.sellers.failed:
+            found.append(f"The systems that sell claims are not up to date: {self.sellers.failed}.")
+        if self.lists is not None and self.lists.failed:
+            found.append(f"Find's lists across the band are not up to date: {self.lists.failed}.")
+        if self.lists is not None and self.lists.claimable_failed:
+            found.append(f"Find's lists of what can be claimed now were not made: {self.lists.claimable_failed}.")
+        return found
+
     def lines(self) -> list[str]:
         def row(label: str, number: int, note: str = "") -> str:
             return f"{label:<48}{number:>10,}" + (f"   {note}" if note else "")
@@ -714,8 +742,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     galaxy.say(line)
                 if os.environ.get("EDFINDER_GALAXY_JSON") == "1":
                     galaxy.say("JSON " + json.dumps(written.as_dict(), sort_keys=True))
-                galaxy.say("DONE")
-                return 0
+                return galaxy.ended(written.failures())
             limit = DEFAULT_SYSTEMS if args.limit is None else args.limit
             galaxy.say(f"Find rows built from the galaxy tables alone, compared with the rows stored, "
                        f"for {limit:,} systems at random within 500 ly. Read only.")
