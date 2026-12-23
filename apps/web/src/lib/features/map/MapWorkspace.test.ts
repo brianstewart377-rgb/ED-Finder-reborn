@@ -653,9 +653,9 @@ describe('the Map tab by itself', () => {
       }),
     );
     expect(shown).toHaveTextContent('Wregoe ZN-X c28-28');
-    expect(vi.mocked(api.getCanClaim).mock.calls.map(([asked]) => asked)).toEqual(
-      [[ALPHA.id64]],
-    );
+    expect(
+      vi.mocked(api.getCanClaim).mock.calls.map(([asked]) => asked),
+    ).toEqual([[ALPHA.id64]]);
   });
 
   it('says so when the stars do not load, and tries again when asked', async () => {

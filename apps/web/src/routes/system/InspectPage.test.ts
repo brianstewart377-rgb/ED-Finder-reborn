@@ -21,11 +21,7 @@ import {
   navigateWithAnchor,
   type ExploreAnchor,
 } from '$lib/features/explore/navigation';
-import {
-  addSite,
-  emptyPlan,
-  plannerToRecord,
-} from '$lib/features/plan/model';
+import { addSite, emptyPlan, plannerToRecord } from '$lib/features/plan/model';
 import { colonyProjects } from '$lib/persistence/stores';
 import InspectPageTestHost from './InspectPageTestHost.svelte';
 

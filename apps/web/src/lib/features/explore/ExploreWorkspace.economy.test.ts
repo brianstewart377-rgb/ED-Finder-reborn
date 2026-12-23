@@ -448,19 +448,21 @@ describe('Find by economy on the Explore page', () => {
   it('says on each card whether it can be claimed, asked for once a page, and again beside the list', async () => {
     const [near, , far] = CLAIM_STATES;
     // The first is in reach, the second taken since, the third not known.
-    vi.mocked(api.getCanClaim).mockImplementation(async ([one, two, , ...rest]) => [
-      { ...near, system_id64: one },
-      {
-        ...near,
-        system_id64: two,
-        status: 'being_claimed',
-        building: true,
-        seller: null,
-        claims: null,
-        station_seen_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
-      },
-      ...rest.map((system_id64) => ({ ...far, system_id64 })),
-    ]);
+    vi.mocked(api.getCanClaim).mockImplementation(
+      async ([one, two, , ...rest]) => [
+        { ...near, system_id64: one },
+        {
+          ...near,
+          system_id64: two,
+          status: 'being_claimed',
+          building: true,
+          seller: null,
+          claims: null,
+          station_seen_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+        },
+        ...rest.map((system_id64) => ({ ...far, system_id64 })),
+      ],
+    );
     open('page_size=10&by=economy&economy=Refinery');
     await waitFor(() => expect(rows().length).toBeGreaterThan(3));
     const said = () =>
