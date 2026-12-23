@@ -4,7 +4,7 @@
   // page waits for it and the first press here does not either.
   import { updated } from '$app/state';
   import type { Id64 } from '$lib/domain/id64';
-  import Key from './kit/Key.svelte';
+  import LateNotice from './LateNotice.svelte';
 
   let {
     id64,
@@ -54,31 +54,7 @@
     <SystemOverlay {id64} />
   {:catch}
     {#await startAgainInNewBuild() catch}
-      <!-- "overlay" gives the key its look; the rest of it is undone below. -->
-      <div class="overlay late" role="alert">
-        <p>This system could not be opened.</p>
-        <Key kind="main" onclick={reload}>Load the page again</Key>
-      </div>
+      <LateNotice words="This system could not be opened." {reload} />
     {/await}
   {/await}
 {/if}
-
-<style>
-  .late {
-    inset: auto 1rem 1rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    max-width: 34rem;
-    margin-inline: auto;
-    padding: 0.85rem 1rem;
-    border: 1px solid var(--line-strong);
-    border-radius: 0.5rem;
-    background: var(--panel-raised);
-  }
-  .late p {
-    margin: 0;
-  }
-</style>

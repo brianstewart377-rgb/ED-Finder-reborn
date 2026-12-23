@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  // The page as it is once it has settled: the parts that a press opens are
+  // here. How they come is PlanWorkspace.late.test.ts.
+  import { lateParts } from './late-parts';
+  await lateParts.fetch();
+</script>
+
 <script lang="ts">
   import { QueryClientProvider } from '@tanstack/svelte-query';
   import { queryClient } from '$lib/api/query';

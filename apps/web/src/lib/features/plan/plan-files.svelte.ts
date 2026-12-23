@@ -17,16 +17,7 @@ import {
   unplaceMissingLocations,
   type PlannerModel,
 } from './model';
-import { ravenToPlannerModel } from './raven-apply';
-import {
-  planToRaven,
-  ravenExportError,
-  ravenExportNote,
-  ravenFileName,
-  readRavenRecord,
-} from './raven-export';
-import { fetchRavenLayout, keepId64Digits } from './raven-fetch';
-import { parseRavenLayout } from './raven-import';
+import { lateParts } from './late-parts';
 
 /** The plan page, as far as its files need it. Everything is read when it is
  * asked for, so the page gives these as getters. */
@@ -52,6 +43,8 @@ export interface PlanPage {
   /** The page's error line; empty takes it away. */
   fail(text: string): void;
 }
+
+type RavenCode = NonNullable<typeof lateParts.here>;
 
 /** What Undo calls an import from Raven Colonial. */
 export const RAVEN_IMPORTED = 'Plan imported from Raven Colonial';
@@ -89,6 +82,12 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
   function download(): void {
     saveFile(`colony-plan-DRAFT-${page.systemId}.json`, exportPlan(page.model));
   }
+  /** What reads and writes Raven's layouts, fetched for the first press.
+   * None when it cannot be had: the page has then said so. */
+  async function ravenCode(): Promise<RavenCode | null> {
+    if (!lateParts.here) await lateParts.wanted();
+    return lateParts.here ?? null;
+  }
   /** "Download for Raven Colonial": Raven's own record of this system, asked
    * for once, with the plan's builds written into it (raven-export.ts). */
   async function downloadForRaven(): Promise<void> {
@@ -98,26 +97,31 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
     busy = true;
     page.fail('');
     note = '';
+    const code = await ravenCode();
+    if (!code || !page.open) {
+      busy = false;
+      return;
+    }
     try {
-      const text = await fetchRavenLayout(page.systemId);
+      const text = await code.fetchRavenLayout(page.systemId);
       if (!page.open) return;
-      const result = planToRaven(
+      const result = code.planToRaven(
         page.model,
         data,
-        readRavenRecord(text, page.systemId),
+        code.readRavenRecord(text, page.systemId),
         Date.now(),
       );
       // The line says what is left out before the file is saved.
-      note = ravenExportNote(result);
+      note = code.ravenExportNote(result);
       page.say(note);
       await tick();
       if (!page.open || !result.written) return;
       saveFile(
-        ravenFileName(page.nameKnown ? page.systemName : page.systemId),
+        code.ravenFileName(page.nameKnown ? page.systemName : page.systemId),
         result.text,
       );
     } catch (error) {
-      if (page.open) page.fail(ravenExportError(error));
+      if (page.open) page.fail(code.ravenExportError(error));
     } finally {
       busy = false;
     }
@@ -183,8 +187,9 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
       if (file.size > MAX_IMPORT_BYTES)
         throw new Error('Plan files must be no larger than 2 MB.');
       const text = await file.text();
-      if (!page.open) return;
-      await applyRaven(keepId64Digits(text), 'This file');
+      const code = await ravenCode();
+      if (!code || !page.open) return;
+      await applyRaven(code, code.keepId64Digits(text), 'This file');
     } catch (error) {
       page.fail(
         error instanceof Error
@@ -199,10 +204,15 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
     if (busy) return;
     busy = true;
     page.fail('');
+    const code = await ravenCode();
+    if (!code || !page.open) {
+      busy = false;
+      return;
+    }
     try {
-      const text = await fetchRavenLayout(page.systemId);
+      const text = await code.fetchRavenLayout(page.systemId);
       if (!page.open) return;
-      await applyRaven(text, "Raven Colonial's answer");
+      await applyRaven(code, text, "Raven Colonial's answer");
     } catch (error) {
       if (page.open)
         page.fail(
@@ -216,7 +226,11 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
   }
   /** Checks a Raven layout's text, asks before replacing, and applies it.
    * ``what`` names where the text came from, for the messages. */
-  async function applyRaven(text: string, what: string): Promise<void> {
+  async function applyRaven(
+    code: RavenCode,
+    text: string,
+    what: string,
+  ): Promise<void> {
     let raw: unknown;
     try {
       raw = JSON.parse(text, (key: string, value: unknown) => {
@@ -240,7 +254,7 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
         );
       throw error;
     }
-    const result = parseRavenLayout(raw);
+    const result = code.parseRavenLayout(raw);
     if (!result.ok || !result.system)
       throw new Error(
         result.errors[0]?.detail ?? `${what} is not a Raven Colonial layout.`,
@@ -257,7 +271,7 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
       throw new Error(
         'Wait for the planner catalogue to load before importing a Raven layout.',
       );
-    const { model: candidate, warnings } = ravenToPlannerModel(
+    const { model: candidate, warnings } = code.ravenToPlannerModel(
       result,
       page.bodies,
       page.facilities,
