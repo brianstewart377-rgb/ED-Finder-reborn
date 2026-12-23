@@ -64,6 +64,8 @@
   // The search, as the member has it.
   let start = $state<AutocompleteSystem | null>(null);
   let startNote = $state('');
+  // The system that is said of: another one chosen since has no such line.
+  let startNoteOf = $state<string | null>(null);
   let ready = $state(false);
   let typedRange = $state('');
   let distance = $state<number>(50);
@@ -156,6 +158,7 @@
           name: seen.system.name,
         };
         startNote = lastSeenLine(seen, new Date());
+        startNoteOf = start.id64;
       }
     } catch {
       // Not worth a word: the member types where they are instead.
@@ -287,7 +290,7 @@
               describedBy="exo-start-note"
             />
             <p id="exo-start-note" class="note" class:wrong={problems.start}>
-              {problems.start ?? (start ? startNote : '')}
+              {problems.start ?? (start?.id64 === startNoteOf ? startNote : '')}
             </p>
           </div>
           <div>
