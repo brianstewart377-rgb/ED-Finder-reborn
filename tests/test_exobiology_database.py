@@ -40,7 +40,7 @@ from tests import test_flown_past as flown  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
 from tests.test_galaxy_update import Galaxy, migrated_galaxy, run  # noqa: E402
 from tests.test_map_star_queries import on_the_database  # noqa: E402
-from tests.test_to_sell import CLAIMED, found_from  # noqa: E402
+from tests.test_to_sell import CLAIMED, DOCKED, found_from  # noqa: E402
 
 pytestmark = pytest.mark.db
 
@@ -482,7 +482,12 @@ def lived_in(galaxy):
         "INSERT INTO v3_state.reach_anchor (system_id64, position) "
         "SELECT id64, cube(array[x_ly, y_ly, z_ly]) FROM {} WHERE id64 = ANY(%s)").format(
             sql.Identifier(galaxy.schema, "systems")), (list(real.stations()),))
+    for row in DOCKED:
+        galaxy.connection.execute(
+            "INSERT INTO v3_observe.station_seen (market_id, system_id64, last_seen_at, faction) "
+            "VALUES (%(market_id)s, %(system_id64)s, %(last_seen_at)s, %(faction)s)", row)
     yield galaxy
+    galaxy.connection.execute("DELETE FROM v3_observe.station_seen")
     galaxy.connection.execute("DELETE FROM v3_state.reach_anchor")
 
 

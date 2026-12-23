@@ -30,6 +30,7 @@ import {
   nothingKnown,
   OWN_HELP,
   ownElsewhere,
+  runByYours,
   stationFacts,
   toSell,
 } from './selling';
@@ -295,6 +296,27 @@ describe('the member’s own port', () => {
         'In EDMC it takes the place of the stops you sent before.',
       ),
     ).toBeVisible();
+  });
+
+  it('says what it does for a faction the member follows, where that runs the station itself', () => {
+    const now = Date.parse('2026-12-21T00:00:00Z');
+    expect(OWN.run_by).toBe('Kumo Council');
+    const say = (followed: string[], scans = true, one = OWN) =>
+      runByYours(one, followed, { scans, now });
+    expect(say(['Kumo Council'])).toBe(
+      'Run by your faction, Kumo Council: scans sold there lift its influence.',
+    );
+    expect(say(['Kumo Council'], false)).toBe(
+      'Run by your faction, Kumo Council.',
+    );
+    const old = { ...OWN, run_by_seen_at: '2026-11-03T00:00:00Z' };
+    expect(say(['Kumo Council'], true, old)).toBe(
+      'Run by your faction, Kumo Council, seen on 3 November: scans sold there lift its influence.',
+    );
+    expect(say([])).toBeNull();
+    expect(say(['Another'])).toBeNull();
+    // Nobody has docked at the nearest one since that is kept.
+    expect(say(['Kumo Council'], true, where.samples.nearest!)).toBeNull();
   });
 
   it('is not named twice, nor made up', () => {

@@ -19,7 +19,9 @@
       "distance_ly": 3118.5,
       "distance_to_arrival_ls": 5036.705465,
       "largest_pad": "L",
-      "seen_at": "2026-12-17T06:29:28Z"
+      "seen_at": "2026-12-17T06:29:28Z",
+      "run_by": null,
+      "run_by_seen_at": null
     },
     "large_pad": null,
     "own": {
@@ -32,7 +34,9 @@
       "distance_ly": 3122.0,
       "distance_to_arrival_ls": 1269.01504,
       "largest_pad": "L",
-      "seen_at": "2026-12-17T09:27:05Z"
+      "seen_at": "2026-12-17T09:27:05Z",
+      "run_by": "Kumo Council",
+      "run_by_seen_at": "2026-12-17T09:27:05Z"
     }
   },
   "scans": {
@@ -46,7 +50,9 @@
       "distance_ly": 3118.5,
       "distance_to_arrival_ls": 5036.705465,
       "largest_pad": "L",
-      "seen_at": "2026-12-17T06:29:28Z"
+      "seen_at": "2026-12-17T06:29:28Z",
+      "run_by": null,
+      "run_by_seen_at": null
     },
     "large_pad": null,
     "own": {
@@ -59,7 +65,9 @@
       "distance_ly": 3122.0,
       "distance_to_arrival_ls": 1269.01504,
       "largest_pad": "L",
-      "seen_at": "2026-12-17T09:27:05Z"
+      "seen_at": "2026-12-17T09:27:05Z",
+      "run_by": "Kumo Council",
+      "run_by_seen_at": "2026-12-17T09:27:05Z"
     }
   },
   "looked_to_ly": 3122.0

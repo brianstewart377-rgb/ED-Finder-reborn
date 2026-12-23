@@ -238,20 +238,34 @@ export interface RunBy {
   words: string;
   /** It was seen too long ago to be sure that it is still so. */
   old: boolean;
+  /** The station's own faction is one the member follows. */
+  yours: boolean;
+  /** The station's own faction, with its day when that was long ago. */
+  who: string | null;
 }
 
 /** Who runs a place that sells claims: the station itself as somebody docking
- *  there saw it, or else its system, and never the one for the other. */
-export function runBy(place: ClaimPlace | null, nowMs: number): RunBy {
+ *  there saw it, or else its system, and never the one for the other. So a
+ *  station is only called theirs by its own faction. `followed` are the ones
+ *  the member follows. */
+export function runBy(
+  place: Partial<ClaimPlace> | null,
+  nowMs: number,
+  followed: readonly string[] = [],
+): RunBy {
   if (place?.run_by) {
     const seen = dayOf(place.run_by_seen_at, nowMs);
     const old =
       seen === null ||
       nowMs - Date.parse(place.run_by_seen_at!) > FRESH_DAYS * 86_400_000;
+    const yours = followed.includes(place.run_by);
+    const who = `${place.run_by}${old && seen ? `, seen on ${seen}` : ''}`;
     return {
       of: 'station',
-      words: `Run by ${place.run_by}${old && seen ? `, seen on ${seen}` : ''}`,
+      words: `Run by ${yours ? 'yours, ' : ''}${who}`,
       old,
+      yours,
+      who,
     };
   }
   if (place?.system_run_by)
@@ -259,6 +273,14 @@ export function runBy(place: ClaimPlace | null, nowMs: number): RunBy {
       of: 'system',
       words: `In a system run by ${place.system_run_by}`,
       old: false,
+      yours: false,
+      who: null,
     };
-  return { of: 'nobody known', words: 'Not known who runs it', old: false };
+  return {
+    of: 'nobody known',
+    words: 'Not known who runs it',
+    old: false,
+    yours: false,
+    who: null,
+  };
 }

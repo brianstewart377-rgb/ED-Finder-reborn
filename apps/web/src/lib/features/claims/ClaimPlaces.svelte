@@ -8,6 +8,11 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import type { Id64 } from '$lib/domain/id64';
   import Term from '$lib/features/explore/Term.svelte';
+  import {
+    followedFactions,
+    followMarks,
+  } from '$lib/features/factions/followed';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
   import { figure } from '$lib/words/figures';
   import { lightYearsAway, runBy, WHOSE_HELP } from './can-claim';
 
@@ -23,6 +28,7 @@
     now: number;
   } = $props();
 
+  lookWhileOpen(followMarks);
   const answer = createQuery(() => ({
     queryKey: queryKeys.claimPlaces(system),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -38,8 +44,15 @@
         one.seller.station_name === seller.station_name,
     ) ?? null,
   );
-  const others = $derived(places.filter((one) => one !== here));
-  const first = $derived(runBy(here, now));
+  // Those run by a faction the member follows come first, each part nearest
+  // first as it was.
+  const others = $derived(
+    places
+      .filter((one) => one !== here)
+      .map((place) => ({ place, by: runBy(place, now, $followedFactions) }))
+      .sort((one, other) => Number(other.by.yours) - Number(one.by.yours)),
+  );
+  const first = $derived(runBy(here, now, $followedFactions));
   const more = $derived(answer.data?.more ?? 0);
 </script>
 
@@ -86,18 +99,32 @@
     aria-labelledby={`others-${system}`}
     data-claim-others
   >
-    {#each others as place, at (at)}
+    {#each others as { place, by }, at (at)}
       {@const { seller: other } = place}
       {@const name = other.system_name ?? `System ${other.system_id64}`}
-      <span role="listitem">
-        <strong>{runBy(place, now).words}</strong>
-        {#if other.system_id64 === seller.system_id64}
-          <span>{other.station_name}, in the same system</span>
-        {:else}
-          <span
-            >{other.station_name}, {name}<CopyText text={name} />
-            <span class="quiet">{lightYearsAway(other.distance_ly)}</span></span
+      {@const near = other.system_id64 === seller.system_id64}
+      <span role="listitem" class:yours={by.yours}>
+        {#if by.yours}
+          <strong
+            >{other.station_name}, {near
+              ? 'in the same system'
+              : lightYearsAway(other.distance_ly)}, is run by yours</strong
           >
+          <span
+            >{#if !near}{name}<CopyText text={name} />{/if}
+            <span class="quiet">Run by {by.who}</span></span
+          >
+        {:else}
+          <strong>{by.words}</strong>
+          {#if near}
+            <span>{other.station_name}, in the same system</span>
+          {:else}
+            <span
+              >{other.station_name}, {name}<CopyText text={name} />
+              <span class="quiet">{lightYearsAway(other.distance_ly)}</span
+              ></span
+            >
+          {/if}
         {/if}
       </span>
     {/each}
@@ -132,5 +159,8 @@
   .others strong {
     color: var(--title);
     font-size: 0.85rem;
+  }
+  .others .yours strong {
+    color: var(--ok);
   }
 </style>

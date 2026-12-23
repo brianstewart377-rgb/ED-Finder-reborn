@@ -1,4 +1,5 @@
 import {
+  aMembersMarks,
   AN_HOUR_AFTER,
   aSignedOutVisitor,
   noPaceYet,
@@ -43,6 +44,7 @@ describe('What a member meets first', () => {
       plansStayInTheBrowser();
       noPaceYet();
       noStopsSent();
+      aMembersMarks({ faction: { 'Kumo Council': 'follow' } });
       placesToSell();
       // Haul's page asks these three as well.
       cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
@@ -131,6 +133,9 @@ describe('What a member meets first', () => {
         );
         cy.get('[data-testid=now-sell] [data-sell=own]').within(() => {
           cy.contains('button', 'Your own port');
+          cy.contains(
+            'Run by your faction, Kumo Council: scans sold there lift its influence.',
+          );
           cy.contains('button', 'Next stop in EDMC').click();
           cy.contains('Next in EDMC').should('be.visible');
         });

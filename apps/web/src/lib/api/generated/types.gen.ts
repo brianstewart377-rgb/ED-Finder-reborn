@@ -2218,6 +2218,14 @@ export type ExobiologySellingStation = {
      * Seen At
      */
     seen_at: string;
+    /**
+     * Run By
+     */
+    run_by?: string | null;
+    /**
+     * Run By Seen At
+     */
+    run_by_seen_at?: string | null;
 };
 
 /**

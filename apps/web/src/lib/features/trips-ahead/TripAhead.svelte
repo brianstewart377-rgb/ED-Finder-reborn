@@ -38,6 +38,7 @@
     ownElsewhere,
     sellingStop,
   } from '$lib/features/exobiology/selling';
+  import RunByYours from '$lib/features/exobiology/RunByYours.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { lightYears } from '$lib/features/haul/haul';
   import TripForm from '$lib/features/map/TripForm.svelte';
@@ -567,6 +568,7 @@
               >{station.system.name}, {lightYears(station.distance_ly)} from {last}.
               Vista Genomics seen on {onDay(station.seen_at)}.</span
             >
+            <RunByYours {station} />
             <Key
               aria-label={`End here: ${station.name}`}
               onclick={() => endAt(station, last)}>End here</Key
