@@ -50,6 +50,13 @@
   } from './model';
   import type { GoodsTable } from './goods';
   import PlanIcon from './PlanIcon.svelte';
+  import {
+    peopleRange,
+    portGrowthHelp,
+    portPeople,
+    partWords,
+    systemPeople,
+  } from './population';
   import PortSells from './PortSells.svelte';
   import PortWant from './PortWant.svelte';
   import type { WantToSell } from './sell-ways';
@@ -211,6 +218,24 @@
       : undefined,
   );
   const nonCurrent = $derived(nonCurrentLocation(bodies, site.body_ref));
+  /** A port's own people once it is full, and how much of the system's they
+   * are in the view the page shows. Null for a build that is no port, and for
+   * a port this cannot be said of. */
+  const people = $derived.by(() => {
+    if (site.status === 'demolished') return null;
+    const own = portPeople(site, locations);
+    if (own?.people == null) return null;
+    const system = systemPeople(model.sites, locations, view);
+    const counted = system.ports.some((port) => port.site_id === site.site_id);
+    return {
+      range: peopleRange(own.people),
+      help: portGrowthHelp(own),
+      share:
+        counted && system.ports.length > 1
+          ? partWords(own.people, system.total)
+          : null,
+    };
+  });
   const facilityOptions = $derived(
     facilities.filter(
       (option) =>
@@ -885,6 +910,12 @@
         <p class="plan-muted">Adds nothing now: demolished.</p>
       {:else}
         {#if pad}<p data-plan-site-pad>Largest pad: {pad.words}</p>{/if}
+        {#if people}<p data-plan-site-people>
+            <Term label="People when full" help={people.help} />: about
+            {people.range}{people.share
+              ? `, ${people.share} of the system's`
+              : ''}
+          </p>{/if}
         {#if figures}
           {#if statRows.length}
             <div class="site-card-stats">

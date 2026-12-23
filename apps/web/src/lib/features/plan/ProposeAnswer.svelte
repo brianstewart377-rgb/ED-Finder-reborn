@@ -19,6 +19,8 @@
   import { signedPoints } from './header';
   import { locationLabel, type PlannerLocation } from './locations';
   import type { PlannerModel, PlannerSite } from './model';
+  import PeopleWhenFull from './PeopleWhenFull.svelte';
+  import { systemPeople } from './population';
   import { PLAN_WORDS } from './presentation';
   import {
     CARRIER_TONNES,
@@ -26,6 +28,7 @@
     marketText,
     percent,
     statLabel,
+    takeProposal,
     weakLinkNote,
     type StatName,
   } from './propose';
@@ -73,6 +76,16 @@
   const stops = $derived(result.stops);
   const stop = $derived(stops[Math.min(chosen, stops.length - 1)]);
   const number = $derived(stops.indexOf(stop) + 1);
+  /** The people of the plan with this layout in it, once its ports are full,
+   * and of the plan as it is. */
+  const layout = $derived.by(() => {
+    const ids = stop.new_sites.map((site) => site.site_id);
+    return takeProposal(model, result.set_aside, stop, () => ids.shift()!);
+  });
+  const people = $derived(systemPeople(layout.sites, locations, 'after_plan'));
+  const peopleBefore = $derived(
+    systemPeople(model.sites, locations, 'after_plan'),
+  );
   const forStats = $derived(stop.targets.length === 0);
   const floors = $derived(stop.floors ?? []);
   const weakNote = $derived(weakLinkNote(stop));
@@ -278,6 +291,12 @@
           {/each}
         </tbody>
       </table>
+    {/if}
+
+    {#if people.ports.length || people.leftOut}
+      <div class="population" data-testid="plan-propose-people">
+        <PeopleWhenFull {people} before={peopleBefore} name={portName} />
+      </div>
     {/if}
 
     {#if stop.targets.length > 0}

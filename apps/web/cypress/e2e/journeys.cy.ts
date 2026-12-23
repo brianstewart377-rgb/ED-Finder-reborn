@@ -3962,8 +3962,9 @@ describe('What a member does on the Plan page', () => {
       cy.get('[data-testid=plan-docked-box]').should('not.exist');
       cy.get('[data-plan-site-card]').within(() => {
         cy.get('h2').should('contain.text', build.site_name);
+        // To the middle: the card's head stays at the top, over what scrolls.
         cy.get('[data-testid=plan-card-real-site]')
-          .scrollIntoView()
+          .then(toTheMiddle)
           .should('be.visible')
           .and('contain.text', '24% done');
       });
