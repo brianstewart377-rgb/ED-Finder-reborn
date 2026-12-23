@@ -58,7 +58,10 @@ work keeps those places, migration 054), and none of the system's bodies has a
 signal players report a claim is refused for. Across the band the nightly
 scoring keeps each list a second time, of only the systems in reach that
 nobody has taken, so that a search finds the best of those and not the few of
-them among the best of all. The answer says when that was worked out.
+them among the best of all. The answer says when that was worked out. A system
+that somebody has started on since is left out as well, near a point and across
+the band: the live feed has it at once (``feed_news``), and the line on a result
+goes by the same.
 
 Nothing here guesses: a system whose row has 0 for the asked order has no
 body that suits it, and is left out.
@@ -82,7 +85,7 @@ from typing import Any, Final
 import asyncpg
 from fastapi import HTTPException
 
-from edfinder_api import can_claim, find_card, find_cells
+from edfinder_api import can_claim, feed_news, find_card, find_cells
 from edfinder_api.config import log
 from edfinder_api.claim_rule import apply_claim_notes, claim_notes, not_claimed_sql
 from edfinder_api.cpe.body_facts import ECONOMIES, PAIRS
@@ -167,6 +170,9 @@ class EconomySearch:
     # which that rule reads the signals from (filled in before it is asked).
     claimable: bool = False
     schema: str = ""
+    # Whether the live feed's sightings are kept here, which say what has been
+    # taken since the nightly work (filled in before it is asked).
+    news: bool = False
 
 
 def _refuse(detail: str) -> HTTPException:
@@ -337,6 +343,13 @@ def _rules(search: EconomySearch, params: _Params, row: str) -> list[str]:
     ]
 
 
+def _news_rules(search: EconomySearch, row: str) -> list[str]:
+    """The last rule of "Only what can be claimed now": nobody has started on
+    the system since the nightly work, as far as the live feed knows. Asked
+    after all the others, so only of a system that would be shown."""
+    return [feed_news.not_taken_sql(f"{row}system_id64")] if search.claimable and search.news else []
+
+
 ORDER_SQL = "{0}number DESC, {0}bodies_known DESC, {0}distance ASC, {0}system_id64 ASC"
 NEAREST_SQL = "{0}distance ASC, {0}system_id64 ASC"
 
@@ -365,7 +378,7 @@ def page_query(search: EconomySearch) -> tuple[str, list[Any]]:
     params = _Params()
     conditions, distance = _in_sphere(search, params)
     where = "\n          AND ".join(conditions)
-    rules = "\n               AND ".join(_rules(search, params, "c."))
+    rules = "\n               AND ".join([*_rules(search, params, "c."), *_news_rules(search, "c.")])
     limit, offset = params.add(search.size), params.add(search.offset)
     order = _order_sql(search)
     return (
@@ -393,21 +406,32 @@ def page_query(search: EconomySearch) -> tuple[str, list[Any]]:
     ), params.values
 
 
+def _count_sql(search: EconomySearch, table: str, row: str, conditions: str, cap: int) -> str:
+    """How many rows of a table meet the conditions, counted to one past
+    ``cap``. The live feed is asked only of the ones that do: ``OFFSET 0``
+    keeps PostgreSQL from asking it of every system first."""
+    news = _news_rules(search, "c.")
+    if news:
+        table, row, conditions = (
+            f"(\n        SELECT {row}.system_id64 FROM {table} {row}\n"
+            f"        WHERE {conditions}\n"
+            "        OFFSET 0\n    )", "c", news[0])
+    return (
+        "SELECT count(*) FROM (\n"
+        "    SELECT 1\n"
+        f"    FROM {table} {row}\n"
+        f"    WHERE {conditions}\n"
+        f"    LIMIT {int(cap) + 1}\n"
+        ") counted"
+    )
+
+
 def count_query(search: EconomySearch, cap: int = LOCAL_SEARCH_RESULT_CAP) -> tuple[str, list[Any]]:
     """How many systems match, counted to one past ``cap``."""
     params = _Params()
     conditions, _ = _in_sphere(search, params)
-    where = "\n      AND ".join(conditions)
-    rules = "\n      AND ".join(_rules(search, params, "f."))
-    return (
-        "SELECT count(*) FROM (\n"
-        "    SELECT 1\n"
-        f"    FROM {FACTS} f\n"
-        f"    WHERE {where}\n"
-        f"      AND {rules}\n"
-        f"    LIMIT {int(cap) + 1}\n"
-        ") counted"
-    ), params.values
+    where = "\n      AND ".join([*conditions, *_rules(search, params, "f.")])
+    return _count_sql(search, FACTS, "f", where, cap), params.values
 
 
 def _in_list(search: EconomySearch, params: _Params, build_id: int, depth: int) -> list[str]:
@@ -430,7 +454,7 @@ def band_page_query(search: EconomySearch, build_id: int, depth: int) -> tuple[s
     """
     params = _Params()
     where = "\n          AND ".join(_in_list(search, params, build_id, depth))
-    rules = "\n               AND ".join(_rules(search, params, "c."))
+    rules = "\n               AND ".join([*_rules(search, params, "c."), *_news_rules(search, "c.")])
     limit, offset = params.add(search.size), params.add(search.offset)
     return (
         "SELECT k.system_id64, k.number, k.bodies_known, k.ground_slots, k.place\n"
@@ -457,17 +481,8 @@ def band_count_query(search: EconomySearch, build_id: int, depth: int,
                      cap: int = LOCAL_SEARCH_RESULT_CAP) -> tuple[str, list[Any]]:
     """How many systems of the list match, counted to one past ``cap``."""
     params = _Params()
-    where = "\n      AND ".join(_in_list(search, params, build_id, depth))
-    rules = "\n      AND ".join(_rules(search, params, "t."))
-    return (
-        "SELECT count(*) FROM (\n"
-        "    SELECT 1\n"
-        f"    FROM {LISTS} t\n"
-        f"    WHERE {where}\n"
-        f"      AND {rules}\n"
-        f"    LIMIT {int(cap) + 1}\n"
-        ") counted"
-    ), params.values
+    where = "\n      AND ".join([*_in_list(search, params, build_id, depth), *_rules(search, params, "t.")])
+    return _count_sql(search, LISTS, "t", where, cap), params.values
 
 
 DETAILS_SQL = (
@@ -722,7 +737,8 @@ async def answer(
                 schema = await current_generation_schema(connection)  # type: ignore[arg-type]
                 if schema is None:
                     raise HTTPException(503, "The galaxy tables are not published in this database yet.")
-                search, asked = replace(search, schema=schema), replace(asked, schema=schema)
+                news = bool(await connection.fetchval(feed_news.READY_SQL))
+                search, asked = (replace(one, schema=schema, news=news) for one in (search, asked))
             if search.scope == SCOPE_BAND:
                 lists = await lists_state(connection, search.list_no)
                 page_sql, page_params = band_page_query(asked, lists["build_id"], lists["depth"])

@@ -382,7 +382,8 @@ Refinery". It answers 503 with the reason until the lists have been written.
 With `"claimable": true` it lists only what can be claimed now: near a point as
 one more rule for each system (a seller within 15 ly, no signals that the game
 refuses), across the band from the second set of lists. The answer says when
-that was worked out (`claimable.worked_out_at`).
+that was worked out (`claimable.worked_out_at`). What has been taken since is
+left out too: the live feed says so at once (`apps/api/src/feed_news.py`).
 
 One rule for changes here, learnt on 25 November 2026 (the story is in
 `docs/pi-move.md`, under migration `033`): nothing is done to millions of rows
