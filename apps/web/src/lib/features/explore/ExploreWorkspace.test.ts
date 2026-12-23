@@ -34,7 +34,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     ...original,
     autocompleteSystems: vi.fn(),
     findByEconomy: vi.fn(),
-    getSystem: vi.fn(),
+    getSystemPlace: vi.fn(),
     getCatalogueViewportSystems: vi.fn(),
     getCommanderTravelHeatmap: vi.fn(),
     getCommanderJournalSummary: vi.fn(),
@@ -423,7 +423,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
     stubRuntime();
     mockFacadeDefaults();
     mockRankedPages();
-    vi.mocked(api.getSystem).mockImplementation(async (id64) => ({
+    vi.mocked(api.getSystemPlace).mockImplementation(async (id64) => ({
       id64,
       name: `Restored ${id64}`,
       lifecycleState: 'ACTIVE',
@@ -1103,7 +1103,7 @@ describe('Choosing a result', () => {
       await arrive(...args);
       landed += 1;
     });
-    vi.mocked(api.getSystem).mockClear();
+    vi.mocked(api.getSystemPlace).mockClear();
     await fireEvent.click(
       within(list).getByRole('button', { name: startsWith(SECOND) }),
     );
@@ -1115,7 +1115,7 @@ describe('Choosing a result', () => {
     );
     // Neither the system searched near nor the chosen one is looked up:
     // both are already known.
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
     expect(mockedPage.url.searchParams.get('selected')).toBe(
       rankedRows[1].id64,
     );
@@ -1130,7 +1130,7 @@ describe('Explore shareable body search', () => {
     stubRuntime();
     mockFacadeDefaults();
     mockRankedPages();
-    vi.mocked(api.getSystem).mockImplementation(async (id64) =>
+    vi.mocked(api.getSystemPlace).mockImplementation(async (id64) =>
       anchorDetail(id64 === anchorB.id64 ? anchorB : anchorA),
     );
   });
@@ -1418,7 +1418,10 @@ describe('Explore shareable body search', () => {
     expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
     expect(screen.getByText('Landable 2 to 5')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Body filters' })).toBeEnabled();
-    expect(api.getSystem).toHaveBeenCalledWith(anchorA.id64, expect.anything());
+    expect(api.getSystemPlace).toHaveBeenCalledWith(
+      anchorA.id64,
+      expect.anything(),
+    );
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     expect(vi.mocked(api.findByEconomy).mock.calls[0][0]).toEqual({
       scope: 'near',
@@ -1438,7 +1441,7 @@ describe('Explore shareable body search', () => {
 
   it('waits for URL resolution and ignores a late response for an earlier anchor', async () => {
     let finish!: (detail: api.SystemDetail) => void;
-    vi.mocked(api.getSystem).mockImplementation((id64) =>
+    vi.mocked(api.getSystemPlace).mockImplementation((id64) =>
       id64 === anchorA.id64
         ? new Promise((resolve) => {
             finish = resolve;
@@ -1446,7 +1449,7 @@ describe('Explore shareable body search', () => {
         : Promise.resolve(anchorDetail(anchorB)),
     );
     const history = renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`);
-    await waitFor(() => expect(api.getSystem).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.getSystemPlace).toHaveBeenCalledTimes(1));
     expect(api.findByEconomy).not.toHaveBeenCalled();
     expect(document.querySelectorAll('[data-system-result]')).toHaveLength(0);
     history.restore(`near=${anchorB.id64}&bodies=elw_count:1-`, {
@@ -1473,7 +1476,7 @@ describe('Explore shareable body search', () => {
         expect(mockedPage.url.searchParams.has('near')).toBe(false),
       );
       expect(mockedPage.state.anchor).toBeNull();
-      expect(api.getSystem).not.toHaveBeenCalled();
+      expect(api.getSystemPlace).not.toHaveBeenCalled();
       expect(api.findByEconomy).not.toHaveBeenCalled();
       expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
       // Filters are never paused now; with no anchor and no economy asked
@@ -1489,9 +1492,11 @@ describe('Explore shareable body search', () => {
     'clears an unresolvable near safely: %s',
     async (failure) => {
       if (failure === 'error')
-        vi.mocked(api.getSystem).mockRejectedValue(new Error('Missing system'));
+        vi.mocked(api.getSystemPlace).mockRejectedValue(
+          new Error('Missing system'),
+        );
       else
-        vi.mocked(api.getSystem).mockResolvedValue({
+        vi.mocked(api.getSystemPlace).mockResolvedValue({
           ...anchorDetail(anchorA),
           ...(failure === 'different-id' ? { id64: anchorB.id64 } : {}),
           ...(failure === 'origin' ? { x: 0, y: 0, z: 0 } : {}),
@@ -1528,7 +1533,9 @@ describe('Explore shareable body search', () => {
   });
 
   it('drops pagination with an unresolvable near so no search across the band runs', async () => {
-    vi.mocked(api.getSystem).mockRejectedValue(new Error('Missing system'));
+    vi.mocked(api.getSystemPlace).mockRejectedValue(
+      new Error('Missing system'),
+    );
     renderEnabled(
       `near=${anchorA.id64}&page_size=25&offset=25&bodies=elw_count:1-`,
     );
@@ -1547,7 +1554,7 @@ describe('Explore shareable body search', () => {
   });
 
   it('accepts Sol as a real origin anchor', async () => {
-    vi.mocked(api.getSystem).mockResolvedValue(
+    vi.mocked(api.getSystemPlace).mockResolvedValue(
       anchorDetail({
         id64: api.SOL_ID64,
         name: 'Sol',
@@ -1706,7 +1713,7 @@ describe('Explore view-state remount', () => {
     vi.mocked(api.autocompleteSystems).mockResolvedValue({
       results: [anchorB],
     });
-    vi.mocked(api.getSystem).mockImplementation(async (id64) =>
+    vi.mocked(api.getSystemPlace).mockImplementation(async (id64) =>
       anchorDetail(id64 === anchorB.id64 ? anchorB : anchorA),
     );
   });
@@ -1729,7 +1736,10 @@ describe('Explore view-state remount', () => {
     const list = screen.getByRole('list', { name: 'System results' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
     const resultText = list.textContent;
-    expect(api.getSystem).toHaveBeenCalledWith(anchorA.id64, expect.anything());
+    expect(api.getSystemPlace).toHaveBeenCalledWith(
+      anchorA.id64,
+      expect.anything(),
+    );
     await fireEvent.input(
       screen.getByRole('combobox', { name: 'System name' }),
       { target: { value: 'Retained URL-only draft' } },
@@ -1877,7 +1887,7 @@ describe('Find as the results page', () => {
       expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
   });
 
   it('offers Show on map beside each result and for them all, as links a new tab can open', async () => {

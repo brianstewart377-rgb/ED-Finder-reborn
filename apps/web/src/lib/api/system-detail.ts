@@ -350,6 +350,45 @@ export async function getSystemSummary(
   };
 }
 
+/** Where a system is, and its name. */
+export type SystemPlace = Readonly<
+  Pick<SystemDetail, 'id64' | 'name' | 'x' | 'y' | 'z'>
+>;
+
+/**
+ * Where a system is, with one small request (getSystem makes six): for the
+ * Map and for Find near a system, which need nothing else of it. An unknown
+ * system rejects with the route's 404 ApiError, as with getSystem.
+ */
+export async function getSystemPlace(
+  id64: Id64,
+  signal?: AbortSignal,
+): Promise<SystemPlace> {
+  const { data } = await getV3System({
+    path: { system_id: parseId64(id64) },
+    throwOnError: true,
+    signal,
+  });
+  const {
+    id64: found,
+    name,
+    x,
+    y,
+    z,
+  } = placed(systemDetailFromV3(data, [], [], []));
+  return { id64: found, name, x, y, z };
+}
+
+/** Only Sol is at 0, 0, 0; anywhere else that means the place is not known. */
+function placed(detail: SystemDetail): SystemDetail {
+  return detail.id64 !== SOL_ID64 &&
+    detail.x === 0 &&
+    detail.y === 0 &&
+    detail.z === 0
+    ? { ...detail, x: undefined, y: undefined, z: undefined }
+    : detail;
+}
+
 export async function getSystem(
   id64: Id64,
   signal?: AbortSignal,
@@ -389,15 +428,7 @@ export async function getSystem(
         canonicalGenerationId: after.data.generation_id,
         canonicalGenerationLabel: after.data.generation_key,
       };
-      if (
-        detail.id64 !== SOL_ID64 &&
-        detail.x === 0 &&
-        detail.y === 0 &&
-        detail.z === 0
-      ) {
-        return { ...detail, x: undefined, y: undefined, z: undefined };
-      }
-      return detail;
+      return placed(detail);
     }
   }
   throw new ApiError(
