@@ -315,10 +315,10 @@ def test_a_typed_figure_is_changed_again_and_never_passes_a_carriers_space(datab
             await carrier.set_typed(conn, MINE, CARRIER, [("steel", 100)], moment)
             await carrier.set_typed(conn, MINE, CARRIER, [("steel", 40_000), ("copper", -5)],
                                     moment.replace(hour=13))
-            return await carrier.newest_carrier(conn, MINE), await carrier.newest_carrier(conn, THEIRS)
+            return await carrier.mine_now(conn, MINE), await carrier.mine_now(conn, THEIRS)
 
     mine, nobodys = through_the_address(database, scenario)
-    assert (mine, nobodys) == (CARRIER, None)
+    assert [one.carrier_id for one in mine] == [CARRIER] and nobodys == []
     assert stock(database)["steel"] == (carrier.CARRIER_CAPACITY_T, "typed", False)
     assert stock(database)["copper"] == (0, "typed", False)
 

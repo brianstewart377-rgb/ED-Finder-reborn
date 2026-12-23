@@ -640,6 +640,10 @@ export type CarrierFigures = {
      * Goods
      */
     goods: Array<CarrierFigure>;
+    /**
+     * Carrier Id
+     */
+    carrier_id?: string | null;
 };
 
 /**
@@ -654,6 +658,18 @@ export type CarrierFiguresSaved = {
      * At
      */
     at: string;
+};
+
+/**
+ * CarrierKept
+ *
+ * Whether the member has the carrier.
+ */
+export type CarrierKept = {
+    /**
+     * Mine
+     */
+    mine: boolean;
 };
 
 /**
@@ -2348,6 +2364,10 @@ export type HaulAnswer = {
      */
     carriers?: Array<HaulCarrier>;
     /**
+     * My Carriers
+     */
+    my_carriers?: Array<HaulMyCarrier>;
+    /**
      * Commanders
      */
     commanders?: Array<HaulCommanderHold>;
@@ -2434,6 +2454,10 @@ export type HaulCarrier = {
      * Capacity T
      */
     capacity_t?: number | null;
+    /**
+     * Aboard T
+     */
+    aboard_t?: number | null;
 };
 
 /**
@@ -2701,6 +2725,26 @@ export type HaulGoodSellers = {
      * Sellers
      */
     sellers: Array<HaulSeller>;
+};
+
+/**
+ * HaulMyCarrier
+ *
+ * One of the member's own fleet carriers, whether or not Haul knows what is on it.
+ */
+export type HaulMyCarrier = {
+    /**
+     * Carrier Id
+     */
+    carrier_id: string;
+    /**
+     * Callsign
+     */
+    callsign: string;
+    /**
+     * Commander Name
+     */
+    commander_name?: string | null;
 };
 
 /**
@@ -8359,6 +8403,36 @@ export type PutHaulCarrierStockResponses = {
 };
 
 export type PutHaulCarrierStockResponse = PutHaulCarrierStockResponses[keyof PutHaulCarrierStockResponses];
+
+export type PutHaulCarrierData = {
+    body: CarrierKept;
+    path: {
+        /**
+         * Carrier Id
+         */
+        carrier_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/carriers/{carrier_id}';
+};
+
+export type PutHaulCarrierErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutHaulCarrierError = PutHaulCarrierErrors[keyof PutHaulCarrierErrors];
+
+export type PutHaulCarrierResponses = {
+    /**
+     * Successful Response
+     */
+    200: CarrierKept;
+};
+
+export type PutHaulCarrierResponse = PutHaulCarrierResponses[keyof PutHaulCarrierResponses];
 
 export type GetCarrierLinkData = {
     body?: never;

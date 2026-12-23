@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Optional
 
+from . import carrier
 from .readings import BIGINT_MAX, Refused, _market_id, when
 
 LOCATED = "CarrierLocation"
@@ -235,26 +236,11 @@ def with_jump_still_to_come(row: CarrierRow) -> CarrierRow:
     return row
 
 
-def one_each(rows: Iterable[CarrierRow]) -> list[CarrierRow]:
-    """One carrier for each commander: the first in ``rows``, which are the
-    newest first. A commander can own one at a time, so another is one they had
-    before. Those whose commander is not known are all kept."""
-    kept: list[CarrierRow] = []
-    owners: set[str] = set()
-    for row in rows:
-        if row.journal_fid is not None:
-            if row.journal_fid in owners:
-                continue
-            owners.add(row.journal_fid)
-        kept.append(row)
-    return kept
-
-
 async def load(conn: Any, account_id: uuid.UUID, mine: Collection[str]) -> list[CarrierRow]:
-    """The member's own fleet carriers, one for each of their commanders.
-    ``mine`` is the commanders linked to the account now: a carrier of one who
-    has left it is not listed. A squadron's carrier has no call sign of a fleet
-    carrier's kind (haul/builds.py) and is not the member's."""
+    """The fleet carriers the member has now (``carrier.mine_now``: the ones
+    the rest of the Haul page counts). ``mine`` is the commanders linked to the
+    account."""
+    now = {one.carrier_id for one in await carrier.mine_now(conn, account_id)}
     rows = await conn.fetch(
         """
         SELECT carrier_id, callsign, journal_fid, system_id64, system_name, system_seen_at,
@@ -265,4 +251,4 @@ async def load(conn: Any, account_id: uuid.UUID, mine: Collection[str]) -> list[
          ORDER BY total_seen_at DESC NULLS LAST, carrier_id
         """,
         account_id, list(mine))
-    return [with_jump_still_to_come(row) for row in one_each(CarrierRow(*row.values()) for row in rows)]
+    return [with_jump_still_to_come(row) for row in (CarrierRow(*row.values()) for row in rows) if row.carrier_id in now]

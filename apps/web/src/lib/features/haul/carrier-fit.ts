@@ -217,12 +217,18 @@ export function fitCarrier(
   };
 }
 
-/** The room a carrier has left, in tonnes: what it can hold less what Haul
- * counts aboard. Null while the site does not know what it can hold. */
+/** What is on a carrier in all, as far as the site knows: more than Haul
+ * counts where only some of the goods were typed. */
+export function aboardAll(carrier: HaulCarrier): number {
+  return Math.max(carrier.counted_t, carrier.aboard_t ?? 0);
+}
+
+/** The room a carrier has left, in tonnes: what it can hold less what is
+ * aboard. Null while the site does not know what it can hold. */
 export function carrierRoom(carrier: HaulCarrier): number | null {
   if (carrier.capacity_t === null || carrier.capacity_t === undefined)
     return null;
-  return Math.max(0, carrier.capacity_t - carrier.counted_t);
+  return Math.max(0, carrier.capacity_t - aboardAll(carrier));
 }
 
 /** Whose each carrier is and the room it has, for the one heading that stands

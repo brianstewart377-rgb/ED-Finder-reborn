@@ -18,8 +18,12 @@ and when that was seen (``edfinder_api.haul.carrier_place``), for the Haul page
 and the map.
 
 ``PUT /api/v1/haul/carrier/stock`` (step 7): what the member types for what
-their own carrier holds, good by good. The journal gives only transfers, so
-this is the starting figure they add to.
+one of their own carriers holds, good by good. The journal gives only
+transfers, so this is the starting figure they add to.
+
+``PUT /api/v1/haul/carriers/{carrier_id}``: the member no longer has that
+carrier, which the game never says, or has it after all
+(``edfinder_api.haul.carrier.give_up``). Nothing is deleted.
 
 ``GET /api/v1/haul/builds/{market_id}/sellers`` (step 6): where to buy what
 one of those builds still needs, and the fewest stops that cover it, from the
@@ -147,6 +151,19 @@ class HaulCarrier(BaseModel):
     counted_t: int
     # What the carrier can hold, when known.
     capacity_t: Optional[int] = None
+    # What is on it in all, as far as is known. More than what Haul counts
+    # where only some of the goods were typed.
+    aboard_t: Optional[int] = None
+
+
+class HaulMyCarrier(BaseModel):
+    """One of the member's own fleet carriers, whether or not Haul knows what is on it."""
+    model_config = ConfigDict(extra="forbid")
+
+    carrier_id: str
+    callsign: str
+    # The commander it belongs to, when known.
+    commander_name: Optional[str] = None
 
 
 class HaulCommanderHold(BaseModel):
@@ -178,6 +195,9 @@ class HaulAnswer(BaseModel):
     plugin_seen_at: Optional[datetime] = None
     # The carriers Haul counts, so the page can show one column each.
     carriers: list[HaulCarrier] = Field(default_factory=list)
+    # The carriers the member has now, one for each commander, to say which one
+    # typed figures are for.
+    my_carriers: list[HaulMyCarrier] = Field(default_factory=list)
     # Each of the member's commanders that has a hold size of their own, in
     # the order of their names (the same each time, whoever signed in last), so
     # the page can count trips at each.
@@ -236,8 +256,11 @@ async def get_haul(
         plugin_seen_at=found.plugin_seen_at,
         carriers=[HaulCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
                               commander_name=names.get(one.journal_fid) if one.journal_fid else None,
-                              counted_t=one.counted_t, capacity_t=one.capacity_t)
+                              counted_t=one.counted_t, capacity_t=one.capacity_t, aboard_t=one.aboard_t)
                   for one in found.carriers],
+        my_carriers=[HaulMyCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
+                                   commander_name=names.get(one.journal_fid) if one.journal_fid else None)
+                     for one in found.my_carriers],
         commanders=[HaulCommanderHold(commander_name=c["commander_name"],
                                       hold_size_t=holds[c["journal_fid"]].hold_size_t,
                                       hold_size_at=holds[c["journal_fid"]].hold_size_at)
@@ -779,6 +802,9 @@ class CarrierFigures(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     goods: list[CarrierFigure] = Field(min_length=1, max_length=200)
+    # Whose they are, by the carrier's number. A page from before it was asked
+    # for does not say, which is enough for a member with one carrier.
+    carrier_id: Optional[str] = Field(None, pattern=r"^[1-9][0-9]{0,17}$")
 
 
 class CarrierFiguresSaved(BaseModel):
@@ -825,7 +851,7 @@ async def delete_haul_build(
 async def put_carrier_stock(
     request: Request, body: CarrierFigures, pool: asyncpg.Pool = Depends(get_pool),
 ) -> CarrierFiguresSaved:
-    """Keep what the member says their own carrier holds, good by good. The
+    """Keep what the member says one of their own carriers holds, good by good. The
     journal gives each transfer but never what was aboard before, so this is
     the figure the journal's later transfers are added to."""
     require_same_origin(request)
@@ -839,11 +865,47 @@ async def put_carrier_stock(
         if not await builds.ready(conn):
             raise HTTPException(503, NOT_READY)
         async with conn.transaction():
-            carrier_id = await carrier.newest_carrier(conn, user.account_id)
-            if carrier_id is None:
+            mine = [one.carrier_id for one in await carrier.mine_now(conn, user.account_id)]
+            if not mine:
                 raise HTTPException(
                     409, "Your carrier has not been seen yet. Press Send past journals in the plugin first.")
+            if body.carrier_id is None and len(mine) > 1:
+                raise HTTPException(409, "You have more than one carrier. Load the page again to say which one it is.")
+            carrier_id = mine[0] if body.carrier_id is None else int(body.carrier_id)
+            if carrier_id not in mine:
+                raise HTTPException(404, "That is not one of your carriers.")
             moment = datetime.now(timezone.utc)
             saved = await carrier.set_typed(
                 conn, user.account_id, carrier_id, [(one.symbol, one.tonnes) for one in body.goods], moment)
     return CarrierFiguresSaved(saved=saved, at=moment)
+
+
+class CarrierKept(BaseModel):
+    """Whether the member has the carrier."""
+    model_config = ConfigDict(extra="forbid")
+
+    mine: bool
+
+
+@router.put("/carriers/{carrier_id}", response_model=CarrierKept, operation_id="putHaulCarrier")
+@limiter.limit("60/hour")
+async def put_haul_carrier(
+    request: Request, body: CarrierKept, carrier_id: int = Path(gt=0, le=9223372036854775807),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> CarrierKept:
+    """The member no longer has this carrier: the game writes nothing when one
+    is sold or scrapped, and Haul would count what was on it for good. Nothing
+    is deleted, and it counts again when they say they have it after all, or
+    when the game says something newer of it."""
+    require_same_origin(request)
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, "Sign-in required")
+    async with pool.acquire() as conn:
+        if not await builds.ready(conn) or not await removed.ready(conn):
+            raise HTTPException(503, NOT_READY)
+        known = await (carrier.take_back(conn, user.account_id, carrier_id) if body.mine else
+                       carrier.give_up(conn, user.account_id, datetime.now(timezone.utc), carrier_id=carrier_id))
+    if not known:
+        raise HTTPException(404, "That is not one of your carriers.")
+    return body

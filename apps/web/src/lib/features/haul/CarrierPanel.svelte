@@ -6,6 +6,7 @@
     CarrierLinkAnswer,
     HaulCarriersAnswer,
     HaulGood,
+    HaulMyCarrier,
   } from '$lib/api/client';
   import type { Counted } from './carrier-link';
   import CarrierLinkBox from './CarrierLinkBox.svelte';
@@ -14,6 +15,7 @@
 
   let {
     goods,
+    mine = [],
     seen,
     link = $bindable(null),
     failed = $bindable(false),
@@ -27,6 +29,8 @@
   }: {
     /** The goods in the page's table, to type a figure for. */
     goods: readonly HaulGood[];
+    /** The carriers the member has now, to type for one of them. */
+    mine?: readonly HaulMyCarrier[];
     /** Whether the game has told Haul that the member has a carrier: the site
      * takes no typed figures before that. */
     seen: boolean;
@@ -52,6 +56,10 @@
     failed={carriersFailed}
     {haulingTo}
     onretry={oncarriers}
+    onchanged={() => {
+      oncarriers();
+      void onsaved();
+    }}
   />
   <p class="ways">Tell Haul what is on it in any one of these ways:</p>
   <CarrierLinkBox bind:answer={link} bind:failed {counted} {onreturned} />
@@ -75,7 +83,7 @@
     {:else if goods.length === 0}
       <p class="state-copy">Nothing more is needed, so there is no need to.</p>
     {:else}
-      <CarrierStockBox {goods} {onsaved} />
+      <CarrierStockBox {goods} carriers={mine} {onsaved} />
     {/if}
   </section>
 </div>

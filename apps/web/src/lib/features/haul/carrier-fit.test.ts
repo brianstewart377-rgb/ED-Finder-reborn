@@ -252,6 +252,13 @@ describe('the figures the page gives the calculation', () => {
     expect(carrierRoom({ ...carrier, counted_t: 26_000 })).toBe(0);
   });
 
+  it('counts what the game says is aboard where Haul knows only part of it', () => {
+    // 300 t typed, on a carrier with 15,000 t of other things.
+    const typed = { ...carrier, counted_t: 300, aboard_t: 15_000 };
+    expect(carrierRoom(typed)).toBe(10_000);
+    expect(carrierRoom({ ...typed, aboard_t: 100 })).toBe(24_700);
+  });
+
   it('gives no room while the site does not know what the carrier can hold', () => {
     expect(carrierRoom({ ...carrier, capacity_t: null })).toBeNull();
     const { capacity_t: _gone, ...without } = carrier;

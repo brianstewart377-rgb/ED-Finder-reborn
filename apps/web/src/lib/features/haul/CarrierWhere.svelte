@@ -2,9 +2,11 @@
   // "Where it is", at the top of the Haul page's carrier panel: the system each
   // of the member's own carriers was last seen in, when, and how far that is
   // from the system being hauled to.
-  import type { HaulCarriersAnswer } from '$lib/api/client';
+  import { setCarrierMine, type HaulCarriersAnswer } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import CarrierGone from './CarrierGone.svelte';
+  import { siteSaid } from './site-said';
   import {
     carrierName,
     carrierSystem,
@@ -18,6 +20,7 @@
     failed,
     haulingTo,
     onretry,
+    onchanged,
     now = () => Date.now(),
   }: {
     /** What the site says, or null until it has. */
@@ -26,15 +29,44 @@
     /** The name of the system the page is on. */
     haulingTo: string | null;
     onretry: () => void;
+    /** Called when a carrier no longer counts, or counts again. */
+    onchanged: () => void;
     now?: () => number;
   } = $props();
 
   // The clock as the answer came: the panel is shut most of the time.
   const read = $derived(answer ? now() : 0);
+
+  // The carrier just said to be gone, until the panel shuts: to put it back.
+  let gone = $state.raw<{ id: string; name: string } | null>(null);
+  let problem = $state<string | null>(null);
+
+  async function putBack(id: string): Promise<void> {
+    problem = null;
+    try {
+      await setCarrierMine(id, true);
+      gone = null;
+      onchanged();
+    } catch (cause) {
+      problem = siteSaid(cause);
+    }
+  }
 </script>
 
 <section data-testid="haul-carrier-where">
   <h3>Where it is</h3>
+  {#if gone}
+    {@const { id, name } = gone}
+    <p role="status" class="gone" data-testid="haul-carrier-gone">
+      {name} no longer counts.
+      <button
+        type="button"
+        class="quiet-button"
+        onclick={() => void putBack(id)}>Put it back</button
+      >
+    </p>
+    {#if problem}<p role="alert">{problem}</p>{/if}
+  {/if}
   {#if failed}
     <p role="alert">
       That could not be read just now.
@@ -69,6 +101,15 @@
             <p>Not seen yet. Dock at it with EDMC running.</p>
           {/if}
           {#if jump}<p class="jump">{jump}</p>{/if}
+          <CarrierGone
+            carrierId={carrier.carrier_id}
+            name={carrierName(carrier)}
+            ongone={() => {
+              gone = { id: carrier.carrier_id, name: carrierName(carrier) };
+              problem = null;
+              onchanged();
+            }}
+          />
         </li>
       {/each}
     </ul>
@@ -117,6 +158,9 @@
   }
   .jump {
     color: var(--warn);
+  }
+  .gone {
+    margin-bottom: 0.6rem;
   }
   .how {
     margin-top: 0.6rem;

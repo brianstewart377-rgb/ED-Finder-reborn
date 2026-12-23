@@ -24,7 +24,7 @@ import re
 
 import pytest
 
-from edfinder_api.haul import carrier_place, readings
+from edfinder_api.haul import carrier, carrier_place, readings
 from tests.test_edmc_plugin import (  # noqa: F401  (settings_tab is a fixture)
     MY_FID as PILOT, Box, FakeConfig, Site, commander, plugin, settings_tab)
 from tests.test_haul_carrier import ANOTHER, CARRIER, docked_at_a_carrier, lines as carrier_lines, located_at_a_carrier
@@ -118,7 +118,7 @@ def test_a_jump_is_told_until_a_line_places_the_carrier_after_it():
 def test_a_commander_has_one_carrier_the_newest():
     first, before, other, unknown = row(), row(carrier_id=1), row(carrier_id=2, journal_fid="F2"), row(
         carrier_id=3, journal_fid=None)
-    assert carrier_place.one_each([first, before, other, unknown, unknown]) == [first, other, unknown, unknown]
+    assert carrier.one_each([first, before, other, unknown, unknown]) == [first, other, unknown, unknown]
 
 
 def test_the_migration_adds_seven_columns_and_one_table_and_nothing_else():

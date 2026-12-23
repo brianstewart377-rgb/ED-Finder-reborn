@@ -1243,6 +1243,7 @@
     >
       <CarrierPanel
         goods={table?.goods ?? []}
+        mine={answer.my_carriers}
         seen={answer.carrier_total_t !== null &&
           answer.carrier_total_t !== undefined}
         bind:link
