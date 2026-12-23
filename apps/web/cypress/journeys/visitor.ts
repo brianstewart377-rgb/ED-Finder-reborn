@@ -1223,7 +1223,8 @@ describe('What a visitor does', () => {
         .should('be.visible')
         .contains('Orbital slots: used / total.');
       cy.get('[data-testid=plan-panel-key-close]').should('have.focus');
-      top().should('equal', before);
+      // (Firefox gives the same place with another last decimal.)
+      top().should('be.closeTo', before, 0.1);
     });
     cy.injectAxe();
     cy.checkA11y();
