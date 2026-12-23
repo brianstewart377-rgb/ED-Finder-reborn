@@ -550,12 +550,12 @@
   --hazard: repeating-linear-gradient(135deg, #8f1206 0 8px, #5c0a03 8px 16px);
 
   --build-ground: #140803;
-  --build-tint: 100%;
-  --build-tint-low: 100%;
+  --build-tint: 42%;
+  --build-tint-low: 26%;
   --build-edge: 100%;
-  --build-glow: 42%;
-  --build-text: #0d0502;
-  --build-strip: 0;
+  --build-glow: 16%;
+  --build-text: #fff1df;
+  --build-strip: 1;
   --build-stripe: 34%;
   --build-stripes-turn: 135deg;
   --build-stripes-lit: 6px;
