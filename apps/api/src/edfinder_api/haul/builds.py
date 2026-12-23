@@ -27,6 +27,9 @@ be carried to the site in a ship's hold, from wherever it is bought or
 stored. Each commander of the account that has a hold size of their own
 (migration 040) is listed with it, so the page can count trips at each.
 
+A build another member shares with this one (haul/sharing.py, migration 050) is
+listed apart, and is in the sum only when the member has ticked it.
+
 All SQL is parameterised. Nothing is worked out ahead: the lists are a few
 hundred rows per member.
 """
@@ -37,7 +40,7 @@ import math
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Collection, Mapping, Optional, Sequence
 
 
@@ -100,6 +103,9 @@ class Build:
     # When its port was seen standing (haul/standing.py), for one the game's
     # own list has not called finished.
     standing_at: Optional[datetime] = None
+    # What there is to say of a build that is shared, the member's own or
+    # another's (haul/sharing.py); None for one that is not.
+    told: Optional[Any] = None
 
 
 @dataclass
@@ -166,6 +172,10 @@ class Haul:
     # The builds whose port has been seen standing since the member last read
     # the site: no longer listed, and counted only when asked for by number.
     finished: list[Build] = field(default_factory=list)
+    # Whether builds can be shared yet (migration 050), and the ones other
+    # members share with this one.
+    sharing_ready: bool = False
+    shared: list[Build] = field(default_factory=list)
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -267,21 +277,46 @@ def newest_readings_sql(with_commander: bool) -> str:
 
 
 async def newest_readings(conn: Any, account_id: uuid.UUID,
-                          galaxy_schema: Optional[str] = None) -> list[Mapping[str, Any]]:
+                          galaxy_schema: Optional[str] = None) -> list[dict[str, Any]]:
     """Each of the member's sites at its newest reading, without the ones they
     removed from their list (haul/removed.py) and the ones in a system whose
     claim they have given up since. One whose port has been seen standing since
-    counts as complete, and ``standing_at`` says when (haul/standing.py)."""
-    from . import claims, removed, standing  # these take their helpers from readings.py, or from here
+    counts as complete, and ``standing_at`` says when (haul/standing.py). For a
+    build they share, the newest reading may be that of a member who helps
+    there (haul/sharing.py)."""
+    from . import claims, removed, sharing, standing  # these take their helpers from readings.py, or from here
 
     given_up = await claims.given_up(conn, account_id)
-    rows = [row for row in removed.still_listed(
+    rows = await sharing.with_helpers(conn, account_id, [row for row in removed.still_listed(
         await conn.fetch(newest_readings_sql(await claims.has_commander(conn)), account_id),
         await removed.removed(conn, account_id))
-        if row["system_id64"] not in given_up or row["read_at"] > given_up[row["system_id64"]]]
+        if row["system_id64"] not in given_up or row["read_at"] > given_up[row["system_id64"]]])
     seen = await standing.finished(conn, galaxy_schema, rows)
     return [{**row, "standing_at": seen.get(row["market_id"]),
              "complete": row["complete"] or row["market_id"] in seen} for row in rows]
+
+
+async def listed(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -> tuple[
+        list[dict[str, Any]], list[dict[str, Any]], Optional[dict[int, Optional[str]]]]:
+    """Every site of the member's at its newest reading; the unfinished ones
+    that are in their list, newest first, those whose port has been seen
+    standing among them (``standing_at``); and the systems they have claimed.
+
+    Any commander can dock at any site, and a member who helps a friend build
+    does not want the friend's sites in their own list. So once any of the
+    member's claims is known, only the builds in systems they have claimed are
+    listed: one in another system, or one whose system is not known, is left
+    out of the answer altogether (the owner's decision, 14 December 2026). A
+    site named later, by a docking there, comes into the list then."""
+    from . import claims  # claims.py takes its helpers from readings.py
+
+    readings = await newest_readings(conn, account_id, galaxy_schema)
+    open_ones = [row for row in readings if not row["failed"] and (not row["complete"] or row["standing_at"])]
+    open_ones.sort(key=lambda row: row["read_at"], reverse=True)
+    claimed = await claims.claimed(conn, account_id)
+    if claimed is not None:
+        open_ones = [row for row in open_ones if row["system_id64"] in claimed]
+    return readings, open_ones, claimed
 
 
 async def _system_names(conn: Any, galaxy_schema: Optional[str], rows: Sequence[Mapping[str, Any]]) -> dict[int, str]:
@@ -326,6 +361,17 @@ async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     return found
 
 
+def is_counted(build: Build, counted: Optional[Collection[int]]) -> bool:
+    """Whether a build is in the sum: one of those asked for, or, when nothing
+    was asked, any of the member's own that is still being built and those
+    shared ones they have ticked."""
+    if counted is not None:
+        return build.market_id in counted
+    if build.standing_at is not None:
+        return False
+    return build.told is None or build.told.mine or build.told.helping
+
+
 async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
                counted: Optional[Collection[int]] = None) -> Haul:
     """The member's builds, each with its newest reading, and the ones they
@@ -344,22 +390,18 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
 
     A build whose port has been seen standing is in ``finished`` instead, and
     is added up only when ``counted`` names it: the member has it back."""
-    readings = await newest_readings(conn, account_id, galaxy_schema)
-    open_ones = [row for row in readings if not row["failed"] and (not row["complete"] or row["standing_at"])]
-    open_ones.sort(key=lambda row: row["read_at"], reverse=True)
-
-    # Any commander can dock at any site, and a member who helps a friend build
-    # does not want the friend's sites in their own list. So once any of the
-    # member's claims is known, only the builds in systems they have claimed are
-    # listed: one in another system, or one whose system is not known, is left
-    # out of the answer altogether (the owner's decision, 14 December 2026). A
-    # site named later, by a docking there, comes into the list then.
     # These take their helpers from readings.py, or from here.
-    from . import carrier as carrier_rows, claims, first_port
+    from . import carrier as carrier_rows, claims, first_port, sharing
 
-    claimed = await claims.claimed(conn, account_id)
-    if claimed is not None:
-        open_ones = [row for row in open_ones if row["system_id64"] in claimed]
+    readings, open_ones, claimed = await listed(conn, account_id, galaxy_schema)
+    with_me = await sharing.shared_with(conn, account_id, galaxy_schema)
+    if claimed is None:
+        # The list holds every site they have docked at. These are known to be
+        # another member's, so they are listed as shared and not as their own.
+        open_ones = [row for row in open_ones if row["market_id"] not in with_me]
+    mine = {row["market_id"] for row in open_ones}
+    others = sorted((one for market, one in with_me.items() if market not in mine),
+                    key=lambda one: one.row["read_at"], reverse=True)
 
     ship = await conn.fetchrow(
         "SELECT hold_size_t, hold_size_at FROM v3_private.haul_ship WHERE owner_account_id = $1",
@@ -401,29 +443,37 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         "SELECT max(last_used_at) FROM v3_identity.plugin_key WHERE account_id = $1 AND revoked_at IS NULL",
         account_id)
 
-    needs_of = {row["market_id"]: _json(row["needs"]) for row in open_ones}
+    every_one = [*open_ones, *(one.row for one in others)]
+    needs_of = {row["market_id"]: _json(row["needs"]) for row in every_one}
     symbols = sorted({need["symbol"] for needs in needs_of.values() for need in needs})
     names = {row["symbol"]: row["display_name"] for row in await conn.fetch(
         "SELECT symbol, display_name FROM v3_vocab.commodity WHERE symbol = ANY($1::text[])", symbols)}
 
-    system_names = await _system_names(conn, galaxy_schema, open_ones)
+    system_names = await _system_names(conn, galaxy_schema, every_one)
+    told = await sharing.tell(
+        conn, account_id, [*(sharing.Shared(account_id, claims.whose(claimed, row["system_id64"], None), row)
+                             for row in open_ones), *others], datetime.now(timezone.utc))
 
-    builds = [
-        Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
-              *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
-              table(needs_of[row["market_id"]], names, carrier, hold_size_t, per_carrier),
-              claims.whose(claimed, row["system_id64"], row["journal_fid"]), row["standing_at"])
-        for row in open_ones]
-    together = table(added_up([needs_of[row["market_id"]] for row in open_ones
-                               if (row["standing_at"] is None if counted is None else row["market_id"] in counted)]),
-                     names, carrier, hold_size_t, per_carrier)
+    def build_of(row: Mapping[str, Any], whose: Optional[str]) -> Build:
+        market = row["market_id"]
+        return Build(market, row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
+                     *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
+                     table(needs_of[market], names, carrier, hold_size_t, per_carrier), whose, row["standing_at"],
+                     told.get(market))
+
+    builds = [build_of(row, claims.whose(claimed, row["system_id64"], row["journal_fid"])) for row in open_ones]
+    # The Frontier number of another member's commander stays here.
+    shared = [build_of(one.row, None) for one in others]
+    together = table(added_up([needs_of[build.market_id] for build in (*builds, *shared)
+                               if is_counted(build, counted)]), names, carrier, hold_size_t, per_carrier)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None,
                 carrier_at, [one for one in builds if one.standing_at is None], together, total_t, total_at,
                 counted_t, claimed is not None, plugin_seen_at,
                 carriers=shares, commanders=await _commander_holds(conn, account_id), my_carriers=now,
                 first_ports=[one for one in await first_port.load(conn, account_id, readings)
                              if one.due_at is not None],
-                finished=[one for one in builds if one.standing_at is not None])
+                finished=[one for one in builds if one.standing_at is not None],
+                sharing_ready=await sharing.ready(conn), shared=shared)
 
 
 async def _commander_holds(conn: Any, account_id: uuid.UUID) -> list[CommanderHold]:

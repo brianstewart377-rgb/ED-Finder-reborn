@@ -47,11 +47,12 @@ TABLES = {
 }
 
 
-# The tables later migrations added (037, 038, 040 and 041); the nine above are 034's.
+# The tables later migrations added (037, 038, 040, 041 and 050); the nine above are 034's.
 CLAIM_TABLE = ("v3_private", "haul_system_claim")
 COMMANDER_SHIP_TABLE = ("v3_private", "haul_commander_ship")
 BUILD_REMOVED_TABLE = ("v3_private", "haul_build_removed")
-LATER_TABLES = {CLAIM_TABLE, ("v3_private", "haul_frontier_link"), COMMANDER_SHIP_TABLE, BUILD_REMOVED_TABLE}
+LATER_TABLES = {CLAIM_TABLE, ("v3_private", "haul_frontier_link"), COMMANDER_SHIP_TABLE, BUILD_REMOVED_TABLE,
+                ("v3_private", "haul_build_share"), ("v3_private", "haul_build_helper")}
 
 
 def code_of(text: str) -> str:

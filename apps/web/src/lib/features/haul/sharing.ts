@@ -1,0 +1,99 @@
+// Words and small sums for builds that members share with each other. Who can
+// see what is decided by the site (edfinder_api/haul/sharing.py), never here.
+import { ApiError } from '@ed-finder/api-client/core';
+import type {
+  HaulBringing,
+  HaulBuild,
+  HaulSharedBuild,
+  HaulSharing,
+} from '$lib/api/client';
+import { asOf, buildNames } from './haul';
+
+/** Who a build of the member's is shared with, in a few words; null when with
+ * nobody. */
+export function sharedWithText(
+  sharing: HaulSharing | null | undefined,
+): string | null {
+  if (!sharing) return null;
+  if (sharing.everyone) return 'Shared with all members';
+  if (sharing.names.length === 0) return null;
+  return sharing.names.length === 1
+    ? `Shared with ${sharing.names[0]}`
+    : `Shared with ${sharing.names.length} members`;
+}
+
+/** "as of 14:02 today", and whose docking that was when it was not the
+ * member's own. */
+export function readText(
+  build: Pick<HaulBuild, 'read_at' | 'read_by'>,
+  now: Date = new Date(),
+): string {
+  const when = asOf(build.read_at, now);
+  return build.read_by ? `${when}, by ${build.read_by}` : when;
+}
+
+/** Whether another member shares this build with the member. */
+export function isSharedWithMe(build: HaulBuild): build is HaulSharedBuild {
+  return 'owner_name' in build;
+}
+
+/** The market numbers of the shared builds the member has ticked. */
+export function tickedIds(
+  shared: readonly HaulSharedBuild[] | null | undefined,
+): number[] {
+  return (shared ?? [])
+    .filter((build) => build.helping)
+    .map((build) => build.market_id);
+}
+
+/** Whether there is anyone to tell what the member is bringing. */
+export function canBring(build: HaulBuild): boolean {
+  return isSharedWithMe(build) || sharedWithText(build.sharing) !== null;
+}
+
+/** One line under a good: who is bringing how much of it, and to where when
+ * the table is of more than one build. */
+export interface OnTheWay extends HaulBringing {
+  marketId: number;
+  site: string | null;
+}
+
+/** What is being brought to these builds, by the good's symbol. */
+export function onTheWay(
+  builds: readonly HaulBuild[],
+  nameSites: boolean,
+): Map<string, OnTheWay[]> {
+  const found = new Map<string, OnTheWay[]>();
+  for (const build of builds) {
+    for (const one of build.bringing ?? []) {
+      const line = {
+        ...one,
+        marketId: build.market_id,
+        site: nameSites ? buildNames(build).site : null,
+      };
+      found.set(one.symbol, [...(found.get(one.symbol) ?? []), line]);
+    }
+  }
+  return found;
+}
+
+/** The tonnes somebody typed: a whole number above nothing, or null. */
+export function typedTonnes(text: string): number | null {
+  const plain = text.replace(/[,\s]/g, '');
+  if (!/^[0-9]{1,6}$/.test(plain)) return null;
+  return Number(plain) || null;
+}
+
+/** What went wrong, as the site says it. */
+export function problemText(cause: unknown): string {
+  if (cause instanceof ApiError) {
+    const detail =
+      cause.body && typeof cause.body === 'object' && 'detail' in cause.body
+        ? (cause.body as { detail: unknown }).detail
+        : null;
+    if (typeof detail === 'string') return detail;
+    if (cause.status === 429) return 'That was too often. Try again later.';
+    return 'The site could not be reached. Try again in a minute.';
+  }
+  return cause instanceof Error ? cause.message : String(cause);
+}
