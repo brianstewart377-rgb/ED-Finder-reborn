@@ -5,7 +5,8 @@
  * components only lay the words out, and so that the words can be tested
  * without a page. No game number is worked out here: they are the API's (the
  * planner's own code), and are only written down. The one sum of the page's
- * own is an average, the ground slots of a system over its landable bodies.
+ * own is an average, the ground slots of a system over its landable bodies;
+ * the people a port holds are Plan's figures (population-figures.ts).
  *
  * `tests/test_find_card.py` holds this file to the API: every kind of body,
  * every bonus and penalty of the rulebook and every facility a card can name
@@ -24,6 +25,12 @@ import type {
   EconomyRule,
 } from '$lib/api/client';
 import { ratingEconomyLabel } from '$lib/components/system-detail-format';
+import {
+  BIG_PORTS_IN_ORBIT,
+  BODY_TIMES,
+  PEOPLE_BODIES,
+  PORTS,
+} from '$lib/features/plan/population-figures';
 import { bodiesKnownText } from './bodies-known';
 
 export const economyLabel = ratingEconomyLabel;
@@ -493,18 +500,20 @@ export function peopleWords(people: number): string {
   return whole(people);
 }
 
-/** What the guide measured ports to grow to at this kind of body. */
+/** What the big ports in orbit hold here once they are full, at the two kinds
+ * of body where that can decide what to build. The figures are Plan's own
+ * (population-figures.ts), not the answer's. */
 export function populationWords(
-  pick: Pick<EconomyCardPick, 'population' | 'body'>,
+  pick: Pick<EconomyCardPick, 'body'>,
 ): string | null {
-  if (!pick.population.length) return null;
-  const kind = BODY_KIND_WORDS[pick.body.kind] ?? pick.body.kind;
-  const rows = pick.population.map((row, position) =>
-    position === 0
-      ? `a ${row.port} port growing to about ${peopleWords(row.people)} people in about a year`
-      : `a ${row.port} port to about ${peopleWords(row.people)}`,
+  const kind = PEOPLE_BODIES.find((each) => each === pick.body.kind);
+  if (!kind) return null;
+  const rows = BIG_PORTS_IN_ORBIT.map(
+    ([words, facility], position) =>
+      `${words}${position ? '' : ' fills up'} to about ${peopleWords(PORTS[facility].people * BODY_TIMES[kind])}${position ? '' : ' people'}`,
   );
-  return `People: at ${/^[aeiou]/iu.test(kind) ? 'an' : 'a'} ${kind}, the guide measured ${inWords(rows, 'and')}. More people means more goods.`;
+  const name = BODY_KIND_WORDS[kind];
+  return `People: at ${/^[aeiou]/iu.test(name) ? 'an' : 'a'} ${name}, ${inWords(rows, 'and')}. It takes over a year. More people means more goods.`;
 }
 
 // -- the system's room, and its place in the list ---------------------------------------------

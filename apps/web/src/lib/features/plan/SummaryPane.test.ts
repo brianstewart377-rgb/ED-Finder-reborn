@@ -677,7 +677,7 @@ describe('the points, the port costs and the counts', () => {
     expect(about.open).toBe(false);
     expect(within(about).getByText('About these figures')).toBeVisible();
     expect(about).toHaveTextContent(
-      'Rules version cre-knowledge-v0.5.0+edfinder.2. System stats from Colonization Construction v3, by DaftMav. Population and the system score are not worked out yet.',
+      'Rules version cre-knowledge-v0.5.0+edfinder.2. System stats from Colonization Construction v3, by DaftMav. Population as real colonies showed it in December 2026. The system score is not worked out yet.',
     );
   });
 
@@ -853,6 +853,7 @@ describe('system unlocks and the haul', () => {
       'System stats',
       'Needs attention (6)',
       'Building now',
+      'Population',
       'System unlocks (9)',
       'Haul',
     ]);
