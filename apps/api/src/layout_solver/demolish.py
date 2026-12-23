@@ -19,7 +19,7 @@ So the solver keeps to the safe side of all of that:
 - the points left never go below zero for it, nor lower than they were;
 - a planned step that is kept stays as it was, buildable or blocked (so where
   one is blocked for want of points, little that gives points back may go);
-- nothing on a body where the member leaves slots empty.
+- nothing where the member leaves slots of that kind empty.
 """
 
 from __future__ import annotations

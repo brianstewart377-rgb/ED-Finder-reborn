@@ -13,6 +13,8 @@
   } from '$lib/api/client';
   import { ratingEconomyLabel } from '$lib/components/system-detail-format';
   import Term from '$lib/features/explore/Term.svelte';
+  import TakeDown from './TakeDown.svelte';
+  import type { GoodsTable } from './goods';
   import { tonnes } from '$lib/features/haul/haul';
   import { tripsPhrase, tripsShort, type Ships } from './cargo';
   import {
@@ -52,6 +54,7 @@
     builtSoFar,
     outOfDate,
     taken,
+    goods,
     ontake,
   }: {
     result: PlanProposalsV1;
@@ -74,6 +77,8 @@
     outOfDate: boolean;
     /** What to say once the layout is in the plan. */
     taken: string;
+    /** The goods' names. */
+    goods: GoodsTable | null;
     ontake: () => void;
   } = $props();
   const id = $props.id();
@@ -112,6 +117,15 @@
       asked: floors.find((floor) => floor.stat === key) ?? null,
     })).sort((a, b) => Number(!a.asked) - Number(!b.asked));
   });
+
+  const down = $derived(stop.taken_down?.length ?? 0);
+  function takeWords(added: number, gone: number): string {
+    const these = added === 1 ? 'this build' : `these ${added} builds`;
+    if (!gone) return `Add ${these} to my plan`;
+    return added
+      ? `Demolish ${gone} and add ${these} to my plan`
+      : `Mark ${gone} as demolished in my plan`;
+  }
 
   function bodyName(ref: string | null): string {
     return locationLabel(ref, locations, bodies, systemName);
@@ -341,11 +355,12 @@
       </p>
     {/if}
 
+    <TakeDown {stop} {facilities} table={goods} {portName} />
     {#if taken}
       <p class="done" role="status" data-testid="plan-propose-taken">
         {taken}
       </p>
-    {:else if stop.new_sites.length === 0}
+    {:else if stop.new_sites.length + down === 0}
       <p class="done" data-testid="plan-propose-nothing">
         Nothing more needs building: your plan already has what you asked for.
       </p>
@@ -355,10 +370,7 @@
         class="plan-propose-take"
         data-testid="plan-propose-take"
         disabled={outOfDate}
-        onclick={ontake}
-        >Add {stop.new_sites.length === 1
-          ? 'this build'
-          : `these ${stop.new_sites.length} builds`} to my plan</button
+        onclick={ontake}>{takeWords(stop.new_sites.length, down)}</button
       >
     {/if}
 

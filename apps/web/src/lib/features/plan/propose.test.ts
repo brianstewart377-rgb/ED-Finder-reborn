@@ -88,7 +88,12 @@ describe('what the page asks of the route', () => {
         { ...asks[1], first: '' },
         { body_ref: world4, first: 'Tourism', second: 'Tourism' },
       ],
-      { fill: true, keepPlanned: true, usePredicted: false },
+      {
+        fill: true,
+        keepPlanned: true,
+        usePredicted: false,
+        mayDemolish: false,
+      },
     );
     expect(some.targets).toEqual([sent.targets![0]]);
     expect([some.fill, some.keep_planned, some.use_predicted_slots]).toEqual([
@@ -252,11 +257,17 @@ describe('asking for a stat', () => {
       fill: false,
       keepPlanned: true,
       usePredicted: true,
+      mayDemolish: false,
     });
     expect(switchesFor(NOT_CHOSEN, [])).toEqual(DEFAULT_SWITCHES);
     expect(
       switchesFor({ ...NOT_CHOSEN, fill: true, keepPlanned: false }, goals),
-    ).toEqual({ fill: true, keepPlanned: false, usePredicted: true });
+    ).toEqual({
+      fill: true,
+      keepPlanned: false,
+      usePredicted: true,
+      mayDemolish: false,
+    });
   });
 
   it('steps up to a whole figure, never short of the step', () => {
@@ -371,7 +382,12 @@ describe('what was asked for last', () => {
         { stat: 'standard_of_living', at_least: -29 },
         { stat: 'wealth', at_least: null },
       ],
-      switches: { fill: true, keepPlanned: false, usePredicted: true },
+      switches: {
+        fill: true,
+        keepPlanned: false,
+        usePredicted: true,
+        mayDemolish: null,
+      },
     });
     remember('1', one);
     remember('2', two);

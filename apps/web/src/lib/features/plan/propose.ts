@@ -24,6 +24,11 @@ import { STAT_ROWS, type PlanStats } from './stats-presentation';
 /** What the whole thing is called, wherever a member meets it. */
 export const PROPOSE_NAME = 'Work it out for me';
 
+/** What is known of demolishing (Frontier's notes of 29 September 2025 and 1
+ * July 2026, the Mega Guide, and players), and that it is not all of it. */
+export const DEMOLISH_HELP =
+  'The game takes it down at its weekly maintenance. Its points come back; the goods do not. Never offered here: a port, or a build that another one needs. The game may have limits nobody has written down, so check in Architect Mode first.';
+
 /** One market asked for: the port that leads at a body (one is founded
  * where the body has none), its first economy and, if wanted, its second.
  * `first` is empty until it is chosen. `ground`: the port on the ground, where
@@ -42,6 +47,8 @@ export interface ProposeSwitches {
   keepPlanned: boolean;
   /** May build on ground slots whose count is a prediction. */
   usePredicted: boolean;
+  /** May take down builds that stand, each named in the answer. */
+  mayDemolish: boolean;
 }
 
 /** What a request for markets alone starts from: how the owner builds. */
@@ -49,6 +56,7 @@ export const DEFAULT_SWITCHES: ProposeSwitches = {
   fill: true,
   keepPlanned: false,
   usePredicted: true,
+  mayDemolish: false,
 };
 
 /** What a request with a stat in it starts from: add to the plan there is,
@@ -57,6 +65,7 @@ export const STAT_SWITCHES: ProposeSwitches = {
   fill: false,
   keepPlanned: true,
   usePredicted: true,
+  mayDemolish: false,
 };
 
 /** The switches the member has set; null for one left as it starts. */
@@ -68,6 +77,7 @@ export const NOT_CHOSEN: ChosenSwitches = {
   fill: null,
   keepPlanned: null,
   usePredicted: null,
+  mayDemolish: null,
 };
 
 /** The switches as they are: the member's own, and for the rest what this
@@ -81,6 +91,7 @@ export function switchesFor(
     fill: chosen.fill ?? usual.fill,
     keepPlanned: chosen.keepPlanned ?? usual.keepPlanned,
     usePredicted: chosen.usePredicted ?? usual.usePredicted,
+    mayDemolish: chosen.mayDemolish ?? usual.mayDemolish,
   };
 }
 
@@ -259,13 +270,14 @@ export function toProposeRequest(
     fill: switches.fill,
     keep_planned: switches.keepPlanned,
     use_predicted_slots: switches.usePredicted,
+    ...(switches.mayDemolish ? { may_demolish: true } : {}),
     ...(floors.length ? { floors, weighted_stats: weighted } : {}),
     ...(keepFree.length ? { keep_free: [...keepFree] } : {}),
   };
 }
 
 /** The plan with a proposed layout taken into it: the sites the layouts set
- * aside go, and the layout's new sites follow the rest as planned sites, in
+ * aside go, those to take down first are marked as demolished, and the layout's new sites follow the rest as planned sites, in
  * the order to build them. */
 export function takeProposal(
   model: PlannerModel,
@@ -274,10 +286,17 @@ export function takeProposal(
   newId: () => string = () => crypto.randomUUID(),
 ): PlannerModel {
   const gone = new Set(setAside);
+  const down = new Set((stop.taken_down ?? []).map((site) => site.site_id));
   return {
     ...model,
     sites: [
-      ...model.sites.filter((site) => !gone.has(site.site_id)),
+      ...model.sites
+        .filter((site) => !gone.has(site.site_id))
+        .map((site) =>
+          down.has(site.site_id)
+            ? { ...site, status: 'demolished' as const }
+            : site,
+        ),
       ...stop.new_sites.map((site): PlannerSite => ({
         schema: 'cpe_site_v1',
         site_id: newId(),
@@ -438,6 +457,8 @@ export function remembered(systemId: string): Remembered {
       fill: flag('fill'),
       keepPlanned: flag('keepPlanned'),
       usePredicted: flag('usePredicted'),
+      // Never remembered: it takes a tick each time.
+      mayDemolish: null,
     },
   };
 }

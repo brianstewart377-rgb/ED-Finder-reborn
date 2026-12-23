@@ -8,6 +8,7 @@
   import Term from '$lib/features/explore/Term.svelte';
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
   import {
+    DEMOLISH_HELP,
     STAT_NOTES,
     STEPS_UP,
     emptyAsk,
@@ -259,6 +260,19 @@
       checked={switches.usePredicted}
       onchange={(event) => (chosen.usePredicted = event.currentTarget.checked)}
     /> Build on predicted ground slots, marked as guesses</label
+  >
+  <label
+    ><input
+      type="checkbox"
+      checked={switches.mayDemolish}
+      onchange={(event) => (chosen.mayDemolish = event.currentTarget.checked)}
+    />
+    <span
+      ><Term
+        label="May demolish builds that stand"
+        help={`Each one is named first, with what you lose. ${DEMOLISH_HELP}`}
+      /></span
+    ></label
   >
 </details>
 
