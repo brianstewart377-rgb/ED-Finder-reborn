@@ -17,6 +17,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import recordedAll from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
+import recordedCucumisis from '../../../../cypress/fixtures/journeys/exobiology-cucumisis.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import { inGoodOrder } from './good-order';
@@ -424,7 +425,7 @@ describe('all the high-value species', () => {
     expect(asked.mock.calls[0][0].species).toBe('high-value');
     expect(
       screen.getByText(
-        /These 11 species pay 14.3 M to 20.0 M, or 71.6 M to 100.0 M/u,
+        /These 12 species pay 14.3 M to 20.0 M, or 71.6 M to 100.0 M/u,
       ),
     ).toBeVisible();
   });
@@ -744,6 +745,18 @@ describe('the words', () => {
     ]);
     expect(new Set(words.map(String))).toEqual(
       new Set(['true,Likely', 'false,Maybe']),
+    );
+  });
+
+  it('says how often a Stratum on a map is the one that is looked for', () => {
+    const [{ targets, evidence }] = (recordedCucumisis as ExobiologyTargets)
+      .stops;
+    const [target] = targets;
+    const find = target.finds.find((one) => one.name === 'Stratum Cucumisis')!;
+    expect(evidence).toBe('known');
+    expect(chanceText(find)).toBe('53%');
+    expect(chanceReason(target, find)).toBe(
+      'Someone has mapped this planet, and Stratum is on the map. Where players logged a Stratum on planets of this kind, it was this one 53% of the time.',
     );
   });
 

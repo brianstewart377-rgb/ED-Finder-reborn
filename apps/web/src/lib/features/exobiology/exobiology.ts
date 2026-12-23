@@ -172,8 +172,13 @@ export function chanceReason(
         : `This one has ${signals === 1 ? '1 biological signal' : `${signals} biological signals`}, of a kind not known.`;
     return `${found} ${life} How often it is there has not been measured.`;
   }
-  if (basis === 'genus_list')
-    return `Someone has mapped this planet, and ${genus} is on the map.`;
+  if (basis === 'genus_list') {
+    const mapped = `Someone has mapped this planet, and ${genus} is on the map.`;
+    // Only where several of its genus can grow on such a planet.
+    return typeof find.sightings === 'number'
+      ? `${mapped} Where players logged a ${genus} on planets of this kind, it was this one ${percent(chance)} of the time.`
+      : mapped;
+  }
   if (basis === 'signals')
     return signals === 1
       ? 'It has 1 biological signal. Most planets like this with only one have something else.'

@@ -1,0 +1,177 @@
+{
+  "looking_for": {
+    "id": "high-value",
+    "name": "All high-value species",
+    "species": [
+      {
+        "id": "stratum-tectonicas",
+        "name": "Stratum Tectonicas",
+        "value_cr": 19010800,
+        "value_with_bonus_cr": 95054000
+      },
+      {
+        "id": "cactoida-vermis",
+        "name": "Cactoida Vermis",
+        "value_cr": 16202800,
+        "value_with_bonus_cr": 81014000
+      },
+      {
+        "id": "clypeus-speculumi",
+        "name": "Clypeus Speculumi",
+        "value_cr": 16202800,
+        "value_with_bonus_cr": 81014000
+      },
+      {
+        "id": "concha-biconcavis",
+        "name": "Concha Biconcavis",
+        "value_cr": 19010800,
+        "value_with_bonus_cr": 95054000
+      },
+      {
+        "id": "fonticulua-fluctus",
+        "name": "Fonticulua Fluctus",
+        "value_cr": 20000000,
+        "value_with_bonus_cr": 100000000
+      },
+      {
+        "id": "fonticulua-segmentatus",
+        "name": "Fonticulua Segmentatus",
+        "value_cr": 19010800,
+        "value_with_bonus_cr": 95054000
+      },
+      {
+        "id": "fumerola-extremus",
+        "name": "Fumerola Extremus",
+        "value_cr": 16202800,
+        "value_with_bonus_cr": 81014000
+      },
+      {
+        "id": "recepta-conditivus",
+        "name": "Recepta Conditivus",
+        "value_cr": 14313700,
+        "value_with_bonus_cr": 71568500
+      },
+      {
+        "id": "recepta-deltahedronix",
+        "name": "Recepta Deltahedronix",
+        "value_cr": 16202800,
+        "value_with_bonus_cr": 81014000
+      },
+      {
+        "id": "stratum-cucumisis",
+        "name": "Stratum Cucumisis",
+        "value_cr": 16202800,
+        "value_with_bonus_cr": 81014000
+      },
+      {
+        "id": "tussock-stigmasis",
+        "name": "Tussock Stigmasis",
+        "value_cr": 19010800,
+        "value_with_bonus_cr": 95054000
+      },
+      {
+        "id": "tussock-virgam",
+        "name": "Tussock Virgam",
+        "value_cr": 14313700,
+        "value_with_bonus_cr": 71568500
+      }
+    ]
+  },
+  "start": {
+    "id64": "628650674403",
+    "name": "Outorst KW-E d11-18"
+  },
+  "radius_ly": 50,
+  "jump_range_ly": 30.0,
+  "systems_looked_at": 1,
+  "searched_ly": 50.0,
+  "walks_recorded": false,
+  "total": 1,
+  "total_stops": 1,
+  "stops": [
+    {
+      "rank": 1,
+      "system": {
+        "id64": "628650674403",
+        "name": "Outorst KW-E d11-18"
+      },
+      "distance_ly": 0.0,
+      "jumps": 0,
+      "planets_known": 6,
+      "evidence": "known",
+      "pay_cr": 78152497,
+      "minutes": 58.7,
+      "cr_per_hour": 79911431,
+      "targets": [
+        {
+          "body_id": "684547772010989795",
+          "body_name": "Outorst KW-E d11-18 1 d",
+          "distance_to_arrival_ls": 3327.955075,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "clypeus-speculumi",
+              "name": "Clypeus Speculumi",
+              "genus": "Clypeus",
+              "value_cr": 16202800,
+              "value_with_bonus_cr": 81014000,
+              "sample_spacing_m": 150,
+              "grows_on": null,
+              "chance": null,
+              "basis": "genus_list",
+              "sightings": 5221,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            },
+            {
+              "species_id": "stratum-cucumisis",
+              "name": "Stratum Cucumisis",
+              "genus": "Stratum",
+              "value_cr": 16202800,
+              "value_with_bonus_cr": 81014000,
+              "sample_spacing_m": 500,
+              "grows_on": null,
+              "chance": 0.5293690026170398,
+              "basis": "genus_list",
+              "sightings": 3667,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "biological_signals": 8,
+          "geological_signals": 0,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.538,
+            "basis": "genus_list",
+            "measured_walked": 7,
+            "measured": 11
+          },
+          "pay_cr": 78152497,
+          "gravity_g": 0.202514530437443,
+          "temperature_k": 193.912018,
+          "atmosphere": "Thin Carbon dioxide",
+          "pressure_atm": 0.0756203593387614,
+          "star": null,
+          "landing": "yes",
+          "record_at": "2026-07-08T20:46:01Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        }
+      ]
+    }
+  ],
+  "places": {
+    "628650674403": {
+      "x": -1433.65625,
+      "y": -3.84375,
+      "z": -1329.84375
+    }
+  }
+}

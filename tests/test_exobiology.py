@@ -29,7 +29,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import cells, ranking, rules, sightings, targets  # noqa: E402
+from edfinder_api.exobiology import cells, ranking, regions, rules, sightings, targets  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
@@ -41,6 +41,7 @@ JOURNEYS = ROOT / "apps/web/cypress/fixtures/journeys"
 RECORDED_ANSWERS = {
     "exobiology-near-eta-carinae.json": ("stratum-tectonicas", "spansh-system-dumps", real.ETA_CARINAE),
     "exobiology-high-value.json": ("high-value", "spansh-species-sightings", real.STOCK_14),
+    "exobiology-cucumisis.json": ("high-value", "spansh-cucumisis", real.OUTORST),
 }
 STRATUM = rules.SPECIES["stratum-tectonicas"]
 ALONE, EVERYTHING = rules.CHOICES["stratum-tectonicas"].species, rules.CHOICES["high-value"].species
@@ -351,17 +352,21 @@ LOGGED = {
     "concha-biconcavis": "Graea Eork CA-E c0 4 a", "fonticulua-fluctus": "NGC 3324 Sector TJ-Q c5-3 1 e",
     "fonticulua-segmentatus": "Blae Eork YS-Z b33-0 3 a", "fumerola-extremus": "Stock 14 Sector MS-T c3-0 1 d a",
     "recepta-conditivus": "NGC 3324 Sector QP-L b22-1 BC 5", "recepta-deltahedronix": "Col 228 Sector UT-R d4-3 2 e a",
+    "stratum-cucumisis": "Outorst KW-E d11-18 1 d",
     "tussock-stigmasis": "NGC 3293 Sector HC-U c3-2 10 e", "tussock-virgam": "Bleia Eork GY-S c20-2 A 1 a",
 }
 
 
 @pytest.fixture(scope="module")
 def everywhere() -> targets.Found:
-    """What is read for every species, in the systems of both files."""
+    """What is read for every species, in the systems of all three files."""
     near = real.found_near(EVERYTHING)
     far = real.found_near(EVERYTHING, start=real.STOCK_14, radius_ly=100_000, name="spansh-species-sightings")
-    return targets.Found(centre=near.centre, systems_looked_at=0, searched_ly=0, systems={**near.systems, **far.systems},
-                         planets=[*near.planets, *far.planets], neighbours={**near.neighbours, **far.neighbours})
+    other = real.found_near(EVERYTHING, start=real.OUTORST, radius_ly=100_000, name="spansh-cucumisis")
+    return targets.Found(centre=near.centre, systems_looked_at=0, searched_ly=0,
+                         systems={**near.systems, **far.systems, **other.systems},
+                         planets=[*near.planets, *far.planets, *other.planets],
+                         neighbours={**near.neighbours, **far.neighbours, **other.neighbours})
 
 
 def grows_on(one: rules.Planet) -> set[str]:
@@ -369,14 +374,14 @@ def grows_on(one: rules.Planet) -> set[str]:
 
 
 def test_each_species_can_grow_where_players_logged_it(everywhere):
-    assert set(LOGGED) == set(cells.SPECIES) and len(EVERYTHING) == 11
+    assert set(LOGGED) == set(cells.SPECIES) and len(EVERYTHING) == 12
     for species, name in LOGGED.items():
         assert species in grows_on(planet(everywhere, name)), species
 
 
-COUNTS = {"cactoida-vermis": 4, "clypeus-speculumi": 1, "concha-biconcavis": 1, "fonticulua-fluctus": 1,
+COUNTS = {"cactoida-vermis": 4, "clypeus-speculumi": 2, "concha-biconcavis": 1, "fonticulua-fluctus": 1,
           "fonticulua-segmentatus": 1, "fumerola-extremus": 2, "recepta-conditivus": 3, "recepta-deltahedronix": 3,
-          "tussock-stigmasis": 1, "tussock-virgam": 4}
+          "stratum-cucumisis": 3, "tussock-stigmasis": 1, "tussock-virgam": 4}
 
 
 def test_which_species_can_grow_on_the_real_planets(everywhere):
@@ -418,7 +423,7 @@ def test_no_planet_a_species_can_grow_on_is_left_unread(everywhere):
     """What PostgreSQL is asked for never leaves out a planet a species can
     grow on (tests/helpers/exobiology_systems.py asks the same)."""
     read = {one.body_pk for one in everywhere.planets}
-    for name in ("spansh-system-dumps", "spansh-species-sightings"):
+    for name in ("spansh-system-dumps", "spansh-species-sightings", "spansh-cucumisis"):
         for one in every_planet(name):
             if (one.is_landable or one.updated_at < rules.ODYSSEY) and grows_on(one):
                 assert one.body_pk in read, one.name
@@ -461,6 +466,87 @@ def test_what_is_known_of_a_species_without_a_measured_chance(everywhere):
     # Something else was logged: that says nothing about it.
     assert on(one, seen={"Bacterial_04_K": day}).basis == "not_counted"
     assert on(one, is_landable=False) is None
+
+
+# Real finds of three kinds of Stratum (tests/fixtures/exobiology/README.md):
+# where the system is, the region Spansh gives it, and the planet.
+FINDS = json.loads((ROOT / "tests/fixtures/exobiology/stratum-finds.json").read_text(encoding="utf-8"))
+CUCUMISIS = cells.SPECIES["stratum-cucumisis"]
+
+
+def found_on(species: str) -> list[tuple[dict, rules.Planet]]:
+    return [(one, rules.Planet(
+        body_pk=1, system_id64=one["system_id64"], name=one["body"], body_class=one["body_class"],
+        atmosphere=one["atmosphere"], is_landable=True, gravity_g=one["gravity_g"], temperature_k=one["temperature_k"],
+        stored_pressure=one["pressure_atm"] / 101_325, distance_from_arrival_ls=None, updated_at=NOW,
+        volcanism=one["volcanism"], region=regions.at((one["x"], one["y"], one["z"]))))
+        for one in FINDS if one["species"] == species]
+
+
+def test_a_region_is_told_by_where_the_system_is():
+    """Spansh goes by a corner of the box the name is from. Away from a border
+    that is the same; every find it puts in another region is just over one."""
+    away, over = [], []
+    for one in FINDS:
+        mine = regions.at((one["x"], one["y"], one["z"]))
+        (away if mine == one["spansh_region"] else over).append(one)
+        # The game's number for a system begins with how large its box is.
+        box_ly = 10 << (one["system_id64"] & 7)
+        assert {mine, one["spansh_region"]} <= regions.within((one["x"], one["y"], one["z"]), box_ly)
+    assert (len(away), len(over)) == (50, 47)
+    assert len({name for name in regions.NAMES if name}) == 42
+    assert regions.at((0, 0, 0)) == "Inner Orion Spur" and regions.at((25.2, -20.9, 25_900)) == "Galactic Centre"
+    for nowhere in ((-60_000, 0, 0), (0, 0, -30_000), (0, 0, 90_000), (90_000, 0, 0), (-49_000, 0, -24_000)):
+        assert regions.at(nowhere) is None and regions.within(nowhere, 50) == frozenset()
+
+
+def test_the_regions_round_a_place_are_those_of_every_place_there():
+    border = next(one for one in FINDS if one["species"] == "Stratum Cucumisis")
+    centre = (border["x"], border["y"], border["z"])
+    steps = range(-100, 101, 5)
+    each = {regions.at((centre[0] + x, 0, centre[2] + z)) for x in steps for z in steps}
+    assert regions.within(centre, 100) == each == {"Inner Orion Spur", "Sanguineous Rim"}
+
+
+def test_stratum_cucumisis_can_grow_where_it_was_found_and_where_its_twin_was_it_cannot():
+    mine = found_on("Stratum Cucumisis")
+    assert len(mine) == 67 and {planet.region for _, planet in mine} == set(CUCUMISIS["regions"])
+    assert all(cells.home(CUCUMISIS, planet) for _, planet in mine)
+    # Stratum Frigus is found on the same planets, in the other regions.
+    others = found_on("Stratum Frigus")
+    assert len(others) == 24
+    for _, planet in others:
+        assert cells.home(CUCUMISIS, planet) is None and cells.home(CUCUMISIS, replace(planet, region=None)) is None
+        assert cells.home(CUCUMISIS, replace(planet, region="Inner Orion Spur"))
+    # Stratum Excutitus is found in its regions, on planets that are too cold.
+    for _, planet in found_on("Stratum Excutitus"):
+        assert planet.region in CUCUMISIS["regions"] and 187.4 < planet.temperature_k < 191
+        assert cells.home(CUCUMISIS, planet) is None and cells.home(CUCUMISIS, replace(planet, temperature_k=191.1))
+
+
+def test_a_stratum_on_a_map_is_this_one_as_often_as_was_measured(everywhere):
+    mapped = planet(everywhere, LOGGED["stratum-cucumisis"])
+    likely = rules.can_grow(CUCUMISIS, mapped)
+    assert (likely.basis, likely.known, likely.weight) == ("genus_list", True, pytest.approx(3641 / 6878))
+    # Without a map nothing was measured, as for the others.
+    unmapped = rules.can_grow(CUCUMISIS, replace(mapped, genera=frozenset()))
+    assert (unmapped.basis, unmapped.chance, unmapped.known) == ("signals", None, False)
+    # Another Stratum logged there rules it out; this one logged is there.
+    day = NOW - timedelta(days=1)
+    assert rules.can_grow(CUCUMISIS, replace(mapped, seen={"Stratum_04_K": day})) is None
+    assert rules.can_grow(CUCUMISIS, replace(mapped, seen={"Stratum_06_K": day})).chance is None
+    assert [cell["of_genus"][0] < cell["of_genus"][1] for cell in CUCUMISIS["grows"]] == [True] * 4
+    assert not any("of_genus" in cell or "regions" in one for one in cells.SPECIES.values() if one is not CUCUMISIS
+                   for cell in one["grows"])
+
+
+def test_its_planets_are_read_only_where_it_can_be():
+    """Elsewhere they would take the room of the others' in a search that reads
+    only so many."""
+    near = lambda centre: cells.that_can_be_within(EVERYTHING, regions.within(centre, 100))  # noqa: E731
+    eta = [real.records()[real.ETA_CARINAE]["coords"][axis] for axis in "xyz"]
+    assert list(near((0, 0, 0))) == list(EVERYTHING)
+    assert list(near(eta)) == [one for one in EVERYTHING if one is not CUCUMISIS]
 
 
 def test_a_planet_where_several_can_grow(everywhere):
@@ -512,7 +598,9 @@ def test_what_is_known_comes_before_what_only_can_grow(everywhere):
         assert stop.targets[:len(counting)] == counting
         for one in stop.targets:
             for find in one.finds:
-                assert (find.likely.chance is None) is (find.species is not STRATUM)
+                measured = find.species is STRATUM or (
+                    find.species["id"] == "stratum-cucumisis" and find.likely.basis == "genus_list")
+                assert (find.likely.chance is None) is not measured
 
 
 # -- what the listener has seen --------------------------------------------------------
@@ -653,7 +741,8 @@ def test_every_rule_and_number_says_where_it_is_from():
         for key in ("value", "body_classes", "min_temperature", "star", "chance_if_genus_listed",
                     "chance_by_signals", "chance_by_gravity"):
             assert f"{key}_source" in one
-    assert {"grows_source", "value_source", "code_source", "sample_spacing_source", "grows_on_source"} <= set(cells.TABLE)
+    assert {"grows_source", "value_source", "code_source", "sample_spacing_source", "grows_on_source",
+            "regions_source", "of_genus_source", "min_temperature_source"} <= set(cells.TABLE)
     for one in cells.SPECIES.values():
         assert one["grows"] and one["name"].startswith(one["genus"]) and one["species_code"].startswith(one["genus_code"])
         for cell in one["grows"]:

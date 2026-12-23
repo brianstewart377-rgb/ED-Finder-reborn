@@ -60,6 +60,7 @@ def galaxy(tmp_path_factory):
         with psycopg.connect(conninfo, autocommit=True) as connection:
             found = Galaxy(connection, schema, records, conninfo)
             run(found, directory, [*real.records().values(), *real.records(SPECIES_FILE).values(),
+                                    *real.records("spansh-cucumisis").values(),
                                     *real.stations().values()], made_at=real.RECORDED)
             for account in (MINE, THEIRS):
                 connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
@@ -79,6 +80,8 @@ def read(galaxy: Galaxy, radius_ly: float = 60, account: uuid.UUID = MINE, speci
     (STRATUM, "spansh-system-dumps", real.ETA_CARINAE, 25, 3), (STRATUM, "spansh-system-dumps", real.ETA_CARINAE, 60, 47),
     (EVERYTHING, "spansh-system-dumps", real.ETA_CARINAE, 60, 53),
     (EVERYTHING, SPECIES_FILE, real.STOCK_14, 50, 15),
+    # Two planets with Stratum Cucumisis, 69 ly apart.
+    (EVERYTHING, "spansh-cucumisis", real.OUTORST, 100, 2),
 ])
 def test_what_is_read_is_what_the_records_hold(galaxy, species, dumps, start, radius_ly, planets):
     stored = read(galaxy, radius_ly, species=species, start_at=start)
@@ -93,6 +96,18 @@ def test_what_is_read_is_what_the_records_hold(galaxy, species, dumps, start, ra
     assert (stored.systems_looked_at, stored.searched_ly) == (len(expected.systems), radius_ly)
     # The listener's tables are there, and have nothing to say.
     assert (stored.walks_recorded, stored.walked) == (True, {})
+
+
+def test_planets_that_only_a_species_of_other_regions_lives_on_are_not_read(galaxy, monkeypatch):
+    """A search reads only so many: they would take the room of the others'."""
+    def names() -> set[str]:
+        return {one.name for one in read(galaxy, 100, species=EVERYTHING, start_at=real.OUTORST).planets}
+
+    # Clypeus Speculumi can grow on the first as well.
+    both, first = names(), "Outorst KW-E d11-18 1 d"
+    assert len(both) == 2 and first in both
+    monkeypatch.setattr(targets.regions, "within", lambda *_: frozenset({"Outer Orion Spur"}))
+    assert names() == {first}
 
 
 def test_a_planet_without_the_volcanism_a_species_needs_is_not_read(galaxy):

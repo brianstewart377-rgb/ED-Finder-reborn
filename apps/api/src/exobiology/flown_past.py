@@ -160,7 +160,7 @@ async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUI
             at = (row["x_ly"], row["y_ly"], row["z_ly"])
             systems[row["id64"]] = targets.System(row["id64"], row["name"], math.dist(here, at) if here else 0.0, at)
         bodies = [row for row in bodies[:PLANETS_MAX] if row["system_id64"] in systems]
-        parts = await targets.about(connection, schema, SPECIES, bodies, atmospheres, volcanism, account_id,
+        parts = await targets.about(connection, schema, SPECIES, bodies, systems, atmospheres, volcanism, account_id,
                                     own_life(planets))
     return FlownPast(
         read_to, len(planets), complete,

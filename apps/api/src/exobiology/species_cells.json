@@ -1,9 +1,11 @@
 {
-  "about": "Where the other high-value species have been found: for each, the kinds of planet players logged it on. A planet that matches is one it can grow on. How often it does has not been measured, so no chance is given anywhere.",
+  "about": "Where the other high-value species have been found: for each, the kinds of planet players logged it on. A planet that matches is one it can grow on. How often it does has not been measured, so no chance is given, but for Stratum Cucumisis where a surface map lists a Stratum (of_genus_source).",
   "grows_source": "Built on 21 December 2026 from sightings that players logged and Spansh lists (https://spansh.co.uk, landmark records from its bodies search), one for each species on each planet. No other tool's rules are in it. Each range is the 0.1th to the 99.9th percentile of the sightings, widened by 2% of that width at both ends, so a planet outside it may still have the species. Kinds of planet and volcanism are those seen often enough not to be a slip. Kinds of atmosphere with fewer than 5 sightings are left out as mislogged.",
   "units": "Gravity in g, as the galaxy tables have it: metres a second squared divided by 9.807. Pressure in true atmospheres of 101,325 Pa: read the stored number through shared_contracts/surface_pressure.py. Temperature in kelvin, distance in light seconds from the arrival star, sulphur dioxide as a percentage of the atmosphere.",
-  "left_out": "Stratum Cucumisis: it is found only in some regions of the galaxy, and ED-Finder does not keep a system's region.",
-  "value_source": "EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0). Spansh gives the same ten prices beside players' sightings (read on 22 December 2026).",
+  "regions_source": "Stratum Cucumisis has been logged on 11,636 planets that Spansh lists (23 December 2026). By where the system is (regions.json) it is in ten of the 42 regions: 50 of 50 looked at in each of the ten, and all 47 that Spansh itself puts in eight others: it goes by a corner of the box a system's name is from, and none is further from the border than that. What bears it out: Stratum Frigus grows on the same kinds of planet and has been logged on 3,007, none of them in the ten. No other species here is bound to a region: Tectonicas and eight of these have been logged in all 42, Fonticulua Fluctus in 41 and Concha Biconcavis in 39, and those two are the rarest.",
+  "of_genus_source": "Only for Stratum Cucumisis. Of the planets like this in its ten regions where players logged a Stratum: on how many it was this one, and how many there are (Spansh, 23 December 2026). The others had Stratum Araneamus under sulphur dioxide and Stratum Paleas under the rest. It is what players logged, and they may land more readily for the better paid one.",
+  "min_temperature_source": "Stratum Cucumisis has a sharp edge, so its range is not widened downwards: of 11,566 none is colder than 191 K, and of 3,743 planets like it between 187.4 and 191 K where a Stratum was logged none had this one (Spansh, 23 December 2026).",
+  "value_source": "EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0). Spansh gives the same eleven prices beside players' sightings (read on 22 and 23 December 2026).",
   "code_source": "The game's own names: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
   "sample_spacing_source": "The game's own minimum distance between samples: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicGenus.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
   "grows_on_source": "Canonn's codex, https://canonn.science/codex/fumerola/ (\"Extremophile organisms located in regions with active fumaroles\"); the Odyssey Biological and Geological Guide on Frontier's forum, https://forums.frontier.co.uk/threads/odyssey-biological-and-geological-guide.582693/ (the plant and the fumarole are one); and a player's log on Inara (found on fumaroles, some of which have none). Read on 22 December 2026. One other guide puts Fumerola on rocks on flat ground. They tie none of the other species here to a geological site.",
@@ -112,6 +114,22 @@
       "grows": [
         {"atmosphere": "Sulphur dioxide", "sightings": 2173, "body_classes": ["Rocky body", "Icy body", "High metal content world", "Rocky Ice world"], "gravity_g": [0.0396236, 0.279722], "temperature_k": [129.222, 273.68], "pressure_atm": [0.0, 0.0994476], "volcanism": ["none", "water", "carbon dioxide", "metallic", "silicate", "nitrogen", "methane", "ammonia", "rocky"], "min_sulphur_dioxide_pct": 74.8537},
         {"atmosphere": "Carbon dioxide", "sightings": 730, "body_classes": ["Rocky body", "High metal content world", "Icy body"], "gravity_g": [0.0381406, 0.267212], "temperature_k": [148.333, 195.81], "pressure_atm": [0.00298096, 0.100459], "volcanism": ["none"], "min_sulphur_dioxide_pct": 1.0628}
+      ]
+    },
+    {
+      "id": "stratum-cucumisis",
+      "name": "Stratum Cucumisis",
+      "genus": "Stratum",
+      "genus_code": "Stratum",
+      "species_code": "Stratum_06",
+      "value_cr": 16202800,
+      "sample_spacing_m": 500,
+      "regions": ["Galactic Centre", "Odin's Hold", "Inner Scutum-Centaurus Arm", "Inner Orion Spur", "Hawking's Gap", "Dryman's Point", "Sagittarius-Carina Arm", "Mare Somnia", "Acheron", "The Abyss"],
+      "grows": [
+        {"atmosphere": "Sulphur dioxide", "sightings": 7813, "body_classes": ["Rocky body"], "gravity_g": [0.289572, 0.529493], "temperature_k": [191.0, 375.553], "pressure_atm": [0.0, 0.0992946], "volcanism": ["none", "metallic", "silicate", "rocky", "water"], "of_genus": [7781, 11509]},
+        {"atmosphere": "Carbon dioxide", "sightings": 3667, "body_classes": ["Rocky body"], "gravity_g": [0.0331074, 0.578236], "temperature_k": [191.0, 373.276], "pressure_atm": [0.0, 0.100557], "volcanism": ["none"], "of_genus": [3641, 6878]},
+        {"atmosphere": "Carbon dioxide-rich", "sightings": 104, "body_classes": ["Rocky body"], "gravity_g": [0.439971, 0.578917], "temperature_k": [194.293, 256.414], "pressure_atm": [0.0123579, 0.0994424], "volcanism": ["none"], "of_genus": [104, 200]},
+        {"atmosphere": "Oxygen", "sightings": 40, "body_classes": ["Rocky body"], "gravity_g": [0.395463, 0.595155], "temperature_k": [193.239, 245.711], "pressure_atm": [0.025464, 0.0997779], "volcanism": ["none", "silicate", "metallic", "rocky"], "of_genus": [40, 69]}
       ]
     },
     {

@@ -17,7 +17,7 @@ from typing import Any
 import uuid
 import zipfile
 
-from edfinder_api.exobiology import rules, targets
+from edfinder_api.exobiology import cells, regions, rules, targets
 from v3_spansh.adapter import VOCABULARY, SpanshAdapter
 from v3_spansh.contracts import COPY_COLUMNS
 
@@ -26,11 +26,13 @@ RECORDED = datetime(2026, 12, 22, 2, 0, tzinfo=timezone.utc)
 ETA_CARINAE = 11304103
 # Stock 14 Sector MS-T c3-0: Fumerola Extremus was logged there.
 STOCK_14 = 94589916466
+# Outorst KW-E d11-18: Stratum Cucumisis was logged there.
+OUTORST = 628650674403
 
 
 def records(name: str = "spansh-system-dumps") -> dict[int, dict[str, Any]]:
-    """The systems of one of the two fixture files: "spansh-system-dumps", or
-    "spansh-species-sightings"."""
+    """The systems of one of the three fixture files: "spansh-system-dumps",
+    "spansh-species-sightings" or "spansh-cucumisis"."""
     with zipfile.ZipFile(ROOT / f"tests/fixtures/exobiology/{name}.zip") as dumps:
         found = [json.loads(dumps.read(name))["system"] for name in dumps.namelist()]
     return {record["id64"]: record for record in found}
@@ -80,7 +82,9 @@ def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, r
     signal_names, genus_names = _names("signal_type", 1), _names("genus", 1)
     volcanism = _names("volcanism_type", 1)
     quiet = next(number for number, text in volcanism.items() if text == "No volcanism")
-    windows = targets.windows(species, atmospheres)
+    # A planet asked for by its own number is read wherever it is.
+    possible = species if only is not None else cells.that_can_be_within(species, regions.within(centre, radius_ly))
+    windows = targets.windows(possible, atmospheres)
     kinds = {number: "_".join(token.split()) for number, token in _names("body_type", 0).items()}
     planets, signals, genera, neighbours, made_of = [], [], [], [], []
     for id64 in systems:
@@ -101,7 +105,7 @@ def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, r
     homes = {row["system_id64"] for row in planets}
     return targets.Found(
         centre=tuple(centre), systems_looked_at=len(systems), searched_ly=float(radius_ly), systems=systems,
-        planets=targets.planets_from(planets, atmospheres, volcanism,
+        planets=targets.planets_from(planets, systems, atmospheres, volcanism,
                                      [row for row in signals if row["body_pk"] in wanted],
                                      [row for row in genera if row["body_pk"] in wanted],
                                      [row for row in made_of if row["body_pk"] in wanted]

@@ -3,13 +3,14 @@
 Every number is in ``species_cells.json``, with where it is from. A planet
 "fits" a species when players have logged the species on planets like it: the
 same kind of planet and atmosphere, and a weight, temperature, pressure and
-volcanism within what was seen. It says the species can grow there, and
-nothing about how often it does: that has not been measured. This module reads
-no database.
+volcanism within what was seen, and for a species bound to some of the galaxy's
+regions, in one of those. It says the species can grow there, and nothing about
+how often it does: that has not been measured, but for one of them where a
+surface map lists its genus (``share_of_genus``). This module reads no database.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 import json
 from pathlib import Path
 import re
@@ -62,5 +63,19 @@ def fits(cell: Mapping[str, Any], planet: Any) -> bool:
 
 def home(species: Mapping[str, Any], planet: Any) -> Mapping[str, Any] | None:
     """The kind of planet it is among those the species was seen on, or None
-    where it is none of them."""
+    where it is none of them, or in no region the species is found in."""
+    if "regions" in species and planet.region not in species["regions"]:
+        return None
     return next((cell for cell in species["grows"] if fits(cell, planet)), None)
+
+
+def share_of_genus(cell: Mapping[str, Any]) -> float | None:
+    """How often the species is the one, where its genus is on such a planet;
+    None where that has not been measured."""
+    this_one, all_of_them = cell.get("of_genus", (0, 0))
+    return this_one / all_of_them if all_of_them else None
+
+
+def that_can_be_within(species: Sequence[Mapping[str, Any]], regions: Collection[str]) -> list[Mapping[str, Any]]:
+    """The species, less those that are found in none of these regions."""
+    return [one for one in species if "regions" not in one or not set(one["regions"]).isdisjoint(regions)]
