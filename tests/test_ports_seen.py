@@ -376,6 +376,16 @@ def test_each_question_finds_one_system_by_its_index_and_has_a_limit(colony):
         with colony.transaction(force_rollback=True):
             # A test table is a few rows, which PostgreSQL would rather read whole.
             colony.execute("SET LOCAL enable_seqscan = off")
+            # And with a few rows any index costs the same, so chance would choose
+            # between them: the two kept by market number get other systems' too.
+            colony.execute(
+                "INSERT INTO v3_state.haul_market_station (market_id, system_id64, station_name, market_updated_at, "
+                "seen_fill_id) SELECT 9000000000000 + n, 9000000000000 + n, 'Plan Probe', now(), "
+                "(SELECT max(fill_id) FROM v3_state.haul_market_fill) FROM generate_series(1, 20000) n")
+            colony.execute(
+                "INSERT INTO v3_observe.station_seen (market_id, system_id64, last_seen_at) "
+                "SELECT 9000000000000 + n, 9000000000000 + n, now() FROM generate_series(1, 20000) n")
+            colony.execute("ANALYZE v3_state.haul_market_station, v3_observe.station_seen")
             colony.execute("SET LOCAL plan_cache_mode = 'force_generic_plan'")
             text = _prepared(colony, query, given, "EXPLAIN (FORMAT JSON) ")[0][0]
         plan = json.loads(text) if isinstance(text, str) else text
