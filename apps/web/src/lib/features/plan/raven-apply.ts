@@ -1,4 +1,5 @@
 import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
+import { isKeepMark } from './kept-free';
 import { ravenLayout } from './layouts';
 import {
   facilityFitsLocation,
@@ -358,7 +359,15 @@ export function ravenToPlannerModel(
         0,
         MAX_SITES,
       ),
-      slots: Object.fromEntries(slots),
+      slots: {
+        ...Object.fromEntries(slots),
+        // Raven knows nothing of the slots the member leaves empty.
+        ...Object.fromEntries(
+          Object.entries(current?.slots ?? {}).filter(([ref]) =>
+            isKeepMark(ref),
+          ),
+        ),
+      },
     },
     warnings,
   };
