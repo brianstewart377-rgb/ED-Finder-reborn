@@ -13,8 +13,8 @@
 --
 -- The file creates one new, empty table and an index, and nothing else: no
 -- statement in it reads, writes or locks a row that is there. One transaction:
--- if anything is not as expected it stops and changes nothing, and a second
--- run stops the same way, because the table is there.
+-- if anything is not as expected it stops and changes nothing. Safe to run
+-- more than once.
 --
 -- Safe before or after the builds that use it: the listener and the site ask
 -- whether the table is there and do without it until it is.
@@ -25,7 +25,7 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
-CREATE TABLE v3_observe.station_seen (
+CREATE TABLE IF NOT EXISTS v3_observe.station_seen (
     -- The game's own number for the station.
     market_id bigint PRIMARY KEY CHECK (market_id > 0),
     system_id64 bigint NOT NULL CHECK (system_id64 > 0),
@@ -43,7 +43,7 @@ CREATE TABLE v3_observe.station_seen (
 COMMENT ON TABLE v3_observe.station_seen IS
     'One row for each station, moved on by the EDDN listener: when it was last docked at, its planet, '
     'who runs it. Not a history. No uploader.';
-CREATE INDEX station_seen_system_idx ON v3_observe.station_seen (system_id64);
+CREATE INDEX IF NOT EXISTS station_seen_system_idx ON v3_observe.station_seen (system_id64);
 COMMENT ON INDEX v3_observe.station_seen_system_idx IS 'Use: the stations of one system.';
 
 GRANT SELECT, INSERT, UPDATE ON v3_observe.station_seen TO v3_station_observer;
