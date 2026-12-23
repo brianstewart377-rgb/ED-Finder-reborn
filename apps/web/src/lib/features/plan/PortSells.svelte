@@ -71,7 +71,13 @@
       </ul>
     </div>
   {/if}
-  {#if close}<p class="close" data-port-close>{close}</p>{/if}
+  {#if close}<p
+      class="close"
+      class:level={port.level.length > 0}
+      data-port-close
+    >
+      {close}
+    </p>{/if}
   {#if perhaps.length}
     <details>
       <summary>Perhaps {perhaps.length}</summary>
@@ -176,7 +182,11 @@
     border-style: dashed;
     color: var(--text-muted);
   }
+  /* Level is a real doubt; a weak link ahead is only worth knowing. */
   .close {
+    color: var(--text-muted);
+  }
+  .close.level {
     color: var(--warn);
     font-weight: 600;
   }

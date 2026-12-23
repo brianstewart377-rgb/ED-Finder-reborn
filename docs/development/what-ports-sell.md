@@ -68,6 +68,12 @@ The first rule, tried on what might break it:
 | Second economy 5 points or less ahead of the third | 454 | 99.90% |
 | Second economy more than 50 points ahead | 2,108 | 99.91% |
 
+Plan's layout solver asks for no more than this since 23 December 2026: an
+economy asked for has to lead by 5 points, one weak link's worth (it was 50, and
+25 for a second economy), and where it can only be second, second will do. The
+two strongest economies of every other port are kept, as those decide what it
+sells.
+
 ## Tried on ports it was not made from
 
 The table made from 3,114 ports, tried on the 3,696 of the later searches:

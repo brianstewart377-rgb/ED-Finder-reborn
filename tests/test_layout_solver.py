@@ -22,6 +22,7 @@ import pytest
 from edfinder_api.cpe import Plan, evaluate_economies, evaluate_plan
 from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
+from edfinder_api.cpe.goods import all_goods, goods_of
 from edfinder_api.layout_solver import (
     BadRequest,
     Disagreement,
@@ -379,14 +380,97 @@ def test_a_port_that_is_not_a_target_keeps_its_strongest_economy_ahead():
     assert len(others) == 3
     for site_id in others:
         name, gap = before[site_id]
-        assert after[site_id][0] == name and after[site_id][1] >= min(gap, 0.5), site_id
+        assert after[site_id][0] == name and after[site_id][1] >= min(gap, 0.05), site_id
     # Left unprotected, the same aim is met by weak links that eat into a
     # port's lead: here the primary port's High Tech.
     loose = solve(problem, Options(targets=hr_w_targets(ref), protect_other_ports=False))
     confirm(problem, loose)
     eaten = leads(loose.sites)
-    assert any(eaten[site_id][1] < min(before[site_id][1], 0.5) or eaten[site_id][0] != before[site_id][0]
+    assert any(eaten[site_id][1] < min(before[site_id][1], 0.05) or eaten[site_id][0] != before[site_id][0]
                for site_id in others)
+
+
+# -- how far ahead is enough: what real ports sell (docs/development/what-ports-sell.md) ---
+
+
+def what_ports_sell(problem, sites) -> dict[str, tuple[tuple[str, ...], frozenset[str]]]:
+    """For each port of a finished plan, the economies that decide what it
+    sells and the goods it is sure to sell, by Plan's own table of them."""
+    kinds = {site.site_id: site.slot_kind for site in sites}
+    found = {}
+    for port in evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan").ports:
+        goods = goods_of(port, kinds[port.site_id])
+        found[port.site_id] = (goods.deciding, frozenset(goods.having("sells")))
+    return found
+
+
+@pytest.mark.parametrize(("body", "economy", "found_before", "builds"), [
+    # What a lead of 50 points could not find, and now is there.
+    ("10 a", "Agriculture", False, 44),
+    ("6", "Military", False, 11),
+    # And what it hauled far more for.
+    ("14 b", "Industrial", True, 7),
+    ("6", "HighTech", True, 6),
+    ("3", "Agriculture", True, 3),
+])
+def test_a_clear_lead_is_enough_and_the_port_sells_the_same(body, economy, found_before, builds):
+    problem, ref = real(PRAEA)
+    target = (Target(economy, body_ref=ref[body]),)
+    before, after = (solve_stops(problem, Options(targets=target, lead=lead)) for lead in (0.5, 0.05))
+    cheapest = after.stops[0].solution
+    confirm(problem, cheapest)
+    assert after.missed == 0 and len(cheapest.new_sites) == builds
+    decide, sells = what_ports_sell(problem, cheapest.sites)[cheapest.targets[0].site_id]
+    assert decide[0] == economy
+    assert (before.missed == 0) == found_before
+    if not found_before:
+        return
+    dear = before.stops[0].solution
+    assert len(dear.new_sites) > builds and dear.tonnes > cheapest.tonnes
+    # Every good that economy makes there is on sale either way.
+    kind = next(site.slot_kind for site in cheapest.sites if site.site_id == cheapest.targets[0].site_id)
+    made = {symbol for symbol, good in all_goods().items() if economy in good.rule(kind).made_by}
+    dearer = what_ports_sell(problem, dear.sites)[dear.targets[0].site_id][1]
+    assert dearer & made <= sells and sells & made
+
+
+def test_where_it_cannot_be_the_strongest_the_second_place_will_do():
+    problem, ref = real(PRAEA)
+    # The port at the star starts with High Tech, which nothing else passes.
+    found = solve_stops(problem, Options(targets=(Target("Tourism", body_ref=ref["star"]),)))
+    assert found.complete and found.missed == 0
+    for stop in found.stops:
+        confirm(problem, stop.solution)
+        (port,) = stop.solution.targets
+        assert port.target.behind == "HighTech" and not port.short_by
+        assert strongest_first(port, "HighTech", "Tourism")
+        assert what_ports_sell(problem, stop.solution.sites)[port.site_id][0] == ("HighTech", "Tourism")
+    # Coming as near as can be to first place took 45 builds and 203,439 t,
+    # for no more goods.
+    first = found.stops[0].solution
+    assert (len(first.new_sites), first.tonnes) == (25, 78_309)
+    assert stops_to_json(found)["stops"][0]["targets"][0]["second_to"] == "HighTech"
+    # Where it cannot be even that, the range comes as near as it can to first.
+    found = solve_stops(problem, Options(targets=(Target("Tourism", body_ref=ref["4"]),)))
+    assert found.missed > 0 and found.stops[0].solution.targets[0].target.behind is None
+
+
+@pytest.mark.parametrize("name", [HR_W, PRAEA])
+def test_the_two_economies_that_decide_at_every_other_port_stay(name):
+    problem, ref = real(name)
+    standing = tuple(site for number, site in enumerate(problem.sites) if number == 0 or site.status != "planned")
+    before = what_ports_sell(problem, standing)
+    leading = {port.site_id for port in evaluate_economies(
+        standing, problem.economy_bodies, problem.system, "after_plan").ports
+        if port.role in ("main", "remaining_planetary")}
+    body = "3" if name == HR_W else "7"
+    for economy in ("Refinery", "Agriculture", "Industrial"):
+        for fill in (False, True):
+            solution = solve(problem, Options(targets=(Target(economy, body_ref=ref[body]),), fill=fill))
+            after = what_ports_sell(problem, solution.sites)
+            for site_id in leading - {solution.targets[0].site_id}:
+                # (Two that are level now have no place to keep.)
+                assert set(before[site_id][0]) <= set(after[site_id][0]), (economy, fill, site_id)
 
 
 def test_cargo_counts_against_a_build_and_a_budget_in_tonnes_is_kept_to():
@@ -532,22 +616,22 @@ def test_the_range_runs_from_the_cheapest_to_the_strongest_and_plan_confirms_eve
 
     # The cheapest is exact. A single solve that may spend one tonne less
     # cannot give every port its market.
-    assert cheapest.tonnes == 41_156
+    assert cheapest.tonnes == 41_153
     # What weak links give a port is told apart from the rest. At the
-    # cheapest stop world 3's Refinery owes them nothing, a twentieth of its
-    # Extraction is theirs, and its Military is all theirs.
+    # cheapest stop world 3's Refinery and Extraction owe them nothing, and its
+    # Military is all theirs.
     world_3 = cheapest.targets[0]
     assert (world_3.economies["Refinery"], world_3.economies["Extraction"], world_3.economies["Military"]) == (
-        2.4, 1.85, 0.1)
-    assert dict(world_3.weak) == {"Extraction": 0.05, "Military": 0.1}
+        2.4, 1.8, 0.15)
+    assert dict(world_3.weak) == {"Military": 0.15}
     # At the strongest, with every slot in the system built on, weak links
-    # are a large part of a port's figure.
-    assert all(result.weak[result.target.first] >= 0.3 for result in strongest.targets)
+    # are a large part of a mining port's figure, and add to all three.
+    assert [result.weak[result.target.first] for result in strongest.targets] == [0.15, 3.85, 4.0]
     under = solve(problem, Options(targets=targets, budget=cheapest.tonnes - 1))
     assert any(result.short_by for result in under.targets)
     # So is the strongest. A single solve with cargo weighed at nothing is
     # worth exactly as much, and one tonne less buys a weaker layout.
-    assert strongest.tonnes == 1_151_219
+    assert strongest.tonnes == 1_130_004
     assert worth(solve(problem, Options(targets=targets, cost_weight=0.0))) == worth(strongest)
     assert worth(solve(problem, Options(targets=targets, cost_weight=0.0,
                                         budget=strongest.tonnes - 1))) < worth(strongest)
@@ -569,11 +653,11 @@ def test_with_fill_every_stop_uses_every_slot_that_can_be_used():
         assert all(not result.short_by for result in stop.solution.targets)
     # The least cargo that fills the system and gives every port its market:
     # with one tonne less, a single solve leaves a slot empty or misses one.
-    assert cheapest.tonnes == 724_313
+    assert cheapest.tonnes == 724_133
     under = solve(problem, Options(targets=targets, fill=True, budget=cheapest.tonnes - 1))
     assert len(under.new_sites) < 157 or any(result.short_by for result in under.targets)
     # Here the strongest layout there is fills the system anyway.
-    assert strongest.tonnes == 1_151_219
+    assert strongest.tonnes == 1_130_004
     assert strongest.tonnes == solve_stops(problem, Options(targets=targets)).stops[-1].solution.tonnes
 
 
@@ -615,7 +699,7 @@ def test_a_budget_holds_for_every_stop_and_none_left_means_one_stop():
     problem, ref = real(HR_W)
     found = solve_stops(problem, Options(targets=hr_w_targets(ref), budget=150_000))
     cheapest, strongest = checked_range(problem, found)
-    assert cheapest.tonnes == 41_156 and 41_156 < strongest.tonnes <= 150_000
+    assert cheapest.tonnes == 41_153 and 41_153 < strongest.tonnes <= 150_000
     assert all(not result.short_by for stop in found.stops for result in stop.solution.targets)
 
     # Praea's world 4 already sells High Tech first. With nothing to spend,
@@ -638,21 +722,21 @@ def test_a_stop_that_saves_next_to_nothing_is_left_out(monkeypatch):
     found = solve_stops(problem, options)
     (only,) = found.stops
     assert found.left_out == 1 and only.strongest and not only.cheapest
-    assert (only.solution.tonnes, len(only.solution.new_sites)) == (498_355, 81)
+    assert (only.solution.tonnes, len(only.solution.new_sites)) == (498_330, 81)
     confirm(problem, only.solution)
     words = command.stops_in_words(problem, found, None)
     assert words[0].startswith("1 stop: the strongest layout, worked out in ")
     assert words[1] == "1 cheaper stop is left out: it saved under 1% of the cargo of the next stronger one."
     assert stops_to_json(found)["left_out"] == 1
 
-    # The stop left out is the cheapest way to fill the system: 12 t less, of
-    # 498,355 t, for a weaker layout. With the rule off it is there, and the
+    # The stop left out is the cheapest way to fill the system: 49 t less, of
+    # 498,330 t, for a weaker layout. With the rule off it is there, and the
     # strongest is the layout it was.
     monkeypatch.setattr(stops_module, "WORTH_SHOWING", 0.0)
     both = solve_stops(problem, options)
     cheapest, strongest = both.stops
     assert both.left_out == 0 and cheapest.cheapest and strongest.strongest
-    assert (cheapest.solution.tonnes, strongest.solution.tonnes) == (498_343, 498_355)
+    assert (cheapest.solution.tonnes, strongest.solution.tonnes) == (498_281, 498_330)
     assert worth(cheapest.solution) < worth(strongest.solution) == worth(only.solution)
     assert command.stops_in_words(problem, both, None)[0].startswith("2 stops from the cheapest to the strongest")
 
@@ -763,8 +847,9 @@ def test_a_request_is_read_strictly():
     assert options == Options(
         targets=(Target("Refinery", "Extraction", body_ref="b", lead=1),), keep_planned=True, budget=150000,
         cost_weight=0.01, forbid=frozenset({"asteroid_base"}), time_limit=5, threads=2)
-    # The defaults the owner chose on 8 December 2026.
-    assert (Options().keep_planned, Options().lead, Options().use_predicted_slots) == (False, 0.5, True)
+    # The defaults the owner chose on 8 December 2026, but for the lead: 5
+    # points since 23 December, by what real ports sell.
+    assert (Options().keep_planned, Options().lead, Options().use_predicted_slots) == (False, 0.05, True)
     assert options_from_json(None) == Options()
     for given, words in [
         ({"keep_planed": True}, "unknown field"),
@@ -841,9 +926,9 @@ def test_the_range_as_json_and_from_the_command(tmp_path, capfd):
     written = json.loads(out.read_text(encoding="utf-8"))
     count = len(written["stops"])
     assert lines[0].startswith(f"{count} stops from the cheapest to the strongest, worked out in ")
-    assert lines[1] == "Stop 1, the cheapest: 4 new builds, 41,156 t of cargo to haul."
-    assert lines[2].startswith("    3: Refinery 2.40, Extraction 1.85")
-    assert f"Stop {count}, the strongest: 157 new builds, 1,151,219 t of cargo to haul." in lines
+    assert lines[1] == "Stop 1, the cheapest: 4 new builds, 41,153 t of cargo to haul."
+    assert lines[2].startswith("    3: Refinery 2.40, Extraction 1.80")
+    assert f"Stop {count}, the strongest: 157 new builds, 1,130,004 t of cargo to haul." in lines
     assert "Stop 1 in full:" in lines and "Build in this order:" in lines
     assert printed.rstrip().endswith(f"DONE: the result is also in {out}.")
     assert "HiGHS" not in printed
@@ -854,8 +939,8 @@ def test_the_range_as_json_and_from_the_command(tmp_path, capfd):
     assert written["complete"] is True and written["missed"] == 0 and written["left_out"] == 0
     first, last = written["stops"][0], written["stops"][-1]
     assert (first["cheapest"], first["strongest"], first["tonnes_a_hundredth"]) == (True, False, None)
-    assert first["targets"][0]["weak"] == {"Extraction": 0.05, "Military": 0.1}
-    assert (last["cheapest"], last["strongest"], last["tonnes"]) == (False, True, 1_151_219)
+    assert first["targets"][0]["weak"] == {"Military": 0.15}
+    assert (last["cheapest"], last["strongest"], last["tonnes"]) == (False, True, 1_130_004)
     assert [stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1]] == sorted(
         stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1])
     problem, _ = real(HR_W)

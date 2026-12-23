@@ -41,7 +41,7 @@ from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.mechanics import cp_rules
 
 from .engine import KINDS, MAX_SITES, ORBITAL, SURFACE, Kept, Probes, economy_names, is_big_port, plan_stats
-from .problem import BadRequest, Disagreement, Floor, Options, Problem, Target
+from .problem import BadRequest, Disagreement, Floor, Options, Problem, Target, second_lead
 
 CONTRABAND = "Contraband"
 # What the aim is made of, in hundredths of strength. A target's first
@@ -149,8 +149,8 @@ class Watched:
     site_id: str | None
     economies: dict[str, Linear]
     asked: Asked | None = None
-    # For a protected port: the economy that is kept ahead.
-    strongest: str | None = None
+    # For a protected port: the economies that are kept ahead.
+    ahead: tuple[str, ...] = ()
 
 
 @dataclass
@@ -646,6 +646,7 @@ class _Builder:
         first, second = target.first, target.second
         lead = round(100 * (self.options.lead if target.lead is None else target.lead))
         others = [name for name in self.names if name not in (first, second)]
+        rest = [name for name in others if name != target.behind]
 
         def ahead(front: str, gap: int, behind: Sequence[str]) -> None:
             # Economies that cannot differ are held back by one row, not one each.
@@ -662,33 +663,36 @@ class _Builder:
                 self.gain[short] -= ORDER_WEIGHT
 
         if second is None:
-            ahead(first, lead, others)
+            ahead(first, lead, rest)
         else:
             ahead(first, lead, [second])
-            ahead(second, max(1, lead // 2), others)
+            ahead(second, second_lead(lead), others)
         for name, weight in ((first, 1.0), (second, SECOND_WEIGHT), *((other, -OTHERS_WEIGHT) for other in others)):
             if name is not None:
                 for column, value in port.economies[name].terms.items():
                     self.gain[column] += weight * value
 
     def add_protected(self, watched: list[Watched]) -> None:
-        """A port that is not a target keeps its strongest economy ahead: by
-        the lead, or by what it leads by now where that is less."""
+        """A port that is not a target keeps its strongest economy ahead of
+        every other, and its second ahead of the rest: those two decide what
+        it sells. By the lead, or by what they lead by now where that is less;
+        an economy that is level with others now has no place to keep."""
         taken = {(port.body_ref, port.port) for port in watched}
         lead = round(100 * self.options.lead)
         for (ref, kind), site_id in sorted(self.kept.top.items()):
             if (ref, kind) in taken or not self.kept.strength[site_id]:
                 continue
             now = self.kept.strength[site_id]
-            strongest = min(now, key=lambda name: (-now[name], name))
-            port = Watched(ref, kind, site_id, self.market(ref, kind, site_id), strongest=strongest)
-            for name in self.names:
-                gap = now[strongest] - now.get(name, 0)
-                if name == strongest or gap <= 0:
-                    continue
-                difference = port.economies[strongest].copy().add(port.economies[name].terms, -1)
-                if not difference.fixed():
-                    self.lp.row(difference.terms, least=min(gap, lead) - gap)
+            ranked = sorted((name for name in now if now[name] > 0), key=lambda name: (-now[name], name))
+            port = Watched(ref, kind, site_id, self.market(ref, kind, site_id), ahead=tuple(ranked[:2]))
+            for place, front in enumerate(ranked[:2]):
+                for name in self.names:
+                    gap = now[front] - now.get(name, 0)
+                    if name in ranked[:place + 1] or gap <= 0:
+                        continue
+                    difference = port.economies[front].copy().add(port.economies[name].terms, -1)
+                    if not difference.fixed():
+                        self.lp.row(difference.terms, least=min(gap, lead) - gap)
             watched.append(port)
 
     # -- the system's stats ------------------------------------------------------

@@ -140,7 +140,9 @@ describe('what a port sells', () => {
     expect(closeWords(portOf('site-08'), economiesOf('site-08'))).toBeNull();
     expect(
       closeWords({ ...portOf('site-08'), lead: 5 }, economiesOf('site-08')),
-    ).toBe('Industrial is only 5 points ahead of Tourism.');
+    ).toBe(
+      'Industrial is 5 points ahead of Tourism: enough, until one more build for Tourism.',
+    );
   });
 
   it('names what opens a market, by the catalogue', () => {

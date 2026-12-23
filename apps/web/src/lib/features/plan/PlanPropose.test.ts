@@ -715,6 +715,29 @@ describe('the layouts', () => {
     expect(screen.queryByTestId('plan-propose-incomplete')).toBeNull();
   });
 
+  it('says when an economy can only be second there, and that second is enough', async () => {
+    const request = statGoals.second_place.request;
+    const [{ body_ref, first }] = request.targets;
+    asked([{ body_ref, first, second: '' }]);
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(
+      statGoals.second_place.answer as PlanProposalsV1,
+    );
+    show();
+    await proposed();
+    expect(vi.mocked(api.proposeV3Plan).mock.lastCall![0]).toEqual({
+      ...request,
+      plan: sent.plan,
+    });
+    const port = screen.getByRole('list', {
+      name: 'The ports you asked about',
+    });
+    expect(port).toHaveTextContent(
+      'Tourism can only be second here, behind High Tech. That is enough: a port sells what its two strongest economies make.',
+    );
+    expect(port).not.toHaveTextContent('Not reached');
+    expect(screen.queryByTestId('plan-propose-missed')).toBeNull();
+  });
+
   it('says when the time ran out before every layout was worked out', async () => {
     // The same asking, really answered with too little time for more than
     // the strongest layout.
