@@ -142,7 +142,11 @@
   >
 {/snippet}
 {#snippet actions()}
-  <nav class="system-actions" aria-label="System actions">
+  <nav
+    class="system-actions"
+    class:four={mine.building}
+    aria-label="System actions"
+  >
     {@render back()}
     <Key href={nearHref!} onclick={followSearchNear}
       >Search near this system</Key
@@ -199,6 +203,10 @@
       flex: 1 1 100%;
       grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 0.4rem;
+    }
+    /* With Haul among them: two and two. */
+    .system-actions.four {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .system-actions :global(.kit-key:not(.main)) {
       padding: 0.3rem 0.45rem;
