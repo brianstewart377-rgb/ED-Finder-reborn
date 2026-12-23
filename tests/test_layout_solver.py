@@ -448,7 +448,7 @@ def test_where_it_cannot_be_the_strongest_the_second_place_will_do():
     # Coming as near as can be to first place took 45 builds and 203,439 t,
     # for no more goods.
     first = found.stops[0].solution
-    assert (len(first.new_sites), first.tonnes) == (25, 74_005)
+    assert (len(first.new_sites), first.tonnes) == (25, 78_309)
     assert stops_to_json(found)["stops"][0]["targets"][0]["second_to"] == "HighTech"
     # Where it cannot be even that, the range comes as near as it can to first.
     found = solve_stops(problem, Options(targets=(Target("Tourism", body_ref=ref["4"]),)))
@@ -618,15 +618,15 @@ def test_the_range_runs_from_the_cheapest_to_the_strongest_and_plan_confirms_eve
     # cannot give every port its market.
     assert cheapest.tonnes == 41_153
     # What weak links give a port is told apart from the rest. At the
-    # cheapest stop world 3's Refinery owes them nothing, a twentieth of its
-    # Extraction is theirs, and its Military is all theirs.
+    # cheapest stop world 3's Refinery and Extraction owe them nothing, and its
+    # Military is all theirs.
     world_3 = cheapest.targets[0]
     assert (world_3.economies["Refinery"], world_3.economies["Extraction"], world_3.economies["Military"]) == (
         2.4, 1.8, 0.15)
-    assert dict(world_3.weak) == {"Extraction": 0.05, "Military": 0.1}
+    assert dict(world_3.weak) == {"Military": 0.15}
     # At the strongest, with every slot in the system built on, weak links
-    # are a large part of a port's figure.
-    assert all(result.weak[result.target.first] >= 0.3 for result in strongest.targets)
+    # are a large part of a mining port's figure, and add to all three.
+    assert [result.weak[result.target.first] for result in strongest.targets] == [0.15, 3.85, 4.0]
     under = solve(problem, Options(targets=targets, budget=cheapest.tonnes - 1))
     assert any(result.short_by for result in under.targets)
     # So is the strongest. A single solve with cargo weighed at nothing is
@@ -729,7 +729,7 @@ def test_a_stop_that_saves_next_to_nothing_is_left_out(monkeypatch):
     assert words[1] == "1 cheaper stop is left out: it saved under 1% of the cargo of the next stronger one."
     assert stops_to_json(found)["left_out"] == 1
 
-    # The stop left out is the cheapest way to fill the system: 12 t less, of
+    # The stop left out is the cheapest way to fill the system: 49 t less, of
     # 498,330 t, for a weaker layout. With the rule off it is there, and the
     # strongest is the layout it was.
     monkeypatch.setattr(stops_module, "WORTH_SHOWING", 0.0)
@@ -939,7 +939,7 @@ def test_the_range_as_json_and_from_the_command(tmp_path, capfd):
     assert written["complete"] is True and written["missed"] == 0 and written["left_out"] == 0
     first, last = written["stops"][0], written["stops"][-1]
     assert (first["cheapest"], first["strongest"], first["tonnes_a_hundredth"]) == (True, False, None)
-    assert first["targets"][0]["weak"] == {"Extraction": 0.05, "Military": 0.1}
+    assert first["targets"][0]["weak"] == {"Military": 0.15}
     assert (last["cheapest"], last["strongest"], last["tonnes"]) == (False, True, 1_130_004)
     assert [stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1]] == sorted(
         stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1])
