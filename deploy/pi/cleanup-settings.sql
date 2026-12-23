@@ -9,11 +9,12 @@
 -- full galaxy file will leave far more (docs/pi-move.md, section 2).
 --
 -- These settings start it after a million changed rows instead (two million
--- for the statistics), whatever the table's size, on the seven tables that
+-- for the statistics), whatever the table's size, on the nine tables that
 -- have more than ten million rows. The rest keep the default, which suits a
 -- small table. (There were eleven until migration 036 dropped Ratings V4's
 -- four tables: economy_opportunity, body_mechanics, system_rating_vector and
--- system_archetype.)
+-- system_archetype. Find's two, economy_facts and system_reach, about 40
+-- million rows each, joined the list on 23 December 2026.)
 --
 -- Only settings change: no rows and no structure. Each table's takes a moment
 -- and does not stop the app reading or writing it. Safe to run more than
@@ -47,7 +48,9 @@ BEGIN
         EXECUTE format('ALTER TABLE %I.%I SET (%s)', galaxy, item, settings);
     END LOOP;
     EXECUTE format('ALTER TABLE v3_derived.system_search SET (%s)', settings);
-    RAISE NOTICE 'Clean-up settings made on 7 tables (galaxy %).', galaxy;
+    EXECUTE format('ALTER TABLE v3_state.economy_facts SET (%s)', settings);
+    EXECUTE format('ALTER TABLE v3_state.system_reach SET (%s)', settings);
+    RAISE NOTICE 'Clean-up settings made on 9 tables (galaxy %).', galaxy;
 END
 $settings$;
 
