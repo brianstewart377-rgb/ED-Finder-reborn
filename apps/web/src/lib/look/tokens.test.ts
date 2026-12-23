@@ -236,7 +236,6 @@ describe('the two looks', () => {
         "--muted",
         "--pick-line",
         "--pick-off",
-        "--pick-on-line",
       ]
     `);
   });
