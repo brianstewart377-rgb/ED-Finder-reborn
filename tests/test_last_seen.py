@@ -11,7 +11,7 @@ Needs RATINGS_V4_VALIDATION_DATABASE_URL, as those do.
 from __future__ import annotations
 
 from tests.test_invites import (  # noqa: F401
-    AUTH, ONE, a_member, account_of, database, frontier, invites_database, let_time_pass, pg, the_owner,
+    ALL_BUT_THE_END, AUTH, ONE, a_member, account_of, database, frontier, invites_database, let_time_pass, pg, the_owner,
     through,
 )
 
@@ -44,11 +44,11 @@ def test_requests_close_together_write_nothing_and_a_later_one_does(database, fr
         same = row(database) == before
         # Four minutes on, still nothing; six minutes on, it is noted, and the
         # day a session may go unused starts again.
-        let_time_pass(database, ONE, "4 minutes", "last_seen_at", "idle_expires_at")
+        let_time_pass(database, ONE, "4 minutes", *ALL_BUT_THE_END)
         before = row(database)
         answers.append(await ask())
         same = same and row(database) == before
-        let_time_pass(database, ONE, "2 minutes", "last_seen_at", "idle_expires_at")
+        let_time_pass(database, ONE, "2 minutes", *ALL_BUT_THE_END)
         before = row(database)
         answers.append(await ask())
         return answers, same, row(database) != before, times(database)
