@@ -246,7 +246,7 @@ export function whyNoAnswer(cause: unknown): string {
  * the sign-in has ended. */
 export const whyNotRead = (cause: unknown): string =>
   signInEnded(cause)
-    ? 'Your sign-in has ended.'
+    ? 'Sign in again to read your journals.'
     : 'Your journals could not be read right now.';
 
 /** How much was searched, when that is less than was asked for. */

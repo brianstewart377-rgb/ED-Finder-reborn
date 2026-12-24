@@ -227,7 +227,9 @@ describe('what is on board, on a page left open', () => {
     );
     await fireEvent.click(screen.getByRole('tab', { name: 'Flown past' }));
     const problem = await screen.findByTestId('exo-flown-problem');
-    expect(problem).toHaveTextContent(/^Your sign-in has ended\.$/u);
+    expect(problem).toHaveTextContent(
+      /^Sign in again to read your journals\.$/u,
+    );
     expect(line()).toBeVisible();
     theyAreIn(ETA);
     await later(1.1);
@@ -238,7 +240,7 @@ describe('what is on board, on a page left open', () => {
     asked.mockRejectedValue(new ApiError(401, 'Unauthorized', {}));
     render(ExobiologyViews, { first: 'mine' });
     expect(await screen.findByTestId('exo-mine-problem')).toHaveTextContent(
-      /^Your sign-in has ended\.$/u,
+      /^Sign in again to read your journals\.$/u,
     );
     expect(screen.getByTestId('not-answered')).toHaveTextContent(
       'Sign in again',
