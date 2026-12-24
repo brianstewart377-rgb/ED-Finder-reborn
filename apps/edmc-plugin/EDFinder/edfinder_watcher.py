@@ -67,6 +67,20 @@ def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3,
     return first, second
 
 
+# -- what the member has to sell ------------------------------------------------------
+
+SOLD_OR_LOST = ("SellOrganicData", "SellExplorationData", "MultiSellExplorationData", "Died")
+
+
+def changes_what_is_on_board(entry: Any) -> bool:
+    """A sample is finished, at its third scan, samples or scans are sold, or the
+    member has died: what ED-Finder's page says they carry is wrong without it."""
+    if not isinstance(entry, dict):
+        return False
+    kind = entry.get("event")
+    return kind in SOLD_OR_LOST or kind == "ScanOrganic" and entry.get("ScanType") == "Analyse"
+
+
 # -- what is shown about the planets scanned -------------------------------------------
 
 BIOLOGICAL = "$SAA_SignalType_Biological;"
