@@ -10,8 +10,8 @@ the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 
 Each answers what is there then. The plugin signs in with the member's key and
 has one address: it says who is flying, asks for their stops, or moves on and is
-told what is there now, with what has sold out at the next stop. When it does not
-say who is flying it is given the list sent last, and whose that is. Only the
+told what is there now, with what has sold out at the next stop, and which plugin
+the site gives out. When it does not say who is flying it is given the list sent last, and whose that is. Only the
 member's own, always. Nothing is here unless they pressed "Send to EDMC".
 """
 from __future__ import annotations
@@ -34,6 +34,7 @@ from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.my_route import Fid, Kept, MyRoute, RouteMove, RouteStop, RouteToSend
 from edfinder_api.routers.haul import HaulCommander
+from edfinder_api.routers.plugin_download import given_out
 from edfinder_api.routers.plugin_events import key_from
 
 router = APIRouter(tags=["route"])
@@ -80,6 +81,10 @@ class RouteMoved(BaseModel):
     commander_name: Optional[str] = None
     # At the stop of it that is next. Empty until migration 061.
     sold_out: list[RouteSoldOut] = Field(default_factory=list)
+    # The version of the plugin that this site gives out, so that an older one can
+    # say so in EDMC. It is in this answer because no other comes with the game
+    # shut too, which is when it can be put in place.
+    newest_plugin: Optional[str] = None
 
 
 class PluginRouteAsked(BaseModel):
@@ -194,11 +199,11 @@ async def ask_plugin_route(
         moved = body.move is not None and await my_route.move(conn, where, account, body.move)
         shown = await my_route.of_commander(conn, where, account, body.fid, theirs)
         if shown is None:
-            return RouteMoved(moved=moved)
+            return RouteMoved(moved=moved, newest_plugin=given_out())
         name = None
         if body.fid is None and shown.commander is not None:
             linked = await verified_commanders(conn, account)
             name = next((one["commander_name"] for one in linked if one["journal_fid"] == shown.commander), None) \
                 if len(linked) > 1 else None
-        return RouteMoved(moved=moved, route=shown, commander_name=name,
+        return RouteMoved(moved=moved, route=shown, commander_name=name, newest_plugin=given_out(),
                           sold_out=await _sold_out(conn, shown.stops[shown.done:shown.done + 1]))

@@ -41,6 +41,7 @@ from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import commanders, trips  # noqa: E402
 from edfinder_api.routers import my_route as route  # noqa: E402
+from edfinder_api.routers.plugin_download import given_out  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
 from tests.test_plugin_events import SPANSH  # noqa: E402
 
@@ -74,7 +75,7 @@ STOPS = real_stops()
 
 
 # What else the plugin is told, where there is nothing else to tell.
-NO_MORE = {"commander_name": None, "sold_out": []}
+NO_MORE = {"commander_name": None, "sold_out": [], "newest_plugin": given_out()}
 
 
 def said(there: dict) -> list[dict]:
@@ -322,7 +323,7 @@ def test_a_plugin_that_does_not_say_who_is_flying_has_the_list_sent_last(databas
 
     last, shown, moved = through(database, scenario)
     assert shown == last and moved == {
-        "moved": True, "route": {**last, "done": 1}, "commander_name": "Test Commander One", "sold_out": []}
+        **NO_MORE, "moved": True, "route": {**last, "done": 1}, "commander_name": "Test Commander One"}
 
 
 def test_whose_list_it_is_is_said_only_when_it_was_not_said_who_is_flying(database):

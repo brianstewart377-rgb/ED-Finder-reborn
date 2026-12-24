@@ -74,6 +74,9 @@ have sent stops from the Haul page or a trip from the Map page (route.py). It is
 asked with your key and the Frontier ID of the commander who is flying, since each
 has stops of their own, and nothing else. When you leave a stop, or press Next or Back, the site is told
 which stop is next, so that the page shows the same; not what you bought there.
+With the answer comes the number of the plugin the site gives out. When that is
+newer than this one the window says so, once each time EDMC runs. It only says it:
+the plugin never fetches or changes a file of its own.
 
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
@@ -151,7 +154,7 @@ if WHOLE:
     from edfinder_sending import VERSION, Sender, safe_address  # noqa: F401 - EDMC shows a plugin's VERSION
     from edfinder_target import NextTarget
     from edfinder_watcher import Watcher
-    from edfinder_window import _say_not_sent, _show_site, _stops_changed
+    from edfinder_window import _say_not_sent, _show_newer, _show_site, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
         _post, _settings, _target_changed, _target_choice, _tell)
@@ -263,6 +266,8 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
     if wiring._watcher.entry(entry, is_beta):
         _show_site()
     _say_not_sent(entry, is_beta)
+    # Heard of while they were docking.
+    _show_newer()
     return None
 
 

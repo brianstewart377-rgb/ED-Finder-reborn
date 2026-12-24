@@ -75,6 +75,8 @@ DEATHS_LINE = (
     "untick the box in Settings.")
 # For those who have not ticked it, when what they carry has changed. Nothing is sent by it.
 NOT_SENT_LINE = "Samples and sales are not sent to ED-Finder. Tick it in Settings, ED-Finder."
+# Said once each time EDMC runs, and in the settings.
+NEWER_LINE = "A newer plugin is out: %s"
 SHOW_TARGET = "Show my next exobiology target"
 SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you to look for Stratum Tectonicas, from ED-Finder's own list. Needs "

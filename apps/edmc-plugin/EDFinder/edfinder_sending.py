@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections import deque
@@ -24,7 +25,8 @@ from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, DEATHS, EXPLORATION_RE
 if TYPE_CHECKING:
     from edfinder_target import NextTarget
 
-VERSION = "0.13.2"
+VERSION = "0.13.3"
+_VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
 FORGET_ADDRESS = PLACE_ADDRESS + "/forget"
@@ -63,6 +65,16 @@ KEY_REFUSED = "Not sending: ED-Finder did not accept the key. Check it in Settin
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
+
+
+def newer(said: Any) -> Optional[str]:
+    """The version of the plugin that ED-Finder says it gives out, when that is newer
+    than this one. By their numbers alone: one it does not say, one that is no
+    version, the same and an older one are all nothing to tell."""
+    if not isinstance(said, str) or not _VERSION.match(said):
+        return None
+    theirs, ours = ([int(part) for part in one.split(".")] for one in (said, VERSION))
+    return said if theirs > ours else None
 
 
 def safe_address(site: str) -> bool:

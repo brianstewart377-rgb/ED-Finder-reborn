@@ -9,7 +9,7 @@ import threading
 from typing import Any, Callable
 
 import edfinder_wiring as wiring
-from edfinder_choices import DEATHS_LINE, NOT_SENT_LINE
+from edfinder_choices import DEATHS_LINE, NEWER_LINE, NOT_SENT_LINE
 from edfinder_past import queue_past_journals
 from edfinder_watcher import changes_what_is_on_board
 from edfinder_wiring import DEFAULT_SITE, _explore_choice, _journal_folder, _settings, _status, _tell, _ui
@@ -75,6 +75,26 @@ def _answered_not_sent() -> None:
         _show_or_hide("not_sent", False)
 
 
+def _show_newer(_event: Any = None) -> None:
+    """Once while EDMC runs, that ED-Finder gives out a newer plugin. It has a line of
+    its own at the foot, so that nothing else moves or is written over, and it does
+    not come while they are docking."""
+    if _ui.get("newer") is None:
+        return
+    found = wiring._newer
+    if found is None or _ui.get("newer_put_away"):
+        _show_or_hide("newer", False)
+        return
+    _ui["newer_text"]["text"] = NEWER_LINE % found
+    if wiring._watcher is None or not wiring._watcher.docking:
+        _show_or_hide("newer", True)
+
+
+def _put_newer_away() -> None:
+    _ui["newer_put_away"] = True
+    _show_newer()
+
+
 def _show_target(_event: Any = None) -> None:
     if wiring._target is None or _ui.get("target") is None:
         return
@@ -115,9 +135,24 @@ def haul_page(site: str) -> str:
     return (site.strip() or DEFAULT_SITE).rstrip("/") + "/haul"
 
 
+def account_page(site: str) -> str:
+    """The address of the page with the download, and how to put it in place."""
+    return (site.strip() or DEFAULT_SITE).rstrip("/") + "/account"
+
+
 def _open_haul_page() -> None:
     import webbrowser
     webbrowser.open(haul_page(_settings()[1]))
+
+
+def _open_account_page() -> None:
+    import webbrowser
+    webbrowser.open(account_page(_settings()[1]))
+
+
+def _get_newer() -> None:
+    _open_account_page()
+    _put_newer_away()
 
 
 def plugin_app(parent: Any) -> Any:
@@ -163,14 +198,27 @@ def plugin_app(parent: Any) -> Any:
         show = tk.Button(buttons)
         show.grid(row=0, column=2, sticky=tk.W, padx=(6, 0))
         wiring._tracker.attach(show, _ui["status"])
+    _ui["newer"] = tk.Frame(frame)
+    _ui["newer"].grid(row=8, column=0, columnspan=2, sticky=tk.EW)
+    _ui["newer_text"] = tk.Label(_ui["newer"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
+    _ui["newer_text"].grid(row=0, column=0, columnspan=2, sticky=tk.W)
+    tk.Button(_ui["newer"], text="Open Account page", command=_get_newer).grid(row=1, column=0, sticky=tk.W)
+    tk.Button(_ui["newer"], text="Not now", command=_put_newer_away).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
     _ui["frame"] = frame
     frame.bind("<<EDFinderStatus>>", _show_status)
     frame.bind("<<EDFinderTarget>>", _show_target)
+    frame.bind("<<EDFinderNewer>>", _show_newer)
     # An event from a thread is lost while the window is not on the screen yet.
-    frame.bind("<Map>", _show_target)
+    frame.bind("<Map>", _on_the_screen)
     _show_target()
+    _show_newer()
     _show_deaths_line()
     return frame
+
+
+def _on_the_screen(_event: Any = None) -> None:
+    _show_target()
+    _show_newer()
 
 
 def _send_past_journals_now() -> None:

@@ -28,7 +28,7 @@ from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.exobiology import position
 from edfinder_api.haul import heard, keys
-from edfinder_api.routers.plugin_download import plugin_zip
+from edfinder_api.routers.plugin_download import given_out
 
 router = APIRouter(prefix="/api/v1/plugin/keys", tags=["plugin-keys"])
 
@@ -92,18 +92,10 @@ async def _ready(conn) -> None:
         raise HTTPException(503, NOT_READY)
 
 
-def _given_out() -> Optional[str]:
-    """The version of the plugin that this site gives out."""
-    try:
-        return plugin_zip()[0]
-    except FileNotFoundError:
-        return None
-
-
 def _shown(row: dict, pc: Optional[heard.PC]) -> PluginKey:
     if pc is None:
         return PluginKey(**row)
-    newest = _given_out()
+    newest = given_out()
     return PluginKey(
         **row, plugin_version=pc.plugin_version,
         newer_version=newest if heard.is_older(pc.plugin_version, newest) else None,

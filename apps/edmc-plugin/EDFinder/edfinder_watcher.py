@@ -81,6 +81,13 @@ def changes_what_is_on_board(entry: Any) -> bool:
     return kind in SOLD_OR_LOST or kind == "ScanOrganic" and entry.get("ScanType") == "Analyse"
 
 
+# -- whether they are docking -------------------------------------------------------------
+
+DOCKING = ("DockingRequested", "DockingGranted")
+DOCKING_IS_OVER = ("Docked", "DockingCancelled", "DockingDenied", "DockingTimeout", "Undocked", "SupercruiseEntry",
+                   "StartJump", "FSDJump", "Died", "Resurrect", "LoadGame", "Location", "Shutdown", "ShutDown")
+
+
 # -- what is shown about the planets scanned -------------------------------------------
 
 BIOLOGICAL = "$SAA_SignalType_Biological;"
@@ -205,12 +212,18 @@ class Watcher:
         self.hold: Optional[int] = None
         self.site_lines: tuple[str, str] = ("", "")
         self.planets = Planets()
+        # On the way in to a station: nothing new comes into the window meanwhile.
+        self.docking = False
 
     def entry(self, entry: dict, is_beta: bool = False) -> bool:
         """True when what is shown changed."""
-        if is_beta or not isinstance(entry, dict):
+        if not isinstance(entry, dict):
             return False
         kind = entry.get("event")
+        if kind in DOCKING or kind in DOCKING_IS_OVER:
+            self.docking = kind in DOCKING
+        if is_beta:
+            return False
         changed = self.planets.entry(entry)
         if kind == "Docked":
             self.docked = dict(entry)

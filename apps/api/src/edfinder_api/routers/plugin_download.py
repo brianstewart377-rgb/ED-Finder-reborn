@@ -66,6 +66,14 @@ def plugin_zip() -> tuple[str, bytes]:
     return found.group(1), buffer.getvalue()
 
 
+def given_out() -> Optional[str]:
+    """The version of the plugin that this site gives out; None where it has none."""
+    try:
+        return plugin_zip()[0]
+    except FileNotFoundError:
+        return None
+
+
 @router.get("/download", operation_id="downloadPlugin",
             responses={200: {"content": {"application/zip": {}}}})
 async def download_plugin() -> Response:
