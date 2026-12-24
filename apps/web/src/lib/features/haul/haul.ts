@@ -72,7 +72,7 @@ function isLater(
  * time is not a time. */
 export function clockAndDay(
   value: string | null | undefined,
-  now: Date = new Date(),
+  now: Date = thisMinute(),
   { timeZone }: TimeOptions = {},
 ): string {
   if (!value) return '';
@@ -99,7 +99,7 @@ export function clockAndDay(
 /** The same after "as of". Empty when the time is not a time. */
 export function asOf(
   value: string | null | undefined,
-  now: Date = new Date(),
+  now: Date = thisMinute(),
   options: TimeOptions = {},
 ): string {
   const when = clockAndDay(value, now, options);
@@ -592,7 +592,7 @@ export function saveChoices(
  * Empty when the time is not a time. */
 export function ageText(
   value: string | null | undefined,
-  now: Date = new Date(),
+  now: Date = thisMinute(),
 ): string {
   if (!value) return '';
   const date = new Date(value);

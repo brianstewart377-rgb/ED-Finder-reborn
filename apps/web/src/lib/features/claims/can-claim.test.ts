@@ -178,6 +178,13 @@ describe('what the member has in a system, in words', () => {
       'Building sites you docked at: 1 being built.',
     ],
     [null, false, [seen, seen], '2 of your carriers are here.'],
+    // The other one is somewhere else.
+    [
+      null,
+      false,
+      [{ ...seen, name: 'BBB-000 (Test Commander Two)' }],
+      'Your carrier BBB-000 (Test Commander Two) is here, seen 2 hours ago.',
+    ],
     [null, false, [], ''],
   ])('%j, theirs: %s', (builds, mine, carriers, words) => {
     expect(placeWords(builds, mine, carriers, NOW)).toBe(words);

@@ -30,7 +30,17 @@ import { colonyProjects } from '$lib/persistence/stores';
 import { thisMinute } from '$lib/words/this-minute';
 import { createMyColoniesAnswer } from './can-claim.svelte';
 
-type Seen = Pick<HaulCarrierPlace, 'seen_at'>;
+type Seen = Pick<HaulCarrierPlace, 'seen_at'> & {
+  /** Which of theirs it is, where they have two. */
+  name?: string | null;
+};
+
+/** "AAA-000 (Test Commander One)". */
+const whichCarrier = ({
+  callsign,
+  commander_name,
+}: HaulCarrierPlace): string =>
+  commander_name ? `${callsign} (${commander_name})` : callsign;
 
 /** "4 finished. Your carrier is here, seen 2 hours ago." What is being built has
  * a line of its own under it, with their names. */
@@ -49,7 +59,7 @@ export function placeWords(
         .filter(Boolean)
         .join(', ')
     : '';
-  const seen = carriers[0]?.seen_at;
+  const { seen_at: seen, name } = carriers[0] ?? {};
   return [
     builds && mine
       ? builds.complete
@@ -62,7 +72,7 @@ export function placeWords(
       ? `Building sites you docked at: ${counted}.`
       : null,
     carriers.length === 1
-      ? `Your carrier is here${seen ? `, seen ${ago(seen, nowMs)}` : ''}.`
+      ? `Your carrier ${name ? `${name} ` : ''}is here${seen ? `, seen ${ago(seen, nowMs)}` : ''}.`
       : carriers.length > 1
         ? `${carriers.length} of your carriers are here.`
         : null,
@@ -134,13 +144,16 @@ export function createMyPlace(
   const mine = $derived(
     colony !== null && colonies.data?.claims_known === true,
   );
-  const here = $derived(
-    accountId === null || signInEnded(carriers.error)
-      ? []
-      : (carriers.data?.carriers.filter(
-          (one) => one.system_id64 && one.system_id64 === system(),
-        ) ?? []),
-  );
+  const here = $derived.by((): Seen[] => {
+    if (accountId === null || signInEnded(carriers.error)) return [];
+    const theirs = carriers.data?.carriers ?? [];
+    return theirs
+      .filter((one) => one.system_id64 && one.system_id64 === system())
+      .map((one) => ({
+        seen_at: one.seen_at,
+        name: theirs.length > 1 ? whichCarrier(one) : null,
+      }));
+  });
   // The builds by name, and the claim's clock: only for a system that is, or
   // may be, theirs.
   const sites = createQuery(() => ({

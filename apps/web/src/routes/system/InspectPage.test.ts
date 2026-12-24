@@ -508,6 +508,31 @@ describe('the line under the name', () => {
     }
   });
 
+  it('says which of two carriers is here', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    const carrier = (who: 'One' | 'Two', system_id64: string) => ({
+      carrier_id: who,
+      callsign: who === 'One' ? 'AAA-000' : 'BBB-000',
+      commander_name: `Test Commander ${who}`,
+      system_id64,
+      seen_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    });
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [carrier('One', '1'), carrier('Two', inspectedId)],
+    } as unknown as api.HaulCarriersAnswer);
+    renderInspect();
+    await waitFor(() =>
+      expect(stands()).toHaveTextContent(
+        'Your carrier BBB-000 (Test Commander Two) is here, seen 2 hours ago.',
+      ),
+    );
+  });
+
   it('shows the clock of a claim with nothing started, and the way to Haul', async () => {
     session.set({
       loading: false,

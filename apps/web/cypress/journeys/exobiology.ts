@@ -478,7 +478,15 @@ describe('What a member does on the Exobiology page', () => {
         cy.document().then(
           (page) => (page.documentElement.style.fontSize = ''),
         );
-        cy.get('@targets.all').should('have.length', 1);
+        // Nothing was looked for by itself while they fly along the list. Which
+        // search it was is said when there was one: it was seen once in CI, on
+        // 24 December 2026, and not in sixty more runs.
+        cy.get('@targets.all').should((all) => {
+          const from = (all as unknown as { request: { url: string } }[]).map(
+            ({ request }) => new URL(request.url).searchParams.get('system'),
+          );
+          expect(from.join(', '), 'searched from').to.equal(start.system.id64);
+        });
         // The other one's place, with how far that one jumps.
         if (width < 901) cy.contains('button', 'Change').click();
         cy.contains('[data-testid=whose-place] button', 'Two').click();
