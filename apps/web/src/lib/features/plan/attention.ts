@@ -2,6 +2,7 @@ import type {
   PlanBodiesV1,
   PlanEvaluationV1,
   PlanFacilityV1,
+  PlanIssueV1,
   PlanStepV1,
 } from '$lib/api';
 import { facilityName, facilityShortName } from './facility-names';
@@ -122,8 +123,9 @@ function missingPrerequisites(
 }
 
 /**
- * Everything in the plan that needs the member, most serious first: points
- * the plan is short of, the blocked steps by what blocks them, bodies with
+ * Everything in the plan that needs the member, most serious first: builds
+ * the check could not read (then nothing else is worked out), points the plan
+ * is short of, the blocked steps by what blocks them, bodies with
  * more builds than slots, the plan's own checks, the steps waiting for
  * information, and bodies whose slot counts are not known, each with the
  * steps that wait for it. A step blocked two ways is listed under both.
@@ -133,6 +135,7 @@ export function attentionItems({
   bodies,
   facilities,
   evaluation,
+  issues = [],
   view,
   systemName = '',
 }: {
@@ -140,6 +143,8 @@ export function attentionItems({
   bodies: PlanBodiesV1;
   facilities: PlanFacilityV1[];
   evaluation: PlanEvaluationV1 | null;
+  /** Why the check could not read the plan, when it could not. */
+  issues?: readonly PlanIssueV1[];
   view: 'now' | 'after_plan';
   systemName?: string;
 }): AttentionItem[] {
@@ -169,19 +174,39 @@ export function attentionItems({
   const steps = (evaluation?.steps ?? [])
     .filter((step) => stepNumber.has(step.site_id))
     .sort((a, b) => stepNumber.get(a.site_id)! - stepNumber.get(b.site_id)!);
-  function sitePill(step: PlanStepV1, short?: number): AttentionSitePill {
-    const site = model.sites[stepNumber.get(step.site_id)! - 1];
+  function pillOf(site_id: string): AttentionSitePill {
+    const step = stepNumber.get(site_id)!;
+    const site = model.sites[step - 1];
     return {
       kind: 'site',
-      site_id: step.site_id,
-      step: stepNumber.get(step.site_id)!,
+      site_id,
+      step,
       name: site.name || shortNameOf(site.facility_id),
+    };
+  }
+  function sitePill(step: PlanStepV1, short?: number): AttentionSitePill {
+    return {
+      ...pillOf(step.site_id),
       ...(short === undefined ? {} : { short }),
     };
   }
   function withReason(reason: string): PlanStepV1[] {
     return steps.filter((step) => step.reasons.includes(reason));
   }
+
+  // One line for each thing the check could not read, with the steps it is
+  // about. What it says of the plan as a whole is said above the figures.
+  const unread = new Map<string, string[]>();
+  for (const { site_id, message } of issues)
+    if (site_id !== null && stepNumber.has(site_id))
+      unread.set(message, [...(unread.get(message) ?? []), site_id]);
+  for (const [message, ids] of unread)
+    add(
+      `unread-${message}`,
+      `This stops the check. ${message.replace(/\.$/u, '')}:`,
+      [...new Set(ids)].map(pillOf),
+      false,
+    );
 
   const totals = evaluation?.[view];
   for (const tier of ['t2', 't3'] as const) {
@@ -370,15 +395,11 @@ export function attentionItems({
  * How much needs the member, counted as the lists show it: each step and
  * each body once, however many lines it is on (a step blocked two ways is
  * listed under both), and each line about the plan as a whole (points it is
- * short of, a plan check) as one. The Summary's Needs attention, the Summary
- * in short that opens it and Review & export all give this number, so none
- * says "2" beside six blocked steps listed under it. ``alsoSteps`` are steps
- * Review lists besides these lines (builds the check could not read).
+ * short of, a plan check) as one. The Summary's Needs attention and the
+ * Summary in short that opens it both give this number, so neither says "2"
+ * beside six blocked steps listed under it.
  */
-export function attentionCount(
-  items: readonly AttentionItem[],
-  alsoSteps: Iterable<string> = [],
-): number {
+export function attentionCount(items: readonly AttentionItem[]): number {
   const named = new Set<string>();
   let plan = 0;
   for (const item of items) {
@@ -388,7 +409,6 @@ export function attentionCount(
         pill.kind === 'site' ? `site ${pill.site_id}` : `body ${pill.body_ref}`,
       );
   }
-  for (const id of alsoSteps) named.add(`site ${id}`);
   return named.size + plan;
 }
 

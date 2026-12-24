@@ -1086,9 +1086,9 @@ describe('Build order’s side panel', () => {
   });
 });
 
-describe('Review and DRAFT export', () => {
-  function seedReviewPlan() {
-    const reviewBodies: PlanBodiesV1 = {
+describe('More, and the DRAFT export', () => {
+  function seedBlockedPlan() {
+    const threeBodies: PlanBodiesV1 = {
       ...bodyData,
       bodies: [
         ...bodyData.bodies,
@@ -1120,8 +1120,8 @@ describe('Review and DRAFT export', () => {
         },
       ],
     };
-    vi.mocked(listV3PlanBodies).mockResolvedValue(reviewBodies);
-    queryClient.setQueryData(['ed-finder', 'plan-bodies', '42'], reviewBodies);
+    vi.mocked(listV3PlanBodies).mockResolvedValue(threeBodies);
+    queryClient.setQueryData(['ed-finder', 'plan-bodies', '42'], threeBodies);
     const result = blockedPrimary();
     result.now = { t2: 17, t3: 9 };
     result.after_plan = { t2: -2, t3: 6 };
@@ -1129,16 +1129,8 @@ describe('Review and DRAFT export', () => {
     seedPrimary();
   }
 
-  async function openReview() {
-    const opener = screen.getByRole('button', { name: 'Review & export' });
-    opener.focus();
-    await fireEvent.click(opener);
-    await advance(0);
-    return screen.getByRole('dialog', { name: 'Review & export' });
-  }
-
   it('keeps export, the imports and abandoning the plan inside one More menu that starts closed and closes after a choice, Escape or an outside click', async () => {
-    seedReviewPlan();
+    seedBlockedPlan();
     render(PlanWorkspaceTestHost);
     await advance(300);
     const menu = document.querySelector<HTMLDetailsElement>('.plan-more');
@@ -1158,8 +1150,7 @@ describe('Review and DRAFT export', () => {
       'Import plan',
       'Abandon plan',
     ]);
-    // The command bar's right-hand end holds Undo and Redo, Review & export,
-    // and this menu.
+    // The command bar's right-hand end holds Undo and Redo, and this menu.
     const actions = document.querySelector('.plan-header-actions')!;
     expect(
       [
@@ -1167,7 +1158,7 @@ describe('Review and DRAFT export', () => {
           ':scope > button, :scope > details > summary',
         ),
       ].map((el) => el.textContent),
-    ).toEqual(['Undo', 'Redo', 'Review & export', 'More']);
+    ).toEqual(['Undo', 'Redo', 'More']);
 
     // Closed, its choices are not shown; open, they are.
     const abandon = screen.getByRole('button', { name: 'Abandon plan' });
@@ -1212,7 +1203,7 @@ describe('Review and DRAFT export', () => {
   });
 
   it('puts focus back on More after any choice made from inside the menu, and the menu shuts', async () => {
-    seedReviewPlan();
+    seedBlockedPlan();
     // Nothing is abandoned, no file is picked, nothing is downloaded and Raven
     // has no plan: only what the menu does with itself is looked at.
     vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -1269,7 +1260,7 @@ describe('Review and DRAFT export', () => {
   });
 
   it('lets Escape through while More is closed, and keeps it for itself while open', async () => {
-    seedReviewPlan();
+    seedBlockedPlan();
     render(PlanWorkspaceTestHost);
     await advance(300);
     const summary = document.querySelector<HTMLElement>('.plan-more summary')!;
@@ -1288,15 +1279,18 @@ describe('Review and DRAFT export', () => {
     }
   });
 
-  it('marks Review & export as the one primary header action', async () => {
-    seedReviewPlan();
+  it('has one main key: Build order, and on an empty plan the first way to start one', async () => {
+    const main = () => [
+      ...document.querySelectorAll('.plan-order-button.main, .plan-start-main'),
+    ];
+    const empty = render(PlanWorkspaceTestHost);
+    await advance(300);
+    expect(main()).toEqual([screen.getByTestId('plan-start-propose')]);
+    empty.unmount();
+    seedBlockedPlan();
     render(PlanWorkspaceTestHost);
     await advance(300);
-    const primary = document.querySelectorAll(
-      '.plan-header-actions .plan-review-button',
-    );
-    expect(primary).toHaveLength(1);
-    expect(primary[0]).toHaveAccessibleName('Review & export');
+    expect(main()).toEqual([orderButton()]);
     // The actions at the end of the command bar are actions only; Now /
     // Whole plan built is earlier in the bar, beside the two views, and the
     // Summary only says which it shows.
@@ -1316,109 +1310,17 @@ describe('Review and DRAFT export', () => {
     ).toBeNull();
   });
 
-  it.each(['Close', 'Escape'] as const)(
-    'opens Review from the header without another request, and %s returns focus to its opener',
-    async (action) => {
-      seedReviewPlan();
-      render(PlanWorkspaceTestHost);
-      await advance(300);
-      const requests = [
-        getV3PlanCatalogue,
-        listV3PlanBodies,
-        getPlanSystem,
-        evaluateV3Plan,
-      ].map((fn) => vi.mocked(fn).mock.calls.length);
-      const before = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
-      const review = await openReview();
-      expect(review).toHaveAttribute('aria-modal', 'false');
-      expect(review).toHaveTextContent('Test System');
-      expect(review).toHaveTextContent('Unknown orbital slots: Test System A');
-      expect(review).toHaveTextContent(
-        'Prediction-only surface slots: Test System A 1',
-      );
-      expect(review).toHaveTextContent('1 body has facts that are not known');
-      // The Summary's "Needs attention" lines, the same ones.
-      expect(review).toHaveTextContent(
-        'Needs more Tier 2 points: Step 1: Primary port, needs 3 more',
-      );
-      expect(review).not.toHaveTextContent(/eligible|approved|ready to build/i);
-      if (action === 'Close')
-        await fireEvent.click(
-          within(review).getByRole('button', { name: /close/i }),
-        );
-      else await fireEvent.keyDown(review, { key: 'Escape' });
-      await advance(0);
-      expect(
-        screen.queryByRole('dialog', { name: 'Review & export' }),
-      ).toBeNull();
-      expect(
-        screen.getByRole('button', { name: 'Review & export' }),
-      ).toHaveFocus();
-      expect(localStorage.getItem(PERSISTENCE_KEYS.colonyProjects)).toBe(
-        before,
-      );
-      expect(
-        [
-          getV3PlanCatalogue,
-          listV3PlanBodies,
-          getPlanSystem,
-          evaluateV3Plan,
-        ].map((fn) => vi.mocked(fn).mock.calls.length),
-      ).toEqual(requests);
-    },
-  );
-
-  it('links each unresolved item to its exact visible task control, and a build to its card, closing Review first so that nothing is left behind it', async () => {
-    seedReviewPlan();
+  it('opens a build’s card from the Summary where the member already is', async () => {
+    seedBlockedPlan();
     const ontabchange = vi.fn();
     render(PlanWorkspaceTestHost, { ontabchange });
     await advance(300);
-    const reviewClosed = () =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Review & export' }),
-      ).toBeNull();
-    const cases = [
-      {
-        link: '[data-review-kind="unknown-slot"][data-body-ref="1"][data-slot-kind="orbital"]',
-        target: '[data-plan-body="1"] [data-slot-kind="orbital"]',
-      },
-      {
-        link: '[data-review-kind="prediction"][data-body-ref="2"]',
-        target: '[data-plan-body="2"] [data-slot-kind="surface"]',
-      },
-      {
-        link: '[data-review-kind="missing-data"][data-body-ref="3"]',
-        target: '[data-plan-body="3"] .body-name',
-      },
-    ];
-    for (const { link, target } of cases) {
-      // Build order would cover the body: it closes for the link.
-      await openBuildOrder();
-      const control = document.querySelector<HTMLElement>(target)!;
-      const scrollIntoView = vi.fn();
-      Object.defineProperty(control, 'scrollIntoView', {
-        value: scrollIntoView,
-        configurable: true,
-      });
-      const review = await openReview();
-      await fireEvent.click(review.querySelector<HTMLElement>(link)!);
-      await advance(0);
-      expect(ontabchange).toHaveBeenLastCalledWith('system-layout');
-      expect(orderPanel()).not.toBeVisible();
-      reviewClosed();
-      expect(control).toBeVisible();
-      expect(control).toHaveFocus();
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
-      expect(document.activeElement?.closest('[hidden], [inert]')).toBeNull();
-    }
-
-    // A build opens its card where the member already is, as the Summary's
-    // shortcuts do: with Build order open its step is brought into view, and
-    // otherwise its tile, without opening the panel for it.
-    const build = async () =>
-      (await openReview()).querySelector<HTMLElement>(
-        '[data-review-kind="build"][data-site-id="imported-port"]',
-      )!;
+    // With Build order open its step is brought into view, and otherwise its
+    // tile, without opening the panel for it.
+    const build = () =>
+      within(
+        document.querySelector<HTMLElement>('[data-plan-summary]')!,
+      ).getByRole('button', { name: 'Step 1: Primary port, needs 3 more' });
     for (const [tab, target] of [
       ['build-order', '#plan-step-imported-port'],
       ['system-layout', '[data-plan-tile="imported-port"]'],
@@ -1431,126 +1333,45 @@ describe('Review and DRAFT export', () => {
         value: scrollIntoView,
         configurable: true,
       });
-      await fireEvent.click(await build());
+      await fireEvent.click(build());
       await advance(0);
       expect(ontabchange).not.toHaveBeenCalled();
       expect(orderButton()).toHaveAttribute(
         'aria-expanded',
         String(tab === 'build-order'),
       );
-      reviewClosed();
       expect(
         document.querySelector('[data-plan-site-card="imported-port"] h2'),
       ).toHaveFocus();
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     }
 
-    // The Summary's shortcuts open the step's and the body's cards, and
-    // leave Review open (it is not over the Summary). (Review lists the same
-    // step in the same words, so the Summary's own button is the one
-    // pressed.)
-    const review = await openReview();
-    await fireEvent.click(
-      within(
-        document.querySelector<HTMLElement>('[data-plan-summary]')!,
-      ).getByRole('button', {
-        name: 'Step 1: Primary port, needs 3 more',
-      }),
-    );
-    await advance(0);
-    expect(
-      document.querySelector('[data-plan-site-card="imported-port"] h2'),
-    ).toHaveFocus();
+    // A body's card opens from its shortcut in the same way.
     await fireEvent.click(unknownSlotsBody('Star A'));
     await advance(0);
     expect(
       document.querySelector('[data-plan-body-card="1"] h2'),
     ).toHaveFocus();
-    expect(review).toBeVisible();
   });
 
-  it('keeps unresolved links disabled until the task editors load, then enables their focus destinations', async () => {
-    seedReviewPlan();
-    const catalogueRequest = deferred<typeof catalogue>();
+  it('has the export in More while the catalogue is still on its way', async () => {
+    seedBlockedPlan();
     queryClient.removeQueries({ queryKey: ['ed-finder', 'plan-catalogue'] });
-    vi.mocked(getV3PlanCatalogue).mockReturnValue(catalogueRequest.promise);
+    vi.mocked(getV3PlanCatalogue).mockReturnValue(
+      deferred<typeof catalogue>().promise,
+    );
     render(PlanWorkspaceTestHost);
     await advance(300);
-    const review = await openReview();
-    const unresolved = within(review).getByRole('list', {
-      name: /^Notes about the data/,
-    });
-    const links = within(unresolved).getAllByRole('button');
-    expect(links.length).toBeGreaterThan(0);
-    for (const link of links) expect(link).toBeDisabled();
-    expect(review).toHaveTextContent(
-      'Body and build editors are unavailable until planner data loads successfully.',
-    );
-    expect(
-      within(review).getByRole('button', { name: 'Export plan (draft)' }),
-    ).toBeEnabled();
-    // The page's own editors are not mounted yet.
+    // The page's own editors are not there yet.
     expect(screen.queryByRole('region', { name: 'System layout' })).toBeNull();
-    expect(screen.queryByTestId('plan-panel-order')).toBeNull();
-
-    catalogueRequest.resolve(catalogue);
-    await advance(0);
-    for (const link of links) expect(link).toBeEnabled();
-    const orbital = within(unresolved).getByRole('button', {
-      name: 'Unknown orbital slots: Test System A',
-    });
-    await fireEvent.click(orbital);
-    await advance(0);
-    expect(orderPanel()).not.toBeVisible();
+    const menu = await openMore();
     expect(
-      document.querySelector('[data-plan-body="1"] [data-slot-kind="orbital"]'),
-    ).toHaveFocus();
-    expect(review).not.toBeInTheDocument();
+      within(menu).getByRole('button', { name: 'Export plan (draft)' }),
+    ).toBeEnabled();
   });
 
-  it('updates unresolved slots in the open Review from the current browser plan', async () => {
-    seedReviewPlan();
-    render(PlanWorkspaceTestHost);
-    await advance(300);
-    const review = await openReview();
-    expect(
-      review.querySelector(
-        '[data-review-kind="unknown-slot"][data-body-ref="1"]',
-      ),
-    ).not.toBeNull();
-    // Review is not modal: a slot count changed in the page while it is open
-    // leaves its list at once.
-    const slot = document.querySelector<HTMLElement>(
-      '[data-plan-body="1"] [data-slot-kind="orbital"]',
-    )!;
-    slot.focus();
-    await fireEvent.click(slot);
-    const editor = screen.getByRole('dialog', {
-      name: 'Orbital slots on Test System A',
-    });
-    await fireEvent.click(
-      within(editor).getByRole('button', { name: 'Increase orbital slots' }),
-    );
-    expect(
-      review.querySelector(
-        '[data-review-kind="unknown-slot"][data-body-ref="1"]',
-      ),
-    ).toBeNull();
-    await fireEvent.keyDown(editor, { key: 'Escape' });
-    await advance(0);
-    expect(editor).not.toBeInTheDocument();
-    expect(slot).toHaveFocus();
-    expect(review).toBeVisible();
-    await fireEvent.keyDown(slot, { key: 'Escape' });
-    await advance(0);
-    expect(review).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Review & export' }),
-    ).toHaveFocus();
-  });
-
-  it('links a reported invalid build to its card and clears the issue after a successful reevaluation', async () => {
-    seedReviewPlan();
+  it('lists a build the check cannot read under Needs attention, opens its card, and drops it once the check reads the plan', async () => {
+    seedBlockedPlan();
     vi.mocked(evaluateV3Plan).mockRejectedValueOnce(
       new ApiError(400, '/api/v1/plan/evaluate', {
         error: 'plan_invalid',
@@ -1565,13 +1386,16 @@ describe('Review and DRAFT export', () => {
     );
     render(PlanWorkspaceTestHost);
     await advance(300);
-    const review = await openReview();
-    const invalid = within(review).getByRole('button', {
-      name: /Invalid build: Primary port/,
-    });
-    expect(invalid.closest('li')).toHaveTextContent(
-      'This build location needs checking.',
+    const summary = screen.getByRole('complementary', { name: 'Summary' });
+    const needs = (count: number) =>
+      within(summary).getByRole('list', { name: `Needs attention (${count})` });
+    // The step, and the body whose slots are not known.
+    expect(needs(2)).toHaveTextContent(
+      'This stops the check. This build location needs checking:',
     );
+    const invalid = within(needs(2)).getByRole('button', {
+      name: 'Step 1: Primary port',
+    });
     // Its card opens where the member is (System layout), and its tile is
     // brought into view: Build order is not opened for it.
     const tile = document.querySelector<HTMLElement>(
@@ -1587,51 +1411,11 @@ describe('Review and DRAFT export', () => {
     ).toHaveFocus();
     expect(tile).toHaveAttribute('aria-pressed', 'true');
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
-    // Review closed first, so the card is not behind it.
-    expect(review).not.toBeInTheDocument();
 
     vi.mocked(evaluateV3Plan).mockResolvedValue(evaluated(23));
     await editOrbitalSlots();
     await advance(300);
-    const again = await openReview();
-    expect(
-      within(again).queryByRole('button', { name: /Invalid build:/ }),
-    ).toBeNull();
-    expect(
-      within(again).queryByText('This build location needs checking.'),
-    ).toBeNull();
-  });
-
-  it('closes only the topmost Why tool before Review on Escape', async () => {
-    seedReviewPlan();
-    render(PlanWorkspaceTestHost);
-    await advance(300);
-    // The build's card is open, and Review over the page beside it (it is
-    // not modal); Why is a button on the card.
-    await fireEvent.click(
-      document.querySelector<HTMLElement>('[data-plan-tile="imported-port"]')!,
-    );
-    const review = await openReview();
-    const why = within(
-      document.querySelector<HTMLElement>('[data-plan-site-card]')!,
-    ).getByRole('button', { name: 'Why?' });
-    why.focus();
-    await fireEvent.click(why);
-    const drawer = screen.getByRole('dialog', {
-      name: 'Step 1: Primary port',
-    });
-    expect(drawer).toHaveFocus();
-    await fireEvent.keyDown(drawer, { key: 'Escape' });
-    await advance(0);
-    expect(drawer).not.toBeInTheDocument();
-    expect(review).toBeVisible();
-    expect(why).toHaveFocus();
-    await fireEvent.keyDown(why, { key: 'Escape' });
-    await advance(0);
-    expect(review).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Review & export' }),
-    ).toHaveFocus();
+    expect(needs(0)).not.toHaveTextContent('This stops the check.');
   });
 
   it('imports a pre-P5b export without changing its model', async () => {
@@ -1647,11 +1431,10 @@ describe('Review and DRAFT export', () => {
     });
   });
 
-  it('closes facility preview, picker and Review in order on consecutive Escape presses', async () => {
-    seedReviewPlan();
+  it('closes the facility preview and then the picker on consecutive Escape presses', async () => {
+    seedBlockedPlan();
     render(PlanWorkspaceTestHost);
     await advance(300);
-    const review = await openReview();
     const add = screen.getByRole('button', {
       name: 'Add a build on Test System A',
     });
@@ -1667,86 +1450,72 @@ describe('Review and DRAFT export', () => {
     await advance(0);
     expect(preview).not.toBeInTheDocument();
     expect(facility).toHaveFocus();
-    expect(review).toBeVisible();
     await fireEvent.keyDown(facility, { key: 'Escape' });
     await advance(0);
     expect(screen.queryByRole('button', { name: 'Close picker' })).toBeNull();
     expect(add).toHaveFocus();
-    expect(review).toBeVisible();
-    await fireEvent.keyDown(add, { key: 'Escape' });
-    await advance(0);
-    expect(review).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Review & export' }),
-    ).toHaveFocus();
   });
 
-  it.each(['header', 'Review'] as const)(
-    'exports DRAFT from %s with the exact filename and imports the unchanged V1 model',
-    async (source) => {
-      const original = importPlan(JSON.stringify(preP5bExport), '42');
-      const record = plannerToRecord(original);
-      colonyProjects.set({
-        version: 3,
-        state: { projects: { [record.id]: record } },
-      });
-      // Native Blob exposes text() without FileReader's task timers, so the
-      // evaluator's debounce stays under the test's fake-clock control.
-      vi.stubGlobal('Blob', NativeBlob);
-      const createObjectURL = vi.fn<(blob: Blob | MediaSource) => string>(
-        () => 'blob:plan-draft',
-      );
-      const revokeObjectURL = vi.fn();
-      vi.stubGlobal(
-        'URL',
-        class extends URL {
-          static createObjectURL = createObjectURL;
-          static revokeObjectURL = revokeObjectURL;
-        },
-      );
-      const downloads: string[] = [];
-      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
-        function (this: HTMLAnchorElement) {
-          downloads.push(this.download);
-          expect(this.href).toBe('blob:plan-draft');
-        },
-      );
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
-      render(PlanWorkspaceTestHost);
-      if (source !== 'Review') await openMore();
-      const scope = source === 'Review' ? within(await openReview()) : screen;
-      const action = scope.getByRole('button', { name: 'Export plan (draft)' });
-      expect(action).toHaveTextContent('Export plan (draft)');
-      expect(action).toHaveAttribute('aria-label', 'Export plan (draft)');
-      await fireEvent.click(action);
-      // A choice from the menu shuts it.
-      if (source !== 'Review') {
-        await advance(0);
-        expect(
-          document.querySelector<HTMLDetailsElement>('.plan-more')!.open,
-        ).toBe(false);
-      }
-      expect(downloads).toEqual(['colony-plan-DRAFT-42.json']);
-      expect(createObjectURL).toHaveBeenCalledOnce();
-      const blob = createObjectURL.mock.calls[0][0];
-      if (!(blob instanceof NativeBlob))
-        throw new Error('Expected a downloaded JSON Blob');
-      expect(blob.type).toBe('application/json');
-      const exported = await blob.text();
-      expect(JSON.parse(exported)).toEqual(preP5bExport);
-      expect(importPlan(exported, '42')).toEqual(original);
-      await openMore();
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Abandon plan' }),
-      );
-      await upload(exported);
-      const restored = Object.values(get(colonyProjects).value.state.projects);
-      expect(restored).toHaveLength(1);
-      expect(recordToPlanner(restored[0])).toEqual(original);
-      await advance(1000);
-      expect(revokeObjectURL).toHaveBeenCalledWith('blob:plan-draft');
-    },
-  );
+  it('exports DRAFT from More with the exact filename and imports the unchanged V1 model', async () => {
+    const original = importPlan(JSON.stringify(preP5bExport), '42');
+    const record = plannerToRecord(original);
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { [record.id]: record } },
+    });
+    // Native Blob exposes text() without FileReader's task timers, so the
+    // evaluator's debounce stays under the test's fake-clock control.
+    vi.stubGlobal('Blob', NativeBlob);
+    const createObjectURL = vi.fn<(blob: Blob | MediaSource) => string>(
+      () => 'blob:plan-draft',
+    );
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = createObjectURL;
+        static revokeObjectURL = revokeObjectURL;
+      },
+    );
+    const downloads: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloads.push(this.download);
+      expect(this.href).toBe('blob:plan-draft');
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(PlanWorkspaceTestHost);
+    await openMore();
+    const action = screen.getByRole('button', { name: 'Export plan (draft)' });
+    expect(action).toHaveAttribute(
+      'title',
+      'Save this plan as a file: its builds in order, and your slot counts. Import plan brings it back.',
+    );
+    await fireEvent.click(action);
+    // A choice from the menu shuts it.
+    await advance(0);
+    expect(document.querySelector<HTMLDetailsElement>('.plan-more')!.open).toBe(
+      false,
+    );
+    expect(downloads).toEqual(['colony-plan-DRAFT-42.json']);
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    const blob = createObjectURL.mock.calls[0][0];
+    if (!(blob instanceof NativeBlob))
+      throw new Error('Expected a downloaded JSON Blob');
+    expect(blob.type).toBe('application/json');
+    const exported = await blob.text();
+    expect(JSON.parse(exported)).toEqual(preP5bExport);
+    expect(importPlan(exported, '42')).toEqual(original);
+    await openMore();
+    await fireEvent.click(screen.getByRole('button', { name: 'Abandon plan' }));
+    await upload(exported);
+    const restored = Object.values(get(colonyProjects).value.state.projects);
+    expect(restored).toHaveLength(1);
+    expect(recordToPlanner(restored[0])).toEqual(original);
+    await advance(1000);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:plan-draft');
+  });
 });
 
 describe('planner workspace evaluation and browser state', () => {

@@ -5,6 +5,7 @@
     PlanBodiesV1,
     PlanEvaluationV1,
     PlanFacilityV1,
+    PlanIssueV1,
   } from '$lib/api';
   import type { HaulSite } from '$lib/api/client';
   import type { PlannerModel } from './model';
@@ -48,6 +49,7 @@
     evaluation,
     view,
     error,
+    issues = [],
     canRetry = false,
     retrySeconds = 0,
     onretry,
@@ -71,6 +73,8 @@
     /** Built so far or Whole plan built, as chosen in the command bar. */
     view: 'now' | 'after_plan';
     error: string;
+    /** Why the check could not read the plan, step by step. */
+    issues?: readonly PlanIssueV1[];
     canRetry?: boolean;
     retrySeconds?: number;
     onretry?: () => void;
@@ -129,9 +133,17 @@
       : [],
   );
   const attention = $derived(
-    attentionItems({ model, bodies, facilities, evaluation, view, systemName }),
+    attentionItems({
+      model,
+      bodies,
+      facilities,
+      evaluation,
+      issues,
+      view,
+      systemName,
+    }),
   );
-  /** The same number as the Summary in short and Review & export give. */
+  /** The same number as the Summary in short gives. */
   const attentionTotal = $derived(attentionCount(attention));
   /** A line shows this many steps or bodies until it is opened. */
   const PILLS_SHOWN = 6;

@@ -10,7 +10,6 @@
     trigger,
     describedby,
     kind,
-    closeOnOutside = true,
     beside,
     onclose,
     children,
@@ -22,8 +21,7 @@
     /** What opened it: a button, or a menu's own button (a summary). */
     trigger?: HTMLElement;
     describedby?: string;
-    kind: 'sources' | 'evidence' | 'review' | 'guide' | 'compare';
-    closeOnOutside?: boolean;
+    kind: 'sources' | 'evidence' | 'guide' | 'compare';
     /** Open beside this element, to its right, where there is room, rather
      *  than under the trigger (so a tall pop-out does not cover it). */
     beside?: HTMLElement;
@@ -117,8 +115,7 @@
   }
 
   function outsideClick(event: MouseEvent) {
-    if (!closeOnOutside || !topmost() || !(event.target instanceof Node))
-      return;
+    if (!topmost() || !(event.target instanceof Node)) return;
     const element =
       event.target instanceof Element
         ? event.target
@@ -183,7 +180,6 @@
     {id}
     class="inspect-popout {kind}-dialog"
     data-evidence-popout={kind === 'evidence' ? '' : undefined}
-    data-review-export={kind === 'review' ? '' : undefined}
     role="dialog"
     aria-modal="false"
     aria-labelledby={`${id}-title`}
@@ -228,10 +224,6 @@
   .sources-dialog,
   .guide-dialog {
     width: min(32rem, calc(100% - 1rem));
-  }
-  /* Review & export sets its summary beside the unresolved items. */
-  .review-dialog {
-    width: min(60rem, calc(100% - 1rem));
   }
   /* Find's comparison of up to six systems side by side. */
   .compare-dialog {

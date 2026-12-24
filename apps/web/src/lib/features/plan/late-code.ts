@@ -7,7 +7,6 @@ export { default as PlanCargo } from './PlanCargo.svelte';
 export { default as PlanCopies } from './PlanCopies.svelte';
 /** "Work it out for me", with Compare all. */
 export { default as PlanPropose } from './PlanPropose.svelte';
-export { default as ReviewExport } from './ReviewExport.svelte';
 export { default as SiteCard } from './SiteCard.svelte';
 /** "Start from what stands here". */
 export { default as WhatStands } from './WhatStands.svelte';

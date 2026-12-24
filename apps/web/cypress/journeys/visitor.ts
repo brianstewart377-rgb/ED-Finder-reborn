@@ -858,7 +858,7 @@ describe('What a visitor does', () => {
     // One command bar under the title: Build order, Built so far / Whole plan built
     // and the other side panels, then, at its end, what can be done with the plan.
     cy.get('.plan-header-actions').within(() => {
-      cy.contains('button', 'Review & export');
+      cy.contains('button', 'Undo');
       cy.contains('summary', 'More');
       cy.contains('button', 'Built so far').should('not.exist');
     });

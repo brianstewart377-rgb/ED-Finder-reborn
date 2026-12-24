@@ -2,8 +2,8 @@
 // check's real answer for it, and the member's real construction sites (EDDI's
 // lists, put in this system): what is in the bar and in what order, that it
 // stays at the top, Built so far / Whole plan built driving the whole page, what folds
-// into More where the bar is short of room, and the side panels and Review &
-// export opening a step's card rather than switching to Build order. Each
+// into More where the bar is short of room, and the Summary and the side
+// panels opening a step's card rather than switching to Build order. Each
 // fixture's `source` says how it was made.
 import {
   cleanup,
@@ -251,7 +251,6 @@ describe('at a desk', () => {
         'Work it out for me',
         'Undo',
         'Redo',
-        'Review & export',
         'More plan actions',
       ];
       const controls = barControls();
@@ -487,8 +486,8 @@ describe('where the bar is short of room', () => {
         );
       }
 
-      // More holds Review & export, Built so far / Whole plan built and the side
-      // panels first, then its own choices.
+      // More holds Built so far / Whole plan built and the side panels first,
+      // then its own choices.
       const menu = await openMore();
       const choices = [
         ...menu.querySelectorAll<HTMLElement>(
@@ -496,7 +495,6 @@ describe('where the bar is short of room', () => {
         ),
       ];
       const expected = [
-        'Review & export',
         'Built so far',
         'Whole plan built',
         'Your sites (2)',
@@ -525,20 +523,14 @@ describe('where the bar is short of room', () => {
   );
 
   it(
-    'at 1024 px keeps Review & export in the bar, and puts the side panels and Built so far / Whole plan built in More',
+    'at 1024 px puts the side panels and Built so far / Whole plan built in More',
     async () => {
       windowWidth(1024);
       await open();
       expect(bar()).toHaveClass('compact');
       expect(bar()).not.toHaveClass('phone');
-      expect(
-        barControls().map((control) => control.textContent?.trim()),
-      ).toContain('Review & export');
       expect(bar().querySelector('.plan-tools')).toBeNull();
       const menu = await openMore();
-      expect(
-        within(menu).queryByRole('button', { name: 'Review & export' }),
-      ).toBeNull();
       expect(
         within(menu).getByRole('button', { name: 'Cargo for planned builds' }),
       ).toBeVisible();
@@ -595,36 +587,6 @@ describe('where the bar is short of room', () => {
   );
 
   it(
-    'opens Review & export from More on a phone, and gives focus back to More when it closes',
-    async () => {
-      windowWidth(390);
-      await open();
-      const menu = await openMore();
-      await fireEvent.click(
-        within(menu).getByRole('button', { name: 'Review & export' }),
-      );
-      await tick();
-      await tick();
-      expect(menu.open).toBe(false);
-      const review = await screen.findByRole('dialog', {
-        name: 'Review & export',
-      });
-      expect(
-        within(review).getByRole('button', { name: 'Export plan (draft)' }),
-      ).toBeVisible();
-      await fireEvent.click(
-        within(review).getByRole('button', { name: 'Close' }),
-      );
-      await tick();
-      expect(
-        screen.queryByRole('dialog', { name: 'Review & export' }),
-      ).toBeNull();
-      expect(moreButton()).toHaveFocus();
-    },
-    HEAVY,
-  );
-
-  it(
     'moves the commands into More and back as the window narrows and widens, each one once',
     async () => {
       const width = windowWidth(1568);
@@ -661,25 +623,19 @@ describe('where the bar is short of room', () => {
   );
 });
 
-describe('going to a step from Review & export and the side panels', () => {
+describe('going to a step from the Summary and the side panels', () => {
   it(
-    'opens a blocked step’s card from Review & export, where the member is, with Build order closed and open, with Review closed first',
+    'opens a blocked step’s card from the Summary, where the member is, with Build order closed and open',
     async () => {
       windowWidth(1568);
       const ontabchange = await open();
-      const openReview = async () => {
-        await fireEvent.click(
-          within(bar()).getByRole('button', { name: 'Review & export' }),
-        );
-        return screen.findByRole('dialog', { name: 'Review & export' });
-      };
-      let review = await openReview();
-      const pill = review.querySelector<HTMLElement>(
-        '[data-review-kind="build"][data-site-id="site-26"]',
-      )!;
+      const pill = (id: string) =>
+        summary()!.querySelector<HTMLElement>(
+          `.attention-pill[data-site-id="${id}"]`,
+        )!;
       ontabchange.mockClear();
       let scrolled = watchScrolling();
-      await fireEvent.click(pill);
+      await fireEvent.click(pill('site-26'));
       await vi.waitFor(() =>
         expect(scrolled).toContain(
           document.querySelector('[data-plan-tile="site-26"]'),
@@ -690,21 +646,14 @@ describe('going to a step from Review & export and the side panels', () => {
         within(siteCard()!).getByRole('heading', { level: 2 }),
       ).toHaveFocus();
       expect(ontabchange).not.toHaveBeenCalled();
-      // Review has gone, so that it does not cover the card or the tile.
-      expect(review).not.toBeInTheDocument();
 
       // With Build order open the step is brought into view instead.
       await fireEvent.click(
         within(bar()).getByRole('button', { name: /^Build order/ }),
       );
-      review = await openReview();
       ontabchange.mockClear();
       scrolled = watchScrolling();
-      await fireEvent.click(
-        review.querySelector<HTMLElement>(
-          '[data-review-kind="build"][data-site-id="site-48"]',
-        )!,
-      );
+      await fireEvent.click(pill('site-48'));
       await vi.waitFor(() =>
         expect(scrolled).toContain(
           document.getElementById('plan-step-site-48'),
@@ -714,7 +663,6 @@ describe('going to a step from Review & export and the side panels', () => {
       expect(
         within(siteCard()!).getByRole('heading', { level: 2 }),
       ).toHaveFocus();
-      expect(review).not.toBeInTheDocument();
       expect(ontabchange).not.toHaveBeenCalled();
     },
     HEAVY,

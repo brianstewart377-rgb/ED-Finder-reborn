@@ -341,7 +341,7 @@
     model.sites.length && evaluation ? evaluation[view] : null,
   );
   /** How much Needs attention lists, for the strip that opens it: counted
-   * as the Summary and Review & export count it (attention.ts). */
+   * as the Summary counts it (attention.ts). */
   const attentionTotal = $derived(
     bodies.data
       ? attentionCount(
@@ -350,6 +350,7 @@
             bodies: bodies.data,
             facilities,
             evaluation,
+            issues: evaluationIssues,
             view,
             systemName,
           }),
@@ -360,7 +361,7 @@
     model.sites.length && evaluation ? evaluation.summary.BLOCKED : 0,
   );
   let selectedBody = $state<string | null>(null);
-  /** For showing a body's row when the Summary or Review points at it. */
+  /** For showing a body's row when the Summary points at it. */
   let systemPane = $state<{ showBody: (ref: string) => void }>();
   let selectedSite = $state<string | null>(null);
   let whySite = $state<string | null>(null);
@@ -370,7 +371,7 @@
   let ravenFileInput = $state<HTMLInputElement>();
   // The command bar's "More" menu: export, the imports and abandoning the
   // plan; where the bar is short of room, the side panels and Now / After
-  // the plan too, and on a phone Review & export.
+  // the plan too.
   let moreOpen = $state(false);
   let moreMenu = $state<HTMLDetailsElement>();
   let moreButton = $state<HTMLElement>();
@@ -643,8 +644,8 @@
    *   the command bar at the top, so the Summary is not 5,000 px down the
    *   page. The bar has no room for the side panels' buttons or Built so far /
    *   Whole plan built: they are in its More menu.
-   * - 600 px and narrower (a phone): Review & export is in More too, so that
-   *   the bar keeps to one row.
+   * - 600 px and narrower (a phone): everything in the bar is smaller, so
+   *   that it keeps to one row.
    */
   let wide = $state(true);
   let roomy = $state(true);
@@ -956,12 +957,9 @@
     setPanel(null);
     void goToSite(id);
   }
-  let reviewOpen = $state(false);
-  let reviewTrigger = $state<HTMLButtonElement>();
   /** What More holds, for its title: more where the bar is short of room. */
   const moreTitle = $derived(
     [
-      phone ? 'Review & export' : '',
       wide ? '' : 'Built so far or Whole plan built, the side panels',
       'export, copy, import or abandon the plan, or open the system on another site',
     ]
@@ -969,19 +967,6 @@
       .join('; ')
       .replace(/^./u, (first) => first.toUpperCase()),
   );
-  /** Review & export from the More menu (on a phone): the menu shuts, and
-   * More is what Review goes back to when it closes. */
-  function reviewFromMenu(): void {
-    closeMore();
-    reviewOpen = !reviewOpen;
-  }
-  /** A build or body chosen in Review & export: Review closes first, so the
-   * card or row it goes to is not left behind it, and focus goes there (the
-   * card's heading, or the body's name or slot count). */
-  function fromReview(go: () => Promise<void>): void {
-    reviewOpen = false;
-    void go();
-  }
   let active = true;
   onDestroy(() => {
     active = false;
@@ -991,13 +976,11 @@
   // fetched once the plan stands there. (A card asks before it opens:
   // showCard.)
   const wanted = $derived(
-    reviewOpen
-      ? 'review'
-      : whySite || whyEconomy
-        ? 'why'
-        : panel !== null && LATE_PANELS.includes(panel)
-          ? panel
-          : null,
+    whySite || whyEconomy
+      ? 'why'
+      : panel !== null && LATE_PANELS.includes(panel)
+        ? panel
+        : null,
   );
   $effect(() => {
     if (!wanted) late.missing = false;
@@ -1106,7 +1089,9 @@
               ? invalid.issues
               : [];
           evaluationError = evaluationIssues.length
-            ? evaluationIssues.map((issue) => issue.message).join(' ')
+            ? [...new Set(evaluationIssues.map((issue) => issue.message))].join(
+                ' ',
+              )
             : 'The plan could not be evaluated. Try again shortly.';
           const status = error instanceof ApiError ? error.status : 0;
           canRetry =
@@ -1548,8 +1533,8 @@
    * Goes to a site the way a tile does: its card opens, and its tile (or,
    * with Build order open, its step) is brought into view. From a step's
    * name in Build order, from the Summary (a step in Needs attention, or a
-   * build in Building now), from Review & export, and from Your sites and
-   * Cargo for planned builds. Why stays a button on the card.
+   * build in Building now), and from Your sites and Cargo for planned builds.
+   * Why stays a button on the card.
    */
   async function goToSite(id: string): Promise<void> {
     const site = model.sites.find((item) => item.site_id === id);
@@ -1663,24 +1648,6 @@
     ) {
       document.getElementById('plan-system-layout')?.focus();
     }
-  }
-  async function selectBody(
-    ref: string,
-    kind?: 'orbital' | 'surface',
-  ): Promise<void> {
-    selectedBody = ref;
-    leaveOrder();
-    systemPane?.showBody(ref);
-    await tick();
-    if (!active) return;
-    const row = [
-      ...document.querySelectorAll<HTMLElement>('[data-plan-body]'),
-    ].find((element) => element.dataset.planBody === ref);
-    const target = row?.querySelector<HTMLElement>(
-      kind ? `[data-slot-kind="${kind}"]` : '.body-name',
-    );
-    target?.focus();
-    target?.scrollIntoView?.({ block: 'nearest' });
   }
   function insertPayer(facilityId: string): void {
     const facility = facilities.find((item) => item.id === facilityId);
@@ -1809,6 +1776,7 @@
     {evaluation}
     {view}
     error={evaluationError}
+    issues={evaluationIssues}
     {canRetry}
     {retrySeconds}
     onretry={tryAgain}
@@ -2053,7 +2021,7 @@
        far or Whole plan built, the other side panels, then what to do with
        the plan. Where the bar is short of room, the Summary in short takes
        the place of the side panels' buttons and of Built so far / Whole plan
-       built, which go into More; on a phone, so does Review & export. -->
+       built, which go into More. -->
   <div
     class="plan-command-bar"
     class:compact={!wide}
@@ -2068,7 +2036,7 @@
       <button
         type="button"
         id="plan-tool-order"
-        class="plan-tool plan-order-button"
+        class={['plan-tool plan-order-button', { main: model.sites.length }]}
         aria-expanded={panel === 'order'}
         aria-controls="plan-panel-order"
         title="What to build next: the builds in order, with their points"
@@ -2096,16 +2064,6 @@
     {/if}
     <div class="plan-header-actions">
       {@render historyButtons()}
-      {#if !phone}<button
-          bind:this={reviewTrigger}
-          type="button"
-          class="plan-review-button"
-          aria-haspopup="dialog"
-          aria-expanded={reviewOpen}
-          aria-controls={reviewOpen ? 'plan-review-export' : undefined}
-          onclick={() => (reviewOpen = !reviewOpen)}
-          >Review <span class="plan-review-rest">&amp; export</span></button
-        >{/if}
       <details class="plan-more" bind:open={moreOpen} bind:this={moreMenu}>
         <summary
           bind:this={moreButton}
@@ -2114,17 +2072,6 @@
           title={moreTitle}>More</summary
         >
         <div class="plan-more-panel">
-          {#if phone}<div class="plan-more-group">
-              <button
-                type="button"
-                class="plan-more-review"
-                aria-haspopup="dialog"
-                aria-expanded={reviewOpen}
-                aria-controls={reviewOpen ? 'plan-review-export' : undefined}
-                onkeydown={moreKeydown}
-                onclick={reviewFromMenu}>Review &amp; export</button
-              >
-            </div>{/if}
           {#if !wide && plannerDataAvailable}
             <div class="plan-more-group">{@render viewChoice(true)}</div>
             <div class="plan-more-group" role="group" aria-label="Side panels">
@@ -2136,7 +2083,7 @@
           <div class="plan-more-group">
             <button
               type="button"
-              aria-label="Export plan (draft)"
+              title="Save this plan as a file: its builds in order, and your slot counts. Import plan brings it back."
               onkeydown={moreKeydown}
               onclick={exportFromMenu}>Export plan (draft)</button
             >
@@ -2633,27 +2580,6 @@
         {/if}
       {/if}
     </SidePanel>
-  {/if}
-  {#if parts}
-    <parts.ReviewExport
-      open={reviewOpen}
-      trigger={phone ? moreButton : reviewTrigger}
-      {model}
-      bodies={bodies.data}
-      {facilities}
-      {locations}
-      {systemName}
-      {evaluation}
-      {pending}
-      {stale}
-      error={evaluationError}
-      issues={evaluationIssues}
-      canNavigate={plannerDataAvailable}
-      onclose={() => (reviewOpen = false)}
-      onexport={files.download}
-      onstep={(id) => fromReview(() => goToSite(id))}
-      onbody={(ref, kind) => fromReview(() => selectBody(ref, kind))}
-    />
   {/if}
   {#if older.length}<details class="plan-pane older-items">
       <summary>Older plan items (read-only) · {older.length}</summary>

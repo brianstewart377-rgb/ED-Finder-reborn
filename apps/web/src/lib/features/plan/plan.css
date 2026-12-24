@@ -98,12 +98,37 @@
   align-items: center;
   gap: 0.5rem;
 }
-/* Review & export stays the page's one orange action; this one is marked in
-   the workspace's own highlight. */
-.plan-start-actions .plan-start-main {
-  border-color: var(--neon);
-  background: var(--neon-soft);
-  font-weight: 650;
+/* The page's one orange key: on an empty plan the first way to start one
+   (where a colony stands already, that is the box above, WhatStands), and
+   from then on Build order, what to build next, which stands in the bar at
+   every width. The kit's own orange loses to the workspace's button rule
+   above, so it is set here. Open, Build order is lit as every other panel's
+   key: the work is then in the panel. */
+.plan-workspace:not(:has(.stands)) .plan-start-main,
+.plan-workspace .plan-order-button.main:not([aria-expanded='true']) {
+  border: 1.5px solid var(--main-line);
+  border-radius: var(--radius-main);
+  corner-shape: var(--shape-main);
+  background: var(--main-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-main);
+  color: var(--accent-text);
+  font-family: var(--font-hud);
+  font-weight: 700;
+}
+.plan-workspace:not(:has(.stands)) .plan-start-main:is(:hover, :focus-visible),
+.plan-workspace
+  .plan-order-button.main:not([aria-expanded='true']):is(
+    :hover,
+    :focus-visible
+  ) {
+  background: var(--main-face-lit);
+  background-origin: border-box;
+  box-shadow: var(--shadow-main-lit);
+}
+/* Red cannot be read on orange; the word "blocked" says it. */
+.plan-order-button.main:not([aria-expanded='true']) .build-order-blocked {
+  color: inherit;
 }
 .plan-title-line {
   display: flex;
@@ -153,7 +178,7 @@
   content: '·';
   margin-right: 0.6rem;
 }
-/* Undo and Redo, beside Review & export. On a phone, or where the command
+/* Undo and Redo, beside More. On a phone, or where the command
    bar is short of room, they are icons only (their names are still said). */
 .plan-header-actions .plan-history-button {
   display: inline-flex;
@@ -263,8 +288,7 @@
 }
 /* More is a disclosure with the command bar's other choices inside it:
    export, the imports and abandoning the plan; where the bar is short of
-   room, Built so far / Whole plan built and the side panels; on a phone, Review &
-   export. */
+   room, Built so far / Whole plan built and the side panels. */
 .plan-more {
   position: relative;
 }
@@ -303,8 +327,7 @@
   position: absolute;
   top: calc(100% + 0.25rem);
   right: 0;
-  /* Above the pop-outs and the side panels (layers 30 and up, such as Review
-     & export, which is not closed by a click elsewhere). */
+  /* Above the pop-outs and the side panels (layers 30 and up). */
   z-index: 50;
   display: grid;
   gap: 0.25rem;
@@ -381,25 +404,6 @@
 .plan-more-panel .plan-more-danger:not(:disabled) {
   color: var(--danger);
 }
-/* Review & export is the page's one primary action. The kit's orange skin loses
-   to the workspace's own button rule above, so it is set here. */
-.plan-header-actions .plan-review-button {
-  border: 1.5px solid var(--main-line);
-  border-radius: var(--radius-main);
-  corner-shape: var(--shape-main);
-  background: var(--main-face);
-  background-origin: border-box;
-  box-shadow: var(--shadow-main);
-  color: var(--accent-text);
-  font-family: var(--font-hud);
-  font-weight: 700;
-}
-.plan-header-actions .plan-review-button:hover,
-.plan-header-actions .plan-review-button:focus-visible {
-  background: var(--main-face-lit);
-  background-origin: border-box;
-  box-shadow: var(--shadow-main-lit);
-}
 /* The command bar: one row under the title that stays at the top of the
    window while the plan scrolls, as Raven Colonial's does. It sits under
    the pop-outs (layers 30 and up) so that none is hidden behind it, except
@@ -427,7 +431,7 @@
 :root:has(.plan-command-bar) {
   scroll-padding-top: calc(var(--plan-bar-height, 3.25rem) + 0.5rem);
 }
-/* Undo, Redo, Review & export and More, at the right. */
+/* Undo, Redo and More, at the right. */
 .plan-command-bar .plan-header-actions {
   flex-wrap: nowrap;
   gap: 0.35rem;
@@ -488,8 +492,8 @@
   }
 }
 /* Under 1100 px the bar holds Build order, the Summary in short, Undo,
-   Redo, Review & export (not on a phone) and More, on one line: the Summary
-   in short takes the room that is left. Build order's button does not count
+   Redo and More, on one line: the Summary in short takes the room that is
+   left. Build order's button does not count
    the blocked steps there, as the Summary in short does. */
 .plan-command-bar.compact {
   flex-wrap: nowrap;
@@ -511,9 +515,9 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
-/* Then: the word "Summary"; what needs attention; "Review" alone;
-   Build order in short; the blocked steps. */
-@container plan-bar (max-width: 66rem) {
+/* Then: the word "Summary"; what needs attention; Build order in short;
+   the blocked steps. */
+@container plan-bar (max-width: 58rem) {
   .plan-summary-strip.bar .plan-summary-strip-name {
     position: absolute;
     width: 1px;
@@ -523,8 +527,10 @@
     white-space: nowrap;
   }
 }
-@container plan-bar (max-width: 56rem) {
-  .plan-summary-strip.bar .plan-summary-strip-attention {
+/* (Before the points are worked out, or where the check could not read the
+   plan, what needs attention is all there is to say, and stays.) */
+@container plan-bar (max-width: 48rem) {
+  .plan-summary-strip.bar:has(.plan-balance) .plan-summary-strip-attention {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -544,16 +550,6 @@
   }
   .plan-order-button .plan-bar-short {
     display: inline;
-  }
-}
-@container plan-bar (max-width: 42rem) {
-  .plan-review-button .plan-review-rest {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 }
 @container plan-bar (max-width: 36rem) {
@@ -614,6 +610,14 @@
 .plan-command-bar.phone .plan-summary-strip.bar .plan-balance-tier {
   padding-inline: 0.25rem;
   font-size: 0.72rem;
+}
+/* Alone there, before there are points, what needs attention may take two
+   lines. */
+.plan-command-bar.phone .plan-summary-strip.bar .plan-summary-strip-attention {
+  flex-shrink: 1;
+  min-width: 0;
+  line-height: 1.15;
+  white-space: normal;
 }
 /* The narrowest phones (up to 400 px): a little less room round each
    command, so that the blocked steps in short still fit beside the points
@@ -734,27 +738,6 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-}
-.plan-task-tabs[role='tablist'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  padding: 0.35rem;
-  width: fit-content;
-  max-width: 100%;
-}
-.plan-task-tabs [role='tab'] {
-  min-height: 44px;
-  color: var(--pick-text);
-  background: var(--pick-off);
-}
-.plan-task-tabs [role='tab'][aria-selected='true'] {
-  color: var(--pick-on-text);
-  background: var(--pick-on-face);
-}
-.plan-task-tabs [role='tab']:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
 }
 .plan-columns {
   display: grid;
@@ -892,138 +875,8 @@
 .attention-list small {
   display: block;
 }
-.review-item-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1rem;
-  padding: 0;
-  list-style: none;
-  color: var(--text-muted);
-}
-.review-unresolved-list {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0;
-  list-style: none;
-}
-.review-unresolved-list li {
-  padding: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--panel-sunken);
-}
-.review-unresolved-list button {
-  width: 100%;
-  text-align: left;
-}
-.review-unresolved-list small {
-  display: block;
-  margin-top: 0.35rem;
-  color: var(--text-muted);
-}
 .rulebook {
   margin: 0;
-}
-.review-banner {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0.75rem 0;
-  padding: 0.7rem 0.9rem;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--accent) 14%, var(--panel-raised));
-}
-.review-banner p {
-  display: grid;
-  flex: 1;
-  margin: 0;
-}
-.review-banner span {
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-.review-dialog :is(h3, h4) {
-  margin: 0.9rem 0 0.3rem;
-  color: var(--text);
-  font-weight: 700;
-}
-.review-dialog h3 {
-  font-size: 1.05rem;
-}
-.review-dialog h4 {
-  font-size: 0.95rem;
-}
-.review-layout {
-  display: grid;
-  gap: 0 1.5rem;
-}
-@media (min-width: 900px) {
-  .review-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
-/* The Review tabs reuse the task-tab look but sit flush in the pop-out. */
-.review-tabs[role='tablist'] {
-  margin: 0.75rem 0 0.5rem;
-}
-.review-table-wrap {
-  overflow-x: auto;
-}
-.review-table-wrap:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-.review-build-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-.review-build-table :is(th, td) {
-  padding: 0.45rem 0.3rem;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-.review-build-table thead th {
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 650;
-}
-.review-build-table tbody th {
-  min-width: 6rem;
-  font-weight: 600;
-  white-space: normal;
-}
-@media (min-width: 600px) {
-  .review-build-table :is(th, td) {
-    padding: 0.45rem 0.6rem;
-  }
-}
-.review-status {
-  text-transform: capitalize;
-}
-.review-notes {
-  display: grid;
-  gap: 0.6rem;
-  padding-left: 1.1rem;
-  line-height: 1.5;
-}
-/* Export stays in view while the lists scroll. */
-.review-footer {
-  position: sticky;
-  bottom: -0.9rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin: 1rem -0.9rem -0.9rem;
-  padding: 0.75rem 0.9rem;
-  border-top: 1px solid var(--line);
-  background: var(--panel);
 }
 .older-items {
   margin-top: 1rem;
