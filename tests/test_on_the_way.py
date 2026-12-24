@@ -149,7 +149,7 @@ def test_what_only_can_grow_comes_after_what_is_known():
     way = [tuple(real.records(file)[id64]["coords"][axis] for axis in "xyz") for id64 in (2018802341178, 2293546095922)]
     near, _ = real.found_along(flown_past.SPECIES, along.piece(way, 0), file)
     stops = targets.best_paid(flown_past.SPECIES, near, NOW)
-    assert [one.evidence for one in stops] == [targets.KNOWN] * 4 + [targets.POSSIBLE]
+    assert [one.evidence for one in stops] == [targets.KNOWN] * 3 + [targets.POSSIBLE]
     assert stops[-1].pay_cr > min(one.pay_cr for one in stops)
 
 

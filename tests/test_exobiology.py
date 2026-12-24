@@ -207,9 +207,10 @@ def test_the_chances_by_signals(found, signals, gravity, kelvin, air, chance):
     (0.41, 199.9, "Sulphur dioxide", 2022, 0.58), (0.41, 200.0, "Sulphur dioxide", 2022, 0.18),
     (0.50, 260.0, "Sulphur dioxide", 2021, 0.15), (0.55, 260.0, "Sulphur dioxide", 2021, 0.08),
     # A newer record would have told of life; one of a light planet need not.
-    (0.35, 180.0, "Ammonia", 2026, 0.95), (0.36, 199.9, "Sulphur dioxide", 2023, 0.58),
-    (0.36, 199.9, "Sulphur dioxide", 2025, 0.42), (0.36, 199.9, "Sulphur dioxide", 2026, 0.13),
-    (0.36, 199.9, "Sulphur dioxide", 2027, 0.13), (0.41, 200.0, "Sulphur dioxide", 2024, 0.10),
+    (0.35, 180.0, "Ammonia", 2026, 0.95), (0.36, 199.9, "Sulphur dioxide", 2023, 0.53),
+    (0.36, 199.9, "Sulphur dioxide", 2024, 0.53), (0.36, 199.9, "Sulphur dioxide", 2025, 0.29),
+    (0.36, 199.9, "Sulphur dioxide", 2026, 0.14),
+    (0.36, 199.9, "Sulphur dioxide", 2027, 0.14), (0.41, 200.0, "Sulphur dioxide", 2024, 0.12),
 ])
 def test_the_chances_where_no_life_was_told(found, gravity, kelvin, air, year, chance):
     likely = with_(found, None, gravity, kelvin, air, year)

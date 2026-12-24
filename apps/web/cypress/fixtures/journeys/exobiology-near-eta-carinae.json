@@ -563,9 +563,9 @@
       "jumps": 1,
       "planets_known": 13,
       "evidence": "known",
-      "pay_cr": 63366165,
-      "minutes": 37.2,
-      "cr_per_hour": 102110165,
+      "pay_cr": 53604119,
+      "minutes": 32.4,
+      "cr_per_hour": 99392662,
       "targets": [
         {
           "body_id": "108086487257388202",
@@ -631,7 +631,7 @@
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
               "grows_on": null,
-              "chance": 0.42,
+              "chance": 0.29,
               "basis": "gravity",
               "sightings": null,
               "seen_at": null,
@@ -652,8 +652,8 @@
             "measured_walked": 20,
             "measured": 58
           },
-          "pay_cr": 31538917,
-          "minutes": 15.75,
+          "pay_cr": 21776871,
+          "minutes": 10.88,
           "gravity_g": 0.356227082696033,
           "temperature_k": 195.147018,
           "atmosphere": "Thin Sulphur dioxide",

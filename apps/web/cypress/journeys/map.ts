@@ -616,7 +616,7 @@ describe('What a member does on the Map page', () => {
       cy.get('[data-testid=worth-a-stop]').as('panel').should('be.visible');
       cy.get('[data-way-found]').should(
         'have.text',
-        '20 planets in 11 systems so far',
+        '16 planets in 10 systems so far',
       );
       cy.get('@panel')
         .should('contain.text', '500 of 3,201 ly')

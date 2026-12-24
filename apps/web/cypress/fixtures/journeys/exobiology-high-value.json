@@ -86,8 +86,8 @@
   "systems_looked_at": 17,
   "searched_ly": 50.0,
   "walks_recorded": false,
-  "total": 8,
-  "total_stops": 7,
+  "total": 7,
+  "total_stops": 6,
   "stops": [
     {
       "rank": 1,
@@ -452,72 +452,6 @@
     {
       "rank": 6,
       "system": {
-        "id64": "2568424002874",
-        "name": "Smojuae CR-N c6-9"
-      },
-      "distance_ly": 41.3,
-      "jumps": 2,
-      "planets_known": 21,
-      "evidence": "known",
-      "pay_cr": 4488117,
-      "minutes": 6.8,
-      "cr_per_hour": 39323452,
-      "targets": [
-        {
-          "body_id": "1116895276011885882",
-          "body_name": "Smojuae CR-N c6-9 B 4",
-          "distance_to_arrival_ls": 21812.797264,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "stratum-tectonicas",
-              "name": "Stratum Tectonicas",
-              "genus": "Stratum",
-              "value_cr": 19010800,
-              "value_with_bonus_cr": 95054000,
-              "sample_spacing_m": 500,
-              "grows_on": null,
-              "chance": 0.05,
-              "basis": "gravity",
-              "sightings": null,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "biological_signals": null,
-          "geological_signals": null,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.93,
-            "basis": "nothing_recent",
-            "measured_walked": 17,
-            "measured": 192
-          },
-          "pay_cr": 4488117,
-          "minutes": 1.88,
-          "gravity_g": 0.534697562965229,
-          "temperature_k": 190.287323,
-          "atmosphere": "Thin Carbon dioxide-rich",
-          "pressure_atm": 0.0707822282457439,
-          "star": {
-            "state": "fits",
-            "star_class": "K"
-          },
-          "landing": "yes",
-          "record_at": "2023-12-23T10:10:26Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        }
-      ]
-    },
-    {
-      "rank": 7,
-      "system": {
         "id64": "94589916466",
         "name": "Stock 14 Sector MS-T c3-0"
       },
@@ -656,11 +590,6 @@
       "x": 6422.6875,
       "y": -60.59375,
       "z": 3052.84375
-    },
-    "2568424002874": {
-      "x": 6366.78125,
-      "y": -15.34375,
-      "z": 3059.125
     }
   }
 }

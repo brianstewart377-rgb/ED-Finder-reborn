@@ -631,7 +631,7 @@ def test_a_planet_said_not_to_be_landable_is_read_where_something_shows_that_it_
         uploaded(no_lines, j.sampled(own.OTHER, own.PLACE, own.LANDED, "Log"), MINE, j.FIRST)
         assert (landable(), landable(THEIRS)) == (True, None)
         # Of the planets they flew past as well, which are looked up by their numbers.
-        uploaded(no_lines, own.count(own.CAME), MINE, j.FIRST)
+        uploaded(no_lines, own.surface_map(own.CAME), MINE, j.FIRST)
 
         async def past(connection):
             await as_the_sites_own(connection)

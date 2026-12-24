@@ -95,16 +95,16 @@
         {"atmosphere": ["water"], "chance": 0.45},
         {"max_gravity_g": 0.27, "chance": 0.97},
         {"max_gravity_g": 0.35, "chance": 0.95},
-        {"max_gravity_g": 0.40, "below_temperature_k": 200, "chance": 0.69, "silent_since": {"2023": 0.58, "2024": 0.50, "2025": 0.42, "2026": 0.13}},
-        {"max_gravity_g": 0.40, "chance": 0.28, "silent_since": {"2023": 0.20, "2024": 0.16, "2025": 0.12, "2026": 0.03}},
-        {"max_gravity_g": 0.45, "below_temperature_k": 200, "chance": 0.58, "silent_since": {"2023": 0.44, "2024": 0.36, "2025": 0.28, "2026": 0.07}},
-        {"max_gravity_g": 0.45, "chance": 0.18, "silent_since": {"2023": 0.12, "2024": 0.10, "2025": 0.07, "2026": 0.02}},
-        {"max_gravity_g": 0.50, "chance": 0.15, "silent_since": {"2023": 0.09, "2024": 0.06, "2025": 0.05, "2026": 0.01}},
-        {"max_gravity_g": 0.55, "chance": 0.08, "silent_since": {"2023": 0.05, "2024": 0.03, "2025": 0.02, "2026": 0.0}},
-        {"max_gravity_g": 0.62, "chance": 0.03, "silent_since": {"2023": 0.01, "2024": 0.01, "2025": 0.01, "2026": 0.0}}
+        {"max_gravity_g": 0.40, "below_temperature_k": 200, "chance": 0.69, "silent_since": {"2023": 0.53, "2025": 0.29, "2026": 0.14}},
+        {"max_gravity_g": 0.40, "chance": 0.28, "silent_since": {"2023": 0.16, "2025": 0.07, "2026": 0.03}},
+        {"max_gravity_g": 0.45, "below_temperature_k": 200, "chance": 0.58, "silent_since": {"2023": 0.37, "2025": 0.17, "2026": 0.07}},
+        {"max_gravity_g": 0.45, "chance": 0.18, "silent_since": {"2023": 0.12, "2025": 0.05, "2026": 0.02}},
+        {"max_gravity_g": 0.50, "chance": 0.15, "silent_since": {"2023": 0.07, "2025": 0.02, "2026": 0.01}},
+        {"max_gravity_g": 0.55, "chance": 0.08, "silent_since": {"2023": 0.03, "2025": 0.01, "2026": 0.0}},
+        {"max_gravity_g": 0.62, "chance": 0.03, "silent_since": {"2023": 0.01, "2025": 0.0, "2026": 0.0}}
       ],
       "chance_by_gravity_source": "Where no signals are known; the first line that fits counts. Up to 0.35 g life is always there: 3,853 of 3,983 mapped planets have Stratum, under water vapour 299 of 659. Above that these are ESTIMATES and not a test, for nobody maps a planet without life: from 3,764 planets seen in 2026, the nearest to Sol in a random draw and not spread over the galaxy (Spansh, 24 December 2026), where one with no signals told is taken to have no life. Visited planets may have life a little more often than others.",
-      "silent_since_source": "By the year of the planet's record. The newer it is, the more it says that no life was told: of planets up to 0.35 g, which always have life, the record tells it for 55 of 93 last seen in 2023, 110 of 148 in 2024, 219 of 264 in 2025 and 259 of 268 in 2026 (Spansh, 24 December 2026). Worked out from that and from how many planets of the kind have life; an estimate like the others."
+      "silent_since_source": "By the year of the planet's record. The newer it is, the more it says that no life was told: of the planets over 0.35 g that should have life, the record tells of it for about 208 of 313 last seen in 2023, 248 of 380 in 2024, 518 of 572 in 2025, and in 2026 for 97 in 100 (259 of 268 planets up to 0.35 g, which always have life). Spansh, 24 December 2026, drawn at random over the known galaxy. Worked out from that and from how many planets of the kind have life; an estimate like the others, and 2025 the least sure: a few in 100 more or less told would make 0.29 anything from 0.15 to 0.40."
     }
   ]
 }
