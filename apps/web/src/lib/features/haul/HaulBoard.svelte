@@ -68,7 +68,6 @@
   const parts = $derived(lateParts.here);
   const asking = createHaulAsking({
     onread: () => at.read(),
-    onagain: () => void carriers.again(),
   });
   const answer = $derived(asking.answer);
   const now = $derived(asking.now);

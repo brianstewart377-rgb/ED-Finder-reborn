@@ -1,17 +1,15 @@
 // What the Haul page knows of the member's carriers beside their goods: where
 // they are, and how their links to Frontier stand.
-import { untrack } from 'svelte';
+import { onMount, untrack } from 'svelte';
 import {
   getHaulCarriers,
   type HaulAnswer,
   type HaulCarriersAnswer,
 } from '$lib/api/client';
+import { whenChanged } from '$lib/api/pulse';
 import { thisMinute } from '$lib/words/this-minute';
 import { cameBack, carrierState } from './carrier-link';
 import { createCarrierLinkAsking } from './carrier-link-asking.svelte';
-
-// It looks for a station that sells fuel too.
-const CARRIERS_EVERY_MS = 5 * 60_000;
 
 export type HaulCarriers = ReturnType<typeof createHaulCarriers>;
 
@@ -37,13 +35,11 @@ export function createHaulCarriers(
   // Where the carriers are, asked for when a panel that says so opens.
   let places = $state.raw<HaulCarriersAnswer | null>(null);
   let failed = $state(false);
-  let askedAt = 0;
 
   /** Where the carriers are, and how far from the system being looked at. What
    * is known stays on the screen until the answer has come. */
   async function ask(to = page.to): Promise<void> {
     failed = false;
-    askedAt = Date.now();
     try {
       const next = await getHaulCarriers(to);
       // Another system may have been chosen meanwhile.
@@ -57,6 +53,21 @@ export function createHaulCarriers(
     const { to } = page;
     untrack(() => void ask(to));
   });
+
+  /** Where they are now, for a panel that is left open. What it says stays when
+   * the site does not answer. */
+  async function again(): Promise<boolean> {
+    if (!page.open) return true;
+    const { to } = page;
+    const next = await getHaulCarriers(to).catch(() => null);
+    if (next && to === page.to) {
+      places = next;
+      failed = false;
+    }
+    return next !== null;
+  }
+  // It looks for a station that sells fuel too.
+  onMount(() => whenChanged({ carriers: 30 }, again));
 
   $effect(() => {
     if (page.listing) untrack(() => void links.load().then(maybeBack));
@@ -101,17 +112,6 @@ export function createHaulCarriers(
       return failed;
     },
     ask,
-    /** Where they are now, for a panel that is left open. What it says stays
-     * when the site does not answer. */
-    async again(): Promise<void> {
-      if (!page.open || Date.now() - askedAt < CARRIERS_EVERY_MS) return;
-      const { to } = page;
-      askedAt = Date.now();
-      const next = await getHaulCarriers(to).catch(() => null);
-      if (!next || to !== page.to) return;
-      places = next;
-      failed = false;
-    },
     /** The member has signed out. */
     forget(): void {
       places = null;

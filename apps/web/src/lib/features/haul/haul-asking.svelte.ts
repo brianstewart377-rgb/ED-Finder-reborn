@@ -5,7 +5,8 @@ import { onDestroy, onMount, untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { ApiError } from '@ed-finder/api-client/core';
 import { getHaul, type HaulAnswer } from '$lib/api/client';
-import { onComingBack } from '$lib/api/while-open';
+import { whenChanged } from '$lib/api/pulse';
+import { isTyping } from '$lib/api/while-open';
 import { lookWhileOpen } from '$lib/marks/account-marks';
 import {
   buildChoices,
@@ -21,19 +22,6 @@ import { tickedIds } from './sharing';
 
 /** Always made anew, and never changed. */
 const atThisMoment = (): Date => new Date(Date.now());
-
-// The boxes a member types into. A tick box or a drop-down keeps the focus
-// once it has been clicked, but nothing is being typed in it: counting those
-// would stop the page asking again until the member clicked somewhere else.
-const TEXT_BOXES = [
-  'text',
-  'search',
-  'number',
-  'email',
-  'url',
-  'tel',
-  'password',
-];
 
 function explain(cause: unknown): string {
   if (cause instanceof ApiError) {
@@ -53,12 +41,9 @@ export type HaulAsking = ReturnType<typeof createHaulAsking>;
 
 export function createHaulAsking({
   onread,
-  onagain,
 }: {
   /** The builds have been read: what is being looked at may be gone. */
   onread: () => void;
-  /** The page asks again by itself: what else is to be asked with it. */
-  onagain: () => void;
 }) {
   let given = $state.raw<HaulAnswer | null>(null);
   // The finished builds the member has put back in the list.
@@ -180,47 +165,15 @@ export function createHaulAsking({
     }
   }
 
-  // While the page is open and in view it asks again every half minute, and
-  // when the member comes back to it, so what the plugin has just sent shows
-  // without pressing Refresh. Not while they are typing in a box.
-  const AGAIN_EVERY_MS = 30_000;
-  /** Not when they have gone back to the game and left the cursor in one: the
-   * page beside it would stand still for the evening. */
-  function typing(): boolean {
-    const active = document.activeElement;
-    return (
-      document.hasFocus() &&
-      (active instanceof HTMLTextAreaElement ||
-        (active instanceof HTMLInputElement &&
-          TEXT_BOXES.includes(active.type)))
-    );
+  /** What the plugin has just sent shows without pressing Refresh. False: they are
+   * typing in a box, or it was not answered, and it is asked again a little later. */
+  async function askAgain(): Promise<boolean> {
+    if (answer === null) return true;
+    if (loading || isTyping()) return false;
+    await refresh(true);
+    return trouble === null;
   }
-  /** Coming back to the tab is told twice, by the tab and by the window; and
-   * somebody who goes to and fro between the game and the page comes back all
-   * the time. */
-  const NOT_AGAIN_MS = 10_000;
-  let askedAgainAt = 0;
-  function askAgain(): void {
-    if (
-      Date.now() - askedAgainAt < NOT_AGAIN_MS ||
-      answer === null ||
-      loading ||
-      document.visibilityState !== 'visible' ||
-      typing()
-    )
-      return;
-    askedAgainAt = Date.now();
-    void refresh(true);
-    onagain();
-  }
-  onMount(() => {
-    const timer = setInterval(askAgain, AGAIN_EVERY_MS);
-    const stop = onComingBack(askAgain);
-    return () => {
-      clearInterval(timer);
-      stop();
-    };
-  });
+  onMount(() => whenChanged({ haul: 0, pcs: 300 }, askAgain));
 
   /** Ticks or unticks builds (one, or all of a system's), keeps the choice,
    * and adds up again once. */
