@@ -41,6 +41,7 @@ vi.mock('$lib/api/client', async () => ({
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
+  getPluginKeys: vi.fn(),
   sayNothingOnBoard: vi.fn(),
   getMyRoute: vi.fn(),
   sendMyRoute: vi.fn(),
@@ -408,6 +409,102 @@ describe('a figure that is not today’s', () => {
     );
     expect(headings()[0]).toContain('If you die now you lose about');
     expect(asked).toHaveBeenCalledTimes(3);
+  });
+
+  it('names the PC that sends none, with the steps for that one', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'one', commander_name: null, is_owner: false },
+    });
+    const keys = vi.mocked(api.getPluginKeys);
+    const laptop = {
+      plugin_key_id: '00000000-0000-4000-8000-000000000002',
+      label: 'laptop',
+      created_at: '2026-11-28T09:30:00Z',
+      last_used_at: '2026-12-21T20:58:00Z',
+      plugin_version: '0.13.1',
+      commanders: [
+        {
+          name: 'Test Pilot',
+          game_at: '2026-12-21T20:55:00Z',
+          explored_at: null,
+          sends_no_exploration: true,
+        },
+      ],
+    };
+    keys.mockResolvedValue([laptop]);
+    // The other PC does send, so from the plugin alone it was not known.
+    asked.mockResolvedValue({
+      ...only({ by_plugin: true }),
+      plugin_heard_at: '2026-12-21T20:58:00Z',
+      plugin_sends: true,
+    });
+    await openAndRead();
+    await waitFor(() =>
+      expect(since()).toHaveTextContent(
+        /^The laptop sends no exploration\. Turn it on$/u,
+      ),
+    );
+    expect(headings()[0]).toContain('On board on 21 December, 20:00');
+    await fireEvent.click(
+      within(since()).getByRole('button', { name: 'Turn it on' }),
+    );
+    expect(panel()).toHaveTextContent('The laptop sends no exploration.');
+    expect(panel()).not.toHaveTextContent('Your plugin is running');
+    expect(
+      within(panel() as HTMLElement).getAllByRole('listitem')[0],
+    ).toHaveTextContent(
+      'On the laptop, in EDMC, open File, Settings, and the ED-Finder tab.',
+    );
+    expect(panel()).not.toHaveTextContent('Is there no such box?');
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    // Ticked: it comes from every PC now, and so does the figure.
+    keys.mockResolvedValue([
+      {
+        ...laptop,
+        commanders: [
+          {
+            ...laptop.commanders[0],
+            explored_at: '2026-12-21T20:58:00Z',
+            sends_no_exploration: false,
+          },
+        ],
+      },
+    ]);
+    asked.mockResolvedValue({
+      ...only({ read_to: '2026-12-21T20:58:00Z', by_plugin: true }),
+      plugin_heard_at: '2026-12-21T21:00:00Z',
+      plugin_sends: true,
+    });
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'I have done that' }),
+    );
+    await waitFor(() =>
+      expect(panel()).toHaveTextContent('It is up to date now.'),
+    );
+    expect(headings()[0]).toContain('If you die now');
+  });
+
+  it('asks of the PCs only once a plugin was heard, and does without the answer', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'one', commander_name: null, is_owner: false },
+    });
+    const keys = vi.mocked(api.getPluginKeys).mockReset();
+    keys.mockRejectedValue(new Error('no connection'));
+    asked.mockResolvedValue(only({}));
+    await openAndRead();
+    expect(keys).not.toHaveBeenCalled();
+    cleanup();
+    asked.mockResolvedValue({
+      ...only({}),
+      plugin_heard_at: '2026-12-21T20:58:00Z',
+    });
+    await openAndRead();
+    await waitFor(() => expect(keys).toHaveBeenCalled());
+    expect(since()).toHaveTextContent('EDMC runs, but does not send');
   });
 
   it('says nothing of the box to a member whose plugin does send', async () => {

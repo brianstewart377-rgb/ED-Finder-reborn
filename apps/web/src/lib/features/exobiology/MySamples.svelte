@@ -3,7 +3,11 @@
   // and what they have been paid each month. All of it from their journals, as
   // uploaded or as the plugin sent them, so how far those go is said first.
   import { resolve } from '$app/paths';
-  import type { ExobiologyOlder, ExobiologySample } from '$lib/api/client';
+  import type {
+    ExobiologyOlder,
+    ExobiologySample,
+    PluginKey,
+  } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -36,9 +40,12 @@
 
   let {
     carried,
+    pcs,
     onbring,
   }: {
     carried: Carried;
+    /** What each of the member's PCs sends. */
+    pcs: readonly PluginKey[];
     /** Opens what brings this commander's journals up to date, or fills the
      * part that is missing. */
     onbring: (fid: string | null, missing?: ExobiologyOlder) => void;
@@ -72,7 +79,9 @@
   /** Whose each sample is goes without saying for one commander's. */
   const everybodys = $derived(commanders.length > 1 && picked === null);
   const now = $derived(carried.now);
-  const asOf = $derived(answer && holding && asOfWhen(answer, holding, now));
+  const asOf = $derived(
+    answer && holding && asOfWhen(answer, holding, now, pcs),
+  );
   /** The moment every figure here is of, when that is not now. */
   const old = $derived(onBoard(asOf, now));
   /** They said it themselves, and nothing newer is known. */

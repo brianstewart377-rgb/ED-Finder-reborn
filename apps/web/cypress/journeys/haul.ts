@@ -484,7 +484,7 @@ describe('What a member does on the Haul page', () => {
       cy.contains('[data-testid=your-pc] button', 'Turn it on').click();
       cy.get('#turn-exploration-on')
         .should('be.visible')
-        .and('contain.text', 'On laptop, in EDMC')
+        .and('contain.text', 'On the laptop, in EDMC')
         .and('contain.text', 'Send past journals');
       nothingScrollsSideways();
       cy.checkA11y('#turn-exploration-on');

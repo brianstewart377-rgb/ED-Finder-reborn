@@ -8,6 +8,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import { mapHref } from '$lib/features/map/map-href';
+  import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
   import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { plannedHref } from '$lib/galaxy-map/trip-ahead';
   import AtRiskLine from './AtRiskLine.svelte';
@@ -38,6 +39,7 @@
   // Read once, when the page opens: what is not sold is said above the targets
   // too.
   const carried = createCarried();
+  const pcs = createYourPcs(() => Boolean(carried.answer?.plugin_heard_at));
   /** The planned trip that "Add to trip" adds to: the one changed last. */
   const trips = createTripsAhead(() => member);
   const trip = $derived(trips.trips[0] ?? null);
@@ -51,11 +53,11 @@
   );
   const together = $derived(
     carried.answer && everybody
-      ? asOf(carried.answer, everybody, carried.now)
+      ? asOf(carried.answer, everybody, carried.now, pcs.keys)
       : null,
   );
   const upTo = $derived(
-    carried.answer && sampledUpTo(carried.answer, carried.now),
+    carried.answer && sampledUpTo(carried.answer, carried.now, pcs.keys),
   );
   // The one panel that says how to bring it up to date: whose, and whether it
   // is about a part that is missing.
@@ -184,7 +186,11 @@
     aria-labelledby="exo-tab-mine"
     hidden={view !== 'mine'}
   >
-    {#if opened.includes('mine')}<MySamples {carried} onbring={bring} />{/if}
+    {#if opened.includes('mine')}<MySamples
+        {carried}
+        pcs={pcs.keys}
+        onbring={bring}
+      />{/if}
   </div>
   <div
     id="exo-view-flown"

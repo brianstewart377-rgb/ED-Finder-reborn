@@ -2,6 +2,7 @@
   // Under a figure that is not today's: one line, and the way to a newer one.
   import type { AsOf } from './as-of';
   import { whoseEnd } from './as-of';
+  import { silentLine } from '$lib/features/pcs/who-sends';
   import BringButton from './BringButton.svelte';
 
   let {
@@ -21,12 +22,15 @@
     onbring: () => void;
   } = $props();
 
-  const { notSent } = $derived(asOf);
+  const { notSent, silent } = $derived(asOf);
 </script>
 
 <p class="sold-since" data-testid="sold-since">
-  {whoseEnd(asOf, now) ?? ''}
-  {#if notSent}
+  <!-- One line. Whose journals they are is in what the button opens. -->
+  {silent.length > 0 ? '' : (whoseEnd(asOf, now) ?? '')}
+  {#if silent.length > 0}
+    {silentLine(silent)}
+  {:else if notSent}
     {short
       ? 'EDMC does not send your samples and sales.'
       : `EDMC runs, but does not send your samples and sales, so ${nothing ? 'new ones do not show here' : 'this figure stands still'}.`}

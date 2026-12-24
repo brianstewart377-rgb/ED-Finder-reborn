@@ -41,8 +41,6 @@ export interface Pc {
   version: string | null;
   /** The one to put in its place. */
   newer: string | null;
-  /** It is from before the plugin could send exploration. */
-  tooOld: boolean;
   commanders: readonly CommanderThere[];
   /** Why there are none. */
   nobody: string | null;
@@ -72,6 +70,10 @@ function touchOf(
     : `Heard ${ago}.`;
 }
 
+/** Its plugin is from before one could send exploration. */
+export const tooOld = (key: PluginKey): boolean =>
+  Boolean(key.newer_version) && /^0\.[0-5]\./u.test(key.plugin_version ?? '');
+
 export function pcOf(key: PluginKey, now: Date): Pc {
   const commanders = (key.commanders ?? []).map((one) => ({
     name: one.name,
@@ -87,9 +89,6 @@ export function pcOf(key: PluginKey, now: Date): Pc {
     touch: touchOf(key, inTouch, now),
     version: key.plugin_version ?? null,
     newer: key.newer_version ?? null,
-    tooOld:
-      Boolean(key.newer_version) &&
-      /^0\.[0-5]\./u.test(key.plugin_version ?? ''),
     commanders,
     nobody:
       commanders.length > 0 || !used
