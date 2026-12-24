@@ -7,8 +7,10 @@
 
 <script lang="ts">
   // The Haul page's board as the app renders it: inside the app's query
-  // client, which the system picker in Where to buy needs.
+  // client, which the system picker in Where to buy needs, with the beat that says
+  // what has changed.
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
+  import Beat from '$lib/components/Beat.svelte';
   import HaulBoard from './HaulBoard.svelte';
 
   let {
@@ -28,5 +30,5 @@
 </script>
 
 <QueryClientProvider {client}
-  ><HaulBoard {system} {step} {buy} {build} /></QueryClientProvider
+  ><Beat /><HaulBoard {system} {step} {buy} {build} /></QueryClientProvider
 >

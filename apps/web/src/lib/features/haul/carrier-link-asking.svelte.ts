@@ -4,11 +4,7 @@
 import { onMount } from 'svelte';
 import { ApiError } from '@ed-finder/api-client/core';
 import { getCarrierLink, type CarrierLinkAnswer } from '$lib/api/client';
-import { onComingBack } from '$lib/api/while-open';
-
-/** The page is left open for hours, and its Carrier button says when the last
- * list came. A few rows of the member's own. */
-const AGAIN_EVERY_MS = 5 * 60_000;
+import { whenChanged } from '$lib/api/pulse';
 
 export type CarrierLinkAsking = ReturnType<typeof createCarrierLinkAsking>;
 
@@ -19,14 +15,11 @@ export function createCarrierLinkAsking(now = () => Date.now()) {
   // says how long is left when it answers; the page counts down from there
   // with its own clock, so a clock that is out cannot make it wrong.
   let loadedAt = $state(now());
-  /** When it was asked last, answered or not. */
-  let askedAt = 0;
   let busy = $state(false);
 
   /** `quietly`: the page does it by itself, and what it says stays when the
    * site does not answer. */
   async function load(quietly = false): Promise<void> {
-    askedAt = now();
     try {
       const next = await getCarrierLink();
       answer =
@@ -42,20 +35,13 @@ export function createCarrierLinkAsking(now = () => Date.now()) {
     }
   }
 
-  function again(): void {
-    if (busy || !answer || now() - askedAt < AGAIN_EVERY_MS) return;
-    void load(true);
-  }
-  onMount(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') again();
-    }, 15_000);
-    const stop = onComingBack(again);
-    return () => {
-      clearInterval(timer);
-      stop();
-    };
-  });
+  // The Carrier button says when the last list came.
+  onMount(() =>
+    whenChanged({ carriers: 0 }, () => {
+      if (!answer) return true;
+      return !busy && load(true);
+    }),
+  );
 
   return {
     get answer() {

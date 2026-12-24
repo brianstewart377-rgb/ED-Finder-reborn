@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { auth } from '$lib/auth/auth';
 import type { CarrierLink, CarrierLinkAnswer } from '$lib/api/client';
 import CarrierLinkBox from './CarrierLinkBox.svelte';
@@ -386,6 +387,7 @@ describe('the carrier link box on the Haul page', () => {
 
   it('hears of a newer list while the page is left open, and says what it knew while the site is away', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    fakeChanges.begin();
     try {
       let time = NOW;
       const later = async (minutes: number) => {
@@ -402,17 +404,14 @@ describe('the carrier link box on the Haul page', () => {
       vi.mocked(api.getCarrierLink).mockResolvedValue(
         answer({ links: [link({ last_read_at: '2026-12-13T15:59:00Z' })] }),
       );
+      fakeChanges.say('carriers');
       await later(60);
       expect(status()).toHaveTextContent('Last list 1 minute ago.');
       vi.mocked(api.getCarrierLink).mockRejectedValue(new Error('away'));
+      fakeChanges.say('carriers');
       await later(10);
       expect(status()).toHaveTextContent('Last list');
       expect(screen.queryByRole('alert')).toBeNull();
-      // Not again before five minutes have gone by.
-      const asked = vi.mocked(api.getCarrierLink).mock.calls.length;
-      await later(1);
-      window.dispatchEvent(new Event('focus'));
-      expect(api.getCarrierLink).toHaveBeenCalledTimes(asked);
     } finally {
       vi.useRealTimers();
     }
