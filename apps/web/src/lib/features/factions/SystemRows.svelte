@@ -197,7 +197,9 @@
     .read {
       grid-area: read;
       align-self: start;
-      text-align: right;
+      /* On one line: "55 minutes ago" is a little wider than its column. */
+      justify-self: end;
+      white-space: nowrap;
     }
     .states {
       grid-area: states;
