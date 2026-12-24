@@ -15,7 +15,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([`pi-move.md`](pi-move.md)). The Pi looks after itself: the galaxy twice a
   day, who lives where and what stations sell each night, small backups each
   night and a full one on Sundays, and an email when a job fails or says nothing.
-  Migrations to `062` are in (`051` was not needed); `063` comes with the next build. A
+  Migrations to `063` are in (`051` was not needed). A
   new build goes in with one command, `deploy/update.py`, which first says what is new and changes nothing.
 - **The plan's order has changed.** The move, the map and Find came first, then
   Haul (moved up on 25 November), then Plan, which was brought up to Raven
@@ -65,7 +65,7 @@ Stratum Tectonicas, and My samples and the flight log saying which journals neve
 
 ## Next, in this order
 
-1. **The next build on the Pi** (migration `063`, plugin 0.16.0 on every PC), then in the game: the
+1. **The next build on the Pi** (no migration, plugin 0.16.0 on every PC), then in the game: the
    next target for each choice, how often the life is where the page says, the stops and a
    trip in EDMC, the carrier's fuel, a planned build in the tracker's window, and both
    commanders on both PCs.
