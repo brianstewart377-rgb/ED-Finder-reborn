@@ -109,8 +109,8 @@ describe('the stops sent to EDMC', () => {
     ]);
     expect(boxes[0]).toHaveTextContent('Stop 1 of 2');
     expect(boxes[1]).toHaveTextContent('Stop 2 of 4');
-    // One key of the page is the main one.
-    expect(document.querySelectorAll('.kit-key.main')).toHaveLength(1);
+    // The page's one main key is Where to buy.
+    expect(document.querySelectorAll('.kit-key.main')).toHaveLength(0);
     await fireEvent.click(
       screen.getByRole('button', { name: 'Next stop: Test Commander One' }),
     );

@@ -176,7 +176,15 @@ describe('planned builds on the Haul page', () => {
     const ready = screen.getByTestId('haul-planned-ready');
     expect(ready).toHaveTextContent(/^Everything is aboard for step \d+: /u);
     // The steps before it want the same goods.
-    expect(screen.getByTestId('haul-planned-by-itself')).toBeVisible();
+    const planned = screen.getByTestId('haul-planned');
+    const asked = within(planned).getByRole('button', {
+      name: 'Planned, an estimate',
+    });
+    await fireEvent.click(asked);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'still to buy is for each step by itself',
+    );
+    await fireEvent.click(asked);
     await fireEvent.click(ready);
     expect(await step(later.site_id)).toHaveAttribute('aria-pressed', 'true');
     expect(await step(later.site_id)).toHaveTextContent('Everything is aboard');
@@ -189,7 +197,12 @@ describe('planned builds on the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue({ ...answer, carriers: [] });
     render(HaulBoard, { system: BUILT_IN });
     expect(await step(NEXT.site_id)).not.toHaveTextContent('to buy');
-    expect(screen.queryByTestId('haul-planned-by-itself')).toBeNull();
+    await fireEvent.click(
+      within(screen.getByTestId('haul-planned')).getByRole('button', {
+        name: 'Planned, an estimate',
+      }),
+    );
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('to buy');
   });
 
   it('is not offered to be shared: only a site of the game can be', async () => {

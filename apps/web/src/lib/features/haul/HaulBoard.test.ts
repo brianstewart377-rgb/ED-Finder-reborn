@@ -24,7 +24,6 @@ import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { jumpFuel } from './carrier-fuel';
 import { CONSENT_LINE } from './carrier-link';
-import { tripsText } from './haul';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 
 vi.mock('$lib/api/client', async () => ({
@@ -234,7 +233,7 @@ describe('the Haul page', () => {
       `${answer.together.left_t.toLocaleString()} t`,
     );
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
-      `About ${answer.together.trips} trips at your hold of 257 t.`,
+      `Trips left: ${answer.together.trips} (hold 257 t)`,
     );
     // The carrier is not known yet: no column for it, and still to buy would
     // only repeat still needed.
@@ -246,6 +245,25 @@ describe('the Haul page', () => {
     // The button beside it opens the panel with the ways to do that.
     await fireEvent.click(screen.getByTestId('haul-carrier-set-up'));
     expect(screen.getByTestId('haul-carrier-panel')).toBeVisible();
+  });
+
+  it('has its list of builds behind one line on a phone, and shuts it once a build is chosen', async () => {
+    const answer = answerFor(257);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    const key = screen.getByTestId('haul-list-open');
+    const open = () => key.getAttribute('aria-expanded') === 'true';
+    expect(key.parentElement).toHaveTextContent('2 of 2 builds counted');
+    expect(open()).toBe(false);
+    await fireEvent.click(key);
+    expect(open()).toBe(true);
+    // Ticking is not choosing: there may be more to tick.
+    const [{ market_id: build }] = answer.builds;
+    await fireEvent.click(screen.getByTestId(`haul-count-${build}`));
+    expect(open()).toBe(true);
+    await fireEvent.click(screen.getByTestId(`haul-build-${build}`));
+    await waitFor(() => expect(open()).toBe(false));
   });
 
   it("counts trips at each commander's own hold when two have one, and says whose each is", async () => {
@@ -268,24 +286,12 @@ describe('the Haul page', () => {
     render(HaulBoard);
     await screen.findByTestId('haul-table');
     const left = answer.together.left_t;
-    expect(screen.getByTestId('haul-hold')).toHaveTextContent(
-      'Hold: Test Commander One 257 t, Test Commander Two 784 t',
-    );
-    const said = screen
-      .getAllByTestId('haul-own-trips')
-      .map((trips) => trips.textContent?.replace(/\s+/g, ' ').trim());
-    expect(said).toEqual([
-      `Carried by Test Commander One alone: about ${tripsText(Math.ceil(left / 257))} (hold 257 t).`,
-      `Carried by Test Commander Two alone: about ${tripsText(Math.ceil(left / 784))} (hold 784 t).`,
-    ]);
-    // The account's one figure is not said as well.
-    expect(screen.getByTestId('haul-trips')).not.toHaveTextContent(
-      'at your hold of',
-    );
-    // Side by side they still read as sentences for a screen reader or a copy:
-    // a space, not nothing, between one commander's and the next.
-    expect(screen.getByTestId('haul-trips').textContent).toMatch(
-      /\(hold 257 t\)\.\s+Carried by Test Commander Two alone/,
+    // Nor is the account's one figure said as well.
+    expect(screen.getByTestId('haul-trips')).toHaveTextContent(
+      new RegExp(
+        `^Trips left: Test Commander One ${Math.ceil(left / 257)} \\(hold 257 t\\), Test Commander Two ${Math.ceil(left / 784)} \\(hold 784 t\\)$`,
+        'u',
+      ),
     );
   });
 
@@ -309,19 +315,14 @@ describe('the Haul page', () => {
     render(HaulBoard);
     await screen.findByTestId('haul-table');
     const left = answer.together.left_t;
-    expect(screen.getByTestId('haul-hold')).toHaveTextContent(
-      'Hold: Test Commander One 257 t, Test Commander Two not known (only a 6 t ship seen so far)',
-    );
-    const said = screen
-      .getAllByTestId('haul-own-trips')
-      .map((trips) => trips.textContent?.replace(/\s+/g, ' ').trim());
-    expect(said).toEqual([
-      `Carried by Test Commander One alone: about ${tripsText(Math.ceil(left / 257))} (hold 257 t).`,
-      'Test Commander Two: no trips counted yet, as only a 6 t ship has been seen. Press Send past journals in the plugin, or fly a ship with a hold of 100 t or more.',
-    ]);
     // Never a figure counted at six tonnes.
-    expect(screen.getByTestId('haul-trips')).not.toHaveTextContent(
-      tripsText(Math.ceil(left / 6)),
+    expect(screen.getByTestId('haul-trips')).toHaveTextContent(
+      `Trips left: Test Commander One ${Math.ceil(left / 257)} (hold 257 t), Test Commander Two not known (only a 6 t ship seen so far)`,
+    );
+    // What to do about it is told on asking.
+    await fireEvent.click(screen.getByRole('button', { name: 'Trips left' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'press Send past journals in the plugin, or fly a ship with a hold of 100 t or more.',
     );
   });
 
@@ -339,10 +340,8 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
     await screen.findByTestId('haul-table');
-    expect(screen.getByTestId('haul-hold')).toHaveTextContent(/^Hold: 257 t$/);
-    expect(screen.queryAllByTestId('haul-own-trips')).toHaveLength(0);
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
-      `About ${answer.together.trips} trips at your hold of 257 t.`,
+      `Trips left: ${answer.together.trips} (hold 257 t)`,
     );
   });
 
@@ -1079,6 +1078,9 @@ describe('the Haul page', () => {
     expect(await screen.findByTestId('haul-nothing-to-add')).toHaveTextContent(
       'No build is ticked',
     );
+    // On a phone the list opens by itself then, and stays open as they tick.
+    const list = screen.getByTestId('haul-list-open');
+    expect(list).toHaveAttribute('aria-expanded', 'true');
 
     // Tick one again (the last one unticked is still the one on screen). The
     // site has not added it up yet: the table on screen is still the empty
@@ -1091,6 +1093,7 @@ describe('the Haul page', () => {
     const line = await screen.findByTestId('haul-nothing-to-add');
     expect(line).toHaveTextContent('Adding up');
     expect(line).not.toHaveTextContent('Nothing more is needed');
+    expect(list).toHaveAttribute('aria-expanded', 'true');
 
     // Its answer comes, and the table is there.
     finish(answer);
@@ -1744,9 +1747,6 @@ describe('the Haul page', () => {
       expect(covered[0]).toHaveTextContent(first.name ?? first.symbol);
       expect(covered[0]).toHaveTextContent('Covered');
       expect(screen.getByTestId('haul-legend')).toHaveTextContent('Covered');
-      expect(screen.getByTestId('haul-legend')).not.toHaveTextContent(
-        'Delivered',
-      );
     });
 
     it('marks nothing as covered before the carrier and hold are known', async () => {
@@ -1784,7 +1784,6 @@ describe('the Haul page', () => {
       expect(screen.getByTestId('haul-left-total')).toHaveTextContent(
         `${base.together.left_t.toLocaleString()} t`,
       );
-      expect(screen.getByTestId('haul-legend')).toHaveTextContent('Delivered');
     });
 
     it('shows no delivered rows when the answer has none', async () => {
@@ -3154,9 +3153,6 @@ describe('the Haul page', () => {
       '/api/v1/plugin/download',
     );
     expect(screen.queryByTestId('haul-setup')).toBeNull();
-    expect(screen.getByTestId('haul-hold')).toHaveTextContent(
-      'Hold: not known yet',
-    );
   });
 
   it('says so while Haul is not ready on the site', async () => {

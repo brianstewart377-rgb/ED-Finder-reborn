@@ -113,6 +113,11 @@ function aMemberOpensHaul(): void {
   cy.get('[data-testid=haul-table]').should('be.visible');
 }
 
+/** Narrow, the list of builds is one line until it is asked for. */
+function openTheList(width: number): void {
+  if (width < 901) cy.get('[data-testid=haul-list-open]').click();
+}
+
 describe('What a member does on the Haul page', () => {
   beforeEach(() => {
     unanswered.length = 0;
@@ -206,6 +211,7 @@ describe('What a member does on the Haul page', () => {
           );
 
       cy.get('[data-testid=haul-refresh]').click();
+      openTheList(390);
       cy.contains(`${whose} button`, 'Test Commander Two').click();
       cy.get(`[data-testid=haul-build-${second.market_id}]`);
       cy.get(`[data-testid=haul-build-${first.market_id}]`).should('not.exist');
@@ -454,7 +460,16 @@ describe('What a member does on the Haul page', () => {
           `/api/v1/haul/builds/${answer.market_id}/sellers*`,
           answer,
         ).as('sellers');
+        openTheList(width);
         cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
+        // What was chosen is in view, and the list is one line again.
+        if (width < 901) {
+          cy.get('[data-testid=haul-list-open]').should('have.focus');
+          cy.get('[data-testid=haul-list]').should('not.be.visible');
+          cy.get('[data-testid=haul-now]').should(([panel]) =>
+            expect(panel.getBoundingClientRect().top).to.be.within(-1, height),
+          );
+        }
         cy.get('[data-testid=haul-where-open]').click();
         cy.get('[data-testid=haul-find]').click();
         cy.wait('@sellers');
@@ -580,6 +595,7 @@ describe('What a member does on the Haul page', () => {
           `/api/v1/haul/builds/${answer.market_id}/sellers*`,
           answer,
         );
+        openTheList(width);
         cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
         cy.get('[data-testid=haul-where-open]').click();
         cy.get('[data-testid=haul-find]').click();
@@ -671,6 +687,7 @@ describe('What a member does on the Haul page', () => {
           `/api/v1/haul/builds/${answer.market_id}/sellers*`,
           answer,
         );
+        openTheList(width);
         cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
         cy.get('[data-testid=haul-where-open]').click();
         cy.get('[data-testid=haul-find]').click();
@@ -813,6 +830,7 @@ describe('What a member does on the Haul page', () => {
       cy.injectAxe();
       cy.checkA11y('main');
       // Ticked, it is in the total beside the two real builds.
+      openTheList(width);
       cy.get('[data-testid=haul-count-plan-mining-outpost]')
         .should('not.be.checked')
         .check();
@@ -829,6 +847,7 @@ describe('What a member does on the Haul page', () => {
       cy.get('[data-testid=haul-show-others]').click();
       cy.get('[data-testid=haul-none-here]').should('not.exist');
       cy.location('search').should('not.contain', LP_634_1);
+      openTheList(width);
       // One that is not finished after all can still be put back in the list.
       cy.contains('summary', 'Show finished (1)').click();
       cy.get('[data-testid=haul-finished-builds]').should(
@@ -961,6 +980,7 @@ describe('What a member does on the Haul page', () => {
             );
           },
         });
+        openTheList(width);
         cy.get('[data-testid=haul-count-plan-primary-port]').check();
         cy.get('[data-testid=haul-fit-open]').click();
 
@@ -1102,6 +1122,7 @@ describe('What a member does on the Haul page', () => {
           },
         );
         cy.get('[data-testid=haul-refresh]').click();
+        openTheList(width);
         cy.contains('section', 'Shared with me').should(
           'contain.text',
           `${friend}'s build`,
@@ -1127,6 +1148,7 @@ describe('What a member does on the Haul page', () => {
         cy.injectAxe();
         inBothLooks();
 
+        openTheList(width);
         cy.get(`[data-testid=haul-build-${mine.market_id}]`).click();
         cy.get('[data-testid=haul-share-open]').click();
         cy.get('[data-testid=haul-share-named]').check();
@@ -1218,11 +1240,14 @@ describe('What a member does on the Haul page', () => {
     cy.checkA11y('[data-testid=haul-fit-panel]');
   });
 
-  it('says what a word in the status row means, whole, at the edge of a phone', () => {
+  it('says what a word at the top means, whole, at the edge of a phone', () => {
     cy.viewport(390, 844);
     aMemberOpensHaul();
-    for (const word of ['Plugin', 'Hold']) {
-      cy.contains('.haul-status button', word).click();
+    for (const [place, word] of [
+      ['.haul-status', 'Plugin'],
+      ['[data-testid=haul-trips]', 'Trips left'],
+    ]) {
+      cy.contains(`${place} button`, word).click();
       cy.get('[role=tooltip]').should(($help) => {
         const box = $help[0].getBoundingClientRect();
         expect(box.left, 'left edge').to.be.at.least(0);
@@ -1235,7 +1260,7 @@ describe('What a member does on the Haul page', () => {
         );
         expect($help[0].contains(top), 'it is on top').to.equal(true);
       });
-      cy.contains('.haul-status button', word).click();
+      cy.contains(`${place} button`, word).click();
       cy.get('[role=tooltip]').should('not.exist');
     }
   });

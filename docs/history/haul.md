@@ -509,3 +509,10 @@ which is built around Raven Colonial's own server.
   consent text for Frontier is unchanged: shorter words need the owner's yes.
   The panel (`components/SidePanel.svelte`) and the mended tooltip
   (`Term.svelte`) are for the whole site; Plan's own panels can move to it.
+- **The goods nearer the top (24 December).** With stops on their way, a build
+  just finished and a new site, the page's own figures had gone below the first
+  screen. The stops are one low strip, the news is one frame with a line to
+  each, and what explains a figure is in its tooltip: the hold stands beside the
+  trips it is for ("Trips left"), as on Home. On a phone the list of builds is
+  one line, "Choose builds", until it is asked for: the goods come right after
+  the figures.

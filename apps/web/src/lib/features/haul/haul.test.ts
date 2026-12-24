@@ -16,7 +16,6 @@ import {
   commanderHolds,
   commanderName,
   HAULER_HOLD_T,
-  holdLine,
   isCovered,
   isLongFlight,
   isHauler,
@@ -50,6 +49,7 @@ import {
   showsCarrier,
   siteType,
   tripsAtHold,
+  tripsLeft,
   STALE_AFTER_DAYS,
   systemGroups,
   togetherTable,
@@ -696,24 +696,27 @@ describe('what the page says about the plugin', () => {
   });
 });
 
-describe('what the page says about the hold', () => {
+describe('what the page says of the trips left', () => {
   const now = new Date('2026-12-13T22:00:00Z');
   const at = '2026-12-13T21:00:00Z';
 
-  it('gives the size, and when it was seen on asking', () => {
-    const line = holdLine(784, at, [], now);
-    expect(line.text).toBe('784 t');
-    expect(line.help).toMatch(/^Trips use your newest cargo ship, as of .+\.$/);
+  it('gives them with the hold, and when that was seen on asking', () => {
+    const line = tripsLeft(7_841, 11, 784, at, [], now);
+    expect(line.each).toEqual(['11 (hold 784 t)']);
+    expect(line.help).toMatch(/^In your newest cargo ship, as of .+\.$/u);
   });
 
-  it('says it is not known, and how to change that', () => {
-    const line = holdLine(null, null, [], now);
-    expect(line.text).toBe('not known yet');
-    expect(line.help).toContain('fly a cargo ship with EDMC running');
+  it('says how to see them while no hold is known', () => {
+    const line = tripsLeft(7_841, null, null, null, [], now);
+    expect(line.each).toEqual([
+      'fly a cargo ship with EDMC running to see them',
+    ]);
   });
 
   it('names each commander, and says when only a small ship was seen', () => {
-    const line = holdLine(
+    const line = tripsLeft(
+      1_568_001,
+      11,
       784,
       at,
       [
@@ -730,10 +733,12 @@ describe('what the page says about the hold', () => {
       ],
       now,
     );
-    expect(line.text).toBe(
-      'Test Commander One 784 t, Test Commander Two not known (only a 6 t ship seen so far)',
-    );
-    expect(line.help).toMatch(/Test Commander One: 784 t, as of .+\./);
+    expect(line.each).toEqual([
+      'Test Commander One 2,001 (hold 784 t)',
+      'Test Commander Two not known (only a 6 t ship seen so far)',
+    ]);
+    expect(line.help).toMatch(/Test Commander One: 784 t, as of .+\./u);
+    expect(line.help).toContain('press Send past journals in the plugin');
   });
 });
 

@@ -7,13 +7,11 @@
   let {
     route,
     of,
-    main = false,
     off = true,
   }: {
     route: MyRouteState;
     /** Which list they are for. */
     of: MyRoute;
-    main?: boolean;
     /** With the key that takes the stops off. */
     off?: boolean;
   } = $props();
@@ -28,7 +26,6 @@
 <div class="route-keys">
   {#if left > 0}
     <Key
-      kind={main ? 'main' : 'quiet'}
       disabled={route.busy}
       aria-label={label(left === 1 ? 'Done' : 'Next stop')}
       onclick={() => void route.moveTo(of, done + 1)}
