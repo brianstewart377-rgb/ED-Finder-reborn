@@ -443,11 +443,15 @@
     }${planned.counted.length > 0 ? ` and ${planned.counted.length} planned` : ''}`,
   );
   // Narrow, the list of builds folds into one line, as the search does on Find.
-  // Choosing a build in it shuts it. With none ticked it is open: there is
-  // nothing else to look at.
+  // A press on a build shuts it, and nothing else does: the page chooses one by
+  // itself too, when a plan comes in or a build has gone. With none ticked it
+  // opens: there is nothing else to look at.
   let listOpen = $state(false);
+  const nothingToSee = $derived(
+    answer !== null && !chosenBuild && countedAll === 0,
+  );
   $effect(() => {
-    if (answer && !chosenBuild && countedAll === 0) listOpen = true;
+    if (nothingToSee) listOpen = true;
   });
   let list = $state<HTMLElement>();
   let listLine = $state<HTMLElement>();
@@ -455,12 +459,17 @@
   /** What has been chosen is above the list: it comes into view, and the focus
    * goes to the line that the list has become. */
   async function foldList(): Promise<void> {
-    if (!listOpen) return;
+    if (!listOpen || nothingToSee) return;
     listOpen = false;
     await tick();
     if (!list || getComputedStyle(list).display !== 'none') return;
     listLine?.querySelector('button')?.focus({ preventScroll: true });
     figures?.scrollIntoView?.({ block: 'start' });
+  }
+  /** The member has pressed a build, or all of them. */
+  function choose(which: typeof chosen): void {
+    chosen = which;
+    void foldList();
   }
   const goodsTitle = $derived(
     chosenBuild
@@ -761,10 +770,7 @@
   // all of them, shuts it.
   $effect(() => {
     void chosen;
-    untrack(() => {
-      shut('where');
-      void foldList();
-    });
+    untrack(() => shut('where'));
     loadMarkets = null;
     oneLoad = null;
   });
@@ -1025,7 +1031,7 @@
     onshop={(build) => {
       if (build.system_id64 && build.system_id64 !== active?.key)
         pickSystem(build.system_id64);
-      chosen = build.market_id;
+      choose(build.market_id);
     }}
   />
   {#if planned.failed}
@@ -1224,7 +1230,7 @@
                 type="button"
                 class="haul-build"
                 aria-pressed={chosenBuild === null && allPlanned.length === 0}
-                onclick={() => (chosen = 'all')}
+                onclick={() => choose('all')}
                 data-testid="haul-all"
               >
                 <strong>Builds you are counting</strong>
@@ -1331,7 +1337,7 @@
                         type="button"
                         class="haul-build"
                         aria-pressed={chosen === build.market_id}
-                        onclick={() => (chosen = build.market_id)}
+                        onclick={() => choose(build.market_id)}
                         data-testid={`haul-build-${build.market_id}`}
                       >
                         <Gauge
@@ -1382,7 +1388,7 @@
                     counting={answer.together}
                     {chosen}
                     placeOf={(build) => planned.placeOf(build)}
-                    onchoose={(which) => (chosen = which)}
+                    onchoose={choose}
                     oncount={(these, on) => planned.count(these, on)}
                   />
                 {/if}
@@ -1421,7 +1427,7 @@
               builds={shared}
               {chosen}
               {now}
-              onpick={(market) => (chosen = market)}
+              onpick={choose}
               onticked={() => refresh()}
             />
           {/if}

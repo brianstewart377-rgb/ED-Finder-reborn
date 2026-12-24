@@ -312,6 +312,25 @@ describe('planned builds on the Haul page', () => {
 });
 
 describe('"Shop for this"', () => {
+  it('leaves the list of builds open on a phone when the plan comes in after it was opened', async () => {
+    let come: () => void = () => {};
+    vi.mocked(api.getPlanCargoFigures).mockReturnValue(
+      new Promise((resolve) => (come = () => resolve(cargoFigures()))),
+    );
+    render(HaulBoard, { system: BUILT_IN, step: NEXT.site_id });
+    await screen.findByTestId('haul-table');
+    const key = screen.getByTestId('haul-list-open');
+    await fireEvent.click(key);
+    come();
+    // The step it was opened for is chosen by the page, not by the member.
+    await waitFor(async () =>
+      expect(await step(NEXT.site_id)).toHaveAttribute('aria-pressed', 'true'),
+    );
+    expect(key).toHaveAttribute('aria-expanded', 'true');
+    await fireEvent.click(await step(NEXT.site_id));
+    await waitFor(() => expect(key).toHaveAttribute('aria-expanded', 'false'));
+  });
+
   it('opens on the planned build, with its goods', async () => {
     const wanted = cargo[7];
     render(HaulBoard, { system: BUILT_IN, step: wanted.site_id });

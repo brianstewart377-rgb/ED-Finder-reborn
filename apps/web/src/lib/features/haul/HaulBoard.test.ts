@@ -24,6 +24,7 @@ import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { jumpFuel } from './carrier-fuel';
 import { CONSENT_LINE } from './carrier-link';
+import { saveChoices } from './haul';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 
 vi.mock('$lib/api/client', async () => ({
@@ -264,6 +265,42 @@ describe('the Haul page', () => {
     expect(open()).toBe(true);
     await fireEvent.click(screen.getByTestId(`haul-build-${build}`));
     await waitFor(() => expect(open()).toBe(false));
+    // The one that is chosen already shuts it too.
+    await fireEvent.click(key);
+    await fireEvent.click(screen.getByTestId(`haul-build-${build}`));
+    await waitFor(() => expect(open()).toBe(false));
+    // Another system is where they go on looking.
+    await fireEvent.click(key);
+    const [, other] = answer.builds;
+    await showSystemOf(other);
+    expect(
+      await screen.findByTestId(`haul-build-${other.market_id}`),
+    ).toBeVisible();
+    expect(open()).toBe(true);
+  });
+
+  it('keeps its list of builds shut on a phone once a member has shut it, with none ticked', async () => {
+    const answer = answerFor(257);
+    vi.mocked(api.getHaul).mockImplementation(async () =>
+      structuredClone(answer),
+    );
+    saveChoices(
+      localStorage,
+      Object.fromEntries(answer.builds.map((one) => [one.market_id, false])),
+    );
+    render(HaulBoard);
+    const key = await screen.findByTestId('haul-list-open');
+    await waitFor(() => expect(key).toHaveAttribute('aria-expanded', 'true'));
+    await fireEvent.click(key);
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    // The page asks again every half minute: that opens nothing.
+    const asked = vi.mocked(api.getHaul).mock.calls.length;
+    await fireEvent.click(screen.getByTestId('haul-refresh'));
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-refresh')).not.toBeDisabled(),
+    );
+    expect(vi.mocked(api.getHaul).mock.calls.length).toBeGreaterThan(asked);
+    expect(key).toHaveAttribute('aria-expanded', 'false');
   });
 
   it("counts trips at each commander's own hold when two have one, and says whose each is", async () => {
