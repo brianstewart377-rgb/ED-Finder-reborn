@@ -17,6 +17,7 @@ from edfinder_choices import (
     JUMP_RANGE_MAX, JUMP_RANGE_MIN, JUMP_RANGE_USUAL, TELL_PLACE, PlaceChoice, TargetChoice)
 from edfinder_journal import Place, a_number
 from edfinder_sending import NO_SUCH_ADDRESS_SECONDS, safe_address
+from edfinder_watcher import BIOLOGICAL, COUNTED
 
 TARGETS_ADDRESS = "/api/v1/plugin/targets"
 SKIP_ADDRESS = "/api/v1/plugin/targets/skip"
@@ -79,6 +80,20 @@ def marked_in(told: Any) -> "set[tuple[int, int]]":
         return set()
 
 
+def grows_there(entry: dict) -> "Optional[set[str]]":
+    """What the game says can be sampled on a planet, by its own names of the kinds:
+    none where it counted signals and no biological ones. None: it has not said."""
+    signals = entry.get("Signals")
+    if not isinstance(signals, list):
+        return None
+    if not any(isinstance(one, dict) and one.get("Type") == BIOLOGICAL and one.get("Count") != 0 for one in signals):
+        return set()
+    kinds = entry.get("Genuses")  # only once its surface is mapped
+    codes = [SPECIES_LINE.fullmatch(str(one.get("Genus"))) if isinstance(one, dict) else None
+             for one in (kinds if isinstance(kinds, list) else ())]
+    return {code.group(1).casefold() for code in codes if code} if codes and all(codes) else None
+
+
 class TargetView:
     """What the window shows: the lines, and the system its buttons are for."""
 
@@ -132,6 +147,9 @@ class NextTarget:
         self.sampled: set[tuple[int, int, str]] = set()
         # Those each commander has aboard, unsold, the oldest first. A dict keeps their order.
         self.aboard: dict[str, dict[tuple[int, int, str], bool]] = {}
+        # What the game itself says grows on a planet (``grows_there``), by system and body: it
+        # goes before the site's list, which may have been made before anybody looked.
+        self.grows: dict[tuple[int, int], set[str]] = {}
         # Systems been to or skipped, until EDMC is closed. A dict keeps their order.
         self.passed: dict[int, bool] = {}
         self.forget()
@@ -193,6 +211,11 @@ class NextTarget:
                 sample = (system, body, code.group(1).casefold())
                 self.sampled.add(sample)
                 self.aboard.setdefault(fid, {})[sample] = True
+            elif kind in COUNTED:
+                system, body, grows = entry.get("SystemAddress"), entry.get("BodyID"), grows_there(entry)
+                if not isinstance(system, int) or not isinstance(body, int) or grows is None:
+                    return
+                self.grows[system, body] = grows
             elif kind == "SellOrganicData":
                 self._sold(fid, entry.get("BioData"))
                 return
@@ -314,8 +337,12 @@ class NextTarget:
 
     def _left(self, stop: Stop) -> "list[dict]":
         """The planets of a system with something still to sample. A planet has
-        one species of a kind, so one of that kind sampled there is all."""
+        one species of a kind, so one of that kind sampled there is all; and what
+        the game says does not grow there is not looked for."""
         def done(planet: dict, genus: str) -> bool:
+            grows = self.grows.get((stop.system, planet["number"]))
+            if grows is not None and not any(code.startswith(genus.casefold() + "_") for code in grows):
+                return True
             return any(system == stop.system and body == planet["number"] and code.startswith(genus.casefold() + "_")
                        for system, body, code in self.sampled)
         return [planet for planet in self._open(stop) if not all(done(planet, genus) for genus in planet["genera"])]
