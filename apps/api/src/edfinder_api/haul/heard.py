@@ -19,6 +19,11 @@ first line of exploration from that time on clears it. The API is one process
 (haul/tracker.py), and one that has just started only takes a docking longer to
 know.
 
+WHO HAS CHANGED OVER. A commander whose PC has since sent lines of another one of
+the member's has stopped: the member changed commander there. Two who fly at once
+are on two PCs, with a key each, and neither has. The Exobiology page goes by it
+(routers/exobiology.py, last-seen).
+
 Until migration 063 has been applied the table is missing; ``ready`` says so.
 All SQL is parameterised.
 """
@@ -197,6 +202,38 @@ async def forget(conn: Any, plugin_key_id: uuid.UUID) -> None:
         del _berths[mine]
     if await ready(conn):
         await conn.execute("DELETE FROM v3_private.plugin_heard WHERE plugin_key_id = $1", plugin_key_id)
+
+
+def over(rows: Iterable[tuple[uuid.UUID, str, datetime]], seen: Mapping[str, Optional[datetime]]) -> frozenset[str]:
+    """Who has changed over, of the commanders in ``seen`` (by their FIDs, with
+    when each was last seen anywhere). ``rows``: a PC, a commander, and the game's
+    time of the newest line of theirs from there, which past journals never make
+    older. Of one who has been seen since by another way, in a journal uploaded by
+    hand or from a PC whose key is gone, it is not known."""
+    rows = [one for one in rows if one[1] in seen]
+    found = set()
+    for fid, seen_at in seen.items():
+        last = max((one for one in rows if one[1] == fid), key=lambda one: one[2], default=None)
+        # Up to a minute of news is not written.
+        if last is None or (seen_at is not None and seen_at - last[2] >= EVERY):
+            continue
+        since = max(last[2], seen_at or last[2])
+        if any(pc == last[0] and other != fid and at > since for pc, other, at in rows):
+            found.add(fid)
+    return frozenset(found)
+
+
+async def changed_over(conn: Any, account_id: uuid.UUID, seen: Mapping[str, Optional[datetime]]) -> frozenset[str]:
+    """``over``, by the member's own live keys. Nobody until migration 063."""
+    if not await ready(conn):
+        return frozenset()
+    rows = await conn.fetch(
+        """
+        SELECT plugin_key_id, journal_fid, game_at
+          FROM v3_identity.plugin_key JOIN v3_private.plugin_heard USING (plugin_key_id)
+         WHERE account_id = $1 AND revoked_at IS NULL
+        """, account_id)
+    return over([tuple(row) for row in rows], seen)
 
 
 @dataclass(frozen=True)

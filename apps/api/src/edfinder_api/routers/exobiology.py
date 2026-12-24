@@ -12,7 +12,8 @@ of a planned trip, best paid first, one piece of the way at a time
 ``GET /api/v1/exobiology/last-seen``: the newest system the member's own
 journals or plugin put them in, to start the search from, and how far they
 jumped lately (``edfinder_api.exobiology.jump_range``). With more than one
-commander, the same of each. A page that is open asks it every minute.
+commander, the same of each, and whether the member has since changed over to
+another one on the same PC. A page that is open asks it every minute.
 
 ``GET /api/v1/exobiology/my-samples``: what the member has not sold yet, and
 what they have sold, month by month, from the journals they uploaded
@@ -47,7 +48,7 @@ from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
 from edfinder_api.exobiology import along, flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
-from edfinder_api.haul import claims
+from edfinder_api.haul import claims, heard
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.my_route import Fid, SystemNumber
@@ -281,6 +282,9 @@ class ExobiologyCommanderSeen(ExobiologyLastSeenThere):
     commander: str
     # Their Frontier ID, as the choice of a commander is kept by.
     journal_fid: str
+    # They have stopped: the PC they were last heard from has since sent lines of
+    # another one of the member's commanders. False where that is not known.
+    changed_over: bool = False
 
 
 class ExobiologyWhereSeen(ExobiologyLastSeenThere):
@@ -716,13 +720,15 @@ async def exobiology_last_seen(request: Request, response: Response,
                 commander=one["commander_name"], journal_fid=whose.journal_fid,
                 **await _there(connection, schema, user.account_id, seen, whose))))
         found.sort(key=lambda one: one[0].seen_at.timestamp() if one[0] else 0, reverse=True)
+        over = await heard.changed_over(connection, user.account_id,
+                                        {each.journal_fid: seen.seen_at if seen else None for seen, each in found})
         # Whoever was seen last: the jump beside it is theirs too. Where it is not
         # said which of them it was, that of the one who jumped last.
         last = next((each for seen, each in found if newest and seen == newest), None)
         there = dict(last) if last else await _there(connection, schema, user.account_id, newest)
     return ExobiologyWhereSeen(
         **{name: there[name] for name in ExobiologyLastSeenThere.model_fields},
-        commanders=[each for _, each in found])
+        commanders=[each.model_copy(update={"changed_over": each.journal_fid in over}) for _, each in found])
 
 
 async def _there(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID, seen: targets.LastSeen | None,
