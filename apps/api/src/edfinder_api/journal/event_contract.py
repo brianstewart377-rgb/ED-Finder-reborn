@@ -18,7 +18,7 @@ from __future__ import annotations
 JOURNAL_READER = 'journal-import-worker-v4'
 
 # The same fields as read by ED-Finder's EDMC plugin (EXPLORATION_READER in
-# apps/edmc-plugin/EDFinder/load.py): raise it with the one above, and also
+# apps/edmc-plugin/EDFinder/edfinder_journal.py): raise it with the one above, and also
 # whenever the plugin sends one more kind of line. It has a name of its own
 # because it reads fewer kinds: only EXPLORATION_KINDS, which is what the owner
 # agreed the plugin may send, and only for members who tick the box. A file read

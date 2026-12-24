@@ -1,5 +1,5 @@
 """The next exobiology target in EDMC's window: the plugin's side
-(apps/edmc-plugin/EDFinder/load.py, ``NextTarget``) and the site's
+(apps/edmc-plugin/EDFinder/edfinder_target.py) and the site's
 (routers/plugin_targets.py).
 
 What must hold: nothing is asked unless both boxes are ticked; it is asked for

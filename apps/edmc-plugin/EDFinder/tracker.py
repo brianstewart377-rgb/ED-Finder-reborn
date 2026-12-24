@@ -390,10 +390,10 @@ class Tracker:
     """Follows the game, asks ED-Finder, and says what to show.
 
     ``ask(url, body, key)`` gives the HTTP status, or ``(status, more)`` where
-    ``more`` is a 200's JSON or the seconds to wait (load.py's ``_answer``), and
-    raises when there is no answer. ``settings()`` is the key and ED-Finder's
-    address, ``safe`` whether the key may go there, ``folder()`` the journal
-    folder."""
+    ``more`` is a 200's JSON or the seconds to wait (edfinder_wiring.py's
+    ``_answer``), and raises when there is no answer. ``settings()`` is the key and
+    ED-Finder's address, ``safe`` whether the key may go there, ``folder()`` the
+    journal folder."""
 
     def __init__(self, ask: Callable[[str, dict, str], Any], settings: Callable[[], "tuple[str, str]"],
                  safe: Callable[[str], bool], folder: Callable[[], Optional[Path]], choices: Choices,

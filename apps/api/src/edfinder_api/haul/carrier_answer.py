@@ -2,7 +2,7 @@
 ("Carrier link", step 5).
 
 The same step the EDMC plugin makes for EDMC's copy of that answer
-(apps/edmc-plugin/EDFinder/load.py, ``fleet_carrier_event``): it is copied
+(apps/edmc-plugin/EDFinder/edfinder_journal.py, ``fleet_carrier_event``): it is copied
 here, not shared, because the plugin runs in EDMC's own Python. What comes out
 is a ``CapiFleetCarrier`` line, which ``carrier.snapshot_of`` and
 ``carrier.set_frontier`` take, so the counting rules are the ones the plugin's

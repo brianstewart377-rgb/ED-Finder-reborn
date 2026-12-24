@@ -1,5 +1,5 @@
 """A member's exploration, sent by ED-Finder's EDMC plugin only when they have
-chosen that: the plugin's side (apps/edmc-plugin/EDFinder/load.py) and the
+chosen that: the plugin's side (apps/edmc-plugin/EDFinder/edfinder_journal.py) and the
 site's (routers/plugin_journal.py, journal/store.py).
 
 What must hold: with the box not ticked nothing of it leaves the PC; ticked, the

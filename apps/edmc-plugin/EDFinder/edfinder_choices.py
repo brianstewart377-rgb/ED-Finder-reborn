@@ -1,0 +1,208 @@
+"""What the member has chosen, as EDMC keeps it on this PC: the names of the
+settings, the choices, and the words beside each box in the settings.
+
+The words are what a member agrees to when they tick a box. What the plugin sends
+is told here (``ALWAYS_SENT`` and the boxes), in the README and on the site: those
+change together.
+
+ED-Finder's own code. MIT licence: see LICENSE.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable, Optional
+
+KEY_SETTING = "edfinder_plugin_key"
+SITE_SETTING = "edfinder_plugin_site"
+# Whether the member has ticked "Tell ED-Finder which system I'm in": YES, or
+# anything else (nothing, to start with) for no.
+PLACE_SETTING = "edfinder_plugin_tell_system"
+# Whether the site may still hold a system this plugin sent: YES from the
+# moment the box is ticked until the site has said that it has forgotten.
+PLACE_HELD_SETTING = "edfinder_plugin_system_held"
+# Whether the member has ticked "Tell ED-Finder where my fleet carrier is": YES,
+# or anything else (nothing, to start with) for no.
+CARRIER_SETTING = "edfinder_plugin_tell_carrier"
+# Whether the member has ticked "Send my exploration to ED-Finder": YES, or
+# anything else (nothing, to start with) for no.
+EXPLORE_SETTING = "edfinder_plugin_send_exploration"
+# Whether the member knows that the same box sends their deaths: YES once they
+# have ticked it beside words that say so, or pressed OK on the line about it.
+DEATHS_SETTING = "edfinder_plugin_send_deaths"
+# Whether the member has ticked "Show my next exobiology target": YES, or
+# anything else (nothing, to start with) for no. Then how far they jump and how
+# far away to look, as they typed them; nothing for the plugin's own choice.
+TARGET_SETTING = "edfinder_plugin_next_target"
+RANGE_SETTING = "edfinder_plugin_jump_range"
+DISTANCE_SETTING = "edfinder_plugin_target_distance"
+YES = "yes"
+
+# What goes with none of the boxes ticked. The guide says the same, line by line.
+ALWAYS_SENT = (
+    "Sent as you play, with the time and your commander's Frontier ID: the stations you dock at and their systems; a "
+    "construction site's list of goods; the systems you claim and give up; your ship's cargo space; your fleet carrier's number, "
+    "call sign, cargo, free space and fuel, and the goods you move to or from it. And that you started the game, bought "
+    "something at a market or bought a carrier: only that, not what or for how much. Once a minute it asks whether there "
+    "are stops for you, also with that ID, and if you have sent stops from the Haul page, or a trip, it says which of "
+    "them is next. Your credits and your carrier's bank balance are never sent.")
+TELL_PLACE = "Tell ED-Finder which system I'm in"
+TELL_PLACE_MEANS = (
+    "After each jump, sends the system and the time, for every commander you play on this PC, so that "
+    "ED-Finder's Exobiology page can start from there. Only you can see it. To stop, untick this and press OK: "
+    "ED-Finder then forgets it.")
+TELL_CARRIER = "Tell ED-Finder where my fleet carrier is"
+TELL_CARRIER_MEANS = (
+    "Sends which system your fleet carrier is in, when the game starts and when the carrier arrives somewhere, and the "
+    "jumps you ask for or call off, for every commander you play on this PC. ED-Finder's Haul page and map show it. It "
+    "keeps the latest only, and only you can see it. For where it is now, press OK and then \"Send past journals\". To "
+    "stop, untick this and press OK: nothing more is sent, and the last place stays. Without this, ED-Finder knows "
+    "only where the carrier was when you last docked at it.")
+SEND_EXPLORATION = "Send my exploration to ED-Finder"
+SEND_EXPLORATION_MEANS = (
+    "Sends your jumps, scans, mapping, samples, your sales of scans and samples, and your deaths, every couple of "
+    "minutes, for every commander you play on this PC. Of a death it sends that it happened and whether you kept your "
+    "ship, not who did it. ED-Finder keeps them with the journals you upload. Only you can see "
+    "them. To send older ones, press OK and then \"Send past journals\". To stop, untick this and press OK: what "
+    "was already sent stays.")
+# For those who ticked the box when its words left deaths out.
+DEATHS_LINE = (
+    "\"Send my exploration to ED-Finder\" now covers your deaths too: that you died, and whether you kept your ship, "
+    "not who did it. What you carry unsold is then right. None is sent until you press OK. To send nothing at all, "
+    "untick the box in Settings.")
+SHOW_TARGET = "Show my next exobiology target"
+SHOW_TARGET_MEANS = (
+    "In EDMC's main window: the best system near you to look for Stratum Tectonicas, from ED-Finder's own list. Needs "
+    "\"Tell ED-Finder which system I'm in\" ticked too. When you need a new one it sends your system, your jump range, "
+    "the distance below and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it. "
+    "While a trip you sent has stops left, only the trip's next stop is shown and nothing is asked. "
+    "When you press Skip it sends that system and its planets, and they are skipped on ED-Finder's Exobiology page too, "
+    "for all your commanders, until you put them back there.")
+
+
+class PlaceChoice:
+    """The member's choice to tell ED-Finder which system they are in, as EDMC
+    keeps it on this PC. It is one choice for every commander played on the PC.
+    Off until the box is ticked."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(PLACE_SETTING) == YES
+
+    def choose(self, on: bool) -> None:
+        """Keep the choice. Called when the settings are saved."""
+        config = self.config()
+        if on or self.on():
+            config.set(PLACE_HELD_SETTING, YES)
+        config.set(PLACE_SETTING, YES if on else "")
+
+    def must_forget(self) -> bool:
+        """Whether the site is still to be told to forget."""
+        config = self.config()
+        return config.get_str(PLACE_SETTING) != YES and config.get_str(PLACE_HELD_SETTING) == YES
+
+    def forgotten(self) -> None:
+        """The site has forgotten. Asked again first: the box may have been
+        ticked while the site was answering."""
+        if not self.on():
+            self.config().set(PLACE_HELD_SETTING, "")
+
+
+class CarrierChoice:
+    """The member's choice to tell ED-Finder where their fleet carrier is, as
+    EDMC keeps it on this PC, for every commander played on it. Off until the
+    box is ticked."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(CARRIER_SETTING) == YES
+
+    def choose(self, on: bool) -> None:
+        self.config().set(CARRIER_SETTING, YES if on else "")
+
+
+class ExploreChoice:
+    """The member's choice to send their exploration, as EDMC keeps it on this
+    PC, for every commander played on it. Off until the box is ticked.
+
+    The box covers deaths since version 0.7.0. A member who ticked it before
+    that agreed to words that left them out, so theirs are kept back, and the
+    window says so, until they press OK there."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(EXPLORE_SETTING) == YES
+
+    def deaths(self) -> bool:
+        return self.on() and self.config().get_str(DEATHS_SETTING) == YES
+
+    def choose(self, on: bool) -> None:
+        """Keep the choice. Called when the settings are saved. A box that was
+        ticked already says nothing new about deaths: OK may have been pressed
+        for something else in the settings."""
+        config = self.config()
+        if not on:
+            config.set(DEATHS_SETTING, "")
+        elif not self.on():
+            config.set(DEATHS_SETTING, YES)
+        config.set(EXPLORE_SETTING, YES if on else "")
+
+    def must_say(self) -> bool:
+        """Whether the member is still to be told that the box covers deaths."""
+        return self.on() and not self.deaths()
+
+    def agree(self) -> None:
+        if self.on():
+            self.config().set(DEATHS_SETTING, YES)
+
+
+# The jump ranges the site takes.
+JUMP_RANGE_MIN, JUMP_RANGE_MAX = 5.0, 500.0
+# Until the game has said what the ship can do, and the member has not either.
+JUMP_RANGE_USUAL = 50.0
+DISTANCE_USUAL, DISTANCE_MAX = 50, 100
+
+
+def as_typed(text: Any, least: float, most: float) -> Optional[float]:
+    """A number a member typed ("52.5" or "52,5"); None when it is not one
+    between the two."""
+    try:
+        value = float(str(text or "").strip().replace(",", "."))
+    except ValueError:
+        return None
+    return value if least <= value <= most else None
+
+
+class TargetChoice:
+    """The member's choice to be shown their next target, as EDMC keeps it on
+    this PC, with how far they jump and how far away to look. Off until the box
+    is ticked."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(TARGET_SETTING) == YES
+
+    def typed(self, setting: str) -> str:
+        return self.config().get_str(setting) or ""
+
+    def jump_range(self) -> Optional[float]:
+        """None: go by the ship."""
+        return as_typed(self.typed(RANGE_SETTING), JUMP_RANGE_MIN, JUMP_RANGE_MAX)
+
+    def distance(self) -> int:
+        return int(as_typed(self.typed(DISTANCE_SETTING), 1, DISTANCE_MAX) or DISTANCE_USUAL)
+
+    def choose(self, on: bool, jump_range: str, distance: str) -> None:
+        """Keep the choice. A number that cannot be used is not kept, so that
+        the settings show an empty box for it and not a promise."""
+        config = self.config()
+        config.set(TARGET_SETTING, YES if on else "")
+        for setting, text, least, most in ((RANGE_SETTING, jump_range, JUMP_RANGE_MIN, JUMP_RANGE_MAX),
+                                           (DISTANCE_SETTING, distance, 1, DISTANCE_MAX)):
+            config.set(setting, text.strip() if as_typed(text, least, most) is not None else "")

@@ -1,0 +1,150 @@
+"""What is running of the plugin, once EDMC has started it, and what all of it
+uses: EDMC's settings, a connection to ED-Finder for each thread, and the way from
+any thread to EDMC's window.
+
+load.py starts it and passes on what EDMC says. edfinder_window.py and
+edfinder_settings_page.py draw it. All three look here for what is running.
+
+ED-Finder's own code. MIT licence: see LICENSE.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import queue
+from pathlib import Path
+from typing import Any, Optional
+
+from edfinder_choices import (
+    KEY_SETTING, SITE_SETTING, CarrierChoice, ExploreChoice, PlaceChoice, TargetChoice)
+from edfinder_follow import Follower
+from edfinder_sending import Sender, asked_to_wait
+from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
+from edfinder_watcher import Watcher
+
+DEFAULT_SITE = "https://ed-finder.app"
+
+plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
+logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
+
+_sender: Optional[Sender] = None
+_watcher: Optional[Watcher] = None
+_follower: Optional[Follower] = None
+_target: Optional[NextTarget] = None
+_status: "queue.Queue[str]" = queue.Queue()
+_ui: dict = {}
+_session: Any = None
+_target_session: Any = None
+_tracker_session: Any = None
+_route_session: Any = None
+_tracker: Any = None
+_route: Any = None
+# The commander EDMC follows, by "fid" and "cmdr".
+_last_fid: dict = {}
+
+
+def _config():
+    from config import config  # EDMC's own; only for this plugin's settings
+    return config
+
+
+def _settings() -> tuple[str, str]:
+    config = _config()
+    key = (config.get_str(KEY_SETTING) or "").strip()
+    site = (config.get_str(SITE_SETTING) or "").strip() or DEFAULT_SITE
+    return key, site
+
+
+def _choice() -> PlaceChoice:
+    return PlaceChoice(_config)
+
+
+def _explore_choice() -> ExploreChoice:
+    return ExploreChoice(_config)
+
+
+def _carrier_choice() -> CarrierChoice:
+    return CarrierChoice(_config)
+
+
+def _target_choice() -> TargetChoice:
+    return TargetChoice(_config)
+
+
+def _post(url: str, body: dict, key: str) -> Any:
+    """The HTTP status; for a 200 whose body is a JSON object, ``(200, that
+    object)``, the site's receipt, which says how many events it refused; for
+    another status that came with a Retry-After header in seconds, ``(status,
+    those seconds)``."""
+    global _session
+    if _session is None:
+        import timeout_session  # EDMC's: requests with a time limit and EDMC's user agent
+        _session = timeout_session.new_session()
+    return _answer(_session, url, body, key)
+
+
+def _ask(url: str, body: dict, key: str) -> Any:
+    """The same, on a connection of its own: for the thread that asks for targets."""
+    global _target_session
+    if _target_session is None:
+        import timeout_session
+        _target_session = timeout_session.new_session()
+    return _answer(_target_session, url, body, key, timeout=ANSWER_WITHIN_SECONDS)
+
+
+def _ask_tracker(url: str, body: dict, key: str) -> Any:
+    """The same again, for the thread of the tracker window."""
+    global _tracker_session
+    if _tracker_session is None:
+        import timeout_session
+        _tracker_session = timeout_session.new_session()
+    return _answer(_tracker_session, url, body, key)
+
+
+def _ask_route(url: str, body: dict, key: str) -> Any:
+    """And again, for the thread of the stops sent from the Haul page."""
+    global _route_session
+    if _route_session is None:
+        import timeout_session
+        _route_session = timeout_session.new_session()
+    return _answer(_route_session, url, body, key)
+
+
+def _answer(session: Any, url: str, body: dict, key: str, **more: Any) -> Any:
+    answer = session.post(url, json=body, headers={"Authorization": "Bearer %s" % key}, **more)
+    status = int(answer.status_code)
+    if status != 200:
+        asked = asked_to_wait(getattr(answer, "headers", {}).get("Retry-After"))
+        return status if asked is None else (status, asked)
+    try:
+        receipt = answer.json()
+    except Exception:  # noqa: BLE001 - not JSON: the status alone is what we know
+        return status
+    return (status, receipt) if isinstance(receipt, dict) else status
+
+
+def _tell(text: str) -> None:
+    """Report a status line from any thread; the window shows it on EDMC's main thread."""
+    _status.put(text)
+    _wake_window("<<EDFinderStatus>>")
+
+
+def _target_changed() -> None:
+    """From any thread: what is shown about the next target has changed."""
+    _wake_window("<<EDFinderTarget>>")
+
+
+def _wake_window(event: str) -> None:
+    frame = _ui.get("frame")
+    if frame is not None and not _config().shutting_down:
+        try:
+            frame.event_generate(event, when="tail")
+        except Exception as failure:  # noqa: BLE001 - the window may be closing
+            logger.debug("ED-Finder: could not update the window: %s", failure)
+
+
+def _journal_folder() -> Optional[Path]:
+    """The game's journal folder as EDMC knows it; None when EDMC does not."""
+    config = _config()
+    folder = config.get_str("journaldir") or config.default_journal_dir
+    return Path(folder) if folder else None
