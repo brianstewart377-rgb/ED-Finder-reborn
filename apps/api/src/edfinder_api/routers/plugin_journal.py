@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import carrier_place, keys
+from edfinder_api.haul import carrier_place, heard, keys
 from edfinder_api.journal import store
 from edfinder_api.journal.commanders import FID_PATTERN, verified_commanders
 from edfinder_api.journal.event_contract import EXPLORATION_KINDS
@@ -127,9 +127,10 @@ async def send_plugin_journal(
         if not await keys.ready(conn):
             raise HTTPException(503, NOT_READY)
         async with conn.transaction():
-            account = await keys.account_for_key(conn, secret)
-            if account is None:
+            key = await keys.live_key(conn, secret)
+            if key is None:
                 raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
+            account = key.account_id
             linked = {row["journal_fid"]: row["commander_id"] for row in await verified_commanders(conn, account)}
             if not FID_PATTERN.fullmatch(body.fid) or body.fid not in linked:
                 raise HTTPException(403, NOT_LINKED)
@@ -156,6 +157,8 @@ async def send_plugin_journal(
                 kept, repeated = counts.events_inserted, counts.duplicates_skipped
                 # A carrier the member was aboard has arrived somewhere.
                 await carrier_place.take_arrivals(conn, account, events)
+        await heard.note_exploration(conn, key.plugin_key_id, body.fid, body.plugin_version,
+                                     [event["event_timestamp"] for event in events])
     if reasons:
         log.info("Plugin journal: %d of %d lines were not taken", len(reasons), len(body.events))
     return PluginJournalReceipt(received=len(body.events), kept=kept, repeated=repeated,
