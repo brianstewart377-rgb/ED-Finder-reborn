@@ -425,7 +425,8 @@ class NextTarget:
             return self.not_before - self.clock()
         key, site = self.settings()
         if not key or not safe_address(site):
-            self._failed("add your key in Settings", stop=True)
+            # What to do about it is in the window's first line already.
+            self._failed("once your key is in", stop=True)
             self.changed()
             return None
         fid, body = question
@@ -440,7 +441,7 @@ class NextTarget:
             self._failed("no answer from ED-Finder")
         else:
             if status == 401:
-                self._failed("ED-Finder did not accept the key: check it in Settings", stop=True)
+                self._failed("once ED-Finder accepts the key", stop=True)
             elif status in (404, 405, 422):
                 self._failed("this ED-Finder cannot say", NO_SUCH_ADDRESS_SECONDS)
             elif status != 200:

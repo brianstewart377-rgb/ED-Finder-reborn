@@ -725,8 +725,8 @@ def test_where_the_next_answer_does_not_come_the_rest_of_the_list_is_shown(site)
 
 
 def test_a_refused_key_or_none_is_not_tried_again_until_the_settings_change(site):
-    for key, said in (("edfp_wrong", "ED-Finder did not accept the key: check it in Settings"),
-                      ("", "add your key in Settings")):
+    for key, said in (("edfp_wrong", "once ED-Finder accepts the key"),
+                      ("", "once your key is in")):
         pilot = Pilot(site)
         pilot.key = key
         pilot.jump(HOME)

@@ -15,6 +15,9 @@ from edfinder_watcher import changes_what_is_on_board
 from edfinder_wiring import DEFAULT_SITE, _explore_choice, _journal_folder, _settings, _status, _tell, _ui
 
 COPY, COPIED = "Copy name", "Copied"
+# EDMC's window is as wide as the widest line in it: a longer one goes on below, so that
+# the window does not grow and shrink with what is said. The first stands beside a name.
+WIDEST, WIDEST_STATUS = 420, 350
 
 
 def _show_status(_event: Any = None) -> None:
@@ -159,22 +162,22 @@ def plugin_app(parent: Any) -> Any:
     import tkinter as tk
     frame = tk.Frame(parent)
     frame.columnconfigure(1, weight=1)
-    tk.Label(frame, text="ED-Finder:").grid(row=0, column=0, sticky=tk.W)
+    tk.Label(frame, text="ED-Finder:").grid(row=0, column=0, sticky=tk.NW)
     _ui["status"] = tk.Label(frame, text="Waiting for the game" if _settings()[0] else "Add your key in Settings",
-                             anchor=tk.W)
+                             anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST_STATUS)
     _ui["status"].grid(row=0, column=1, sticky=tk.EW)
-    _ui["site"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT)
+    _ui["site"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["site"].grid(row=1, column=0, columnspan=2, sticky=tk.EW)
-    _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=320)
+    _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["goods"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
     if wiring._route is not None:
         wiring._route.attach(frame, 3)
-    _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
+    _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["planets"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
     _ui["planets"].grid_remove()
     _ui["target"] = tk.Frame(frame)
     _ui["target"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
-    _ui["target_text"] = tk.Label(_ui["target"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
+    _ui["target_text"] = tk.Label(_ui["target"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["target_text"].grid(row=0, column=0, sticky=tk.W)
     _ui["target_buttons"] = tk.Frame(_ui["target"])
     _ui["target_buttons"].grid(row=1, column=0, sticky=tk.W)
@@ -183,11 +186,11 @@ def plugin_app(parent: Any) -> Any:
     tk.Button(_ui["target_buttons"], text="Skip", command=_skip_target).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["deaths"] = tk.Frame(frame)
     _ui["deaths"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
-    tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=420).grid(
+    tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST).grid(
         row=0, column=0, sticky=tk.W)
     tk.Button(_ui["deaths"], text="OK, send deaths too", command=_agree_to_deaths).grid(row=1, column=0, sticky=tk.W)
     # In the same place: that one is for a ticked box, and this one for an empty one.
-    _ui["not_sent"] = tk.Label(frame, text=NOT_SENT_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=420)
+    _ui["not_sent"] = tk.Label(frame, text=NOT_SENT_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["not_sent"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
     _ui["not_sent"].grid_remove()
     buttons = tk.Frame(frame)
@@ -200,7 +203,7 @@ def plugin_app(parent: Any) -> Any:
         wiring._tracker.attach(show, _ui["status"])
     _ui["newer"] = tk.Frame(frame)
     _ui["newer"].grid(row=8, column=0, columnspan=2, sticky=tk.EW)
-    _ui["newer_text"] = tk.Label(_ui["newer"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
+    _ui["newer_text"] = tk.Label(_ui["newer"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["newer_text"].grid(row=0, column=0, columnspan=2, sticky=tk.W)
     tk.Button(_ui["newer"], text="Open Account page", command=_get_newer).grid(row=1, column=0, sticky=tk.W)
     tk.Button(_ui["newer"], text="Not now", command=_put_newer_away).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
@@ -217,6 +220,7 @@ def plugin_app(parent: Any) -> Any:
 
 
 def _on_the_screen(_event: Any = None) -> None:
+    _show_status()
     _show_target()
     _show_newer()
 
