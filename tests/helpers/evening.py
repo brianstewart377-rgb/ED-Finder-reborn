@@ -21,6 +21,7 @@ for ("home", "far"), and no message names one. The commanders are made up.
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 import datetime as dt
 import hashlib
 import json
@@ -166,11 +167,11 @@ class Site:
         from edfinder_api.auth import AuthenticatedUser
         from edfinder_api.config import settings
         from edfinder_api.routers import (
-            exobiology, haul, last_visit, member_marks, my_route, plugin_events, plugin_journal, plugin_keys, plugin_position,
-            plugin_tracker, v3_journal)
+            changes, exobiology, haul, last_visit, member_marks, my_route, plugin_events, plugin_journal, plugin_keys,
+            plugin_position, plugin_tracker, v3_journal)
 
         self.connection, self.monkeypatch, self.clock = connection, monkeypatch, clock
-        self.routers = (exobiology, haul, last_visit, member_marks, my_route, plugin_events, plugin_journal, plugin_keys,
+        self.routers = (changes, exobiology, haul, last_visit, member_marks, my_route, plugin_events, plugin_journal, plugin_keys,
                         plugin_position, plugin_tracker, v3_journal)
         self.origin = settings.cors_origins.split(",")[0].strip().rstrip("/")
         self.accounts: dict[str, uuid.UUID] = {}
@@ -179,8 +180,9 @@ class Site:
         self.client: Any = None
         self.pool: Any = None
 
-        async def who_is_asking(request: Any) -> Any:
+        async def who_is_asking(request: Any, *, lately: bool = False) -> Any:
             account = self.accounts.get(request.headers.get("X-Test-Account", ""))
+            request.state.member = account
             return account and AuthenticatedUser(account_id=account, commander_name=None, is_owner=False,
                                                  recent_auth_at=clock.now, session_id=uuid.uuid4())
         for module in self.routers:
@@ -192,7 +194,7 @@ class Site:
         """The API started once more: what it kept in memory is gone."""
         from fastapi import FastAPI
         import httpx
-        from edfinder_api import playing
+        from edfinder_api import changes, playing
         from edfinder_api.config import limiter
         from edfinder_api.deps import get_pool
         from edfinder_api.haul import heard, tracker
@@ -201,7 +203,10 @@ class Site:
         self.close()
         self.monkeypatch.setattr(heard, "_berths", {})
         self.monkeypatch.setattr(tracker.kept, "clock", self.clock.seconds)
-        tracker.kept.changed_for_all()
+        tracker.kept.members.clear()
+        self.monkeypatch.setattr(changes, "START", uuid.uuid4().hex[:12])
+        self.monkeypatch.setattr(changes, "_counts", {})
+        self.monkeypatch.setattr(changes, "_everybodys", Counter())
         store.kept_today.forget()
         for name in ("_seats", "_flying"):
             self.monkeypatch.setattr(playing, name, {})
@@ -505,6 +510,9 @@ class Evening:
         # What the other member's pages said after the step before, and what they could do.
         self.theirs: dict[str, Any] = {}
         self.let_in: list[str] = []
+        # What the member's pages answered, at this step; and at the one before, with the counters.
+        self.answers: dict[str, Any] = {}
+        self.before: tuple[dict[str, Any], Any] = {}, None
         self.visit = Visit()
         # Since when each of them plays, or does not, as far as their PC could say; and the site.
         self.changed = dict.fromkeys(self.pilots, clock.now)

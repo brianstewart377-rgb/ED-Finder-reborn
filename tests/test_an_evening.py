@@ -18,11 +18,13 @@ WHAT MUST ALWAYS HOLD, whatever happens in whatever order:
   5. Money and tonnes count once and only once, however often a line is sent.
   6. A PC that sends its exploration is never said not to.
   7. Another member gets nothing, and can change nothing.
-  8. Nothing the plugin is to send waits longer than ``Evening.LATE``, or once the site or
+  8. A page that is left open is told of every change: where an answer is another than
+     before, a counter that its page watches has gone up (edfinder_api/changes.py).
+  9. Nothing the plugin is to send waits longer than ``Evening.LATE``, or once the site or
      the PC has been away, ``Evening.AFTER_TROUBLE``.
 
 What a page knows late by design is no fault: a line counts only once the site has taken
-it (2), and by when that must be is 8. What a box that is not ticked keeps back is not
+it (2), and by when that must be is 9. What a box that is not ticked keeps back is not
 known at all, and the page has to say up to when it does know (``read_to``).
 
 A FAULT THAT IS KNOWN and not mended yet stands in ``KNOWN`` by its name, with where it is
@@ -35,7 +37,7 @@ random from a fixed seed. ``SEEDS`` names them, so one that fails can be run by 
 
 The database part runs in CI, on PostgreSQL 18, and needs
 RATINGS_V4_VALIDATION_DATABASE_URL. The first part needs none: there the plugin's side
-of the same evenings is held to 8, and to what the API takes.
+of the same evenings is held to 9, and to what the API takes.
 """
 from __future__ import annotations
 
@@ -253,6 +255,7 @@ def hold(e: Evening, everybody: bool = True) -> list[Fault]:
         found += the_pcs(e)
         found += the_marks(e)
         found += the_last_visit(e)
+        found += what_is_told(e)
         # Theirs is the same as when it was asked last, so not after every step.
         if everybody and (len(e.steps) % 8 == 0 or e.steps[-1].startswith("another member")):
             found += the_other_member(e)
@@ -262,7 +265,19 @@ def hold(e: Evening, everybody: bool = True) -> list[Fault]:
 def asked(e: Evening, path: str, account: str | None = None) -> Any:
     status, answer = e.site.page(account or e.me, "GET", path)
     assert status == 200, (path, status, answer)
+    if account is None:
+        e.answers[path] = without(answer, OF_THE_KEY)
     return answer
+
+
+# What moves with each question of a plugin, whatever it asked.
+OF_THE_KEY = ("last_used_at", "plugin_heard_at", "plugin_seen_at")
+
+
+def without(answer: Any, names: tuple[str, ...]) -> Any:
+    if isinstance(answer, dict):
+        return {name: without(value, names) for name, value in answer.items() if name not in names}
+    return [without(one, names) for one in answer] if isinstance(answer, list) else answer
 
 
 def when(text: str | None) -> dt.datetime | None:
@@ -531,18 +546,49 @@ def the_last_visit(e: Evening) -> list[tuple[str, str]]:
     return found
 
 
+# The counters that the open page watches for each of its questions, as the web says
+# them beside the question (whileOpen, whenChanged).
+WATCHED = {
+    "/api/v1/exobiology/last-seen": ("place", "playing"), "/api/v1/exobiology/my-samples": ("sold", "flown"),
+    "/api/v1/haul": ("haul", "pcs"), "/api/v1/haul/carriers": ("carriers",), "/api/v1/route": ("stops",),
+    "/api/v1/marks?kinds=planet": ("marks",), "/api/v1/plugin/keys": ("pcs", "playing")}
+
+
+def what_is_told(e: Evening) -> list[tuple[str, str]]:
+    """Read after the pages: nothing is sent between the two."""
+    told_now = asked(e, "/api/v1/changes")
+    before, told_before = e.before
+    e.before, e.answers = (e.answers, told_now), {}
+    if told_before is None or told_before["start"] != told_now["start"]:
+        return []
+
+    def went_up(kind: str) -> bool:
+        if kind == "playing":
+            return told_before["playing"] != told_now["playing"]
+        return told_before["counts"].get(kind, 0) != told_now["counts"].get(kind, 0)
+    found = []
+    for path, kinds_of_it in WATCHED.items():
+        old, new = before[path], e.before[0][path]
+        if path == "/api/v1/route":
+            # Whom stops can be sent to is for the moment of sending.
+            old, new = without(old, ("commanders",)), without(new, ("commanders",))
+        if old != new and not any(map(went_up, kinds_of_it)):
+            found.append(("an open page is not told, " + path, difference(old, new)))
+    return found
+
+
+def difference(old: Any, new: Any, where: str = "") -> str:
+    """The first place where two answers differ."""
+    if isinstance(old, dict) and isinstance(new, dict) and old.keys() == new.keys():
+        return next((difference(old[name], new[name], "%s.%s" % (where, name)) for name in old if old[name] != new[name]), "")
+    if isinstance(old, list) and isinstance(new, list) and len(old) == len(new):
+        return next((difference(one, other, "%s[%d]" % (where, at)) for at, (one, other) in enumerate(zip(old, new, strict=True))
+                     if one != other), "")
+    return "%s: %s, and it was %s" % (where, str(new)[:200], str(old)[:200])
+
+
 THEIR_PAGES = ("/api/v1/exobiology/last-seen", "/api/v1/exobiology/my-samples", "/api/v1/haul", "/api/v1/haul/carriers",
                "/api/v1/route", "/api/v1/marks?kinds=planet", "/api/v1/plugin/keys")
-
-
-# What moves with their own PC's key, whatever it asked.
-OF_THE_KEY = ("last_used_at", "plugin_heard_at")
-
-
-def without(answer: Any, names: tuple[str, ...]) -> Any:
-    if isinstance(answer, dict):
-        return {name: without(value, names) for name, value in answer.items() if name not in names}
-    return [without(one, names) for one in answer] if isinstance(answer, list) else answer
 
 
 def the_other_member(e: Evening) -> list[tuple[str, str]]:
@@ -552,7 +598,7 @@ def the_other_member(e: Evening) -> list[tuple[str, str]]:
         return []
     now = {path: without(asked(e, path, e.them), OF_THE_KEY) for path in THEIR_PAGES}
     before, e.theirs = e.theirs or now, now
-    return [("another member", "%s: %s, and it was %s" % (path, now[path], before[path]))
+    return [("another member", path + difference(before[path], now[path]))
             for path in THEIR_PAGES if now[path] != before[path]]
 
 
