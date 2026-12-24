@@ -40,7 +40,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://factions-test.invalid")
 
 import spansh_system_state as state  # noqa: E402
-from edfinder_api import factions  # noqa: E402
+from edfinder_api import factions, member_marks  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool, get_readonly_pool  # noqa: E402
@@ -669,6 +669,17 @@ def seen(connection, name: str, days_ago: float, population: int = 77, **shares:
     return when
 
 
+def days_pass(connection, days: int = 3) -> None:
+    """The night the systems came on the lists was so long ago."""
+    connection.execute(f"UPDATE {factions.MARKS} SET changed_at = changed_at - %s * interval '1 day' WHERE kind = %s",
+                       (days, member_marks.LISTED))
+
+
+def noted(connection) -> list[tuple]:
+    return connection.execute(f"SELECT owner_account_id, thing FROM {factions.MARKS} WHERE kind = %s ORDER BY 1, 2",
+                              (member_marks.LISTED,)).fetchall()
+
+
 THREE = (("mine", f"/systems/{LYNCIS}/factions"), ("theirs", f"/systems/{LYNCIS}/factions"),
          ("nobody", f"/systems/{LYNCIS}/factions"))
 TURNED = {"The_Armory_Coalition": 0.444444, "The_Fatherhood": 0.482482}
@@ -679,6 +690,7 @@ def test_a_member_sees_what_a_player_saw_since_whole_and_nobody_else_can_tell(da
     claimed(database, LYNCIS)
     a_night(database, read("32 Lyncis", 6))
     a_night(database, read("32 Lyncis", 1))
+    days_pass(database)
     was, *_ = ask(database, *THREE)
     kept = rows(database)
     when = seen(database, "32 Lyncis", 0.01, **TURNED)
@@ -697,21 +709,47 @@ def test_a_member_sees_what_a_player_saw_since_whole_and_nobody_else_can_tell(da
 
 
 @pg
-def test_a_member_who_puts_a_system_on_their_list_is_not_told_that_it_was_on_one(database):
+def test_two_members_with_one_system_cannot_tell_it_of_each_other(database):
     claimed(database, LYNCIS)
     a_night(database, read("32 Lyncis", 1))
-    seen(database, "32 Lyncis", 0.02, **TURNED)
+    days_pass(database)
+    when = seen(database, "32 Lyncis", 0.02, **TURNED)
     before = ask(database, *THREE)
-    # They bookmark it to find out: that day, and after the night, they see the night's picture.
+    assert before[0]["read_at"] == text_of(when) and before[1] == before[2]
+    # The second bookmarks it to find out: that day, and after the night, they see the night's picture. And of
+    # the one who has it already no time goes back: that would say that it is new on somebody's list.
     bookmarked(database, LYNCIS, THEIRS)
     assert ask(database, *THREE) == before
-    report = a_night(database)
+    assert a_night(database).seen_cleared == 0 and ask(database, *THREE) == before
+    # Nor from a message of before that night that comes in after it.
+    late = text_of(seen(database, "32 Lyncis", 0.01, **TURNED))
     mine, theirs, visitor = ask(database, *THREE)
-    assert report.seen_cleared == 1 and mine == theirs == visitor == before[2]
-    # From then on both see what players see.
-    when = seen(database, "32 Lyncis", 0.001, **TURNED)
+    assert mine["read_at"] == late and theirs == visitor == before[2] and noted(database) == [(THEIRS, str(LYNCIS))]
+    # From the next player on both see the same.
+    when = seen(database, "32 Lyncis", -0.001, **TURNED)
     mine, theirs, visitor = ask(database, *THREE)
     assert mine == theirs and mine["read_at"] == text_of(when) and visitor == before[2]
+
+
+@pg
+def test_the_night_a_system_came_on_a_list_is_noted_for_as_long_as_it_matters_and_is_on_no_page(database):
+    assert member_marks.LISTED not in member_marks.MARKS
+    claimed(database, LYNCIS)
+    bookmarked(database, ACHENAR)
+    a_night(database, read("32 Lyncis", 5), read("Achenar", 5))
+    assert {thing for _, thing in noted(database)} == {str(LYNCIS), str(ACHENAR)}
+    seen(database, "32 Lyncis", 4)
+    days_pass(database)
+    a_night(database)
+    # Of the one there is still a reading from before.
+    assert noted(database) == [(MINE, str(LYNCIS))]
+    # Off the list, and it is forgotten; back on it, and it is that night's.
+    database.execute(f"DELETE FROM {factions.CLAIMS}")
+    a_night(database)
+    assert noted(database) == []
+    claimed(database, LYNCIS)
+    a_night(database)
+    assert noted(database) == [(MINE, str(LYNCIS))]
 
 
 @pg
@@ -719,6 +757,7 @@ def test_the_newer_of_the_two_counts_and_the_night_clears_what_its_picture_has(d
     claimed(database, LYNCIS)
     bookmarked(database, ACHENAR)
     a_night(database, read("32 Lyncis", 2), read("Achenar", 2))
+    days_pass(database)
     seen(database, "32 Lyncis", 1.5, **TURNED)
     seen(database, "Achenar", 0.1)
     # The night's file has a later reading of one, and is behind for the other.

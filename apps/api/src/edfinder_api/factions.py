@@ -11,7 +11,9 @@ picture, whole: who runs the system, all its factions and its population
 (``seen_since`` is the one place that says so). That a system is there is
 itself something nobody else may learn. So it is given only to a member who has
 the system on their own list, and nobody else can tell: for them the picture is
-the night's, with the night's time. The history below never takes from it.
+the night's, with the night's time. Nor can that member: they are given nothing
+that was seen before the night the system came on their list, when somebody else
+must have had it. The history below never takes from it.
 
 ``v3_state.faction_reading`` (migration 048) holds the earlier readings of some
 systems: the ones a member has as their own. That a system has any is itself
@@ -260,11 +262,12 @@ async def followed(conn: Any, account_id: uuid.UUID) -> list[Followed]:
 async def seen_since(conn: Any, account_id: Optional[uuid.UUID], systems: Iterable[int]) -> dict[int, Picture]:
     """What a player saw of these systems since the night's picture was read, each
     whole, without its name: for the systems on this member's own list, and of no
-    other. Empty for a visitor. At most as many rows as systems, by the member's
+    other; and only what was seen after they came on it. Empty for a visitor. At most as many rows as systems, by the member's
     list and then by the system's number."""
     asked = sorted(set(systems))
     if account_id is None or not asked or not await conn.fetchval(
-            "SELECT to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL", SEEN, WATCH):
+            "SELECT to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL AND to_regclass($3) IS NOT NULL",
+            SEEN, WATCH, MARKS):
         return {}
     found = {}
     for row in await conn.fetch(
@@ -275,6 +278,9 @@ async def seen_since(conn: Any, account_id: Optional[uuid.UUID], systems: Iterab
               LEFT JOIN v3_state.system_state AS state ON state.system_id64 = watch.system_id64
              WHERE watch.owner_account_id = $1 AND watch.system_id64 = ANY($2::bigint[])
                AND seen.seen_at > coalesce({READ_AT}, '-infinity')
+               AND NOT EXISTS (SELECT 1 FROM {MARKS} AS listed
+                                WHERE listed.owner_account_id = $1 AND listed.kind = '{member_marks.LISTED}'
+                                  AND listed.thing = watch.system_id64::text AND listed.changed_at >= seen.seen_at)
             """, account_id, asked):
         listed = json.loads(row["factions"]) if isinstance(row["factions"], str) else row["factions"]
         named = [Faction(one["name"], one["allegiance"], one["government"], one["influence"],

@@ -30,7 +30,7 @@ from edfinder_observe.config import WorkerConfig
 from edfinder_observe.eddn_docked import Filtered, parse_timestamp
 from edfinder_observe.metrics import Metrics
 from edfinder_observe.sightings import OBSERVER_ROLE, SightingRejected, WriteResult, configure_observer_session
-from edfinder_observe.system_seen import REFRESH, SystemPicture, SystemSeen, normalise_arrival, worth_writing
+from edfinder_observe.system_seen import LIST_SECONDS, REFRESH, SystemPicture, SystemSeen, normalise_arrival, worth_writing
 from edfinder_observe.worker import Worker
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -132,11 +132,12 @@ HELD = SystemPicture(1, AT, 1000, "One", "[]")
 
 
 @pytest.mark.parametrize("minutes, news, write", [
-    (1, {}, False), (59, {}, False), (60, {}, True), (1, {"controlling": "Two"}, True), (1, {"population": 1001}, True),
+    (1, {}, False), (9, {}, False), (10, {}, True), (1, {"controlling": "Two"}, True), (1, {"population": 1001}, True),
     (1, {"factions": "[1]"}, True), (0, {"factions": "[1]"}, False), (-90, {"controlling": "Two"}, False)])
-def test_a_system_is_written_for_news_and_otherwise_every_hour_and_never_back(minutes, news, write):
+def test_a_system_is_written_for_news_and_otherwise_every_ten_minutes_and_never_back(minutes, news, write):
     assert worth_writing(HELD, replace(HELD, at=AT + minutes * MINUTE, **news)) is write
-    assert worth_writing(None, HELD) and REFRESH == 60 * MINUTE
+    # Longer than the list takes would tell who is new on it that it was there already.
+    assert worth_writing(None, HELD) and REFRESH == 10 * MINUTE == timedelta(seconds=LIST_SECONDS)
 
 
 # -- only what is on the list, and it cannot cost a sighting --------------------------------------
@@ -247,8 +248,8 @@ def test_a_system_on_a_members_list_gets_one_row_that_is_written_over(database):
         seen.record(observer, [])
         one = read(frame)
         assert rows() == [(LYNCIS, one.at, one.population, one.controlling, json.loads(one.factions))]
-        # Still so ten minutes later is no write; other shares are.
-        later = {**changed(timestamp="2026-12-21T13:30:22Z"), "header": {**frame["header"], "gatewayTimestamp": "2026-12-21T13:30:23Z"}}
+        # Still so nine minutes later is no write; other shares are.
+        later = {**changed(timestamp="2026-12-21T13:29:22Z"), "header": {**frame["header"], "gatewayTimestamp": "2026-12-21T13:29:23Z"}}
         seen.offer(later, sent_at(later))
         seen.record(observer, [])
         assert metrics.system_rows_written_total == 1 and rows()[0][1] == one.at
@@ -256,7 +257,7 @@ def test_a_system_on_a_members_list_gets_one_row_that_is_written_over(database):
         news = {**later, "message": {**later["message"], "Factions": swapped}}
         seen.offer(news, sent_at(news))
         seen.record(observer, [])
-        assert metrics.system_rows_written_total == 2 and rows()[0][1] == parse_timestamp("2026-12-21T13:30:22Z")
+        assert metrics.system_rows_written_total == 2 and rows()[0][1] == parse_timestamp("2026-12-21T13:29:22Z")
         # And an older one sent late does not bring the shares back.
         seen.offer(frame, sent_at(later))
         seen.record(observer, [])

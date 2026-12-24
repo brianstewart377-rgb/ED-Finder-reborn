@@ -17,7 +17,9 @@ migration 057).
 
 A kind the member does not make themselves, and no page is given: ``visit``,
 when they were last on the front page and what it had told them by then
-(last_visit.py).
+(last_visit.py). Nor ``listed``: the night a system came on their own list
+(spansh_delta.faction_history), so that nothing seen there before is shown to
+them (factions.py).
 
 A thing without a row is not marked. Every statement here names the member
 whose rows they are, so nobody can read or change another member's.
@@ -48,6 +50,7 @@ FOLLOW: Final = "follow"
 NEWS: Final = "news"
 SEEN: Final = "seen"
 VISIT: Final = "visit"
+LISTED: Final = "listed"
 # What can be said of each kind of thing.
 MARKS: Final[dict[str, frozenset[str]]] = {
     PLANET: frozenset({"done", "skip"}),

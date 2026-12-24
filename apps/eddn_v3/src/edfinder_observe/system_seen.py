@@ -44,10 +44,12 @@ from .sightings import SightingRejected, StationSighting, _bounded_text, _positi
 log = logging.getLogger('edfinder_observe.systems')
 
 EVENTS = frozenset({'FSDJump', 'Location', 'CarrierJump'})
-# "Still so" is written for a system at most this often.
-REFRESH = timedelta(hours=1)
 # The list of systems is asked for again after so many seconds.
 LIST_SECONDS = 600.0
+# "Still so" is written for a system at most this often. No longer than the list
+# takes: a member whose system is new on it would find that somebody came by and
+# it is not said, and know that it was there already.
+REFRESH = timedelta(seconds=LIST_SECONDS)
 MAX_WAITING = 2_000
 # The game has at most a handful.
 MAX_FACTIONS = 30
