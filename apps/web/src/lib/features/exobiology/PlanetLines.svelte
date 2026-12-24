@@ -9,8 +9,9 @@
     bonusReason,
     chanceReason,
     chanceText,
-    countedNames,
+    eachWithItsChance,
     farOut,
+    leading,
     millions,
     onDay,
     planetPay,
@@ -40,7 +41,7 @@
 <ul class="planets">
   {#each planets as planet (planet.body_id)}
     {@const badge = bonusChip(planet, now)}
-    {@const [first] = planet.finds}
+    {@const first = leading(planet)}
     {@const flownPast = passed[planet.body_id]}
     <li>
       <span class="which"
@@ -49,7 +50,7 @@
             >check you can land</span
           >{/if}
         <small
-          >{[countedNames(planet), farOut(planet)]
+          >{[eachWithItsChance(planet), farOut(planet)]
             .filter(Boolean)
             .join(' · ')}</small
         >

@@ -41,7 +41,7 @@ LISTED_MAX: Final = 50
 NEAR_LY: Final = (100, 1_000)
 STATEMENT_TIMEOUT_MS: Final = 5_000
 BIOLOGICAL: Final = "$SAA_SignalType_Biological;"
-SPECIES: Final = rules.CHOICES["high-value"].species
+SPECIES: Final = rules.CHOICES[rules.HIGH_VALUE].species
 BIGGEST_BODY: Final = (1 << 31) - 1
 
 # $1 the member, $2 one more than the most lines.

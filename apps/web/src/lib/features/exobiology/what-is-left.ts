@@ -22,8 +22,8 @@ export function withOnly(
     planets.reduce((sum, { minutes }) => sum + minutes, 0) +
     stop.minutes_if_nothing *
       planets
-        .flatMap(({ finds }) => finds.filter((one) => one.counted))
-        .reduce((none, { chance }) => none * (1 - (chance ?? 1)), 1);
+        .flatMap(({ kinds }) => kinds)
+        .reduce((none, { chance }) => none * (1 - chance), 1);
   const evidence = SURE.find((sure) =>
     open.some((planet) => planet.evidence === sure),
   )!;

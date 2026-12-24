@@ -4,12 +4,14 @@ and what the listener has seen on the game's public feed.
 Every number is in ``rules.json`` or ``species_cells.json``, with where it is
 from. This module only says how they are put together. It reads no database.
 
-Stratum Tectonicas is the one species whose chances have been measured
-(``likely``). For the others it is only known on which planets they can grow
-(``can_grow``), so they never get a chance: a sighting or a surface map that
-lists the genus says it is there, life signals that have been counted say it
-is possible, and a count of none says no. For Stratum Cucumisis it has been
-measured how often a Stratum on a map is this one, and that is its chance then.
+Stratum Tectonicas has its own order (``likely``, below). The others go by the
+kinds of planet in ``species_cells.json`` (``can_grow``). Where it has been
+measured how often one is there, it has a chance: from a map that lists its
+genus, otherwise from the number of signals, otherwise from the year of the
+record; and a star it is never under rules it out, unless a map lists the genus.
+Where it has not, it never gets one: a sighting or a map that lists the genus
+says it is there, life signals that have been counted say it is possible, and a
+count of none says no.
 
 The order for Stratum Tectonicas, on one planet:
 
@@ -38,7 +40,7 @@ life have been logged as the planet has signals of life, there is no other
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 import json
 from pathlib import Path
@@ -58,13 +60,16 @@ class Choice:
 
     id: str
     name: str
+    # Those looked for, and those only named on a planet that is listed for one of
+    # them (``cells.looked_for``).
     species: tuple[Mapping[str, Any], ...]
 
 
 STRATUM: Final = "stratum-tectonicas"
+HIGH_VALUE: Final = "high-value"
 CHOICES: Final[dict[str, Choice]] = {one.id: one for one in (
     Choice(STRATUM, "Stratum Tectonicas", (SPECIES[STRATUM],)),
-    Choice("high-value", "All high-value species", tuple(SPECIES.values())),
+    Choice(HIGH_VALUE, "All high-value species", tuple(SPECIES.values())),
 )}
 ODYSSEY: Final[datetime] = datetime.fromisoformat(RULES["odyssey_released"]["at"])
 # From when on a record's "cannot be landed on" is believed.
@@ -145,6 +150,7 @@ class Neighbour:
     updated_at: datetime | None
     # The game's own number for it, as in ``Planet``.
     frontier_body_id: int | None = None
+    distance_from_arrival_ls: float | None = None
 
 
 @dataclass(frozen=True)
@@ -153,6 +159,9 @@ class Star:
 
     state: str
     star_class: str | None
+    # How far it is from the star they arrive at; None where that is not known, or
+    # which star decides.
+    distance_from_arrival_ls: float | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -169,6 +178,8 @@ class Likely:
     # On how many planets of this kind players have logged it (can_grow).
     sightings: int | None = None
     seen_at: datetime | None = None
+    # On how many mapped planets of this kind the chance was measured (can_grow).
+    measured_on: int | None = None
 
     @property
     def known(self) -> bool:
@@ -272,9 +283,10 @@ def deciding_star(body_pk: int, bodies: Mapping[int, Neighbour], blocked: Collec
     states = {_state(star, blocked, alone) for star in stars}
     letters = sorted({letter for star in stars if (letter := star_letter(star.star_class))})
     light = [_brightness(star) for star in stars]
-    if known and None not in light:
-        decider = stars[light.index(max(light))]  # type: ignore[type-var]
-        return Star(_state(decider, blocked, alone), star_letter(decider.star_class))
+    if known and (len(stars) == 1 or None not in light):
+        decider = stars[light.index(max(light))] if len(stars) > 1 else stars[0]  # type: ignore[type-var]
+        return Star(_state(decider, blocked, alone), star_letter(decider.star_class),
+                    decider.distance_from_arrival_ls)
     if len(states) == 1:
         return Star(states.pop(), " or ".join(letters) or None)
     return Star(STAR_UNKNOWN, " or ".join(letters) or None)
@@ -352,6 +364,12 @@ def _going_by_the_record(band: Mapping[str, Any], planet: Planet) -> float:
     return years[max(since)] if since else band["chance"]
 
 
+def _by_signals(bands: Collection[Mapping[str, Any]], planet: Planet, signals: int) -> float | None:
+    """The chance for a planet with this many signals of life, None for no figure."""
+    return next((one["chance"] for one in bands if _like_it(one, planet)
+                 and (signals >= one["signals"] if one.get("or_more") else signals == one["signals"])), None)
+
+
 def _chance(species: Mapping[str, Any], planet: Planet) -> tuple[float, str, int | None] | None:
     """(chance, what it is from, biological signals), or None for no figure, or
     one too low to go there for."""
@@ -364,9 +382,7 @@ def _chance(species: Mapping[str, Any], planet: Planet) -> tuple[float, str, int
         # Its signals were counted, and none is life; or it is too hot or heavy.
         return None
     if signals:
-        band = next((one for one in species["chance_by_signals"] if _like_it(one, planet)
-                     and (signals >= one["signals"] if one.get("or_more") else signals == one["signals"])), None)
-        chance, basis = band and band["chance"], BASIS_SIGNALS
+        chance, basis = _by_signals(species["chance_by_signals"], planet, signals), BASIS_SIGNALS
     else:
         band = next((one for one in species["chance_by_gravity"] if _like_it(one, planet)), None)
         chance, basis = band and _going_by_the_record(band, planet), BASIS_GRAVITY
@@ -398,25 +414,57 @@ def likely(species: Mapping[str, Any], planet: Planet, bodies: Mapping[int, Neig
     return Likely(chance, basis, signals, star, landing)
 
 
-def can_grow(species: Mapping[str, Any], planet: Planet) -> Likely | None:
-    """Whether a species of ``species_cells.json`` can be on the planet, and
-    what says so; None where it cannot, or something says it is not."""
-    landing, cell = _landing(planet), cells.home(species, planet)
-    if landing is None or cell is None:
+def _the_right_star(cell: Mapping[str, Any], planet: Planet,
+                    bodies: Mapping[int, Neighbour]) -> tuple[bool, Star | None]:
+    """Whether the star the planet goes round, and how far off it is, are right for
+    this line, and the star itself where the line asks for one."""
+    blocked, alone = cell.get("blocked_star_classes", ()), cell.get("blocked_when_alone", ())
+    star = deciding_star(planet.body_pk, bodies, blocked, alone)
+    far, theirs = planet.distance_from_arrival_ls or 0.0, star.distance_from_arrival_ls
+    # Where its star's own place is not known, as if it went round the one they arrive at.
+    away = far if theirs is None else abs(far - theirs)
+    right = (cell.get("min_ls_from_its_star", 0.0) <= away < cell.get("max_ls_from_its_star", float("inf"))
+             and star.star_class in cell.get("star_classes", (star.star_class,))
+             # A map that lists the genus knows better than the star.
+             and (star.state != STAR_BLOCKED or bool(planet.genera)))
+    if star.star_class == "N" and star.state == STAR_UNKNOWN:
+        # Neutron stars are among the measured ones here.
+        star = replace(star, state=STAR_FITS)
+    return right, star if blocked or alone or "star_classes" in cell else None
+
+
+def can_grow(species: Mapping[str, Any], planet: Planet, bodies: Mapping[int, Neighbour]) -> Likely | None:
+    """What is known of a species of ``species_cells.json`` on the planet; None
+    where it cannot be there, something says it is not, or it is too unlikely."""
+    landing, kinds = _landing(planet), cells.homes(species, planet)
+    if landing is None or not kinds:
         return None
-    signals, chance = _life_signals(planet), None
+    signals = _life_signals(planet)
     genus_seen, seen_at = logged(species, planet.seen)
     if seen_at is not None:
-        basis = BASIS_SEEN
-    elif genus_seen or signals == 0 or (planet.genera and species["genus"] not in planet.genera):
+        return Likely(None, BASIS_SEEN, signals, None, landing, kinds[0].get("sightings"), seen_at)
+    if genus_seen or signals == 0 or (planet.genera and species["genus"] not in planet.genera):
         return None
-    elif planet.genera:
-        basis, chance = BASIS_GENUS, cells.share_of_genus(cell)
+    for cell in kinds:
+        right, star = _the_right_star(cell, planet, bodies) if cells.measured(cell) else (True, None)
+        if right:
+            break
     else:
-        basis = BASIS_NOT_COUNTED if signals is None else BASIS_SIGNALS
-    return Likely(chance, basis, signals, None, landing, cell["sightings"], seen_at)
+        return None
+    if planet.genera:
+        basis, chance = BASIS_GENUS, cells.share_of_genus(cell)
+    elif signals is not None:
+        basis, chance = BASIS_SIGNALS, _by_signals(cell.get("chance_by_signals", ()), planet, signals)
+    elif "chance" in cell:
+        basis, chance = BASIS_GRAVITY, _going_by_the_record(cell, planet)
+    else:
+        basis, chance = BASIS_NOT_COUNTED, None
+    if chance is not None and chance < _LEAST_CHANCE:
+        return None
+    return Likely(chance, basis, signals, star, landing, cell.get("sightings"),
+                  measured_on=cell["measured"][1] if "measured" in cell else None)
 
 
 def judge(species: Mapping[str, Any], planet: Planet, bodies: Mapping[int, Neighbour]) -> Likely | None:
     """What is known of one species on one planet."""
-    return can_grow(species, planet) if "grows" in species else likely(species, planet, bodies)
+    return can_grow(species, planet, bodies) if "grows" in species else likely(species, planet, bodies)

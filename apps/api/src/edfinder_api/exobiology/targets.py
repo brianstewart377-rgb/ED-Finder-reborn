@@ -138,17 +138,22 @@ class Window(NamedTuple):
 
 
 def windows(species: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str]) -> list[Window]:
-    """The kinds of planet any of the species is looked for on."""
+    """The kinds of planet any of the species is looked for on. One that is only
+    named on a planet found for another (``cells.looked_for``) adds none, nor does a
+    kind of planet where nobody has measured how often it is there: the many under
+    carbon dioxide that are right for Recepta but for their air would take the room
+    of the others."""
     thin = {number: gas for number, name in atmospheres.items() if (gas := cells.thin_gas(name)) is not None}
     found = []
-    for one in species:
-        for cell in one.get("grows", ()):
-            need = (-1 if cell["volcanism"] == [cells.NO_VOLCANISM]
-                    else 1 if cells.NO_VOLCANISM not in cell["volcanism"] else 0)
+    for one in filter(cells.looked_for, species):
+        for cell in filter(cells.measured, one.get("grows", ())):
+            volcanism = cell.get("volcanism", ())
+            need = (-1 if volcanism == [cells.NO_VOLCANISM]
+                    else 1 if volcanism and cells.NO_VOLCANISM not in volcanism else 0)
             found += [Window(kind, number, *cell["gravity_g"], *cell["temperature_k"],
-                             cell.get("min_distance_ls", 0.0), need)
+                             cell.get("min_ls_from_its_star", 0.0), need)
                       for kind in cell["body_classes"]
-                      for number, gas in thin.items() if gas == cell["atmosphere"].casefold()]
+                      for number, gas in thin.items() if gas in cell["atmosphere"]]
         # One too hot or too heavy is read all the same: a map can say that it is there (rules.py).
         if "grows" not in one:
             found += [Window(kind, number, 0.0, math.inf, float(one["min_temperature_k"]), math.inf, 0.0, 0)
@@ -184,6 +189,28 @@ class Find:
 
 
 @dataclass(frozen=True)
+class Kind:
+    """One kind of life (genus) of those that count on a planet. There is one species
+    of it at most, so its species' chances add up, and one is sampled and paid."""
+
+    genus: str
+    # The likeliest first.
+    species: Sequence[Mapping[str, Any]]
+    # How likely one of them is there. Where it was not measured, as much as it counts.
+    chance: float
+
+
+def kinds(finds: Sequence[Find]) -> list[Kind]:
+    """The kinds of life in a planet's worth, in the order of ``finds``."""
+    of: dict[str, list[Find]] = {}
+    for one in finds:
+        if one.counted:
+            of.setdefault(one.species["genus"], []).append(one)
+    return [Kind(genus, [one.species for one in sorted(each, key=lambda one: -one.likely.weight)],
+                 min(1.0, sum(one.likely.weight for one in each))) for genus, each in of.items()]
+
+
+@dataclass(frozen=True)
 class Target:
     planet: rules.Planet
     # Those that count first.
@@ -201,9 +228,13 @@ class Target:
     sampled_at: datetime | None = None
 
     @property
+    def kinds(self) -> list[Kind]:
+        return kinds(self.finds)
+
+    @property
     def chances(self) -> list[float]:
-        """How likely each species is that counts."""
-        return [one.likely.weight for one in self.finds if one.counted]
+        """How likely each kind of life is that counts."""
+        return [one.chance for one in self.kinds]
 
     @property
     def pressure_atm(self) -> float | None:
@@ -360,6 +391,7 @@ SELECT body.*
  CROSS JOIN LATERAL (
     SELECT b.body_pk, b.system_id64, b.direct_parent_body_pk, kind.public_code AS kind,
            b.spectral_class, b.body_class, b.radius_km, b.surface_temperature_k, b.source_updated_at,
+           b.distance_from_arrival_ls,
            b.frontier_body_id
       FROM {schema}.bodies b
       LEFT JOIN v3_vocab.body_type kind ON kind.body_type_id = b.body_type_id
@@ -425,7 +457,8 @@ def neighbours_from(rows: Sequence[Mapping[str, Any]]) -> dict[int, dict[int, ru
             # one is missing: "M (Red dwarf) Star".
             star_class=(row["spectral_class"] or row["body_class"]) if row["kind"] == "star" else None,
             radius_km=row["radius_km"], temperature_k=row["surface_temperature_k"],
-            updated_at=row["source_updated_at"], frontier_body_id=row["frontier_body_id"])
+            updated_at=row["source_updated_at"], frontier_body_id=row["frontier_body_id"],
+            distance_from_arrival_ls=row["distance_from_arrival_ls"])
     return found
 
 
@@ -520,19 +553,21 @@ def _counted(found: Sequence[tuple[Mapping[str, Any], rules.Likely]]) -> list[Fi
     """The species of one planet, those in its worth first.
 
     What is known counts, and what only can grow there does not add to it. A
-    planet has one species of a genus: where a map lists a genus and two of it
-    can grow there, the less well paid counts. Where nothing is known, only
-    the best paid that can grow there counts: nothing says how many of them
-    there are.
+    planet has one species of a genus: with a measured chance each, both count
+    for theirs; where a map lists the genus and nothing says how often it is
+    which, the less well paid counts. Where nothing is known, only the best paid
+    that can grow there counts: nothing says how many of them there are.
     """
     known = any(likely.known for _, likely in found)
+    measured = {species["genus"] for species, likely in found if likely.chance is not None}
     best = {}
     for species, likely in sorted(found, key=lambda one: (one[0]["value_cr"], one[0]["name"])):
         if likely.known:
             best.setdefault(species["genus"], species)
         elif not known:
             best["any"] = species
-    finds = [Find(species, likely, any(species is one for one in best.values())) for species, likely in found]
+    finds = [Find(species, likely, any(species is one for one in best.values()) if species["genus"] not in measured
+                  else likely.chance is not None) for species, likely in found]
     return sorted(finds, key=lambda one: (not one.counted, not one.likely.known,
                                           -one.likely.weight * one.species["value_cr"], one.species["name"]))
 
@@ -571,13 +606,15 @@ def _target(planet: rules.Planet, finds: Sequence[Find], walked: ranking.Walked,
     return Target(planet=planet, finds=finds, evidence=evidence, walked=walked, bonus=still_there,
                   pay_cr=sum(one.likely.weight * ranking.pay(one.species["value_cr"], still_there)
                              for one in counting),
-                  pay_if_there_cr=sum(ranking.pay(one.species["value_cr"], still_there) for one in counting),
-                  landing_minutes=ranking.landing_minutes(one.likely.weight for one in counting),
+                  pay_if_there_cr=sum(max(ranking.pay(one["value_cr"], still_there) for one in kind.species)
+                                      for kind in kinds(finds)),
+                  landing_minutes=ranking.landing_minutes(kind.chance for kind in kinds(finds)),
                   sampled_at=sampled_at)
 
 
 def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) -> list[Target]:
-    """Each planet where one of the species may be, with what it is worth."""
+    """Each planet where one of the species looked for may be, with what all of
+    them there are worth."""
     targets = []
     for planet in found.planets:
         bodies = found.neighbours.get(planet.system_id64, {})
@@ -588,7 +625,7 @@ def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) ->
                  else species)
         likely = [(one, seen) for one in there if (seen := rules.judge(one, planet, bodies)) is not None]
         finds, sampled_at = _still_to_sample(likely, mine)
-        if finds:
+        if finds and any(cells.looked_for(one) for one, _ in likely):
             walked = found.walked.get(planet.body_pk, ranking.Walked())
             sign = ranking.sign(found.others.get(planet.body_pk, planet),
                                 [one for pk, one in bodies.items() if pk not in found.own_reports], now)

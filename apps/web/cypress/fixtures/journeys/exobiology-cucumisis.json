@@ -99,11 +99,11 @@
       "jumps": 0,
       "planets_known": 6,
       "evidence": "known",
-      "pay_cr": 78152497,
-      "pay_if_there_cr": 102202277,
-      "minutes": 51.0,
+      "pay_cr": 133388013,
+      "pay_if_there_cr": 157437792,
+      "minutes": 97.0,
       "minutes_if_nothing": 3.47,
-      "cr_per_hour": 91937828,
+      "cr_per_hour": 82505083,
       "targets": [
         {
           "body_id": "684547772010989795",
@@ -119,9 +119,26 @@
               "value_with_bonus_cr": 81014000,
               "sample_spacing_m": 150,
               "grows_on": null,
-              "chance": null,
+              "chance": 1.0,
               "basis": "genus_list",
-              "sightings": 5221,
+              "sightings": null,
+              "measured_on": 34,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            },
+            {
+              "species_id": "osseus-pellebantus",
+              "name": "Osseus Pellebantus",
+              "genus": "Osseus",
+              "value_cr": 9739000,
+              "value_with_bonus_cr": 48695000,
+              "sample_spacing_m": 800,
+              "grows_on": null,
+              "chance": 1.0,
+              "basis": "genus_list",
+              "sightings": null,
+              "measured_on": 157,
               "seen_at": null,
               "counted": true,
               "sampled_at": null
@@ -136,10 +153,49 @@
               "grows_on": null,
               "chance": 0.5293690026170398,
               "basis": "genus_list",
-              "sightings": 3667,
+              "sightings": null,
+              "measured_on": 119,
               "seen_at": null,
               "counted": true,
               "sampled_at": null
+            },
+            {
+              "species_id": "tussock-triticum",
+              "name": "Tussock Triticum",
+              "genus": "Tussock",
+              "value_cr": 7774700,
+              "value_with_bonus_cr": 38873500,
+              "sample_spacing_m": 200,
+              "grows_on": null,
+              "chance": 1.0,
+              "basis": "genus_list",
+              "sightings": null,
+              "measured_on": 149,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Clypeus",
+              "species": ["Clypeus Speculumi"],
+              "chance": 1.0
+            },
+            {
+              "genus": "Osseus",
+              "species": ["Osseus Pellebantus"],
+              "chance": 1.0
+            },
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Cucumisis"],
+              "chance": 0.5294
+            },
+            {
+              "genus": "Tussock",
+              "species": ["Tussock Triticum"],
+              "chance": 1.0
             }
           ],
           "biological_signals": 8,
@@ -155,14 +211,17 @@
             "measured_walked": 7,
             "measured": 11
           },
-          "pay_cr": 78152497,
-          "pay_if_there_cr": 102202277,
-          "minutes": 49.68,
+          "pay_cr": 133388013,
+          "pay_if_there_cr": 157437792,
+          "minutes": 95.68,
           "gravity_g": 0.202514530437443,
           "temperature_k": 193.912018,
           "atmosphere": "Thin Carbon dioxide",
           "pressure_atm": 0.0756203593387614,
-          "star": null,
+          "star": {
+            "state": "fits",
+            "star_class": "F"
+          },
           "landing": "yes",
           "record_at": "2026-07-08T20:46:01Z",
           "record_before_odyssey": false,

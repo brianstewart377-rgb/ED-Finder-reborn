@@ -1,15 +1,36 @@
 {
-  "about": "Where the other high-value species have been found: for each, the kinds of planet players logged it on. A planet that matches is one it can grow on. How often it does has not been measured, so no chance is given, but for Stratum Cucumisis where a surface map lists a Stratum (of_genus_source).",
-  "grows_source": "Built on 21 December 2026 from sightings that players logged and Spansh lists (https://spansh.co.uk, landmark records from its bodies search), one for each species on each planet. No other tool's rules are in it. Each range is the 0.1th to the 99.9th percentile of the sightings, widened by 2% of that width at both ends, so a planet outside it may still have the species. Kinds of planet and volcanism are those seen often enough not to be a slip. Kinds of atmosphere with fewer than 5 sightings are left out as mislogged.",
+  "about": "Where the other high-value species grow, and how often one is there. A line of \"grows\" with \"chance_by_signals\" has been measured; one without only says that players logged the species on such planets, so no chance is given.",
+  "looked_for_from_cr": 13000000,
+  "looked_for_from_source": "The owner's own limit (December 2026): the search looks for species that pay this much. The cheaper ones here are named, and count, on a planet that is listed for one of the others.",
+  "measured_source": "Planets with a surface map on Spansh (https://spansh.co.uk, its bodies search, 24 December 2026): the map lists every kind of life on a planet, so one without the species counts too. About 59,000 planets, drawn over the whole known galaxy by the argument of periapsis, which has nothing to do with life. \"measured\" is on how many planets like this the map lists the genus, and of how many; \"range\" is the 95 % Wilson interval of that share. Stars and regions are taken into account already. Tried on 6,828 other planets, in systems none of the figures is from: of those it gave 22, 41, 48, 70 and 98 % to, 23, 44, 50, 77 and 98 % had it. The conditions agree with the Deep Space Network's table (https://ed-dsn.net/en/conditions-of-emergence-of-exobiological-species-on-planets-a-atmosphere-fine/); stars, regions and every chance are measured here.",
+  "chance_source": "\"chance\" is for a planet whose life nobody has told of, \"chance_by_signals\" for one whose signals are counted, the first line that fits. Both are read as those of Stratum Tectonicas are (rules.json).",
+  "silent_since_source": "By the year of the planet's record, as in rules.json, but from planets of the same kinds: how many had their life counted, of those that have any. For 2023 to 2026 that is 51, 63, 81 and 91 % under neon-rich air (394 planets), 49, 57, 79 and 87 % of the icy ones under sulphur dioxide (1,122), and 46, 52, 66 and 86 % of the rocky ones Stratum Cucumisis grows on (722, under sulphur dioxide). Only for kinds of planet of which some have no life at all, which no map tells: about 5 % under neon-rich air, 8 % of the icy ones under sulphur dioxide, 15 % of the rocky ones Stratum Cucumisis grows on under sulphur dioxide, and, from few planets, 20 % and 14 % under carbon dioxide and oxygen. ESTIMATES, by how often such a planet is silent though its neighbours' signals came with the same visit (Spansh, 24 December 2026). The other kinds nearly always have life, so a silent record says nothing.",
+  "star_source": "The brightest star a planet goes round decides, as for Stratum Tectonicas. Of planets right otherwise, with one star of a class named here, had it: Tussock 0 of 1,160 under water vapour, Cactoida 9 of 674, Aleoida 0 of 287, Osseus 3 of 234 under carbon dioxide, any Stratum on a rocky planet 0 of 207 (Spansh, 24 December 2026). Where a line is for some classes only (\"star_classes\"), the next is for the others.",
+  "distance_source": "Clypeus Speculumi grows 2,500 light seconds or more from the star its planet goes round, and Clypeus Lacrimam nearer: by the difference of their distances from the arrival star 183 of 185 beyond were Speculumi, and 20 of 159 nearer (Spansh, 24 December 2026).",
+  "gravity_source": "These genera stop sharply at 0.2753 g, 2.7 metres a second squared: the heaviest of 62,000 mapped planets with one is just under it. Stratum goes on to 0.61 g.",
+  "grows_source": "For lines that have not been measured. Built on 21 December 2026 from sightings that players logged and Spansh lists (https://spansh.co.uk, landmark records from its bodies search), one for each species on each planet. No other tool's rules are in it. Each range is the 0.1th to the 99.9th percentile of the sightings, widened by 2% of that width at both ends, so a planet outside it may still have the species. Kinds of planet and volcanism are those seen often enough not to be a slip. Kinds of atmosphere with fewer than 5 sightings are left out as mislogged.",
   "units": "Gravity in g, as the galaxy tables have it: metres a second squared divided by 9.807. Pressure in true atmospheres of 101,325 Pa: read the stored number through shared_contracts/surface_pressure.py. Temperature in kelvin, distance in light seconds from the arrival star, sulphur dioxide as a percentage of the atmosphere.",
-  "regions_source": "Stratum Cucumisis has been logged on 11,636 planets that Spansh lists (23 December 2026). By where the system is (regions.json) every one of them is in these ten of the 42 regions. Spansh itself puts 47 of them in eight others: it goes by a corner of the box a system's name is from, and none is further from the border than that. Stratum Frigus grows on the same kinds of planet and has been logged on 3,007, none of them in the ten. No other species here is bound to a region: Tectonicas and eight of these have been logged in all 42, Fonticulua Fluctus in 41 and Concha Biconcavis in 39, and those two are the rarest.",
-  "of_genus_source": "Only for Stratum Cucumisis. Of the planets like this in its ten regions where players logged a Stratum: on how many it was this one, and how many there are (Spansh, 23 December 2026). The others had Stratum Araneamus under sulphur dioxide and Stratum Paleas under the rest. It is what players logged, and they may land more readily for the better paid one.",
+  "regions_source": "Stratum Cucumisis has been logged on 11,636 planets that Spansh lists (23 December 2026). By where the system is (regions.json) every one of them is in these ten of the 42 regions. Spansh itself puts 47 of them in eight others: it goes by a corner of the box a system's name is from, and none is further from the border than that. Stratum Frigus grows on the same kinds of planet and has been logged on 3,007, none of them in the ten. Tussock Triticum and Osseus Pellebantus: 1,500 finds of each, drawn at random (24 December 2026), are all in the regions here; and on mapped planets right for them in the other regions 0 of 94 and 0 of 42 had it. No other species here is bound to a region.",
+  "of_genus_source": "Where another species of the genus grows on the same planets: how often it was this one, and how many were logged. For Stratum Cucumisis in its ten regions (Spansh, 23 December 2026), for the others on the mapped planets of 24 December. The others were Stratum Araneamus under sulphur dioxide and Stratum Paleas under the rest, Osseus Pumice under methane, and for Recepta its other two. It is what players logged, and they may land more readily for the better paid one.",
   "min_temperature_source": "Stratum Cucumisis has a sharp edge, so its range is not widened downwards: of 11,566 none is colder than 191 K, and of 3,743 planets like it between 187.4 and 191 K where a Stratum was logged none had this one (Spansh, 23 December 2026).",
-  "value_source": "EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0). Spansh gives the same eleven prices beside players' sightings (read on 22 and 23 December 2026).",
+  "value_source": "EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0). Spansh gives the same prices beside players' sightings (read on 22 and 23 December 2026).",
   "code_source": "The game's own names: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
   "sample_spacing_source": "The game's own minimum distance between samples: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicGenus.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
   "grows_on_source": "Canonn's codex, https://canonn.science/codex/fumerola/ (\"Extremophile organisms located in regions with active fumaroles\"); the Odyssey Biological and Geological Guide on Frontier's forum, https://forums.frontier.co.uk/threads/odyssey-biological-and-geological-guide.582693/ (the plant and the fumarole are one); and a player's log on Inara (found on fumaroles, some of which have none). Read on 22 December 2026. One other guide puts Fumerola on rocks on flat ground. They tie none of the other species here to a geological site.",
   "species": [
+    {
+      "id": "aleoida-gravis",
+      "name": "Aleoida Gravis",
+      "genus": "Aleoida",
+      "genus_code": "Aleoids",
+      "species_code": "Aleoids_05",
+      "value_cr": 12934900,
+      "sample_spacing_m": 150,
+      "grows": [
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [190.0, 195.5], "blocked_star_classes": ["G"], "chance": 0.45, "chance_by_signals": [{"signals": 7, "or_more": true, "chance": 0.69}, {"signals": 1, "or_more": true, "chance": 0.12}], "measured": [59, 131], "range": [0.36, 0.54]},
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [190.0, 195.5], "blocked_star_classes": ["G"], "chance": 0.34, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.34}], "measured": [29, 85], "range": [0.24, 0.45]}
+      ]
+    },
     {
       "id": "cactoida-vermis",
       "name": "Cactoida Vermis",
@@ -19,8 +40,37 @@
       "value_cr": 16202800,
       "sample_spacing_m": 300,
       "grows": [
-        {"atmosphere": "Water", "sightings": 13347, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0403207, 0.0629725], "temperature_k": [393.116, 450.895], "pressure_atm": [0.052979, 0.0995593], "volcanism": ["none", "water"]},
-        {"atmosphere": "Sulphur dioxide", "sightings": 37, "body_classes": ["Rocky body"], "gravity_g": [0.266639, 0.27536], "temperature_k": [159.093, 208.475], "pressure_atm": [0.000937816, 0.00844256], "volcanism": ["none", "metallic", "silicate", "rocky"]}
+        {"atmosphere": ["water"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "star_classes": ["A", "F", "G"], "chance": 0.98, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.98}], "measured": [2034, 2074], "range": [0.97, 0.99]},
+        {"atmosphere": ["water"], "body_classes": ["High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "star_classes": ["A", "F", "G"], "chance": 0.93, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.93}], "measured": [128, 137], "range": [0.87, 0.97]},
+        {"atmosphere": ["water"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "blocked_star_classes": ["O", "B", "K", "S"], "chance": 0.76, "chance_by_signals": [{"signals": 8, "or_more": true, "chance": 0.94}, {"signals": 7, "or_more": true, "chance": 0.3}, {"signals": 1, "or_more": true, "chance": 0.47}], "measured": [478, 630], "range": [0.72, 0.8]},
+        {"atmosphere": ["water"], "body_classes": ["High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "blocked_star_classes": ["O", "B", "K", "S"], "chance": 0.68, "chance_by_signals": [{"signals": 8, "or_more": true, "chance": 0.97}, {"signals": 7, "or_more": true, "chance": 0.75}, {"signals": 6, "or_more": true, "chance": 0.61}, {"signals": 1, "or_more": true, "chance": 0.51}], "measured": [945, 1383], "range": [0.65, 0.71]},
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "chance": 0.02, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.02}], "measured": [4, 244], "range": [0.0, 0.05]}
+      ]
+    },
+    {
+      "id": "clypeus-lacrimam",
+      "name": "Clypeus Lacrimam",
+      "genus": "Clypeus",
+      "genus_code": "Clypeus",
+      "species_code": "Clypeus_01",
+      "value_cr": 8418000,
+      "sample_spacing_m": 150,
+      "grows": [
+        {"atmosphere": ["water"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "blocked_star_classes": ["S"], "max_ls_from_its_star": 2500.0, "of_genus": [873, 893], "chance": 0.98, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.98}], "measured": [2501, 2503], "range": [0.99, 1.0]},
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [190.0, 195.5], "max_ls_from_its_star": 2500.0, "of_genus": [56, 57], "chance": 0.98, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.98}], "measured": [90, 90], "range": [0.95, 1.0]}
+      ]
+    },
+    {
+      "id": "clypeus-margaritus",
+      "name": "Clypeus Margaritus",
+      "genus": "Clypeus",
+      "genus_code": "Clypeus",
+      "species_code": "Clypeus_02",
+      "value_cr": 11873200,
+      "sample_spacing_m": 150,
+      "grows": [
+        {"atmosphere": ["water"], "body_classes": ["High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "blocked_star_classes": ["T"], "chance": 0.99, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.99}], "measured": [1571, 1576], "range": [0.99, 1.0]},
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [190.0, 195.5], "blocked_star_classes": ["T"], "chance": 0.99, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.99}], "measured": [87, 87], "range": [0.95, 1.0]}
       ]
     },
     {
@@ -32,8 +82,8 @@
       "value_cr": 16202800,
       "sample_spacing_m": 150,
       "grows": [
-        {"atmosphere": "Carbon dioxide", "sightings": 5221, "body_classes": ["Rocky body"], "gravity_g": [0.039496, 0.240303], "temperature_k": [189.892, 195.488], "pressure_atm": [0.0542864, 0.0994639], "volcanism": ["none"], "min_distance_ls": 2094.24},
-        {"atmosphere": "Water", "sightings": 1840, "body_classes": ["Rocky body"], "gravity_g": [0.0398845, 0.0541208], "temperature_k": [393.175, 452.268], "pressure_atm": [0.0545261, 0.0995257], "volcanism": ["none", "water"], "min_distance_ls": 2122.59}
+        {"atmosphere": ["water"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "blocked_star_classes": ["S"], "min_ls_from_its_star": 2500.0, "of_genus": [147, 149], "chance": 0.98, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.98}], "measured": [169, 170], "range": [0.96, 1.0]},
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [190.0, 195.5], "min_ls_from_its_star": 2500.0, "chance": 0.99, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.99}], "measured": [34, 34], "range": [0.89, 1.0]}
       ]
     },
     {
@@ -45,7 +95,7 @@
       "value_cr": 19010800,
       "sample_spacing_m": 150,
       "grows": [
-        {"atmosphere": "Nitrogen", "sightings": 1032, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0494208, 0.279037], "temperature_k": [42.5997, 53.0162], "pressure_atm": [0.000829369, 0.00910145], "volcanism": ["none"]}
+        {"atmosphere": ["nitrogen"], "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [42.0, 53.0], "chance": 0.97, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.97}], "measured": [476, 488], "range": [0.95, 0.99]}
       ]
     },
     {
@@ -57,7 +107,7 @@
       "value_cr": 20000000,
       "sample_spacing_m": 500,
       "grows": [
-        {"atmosphere": "Oxygen", "sightings": 687, "body_classes": ["Icy body"], "gravity_g": [0.230657, 0.275691], "temperature_k": [142.847, 200.447], "pressure_atm": [0.0110668, 0.0807287], "volcanism": ["none", "water", "carbon dioxide"]}
+        {"atmosphere": ["oxygen"], "body_classes": ["Icy body"], "gravity_g": [0.0, 0.2753], "temperature_k": [140.0, 200.0], "chance": 0.99, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.99}], "measured": [221, 223], "range": [0.96, 1.0]}
       ]
     },
     {
@@ -69,8 +119,8 @@
       "value_cr": 19010800,
       "sample_spacing_m": 500,
       "grows": [
-        {"atmosphere": "Neon-rich", "sightings": 2147, "body_classes": ["Icy body"], "gravity_g": [0.252033, 0.275647], "temperature_k": [56.9473, 73.9722], "pressure_atm": [0.000552661, 0.0406462], "volcanism": ["none", "nitrogen"]},
-        {"atmosphere": "Neon", "sightings": 19, "body_classes": ["Icy body"], "gravity_g": [0.258093, 0.27397], "temperature_k": [50.118, 56.172], "pressure_atm": [0.000986875, 0.00111179], "volcanism": ["none"]}
+        {"atmosphere": ["neon-rich"], "body_classes": ["Icy body"], "gravity_g": [0.0, 0.2753], "temperature_k": [57.0, 75.0], "chance": 0.95, "silent_since": {"2023": 0.9, "2024": 0.87, "2025": 0.78, "2026": 0.63}, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.99}], "measured": [394, 395], "range": [0.98, 1.0]},
+        {"atmosphere": ["neon"], "sightings": 19, "body_classes": ["Icy body"], "gravity_g": [0.258093, 0.27397], "temperature_k": [50.118, 56.172], "pressure_atm": [0.000986875, 0.00111179], "volcanism": ["none"]}
       ]
     },
     {
@@ -83,10 +133,35 @@
       "sample_spacing_m": 100,
       "grows_on": "fumaroles",
       "grows": [
-        {"atmosphere": "Methane", "sightings": 2208, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0420965, 0.128304], "temperature_k": [76.8149, 108.799], "pressure_atm": [0.0101473, 0.100262], "volcanism": ["silicate", "metallic", "rocky"]},
-        {"atmosphere": "Ammonia", "sightings": 273, "body_classes": ["Rocky body", "Rocky Ice world", "High metal content world"], "gravity_g": [0.0355825, 0.0815384], "temperature_k": [161.082, 177.006], "pressure_atm": [0.00166009, 0.0136685], "volcanism": ["silicate", "metallic", "rocky"]},
-        {"atmosphere": "Sulphur dioxide", "sightings": 173, "body_classes": ["Rocky body", "Rocky Ice world"], "gravity_g": [0.234661, 0.275419], "temperature_k": [146.59, 204.015], "pressure_atm": [0.0, 0.0579978], "volcanism": ["metallic", "silicate", "rocky"]},
-        {"atmosphere": "Argon", "sightings": 26, "body_classes": ["Rocky Ice world", "Rocky body", "High metal content world"], "gravity_g": [0.0448165, 0.278432], "temperature_k": [53.0443, 121.2], "pressure_atm": [0.0, 0.0808874], "volcanism": ["silicate", "rocky", "metallic"]}
+        {"atmosphere": ["methane", "ammonia", "sulphur dioxide", "argon"], "body_classes": ["Rocky body", "High metal content world", "Rocky Ice world"], "gravity_g": [0.0, 0.2753], "temperature_k": [40.0, 300.0], "volcanism": ["silicate", "metallic", "rocky"], "chance": 0.99, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.99}], "measured": [921, 923], "range": [0.99, 1.0]}
+      ]
+    },
+    {
+      "id": "osseus-discus",
+      "name": "Osseus Discus",
+      "genus": "Osseus",
+      "genus_code": "Osseus",
+      "species_code": "Osseus_02",
+      "value_cr": 12934900,
+      "sample_spacing_m": 800,
+      "grows": [
+        {"atmosphere": ["water"], "body_classes": ["High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "star_classes": ["A", "F", "G"], "chance": 0.11, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.11}], "measured": [14, 137], "range": [0.06, 0.17]},
+        {"atmosphere": ["water"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "chance": 0.77, "chance_by_signals": [{"signals": 9, "or_more": true, "chance": 0.99}, {"signals": 8, "or_more": true, "chance": 0.68}, {"signals": 7, "or_more": true, "chance": 0.77}, {"signals": 6, "or_more": true, "chance": 0.95}, {"signals": 5, "or_more": true, "chance": 0.07}, {"signals": 1, "or_more": true, "chance": 0.89}], "measured": [2469, 3192], "range": [0.75, 0.79]},
+        {"atmosphere": ["water"], "body_classes": ["High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "chance": 0.42, "chance_by_signals": [{"signals": 8, "or_more": true, "chance": 0.95}, {"signals": 7, "or_more": true, "chance": 0.46}, {"signals": 6, "or_more": true, "chance": 0.38}, {"signals": 1, "or_more": true, "chance": 0.13}], "measured": [659, 1586], "range": [0.39, 0.44]},
+        {"atmosphere": ["methane"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [65.0, 130.0], "volcanism": ["silicate", "metallic", "rocky"], "of_genus": [166, 367], "chance": 0.45, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.45}], "measured": [893, 893], "range": [0.99, 1.0]}
+      ]
+    },
+    {
+      "id": "osseus-pellebantus",
+      "name": "Osseus Pellebantus",
+      "genus": "Osseus",
+      "genus_code": "Osseus",
+      "species_code": "Osseus_06",
+      "value_cr": 9739000,
+      "sample_spacing_m": 800,
+      "regions": ["Empyrean Straits", "Odin's Hold", "Norma Arm", "Arcadian Stream", "Inner Orion-Perseus Conflux", "Inner Scutum-Centaurus Arm", "Norma Expanse", "Trojan Belt", "The Veils", "Newton's Vault", "The Conduit", "Orion-Cygnus Arm", "Temple", "Inner Orion Spur", "Hawking's Gap", "Dryman's Point", "Sagittarius-Carina Arm", "Mare Somnia", "Acheron", "Formorian Frontier", "Hieronymus Delta", "Outer Scutum-Centaurus Arm", "Outer Arm", "Aquila's Halo", "Errant Marches", "Formidine Rift", "Outer Orion Spur", "Xibalba", "The Abyss", "Kepler's Crest", "The Void"],
+      "grows": [
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [190.0, 195.5], "blocked_star_classes": ["M", "L"], "blocked_when_alone": ["N"], "chance": 0.71, "chance_by_signals": [{"signals": 7, "or_more": true, "chance": 0.8}, {"signals": 6, "or_more": true, "chance": 0.76}, {"signals": 1, "or_more": true, "chance": 0.49}], "measured": [111, 157], "range": [0.63, 0.78]}
       ]
     },
     {
@@ -98,9 +173,11 @@
       "value_cr": 14313700,
       "sample_spacing_m": 150,
       "grows": [
-        {"atmosphere": "Sulphur dioxide", "sightings": 4575, "body_classes": ["Icy body", "Rocky body", "Rocky Ice world", "High metal content world"], "gravity_g": [0.0421252, 0.279609], "temperature_k": [129.28, 274.8], "pressure_atm": [0.0, 0.100008], "volcanism": ["none", "water", "carbon dioxide", "nitrogen", "silicate", "metallic", "ammonia"], "min_sulphur_dioxide_pct": 68.1117},
-        {"atmosphere": "Carbon dioxide", "sightings": 154, "body_classes": ["Rocky body", "Icy body", "High metal content world"], "gravity_g": [0.0395484, 0.279488], "temperature_k": [149.883, 194.656], "pressure_atm": [2.86424e-05, 0.0984136], "volcanism": ["none"], "min_sulphur_dioxide_pct": 1.00264},
-        {"atmosphere": "Oxygen", "sightings": 25, "body_classes": ["Icy body"], "gravity_g": [0.237524, 0.272927], "temperature_k": [154.392, 170.254], "pressure_atm": [0.0193208, 0.0450329], "volcanism": ["none", "water"], "min_sulphur_dioxide_pct": 13.5332}
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Icy body"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "of_genus": [585, 1282], "chance": 0.42, "silent_since": {"2023": 0.39, "2024": 0.38, "2025": 0.32, "2026": 0.27}, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.46}], "measured": [2358, 2358], "range": [0.99, 1.0]},
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Rocky Ice world"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "of_genus": [179, 689], "chance": 0.26, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.26}], "measured": [1264, 1283], "range": [0.97, 1.0]},
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "of_genus": [21, 118], "chance": 0.18, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.18}], "measured": [242, 244], "range": [0.97, 1.0]},
+        {"atmosphere": ["carbon dioxide"], "sightings": 154, "body_classes": ["Rocky body", "Icy body", "High metal content world"], "gravity_g": [0.0395484, 0.279488], "temperature_k": [149.883, 194.656], "pressure_atm": [2.86424e-05, 0.0984136], "volcanism": ["none"], "min_sulphur_dioxide_pct": 1.00264},
+        {"atmosphere": ["oxygen"], "sightings": 25, "body_classes": ["Icy body"], "gravity_g": [0.237524, 0.272927], "temperature_k": [154.392, 170.254], "pressure_atm": [0.0193208, 0.0450329], "volcanism": ["none", "water"], "min_sulphur_dioxide_pct": 13.5332}
       ]
     },
     {
@@ -112,8 +189,24 @@
       "value_cr": 16202800,
       "sample_spacing_m": 150,
       "grows": [
-        {"atmosphere": "Sulphur dioxide", "sightings": 2173, "body_classes": ["Rocky body", "Icy body", "High metal content world", "Rocky Ice world"], "gravity_g": [0.0396236, 0.279722], "temperature_k": [129.222, 273.68], "pressure_atm": [0.0, 0.0994476], "volcanism": ["none", "water", "carbon dioxide", "metallic", "silicate", "nitrogen", "methane", "ammonia", "rocky"], "min_sulphur_dioxide_pct": 74.8537},
-        {"atmosphere": "Carbon dioxide", "sightings": 730, "body_classes": ["Rocky body", "High metal content world", "Icy body"], "gravity_g": [0.0381406, 0.267212], "temperature_k": [148.333, 195.81], "pressure_atm": [0.00298096, 0.100459], "volcanism": ["none"], "min_sulphur_dioxide_pct": 1.0628}
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Icy body"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "of_genus": [55, 1282], "chance": 0.04, "silent_since": {"2023": 0.04, "2024": 0.04, "2025": 0.03, "2026": 0.03}, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.04}], "measured": [2358, 2358], "range": [0.99, 1.0]},
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Rocky Ice world"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "of_genus": [18, 689], "chance": 0.03, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.03}], "measured": [1264, 1283], "range": [0.97, 1.0]},
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "of_genus": [46, 118], "chance": 0.39, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.39}], "measured": [242, 244], "range": [0.97, 1.0]},
+        {"atmosphere": ["carbon dioxide"], "sightings": 730, "body_classes": ["Rocky body", "High metal content world", "Icy body"], "gravity_g": [0.0381406, 0.267212], "temperature_k": [148.333, 195.81], "pressure_atm": [0.00298096, 0.100459], "volcanism": ["none"], "min_sulphur_dioxide_pct": 1.0628}
+      ]
+    },
+    {
+      "id": "recepta-umbrux",
+      "name": "Recepta Umbrux",
+      "genus": "Recepta",
+      "genus_code": "Recepta",
+      "species_code": "Recepta_01",
+      "value_cr": 12934900,
+      "sample_spacing_m": 150,
+      "grows": [
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Icy body"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "of_genus": [642, 1282], "chance": 0.46, "silent_since": {"2023": 0.43, "2024": 0.42, "2025": 0.35, "2026": 0.3}, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.5}], "measured": [2358, 2358], "range": [0.99, 1.0]},
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Rocky Ice world"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "of_genus": [492, 689], "chance": 0.7, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.7}], "measured": [1264, 1283], "range": [0.97, 1.0]},
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 275.0], "of_genus": [51, 118], "chance": 0.43, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.43}], "measured": [242, 244], "range": [0.97, 1.0]}
       ]
     },
     {
@@ -126,10 +219,10 @@
       "sample_spacing_m": 500,
       "regions": ["Galactic Centre", "Odin's Hold", "Inner Scutum-Centaurus Arm", "Inner Orion Spur", "Hawking's Gap", "Dryman's Point", "Sagittarius-Carina Arm", "Mare Somnia", "Acheron", "The Abyss"],
       "grows": [
-        {"atmosphere": "Sulphur dioxide", "sightings": 7813, "body_classes": ["Rocky body"], "gravity_g": [0.289572, 0.529493], "temperature_k": [191.0, 375.553], "pressure_atm": [0.0, 0.0992946], "volcanism": ["none", "metallic", "silicate", "rocky", "water"], "of_genus": [7781, 11509]},
-        {"atmosphere": "Carbon dioxide", "sightings": 3667, "body_classes": ["Rocky body"], "gravity_g": [0.0331074, 0.578236], "temperature_k": [191.0, 373.276], "pressure_atm": [0.0, 0.100557], "volcanism": ["none"], "of_genus": [3641, 6878]},
-        {"atmosphere": "Carbon dioxide-rich", "sightings": 104, "body_classes": ["Rocky body"], "gravity_g": [0.439971, 0.578917], "temperature_k": [194.293, 256.414], "pressure_atm": [0.0123579, 0.0994424], "volcanism": ["none"], "of_genus": [104, 200]},
-        {"atmosphere": "Oxygen", "sightings": 40, "body_classes": ["Rocky body"], "gravity_g": [0.395463, 0.595155], "temperature_k": [193.239, 245.711], "pressure_atm": [0.025464, 0.0997779], "volcanism": ["none", "silicate", "metallic", "rocky"], "of_genus": [40, 69]}
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.61], "temperature_k": [191.0, 400.0], "blocked_star_classes": ["G"], "of_genus": [7781, 11509], "chance": 0.39, "silent_since": {"2023": 0.35, "2024": 0.34, "2025": 0.3, "2026": 0.2}, "chance_by_signals": [{"signals": 2, "or_more": true, "chance": 0.68}, {"signals": 1, "or_more": true, "chance": 0.2}], "measured": [790, 1160], "range": [0.65, 0.71]},
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.61], "temperature_k": [191.0, 400.0], "blocked_star_classes": ["O", "B", "A", "G"], "blocked_when_alone": ["N"], "of_genus": [3641, 6878], "chance": 0.36, "silent_since": {"2023": 0.31, "2024": 0.3, "2025": 0.26, "2026": 0.16}, "chance_by_signals": [{"signals": 6, "or_more": true, "chance": 0.47}, {"signals": 1, "or_more": true, "chance": 0.44}], "measured": [102, 119], "range": [0.78, 0.91]},
+        {"atmosphere": ["carbon dioxide-rich"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.61], "temperature_k": [191.0, 400.0], "blocked_star_classes": ["O", "B", "A", "G"], "blocked_when_alone": ["N"], "of_genus": [104, 200], "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.52}], "measured": [160, 161], "range": [0.96, 1.0]},
+        {"atmosphere": ["oxygen"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.61], "temperature_k": [191.0, 400.0], "blocked_star_classes": ["O", "B", "A", "G"], "blocked_when_alone": ["N"], "of_genus": [40, 69], "chance": 0.36, "silent_since": {"2023": 0.32, "2024": 0.31, "2025": 0.28, "2026": 0.19}, "chance_by_signals": [{"signals": 2, "or_more": true, "chance": 0.56}, {"signals": 1, "or_more": true, "chance": 0.36}], "measured": [157, 217], "range": [0.66, 0.78]}
       ]
     },
     {
@@ -141,7 +234,20 @@
       "value_cr": 19010800,
       "sample_spacing_m": 200,
       "grows": [
-        {"atmosphere": "Sulphur dioxide", "sightings": 3842, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.037825, 0.279709], "temperature_k": [131.296, 167.893], "pressure_atm": [0.000856949, 0.00762218], "volcanism": ["none", "metallic", "silicate", "water"]}
+        {"atmosphere": ["sulphur dioxide"], "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [130.0, 180.0], "blocked_star_classes": ["O", "A", "B"], "chance": 0.95, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.95}], "measured": [226, 237], "range": [0.91, 0.98]}
+      ]
+    },
+    {
+      "id": "tussock-triticum",
+      "name": "Tussock Triticum",
+      "genus": "Tussock",
+      "genus_code": "Tussocks",
+      "species_code": "Tussocks_12",
+      "value_cr": 7774700,
+      "sample_spacing_m": 200,
+      "regions": ["Inner Orion Spur", "Outer Orion Spur", "Hawking's Gap", "Elysian Shore", "Sanguineous Rim", "Temple", "Izanami", "Vulcan Gate", "Orion-Cygnus Arm", "Inner Orion-Perseus Conflux", "Acheron", "The Abyss", "Ryker's Hope", "Mare Somnia", "Achilles's Altar", "Lyra's Song", "Perseus Arm", "Sagittarius-Carina Arm", "Dryman's Point", "Outer Orion-Perseus Conflux", "Tenebrae"],
+      "grows": [
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [190.0, 195.5], "blocked_star_classes": ["O", "B", "A"], "chance": 0.75, "chance_by_signals": [{"signals": 7, "or_more": true, "chance": 0.93}, {"signals": 1, "or_more": true, "chance": 0.61}], "measured": [112, 149], "range": [0.67, 0.82]}
       ]
     },
     {
@@ -153,7 +259,7 @@
       "value_cr": 14313700,
       "sample_spacing_m": 200,
       "grows": [
-        {"atmosphere": "Water", "sightings": 13197, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0404535, 0.0629966], "temperature_k": [392.756, 450.869], "pressure_atm": [0.0519695, 0.0995744], "volcanism": ["none", "water"]}
+        {"atmosphere": ["water"], "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [390.0, 455.0], "blocked_star_classes": ["O", "B", "A", "S"], "chance": 0.98, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.98}], "measured": [3679, 3738], "range": [0.97, 0.99]}
       ]
     }
   ]

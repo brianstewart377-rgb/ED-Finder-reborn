@@ -19,9 +19,11 @@ import type { ExobiologyMark } from '$lib/persistence/storage';
 export { millions, onDay };
 
 /** What can be looked for (CHOICES in apps/api/src/edfinder_api/exobiology/rules.py). */
+export const STRATUM = 'stratum-tectonicas';
+/** The first is what the page looks for unless told otherwise. */
 export const SPECIES = [
-  { id: 'stratum-tectonicas', name: 'Stratum Tectonicas' },
   { id: 'high-value', name: 'All high-value species' },
+  { id: STRATUM, name: 'Stratum Tectonicas' },
 ] as const;
 export const DISTANCES = [25, 50, 100] as const;
 export const JUMP_RANGE_MIN = 5;
@@ -124,12 +126,49 @@ function listed(words: readonly string[], joiner: string): string {
     : `${words.slice(0, -1).join(', ')} ${joiner} ${words.at(-1)}`;
 }
 
-/** The species that count towards a planet's worth, by name. */
-export function countedNames(target: ExobiologyTarget): string {
+/** How many kinds of life are named before "2 more". */
+const MOST_NAMED = 3;
+type Kind = ExobiologyTarget['kinds'][number];
+/** A planet has one species of a kind: where several could be it, "a Recepta". */
+const kindName = ({ genus, species }: Kind): string =>
+  species.length > 1 ? `a ${genus}` : species[0];
+
+/** The life that counts towards a planet's worth, by name. */
+export function countedNames({ kinds }: ExobiologyTarget): string {
+  const names = kinds.map(kindName);
   return listed(
-    target.finds.filter((find) => find.counted).map((find) => find.name),
+    names.length > MOST_NAMED + 1
+      ? [...names.slice(0, MOST_NAMED), `${names.length - MOST_NAMED} more`]
+      : names,
     'and',
   );
+}
+
+/** The same for a planet's own line: where there is more than one, each with how
+ * likely it is. */
+export function eachWithItsChance(target: ExobiologyTarget): string {
+  const { kinds, finds, evidence } = target;
+  if (kinds.length < 2 || evidence !== 'known') {
+    const names = countedNames(target);
+    return names.charAt(0).toUpperCase() + names.slice(1);
+  }
+  return kinds
+    .map((kind) => {
+      const seen = finds.some(
+        ({ genus, basis }) => genus === kind.genus && basis === 'seen',
+      );
+      return `${kindName(kind)} ${seen ? 'seen' : percent(kind.chance)}`;
+    })
+    .join(', ');
+}
+
+/** What a planet's figure stands for: its best paid, by its chance. Where that is
+ * one of several of a kind, how likely one of them is there. */
+export function leading({
+  finds: [first],
+  kinds: [kind],
+}: ExobiologyTarget): ExobiologyFind {
+  return kind.species.length > 1 ? { ...first, chance: kind.chance } : first;
 }
 
 /** How sure one species is, in a word or a figure. Only a measured chance is
@@ -147,6 +186,9 @@ export function lifeText(target: ExobiologyTarget): string | null {
   if (signals === null) return 'life not counted';
   return signals === 1 ? '1 life signal' : `${signals} life signals`;
 }
+
+const measuredOn = ({ measured_on: planets }: ExobiologyFind): string =>
+  planets ? ` Measured on ${figure(planets, 0)} mapped planets.` : '';
 
 /** Why the species is likely there, or can be, in a sentence or two. */
 export function chanceReason(
@@ -170,17 +212,31 @@ export function chanceReason(
   if (basis === 'genus_list') {
     const mapped = `A map of this planet lists ${genus}.`;
     // Only where several of its genus can grow on such a planet.
-    return typeof find.sightings === 'number'
+    return chance < 1
       ? `${mapped} Where players logged a ${genus} on planets of this kind, it was this one ${percent(chance)} of the time.`
       : mapped;
   }
   if (basis === 'signals') {
     const has = `It has ${signals} biological signal${signals === 1 ? '' : 's'}.`;
     if (chance >= 0.9)
-      return `${has} Nearly every planet like this with that many has it.`;
-    return `${has} Of planets as warm as this, with that many and the same air, ${percent(chance)} have it.`;
+      return `${has} Nearly every planet like this with that many has it.${measuredOn(find)}`;
+    return `${has} Of planets as warm as this, with that many and the same air, ${percent(chance)} have it.${measuredOn(find)}`;
   }
-  return 'Nobody has told of any life here. This is how often planets of this weight, warmth and air have it, by how old the last record is.';
+  return `Nobody has told of any life here. This is how often planets of this weight, warmth and air have it, by how old the last record is.${measuredOn(find)}`;
+}
+
+/** The reasons for all of a planet's species, in their order. What is the same for
+ * several is said once, with the first of them. */
+export function chanceReasons(target: ExobiologyTarget): string[] {
+  const said = new Set<string>();
+  return target.finds.map((find) => {
+    const again =
+      typeof find.chance === 'number' &&
+      (find.basis === 'signals' || find.basis === 'gravity') &&
+      said.has(find.basis);
+    said.add(find.basis);
+    return again ? measuredOn(find).trim() : chanceReason(target, find);
+  });
 }
 
 /** What is known of the first-time bonus, in one or two sentences. */
@@ -212,7 +268,7 @@ export function starReason(target: ExobiologyTarget): string {
     return `Class ${star}, under which it is hardly ever found. It was seen here all the same.`;
   return star
     ? `Class ${star}. ED-Finder cannot tell whether that suits it.`
-    : 'Not known. Under a class G, A, B or O star it would not be there.';
+    : 'Not known. Under the wrong star some of this would not be there.';
 }
 
 /** How ED-Finder knows where the member was last seen. */
@@ -363,9 +419,7 @@ export function payFigures(
   planets: readonly ExobiologyTarget[],
 ): { text: string; label: string }[] {
   const counted = planets.filter(({ evidence }) => evidence === stop.evidence);
-  const lives = counted.flatMap(({ finds }) =>
-    finds.filter((one) => one.counted),
-  );
+  const lives = counted.flatMap(({ kinds }) => kinds);
   const all = counted.reduce((sum, one) => sum + one.pay_if_there_cr, 0);
   const average = worthTogether(stop, planets);
   const known = stop.evidence === 'known';
@@ -400,7 +454,7 @@ export function planetPay(planet: ExobiologyTarget): string {
     planet.pay_cr >= planet.pay_if_there_cr * NEAR_CERTAIN;
   return sure
     ? millions(planet.pay_cr, 0)
-    : `${millions(planet.pay_if_there_cr, 0)} if it is there`;
+    : `${millions(planet.pay_if_there_cr, 0)} if ${planet.kinds.length > 1 ? 'all of it' : 'it'} is there`;
 }
 
 /** "37,885 ls from the star", for a planet that is far out; else null. */
@@ -421,7 +475,8 @@ export const perHour = (
 export function surest(
   planets: readonly ExobiologyTarget[],
 ): ExobiologyTarget | null {
-  const sure = ({ finds: [{ basis, chance }] }: ExobiologyTarget): number => {
+  const sure = (planet: ExobiologyTarget): number => {
+    const { basis, chance } = leading(planet);
     if (basis === 'seen') return 2;
     if (typeof chance === 'number') return chance;
     return basis === 'genus_list' ? 0.5 : 0;
@@ -437,7 +492,8 @@ export function surest(
 export function bestChance(
   planets: readonly ExobiologyTarget[],
 ): { chance: number; text: string } | null {
-  const find = surest(planets)?.finds[0];
+  const planet = surest(planets);
+  const find = planet && leading(planet);
   return find && find.basis !== 'seen' && typeof find.chance === 'number'
     ? { chance: find.chance, text: chanceText(find) }
     : null;
@@ -501,21 +557,30 @@ export function waterInTheAir(target: ExobiologyTarget): boolean {
  * the game. */
 export function whatToCheck(target: ExobiologyTarget): string {
   const counted = target.finds.filter((find) => find.counted);
-  const [first] = counted;
+  const first = leading(target);
   const signals = target.biological_signals ?? null;
   const land =
     target.landing === 'old_record' ? 'check you can land, then ' : '';
   if (first.basis === 'seen')
     return `${land}land. ${first.name} was seen there.`;
   if (first.basis === 'genus_list') {
-    const genera = counted
-      .filter((find) => find.basis === 'genus_list')
-      .map((find) => find.genus);
+    const genera = [
+      ...new Set(
+        counted
+          .filter((find) => find.basis === 'genus_list')
+          .map((find) => find.genus),
+      ),
+    ];
     return `${land}land. ${listed(genera, 'and')} ${genera.length === 1 ? 'is' : 'are'} on its map.`;
   }
   if (typeof first.chance === 'number') {
-    if (signals === null && !waterInTheAir(target))
+    const stratum = first.species_id === STRATUM;
+    if (signals === null && stratum && !waterInTheAir(target))
       return `${land}land if it has 2 or more life signals.`;
+    if (!stratum && first.chance >= NEAR_CERTAIN)
+      return signals === null
+        ? `${land}land if it has life.`
+        : `${land}land. It has ${signals === 1 ? '1 life signal' : `${signals} life signals`}.`;
     if (signals !== null && signals > 1 && first.chance >= 0.5)
       return `${land}land. It has ${signals} life signals.`;
   }

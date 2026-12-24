@@ -42,9 +42,17 @@
                 "chance": 1.0,
                 "basis": "genus_list",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 1.0
               }
             ],
             "biological_signals": 2,
@@ -93,9 +101,17 @@
                 "chance": 1.0,
                 "basis": "genus_list",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 1.0
               }
             ],
             "biological_signals": 5,
@@ -144,9 +160,17 @@
                 "chance": 1.0,
                 "basis": "genus_list",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 1.0
               }
             ],
             "biological_signals": 5,
@@ -195,9 +219,17 @@
                 "chance": 1.0,
                 "basis": "genus_list",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 1.0
               }
             ],
             "biological_signals": 5,
@@ -234,6 +266,167 @@
       {
         "rank": 2,
         "system": {
+          "id64": "2968761674065",
+          "name": "Bleia Eork VJ-P b39-1"
+        },
+        "distance_ly": 17.0,
+        "jumps": 0,
+        "planets_known": 19,
+        "evidence": "known",
+        "pay_cr": 239799904,
+        "pay_if_there_cr": 350985703,
+        "minutes": 97.7,
+        "minutes_if_nothing": 2.39,
+        "cr_per_hour": 147233858,
+        "targets": [
+          {
+            "body_id": "720578909140953425",
+            "body_name": "Bleia Eork VJ-P b39-1 B 3",
+            "distance_to_arrival_ls": 284.166809,
+            "evidence": "known",
+            "finds": [
+              {
+                "species_id": "tussock-virgam",
+                "name": "Tussock Virgam",
+                "genus": "Tussock",
+                "value_cr": 14313700,
+                "value_with_bonus_cr": 71568500,
+                "sample_spacing_m": 200,
+                "grows_on": null,
+                "chance": 0.98,
+                "basis": "gravity",
+                "sightings": null,
+                "measured_on": 3738,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              },
+              {
+                "species_id": "clypeus-margaritus",
+                "name": "Clypeus Margaritus",
+                "genus": "Clypeus",
+                "value_cr": 11873200,
+                "value_with_bonus_cr": 59366000,
+                "sample_spacing_m": 150,
+                "grows_on": null,
+                "chance": 0.99,
+                "basis": "gravity",
+                "sightings": null,
+                "measured_on": 1576,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              },
+              {
+                "species_id": "cactoida-vermis",
+                "name": "Cactoida Vermis",
+                "genus": "Cactoida",
+                "value_cr": 16202800,
+                "value_with_bonus_cr": 81014000,
+                "sample_spacing_m": 300,
+                "grows_on": null,
+                "chance": 0.68,
+                "basis": "gravity",
+                "sightings": null,
+                "measured_on": 1383,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              },
+              {
+                "species_id": "stratum-tectonicas",
+                "name": "Stratum Tectonicas",
+                "genus": "Stratum",
+                "value_cr": 19010800,
+                "value_with_bonus_cr": 95054000,
+                "sample_spacing_m": 500,
+                "grows_on": null,
+                "chance": 0.45,
+                "basis": "gravity",
+                "sightings": null,
+                "measured_on": null,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              },
+              {
+                "species_id": "osseus-discus",
+                "name": "Osseus Discus",
+                "genus": "Osseus",
+                "value_cr": 12934900,
+                "value_with_bonus_cr": 64674500,
+                "sample_spacing_m": 800,
+                "grows_on": null,
+                "chance": 0.42,
+                "basis": "gravity",
+                "sightings": null,
+                "measured_on": 1586,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Tussock",
+                "species": ["Tussock Virgam"],
+                "chance": 0.98
+              },
+              {
+                "genus": "Clypeus",
+                "species": ["Clypeus Margaritus"],
+                "chance": 0.99
+              },
+              {
+                "genus": "Cactoida",
+                "species": ["Cactoida Vermis"],
+                "chance": 0.68
+              },
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.45
+              },
+              {
+                "genus": "Osseus",
+                "species": ["Osseus Discus"],
+                "chance": 0.42
+              }
+            ],
+            "biological_signals": null,
+            "geological_signals": null,
+            "walked": {
+              "state": "unknown",
+              "seen_at": null,
+              "visited_since": false
+            },
+            "bonus": {
+              "chance": 0.93,
+              "basis": "nothing_recent",
+              "measured_walked": 17,
+              "measured": 192
+            },
+            "pay_cr": 239799904,
+            "pay_if_there_cr": 350985703,
+            "minutes": 95.31,
+            "gravity_g": 0.0534317324360151,
+            "temperature_k": 410.915588,
+            "atmosphere": "Thin Water",
+            "pressure_atm": 0.0723375287244017,
+            "star": {
+              "state": "fits",
+              "star_class": "L"
+            },
+            "landing": "old_record",
+            "record_at": "2020-10-06T12:56:02Z",
+            "record_before_odyssey": true,
+            "sampled_at": null
+          }
+        ]
+      },
+      {
+        "rank": 3,
+        "system": {
           "id64": "646023419050",
           "name": "Bleia Eork YR-U c19-2"
         },
@@ -264,9 +457,17 @@
                 "chance": 0.98,
                 "basis": "signals",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.98
               }
             ],
             "biological_signals": 3,
@@ -315,9 +516,17 @@
                 "chance": 0.69,
                 "basis": "gravity",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.69
               }
             ],
             "biological_signals": null,
@@ -352,7 +561,7 @@
         ]
       },
       {
-        "rank": 3,
+        "rank": 4,
         "system": {
           "id64": "371145512098",
           "name": "NGC 3324 Sector WU-F c11-1"
@@ -384,9 +593,17 @@
                 "chance": 0.69,
                 "basis": "gravity",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.69
               }
             ],
             "biological_signals": null,
@@ -435,9 +652,17 @@
                 "chance": 0.28,
                 "basis": "gravity",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.28
               }
             ],
             "biological_signals": null,
@@ -486,9 +711,17 @@
                 "chance": 0.18,
                 "basis": "gravity",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.18
               }
             ],
             "biological_signals": null,
@@ -523,7 +756,7 @@
         ]
       },
       {
-        "rank": 4,
+        "rank": 5,
         "system": {
           "id64": "371145512106",
           "name": "Bleia Eork YR-U c19-1"
@@ -555,9 +788,17 @@
                 "chance": 0.97,
                 "basis": "gravity",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.97
               }
             ],
             "biological_signals": null,
@@ -592,7 +833,7 @@
         ]
       },
       {
-        "rank": 5,
+        "rank": 6,
         "system": {
           "id64": "286915545683",
           "name": "Bleia Eork XF-L d9-8"
@@ -624,9 +865,17 @@
                 "chance": 0.99,
                 "basis": "signals",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.99
               }
             ],
             "biological_signals": 2,
@@ -661,7 +910,7 @@
         ]
       },
       {
-        "rank": 6,
+        "rank": 7,
         "system": {
           "id64": "96200496298",
           "name": "NGC 3324 Sector ZA-E c12-0"
@@ -693,9 +942,17 @@
                 "chance": 0.49,
                 "basis": "signals",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.49
               }
             ],
             "biological_signals": 1,
@@ -744,9 +1001,17 @@
                 "chance": 0.29,
                 "basis": "gravity",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.29
               }
             ],
             "biological_signals": null,
@@ -781,7 +1046,7 @@
         ]
       },
       {
-        "rank": 7,
+        "rank": 8,
         "system": {
           "id64": "2968761674057",
           "name": "NGC 3324 Sector QP-L b22-1"
@@ -790,11 +1055,11 @@
         "jumps": 0,
         "planets_known": 13,
         "evidence": "known",
-        "pay_cr": 45143208,
+        "pay_cr": 40858663,
         "pay_if_there_cr": 45143208,
-        "minutes": 39.4,
+        "minutes": 38.5,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 68730302,
+        "cr_per_hour": 63667825,
         "targets": [
           {
             "body_id": "612492518084061513",
@@ -803,6 +1068,22 @@
             "evidence": "known",
             "finds": [
               {
+                "species_id": "recepta-umbrux",
+                "name": "Recepta Umbrux",
+                "genus": "Recepta",
+                "value_cr": 12934900,
+                "value_with_bonus_cr": 64674500,
+                "sample_spacing_m": 150,
+                "grows_on": null,
+                "chance": 0.714078374455733,
+                "basis": "genus_list",
+                "sightings": null,
+                "measured_on": 1283,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              },
+              {
                 "species_id": "recepta-conditivus",
                 "name": "Recepta Conditivus",
                 "genus": "Recepta",
@@ -810,27 +1091,20 @@
                 "value_with_bonus_cr": 71568500,
                 "sample_spacing_m": 150,
                 "grows_on": null,
-                "chance": null,
+                "chance": 0.2597968069666183,
                 "basis": "genus_list",
-                "sightings": 4575,
+                "sightings": null,
+                "measured_on": 1283,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
-              },
+              }
+            ],
+            "kinds": [
               {
-                "species_id": "recepta-deltahedronix",
-                "name": "Recepta Deltahedronix",
                 "genus": "Recepta",
-                "value_cr": 16202800,
-                "value_with_bonus_cr": 81014000,
-                "sample_spacing_m": 150,
-                "grows_on": null,
-                "chance": null,
-                "basis": "genus_list",
-                "sightings": 2173,
-                "seen_at": null,
-                "counted": false,
-                "sampled_at": null
+                "species": ["Recepta Umbrux", "Recepta Conditivus"],
+                "chance": 0.9739
               }
             ],
             "biological_signals": 2,
@@ -846,9 +1120,9 @@
               "measured_walked": 7,
               "measured": 11
             },
-            "pay_cr": 45143208,
+            "pay_cr": 40858663,
             "pay_if_there_cr": 45143208,
-            "minutes": 37.5,
+            "minutes": 36.52,
             "gravity_g": 0.270116141531559,
             "temperature_k": 198.645401,
             "atmosphere": "Thin Sulphur dioxide",
@@ -857,105 +1131,6 @@
             "landing": "yes",
             "record_at": "2026-07-07T11:44:00Z",
             "record_before_odyssey": false,
-            "sampled_at": null
-          }
-        ]
-      },
-      {
-        "rank": 8,
-        "system": {
-          "id64": "2968761674065",
-          "name": "Bleia Eork VJ-P b39-1"
-        },
-        "distance_ly": 17.0,
-        "jumps": 0,
-        "planets_known": 19,
-        "evidence": "known",
-        "pay_cr": 40393050,
-        "pay_if_there_cr": 89762334,
-        "minutes": 20.6,
-        "minutes_if_nothing": 2.39,
-        "cr_per_hour": 117660228,
-        "targets": [
-          {
-            "body_id": "720578909140953425",
-            "body_name": "Bleia Eork VJ-P b39-1 B 3",
-            "distance_to_arrival_ls": 284.166809,
-            "evidence": "known",
-            "finds": [
-              {
-                "species_id": "stratum-tectonicas",
-                "name": "Stratum Tectonicas",
-                "genus": "Stratum",
-                "value_cr": 19010800,
-                "value_with_bonus_cr": 95054000,
-                "sample_spacing_m": 500,
-                "grows_on": null,
-                "chance": 0.45,
-                "basis": "gravity",
-                "sightings": null,
-                "seen_at": null,
-                "counted": true,
-                "sampled_at": null
-              },
-              {
-                "species_id": "cactoida-vermis",
-                "name": "Cactoida Vermis",
-                "genus": "Cactoida",
-                "value_cr": 16202800,
-                "value_with_bonus_cr": 81014000,
-                "sample_spacing_m": 300,
-                "grows_on": null,
-                "chance": null,
-                "basis": "not_counted",
-                "sightings": 13347,
-                "seen_at": null,
-                "counted": false,
-                "sampled_at": null
-              },
-              {
-                "species_id": "tussock-virgam",
-                "name": "Tussock Virgam",
-                "genus": "Tussock",
-                "value_cr": 14313700,
-                "value_with_bonus_cr": 71568500,
-                "sample_spacing_m": 200,
-                "grows_on": null,
-                "chance": null,
-                "basis": "not_counted",
-                "sightings": 13197,
-                "seen_at": null,
-                "counted": false,
-                "sampled_at": null
-              }
-            ],
-            "biological_signals": null,
-            "geological_signals": null,
-            "walked": {
-              "state": "unknown",
-              "seen_at": null,
-              "visited_since": false
-            },
-            "bonus": {
-              "chance": 0.93,
-              "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
-            },
-            "pay_cr": 40393050,
-            "pay_if_there_cr": 89762334,
-            "minutes": 16.88,
-            "gravity_g": 0.0534317324360151,
-            "temperature_k": 410.915588,
-            "atmosphere": "Thin Water",
-            "pressure_atm": 0.0723375287244017,
-            "star": {
-              "state": "fits",
-              "star_class": "L"
-            },
-            "landing": "old_record",
-            "record_at": "2020-10-06T12:56:02Z",
-            "record_before_odyssey": true,
             "sampled_at": null
           }
         ]
@@ -993,9 +1168,17 @@
                 "chance": 0.18,
                 "basis": "gravity",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.18
               }
             ],
             "biological_signals": null,
@@ -1044,9 +1227,17 @@
                 "chance": 0.18,
                 "basis": "gravity",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.18
               }
             ],
             "biological_signals": null,
@@ -1113,9 +1304,17 @@
                 "chance": 0.12,
                 "basis": "gravity",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.12
               }
             ],
             "biological_signals": null,
@@ -1182,9 +1381,17 @@
                 "chance": 0.09,
                 "basis": "signals",
                 "sightings": null,
+                "measured_on": null,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.09
               }
             ],
             "biological_signals": 1,
@@ -1225,6 +1432,11 @@
         "y": -81.9375,
         "z": 2367.90625
       },
+      "2968761674065": {
+        "x": 7369.6875,
+        "y": -100.0,
+        "z": 2351.28125
+      },
       "646023419050": {
         "x": 7375.71875,
         "y": -75.65625,
@@ -1254,11 +1466,6 @@
         "x": 7366.125,
         "y": -99.71875,
         "z": 2333.6875
-      },
-      "2968761674065": {
-        "x": 7369.6875,
-        "y": -100.0,
-        "z": 2351.28125
       },
       "2968493238625": {
         "x": 7342.28125,

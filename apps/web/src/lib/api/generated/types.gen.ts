@@ -1943,6 +1943,10 @@ export type ExobiologyFind = {
      */
     sightings?: number | null;
     /**
+     * Measured On
+     */
+    measured_on?: number | null;
+    /**
      * Seen At
      */
     seen_at?: string | null;
@@ -2089,6 +2093,27 @@ export type ExobiologyIncome = {
      * Scans Cr
      */
     scans_cr: number;
+};
+
+/**
+ * ExobiologyKind
+ *
+ * A kind of life that is in a planet's worth. A planet has one species of it at
+ * most, so where several could be it, one of them is.
+ */
+export type ExobiologyKind = {
+    /**
+     * Genus
+     */
+    genus: string;
+    /**
+     * Species
+     */
+    species: Array<string>;
+    /**
+     * Chance
+     */
+    chance: number;
 };
 
 /**
@@ -2538,6 +2563,10 @@ export type ExobiologyTarget = {
      * Finds
      */
     finds: Array<ExobiologyFind>;
+    /**
+     * Kinds
+     */
+    kinds: Array<ExobiologyKind>;
     /**
      * Biological Signals
      */

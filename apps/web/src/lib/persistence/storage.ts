@@ -1367,11 +1367,12 @@ export const selectedRouteCodec = jsonCodec<{
 export type ExobiologyMark = 'done' | 'skip';
 
 /** What this browser remembers for the Exobiology page: the jump range and
- * distance typed last. The planets marked done or skipped, by number, are here
+ * distance typed last, and what they look for where it is not what the page does. The planets marked done or skipped, by number, are here
  * only until the member's account has them. */
 export interface ExobiologyChoices {
   jumpRange: string;
   distance: number | null;
+  lookFor?: string | null;
   marks: Record<string, ExobiologyMark>;
 }
 
@@ -1386,6 +1387,7 @@ export const exobiologyCodec = jsonCodec<ExobiologyChoices>((value) => {
   return {
     jumpRange: typeof value.jumpRange === 'string' ? value.jumpRange : '',
     distance: finiteNumberOrNull(value.distance),
+    lookFor: typeof value.lookFor === 'string' ? value.lookFor : null,
     marks,
   };
 });

@@ -49,7 +49,7 @@ from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import along, flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
+from edfinder_api.exobiology import along, cells, flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
 from edfinder_api.haul import claims, heard, keys
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
@@ -138,13 +138,28 @@ class ExobiologyFind(_Model):
     # genus; life signals were counted; the planet's gravity; or only that it
     # can grow on such a planet.
     basis: Literal["seen", "genus_list", "signals", "gravity", "not_counted"]
-    # On how many planets of this kind players have logged it.
+    # On how many planets of this kind players have logged it: only where its
+    # chance has not been measured.
     sightings: Optional[int] = None
+    # On how many mapped planets of this kind its chance was measured.
+    measured_on: Optional[int] = None
     seen_at: Optional[datetime] = None
     # Whether it is in the planet's worth.
     counted: bool
     # When the member sampled it there, by the journals they uploaded.
     sampled_at: Optional[datetime] = None
+
+
+class ExobiologyKind(_Model):
+    """A kind of life that is in a planet's worth. A planet has one species of it at
+    most, so where several could be it, one of them is."""
+
+    genus: str
+    # The likeliest first.
+    species: list[str]
+    # From 0 to 1, how likely one of them is there: 1 where it is known to be, or where
+    # it has not been measured and is counted as if it were.
+    chance: float
 
 
 class ExobiologyTarget(_Model):
@@ -158,6 +173,7 @@ class ExobiologyTarget(_Model):
     evidence: Literal["known", "possible", "not_counted"]
     # Those in its worth first.
     finds: list[ExobiologyFind]
+    kinds: list[ExobiologyKind]
     # None where they have not been counted.
     biological_signals: Optional[int] = None
     geological_signals: Optional[int] = None
@@ -581,7 +597,7 @@ def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_ra
         looking_for=ExobiologyLookingFor(id=choice.id, name=choice.name, species=[
             ExobiologySpecies(id=one["id"], name=one["name"], value_cr=one["value_cr"],
                               value_with_bonus_cr=ranking.with_bonus(one["value_cr"]))
-            for one in choice.species]),
+            for one in filter(cells.looked_for, choice.species)]),
         start=start, radius_ly=radius_ly, jump_range_ly=jump_range_ly,
         systems_looked_at=found.systems_looked_at, searched_ly=round(found.searched_ly, 1),
         walks_recorded=found.walks_recorded,
@@ -627,7 +643,10 @@ def _target(one: targets.Target) -> ExobiologyTarget:
             value_cr=find.species["value_cr"], value_with_bonus_cr=ranking.with_bonus(find.species["value_cr"]),
             sample_spacing_m=find.species["sample_spacing_m"], grows_on=find.species.get("grows_on"),
             chance=find.likely.chance, basis=find.likely.basis, sightings=find.likely.sightings,
+            measured_on=find.likely.measured_on,
             seen_at=find.likely.seen_at, counted=find.counted, sampled_at=find.sampled_at) for find in one.finds],
+        kinds=[ExobiologyKind(genus=kind.genus, species=[species["name"] for species in kind.species],
+                              chance=round(kind.chance, 4)) for kind in one.kinds],
         biological_signals=first.biological_signals, geological_signals=planet.geological_signals,
         walked=ExobiologyWalked(state=one.walked.state, seen_at=one.walked.seen_at,
                                 visited_since=one.walked.visited_since),
@@ -672,7 +691,7 @@ async def exobiology_targets(
     radius_ly: int = Query(targets.RADIUS_DEFAULT_LY, ge=1, le=targets.RADIUS_MAX_LY),
     jump_range_ly: float = Query(ge=targets.JUMP_RANGE_MIN_LY, le=targets.JUMP_RANGE_MAX_LY,
                                  allow_inf_nan=False),
-    species: str = Query(rules.STRATUM, max_length=60),
+    species: str = Query(rules.HIGH_VALUE, max_length=60),
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> ExobiologyTargets:
     user = await _member(request)

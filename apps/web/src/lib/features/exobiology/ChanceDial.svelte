@@ -4,7 +4,13 @@
   // chance, there is no figure to show, so it is the word for what is known.
   import type { ExobiologyTarget } from '$lib/api/client';
   import Gauge from '$lib/components/kit/Gauge.svelte';
-  import { bestChance, chanceText, lifeText, surest } from './exobiology';
+  import {
+    bestChance,
+    chanceText,
+    leading,
+    lifeText,
+    surest,
+  } from './exobiology';
 
   let { planets }: { planets: readonly ExobiologyTarget[] } = $props();
 
@@ -27,7 +33,7 @@
   </div>
 {:else if sure}
   <p class="cut-key">
-    <strong>{chanceText(sure.finds[0])}</strong>
+    <strong>{chanceText(leading(sure))}</strong>
     {#if life}<small>{life}</small>{/if}
   </p>
 {/if}
