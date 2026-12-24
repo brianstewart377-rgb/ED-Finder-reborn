@@ -13,11 +13,7 @@
     PackageCheck,
     ShoppingCart,
   } from '@lucide/svelte';
-  import {
-    getHaulCarriers,
-    type HaulCarriersAnswer,
-    type HaulTable,
-  } from '$lib/api/client';
+  import { type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import { inAdvance, late } from '$lib/components/late-part.svelte';
@@ -49,12 +45,11 @@
   import BringForm from './BringForm.svelte';
   import { buildMarks, putBuildsBack } from './build-marks';
   import BuildPace from './BuildPace.svelte';
-  import { cameBack, carrierState } from './carrier-link';
-  import { createCarrierLinkAsking } from './carrier-link-asking.svelte';
   import { carriersNote } from './carriers-note';
   import FinishedBuilds from './FinishedBuilds.svelte';
   import GoodsTable from './GoodsTable.svelte';
   import { createHaulAsking } from './haul-asking.svelte';
+  import { createHaulCarriers } from './haul-carriers.svelte';
   import { lateParts } from './late-parts';
   import type { LoadToBuy } from './load-to-buy';
   import { fitToWindow } from './pane-height';
@@ -150,10 +145,7 @@
       )
         chosen = 'all';
     },
-    onagain: () => {
-      if (panel !== null && Date.now() - carriersAskedAt >= CARRIERS_EVERY_MS)
-        void lookForCarriers();
-    },
+    onagain: () => void carriers.again(),
   });
   const answer = $derived(asking.answer);
   const now = $derived(asking.now);
@@ -171,15 +163,6 @@
   let loadMarkets = $state<number[] | null>(null);
   // One load of many, when Where to buy was opened for that.
   let oneLoad = $state.raw<LoadToBuy | null>(null);
-  // How the carriers' links to Frontier stand, for the Carrier button and the
-  // carrier panel; and what the page's address said as it was opened, which is
-  // where Frontier says how a sign-in went.
-  const links = createCarrierLinkAsking();
-  const openedWith = typeof location === 'undefined' ? '' : location.search;
-  // Where the member's carriers are, asked for when a panel that says so opens.
-  let carriers = $state.raw<HaulCarriersAnswer | null>(null);
-  let carriersFailed = $state(false);
-  let carriersAskedAt = 0;
   // The system being looked at: the one chosen last time, kept in this
   // browser, otherwise the one docked at most recently.
   // A system named in the address (Plan's "Open Haul" link) comes first.
@@ -518,49 +501,23 @@
         answer && whoseHold(answer),
       ),
   );
-  const carrier = $derived(
-    carrierState(
-      links.answer,
-      answer?.carrier_counted_t === null ||
-        answer?.carrier_counted_t === undefined
-        ? null
-        : answer.carrier_at,
-      links.failed,
-      thisMinute().valueOf(),
-    ),
+  const carriers = createHaulCarriers(
+    {
+      get answer() {
+        return answer;
+      },
+      get listing() {
+        return $auth.authenticated && somethingListed;
+      },
+      get open() {
+        return panel !== null;
+      },
+      get to() {
+        return haulingKey;
+      },
+    },
+    () => (panel = 'carrier'),
   );
-
-  /** Where the carriers are, and how far from the system being looked at. What
-   * is known stays on the screen until the answer has come. */
-  async function askForCarriers(to: string | null): Promise<void> {
-    carriersFailed = false;
-    carriersAskedAt = Date.now();
-    try {
-      const next = await getHaulCarriers(to);
-      // Another system may have been chosen meanwhile.
-      if (to === haulingKey) carriers = next;
-    } catch {
-      if (to === haulingKey) carriersFailed = true;
-    }
-  }
-  $effect(() => {
-    if (panel === null) return;
-    const to = haulingKey;
-    untrack(() => void askForCarriers(to));
-  });
-
-  // The links are asked for once there is a Carrier button to say it.
-  const listing = $derived($auth.authenticated && somethingListed);
-  let shownBack = false;
-  $effect(() => {
-    if (listing) untrack(() => void links.load().then(maybeBack));
-  });
-  function maybeBack(): void {
-    if (shownBack || !cameBack(openedWith, links.answer?.links.length ?? 0))
-      return;
-    shownBack = true;
-    backFromFrontier();
-  }
 
   // What is open and has no code yet is asked for; without a press, it is
   // fetched once the builds stand there. A page with none has the plugin on it
@@ -580,32 +537,8 @@
     if (stands) return inAdvance(lateParts);
   });
 
-  // It looks for a station that sells fuel too.
-  const CARRIERS_EVERY_MS = 5 * 60_000;
-  /** Where the carriers are now, for a panel that is left open. What it says
-   * stays when the site does not answer. */
-  async function lookForCarriers(): Promise<void> {
-    const to = haulingKey;
-    carriersAskedAt = Date.now();
-    const next = await getHaulCarriers(to).catch(() => null);
-    if (!next || to !== haulingKey) return;
-    carriers = next;
-    carriersFailed = false;
-  }
-
   function shut(which: typeof panel): void {
     if (panel === which) panel = null;
-  }
-
-  /** The member is back from Frontier: show the carrier panel, once. The
-   * words Frontier's answer left in the address go, so that loading the page
-   * again does not open it again. */
-  function backFromFrontier(): void {
-    panel = 'carrier';
-    const address = new URL(location.href);
-    address.searchParams.delete('carrier');
-    address.searchParams.delete('auth');
-    history.replaceState(history.state, '', address);
   }
 
   /** Lists builds again that were taken for finished, and opens the first. */
@@ -735,7 +668,7 @@
     if (!authenticated) {
       wasAuthenticated = false;
       asking.forget();
-      carriers = null;
+      carriers.forget();
       return;
     }
     if (!wasAuthenticated) {
@@ -790,18 +723,18 @@
 {#snippet actions()}
   <div class="haul-bar">
     <Key
-      class={carrier.needsYou ? 'haul-carrier-needs-you' : undefined}
+      class={carriers.state.needsYou ? 'haul-carrier-needs-you' : undefined}
       aria-expanded={panel === 'carrier'}
-      title={carrier.each}
+      title={carriers.state.each}
       onclick={() => (panel = 'carrier')}
       data-testid="haul-carrier-open"
     >
       {#snippet icon()}<Container size={17} aria-hidden="true" />{/snippet}
-      Carrier: {carrier.text}{#if carrier.late}<span
+      Carrier: {carriers.state.text}{#if carriers.state.late}<span
           class="haul-carrier-late"
           data-testid="haul-carrier-late"
           ><CircleAlert size={15} aria-hidden="true" /><span class="sr-only"
-            >{carrier.late}</span
+            >{carriers.state.late}</span
           ></span
         >{/if}
     </Key>
@@ -1375,7 +1308,7 @@
         </p>
         {#key oneLoad}
           <parts.WhereToBuy
-            carriers={carriers?.carriers}
+            carriers={carriers.places?.carriers}
             marketId={null}
             {needs}
             memory="load"
@@ -1401,7 +1334,7 @@
           </p>
           {#key loadBuilds.map((build) => build.market_id).join(',')}
             <parts.WhereToBuy
-              carriers={carriers?.carriers}
+              carriers={carriers.places?.carriers}
               marketId={null}
               needs={loadTable}
               counted={loadBuilds.map((build) => build.market_id)}
@@ -1415,7 +1348,7 @@
       {:else if table && somethingToBuy}
         {#key chosenBuild ? chosenBuild.market_id : (whereMemory ?? 'together')}
           <parts.WhereToBuy
-            carriers={carriers?.carriers}
+            carriers={carriers.places?.carriers}
             marketId={chosenBuild && !isPlanned(chosenBuild)
               ? chosenBuild.market_id
               : null}
@@ -1459,7 +1392,7 @@
           carriers={answer.carriers ?? []}
           carrierAt={answer.carrier_at}
           systemName={fitGroup?.name ?? 'this system'}
-          places={fitGroup?.key === haulingKey ? carriers?.carriers : []}
+          places={fitGroup?.key === haulingKey ? carriers.places?.carriers : []}
           shown={panel === 'fit'}
           onwhere={(markets) => {
             oneLoad = null;
@@ -1488,13 +1421,13 @@
           mine={answer.my_carriers}
           seen={answer.carrier_total_t !== null &&
             answer.carrier_total_t !== undefined}
-          {links}
-          search={openedWith}
-          {carriers}
-          {carriersFailed}
+          links={carriers.links}
+          search={carriers.openedWith}
+          carriers={carriers.places}
+          carriersFailed={carriers.failed}
           haulingTo={chosenShared?.system_name ??
             (planKey ? (active?.name ?? null) : null)}
-          oncarriers={() => void askForCarriers(haulingKey)}
+          oncarriers={() => void carriers.ask()}
           counted={{ carriers: answer.carriers ?? [], at: answer.carrier_at }}
           onsaved={() => asking.refresh()}
         />{/if}
