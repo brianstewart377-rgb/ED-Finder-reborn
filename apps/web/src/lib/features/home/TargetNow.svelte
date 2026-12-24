@@ -1,7 +1,6 @@
 <script lang="ts">
   // The next exobiology target, from the member's last search in this browser:
-  // its name to copy, and what to check once there.
-  import { Copy } from '@lucide/svelte';
+  // its name to copy, with the icon beside it, and what to check once there.
   import { resolve } from '$app/paths';
   import Key from '$lib/components/kit/Key.svelte';
   import { jumpsText, millions } from '$lib/features/exobiology/exobiology';
@@ -26,22 +25,6 @@
   const worth = $derived(
     stop.planets.reduce((sum, planet) => sum + planet.worth_cr, 0),
   );
-  let said = $state('');
-
-  async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(stop.name);
-      said = 'Copied';
-    } catch {
-      said = 'Copy it by hand';
-    }
-  }
-  // Another target is not copied yet. The same one, read again, still is.
-  const which = $derived(stop.id64);
-  $effect(() => {
-    void which;
-    said = '';
-  });
 </script>
 
 <section aria-label="Next exobiology target" data-testid="now-target">
@@ -64,10 +47,6 @@
       From your search near <span>{start}</span>, {ago(foundAt, now.valueOf())}
     </p>
     {#snippet actions()}
-      <Key onclick={() => void copy()} data-testid="now-copy-target">
-        {#snippet icon()}<Copy size={16} aria-hidden="true" />{/snippet}
-        <span role="status">{said || 'Copy name'}</span>
-      </Key>
       <Key href={resolve('/exobiology')}>Exobiology</Key>
     {/snippet}
   </SystemTile>

@@ -204,15 +204,21 @@ describe('the front page of a member', () => {
   it('says where to sell it: the nearest place and their own port, one press from EDMC', async () => {
     render(HomeNow);
     const sell = await screen.findByTestId('now-sell');
-    const [nearest, own] = [...sell.querySelectorAll('p')].map((one) =>
+    const summary = sell.querySelector('summary')!;
+    const said = [summary, ...sell.querySelectorAll('[data-sell]')].map((one) =>
       one.textContent!.replace(/\s+/gu, ' ').trim(),
     );
-    expect(nearest).toMatch(
-      /^Nearest to sell The Pipework, NGC 5315 Sector PD-S b4-1, 3,118\.5 ly\./u,
+    expect(said[0]).toBe('Nearest place to sell: The Pipework, 3,118.5 ly');
+    expect(said[1]).toMatch(
+      /^In NGC 5315 Sector PD-S b4-1\. Services seen on \d+ \w+ 2026\./u,
     );
-    expect(own).toMatch(
-      /^Your own port Zhuravleva Landing, CPD-65 2513, .+ seen on \d+ \w+ 2026\./u,
+    expect(said[2]).toMatch(
+      /^Your own port: Zhuravleva Landing, CPD-65 2513, .+ seen on \d+ \w+ 2026\./u,
     );
+    // Only the place itself is on the page until it is asked for.
+    expect(sell.querySelector('[data-sell]')).not.toBeVisible();
+    await fireEvent.click(summary);
+    expect(sell.querySelector('[data-sell]')).toBeVisible();
     await fireEvent.click(
       await within(sell).findByRole('button', {
         name: 'Next stop in EDMC: CPD-65 2513',
@@ -250,6 +256,10 @@ describe('the front page of a member', () => {
       holdings: [together, first, { ...second, total_cr: 0 }],
     });
     render(HomeNow);
+    await screen.findByTestId('now-sell');
+    await fireEvent.click(
+      document.querySelector('[data-testid=now-sell] > summary')!,
+    );
     await fireEvent.click(
       await screen.findByRole('button', {
         name: `Next stop in EDMC for ${first.commander}: CPD-65 2513`,
@@ -456,9 +466,10 @@ describe('the front page of a member', () => {
     expect(target).toHaveTextContent(
       `From your search near ${TARGETS.start.name}, less than a minute ago`,
     );
-    await fireEvent.click(within(target).getByTestId('now-copy-target'));
+    await fireEvent.click(
+      within(target).getByRole('button', { name: /^Copy/u }),
+    );
     expect(writeText).toHaveBeenCalledWith(second.system.name);
-    expect(await within(target).findByText('Copied')).toBeVisible();
     expect(api.getExobiologyTargets).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
     // Not another member's on this browser, nor one from weeks ago.
@@ -522,7 +533,7 @@ describe('the front page of a member', () => {
       theRoutes.has({ stops });
       render(HomeNow);
       const next = await screen.findByTestId('now-next-stop');
-      expect(next).toHaveTextContent(`Next stop 1 of ${stops.length}`);
+      expect(next).toHaveTextContent(`Your stops Stop 1 of ${stops.length}`);
       expect(next).toHaveTextContent(stops[0].station!);
       expect(next).toHaveTextContent(stops[0].goods![0].name);
       expect(
@@ -688,9 +699,9 @@ describe('the front page of a member', () => {
       });
       render(HomeNow);
       const [trip, buying] = await screen.findAllByTestId('now-next-stop');
-      expect(trip).toHaveTextContent(`Next stop: ${TWO.commander_name}`);
+      expect(trip).toHaveTextContent(`Your trip: ${TWO.commander_name}`);
       expect(trip).toHaveTextContent('Sol');
-      expect(buying).toHaveTextContent(`Next stop: ${ONE.commander_name}`);
+      expect(buying).toHaveTextContent(`Your stops: ${ONE.commander_name}`);
       await fireEvent.click(within(buying).getByTestId('route-next'));
       await waitFor(() => expect(buying).toHaveTextContent(stops[1].station!));
       expect(trip).toHaveTextContent('1 of 1');
@@ -877,9 +888,7 @@ describe('the front page of a member', () => {
         new Promise((resolve) => (answer = resolve)),
       );
       render(HomeNow);
-      expect(
-        await screen.findByText('Plugin last heard from 20 minutes ago'),
-      ).toBeVisible();
+      expect(await screen.findByText('Plugin: 20 minutes ago')).toBeVisible();
       expect(screen.queryByTestId('now-first-steps')).toBeNull();
       answer(NO_JOURNALS);
       const steps = await screen.findByTestId('now-first-steps');

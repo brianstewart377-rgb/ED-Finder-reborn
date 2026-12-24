@@ -2,7 +2,7 @@
   // The next stop of a list the member sent to EDMC, whatever it is: a
   // station to buy at, or a system of a trip. In one line at the top of the
   // front page, with its name to copy, and whose it is where they have two
-  // commanders.
+  // commanders. The list has the name it has on Haul and on Exobiology.
   import { resolve } from '$app/paths';
   import type { MyRoute } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
@@ -49,13 +49,11 @@
   <div class="where">
     <h2 {id}>
       <a href={trip ? resolve(`/map?log=${PLANNED}`) : resolve('/build/haul')}
-        >{stop ? 'Next stop' : trip ? 'Your trip' : 'Your stops'}{whose
-          ? `: ${whose}`
-          : ''}</a
+        >{trip ? 'Your trip' : 'Your stops'}{whose ? `: ${whose}` : ''}</a
       >
       <small role="status"
         >{stop
-          ? `${done + 1} of ${total}`
+          ? `Stop ${done + 1} of ${total}`
           : total === 1
             ? 'Done'
             : `All ${total} done`}{old
@@ -104,18 +102,17 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.7rem 1.6rem;
-    margin-bottom: 0.9rem;
-    padding: 0.9rem 1rem;
+    padding: 0.7rem 1rem;
   }
   .where {
-    flex: 1 1 16rem;
+    flex: 1 1 13rem;
     min-width: 0;
   }
   .end {
     margin-top: 0.5rem;
   }
   .goods {
-    flex: 1 1 16rem;
+    flex: 1 1 13rem;
     min-width: 0;
   }
   h2 {

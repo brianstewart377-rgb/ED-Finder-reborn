@@ -97,7 +97,7 @@
     line-height: 1.45;
   }
   /* A button or a link on the tile is pressed itself, not the tile. */
-  .words :global(:is(button, a, .term, .copy-text)) {
+  .words :global(:is(button, a, summary, .term, .copy-text)) {
     position: relative;
     z-index: 1;
   }

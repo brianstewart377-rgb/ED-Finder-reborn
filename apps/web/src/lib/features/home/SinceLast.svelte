@@ -141,7 +141,6 @@
     grid-template: 'title key' auto 'lines lines' auto / minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.35rem 1.2rem;
-    margin-bottom: 0.9rem;
     padding: 0.9rem 1rem;
   }
   h2 {
