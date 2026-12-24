@@ -48,7 +48,7 @@ def edmc(monkeypatch):
     for name in ("_sender", "_target", "_tracker", "_route", "_newer"):
         monkeypatch.setattr(plugin.wiring, name, None)
     named = dict.fromkeys(("Frame", "Label", "EntryMenu", "Checkbutton"), Widget)
-    tk = types.SimpleNamespace(**named, Button=Button, W="w", EW="ew", LEFT="left", StringVar=lambda value: value,
+    tk = types.SimpleNamespace(**named, Button=Button, W="w", NW="nw", EW="ew", LEFT="left", StringVar=lambda value: value,
                                IntVar=lambda value: value)
     monkeypatch.setitem(sys.modules, "tkinter", tk)
     monkeypatch.setitem(sys.modules, "myNotebook", tk)
@@ -153,6 +153,16 @@ def test_heard_of_before_the_window_is_on_the_screen_it_is_there_once_it_is(edmc
     assert edmc.says is None
     edmc.ui["frame"].bound["<Map>"](None)
     assert edmc.says == "A newer plugin is out: 9.0.0"
+
+
+def test_what_was_said_before_that_is_there_too_and_no_line_makes_the_window_wider(edmc, monkeypatch):
+    monkeypatch.setattr(Widget, "event_generate", lambda self, event, when: None)
+    plugin._tell("Connected to ED-Finder")
+    assert edmc.ui["status"]["text"] == "Waiting for the game"
+    edmc.ui["frame"].bound["<Map>"](None)
+    assert edmc.ui["status"]["text"] == "Connected to ED-Finder"
+    for line in ("status", "site", "goods", "planets", "target_text", "not_sent", "newer_text"):
+        assert 0 < int(edmc.ui[line]["wraplength"]) <= 420, line
 
 
 def test_a_site_that_takes_it_back_takes_the_line_away(edmc):

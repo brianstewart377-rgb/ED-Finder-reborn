@@ -60,7 +60,7 @@ export const SENT_IF_USED: readonly Sent[] = [
     what: 'The builds you chose in it',
   },
   {
-    when: '“Enable Fleetcarrier CAPI Queries” is ticked in EDMC',
+    when: '“Enable Fleet Carrier CAPI Queries” is ticked in EDMC',
     what: "Your carrier's call sign, and the name and tonnes of each good on it",
   },
 ];

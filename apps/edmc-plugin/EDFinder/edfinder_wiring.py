@@ -111,6 +111,8 @@ def _ask_route(url: str, body: dict, key: str) -> Any:
         _route_session = timeout_session.new_session()
     answer = _answer(_route_session, url, body, key)
     _hear_newest(answer)
+    if _target is not None and isinstance(answer, tuple) and isinstance(answer[1], dict):
+        _target.hear_marked(answer[1].get("targets_marked"))
     return answer
 
 

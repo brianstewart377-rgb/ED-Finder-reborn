@@ -21,7 +21,7 @@ commander. EDMC's own journal feed is used only for the window.
 
 What is sent, and nothing else: the journal events listed in ``KINDS``
 (edfinder_journal.py), each cut down to the fields named for it in ``SLIM`` (so never
-your credits, or your carrier's bank balance), and, when EDMC's "Enable Fleetcarrier CAPI Queries"
+your credits, or your carrier's bank balance), and, when EDMC's "Enable Fleet Carrier CAPI Queries"
 option is on, the goods Frontier lists on your fleet carrier (one
 ``CapiFleetCarrier`` line each time EDMC fetches them), with
 your commander's Frontier ID so the site can check the commander is linked to
@@ -76,7 +76,10 @@ has stops of their own, and nothing else. When you leave a stop, or press Next o
 which stop is next, so that the page shows the same; not what you bought there.
 With the answer comes the number of the plugin the site gives out. When that is
 newer than this one the window says so, once each time EDMC runs. It only says it:
-the plugin never fetches or changes a file of its own.
+the plugin never fetches or changes a file of its own. And with it come the planets you
+marked Done or Skip on the Exobiology page of late, so that the window does not go on
+naming one of them as the next target. For that too nothing is sent: not which target
+the window shows.
 
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
@@ -226,7 +229,7 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
 
 def capi_fleetcarrier(data: Any) -> Optional[str]:
     """EDMC has just fetched Frontier's data for your fleet carrier (only when
-    "Enable Fleetcarrier CAPI Queries" is on in EDMC's settings; EDMC asks when
+    "Enable Fleet Carrier CAPI Queries" is on in EDMC's settings; EDMC asks when
     Carrier Management is opened, goods are moved or EDMC starts, at most every
     15 minutes). Send the goods it lists, as the commander EDMC follows."""
     if wiring._sender is None:

@@ -102,6 +102,19 @@ async def planets(conn: Any, account_id: uuid.UUID) -> frozenset[int]:
     return frozenset(int(one) for one in (await load(conn, account_id, [PLANET]))[PLANET])
 
 
+async def planets_lately(conn: Any, account_id: uuid.UUID, within: timedelta, most: int) -> list[int]:
+    """The planets marked last, by number: at most so many, and none older. None
+    before the table is there."""
+    if not await ready(conn):
+        return []
+    return [int(row["thing"]) for row in await conn.fetch(
+        """
+        SELECT thing FROM v3_private.member_mark
+         WHERE owner_account_id = $1 AND kind = $2 AND mark = ANY($3::text[]) AND changed_at > now() - $4::interval
+         ORDER BY changed_at DESC, thing LIMIT $5
+        """, account_id, PLANET, sorted(MARKS[PLANET]), within, most)]
+
+
 async def change(conn: Any, account_id: uuid.UUID, changes: Sequence[Change], *, from_before: bool = False) -> None:
     """Mark things, or take their marks off. ``from_before``: these are what a
     browser held before the account did, or a plugin's Skip, and are only added

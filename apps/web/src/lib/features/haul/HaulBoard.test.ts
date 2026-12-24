@@ -717,7 +717,7 @@ describe('the Haul page', () => {
       expect(consent).toHaveTextContent(CONSENT_LINE);
       expect(consent.closest('details')).toBeNull();
       expect(
-        within(panel).getByText(/Enable Fleetcarrier CAPI Queries/),
+        within(panel).getByText(/Enable Fleet Carrier CAPI Queries/),
       ).toBeVisible();
       expect(within(panel).getByTestId('haul-carrier-type')).toBeVisible();
     });
