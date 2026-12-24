@@ -5,9 +5,8 @@
   // site, sent by ED-Finder's EDMC plugin. The game says nothing when a site
   // is finished unless the member is docked there, so builds not read for a
   // fortnight start unticked, and the member ticks what counts.
-  import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { resolve } from '$app/paths';
-  import { ApiError } from '@ed-finder/api-client/core';
   import {
     CircleAlert,
     Container,
@@ -15,13 +14,10 @@
     ShoppingCart,
   } from '@lucide/svelte';
   import {
-    getHaul,
     getHaulCarriers,
-    type HaulAnswer,
     type HaulCarriersAnswer,
     type HaulTable,
   } from '$lib/api/client';
-  import { onComingBack } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import { inAdvance, late } from '$lib/components/late-part.svelte';
@@ -46,26 +42,19 @@
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
   import { commanderShown } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
-  import { lookWhileOpen } from '$lib/marks/account-marks';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import { thisMinute } from '$lib/words/this-minute';
   import { tellAgain } from '$lib/marks/news-marks';
   import BringForm from './BringForm.svelte';
-  import {
-    buildChoices,
-    buildMarks,
-    buildsPutBack,
-    countBuilds,
-    putBuildsBack,
-    ticksInWords,
-  } from './build-marks';
+  import { buildMarks, putBuildsBack } from './build-marks';
   import BuildPace from './BuildPace.svelte';
   import { cameBack, carrierState } from './carrier-link';
   import { createCarrierLinkAsking } from './carrier-link-asking.svelte';
   import { carriersNote } from './carriers-note';
   import FinishedBuilds from './FinishedBuilds.svelte';
   import GoodsTable from './GoodsTable.svelte';
+  import { createHaulAsking } from './haul-asking.svelte';
   import { lateParts } from './late-parts';
   import type { LoadToBuy } from './load-to-buy';
   import { fitToWindow } from './pane-height';
@@ -79,7 +68,6 @@
     type PlannedBuild,
   } from './planned';
   import { createPlannedBuilds } from './planned-builds.svelte';
-  import { isEveryBuild, withPutBack } from './put-back';
   import RemoveBuild from './RemoveBuild.svelte';
   import ShareBuild from './ShareBuild.svelte';
   import SharedWithMe from './SharedWithMe.svelte';
@@ -91,12 +79,9 @@
     onTheWay,
     readText,
     sharedWithText,
-    tickedIds,
   } from './sharing';
   import {
     buildNames,
-    addsUpWanted,
-    countedIds,
     groupTick,
     commanderHolds,
     isForgotten,
@@ -114,7 +99,6 @@
     tonnes,
     tripsLeft,
     whoseHold,
-    type CountChoices,
     type SearchMemory,
   } from './haul';
   import type { HaulBuild } from '$lib/api/client';
@@ -157,34 +141,26 @@
   // What a press opens, once its code is here (late-parts.ts).
   const parts = $derived(lateParts.here);
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
-  let given = $state.raw<HaulAnswer | null>(null);
-  // The finished builds the member has put back in the list.
-  const putBack = $derived($buildsPutBack);
-  const answer = $derived(given && withPutBack(given, putBack));
-  let loading = $state(false);
-  // True from a tick (or showing other sites) until the site has added the
-  // builds up again, so a table that is still the old one is not read as the
-  // new total.
-  let adding = $state(false);
-  let notReady = $state(false);
-  let problem = $state<string | null>(null);
-  // What the page's own asking came back with when it failed, and when the
-  // site answered last.
-  let trouble = $state.raw<unknown>(null);
-  let troubleAt = $state(0);
-  let answeredAt = $state(0);
+  const asking = createHaulAsking({
+    onread: () => {
+      if (
+        typeof chosen === 'number' &&
+        chosen > 0 &&
+        ![...builds, ...shared].some((build) => build.market_id === chosen)
+      )
+        chosen = 'all';
+    },
+    onagain: () => {
+      if (panel !== null && Date.now() - carriersAskedAt >= CARRIERS_EVERY_MS)
+        void lookForCarriers();
+    },
+  });
+  const answer = $derived(asking.answer);
+  const now = $derived(asking.now);
   // What is being looked at: one build by its market number (a planned one's
   // is below zero), all that are planned in the system, or the ticked ones.
   let chosen = $state<number | 'all' | 'planned'>('all');
   let wasAuthenticated = false;
-  let generation = 0;
-  // What the member has ticked or unticked, kept on their account. The last
-  // total was asked for with these.
-  lookWhileOpen(buildMarks);
-  const choices = $derived<CountChoices>($buildChoices);
-  let addedWith = '';
-  // When the builds were read from the site, for "not read for a fortnight".
-  let now = $state(new Date());
   // The side panel that is open, if any. Where to buy is about the build being
   // looked at, or the builds being counted when none is chosen. The other two
   // stay open as builds are ticked or another is chosen.
@@ -211,16 +187,11 @@
     untrack(() => system) || loadSystemKey(storage),
   );
 
-  // Once any of the member's claims is known, the site lists only the builds
-  // in systems they have claimed, so everything here is theirs to list.
-  const builds = $derived(answer?.builds ?? []);
-  const shown = $derived(builds);
-  // The builds other members share with this one: listed apart, and counted
-  // only once they are ticked. The site keeps those ticks.
-  const shared = $derived(answer?.shared ?? []);
-  const ticked = $derived(tickedIds(shared));
+  const builds = $derived(asking.builds);
+  const shared = $derived(asking.shared);
+  const ticked = $derived(asking.ticked);
   const sharedGroups = $derived(systemGroups(shared));
-  const counted = $derived([...countedIds(shown, choices, now), ...ticked]);
+  const counted = $derived(asking.counted);
   // Whose systems the list shows: everyone's, or one commander's. It changes
   // the list alone. What is counted, and so every figure and what is to buy,
   // stays as it was ticked, and the page says when some of it is not listed.
@@ -240,7 +211,7 @@
   });
   const everyGroup = $derived(
     withPlans(
-      systemGroups(shown),
+      systemGroups(builds),
       planned.systems,
       asked && /^[1-9][0-9]{0,19}$/u.test(asked)
         ? { key: asked, name: planned.askedName ?? 'this system' }
@@ -439,9 +410,9 @@
   /** "2 of 3 builds and 1 planned", of which each is counted. */
   const countedText = $derived(
     `${counted.length} of ${
-      shown.length + ticked.length === 1
+      builds.length + ticked.length === 1
         ? '1 build'
-        : `${shown.length + ticked.length} builds`
+        : `${builds.length + ticked.length} builds`
     }${planned.counted.length > 0 ? ` and ${planned.counted.length} planned` : ''}`,
   );
   // Narrow, the list of builds folds into one line, as the search does on Find.
@@ -609,6 +580,19 @@
     if (stands) return inAdvance(lateParts);
   });
 
+  // It looks for a station that sells fuel too.
+  const CARRIERS_EVERY_MS = 5 * 60_000;
+  /** Where the carriers are now, for a panel that is left open. What it says
+   * stays when the site does not answer. */
+  async function lookForCarriers(): Promise<void> {
+    const to = haulingKey;
+    carriersAskedAt = Date.now();
+    const next = await getHaulCarriers(to).catch(() => null);
+    if (!next || to !== haulingKey) return;
+    carriers = next;
+    carriersFailed = false;
+  }
+
   function shut(which: typeof panel): void {
     if (panel === which) panel = null;
   }
@@ -624,212 +608,11 @@
     history.replaceState(history.state, '', address);
   }
 
-  function explain(cause: unknown): string {
-    if (cause instanceof ApiError) {
-      const detail =
-        cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-          ? (cause.body as { detail: unknown }).detail
-          : null;
-      if (typeof detail === 'string') return detail;
-      // A page in place of an answer (Cloudflare's, when the site is down):
-      // say so plainly rather than show the page's text.
-      return 'The site could not be reached. Try again in a minute.';
-    }
-    return cause instanceof Error ? cause.message : String(cause);
-  }
-
-  /** The site has answered: no trouble from before is so any longer. */
-  function answered(): void {
-    answeredAt = Date.now();
-    trouble = null;
-    problem = null;
-  }
-
-  /** Asks the site again. A quiet one (the page doing it by itself) shows
-   * nothing while it waits, and what is on screen stays when it fails. That is
-   * only said once it goes on (NotAnswered). */
-  async function refresh(quiet = false): Promise<void> {
-    const mine = ++generation;
-    if (!quiet) {
-      loading = true;
-      problem = null;
-    }
-    // What was ticked on another device since, asked for beside the rest.
-    const ticks = buildMarks.look();
-    try {
-      // Every open build is listed, but the total adds up only those that
-      // count. They are nearly always the ones that counted last time, so
-      // those are asked for at once.
-      const listed = answer?.builds ?? [];
-      const last = [...countedIds(listed, choices, new Date()), ...ticked];
-      const every = [
-        ...(given?.builds ?? []),
-        ...shared.filter((build) => build.helping),
-      ];
-      const asked = isEveryBuild(last, { builds: every }) ? undefined : last;
-      let next = await (asked ? getHaul(undefined, asked) : getHaul());
-      await ticks;
-      if (mine !== generation) return;
-      addedWith = ticksInWords(choices, putBack);
-      const when = new Date();
-      // Asked again only where that was not it: at the first look, or when the
-      // list of builds, or how old one's reading is, has changed. A finished
-      // one the member put back counts too, and is in the total only when it is
-      // asked for. Of the builds shared with them, the ticked ones count.
-      const shownNow = withPutBack(next, putBack).builds;
-      const theirs = next.shared ?? [];
-      const wanted = [
-        ...countedIds(shownNow, choices, when),
-        ...tickedIds(theirs),
-      ];
-      const added = asked
-        ? [...shownNow, ...theirs]
-        : [...next.builds, ...theirs.filter((build) => build.helping)];
-      if (!addsUpWanted(added, asked, wanted)) {
-        next = await getHaul(undefined, wanted);
-        if (mine !== generation) return;
-      }
-      now = when;
-      given = next;
-      answered();
-      // One put back is finished no longer by what the site says now, or gone.
-      const still = putBack.filter((id) =>
-        next.finished?.some((build) => build.market_id === id),
-      );
-      if (still.length < putBack.length)
-        void putBuildsBack(
-          putBack.filter((id) => !still.includes(id)),
-          false,
-        );
-      addedWith = ticksInWords(choices, putBack);
-      notReady = false;
-      if (
-        typeof chosen === 'number' &&
-        chosen > 0 &&
-        ![...builds, ...shared].some((build) => build.market_id === chosen)
-      )
-        chosen = 'all';
-    } catch (cause) {
-      if (mine !== generation) return;
-      if (quiet) {
-        trouble = cause;
-        troubleAt = Date.now();
-      } else if (cause instanceof ApiError && cause.status === 503)
-        notReady = true;
-      else problem = explain(cause);
-    } finally {
-      if (mine === generation) {
-        // The newest question has been answered, whatever it was: an older
-        // Refresh it overtook is not coming back to clear its own flag.
-        adding = false;
-        loading = false;
-      }
-    }
-  }
-
-  // While the page is open and in view it asks again every half minute, and
-  // when the member comes back to it, so what the plugin has just sent shows
-  // without pressing Refresh. Not while they are typing in a box.
-  const AGAIN_EVERY_MS = 30_000;
-  // It looks for a station that sells fuel too.
-  const CARRIERS_EVERY_MS = 5 * 60_000;
-  // The boxes a member types into. A tick box or a drop-down keeps the focus
-  // once it has been clicked, but nothing is being typed in it: counting those
-  // would stop the page asking again until the member clicked somewhere else.
-  const TEXT_BOXES = new Set([
-    'text',
-    'search',
-    'number',
-    'email',
-    'url',
-    'tel',
-    'password',
-  ]);
-  /** Not when they have gone back to the game and left the cursor in one: the
-   * page beside it would stand still for the evening. */
-  function typing(): boolean {
-    const active = document.activeElement;
-    return (
-      document.hasFocus() &&
-      (active instanceof HTMLTextAreaElement ||
-        (active instanceof HTMLInputElement && TEXT_BOXES.has(active.type)))
-    );
-  }
-  /** Coming back to the tab is told twice, by the tab and by the window; and
-   * somebody who goes to and fro between the game and the page comes back all
-   * the time. */
-  const NOT_AGAIN_MS = 10_000;
-  let askedAgainAt = 0;
-  function askAgain(): void {
-    if (
-      Date.now() - askedAgainAt < NOT_AGAIN_MS ||
-      answer === null ||
-      loading ||
-      document.visibilityState !== 'visible' ||
-      typing()
-    )
-      return;
-    askedAgainAt = Date.now();
-    void refresh(true);
-    if (panel !== null && Date.now() - carriersAskedAt >= CARRIERS_EVERY_MS)
-      void lookForCarriers();
-  }
-  /** Where the carriers are now, for a panel that is left open. What it says
-   * stays when the site does not answer. */
-  async function lookForCarriers(): Promise<void> {
-    const to = haulingKey;
-    carriersAskedAt = Date.now();
-    const next = await getHaulCarriers(to).catch(() => null);
-    if (!next || to !== haulingKey) return;
-    carriers = next;
-    carriersFailed = false;
-  }
-  onMount(() => {
-    const timer = setInterval(askAgain, AGAIN_EVERY_MS);
-    const stop = onComingBack(askAgain);
-    return () => {
-      clearInterval(timer);
-      stop();
-    };
-  });
-
-  /** Ticks or unticks builds (one, or all of a system's), keeps the choice,
-   * and adds up again once. */
-  async function count(marketIds: number[], on: boolean): Promise<void> {
-    void countBuilds(marketIds, on);
-    addedWith = ticksInWords(choices, putBack);
-    const mine = ++generation;
-    adding = true;
-    try {
-      const next = await getHaul(undefined, counted);
-      if (mine !== generation) return;
-      given = next;
-      answered();
-    } catch (cause) {
-      if (mine !== generation) return;
-      problem = explain(cause);
-    } finally {
-      if (mine === generation) {
-        adding = false;
-        loading = false;
-      }
-    }
-  }
-
-  // Ticked on another device, or in another tab: what is on the page is not
-  // the total of that.
-  $effect(() => {
-    const ticks = ticksInWords(choices, putBack);
-    untrack(() => {
-      if (given && ticks !== addedWith) void refresh(true);
-    });
-  });
-
   /** Lists builds again that were taken for finished, and opens the first. */
   function bringBack(marketIds: number[]): void {
     void putBuildsBack(marketIds, true);
     void tellAgain(marketIds);
-    void count(marketIds, true);
+    void asking.count(marketIds, true);
     const group = everyGroup.find((one) =>
       one.builds.some((build) => build.market_id === marketIds[0]),
     );
@@ -951,13 +734,13 @@
     const authenticated = $auth.authenticated;
     if (!authenticated) {
       wasAuthenticated = false;
-      given = null;
+      asking.forget();
       carriers = null;
       return;
     }
     if (!wasAuthenticated) {
       wasAuthenticated = true;
-      void refresh().then(openAsked);
+      void asking.refresh().then(openAsked);
     }
   });
 
@@ -970,10 +753,6 @@
     setup?.scrollIntoView?.({ block: 'start' });
     setup?.querySelector('summary')?.focus({ preventScroll: true });
   }
-
-  onDestroy(() => {
-    generation += 1;
-  });
 </script>
 
 {#snippet status()}
@@ -991,9 +770,10 @@
       <button
         type="button"
         class="haul-text-button"
-        onclick={() => void refresh()}
-        disabled={loading}
-        data-testid="haul-refresh">{loading ? 'Refreshing…' : 'Refresh'}</button
+        onclick={() => void asking.refresh()}
+        disabled={asking.loading}
+        data-testid="haul-refresh"
+        >{asking.loading ? 'Refreshing…' : 'Refresh'}</button
       >
       {#if somethingListed}
         <button
@@ -1071,21 +851,25 @@
       button above to continue with Frontier.
     </p>
   </section>
-{:else if notReady}
+{:else if asking.notReady}
   <p role="status" data-testid="haul-not-ready">
     Haul is not ready on this site yet.
   </p>
 {:else if answer === null}
-  {#if problem}
-    <p role="alert" data-testid="haul-problem">{problem}</p>
+  {#if asking.problem}
+    <p role="alert" data-testid="haul-problem">{asking.problem}</p>
   {:else}
     <p aria-live="polite">Loading your builds…</p>
   {/if}
 {:else}
-  {#if problem}
-    <p role="alert" data-testid="haul-problem">{problem}</p>
+  {#if asking.problem}
+    <p role="alert" data-testid="haul-problem">{asking.problem}</p>
   {/if}
-  <NotAnswered {trouble} at={troubleAt} since={answeredAt} />
+  <NotAnswered
+    trouble={asking.trouble}
+    at={asking.troubleAt}
+    since={asking.answeredAt}
+  />
   <MarksUnreachable marks={buildMarks} what="Your ticks" />
   {#if builds.length + shared.length === 0}
     <section class="identity-panel" data-testid="haul-empty">
@@ -1116,7 +900,7 @@
     {answer}
     {planned}
     {now}
-    {putBack}
+    putBack={asking.putBack}
     onputback={bringBack}
     onshop={(build) => {
       if (build.system_id64 && build.system_id64 !== active?.key)
@@ -1220,7 +1004,7 @@
                     marketId={chosenBuild.market_id}
                     title={buildTitle(chosenBuild)}
                     sharing={chosenBuild.sharing}
-                    onchanged={() => refresh(true)}
+                    onchanged={() => asking.refresh(true)}
                   />
                 </div>
               {/key}
@@ -1387,7 +1171,7 @@
                       checked={tick === 'all'}
                       indeterminate={tick === 'some'}
                       onchange={(event) =>
-                        void count(
+                        void asking.count(
                           group.builds.map((build) => build.market_id),
                           event.currentTarget.checked,
                         )}
@@ -1413,7 +1197,7 @@
                           type="checkbox"
                           checked={counted.includes(build.market_id)}
                           onchange={(event) =>
-                            void count(
+                            void asking.count(
                               [build.market_id],
                               event.currentTarget.checked,
                             )}
@@ -1465,7 +1249,7 @@
                       <RemoveBuild
                         marketId={build.market_id}
                         title={names.site}
-                        onremoved={() => refresh()}
+                        onremoved={() => asking.refresh()}
                       />
                     </li>
                   {/each}
@@ -1518,7 +1302,7 @@
               {chosen}
               {now}
               onpick={choose}
-              onticked={() => refresh()}
+              onticked={() => asking.refresh()}
             />
           {/if}
         </div>
@@ -1529,7 +1313,7 @@
             <p class="state-copy" data-testid="haul-nothing-to-add">
               {#if !chosenBuild && countedAll === 0}
                 No build is ticked. Tick the ones to add up in the list.
-              {:else if adding && !chosenBuild}
+              {:else if asking.adding && !chosenBuild}
                 Adding up…
               {:else}
                 Nothing more is needed.
@@ -1538,7 +1322,10 @@
           {:else}
             {#if chosenBuild && canBring(chosenBuild)}
               {#key chosenBuild.market_id}
-                <BringForm build={chosenBuild} onsaid={() => refresh(true)} />
+                <BringForm
+                  build={chosenBuild}
+                  onsaid={() => asking.refresh(true)}
+                />
               {/key}
             {/if}
             <GoodsTable
@@ -1546,7 +1333,7 @@
               carriers={answer.carriers ?? []}
               {coming}
               underForm={chosenBuild !== null && canBring(chosenBuild)}
-              ontaken={() => refresh(true)}
+              ontaken={() => asking.refresh(true)}
             />
           {/if}
           {#if note || (!carrierColumn && table.goods.length > 0)}
@@ -1635,7 +1422,10 @@
             needs={table}
             {counted}
             memory={whereMemory}
-            tell={tellOf && { build: tellOf, ontold: () => refresh(true) }}
+            tell={tellOf && {
+              build: tellOf,
+              ontold: () => asking.refresh(true),
+            }}
             listed={estimated.length > 0
               ? {
                   system: estimatedFor([
@@ -1706,7 +1496,7 @@
             (planKey ? (active?.name ?? null) : null)}
           oncarriers={() => void askForCarriers(haulingKey)}
           counted={{ carriers: answer.carriers ?? [], at: answer.carrier_at }}
-          onsaved={() => refresh()}
+          onsaved={() => asking.refresh()}
         />{/if}
     </SidePanel>
     <details
