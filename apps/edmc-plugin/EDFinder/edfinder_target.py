@@ -58,16 +58,25 @@ class Stop:
         species = list(dict.fromkeys(one for planet in planets for one in planet["species"]))
         return "%s on %s" % (in_words(species), in_words([planet["name"] for planet in planets]))
 
-    def chance(self) -> str:
-        """The best of its planets'. Never certain: the site has not looked."""
-        if any(planet["seen"] for planet in self.planets):
+    def chance(self, planets: "list[dict]") -> str:
+        """The best of these planets'. Never certain: the site has not looked."""
+        if any(planet["seen"] for planet in planets):
             return "seen there"
-        best = max((planet["chance"] for planet in self.planets), default=0.0)
+        best = max((planet["chance"] for planet in planets), default=0.0)
         return "chance %d%%" % min(99, int(best * 100 + 0.5))
 
 
 def in_words(names: "list[str]") -> str:
     return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def marked_in(told: Any) -> "set[tuple[int, int]]":
+    """The planets that ED-Finder says were marked Done or Skip on its page: the
+    system and the game's number of each. An older ED-Finder says nothing of it."""
+    try:
+        return {(int(one["id64"]), int(planet)) for one in told or () for planet in one["planets"]}
+    except (TypeError, ValueError, KeyError):
+        return set()
 
 
 class TargetView:
@@ -91,6 +100,10 @@ class NextTarget:
     While the member is on a trip they sent (``on_trip``), the trip's next stop is
     the one system to go to: no other is named beside it, and none is asked for.
     What there is still to sample where they are stays.
+
+    A target marked Done or Skip on the Exobiology page is a target no more. The site
+    says what was marked with its answer about the stops (``hear_marked``), which
+    comes anyway: it is not asked for that, and not told which target is shown.
 
     Skip is told to the site at once, or as soon as it answers again, so that the
     Exobiology page skips the same planets.
@@ -136,6 +149,8 @@ class NextTarget:
         self.skips: "list[tuple[int, list[int], float]]" = []
         self.stops: list[Stop] = []
         self.here: Optional[Stop] = None
+        # Of the planets in those, the ones marked on the page since: the system and the number.
+        self.marked: set[tuple[int, int]] = set()
         # The commander and system the site last answered for.
         self.answered: Optional[tuple[str, int]] = None
         self.known = True
@@ -241,12 +256,28 @@ class NextTarget:
 
     def skip(self, system: int) -> None:
         with self.lock:
-            planets = [planet["number"] for stop in self.stops if stop.system == system for planet in stop.planets
+            planets = [planet["number"] for stop in self.stops if stop.system == system for planet in self._open(stop)
                        if isinstance(planet["number"], int)]
             if planets:
                 self.skips = [*self.skips, (system, planets, self.clock())][-SKIPS_MAX:]
             self._pass(system)
             self.used_up = self._next() is None
+        self._say()
+
+    # -- what the site says was marked on its page; called from the thread of the stops
+
+    def hear_marked(self, told: Any) -> None:
+        """Nothing is asked for this, unless every target it had is gone now."""
+        found = marked_in(told)
+        with self.lock:
+            news = {(stop.system, planet["number"]) for stop in [*self.stops, *([self.here] if self.here else [])]
+                    for planet in stop.planets} & found - self.marked
+            if not news:
+                return
+            had = self._next() is not None
+            self.marked |= news
+            if had and self._next() is None:
+                self.used_up = True
         self._say()
 
     def settings_changed(self) -> None:
@@ -269,13 +300,17 @@ class NextTarget:
         return None if now is None or now[1].spot is None else math.dist(now[1].spot, stop.spot)
 
     def _next(self) -> Optional[Stop]:
-        """The best of those the site gave that is not passed and still near."""
+        """The best of those the site gave that is not passed, not marked and still near."""
         reach = self.choice.distance()
         for stop in self.stops:
             far = self._far(stop)
-            if stop.system not in self.passed and (far is None or far <= reach):
+            if stop.system not in self.passed and self._open(stop) and (far is None or far <= reach):
                 return stop
         return None
+
+    def _open(self, stop: Stop) -> "list[dict]":
+        """The planets of a system that are not marked."""
+        return [planet for planet in stop.planets if (stop.system, planet["number"]) not in self.marked]
 
     def _left(self, stop: Stop) -> "list[dict]":
         """The planets of a system with something still to sample. A planet has
@@ -283,7 +318,7 @@ class NextTarget:
         def done(planet: dict, genus: str) -> bool:
             return any(system == stop.system and body == planet["number"] and code.startswith(genus.casefold() + "_")
                        for system, body, code in self.sampled)
-        return [planet for planet in stop.planets if not all(done(planet, genus) for genus in planet["genera"])]
+        return [planet for planet in self._open(stop) if not all(done(planet, genus) for genus in planet["genera"])]
 
     def view(self) -> TargetView:
         if not self.choice.on():
@@ -302,13 +337,16 @@ class NextTarget:
             stop = self._next() if self.problem is not None or not self.arrived else None
             if stop is None or now is None:
                 return TargetView([*lines, "Next target: %s" % self._why_none(now)])
-            words = []
+            words, planets = [], self._open(stop)
             far = self._far(stop)
             if far is not None:
                 jumps = max(1, math.ceil(far / self._reach(now[0]) - 1e-9))
                 words.append("%d jump%s" % (jumps, "" if jumps == 1 else "s"))
-            words += ["worth about %.0f M" % (stop.pay / 1e6), stop.chance()]
-            return TargetView([*lines, "Next target: %s" % stop.name, stop.life(stop.planets), " · ".join(words)], stop)
+            if len(planets) == len(stop.planets):
+                # The site gives the pay of all of them together.
+                words.append("worth about %.0f M" % (stop.pay / 1e6))
+            words.append(stop.chance(planets))
+            return TargetView([*lines, "Next target: %s" % stop.name, stop.life(planets), " · ".join(words)], stop)
 
     def _why_none(self, now: Optional[tuple[str, Place]]) -> str:
         if self.problem is not None:
@@ -419,6 +457,9 @@ class NextTarget:
                 # The other commander's game is the one shown now.
                 return
             self.stops = stops
+            # What the site offers is not marked, or not any more.
+            self.marked -= {(stop.system, planet["number"]) for stop in [*stops, *([here] if here else [])]
+                            for planet in stop.planets}
             self.known = known
             self.answered = (fid, system)
             self.arrived = self.used_up = False

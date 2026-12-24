@@ -10,7 +10,8 @@ away is told of only in its own line. The site answers the Exobiology page's own
 order, for a live key, with that member's samples and what they marked done or
 skipped left out, and keeps nothing. Skip in the window is told at once and
 marks the same planets on the page, and a site that cannot take it changes
-nothing in the window.
+nothing in the window. What is marked on the page while the window names it goes
+from the window, and for that nothing more is asked or sent.
 
 The planets are the real ones around Eta Carinae
 (tests/helpers/exobiology_systems.py). The jumps are made up from the game's own
@@ -26,6 +27,7 @@ from datetime import datetime, timezone
 import json
 import os
 import threading
+import types
 import uuid
 
 import asyncpg
@@ -42,7 +44,7 @@ from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import ranking, targets  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
-from edfinder_api.routers import plugin_targets as route  # noqa: E402
+from edfinder_api.routers import my_route, plugin_targets as route  # noqa: E402
 from tests.helpers import exobiology_systems as real, my_journal  # noqa: E402
 from tests.test_edmc_plugin import (  # noqa: E402
     Box, Clock, FakeConfig, commander, depot, jumped, loadouts, plugin, samples, write,
@@ -52,6 +54,7 @@ from tests.test_exobiology import NoDatabase  # noqa: E402
 ADDRESS, SKIP = plugin.TARGETS_ADDRESS, plugin.SKIP_ADDRESS
 MY_FID, OTHER_FID = "F1000041", "F1000042"
 MEMBER, KEY = uuid.UUID(int=41), "edfp_live"
+SOMEBODY = uuid.UUID(int=42)
 HOME = real.ETA_CARINAE
 # The first two systems on the page's list from there, with a 30 ly ship.
 FIRST, SECOND = 630496135763, 371145512098
@@ -499,6 +502,99 @@ def test_what_is_skipped_is_told_at_once_without_asking_for_more(site):
     assert len(pilot.told) == 1
 
 
+# -- marked on the page while the window names it
+
+
+def marked(system: int, *numbers: int) -> list[dict]:
+    """As the site tells it, in the answer about the stops."""
+    return [route.PluginMarked(id64=str(system), planets=numbers).model_dump()]
+
+
+def test_a_target_marked_on_the_page_goes_and_nothing_is_asked_or_told_for_it(site):
+    pilot = at_the_first(site)
+    before = pilot.changes
+    pilot.target.hear_marked(marked(FIRST, *planets_of(FIRST)))
+    assert pilot.target.view().system == SECOND and pilot.changes == before + 1
+    # Said again every minute, it is no news.
+    pilot.target.hear_marked(marked(FIRST, *planets_of(FIRST)))
+    pilot.later()
+    assert pilot.changes == before + 1 and len(pilot.asked) == 1 and pilot.told == []
+    # Nor is it named once it is so long ago that the site does not say it any more.
+    pilot.target.hear_marked([])
+    assert pilot.target.view().system == SECOND
+
+
+def test_of_a_system_with_a_planet_left_only_that_one_is_named(site):
+    pilot = at_the_first(site)
+    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6", "2 jumps · worth about 174 M · chance 97%"]
+    pilot.target.hear_marked(marked(FIRST, 35))
+    # What the one alone is worth the site has not said.
+    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 6", "2 jumps · chance 97%"]
+    pilot.target.skip(FIRST)
+    pilot.target.one_round()
+    assert pilot.told == [{"system": FIRST, "planets": [39], "minutes_ago": 0}]
+
+
+def test_where_they_are_it_goes_from_the_line_too(site):
+    pilot = at_the_first(site)
+    pilot.jump(FIRST)
+    pilot.later()
+    assert pilot.shows()[0] == "Here: Stratum Tectonicas on D 4 and D 6"
+    pilot.target.hear_marked(marked(FIRST, 35))
+    assert pilot.shows()[0] == "Here: Stratum Tectonicas on D 6"
+    pilot.target.hear_marked(marked(FIRST, 35, 39))
+    assert pilot.shows()[0].startswith("Next target: ")
+
+
+def test_with_all_of_them_marked_it_looks_again_once_and_no_sooner_than_ever(site):
+    pilot = at_the_first(site)
+    best = [one.system.id64 for one in the_pages_list()][:route.STOPS_MAX]
+    site.marked = [pk for system in best for pk in planets_of(system).values()]
+    told = [one for system in best for one in marked(system, *planets_of(system))]
+    pilot.target.hear_marked(told[:-1])
+    assert pilot.target.view().system == best[-1] and pilot.later(1) is None
+    pilot.target.hear_marked(told)
+    assert pilot.shows() == ["Next target: looking…"] and pilot.later(1) > 50 and len(pilot.asked) == 1
+    pilot.later()
+    assert len(pilot.asked) == 2 and pilot.asked[1]["leave_out"] == []
+    assert pilot.target.view().system == [one.system.id64 for one in the_pages_list()][route.STOPS_MAX]
+    pilot.target.hear_marked(told)
+    assert pilot.later() is None and len(pilot.asked) == 2
+
+
+@pytest.mark.parametrize("told", [None, [], {}, "x", 5, [None], [{}], [{"id64": "x", "planets": [1]}], [{"id64": str(FIRST)}],
+                                  [{"id64": str(FIRST), "planets": None}], marked(FIRST, 36), marked(real.ETA_CARINAE, 35)], ids=str)
+def test_an_older_site_nonsense_and_what_it_does_not_name_change_nothing(site, told):
+    pilot = at_the_first(site)
+    shown, before = pilot.shows(), pilot.changes
+    pilot.target.hear_marked(told)
+    assert pilot.shows() == shown and pilot.changes == before and pilot.later() is None
+
+
+def test_what_the_site_offers_again_was_put_back_and_another_key_starts_again(site):
+    pilot = at_the_first(site)
+    pilot.target.hear_marked(marked(FIRST, 35, 39))
+    pilot.jump(SECOND)
+    pilot.jump(HOME)
+    pilot.later()
+    assert len(pilot.asked) == 2 and pilot.target.view().system == FIRST
+    assert pilot.shows()[1] == "Stratum Tectonicas on D 4 and D 6"
+    pilot.target.hear_marked(marked(FIRST, 35))
+    pilot.target.settings_changed()
+    assert pilot.target.marked == set()
+
+
+def test_it_comes_with_the_answer_about_the_stops(site, monkeypatch):
+    pilot = at_the_first(site)
+    answer = json.loads(my_route.RouteMoved(moved=False, targets_marked=marked(FIRST, 35, 39)).model_dump_json())
+    asked = []
+    monkeypatch.setattr(plugin.wiring, "_target", pilot.target)
+    monkeypatch.setattr(plugin.wiring, "_route_session", types.SimpleNamespace(post=lambda url, **sent: asked.append(sent["json"]) or (
+        types.SimpleNamespace(status_code=200, json=lambda: answer))))
+    assert plugin._ask_route("https://ed-finder.test/api/v1/plugin/route", {"fid": MY_FID}, KEY) == (200, answer)
+    assert pilot.target.view().system == SECOND and asked == [{"fid": MY_FID}]
+
+
 @pytest.mark.parametrize("reply, wait", [(OSError("away"), 60), (500, 60), ((503, 120), 120), ((503, 90_000), 3600)],
                          ids=str)
 def test_what_could_not_be_told_waits_and_the_window_goes_on(site, reply, wait):
@@ -880,16 +976,19 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
         with psycopg.connect(conninfo, autocommit=True) as connection:
             run(Galaxy(connection, schema, records, conninfo), tmp_path, [*real.records().values()],
                 made_at=real.RECORDED)
-            connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (MEMBER,))
+            for account in (MEMBER, SOMEBODY):
+                connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
 
             async def scenario():
                 pool = await the_apis_own_pool(connection)
                 app = FastAPI()
                 app.state.limiter = limiter
                 app.include_router(route.router)
+                app.include_router(my_route.router)
                 app.dependency_overrides[get_pool] = lambda: pool
                 try:
                     async with pool.acquire() as conn, conn.transaction():
+                        _, their_key = await keys.make_key(conn, SOMEBODY, "their PC")
                         _, key = await keys.make_key(conn, MEMBER, "gaming PC")
                         await member_marks.change(conn, MEMBER, [
                             member_marks.Change("planet", str(one.planet.body_pk), "skip")
@@ -900,7 +999,8 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
                             "Authorization": "Bearer %s" % secret})
                             for secret, more in ((key, {}), (key, {"system": FIRST, "leave_out": [FIRST]}),
                                                  (key, {"system": 1}), ("edfp_" + "x" * 43, {}))] + [
-                                await skipped(client, conn_pool=pool, key=key)]
+                                await skipped(client, conn_pool=pool, key=key),
+                                await told_with_the_stops(client, pool, key, their_key)]
                 finally:
                     await pool.close()
 
@@ -917,7 +1017,23 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
                 after = await client.post(ADDRESS, json=ASKED, headers=signed)
                 return kept, marks[str(done)], marks[str(other)], [one["id64"] for one in after.json()["stops"]]
 
-            near, there, unknown, stranger, skips = asyncio.run(scenario())
+            async def told_with_the_stops(client, pool, key, their_key):
+                """What was marked of late, of any device, but not long ago, nor what is no planet."""
+                third, fourth = (one.system.id64 for one in the_pages_list()[2:4])
+                async with pool.acquire() as conn, conn.transaction():
+                    await member_marks.change(conn, MEMBER, [
+                        *(member_marks.Change("planet", str(pk), "done", 60 * 24 * 8) for pk in planets_of(third).values()),
+                        member_marks.Change("build", str(next(iter(planets_of(fourth).values()))), "off")])
+                told = []
+                for one in (key, their_key):
+                    answer = await client.post("/api/v1/plugin/route", json={}, headers={"Authorization": "Bearer %s" % one})
+                    assert answer.status_code == 200, answer.text
+                    told.append(answer.json()["targets_marked"])
+                async with pool.acquire() as conn:
+                    monkeypatch.setattr(route, "MARKED_MAX", 1)
+                    return *told, await route.marked_lately(conn, MEMBER)
+
+            near, there, unknown, stranger, skips, marks = asyncio.run(scenario())
     assert near.status_code == 200, near.text
     assert [one["id64"] for one in near.json()["stops"]] == [
         str(one.system.id64) for one in the_pages_list() if one.system.id64 != SECOND][:route.STOPS_MAX]
@@ -929,3 +1045,6 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
     assert kept == [{"kept": True}, {"kept": False}] and (done, other) == ("done", "skip")
     assert str(FIRST) not in after and len(after) == route.STOPS_MAX
     assert unknown.json() == {"known": False, "here": None, "stops": []} and stranger.status_code == 401
+    mine, theirs, last = marks
+    assert mine == [{"id64": str(system), "planets": sorted(planets_of(system))} for system in sorted((FIRST, SECOND))]
+    assert theirs == [] and sum(len(one.planets) for one in last) == 1

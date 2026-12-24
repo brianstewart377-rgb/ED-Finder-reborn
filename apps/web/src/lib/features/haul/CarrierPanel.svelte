@@ -68,7 +68,7 @@
     <ol>
       <li>
         In EDMC's Settings, open the Configuration tab and switch on "Enable
-        Fleetcarrier CAPI Queries".
+        Fleet Carrier CAPI Queries".
       </li>
       <li>Open Carrier Management in the game.</li>
     </ol>

@@ -242,17 +242,20 @@ Then in EDMC's main window:
   sampled them, and below it is the next system.
 
 It is the first part of the list on ED-Finder's Exobiology page, in the same
-order. Planets you marked Done or Skip on that page are left out here too. Planets
-you have sampled are left out if ED-Finder has those journals, by the box below or
-by an upload. If you die before you sell a sample, its planet can come back.
+order. Planets you marked Done or Skip on that page are left out here too. When you
+mark the one the window names, it goes from the window within a minute, or within five
+with the game shut, and the next one is there. ED-Finder says what you marked with its
+answer about your stops, so nothing is asked or sent for that. Planets you have
+sampled are left out if ED-Finder has those journals, by the box below or by an
+upload. If you die before you sell a sample, its planet can come back.
 
 - **What is sent:** the system you are in, your jump range, the distance to look
   within, and the systems you skipped or have been to. ED-Finder keeps none of
   it. When you press **Skip**: that system and its planets. ED-Finder keeps
   those as skipped, for a year at most, until you put them back on the page.
 - **When:** only when you need a new target: on arriving at one, when the last
-  one is too far away, or when you have skipped them all. At most once a minute,
-  and not while a trip has stops left.
+  one is too far away, or when you have skipped or marked them all. At most once a
+  minute, and not while a trip has stops left.
   If ED-Finder is slow or away, it tries again later by itself.
 
 ## Send your exploration
@@ -351,7 +354,7 @@ is sent from the game's beta.
 The journal never lists what is on your carrier good by good, so Haul cannot
 add it up reliably. Frontier does list it. EDMC can ask Frontier for it (EDMC
 5.8.0 or newer), but only if you switch it on: in EDMC's **Settings**, on the
-**Configuration** tab, tick **Enable Fleetcarrier CAPI Queries**. EDMC then asks
+**Configuration** tab, tick **Enable Fleet Carrier CAPI Queries**. EDMC then asks
 after you open Carrier Management, move goods to or from the carrier, or start
 EDMC, at most once every 15 minutes, using your Frontier sign-in in EDMC. The
 plugin sends ED-Finder the carrier's call sign and the name and tonnes of each

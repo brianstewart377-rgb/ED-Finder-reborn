@@ -16,6 +16,10 @@ for the member. One that is marked already stays as it is. The plugin also
 sends the systems it has passed with each question, for a site that could not
 keep it.
 
+What is marked on the page while the window shows it goes with the answer about the
+stops (``marked_lately``, routers/my_route.py), which the plugin gets every minute
+or five: so it need not search again for that, nor say which target it shows.
+
 The search is the heavy part, and this is asked by a program and not by a
 person who is waiting. So one runs at a time: another is told to come back in a
 minute. The plugin asks when it needs a new target, at most once a minute.
@@ -27,9 +31,10 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import time
 from typing import Annotated, Final, Optional
+import uuid
 
 import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -50,6 +55,10 @@ router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
 SPECIES: Final = rules.CHOICES[rules.STRATUM].species
 STOPS_MAX: Final = 5
 LEAVE_OUT_MAX: Final = 200
+# Of what was marked, the plugin is told the last: it has heard of the others, or got
+# its list after them. A week, for a PC that slept or a phone with no connection.
+MARKED_WITHIN: Final = timedelta(days=7)
+MARKED_MAX: Final = 100
 NOT_READY = "ED-Finder cannot look for targets yet."
 LATER = {"Retry-After": "60"}
 _searching = asyncio.Lock()
@@ -84,6 +93,16 @@ class PluginSkipKept(BaseModel):
 
     # False where ED-Finder does not have those planets, or no place for marks yet.
     kept: bool
+
+
+class PluginMarked(BaseModel):
+    """Planets of a system that the member marked Done or Skip."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id64: str
+    # By the game's own numbers in the system.
+    planets: list[int]
 
 
 class PluginTargetPlanet(BaseModel):
@@ -212,6 +231,23 @@ async def ask_plugin_targets(
 
 # The unique index on these two columns finds each at once.
 BODIES_SQL: Final = "SELECT body_pk FROM {schema}.bodies WHERE system_id64 = $1 AND frontier_body_id = ANY($2::bigint[])"
+
+# And its other way, by the table's own key.
+MARKED_SQL: Final = "SELECT system_id64, frontier_body_id FROM {schema}.bodies WHERE body_pk = ANY($1::bigint[])"
+
+
+async def marked_lately(conn: asyncpg.Connection, account: uuid.UUID) -> list[PluginMarked]:
+    """What the member has marked last, on any device, by the numbers the plugin knows."""
+    marked = await member_marks.planets_lately(conn, account, MARKED_WITHIN, MARKED_MAX)
+    schema = await current_generation_schema(conn) if marked else None  # type: ignore[arg-type]
+    if schema is None:
+        return []
+    systems: dict[int, list[int]] = {}
+    # The schema name is checked by v3_schema.current_generation_schema.
+    for row in await conn.fetch(MARKED_SQL.format(schema=schema), marked):
+        if row["frontier_body_id"] is not None:
+            systems.setdefault(row["system_id64"], []).append(row["frontier_body_id"])
+    return [PluginMarked(id64=str(system), planets=sorted(planets)) for system, planets in sorted(systems.items())]
 
 
 @router.post("/targets/skip", response_model=PluginSkipKept, operation_id="skipPluginTarget")
