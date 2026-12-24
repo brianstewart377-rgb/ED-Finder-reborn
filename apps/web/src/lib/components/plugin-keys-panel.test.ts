@@ -220,8 +220,10 @@ describe('keys for the EDMC plugin on the Account page', () => {
       made.plugin_key_id,
       'laptop',
     );
+    expect(api.getPluginKeys).toHaveBeenCalledTimes(2);
     late([made]);
-    await Promise.resolve();
+    // Long enough for it to be read, and for the page to change.
+    await new Promise((done) => setTimeout(done, 20));
     expect(screen.getByTestId('your-pc')).toHaveTextContent('laptop');
     expect(screen.getByTestId('your-pc')).not.toHaveTextContent('gaming PC');
   });

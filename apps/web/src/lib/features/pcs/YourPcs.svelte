@@ -3,11 +3,13 @@
   // key: whether it is in touch, its plugin, and for each commander played there
   // when something of the game last came and when exploration did.
   import type { PluginKey } from '$lib/api/plugin';
+  import { auth } from '$lib/auth/auth';
   import Badge from '$lib/components/kit/Badge.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import { thisMinute } from '$lib/words/this-minute';
   import PcName from './PcName.svelte';
   import TickSteps from './TickSteps.svelte';
+  import { called } from './who-sends';
   import { pcOf } from './your-pcs';
 
   let {
@@ -87,7 +89,7 @@
                     type="button"
                     class="turn"
                     aria-haspopup="dialog"
-                    aria-label={`Turn it on for ${pc.key.label}`}
+                    aria-label={`Turn it on for ${called(pc.key.label, $auth.user?.commander_names)}`}
                     onclick={(event) => {
                       opener = event.currentTarget;
                       turning = pc.key.plugin_key_id;
@@ -107,7 +109,6 @@
 <SidePanel
   id="turn-exploration-on"
   heading="Send your exploration"
-  subtitle={turned?.key.label}
   trigger={() => opener}
   open={turned !== undefined}
   onclose={() => (turning = null)}
