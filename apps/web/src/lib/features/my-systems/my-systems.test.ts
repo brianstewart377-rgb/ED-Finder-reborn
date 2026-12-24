@@ -61,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   queryClient.clear();
+  whosePlace.pick(null);
   signedIn(true);
   vi.mocked(getExobiologyLastSeen).mockResolvedValue({
     system: { id64: SOL, name: 'Sol', x: 0, y: 0, z: 0 },
