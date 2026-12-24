@@ -1,9 +1,8 @@
 name: Tests
 
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: [tests-faster-measure]
 
 permissions:
   contents: read
@@ -14,7 +13,7 @@ concurrency:
 
 jobs:
   python:
-    name: Python, database and deploy-tool tests (${{ matrix.share }} of 5)
+    name: Python, database and deploy-tool tests (${{ matrix.share }} of 5, fsync ${{ matrix.fsync }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # One machine took 16 minutes. Each of these runs its share of the files
@@ -23,6 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         share: [1, 2, 3, 4, 5]
+        fsync: ['on', 'off']
     services:
       postgres:
         # Same major version as the real database.
@@ -71,6 +71,13 @@ jobs:
           docker compose version --short
       - name: Create the database the Finder tests connect to
         run: psql -X -q -v ON_ERROR_STOP=1 -d "$SYSTEM_STATE_TEST_DSN" -c "CREATE DATABASE ratings_v4_validation"
+      - name: Set the database
+        if: matrix.fsync == 'off'
+        run: |
+          for set in "fsync = off" "synchronous_commit = off" "full_page_writes = off" "max_wal_size = '4GB'"; do
+            psql -X -q -v ON_ERROR_STOP=1 -d "$SYSTEM_STATE_TEST_DSN" -c "ALTER SYSTEM SET $set"
+          done
+          psql -X -q -d "$SYSTEM_STATE_TEST_DSN" -c "SELECT pg_reload_conf()"
       - name: Lint the Python (settings in pyproject.toml)
         run: python -m ruff check .
       - name: Check the names, imports and arguments (ty, settings in pyproject.toml)
@@ -80,125 +87,9 @@ jobs:
           set -euo pipefail
           python tests/ci_share.py ${{ matrix.share }} 5 > share.txt
           cat share.txt
-          xargs python -m pytest -q --durations=5 < share.txt
+          export EDF_PROFILE_DIR="$RUNNER_TEMP/profile"; mkdir -p "$EDF_PROFILE_DIR"
+          export PYTHONPATH="$PWD/tests/_profile"
+          status=0; xargs python -m pytest -q --durations=0 --durations-min=0.3 < share.txt || status=$?
+          PYTHONPATH= python tests/_profile/report.py
+          exit $status
 
-  web:
-    name: Web app checks and build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Node 24
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24"
-      - name: Enable pnpm 11.25.0
-        run: |
-          corepack enable
-          corepack prepare pnpm@11.25.0 --activate
-      - name: Install the locked dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Type-check the shared packages
-        run: pnpm run shared:check
-      - name: Lint the shared packages
-        run: pnpm run shared:lint
-      - name: Test the shared packages
-        run: pnpm run shared:test
-      - name: Build the shared packages
-        run: pnpm run shared:build
-      - name: Type-check the web app
-        run: pnpm check
-      - name: Lint the web app
-        run: pnpm lint
-      - name: Check the web app's formatting
-        run: pnpm format:check
-      - name: Build the web app
-        run: pnpm build
-      - name: Test the map recorder's own logic (no browser needed)
-        working-directory: scripts/map-recorder
-        run: node --test
-
-  web-tests:
-    name: Web app tests (${{ matrix.share }} of 2)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # Each test file is in exactly one half (apps/web/vitest-share.ts).
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2]
-    defaults:
-      run:
-        working-directory: apps/web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Node 24
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24"
-      - name: Enable pnpm 11.25.0
-        run: |
-          corepack enable
-          corepack prepare pnpm@11.25.0 --activate
-      - name: Install the locked dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build the shared packages
-        run: pnpm run shared:build
-      - name: Run this half of the unit and component tests (Vitest)
-        run: pnpm test --config vitest.ci.config.ts --shard=${{ matrix.share }}/2
-
-  # All of them in Chrome, and beside it a visitor's in Firefox, which some
-  # members use. (Both browsers are on GitHub's machine already.)
-  journeys:
-    name: Browser journeys (Cypress, ${{ matrix.browser }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - browser: chrome
-            file: journeys
-          - browser: firefox
-            file: visitor
-    defaults:
-      run:
-        working-directory: apps/web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Node 24
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24"
-      - name: Enable pnpm 11.25.0
-        run: |
-          corepack enable
-          corepack prepare pnpm@11.25.0 --activate
-      - name: Install the locked dependencies (Cypress comes with them)
-        run: pnpm install --frozen-lockfile
-      - name: Build the web app as the live site's image builds it
-        run: pnpm build
-      # The journeys play back recorded real answers (cypress/fixtures/journeys),
-      # so only the built site is served: no API and no database.
-      - name: Serve the build and run the journeys
-        run: |
-          pnpm preview --port 4174 --host 127.0.0.1 > preview.log 2>&1 &
-          for attempt in $(seq 1 30); do
-            if curl -fsS -o /dev/null http://127.0.0.1:4174/; then break; fi
-            sleep 1
-          done
-          curl -fsS -o /dev/null http://127.0.0.1:4174/
-          pnpm exec cypress run --browser ${{ matrix.browser }} --config specPattern=cypress/e2e/${{ matrix.file }}.cy.ts
-      - name: Keep the videos and screenshots, whichever way it ended
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cypress-journeys-${{ matrix.browser }}
-          path: |
-            apps/web/cypress/artifacts
-            apps/web/preview.log
-          if-no-files-found: ignore
-          retention-days: 7

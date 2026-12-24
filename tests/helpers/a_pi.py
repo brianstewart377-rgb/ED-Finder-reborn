@@ -205,7 +205,7 @@ class APi:
         self.environ = {
             **{key: value for key, value in os.environ.items() if not key.startswith("EDFINDER_")},
             "PATH": os.pathsep.join([str(programs), str(database.programs), os.environ["PATH"]]),
-            "PYTHONPATH": str(custom), "FAKE_SYSTEMD": str(self.systemd),
+            "PYTHONPATH": str(ROOT / "tests" / "_profile"), "EDF_PROFILE_ROOT": "1", "FAKE_SYSTEMD": str(self.systemd),
             "EDFINDER_TOOLS_DIR": str(self.tools), "EDFINDER_UNITS_DIR": str(self.units),
             "EDFINDER_UPDATE_DIR": str(self.own), "EDFINDER_UPDATE_ARCHIVE": store.address,
             "EDFINDER_API_REPOSITORY": store.images["api"], "EDFINDER_WEB_REPOSITORY": store.images["web"],
