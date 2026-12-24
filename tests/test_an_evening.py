@@ -30,8 +30,9 @@ known at all, and the page has to say up to when it does know (``read_to``).
 A FAULT THAT IS KNOWN and not mended yet stands in ``KNOWN`` by its name, with where it is
 written down. The test fails when another one comes, and when one of these is gone.
 
-Beside the one evening, some dozens of short ones: the same steps in an order drawn at
-random from a fixed seed. ``SEEDS`` names them, so one that fails can be run by itself:
+Beside the one evening, short ones: the same steps in an order drawn at random from a
+fixed seed. ``SEEDS`` names those that go to the database, and some dozens go through the
+plugin alone. One that fails can be run by itself:
 
     pytest "tests/test_an_evening.py::test_a_short_evening_in_any_order[17]"
 
@@ -55,7 +56,9 @@ from tests.helpers import evening as told  # noqa: E402
 from tests.helpers.evening import CALLED, HAUL, JOURNAL, PLACE, Evening, Line, Nowhere, on_board, planets, plugin  # noqa: E402
 from tests.helpers.held_clock import HeldClock  # noqa: E402
 
-SEEDS = range(18)
+# On the database each takes some seconds, and the whole file is to stay under a minute.
+SEEDS = (*range(9), 17)
+SEEDS_OF_THE_PLUGIN = range(48)
 MINUTE = dt.timedelta(minutes=1)
 # The faults that are written down and not mended yet, by what ``hold`` calls them.
 KNOWN: dict[str, str] = {
@@ -664,7 +667,7 @@ def test_the_plugin_sends_all_of_the_evening_in_time(clock, tmp_path):
     assert not found, "\n" + in_words(found)
 
 
-@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.parametrize("seed", SEEDS_OF_THE_PLUGIN)
 def test_the_plugin_sends_all_of_a_short_evening_in_time(clock, tmp_path, seed):
     found = played(Nowhere(), clock, tmp_path, 0, lambda e: a_short_evening(e, seed))
     assert not found, "\n" + in_words(found)
