@@ -1,0 +1,235 @@
+"""Reads the game's journal files as the game writes them, on a thread of its own,
+and queues what is to be sent. It follows every file the game is writing, so that
+two commanders at once on one PC are both sent, each as itself.
+
+ED-Finder's own code. MIT licence: see LICENSE.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import threading
+import time
+from pathlib import Path
+from typing import Callable, Optional
+
+from edfinder_journal import FID, KINDS, ExplorationFile, about_my_carrier, place_of, slim
+from edfinder_sending import Sender
+
+# How often the journal folder is looked at for new lines.
+FOLLOW_EVERY_SECONDS = 2.0
+# Journal files written to this recently when the plugin starts are read from
+# their start (a game started before EDMC); older ones are left to "Send past
+# journals". A file not written to for this long is looked at only every
+# FOLLOW_IDLE_EVERY_SECONDS: a game left open overnight, or a PC that slept,
+# writes to the same file when it wakes, and that must still be read.
+FOLLOW_RECENT_SECONDS = 2 * 60 * 60
+FOLLOW_IDLE_EVERY_SECONDS = 60.0
+JOURNAL_FILE = re.compile(r"Journal\.[0-9T.\-]+\.log\Z")
+
+plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
+logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
+
+
+def journal_files(folder: Path) -> list[Path]:
+    """The game's journal files in a folder, oldest first (their names sort by time)."""
+    if not folder.is_dir():
+        return []
+    return sorted(path for path in folder.iterdir() if JOURNAL_FILE.fullmatch(path.name))
+
+
+class Reader:
+    """Reads one journal file's lines in order, knowing whose file it is (its
+    Commander or LoadGame line) and where that commander last docked, and
+    queues the events ED-Finder takes. ``live`` for a file the game is
+    writing: only there does a jump say where the commander is now. ``wants``
+    leaves out kinds of lines."""
+
+    def __init__(self, sender: Sender, live: bool = False, wants: Callable[[str], bool] = lambda kind: True):
+        self.sender = sender
+        self.wants = wants
+        self.live = live
+        self.fid: Optional[str] = None
+        self.docked: Optional[dict] = None
+
+    def line(self, text: str) -> bool:
+        """One line of the file. True when an event was queued."""
+        try:
+            entry = json.loads(text)
+        except ValueError:
+            return False
+        if not isinstance(entry, dict):
+            return False
+        kind = entry.get("event")
+        if kind in ("Commander", "LoadGame") and isinstance(entry.get("FID"), str):
+            self.fid = entry["FID"]
+        queued = False
+        wanted = kind in KINDS or (about_my_carrier(entry) and self.sender.telling_carrier())
+        if wanted and self.wants(str(kind)) and self.fid and FID.fullmatch(self.fid):
+            self.sender.add(self.fid, slim(entry), self.docked)
+            queued = True
+        if self.live and self.fid and FID.fullmatch(self.fid):
+            place = place_of(entry)
+            if place is not None:
+                self.sender.arrived(self.fid, place)
+            if self.sender.target is not None:
+                self.sender.target.line(self.fid, entry, place)
+        if kind == "Docked":
+            self.docked = slim(entry)
+        elif kind == "Location":
+            # The first line of a session that starts at a station says so, in place of a Docked line.
+            self.docked = slim(entry) if entry.get("Docked") is True else None
+        elif kind == "Undocked":
+            self.docked = None
+        return queued
+
+
+class Followed:
+    """How far one journal file has been read."""
+
+    def __init__(self, sender: Sender, offset: int, changed_at: float, name: str):
+        self.sender = sender
+        self.reader = Reader(sender, live=True)
+        self.exploration = ExplorationFile(name)
+        self.offset = offset
+        self.changed_at = changed_at
+        # Not written to for a long while: looked at only now and then.
+        self.done = False
+        self.looked_at = 0.0
+        # Whether the reader has read the file from its start, and so knows whose
+        # it is and where he is docked.
+        self.from_start = offset == 0
+
+
+def measure(path: Path) -> tuple[int, float]:
+    """How long a journal file is and when it was last written to, asked of
+    the open file and not of its name. While the game holds a journal open,
+    Windows can go on answering a question about the name with the length the
+    file had some time ago, so new lines would be seen late or not at all;
+    asked of the open file it answers with what is there now. (EDMC reads the
+    journal through an open file too.) Raises OSError when the file cannot be
+    measured either way."""
+    try:
+        with path.open("rb") as handle:
+            found = os.fstat(handle.fileno())
+    except OSError:
+        found = path.stat()
+    return found.st_size, found.st_mtime
+
+
+class Follower:
+    """Follows every journal file the game is writing, as the game writes it.
+
+    Each look (``look``) reads the new whole lines of each file written to
+    lately; a line the game has not finished writing waits for the next look.
+    Files already there when the plugin starts are read from their start if
+    written to in the last ``FOLLOW_RECENT_SECONDS``, else left alone until the
+    game writes to them. A file not written to for that long is looked at only
+    every ``FOLLOW_IDLE_EVERY_SECONDS``, and read again the moment it grows.
+    A file's length is asked of the open file (``measure``)."""
+
+    def __init__(self, folder: Callable[[], Optional[Path]], sender: Sender,
+                 clock: Callable[[], float] = time.time):
+        self.folder = folder
+        self.sender = sender
+        self.clock = clock
+        self.started = clock()
+        self.files: dict[str, Followed] = {}
+        self.thread: Optional[threading.Thread] = None
+        self.stopping = threading.Event()
+
+    def look(self) -> int:
+        """Read what is new; return how many events were queued."""
+        now = self.clock()
+        queued = 0
+        folder = self.folder()
+        if folder is None:
+            return 0
+        for path in journal_files(folder):
+            followed = self.files.get(path.name)
+            if followed is not None and followed.done and now - followed.looked_at < FOLLOW_IDLE_EVERY_SECONDS:
+                continue
+            try:
+                size, changed_at = measure(path)
+            except OSError:
+                continue
+            if followed is None:
+                old = changed_at < self.started - FOLLOW_RECENT_SECONDS
+                followed = Followed(self.sender, size if old else 0, changed_at, path.name)
+                followed.done = old
+                followed.looked_at = now
+                self.files[path.name] = followed
+                if old:
+                    continue
+            if followed.done:
+                followed.looked_at = now
+                if size <= followed.offset:
+                    continue
+                # The game has come back to a file it had left alone for hours (a game
+                # left open overnight, a PC that slept). It is read again from here on.
+                followed.done = False
+                if not followed.from_start:
+                    # This plugin never read the file from its start, so it does not know
+                    # whose it is or where he is docked: read it all (the site takes each
+                    # event once).
+                    followed.offset = 0
+                    followed.reader = Reader(self.sender, live=True)
+                    followed.exploration = ExplorationFile(path.name)
+                    followed.from_start = True
+            if size < followed.offset:
+                # The file is shorter than what was read: read it again.
+                followed.offset = 0
+                followed.reader = Reader(self.sender, live=True)
+                followed.exploration = ExplorationFile(path.name)
+                followed.from_start = True
+            if size > followed.offset:
+                # A file already read up to here has grown since the last look,
+                # whatever time the file itself gives: Windows can be as late with
+                # a file's time as with its length. (A file read from its start
+                # may have been written long ago, so there the file's time stands.)
+                grew = followed.offset > 0
+                queued += self._read_new(path, followed)
+                followed.changed_at = max(changed_at, now) if grew else changed_at
+            elif now - followed.changed_at > FOLLOW_RECENT_SECONDS:
+                followed.done = True
+                followed.looked_at = now
+        if queued:
+            self.sender.wake.set()
+        return queued
+
+    @staticmethod
+    def _read_new(path: Path, followed: Followed) -> int:
+        try:
+            with path.open("rb") as handle:
+                handle.seek(followed.offset)
+                data = handle.read()
+        except OSError as failure:
+            logger.info("ED-Finder: could not read %s: %s", path.name, failure)
+            return 0
+        end = data.rfind(b"\n")
+        if end < 0:
+            return 0
+        followed.offset += end + 1
+        # Read whatever the member has chosen, so that the file's fingerprint is
+        # right if they choose it later; the sender takes it only if they have.
+        explored = followed.exploration.read(data[:end + 1])
+        if explored or followed.exploration.over:
+            followed.sender.add_exploration(explored, hurry=followed.exploration.over)
+        text = data[:end].decode("utf-8", errors="replace")
+        return sum(1 for line in text.splitlines() if line.strip() and followed.reader.line(line))
+
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self.run, name="ED-Finder journals", daemon=True)
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.stopping.set()
+
+    def run(self) -> None:
+        while not self.stopping.wait(FOLLOW_EVERY_SECONDS):
+            try:
+                self.look()
+            except Exception as failure:  # noqa: BLE001 - keep following whatever one look meets
+                logger.warning("ED-Finder: reading the journals failed: %s", failure)

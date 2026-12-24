@@ -1,4 +1,4 @@
-"""ED-Finder's EDMC plugin (apps/edmc-plugin/EDFinder/load.py), "Haul — design",
+"""ED-Finder's EDMC plugin (apps/edmc-plugin/EDFinder), "Haul — design",
 step 3, and its download (routers/plugin_download.py).
 
 The plugin's own logic is tested without EDMC: what it queues from the
@@ -26,8 +26,10 @@ import io
 import json
 import os
 import re
+import sys
 import threading
 import time
+import types
 import zipfile
 from pathlib import Path
 
@@ -41,17 +43,44 @@ from tests.helpers import eddn_bodies  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "apps" / "edmc-plugin" / "EDFinder" / "load.py"
+CODE = sorted(file.name for file in PLUGIN.parent.glob("*.py"))
 SAMPLES = ROOT / "tests" / "fixtures" / "haul" / "eddi-colonisation-samples.jsonl"
 SHIP_DOCKED = ROOT / "tests" / "fixtures" / "haul" / "bgs-tally-colonisation-ship-docked.jsonl"
 LOADOUTS = ROOT / "tests" / "fixtures" / "haul" / "eddi-loadout-samples.jsonl"
 MY_FID, OTHER_FID = "F1000021", "F1000022"
 
 
-def load_plugin():
-    spec = importlib.util.spec_from_file_location("edfinder_edmc_plugin", PLUGIN)
+class Whole:
+    """The plugin as one thing, whichever of its files a name is in. What a test puts
+    in a name's place, it puts there in every file that has the name: as if they
+    were one file."""
+
+    def __init__(self, load):
+        self.__dict__.update(files=[load, *(sys.modules[name] for name in load.NEEDED)], __doc__=load.__doc__)
+
+    def having(self, name):
+        return [file for file in self.files if name in vars(file)]
+
+    def __getattr__(self, name):
+        for file in self.having(name):
+            return vars(file)[name]
+        raise AttributeError(name)
+
+    def __setattr__(self, name, value):
+        for file in self.having(name):
+            setattr(file, name, value)
+
+
+def load_file(path, name="edfinder_edmc_plugin"):
+    """A plugin's load.py, as EDMC loads it."""
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def load_plugin():
+    return Whole(load_file(PLUGIN))
 
 
 plugin = load_plugin()
@@ -1764,14 +1793,141 @@ def test_the_download_holds_the_plugin_its_licence_and_its_guide():
     assert answer.media_type == "application/zip"
     assert answer.headers["content-disposition"] == 'attachment; filename="EDFinder-plugin-%s.zip"' % plugin.VERSION
     with zipfile.ZipFile(io.BytesIO(answer.body)) as archive:
-        assert archive.namelist() == [
-            "EDFinder/load.py", "EDFinder/tracker.py", "EDFinder/over_game.py", "EDFinder/route.py", "EDFinder/LICENSE", "EDFinder/README.md"]
-        # Every file of code there is, so that none is left behind on the site.
-        assert {name for name in archive.namelist() if name.endswith(".py")} == {
-            "EDFinder/%s" % file.name for file in PLUGIN.parent.glob("*.py")}
-        assert archive.read("EDFinder/tracker.py") == (PLUGIN.parent / "tracker.py").read_bytes()
-        assert archive.read("EDFinder/load.py") == PLUGIN.read_bytes()
+        # Every file there is, so that none is left behind on the site.
+        assert sorted(archive.namelist()) == sorted("EDFinder/%s" % name for name in ("LICENSE", "README.md", *CODE))
+        assert {"%s.py" % name for name in ("load", "tracker", "over_game", "route", *plugin.NEEDED)} == set(CODE)
+        for name in archive.namelist():
+            assert archive.read(name) == (PLUGIN.parents[1] / name).read_bytes(), name
         assert archive.read("EDFinder/LICENSE").startswith(b"MIT License")
+        # The files of a version have a time of their own: one of the same length as the old one's is still another file.
+        assert {file.date_time for file in archive.infolist()} == {
+            (2026, 1, 1, *(int(part) for part in plugin.VERSION.split(".")[:2]), 2 * int(plugin.VERSION.split(".")[2]))}
+
+
+# What EDMC calls of a plugin, by its name (its plug.py), of all that there is.
+HOOKS = {"plugin_start3", "plugin_stop", "plugin_app", "plugin_prefs", "prefs_changed", "prefs_cmdr_changed",
+         "journal_entry", "journal_entry_cqc", "dashboard_entry", "cmdr_data", "cmdr_data_legacy", "capi_fleetcarrier",
+         "capi_squadron", "critical_error", "shipyard_url", "system_url", "station_url", "inara_notify_location",
+         "inara_notify_ship", "edsm_notify_system"}
+OURS = {"plugin_start3", "plugin_stop", "plugin_app", "plugin_prefs", "prefs_changed", "journal_entry", "cmdr_data",
+        "capi_fleetcarrier"}
+
+
+@pytest.fixture
+def edmc(tmp_path, monkeypatch):
+    """EDMC's plugins folder with the download put over an older version, and another
+    plugin whose files have the names ours have. ``edmc(how)`` loads ours as EDMC does:
+    by its folder's name, or by the file."""
+    for name in [name for name in sys.modules if name.startswith(("edfinder_", "EDFinder"))]:
+        monkeypatch.delitem(sys.modules, name)
+    ours, other = tmp_path / "EDFinder", tmp_path / "Another"
+    for folder in (ours, other):
+        folder.mkdir()
+        for name in (*CODE, "journal.py", "window.py", "sending.py"):
+            (folder / name).write_text("raise AssertionError('not this one')", encoding="utf-8")
+    plugin_download.plugin_zip.cache_clear()
+    with zipfile.ZipFile(io.BytesIO(plugin_download.plugin_zip()[1])) as archive:
+        archive.extractall(tmp_path)
+    monkeypatch.setattr(sys, "path", [str(other), *sys.path, str(tmp_path), str(ours)])
+    for name in ("tracker", "route", "over_game", "journal", "window"):
+        monkeypatch.setitem(sys.modules, name, "another plugin's")
+
+    def load(how="by name"):
+        importlib.invalidate_caches()
+        return importlib.import_module(".load", "EDFinder") if how == "by name" else load_file(ours / "load.py", "plugin_EDFinder")
+    load.folder, load.other = ours, other
+    yield load
+    for name in [name for name in sys.modules if name.startswith(("edfinder_", "EDFinder"))]:
+        del sys.modules[name]
+
+
+@pytest.mark.parametrize("how", ["by name", "by the file"])
+def test_the_download_put_over_an_older_version_is_loaded_whole_beside_other_plugins(edmc, how):
+    load = edmc(how)
+    whole = Whole(load)
+    assert load.WHOLE and {Path(file.__file__).name for file in [*whole.files, load.tracker, load.over_game, load.route]} == set(CODE)
+    assert {Path(file.__file__).parent for file in [*whole.files, load.tracker, load.over_game, load.route]} == {edmc.folder}
+    # EDMC shows the version, and calls these and no others.
+    assert load.VERSION == plugin.VERSION and {name for name in HOOKS if hasattr(load, name)} == OURS
+    # What the others have under their names is still theirs.
+    assert {sys.modules[name] for name in ("tracker", "route", "over_game", "journal", "window")} == {"another plugin's"}
+
+
+def test_two_copies_of_the_plugin_each_have_their_own_files(edmc):
+    """A member who renamed the old folder and left it there."""
+    first = Whole(edmc("by the file"))
+    second = Whole(edmc("by the file"))
+    for one, other in zip(first.files, second.files, strict=True):
+        assert one is not other and one.__name__ == other.__name__
+    assert first.wiring is not second.wiring and first._ui is not second._ui
+    assert first.window.wiring is first.wiring and first.settings_page.wiring is first.wiring
+    assert first.NextTarget is not second.NextTarget and first.Watcher is first.wiring.Watcher
+
+
+def test_no_other_plugin_finds_a_file_of_ours_when_it_looks_for_its_own():
+    """EDMC puts every plugin's folder in the one list where Python looks for a file, in the
+    order of their names: another plugin's ``import journal`` would get ours."""
+    assert {name for name in CODE if not name.startswith("edfinder_")} == {
+        "load.py", "tracker.py", "over_game.py", "route.py"}, "a new file is named edfinder_..."
+
+
+def test_a_name_in_two_files_is_one_thing():
+    """Or a test would put its stand-in in the place of both."""
+    for name in {name for file in plugin.files for name in vars(file) if not name.startswith("__")} - {"plugin_name"}:
+        found = plugin.having(name)
+        if name not in OURS:
+            assert all(vars(file)[name] is vars(found[0])[name] for file in found), name
+
+
+def test_with_files_missing_it_says_what_to_do_and_does_nothing_else(edmc, monkeypatch, caplog):
+    """A member who copies load.py alone over an older version, or whose virus scanner took one away."""
+    said = {}
+    monkeypatch.setitem(sys.modules, "tkinter", types.SimpleNamespace(
+        Label=lambda parent, **more: said.update(more) or "a label", W="w", LEFT="left"))
+    (edmc.folder / "edfinder_past.py").unlink()
+    load = edmc()
+    assert load.WHOLE is False and {name for name in HOOKS if hasattr(load, name)} == {"plugin_start3", "plugin_app"}
+    assert load.plugin_start3(str(edmc.folder)) == "ED-Finder"
+    assert load.plugin_app(None) == "a label" and said["text"] == load.NOT_WHOLE
+    assert "edfinder_past" not in sys.modules and "could not load edfinder_past.py" in caplog.text
+
+
+def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
+    """The whole plugin on its own threads, with only EDMC and ED-Finder stood in for."""
+    whole, config, arrived = Whole(edmc()), FakeConfig(**{plugin.KEY_SETTING: "edfp_key"}), threading.Event()
+    config.default_journal_dir = str(tmp_path / "journals")
+    (tmp_path / "journals").mkdir()
+    whole.FOLLOW_EVERY_SECONDS = 0.01
+    posted = []
+
+    class Connection:
+        def post(self, url, json, headers, **_):
+            posted.append((url, json, headers, threading.current_thread().name))
+            if url.endswith(plugin.ADDRESS):
+                arrived.set()
+            return Answer(200, receipt(0, []) if url.endswith(plugin.ADDRESS) else {"route": None})
+    monkeypatch.setitem(sys.modules, "config", types.SimpleNamespace(config=config))
+    monkeypatch.setitem(sys.modules, "timeout_session", types.SimpleNamespace(new_session=Connection))
+    before = set(threading.enumerate())
+    assert whole.plugin_start3(str(edmc.folder)) == "ED-Finder"
+    started = set(threading.enumerate()) - before
+    try:
+        assert {(thread.name, thread.daemon) for thread in started} == {(name, True) for name in (
+            "ED-Finder sender", "ED-Finder journals", "ED-Finder next target", "ED-Finder tracker", "ED-Finder stops")}
+        whose = {"timestamp": "2025-04-11T07:59:00Z", "event": "Commander", "FID": MY_FID}
+        (tmp_path / "journals" / "Journal.2025-04-11T075900.01.log").write_text(
+            "".join(json.dumps(line) + "\n" for line in (whose, docked_at(depot()["MarketID"]), depot())), encoding="utf-8")
+        assert arrived.wait(20)
+        whole.journal_entry("Test Commander One", False, None, None, depot(), {"FID": MY_FID})
+        assert whole.wiring._watcher.site_lines[0].startswith("This site: ")
+    finally:
+        whole.plugin_stop()
+    for thread in started:
+        thread.join(20)
+        assert not thread.is_alive(), thread.name
+    (url, body, headers, thread), = [one for one in posted if one[0].endswith(plugin.ADDRESS)]
+    assert (url, headers, thread) == (plugin.DEFAULT_SITE + plugin.ADDRESS, {"Authorization": "Bearer edfp_key"}, "ED-Finder sender")
+    assert [event["event"] for event in body["events"]] == ["Docked", plugin.DEPOT] and body["fid"] == MY_FID
 
 
 def test_the_download_says_so_when_the_plugin_is_missing(monkeypatch, tmp_path):

@@ -1,0 +1,462 @@
+"""The next exobiology target, for members who choose it: which system to go to
+next, from ED-Finder's own list. On a thread and a connection of its own.
+
+ED-Finder's own code. MIT licence: see LICENSE.
+"""
+from __future__ import annotations
+
+import logging
+import math
+import os
+import re
+import threading
+import time
+from typing import Any, Callable, Optional
+
+from edfinder_choices import (
+    JUMP_RANGE_MAX, JUMP_RANGE_MIN, JUMP_RANGE_USUAL, TELL_PLACE, PlaceChoice, TargetChoice)
+from edfinder_journal import Place, a_number
+from edfinder_sending import NO_SUCH_ADDRESS_SECONDS, safe_address
+
+TARGETS_ADDRESS = "/api/v1/plugin/targets"
+SKIP_ADDRESS = "/api/v1/plugin/targets/skip"
+# The site is asked at most this often, and after a failure less.
+ASK_EVERY_SECONDS = 60
+ASK_AGAIN_SECONDS = (60, 300, 900)
+# How long to let the journals be read first: at the start of EDMC, or after a
+# quick run of jumps, only the newest system matters.
+SETTLE_SECONDS = 3.0
+# A search can take longer than the time EDMC gives a request.
+ANSWER_WITHIN_SECONDS = 30
+# The systems been to or skipped that are remembered, the newest.
+PASSED_MAX = 200
+# The presses of Skip that wait for the site, the newest, and how old one may say it is.
+SKIPS_MAX = 50
+SKIP_AGE_MAX_MINUTES = 7 * 24 * 60
+SPECIES_LINE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
+
+plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
+logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
+
+
+class Stop:
+    """A system with targets, as the site answered it. Raises when that is
+    not what this plugin knows how to read."""
+
+    def __init__(self, answer: dict):
+        self.system = int(answer["id64"])
+        self.name = str(answer["name"])
+        self.spot = (float(answer["x_ly"]), float(answer["y_ly"]), float(answer["z_ly"]))
+        self.pay = float(answer["pay_cr"])
+        self.planets = [{
+            "name": str(planet["name"]), "number": planet["number"],
+            "species": [str(one) for one in planet["species"]], "genera": [str(one) for one in planet["genera"]],
+            "chance": float(planet["chance"]), "seen": bool(planet["seen"]),
+        } for planet in answer["planets"]]
+
+    def life(self, planets: "list[dict]") -> str:
+        species = list(dict.fromkeys(one for planet in planets for one in planet["species"]))
+        return "%s on %s" % (in_words(species), in_words([planet["name"] for planet in planets]))
+
+    def chance(self) -> str:
+        """The best of its planets'. Never certain: the site has not looked."""
+        if any(planet["seen"] for planet in self.planets):
+            return "seen there"
+        best = max((planet["chance"] for planet in self.planets), default=0.0)
+        return "chance %d%%" % min(99, int(best * 100 + 0.5))
+
+
+def in_words(names: "list[str]") -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+class TargetView:
+    """What the window shows: the lines, and the system its buttons are for."""
+
+    def __init__(self, lines: "list[str]", stop: Optional[Stop] = None):
+        self.lines = lines
+        self.system = stop.system if stop is not None else None
+        self.name = stop.name if stop is not None else None
+
+
+class NextTarget:
+    """Which system to go to next for exobiology, from ED-Finder's own list.
+
+    The site is asked only while the member has chosen both this and to say
+    which system they are in; only when there is no target to show, on arriving
+    at one, or when it has become too far away, which all come with a jump, or
+    once every target it gave has been skipped; and at most once a minute. A
+    target stays until then, so it does not change on the way there.
+
+    While the member is on a trip they sent (``on_trip``), the trip's next stop is
+    the one system to go to: no other is named beside it, and none is asked for.
+    What there is still to sample where they are stays.
+
+    Skip is told to the site at once, or as soon as it answers again, so that the
+    Exobiology page skips the same planets.
+
+    It has a thread and a connection of its own: a slow search holds up neither
+    the sending of anything else nor EDMC's window. Nothing it meets goes to the
+    window's status line, only to its own lines."""
+
+    def __init__(self, post: Callable[[str, dict, str], Any], settings: Callable[[], tuple[str, str]],
+                 changed: Callable[[], None], tells: PlaceChoice, choice: TargetChoice,
+                 clock: Callable[[], float] = time.monotonic, on_trip: Callable[[], bool] = lambda: False):
+        self.post = post
+        self.settings = settings
+        self.on_trip = on_trip
+        self.changed = changed
+        self.tells = tells
+        self.choice = choice
+        self.clock = clock
+        # Held for a moment at a time, and never while the site is asked.
+        self.lock = threading.Lock()
+        # The commander EDMC follows; where each commander is and how far their ship jumps.
+        self.fid: Optional[str] = None
+        self.places: dict[str, Place] = {}
+        self.ranges: dict[str, float] = {}
+        # Whole samples taken: the system, the body, and the species by the game's name.
+        self.sampled: set[tuple[int, int, str]] = set()
+        # Those each commander has aboard, unsold, the oldest first. A dict keeps their order.
+        self.aboard: dict[str, dict[tuple[int, int, str], bool]] = {}
+        # Systems been to or skipped, until EDMC is closed. A dict keeps their order.
+        self.passed: dict[int, bool] = {}
+        self.forget()
+        self.not_before = 0.0
+        self.failures = 0
+        self.skip_not_before = 0.0
+        self.skip_failures = 0
+        self.wake = threading.Event()
+        self.stopping = threading.Event()
+        self.thread: Optional[threading.Thread] = None
+
+    def forget(self) -> None:
+        """Start again: nothing asked and nothing known."""
+        # Skipped here, and not told to the site yet: the system, its planets' numbers and when.
+        self.skips: "list[tuple[int, list[int], float]]" = []
+        self.stops: list[Stop] = []
+        self.here: Optional[Stop] = None
+        # The commander and system the site last answered for.
+        self.answered: Optional[tuple[str, int]] = None
+        self.known = True
+        # Ask although there is something to show, or although the site has
+        # answered for this system.
+        self.arrived = False
+        self.used_up = False
+        self.refused = False
+        self.problem: Optional[str] = None
+
+    # -- what the game says; called from the journals' thread and EDMC's main thread
+
+    def follow(self, fid: str) -> None:
+        with self.lock:
+            if fid == self.fid:
+                return
+            self.fid = fid
+            self._moved()
+        self._say()
+
+    def line(self, fid: str, entry: dict, place: Optional[Place]) -> None:
+        kind = entry.get("event")
+        with self.lock:
+            if place is not None:
+                known = self.places.get(fid)
+                if known is not None and known.at > place.at:
+                    return
+                self.places[fid] = place
+                self._moved()
+            elif kind == "Loadout":
+                reach = a_number(entry.get("MaxJumpRange"))
+                if reach is None or reach <= 0:
+                    return
+                self.ranges[fid] = min(max(reach, JUMP_RANGE_MIN), JUMP_RANGE_MAX)
+            elif kind == "ScanOrganic" and entry.get("ScanType") == "Analyse":
+                system, body, species = entry.get("SystemAddress"), entry.get("Body"), entry.get("Species")
+                code = SPECIES_LINE.fullmatch(species) if isinstance(species, str) else None
+                if not isinstance(system, int) or not isinstance(body, int) or code is None:
+                    return
+                sample = (system, body, code.group(1).casefold())
+                self.sampled.add(sample)
+                self.aboard.setdefault(fid, {})[sample] = True
+            elif kind == "SellOrganicData":
+                self._sold(fid, entry.get("BioData"))
+                return
+            elif kind == "Died":
+                if not self._lost(fid):
+                    return
+            else:
+                return
+        self._say()
+
+    def _sold(self, fid: str, sold: Any) -> None:
+        """A sale names the species, not the planet: the oldest of it went."""
+        aboard = self.aboard.get(fid, {})
+        for one in sold if isinstance(sold, list) else ():
+            species = one.get("Species") if isinstance(one, dict) else None
+            code = SPECIES_LINE.fullmatch(species) if isinstance(species, str) else None
+            alike = [sample for sample in aboard if code is not None and sample[2] == code.group(1).casefold()]
+            if alike:
+                del aboard[alike[0]]
+
+    def _lost(self, fid: str) -> bool:
+        """The commander died: what they had not sold is there to be sampled
+        again, so its systems may be offered again. False: there was nothing."""
+        lost = self.aboard.pop(fid, {})
+        for sample in lost:
+            self.sampled.discard(sample)
+            self.passed.pop(sample[0], None)
+        return bool(lost)
+
+    def _say(self) -> None:
+        if self.choice.on():
+            self.wake.set()
+            self.changed()
+
+    def _place(self) -> Optional[tuple[str, Place]]:
+        """The commander shown, and where they are: the one EDMC follows, or
+        until it has said, the one who moved last."""
+        fid = self.fid
+        if fid is None and self.places:
+            fid = max(self.places, key=lambda one: self.places[one].at)
+        place = self.places.get(fid) if fid is not None else None
+        return (fid, place) if fid is not None and place is not None else None
+
+    def _moved(self) -> None:
+        """See whether the commander has arrived at a target, or left one."""
+        now = self._place()
+        if now is None or (self.here is not None and self.here.system == now[1].system):
+            return
+        self.here = next((stop for stop in self.stops if stop.system == now[1].system), None)
+        if self.here is not None:
+            self._pass(self.here.system)
+            self.arrived = True
+
+    def _pass(self, system: int) -> None:
+        self.passed.pop(system, None)
+        self.passed[system] = True
+        while len(self.passed) > PASSED_MAX:
+            del self.passed[next(iter(self.passed))]
+
+    # -- what the member does; called from EDMC's main thread
+
+    def skip(self, system: int) -> None:
+        with self.lock:
+            planets = [planet["number"] for stop in self.stops if stop.system == system for planet in stop.planets
+                       if isinstance(planet["number"], int)]
+            if planets:
+                self.skips = [*self.skips, (system, planets, self.clock())][-SKIPS_MAX:]
+            self._pass(system)
+            self.used_up = self._next() is None
+        self._say()
+
+    def settings_changed(self) -> None:
+        with self.lock:
+            self.forget()
+            self.failures = 0
+            # An hour's wait may have been for another address.
+            self.not_before = min(self.not_before, self.clock() + ASK_EVERY_SECONDS)
+            self.skip_failures, self.skip_not_before = 0, 0.0
+        self.wake.set()
+        self.changed()
+
+    # -- what is shown
+
+    def _reach(self, fid: str) -> float:
+        return self.choice.jump_range() or self.ranges.get(fid) or JUMP_RANGE_USUAL
+
+    def _far(self, stop: Stop) -> Optional[float]:
+        now = self._place()
+        return None if now is None or now[1].spot is None else math.dist(now[1].spot, stop.spot)
+
+    def _next(self) -> Optional[Stop]:
+        """The best of those the site gave that is not passed and still near."""
+        reach = self.choice.distance()
+        for stop in self.stops:
+            far = self._far(stop)
+            if stop.system not in self.passed and (far is None or far <= reach):
+                return stop
+        return None
+
+    def _left(self, stop: Stop) -> "list[dict]":
+        """The planets of a system with something still to sample. A planet has
+        one species of a kind, so one of that kind sampled there is all."""
+        def done(planet: dict, genus: str) -> bool:
+            return any(system == stop.system and body == planet["number"] and code.startswith(genus.casefold() + "_")
+                       for system, body, code in self.sampled)
+        return [planet for planet in stop.planets if not all(done(planet, genus) for genus in planet["genera"])]
+
+    def view(self) -> TargetView:
+        if not self.choice.on():
+            return TargetView([])
+        on_trip = self.on_trip()
+        if not self.tells.on() and not on_trip:
+            return TargetView(["Next target: tick \"%s\" in Settings too" % TELL_PLACE])
+        with self.lock:
+            lines, now = [], self._place()
+            left = self._left(self.here) if self.here is not None else []
+            if self.here is not None and left:
+                lines.append("Here: %s" % self.here.life(left))
+            if on_trip:
+                return TargetView(lines)
+            # On arriving, the old list waits for the new one, unless none comes.
+            stop = self._next() if self.problem is not None or not self.arrived else None
+            if stop is None or now is None:
+                return TargetView([*lines, "Next target: %s" % self._why_none(now)])
+            words = []
+            far = self._far(stop)
+            if far is not None:
+                jumps = max(1, math.ceil(far / self._reach(now[0]) - 1e-9))
+                words.append("%d jump%s" % (jumps, "" if jumps == 1 else "s"))
+            words += ["worth about %.0f M" % (stop.pay / 1e6), stop.chance()]
+            return TargetView([*lines, "Next target: %s" % stop.name, stop.life(stop.planets), " · ".join(words)], stop)
+
+    def _why_none(self, now: Optional[tuple[str, Place]]) -> str:
+        if self.problem is not None:
+            return self.problem
+        if now is None:
+            return "after your next jump"
+        if self.arrived or self.used_up or self.answered != (now[0], now[1].system):
+            return "looking…"
+        if not self.known:
+            return "ED-Finder does not have this system. It looks again after your next jump"
+        return "none known within %d ly. It looks again after your next jump" % self.choice.distance()
+
+    # -- asking the site; on this class's own thread
+
+    def _question(self) -> Optional[tuple[str, dict]]:
+        """What to ask now, and for whom; None when there is nothing to ask."""
+        if self.refused or not self.choice.on() or not self.tells.on():
+            return None
+        now = self._place()
+        if now is None or not (self.arrived or self._next() is None):
+            return None
+        # Back where it was asked last, from a target nothing was asked at: that answer has gone by.
+        if self.answered == (now[0], now[1].system) and not self.used_up and not self.arrived:
+            return None
+        return now[0], {"system": now[1].system, "jump_range_ly": round(self._reach(now[0]), 2),
+                        "radius_ly": self.choice.distance(), "leave_out": list(self.passed)}
+
+    def one_round(self) -> Optional[float]:
+        """Tell the site what was skipped, and ask, if there is something to ask
+        and it is time. How long to wait for the next round; None until something
+        happens."""
+        waits = [wait for wait in (self._tell_skips(), self._ask()) if wait is not None]
+        return min(waits, default=None)
+
+    def _tell_skips(self) -> Optional[float]:
+        """The oldest first. How long to wait before trying again; None when all
+        are told, or the site will not take them: they are skipped here all the same."""
+        while True:
+            with self.lock:
+                first = self.skips[0] if self.skips and self.choice.on() and self.tells.on() else None
+            key, site = self.settings()
+            if first is None or self.refused or not key or not safe_address(site):
+                return None
+            now = self.clock()
+            if now < self.skip_not_before:
+                return self.skip_not_before - now
+            system, planets, at = first
+            try:
+                answer = self.post(site.rstrip("/") + SKIP_ADDRESS, {
+                    "system": system, "planets": planets,
+                    "minutes_ago": min(int((now - at) / 60), SKIP_AGE_MAX_MINUTES)}, key)
+            except Exception as failure:  # noqa: BLE001 - any failure means "try later"
+                logger.info("ED-Finder: telling of a skipped target failed: %s", failure)
+                answer = 0
+            status, more = answer if isinstance(answer, tuple) else (answer, None)
+            if status in (200, 401, 404, 405, 422):
+                with self.lock:
+                    # An ED-Finder from before this, or a key it does not take, will not take the others either.
+                    self.skips = [one for one in self.skips if one is not first] if status == 200 else []
+                self.skip_failures = 0
+                continue
+            self.skip_failures += 1
+            wait = max(ASK_AGAIN_SECONDS[min(self.skip_failures, len(ASK_AGAIN_SECONDS)) - 1],
+                       min(more if isinstance(more, int) else 0, NO_SUCH_ADDRESS_SECONDS))
+            self.skip_not_before = self.clock() + wait
+            return float(wait)
+
+    def _ask(self) -> Optional[float]:
+        if self.on_trip():
+            return None
+        with self.lock:
+            question = self._question()
+        if question is None:
+            return None
+        if self.clock() < self.not_before:
+            return self.not_before - self.clock()
+        key, site = self.settings()
+        if not key or not safe_address(site):
+            self._failed("add your key in Settings", stop=True)
+            self.changed()
+            return None
+        fid, body = question
+        self.not_before = self.clock() + ASK_EVERY_SECONDS
+        try:
+            answer = self.post(site.rstrip("/") + TARGETS_ADDRESS, body, key)
+            status, more = answer if isinstance(answer, tuple) else (answer, None)
+            if status == 200:
+                self._take(fid, body["system"], more)
+        except Exception as failure:  # noqa: BLE001 - any failure means "try later"
+            logger.info("ED-Finder: asking for the next target failed: %s", failure)
+            self._failed("no answer from ED-Finder")
+        else:
+            if status == 401:
+                self._failed("ED-Finder did not accept the key: check it in Settings", stop=True)
+            elif status in (404, 405, 422):
+                self._failed("this ED-Finder cannot say", NO_SUCH_ADDRESS_SECONDS)
+            elif status != 200:
+                self._failed("no answer from ED-Finder", more if isinstance(more, int) else 0)
+        self.changed()
+        return max(0.0, self.not_before - self.clock())
+
+    def _take(self, fid: str, system: int, answer: Any) -> None:
+        stops, known = [Stop(one) for one in answer["stops"]], bool(answer["known"])
+        here = Stop(answer["here"]) if answer.get("here") else None
+        with self.lock:
+            now = self._place()
+            if now is None or now[0] != fid:
+                # The other commander's game is the one shown now.
+                return
+            self.stops = stops
+            self.known = known
+            self.answered = (fid, system)
+            self.arrived = self.used_up = False
+            self.failures = 0
+            self.problem = None
+            if now[1].system != system:
+                # They jumped on while the site was looking.
+                self._moved()
+            elif here is not None:
+                self.here = here
+                self._pass(system)
+
+    def _failed(self, problem: str, at_least: int = 0, stop: bool = False) -> None:
+        with self.lock:
+            self.problem = problem
+            self.refused = stop
+            self.failures += 1
+            delay = ASK_AGAIN_SECONDS[min(self.failures, len(ASK_AGAIN_SECONDS)) - 1]
+        self.not_before = self.clock() + max(delay, min(at_least, NO_SUCH_ADDRESS_SECONDS))
+
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self.run, name="ED-Finder next target", daemon=True)
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.stopping.set()
+        self.wake.set()
+
+    def run(self) -> None:
+        pause: Optional[float] = None
+        while not self.stopping.is_set():
+            self.wake.wait(pause)
+            self.wake.clear()
+            if self.stopping.wait(SETTLE_SECONDS):
+                return
+            self.wake.clear()
+            try:
+                pause = self.one_round()
+            except Exception:  # noqa: BLE001 - it must never stop without a word
+                logger.exception("ED-Finder: the next target failed")
+                pause = float(ASK_EVERY_SECONDS)

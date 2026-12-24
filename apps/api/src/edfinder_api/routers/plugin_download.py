@@ -21,14 +21,19 @@ from fastapi.responses import Response
 router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
 
 FOLDER = "EDFinder"
-FILES = ("load.py", "tracker.py", "over_game.py", "route.py", "LICENSE", "README.md")
+FILES = (
+    "load.py", "edfinder_journal.py", "edfinder_watcher.py", "edfinder_choices.py", "edfinder_sending.py",
+    "edfinder_follow.py", "edfinder_past.py", "edfinder_target.py", "edfinder_wiring.py", "edfinder_window.py",
+    "edfinder_settings_page.py", "tracker.py", "over_game.py", "route.py", "LICENSE", "README.md")
+# Which of them says the plugin's version.
+SAYS_VERSION = "edfinder_sending.py"
 _HERE = Path(__file__).resolve()
 # In the API image the plugin is beside the API's code (/app/edmc_plugin); in
 # the repository it is in apps/edmc-plugin, five folders up from this file.
 PLACES = tuple(
     [_HERE.parents[2] / "edmc_plugin" / FOLDER]
     + ([_HERE.parents[5] / "apps" / "edmc-plugin" / FOLDER] if len(_HERE.parents) > 5 else []))
-_VERSION = re.compile(r'^VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$', re.MULTILINE)
+_VERSION = re.compile(r'^VERSION = "(([0-9]+)\.([0-9]+)\.([0-9]+))"$', re.MULTILINE)
 
 
 def plugin_folder() -> Optional[Path]:
@@ -43,13 +48,18 @@ def plugin_zip() -> tuple[str, bytes]:
     folder = plugin_folder()
     if folder is None:
         raise FileNotFoundError("the plugin's folder is not here")
-    found = _VERSION.search((folder / "load.py").read_text(encoding="utf-8"))
+    found = _VERSION.search((folder / SAYS_VERSION).read_text(encoding="utf-8"))
     if found is None:
         raise FileNotFoundError("the plugin has no version")
+    # Each version's files have a time of their own, and the same one from every build.
+    # A new version is put over the old one, and there Windows and Python both take a
+    # file of the same length and time for the same file.
+    major, minor, patch = (int(part) for part in found.groups()[1:])
+    made = (2026, 1, 1, major % 24, minor % 60, patch % 30 * 2)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name in FILES:
-            info = zipfile.ZipInfo("%s/%s" % (FOLDER, name), date_time=(2026, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo("%s/%s" % (FOLDER, name), date_time=made)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             archive.writestr(info, (folder / name).read_bytes())

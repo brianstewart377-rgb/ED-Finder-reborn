@@ -220,7 +220,7 @@ def test_a_death_alone_is_a_day_and_its_cost_is_left_open_when_it_cannot_be_adde
 
 def test_who_did_it_is_never_read():
     """What the member agreed to is that they died and whether they kept
-    their ship (apps/edmc-plugin/EDFinder/load.py, SEND_EXPLORATION_MEANS)."""
+    their ship (apps/edmc-plugin/EDFinder/edfinder_choices.py, SEND_EXPLORATION_MEANS)."""
     assert "KillerShip" in j.DIED
     for statement in (flight_log.EVENTS_SQL, my_samples.EVENTS_SQL):
         assert "CASE WHEN e.event_type = 'Died' THEN '{}'::jsonb ELSE e.event_payload END AS payload" in statement

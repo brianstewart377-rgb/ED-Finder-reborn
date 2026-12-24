@@ -1,0 +1,174 @@
+"""The plugin's part of EDMC's main window: what it shows, and what its buttons
+do. All of it runs on EDMC's main thread.
+
+ED-Finder's own code. MIT licence: see LICENSE.
+"""
+from __future__ import annotations
+
+import threading
+from typing import Any, Callable
+
+import edfinder_wiring as wiring
+from edfinder_choices import DEATHS_LINE
+from edfinder_past import queue_past_journals
+from edfinder_wiring import DEFAULT_SITE, _explore_choice, _journal_folder, _settings, _status, _tell, _ui
+
+COPY, COPIED = "Copy name", "Copied"
+
+
+def _show_status(_event: Any = None) -> None:
+    text = None
+    while not _status.empty():
+        text = _status.get_nowait()
+    if text is not None and _ui.get("status") is not None:
+        _ui["status"]["text"] = text
+
+
+def _show_site() -> None:
+    if wiring._watcher is None or _ui.get("site") is None:
+        return
+    first, second = wiring._watcher.site_lines
+    _ui["site"]["text"] = first
+    _ui["goods"]["text"] = second
+    planets = wiring._watcher.planets.lines()
+    _ui["planets"]["text"] = "\n".join(planets)
+    # No empty line in the window while there is nothing to say.
+    if planets:
+        _ui["planets"].grid()
+    else:
+        _ui["planets"].grid_remove()
+
+
+def _show_or_hide(name: str, shown: bool) -> None:
+    if shown:
+        _ui[name].grid()
+    else:
+        _ui[name].grid_remove()
+
+
+def _show_deaths_line() -> None:
+    if _ui.get("deaths") is not None:
+        _show_or_hide("deaths", _explore_choice().must_say())
+
+
+def _agree_to_deaths() -> None:
+    _explore_choice().agree()
+    _show_deaths_line()
+    _tell("Deaths go too from now on. Send past journals adds old ones")
+
+
+def _show_target(_event: Any = None) -> None:
+    if wiring._target is None or _ui.get("target") is None:
+        return
+    seen = wiring._target.view()
+    _show_or_hide("target", bool(seen.lines))
+    _ui["target_text"]["text"] = "\n".join(seen.lines)
+    _show_or_hide("target_buttons", seen.system is not None)
+    if seen.system != _ui.get("target_system"):
+        _ui["target_copy"]["text"] = COPY
+    _ui["target_system"], _ui["target_name"] = seen.system, seen.name
+
+
+def _stops_changed() -> None:
+    """On EDMC's main thread: a trip may have begun or ended, and with it the next
+    target goes or comes back."""
+    _show_target()
+    if wiring._target is not None:
+        wiring._target.wake.set()
+
+
+def _copy_target() -> None:
+    frame, name = _ui.get("frame"), _ui.get("target_name")
+    if frame is None or not name:
+        return
+    frame.clipboard_clear()
+    frame.clipboard_append(name)
+    _ui["target_copy"]["text"] = COPIED
+
+
+def _skip_target() -> None:
+    # The one the member was looking at, whatever has come in since.
+    if wiring._target is not None and _ui.get("target_system") is not None:
+        wiring._target.skip(_ui["target_system"])
+
+
+def haul_page(site: str) -> str:
+    """The address of the Haul page on the member's ED-Finder."""
+    return (site.strip() or DEFAULT_SITE).rstrip("/") + "/haul"
+
+
+def _open_haul_page() -> None:
+    import webbrowser
+    webbrowser.open(haul_page(_settings()[1]))
+
+
+def plugin_app(parent: Any) -> Any:
+    import tkinter as tk
+    frame = tk.Frame(parent)
+    frame.columnconfigure(1, weight=1)
+    tk.Label(frame, text="ED-Finder:").grid(row=0, column=0, sticky=tk.W)
+    _ui["status"] = tk.Label(frame, text="Waiting for the game" if _settings()[0] else "Add your key in Settings",
+                             anchor=tk.W)
+    _ui["status"].grid(row=0, column=1, sticky=tk.EW)
+    _ui["site"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT)
+    _ui["site"].grid(row=1, column=0, columnspan=2, sticky=tk.EW)
+    _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=320)
+    _ui["goods"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
+    if wiring._route is not None:
+        wiring._route.attach(frame, 3)
+    _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
+    _ui["planets"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
+    _ui["planets"].grid_remove()
+    _ui["target"] = tk.Frame(frame)
+    _ui["target"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
+    _ui["target_text"] = tk.Label(_ui["target"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
+    _ui["target_text"].grid(row=0, column=0, sticky=tk.W)
+    _ui["target_buttons"] = tk.Frame(_ui["target"])
+    _ui["target_buttons"].grid(row=1, column=0, sticky=tk.W)
+    _ui["target_copy"] = tk.Button(_ui["target_buttons"], text=COPY, command=_copy_target)
+    _ui["target_copy"].grid(row=0, column=0, sticky=tk.W)
+    tk.Button(_ui["target_buttons"], text="Skip", command=_skip_target).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+    _ui["deaths"] = tk.Frame(frame)
+    _ui["deaths"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
+    tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=420).grid(
+        row=0, column=0, sticky=tk.W)
+    tk.Button(_ui["deaths"], text="OK, send deaths too", command=_agree_to_deaths).grid(row=1, column=0, sticky=tk.W)
+    buttons = tk.Frame(frame)
+    buttons.grid(row=7, column=0, columnspan=2, sticky=tk.W)
+    tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)
+    tk.Button(buttons, text="Open Haul page", command=_open_haul_page).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+    if wiring._tracker is not None:
+        show = tk.Button(buttons)
+        show.grid(row=0, column=2, sticky=tk.W, padx=(6, 0))
+        wiring._tracker.attach(show, _ui["status"])
+    _ui["frame"] = frame
+    frame.bind("<<EDFinderStatus>>", _show_status)
+    frame.bind("<<EDFinderTarget>>", _show_target)
+    # An event from a thread is lost while the window is not on the screen yet.
+    frame.bind("<Map>", _show_target)
+    _show_target()
+    _show_deaths_line()
+    return frame
+
+
+def _send_past_journals_now() -> None:
+    """The main window's button: the key saved already. Anything typed in a
+    settings tab closed without OK is not saved by this."""
+    _queue_past_journals(_tell)
+
+
+def _queue_past_journals(say: Callable[[str], None]) -> bool:
+    if wiring._sender is None:
+        return False
+    if wiring._sender.reading_past:
+        say("Your past journals are being read already.")
+        return False
+    folder = _journal_folder()
+    if folder is None:
+        say("EDMC does not know where the game's journals are: set the folder in EDMC's Configuration tab.")
+        return False
+    wiring._sender.reading_past = True
+    _tell("Reading past journals…")
+    threading.Thread(target=queue_past_journals, args=(folder, wiring._sender, _tell),
+                     name="ED-Finder past journals", daemon=True).start()
+    return True

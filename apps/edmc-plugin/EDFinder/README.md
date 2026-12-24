@@ -28,9 +28,10 @@ exobiology's first-time bonus, and can show where to go next for it.
 ## Updating
 
 On ED-Finder's Account page press **Download the EDMC plugin**, unzip it, and
-put the `EDFinder` folder in EDMC's plugins folder in place of the old one.
-Restart EDMC. Your key stays in EDMC's settings. The **ED-Finder** tab there
-gives the plugin's version.
+put the `EDFinder` folder in EDMC's plugins folder in place of the old one: all of
+it, since its files belong together. Restart EDMC. Your key stays in EDMC's
+settings. The **ED-Finder** tab there gives the plugin's version. If a file is
+missing, EDMC's main window says so, and nothing is sent.
 
 ## The tracker: a small window beside the game
 

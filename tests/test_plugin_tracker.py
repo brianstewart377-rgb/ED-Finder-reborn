@@ -45,7 +45,7 @@ from edfinder_api.haul import tracker as sums  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import haul as haul_route  # noqa: E402
 from edfinder_api.routers import plugin_events, plugin_tracker as route  # noqa: E402
-from tests.test_edmc_plugin import Clock, FakeConfig, plugin  # noqa: E402
+from tests.test_edmc_plugin import Clock, FakeConfig, Whole, load_file, plugin  # noqa: E402
 from tests.test_exobiology import NoDatabase  # noqa: E402
 from tests.test_haul_page import database, haul, send  # noqa: E402,F401
 from tests.test_plugin_events import (  # noqa: E402,F401
@@ -1035,14 +1035,12 @@ def test_the_hooks_pass_things_on_and_a_failure_goes_no_further(monkeypatch):
     assert one.stopping.is_set()
 
 
-def test_the_plugin_works_without_its_second_file(monkeypatch, tmp_path):
-    """A member who copies load.py alone over an older version."""
-    (tmp_path / "load.py").write_bytes(Path(plugin.__file__).read_bytes())
-    spec = plugin.__spec__.loader.__class__("edfinder_alone", str(tmp_path / "load.py"))
-    alone = types.ModuleType("edfinder_alone")
-    alone.__file__ = str(tmp_path / "load.py")
-    spec.exec_module(alone)
-    assert alone.tracker is None and alone._tracker is None
+def test_the_plugin_works_without_the_files_that_stand_on_their_own(monkeypatch, tmp_path):
+    for name in ("load", *plugin.NEEDED):
+        (tmp_path / (name + ".py")).write_bytes(Path(plugin.__file__).with_name(name + ".py").read_bytes())
+    alone = Whole(load_file(tmp_path / "load.py", "edfinder_alone"))
+    assert alone.WHOLE and (alone.tracker, alone.over_game, alone.route) == (None, None, None)
+    assert alone._tracker is None and alone._game_running() is True
     assert alone.cmdr_data({}, False) is None
     assert alone._own_file("tracker") is None
 
