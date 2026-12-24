@@ -73,12 +73,6 @@ honest figure of what is on board. Plan opens a fifth lighter.
 - **May Find, Map, System and Plan stay open to people who are not signed in?**
   Advice: yes; what is a member's own is behind the sign-in.
 - **Where an encrypted copy of the small backup may live outside the house.**
-- **May "What is worth a stop on the way?" stand in CLAUDE.md** as part of the second
-  exception (Exobiology's list, worked out when it is asked)? It looks at 500 ly of a trip
-  at a time, 20 ly to each side, within the same limits.
-- **May three things go that others have taken over:** "Review & export" in Plan (the
-  export stays under More), "the same numbers in a table" in Find, and "Your Galaxy
-  Impact" on Account? Advice: yes.
 - **Sights along a trip from EDAstro's catalogue?** It may be used with their name on it
   and not for money. A small table, filled once a week.
 - **Does the solver stay on the Pi?** Advice: yes, until it is too slow there.
