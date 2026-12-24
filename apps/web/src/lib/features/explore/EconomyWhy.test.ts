@@ -376,6 +376,165 @@ describe('"Why here?" checked by hand', () => {
   const lines = (why: Element, selector: string) =>
     [...why.querySelectorAll(selector)].map((line) => said(line));
 
+  /** Each economy's four figures, out of the full sums. */
+  const figures = (why: Element) =>
+    [...why.querySelectorAll('[data-why-economy]')].map((block) => {
+      const text = said(block);
+      return [
+        block.getAttribute('data-why-economy'),
+        /Each facility adds ([\d.]+)\. /u.exec(text)?.[1],
+        /A port here starts with ([\d.]+)\. /u.exec(text)?.[1],
+        /Up to ([\d.]+): /u.exec(text)?.[1],
+      ];
+    });
+
+  // What the live site answered on 3 December 2026, worked out by hand from
+  // the game's rules: what each facility adds, what a port starts with, and
+  // "up to".
+  it.each([
+    // Good reserves add 0.4 to the body's 1.0 and to a hub's 0.8. Seven
+    // ground slots: 1.4 + 7 × 1.2.
+    [
+      'refinery-band',
+      'HD 52057',
+      ['HD 52057 16 i: Rocky body · 5,921 ls from the arrival star'],
+      [['Refinery', '1.2', '1.4', '9.8']],
+    ],
+    // Biological signals give the port Agriculture 1.0 and add 0.4 to it and
+    // to a large farm settlement's 0.8: 1.4 + 6 × 1.2.
+    [
+      'agriculture-near-sol',
+      'HIP 40136',
+      [
+        'HIP 40136 A 4: High metal content world · 1,115 ls from the arrival star',
+      ],
+      [['Agriculture', '1.2', '1.4', '8.6']],
+    ],
+    [
+      'agriculture-near-colonia',
+      'Eol Prou WY-P c6-0',
+      [
+        'Eol Prou WY-P c6-0 B 5: High metal content world · 268,261 ls from the arrival star',
+      ],
+      [['Agriculture', '1.2', '1.4', '8.6']],
+    ],
+    // Orbiting an ammonia world adds 0.4 to both; the system's black hole
+    // and its neutron star add 0.4 each to Tourism. Nothing is built on the
+    // ground, so "up to" is the port's start.
+    [
+      'hightech-tourism-band',
+      'Eol Prou GG-Y f32',
+      [
+        'Eol Prou GG-Y f32 B 5: Ammonia world · 19,280 ls from the arrival star',
+      ],
+      [
+        ['HighTech', '1.2', '1.4', '1.4'],
+        ['Tourism', '2.0', '2.2', '2.2'],
+      ],
+    ],
+    // 0.8 for the link and four bonuses of 0.4.
+    [
+      'tourism-purest-band',
+      'Eol Prou PX-U e2-1579',
+      [
+        'Eol Prou PX-U e2-1579 B 1: Water world · 5,453 ls from the arrival star',
+      ],
+      [['Tourism', '2.4', '2.6', '2.6']],
+    ],
+    // Its biological signals add 0.4 to each High Tech and Tourism facility:
+    // 5 ground slots × 1.2.
+    [
+      'none-near-sol',
+      "Teegarden's star",
+      [
+        "Teegarden's star 2: Icy body · 500 ls from the arrival star",
+        "Teegarden's star 2: Icy body · 500 ls from the arrival star",
+      ],
+      [
+        ['HighTech', '1.2', '0.0', '6.0'],
+        ['Tourism', '1.2', '0.0', '6.0'],
+      ],
+    ],
+    // A white dwarf gives a port both, and adds 0.4 to Tourism. Nothing to
+    // land on, so "up to" is the port's own.
+    [
+      'none-near-sol',
+      'Charick Drift',
+      [
+        "Charick Drift A: White Dwarf (DC) Star · the system's main star",
+        "Charick Drift A: White Dwarf (DC) Star · the system's main star",
+      ],
+      [
+        ['Tourism', '1.2', '1.4', '1.4'],
+        ['HighTech', '0.8', '1.0', '1.0'],
+      ],
+    ],
+    // Two moons. Extraction: 1.8 and 2 ground slots × 1.6. Industrial: 1.4
+    // and 3 ground slots × 1.2.
+    [
+      'none-near-sol',
+      'Hermitage',
+      [
+        'Hermitage 4 a: Icy body · 1,166 ls from the arrival star',
+        'Hermitage 1 a: Icy body · 158 ls from the arrival star',
+      ],
+      [
+        ['Extraction', '1.6', '1.8', '5.0'],
+        ['Industrial', '1.2', '1.4', '5.0'],
+      ],
+    ],
+    // Each counts all six ground slots: 1.8 + 6 × 1.6, and 1.4 + 6 × 1.2.
+    [
+      'none-band',
+      'Hypoae Ain RM-Z c27-18',
+      [
+        'Hypoae Ain RM-Z c27-18 A 3: High metal content world · 76 ls from the arrival star',
+        'Hypoae Ain RM-Z c27-18 A 3: High metal content world · 76 ls from the arrival star',
+      ],
+      [
+        ['Extraction', '1.6', '1.8', '11.4'],
+        ['Industrial', '1.2', '1.4', '8.6'],
+      ],
+    ],
+  ] as const)('every figure of %s, %s', (name, system, bodies, economies) => {
+    const why = whyOf(name, system);
+    expect(lines(why, '[data-why-kind]')).toEqual(bodies);
+    expect(figures(why)).toEqual(economies);
+  });
+
+  it('two economies that cannot both have the ground', () => {
+    const why = whyOf('none-band', 'Hypoae Ain RM-Z c27-18');
+    expect(said(why.querySelector('[data-why-alternatives]'))).toBe(
+      'Each "up to" takes every ground slot there: it is one or the other, not both.',
+    );
+  });
+
+  it('two bodies that circle each other, with the warning', () => {
+    expect(said(whyOf('hightech-tourism-band', 'Eol Prou GG-Y f32'))).toContain(
+      'Take care in orbit: Eol Prou GG-Y f32 B 5 is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game.',
+    );
+  });
+
+  it('two systems nothing separates', () => {
+    const why = whyOf('tourism-purest-band', 'Floarps AA-A g17');
+    expect(said(why.querySelector('[data-why-fold="place"]'))).toBe(
+      'Its place in the list Level with the system above: nothing Find can measure separates them. Their orbital slots will decide.',
+    );
+    // The game's count of its bodies is not on record: 59 are known.
+    expect(said(why.querySelector('[data-why-room]'))).toContain(
+      'The bodies known so far have room for 54 ground builds in total, across 41 landable bodies (about 1 each, predicted).',
+    );
+  });
+
+  it('has each economy in its own colour', () => {
+    const why = whyOf('none-near-sol', 'Hermitage');
+    const colours = [...why.querySelectorAll<HTMLElement>('.why-sum')].map(
+      (sum) => sum.style.getPropertyValue('--economy-colour'),
+    );
+    expect(colours.every((colour) => colour.length > 0)).toBe(true);
+    expect(new Set(colours).size).toBe(2);
+  });
+
   it('Refinery at a rocky body with good reserves', () => {
     const why = whyOf('refinery-band', 'HD 52057');
     expect(said(why.querySelector('h3'))).toBe('Refinery at HD 52057 16 i');

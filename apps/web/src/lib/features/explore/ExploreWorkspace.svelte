@@ -44,7 +44,6 @@
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import { ago } from '$lib/features/haul/carrier-link';
   import EconomyPicker from './EconomyPicker.svelte';
-  import EconomyResultCard from './EconomyResultCard.svelte';
   import FindGuide from './FindGuide.svelte';
   import EconomyWhy from './EconomyWhy.svelte';
   import {
@@ -1208,10 +1207,6 @@
           </div>
           {#if economyAnswer}
             <EconomyWhy {system} context={economyAnswer.economy} />
-            <details data-result-numbers>
-              <summary>Details: the same numbers in a table</summary>
-              <EconomyResultCard {system} context={economyAnswer.economy} />
-            </details>
           {/if}
         </div>
       </SidePanel>
@@ -1393,15 +1388,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-  }
-  .result-panel summary {
-    cursor: pointer;
-    color: var(--text-muted);
-    font-size: 0.88rem;
-  }
-  .result-panel details > :global(.economy-card) {
-    margin-top: 0.5rem;
-    padding: 0 0 0 0.9rem;
   }
   @container found (max-width: 45rem) {
     .first-choice {

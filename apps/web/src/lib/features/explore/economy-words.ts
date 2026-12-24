@@ -239,24 +239,6 @@ export function groundSum(numbers: EconomyCardNumbers): string | null {
 }
 
 /**
- * For a pair: how the body's ground slots are shared between the two, which
- * is what each "up to" counts. Nothing for one economy, and nothing where
- * the body has no ground slot to share.
- */
-export function sharesWords(
-  pick: Pick<EconomyCardPick, 'body' | 'numbers'>,
-): string | null {
-  if (pick.numbers.length < 2) return null;
-  if (!pick.numbers.some((numbers) => numbers.ground_slots_used > 0))
-    return null;
-  const shares = pick.numbers.map(
-    (numbers) =>
-      `${numbers.ground_slots_used} for ${economyLabel(numbers.economy)}`,
-  );
-  return `The ground slots of ${pick.body.name} are shared out: ${shares.join(', ')}.`;
-}
-
-/**
  * Reserves not on record: the numbers count them as the best, and this gives
  * them with the worst beside that. Nothing where reserves are known, or do not
  * bear on the economy.
@@ -373,36 +355,6 @@ export const nothingElseWords = (pick: Pick<EconomyCardPick, 'economies'>) =>
 
 // -- what is not known, and what to take care with ------------------------------------------
 
-/**
- * What the numbers depend on that is not on record, each counted as absent.
- * Signals are left to "Why here?": the galaxy data cannot tell a body with
- * none from one nobody has scanned, so it would be on almost every card.
- */
-export function unknownWords(
-  pick: Pick<EconomyCardPick, 'unknowns' | 'numbers'>,
-): string[] {
-  const words: string[] = [];
-  for (const unknown of pick.unknowns) {
-    if (unknown === 'signals') continue;
-    if (unknown === 'reserve') {
-      const ranges = pick.numbers
-        .map((numbers) => {
-          const range = numbers.if_reserve;
-          return range
-            ? `${pick.numbers.length > 1 ? `${economyLabel(numbers.economy)} ` : ''}up to ${amount(range.low.ground_part)}`
-            : null;
-        })
-        .filter((range) => range !== null);
-      words.push(
-        ranges.length
-          ? `reserves (counted as pristine; with the worst, ${ranges.join('; ')})`
-          : 'reserves',
-      );
-    } else words.push(unknownName(unknown));
-  }
-  return words;
-}
-
 /** Each thing a number can depend on that may not be on record. */
 const UNKNOWN_NAMES: Readonly<Record<string, string>> = {
   reserve: 'reserves',
@@ -416,7 +368,7 @@ const unknownName = (unknown: string): string =>
 
 /**
  * What is not known across several picks, each thing named once and without
- * its numbers: for the card of a search with no economy, where "Why here?"
+ * its numbers: for the table on a system's own page, where "Why here?"
  * has the numbers. Signals are left to "Why here?" here too.
  */
 export function unknownNames(
@@ -552,12 +504,7 @@ export const bodiesKnownWords = (room: EconomyCardRoom): string =>
 export const bodiesMissing = (room: EconomyCardRoom): boolean =>
   room.bodies_total != null && room.bodies_total > room.bodies_known;
 
-/** A card's line on the system's room, whole. */
-export function roomLineWords(room: EconomyCardRoom): string {
-  return `Room: ${roomWords(room)}`;
-}
-
-/** The same, without "Room:" before it (the page puts its help there). */
+/** The system's room in one line (the page puts "Room:" and its help before it). */
 export function roomWords(room: EconomyCardRoom): string {
   const line = `${systemGroundWords(room)}; ${orbitalWords(room)}.`;
   if (!bodiesMissing(room)) return line;
@@ -675,18 +622,6 @@ export function keyWords(
 }
 
 /**
- * Under a table none of whose numbers counts a ground slot (a star, a gas
- * giant, a body whose slots are not predicted): "up to" is then only what
- * the port starts with, which could be read as all there is to have.
- */
-export function noGroundWords(
-  numbers: readonly Pick<EconomyCardNumbers, 'ground_slots_used'>[],
-): string | null {
-  if (numbers.some((each) => each.ground_slots_used > 0)) return null;
-  return 'No ground slots are counted here, so "up to" is the port\'s start alone. Facilities in orbit add to it.';
-}
-
-/**
  * With no economy asked for, two economies at one body each count every
  * ground slot it has: the two "up to" numbers cannot both be had.
  */
@@ -760,8 +695,6 @@ export const HELP = {
     'What a colony port here starts with, before anything else is built. A body that does not give a port this economy starts it at 0.0; facilities then bring it.',
   up_to:
     "How far the economy can be built up here: the port's start, plus a facility on every ground slot of the body. Facilities in orbit add more, but nobody knows how many orbital slots a body has until it is checked in game.",
-  up_to_pair:
-    "How far each economy can be built up here: the port's start, plus a facility on each ground slot that economy is given. The body's ground slots are shared out between the two.",
   room: 'How much there is to build on in the whole system, not at one body: the ground slots predicted on all its landable bodies, added up, and a likely range of orbital slots.',
 } as const;
 
@@ -786,11 +719,6 @@ export const HOW_TO_READ: readonly { lead: string; words: string }[] = [
     lead: 'Press it',
     words:
       'to see what to build and why, what to watch out for, and every number behind it.',
-  },
-  {
-    lead: 'A coloured dot',
-    words:
-      'says how another economy gets on with the top two: green well, yellow fairly, orange badly, red not at all.',
   },
   {
     lead: 'A dotted line',
