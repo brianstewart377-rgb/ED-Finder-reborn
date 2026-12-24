@@ -80,14 +80,18 @@ def planets_of(system: int, look_for: str = rules.STRATUM) -> dict[int, int]:
             for stop in the_pages_list(look_for=look_for) if stop.system.id64 == system for one in stop.targets}
 
 
+def hold_the_order(monkeypatch) -> None:
+    """What is tested here is the window and its answer, whichever system comes first.
+    So the order is held to one the figures for a planet's weight do not change."""
+    monkeypatch.setitem(rules.RULES["bonus"]["walked_by_weight"], "body_classes", [])
+
+
 @pytest.fixture(autouse=True)
 def site(monkeypatch):
     """The address with the real systems behind it and one live key.
     ``site(body)`` gives the answer; ``site.read`` is what was looked up."""
     limiter.reset()
-    # What is tested here is the window and its answer, whichever system comes first. So
-    # the order is held to one the figures for a planet's weight do not change.
-    monkeypatch.setitem(rules.RULES["bonus"]["walked_by_weight"], "body_classes", [])
+    hold_the_order(monkeypatch)
     looked_up = []
 
     async def ready(_):
@@ -1244,6 +1248,7 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
 
     # The real ones, in place of this file's stand-ins.
     monkeypatch.undo()
+    hold_the_order(monkeypatch)
     with migrated_galaxy(tmp_path) as (database, schema, records):
         conninfo = make_conninfo(os.environ["RATINGS_V4_VALIDATION_DATABASE_URL"], dbname=database)
         with psycopg.connect(conninfo, autocommit=True) as connection:
