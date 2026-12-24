@@ -1587,7 +1587,8 @@ describe('shared system detail', () => {
     const added = panel.querySelector(
       `[data-station-key="${fresh.market_id}"]`,
     ) as HTMLElement;
-    expect(added).toHaveTextContent('New: not in the galaxy file yet');
+    expect(within(added).getByRole('button', { name: 'New' })).toBeVisible();
+    expect(within(docked).queryByRole('button', { name: 'New' })).toBeNull();
     // Only the nightly file has it: which economy leads, and no percentages.
     expect(added).toHaveTextContent(/Industrial\s*main/);
     expect(added).not.toHaveTextContent('%');

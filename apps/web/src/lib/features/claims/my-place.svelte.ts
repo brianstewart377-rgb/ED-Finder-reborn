@@ -30,7 +30,8 @@ import { createMyColoniesAnswer } from './can-claim.svelte';
 
 type Seen = Pick<HaulCarrierPlace, 'seen_at'>;
 
-/** "2 being built, 4 finished. Your carrier is here, seen 2 hours ago." */
+/** "4 finished. Your carrier is here, seen 2 hours ago." What is being built has
+ * a line of its own under it, with their names. */
 export function placeWords(
   builds: Readonly<{ building: number; complete: number }> | null,
   /** False when nothing says yet whose the building sites are. */
@@ -48,7 +49,13 @@ export function placeWords(
     : '';
   const seen = carriers[0]?.seen_at;
   return [
-    builds && mine ? `${counted || 'Nothing built yet'}.` : null,
+    builds && mine
+      ? builds.complete
+        ? `${builds.complete} finished.`
+        : builds.building
+          ? null
+          : 'Nothing built yet.'
+      : null,
     builds && !mine && counted
       ? `Building sites you docked at: ${counted}.`
       : null,
@@ -185,10 +192,6 @@ export function createMyPlace(
         here,
         now(),
       );
-    },
-    /** Haul has something of theirs to say here. */
-    get building() {
-      return (colony?.building ?? 0) > 0;
     },
     get planned() {
       return Boolean(overview?.plan);

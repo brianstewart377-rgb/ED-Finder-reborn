@@ -30,6 +30,7 @@
   import SystemPeople from '$lib/features/ports/SystemPeople.svelte';
   import { countedSlots } from '$lib/features/plan/counted-slots';
   import { colonyProjects } from '$lib/persistence/stores';
+  import Term from '$lib/features/explore/Term.svelte';
   import SystemMap from '$lib/system-map/SystemMap.svelte';
   import SystemMapLegend from '$lib/system-map/SystemMapLegend.svelte';
   import { buildTree, systemFromDetail } from '$lib/system-map/tree';
@@ -564,10 +565,6 @@
           <CopyText text={detail.data.name} />
         </div>
         {@render stands?.(detail.data.name)}
-        <p class="system-identity">
-          <span>ID64 <code>{detail.data.id64}</code></span>
-          {#if catalogueUpdated}<span>Updated {catalogueUpdated}</span>{/if}
-        </p>
       </div>
       <div bind:this={tablist} role="tablist" aria-label="System sections">
         {#each INSPECT_TABS as item (item.value)}
@@ -677,6 +674,10 @@
                 </dd>
               </div>
             {/if}
+            <div>
+              <dt>ID64</dt>
+              <dd>{detail.data.id64}</dd>
+            </div>
             <div>
               <dt>Updated</dt>
               <dd>
@@ -1021,8 +1022,15 @@
               {/each}
               {#each newPorts as port (port.market_id)}
                 <li data-station-key={port.market_id}>
-                  <p class="station-name">{port.name}</p>
-                  <p>New: not in the galaxy file yet</p>
+                  <p class="station-name">
+                    {port.name}
+                    <small
+                      ><Term
+                        label="New"
+                        help="Players have docked there. The nightly galaxy file does not have it yet."
+                      /></small
+                    >
+                  </p>
                   <StationSeen {port} of={seen?.building_goods ?? 0} />
                 </li>
               {/each}
@@ -1093,8 +1101,10 @@
   :global(.dialog) .system-top {
     padding-right: 3.5rem;
   }
+  /* What a member has there takes some width: the keys go to a line of their
+     own before it is squeezed. */
   .system-title {
-    flex: 1 1 18rem;
+    flex: 1 1 25rem;
     display: block;
     padding: 0;
     min-width: 0;
@@ -1119,19 +1129,6 @@
     font-size: clamp(1.6rem, 2.4vw, 2.15rem);
     line-height: 1.1;
     overflow-wrap: anywhere;
-  }
-  .system-identity {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 1.1rem;
-    margin: 0.2rem 0 0;
-    font-size: 0.85rem;
-  }
-  .system-identity code {
-    color: inherit;
-    font-family: inherit;
-    font-size: inherit;
-    font-variant-numeric: tabular-nums;
   }
   [role='tablist'] {
     display: flex;

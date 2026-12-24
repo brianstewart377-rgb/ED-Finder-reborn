@@ -338,7 +338,7 @@ describe('What a visitor does', () => {
     cy.location('pathname').should('eq', '/system');
     cy.location('search').should('contain', `system=${LP_634_1}`);
     cy.get('h1').should('contain.text', 'LP 634-1');
-    cy.contains(`ID64 ${LP_634_1}`);
+    cy.contains('div', 'ID64').should('contain.text', LP_634_1);
     cy.contains('-23.34, -9.78, 28.19 ly');
     cy.contains('DA6 VII');
 

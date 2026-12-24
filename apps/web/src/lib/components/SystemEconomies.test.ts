@@ -118,9 +118,8 @@ describe("Inspect's economies", () => {
       'Extraction 1.4 (second), Industrial 1.0 (third or lower, its goods not sure)',
     );
     // All seven at one body: one or the other, not both.
-    expect(
-      document.querySelector('[data-economies-alternatives]'),
-    ).toHaveTextContent(
+    await fireEvent.click(screen.getByRole('button', { name: 'Up to' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
       'Each "up to" takes every ground slot there: it is one or the other, not both.',
     );
   });
