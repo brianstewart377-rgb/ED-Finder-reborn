@@ -71,9 +71,10 @@ it('is a third view, read when it is opened, the nearest first', async () => {
   render(ExobiologyViews);
   await screen.findByLabelText('Where you are');
   expect(asked).not.toHaveBeenCalled();
-  await fireEvent.keyDown(screen.getByRole('tab', { name: 'Targets' }), {
-    key: 'End',
-  });
+  for (const name of ['Targets', 'My samples'])
+    await fireEvent.keyDown(screen.getByRole('tab', { name }), {
+      key: 'ArrowRight',
+    });
   const list = await screen.findByTestId('exo-flown');
   await waitFor(() =>
     expect(screen.getByRole('tab', { name: 'Flown past' })).toHaveFocus(),

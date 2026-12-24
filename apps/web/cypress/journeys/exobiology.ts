@@ -385,6 +385,56 @@ describe('What a member does on the Exobiology page', () => {
     cy.checkA11y();
   });
 
+  // The site's own answer for the real systems near a place far out
+  // (tests/test_unreported.py holds the file to the code).
+  it('copies the name of a system nobody has reported, and is done with it', () => {
+    cy.viewport(1477, 900);
+    cy.fixture('journeys/exobiology-unreported.json').then((found) => {
+      const kept: Record<string, Record<string, string>> = {};
+      const [first, second] = found.boxes[0].systems;
+      aMemberOnExobiology(
+        { system: found.start },
+        () => aMembersMarks(kept),
+        () => {
+          cy.intercept('GET', '/api/v1/exobiology/unreported*', {
+            fixture: 'journeys/exobiology-unreported.json',
+          }).as('unreported');
+        },
+      );
+      cy.contains('[role=tab]', 'Not reported').click();
+      cy.wait('@unreported')
+        .its('request.url')
+        .should('contain', `system=${found.start.id64}&radius_ly=50`);
+      cy.get('[data-testid=exo-unreported-box]').should('have.length', 6);
+      cy.window().then((page) =>
+        cy.stub(page.navigator.clipboard, 'writeText').as('copied').resolves(),
+      );
+      cy.get(`button[aria-label="Copy ${first.name}"]`).click();
+      cy.get('@copied').should('have.been.calledWith', first.name);
+      cy.get(`button[aria-label="Done with ${first.name}"]`).click();
+      cy.wait('@marked').then(() =>
+        expect(kept.system).to.deep.equal({ [first.id64]: 'done' }),
+      );
+      cy.contains(first.name).should('not.exist');
+      cy.contains(second.name).should('be.visible');
+      cy.injectAxe();
+      for (const [width, height] of [
+        [1477, 900],
+        [930, 900],
+        [390, 844],
+      ]) {
+        cy.viewport(width, height);
+        nothingScrollsSideways();
+        cy.checkA11y();
+      }
+      cy.contains('button', 'Show all').click();
+      cy.get('[data-testid=exo-unreported-box]').should(
+        'have.length',
+        found.boxes.length,
+      );
+    });
+  });
+
   it('is shown targets without asking, where their plugin saw them today', () => {
     cy.viewport(390, 844);
     aMemberOnExobiology({

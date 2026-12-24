@@ -52,3 +52,14 @@ region Spansh gives it and what the species' rule looks at:
 - Stratum Frigus: the twelve nearest to Sol under sulphur dioxide and the twelve
   under carbon dioxide that would fit Stratum Cucumisis but for their region;
 - Stratum Excutitus: six in the ten regions that would fit but for the cold.
+
+`spansh-names.json`: the id64s and names of real systems, for those that nobody
+has reported (Spansh's systems search, 24 December 2026), CUT to the systems
+with a c in their name and to these two columns:
+
+- `near`: every one within 100 ly of a point near Hypou Aim LX-L d7-104, a place
+  chosen at random, far from anywhere;
+- `hand-named`: every one within 85 ly of Eta Carinae, where a nebula has names
+  of its own;
+- `beside-sol`: every one in a cube beside Sol;
+- `near-colonia`: every one in the fullest box of a cube near Colonia.

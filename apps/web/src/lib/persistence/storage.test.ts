@@ -89,6 +89,7 @@ describe('persistence compatibility', () => {
       'ed-finder:claim-marks:v1',
       'ed-finder:next-targets:v1',
       'ed-finder:planet-marks:v1',
+      'ed-finder:system-marks:v1',
       'ed-finder:build-marks:v1',
       'ed-finder:followed-factions:v1',
       'ed-finder:news-marks:v1',

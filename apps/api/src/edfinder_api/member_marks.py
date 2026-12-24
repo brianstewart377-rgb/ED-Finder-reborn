@@ -4,6 +4,8 @@ migration 057).
 
 - ``planet``: a planet on the Exobiology page, "done" or "skip"; also with
   Skip in EDMC's window (routers/plugin_targets.py).
+- ``system``: a system that nobody has reported, on the same page, "done" or
+  "skip", by its id64 (exobiology/unreported.py).
 - ``build``: whether Haul adds a build up, "on" or "off".
 - ``planned``: a planned build that Haul adds up, "on".
 - ``finished``: a finished build put back in Haul's list, "put_back".
@@ -58,6 +60,7 @@ NOTHING: Final = "nothing"
 # What can be said of each kind of thing.
 MARKS: Final[dict[str, frozenset[str]]] = {
     PLANET: frozenset({"done", "skip"}),
+    "system": frozenset({"done", "skip"}),
     "build": frozenset({"on", "off"}),
     "planned": frozenset({"on"}),
     "finished": frozenset({"put_back"}),

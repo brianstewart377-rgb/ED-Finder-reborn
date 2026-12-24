@@ -35,9 +35,9 @@ AN_ID = re.compile(r"[A-Za-z0-9_.:-]{1,100}")
 # flight log by its number.
 A_PIECE_OF_NEWS = re.compile(r"(finished|home)\.[1-9][0-9]{0,17}|trip\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
-Kind = Literal["planet", "build", "planned", "finished", "faction", "news"]
+Kind = Literal["planet", "system", "build", "planned", "finished", "faction", "news"]
 Mark = Literal["done", "skip", "on", "off", "put_back", "follow", "seen"]
-Kinds = Annotated[list[Kind], Query(min_length=1, max_length=6, description="The kinds of things to give the marks of.")]
+Kinds = Annotated[list[Kind], Query(min_length=1, max_length=7, description="The kinds of things to give the marks of.")]
 
 
 class MemberMarks(BaseModel):
@@ -54,7 +54,7 @@ class MemberMarkChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Kind
-    # The planet's number, the build's market number, the planned step's id, the
+    # The planet's or the system's number, the build's market number, the planned step's id, the
     # faction's name as the game writes it, or which piece of news.
     thing: str = Field(min_length=1, max_length=100)
     # None takes the mark off.

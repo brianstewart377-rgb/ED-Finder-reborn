@@ -477,7 +477,7 @@
       "schema": "v3_private",
       "relation": "member_mark",
       "relation_fq": "v3_private.member_mark",
-      "logical_domain": "The planets a member marked done or skipped on Exobiology or skipped in EDMC's window, which builds they have Haul add up, the factions of the game they follow (two at most), the news they have put away, when they were last on the front page with what it had told them by then, the night a system came on their own list, and each time they said that a commander of theirs had nothing on board any more, with that commander's number in ED-Finder",
+      "logical_domain": "The planets a member marked done or skipped on Exobiology or skipped in EDMC's window, the systems nobody has reported that they marked done or skipped there, which builds they have Haul add up, the factions of the game they follow (two at most), the news they have put away, when they were last on the front page with what it had told them by then, the night a system came on their own list, and each time they said that a commander of theirs had nothing on board any more, with that commander's number in ED-Finder",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id.",
       "export_behavior": "Include what was marked, what it was marked as, and when.",

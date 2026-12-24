@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The Exobiology page's three views: where to go, what the member has, and
-  // what they left behind.
+  // The Exobiology page's four views: where to go, what the member has, what
+  // they left behind, and the systems near them that nobody has reported.
   import { onDestroy, tick, untrack } from 'svelte';
   import { Route } from '@lucide/svelte';
   import type { ExobiologyOlder } from '$lib/api/client';
@@ -21,16 +21,18 @@
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import MySamples from './MySamples.svelte';
   import { carriedBy } from './selling';
+  import Unreported from './Unreported.svelte';
   import UpToDatePanel from './UpToDatePanel.svelte';
 
   const VIEWS = [
     { id: 'targets', label: 'Targets' },
     { id: 'mine', label: 'My samples' },
     { id: 'flown', label: 'Flown past' },
+    { id: 'unreported', label: 'Not reported' },
   ] as const;
   type View = (typeof VIEWS)[number]['id'];
 
-  /** The view the address asks for (?view=mine, ?view=flown). */
+  /** The view the address asks for (?view=mine, ?view=flown, ?view=unreported). */
   let { first = 'targets' }: { first?: string | null } = $props();
   const asked = untrack(
     () => VIEWS.find((one) => one.id === first)?.id ?? 'targets',
@@ -229,6 +231,17 @@
           atTime(upTo.at, carried.now) +
             (upTo.whose ? ` for ${upTo.whose}` : '')}
         onbring={upTo ? () => bring(null) : null}
+      />{/if}
+  </div>
+  <div
+    id="exo-view-unreported"
+    role="tabpanel"
+    aria-labelledby="exo-tab-unreported"
+    hidden={view !== 'unreported'}
+  >
+    {#if opened.includes('unreported')}<Unreported
+        {where}
+        shown={view === 'unreported'}
       />{/if}
   </div>
   {#if theirs}

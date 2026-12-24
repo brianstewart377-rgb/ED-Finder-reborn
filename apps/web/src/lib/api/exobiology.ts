@@ -18,6 +18,8 @@ import type {
   ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
+  ExobiologyUnreported,
+  ExobiologyUnreportedBox,
   ExobiologyWhereSeen,
   ExobiologyCommanderSeen,
   ExobiologyPlays,
@@ -29,6 +31,7 @@ import {
   getExobiologyMySamples as getExobiologyMySamplesCall,
   getExobiologyOnTheWay as getExobiologyOnTheWayCall,
   getExobiologyTargets as getExobiologyTargetsCall,
+  getExobiologyUnreported as getExobiologyUnreportedCall,
   getExobiologyWhereToSell as getExobiologyWhereToSellCall,
   sayNothingOnBoard as sayNothingOnBoardCall,
 } from './generated/sdk.gen';
@@ -49,6 +52,8 @@ export type {
   ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
+  ExobiologyUnreported,
+  ExobiologyUnreportedBox,
   ExobiologyWhereSeen,
   ExobiologyCommanderSeen,
   ExobiologyPlays,
@@ -159,6 +164,21 @@ export const getExobiologyFlownPast = async (
   (
     await getExobiologyFlownPastCall({
       query: commander ? { commander } : {},
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** Systems near this one that nobody has reported, box by box, the best to go
+ * to first. */
+export const getExobiologyUnreported = async (
+  system: string,
+  radiusLy: number,
+  signal?: AbortSignal,
+): Promise<ExobiologyUnreported> =>
+  (
+    await getExobiologyUnreportedCall({
+      query: { system, radius_ly: radiusLy },
       throwOnError: true,
       signal,
     })
