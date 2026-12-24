@@ -1,8 +1,10 @@
 import {
+  AN_HOUR_AFTER,
   aMembersMarks,
   aMembersNotes,
   aMembersTrips,
   aSignedOutVisitor,
+  lastSeenIn,
   noStopsSent,
   nothingScrollsSideways,
   placesToSell,
@@ -394,6 +396,102 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-row]').should('have.length', 15);
     cy.get('@targets.all').should('have.length', 1);
   });
+
+  // The plugin tells of each jump; the page is looked at again in between.
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const)
+    it(`goes along with them down the list, and says whose place it is, ${width} wide`, () => {
+      cy.viewport(width, height);
+      cy.clock(AN_HOUR_AFTER, ['Date']);
+      cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
+        const [first, second] = found.stops.map(
+          (stop: { system: { id64: string; name: string } }) => ({
+            system: stop.system,
+            place: found.places[stop.system.id64],
+          }),
+        );
+        const start = {
+          system: found.start,
+          place: found.places[found.start.id64],
+        };
+        const two = { ...second, who: 'Two' as const, ago: 17, ly: 14.2 };
+        let [flies, now] = [start, AN_HOUR_AFTER];
+        aMemberOnExobiology();
+        cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+          request.reply(
+            lastSeenIn(now, { ...flies, who: 'One', ago: 1, ly: 30 }, two),
+          ),
+        ).as('looked');
+        visit('/exobiology');
+        /** They come back to the page, minutes later. */
+        const lookAgain = (minutes: number) => {
+          cy.tick(minutes * 60_000).then(() => (now += minutes * 60_000));
+          cy.get('@looked.all').then(({ length }) => {
+            cy.window().then((page) =>
+              page.dispatchEvent(new page.Event('visibilitychange')),
+            );
+            cy.get('@looked.all').should('have.length.above', length);
+          });
+        };
+        cy.get('[data-testid=exo-last-place]').should(
+          'have.text',
+          'Test Commander One was seen there 1 minute ago.',
+        );
+        cy.get('[data-testid=exo-go]').click();
+        cy.contains('[data-testid=exo-go]', 'Done, copy the next');
+        cy.then(() => (flies = first));
+        lookAgain(9);
+        cy.get('[data-testid=exo-next]').should('contain.text', 'Here · 0 ly');
+        cy.get('[data-testid=exo-last-place]').should(
+          'contain.text',
+          `Test Commander One is in ${first.system.name} now. Distances are from there.`,
+        );
+        cy.get('[data-testid=exo-go]').click();
+        cy.get('[data-testid=exo-next]')
+          .should('contain.text', second.system.name)
+          .invoke('text')
+          .should('match', /\d jumps? · [\d.]+ ly/u);
+        cy.get('[data-testid=exo-row]').should('have.length', 15);
+        cy.injectAxe();
+        cy.checkA11y();
+        nothingScrollsSideways();
+        // What is said under the tile has a place of its own, in large text too.
+        for (const size of ['100%', '150%']) {
+          cy.document().then(
+            (page) => (page.documentElement.style.fontSize = size),
+          );
+          cy.get('.exo-said').should(([said]) => {
+            const { bottom, top } = said.getBoundingClientRect();
+            const page = said.ownerDocument;
+            const of = (which: string) =>
+              page.querySelector(which)!.getBoundingClientRect();
+            expect(top, 'under the tile').to.be.at.least(
+              of('[data-testid=exo-next] .system-tile').bottom,
+            );
+            expect(bottom, 'over the heading').to.be.at.most(of('.legend').top);
+          });
+        }
+        cy.document().then(
+          (page) => (page.documentElement.style.fontSize = ''),
+        );
+        cy.get('@targets.all').should('have.length', 1);
+        // The other one's place, with how far that one jumps.
+        if (width < 901) cy.contains('button', 'Change').click();
+        cy.contains('.commander-switch button', 'Test Commander Two').click();
+        cy.get('@targets.all').should('have.length', 2);
+        cy.get('@targets').then((search) => {
+          const { url } = (search as unknown as { request: { url: string } })
+            .request;
+          const { searchParams } = new URL(url);
+          expect(searchParams.get('system')).to.equal(second.system.id64);
+          expect(searchParams.get('jump_range_ly')).to.equal('14.2');
+        });
+        nothingScrollsSideways();
+        cy.checkA11y();
+      });
+    });
 
   it('is given the same next target on their phone as on their PC', () => {
     cy.viewport(1568, 900);

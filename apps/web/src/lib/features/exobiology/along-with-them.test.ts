@@ -82,7 +82,7 @@ function both(...each: { who: 'One' | 'Two'; at: ReturnType<typeof seen> }[]) {
 
 const targets = () => asked.mock.calls.map(([search]) => search.system);
 const box = () => screen.getByLabelText('Where you are');
-const line = () => screen.getByTestId('exo-whose');
+const line = () => screen.getByTestId('exo-last-place');
 const card = () => screen.getByTestId('exo-next');
 const names = () =>
   screen
@@ -277,7 +277,7 @@ it('leaves a start they typed alone', async () => {
   expect(box()).toHaveValue('Sol');
   expect(targets()).toHaveLength(2);
   expect(card().textContent).toBe(way);
-  expect(screen.queryByTestId('exo-whose')).toBeNull();
+  expect(screen.queryByTestId('exo-last-place')).toBeNull();
 });
 
 it('goes by the commander seen last, says whose place it is, and lets them choose', async () => {

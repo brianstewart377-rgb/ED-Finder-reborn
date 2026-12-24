@@ -568,7 +568,7 @@
             />
             <p id="exo-start-note" class="note" class:wrong={problems.start}>
               {problems.start ??
-                (here && start?.id64 === here.system.id64
+                (here && !here.commander && start?.id64 === here.system.id64
                   ? lastSeenLine(here, where.now)
                   : '')}
             </p>
@@ -681,7 +681,7 @@
             : totalLine(answer)}
         </h2>
         {#if here && follows}
-          <p class="whose" data-testid="exo-whose">
+          <p class="whose" data-testid="exo-last-place">
             {#if moved}
               {@const [who, place, when] = whereNow(moved, where.now)}
               <span role="status"
@@ -1033,11 +1033,27 @@
   .list {
     display: contents;
   }
+  /* Whose place, one under the other: a name and a time are long for a
+     switch. */
+  form :global(.commander-switch) {
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+  }
+  form :global(.commander-switch button) {
+    padding: 0.3rem 0.5rem;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  /* As high with its key as without, so that nothing moves when that comes. */
   .summary .whose {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.2rem 0.75rem;
+    min-height: 2.25rem;
+  }
+  .whose span {
+    color: var(--text);
   }
   .legend {
     display: flex;

@@ -211,7 +211,7 @@
   }
   .exo-said {
     min-height: 1.4rem;
-    margin: 0.5rem 0.35rem 0;
+    margin: 0.35rem 0.35rem 0;
     color: var(--text-muted);
     font-size: 0.85rem;
   }

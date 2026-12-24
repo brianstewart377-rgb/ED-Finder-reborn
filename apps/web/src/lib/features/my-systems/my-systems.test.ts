@@ -192,7 +192,7 @@ describe.each(['reference', 'search'] as const)('the %s box', (which) => {
       commanders: [one, two],
     } as Awaited<ReturnType<typeof getExobiologyLastSeen>>);
     const here = async () => {
-      render(NameBoxesTestHost, { which });
+      render(NameBoxesTestHost, { which, onchoose: vi.fn() });
       await fireEvent.click(box());
       const [found] = shown(await list());
       cleanup();

@@ -391,6 +391,34 @@ export function placesToSell(): void {
   );
 }
 
+/** Where each of the member's commanders was last seen, so many minutes before
+ *  `now` on the page's clock, the one seen last first. Made up, as they are. */
+export const lastSeenIn = (
+  now: number,
+  ...each: readonly {
+    who: 'One' | 'Two';
+    system: { id64: string; name: string };
+    place: { x: number; y: number; z: number };
+    ago: number;
+    ly: number;
+  }[]
+) => {
+  const commanders = each.map(({ who, system, place, ago, ly }) => ({
+    commander: `Test Commander ${who}`,
+    journal_fid: who === 'One' ? 'F1000001' : 'F1000002',
+    system,
+    place,
+    seen_at: new Date(now - ago * 60_000).toISOString(),
+    source: 'plugin',
+    longest_jump: { ly, at: '2026-12-14T10:00:00Z' },
+  }));
+  return { ...commanders[0], commander: undefined, commanders };
+};
+export const SOL = {
+  system: { id64: '10477373803', name: 'Sol' },
+  place: { x: 0, y: 0, z: 0 },
+};
+
 export function searchNearSol(): void {
   cy.get('#system-search').type('Sol');
   cy.wait('@suggestions');
