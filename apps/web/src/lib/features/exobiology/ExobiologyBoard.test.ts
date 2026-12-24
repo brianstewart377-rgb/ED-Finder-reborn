@@ -326,7 +326,12 @@ describe('the search', () => {
     render(ExobiologyBoard, { sampledUpTo: '30 November, 12:30', sampledBy });
     await screen.findByLabelText('Where you are');
     await search();
-    expect(await screen.findByTestId('exo-sampled-up-to')).toHaveTextContent(
+    const line = await screen.findByTestId('exo-sampled-up-to');
+    expect(line).toHaveTextContent(
+      `${sampledBy ?? 'You'} may have sampled some of these`,
+    );
+    await fireEvent.click(within(line).getByRole('button'));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
       `${said} 30 November, 12:30 is still on this list.`,
     );
   });

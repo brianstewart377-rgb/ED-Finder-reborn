@@ -29,7 +29,7 @@ export function counted(number: number, one: string, more = `${one}s`): string {
 /** How fresh it is, and what that means. */
 export function freshLine(holding: ExobiologyHolding): string {
   return holding.read_to
-    ? `From your journals, up to ${onDay(holding.read_to)}. What you did after that is not in it.`
+    ? `From your journals, up to ${onDay(holding.read_to)}`
     : 'ED-Finder has no journals of this commander yet.';
 }
 

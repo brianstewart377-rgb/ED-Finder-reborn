@@ -107,7 +107,10 @@
 {:else}
   <div class="top">
     <p data-testid="exo-fresh">
-      {freshLine(holding)}
+      {#if holding.read_to}<Term
+          label={freshLine(holding)}
+          help="What you did after that is not in it."
+        />{:else}{freshLine(holding)}{/if}
       {#if old === null}<a href={resolve('/account')}>Upload newer ones</a>{/if}
     </p>
     <CommanderSwitch
@@ -215,8 +218,10 @@
           <SellingPlaces {holding} commander={seller} where={places} />
         {/if}
         <p class="words">
-          Lose your ship and all of it goes. Die on foot, players report, and
-          only the samples do.
+          <Term
+            label="What you lose if you die"
+            help="Lose your ship and all of it goes. Die on foot, players report, and only the samples do."
+          />
           {#if holding.last_death}
             You last died on {onDay(holding.last_death.at)}{holding.last_death
               .ship_lost
