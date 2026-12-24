@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { ApiError } from '@ed-finder/api-client/core';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { claimMarks } from '$lib/features/build/claim-marks';
@@ -134,7 +135,8 @@ describe('choosing the system to plan', () => {
   });
 
   it('goes along with the game while it is left open, and keeps its cards when the site does not answer', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    fakeChanges.begin();
     try {
       render(PlanChooser);
       await cardOf(TWO_SITE_SYSTEM);
@@ -146,11 +148,15 @@ describe('choosing the system to plan', () => {
       vi.mocked(api.getHaulSites).mockResolvedValue({
         sites: realSites().map((site) => ({ ...site, progress: 0.97 })),
       });
-      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      vi.setSystemTime(Date.now() + 60_000);
+      fakeChanges.say('haul');
+      await vi.advanceTimersByTimeAsync(0);
       expect(await cardOf(TWO_SITE_SYSTEM)).toHaveTextContent('97%');
       expect(document.activeElement).toBe(star);
       vi.mocked(api.getHaulSites).mockRejectedValue(new Error('away'));
-      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      vi.setSystemTime(Date.now() + 60_000);
+      fakeChanges.say('haul');
+      await vi.advanceTimersByTimeAsync(20 * 60_000);
       expect(await cardOf(TWO_SITE_SYSTEM)).toHaveTextContent('97%');
       expect(screen.queryByTestId('plan-choose-no-haul')).toBeNull();
     } finally {

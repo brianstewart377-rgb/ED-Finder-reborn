@@ -44,6 +44,7 @@ export function aSignedOutVisitor(): void {
   cy.intercept('GET', '/api/v1/auth/session', {
     fixture: 'journeys/session-guest.json',
   }).as('session');
+  nothingHasChanged();
   claimsAnswer();
   marksStayInTheBrowser();
   nothingNew();
@@ -53,6 +54,18 @@ export function aSignedOutVisitor(): void {
     fixture: 'journeys/factions/32-lyncis.json',
   });
 }
+
+/** What the site has written of the member's since the page was opened, by its
+ * kind. A page that is left open asks for it four times a minute. */
+let written: Record<string, number> = {};
+export function nothingHasChanged(): void {
+  written = {};
+  cy.intercept('GET', '/api/v1/changes', (request) =>
+    request.reply({ start: 'a start', counts: written, playing: '' }),
+  );
+}
+export const somethingChanged = (kind: string): void =>
+  void (written = { ...written, [kind]: (written[kind] ?? 0) + 1 });
 
 /**
  * Whether systems can be claimed, and from where: worked out on 23 December
@@ -527,6 +540,7 @@ export function aMemberOpensThePlan(
       body: { detail: 'no journey answers this' },
     });
   });
+  nothingHasChanged();
   claimsAnswer();
   marksStayInTheBrowser();
   theSystemsPageAnswers();

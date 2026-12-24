@@ -23,6 +23,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from edfinder_api import changes
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -348,6 +349,7 @@ async def _imported_files(pool: asyncpg.Pool, account_id: uuid.UUID) -> int:
 @router.post('/verified-imports', response_model=V3VerifiedImportReceipt,
              operation_id='createVerifiedJournalImport')
 @limiter.limit('30/minute')
+@changes.says(changes.PLACE, changes.FLOWN, changes.SOLD, changes.CARRIERS)
 async def create_verified_journal_import(
     request: Request, body: V3JournalImportRequest,
     pool: asyncpg.Pool = Depends(get_pool),

@@ -24,7 +24,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import playing
+from edfinder_api import changes, playing
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin, write_security_audit_event
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -126,6 +126,7 @@ async def list_plugin_keys(request: Request, pool: asyncpg.Pool = Depends(get_po
 
 @router.post("", response_model=NewPluginKey, status_code=201, operation_id="createPluginKey")
 @limiter.limit("10/hour")
+@changes.says(changes.PCS)
 async def create_plugin_key(
     request: Request, body: PluginKeyRequest, pool: asyncpg.Pool = Depends(get_pool),
 ) -> NewPluginKey:
@@ -152,6 +153,7 @@ async def create_plugin_key(
 
 @router.patch("/{plugin_key_id}", response_model=PluginKey, operation_id="renamePluginKey")
 @limiter.limit("30/minute")
+@changes.says(changes.PCS)
 async def rename_plugin_key(
     request: Request, plugin_key_id: uuid.UUID, body: PluginKeyRequest, pool: asyncpg.Pool = Depends(get_pool),
 ) -> PluginKey:
@@ -171,6 +173,7 @@ async def rename_plugin_key(
 
 
 @router.delete("/{plugin_key_id}", status_code=204, operation_id="revokePluginKey")
+@changes.says(changes.PCS, changes.PLACE)
 async def revoke_plugin_key(
     request: Request, plugin_key_id: uuid.UUID, pool: asyncpg.Pool = Depends(get_pool),
 ) -> Response:

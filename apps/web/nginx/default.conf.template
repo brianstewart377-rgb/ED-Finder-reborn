@@ -54,11 +54,20 @@ log_format edfinder '$remote_addr - $remote_user [$time_local] '
                     '$status $body_bytes_sent "$http_referer" '
                     '"$http_user_agent" "$http_x_forwarded_for"';
 
+# An open page asks what has changed four times a minute, all day
+# (apps/api/src/edfinder_api/routers/changes.py). One that was answered is not
+# worth a line on the disk each time; one that was not is. The API's own log
+# leaves the same ones out.
+map "$status $uri" $edfinder_worth_a_line {
+    default                1;
+    "200 /api/v1/changes"  0;
+}
+
 server {
     listen 8080;
     server_name _;
 
-    access_log /var/log/nginx/access.log edfinder;
+    access_log /var/log/nginx/access.log edfinder if=$edfinder_worth_a_line;
 
     root /usr/share/nginx/html;
     index index.html;

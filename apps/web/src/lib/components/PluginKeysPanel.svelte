@@ -11,6 +11,7 @@
     renamePluginKey,
     type PluginKey,
   } from '$lib/api/client';
+  import { whenChanged } from '$lib/api/pulse';
   import { auth } from '$lib/auth/auth';
   import YourPcs from '$lib/features/pcs/YourPcs.svelte';
   import { BOXES } from './plugin-sent';
@@ -71,39 +72,28 @@
     }
   }
 
-  // While it can be seen it asks again every half minute, and when the member
-  // comes back to it: they tick a box in EDMC, and look here whether it helped.
-  // A question that fails says nothing, and the next one comes soon.
-  const AGAIN_EVERY_MS = 30_000;
+  // While it can be seen it is asked again whenever a PC has been heard: they tick
+  // a box in EDMC, and look here whether it helped. False: not just now, or it
+  // failed. What was read before stays.
   let section = $state<HTMLElement>();
-  async function askAgain(): Promise<void> {
-    if (
-      live.length === 0 ||
-      loading ||
-      busy !== null ||
-      document.visibilityState !== 'visible' ||
-      section?.closest('details:not([open])')
-    )
-      return;
+  async function askAgain(): Promise<boolean> {
+    if (live.length === 0 || section?.closest('details:not([open])'))
+      return true;
+    if (loading || busy !== null) return false;
     const mine = ++generation;
-    try {
-      const next = await getPluginKeys();
-      if (mine === generation) keys = next;
-    } catch {
-      // What was read before stays.
-    }
+    const next = await getPluginKeys().catch(() => null);
+    if (next && mine === generation) keys = next;
+    return next !== null;
   }
   $effect(() => {
     if (!section) return;
-    const again = () => void askAgain();
-    const timer = setInterval(again, AGAIN_EVERY_MS);
-    document.addEventListener('visibilitychange', again);
+    const stop = whenChanged({ pcs: 0, playing: 0 }, askAgain);
     // Haul keeps all of this folded away.
     const fold = section.closest('details');
+    const again = () => void askAgain();
     fold?.addEventListener('toggle', again);
     return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', again);
+      stop();
       fold?.removeEventListener('toggle', again);
     };
   });

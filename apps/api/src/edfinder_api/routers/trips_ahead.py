@@ -20,7 +20,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import trips_ahead
+from edfinder_api import changes, trips_ahead
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -101,6 +101,7 @@ async def get_trips_ahead(request: Request, response: Response, pool: asyncpg.Po
 
 @router.post("", response_model=TripAheadSaved, operation_id="addTripAhead")
 @limiter.limit("30/minute")
+@changes.says(changes.NOTES)
 async def add_trip_ahead(request: Request, body: TripAheadPlan,
                          pool: asyncpg.Pool = Depends(get_pool)) -> TripAheadSaved:
     require_same_origin(request)
@@ -119,6 +120,7 @@ async def add_trip_ahead(request: Request, body: TripAheadPlan,
 
 @router.put("/{trip_id}", response_model=TripAheadSaved, operation_id="changeTripAhead")
 @limiter.limit("120/minute")
+@changes.says(changes.NOTES)
 async def change_trip_ahead(request: Request, trip_id: uuid.UUID, body: TripAheadChange,
                             pool: asyncpg.Pool = Depends(get_pool)) -> TripAheadSaved:
     require_same_origin(request)
@@ -133,6 +135,7 @@ async def change_trip_ahead(request: Request, trip_id: uuid.UUID, body: TripAhea
 
 @router.delete("/{trip_id}", status_code=204, operation_id="removeTripAhead")
 @limiter.limit("30/minute")
+@changes.says(changes.NOTES)
 async def remove_trip_ahead(request: Request, trip_id: uuid.UUID, pool: asyncpg.Pool = Depends(get_pool)) -> None:
     require_same_origin(request)
     user = await _member(request)

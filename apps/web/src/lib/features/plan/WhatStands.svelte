@@ -7,6 +7,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
   import type { PlanFacilityV1 } from '$lib/api';
+  import { goesWith } from '$lib/api/pulse';
   import {
     getHaulSites,
     getHaulStanding,
@@ -87,7 +88,9 @@
     queryKey: [...HAUL_SITES_KEY, 'standing', systemId],
     queryFn: ({ signal }) => getHaulStanding(systemId, signal),
     enabled: own,
-    // All that stands in the system is read for it: only when they come back.
+    // All that stands in the system is read for it: seldom, and when they come
+    // back.
+    ...goesWith({ haul: 600 }),
     staleTime: 600_000,
     refetchOnWindowFocus: true,
     retry: false,

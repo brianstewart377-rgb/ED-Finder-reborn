@@ -17,6 +17,7 @@ export type AuthSessionResponse = {
      * Owner Claim Available
      */
     owner_claim_available?: boolean;
+    changes?: Changes | null;
 };
 
 /**
@@ -768,6 +769,26 @@ export type CarrierLinkRequest = {
      * Consent Version
      */
     consent_version?: number | null;
+};
+
+/**
+ * Changes
+ */
+export type Changes = {
+    /**
+     * Start
+     */
+    start: string;
+    /**
+     * Counts
+     */
+    counts: {
+        [key: string]: number;
+    };
+    /**
+     * Playing
+     */
+    playing?: string;
 };
 
 /**
@@ -11942,6 +11963,22 @@ export type AskPluginRouteResponses = {
 };
 
 export type AskPluginRouteResponse = AskPluginRouteResponses[keyof AskPluginRouteResponses];
+
+export type GetChangesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/changes';
+};
+
+export type GetChangesResponses = {
+    /**
+     * Successful Response
+     */
+    200: Changes;
+};
+
+export type GetChangesResponse = GetChangesResponses[keyof GetChangesResponses];
 
 export type GetMemberMarksData = {
     body?: never;

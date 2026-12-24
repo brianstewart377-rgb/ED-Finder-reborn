@@ -26,6 +26,7 @@
     type TripAheadStop,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { whileOpen } from '$lib/api/while-open';
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Field from '$lib/components/kit/Field.svelte';
@@ -130,7 +131,7 @@
     queryKey: queryKeys.carriers(account),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getHaulCarriers(null, signal),
-    staleTime: 60_000,
+    ...whileOpen({ carriers: 30 }),
     retry: 0,
   }));
 

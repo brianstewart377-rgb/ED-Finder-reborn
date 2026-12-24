@@ -17,7 +17,8 @@
 //
 // The work itself is plan-sync.ts's. A change is saved a moment after it was
 // made, and when the page is left; what was changed elsewhere is asked for
-// when the page opens and when the member comes back to it.
+// when the page opens, when the member comes back to it, and when the site says
+// that something has.
 import { get, type Readable } from 'svelte/store';
 import {
   deletePlanCopy,
@@ -26,6 +27,8 @@ import {
   savePlan,
   starPlan,
 } from '$lib/api/client';
+import { whenChanged } from '$lib/api/pulse';
+import { isTyping } from '$lib/api/while-open';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { PERSISTENCE_KEYS, type PlanNotice } from '$lib/persistence/storage';
 import {
@@ -137,6 +140,8 @@ export class PlanAccount {
         else this.#cameBack();
       }),
       listen(window, 'pagehide', () => this.#leaving()),
+      // What they are typing on the page would go with the plan as it was.
+      whenChanged({ plans: 0 }, () => !isTyping() && this.#cameBack()),
       listen(window, 'storage', (event) => {
         if ((event as StorageEvent).key === PERSISTENCE_KEYS.plansOf)
           this.#heardFromAnotherTab();

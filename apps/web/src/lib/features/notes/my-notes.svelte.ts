@@ -16,6 +16,7 @@ import {
   type SystemNote,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
+import { whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import type { Id64 } from '$lib/domain/id64';
 import type { Saved } from './note-editor.svelte';
@@ -48,10 +49,9 @@ export function createMyNotes() {
     queryKey: queryKeys.systemNotes(accountId ?? ''),
     queryFn: ({ signal }: { signal: AbortSignal }) => getSystemNotes(signal),
     enabled: accountId !== null,
-    staleTime: 30_000,
+    // The same note may be changed in another tab, or on the phone.
+    ...whileOpen({ notes: 0 }),
     retry: 0,
-    // Back from another tab, where the same note may have been changed.
-    refetchOnWindowFocus: true,
   }));
   // Never what was read before, once the sign-in has ended.
   const signedOutSince = $derived(

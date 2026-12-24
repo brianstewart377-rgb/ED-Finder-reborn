@@ -24,7 +24,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from edfinder_api import playing
+from edfinder_api import changes, playing
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.haul import carrier_place, heard, keys
@@ -161,6 +161,8 @@ async def send_plugin_journal(
         newest = await heard.note_exploration(conn, key.plugin_key_id, body.fid, body.plugin_version,
                                               [event["event_timestamp"] for event in events])
     playing.told(key.plugin_key_id, account, body.fid, newest)
+    new = changes.by_journal(event["event_type"] for event in events) if kept else ()
+    changes.tell(account, *{changes.PLACE, changes.PCS, *new})
     if reasons:
         log.info("Plugin journal: %d of %d lines were not taken", len(reasons), len(body.events))
     return PluginJournalReceipt(received=len(body.events), kept=kept, repeated=repeated,

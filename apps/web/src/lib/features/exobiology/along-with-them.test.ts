@@ -15,6 +15,7 @@ import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { ExobiologyPlays, ExobiologyTargets } from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { everySeen, whereNow } from '$lib/features/last-seen/last-seen';
@@ -110,11 +111,11 @@ const said = () =>
 const press = (name: RegExp) =>
   fireEvent.click(within(choice()).getByRole('button', { name }));
 
-/** The page is looked at again, so many minutes later. */
+/** So many minutes later the site says that they have been seen. */
 async function lookAgain(minutes = 1): Promise<void> {
   const before = lastSeen.mock.calls.length;
   vi.setSystemTime(Date.now() + minutes * MINUTE);
-  document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  fakeChanges.say('place');
   await waitFor(() =>
     expect(lastSeen.mock.calls.length).toBeGreaterThan(before),
   );
@@ -132,6 +133,7 @@ beforeEach(() => {
   commanderShown.hydrate();
   whosePlace.pick(null);
   theAccount.clear();
+  fakeChanges.begin('me');
   forgetSearch();
   session.set({
     loading: false,

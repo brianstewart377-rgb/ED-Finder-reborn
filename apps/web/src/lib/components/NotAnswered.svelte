@@ -5,29 +5,37 @@
   // the first question after the computer slept or the tab was hidden, when the
   // last answer is hours old and the network is only coming back.
   import { untrack } from 'svelte';
+  import { heard } from '$lib/api/pulse';
   import { signInEnded } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import Key from '$lib/components/kit/Key.svelte';
   import { clockAndDay } from '$lib/features/haul/haul';
 
+  // The site is asked four times a minute whatever is on the page. A page can
+  // have a question of its own that is not answered though the site is there.
   let {
-    trouble,
-    at,
-    since,
+    trouble: its = null,
+    at: itsAt = 0,
+    since: itsSince = 0,
   }: {
-    /** What the last question came back with; null when it was answered. */
-    trouble: unknown;
+    /** What that came back with; null when it was answered. */
+    trouble?: unknown;
     /** When that was, in milliseconds. */
-    at: number;
-    /** When the site answered last; 0 for never. */
-    since: number;
+    at?: number;
+    /** When it was answered last; 0 for never. */
+    since?: number;
   } = $props();
+  const { trouble, at, since } = $derived(
+    its && (signInEnded(its) || !$heard.trouble)
+      ? { trouble: its, at: itsAt, since: itsSince }
+      : $heard,
+  );
 
   const MINUTE = 60_000;
   const QUIET_FOR_MS = 5 * MINUTE;
   /** It was asked in vain for as long as this, time after time. */
   const IN_VAIN_FOR_MS = 1.5 * MINUTE;
-  /** The pages ask every minute at least. After a longer pause (the computer
+  /** It is asked every minute at least. After a longer pause (the computer
    * slept, the tab was hidden) it is counted anew. */
   const PAUSE_MS = 5 * MINUTE;
   /** The first of those times, and the last. */

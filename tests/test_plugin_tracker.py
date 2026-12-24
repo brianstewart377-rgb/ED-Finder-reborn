@@ -38,6 +38,7 @@ from slowapi.errors import RateLimitExceeded
 
 os.environ.setdefault("CORS_ORIGINS", "https://plugin-tracker-test.invalid")
 
+from edfinder_api import changes  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.haul import builds, keys, readings  # noqa: E402
@@ -267,13 +268,13 @@ def test_the_window_adds_up_the_ones_ticked_in_haul(site):
     # Another tick is seen as soon as the page has told the site of it.
     site.ticks[str(WOMACK)] = "off"
     assert site({"builds": "ticked"}).json() == both
-    sums.changed(MEMBER)
+    changes.tell(MEMBER, changes.HAUL)
     one = site({"builds": "ticked"}).json()
     assert [build["counted"] for build in one["builds"]] == [False, True]
     assert one["left_t"] == site({"builds": [ALCOCK]}).json()["left_t"]
     # With none ticked at all it is the one docked at last, as for the others.
     site.ticks[str(ALCOCK)] = "off"
-    sums.changed(MEMBER)
+    changes.tell(MEMBER, changes.HAUL)
     assert site({"builds": "ticked"}).json()["left_t"] == site({}).json()["left_t"]
 
 
@@ -293,7 +294,7 @@ def test_with_none_of_those_asked_for_left_it_is_the_last_one(site):
     """A build that is finished is asked for once more by a plugin that has not heard."""
     assert site({"builds": [12345]}).json() == site({}).json()
     site.haul = {"listed": ()}
-    sums.changed(MEMBER)
+    changes.tell(MEMBER, changes.HAUL)
     nothing = site({"builds": "all"}).json()
     assert (nothing["builds"], nothing["goods"], nothing["progress"], nothing["left_t"]) == ([], [], 0.0, 0)
 
@@ -316,10 +317,10 @@ def test_an_answer_is_kept_until_the_plugin_sends_something_new(site, monkeypatc
     site({"builds": "all"})
     site({"fid": MY_FID})
     assert len(site.loaded) == 3
-    sums.changed(uuid.UUID(int=52))
+    changes.tell(uuid.UUID(int=52), changes.HAUL)
     site({})
     assert len(site.loaded) == 3
-    sums.changed(MEMBER)
+    changes.tell(MEMBER, changes.HAUL)
     site({})
     assert len(site.loaded) == 4
     clock.now += sums.Kept.SECONDS
@@ -328,7 +329,7 @@ def test_an_answer_is_kept_until_the_plugin_sends_something_new(site, monkeypatc
 
 
 def test_an_answer_that_missed_a_change_is_not_kept(site):
-    site.meanwhile = [lambda: sums.changed(MEMBER)]
+    site.meanwhile = [lambda: changes.tell(MEMBER, changes.HAUL)]
     site({})
     site({})
     assert len(site.loaded) == 2
@@ -720,7 +721,7 @@ def test_ticked_builds_stay_whatever_is_docked_at_until_they_are_finished(hauler
     assert hauler.shows().title == "2 builds" and hauler.tracker.ticked() == (WOMACK, ALCOCK)
     # Finished: it is not in the list, and is ticked no more.
     site.haul = {"listed": (SECOND,)}
-    sums.changed(MEMBER)
+    changes.tell(MEMBER, changes.HAUL)
     sent(hauler, kept=1)
     hauler.later()
     assert hauler.tracker.ticked() == (ALCOCK,) and hauler.shows().title == "Alcock Reach"
@@ -743,7 +744,7 @@ def test_a_tick_on_the_page_is_seen_within_a_minute_while_the_game_runs(site, tm
     hauler = Hauler(site, tmp_path, chose=None)
     assert hauler.later() == tracker.AGAIN_EVERY_SECONDS
     site.ticks[str(WOMACK)] = "off"
-    sums.changed(MEMBER)
+    changes.tell(MEMBER, changes.HAUL)
     hauler.later(tracker.AGAIN_EVERY_SECONDS - 1)
     assert len(hauler.asked) == 1
     hauler.later(1)
@@ -767,7 +768,7 @@ def test_what_the_members_other_pc_delivers_is_seen_within_a_minute(site, tmp_pa
     good = next(one for one in less["ResourcesRequired"] if one["RequiredAmount"] - one["ProvidedAmount"] > 100)
     good["ProvidedAmount"] += 100
     site.haul = {"listed": (less, SECOND)}
-    sums.changed(MEMBER)
+    changes.tell(MEMBER, changes.HAUL)
     hauler.later(tracker.AGAIN_EVERY_SECONDS)
     assert hauler.shows().summary != before
     # Not while nobody plays here.

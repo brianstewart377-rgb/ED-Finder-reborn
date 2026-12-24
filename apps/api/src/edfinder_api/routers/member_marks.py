@@ -20,11 +20,10 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from edfinder_api import member_marks
+from edfinder_api import changes, member_marks
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import tracker
 
 router = APIRouter(prefix="/api/v1/marks", tags=["marks"])
 
@@ -115,6 +114,7 @@ async def get_member_marks(
 
 @router.post("", response_model=MemberMarks, operation_id="changeMemberMarks")
 @limiter.limit("240/minute")
+@changes.says(changes.MARKS)
 async def change_member_marks(
     request: Request, response: Response, body: MemberMarkChanges, kinds: Kinds,
     pool: asyncpg.Pool = Depends(get_pool),
@@ -131,7 +131,5 @@ async def change_member_marks(
                 conn, user.account_id,
                 [member_marks.Change(one.kind, one.thing, one.mark, one.minutes_ago) for one in body.changes],
                 from_before=body.from_before)
-        # A tick on the Haul page is seen by the plugin's window when it asks next.
-        tracker.changed(user.account_id)
         return MemberMarks.model_validate(
             {"ready": True, "marks": await member_marks.load(conn, user.account_id, kinds)})

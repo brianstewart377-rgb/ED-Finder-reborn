@@ -138,7 +138,7 @@ async def ask_plugin_tracker(
     if account is None:
         raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
     asked = body.builds if isinstance(body.builds, str) else tuple(sorted(set(body.builds)))
-    question = (asked, body.fid)
+    question = (asked, body.fid, tracker.counted(account))
     mine = tracker.kept.of(account)
     answer = tracker.kept.get(mine, question)
     if answer is not None:

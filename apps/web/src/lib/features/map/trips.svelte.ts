@@ -17,6 +17,7 @@ import {
   type JournalTrip,
   type JournalTripDays,
 } from '$lib/api/client';
+import { goesWith } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
 import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
@@ -45,7 +46,7 @@ export function createTrips(
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getTrips(commander, signal),
       enabled: shown().open && account !== '',
-      ...whileOpen(5),
+      ...whileOpen({ notes: 0 }),
       retry: 0,
     };
   });
@@ -60,7 +61,8 @@ export function createTrips(
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getTrip(trip, zone, signal),
       enabled: shown().open && account !== '' && trip !== '',
-      // A long one is much to add up: only when they come back to it.
+      // A long one is much to add up: seldom, and when they come back to it.
+      ...goesWith({ notes: 0, flown: 900 }),
       staleTime: 5 * 60_000,
       refetchOnWindowFocus: true,
       retry: 0,

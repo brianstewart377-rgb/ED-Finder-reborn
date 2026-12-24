@@ -23,7 +23,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import invites, members
+from edfinder_api import changes, invites, members
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin, write_security_audit_event
 from edfinder_api.config import limiter, settings
 from edfinder_api.deps import get_pool
@@ -167,6 +167,7 @@ async def cancel_invite(
 
 
 async def _change_access(pool: asyncpg.Pool, change: Any, account_id: uuid.UUID, owner: AuthenticatedUser) -> None:
+    """Also of the builds they share and help with, which others see."""
     async with pool.acquire() as conn, conn.transaction():
         try:
             await change(conn, account_id, owner.account_id)
@@ -174,6 +175,7 @@ async def _change_access(pool: asyncpg.Pool, change: Any, account_id: uuid.UUID,
             raise HTTPException(404, 'There is no such member.') from None
         except members.TheOwner:
             raise HTTPException(409, "The owner's own access cannot be stopped.") from None
+    changes.tell_everybody(changes.HAUL)
 
 
 @router.post('/{account_id}/stop', status_code=204, operation_id='stopMember')

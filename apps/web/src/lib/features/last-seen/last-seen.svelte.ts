@@ -1,27 +1,32 @@
 // Where the member's commanders were last seen, for every page that measures
-// from it. One answer for all of them, kept in step here: it is asked for again
-// when the page is looked at again, and every minute while it is in view, since
-// the plugin tells the site of each jump. That is a small question. With two
+// from it. One answer for all of them, kept in step here: the plugin tells the
+// site of each jump, and it is asked for again within seconds. With two
 // commanders it goes by the one who is picked for this, or by the one something
 // was begun for, or else by the one the page stays with (whose-place.ts), and at
 // first by the one who plays (`goneBy` in last-seen.ts).
 //
 // Keyed by the account, so a sign-out or a switch of account never shows
 // another's.
-import { createQuery } from '@tanstack/svelte-query';
+import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { fromStore } from 'svelte/store';
 import { getExobiologyLastSeen } from '$lib/api/client';
+import { heard, sureOf } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
+import { whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import { chooses, everySeen, goneBy, staysWith, type Seen } from './last-seen';
 import { pageStays, whosePlace, type Chosen } from './whose-place';
 
-export const AGAIN_EVERY_MS = 60_000;
+/** Looked at within this, it is where they are now. */
+export const LATELY_MS = 60_000;
+const TICK_MS = 30_000;
 
 export type LastSeen = ReturnType<typeof createLastSeen>;
 
 export function createLastSeen(open: () => boolean = () => true) {
+  const client = useQueryClient();
   const session = fromStore(auth);
+  const beat = fromStore(heard);
   const choice = fromStore(whosePlace);
   const staying = fromStore(pageStays);
   const account = $derived(
@@ -34,14 +39,21 @@ export function createLastSeen(open: () => boolean = () => true) {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getExobiologyLastSeen(signal),
     enabled: account !== null && open(),
-    staleTime: AGAIN_EVERY_MS / 4,
-    refetchInterval: AGAIN_EVERY_MS,
-    refetchOnWindowFocus: true,
+    ...whileOpen({ place: 0, playing: 0 }),
     retry: 0,
   }));
   const each = $derived(account === null ? [] : everySeen(answer.data));
   let clock = $state(Date.now());
   const now = $derived(Math.max(clock, answer.dataUpdatedAt));
+  /** Up to when it is known that this is where they are: it was answered then, or
+   * the site has said since that nothing of it has changed. */
+  const known = $derived.by(() => {
+    void beat.current;
+    return Math.max(
+      answer.dataUpdatedAt,
+      sureOf(client, queryKeys.lastSeen(account ?? '')),
+    );
+  });
   const picked = $derived(staysWith(each, choice.current));
   // It is over, and does not come back when that one plays again.
   $effect(() => {
@@ -57,7 +69,7 @@ export function createLastSeen(open: () => boolean = () => true) {
       pageStays.set({ fid: chosen.fid, during: '' });
   });
   $effect(() => {
-    const timer = setInterval(() => (clock = Date.now()), AGAIN_EVERY_MS / 2);
+    const timer = setInterval(() => (clock = Date.now()), TICK_MS);
     return () => clearInterval(timer);
   });
 
@@ -66,10 +78,10 @@ export function createLastSeen(open: () => boolean = () => true) {
     get settled(): boolean {
       return account !== null && !answer.isPending;
     },
-    /** When it was last asked, answered or not: another look, though it may say
-     * the same. */
+    /** When it was last looked at, answered or not: another look, though it may
+     * say the same. */
     get lookedAt(): number {
-      return Math.max(answer.dataUpdatedAt, answer.errorUpdatedAt);
+      return Math.max(known, answer.errorUpdatedAt);
     },
     /** What it came back with where it was asked in vain, and when it was
      * answered last: for a page that is left open (NotAnswered). */
@@ -80,7 +92,7 @@ export function createLastSeen(open: () => boolean = () => true) {
       return answer.errorUpdatedAt;
     },
     get answeredAt(): number {
-      return answer.dataUpdatedAt;
+      return known;
     },
     /** Those who were seen somewhere, the one seen last first. */
     get each(): readonly Seen[] {

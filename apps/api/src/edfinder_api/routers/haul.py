@@ -58,11 +58,12 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from edfinder_api import changes
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.haul import (
-    builds, carrier, carrier_fuel, carrier_place, claims, colonies, first_port, pace, removed, sellers, sharing, tracker)
+    builds, carrier, carrier_fuel, carrier_place, claims, colonies, first_port, pace, removed, sellers, sharing)
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.routers.haul_sharing import HaulBringing, HaulSharing
@@ -1020,6 +1021,7 @@ class HaulBuildRemoved(BaseModel):
 
 @router.delete("/builds/{market_id}", response_model=HaulBuildRemoved, operation_id="deleteHaulBuild")
 @limiter.limit("60/hour")
+@changes.says(changes.HAUL, everybody=True)
 async def delete_haul_build(
     request: Request, market_id: int = Path(gt=0, le=9223372036854775807), pool: asyncpg.Pool = Depends(get_pool),
 ) -> HaulBuildRemoved:
@@ -1041,7 +1043,6 @@ async def delete_haul_build(
             # Off the member's list is off everybody's.
             if when is not None and await sharing.ready(conn):
                 await sharing.stop(conn, user.account_id, market_id)
-    tracker.changed_for_all()
     if when is None:
         raise HTTPException(404, "That is not one of your builds.")
     return HaulBuildRemoved(market_id=market_id, removed_at=when)
@@ -1081,6 +1082,7 @@ async def get_haul_pace(
 
 @router.put("/carrier/stock", response_model=CarrierFiguresSaved, operation_id="putHaulCarrierStock")
 @limiter.limit("60/hour")
+@changes.says(changes.HAUL)
 async def put_carrier_stock(
     request: Request, body: CarrierFigures, pool: asyncpg.Pool = Depends(get_pool),
 ) -> CarrierFiguresSaved:
@@ -1122,6 +1124,7 @@ class CarrierKept(BaseModel):
 
 @router.put("/carriers/{carrier_id}", response_model=CarrierKept, operation_id="putHaulCarrier")
 @limiter.limit("60/hour")
+@changes.says(changes.HAUL, changes.CARRIERS)
 async def put_haul_carrier(
     request: Request, body: CarrierKept, carrier_id: int = Path(gt=0, le=9223372036854775807),
     pool: asyncpg.Pool = Depends(get_pool),

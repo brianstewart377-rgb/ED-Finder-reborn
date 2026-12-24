@@ -11,6 +11,7 @@
     type PlanEvaluationV1,
     type PlanFacilityV1,
   } from '$lib/api/client';
+  import { goesWith } from '$lib/api/pulse';
   import { auth } from '$lib/auth/auth';
   import { tonnes } from '$lib/features/haul/haul';
   import {
@@ -41,6 +42,8 @@
     queryKey: HAUL_HOLD_KEY,
     queryFn: ({ signal }) => getHaul(signal),
     enabled: $auth.authenticated,
+    // Only the size of the hold is taken from it.
+    ...goesWith({ haul: 600 }),
     staleTime: 60_000,
     retry: false,
   }));

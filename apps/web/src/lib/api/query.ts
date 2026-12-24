@@ -18,6 +18,9 @@ const anchorIdentity = (anchor: DistanceAnchor | null | undefined): string =>
 export const queryKeys = {
   all: ['ed-finder'] as const,
   auth: () => [...queryKeys.all, 'auth'] as const,
+  /** What has changed of the account's: the beat. */
+  changes: (accountId: string) =>
+    [...queryKeys.auth(), accountId, 'changes'] as const,
   /** Where the account was last seen, by its plugin or its journals. */
   lastSeen: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'last-seen'] as const,

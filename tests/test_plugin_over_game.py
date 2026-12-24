@@ -18,6 +18,7 @@ import types
 
 import pytest
 
+from edfinder_api import changes  # noqa: E402
 from tests.test_plugin_tracker import (  # noqa: F401 - fixtures
     ALCOCK, FIRST, LEFT, NAMES, PORT, SECOND, WOMACK, Clock, Hauler, MEMBER, Widget, chosen, hauler, plugin, screen,
     sent, site, sums, tracker)
@@ -216,7 +217,7 @@ def test_gone_when_the_build_is_done_and_not_another_in_its_place(game, hauler, 
     look(hauler)
     assert overlay.rows()[0] == "Womack Landing 24%"
     site.haul = {"listed": (SECOND,)}
-    sums.changed(MEMBER)
+    changes.tell(MEMBER, changes.HAUL)
     sent(hauler, kept=1)
     hauler.later()
     look(hauler)

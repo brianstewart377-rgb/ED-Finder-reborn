@@ -19,7 +19,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import playing
+from edfinder_api import changes, playing
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.exobiology import position
@@ -92,6 +92,7 @@ async def send_plugin_position(
             kept = await position.keep(conn, key.account_id, body.fid, body.system, seen_at)
         newest = await heard.note_place(conn, key.plugin_key_id, body.fid, seen_at)
     playing.told(key.plugin_key_id, key.account_id, body.fid, newest)
+    changes.tell(key.account_id, changes.PLACE, changes.PCS)
     return PluginPositionKept(kept=kept)
 
 
@@ -103,4 +104,6 @@ async def forget_plugin_positions(
     secret = _key(authorization)
     async with pool.acquire() as conn, conn.transaction():
         key = await _key_in_use(conn, secret)
-        return PluginPositionsForgotten(forgotten=await position.forget(conn, key.account_id))
+        forgotten = await position.forget(conn, key.account_id)
+    changes.tell(key.account_id, changes.PLACE)
+    return PluginPositionsForgotten(forgotten=forgotten)

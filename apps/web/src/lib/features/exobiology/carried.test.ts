@@ -8,6 +8,8 @@ import type {
   ExobiologyMySamples,
   ExobiologyWhereToSell,
 } from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
+import { noticeTheWindow } from '$lib/api/while-open';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { whosePlace } from '$lib/features/last-seen/whose-place';
 import { commanderShown } from '$lib/persistence/stores';
@@ -16,6 +18,7 @@ import places from '../../../../cypress/fixtures/journeys/exobiology-where-to-se
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 
 vi.mock('$lib/api/client', async () => ({
+  getChanges: vi.fn(),
   getExobiologyTargets: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
@@ -64,6 +67,8 @@ const tabIs = (now: DocumentVisibilityState) => {
   document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 };
 const atRisk = () => screen.getByTestId('exo-lose');
+const { tell } = fakeChanges;
+const beats = vi.mocked(api.getChanges);
 const whereToSell = vi.mocked(api.getExobiologyWhereToSell);
 const ETA = { id64: '11304103', name: 'Eta Carinae' };
 const SOL = { id64: '10477373803', name: 'Sol' };
@@ -93,7 +98,14 @@ beforeEach(() => {
   localStorage.clear();
   commanderShown.set(FIRST.journal_fid!);
   whosePlace.pick(null);
-  session.set({ loading: false, authenticated: true });
+  fakeChanges.begin('one');
+  beats.mockReset().mockImplementation(fakeChanges.answer);
+  noticeTheWindow();
+  session.set({
+    loading: false,
+    authenticated: true,
+    user: { account_id: 'one', commander_name: null, is_owner: false },
+  });
   asked.mockReset().mockResolvedValue(real);
   vi.mocked(api.getExobiologyLastSeen).mockReset().mockResolvedValue({});
   vi.mocked(api.getExobiologyWhereToSell)
@@ -110,17 +122,24 @@ describe('what is on board, on a page left open', () => {
   it('is gone from it once it has been sold in the game', async () => {
     await open();
     asked.mockResolvedValue(sold);
-    await later(11);
+    tell('sold', 'flown');
+    await later(1.3);
     expect(atRisk()).toHaveTextContent('You are carrying nothing to lose');
     expect(document.body).not.toHaveTextContent('108 M');
   });
 
   it('is asked for six times an hour at most, not while the tab is hidden, and as they come back', async () => {
     await open();
-    await later(60);
+    // They fly: scans come in all the time.
+    for (let minute = 0; minute < 60; minute += 2) {
+      tell('flown', 'place');
+      await later(2);
+    }
+    expect(asked.mock.calls.length).toBeGreaterThan(4);
     expect(asked.mock.calls.length).toBeLessThanOrEqual(7);
     tabIs('hidden');
     asked.mockClear();
+    tell('sold', 'flown');
     await later(120);
     expect(asked).not.toHaveBeenCalled();
     asked.mockResolvedValue(sold);
@@ -151,6 +170,7 @@ describe('what is on board, on a page left open', () => {
       tabIs('hidden');
       await later(20);
       theyAreIn(SOL);
+      tell('place', 'flown');
       // All of their scans are read for it: it is the slower answer.
       let read = () => {};
       asked
@@ -167,7 +187,8 @@ describe('what is on board, on a page left open', () => {
       expect(whereToSell).toHaveBeenCalledTimes(2 * once);
       // Another jump, while the page is in view: only where to sell is new.
       theyAreIn(ETA);
-      await later(1.1);
+      tell('place');
+      await later(0.5);
       expect(asked).toHaveBeenCalledTimes(1);
       expect(whereToSell).toHaveBeenCalledTimes(3 * once);
     },
@@ -183,10 +204,12 @@ describe('what is on board, on a page left open', () => {
     let late: (found: ExobiologyWhereToSell) => void = () => {};
     whereToSell.mockReturnValue(new Promise((done) => (late = done)));
     theyAreIn(SOL);
-    await later(1.1);
+    tell('place');
+    await later(0.3);
     whereToSell.mockResolvedValue(from(ACHENAR));
     theyAreIn(ACHENAR);
-    await later(1.1);
+    tell('place');
+    await later(0.3);
     late(from(SOL));
     await later(0.1);
     expect(document.body).toHaveTextContent('From Achenar');
@@ -215,6 +238,7 @@ describe('what is on board, on a page left open', () => {
     theyFly(one, two);
     await openMine();
     theyFly(two, one);
+    tell('place');
     await later(5);
     // The page is opened again: by then the site alone would go by Two.
     cleanup();
@@ -224,7 +248,8 @@ describe('what is on board, on a page left open', () => {
     expect(whereToSell.mock.lastCall?.[0]).toBe(one.journal_fid);
     // One has stopped, and Two flies.
     theyFly(two, one, 1);
-    await later(2);
+    tell('place');
+    await later(0.5);
     expect(whereToSell.mock.lastCall?.[0]).toBe(two.journal_fid);
   });
 
@@ -234,13 +259,15 @@ describe('what is on board, on a page left open', () => {
     if (all) await fireEvent.click(all);
     const rows = screen.getAllByTestId('exo-sample').length;
     asked.mockRejectedValue(new Error('away'));
-    await later(25);
+    tell('sold');
+    await later(5);
     expect(asked.mock.calls.length).toBeGreaterThan(2);
     expect(atRisk()).toHaveTextContent('108 M');
     expect(screen.getAllByTestId('exo-sample')).toHaveLength(rows);
     expect(screen.queryByTestId('exo-mine-problem')).toBeNull();
     asked.mockRejectedValue(new ApiError(401, 'Unauthorized', {}));
-    await later(11);
+    beats.mockRejectedValue(new ApiError(401, 'Unauthorized', {}));
+    await later(0.3);
     expect(screen.getByTestId('not-answered')).toHaveTextContent(
       'Your sign-in has ended, so nothing here changes any more. Sign in again',
     );
@@ -253,13 +280,15 @@ describe('what is on board, on a page left open', () => {
     await open();
     const line = () => screen.queryByTestId('not-answered');
     const seen = vi.mocked(api.getExobiologyLastSeen);
-    seen.mockRejectedValue(new Error('away'));
+    const all = [seen, asked, beats];
+    for (const one of all) one.mockRejectedValue(new Error('away'));
     await later(3);
     expect(line()).toBeNull();
     await later(4);
     expect(line()).toHaveTextContent('ED-Finder has not answered since');
-    seen.mockRejectedValue(new ApiError(401, 'Unauthorized', {}));
-    await later(1.1);
+    for (const one of all)
+      one.mockRejectedValue(new ApiError(401, 'Unauthorized', {}));
+    await later(0.3);
     expect(line()).toHaveTextContent('Your sign-in has ended');
     // Trying again cannot help: the key for that is not there.
     vi.mocked(api.getExobiologyFlownPast).mockRejectedValue(
@@ -271,7 +300,10 @@ describe('what is on board, on a page left open', () => {
       /^Sign in again to read your journals\.$/u,
     );
     expect(line()).toBeVisible();
+    // They have signed in again, in another tab.
     theyAreIn(ETA);
+    asked.mockResolvedValue(real);
+    beats.mockImplementation(fakeChanges.answer);
     await later(1.1);
     expect(line()).toBeNull();
   });

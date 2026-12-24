@@ -30,7 +30,7 @@ export function createMyCarriers(
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getHaulCarriers(null, signal),
     enabled: shown() && accountId !== null,
-    ...whileOpen(2),
+    ...whileOpen({ carriers: 30 }),
     retry: 0,
   }));
   const data = $derived(

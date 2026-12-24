@@ -23,6 +23,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pydantic import BaseModel, ConfigDict
 
+from edfinder_api import changes
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin, write_security_audit_event
 from edfinder_api.deps import get_pool
 from edfinder_api.haul import carrier_runner, frontier_link
@@ -105,6 +106,7 @@ async def get_carrier_link(request: Request, pool: asyncpg.Pool = Depends(get_po
 
 
 @router.post("/{journal_fid}/fuel", status_code=204, operation_id="agreeToCarrierFuel")
+@changes.says(changes.CARRIERS)
 async def agree_to_carrier_fuel(
     request: Request,
     body: FuelRequest,
@@ -132,6 +134,7 @@ async def agree_to_carrier_fuel(
 
 
 @router.delete("/{journal_fid}", status_code=204, operation_id="removeCarrierLink")
+@changes.says(changes.CARRIERS)
 async def remove_carrier_link(
     request: Request,
     journal_fid: str = Path(pattern=r"^F[0-9]{1,20}$"),

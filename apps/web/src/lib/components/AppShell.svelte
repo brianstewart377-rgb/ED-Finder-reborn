@@ -11,6 +11,7 @@
   import { hydrateApplicationStores } from '$lib/persistence/stores';
   import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
   import { applyLegacyHash } from '$lib/routing/legacy-hash';
+  import Beat from './Beat.svelte';
   import LateSystemOverlay from './LateSystemOverlay.svelte';
 
   let { children } = $props<{ children: import('svelte').Snippet }>();
@@ -90,6 +91,7 @@
   });
 </script>
 
+<Beat />
 <a class="skip-link" href="#main-content">Skip to main content</a>
 {#key turn}
   <div id="main-content" tabindex="-1">{@render children()}</div>

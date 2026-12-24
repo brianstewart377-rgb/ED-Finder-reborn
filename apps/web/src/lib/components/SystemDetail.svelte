@@ -341,7 +341,7 @@
     queryKey: queryKeys.journalFirsts(accountId ?? '', id64),
     queryFn: ({ signal }) => getSystemFirsts(String(id64), signal),
     enabled: accountId !== null,
-    ...whileOpen(5),
+    ...whileOpen({ flown: 60 }),
     retry: false,
   }));
   const history = $derived(

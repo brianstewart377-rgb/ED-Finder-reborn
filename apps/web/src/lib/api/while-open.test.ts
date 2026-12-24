@@ -6,6 +6,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import {
+  isTyping,
   noticeTheWindow,
   onComingBack,
   signInEnded,
@@ -44,7 +45,7 @@ describe('a question of a page that is left open', () => {
     stop = new QueryObserver(client, {
       queryKey: ['mine'],
       queryFn: asked,
-      ...whileOpen(4),
+      ...whileOpen({ haul: 0 }),
     }).subscribe(() => {});
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -53,30 +54,48 @@ describe('a question of a page that is left open', () => {
     client.unmount();
   });
 
-  it('is asked again every so many minutes, and not by a hidden tab', async () => {
+  it('is asked every quarter of an hour though the site says nothing, and not by a hidden tab', async () => {
     expect(asked).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(20 * MINUTE);
-    expect(asked).toHaveBeenCalledTimes(6);
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(asked).toHaveBeenCalledTimes(5);
     tabIs('hidden');
     await vi.advanceTimersByTimeAsync(3 * 60 * MINUTE);
-    expect(asked).toHaveBeenCalledTimes(6);
+    expect(asked).toHaveBeenCalledTimes(5);
     tabIs('visible');
     await vi.advanceTimersByTimeAsync(0);
-    expect(asked).toHaveBeenCalledTimes(7);
+    expect(asked).toHaveBeenCalledTimes(6);
   });
 
-  it('is asked when they come back from the game, unless it has just been', async () => {
+  it('is asked when they come back from the game, unless it was asked lately', async () => {
     noticeTheWindow();
-    await vi.advanceTimersByTimeAsync(MINUTE);
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
     theWindow();
     await vi.advanceTimersByTimeAsync(0);
     expect(asked).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
     theWindow();
     await vi.advanceTimersByTimeAsync(0);
     expect(asked).toHaveBeenCalledTimes(2);
     expect(focusManager.isFocused()).toBe(true);
   });
+});
+
+it('knows whether they are typing, and that they are not once they are back in the game', () => {
+  const [words, tick] = ['number', 'checkbox'].map((type) =>
+    document.body.appendChild(
+      Object.assign(document.createElement('input'), { type }),
+    ),
+  );
+  const has = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  expect(isTyping()).toBe(false);
+  tick.focus();
+  expect(isTyping()).toBe(false);
+  words.focus();
+  expect(isTyping()).toBe(true);
+  has.mockReturnValue(false);
+  expect(isTyping()).toBe(false);
+  words.remove();
+  tick.remove();
 });
 
 describe('coming back', () => {

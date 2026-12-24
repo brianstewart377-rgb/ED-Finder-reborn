@@ -37,7 +37,8 @@ from edfinder_api.auth import (
 )
 from edfinder_api.config import limiter, settings, trusted_client_address
 from edfinder_api.deps import get_pool, secrets_equal
-from edfinder_api import invites, members
+from edfinder_api import changes, invites, members
+from edfinder_api.changes import Changes
 from edfinder_api.haul import carrier_runner, frontier_link as carrier_keys
 from edfinder_api.journal.commanders import (
     associate_verified_commander,
@@ -89,6 +90,9 @@ class AuthSessionResponse(BaseModel):
     authenticated: bool
     user: Optional[AuthUserResponse] = None
     owner_claim_available: bool = False
+    # What a page begins to count from: it reads everything after this
+    # (routers/changes.py).
+    changes: Optional[Changes] = None
 
 
 class ExternalIdentityResponse(BaseModel):
@@ -825,6 +829,7 @@ def _session_response(
             is_owner=user.is_owner,
         ),
         owner_claim_available=owner_claim_available,
+        changes=changes.of(user.account_id),
     )
 
 
@@ -1069,6 +1074,8 @@ async def frontier_callback(
     )
     if outcome is not None:
         return_to = _with_query(return_to, 'carrier', outcome)
+    # Another commander may be on the account now, or a carrier's link.
+    changes.tell(user.account_id, *changes.EVERY_KIND)
 
     response = RedirectResponse(return_to, status_code=302)
     set_session_cookie(
@@ -1274,6 +1281,7 @@ async def claim_owner(
 
 @router.delete('/identities/{external_identity_id}', response_model=AuthSessionResponse)
 @limiter.limit('5/minute')
+@changes.says(*changes.EVERY_KIND)
 async def unlink_identity(
     external_identity_id: uuid.UUID,
     request: Request,

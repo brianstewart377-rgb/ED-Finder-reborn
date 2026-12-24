@@ -13,6 +13,7 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { ExobiologyFlownPast } from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import { whosePlace } from '$lib/features/last-seen/whose-place';
@@ -195,6 +196,7 @@ describe('with two commanders, on a page left open', () => {
       now: NOW,
       toFake: ['Date', 'setInterval', 'clearInterval'],
     });
+    fakeChanges.begin();
     whosePlace.pick({ fid: 'F1', during: '' });
     seen(ETA, SOL);
   });
@@ -253,8 +255,10 @@ describe('with two commanders, on a page left open', () => {
     await screen.findByTestId('exo-flown');
     expect(screen.queryByTestId('exo-flown-other')).toBeNull();
     twoLast = true;
-    for (let looks = 0; looks < 6; looks += 1) {
-      await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    for (let minute = 0; minute < 30; minute += 1) {
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      fakeChanges.say('place');
+      await vi.advanceTimersByTimeAsync(0);
       expect(text('exo-flown-other')).toBe(
         'Test Commander Two is in Sol now. Look from there',
       );
@@ -279,7 +283,9 @@ describe('with two commanders, on a page left open', () => {
     expect(asked).toHaveBeenLastCalledWith('F2', expect.anything());
     // Now it is One's place that is the other one.
     expect(screen.queryByTestId('exo-flown-moved')).toBeNull();
-    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    fakeChanges.say('place');
+    await vi.advanceTimersByTimeAsync(0);
     expect(text('exo-flown-other')).toContain('Test Commander One is in');
   });
 
@@ -293,7 +299,8 @@ describe('with two commanders, on a page left open', () => {
         .map((row) => within(row).getByRole('heading').textContent);
     const before = rows();
     seen(SOL, SOL);
-    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    fakeChanges.say('place', 'flown', 'sold');
+    await vi.advanceTimersByTimeAsync(0);
     expect(text('exo-flown-moved')).toBe(
       'Test Commander One is in Sol now. Look from there',
     );

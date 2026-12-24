@@ -44,7 +44,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
-from edfinder_api import member_marks, playing
+from edfinder_api import changes, member_marks, playing
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
@@ -874,6 +874,7 @@ async def _my_samples(pool: asyncpg.Pool, account_id: uuid.UUID) -> ExobiologyMy
 
 @router.post("/nothing-on-board", response_model=ExobiologyMySamples, operation_id="sayNothingOnBoard")
 @limiter.limit(settings.rate_limit_search)
+@changes.says(changes.SOLD)
 async def exobiology_nothing_on_board(request: Request, response: Response, body: ExobiologyNothingOnBoard,
                                       pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyMySamples:
     """Say that one of the member's commanders has nothing on board any more, as

@@ -18,6 +18,7 @@
     type PlanStatsV1,
     type PlanTotalsV1,
   } from '$lib/api/client';
+  import { goesWith } from '$lib/api/pulse';
   import { auth } from '$lib/auth/auth';
   import { ratingEconomyLabel } from '$lib/components/system-detail-format';
   import { HAUL_HOLD_KEY } from './cargo';
@@ -143,6 +144,8 @@
     queryKey: HAUL_HOLD_KEY,
     queryFn: ({ signal }) => getHaul(signal),
     enabled: $auth.authenticated,
+    // Only the size of the hold is taken from it.
+    ...goesWith({ haul: 600 }),
     staleTime: 60_000,
     retry: false,
   }));
