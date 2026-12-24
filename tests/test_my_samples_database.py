@@ -36,7 +36,7 @@ from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import plan_nodes  # noqa: E402
 from tests.test_exobiology_database import leading_columns, plan  # noqa: E402
-from tests.test_journal_holes import AFTER, AWAY, BEFORE, SOLD, located  # noqa: E402
+from tests.test_journal_holes import AFTER, AWAY, BEFORE, SOLD as SOLD_AWAY, located  # noqa: E402
 
 pytestmark = pytest.mark.db
 
@@ -194,7 +194,7 @@ def test_a_sale_of_samples_never_seen_is_told_with_the_time_until_they_come(site
         day = await flight_log.one_day(pool, upload.MINE, number, date(2026, 12, 20), "UTC", None)
         return found, [hole for stop in day["stops"] for hole in (stop["hole_before"], stop["hole_after"]) if hole]
 
-    lines = [*AWAY, SOLD]
+    lines = [*AWAY, SOLD_AWAY]
     found, log = on_a_pool(site, lambda pool: scenario(pool, lines))
     assert found["unseen"] == [{"commander": "Second Pilot", "sold_at": "2026-12-20T20:51:00Z", "samples": 2,
                                 "hole_from": "2026-12-20T07:59:00Z", "hole_to": "2026-12-20T19:50:00Z"}]
@@ -202,7 +202,7 @@ def test_a_sale_of_samples_never_seen_is_told_with_the_time_until_they_come(site
     missing = [f.jump(f.YU_P, f.ETA, "2026-12-20T09:00:00Z"),
                *(j.sampled("Stratum Tectonicas", place, f"2026-12-20T09:{minute}:00Z")
                  for place, minute in ((j.WU_F_A2, 20), (j.WU_F_A3, 40)))]
-    found, log = on_a_pool(site, lambda pool: scenario(pool, [*lines, *missing]))
+    found, log = on_a_pool(site, lambda pool: scenario(pool, sorted([*lines, *missing], key=j.written_at)))
     assert found["unseen"] == [] and log == []
 
 
