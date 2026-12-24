@@ -6,43 +6,16 @@ allowBuilds:
 
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
-minimumReleaseAgeExclude:
-  - '@csstools/css-color-parser@4.2.2'
-  - '@csstools/css-syntax-patches-for-csstree@1.1.12'
-  - '@lucide/svelte@1.37.0'
-  - '@oxc-project/types@0.148.0'
-  - '@rolldown/binding-android-arm-eabi@1.2.7'
-  - '@rolldown/binding-android-arm64@1.2.7'
-  - '@rolldown/binding-darwin-arm64@1.2.7'
-  - '@rolldown/binding-darwin-x64@1.2.7'
-  - '@rolldown/binding-freebsd-x64@1.2.7'
-  - '@rolldown/binding-linux-arm-gnueabihf@1.2.7'
-  - '@rolldown/binding-linux-arm64-gnu@1.2.7'
-  - '@rolldown/binding-linux-arm64-musl@1.2.7'
-  - '@rolldown/binding-linux-ppc64-gnu@1.2.7'
-  - '@rolldown/binding-linux-s390x-gnu@1.2.7'
-  - '@rolldown/binding-linux-x64-gnu@1.2.7'
-  - '@rolldown/binding-linux-x64-musl@1.2.7'
-  - '@rolldown/binding-openharmony-arm64@1.2.7'
-  - '@rolldown/binding-win32-arm64-msvc@1.2.7'
-  - '@rolldown/binding-win32-x64-msvc@1.2.7'
-  - '@typescript-eslint/eslint-plugin@8.69.0'
-  - '@typescript-eslint/parser@8.69.0'
-  - '@typescript-eslint/project-service@8.69.0'
-  - '@typescript-eslint/scope-manager@8.69.0'
-  - '@typescript-eslint/tsconfig-utils@8.69.0'
-  - '@typescript-eslint/type-utils@8.69.0'
-  - '@typescript-eslint/types@8.69.0'
-  - '@typescript-eslint/typescript-estree@8.69.0'
-  - '@typescript-eslint/utils@8.69.0'
-  - '@typescript-eslint/visitor-keys@8.69.0'
-  - 'ignore@7.0.8'
-  - 'qs@6.16.0'
-  - 'rc9@3.1.0'
-  - 'rolldown@1.2.7'
-  - 'systeminformation@5.33.8'
-  - 'typescript-eslint@8.69.0'
-  - 'zimmerframe@1.1.5'
+# Versions with known holes, which a tool we build with asks for by number and
+# has no newer release of its own to ask for better (pnpm audit, 24 December
+# 2026). Once the tool asks for another number its line does nothing, and can go.
+overrides:
+  # @hey-api/openapi-ts 0.99.0, which writes the API client
+  'cross-spawn@7.0.6': 7.1.2
+  'js-yaml@4.2.0': 4.3.3
+  'semver@7.8.4': 7.8.6
+  # @sveltejs/kit 2.70.4
+  'cookie@^0.6.0': 0.7.2
 patchedDependencies:
   '@elite-dangerous-almanac/galaxy-map@0.7.1': patches/@elite-dangerous-almanac__galaxy-map@0.7.1.patch
 trustPolicy: no-downgrade

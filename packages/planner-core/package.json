@@ -16,7 +16,7 @@
     "src"
   ],
   "dependencies": {
-    "json-with-bigint": "3.5.11"
+    "json-with-bigint": "3.5.14"
   },
   "peerDependencies": {
     "@ed-finder/api-client": "0.1.0"
