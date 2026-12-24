@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 import math
 from typing import Any, Final
 
-from edfinder_api.exobiology.rules import RULES, Neighbour, Planet
+from edfinder_api.exobiology.rules import RULES, Neighbour, Planet, signals_fit
 
 _BONUS: Final = RULES["bonus"]
 _TIME: Final = RULES["time"]
@@ -62,7 +62,21 @@ def sign(planet: Planet, neighbours: Iterable[Neighbour], now: datetime) -> str:
     return "nothing_recent"
 
 
-def bonus(walked: Walked, group: str, now: datetime) -> Bonus:
+def _counted(group: str, planet: Planet | None) -> Mapping[str, Any]:
+    """How many planets of the group had been walked on: by weight, and by signals
+    of life where they are known, for a kind of planet where that was counted,
+    and otherwise all together."""
+    by_weight = _BONUS["walked_by_weight"]
+    if planet is not None and planet.gravity_g is not None and planet.body_class in by_weight["body_classes"]:
+        signals = planet.signals.get("Biological") or 0
+        for line in by_weight.get(group, ()):
+            if planet.gravity_g <= line.get("max_gravity_g", math.inf) and (
+                    "signals" not in line or signals_fit(line, signals)):
+                return line
+    return _BONUS["walked"][group]
+
+
+def bonus(walked: Walked, group: str, now: datetime, planet: Planet | None = None) -> Bonus:
     """The chance the bonus is still there. A walk before yours lowers it but
     does not end it: the bonus goes to the first to sell the species from the
     planet. "Nobody had walked there" is worth less the older it is
@@ -76,7 +90,7 @@ def bonus(walked: Walked, group: str, now: datetime) -> Bonus:
         basis = BASIS_NOT_WALKED
         if walked.seen_at is not None and not walked.visited_since:
             share = min(1.0, max(0.0, (now - walked.seen_at) / RECENT))
-    counts: Mapping[str, Any] = _BONUS["walked"][group]
+    counts = _counted(group, planet)
     been = share * (counts["walked"] + 1) / (counts["of"] + 2)
     return Bonus((1 - been) + been * if_walked, basis, counts["walked"], counts["of"])
 

@@ -126,7 +126,7 @@ describe('What a member does on the Exobiology page', () => {
     cy.checkA11y();
     cy.get('[data-testid=exo-next]').should(
       'contain.text',
-      'NGC 3324 Sector YU-P d5-18',
+      'NGC 3324 Sector ZA-E c12-0',
     );
     cy.get('[data-testid=exo-open]').first().click();
     cy.get('[data-testid=exo-panel]')
@@ -138,9 +138,9 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-panel]').should('not.exist');
     // Its system has another planet, so it is still the next stop.
     cy.get('[data-testid=exo-next]')
-      .should('contain.text', 'NGC 3324 Sector YU-P d5-18')
-      .and('contain.text', 'Planet D 6')
-      .and('not.contain.text', 'Planet D 4');
+      .should('contain.text', 'NGC 3324 Sector ZA-E c12-0')
+      .and('contain.text', 'Planet 2')
+      .and('not.contain.text', 'Planet 3');
     // One button, in one place: copy, then done and on to the next.
     cy.get('[data-testid=exo-go]').click();
     cy.get('[data-testid=exo-go]')
@@ -639,7 +639,7 @@ describe('What a member does on the Exobiology page', () => {
     const kept: Record<string, Record<string, string>> = {};
     aMemberOnExobiology(seen, () => aMembersMarks(kept));
     cy.get('[data-testid=exo-next]')
-      .should('contain.text', 'NGC 3324 Sector YU-P d5-18')
+      .should('contain.text', 'NGC 3324 Sector ZA-E c12-0')
       .contains('button', 'Skip')
       .should(
         'have.attr',
@@ -690,12 +690,12 @@ describe('What a member does on the Exobiology page', () => {
     cy.contains('button', 'Find targets').click();
     cy.get('#exo-start').should('not.be.visible');
     cy.focused().should('have.text', 'Change');
-    cy.get('[data-testid=exo-planet]').first().should('contain.text', '97%');
+    cy.get('[data-testid=exo-planet]').first().should('contain.text', '49%');
     cy.get('[data-testid=exo-row]')
       .first()
       .find('[data-testid=exo-trip]')
       .should('be.visible')
-      .and('contain.text', '2 jumps');
+      .and('contain.text', '1 jump');
     cy.get('[data-testid=exo-open]').first().click();
     cy.get('[data-testid=exo-checklist]').scrollIntoView().should('be.visible');
     nothingScrollsSideways();

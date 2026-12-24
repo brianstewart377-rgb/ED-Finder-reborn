@@ -85,6 +85,9 @@ def site(monkeypatch):
     """The address with the real systems behind it and one live key.
     ``site(body)`` gives the answer; ``site.read`` is what was looked up."""
     limiter.reset()
+    # What is tested here is the window and its answer, whichever system comes first. So
+    # the order is held to one the figures for a planet's weight do not change.
+    monkeypatch.setitem(rules.RULES["bonus"]["walked_by_weight"], "body_classes", [])
     looked_up = []
 
     async def ready(_):

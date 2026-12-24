@@ -364,10 +364,14 @@ def _going_by_the_record(band: Mapping[str, Any], planet: Planet) -> float:
     return years[max(since)] if since else band["chance"]
 
 
+def signals_fit(line: Mapping[str, Any], signals: int) -> bool:
+    """Whether a line of the measured tables is about this many signals of life."""
+    return signals >= line["signals"] if line.get("or_more") else signals == line["signals"]
+
+
 def _by_signals(bands: Collection[Mapping[str, Any]], planet: Planet, signals: int) -> float | None:
     """The chance for a planet with this many signals of life, None for no figure."""
-    return next((one["chance"] for one in bands if _like_it(one, planet)
-                 and (signals >= one["signals"] if one.get("or_more") else signals == one["signals"])), None)
+    return next((one["chance"] for one in bands if _like_it(one, planet) and signals_fit(one, signals)), None)
 
 
 def _chance(species: Mapping[str, Any], planet: Planet) -> tuple[float, str, int | None] | None:

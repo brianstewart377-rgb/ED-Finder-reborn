@@ -16,6 +16,7 @@
     bonusReason,
     chanceReasons,
     chanceText,
+    goodSignals,
     jumpsText,
     millions,
     onDay,
@@ -188,10 +189,15 @@
         {/if}
         {#if target.finds[0].species_id === STRATUM && typeof target.finds[0].chance === 'number' && !waterInTheAir(target)}
           <li>
-            Look at the planet's biological signals. Two or more is a very good
-            sign, one {target.temperature_k < 200
-              ? 'is about even on a planet as cold as this'
-              : 'usually is not'}, and none means move on.
+            Look at the planet's biological signals.
+            {#if goodSignals(target) === 3}
+              Three or more is a very good sign, and fewer on a planet as light
+              as this usually are not.
+            {:else}
+              Two or more is a very good sign, one {target.temperature_k < 200
+                ? 'is about even on a planet as cold as this'
+                : 'usually is not'}, and none means move on.
+            {/if}
           </li>
         {:else}
           <li>

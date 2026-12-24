@@ -46,7 +46,7 @@ const places = {
   [CORNER]: PLACES[CORNER],
   [SELLING]: { x: 6497.40625, y: -638.625, z: 5278.8125 },
 };
-/** 240 M, 16 ly from the line; the member flew past one of its planets. */
+/** 160 M, 16 ly from the line; the member flew past one of its planets. */
 const [BEST] = FIRST.stops;
 const asked = vi.mocked(api.getExobiologyOnTheWay);
 
@@ -245,7 +245,7 @@ describe('the panel', () => {
     const [best] = rows();
     expect(best).toHaveTextContent(BEST.system.name);
     expect(best).toHaveTextContent('Stratum Tectonicas');
-    expect(best).toHaveTextContent('240 M on average');
+    expect(best).toHaveTextContent('160 M on average');
     expect(best).toHaveTextContent(/About 1 jump more, 1.9\sly/u);
     expect(best).toHaveTextContent(
       'You flew past on 19 December 2026 and never sampled it',
@@ -279,7 +279,7 @@ describe('the panel', () => {
       system_id64: id64,
       system: name,
       words:
-        'Stratum Tectonicas on A 5, B 6, B 7 and B 8, 240 M on average. Mine',
+        'Stratum Tectonicas on A 5, B 6, B 7 and B 8, 160 M on average. Mine',
     };
     const [first, last] = STOPS;
     expect(onstops).toHaveBeenLastCalledWith(

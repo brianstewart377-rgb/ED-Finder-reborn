@@ -202,7 +202,8 @@ def test_a_line_with_no_number_is_passed_over():
 def test_a_fresh_word_of_their_own_fades_as_any_other():
     old = target([scan("2025-12-22T02:00:00Z")]).bonus
     assert old.basis == "not_walked_on"
-    half = ranking.bonus(ranking.Walked("no", NOW - timedelta(days=365)), "recent_upload", NOW)
+    half = ranking.bonus(ranking.Walked("no", NOW - timedelta(days=365)), "recent_upload", NOW,
+                         target([]).planet)
     assert old.chance == pytest.approx(half.chance)
 
 

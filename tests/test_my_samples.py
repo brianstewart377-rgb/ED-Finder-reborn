@@ -620,7 +620,8 @@ def planet_on(stops, name: str) -> targets.Target:
 def test_a_sampled_planet_adds_nothing_to_its_trip_and_a_finished_system_comes_last():
     found = real.found_near(STRATUM)
     before = ranked(STRATUM, found)
-    first, alone = before[0], before[2]
+    first = next(one for one in before if len(one.targets) == 2)
+    alone = next(one for one in before if len(one.targets) == 1)
     assert (len(first.targets), len(alone.targets)) == (2, 1)
     names = [first.targets[0].planet.name, alone.targets[0].planet.name]
     after = ranked(STRATUM, with_sampled(found, **{name: "stratum_07" for name in names}))

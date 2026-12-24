@@ -19,11 +19,11 @@
         "jumps": 0,
         "planets_known": 14,
         "evidence": "known",
-        "pay_cr": 239828554,
-        "pay_if_there_cr": 239828554,
+        "pay_cr": 159952938,
+        "pay_if_there_cr": 159952938,
         "minutes": 152.0,
         "minutes_if_nothing": 2.81,
-        "cr_per_hour": 94674149,
+        "cr_per_hour": 63142641,
         "targets": [
           {
             "body_id": "288232121619649706",
@@ -63,13 +63,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.538,
+              "chance": 0.276,
               "basis": "genus_list",
-              "measured_walked": 7,
-              "measured": 11
+              "measured_walked": 27,
+              "measured": 27
             },
-            "pay_cr": 59957138,
-            "pay_if_there_cr": 59957138,
+            "pay_cr": 39988234,
+            "pay_if_there_cr": 39988234,
             "minutes": 37.5,
             "gravity_g": 0.193616090547568,
             "temperature_k": 169.18985,
@@ -122,13 +122,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.538,
+              "chance": 0.276,
               "basis": "genus_list",
-              "measured_walked": 7,
-              "measured": 11
+              "measured_walked": 27,
+              "measured": 27
             },
-            "pay_cr": 59957138,
-            "pay_if_there_cr": 59957138,
+            "pay_cr": 39988234,
+            "pay_if_there_cr": 39988234,
             "minutes": 37.5,
             "gravity_g": 0.257559804221474,
             "temperature_k": 170.565201,
@@ -181,13 +181,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.538,
+              "chance": 0.276,
               "basis": "genus_list",
-              "measured_walked": 7,
-              "measured": 11
+              "measured_walked": 27,
+              "measured": 27
             },
-            "pay_cr": 59957138,
-            "pay_if_there_cr": 59957138,
+            "pay_cr": 39988234,
+            "pay_if_there_cr": 39988234,
             "minutes": 37.5,
             "gravity_g": 0.200601916998063,
             "temperature_k": 183.415161,
@@ -240,13 +240,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.538,
+              "chance": 0.276,
               "basis": "genus_list",
-              "measured_walked": 7,
-              "measured": 11
+              "measured_walked": 27,
+              "measured": 27
             },
-            "pay_cr": 59957138,
-            "pay_if_there_cr": 59957138,
+            "pay_cr": 39988234,
+            "pay_if_there_cr": 39988234,
             "minutes": 37.5,
             "gravity_g": 0.199930661772204,
             "temperature_k": 183.319962,
@@ -273,11 +273,11 @@
         "jumps": 0,
         "planets_known": 19,
         "evidence": "known",
-        "pay_cr": 210404595,
-        "pay_if_there_cr": 307960943,
-        "minutes": 97.7,
+        "pay_cr": 134903808,
+        "pay_if_there_cr": 197453406,
+        "minutes": 80.0,
         "minutes_if_nothing": 2.39,
-        "cr_per_hour": 129185540,
+        "cr_per_hour": 101162620,
         "targets": [
           {
             "body_id": "720578909140953425",
@@ -401,14 +401,14 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.786,
+              "chance": 0.414,
               "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
+              "measured_walked": 24,
+              "measured": 30
             },
-            "pay_cr": 210404595,
-            "pay_if_there_cr": 307960943,
-            "minutes": 95.31,
+            "pay_cr": 134903808,
+            "pay_if_there_cr": 197453406,
+            "minutes": 77.61,
             "gravity_g": 0.0534317324360151,
             "temperature_k": 410.915588,
             "atmosphere": "Thin Water",
@@ -434,11 +434,11 @@
         "jumps": 0,
         "planets_known": 15,
         "evidence": "known",
-        "pay_cr": 131527578,
-        "pay_if_there_cr": 157518057,
+        "pay_cr": 129945450,
+        "pay_if_there_cr": 155623293,
         "minutes": 64.7,
         "minutes_if_nothing": 2.73,
-        "cr_per_hour": 121941182,
+        "cr_per_hour": 120474367,
         "targets": [
           {
             "body_id": "36029443042383018",
@@ -478,13 +478,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.786,
+              "chance": 0.773,
               "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
+              "measured_walked": 12,
+              "measured": 41
             },
-            "pay_cr": 77183848,
-            "pay_if_there_cr": 78759029,
+            "pay_cr": 76255414,
+            "pay_if_there_cr": 77811647,
             "minutes": 36.75,
             "gravity_g": 0.38972988681554,
             "temperature_k": 205.98822,
@@ -537,13 +537,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.786,
+              "chance": 0.773,
               "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
+              "measured_walked": 12,
+              "measured": 41
             },
-            "pay_cr": 54343730,
-            "pay_if_there_cr": 78759029,
+            "pay_cr": 53690036,
+            "pay_if_there_cr": 77811647,
             "minutes": 25.87,
             "gravity_g": 0.377065361476496,
             "temperature_k": 189.939987,
@@ -570,11 +570,11 @@
         "jumps": 0,
         "planets_known": 14,
         "evidence": "known",
-        "pay_cr": 90572883,
-        "pay_if_there_cr": 236277086,
+        "pay_cr": 89483393,
+        "pay_if_there_cr": 233434940,
         "minutes": 45.6,
         "minutes_if_nothing": 2.81,
-        "cr_per_hour": 119094062,
+        "cr_per_hour": 117661495,
         "targets": [
           {
             "body_id": "756605108543755426",
@@ -614,13 +614,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.786,
+              "chance": 0.773,
               "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
+              "measured_walked": 12,
+              "measured": 41
             },
-            "pay_cr": 54343730,
-            "pay_if_there_cr": 78759029,
+            "pay_cr": 53690036,
+            "pay_if_there_cr": 77811647,
             "minutes": 25.87,
             "gravity_g": 0.393588008672414,
             "temperature_k": 175.0,
@@ -673,13 +673,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.786,
+              "chance": 0.773,
               "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
+              "measured_walked": 12,
+              "measured": 41
             },
-            "pay_cr": 22052528,
-            "pay_if_there_cr": 78759029,
+            "pay_cr": 21787261,
+            "pay_if_there_cr": 77811647,
             "minutes": 10.5,
             "gravity_g": 0.387092436728173,
             "temperature_k": 227.0,
@@ -732,13 +732,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.786,
+              "chance": 0.773,
               "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
+              "measured_walked": 12,
+              "measured": 41
             },
-            "pay_cr": 14176625,
-            "pay_if_there_cr": 78759029,
+            "pay_cr": 14006096,
+            "pay_if_there_cr": 77811647,
             "minutes": 6.75,
             "gravity_g": 0.412056937511953,
             "temperature_k": 210.0,
@@ -758,83 +758,6 @@
       {
         "rank": 5,
         "system": {
-          "id64": "371145512106",
-          "name": "Bleia Eork YR-U c19-1"
-        },
-        "distance_ly": 19.9,
-        "jumps": 0,
-        "planets_known": 11,
-        "evidence": "known",
-        "pay_cr": 76396258,
-        "pay_if_there_cr": 78759029,
-        "minutes": 38.2,
-        "minutes_if_nothing": 3.06,
-        "cr_per_hour": 119963629,
-        "targets": [
-          {
-            "body_id": "144115559221367978",
-            "body_name": "Bleia Eork YR-U c19-1 3",
-            "distance_to_arrival_ls": 515.184935,
-            "evidence": "known",
-            "finds": [
-              {
-                "species_id": "stratum-tectonicas",
-                "name": "Stratum Tectonicas",
-                "genus": "Stratum",
-                "value_cr": 19010800,
-                "value_with_bonus_cr": 95054000,
-                "sample_spacing_m": 500,
-                "grows_on": null,
-                "chance": 0.97,
-                "basis": "gravity",
-                "sightings": null,
-                "measured_on": null,
-                "seen_at": null,
-                "counted": true,
-                "sampled_at": null
-              }
-            ],
-            "kinds": [
-              {
-                "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
-                "chance": 0.97
-              }
-            ],
-            "biological_signals": null,
-            "geological_signals": null,
-            "walked": {
-              "state": "unknown",
-              "seen_at": null,
-              "visited_since": false
-            },
-            "bonus": {
-              "chance": 0.786,
-              "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
-            },
-            "pay_cr": 76396258,
-            "pay_if_there_cr": 78759029,
-            "minutes": 36.38,
-            "gravity_g": 0.200309982665443,
-            "temperature_k": 188.114014,
-            "atmosphere": "Thin Carbon dioxide",
-            "pressure_atm": 0.05440452577350109,
-            "star": {
-              "state": "fits",
-              "star_class": "K"
-            },
-            "landing": "old_record",
-            "record_at": "2020-10-12T05:45:41Z",
-            "record_before_odyssey": true,
-            "sampled_at": null
-          }
-        ]
-      },
-      {
-        "rank": 6,
-        "system": {
           "id64": "286915545683",
           "name": "Bleia Eork XF-L d9-8"
         },
@@ -842,11 +765,11 @@
         "jumps": 0,
         "planets_known": 8,
         "evidence": "known",
-        "pay_cr": 64304031,
-        "pay_if_there_cr": 64953567,
+        "pay_cr": 67754491,
+        "pay_if_there_cr": 68438880,
         "minutes": 38.7,
         "minutes_if_nothing": 3.31,
-        "cr_per_hour": 99819825,
+        "cr_per_hour": 105176011,
         "targets": [
           {
             "body_id": "360288257105185363",
@@ -886,13 +809,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.604,
+              "chance": 0.65,
               "basis": "signals",
-              "measured_walked": 18,
-              "measured": 34
+              "measured_walked": 13,
+              "measured": 28
             },
-            "pay_cr": 64304031,
-            "pay_if_there_cr": 64953567,
+            "pay_cr": 67754491,
+            "pay_if_there_cr": 68438880,
             "minutes": 37.12,
             "gravity_g": 0.399834098093199,
             "temperature_k": 205.416458,
@@ -910,7 +833,7 @@
         ]
       },
       {
-        "rank": 7,
+        "rank": 6,
         "system": {
           "id64": "96200496298",
           "name": "NGC 3324 Sector ZA-E c12-0"
@@ -919,11 +842,11 @@
         "jumps": 0,
         "planets_known": 13,
         "evidence": "known",
-        "pay_cr": 53604119,
-        "pay_if_there_cr": 140046227,
+        "pay_cr": 66851478,
+        "pay_if_there_cr": 168245580,
         "minutes": 32.2,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 99865367,
+        "cr_per_hour": 124545418,
         "targets": [
           {
             "body_id": "108086487257388202",
@@ -963,13 +886,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.604,
+              "chance": 0.938,
               "basis": "signals",
-              "measured_walked": 18,
-              "measured": 34
+              "measured_walked": 0,
+              "measured": 10
             },
-            "pay_cr": 31827248,
-            "pay_if_there_cr": 64953567,
+            "pay_cr": 44247637,
+            "pay_if_there_cr": 90301300,
             "minutes": 18.38,
             "gravity_g": 0.399445600081574,
             "temperature_k": 180.545197,
@@ -1022,13 +945,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.738,
+              "chance": 0.775,
               "basis": "recent_upload",
-              "measured_walked": 20,
-              "measured": 58
+              "measured_walked": 14,
+              "measured": 48
             },
-            "pay_cr": 21776871,
-            "pay_if_there_cr": 75092660,
+            "pay_cr": 22603841,
+            "pay_if_there_cr": 77944280,
             "minutes": 10.88,
             "gravity_g": 0.356227082696033,
             "temperature_k": 195.147018,
@@ -1041,6 +964,83 @@
             "landing": "yes",
             "record_at": "2025-04-08T22:18:34Z",
             "record_before_odyssey": false,
+            "sampled_at": null
+          }
+        ]
+      },
+      {
+        "rank": 7,
+        "system": {
+          "id64": "371145512106",
+          "name": "Bleia Eork YR-U c19-1"
+        },
+        "distance_ly": 19.9,
+        "jumps": 0,
+        "planets_known": 11,
+        "evidence": "known",
+        "pay_cr": 48982514,
+        "pay_if_there_cr": 50497438,
+        "minutes": 38.2,
+        "minutes_if_nothing": 3.06,
+        "cr_per_hour": 76916335,
+        "targets": [
+          {
+            "body_id": "144115559221367978",
+            "body_name": "Bleia Eork YR-U c19-1 3",
+            "distance_to_arrival_ls": 515.184935,
+            "evidence": "known",
+            "finds": [
+              {
+                "species_id": "stratum-tectonicas",
+                "name": "Stratum Tectonicas",
+                "genus": "Stratum",
+                "value_cr": 19010800,
+                "value_with_bonus_cr": 95054000,
+                "sample_spacing_m": 500,
+                "grows_on": null,
+                "chance": 0.97,
+                "basis": "gravity",
+                "sightings": null,
+                "measured_on": null,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              }
+            ],
+            "kinds": [
+              {
+                "genus": "Stratum",
+                "species": ["Stratum Tectonicas"],
+                "chance": 0.97
+              }
+            ],
+            "biological_signals": null,
+            "geological_signals": null,
+            "walked": {
+              "state": "unknown",
+              "seen_at": null,
+              "visited_since": false
+            },
+            "bonus": {
+              "chance": 0.414,
+              "basis": "nothing_recent",
+              "measured_walked": 24,
+              "measured": 30
+            },
+            "pay_cr": 48982514,
+            "pay_if_there_cr": 50497438,
+            "minutes": 36.38,
+            "gravity_g": 0.200309982665443,
+            "temperature_k": 188.114014,
+            "atmosphere": "Thin Carbon dioxide",
+            "pressure_atm": 0.05440452577350109,
+            "star": {
+              "state": "fits",
+              "star_class": "K"
+            },
+            "landing": "old_record",
+            "record_at": "2020-10-12T05:45:41Z",
+            "record_before_odyssey": true,
             "sampled_at": null
           }
         ]
@@ -1145,11 +1145,11 @@
         "jumps": 0,
         "planets_known": 17,
         "evidence": "known",
-        "pay_cr": 28353250,
-        "pay_if_there_cr": 157518057,
+        "pay_cr": 28012193,
+        "pay_if_there_cr": 155623293,
         "minutes": 17.5,
         "minutes_if_nothing": 2.56,
-        "cr_per_hour": 97424522,
+        "cr_per_hour": 96252616,
         "targets": [
           {
             "body_id": "324262141663914337",
@@ -1189,13 +1189,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.786,
+              "chance": 0.773,
               "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
+              "measured_walked": 12,
+              "measured": 41
             },
-            "pay_cr": 14176625,
-            "pay_if_there_cr": 78759029,
+            "pay_cr": 14006096,
+            "pay_if_there_cr": 77811647,
             "minutes": 6.75,
             "gravity_g": 0.418505863158968,
             "temperature_k": 280.364807,
@@ -1248,13 +1248,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.786,
+              "chance": 0.773,
               "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
+              "measured_walked": 12,
+              "measured": 41
             },
-            "pay_cr": 14176625,
-            "pay_if_there_cr": 78759029,
+            "pay_cr": 14006096,
+            "pay_if_there_cr": 77811647,
             "minutes": 6.75,
             "gravity_g": 0.437601611094116,
             "temperature_k": 245.816635,
@@ -1281,11 +1281,11 @@
         "jumps": 0,
         "planets_known": 9,
         "evidence": "known",
-        "pay_cr": 9451083,
-        "pay_if_there_cr": 78759029,
+        "pay_cr": 9337398,
+        "pay_if_there_cr": 77811647,
         "minutes": 8.9,
         "minutes_if_nothing": 3.22,
-        "cr_per_hour": 63620525,
+        "cr_per_hour": 62855242,
         "targets": [
           {
             "body_id": "396319735701907777",
@@ -1325,13 +1325,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.786,
+              "chance": 0.773,
               "basis": "nothing_recent",
-              "measured_walked": 13,
-              "measured": 47
+              "measured_walked": 12,
+              "measured": 41
             },
-            "pay_cr": 9451083,
-            "pay_if_there_cr": 78759029,
+            "pay_cr": 9337398,
+            "pay_if_there_cr": 77811647,
             "minutes": 4.5,
             "gravity_g": 0.441980320179464,
             "temperature_k": 229.19162,
@@ -1358,11 +1358,11 @@
         "jumps": 0,
         "planets_known": 13,
         "evidence": "known",
-        "pay_cr": 5845821,
-        "pay_if_there_cr": 64953567,
+        "pay_cr": 8127117,
+        "pay_if_there_cr": 90301300,
         "minutes": 7.9,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 44315563,
+        "cr_per_hour": 61609441,
         "targets": [
           {
             "body_id": "324259906746042963",
@@ -1402,13 +1402,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.604,
+              "chance": 0.938,
               "basis": "signals",
-              "measured_walked": 18,
-              "measured": 34
+              "measured_walked": 0,
+              "measured": 10
             },
-            "pay_cr": 5845821,
-            "pay_if_there_cr": 64953567,
+            "pay_cr": 8127117,
+            "pay_if_there_cr": 90301300,
             "minutes": 3.38,
             "gravity_g": 0.569558682573672,
             "temperature_k": 305.873383,
@@ -1447,11 +1447,6 @@
         "y": -75.96875,
         "z": 2301.46875
       },
-      "371145512106": {
-        "x": 7381.125,
-        "y": -74.25,
-        "z": 2345.84375
-      },
       "286915545683": {
         "x": 7375.125,
         "y": -94.65625,
@@ -1461,6 +1456,11 @@
         "x": 7350.75,
         "y": -74.15625,
         "z": 2349.875
+      },
+      "371145512106": {
+        "x": 7381.125,
+        "y": -74.25,
+        "z": 2345.84375
       },
       "2968761674057": {
         "x": 7366.125,

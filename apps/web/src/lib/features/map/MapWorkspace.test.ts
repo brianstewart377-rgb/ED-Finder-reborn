@@ -18,6 +18,7 @@ import {
   recorded,
   SOL as SOL_REFERENCE,
 } from '$lib/features/explore/economy-fixtures';
+import { jumpsText } from '$lib/features/exobiology/exobiology';
 import {
   forgetTargets,
   keepTargets,
@@ -2015,7 +2016,7 @@ describe('Exobiology’s targets on the map', () => {
         targets: found.stops.map((stop) => ({
           id64: stop.system.id64,
           name: stop.system.name,
-          way: `${stop.jumps} jumps`,
+          way: jumpsText(stop.jumps),
           what: 'Planet A 1',
         })),
         places: found.places,
@@ -2039,7 +2040,7 @@ describe('Exobiology’s targets on the map', () => {
       '[data-map-list="targets"]',
     )!;
     expect(list).toBeVisible();
-    expect(list).toHaveTextContent('Stop 1 · 2 jumps · Planet A 1');
+    expect(list).toHaveTextContent('Stop 1 · 1 jump · Planet A 1');
     expect(
       screen.getByRole('link', { name: 'Back to Exobiology' }),
     ).toHaveAttribute('href', '/exobiology');

@@ -92,6 +92,178 @@
     {
       "rank": 1,
       "system": {
+        "id64": "94589916466",
+        "name": "Stock 14 Sector MS-T c3-0"
+      },
+      "distance_ly": 0.0,
+      "jumps": 0,
+      "planets_known": 7,
+      "evidence": "known",
+      "pay_cr": 149386760,
+      "pay_if_there_cr": 199107617,
+      "minutes": 90.1,
+      "minutes_if_nothing": 3.39,
+      "cr_per_hour": 99523605,
+      "targets": [
+        {
+          "body_id": "396316861798520114",
+          "body_name": "Stock 14 Sector MS-T c3-0 1 c a",
+          "distance_to_arrival_ls": 2465.328781,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "fumerola-extremus",
+              "name": "Fumerola Extremus",
+              "genus": "Fumerola",
+              "value_cr": 16202800,
+              "value_with_bonus_cr": 81014000,
+              "sample_spacing_m": 100,
+              "grows_on": "fumaroles",
+              "chance": 0.99,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": 923,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            },
+            {
+              "species_id": "osseus-discus",
+              "name": "Osseus Discus",
+              "genus": "Osseus",
+              "value_cr": 12934900,
+              "value_with_bonus_cr": 64674500,
+              "sample_spacing_m": 800,
+              "grows_on": null,
+              "chance": 0.45,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": 893,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Fumerola",
+              "species": ["Fumerola Extremus"],
+              "chance": 0.99
+            },
+            {
+              "genus": "Osseus",
+              "species": ["Osseus Discus"],
+              "chance": 0.45
+            }
+          ],
+          "biological_signals": 4,
+          "geological_signals": 3,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.604,
+            "basis": "signals",
+            "measured_walked": 18,
+            "measured": 34
+          },
+          "pay_cr": 74693380,
+          "pay_if_there_cr": 99553808,
+          "minutes": 44.33,
+          "gravity_g": 0.0668233914550831,
+          "temperature_k": 95.391708,
+          "atmosphere": "Thin Methane",
+          "pressure_atm": 0.029187711068344405,
+          "star": null,
+          "landing": "yes",
+          "record_at": "2024-11-25T05:29:28Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        },
+        {
+          "body_id": "468374455836448050",
+          "body_name": "Stock 14 Sector MS-T c3-0 1 d a",
+          "distance_to_arrival_ls": 2462.152275,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "fumerola-extremus",
+              "name": "Fumerola Extremus",
+              "genus": "Fumerola",
+              "value_cr": 16202800,
+              "value_with_bonus_cr": 81014000,
+              "sample_spacing_m": 100,
+              "grows_on": "fumaroles",
+              "chance": 0.99,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": 923,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            },
+            {
+              "species_id": "osseus-discus",
+              "name": "Osseus Discus",
+              "genus": "Osseus",
+              "value_cr": 12934900,
+              "value_with_bonus_cr": 64674500,
+              "sample_spacing_m": 800,
+              "grows_on": null,
+              "chance": 0.45,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": 893,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Fumerola",
+              "species": ["Fumerola Extremus"],
+              "chance": 0.99
+            },
+            {
+              "genus": "Osseus",
+              "species": ["Osseus Discus"],
+              "chance": 0.45
+            }
+          ],
+          "biological_signals": 4,
+          "geological_signals": 3,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.604,
+            "basis": "signals",
+            "measured_walked": 18,
+            "measured": 34
+          },
+          "pay_cr": 74693380,
+          "pay_if_there_cr": 99553808,
+          "minutes": 44.33,
+          "gravity_g": 0.059724380544509,
+          "temperature_k": 93.611313,
+          "atmosphere": "Thin Methane",
+          "pressure_atm": 0.0233155369059956,
+          "star": null,
+          "landing": "yes",
+          "record_at": "2024-11-25T06:06:13Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        }
+      ]
+    },
+    {
+      "rank": 2,
+      "system": {
         "id64": "492855872155",
         "name": "Stock 14 Sector GW-W d1-14"
       },
@@ -99,11 +271,11 @@
       "jumps": 1,
       "planets_known": 24,
       "evidence": "known",
-      "pay_cr": 193647731,
-      "pay_if_there_cr": 193647731,
-      "minutes": 110.5,
+      "pay_cr": 129152776,
+      "pay_if_there_cr": 129152776,
+      "minutes": 89.5,
       "minutes_if_nothing": 1.98,
-      "cr_per_hour": 105127159,
+      "cr_per_hour": 86561589,
       "targets": [
         {
           "body_id": "396317260064475803",
@@ -206,14 +378,14 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.538,
+            "chance": 0.276,
             "basis": "genus_list",
-            "measured_walked": 7,
-            "measured": 11
+            "measured_walked": 27,
+            "measured": 27
           },
-          "pay_cr": 193647731,
-          "pay_if_there_cr": 193647731,
-          "minutes": 106.5,
+          "pay_cr": 129152776,
+          "pay_if_there_cr": 129152776,
+          "minutes": 85.5,
           "gravity_g": 0.0536831854797594,
           "temperature_k": 411.526184,
           "atmosphere": "Thin Water",
@@ -230,7 +402,7 @@
       ]
     },
     {
-      "rank": 2,
+      "rank": 3,
       "system": {
         "id64": "1248770116251",
         "name": "Stock 14 Sector GW-W d1-36"
@@ -239,11 +411,11 @@
       "jumps": 1,
       "planets_known": 7,
       "evidence": "known",
-      "pay_cr": 63654495,
-      "pay_if_there_cr": 64953567,
+      "pay_cr": 49027853,
+      "pay_if_there_cr": 50028421,
       "minutes": 39.4,
       "minutes_if_nothing": 3.39,
-      "cr_per_hour": 96865024,
+      "cr_per_hour": 74607207,
       "targets": [
         {
           "body_id": "468375610016647835",
@@ -283,13 +455,13 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.604,
+            "chance": 0.408,
             "basis": "signals",
-            "measured_walked": 18,
-            "measured": 34
+            "measured_walked": 29,
+            "measured": 36
           },
-          "pay_cr": 63654495,
-          "pay_if_there_cr": 64953567,
+          "pay_cr": 49027853,
+          "pay_if_there_cr": 50028421,
           "minutes": 36.75,
           "gravity_g": 0.196763332313654,
           "temperature_k": 184.934387,
@@ -307,7 +479,7 @@
       ]
     },
     {
-      "rank": 3,
+      "rank": 4,
       "system": {
         "id64": "2955340163681",
         "name": "Stock 14 Sector RJ-P b6-1"
@@ -316,11 +488,11 @@
       "jumps": 2,
       "planets_known": 9,
       "evidence": "known",
-      "pay_cr": 63654495,
-      "pay_if_there_cr": 64953567,
+      "pay_cr": 49027853,
+      "pay_if_there_cr": 50028421,
       "minutes": 40.8,
       "minutes_if_nothing": 3.22,
-      "cr_per_hour": 93629150,
+      "cr_per_hour": 72114878,
       "targets": [
         {
           "body_id": "612492504662551137",
@@ -360,13 +532,13 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.604,
+            "chance": 0.408,
             "basis": "signals",
-            "measured_walked": 18,
-            "measured": 34
+            "measured_walked": 29,
+            "measured": 36
           },
-          "pay_cr": 63654495,
-          "pay_if_there_cr": 64953567,
+          "pay_cr": 49027853,
+          "pay_if_there_cr": 50028421,
           "minutes": 36.75,
           "gravity_g": 0.170165188130927,
           "temperature_k": 170.292099,
@@ -384,178 +556,6 @@
       ]
     },
     {
-      "rank": 4,
-      "system": {
-        "id64": "94589916466",
-        "name": "Stock 14 Sector MS-T c3-0"
-      },
-      "distance_ly": 0.0,
-      "jumps": 0,
-      "planets_known": 7,
-      "evidence": "known",
-      "pay_cr": 149386760,
-      "pay_if_there_cr": 199107617,
-      "minutes": 96.4,
-      "minutes_if_nothing": 3.39,
-      "cr_per_hour": 93016843,
-      "targets": [
-        {
-          "body_id": "396316861798520114",
-          "body_name": "Stock 14 Sector MS-T c3-0 1 c a",
-          "distance_to_arrival_ls": 2465.328781,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "fumerola-extremus",
-              "name": "Fumerola Extremus",
-              "genus": "Fumerola",
-              "value_cr": 16202800,
-              "value_with_bonus_cr": 81014000,
-              "sample_spacing_m": 100,
-              "grows_on": "fumaroles",
-              "chance": 0.99,
-              "basis": "signals",
-              "sightings": null,
-              "measured_on": 923,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            },
-            {
-              "species_id": "osseus-discus",
-              "name": "Osseus Discus",
-              "genus": "Osseus",
-              "value_cr": 12934900,
-              "value_with_bonus_cr": 64674500,
-              "sample_spacing_m": 800,
-              "grows_on": null,
-              "chance": 0.45,
-              "basis": "signals",
-              "sightings": null,
-              "measured_on": 893,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "kinds": [
-            {
-              "genus": "Fumerola",
-              "species": ["Fumerola Extremus"],
-              "chance": 0.99
-            },
-            {
-              "genus": "Osseus",
-              "species": ["Osseus Discus"],
-              "chance": 0.45
-            }
-          ],
-          "biological_signals": 4,
-          "geological_signals": 3,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.604,
-            "basis": "signals",
-            "measured_walked": 18,
-            "measured": 34
-          },
-          "pay_cr": 74693380,
-          "pay_if_there_cr": 99553808,
-          "minutes": 47.48,
-          "gravity_g": 0.0668233914550831,
-          "temperature_k": 95.391708,
-          "atmosphere": "Thin Methane",
-          "pressure_atm": 0.029187711068344405,
-          "star": null,
-          "landing": "yes",
-          "record_at": "2024-11-25T05:29:28Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        },
-        {
-          "body_id": "468374455836448050",
-          "body_name": "Stock 14 Sector MS-T c3-0 1 d a",
-          "distance_to_arrival_ls": 2462.152275,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "fumerola-extremus",
-              "name": "Fumerola Extremus",
-              "genus": "Fumerola",
-              "value_cr": 16202800,
-              "value_with_bonus_cr": 81014000,
-              "sample_spacing_m": 100,
-              "grows_on": "fumaroles",
-              "chance": 0.99,
-              "basis": "signals",
-              "sightings": null,
-              "measured_on": 923,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            },
-            {
-              "species_id": "osseus-discus",
-              "name": "Osseus Discus",
-              "genus": "Osseus",
-              "value_cr": 12934900,
-              "value_with_bonus_cr": 64674500,
-              "sample_spacing_m": 800,
-              "grows_on": null,
-              "chance": 0.45,
-              "basis": "signals",
-              "sightings": null,
-              "measured_on": 893,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "kinds": [
-            {
-              "genus": "Fumerola",
-              "species": ["Fumerola Extremus"],
-              "chance": 0.99
-            },
-            {
-              "genus": "Osseus",
-              "species": ["Osseus Discus"],
-              "chance": 0.45
-            }
-          ],
-          "biological_signals": 4,
-          "geological_signals": 3,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.604,
-            "basis": "signals",
-            "measured_walked": 18,
-            "measured": 34
-          },
-          "pay_cr": 74693380,
-          "pay_if_there_cr": 99553808,
-          "minutes": 47.48,
-          "gravity_g": 0.059724380544509,
-          "temperature_k": 93.611313,
-          "atmosphere": "Thin Methane",
-          "pressure_atm": 0.0233155369059956,
-          "star": null,
-          "landing": "yes",
-          "record_at": "2024-11-25T06:06:13Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        }
-      ]
-    },
-    {
       "rank": 5,
       "system": {
         "id64": "2293546095922",
@@ -565,11 +565,11 @@
       "jumps": 2,
       "planets_known": 4,
       "evidence": "known",
-      "pay_cr": 59957138,
-      "pay_if_there_cr": 59957138,
+      "pay_cr": 45150650,
+      "pay_if_there_cr": 45150650,
       "minutes": 41.1,
       "minutes_if_nothing": 3.64,
-      "cr_per_hour": 87609671,
+      "cr_per_hour": 65974356,
       "targets": [
         {
           "body_id": "36031090565059890",
@@ -609,13 +609,13 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.538,
+            "chance": 0.344,
             "basis": "genus_list",
-            "measured_walked": 7,
-            "measured": 11
+            "measured_walked": 13,
+            "measured": 14
           },
-          "pay_cr": 59957138,
-          "pay_if_there_cr": 59957138,
+          "pay_cr": 45150650,
+          "pay_if_there_cr": 45150650,
           "minutes": 37.5,
           "gravity_g": 0.320443968593861,
           "temperature_k": 173.748672,
@@ -642,11 +642,11 @@
       "jumps": 2,
       "planets_known": 3,
       "evidence": "known",
-      "pay_cr": 5845821,
-      "pay_if_there_cr": 64953567,
+      "pay_cr": 8127117,
+      "pay_if_there_cr": 90301300,
       "minutes": 10.2,
       "minutes_if_nothing": 3.72,
-      "cr_per_hour": 34252489,
+      "cr_per_hour": 47619315,
       "targets": [
         {
           "body_id": "540432413797370523",
@@ -686,13 +686,13 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.604,
+            "chance": 0.938,
             "basis": "signals",
-            "measured_walked": 18,
-            "measured": 34
+            "measured_walked": 0,
+            "measured": 10
           },
-          "pay_cr": 5845821,
-          "pay_if_there_cr": 64953567,
+          "pay_cr": 8127117,
+          "pay_if_there_cr": 90301300,
           "minutes": 3.38,
           "gravity_g": 0.540720403793209,
           "temperature_k": 323.42807,
