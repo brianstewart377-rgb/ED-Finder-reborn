@@ -604,7 +604,9 @@ describe('What a visitor does', () => {
       cy.contains('summary', 'Room in the whole system').click();
       cy.contains(
         'The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted)',
-      ).should('be.visible');
+      )
+        .scrollIntoView()
+        .should('be.visible');
       // What the galaxy data cannot tell is said as that, not as a guess.
       cy.contains('either it has none, or nobody has scanned it');
       cy.contains('look for the flag in the system map');
