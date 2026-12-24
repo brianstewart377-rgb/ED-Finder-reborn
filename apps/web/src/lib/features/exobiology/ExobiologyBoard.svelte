@@ -563,8 +563,10 @@
         </p>
         {#if sampledUpTo && answer.total > 0}
           <p data-testid="exo-sampled-up-to">
-            What {sampledBy ?? 'you'} sampled after {sampledUpTo} is still on this
-            list.
+            <Term
+              label={`${sampledBy ?? 'You'} may have sampled some of these`}
+              help={`What ${sampledBy ?? 'you'} sampled after ${sampledUpTo} is still on this list.`}
+            />
           </p>
         {/if}
         {#if searchedLine(answer)}

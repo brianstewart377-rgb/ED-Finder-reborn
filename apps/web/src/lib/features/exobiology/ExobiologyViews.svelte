@@ -150,7 +150,7 @@
 {/snippet}
 <PageHeader
   title="Exobiology"
-  facts="The best planets to sample near you, the samples you carry, and the life you flew past."
+  facts={member ? undefined : 'The best planets to sample near you.'}
   switches={member ? views : undefined}
   actions={trip ? toTheTrip : undefined}
 />

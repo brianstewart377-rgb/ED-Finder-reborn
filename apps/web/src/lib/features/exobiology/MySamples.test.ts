@@ -202,7 +202,13 @@ describe('what the member would lose', () => {
     expect(said('exo-lose')).toContain('3.0 M 5 bodies in 3 systems, 1 mapped');
     expect(screen.queryByTestId('sold-since')).toBeNull();
     expect(said('exo-fresh')).toContain(
-      'From your journals, up to 21 December 2026. What you did after that is not in it.',
+      'From your journals, up to 21 December 2026',
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'What you lose if you die' }),
+    );
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'Lose your ship and all of it goes.',
     );
   });
 

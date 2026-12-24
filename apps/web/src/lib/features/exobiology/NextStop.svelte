@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The next stop, to use beside the game with one hand: one large line, what
+  // The next target, to use beside the game with one hand: one large line, what
   // to check on each planet, and one large button that stays where it is. It
   // copies the system's name; once that is done it marks the stop done and
   // copies the one after.
@@ -114,14 +114,14 @@
   }
 </script>
 
-<section aria-label="Next stop" data-testid="exo-next">
+<section aria-label="Next target" data-testid="exo-next">
   {#if stop}
     <SystemTile
       name={stop.system.name}
       star={planets[0]?.star?.star_class}
       best
     >
-      {#snippet above()}<p class="next">Next stop</p>{/snippet}
+      {#snippet above()}<p class="next">Next target</p>{/snippet}
       {#snippet under()}{way}
         <NoteMark {note} />{/snippet}
       {#snippet dial()}<ChanceDial {planets} />{/snippet}
