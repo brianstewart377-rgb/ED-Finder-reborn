@@ -144,6 +144,31 @@ describe('who was first at each body, on the system page', () => {
     expect(getSystemFirsts).toHaveBeenCalledTimes(1);
   });
 
+  it('counts each of two commanders by name', async () => {
+    signedIn('one');
+    const answer = await getSystemFirsts(String(id64));
+    const [first_visited_at, last_visited_at] = [
+      '2026-02-01T10:00:00Z',
+      '2026-02-01T10:00:00Z',
+    ];
+    vi.mocked(getSystemFirsts).mockResolvedValue({
+      ...answer,
+      by_commander: [
+        {
+          name: 'Test Commander Two',
+          visits: 1,
+          first_visited_at,
+          last_visited_at,
+        },
+      ],
+    });
+    render(SystemDetailTestHost, { props: { id64, tab: 'overview' } });
+    expect(await box()).toHaveTextContent(
+      'Test Commander Two has been here once, on 1 Feb 2026.',
+    );
+    expect(await box()).not.toHaveTextContent('You have been here');
+  });
+
   it('says every body was scanned only when the game did', async () => {
     signedIn('one');
     const answer = await getSystemFirsts(String(id64));

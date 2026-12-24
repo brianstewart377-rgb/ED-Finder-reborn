@@ -18,6 +18,7 @@
  * (`$lib/spatial/stellar-presentation`), read directly so the two cannot
  * drift apart.
  */
+import type { JournalCommanderVisits } from '$lib/api/client';
 import { figure, LANGUAGE } from '$lib/words/figures';
 import { stellarPresentation } from '$lib/spatial/stellar-presentation';
 
@@ -103,6 +104,18 @@ export type Showing = Readonly<{
   starsCutShort: boolean;
 }>;
 
+/** How often somebody was in a system, and when. */
+export type Visits = Readonly<{
+  visits: number;
+  firstVisit: string | null;
+  lastVisit: string | null;
+  /** The same of each commander who was there, for a player with more than one.
+   * No name: from before the journals were kept by commander. */
+  each?: readonly CommandersVisits[];
+}>;
+export type CommandersVisits = Omit<Visits, 'each'> &
+  Readonly<{ name: string | null }>;
+
 /** One system the player has visited. */
 export type Journey = Readonly<{
   id64: string;
@@ -110,9 +123,6 @@ export type Journey = Readonly<{
   x: number;
   y: number;
   z: number;
-  visits: number;
-  firstVisit: string | null;
-  lastVisit: string | null;
   /**
    * When each of the player's commanders first reached it, where more than
    * one has travelled. Not given, or empty, where one commander flew it all.
@@ -122,7 +132,8 @@ export type Journey = Readonly<{
     name: string | null;
     at: string;
   }>[];
-}>;
+}> &
+  Visits;
 
 export type MapGroup = Readonly<{
   name: string;
@@ -502,7 +513,12 @@ export function starsDrawing(showing: Showing): MapDrawing {
 
 /** The systems the player has visited, and the lines of their long trips. */
 export function journeysDrawing(journeys: readonly Journey[]): MapDrawing {
-  const several = journeys.some((journey) => journey.firstOf?.length);
+  const several =
+    new Set(
+      journeys.flatMap(({ firstOf = [] }) =>
+        firstOf.map(({ commander }) => commander),
+      ),
+    ).size > 1;
   return {
     groups: [
       {
@@ -619,12 +635,70 @@ function day(stamp: string | null): string | null {
       });
 }
 
-/** "You have been here 3 times, first on 2 Jan 2026, last on 4 Mar 2026." */
-export function visitsInWords(
-  journey: Pick<Journey, 'visits' | 'firstVisit' | 'lastVisit'>,
+/** Of each commander, as the site says it. An API from before 25 December 2026 does
+ * not, and none is said where the member has one. */
+export const eachOf = (
+  by: readonly JournalCommanderVisits[] | undefined,
+): CommandersVisits[] =>
+  (by ?? []).map((one) => ({
+    name: one.name,
+    visits: one.visits,
+    firstVisit: one.first_visited_at,
+    lastVisit: one.last_visited_at,
+  }));
+
+const timesInWords = (visits: number): string =>
+  visits === 1 ? 'once' : `${figure(visits)} times`;
+
+/** Those whose name is not known, together, and the one who was there last first. */
+function byName(each: readonly CommandersVisits[]): CommandersVisits[] {
+  const nameless = each.filter(({ name }) => name === null);
+  const days = nameless
+    .flatMap(({ firstVisit, lastVisit }) => [firstVisit, lastVisit])
+    .filter((stamp) => stamp !== null)
+    .toSorted();
+  return [
+    ...each.filter(({ name }) => name !== null),
+    ...(nameless.length
+      ? [
+          {
+            name: null,
+            visits: nameless.reduce((sum, { visits }) => sum + visits, 0),
+            firstVisit: days[0] ?? null,
+            lastVisit: days.at(-1) ?? null,
+          },
+        ]
+      : []),
+  ].toSorted((one, other) =>
+    (other.lastVisit ?? '').localeCompare(one.lastVisit ?? ''),
+  );
+}
+
+/** "Test Commander One has been here 3 times, last on 4 Dec 2026. Test Commander
+ * Two once, on 1 Feb 2026."; short: "Test Commander One: 3 times, last 4 Dec 2026." */
+function eachInWords(
+  each: readonly CommandersVisits[],
+  short: boolean,
 ): string {
-  const times =
-    journey.visits === 1 ? 'once' : `${figure(journey.visits)} times`;
+  return byName(each)
+    .map(({ name, visits, firstVisit, lastVisit }, at) => {
+      const last = day(lastVisit ?? firstVisit);
+      const again = last !== null && day(firstVisit) !== last;
+      const times = timesInWords(visits);
+      if (short)
+        return `${name ?? 'One of your commanders'}: ${times}${last ? `, ${again ? 'last ' : ''}${last}` : ''}.`;
+      const when = last ? `, ${again ? 'last ' : ''}on ${last}` : '';
+      return `${name ?? 'One of your commanders'}${at === 0 ? ' has been here' : ''} ${times}${when}${name === null ? ': the journals do not say which' : ''}.`;
+    })
+    .join(' ');
+}
+
+/** "You have been here 3 times, first on 2 Jan 2026, last on 4 Mar 2026."; for a
+ * player with more than one commander, each by name. `short`: for a small place. */
+export function visitsInWords(journey: Visits, short = false): string {
+  if (journey.each?.some(({ name }) => name !== null))
+    return eachInWords(journey.each, short);
+  const times = timesInWords(journey.visits);
   const first = day(journey.firstVisit);
   const last = day(journey.lastVisit);
   if (first && last && first !== last)

@@ -23,7 +23,8 @@ V2 viewport-visits contract used.
 
 An account can have more than one commander, and they fly at the same time.
 Where more than one did, each marker also says when each of them first reached
-it: the map joins the systems in that order, and a route is one commander's.
+it: the map joins the systems in that order, and a route is one commander's. On an
+account with more than one it says how often each was there and when last, too.
 """
 from __future__ import annotations
 
@@ -126,14 +127,18 @@ WITH travel AS MATERIALIZED (
            greatest(sum(jumps), 1)::bigint AS visit_count,
            min(first_visited_at) AS first_visited_at,
            max(last_visited_at) AS last_visited_at,
-           -- Who has been there, and since when: two lists in one order.
+           -- Who has been there, since when, how often and when last: four lists
+           -- in one order.
            array_agg(commander_id::text ORDER BY first_visited_at, commander_id) AS commanders,
-           array_agg(first_visited_at ORDER BY first_visited_at, commander_id) AS commanders_first
+           array_agg(first_visited_at ORDER BY first_visited_at, commander_id) AS commanders_first,
+           array_agg(greatest(jumps, 1) ORDER BY first_visited_at, commander_id) AS commanders_visits,
+           array_agg(last_visited_at ORDER BY first_visited_at, commander_id) AS commanders_last
       FROM per_commander
      GROUP BY system_id
 ), markers AS (
     SELECT 'marker'::text AS kind, system_id, system_name, x, y, z,
-           visit_count, first_visited_at, last_visited_at, commanders, commanders_first
+           visit_count, first_visited_at, last_visited_at, commanders, commanders_first,
+           commanders_visits, commanders_last
       FROM per_system
      WHERE $11::float8 IS NULL
 ), cells AS (
@@ -144,7 +149,8 @@ WITH travel AS MATERIALIZED (
            sum(visit_count)::bigint AS visit_count,
            min(first_visited_at) AS first_visited_at,
            max(last_visited_at) AS last_visited_at,
-           NULL::text[] AS commanders, NULL::timestamptz[] AS commanders_first
+           NULL::text[] AS commanders, NULL::timestamptz[] AS commanders_first,
+           NULL::bigint[] AS commanders_visits, NULL::timestamptz[] AS commanders_last
       FROM per_system
      WHERE $11::float8 IS NOT NULL
      GROUP BY floor(x / $11::float8), floor(y / $11::float8), floor(z / $11::float8)
@@ -168,18 +174,22 @@ class TravelHeatmapUnavailable(RuntimeError):
     """The heatmap could not be computed inside its resource bound."""
 
 
-async def _who_flew(pool: asyncpg.Pool, account_id: uuid.UUID, points: list[Any]) -> dict[str | None, str | None]:
+async def _who_flew(pool: asyncpg.Pool, account_id: uuid.UUID, points: list[Any],
+                    ) -> tuple[dict[str | None, str | None], bool]:
     """The commanders of these markers and their names, in the order the account
-    has them. Nobody where one commander did all of it: nothing has to be told
-    apart then, and most accounts have one."""
+    has them; and whether it has more than one. Nobody where one commander did all of
+    it and is the only one: nothing has to be told apart then, and most have one."""
     flew = {one for row in points for one in row['commanders'] or ()}
-    if len(flew) < 2:
-        return {}
+    if not flew:
+        return {}, False
     names = {str(one['commander_id']): one['commander_name'] for one in await verified_commanders(pool, account_id)}
+    several = len(names) > 1
+    if len(flew) < 2 and not several:
+        return {}, False
     known: list[str | None] = [one for one in names if one in flew]
     # A line from before the journals were kept by commander, or a commander
     # the account no longer has: still a route of its own, without a name.
-    return {one: names.get(one or '') for one in [*known, *sorted(flew - set(known), key=str)]}
+    return {one: names.get(one or '') for one in [*known, *sorted(flew - set(known), key=str)]}, several
 
 
 async def travel_heatmap(
@@ -212,7 +222,7 @@ async def travel_heatmap(
     points = [row for row in rows if row['kind'] is not None]
     truncated = len(points) > limit
     points = points[:limit]
-    who = await asyncio.wait_for(_who_flew(pool, account_id, points), timeout=QUERY_TIMEOUT_SECONDS)
+    who, several = await asyncio.wait_for(_who_flew(pool, account_id, points), timeout=QUERY_TIMEOUT_SECONDS)
     place = {one: number for number, one in enumerate(who)}
     return {
         'mode': 'markers' if cell_size is None else 'density',
@@ -231,8 +241,11 @@ async def travel_heatmap(
                 'first_visited_at': row['first_visited_at'].isoformat(),
                 'last_visited_at': row['last_visited_at'].isoformat(),
                 'first_visits': [
-                    {'commander': place[one], 'at': at.isoformat()}
-                    for one, at in zip(row['commanders'], row['commanders_first'], strict=True)
+                    {'commander': place[one], 'at': at.isoformat(),
+                     **({'visits': int(visits), 'last_at': last.isoformat()} if several else {})}
+                    for one, at, visits, last in zip(
+                        row['commanders'], row['commanders_first'], row['commanders_visits'], row['commanders_last'],
+                        strict=True)
                 ] if who else [],
             }
             for row in points

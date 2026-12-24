@@ -137,6 +137,18 @@ export function createMyJourneys(shown: () => boolean) {
                 name: commanders[commander] ?? null,
                 at,
               })),
+              each: (visit.firstVisits ?? []).flatMap((one) =>
+                typeof one.visits === 'number'
+                  ? [
+                      {
+                        name: commanders[one.commander] ?? null,
+                        visits: one.visits,
+                        firstVisit: one.at,
+                        lastVisit: one.last_at ?? null,
+                      },
+                    ]
+                  : [],
+              ),
             },
           ]
         : [],

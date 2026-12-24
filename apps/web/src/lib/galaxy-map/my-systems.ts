@@ -18,7 +18,9 @@ import {
   JOURNEY_LINE_COLOUR,
   JOURNEYS_COLOUR,
   RANGE_LY,
+  eachOf,
   visitsInWords,
+  type Visits,
   type MapDrawing,
   type MapIcon,
   type MapLine,
@@ -74,13 +76,11 @@ export type Carrier = Readonly<{
 /** What the member's journals say of one system. */
 export type Been = Readonly<{
   id64: string;
-  visits: number;
-  firstVisit: string | null;
-  lastVisit: string | null;
   bodiesScanned: number;
   /** The game's own line said that every body had been found. */
   everyBody: boolean;
-}>;
+}> &
+  Visits;
 
 /** The systems that were asked about, and the ones the journals mention. */
 export type BeenHere = Readonly<{
@@ -105,6 +105,7 @@ export function beenHereFrom(
           visits: one.visits,
           firstVisit: one.first_visited_at,
           lastVisit: one.last_visited_at,
+          each: eachOf(one.by_commander),
           bodiesScanned: one.bodies_scanned,
           everyBody: one.every_body_scanned,
         },
@@ -414,7 +415,7 @@ export function beenOnCard(
         `${several(been.bodiesScanned, 'body', 'bodies')} scanned by you`,
         onRecord,
       ]);
-  return saysVisits ? `${visitsInWords(been)} ${scanned}` : scanned;
+  return saysVisits ? `${visitsInWords(been, true)} ${scanned}` : scanned;
 }
 
 /** Find's tag, in full. */

@@ -1190,11 +1190,21 @@ describe('My journeys on the map', () => {
     await signIn();
     const two = (
       visit: ReturnType<typeof visitTo>,
-      ...firstVisits: { commander: number; at: string }[]
+      ...firstVisits: {
+        commander: number;
+        at: string;
+        visits?: number;
+        last_at?: string;
+      }[]
     ) => ({ ...visit, firstVisitedAt: firstVisits[0].at, firstVisits });
     vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue({
       ...travel([
-        two(SOL_VISIT, { commander: 0, at: '2026-03-01T12:00:00Z' }),
+        two(SOL_VISIT, {
+          commander: 0,
+          at: '2026-03-01T12:00:00Z',
+          visits: 3,
+          last_at: '2026-03-09T12:00:00Z',
+        }),
         two(visitTo('83852530482', 'HIP 86404', [7.0625, 2, 461.90625], 1), {
           commander: 0,
           at: '2026-03-01T12:10:00Z',
@@ -1234,6 +1244,11 @@ describe('My journeys on the map', () => {
     await waitFor(() => expect(map.lines).toHaveLength(1));
     expect(map.lines[0].name).toBe(
       'Test Commander One: route from Sol to Praea Euq EI-B d13-107',
+    );
+    // The card says who was there, though only one of them was.
+    map.playerSelects(SOL_VISIT.systemId64!);
+    expect(await card('Sol')).toHaveTextContent(
+      'Test Commander One: 3 times, last 9 Mar 2026.',
     );
   });
 

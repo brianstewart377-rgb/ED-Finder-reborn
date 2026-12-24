@@ -763,6 +763,39 @@ describe('a visited system, in words', () => {
       visitsInWords({ ...JOURNEYS[1], firstVisit: null, lastVisit: null }),
     ).toBe('You have been here once.');
   });
+
+  it('says it of each commander by name, the one who was there last first', () => {
+    const [one, two, nobody] = [
+      ['Test Commander One', 3, '2026-01-02', '2026-12-04'],
+      ['Test Commander Two', 1, '2026-02-01', '2026-02-01'],
+      [null, 2, '2025-03-01', '2025-03-01'],
+    ].map(([name, visits, first, last]) => ({
+      name: name as string | null,
+      visits: visits as number,
+      firstVisit: `${first}T10:00:00Z`,
+      lastVisit: `${last}T12:00:00Z`,
+    }));
+    const says = (each: (typeof one)[], short = false) =>
+      visitsInWords({ ...JOURNEYS[0], each }, short);
+    expect(says([two, one])).toBe(
+      'Test Commander One has been here 3 times, last on 4 Dec 2026. Test Commander Two once, on 1 Feb 2026.',
+    );
+    expect(says([two, one], true)).toBe(
+      'Test Commander One: 3 times, last 4 Dec 2026. Test Commander Two: once, 1 Feb 2026.',
+    );
+    // Only one of the two was there: by name all the same.
+    expect(says([two])).toBe(
+      'Test Commander Two has been here once, on 1 Feb 2026.',
+    );
+    // From before the journals were kept by commander: no name is made up.
+    expect(says([nobody, two, { ...nobody, visits: 1 }])).toBe(
+      'Test Commander Two has been here once, on 1 Feb 2026. One of your commanders 3 times, on 1 Mar 2025: the journals do not say which.',
+    );
+    for (const each of [[nobody], []])
+      expect(says(each)).toBe(
+        'You have been here 3 times, first on 2 Jan 2026, last on 4 Mar 2026.',
+      );
+  });
 });
 
 describe('the showing in words, for every reader', () => {

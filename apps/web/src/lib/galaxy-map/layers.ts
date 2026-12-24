@@ -353,7 +353,7 @@ export const MAP_LAYERS = [
     list: () => [],
     tells: ({ journeys }, id64) => {
       const journey = journeys?.find((one) => one.id64 === id64);
-      return journey ? visitsInWords(journey) : null;
+      return journey ? visitsInWords(journey, true) : null;
     },
   },
 ] as const satisfies readonly MapLayer[];

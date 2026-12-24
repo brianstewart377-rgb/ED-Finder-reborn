@@ -48,8 +48,14 @@ export type CommanderTravelHeatmapResponse = Readonly<{
     visitCount: number;
     firstVisitedAt: string;
     lastVisitedAt: string;
-    /** When each commander first reached it: empty where one flew it all. */
-    firstVisits?: readonly Readonly<{ commander: number; at: string }>[];
+    /** When each commander first reached it: empty where one flew it all. How
+     * often they were there and when last, where the member has more than one. */
+    firstVisits?: readonly Readonly<{
+      commander: number;
+      at: string;
+      visits?: number | null;
+      last_at?: string | null;
+    }>[];
     cellSizeLy?: number | null;
   }>[];
   count: number;
