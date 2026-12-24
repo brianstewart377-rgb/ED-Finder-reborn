@@ -44,6 +44,7 @@ export const PERSISTENCE_KEYS = {
   claimMarks: 'ed-finder:claim-marks:v1',
   nextTargets: 'ed-finder:next-targets:v1',
   planetMarks: 'ed-finder:planet-marks:v1',
+  systemMarks: 'ed-finder:system-marks:v1',
   buildMarks: 'ed-finder:build-marks:v1',
   followedFactions: 'ed-finder:followed-factions:v1',
   newsMarks: 'ed-finder:news-marks:v1',
@@ -87,6 +88,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.claimMarks,
   PERSISTENCE_KEYS.nextTargets,
   PERSISTENCE_KEYS.planetMarks,
+  PERSISTENCE_KEYS.systemMarks,
   PERSISTENCE_KEYS.buildMarks,
   PERSISTENCE_KEYS.followedFactions,
   PERSISTENCE_KEYS.newsMarks,
@@ -1407,6 +1409,7 @@ export interface WaitingMark {
  * apps/api/src/edfinder_api/member_marks.py). */
 const MARKS_OF: Readonly<Record<MarkKind, readonly Mark[]>> = {
   planet: ['done', 'skip'],
+  system: ['done', 'skip'],
   build: ['on', 'off'],
   planned: ['on'],
   finished: ['put_back'],

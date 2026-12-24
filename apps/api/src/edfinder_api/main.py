@@ -81,6 +81,7 @@ from edfinder_api.routers.ports_seen import router as ports_seen_router
 from edfinder_api.routers.haul_sharing import router as haul_sharing_router
 from edfinder_api.routers.carrier_link import router as carrier_link_router
 from edfinder_api.routers.exobiology import router as exobiology_router
+from edfinder_api.routers.exobiology_unreported import router as exobiology_unreported_router
 from edfinder_api.routers.system_notes import router as system_notes_router
 from edfinder_api.routers.my_route import router as my_route_router
 from edfinder_api.routers.last_visit import router as last_visit_router
@@ -380,6 +381,7 @@ app.include_router(ports_seen_router)
 app.include_router(haul_sharing_router)
 app.include_router(carrier_link_router)
 app.include_router(exobiology_router)
+app.include_router(exobiology_unreported_router)
 app.include_router(system_notes_router)
 app.include_router(my_route_router)
 app.include_router(changes_router)

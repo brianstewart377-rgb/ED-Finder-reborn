@@ -2626,6 +2626,55 @@ export type ExobiologyTargets = {
 };
 
 /**
+ * ExobiologyUnreported
+ */
+export type ExobiologyUnreported = {
+    start: ExobiologyPlace;
+    /**
+     * Radius Ly
+     */
+    radius_ly: number;
+    /**
+     * Give Or Take Ly
+     */
+    give_or_take_ly: number;
+    /**
+     * Boxes
+     */
+    boxes: Array<ExobiologyUnreportedBox>;
+};
+
+/**
+ * ExobiologyUnreportedBox
+ */
+export type ExobiologyUnreportedBox = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Highest
+     */
+    highest: number;
+    /**
+     * Known
+     */
+    known: number;
+    /**
+     * Missing
+     */
+    missing: number;
+    /**
+     * Systems
+     */
+    systems: Array<ExobiologyPlace>;
+};
+
+/**
  * ExobiologyUnsoldScans
  *
  * The scans not sold yet. The worth is an estimate.
@@ -4819,7 +4868,7 @@ export type MemberMarkChange = {
     /**
      * Kind
      */
-    kind: 'planet' | 'build' | 'planned' | 'finished' | 'faction' | 'news';
+    kind: 'planet' | 'system' | 'build' | 'planned' | 'finished' | 'faction' | 'news';
     /**
      * Thing
      */
@@ -11782,6 +11831,42 @@ export type GetExobiologyFlownPastResponses = {
 
 export type GetExobiologyFlownPastResponse = GetExobiologyFlownPastResponses[keyof GetExobiologyFlownPastResponses];
 
+export type GetExobiologyUnreportedData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * System
+         *
+         * The system to search around, by its id64.
+         */
+        system: string;
+        /**
+         * Radius Ly
+         */
+        radius_ly?: number;
+    };
+    url: '/api/v1/exobiology/unreported';
+};
+
+export type GetExobiologyUnreportedErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExobiologyUnreportedError = GetExobiologyUnreportedErrors[keyof GetExobiologyUnreportedErrors];
+
+export type GetExobiologyUnreportedResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyUnreported;
+};
+
+export type GetExobiologyUnreportedResponse = GetExobiologyUnreportedResponses[keyof GetExobiologyUnreportedResponses];
+
 export type GetSystemNotesData = {
     body?: never;
     path?: never;
@@ -12035,7 +12120,7 @@ export type GetMemberMarksData = {
          *
          * The kinds of things to give the marks of.
          */
-        kinds: Array<'planet' | 'build' | 'planned' | 'finished' | 'faction' | 'news'>;
+        kinds: Array<'planet' | 'system' | 'build' | 'planned' | 'finished' | 'faction' | 'news'>;
     };
     url: '/api/v1/marks';
 };
@@ -12067,7 +12152,7 @@ export type ChangeMemberMarksData = {
          *
          * The kinds of things to give the marks of.
          */
-        kinds: Array<'planet' | 'build' | 'planned' | 'finished' | 'faction' | 'news'>;
+        kinds: Array<'planet' | 'system' | 'build' | 'planned' | 'finished' | 'faction' | 'news'>;
     };
     url: '/api/v1/marks';
 };

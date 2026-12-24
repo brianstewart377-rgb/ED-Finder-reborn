@@ -15,7 +15,7 @@ real ones near Eta Carinae; the members are made up.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import re
@@ -121,7 +121,8 @@ def test_another_site_cannot_mark_anything(monkeypatch, origin):
 
 @pytest.mark.parametrize("change", [
     said("planet", ONE, "on"), said("build", BUILD, "done"), said("planned", STEP, "off"), said("finished", BUILD, "on"),
-    said("system", "1", "done"), said("planet", ONE, "gone"), said("planet", "D 4", "done"), said("build", STEP, "on"),
+    said("star", "1", "done"), said("system", "Sol", "done"), said("system", "1", "on"), said("system", str(2 ** 63), "done"),
+    said("planet", ONE, "gone"), said("planet", "D 4", "done"), said("build", STEP, "on"),
     said("planet", str(2 ** 63), "done"), said("planned", "", "on"), said("planned", "x" * 101, "on"),
     said("planned", "a step", "on"), said("planet", ONE, "done", -1),
     said("faction", "Mother Gaia", "done"), said("planet", ONE, "follow"), said("faction", " Mother Gaia", "follow"),
@@ -214,6 +215,37 @@ def test_a_member_reads_and_changes_their_own_and_nobody_elses(database):
     assert first.json() == {"ready": True, "marks": {"planet": {ONE: "done", TWO: "skip"}}} == last.json()
     assert first.headers["cache-control"] == last.headers["cache-control"] == "private, no-store"
     assert theirs == gone == {"planet": {}} and mine == {"planet": {ONE: "done", TWO: "skip"}}
+
+
+@pg
+def test_who_only_knows_planets_never_hears_of_a_system_that_is_marked(database):
+    """A page from before the kind "system", and the plugin's stops, ask for
+    planets: a system with the same number as one is another thing, and the
+    table takes the new kind as it is."""
+    async def scenario(me, them):
+        new = await me.mark(said("system", ONE, "done"), said("system", TWO, "skip"), kinds=("system",))
+        old = await me.mark(said("planet", THREE, "done"))
+        both = await me.marks("planet", "system")
+        await me.mark(said("planet", ONE, None))
+        return new.json(), old.json(), both, await me.marks("system"), await them.marks("system")
+
+    new, old, both, after, theirs = through(database, scenario)
+    systems = {"system": {ONE: "done", TWO: "skip"}}
+    assert new == {"ready": True, "marks": systems} and after == systems and theirs == {"system": {}}
+    assert old == {"ready": True, "marks": {"planet": {THREE: "done"}}} and both == {**systems, "planet": {THREE: "done"}}
+
+    async def in_the_window(connection):
+        return (await marks.planets(connection, MINE),
+                await marks.planets_lately(connection, MINE, timedelta(days=1), 10))
+
+    async def run():
+        pool = await the_apis_own_pool(database)
+        try:
+            async with pool.acquire() as connection:
+                return await in_the_window(connection)
+        finally:
+            await pool.close()
+    assert asyncio.run(run()) == ({int(THREE)}, [int(THREE)])
 
 
 @pg

@@ -26,6 +26,9 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   "What is worth a stop on the way?", in a planned trip, is the same list along
   the trip instead of round a system: at most 500 ly of the way at a time and
   20 ly to each side of it, within the same limits.
+  "Not reported", on the same page, is worked out when it is asked too
+  (`exobiology/unreported.py`): 64 looks by the key of `systems` for each box of
+  the game's within the distance, about 500 for 50 ly and never more than 5,184.
 - `tests/test_exobiology.py` checks those numbers against `CLAUDE.md`, so a
   limit that changes is changed in the code, in `CLAUDE.md` and here.
 

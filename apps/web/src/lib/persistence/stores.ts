@@ -324,6 +324,7 @@ export const createClaimMarks = (of: () => string | undefined) =>
  * their account said it has, and what it does not have yet. */
 export type MarksBookKey =
   | typeof PERSISTENCE_KEYS.planetMarks
+  | typeof PERSISTENCE_KEYS.systemMarks
   | typeof PERSISTENCE_KEYS.buildMarks
   | typeof PERSISTENCE_KEYS.followedFactions
   | typeof PERSISTENCE_KEYS.newsMarks;

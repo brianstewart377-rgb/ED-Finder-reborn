@@ -1,0 +1,627 @@
+{
+  "start": {
+    "id64": "3583168743235",
+    "name": "Hypou Aim LX-L d7-104"
+  },
+  "radius_ly": 50,
+  "give_or_take_ly": 20,
+  "boxes": [
+    {
+      "name": "Hypou Aim YF-W c15",
+      "distance_ly": 8.7,
+      "highest": 15,
+      "known": 1,
+      "missing": 14,
+      "systems": [
+        {
+          "id64": "78014090890",
+          "name": "Hypou Aim YF-W c15-0"
+        },
+        {
+          "id64": "352891997834",
+          "name": "Hypou Aim YF-W c15-1"
+        },
+        {
+          "id64": "627769904778",
+          "name": "Hypou Aim YF-W c15-2"
+        },
+        {
+          "id64": "902647811722",
+          "name": "Hypou Aim YF-W c15-3"
+        },
+        {
+          "id64": "1177525718666",
+          "name": "Hypou Aim YF-W c15-4"
+        },
+        {
+          "id64": "1452403625610",
+          "name": "Hypou Aim YF-W c15-5"
+        },
+        {
+          "id64": "1727281532554",
+          "name": "Hypou Aim YF-W c15-6"
+        },
+        {
+          "id64": "2002159439498",
+          "name": "Hypou Aim YF-W c15-7"
+        },
+        {
+          "id64": "2277037346442",
+          "name": "Hypou Aim YF-W c15-8"
+        },
+        {
+          "id64": "2551915253386",
+          "name": "Hypou Aim YF-W c15-9"
+        },
+        {
+          "id64": "2826793160330",
+          "name": "Hypou Aim YF-W c15-10"
+        },
+        {
+          "id64": "3101671067274",
+          "name": "Hypou Aim YF-W c15-11"
+        },
+        {
+          "id64": "3376548974218",
+          "name": "Hypou Aim YF-W c15-12"
+        },
+        {
+          "id64": "3651426881162",
+          "name": "Hypou Aim YF-W c15-13"
+        }
+      ]
+    },
+    {
+      "name": "Hypou Aim WK-W c15",
+      "distance_ly": 38.4,
+      "highest": 11,
+      "known": 0,
+      "missing": 11,
+      "systems": [
+        {
+          "id64": "78014123658",
+          "name": "Hypou Aim WK-W c15-0"
+        },
+        {
+          "id64": "352892030602",
+          "name": "Hypou Aim WK-W c15-1"
+        },
+        {
+          "id64": "627769937546",
+          "name": "Hypou Aim WK-W c15-2"
+        },
+        {
+          "id64": "902647844490",
+          "name": "Hypou Aim WK-W c15-3"
+        },
+        {
+          "id64": "1177525751434",
+          "name": "Hypou Aim WK-W c15-4"
+        },
+        {
+          "id64": "1452403658378",
+          "name": "Hypou Aim WK-W c15-5"
+        },
+        {
+          "id64": "1727281565322",
+          "name": "Hypou Aim WK-W c15-6"
+        },
+        {
+          "id64": "2002159472266",
+          "name": "Hypou Aim WK-W c15-7"
+        },
+        {
+          "id64": "2277037379210",
+          "name": "Hypou Aim WK-W c15-8"
+        },
+        {
+          "id64": "2551915286154",
+          "name": "Hypou Aim WK-W c15-9"
+        },
+        {
+          "id64": "2826793193098",
+          "name": "Hypou Aim WK-W c15-10"
+        }
+      ]
+    },
+    {
+      "name": "Hypou Aim UZ-X c14",
+      "distance_ly": 32.5,
+      "highest": 19,
+      "known": 3,
+      "missing": 16,
+      "systems": [
+        {
+          "id64": "78014090882",
+          "name": "Hypou Aim UZ-X c14-0"
+        },
+        {
+          "id64": "352891997826",
+          "name": "Hypou Aim UZ-X c14-1"
+        },
+        {
+          "id64": "627769904770",
+          "name": "Hypou Aim UZ-X c14-2"
+        },
+        {
+          "id64": "902647811714",
+          "name": "Hypou Aim UZ-X c14-3"
+        },
+        {
+          "id64": "1177525718658",
+          "name": "Hypou Aim UZ-X c14-4"
+        },
+        {
+          "id64": "1452403625602",
+          "name": "Hypou Aim UZ-X c14-5"
+        },
+        {
+          "id64": "1727281532546",
+          "name": "Hypou Aim UZ-X c14-6"
+        },
+        {
+          "id64": "2002159439490",
+          "name": "Hypou Aim UZ-X c14-7"
+        },
+        {
+          "id64": "2277037346434",
+          "name": "Hypou Aim UZ-X c14-8"
+        },
+        {
+          "id64": "3101671067266",
+          "name": "Hypou Aim UZ-X c14-11"
+        },
+        {
+          "id64": "3376548974210",
+          "name": "Hypou Aim UZ-X c14-12"
+        },
+        {
+          "id64": "3926304788098",
+          "name": "Hypou Aim UZ-X c14-14"
+        },
+        {
+          "id64": "4201182695042",
+          "name": "Hypou Aim UZ-X c14-15"
+        },
+        {
+          "id64": "4476060601986",
+          "name": "Hypou Aim UZ-X c14-16"
+        },
+        {
+          "id64": "4750938508930",
+          "name": "Hypou Aim UZ-X c14-17"
+        },
+        {
+          "id64": "5025816415874",
+          "name": "Hypou Aim UZ-X c14-18"
+        }
+      ]
+    },
+    {
+      "name": "Hypou Aim ZF-W c15",
+      "distance_ly": 37.8,
+      "highest": 14,
+      "known": 3,
+      "missing": 11,
+      "systems": [
+        {
+          "id64": "352959106698",
+          "name": "Hypou Aim ZF-W c15-1"
+        },
+        {
+          "id64": "627837013642",
+          "name": "Hypou Aim ZF-W c15-2"
+        },
+        {
+          "id64": "902714920586",
+          "name": "Hypou Aim ZF-W c15-3"
+        },
+        {
+          "id64": "1177592827530",
+          "name": "Hypou Aim ZF-W c15-4"
+        },
+        {
+          "id64": "1452470734474",
+          "name": "Hypou Aim ZF-W c15-5"
+        },
+        {
+          "id64": "1727348641418",
+          "name": "Hypou Aim ZF-W c15-6"
+        },
+        {
+          "id64": "2002226548362",
+          "name": "Hypou Aim ZF-W c15-7"
+        },
+        {
+          "id64": "2277104455306",
+          "name": "Hypou Aim ZF-W c15-8"
+        },
+        {
+          "id64": "2551982362250",
+          "name": "Hypou Aim ZF-W c15-9"
+        },
+        {
+          "id64": "3101738176138",
+          "name": "Hypou Aim ZF-W c15-11"
+        },
+        {
+          "id64": "3376616083082",
+          "name": "Hypou Aim ZF-W c15-12"
+        }
+      ]
+    },
+    {
+      "name": "Hypou Aim SE-Y c14",
+      "distance_ly": 49.5,
+      "highest": 17,
+      "known": 0,
+      "missing": 17,
+      "systems": [
+        {
+          "id64": "78014123650",
+          "name": "Hypou Aim SE-Y c14-0"
+        },
+        {
+          "id64": "352892030594",
+          "name": "Hypou Aim SE-Y c14-1"
+        },
+        {
+          "id64": "627769937538",
+          "name": "Hypou Aim SE-Y c14-2"
+        },
+        {
+          "id64": "902647844482",
+          "name": "Hypou Aim SE-Y c14-3"
+        },
+        {
+          "id64": "1177525751426",
+          "name": "Hypou Aim SE-Y c14-4"
+        },
+        {
+          "id64": "1452403658370",
+          "name": "Hypou Aim SE-Y c14-5"
+        },
+        {
+          "id64": "1727281565314",
+          "name": "Hypou Aim SE-Y c14-6"
+        },
+        {
+          "id64": "2002159472258",
+          "name": "Hypou Aim SE-Y c14-7"
+        },
+        {
+          "id64": "2277037379202",
+          "name": "Hypou Aim SE-Y c14-8"
+        },
+        {
+          "id64": "2551915286146",
+          "name": "Hypou Aim SE-Y c14-9"
+        },
+        {
+          "id64": "2826793193090",
+          "name": "Hypou Aim SE-Y c14-10"
+        },
+        {
+          "id64": "3101671100034",
+          "name": "Hypou Aim SE-Y c14-11"
+        },
+        {
+          "id64": "3376549006978",
+          "name": "Hypou Aim SE-Y c14-12"
+        },
+        {
+          "id64": "3651426913922",
+          "name": "Hypou Aim SE-Y c14-13"
+        },
+        {
+          "id64": "3926304820866",
+          "name": "Hypou Aim SE-Y c14-14"
+        },
+        {
+          "id64": "4201182727810",
+          "name": "Hypou Aim SE-Y c14-15"
+        },
+        {
+          "id64": "4476060634754",
+          "name": "Hypou Aim SE-Y c14-16"
+        }
+      ]
+    },
+    {
+      "name": "Hypou Aim AB-W c15",
+      "distance_ly": 43.3,
+      "highest": 16,
+      "known": 1,
+      "missing": 15,
+      "systems": [
+        {
+          "id64": "78014058122",
+          "name": "Hypou Aim AB-W c15-0"
+        },
+        {
+          "id64": "352891965066",
+          "name": "Hypou Aim AB-W c15-1"
+        },
+        {
+          "id64": "627769872010",
+          "name": "Hypou Aim AB-W c15-2"
+        },
+        {
+          "id64": "902647778954",
+          "name": "Hypou Aim AB-W c15-3"
+        },
+        {
+          "id64": "1177525685898",
+          "name": "Hypou Aim AB-W c15-4"
+        },
+        {
+          "id64": "1452403592842",
+          "name": "Hypou Aim AB-W c15-5"
+        },
+        {
+          "id64": "1727281499786",
+          "name": "Hypou Aim AB-W c15-6"
+        },
+        {
+          "id64": "2277037313674",
+          "name": "Hypou Aim AB-W c15-8"
+        },
+        {
+          "id64": "2551915220618",
+          "name": "Hypou Aim AB-W c15-9"
+        },
+        {
+          "id64": "2826793127562",
+          "name": "Hypou Aim AB-W c15-10"
+        },
+        {
+          "id64": "3101671034506",
+          "name": "Hypou Aim AB-W c15-11"
+        },
+        {
+          "id64": "3376548941450",
+          "name": "Hypou Aim AB-W c15-12"
+        },
+        {
+          "id64": "3651426848394",
+          "name": "Hypou Aim AB-W c15-13"
+        },
+        {
+          "id64": "3926304755338",
+          "name": "Hypou Aim AB-W c15-14"
+        },
+        {
+          "id64": "4201182662282",
+          "name": "Hypou Aim AB-W c15-15"
+        }
+      ]
+    },
+    {
+      "name": "Hypou Aim XF-W c15",
+      "distance_ly": 43.8,
+      "highest": 19,
+      "known": 2,
+      "missing": 17,
+      "systems": [
+        {
+          "id64": "77946982026",
+          "name": "Hypou Aim XF-W c15-0"
+        },
+        {
+          "id64": "352824888970",
+          "name": "Hypou Aim XF-W c15-1"
+        },
+        {
+          "id64": "627702795914",
+          "name": "Hypou Aim XF-W c15-2"
+        },
+        {
+          "id64": "902580702858",
+          "name": "Hypou Aim XF-W c15-3"
+        },
+        {
+          "id64": "1452336516746",
+          "name": "Hypou Aim XF-W c15-5"
+        },
+        {
+          "id64": "1727214423690",
+          "name": "Hypou Aim XF-W c15-6"
+        },
+        {
+          "id64": "2002092330634",
+          "name": "Hypou Aim XF-W c15-7"
+        },
+        {
+          "id64": "2276970237578",
+          "name": "Hypou Aim XF-W c15-8"
+        },
+        {
+          "id64": "2551848144522",
+          "name": "Hypou Aim XF-W c15-9"
+        },
+        {
+          "id64": "2826726051466",
+          "name": "Hypou Aim XF-W c15-10"
+        },
+        {
+          "id64": "3101603958410",
+          "name": "Hypou Aim XF-W c15-11"
+        },
+        {
+          "id64": "3376481865354",
+          "name": "Hypou Aim XF-W c15-12"
+        },
+        {
+          "id64": "3651359772298",
+          "name": "Hypou Aim XF-W c15-13"
+        },
+        {
+          "id64": "3926237679242",
+          "name": "Hypou Aim XF-W c15-14"
+        },
+        {
+          "id64": "4201115586186",
+          "name": "Hypou Aim XF-W c15-15"
+        },
+        {
+          "id64": "4475993493130",
+          "name": "Hypou Aim XF-W c15-16"
+        },
+        {
+          "id64": "5025749307018",
+          "name": "Hypou Aim XF-W c15-18"
+        }
+      ]
+    },
+    {
+      "name": "Hypou Aim CM-U c16",
+      "distance_ly": 47.9,
+      "highest": 19,
+      "known": 2,
+      "missing": 17,
+      "systems": [
+        {
+          "id64": "78014090898",
+          "name": "Hypou Aim CM-U c16-0"
+        },
+        {
+          "id64": "352891997842",
+          "name": "Hypou Aim CM-U c16-1"
+        },
+        {
+          "id64": "627769904786",
+          "name": "Hypou Aim CM-U c16-2"
+        },
+        {
+          "id64": "902647811730",
+          "name": "Hypou Aim CM-U c16-3"
+        },
+        {
+          "id64": "1177525718674",
+          "name": "Hypou Aim CM-U c16-4"
+        },
+        {
+          "id64": "1452403625618",
+          "name": "Hypou Aim CM-U c16-5"
+        },
+        {
+          "id64": "1727281532562",
+          "name": "Hypou Aim CM-U c16-6"
+        },
+        {
+          "id64": "2002159439506",
+          "name": "Hypou Aim CM-U c16-7"
+        },
+        {
+          "id64": "2277037346450",
+          "name": "Hypou Aim CM-U c16-8"
+        },
+        {
+          "id64": "2551915253394",
+          "name": "Hypou Aim CM-U c16-9"
+        },
+        {
+          "id64": "2826793160338",
+          "name": "Hypou Aim CM-U c16-10"
+        },
+        {
+          "id64": "3376548974226",
+          "name": "Hypou Aim CM-U c16-12"
+        },
+        {
+          "id64": "3651426881170",
+          "name": "Hypou Aim CM-U c16-13"
+        },
+        {
+          "id64": "4201182695058",
+          "name": "Hypou Aim CM-U c16-15"
+        },
+        {
+          "id64": "4476060602002",
+          "name": "Hypou Aim CM-U c16-16"
+        },
+        {
+          "id64": "4750938508946",
+          "name": "Hypou Aim CM-U c16-17"
+        },
+        {
+          "id64": "5025816415890",
+          "name": "Hypou Aim CM-U c16-18"
+        }
+      ]
+    },
+    {
+      "name": "Hypou Aim VZ-X c14",
+      "distance_ly": 49.1,
+      "highest": 21,
+      "known": 5,
+      "missing": 16,
+      "systems": [
+        {
+          "id64": "352959106690",
+          "name": "Hypou Aim VZ-X c14-1"
+        },
+        {
+          "id64": "627837013634",
+          "name": "Hypou Aim VZ-X c14-2"
+        },
+        {
+          "id64": "902714920578",
+          "name": "Hypou Aim VZ-X c14-3"
+        },
+        {
+          "id64": "1452470734466",
+          "name": "Hypou Aim VZ-X c14-5"
+        },
+        {
+          "id64": "1727348641410",
+          "name": "Hypou Aim VZ-X c14-6"
+        },
+        {
+          "id64": "2002226548354",
+          "name": "Hypou Aim VZ-X c14-7"
+        },
+        {
+          "id64": "2277104455298",
+          "name": "Hypou Aim VZ-X c14-8"
+        },
+        {
+          "id64": "2551982362242",
+          "name": "Hypou Aim VZ-X c14-9"
+        },
+        {
+          "id64": "3101738176130",
+          "name": "Hypou Aim VZ-X c14-11"
+        },
+        {
+          "id64": "3376616083074",
+          "name": "Hypou Aim VZ-X c14-12"
+        },
+        {
+          "id64": "3651493990018",
+          "name": "Hypou Aim VZ-X c14-13"
+        },
+        {
+          "id64": "3926371896962",
+          "name": "Hypou Aim VZ-X c14-14"
+        },
+        {
+          "id64": "4476127710850",
+          "name": "Hypou Aim VZ-X c14-16"
+        },
+        {
+          "id64": "4751005617794",
+          "name": "Hypou Aim VZ-X c14-17"
+        },
+        {
+          "id64": "5300761431682",
+          "name": "Hypou Aim VZ-X c14-19"
+        },
+        {
+          "id64": "5575639338626",
+          "name": "Hypou Aim VZ-X c14-20"
+        }
+      ]
+    }
+  ]
+}

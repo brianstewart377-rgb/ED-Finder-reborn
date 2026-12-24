@@ -31,7 +31,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, flown_past, jump_range, own_visits, ranking, rules, sightings, targets, to_sell)
+    along, flown_past, jump_range, own_visits, ranking, rules, sightings, targets, to_sell, unreported)
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -231,6 +231,36 @@ def test_what_the_member_has_sampled_is_read_with_the_planets_for_them_alone(gal
         with galaxy.connection.transaction():
             galaxy.connection.execute("SET LOCAL session_replication_role = replica")
             galaxy.connection.execute("DELETE FROM v3_private.journal_event")
+
+
+def test_systems_that_nobody_has_reported(galaxy):
+    """The galaxy here has Bleia Eork ZM-U c19-0 and -3, and no other of that
+    box: 1 and 2 are missing. One that the listener has seen since, or
+    the member has been to, is gone; for another member that one is still there."""
+    prefix = "Bleia Eork ZM-U c19-"
+    at = next(record["coords"] for record in real.records().values() if record["name"] == f"{prefix}3")
+
+    def numbers(account: uuid.UUID = MINE) -> list[int]:
+        async def work(connection):
+            return await unreported.read(connection, galaxy.schema, (at["x"], at["y"], at["z"]), 40, account)
+        found = {name: id64 for one in on_the_database(galaxy, work) for id64, name in one.systems.items()}
+        ids.update(found)
+        return [int(name.removeprefix(prefix)) for name in found if name.startswith(prefix)]
+
+    ids: dict[str, int] = {}
+    day = real.RECORDED
+    assert numbers() == [1, 2]
+    planet = {"body_id": 1, "source_record_ts": day, "observed_at": day}
+    try:
+        jumped(galaxy, "FSDJump", str(ids[f"{prefix}1"]), day)
+        # Where they only meant to go is no visit.
+        jumped(galaxy, "FSDTarget", str(ids[f"{prefix}2"]), day)
+        assert (numbers(), numbers(THEIRS)) == ([2], [1, 2])
+        with heard(galaxy, body_signal_sighting=[
+                {"system_id64": ids[f"{prefix}2"], **planet, "biological_count": 2, "origin": "system_scan"}]):
+            assert (numbers(), numbers(THEIRS)) == ([], [1])
+    finally:
+        galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
 
 
 def test_before_migration_042_the_page_works_from_the_galaxy_alone(galaxy):
@@ -877,6 +907,7 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
         return [systems, rules.ODYSSEY, targets.PLANETS_MAX + 1, 1,
                 *map(list, zip(*targets.windows(species, kinds), strict=True))]
 
+    listening = tuple(f"v3_observe.{name}" for name in LISTENERS)
     return [
         (targets.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", [
             targets.grid_keys_within(centre, reach), *centre, reach ** 2, MINE, targets.SYSTEMS_MAX + 1]),
@@ -891,6 +922,8 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
         (targets.NEIGHBOURS_SQL, (f"{SIZED}.bodies",), "system_id64", [homes]),
         (targets.START_SQL, (f"{SIZED}.systems",), "id64", [42]),
         (targets.PLACES_SQL, (f"{SIZED}.systems",), "id64", [[42, 43, 44, 45, 46, 47]]),
+        (unreported.NAMES_SQL, (f"{SIZED}.systems",), "id64", [systems[:unreported.LOOKS_MAX]]),
+        (unreported.HEARD_SQL, listening, "system_id64", [homes[:unreported.BOXES_NAMED * unreported.NAMED]]),
         (sightings.FLAGS_SQL, ("v3_observe.body_flag_sighting", "v3_observe.codex_sighting"), "system_id64", [homes]),
         (sightings.LIFE_SQL, ("v3_observe.body_signal_sighting",), "system_id64", [homes]),
         (sightings.SEEN_SQL, ("v3_observe.codex_sighting",), "system_id64", [homes]),
