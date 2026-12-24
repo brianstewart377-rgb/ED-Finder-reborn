@@ -10,14 +10,24 @@ export type LastSearch = Readonly<{
   /** When it came. */
   now: Date;
   start: AutocompleteSystem | null;
-  startNote: string;
+  /** The system the page has put in the box itself. */
+  filled: string | null;
+  /** It was looked for from there, and not from a start they typed. */
+  follows: boolean;
+  /** Something on the list has been pressed since. */
+  used: boolean;
   species: string;
   order: GoodOrder | null;
 }>;
 
+/** Between two searches that the page makes by itself: it is the largest
+ * question it asks. */
+export const BY_ITSELF_EVERY_MS = 2 * 60_000;
+
 let held: LastSearch | null = null;
-/** Whose targets the page has asked for by itself since it was loaded. */
-let askedFor: string | null = null;
+/** Where the page has looked from last since it was loaded, and for whom. */
+let looked: Readonly<{ account: string; from: string; at: number }> | null =
+  null;
 
 export function rememberSearch(search: LastSearch | null): void {
   held = search;
@@ -27,16 +37,22 @@ export function rememberSearch(search: LastSearch | null): void {
 export const lastSearch = (account: string | undefined): LastSearch | null =>
   held && held.account === account ? held : null;
 
-/** Whether the page may ask by itself now: once for each account, and again
- * only after a reload or a new sign-in. */
-export function firstAsk(account: string | undefined): boolean {
-  const whose = account ?? '';
-  if (askedFor === whose) return false;
-  askedFor = whose;
-  return true;
+/** The site is asked for targets from here. */
+export function lookedFrom(account: string | undefined, from: string): void {
+  looked = { account: account ?? '', from, at: Date.now() };
+}
+
+/** Whether the page may look by itself from here now: once from each place,
+ * also where no answer came, and not twice in two minutes. */
+export function mayLookFrom(
+  account: string | undefined,
+  from: string,
+): boolean {
+  if (looked?.account !== (account ?? '')) return true;
+  return looked.from !== from && Date.now() - looked.at >= BY_ITSELF_EVERY_MS;
 }
 
 /** The member has signed out. */
 export function forgetSearch(): void {
-  held = askedFor = null;
+  held = looked = null;
 }

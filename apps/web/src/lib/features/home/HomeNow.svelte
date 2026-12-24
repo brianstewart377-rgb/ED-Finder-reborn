@@ -264,6 +264,7 @@
           stop={target}
           start={kept.start}
           foundAt={kept.found_at}
+          rangeLy={kept.range_ly ?? null}
           {now}
         />
       {/if}

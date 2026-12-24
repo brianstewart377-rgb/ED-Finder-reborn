@@ -45,6 +45,10 @@
     open && (empty ? rows.length > 0 : normalizedQuery.length >= 2),
   );
 
+  // Chosen by the page, and not in this box: its name comes into it.
+  $effect(() => {
+    if (selected) query = selected.name;
+  });
   $effect(() => {
     if (expanded && rows[activeIndex]) {
       document

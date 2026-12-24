@@ -1,0 +1,381 @@
+// The Exobiology page goes along with the member: what it does as they fly, and
+// whose place it goes by with two commanders. The answers are the ones of the
+// site's own code for real systems (tests/test_exobiology.py holds the files to
+// it); where the commanders are is made up.
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import * as api from '$lib/api/client';
+import type { ExobiologyTargets } from '$lib/api/client';
+import { auth, type AuthState } from '$lib/auth/auth';
+import { parseId64 } from '$lib/domain/id64';
+import { everySeen, whereNow } from '$lib/features/last-seen/last-seen';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
+import { commanderShown } from '$lib/persistence/stores';
+import rules from '../../../../../api/src/edfinder_api/exobiology/rules.json';
+import recordedElsewhere from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
+import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
+import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
+import { fromHere, MINUTES_PER_JUMP } from './from-here';
+import { leg } from './good-order';
+import { BY_ITSELF_EVERY_MS, forgetSearch } from './last-search';
+
+vi.mock('$lib/api/client', async () => ({
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
+  getExobiologyTargets: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
+  autocompleteSystems: vi.fn(),
+  getSystemNotes: vi.fn(),
+  ...(await import('$lib/features/trips-ahead/__fixtures__/the-trips'))
+    .tripsApi,
+}));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: { ...writable({}), signIn: vi.fn() } };
+});
+
+const real = recorded as ExobiologyTargets;
+/** The answer for another place, which has other systems on it. */
+const elsewhere = recordedElsewhere as ExobiologyTargets;
+const [FIRST, SECOND] = real.stops;
+const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
+const asked = vi.mocked(api.getExobiologyTargets);
+const lastSeen = vi.mocked(api.getExobiologyLastSeen);
+const NOON = Date.parse('2026-12-24T12:00:00Z');
+const MINUTE = 60_000;
+const JUMP = { ly: 30, at: '2026-12-24T10:00:00Z' };
+
+type Where = { id64: string; name: string };
+/** A system that is on no list, 6 ly from the start. */
+const BETWEEN: Where = { id64: '4242', name: 'Between Stars' };
+const places: ExobiologyTargets['places'] = {
+  ...real.places,
+  ...elsewhere.places,
+  [BETWEEN.id64]: {
+    ...real.places[real.start.id64],
+    x: real.places[real.start.id64].x + 6,
+  },
+};
+const seen = (system: Where, minutesAgo = 0, ly = JUMP.ly) => ({
+  system,
+  place: places[system.id64],
+  seen_at: new Date(Date.now() - minutesAgo * MINUTE).toISOString(),
+  source: 'plugin' as const,
+  longest_jump: { ...JUMP, ly },
+});
+/** Two commanders, the one seen last first. */
+function both(...each: { who: 'One' | 'Two'; at: ReturnType<typeof seen> }[]) {
+  const commanders = each.map(({ who, at }) => ({
+    ...at,
+    commander: `Test Commander ${who}`,
+    journal_fid: who === 'One' ? 'F1' : 'F2',
+  }));
+  return { ...each[0].at, commanders };
+}
+
+const targets = () => asked.mock.calls.map(([search]) => search.system);
+const box = () => screen.getByLabelText('Where you are');
+const line = () => screen.getByTestId('exo-whose');
+const card = () => screen.getByTestId('exo-next');
+const names = () =>
+  screen
+    .getAllByTestId('exo-row')
+    .map((row) => within(row).getByRole('heading').textContent);
+
+/** The page is looked at again, so many minutes later. */
+async function lookAgain(minutes = 1): Promise<void> {
+  const before = lastSeen.mock.calls.length;
+  vi.setSystemTime(Date.now() + minutes * MINUTE);
+  window.dispatchEvent(new Event('visibilitychange'));
+  await waitFor(() =>
+    expect(lastSeen.mock.calls.length).toBeGreaterThan(before),
+  );
+  // The answer has come, and what follows from it is on the page.
+  await new Promise((done) => setTimeout(done, 0));
+}
+async function open(): Promise<void> {
+  render(ExobiologyBoard);
+  await screen.findByTestId('exo-table');
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOON, toFake: ['Date'] });
+  localStorage.clear();
+  commanderShown.hydrate();
+  theAccount.clear();
+  forgetSearch();
+  session.set({
+    loading: false,
+    authenticated: true,
+    user: { account_id: 'me', commander_name: null, is_owner: false },
+  });
+  asked.mockReset().mockImplementation(async ({ system }) =>
+    system === real.start.id64
+      ? real
+      : {
+          ...elsewhere,
+          start: { id64: system, name: 'Somewhere' },
+          jump_range_ly: 30,
+        },
+  );
+  lastSeen.mockReset().mockResolvedValue(seen(real.start, 9));
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: vi.fn().mockResolvedValue(undefined) },
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+it('measures from another place as the site does', () => {
+  expect(MINUTES_PER_JUMP).toBe(rules.time.minutes_per_jump);
+  // From where it was looked for, it is what the site said.
+  const same = fromHere(real, {
+    system: real.start,
+    place: real.places[real.start.id64],
+  });
+  for (const [at, stop] of same.stops.entries()) {
+    expect(stop.jumps).toBe(real.stops[at].jumps);
+    expect(stop.distance_ly).toBeCloseTo(real.stops[at].distance_ly, 0);
+    expect(stop.minutes).toBe(real.stops[at].minutes);
+    expect(stop.cr_per_hour / real.stops[at].cr_per_hour).toBeCloseTo(1, 2);
+  }
+  // In one of its systems that one is no way at all, and takes less time.
+  const there = fromHere(real, {
+    system: FIRST.system,
+    place: real.places[FIRST.system.id64],
+  });
+  expect(there.stops[0]).toMatchObject({ jumps: 0, distance_ly: 0 });
+  expect(there.stops[0].minutes).toBeLessThan(FIRST.minutes);
+  expect(there.stops.map((stop) => stop.system)).toEqual(
+    real.stops.map((stop) => stop.system),
+  );
+  // It is not known where they are: as it was.
+  expect(fromHere(real, { system: BETWEEN, place: null })).toBe(real);
+});
+
+it('looks again by itself while nothing on the list has been pressed, but not all the time', async () => {
+  await open();
+  expect(targets()).toEqual([real.start.id64]);
+  expect(line()).toHaveTextContent('You were seen there 9 minutes ago.');
+  // The same place again asks nothing.
+  await lookAgain();
+  expect(targets()).toHaveLength(1);
+  // A minute is too soon for another search: the distances go along meanwhile.
+  lastSeen.mockResolvedValue(seen(BETWEEN));
+  await lookAgain(0.5);
+  await waitFor(() =>
+    expect(line()).toHaveTextContent(
+      'You are in Between Stars now. Distances are from there.',
+    ),
+  );
+  expect(targets()).toHaveLength(1);
+  expect(box()).toHaveValue('Between Stars');
+  const near = leg(places[BETWEEN.id64], places[FIRST.system.id64], 30);
+  expect(card()).toHaveTextContent(
+    `${near.jumps} jumps · ${Math.round(near.ly * 10) / 10} ly`,
+  );
+  // The old list stays until the new one is there.
+  let reply: (found: ExobiologyTargets) => void = () => {};
+  asked.mockReturnValueOnce(new Promise((done) => (reply = done)));
+  await lookAgain(BY_ITSELF_EVERY_MS / MINUTE);
+  await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
+  expect(names()[0]).toBe(FIRST.system.name);
+  expect(screen.queryByTestId('exo-loading')).toBeNull();
+  reply({ ...elsewhere, start: BETWEEN });
+  await waitFor(() => expect(names()[0]).toBe(elsewhere.stops[0].system.name));
+  expect(line()).toHaveTextContent('You were seen there');
+});
+
+it('keeps the list they fly along, measures from where they are, and looks from there when asked', async () => {
+  await open();
+  const before = names();
+  await fireEvent.click(screen.getByTestId('exo-go'));
+  // On the way, with time for more than one search.
+  lastSeen.mockResolvedValue(seen(BETWEEN));
+  await lookAgain(5);
+  await waitFor(() => expect(line()).toHaveTextContent('Between Stars'));
+  expect(names()).toEqual(before);
+  // There: the first one is no way at all, and it is done.
+  lastSeen.mockResolvedValue(seen(FIRST.system));
+  await lookAgain(5);
+  await waitFor(() => expect(card()).toHaveTextContent('Here · 0 ly'));
+  await fireEvent.click(screen.getByTestId('exo-go'));
+  await screen.findByText(
+    `Done with ${FIRST.system.name}. Copied ${SECOND.system.name}.`,
+  );
+  // The next one is as far as it is from there.
+  const next = leg(places[FIRST.system.id64], places[SECOND.system.id64], 30);
+  expect(card()).toHaveTextContent(
+    `${next.jumps} ${next.jumps === 1 ? 'jump' : 'jumps'} · ${Math.round(next.ly * 10) / 10} ly`,
+  );
+  expect(names()).toEqual(expect.arrayContaining(before.slice(1)));
+  expect(targets()).toHaveLength(1);
+  expect((await axe.run(document.body)).violations).toEqual([]);
+  // Only the key looks from where they are.
+  await fireEvent.click(
+    screen.getByRole('button', { name: 'Look from there' }),
+  );
+  await waitFor(() => expect(targets()).toHaveLength(2));
+  expect(targets()[1]).toBe(FIRST.system.id64);
+  await waitFor(() => expect(names()[0]).toBe(elsewhere.stops[0].system.name));
+  expect(screen.queryByRole('button', { name: 'Look from there' })).toBeNull();
+});
+
+it('takes flying to one of the targets for using the list, though nothing was pressed', async () => {
+  await open();
+  lastSeen.mockResolvedValue(seen(FIRST.system));
+  await lookAgain(5);
+  await waitFor(() => expect(card()).toHaveTextContent('Here · 0 ly'));
+  lastSeen.mockResolvedValue(seen(BETWEEN));
+  await lookAgain(5);
+  await waitFor(() => expect(line()).toHaveTextContent('Between Stars'));
+  expect(targets()).toHaveLength(1);
+  // Also after a look at another page.
+  cleanup();
+  await open();
+  await lookAgain(5);
+  expect(targets()).toHaveLength(1);
+});
+
+it('does not take the list away that they began to use while it looked', async () => {
+  await open();
+  let reply: (found: ExobiologyTargets) => void = () => {};
+  asked.mockReturnValueOnce(new Promise((done) => (reply = done)));
+  lastSeen.mockResolvedValue(seen(BETWEEN));
+  await lookAgain(5);
+  await waitFor(() => expect(targets()).toHaveLength(2));
+  await fireEvent.click(screen.getByTestId('exo-go'));
+  reply(elsewhere);
+  await screen.findByText(`Copied ${FIRST.system.name}.`);
+  expect(names()[0]).toBe(FIRST.system.name);
+});
+
+it('leaves a start they typed alone', async () => {
+  vi.mocked(api.autocompleteSystems).mockResolvedValue({
+    results: [{ id64: parseId64('10477373803'), name: 'Sol' }],
+  });
+  await open();
+  await fireEvent.input(box(), { target: { value: 'Sol' } });
+  await fireEvent.click(await screen.findByRole('option', { name: 'Sol' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Find targets' }));
+  await waitFor(() => expect(targets()).toHaveLength(2));
+  await waitFor(() => expect(names()[0]).toBe(elsewhere.stops[0].system.name));
+  const way = card().textContent;
+  lastSeen.mockResolvedValue(seen(BETWEEN));
+  await lookAgain(5);
+  await lookAgain(5);
+  expect(box()).toHaveValue('Sol');
+  expect(targets()).toHaveLength(2);
+  expect(card().textContent).toBe(way);
+  expect(screen.queryByTestId('exo-whose')).toBeNull();
+});
+
+it('goes by the commander seen last, says whose place it is, and lets them choose', async () => {
+  lastSeen.mockResolvedValue(
+    both(
+      { who: 'One', at: seen(real.start, 9, 71.5) },
+      { who: 'Two', at: seen(BETWEEN, 17, 14.2) },
+    ),
+  );
+  await open();
+  const pick = () => screen.getByTestId('commander-switch');
+  const said = () =>
+    within(pick())
+      .getAllByRole('button')
+      .map((one) => [one.textContent, one.getAttribute('aria-pressed')]);
+  expect(said()).toEqual([
+    ['Whoever flew last', 'true'],
+    ['Test Commander One, here 9 minutes ago', 'false'],
+    ['Test Commander Two, 17 minutes ago', 'false'],
+  ]);
+  expect(line()).toHaveTextContent(
+    'Test Commander One was seen there 9 minutes ago.',
+  );
+  // How far they jump is their own.
+  expect(screen.getByLabelText('Jump range, ly')).toHaveValue('71.5');
+  expect((await axe.run(document.body)).violations).toEqual([]);
+  // Even with the list in use: they asked for the other one's place.
+  await fireEvent.click(screen.getByTestId('exo-go'));
+  await fireEvent.click(
+    within(pick()).getByRole('button', { name: /Commander Two/u }),
+  );
+  await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
+  expect(asked.mock.calls[1][0].jumpRangeLy).toBe(14.2);
+  expect(box()).toHaveValue('Between Stars');
+  expect(said()[2]).toEqual([
+    'Test Commander Two, here 17 minutes ago',
+    'true',
+  ]);
+  // It is the one choice of the whole site, and holds while the other flies.
+  expect(commanderShown.read().value).toBe('F2');
+  lastSeen.mockResolvedValue(
+    both(
+      { who: 'One', at: seen(FIRST.system, 0) },
+      { who: 'Two', at: seen(BETWEEN, 20) },
+    ),
+  );
+  await lookAgain(5);
+  await waitFor(() =>
+    expect(said()[1][0]).toBe('Test Commander One, 5 minutes ago'),
+  );
+  expect(box()).toHaveValue('Between Stars');
+  expect(targets()).toHaveLength(2);
+});
+
+it('goes over to the other commander once that one flies', async () => {
+  lastSeen.mockResolvedValue(
+    both(
+      { who: 'Two', at: seen(real.start, 1) },
+      { who: 'One', at: seen(BETWEEN, 600) },
+    ),
+  );
+  await open();
+  expect(line()).toHaveTextContent('Test Commander Two was seen there');
+  await fireEvent.click(screen.getByTestId('exo-go'));
+  lastSeen.mockResolvedValue(
+    both(
+      { who: 'One', at: seen(BETWEEN) },
+      { who: 'Two', at: seen(real.start, 9) },
+    ),
+  );
+  await lookAgain(8);
+  await waitFor(() =>
+    expect(line()).toHaveTextContent(
+      'Test Commander One is in Between Stars now. Distances are from there.',
+    ),
+  );
+  await fireEvent.click(
+    screen.getByRole('button', { name: 'Look from there' }),
+  );
+  await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
+});
+
+it('names nobody where there is one commander, and only those seen somewhere', () => {
+  const one = seen(BETWEEN, 60 * 24 * 3);
+  expect(everySeen(undefined)).toEqual([]);
+  expect(everySeen({ system: null })).toEqual([]);
+  const [alone] = everySeen(one);
+  expect(whereNow(alone, Date.now()).join(' ')).toBe(
+    'You were in Between Stars 3 days ago',
+  );
+  const each = everySeen({
+    ...one,
+    commanders: [
+      { ...one, commander: 'Test Commander One', journal_fid: 'F1' },
+      { commander: 'Test Commander Two', journal_fid: 'F2' },
+    ],
+  });
+  expect(each.map(({ commander }) => commander)).toEqual([
+    'Test Commander One',
+  ]);
+});

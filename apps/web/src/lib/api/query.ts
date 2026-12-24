@@ -45,9 +45,14 @@ export const queryKeys = {
   /** What the account has not sold yet, by its journals. */
   mySamples: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'my-samples'] as const,
-  /** Where it can be sold, from where the commander who carries it was last seen. */
-  whereToSell: (accountId: string, commander: string | null) =>
-    [...queryKeys.auth(), accountId, 'where-to-sell', commander] as const,
+  /** Where it can be sold, from where the commander who carries it was last
+   * seen: that system, so that it is asked again once they are elsewhere. */
+  whereToSell: (
+    accountId: string,
+    commander: string | null,
+    from: string | null,
+  ) =>
+    [...queryKeys.auth(), accountId, 'where-to-sell', commander, from] as const,
   /** What the account has done in each of some systems, by its journals. */
   systemsHistory: (accountId: string, systems: readonly string[]) =>
     [

@@ -914,24 +914,16 @@ describe('the words', () => {
     const now = NOW;
     expect(
       lastSeenLine(
-        {
-          system: SEEN.system,
-          seen_at: '2026-12-21T10:00:00Z',
-          source: 'construction_site',
-        },
-        now,
+        { seen_at: '2026-12-22T09:00:00Z', source: 'construction_site' },
+        now.valueOf(),
       ),
-    ).toBe('The last construction site you docked at, yesterday.');
+    ).toBe('The last construction site you docked at, 3 hours ago.');
     expect(
       lastSeenLine(
-        {
-          system: SEEN.system,
-          seen_at: '2026-12-22T10:00:00Z',
-          source: 'plugin',
-        },
-        now,
+        { seen_at: '2026-12-22T11:51:00Z', source: 'plugin' },
+        now.valueOf(),
       ),
-    ).toBe('From the plugin, today.');
+    ).toBe('From the plugin, 9 minutes ago.');
   });
 });
 

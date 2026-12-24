@@ -175,6 +175,12 @@
 </section>
 
 <style>
+  /* The tile is as high as its own row, so that what is said has a place under
+     it. */
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
   .next {
     margin: 0 0 0.1rem;
     color: var(--heading);

@@ -1,6 +1,7 @@
 // Whose to show, for a member with more than one commander: one choice, kept in
-// this browser, for the Build cards, Haul's list, My factions, My samples, and
-// the map's colonies and flight log.
+// this browser, for the Build cards, Haul's list, My factions, My samples, whose
+// place Exobiology and a planned trip start from (features/last-seen), and the
+// map's colonies and flight log.
 //
 // The site says whose each is (claims.whose in the API): the commander who
 // claimed the system, whoever hauls there; with no claim of it known, the one

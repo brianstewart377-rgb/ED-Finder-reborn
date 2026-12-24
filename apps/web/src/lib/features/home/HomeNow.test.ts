@@ -29,7 +29,8 @@ import {
   STEPS,
   untouched,
 } from '$lib/features/haul/__fixtures__/plans';
-import { saveChoices } from '$lib/features/haul/haul';
+import { leg } from '$lib/features/exobiology/good-order';
+import { lightYears, saveChoices } from '$lib/features/haul/haul';
 import {
   ONE,
   theRoutes,
@@ -56,6 +57,7 @@ vi.mock('$lib/api/client', async (original) => ({
   endTrip: vi.fn(),
   getTrips: vi.fn(),
   getExobiologyMySamples: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
   getExobiologyTargets: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
   sayNothingOnBoard: vi.fn(),
@@ -133,6 +135,7 @@ describe('the front page of a member', () => {
       deliveries: [],
     });
     vi.mocked(api.getExobiologyMySamples).mockResolvedValue(SAMPLES);
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({ system: null });
     vi.mocked(api.getExobiologyWhereToSell).mockResolvedValue(
       WHERE as api.ExobiologyWhereToSell,
     );
@@ -549,6 +552,95 @@ describe('the front page of a member', () => {
     await screen.findByTestId('now-unsold');
     expect(screen.queryByTestId('now-target')).toBeNull();
     expect(nextTargets.read().value?.stops.length).toBeGreaterThan(1);
+  });
+
+  it('says how far that is from where they are now, and whose place it is', async () => {
+    const [, { system }] = TARGETS.stops;
+    const seen = (one: { id64: string; name: string }, minutesAgo: number) => ({
+      system: one,
+      place: TARGETS.places[one.id64],
+      seen_at: new Date(NOW.valueOf() - minutesAgo * 60_000).toISOString(),
+      source: 'plugin' as const,
+    });
+    keepNextTargets(TARGETS, NOW);
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(seen(system, 9));
+    render(HomeNow);
+    const tile = await screen.findByTestId('now-target');
+    const [first] = TARGETS.stops;
+    const { jumps, ly } = leg(
+      TARGETS.places[system.id64],
+      TARGETS.places[first.system.id64],
+      TARGETS.jump_range_ly,
+    );
+    await waitFor(() =>
+      expect(tile).toHaveTextContent(
+        `${jumps} ${jumps === 1 ? 'jump' : 'jumps'} · ${lightYears(ly)}`,
+      ),
+    );
+    expect(within(tile).getByTestId('now-target-from')).toHaveTextContent(
+      `From ${system.name}. You were seen there 9 minutes ago. Found near ${TARGETS.start.name}, less than a minute ago`,
+    );
+    cleanup();
+    // Of two it is the one who is picked, or else the one seen last. What is
+    // carried is sold from where the one is who carries it.
+    const [together, holds, other] = SAMPLES.holdings;
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+      ...SAMPLES,
+      holdings: [together, holds, { ...other, total_cr: 0 }],
+    });
+    const of = (whose: typeof holds, where: ReturnType<typeof seen>) => ({
+      ...where,
+      commander: whose.commander!,
+      journal_fid: whose.journal_fid!,
+    });
+    const commanders = [
+      of(other, seen(first.system, 1)),
+      of(holds, seen(system, 17)),
+    ];
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      ...commanders[0],
+      commanders,
+    });
+    render(HomeNow);
+    await waitFor(() =>
+      expect(screen.getByTestId('now-target-from')).toHaveTextContent(
+        `From ${first.system.name}. ${other.commander} was seen there 1 minute ago.`,
+      ),
+    );
+    expect(await screen.findByTestId('now-sell')).toHaveTextContent(
+      `The Pipework, 3,118.5 ly from ${holds.commander}`,
+    );
+  });
+
+  it('asks again where to sell once they are somewhere else, and not before', async () => {
+    const at = (number: number) => ({
+      system: TARGETS.stops[number].system,
+      seen_at: NOW.toISOString(),
+      source: 'plugin' as const,
+    });
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(at(0));
+    render(HomeNow);
+    await screen.findByTestId('now-sell');
+    const lookAgain = async () => {
+      const before = vi.mocked(api.getExobiologyLastSeen).mock.calls.length;
+      vi.setSystemTime(Date.now() + 60_000);
+      window.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() =>
+        expect(
+          vi.mocked(api.getExobiologyLastSeen).mock.calls.length,
+        ).toBeGreaterThan(before),
+      );
+    };
+    await lookAgain();
+    expect(api.getExobiologyWhereToSell).toHaveBeenCalledTimes(1);
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(at(1));
+    vi.mocked(api.getExobiologyWhereToSell).mockReturnValue(never());
+    await lookAgain();
+    await waitFor(() =>
+      expect(api.getExobiologyWhereToSell).toHaveBeenCalledTimes(2),
+    );
+    // What was said stays until the new answer is there.
+    expect(screen.getByTestId('now-sell')).toBeInTheDocument();
   });
 
   it('goes by what was marked and ticked on another device', async () => {

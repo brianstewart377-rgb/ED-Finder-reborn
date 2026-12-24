@@ -21,6 +21,7 @@
   import RunByYours from '$lib/features/exobiology/RunByYours.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { lightYears } from '$lib/features/haul/haul';
+  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { asNextStop } from '$lib/features/route/next-stop';
@@ -39,11 +40,21 @@
   } = $props();
 
   const account = $derived($auth.user?.account_id ?? '');
+  const lastSeen = createLastSeen();
+  /** Of the one who carries it, or with more than one whoever was seen last. */
+  const from = $derived(lastSeen.of(commander));
   const where = createQuery(() => ({
-    queryKey: queryKeys.whereToSell(account, commander),
+    queryKey: queryKeys.whereToSell(
+      account,
+      commander,
+      from?.system.id64 ?? null,
+    ),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getExobiologyWhereToSell(commander, signal),
-    enabled: account !== '',
+    enabled: account !== '' && lastSeen.settled,
+    // While it is asked again from the next system, this member's stays there.
+    placeholderData: (before, of) =>
+      of?.queryKey.includes(account) ? before : undefined,
     staleTime: 5 * 60_000,
     retry: false,
   }));
@@ -60,8 +71,13 @@
         ).replaces
       : false,
   );
-  const away = (one: ExobiologySellingStation): string =>
-    one.distance_ly < 0.05 ? 'where you are' : lightYears(one.distance_ly);
+  /** With two commanders it says from whom. */
+  function away(one: ExobiologySellingStation): string {
+    const here = one.distance_ly < 0.05;
+    const who = from?.commander;
+    if (here) return who ? `where ${who} is` : 'where you are';
+    return `${lightYears(one.distance_ly)}${who ? ` from ${who}` : ''}`;
+  }
 </script>
 
 {#snippet place(one: ExobiologySellingStation, what: string)}

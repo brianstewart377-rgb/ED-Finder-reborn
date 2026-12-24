@@ -1,8 +1,9 @@
 <script lang="ts">
   // All | one commander | the other: whose systems, samples or flights to
   // show. The same choice wherever it is asked: the Build cards, Haul, My
-  // factions, My samples, and the map's colonies and flight log. Not there at
-  // all with one commander, or while the site does not keep whose each is.
+  // factions, My samples, whose place Exobiology starts from, and the map's
+  // colonies and flight log. Not there at all with one commander, or while the
+  // site does not keep whose each is.
   import type { HaulCommander } from '$lib/api/client';
   import Switch from '$lib/components/kit/Switch.svelte';
   import { commanderShown } from '$lib/persistence/stores';
@@ -11,11 +12,17 @@
   let {
     commanders,
     label = 'Whose systems to show',
+    all = 'All',
+    about = () => '',
     onpick,
   }: {
     commanders: readonly HaulCommander[];
     /** What is being chosen, for a screen reader. */
     label?: string;
+    /** What all of them together are called, where that is not a list. */
+    all?: string;
+    /** What is said of one of them, after the name. */
+    about?: (one: HaulCommander) => string;
     /** Called once the choice has been made and kept. */
     onpick?: () => void;
   } = $props();
@@ -30,10 +37,10 @@
       {label}
       value={picked?.journal_fid ?? 'all'}
       options={[
-        { value: 'all', text: 'All' },
+        { value: 'all', text: all },
         ...commanders.map((one) => ({
           value: one.journal_fid,
-          text: one.commander_name,
+          text: `${one.commander_name}${about(one)}`,
         })),
       ]}
       onchange={(value) => {
