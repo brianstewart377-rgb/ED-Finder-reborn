@@ -4,20 +4,20 @@ version = "3.0.1"
 requires-python = ">=3.14,<3.15"
 dependencies = [
   "Pillow==13.0.0",
-  "asyncpg==0.31.0",
+  "asyncpg==0.32.0",
   "cryptography==51.0.1",
   "fastapi==0.141.1",
-  "highspy==1.16.0",
-  "httpx==0.28.1",
-  "ijson==3.5.1",
-  "numpy==2.5.2",
-  "psycopg[binary]==3.3.4",
-  "pydantic-settings==2.15.0",
-  "pydantic==2.13.5",
+  "highspy==1.16.1",
+  "httpx==0.29.0",
+  "ijson==3.6.0",
+  "numpy==2.5.5",
+  "psycopg[binary]==3.3.10",
+  "pydantic-settings==2.16.4",
+  "pydantic==2.14.4",
   "redis==8.1.0",
   "sentry-sdk==2.68.1",
   "slowapi==0.1.10",
-  "uvicorn[standard]==0.52.4",
+  "uvicorn[standard]==0.58.0",
 ]
 
 # CI-only dependencies are locked beside the deployable API dependencies so
@@ -29,15 +29,15 @@ dependencies = [
 # pyzmq is for the tests of the EDDN listener (apps/eddn_v3), which has a lock
 # file of its own: the same version as there.
 test = [
-  "PyYAML==6.0.3",
+  "PyYAML==6.0.5",
   "jsonschema==4.26.0",
   "pytest==9.1.1",
-  "pyzmq==27.2.0",
-  "ruff==0.16.5",
+  "pyzmq==27.3.0",
+  "ruff==0.17.7",
   "ty==1.4.0",
 ]
 
 [tool.uv]
 package = false
-required-version = "==0.11.33"
+required-version = "==0.13.17"
 exclude-newer = "1 week"

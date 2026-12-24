@@ -932,7 +932,7 @@ With Python 3.14, from the repo's own folder:
 
 ```bash
 export UV_PROJECT_ENVIRONMENT="$HOME/edfinder-python"
-python -m pip install uv==0.11.33
+python -m pip install uv==0.13.17
 python -m uv sync --project apps/api --frozen --group test --no-install-project
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m ruff check .
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m ty check
