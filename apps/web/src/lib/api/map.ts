@@ -48,10 +48,14 @@ export type CommanderTravelHeatmapResponse = Readonly<{
     visitCount: number;
     firstVisitedAt: string;
     lastVisitedAt: string;
+    /** When each commander first reached it: empty where one flew it all. */
+    firstVisits?: readonly Readonly<{ commander: number; at: string }>[];
     cellSizeLy?: number | null;
   }>[];
   count: number;
   truncated: boolean;
+  /** The commanders `firstVisits` counts by; null for one with no name. */
+  commanders?: readonly (string | null)[];
 }>;
 
 export async function getCatalogueViewportSystems(
@@ -125,9 +129,12 @@ export async function getCommanderTravelHeatmap(
       visitCount: point.visit_count,
       firstVisitedAt: point.first_visited_at,
       lastVisitedAt: point.last_visited_at,
+      // An API from before 24 December 2026 does not say these two.
+      firstVisits: point.first_visits ?? [],
       cellSizeLy: response.cell_size_ly,
     })),
     count: response.count,
     truncated: response.truncated,
+    commanders: response.commanders ?? [],
   };
 }

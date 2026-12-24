@@ -301,11 +301,13 @@ describe('typed V3 API facade over the generated Hey API SDK', () => {
           visitCount: 5,
           firstVisitedAt: '2026-01-01T01:00:00+00:00',
           lastVisitedAt: '2026-01-01T05:00:00+00:00',
+          firstVisits: [],
           cellSizeLy: 400,
         },
       ],
       count: 1,
       truncated: false,
+      commanders: [],
     });
     const request = fetchMock.mock.calls[0]?.[0] as Request;
     const url = new URL(request.url);

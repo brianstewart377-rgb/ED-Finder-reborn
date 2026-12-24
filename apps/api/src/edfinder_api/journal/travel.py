@@ -20,6 +20,10 @@ partial map), one statement timeout, and at most ``limit`` aggregated points
 (``truncated`` reports the cut). Aggregation is server-side: per system in
 marker mode, per cubic cell in density mode — the same zoom thresholds the
 V2 viewport-visits contract used.
+
+An account can have more than one commander, and they fly at the same time.
+Where more than one did, each marker also says when each of them first reached
+it: the map joins the systems in that order, and a route is one commander's.
 """
 from __future__ import annotations
 
@@ -28,6 +32,8 @@ import uuid
 from typing import Any
 
 import asyncpg
+
+from edfinder_api.journal.commanders import verified_commanders
 
 MAX_TRAVEL_EVENTS = 1_000_000
 QUERY_TIMEOUT_SECONDS = 5.0
@@ -57,7 +63,8 @@ WITH travel AS MATERIALIZED (
            e.event_payload->'StarPos' AS star_pos,
            e.event_payload->>'StarSystem' AS system_name,
            e.event_timestamp,
-           e.event_type <> 'Location' AS is_jump
+           e.event_type <> 'Location' AS is_jump,
+           e.owner_commander_id AS commander_id
       FROM v3_private.journal_event e
      WHERE e.owner_account_id = $1
        AND e.event_type = ANY($2::text[])
@@ -67,7 +74,7 @@ WITH travel AS MATERIALIZED (
 ), shaped AS (
     -- CASE forces evaluation order: never index or cast a non-array or a
     -- non-number StarPos element.
-    SELECT system_id, system_name, event_timestamp, is_jump,
+    SELECT system_id, system_name, event_timestamp, is_jump, commander_id,
            CASE WHEN jsonb_typeof(star_pos) = 'array' THEN
                CASE WHEN jsonb_array_length(star_pos) = 3
                      AND jsonb_typeof(star_pos->0) = 'number'
@@ -80,12 +87,12 @@ WITH travel AS MATERIALIZED (
       FROM travel
      WHERE (SELECT travel_events FROM input_size) < $3::bigint
 ), valid AS MATERIALIZED (
-    SELECT system_id, system_name, event_timestamp, is_jump,
+    SELECT system_id, system_name, event_timestamp, is_jump, commander_id,
            pos[1]::double precision AS x,
            pos[2]::double precision AS y,
            pos[3]::double precision AS z
       FROM (
-        SELECT system_id, system_name, event_timestamp, is_jump,
+        SELECT system_id, system_name, event_timestamp, is_jump, commander_id,
                CASE WHEN abs(pos[1]) <= $10::numeric AND abs(pos[2]) <= $10::numeric
                      AND abs(pos[3]) <= $10::numeric
                     THEN pos END AS pos
@@ -99,6 +106,15 @@ WITH travel AS MATERIALIZED (
     SELECT * FROM valid
      WHERE x BETWEEN $4::float8 AND $5::float8 AND y BETWEEN $6::float8 AND $7::float8
        AND z BETWEEN $8::float8 AND $9::float8
+), per_commander AS (
+    SELECT system_id, commander_id,
+           max(system_name) AS system_name,
+           avg(x) AS x, avg(y) AS y, avg(z) AS z,
+           count(*) FILTER (WHERE is_jump) AS jumps,
+           min(event_timestamp) AS first_visited_at,
+           max(event_timestamp) AS last_visited_at
+      FROM in_view
+     GROUP BY system_id, commander_id
 ), per_system AS (
     -- Visits are jump arrivals (FSDJump/CarrierJump carry a timestamped
     -- identity). Location events are deduplicated by position, not time, so
@@ -107,14 +123,17 @@ WITH travel AS MATERIALIZED (
     SELECT system_id,
            max(system_name) AS system_name,
            avg(x) AS x, avg(y) AS y, avg(z) AS z,
-           greatest(count(*) FILTER (WHERE is_jump), 1)::bigint AS visit_count,
-           min(event_timestamp) AS first_visited_at,
-           max(event_timestamp) AS last_visited_at
-      FROM in_view
+           greatest(sum(jumps), 1)::bigint AS visit_count,
+           min(first_visited_at) AS first_visited_at,
+           max(last_visited_at) AS last_visited_at,
+           -- Who has been there, and since when: two lists in one order.
+           array_agg(commander_id::text ORDER BY first_visited_at, commander_id) AS commanders,
+           array_agg(first_visited_at ORDER BY first_visited_at, commander_id) AS commanders_first
+      FROM per_commander
      GROUP BY system_id
 ), markers AS (
     SELECT 'marker'::text AS kind, system_id, system_name, x, y, z,
-           visit_count, first_visited_at, last_visited_at
+           visit_count, first_visited_at, last_visited_at, commanders, commanders_first
       FROM per_system
      WHERE $11::float8 IS NULL
 ), cells AS (
@@ -124,7 +143,8 @@ WITH travel AS MATERIALIZED (
            floor(z / $11::float8) * $11::float8 + $11::float8 / 2 AS z,
            sum(visit_count)::bigint AS visit_count,
            min(first_visited_at) AS first_visited_at,
-           max(last_visited_at) AS last_visited_at
+           max(last_visited_at) AS last_visited_at,
+           NULL::text[] AS commanders, NULL::timestamptz[] AS commanders_first
       FROM per_system
      WHERE $11::float8 IS NOT NULL
      GROUP BY floor(x / $11::float8), floor(y / $11::float8), floor(z / $11::float8)
@@ -146,6 +166,20 @@ SELECT (SELECT travel_events FROM input_size) AS travel_events, p.*
 
 class TravelHeatmapUnavailable(RuntimeError):
     """The heatmap could not be computed inside its resource bound."""
+
+
+async def _who_flew(pool: asyncpg.Pool, account_id: uuid.UUID, points: list[Any]) -> dict[str | None, str | None]:
+    """The commanders of these markers and their names, in the order the account
+    has them. Nobody where one commander did all of it: nothing has to be told
+    apart then, and most accounts have one."""
+    flew = {one for row in points for one in row['commanders'] or ()}
+    if len(flew) < 2:
+        return {}
+    names = {str(one['commander_id']): one['commander_name'] for one in await verified_commanders(pool, account_id)}
+    known: list[str | None] = [one for one in names if one in flew]
+    # A line from before the journals were kept by commander, or a commander
+    # the account no longer has: still a route of its own, without a name.
+    return {one: names.get(one or '') for one in [*known, *sorted(flew - set(known), key=str)]}
 
 
 async def travel_heatmap(
@@ -178,10 +212,13 @@ async def travel_heatmap(
     points = [row for row in rows if row['kind'] is not None]
     truncated = len(points) > limit
     points = points[:limit]
+    who = await asyncio.wait_for(_who_flew(pool, account_id, points), timeout=QUERY_TIMEOUT_SECONDS)
+    place = {one: number for number, one in enumerate(who)}
     return {
         'mode': 'markers' if cell_size is None else 'density',
         'cell_size_ly': cell_size,
         'truncated': truncated,
+        'commanders': list(who.values()),
         'points': [
             {
                 'kind': row['kind'],
@@ -193,6 +230,10 @@ async def travel_heatmap(
                 'visit_count': int(row['visit_count']),
                 'first_visited_at': row['first_visited_at'].isoformat(),
                 'last_visited_at': row['last_visited_at'].isoformat(),
+                'first_visits': [
+                    {'commander': place[one], 'at': at.isoformat()}
+                    for one, at in zip(row['commanders'], row['commanders_first'], strict=True)
+                ] if who else [],
             }
             for row in points
         ],

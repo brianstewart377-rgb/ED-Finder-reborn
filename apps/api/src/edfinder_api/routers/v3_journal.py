@@ -281,6 +281,12 @@ class JournalFlightDay(V1Model):
     stops: list[JournalFlightStop]
 
 
+class V3TravelFirstVisit(V1Model):
+    # Which of the answer's commanders, by their place in its list.
+    commander: int = Field(ge=0)
+    at: str
+
+
 class V3TravelHeatmapPoint(V1Model):
     kind: Literal["marker", "density"]
     # Lossless decimal SystemAddress in marker mode; None for density cells.
@@ -292,6 +298,8 @@ class V3TravelHeatmapPoint(V1Model):
     visit_count: int = Field(ge=1)
     first_visited_at: str
     last_visited_at: str
+    # When each commander first reached it. Empty where one did all the travel.
+    first_visits: list[V3TravelFirstVisit]
 
 
 class V3TravelHeatmapResponse(V1Model):
@@ -300,6 +308,9 @@ class V3TravelHeatmapResponse(V1Model):
     points: list[V3TravelHeatmapPoint]
     count: int = Field(ge=0)
     truncated: bool
+    # The names of the commanders who flew there, where there is more than one.
+    # None for one whose name is not known.
+    commanders: list[str | None]
 
 
 Offset = Annotated[int, Query(ge=0)]
@@ -594,7 +605,7 @@ async def get_v3_journal_travel_heatmap(
     points = [V3TravelHeatmapPoint(**point) for point in data['points']]
     return V3TravelHeatmapResponse(
         mode=data['mode'], cell_size_ly=data['cell_size_ly'], points=points,
-        count=len(points), truncated=data['truncated'],
+        count=len(points), truncated=data['truncated'], commanders=data['commanders'],
     )
 
 
