@@ -20,7 +20,7 @@
     flex: none;
     font-size: 0.8rem;
   }
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     .look-switch {
       font-size: 0.72rem;
     }

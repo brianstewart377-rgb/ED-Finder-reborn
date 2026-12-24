@@ -45,7 +45,12 @@
       href={resolve('/account')}
       aria-current={page.url.pathname === '/account' ? 'page' : undefined}
     >
-      <UserRound size={17} aria-hidden="true" />
+      <!-- In a narrow window only the picture is there, and says who. -->
+      <span
+        class="commander-person"
+        title={names.join(' · ')}
+        aria-hidden="true"><UserRound size={17} /></span
+      >
       <span class="commander-names" title={names.join(' · ')}>
         {#each names as name, index (index)}
           <span>{name}</span>

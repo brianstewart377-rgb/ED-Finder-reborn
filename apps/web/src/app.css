@@ -689,7 +689,10 @@ nav a:focus-visible {
 }
 /* The header: a plate (steel, or HUD's strip with a scale along its foot),
    and the menu in one row on it. The plate is a layer of its own, so what is
-   on it stays put whichever plate it is. */
+   on it stays put whichever plate it is.
+   Its widths are in rem, as its letters are: somebody who has set larger text
+   in their browser gets the header of a narrower window, and not one that has
+   no room for its words. */
 .workspace-header {
   position: relative;
   isolation: isolate;
@@ -882,6 +885,7 @@ h2 {
   gap: 0.5rem;
   min-height: 2.5rem;
   max-width: 15rem;
+  min-width: 0;
   color: var(--text-on-plate);
   text-decoration: none;
 }
@@ -893,20 +897,30 @@ h2 {
   text-underline-offset: 0.3em;
   text-decoration-thickness: 2px;
 }
-.commander-link span {
-  overflow-wrap: anywhere;
-}
+/* A name stays on its line, and one too long for it is cut: the whole is in
+   its title. */
 .commander-names {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
-.commander-link svg {
+.commander-names > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.commander-person {
+  display: grid;
   flex-shrink: 0;
 }
 .workspace-header .account-controls {
   flex-wrap: nowrap;
+  min-width: 0;
 }
-@media (max-width: 1240px) {
+.workspace-header .account-controls button {
+  flex-shrink: 0;
+}
+@media (max-width: 77.5rem) {
   .workspace-header {
     gap: 0.75rem 1rem;
   }
@@ -927,8 +941,19 @@ h2 {
     min-width: 2.5rem;
   }
 }
+/* One row still, with no room for this. */
+@media (min-width: 62.51rem) and (max-width: 77.5rem) {
+  .workspace-header .sign-in-rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 /* Two rows: the logo, the look and the account, then the menu. */
-@media (max-width: 1000px) {
+@media (max-width: 62.5rem) {
   .workspace-header {
     flex-wrap: wrap;
     padding: 1.05rem 1.6rem 0.75rem;
@@ -945,13 +970,14 @@ h2 {
     flex: 1 1 auto;
   }
 }
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   .workspace-header {
     --header-inset: var(--header-inset-phone);
     gap: 0.5rem 0.4rem;
     padding: 0.85rem 1rem 0.95rem;
   }
   .workspace-header nav {
+    flex-wrap: wrap;
     gap: 0.15rem;
     font-size: 0.875rem;
   }
@@ -974,10 +1000,16 @@ h2 {
     white-space: nowrap;
   }
 }
-/* The narrowest phones: the mark without the letters. */
-@media (max-width: 370px) {
+/* The narrowest phones, and larger letters on the others: the mark without
+   its letters, and then the menu in rows of three and two. */
+@media (max-width: 23.125rem) {
   .workspace-header .brand-word {
     display: none;
+  }
+}
+@media (max-width: 20.5rem) {
+  .workspace-header nav a {
+    flex-basis: 28%;
   }
 }
 .secondary-button:disabled,
@@ -1626,18 +1658,8 @@ footer {
   .hero {
     padding-block: 4rem;
   }
-  .workspace-header,
   .product-intro {
     grid-template-columns: 1fr;
-  }
-  .workspace-header {
-    padding-block: 1rem;
-    align-items: center;
-  }
-  .workspace-header nav {
-    gap: 1rem;
-  }
-  .product-intro {
     align-items: start;
   }
   .detail-grid {
