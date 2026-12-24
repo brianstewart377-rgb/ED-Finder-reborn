@@ -208,8 +208,11 @@ class Route:
 
     def __init__(self, ask: Callable[[str, dict, str], Any], settings: Callable[[], "tuple[str, str]"],
                  safe: Callable[[str], bool], config: Callable[[], Any], running: Callable[[], bool],
-                 clock: Callable[[], float] = time.monotonic, now: Callable[[], float] = time.time):
+                 clock: Callable[[], float] = time.monotonic, now: Callable[[], float] = time.time,
+                 explores: Optional[Callable[[], bool]] = None):
         self.ask = ask
+        # Whether the box for exploration is ticked on this PC.
+        self.explores = explores
         self.settings = settings
         self.safe = safe
         self.config = config
@@ -242,6 +245,8 @@ class Route:
         # One from before 0.14.0 refuses the word.
         self.playing = False
         self.tells = True
+        # And whether it is told of the box: one from before that refuses the word too.
+        self.tells_box = True
         # While that is not known: whose stops ED-Finder says these are.
         self.whose = ""
         # What was gone from the shelf at the stop that is next, and when that was seen.
@@ -563,6 +568,8 @@ class Route:
         playing, runs = self.playing, self._runs()
         if self.tells and runs is not None:
             body["playing"] = runs
+        if self.tells_box and self.explores is not None:
+            body["sends_exploration"] = self.explores()
         try:
             answer = self.ask(site.rstrip("/") + ADDRESS, body, key)
             status, more = answer if isinstance(answer, tuple) else (answer, None)
@@ -574,6 +581,9 @@ class Route:
         if status == 401:
             self.refused = True
             return WAIT_MOST_SECONDS
+        if status == 422 and "sends_exploration" in body:
+            self.tells_box = False
+            return 0.0
         if status == 422 and "playing" in body:
             self.tells = False
             return 0.0

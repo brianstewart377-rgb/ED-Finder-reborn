@@ -49,7 +49,10 @@ file, the line's place in it and fingerprints of both. The site keeps them with
 the journals you upload, for you alone. The Account page's upload makes the same
 fingerprint of a line, so a line that comes both ways counts once. If you ticked
 the box in version 0.6.0, whose words left deaths out, no death is sent until you
-press OK beside the line about it in EDMC's window. While the box is empty the window
+press OK beside the line about it in EDMC's window. What you fly while EDMC is closed
+is sent when you next start it, from when you ticked the box and at most 60 days back:
+the plugin keeps, in EDMC's settings on this PC, how much of each file the site has
+taken. While the box is empty the window
 says so, once each time EDMC runs, when you finish a sample, sell or die. Nothing is
 sent by that, and it is not said again once you have pressed OK with the box empty.
 
@@ -73,8 +76,9 @@ And once a minute while the game runs, every five minutes otherwise, and at once
 when it starts or ends: whether you have sent stops from the Haul page or a trip
 from the Map page (route.py). It is asked with your key, the Frontier ID of who is
 flying, since each commander has stops of their own, and whether the game is running,
-so that ED-Finder's pages go by the commander you are playing; nothing else, and that
-is not written down there. When you leave a stop, or press Next or Back, the site is told
+so that ED-Finder's pages go by the commander you are playing, and whether "Send my
+exploration to ED-Finder" is ticked on this PC, so that they can say when it is not;
+nothing else, and that is not written down there. When you leave a stop, or press Next or Back, the site is told
 which stop is next, so that the page shows the same; not what you bought there.
 With the answer comes the number of the plugin the site gives out. When that is
 newer than this one the window says so, once each time EDMC runs. It only says it:
@@ -95,6 +99,7 @@ it uses:
 - edfinder_sending.py: the queue and the sending of it, and the plugin's version;
 - edfinder_follow.py: reading the journals as the game writes them;
 - edfinder_past.py: "Send past journals";
+- edfinder_missed.py: the exploration flown while EDMC was closed;
 - edfinder_target.py: the next exobiology target;
 - edfinder_wiring.py: what is running, and the way to EDMC and to ED-Finder;
 - edfinder_window.py: the plugin's part of EDMC's main window;
@@ -147,15 +152,17 @@ def _own_file(name: str) -> Any:
 
 # The files nothing works without, each after those it uses: it finds them loaded.
 NEEDED = ("edfinder_journal", "edfinder_watcher", "edfinder_choices", "edfinder_sending", "edfinder_follow",
-          "edfinder_past", "edfinder_target", "edfinder_wiring", "edfinder_window", "edfinder_settings_page")
+          "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_wiring", "edfinder_window", "edfinder_settings_page")
 # After the first that is not there, no other is tried.
 WHOLE = all(_own_file(name) is not None for name in NEEDED)
 if WHOLE:
     import edfinder_settings_page as settings_page
     import edfinder_window as window
     import edfinder_wiring as wiring
-    from edfinder_follow import Follower
+    from edfinder_choices import tell_of_the_new
+    from edfinder_follow import FOLLOW_RECENT_SECONDS, Follower
     from edfinder_journal import _capi_time, fleet_carrier_event
+    from edfinder_missed import Missed, Taken
     from edfinder_sending import VERSION, Sender, safe_address  # noqa: F401 - EDMC shows a plugin's VERSION
     from edfinder_target import NextTarget
     from edfinder_watcher import Watcher
@@ -179,7 +186,8 @@ def _game_running() -> bool:
 
 def plugin_start3(plugin_dir: str) -> str:
     if route is not None:
-        wiring._route = route.Route(_ask_route, _settings, safe_address, _config, _game_running)
+        wiring._route = route.Route(_ask_route, _settings, safe_address, _config, _game_running,
+                                    explores=lambda: _explore_choice().on())
         wiring._route.on_change = _stops_changed
     if tracker is not None:
         wiring._tracker = tracker.Tracker(_ask_tracker, _settings, safe_address, _journal_folder,
@@ -189,7 +197,10 @@ def plugin_start3(plugin_dir: str) -> str:
         wiring._tracker.route = wiring._route
     wiring._sender = Sender(wiring._tracker.listening(_post) if wiring._tracker is not None else _post,
                             _settings, _tell, _choice(), explore=_explore_choice(), carrier=_carrier_choice(),
-                            unread=_unread())
+                            unread=_unread(), kept=Taken(_config))
+    if _explore_choice().on():
+        wiring._sender.kept.begin(time.time())
+    tell_of_the_new(_config(), _unread())
     wiring._watcher = Watcher()
     wiring._follower = Follower(_journal_folder, wiring._sender)
     wiring._target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice(),
@@ -198,6 +209,7 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._sender.start()
     wiring._target.start()
     wiring._follower.start()
+    Missed(_journal_folder, wiring._sender, wiring._sender.kept, FOLLOW_RECENT_SECONDS, _tell, _unread()).start()
     if wiring._tracker is not None:
         wiring._tracker.start()
     if wiring._route is not None:

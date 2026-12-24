@@ -140,7 +140,8 @@ clipboard, to paste into the game's galaxy map.
 - **Next** and **Back** move it by hand. ED-Finder's page shows the same place, and
   **Take it off** there takes it away.
 - **What is sent:** the Frontier ID of the commander who is flying, to ask for their
-  stops, whether the game is running, and once there are stops, which one is next. What
+  stops, whether the game is running, whether **Send my exploration to ED-Finder** is ticked
+  on this PC, and once there are stops, which one is next. What
   you buy is counted on your PC and stays there.
 - **When it asks:** once a minute while the game runs, and every five minutes
   otherwise, with your key; and at once when the game starts or ends, or another
@@ -271,7 +272,7 @@ you switch it on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
 2. Tick **Send my exploration to ED-Finder** and press **OK**.
-3. To send what you did before today too, press **Send past journals**. A few
+3. To send what is from before you ticked it too, press **Send past journals**. A few
    years of journals can take half an hour, the newest first. EDMC's main window
    counts the lines, and says **Done** at the end.
    ED-Finder takes 200,000 new lines a day: with more than that, press it again
@@ -304,9 +305,13 @@ samples or scans, or die: once each time you run EDMC. Nothing is sent by that. 
 it so, open the **ED-Finder** tab and press **OK** with the box empty: it is not said
 again.
 
-The box is for every commander you play on this PC, and each is kept apart. If
-you close EDMC before the game, the last lines may not be sent: start EDMC again
-within two hours, or press **Send past journals**.
+The box is for every commander you play on this PC, and each is kept apart.
+
+**If EDMC was closed while you flew**, or you closed it before the game, nothing is lost:
+what you fly while EDMC is closed is sent when you next start EDMC, up to 60 days later.
+That goes from the moment you ticked the box; for what is from before that there is
+**Send past journals**. The plugin keeps in EDMC's settings on this PC how much of each
+journal file ED-Finder has taken, so a line is not sent again and again.
 
 ## Two commanders at once
 
@@ -337,7 +342,8 @@ account, and show whose each colony is if you play two. Every line has its time.
 | You buy a fleet carrier | That you did, and nothing else |
 
 And once a minute, and when the game starts or ends: the Frontier ID of the commander who
-is flying, to ask for their stops, and whether the game is running.
+is flying, to ask for their stops, whether the game is running, and whether **Send my
+exploration to ED-Finder** is ticked on this PC, so that ED-Finder's pages can say when it is not.
 If you have sent stops from the Haul page, or a trip: which stop is next, when you leave
 one or press **Next** or **Back**.
 

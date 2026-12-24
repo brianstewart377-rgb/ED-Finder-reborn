@@ -19,7 +19,7 @@ from edfinder_sending import ADDRESS, VERSION, safe_address
 from edfinder_window import _answered_not_sent, _open_account_page, _queue_past_journals, _show_deaths_line, _show_unread
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _explore_choice, _last_fid, _post, _settings, _target_choice, _tell,
-    _ui, _unread)
+    _ui, _taken, _unread)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
@@ -94,9 +94,12 @@ def _save_settings() -> None:
     plugin's settings only on OK; the tab's buttons save them too, so that the
     key tested, and the key past journals go with, is the key that is used."""
     config = _config()
+    before = _settings()
     if _ui.get("key_var") is not None:
         config.set(KEY_SETTING, _ui["key_var"].get().strip())
         config.set(SITE_SETTING, _ui["site_var"].get().strip() or DEFAULT_SITE)
+    if _settings() != before:
+        _taken().another_place()
     if wiring._sender is not None:
         wiring._sender.settings_changed()
     if wiring._target is not None:

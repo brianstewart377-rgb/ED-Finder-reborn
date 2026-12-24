@@ -9,8 +9,10 @@ kept, so that it can never lose any of that. Lines of the past ("Send past
 journals") count with the time they have: the row says up to when that PC's
 journals are here.
 
-THE BOX. Whether "Send my exploration to ED-Finder" is ticked on a PC is not told
-by the plugin. That no exploration has come says nothing by itself: a commander
+THE BOX. Whether "Send my exploration to ED-Finder" is ticked on a PC the plugin says
+from 0.14.1, with its question about the stops (routers/my_route.py). That is held in
+memory and nowhere else, by the key, and is known again some minutes after a start of
+the API. Until then, and of an older plugin, it is worked out: that no exploration has come says nothing by itself: a commander
 who ferries goods inside one system makes none for hours. But one who docks in
 one system and next in another has jumped, and a jump is exploration. So where
 they docked last is held for a moment, in memory and nowhere else, and when the
@@ -73,6 +75,18 @@ class Berth:
 # By the key and the commander. Only of commanders linked to the key's account,
 # so it holds a few for each PC.
 _berths: dict[tuple[uuid.UUID, str], Berth] = {}
+# By the key: whether its PC sends exploration, as its plugin said last.
+_boxes: dict[uuid.UUID, bool] = {}
+
+
+def box_is(plugin_key_id: uuid.UUID, ticked: Optional[bool]) -> bool:
+    """The plugin has said it; None: an older one, that does not. True when it is news."""
+    before = _boxes.get(plugin_key_id)
+    if ticked is None:
+        _boxes.pop(plugin_key_id, None)
+    else:
+        _boxes[plugin_key_id] = ticked
+    return before != ticked
 
 
 def version_of(said: str) -> Optional[str]:
@@ -202,6 +216,7 @@ async def forget(conn: Any, plugin_key_id: uuid.UUID) -> None:
     """The key was cancelled. Call it in the same transaction."""
     for mine in [one for one in _berths if one[0] == plugin_key_id]:
         del _berths[mine]
+    _boxes.pop(plugin_key_id, None)
     if await ready(conn):
         await conn.execute("DELETE FROM v3_private.plugin_heard WHERE plugin_key_id = $1", plugin_key_id)
 
@@ -282,5 +297,6 @@ async def of_member(conn: Any, account_id: uuid.UUID, now: Optional[datetime] = 
         next((row["plugin_version"] for row in sorted(mine, key=lambda one: one["heard_at"], reverse=True)
               if row["plugin_version"]), None),
         tuple(Commander(names[row["journal_fid"]], row["game_at"], row["explored_at"],
+                        not _boxes[key] if key in _boxes else
                         row["unexplored_since"] is not None and now - row["unexplored_since"] > LATE)
               for row in mine if row["journal_fid"] in names)) for key, mine in by_key.items()}

@@ -10,6 +10,7 @@ ED-Finder's own code. MIT licence: see LICENSE.
 from __future__ import annotations
 
 import json
+import time
 from typing import Any, Callable, Optional
 
 KEY_SETTING = "edfinder_plugin_key"
@@ -36,6 +37,10 @@ NOT_SENT_SETTING = "edfinder_plugin_not_sent"
 TOLD, LEFT_EMPTY = "told", "no"
 # What the member is still to read (Unread), so that it is there after EDMC is started again.
 UNREAD_SETTING = "edfinder_plugin_unread"
+# How much of the journals ED-Finder has taken since the box was ticked (edfinder_missed.py).
+TAKEN_SETTING = "edfinder_plugin_taken"
+# The newest change of what is sent that this PC has been told of (tell_of_the_new).
+WORDS_SETTING, WORDS = "edfinder_plugin_words", "1"
 # Whether the member has ticked "Show my next exobiology target": YES, or
 # anything else (nothing, to start with) for no. Then how far they jump and how
 # far away to look, as they typed them; nothing for the plugin's own choice.
@@ -51,7 +56,8 @@ ALWAYS_SENT = (
     "call sign, cargo, free space and fuel, and the goods you move to or from it. And that you started the game, bought "
     "something at a market or bought a carrier: only that, not what or for how much. Once a minute it asks whether there "
     "are stops for you, also with that ID, and says whether the game is running, so that ED-Finder's pages go by the "
-    "commander you are playing; and if you have sent stops from the Haul page, or a trip, it says which of "
+    "commander you are playing, and whether \"Send my exploration to ED-Finder\" is ticked on this PC, so that they can "
+    "say when it is not; and if you have sent stops from the Haul page, or a trip, it says which of "
     "them is next. Your credits and your carrier's bank balance are never sent.")
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (
@@ -68,9 +74,10 @@ TELL_CARRIER_MEANS = (
 SEND_EXPLORATION = "Send my exploration to ED-Finder"
 SEND_EXPLORATION_MEANS = (
     "Sends your jumps, scans, mapping, samples, your sales of scans and samples, and your deaths, every couple of "
-    "minutes, for every commander you play on this PC. Of a death it sends that it happened and whether you kept your "
+    "minutes, for every commander you play on this PC. What you fly while EDMC is closed is sent when you next start "
+    "EDMC, up to 60 days later. Of a death it sends that it happened and whether you kept your "
     "ship, not who did it. ED-Finder keeps them with the journals you upload. Only you can see "
-    "them. To send older ones, press OK and then \"Send past journals\". To stop, untick this and press OK: what "
+    "them. To send what is from before you ticked this, press OK and then \"Send past journals\". To stop, untick this and press OK: what "
     "was already sent stays.")
 # For those who ticked the box when its words left deaths out.
 DEATHS_LINE = (
@@ -79,13 +86,25 @@ DEATHS_LINE = (
     "untick the box in Settings.")
 # For those who have not ticked it, when what they carry has changed. Nothing is sent by it.
 NOT_SENT_LINE = "Samples and sales are not sent to ED-Finder. Tick it in Settings, ED-Finder."
+# For who had the plugin before these two, once.
+NEW_LINE = (
+    "New: once a minute the plugin also tells ED-Finder whether \"%s\" is ticked on this PC, so that the site can say when it "
+    "is not." % SEND_EXPLORATION)
+NEW_LINE_TICKED = (
+    " And what you fly while EDMC is closed is sent when you next start it, from today on. For what is missing from before, "
+    "press \"Send past journals\" once.")
 # When "Send past journals" was pressed with the box empty.
 PAST_NOT_SENT = (
     "Your exploration was NOT sent: jumps, scans, samples and sales. To send it, open File, Settings and the ED-Finder tab, "
     "tick \"%s\" and press OK. Then press \"Send past journals\" again." % SEND_EXPLORATION)
 # When the site would not take a batch: how many, of what, and its answer.
 REFUSED_BATCH = (
-    "ED-Finder refused %s %s (%d): they are not there. \"Send past journals\" tries them again. If this comes back, tell "
+    "ED-Finder refused %s %s (%d): they are not there. %s If this comes back, tell whoever runs your ED-Finder.")
+AGAIN_BY_BUTTON = "\"Send past journals\" tries them again."
+AGAIN_AT_START = "They are tried again when you next start EDMC."
+# After that did not help.
+LEFT_OUT = (
+    "%d lines of your exploration in %s were refused at three starts of EDMC, and are not tried again by themselves. Tell "
     "whoever runs your ED-Finder.")
 # Said once each time EDMC runs, and in the settings.
 NEWER_LINE = "A newer plugin is out: %s"
@@ -97,6 +116,16 @@ SHOW_TARGET_MEANS = (
     "While a trip you sent has stops left, only the trip's next stop is shown and nothing is asked. "
     "When you press Skip it sends that system and its planets, and they are skipped on ED-Finder's Exobiology page too, "
     "for all your commanders, until you put them back there.")
+
+
+def utc(seconds: float) -> str:
+    """As the game writes a time."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
+
+
+def taken_from(now: float) -> str:
+    """Nothing has been taken yet of what is flown from now on."""
+    return json.dumps({"since": utc(now)})
 
 
 class PlaceChoice:
@@ -176,6 +205,10 @@ class ExploreChoice:
             config.set(DEATHS_SETTING, "")
         elif not self.on():
             config.set(DEATHS_SETTING, YES)
+        if on and not self.on():
+            config.set(TAKEN_SETTING, taken_from(time.time()))
+        elif not on:
+            config.set(TAKEN_SETTING, "")
         config.set(EXPLORE_SETTING, YES if on else "")
 
     def must_say(self) -> bool:
@@ -222,6 +255,16 @@ class Unread:
     def read(self) -> None:
         if self.text():
             self.config().set(UNREAD_SETTING, "")
+
+
+def tell_of_the_new(config: Any, unread: Unread) -> None:
+    """At a start of the plugin: what is new in what is sent, once, to who had it before.
+    Whoever has no key yet reads it all in the settings."""
+    if config.get_str(WORDS_SETTING) == WORDS:
+        return
+    if config.get_str(KEY_SETTING):
+        unread.say("new", NEW_LINE + (NEW_LINE_TICKED if config.get_str(EXPLORE_SETTING) == YES else ""))
+    config.set(WORDS_SETTING, WORDS)
 
 
 # The jump ranges the site takes.

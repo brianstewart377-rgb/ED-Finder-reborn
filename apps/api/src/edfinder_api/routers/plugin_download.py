@@ -23,8 +23,8 @@ router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
 FOLDER = "EDFinder"
 FILES = (
     "load.py", "edfinder_journal.py", "edfinder_watcher.py", "edfinder_choices.py", "edfinder_sending.py",
-    "edfinder_follow.py", "edfinder_past.py", "edfinder_target.py", "edfinder_wiring.py", "edfinder_window.py",
-    "edfinder_settings_page.py", "tracker.py", "over_game.py", "route.py", "LICENSE", "README.md")
+    "edfinder_follow.py", "edfinder_past.py", "edfinder_missed.py", "edfinder_target.py", "edfinder_wiring.py",
+    "edfinder_window.py", "edfinder_settings_page.py", "tracker.py", "over_game.py", "route.py", "LICENSE", "README.md")
 # Which of them says the plugin's version.
 SAYS_VERSION = "edfinder_sending.py"
 _HERE = Path(__file__).resolve()

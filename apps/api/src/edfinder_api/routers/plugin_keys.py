@@ -47,8 +47,9 @@ class PluginCommander(BaseModel):
     game_at: datetime
     # The same of the newest line of exploration; empty when none has come.
     explored_at: Optional[datetime] = None
-    # They have flown on since, and no exploration of it came. False also means
-    # that it is not known yet.
+    # The box for it is empty there, by its plugin's word; of a plugin from before
+    # 0.14.1, they have flown on since and no exploration of it came. False also
+    # means that it is not known yet.
     sends_no_exploration: bool = False
 
 

@@ -311,6 +311,9 @@ class Exploration:
         self.file = file
         self.event = event
         self.manifest = manifest
+        # Its place in the file, and up to where the file is there once this line is.
+        self.start = int(event["source_offset"])
+        self.end = int(manifest["size_bytes"])
 
 
 # -- the goods on your fleet carrier -----------------------------------------------------
