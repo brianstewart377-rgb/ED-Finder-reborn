@@ -1,0 +1,299 @@
+<script lang="ts">
+  // What is being looked at, on instruments: how far along it is, what is still
+  // to buy and to deliver, the trips, and by when it would be done.
+  import BigNumber from '$lib/components/kit/BigNumber.svelte';
+  import Gauge from '$lib/components/kit/Gauge.svelte';
+  import CopyText from '$lib/components/CopyText.svelte';
+  import { claimMarks } from '$lib/features/build/claim-marks';
+  import { clockOf } from '$lib/features/build/first-port';
+  import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
+  import BuildPace from './BuildPace.svelte';
+  import {
+    buildTitle,
+    commanderHolds,
+    percentDone,
+    shareDelivered,
+    tonnes,
+    tripsLeft,
+    whoseHold,
+  } from './haul';
+  import type { HaulAsking } from './haul-asking.svelte';
+  import type { HaulLooking } from './haul-looking.svelte';
+  import { isPlanned } from './planned';
+  import ShareBuild from './ShareBuild.svelte';
+  import { readText } from './sharing';
+
+  let {
+    asking,
+    at,
+    element = $bindable(),
+  }: {
+    asking: HaulAsking;
+    at: HaulLooking;
+    element?: HTMLElement;
+  } = $props();
+
+  const { answer, now } = $derived(asking);
+  const {
+    chosenBuild,
+    chosenShared,
+    allPlanned,
+    estimated,
+    active,
+    countedAll,
+    oneBuild,
+    oneClaim,
+    table,
+    carrierColumn,
+  } = $derived(at);
+  // Two or more commanders with a hold size of their own: trips are counted
+  // at each one's hold instead of at the one the account has.
+  const ownHolds = $derived(commanderHolds(answer?.commanders));
+  // Until a carrier is known, still to buy is still needed: one column says
+  // it.
+  const buyColumn = $derived(carrierColumn);
+  // How far along what is being looked at is, as a whole percentage: the
+  // game's own share for one build; for the builds being counted, the tonnes
+  // delivered out of all they ask for.
+  const done = $derived(
+    chosenBuild
+      ? percentDone(chosenBuild.progress)
+      : table
+        ? shareDelivered(table)
+        : null,
+  );
+  const aboardT = $derived(table ? table.left_t - table.to_buy_t : 0);
+  const carrierWord = $derived(
+    (answer?.carriers?.length ?? 0) > 1 ? 'carriers' : 'carrier',
+  );
+  const trips = $derived(
+    table &&
+      tripsLeft(
+        table.left_t,
+        table.trips,
+        answer?.hold_size_t,
+        answer?.hold_size_at,
+        ownHolds,
+        now,
+        answer && whoseHold(answer),
+      ),
+  );
+</script>
+
+{#if table && answer}
+  <section
+    class="kit-panel haul-now"
+    bind:this={element}
+    aria-labelledby="haul-needs-heading"
+    data-testid="haul-now"
+  >
+    {#if done !== null && (chosenBuild ? !isPlanned(chosenBuild) : allPlanned.length === 0 && countedAll > 0)}
+      <Gauge value={done} max={100} text={`${done}%`} label="done" />
+    {/if}
+    <div class="haul-about">
+      <h2 id="haul-needs-heading">
+        {chosenBuild
+          ? buildTitle(chosenBuild)
+          : allPlanned.length > 0
+            ? `Planned in ${active?.name}`
+            : 'Builds you are counting'}{#if chosenBuild?.system_name}<CopyText
+            text={chosenBuild.system_name}
+          />{/if}
+      </h2>
+      <p data-testid="haul-about">
+        {#if estimated.length > 0 && (chosenBuild || allPlanned.length > 0)}
+          <Term
+            label="Planned, an estimate"
+            help="A real site asks a little more or less. Once you have docked there, the game's own list takes over."
+          />
+        {:else if chosenBuild}
+          {#if chosenShared}
+            <strong data-testid="haul-whose-build"
+              >{chosenShared.owner_name}'s build.</strong
+            >
+          {/if}
+          <Term
+            label={readText(chosenBuild).replace(/^a/u, 'A')}
+            help={`The game's own list from ${chosenBuild.read_by ? 'the last docking' : 'your last docking'} there.`}
+          />
+        {:else}
+          <Term
+            label="The ones you ticked, added up"
+            help="What is on your carrier is counted once."
+          />
+          {#if estimated.length > 0}{estimated.length === 1
+              ? '1 of them is only planned: an estimate.'
+              : `${estimated.length} of them are only planned: an estimate.`}{/if}
+        {/if}
+      </p>
+      {#if trips && table.goods.length > 0}
+        <p class="haul-trips" data-testid="haul-trips">
+          <span><Term label="Trips left" help={trips.help} />:</span>
+          {#each trips.each as one, index (index)}
+            <span>{one}{index < trips.each.length - 1 ? ', ' : ''}</span>
+          {/each}
+        </p>
+      {/if}
+      {#if chosenBuild && !chosenShared && !isPlanned(chosenBuild) && answer.sharing_ready}
+        {#key chosenBuild.market_id}
+          <div class="haul-sharing">
+            <ShareBuild
+              marketId={chosenBuild.market_id}
+              title={buildTitle(chosenBuild)}
+              sharing={chosenBuild.sharing}
+              onchanged={() => asking.refresh(true)}
+            />
+          </div>
+        {/key}
+      {/if}
+    </div>
+    {#if table.goods.length > 0}
+      <div class="haul-numbers">
+        {#if buyColumn}
+          <BigNumber
+            label="Still to buy"
+            value={table.to_buy_t}
+            format={(figure) => tonnes(figure)}
+            note={aboardT > 0
+              ? `${tonnes(aboardT)} is on your ${carrierWord}`
+              : `None is on your ${carrierWord}`}
+          />
+        {/if}
+        <BigNumber
+          label="Still to deliver"
+          value={table.left_t}
+          format={(figure) => tonnes(figure)}
+          note={table.goods.length === 1
+            ? '1 good'
+            : `${table.goods.length} goods`}
+        />
+      </div>
+    {/if}
+    {#if oneBuild}
+      <div class="haul-when">
+        <BuildPace
+          build={oneBuild}
+          dueOn={clockOf(oneClaim, $claimMarks.value, now)?.day}
+          {now}
+        />
+        <FirstPortClock claim={oneClaim} {now} />
+      </div>
+    {/if}
+  </section>
+{/if}
+
+<style>
+  /* What is being looked at, on instruments: how far along, and how much. */
+  .haul-now {
+    --gauge-size: 9.5rem;
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    padding: 0.85rem 1.1rem;
+  }
+  .haul-about {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  .haul-about p {
+    margin: 0.35rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  .haul-about .haul-trips {
+    color: var(--text);
+  }
+  /* When it would be done, and by when it has to be: a line of their own. */
+  .haul-when {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+  }
+  .haul-when:not(:has(*)) {
+    display: none;
+  }
+  h2 {
+    margin: 0;
+    color: var(--name);
+    font-size: 1.55rem;
+    line-height: 1.15;
+  }
+  .haul-sharing {
+    margin-top: 0.6rem;
+  }
+  /* A commander's name is as long as it is: it takes a second line rather
+     than running off the side. */
+  .haul-sharing :global(.kit-key) {
+    max-width: 100%;
+    padding-block: 0.35rem;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal;
+  }
+  .haul-sharing :global(.kit-key svg) {
+    flex: none;
+  }
+  .haul-numbers {
+    display: grid;
+    grid-auto-columns: minmax(12.5rem, 1fr);
+    grid-auto-flow: column;
+    gap: 0.75rem;
+  }
+  /* One commander's trips: side by side when there is room, and one under
+     the other when there is not. */
+  .haul-trips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.4rem;
+  }
+  @media (max-width: 87.5rem) {
+    .haul-now {
+      --gauge-size: 7.5rem;
+      --big-number-size: 2.5rem;
+      gap: 0.75rem 1.1rem;
+      padding-inline: 0.8rem;
+    }
+    .haul-about {
+      flex-basis: 13rem;
+    }
+    .haul-numbers {
+      grid-auto-columns: minmax(10.25rem, 1fr);
+      gap: 0.6rem;
+    }
+    h2 {
+      font-size: 1.3rem;
+    }
+  }
+  @media (max-width: 56.25rem) {
+    .haul-now {
+      grid-row: auto;
+      grid-column: 1;
+    }
+    .haul-numbers {
+      width: 100%;
+      grid-auto-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 40rem) {
+    .haul-now {
+      --gauge-size: 6.5rem;
+      --big-number-size: 1.95rem;
+      gap: 0.75rem;
+    }
+    .haul-about {
+      flex-basis: 9rem;
+    }
+  }
+  /* The narrowest phones, or larger letters. */
+  @media (max-width: 22rem) {
+    .haul-numbers {
+      grid-auto-flow: row;
+    }
+  }
+</style>

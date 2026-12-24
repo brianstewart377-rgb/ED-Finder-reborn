@@ -11,28 +11,23 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import { inAdvance, late } from '$lib/components/late-part.svelte';
   import LateNotice from '$lib/components/LateNotice.svelte';
-  import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
-  import { claimMarks } from '$lib/features/build/claim-marks';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import {
     commandersOf,
     notKnownText,
     whoseText,
   } from '$lib/features/build/commanders';
-  import { clockOf } from '$lib/features/build/first-port';
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
   import { commanderShown } from '$lib/persistence/stores';
-  import Term from '$lib/features/explore/Term.svelte';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import BringForm from './BringForm.svelte';
   import { buildMarks } from './build-marks';
-  import BuildPace from './BuildPace.svelte';
   import { carriersNote } from './carriers-note';
   import FinishedBuilds from './FinishedBuilds.svelte';
   import GoodsTable from './GoodsTable.svelte';
@@ -40,6 +35,7 @@
   import { createHaulCarriers } from './haul-carriers.svelte';
   import { createHaulLooking } from './haul-looking.svelte';
   import HaulKeys from './HaulKeys.svelte';
+  import HaulNow from './HaulNow.svelte';
   import type { HaulPanel } from './haul-panel';
   import HaulSetUp from './HaulSetUp.svelte';
   import HaulStatus from './HaulStatus.svelte';
@@ -50,7 +46,6 @@
   import PlannedBuilds from './PlannedBuilds.svelte';
   import { isPlanned } from './planned';
   import RemoveBuild from './RemoveBuild.svelte';
-  import ShareBuild from './ShareBuild.svelte';
   import SharedWithMe from './SharedWithMe.svelte';
   import SiteNews from './SiteNews.svelte';
   import RouteBox from '$lib/features/route/RouteBox.svelte';
@@ -59,17 +54,13 @@
     buildNames,
     buildTitle,
     groupTick,
-    commanderHolds,
     isForgotten,
     percentDone,
     rememberSearch,
-    shareDelivered,
     siteType,
     STALE_AFTER_DAYS,
     togetherTable,
     tonnes,
-    tripsLeft,
-    whoseHold,
     type SearchMemory,
   } from './haul';
   import type { HaulBuild } from '$lib/api/client';
@@ -118,6 +109,7 @@
   let wasAuthenticated = false;
   // The side panel that is open, if any.
   let panel = $state<HaulPanel | null>(null);
+  let figures = $state<HTMLElement>();
   let setup = $state<HaulSetUp>();
   let setupOpen = $state(false);
   // The sites of a carrier load, by market number, when Where to buy was
@@ -136,7 +128,6 @@
     estimated,
     together,
     chosenShared,
-    oneBuild,
     oneClaim,
     table,
     carrierColumn,
@@ -158,12 +149,6 @@
     planKey,
   } = $derived(at);
   const note = $derived(answer ? carriersNote(answer, now) : null);
-  // Two or more commanders with a hold size of their own: trips are counted
-  // at each one's hold instead of at the one the account has.
-  const ownHolds = $derived(commanderHolds(answer?.commanders));
-  // Until a carrier is known, still to buy is still needed: one column says
-  // it.
-  const buyColumn = $derived(carrierColumn);
   // The load's sites that are still listed, and what they need together.
   const loadBuilds = $derived(
     loadMarkets
@@ -174,16 +159,6 @@
   );
   const loadTable = $derived(
     loadBuilds.length > 0 ? togetherTable(loadBuilds) : null,
-  );
-  // How far along what is being looked at is, as a whole percentage: the
-  // game's own share for one build; for the builds being counted, the tonnes
-  // delivered out of all they ask for.
-  const done = $derived(
-    chosenBuild
-      ? percentDone(chosenBuild.progress)
-      : table
-        ? shareDelivered(table)
-        : null,
   );
   // Narrow, the list of builds folds into one line, as the search does on Find.
   // A press on a build shuts it, and nothing else does: the page chooses one by
@@ -198,7 +173,6 @@
   });
   let list = $state<HTMLElement>();
   let listLine = $state<HTMLElement>();
-  let figures = $state<HTMLElement>();
   /** What has been chosen is above the list: it comes into view, and the focus
    * goes to the line that the list has become. */
   async function foldList(): Promise<void> {
@@ -220,10 +194,6 @@
       : countedAll === 1
         ? 'Goods for 1 build'
         : `Goods for ${countedAll} builds`,
-  );
-  const aboardT = $derived(table ? table.left_t - table.to_buy_t : 0);
-  const carrierWord = $derived(
-    (answer?.carriers?.length ?? 0) > 1 ? 'carriers' : 'carrier',
   );
   /** The one shared build Where to buy is about, looked at or the only one
    * that counts. */
@@ -267,18 +237,6 @@
       (all.find((build) => build.system_id64) ?? null)?.system_id64 ?? null
     );
   }
-  const trips = $derived(
-    table &&
-      tripsLeft(
-        table.left_t,
-        table.trips,
-        answer?.hold_size_t,
-        answer?.hold_size_at,
-        ownHolds,
-        now,
-        answer && whoseHold(answer),
-      ),
-  );
   const carriers = createHaulCarriers(
     {
       get answer() {
@@ -526,105 +484,7 @@
     {/if}
     <div class="haul-layout" {@attach fitToWindow}>
       {#if table}
-        <section
-          class="kit-panel haul-now"
-          bind:this={figures}
-          aria-labelledby="haul-needs-heading"
-          data-testid="haul-now"
-        >
-          {#if done !== null && (chosenBuild ? !isPlanned(chosenBuild) : allPlanned.length === 0 && countedAll > 0)}
-            <Gauge value={done} max={100} text={`${done}%`} label="done" />
-          {/if}
-          <div class="haul-about">
-            <h2 id="haul-needs-heading">
-              {chosenBuild
-                ? buildTitle(chosenBuild)
-                : allPlanned.length > 0
-                  ? `Planned in ${active?.name}`
-                  : 'Builds you are counting'}{#if chosenBuild?.system_name}<CopyText
-                  text={chosenBuild.system_name}
-                />{/if}
-            </h2>
-            <p data-testid="haul-about">
-              {#if estimated.length > 0 && (chosenBuild || allPlanned.length > 0)}
-                <Term
-                  label="Planned, an estimate"
-                  help="A real site asks a little more or less. Once you have docked there, the game's own list takes over."
-                />
-              {:else if chosenBuild}
-                {#if chosenShared}
-                  <strong data-testid="haul-whose-build"
-                    >{chosenShared.owner_name}'s build.</strong
-                  >
-                {/if}
-                <Term
-                  label={readText(chosenBuild).replace(/^a/u, 'A')}
-                  help={`The game's own list from ${chosenBuild.read_by ? 'the last docking' : 'your last docking'} there.`}
-                />
-              {:else}
-                <Term
-                  label="The ones you ticked, added up"
-                  help="What is on your carrier is counted once."
-                />
-                {#if estimated.length > 0}{estimated.length === 1
-                    ? '1 of them is only planned: an estimate.'
-                    : `${estimated.length} of them are only planned: an estimate.`}{/if}
-              {/if}
-            </p>
-            {#if trips && table.goods.length > 0}
-              <p class="haul-trips" data-testid="haul-trips">
-                <span><Term label="Trips left" help={trips.help} />:</span>
-                {#each trips.each as one, index (index)}
-                  <span>{one}{index < trips.each.length - 1 ? ', ' : ''}</span>
-                {/each}
-              </p>
-            {/if}
-            {#if chosenBuild && !chosenShared && !isPlanned(chosenBuild) && answer.sharing_ready}
-              {#key chosenBuild.market_id}
-                <div class="haul-sharing">
-                  <ShareBuild
-                    marketId={chosenBuild.market_id}
-                    title={buildTitle(chosenBuild)}
-                    sharing={chosenBuild.sharing}
-                    onchanged={() => asking.refresh(true)}
-                  />
-                </div>
-              {/key}
-            {/if}
-          </div>
-          {#if table.goods.length > 0}
-            <div class="haul-numbers">
-              {#if buyColumn}
-                <BigNumber
-                  label="Still to buy"
-                  value={table.to_buy_t}
-                  format={(figure) => tonnes(figure)}
-                  note={aboardT > 0
-                    ? `${tonnes(aboardT)} is on your ${carrierWord}`
-                    : `None is on your ${carrierWord}`}
-                />
-              {/if}
-              <BigNumber
-                label="Still to deliver"
-                value={table.left_t}
-                format={(figure) => tonnes(figure)}
-                note={table.goods.length === 1
-                  ? '1 good'
-                  : `${table.goods.length} goods`}
-              />
-            </div>
-          {/if}
-          {#if oneBuild}
-            <div class="haul-when">
-              <BuildPace
-                build={oneBuild}
-                dueOn={clockOf(oneClaim, $claimMarks.value, now)?.day}
-                {now}
-              />
-              <FirstPortClock claim={oneClaim} {now} />
-            </div>
-          {/if}
-        </section>
+        <HaulNow {asking} {at} bind:element={figures} />
       {/if}
       <nav
         class="haul-builds"
@@ -1116,7 +976,6 @@
     grid-row: 1 / span 2;
     display: block;
   }
-  .haul-now,
   .haul-layout > :global(.haul-needs) {
     grid-column: 2;
   }
@@ -1141,72 +1000,11 @@
     }
   }
 
-  /* What is being looked at, on instruments: how far along, and how much. */
-  .haul-now {
-    --gauge-size: 9.5rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem 1.5rem;
-    padding: 0.85rem 1.1rem;
-  }
-  .haul-about {
-    flex: 1 1 16rem;
-    min-width: 0;
-  }
-  .haul-about p {
-    margin: 0.35rem 0 0;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-    line-height: 1.5;
-  }
-  .haul-about .haul-trips {
-    color: var(--text);
-  }
-  /* When it would be done, and by when it has to be: a line of their own. */
-  .haul-when {
-    display: flex;
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1.5rem;
-  }
-  .haul-when:not(:has(*)) {
-    display: none;
-  }
   h2 {
     margin: 0;
     color: var(--name);
     font-size: 1.55rem;
     line-height: 1.15;
-  }
-  .haul-sharing {
-    margin-top: 0.6rem;
-  }
-  /* A commander's name is as long as it is: it takes a second line rather
-     than running off the side. */
-  .haul-sharing :global(.kit-key) {
-    max-width: 100%;
-    padding-block: 0.35rem;
-    overflow-wrap: anywhere;
-    text-align: left;
-    white-space: normal;
-  }
-  .haul-sharing :global(.kit-key svg) {
-    flex: none;
-  }
-  .haul-numbers {
-    display: grid;
-    grid-auto-columns: minmax(12.5rem, 1fr);
-    grid-auto-flow: column;
-    gap: 0.75rem;
-  }
-  /* One commander's trips: side by side when there is room, and one under
-     the other when there is not. */
-  .haul-trips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 0.4rem;
   }
 
   .haul-builds ul {
@@ -1384,19 +1182,6 @@
   }
 
   @media (max-width: 87.5rem) {
-    .haul-now {
-      --gauge-size: 7.5rem;
-      --big-number-size: 2.5rem;
-      gap: 0.75rem 1.1rem;
-      padding-inline: 0.8rem;
-    }
-    .haul-about {
-      flex-basis: 13rem;
-    }
-    .haul-numbers {
-      grid-auto-columns: minmax(10.25rem, 1fr);
-      gap: 0.6rem;
-    }
     h2 {
       font-size: 1.3rem;
     }
@@ -1430,30 +1215,9 @@
       display: none;
     }
     .haul-builds,
-    .haul-now,
     .haul-layout > :global(.haul-needs) {
       grid-row: auto;
       grid-column: 1;
-    }
-    .haul-numbers {
-      width: 100%;
-      grid-auto-columns: minmax(0, 1fr);
-    }
-  }
-  @media (max-width: 40rem) {
-    .haul-now {
-      --gauge-size: 6.5rem;
-      --big-number-size: 1.95rem;
-      gap: 0.75rem;
-    }
-    .haul-about {
-      flex-basis: 9rem;
-    }
-  }
-  /* The narrowest phones, or larger letters. */
-  @media (max-width: 22rem) {
-    .haul-numbers {
-      grid-auto-flow: row;
     }
   }
   @media (prefers-reduced-motion: reduce) {
