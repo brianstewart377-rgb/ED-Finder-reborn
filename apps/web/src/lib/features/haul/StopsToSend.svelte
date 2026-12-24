@@ -4,6 +4,7 @@
   import type { HaulBuild, HaulSellersAnswer } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
+  import SoldOut from '$lib/features/route/SoldOut.svelte';
   import ToEdmc from '$lib/features/route/ToEdmc.svelte';
   import {
     createMyRoute,
@@ -86,6 +87,13 @@
           >{stationAge(stop.station)}</small
         >
       </div>
+      {#if !sent || index >= sent.done}
+        <SoldOut
+          stop={toSend[index]}
+          soldOut={route.soldOut}
+          after={stop.station.market_updated_at}
+        />
+      {/if}
       <GoodsToBuy
         goods={stop.goods.map((good) => ({
           name: good.name ?? good.symbol,
