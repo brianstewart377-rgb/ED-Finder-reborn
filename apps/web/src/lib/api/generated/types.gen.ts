@@ -1968,6 +1968,10 @@ export type ExobiologyHolding = {
      */
     seen_at?: string | null;
     /**
+     * Said Empty At
+     */
+    said_empty_at?: string | null;
+    /**
      * Samples
      */
     samples: Array<ExobiologySample>;
@@ -2108,6 +2112,22 @@ export type ExobiologyMySamples = {
      * Plugin Heard At
      */
     plugin_heard_at?: string | null;
+};
+
+/**
+ * ExobiologyNothingOnBoard
+ *
+ * What the member says of one of their commanders.
+ */
+export type ExobiologyNothingOnBoard = {
+    /**
+     * Journal Fid
+     */
+    journal_fid: string;
+    /**
+     * Nothing
+     */
+    nothing: boolean;
 };
 
 /**
@@ -11447,6 +11467,31 @@ export type GetExobiologyMySamplesResponses = {
 };
 
 export type GetExobiologyMySamplesResponse = GetExobiologyMySamplesResponses[keyof GetExobiologyMySamplesResponses];
+
+export type SayNothingOnBoardData = {
+    body: ExobiologyNothingOnBoard;
+    path?: never;
+    query?: never;
+    url: '/api/v1/exobiology/nothing-on-board';
+};
+
+export type SayNothingOnBoardErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SayNothingOnBoardError = SayNothingOnBoardErrors[keyof SayNothingOnBoardErrors];
+
+export type SayNothingOnBoardResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyMySamples;
+};
+
+export type SayNothingOnBoardResponse = SayNothingOnBoardResponses[keyof SayNothingOnBoardResponses];
 
 export type GetExobiologyFlownPastData = {
     body?: never;

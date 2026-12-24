@@ -28,6 +28,7 @@ import {
   getExobiologyOnTheWay as getExobiologyOnTheWayCall,
   getExobiologyTargets as getExobiologyTargetsCall,
   getExobiologyWhereToSell as getExobiologyWhereToSellCall,
+  sayNothingOnBoard as sayNothingOnBoardCall,
 } from './generated/sdk.gen';
 
 export type {
@@ -102,6 +103,19 @@ export const getExobiologyMySamples = async (
   signal?: AbortSignal,
 ): Promise<ExobiologyMySamples> =>
   (await getExobiologyMySamplesCall({ throwOnError: true, signal })).data;
+
+/** Say that one of the member's commanders, by their Frontier ID, has nothing
+ * on board any more, or take that back; and what the member has then. */
+export const sayNothingOnBoard = async (
+  commander: string,
+  nothing: boolean,
+): Promise<ExobiologyMySamples> =>
+  (
+    await sayNothingOnBoardCall({
+      body: { journal_fid: commander, nothing },
+      throwOnError: true,
+    })
+  ).data;
 
 /** The nearest places to sell samples and scans, from where the member was
  * last seen: the commander who carries them, by their Frontier ID, or with none

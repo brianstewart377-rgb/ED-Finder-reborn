@@ -3,6 +3,9 @@
 // is not in it. "If you die now you lose 1,643 M" stood on a page whose journals
 // had ended the day before, and it was read as today's. So a figure that is not
 // says when it is from, and what brings it up to date for this very member.
+//
+// They can also say themselves that nothing is on board any more. The figure is
+// then of that moment, and their journals still end where they end.
 import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
 import { LANGUAGE } from '$lib/words/figures';
 
@@ -13,21 +16,36 @@ const FRESH_MS = 3 * 60 * MINUTE;
 const ABOUT_THE_SAME_MS = 10 * MINUTE;
 /** Two things the plugin did together, for one commander. */
 const TOGETHER_MS = 60 * MINUTE;
+/** So much of all that is on board is worth naming whose it is. */
+const WORTHWHILE = 1 / 20;
 
 /** What brings a member's journals up to date: the plugin runs and does not
  * send them; it sends them, and was not running; or they upload them. */
 export type HowTo = 'tick' | 'plugin' | 'upload';
 
+/** Where one commander's journals end. */
+export interface End {
+  whose: string;
+  at: string;
+}
+
 export interface AsOf {
   /** The figure is today's. */
   now: boolean;
+  /** Their journals are: there is nothing newer to bring. */
+  upToDate: boolean;
   /** Where their journals end. Null where there are none. */
   at: string | null;
+  /** When the member said, later than that, that nothing was on board. */
+  said: string | null;
   /** Whose they are, when the figure is of several commanders. */
   whose: string | null;
-  /** Those commanders' journals end at different times: the figure is of no one
-   * moment, and `at` is where the oldest of them end. */
+  /** What those commanders have is of different times: the figure is of no one
+   * moment. */
   apart: boolean;
+  /** Of the figure of several: where the journals end of each whose cargo is a
+   * worthwhile part of it, and of an earlier day. The largest part first. */
+  ends: readonly End[];
   how: HowTo;
 }
 
@@ -60,22 +78,37 @@ function ofOne(
   one: ExobiologyHolding,
   now: Date,
 ): AsOf {
-  const end = time(one.read_to);
-  const later = lastSeen(answer, one) - end;
+  const seen = lastSeen(answer, one);
   // Where the plugin sends their journals, that they are at the game and no
   // line has come says that nothing has happened.
-  const without = later > (one.by_plugin ? FRESH_MS : ABOUT_THE_SAME_MS);
+  const playedOn = (since: number) =>
+    seen - since > (one.by_plugin ? FRESH_MS : ABOUT_THE_SAME_MS);
+  const todays = (since: number) =>
+    now.valueOf() - since <= FRESH_MS && !playedOn(since);
+  const end = time(one.read_to);
+  const said = time(one.said_empty_at) > end ? one.said_empty_at! : null;
   return {
-    now: now.valueOf() - end <= FRESH_MS && !without,
+    now: todays(said ? time(said) : end),
+    upToDate: todays(end),
     at: one.read_to ?? null,
+    said,
     whose: null,
     apart: false,
-    how: without ? 'tick' : one.by_plugin ? 'plugin' : 'upload',
+    ends: [],
+    how: playedOn(end) ? 'tick' : one.by_plugin ? 'plugin' : 'upload',
   };
 }
 
-/** Of all commanders together, it is as old as the oldest of those who have
- * something on board. */
+/** The moment a commander's figure is of. */
+const moment = (one: AsOf): number => time(one.said ?? one.at);
+
+/** What a commander has on board, what may be gone too. */
+const cargo = (one: ExobiologyHolding): number =>
+  (one.older ?? []).reduce((sum, { worth_cr }) => sum + worth_cr, one.total_cr);
+
+/** Of all commanders together it goes by those whose cargo is a worthwhile part
+ * of it: a few scans of another one's from last month make it no older. With
+ * nothing on board it is as old as what is known of the one known least. */
 export function asOf(
   answer: ExobiologyMySamples,
   holding: ExobiologyHolding,
@@ -83,40 +116,92 @@ export function asOf(
 ): AsOf {
   if (holding.journal_fid || answer.holdings.length < 2)
     return ofOne(answer, holding, now);
-  const each = answer.holdings.filter((one) => one.journal_fid && one.read_to);
-  const loaded = each.filter(
-    (one) => one.total_cr > 0 || (one.older ?? []).length > 0,
-  );
-  const counting = loaded.length > 0 ? loaded : each;
-  const ends = counting.map((one) => time(one.read_to));
-  const apart = Math.max(...ends) - Math.min(...ends) > TOGETHER_MS;
-  const [oldest] = counting
+  const each = answer.holdings
+    .filter((one) => one.journal_fid && one.read_to)
     .map((one) => ({
       ...ofOne(answer, one, now),
-      whose: each.length > 1 ? (one.commander ?? null) : null,
-      apart,
-    }))
+      whose: one.commander ?? null,
+      cargo: cargo(one),
+    }));
+  const all = each.reduce((sum, one) => sum + one.cargo, 0);
+  const loaded = each.filter((one) => one.cargo > 0);
+  const counting = (loaded.length > 0 ? loaded : each)
+    .filter((one) => one.cargo >= all * WORTHWHILE)
     .toSorted(
       (one, other) =>
-        Number(one.now) - Number(other.now) || time(one.at) - time(other.at),
+        Number(one.now) - Number(other.now) ||
+        other.cargo - one.cargo ||
+        moment(one) - moment(other),
     );
-  return (
-    oldest ?? { now: true, at: null, whose: null, apart: false, how: 'upload' }
+  const times = (loaded.length > 0 ? loaded : each).map(moment);
+  const apart = Math.max(...times) - Math.min(...times) > TOGETHER_MS;
+  const [first] = counting;
+  if (!first)
+    return {
+      now: true,
+      upToDate: true,
+      at: null,
+      said: null,
+      whose: null,
+      apart: false,
+      ends: [],
+      how: 'upload',
+    };
+  const { now: todays, upToDate, at, said, how } = first;
+  return {
+    now: todays,
+    upToDate,
+    at,
+    said,
+    how,
+    whose: each.length > 1 ? first.whose : null,
+    apart,
+    ends: (loaded.length > 0 ? counting : [first]).flatMap((one) =>
+      one.whose && one.at && !one.now ? [{ whose: one.whose, at: one.at }] : [],
+    ),
+  };
+}
+
+/** Until when it is known what the member sampled, for the lists that leave
+ * that out: null while it is known to this day. Of all their commanders it is
+ * the one known least of those who are out sampling: they have something on
+ * board, or said that they had. */
+export function sampledUpTo(
+  answer: ExobiologyMySamples,
+  now: Date,
+): { at: string; whose: string | null } | null {
+  const each = answer.holdings.filter((one) => one.journal_fid && one.read_to);
+  const out = each.filter((one) => cargo(one) > 0 || one.said_empty_at);
+  const those = (out.length > 0 ? out : each)
+    .filter((one) => !ofOne(answer, one, now).upToDate)
+    .toSorted((one, other) => time(one.read_to) - time(other.read_to));
+  const [first] = those;
+  if (!first?.read_to) return null;
+  const apart = (out.length > 0 ? out : each).some(
+    (one) => time(one.read_to) - time(first.read_to) > TOGETHER_MS,
   );
+  return { at: first.read_to, whose: apart ? (first.commander ?? null) : null };
 }
 
 /** What stands after "on board": the moment it was so, or that it is of no one
  * moment. Null while it is today's. */
 export function onBoard(asOf: AsOf | null, now: Date): string | null {
   if (!asOf?.at || asOf.now) return null;
-  return asOf.apart ? ', as far as is known' : ` on ${atTime(asOf.at, now)}`;
+  return asOf.apart
+    ? ', as far as is known'
+    : ` on ${atTime(asOf.said ?? asOf.at, now)}`;
 }
 
-/** Under such a figure of no one moment: whose journals end first. */
-export const whoseEnd = (asOf: AsOf | null, now: Date): string | null =>
-  asOf?.at && asOf.apart && asOf.whose && !asOf.now
-    ? `${asOf.whose}’s journals end on ${atTime(asOf.at, now)}.`
-    : null;
+/** Under such a figure of no one moment: where the journals end of those whose
+ * cargo it is. */
+export function whoseEnd(asOf: AsOf | null, now: Date): string | null {
+  if (!asOf?.apart || asOf.now || asOf.ends.length === 0) return null;
+  const each = asOf.ends.map(
+    ({ whose, at }, place) =>
+      `${whose}’s ${place === 0 ? 'journals end ' : ''}on ${atTime(at, now)}`,
+  );
+  return `${new Intl.ListFormat(LANGUAGE).format(each)}.`;
+}
 
 /** "22 December, 15:03", on the member's own clock; with the year when it is
  * not this one. */
