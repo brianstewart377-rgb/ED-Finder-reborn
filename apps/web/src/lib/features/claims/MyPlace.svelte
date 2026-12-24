@@ -8,10 +8,11 @@
   import { claimMarks } from '$lib/features/build/claim-marks';
   import { clockOf } from '$lib/features/build/first-port';
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
+  import { thisMinute } from '$lib/words/this-minute';
   import type { MyPlace } from './my-place.svelte';
 
   let { id64, mine }: { id64: Id64; mine: MyPlace } = $props();
-  const now = new Date();
+  const now = $derived(thisMinute());
   const due = $derived(clockOf(mine.claim, $claimMarks.value, now));
   const haul = $derived(resolve(`/build/haul?system=${id64}`));
   const lines = $derived([

@@ -6,6 +6,7 @@
   import { resolve } from '$app/paths';
   import { getFactionHistory, getSystemFactions } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -47,6 +48,7 @@
     queryKey: queryKeys.systemFactions(id64),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getSystemFactions(id64, signal),
+    ...whileOpen(10),
   }));
   const accountId = $derived(
     $auth.authenticated ? ($auth.user?.account_id ?? null) : null,
@@ -119,7 +121,7 @@
   <Panel title="Factions">
     <p class="state-copy" role="status">Reading its factions…</p>
   </Panel>
-{:else if asked.isError}
+{:else if asked.isError && !asked.data}
   <Panel title="Factions">
     <div class="failed" role="alert">
       <p class="state-copy">Its factions could not be read just now.</p>

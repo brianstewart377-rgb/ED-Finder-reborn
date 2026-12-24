@@ -98,6 +98,7 @@
   import { planHereQuery } from '$lib/features/plan/find-advice';
   import { colonyProjects } from '$lib/persistence/stores';
   import SystemSearchBox from './SystemSearchBox.svelte';
+  import { thisMinute } from '$lib/words/this-minute';
   import { createFinderResults } from './finder-results.svelte';
 
   let { viewState, resultCache } = $props<{
@@ -547,7 +548,7 @@
   // How old the list behind the switch is: the night it was written.
   const workedOut = $derived.by(() => {
     const at = economyAnswer?.economy.claimable?.worked_out_at;
-    return at ? ago(at, Date.now()) : null;
+    return at ? ago(at, thisMinute().valueOf()) : null;
   });
   /** Which of them the member's own journals mention: one question a page. */
   const beenHere = createBeenHere(() => systems.map((one) => one.id64));

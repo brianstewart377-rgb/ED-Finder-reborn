@@ -459,6 +459,55 @@ describe('the line under the name', () => {
     ]);
   });
 
+  it('goes along with the game while it is left open: the carrier leaves, and the build gets on', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+      now: new Date('2026-12-20T21:30:00Z'),
+    });
+    try {
+      session.set({
+        loading: false,
+        authenticated: true,
+        user: { account_id: 'me', commander_name: null, is_owner: false },
+      });
+      const answer = (left_t: number) => ({
+        claims_known: true,
+        colonies: [{ ...theirs, left_t }],
+        planned: [],
+        my_commanders: [],
+      });
+      const carrier = (system_id64: string, minutesAgo: number) =>
+        ({
+          ready: true,
+          carriers: [
+            {
+              carrier_id: '1',
+              callsign: 'AAA-000',
+              system_id64,
+              seen_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+            },
+          ],
+        }) as unknown as api.HaulCarriersAnswer;
+      vi.mocked(api.getHaulColonies).mockResolvedValue(answer(500));
+      vi.mocked(api.getHaulCarriers).mockResolvedValue(carrier(inspectedId, 2));
+      renderInspect();
+      await waitFor(() =>
+        expect(stands()).toHaveTextContent('here, seen 2 minutes ago'),
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(stands()).toHaveTextContent('here, seen 3 minutes ago');
+      vi.mocked(api.getHaulColonies).mockResolvedValue(answer(100));
+      vi.mocked(api.getHaulCarriers).mockResolvedValue(carrier('1', 0));
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      expect(stands()).not.toHaveTextContent('Your carrier is here');
+      expect(
+        screen.getByRole('list', { name: 'Yours here' }),
+      ).toHaveTextContent('100 t still to deliver');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the clock of a claim with nothing started, and the way to Haul', async () => {
     session.set({
       loading: false,

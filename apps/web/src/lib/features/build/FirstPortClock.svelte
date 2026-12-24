@@ -5,6 +5,7 @@
   import { Timer } from '@lucide/svelte';
   import type { HaulClaim } from '$lib/api/client';
   import Term from '$lib/features/explore/Term.svelte';
+  import { thisMinute } from '$lib/words/this-minute';
   import { claimMarks, markClaim } from './claim-marks';
   import {
     byWhen,
@@ -18,7 +19,7 @@
 
   let {
     claim,
-    now = new Date(),
+    now: given,
     canLeave = false,
   }: {
     claim: HaulClaim | null | undefined;
@@ -29,6 +30,7 @@
   } = $props();
 
   const uid = $props.id();
+  const now = $derived(given ?? thisMinute());
   const clock = $derived(clockOf(claim, $claimMarks.value, now));
   let setting = $state(false);
   let typed = $state('');

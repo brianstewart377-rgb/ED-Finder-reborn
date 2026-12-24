@@ -19,6 +19,7 @@
   import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
   import { tonnes } from '$lib/features/haul/haul';
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
+  import { thisMinute } from '$lib/words/this-minute';
 
   let {
     buying,
@@ -34,7 +35,7 @@
     onpick: (id64: string) => void;
   } = $props();
 
-  const now = new Date();
+  const now = $derived(thisMinute());
   const stops = $derived(stopsOf(buying));
   const others = $derived(othersOf(buying));
   const old = $derived(outOfDate(buying, now));

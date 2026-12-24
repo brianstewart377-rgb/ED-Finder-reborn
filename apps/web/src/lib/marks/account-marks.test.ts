@@ -2,6 +2,7 @@
 // that keeps marks as the site does (tests/test_member_marks.py holds the site
 // to it): the last mark on a thing is right, and what a browser held before is
 // only added.
+import { cleanup, render } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
@@ -28,6 +29,7 @@ import { loadTicks, saveTicks } from '$lib/features/haul/planned';
 import { loadPutBack, savePutBack } from '$lib/features/haul/put-back';
 import { exobiology } from '$lib/persistence/stores';
 import { withMarks } from './account-marks';
+import MarksTestHost from './MarksTestHost.svelte';
 
 vi.mock('$lib/api/client', async () => ({
   getMemberMarks: vi.fn(),
@@ -354,4 +356,51 @@ it('sends no more at once than the site takes', async () => {
   await planetMarks.look();
   expect(sent.mock.calls.map((call) => call[2].length)).toEqual([1000, 500]);
   expect(Object.keys(accounts.me.planet ?? {})).toHaveLength(1500);
+});
+
+describe('a page that shows marks and is left open', () => {
+  const MINUTE = 60_000;
+  const tabIs = (visible: DocumentVisibilityState) => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visible);
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  };
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      now: new Date('2026-12-23T14:00:00Z'),
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('shows what is skipped in EDMC, asks nothing while hidden, and at once when it is looked at again', async () => {
+    signIn('me');
+    render(MarksTestHost, { marks: planetMarks });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(planets()).toEqual({});
+    accounts.me = { planet: { 1: 'skip' } };
+    await vi.advanceTimersByTimeAsync(4 * MINUTE);
+    expect(planets()).toEqual({ 1: 'skip' });
+
+    read.mockClear();
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(read.mock.calls.length).toBeGreaterThan(15);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(20);
+    tabIs('hidden');
+    read.mockClear();
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(read).not.toHaveBeenCalled();
+    accounts.me = { planet: { 1: 'skip', 2: 'done' } };
+    tabIs('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(planets()).toEqual({ 1: 'skip', 2: 'done' });
+    // Back from the game, which had the keyboard: the page was in view.
+    accounts.me = { planet: { 2: 'done' } };
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(planets()).toEqual({ 2: 'done' });
+  });
 });

@@ -2,11 +2,13 @@
   import { QueryClientProvider } from '@tanstack/svelte-query';
   import AppShell from '$lib/components/AppShell.svelte';
   import { queryClient } from '$lib/api/query';
+  import { noticeTheWindow } from '$lib/api/while-open';
   import { providePersistenceContext } from '$lib/persistence/context';
   import '../app.css';
 
   let { children } = $props();
   providePersistenceContext();
+  noticeTheWindow();
 </script>
 
 <QueryClientProvider client={queryClient}>

@@ -9,6 +9,7 @@
   import { resolve } from '$app/paths';
   import { getMyFactions, type MySystemFactions } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
@@ -60,6 +61,7 @@
     queryKey: queryKeys.myFactions(accountId ?? ''),
     queryFn: ({ signal }: { signal: AbortSignal }) => getMyFactions(signal),
     enabled: accountId !== null,
+    ...whileOpen(10),
     retry: false,
   }));
   const answer = $derived(accountId ? asked.data : undefined);
@@ -260,7 +262,7 @@
       Sign in, with the button above, to see who runs your colonies, your plans
       and your bookmarks.
     </p>
-  {:else if asked.isError}
+  {:else if asked.isError && !answer}
     <div class="failed" role="alert">
       <p class="state-copy">Your systems could not be read just now.</p>
       <Key onclick={() => void asked.refetch()}>Retry</Key>

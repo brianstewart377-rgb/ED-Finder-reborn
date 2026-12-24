@@ -14,6 +14,7 @@
     type SystemDetailStation,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { signInEnded, whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
   import {
@@ -339,11 +340,12 @@
     queryKey: queryKeys.journalFirsts(accountId ?? '', id64),
     queryFn: ({ signal }) => getSystemFirsts(String(id64), signal),
     enabled: accountId !== null,
+    ...whileOpen(5),
     retry: false,
   }));
   const history = $derived(
     accountId !== null &&
-      !journalFirsts.isError &&
+      !signInEnded(journalFirsts.error) &&
       journalFirsts.data?.system_id64 === String(id64)
       ? journalFirsts.data
       : null,

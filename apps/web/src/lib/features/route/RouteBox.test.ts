@@ -152,6 +152,29 @@ describe('the stops sent to EDMC', () => {
     }
   });
 
+  it('shows the stops that were sent from the phone meanwhile', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      vi.mocked(api.getMyRoute).mockResolvedValue(only());
+      render(RouteTestHost);
+      await waitFor(() => expect(api.getMyRoute).toHaveBeenCalled());
+      expect(screen.queryByTestId('route-box')).toBeNull();
+      vi.mocked(api.getMyRoute).mockResolvedValue(only(at(0)));
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect(screen.getByTestId('route-box')).toHaveTextContent('Stop 1 of 4');
+      // With none left it is not asked as often as on the way.
+      vi.mocked(api.getMyRoute).mockResolvedValue(only(at(stops.length)));
+      await vi.advanceTimersByTimeAsync(60_000);
+      const before = vi.mocked(api.getMyRoute).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      const asked = vi.mocked(api.getMyRoute).mock.calls.length - before;
+      expect(asked).toBeGreaterThan(20);
+      expect(asked).toBeLessThanOrEqual(30);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says when a list was sent, once that is long ago, as the front page does', async () => {
     const days = (count: number) =>
       new Date(Date.now() - count * 86_400_000).toISOString();

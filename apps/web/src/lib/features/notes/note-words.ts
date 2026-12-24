@@ -1,5 +1,6 @@
 // What is said of a note in a few words.
 import { LANGUAGE } from '$lib/words/figures';
+import { thisMinute } from '$lib/words/this-minute';
 
 const DAY: Intl.DateTimeFormatOptions = {
   day: 'numeric',
@@ -8,7 +9,7 @@ const DAY: Intl.DateTimeFormatOptions = {
 };
 
 /** "14:02" today, "3 Dec 2026" before. */
-export function whenInWords(stamp: string, now = new Date()): string {
+export function whenInWords(stamp: string, now = thisMinute()): string {
   const when = new Date(stamp);
   if (Number.isNaN(when.getTime())) return 'before';
   return when.toDateString() === now.toDateString()

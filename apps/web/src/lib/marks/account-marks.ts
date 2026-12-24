@@ -1,7 +1,6 @@
 // What a member marks on a page (Exobiology's Done and Skip, Haul's ticks, the
-// factions they follow),
-// kept on their account, so that it is the same on every device and in EDMC's
-// window.
+// factions they follow), kept on their account, so that it is the same on every
+// device and in EDMC's window.
 //
 // A mark shows at once and is kept in this browser until the account has it.
 // So a page goes on working when the account cannot be reached, and nothing
@@ -21,6 +20,7 @@ import {
   type MarkKind,
   type Marks,
 } from '$lib/api/client';
+import { onComingBack } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import type { WaitingMark } from '$lib/persistence/storage';
 import { createMarksBook, type MarksBookKey } from '$lib/persistence/stores';
@@ -49,6 +49,8 @@ export interface AccountMarks extends Readable<MarksNow> {
 
 const MINUTE = 60_000;
 const AGAIN_EVERY_MS = MINUTE / 2;
+/** How often it is looked for what was marked on another device, or in EDMC. */
+const LOOK_EVERY_MS = 3 * MINUTE;
 /** What the account can take: the API's own rule. A planned step from a file
  * somebody made can have any id, and stays in the browser then. A faction has
  * the name the site gave. */
@@ -246,14 +248,16 @@ export function createAccountMarks({
 }
 
 /** For a page that shows them, called while it is being made: asks the account
- * when the page opens, when the member comes back to it, and every half minute
- * while something could not be sent. */
+ * when the page opens, when the member comes back to it, now and then while it
+ * is in view, and every half minute while something could not be sent. */
 export function lookWhileOpen(...all: readonly AccountMarks[]): void {
   for (const one of all) one.show();
   onMount(() => {
+    let lookedAt = 0;
     const look = () => {
-      if (document.visibilityState === 'visible')
-        for (const one of all) void one.look();
+      if (document.visibilityState !== 'visible') return;
+      lookedAt = Date.now();
+      for (const one of all) void one.look();
     };
     // Also when it is not known until later who is there.
     let of: string | undefined;
@@ -263,14 +267,18 @@ export function lookWhileOpen(...all: readonly AccountMarks[]): void {
       look();
     });
     const timer = setInterval(() => {
-      if (all.some((one) => one.waits())) look();
+      if (
+        all.some((one) => one.waits()) ||
+        Date.now() - lookedAt >= LOOK_EVERY_MS
+      )
+        look();
     }, AGAIN_EVERY_MS);
-    document.addEventListener('visibilitychange', look);
+    const stop = onComingBack(look);
     window.addEventListener('online', look);
     return () => {
       signedIn();
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', look);
+      stop();
       window.removeEventListener('online', look);
     };
   });

@@ -12,8 +12,10 @@ import {
   type SystemClaimState,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
+import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import type { Id64 } from '$lib/domain/id64';
+import { thisMinute } from '$lib/words/this-minute';
 import { claimLine, type ClaimLine } from './can-claim';
 
 /** The member's colonies: every system they have claimed. Undefined while it
@@ -28,7 +30,7 @@ export function createMyColoniesAnswer(wanted: () => boolean = () => true) {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getHaulColonies([], signal),
     enabled: accountId !== null && wanted(),
-    staleTime: 60_000,
+    ...whileOpen(5),
     retry: 0,
   }));
   return {
@@ -39,10 +41,10 @@ export function createMyColoniesAnswer(wanted: () => boolean = () => true) {
         (session.current.loading || (accountId !== null && answer.isPending))
       );
     },
-    // Never what was read before, once the query is failing: the sign-in may
-    // have ended.
     get data(): HaulColoniesAnswer | undefined {
-      return accountId === null || answer.isError ? undefined : answer.data;
+      return accountId === null || signInEnded(answer.error)
+        ? undefined
+        : answer.data;
     },
   };
 }
@@ -53,7 +55,7 @@ export function createCanClaim(
   systems: () => readonly Id64[],
   {
     mine = false,
-    now = Date.now,
+    now = () => thisMinute().valueOf(),
   }: {
     /** Whether the member's own colonies can be among them. */
     mine?: boolean;
@@ -72,8 +74,9 @@ export function createCanClaim(
       queryKey: queryKeys.canClaim(part),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getCanClaim(part, signal),
-      // What it is made from changes once a night.
+      // What it is made from changes once a night, or when a claim is heard of.
       staleTime: 5 * 60_000,
+      refetchOnWindowFocus: true,
       retry: 0,
     })),
   }));
@@ -83,7 +86,7 @@ export function createCanClaim(
       parts.flatMap((part, at) => {
         const answer = answers[at];
         if (!answer || answer.isPending) return [];
-        const found = answer.isError ? [] : answer.data;
+        const found = answer.data ?? [];
         return part.map((id): [string, SystemClaimState | null] => [
           id,
           found.find((one) => one.system_id64 === id) ?? null,
