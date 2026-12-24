@@ -4,7 +4,9 @@ happened in the meantime.
 **When it is said.** Only to a member who has been away for ``AWAY``, six hours:
 a night's sleep or a day at work is longer, dinner is not, and the site's own
 night, when most of this comes in, falls into the first. Coming back sooner is
-the same visit, however often. What is told is what happened from the beginning
+the same visit, however often. The page says that they are there as it is opened
+and when they do something on it, and never by itself (SinceLast.svelte): a page
+left in view overnight is nobody. What is told is what happened from the beginning
 of the visit before until the beginning of this one, so nothing falls between
 two visits and nothing is told in two.
 

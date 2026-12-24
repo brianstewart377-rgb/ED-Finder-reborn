@@ -10,6 +10,7 @@ import {
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axe from 'axe-core';
+import { onlineManager } from '@tanstack/svelte-query';
 import * as api from '$lib/api/client';
 import type {
   HaulAnswer,
@@ -222,6 +223,86 @@ describe('since they were last here', () => {
     await screen.findByTestId('now-build');
     await waitFor(() => expect(api.visitHome).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByTestId('now-since')).toBeNull());
+  });
+
+  describe('on a page that is left in view', () => {
+    const MINUTE = 60_000;
+    const asked = () => vi.mocked(api.visitHome).mock.calls.length;
+    const NEXT: LastVisit = { ...AWAY, box: 'home.1765801200', claimed: [SOL] };
+    beforeEach(() => {
+      vi.useRealTimers();
+      vi.useFakeTimers({
+        now: new Date('2026-12-15T00:20:40Z'),
+        toFake: ['Date', 'setInterval', 'clearInterval'],
+      });
+    });
+
+    it('does not say by itself that they are here, all night, and says it once they do something', async () => {
+      render(HomeNow);
+      await waitFor(() => expect(asked()).toBe(1));
+      // The line to the site goes and comes back, as it does at night.
+      await vi.advanceTimersByTimeAsync(6 * 60 * MINUTE);
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+      await vi.advanceTimersByTimeAsync(3 * 60 * MINUTE);
+      expect(asked()).toBe(1);
+      vi.mocked(api.visitHome).mockResolvedValue(NEXT);
+      await fireEvent.wheel(document.body);
+      expect(await box()).toHaveTextContent('Sol, which you saved');
+      expect(asked()).toBe(2);
+    });
+
+    it.each([
+      ['a press', () => fireEvent.click(document.body)],
+      ['a key', () => fireEvent.keyUp(document.body, { key: 'Tab' })],
+      ['a finger', () => fireEvent.touchMove(document.body)],
+      ['coming back to the window', () => fireEvent.focus(window)],
+    ])('takes %s for being here, not twice in ten minutes', async (_, act) => {
+      render(HomeNow);
+      await waitFor(() => expect(asked()).toBe(1));
+      await act();
+      await vi.advanceTimersByTimeAsync(9 * MINUTE);
+      await act();
+      expect(asked()).toBe(1);
+      await vi.advanceTimersByTimeAsync(2 * MINUTE);
+      await act();
+      await act();
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(asked()).toBe(2);
+    });
+
+    it('keeps what is new while they read it, and Got it is for what they have read', async () => {
+      vi.mocked(api.visitHome).mockResolvedValue({
+        ...AWAY,
+        lived_in: [{ system_id64: LP_634_1, system_name: 'LP 634-1' }],
+      });
+      render(HomeNow);
+      const since = await box();
+      const answer = Promise.withResolvers<LastVisit>();
+      vi.mocked(api.visitHome).mockReturnValue(answer.promise);
+      await vi.advanceTimersByTimeAsync(11 * MINUTE);
+      await fireEvent.wheel(document.body);
+      expect(asked()).toBe(2);
+      expect(since).toHaveTextContent('People live in LP 634-1 now');
+      // The next morning: the press is on what stands there.
+      answer.resolve({
+        ...AWAY,
+        lived_in: [{ system_id64: LP_634_1, system_name: 'LP 634-1' }],
+      });
+      await vi.advanceTimersByTimeAsync(8 * 60 * MINUTE);
+      vi.mocked(api.visitHome).mockResolvedValue(NEXT);
+      await fireEvent.click(
+        within(since).getByRole('button', { name: 'Got it' }),
+      );
+      await waitFor(() =>
+        expect(theAccount.has.one?.news).toEqual({ [AWAY.box!]: 'seen' }),
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('now-since')).toHaveTextContent(
+          'Sol, which you saved',
+        ),
+      );
+    });
   });
 
   it('leaves out a build whose line was put away on Haul, and one put back in the list', async () => {

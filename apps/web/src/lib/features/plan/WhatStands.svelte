@@ -5,11 +5,14 @@
   // are missing. It asks what the game does not say, and puts nothing in the
   // plan until the member presses.
   import { createQuery } from '@tanstack/svelte-query';
+  import { tick } from 'svelte';
   import type { PlanFacilityV1 } from '$lib/api';
   import {
     getHaulSites,
     getHaulStanding,
     getPlanCargoFigures,
+    type StandingBuild,
+    type StandingHere,
   } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
@@ -22,11 +25,14 @@
   import {
     countWords,
     goesIn,
+    newSince,
     putIn,
     rowsFor,
+    sinceWords,
     type Answer,
     type Became,
     type Put,
+    type StandingRow,
   } from './what-stands';
 
   let {
@@ -54,6 +60,9 @@
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let left = $state.raw(sitesLeftOut(storage));
   let open = $state(false);
+  /** The answer whose list the member has opened: they may have said something
+   * of it already, so it stays until they ask for a newer one. */
+  let held = $state.raw<StandingHere | null>(null);
   /** Which port a colonisation ship became, where the member said. */
   let became = $state.raw<Became>({});
   /** What was just put in, until the member has read it or undone it. */
@@ -78,22 +87,24 @@
     queryKey: [...HAUL_SITES_KEY, 'standing', systemId],
     queryFn: ({ signal }) => getHaulStanding(systemId, signal),
     enabled: own,
-    staleTime: 300_000,
+    // All that stands in the system is read for it: only when they come back.
+    staleTime: 600_000,
+    refetchOnWindowFocus: true,
     retry: false,
   }));
-  const builds = $derived(
-    own && standing.data?.system_id64 === systemId ? standing.data.builds : [],
-  );
+  const buildsOf = (answer: StandingHere | null | undefined) =>
+    own && answer?.system_id64 === systemId ? answer.builds : [];
+  const newest = $derived(buildsOf(standing.data));
   const figures = createQuery(() => ({
     notifyOnChangeProps: 'all' as const,
     queryKey: ['ed-finder', 'plan-cargo-figures'],
     queryFn: ({ signal }) => getPlanCargoFigures(signal),
-    enabled: builds.length > 0,
+    enabled: newest.length > 0,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
   }));
-  const rows = $derived(
+  const rowsOf = (builds: readonly StandingBuild[]) =>
     builds.length > 0 && !figures.isPending
       ? rowsFor({
           builds,
@@ -104,20 +115,52 @@
           figures: figures.data ?? null,
           became,
         })
-      : [],
-  );
+      : [];
   const empty = $derived(model.sites.length === 0);
   /** On a plan with builds in it, a site still being built that could be one
    * of its steps is asked about by itself (PlanNewSite). */
-  const offered = $derived(
+  const offeredOf = (rows: StandingRow[]) =>
     empty
       ? rows
       : rows.filter(
           ({ build, steps }) =>
             !left.includes(build.site_id ?? build.port_id ?? 0) &&
             (build.finished || steps.length === 0),
-        ),
+        );
+  const newestRows = $derived(rowsOf(newest));
+  const heldRows = $derived(
+    held === null || held === standing.data
+      ? newestRows
+      : rowsOf(buildsOf(held)),
   );
+  /** With nothing left on the list they opened, the newest is there. */
+  const rows = $derived(offeredOf(heldRows).length > 0 ? heldRows : newestRows);
+  const offered = $derived(offeredOf(rows));
+  /** What a newer answer has that the list before them has not. */
+  const since = $derived(
+    rows === newestRows
+      ? []
+      : newSince(rows, offeredOf(newestRows)).map(({ build }) => build),
+  );
+  const offerWords = $derived(
+    [
+      empty
+        ? `${missing}. You only say what the game does not.`
+        : `${missing} here ${offered.length === 1 ? 'is' : 'are'} not in the plan yet.`,
+      ...(since.length > 0 ? [`${sinceWords(since)}.`] : []),
+    ].join(' '),
+  );
+  /** The key goes with its line: the focus stays in the panel. */
+  async function showNewest(): Promise<void> {
+    held = standing.data ?? null;
+    await tick();
+    document.getElementById('plan-panel-standing-title')?.focus();
+  }
+  function openOrShut(): void {
+    open = !open;
+    if (open && offeredOf(heldRows).length === 0) held = null;
+    held ??= standing.data ?? null;
+  }
   const said = $derived(
     done && !rows.some(({ id }) => done?.ids.includes(id)) ? done.words : '',
   );
@@ -174,17 +217,14 @@
         <h2 id="plan-standing-offer">
           {empty ? 'Your colony already stands here' : 'From the game'}
         </h2>
-        <p>
-          {#if empty}{missing}. You only say what the game does not.{:else}{missing}
-            here {offered.length === 1 ? 'is' : 'are'} not in the plan yet.{/if}
-        </p>
+        <p>{offerWords}</p>
       </div>
       <div class="keys">
         <Key
           kind={empty ? 'main' : 'quiet'}
           aria-expanded={open}
           aria-controls="plan-panel-standing"
-          onclick={() => (open = !open)}
+          onclick={openOrShut}
           data-testid="plan-standing-open"
           >{empty
             ? 'Start from what stands here'
@@ -206,6 +246,12 @@
   trigger={() => offer?.querySelector('button')}
   onclose={() => (open = false)}
 >
+  {#if since.length > 0}
+    <p class="kit-panel since" role="status" data-testid="plan-standing-since">
+      <span>{sinceWords(since)}.</span>
+      <Key onclick={() => void showNewest()}>Show</Key>
+    </p>
+  {/if}
   {#if offered.length > 0}
     <StandingList
       rows={offered}
@@ -225,6 +271,7 @@
 
 <style>
   .stands,
+  .since,
   .done {
     display: flex;
     flex-wrap: wrap;
@@ -238,6 +285,7 @@
     flex: 1 1 18rem;
     min-width: 0;
   }
+  .since > span,
   .done > span {
     flex: 1 1 18rem;
   }

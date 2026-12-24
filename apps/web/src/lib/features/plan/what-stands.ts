@@ -608,6 +608,38 @@ export function putIn(
   };
 }
 
+/** The rows of a newer answer that are news to somebody who has the older one
+ * before them: not there before, or finished since. A finished build that has
+ * only got its other number since (its site's, then its port's) is not. */
+export function newSince(
+  before: readonly StandingRow[],
+  now: readonly StandingRow[],
+): StandingRow[] {
+  return now.filter(
+    ({ id, build }) =>
+      !before.some(
+        (one) =>
+          (one.build.finished || !build.finished) &&
+          (one.id === id ||
+            (plainName(build.name) !== '' &&
+              plainName(one.build.name) === plainName(build.name))),
+      ),
+  );
+}
+
+/** "2 more have been built since", "1 more has been built since, and 1
+ * started". */
+export function sinceWords(
+  builds: readonly Pick<StandingBuild, 'finished'>[],
+): string {
+  const done = builds.filter((one) => one.finished).length;
+  const going = builds.length - done;
+  const more = (count: number) =>
+    `${count} more ${count === 1 ? 'has' : 'have'}`;
+  if (!done) return `${more(going)} been started since`;
+  return `${more(done)} been built since${going ? `, and ${going} started` : ''}`;
+}
+
 /** "17 finished builds and 5 being built". */
 export function countWords(
   builds: readonly Pick<StandingBuild, 'finished'>[],

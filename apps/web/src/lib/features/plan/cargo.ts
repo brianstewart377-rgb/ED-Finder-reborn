@@ -9,6 +9,7 @@ import {
   isHauler,
   tonnes,
   tripsText,
+  whoseHold,
 } from '$lib/features/haul/haul';
 import { facilityName } from './facility-names';
 import type { PlannerSite } from './model';
@@ -33,14 +34,17 @@ export function tripsAt(tonnes: number, hold: number | null): number | null {
 }
 
 /** What Haul knows of the member's ships, as far as trips go. */
-export type Ships = Pick<HaulAnswer, 'hold_size_t' | 'commanders'>;
+export type Ships = Pick<
+  HaulAnswer,
+  'hold_size_t' | 'commanders' | 'my_commanders'
+>;
 
 /** The holds to count trips at. When two or more of the member's commanders
  * have a hauler's hold of their own, one for each, named, as on the Haul
- * page. Otherwise the one hold there is, unnamed: the only commander with a
- * hauler's hold, else the account's newest ship. A commander seen only in a
- * small ship is left out, as Haul counts no trips for one. Empty when there
- * is no hold to count by. */
+ * page. Otherwise the one hold there is: the only commander with a hauler's
+ * hold, else the account's newest ship, named where the other has none that is
+ * known. A commander seen only in a small ship is left out, as Haul counts no
+ * trips for one. Empty when there is no hold to count by. */
 function holdsFor(
   haul: Ships | null | undefined,
 ): { name: string | null; hold: number }[] {
@@ -53,8 +57,11 @@ function holdsFor(
       name: commanderName(one),
       hold: one.hold_size_t,
     }));
-  const hold = own.length === 1 ? own[0].hold_size_t : haul.hold_size_t;
-  return hold && hold > 0 ? [{ name: null, hold }] : [];
+  const [name, hold] =
+    own.length === 1
+      ? [own[0].commander_name?.trim() || null, own[0].hold_size_t]
+      : [whoseHold(haul), haul.hold_size_t];
+  return hold && hold > 0 ? [{ name, hold }] : [];
 }
 
 /** The trips to carry that much, in a sentence's words: "12 trips at your

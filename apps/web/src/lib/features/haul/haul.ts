@@ -5,6 +5,7 @@ import { figure, LANGUAGE } from '$lib/words/figures';
 import { thisMinute } from '$lib/words/this-minute';
 import type {
   CarrierFigure,
+  HaulAnswer,
   HaulBuild,
   HaulCarrier,
   HaulCommanderHold,
@@ -267,9 +268,26 @@ export function isHauler(hold: number): boolean {
   return hold >= HAULER_HOLD_T;
 }
 
+/** Whose the one hold is that trips are counted at, where the member has two
+ * commanders and only one's ship has been seen. Null when that goes without
+ * saying, and when nobody knows: the site keeps the newest hold also where no
+ * line said whose it was. */
+export function whoseHold(
+  answer: Pick<HaulAnswer, 'commanders' | 'my_commanders' | 'hold_size_t'>,
+): string | null {
+  const [one, ...more] = answer.commanders ?? [];
+  return one &&
+    more.length === 0 &&
+    (answer.my_commanders ?? []).length > 1 &&
+    one.hold_size_t === answer.hold_size_t
+    ? one.commander_name?.trim() || null
+    : null;
+}
+
 /** What stands after "Trips left:", a piece for each commander, and what is told
  * about it on asking: when each hold was seen, and what to do for one that is
- * not known. `trips` is the site's own count, at the one hold it has. */
+ * not known. `trips` is the site's own count, at the one hold it has, and
+ * `whose` is that hold's (`whoseHold`). */
 export function tripsLeft(
   leftTonnes: number,
   trips: number | null | undefined,
@@ -277,6 +295,7 @@ export function tripsLeft(
   seenAt: string | null | undefined,
   own: readonly HaulCommanderHold[],
   now: Date = new Date(),
+  whose: string | null = null,
 ): { each: string[]; help: string } {
   const seen = (at: string | null | undefined): string => {
     const when = asOf(at, now);
@@ -305,8 +324,12 @@ export function tripsLeft(
   }
   if (size && trips !== null && trips !== undefined)
     return {
-      each: [`${figure(trips)} (hold ${tonnes(size)})`],
-      help: `In your newest cargo ship${seen(seenAt)}.`,
+      each: [
+        `${whose ? `${whose} ` : ''}${figure(trips)} (hold ${tonnes(size)})`,
+      ],
+      help: whose
+        ? `In ${whose}'s newest cargo ship${seen(seenAt)}. No ship of your other commander has been seen yet: fly a cargo ship with EDMC running.`
+        : `In your newest cargo ship${seen(seenAt)}.`,
     };
   return {
     each: ['fly a cargo ship with EDMC running to see them'],
