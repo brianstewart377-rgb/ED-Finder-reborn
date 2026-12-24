@@ -9,7 +9,7 @@
   import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import { fromArrival, isStale } from '$lib/features/haul/haul';
-  import { onDay } from '$lib/features/exobiology/exobiology';
+  import { onDay } from '$lib/words/on-day';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
   import RouteKeys from '$lib/features/route/RouteKeys.svelte';
   import SoldOut from '$lib/features/route/SoldOut.svelte';

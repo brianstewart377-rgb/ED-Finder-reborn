@@ -8,7 +8,7 @@
   import Select from '$lib/components/kit/Select.svelte';
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
   import { economyLabel } from '$lib/features/explore/economy-words';
-  import { findHome } from '$lib/features/explore/find-home';
+  import { findHome } from '$lib/features/explore/find-link';
   import ReferenceSystemCombobox from './ReferenceSystemCombobox.svelte';
   import { buildHomeSearchUrl } from './search-url';
 

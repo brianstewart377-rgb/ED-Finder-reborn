@@ -9,7 +9,7 @@
   import { getHaulSites, type AutocompleteSystem } from '$lib/api/client';
   import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
-  import { findHome } from '$lib/features/explore/find-home';
+  import { findHome } from '$lib/features/explore/find-link';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
   import {

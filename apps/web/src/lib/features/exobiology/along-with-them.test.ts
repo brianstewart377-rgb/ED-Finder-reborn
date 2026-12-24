@@ -11,6 +11,7 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
+import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { ExobiologyTargets } from '$lib/api/client';
@@ -18,7 +19,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { everySeen, whereNow } from '$lib/features/last-seen/last-seen';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
-import { whosePlace } from '$lib/features/last-seen/whose-place';
+import { staysWith, whosePlace } from '$lib/features/last-seen/whose-place';
 import { commanderShown } from '$lib/persistence/stores';
 import rules from '../../../../../api/src/edfinder_api/exobiology/rules.json';
 import recordedElsewhere from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
@@ -79,10 +80,13 @@ function both(
     at: Omit<ReturnType<typeof seen>, 'longest_jump'> & {
       longest_jump: typeof JUMP | null;
     };
+    /** The site has heard another one from the same PC since. */
+    over?: boolean;
   }[]
 ) {
-  const commanders = each.map(({ who, at }) => ({
+  const commanders = each.map(({ who, at, over = false }) => ({
     ...at,
+    changed_over: over,
     commander: `Test Commander ${who}`,
     journal_fid: who === 'One' ? 'F1' : 'F2',
   }));
@@ -571,6 +575,137 @@ it('stays with its commander after a look at another page', async () => {
   await waitFor(() => expect(otherLine()).not.toBeNull());
   expect(targets()).toHaveLength(1);
   expect(box()).toHaveValue(real.start.name);
+});
+
+// One PC for both, and the site knows it: nobody waits for the minutes. The
+// other one has not been seen since now.
+function changedOver(to: 'One' | 'Two', one: Where = real.start) {
+  const left = Date.now();
+  return async () => {
+    const minutes = (Date.now() - left) / MINUTE;
+    const ofOne = {
+      who: 'One' as const,
+      at: seen(one, to === 'One' ? 0 : minutes),
+    };
+    const ofTwo = {
+      who: 'Two' as const,
+      at: seen(BETWEEN, to === 'Two' ? 0 : minutes, 14.2),
+    };
+    return to === 'One'
+      ? both(ofOne, { ...ofTwo, over: true })
+      : both(ofTwo, { ...ofOne, over: true });
+  };
+}
+const back = (who: string) =>
+  screen.queryByRole('button', {
+    name: `Back to Test Commander ${who}'s list`,
+  });
+
+it.each([true, false])(
+  'goes over at once when they change commander on the same PC (pressed: %s)',
+  async (pressed) => {
+    lastSeen.mockImplementation(async () =>
+      both({ who: 'One', at: seen(real.start) }),
+    );
+    await open();
+    const before = names();
+    if (pressed) await fireEvent.click(screen.getByTestId('exo-go'));
+    lastSeen.mockImplementation(changedOver('Two'));
+    await lookAgain(0.5);
+    await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
+    expect(asked.mock.calls[1][0].jumpRangeLy).toBe(14.2);
+    await waitFor(() =>
+      expect(line()).toHaveTextContent('Test Commander Two was seen there'),
+    );
+    expect(box()).toHaveValue('Between Stars');
+    expect(nextTargets.read().value?.whose).toBe('F2');
+    if (!pressed) {
+      expect(back('One')).toBeNull();
+      return;
+    }
+    // The list they flew along is not thrown away.
+    expect(screen.getByTestId('exo-aside')).toHaveTextContent(
+      'This list is for Test Commander Two.',
+    );
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    await fireEvent.click(back('One')!);
+    await waitFor(() => expect(names()).toEqual(before));
+    expect(back('One')).toBeNull();
+    expect(nextTargets.read().value?.whose).toBe('F1');
+    // It was asked for, so it stays, though it is Two who flies.
+    await lookAgain(5);
+    expect(names()).toEqual(before);
+    expect(box()).toHaveValue(real.start.name);
+    expect(otherLine()).toHaveTextContent('Test Commander Two is in');
+    // One flies again, and is left again.
+    lastSeen.mockImplementation(changedOver('One', FIRST.system));
+    await lookAgain(5);
+    expect(names()).toEqual(before);
+    lastSeen.mockImplementation(changedOver('Two', FIRST.system));
+    await lookAgain(5);
+    await waitFor(() => expect(targets()).toHaveLength(3));
+    await waitFor(() => expect(back('One')).not.toBeNull());
+  },
+);
+
+it('goes on with the list of the first one when they change back', async () => {
+  lastSeen.mockImplementation(async () =>
+    both({ who: 'One', at: seen(real.start) }),
+  );
+  await open();
+  const before = names();
+  await fireEvent.click(screen.getByTestId('exo-go'));
+  lastSeen.mockImplementation(changedOver('Two'));
+  await lookAgain(1);
+  await waitFor(() => expect(back('One')).not.toBeNull());
+  // Also after a look at another page.
+  cleanup();
+  await open();
+  await waitFor(() => expect(back('One')).not.toBeNull());
+  lastSeen.mockImplementation(changedOver('One'));
+  await lookAgain(1);
+  await waitFor(() => expect(names()).toEqual(before));
+  expect(targets()).toHaveLength(2);
+  expect(box()).toHaveValue(real.start.name);
+  // Two's was not in use: it is looked for again when it is Two's turn.
+  expect(screen.queryByTestId('exo-aside')).toBeNull();
+});
+
+it('lets go of a pick at once too, but not of one made after they had stopped', async () => {
+  lastSeen.mockImplementation(changedOver('One'));
+  await open();
+  await press(/Commander One/u);
+  const pickedAt = () => said().findIndex(([, on]) => on === 'true');
+  expect(pickedAt()).toBe(1);
+  lastSeen.mockImplementation(changedOver('Two'));
+  await lookAgain(1);
+  await waitFor(() => expect(pickedAt()).toBe(0));
+  await waitFor(() => expect(box()).toHaveValue('Between Stars'));
+  // They look at the one's place, though it is the other one who flies.
+  await press(/Commander One/u);
+  await lookAgain(5);
+  await lookAgain(40);
+  expect(said()[pickedAt()][0]).toContain('Test Commander One');
+  expect(box()).toHaveValue(real.start.name);
+  await lookAgain(20);
+  await waitFor(() => expect(pickedAt()).toBe(0));
+});
+
+it('begins afresh after a reload, with whoever was seen last or was picked', async () => {
+  const page = async () => {
+    // What a reload leaves of it all is what the tab has stored.
+    vi.resetModules();
+    const { whosePlace: picked, staysWith } =
+      await import('$lib/features/last-seen/whose-place');
+    return [get(picked)?.fid ?? null, get(staysWith)];
+  };
+  lastSeen.mockImplementation(async () => bothFly('One', real.start, BETWEEN));
+  await open();
+  await lookAgain(1);
+  expect(get(staysWith)?.fid).toBe('F1');
+  expect(await page()).toEqual([null, null]);
+  await press(/Commander Two/u);
+  expect(await page()).toEqual(['F2', null]);
 });
 
 it('says "now" only of what was heard of within the hour', async () => {

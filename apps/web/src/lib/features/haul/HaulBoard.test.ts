@@ -613,9 +613,11 @@ describe('the Haul page', () => {
       links: [],
     });
     render(HaulBoard);
-    expect(await screen.findByTestId('haul-carrier-link-button')).toBeTruthy();
+    await screen.findByTestId('haul-setup');
     // It waits in the panel: nothing opens by itself.
     expect(screen.getByTestId('haul-carrier-panel')).not.toBeVisible();
+    await fireEvent.click(screen.getByTestId('haul-carrier-open'));
+    expect(await screen.findByTestId('haul-carrier-link-button')).toBeVisible();
   });
 
   describe('the one place to set up a carrier', () => {
@@ -699,8 +701,8 @@ describe('the Haul page', () => {
       });
       vi.mocked(api.getCarrierLink).mockResolvedValue(links());
       render(HaulBoard);
+      await fireEvent.click(await screen.findByTestId('haul-carrier-open'));
       await screen.findByTestId('haul-carrier-link-button');
-      await fireEvent.click(screen.getByTestId('haul-carrier-open'));
       const panel = screen.getByTestId('haul-carrier-panel');
       expect(
         within(panel)
@@ -3366,6 +3368,26 @@ describe('the Haul page', () => {
       vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
       await vi.advanceTimersByTimeAsync(MINUTE);
       expect(line()).toBeNull();
+    });
+
+    it('says nothing of the first questions after a sleep or a hidden tab', async () => {
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      // One is asked in vain as the computer goes to sleep, and two as it wakes.
+      vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
+      await vi.advanceTimersByTimeAsync(MINUTE / 2);
+      vi.setSystemTime(Date.now() + 8 * 60 * MINUTE);
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(line()).toBeNull();
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      await vi.advanceTimersByTimeAsync(MINUTE / 2);
+      // It is still away, minutes later: that is said, with the last answer.
+      vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
+      vi.setSystemTime(Date.now() + 60 * MINUTE);
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(line()).toBeNull();
+      await vi.advanceTimersByTimeAsync(2 * MINUTE);
+      expect(line()).toHaveTextContent('ED-Finder has not answered since');
     });
 
     it('says at once that the sign-in has ended, with the way back in', async () => {

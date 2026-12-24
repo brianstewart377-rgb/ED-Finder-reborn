@@ -17,7 +17,6 @@
   import {
     getHaul,
     getHaulCarriers,
-    type CarrierLinkAnswer,
     type HaulAnswer,
     type HaulCarriersAnswer,
     type HaulTable,
@@ -25,7 +24,8 @@
   import { onComingBack } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
-  import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
+  import { inAdvance, late } from '$lib/components/late-part.svelte';
+  import LateNotice from '$lib/components/LateNotice.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -61,12 +61,12 @@
     ticksInWords,
   } from './build-marks';
   import BuildPace from './BuildPace.svelte';
-  import CarrierFitPanel from './CarrierFitPanel.svelte';
-  import { carrierState } from './carrier-link';
+  import { cameBack, carrierState } from './carrier-link';
+  import { createCarrierLinkAsking } from './carrier-link-asking.svelte';
   import { carriersNote } from './carriers-note';
-  import CarrierPanel from './CarrierPanel.svelte';
   import FinishedBuilds from './FinishedBuilds.svelte';
   import GoodsTable from './GoodsTable.svelte';
+  import { lateParts } from './late-parts';
   import type { LoadToBuy } from './load-to-buy';
   import { fitToWindow } from './pane-height';
   import PlannedBuilds from './PlannedBuilds.svelte';
@@ -93,7 +93,6 @@
     sharedWithText,
     tickedIds,
   } from './sharing';
-  import WhereToBuy from './WhereToBuy.svelte';
   import {
     buildNames,
     addsUpWanted,
@@ -155,6 +154,8 @@
     onpick?: (system: string) => void;
   } = $props();
 
+  // What a press opens, once its code is here (late-parts.ts).
+  const parts = $derived(lateParts.here);
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let given = $state.raw<HaulAnswer | null>(null);
   // The finished builds the member has put back in the list.
@@ -170,6 +171,7 @@
   // What the page's own asking came back with when it failed, and when the
   // site answered last.
   let trouble = $state.raw<unknown>(null);
+  let troubleAt = $state(0);
   let answeredAt = $state(0);
   // What is being looked at: one build by its market number (a planned one's
   // is below zero), all that are planned in the system, or the ticked ones.
@@ -193,10 +195,11 @@
   let loadMarkets = $state<number[] | null>(null);
   // One load of many, when Where to buy was opened for that.
   let oneLoad = $state.raw<LoadToBuy | null>(null);
-  // What the carrier panel has been told about the Frontier links, for the
-  // Carrier button, which the panel gives the focus back to.
-  let link = $state<CarrierLinkAnswer | null>(null);
-  let linkFailed = $state(false);
+  // How the carriers' links to Frontier stand, for the Carrier button and the
+  // carrier panel; and what the page's address said as it was opened, which is
+  // where Frontier says how a sign-in went.
+  const links = createCarrierLinkAsking();
+  const openedWith = typeof location === 'undefined' ? '' : location.search;
   // Where the member's carriers are, asked for when a panel that says so opens.
   let carriers = $state.raw<HaulCarriersAnswer | null>(null);
   let carriersFailed = $state(false);
@@ -546,12 +549,12 @@
   );
   const carrier = $derived(
     carrierState(
-      link,
+      links.answer,
       answer?.carrier_counted_t === null ||
         answer?.carrier_counted_t === undefined
         ? null
         : answer.carrier_at,
-      linkFailed,
+      links.failed,
       thisMinute().valueOf(),
     ),
   );
@@ -573,6 +576,37 @@
     if (panel === null) return;
     const to = haulingKey;
     untrack(() => void askForCarriers(to));
+  });
+
+  // The links are asked for once there is a Carrier button to say it.
+  const listing = $derived($auth.authenticated && somethingListed);
+  let shownBack = false;
+  $effect(() => {
+    if (listing) untrack(() => void links.load().then(maybeBack));
+  });
+  function maybeBack(): void {
+    if (shownBack || !cameBack(openedWith, links.answer?.links.length ?? 0))
+      return;
+    shownBack = true;
+    backFromFrontier();
+  }
+
+  // What is open and has no code yet is asked for; without a press, it is
+  // fetched once the builds stand there. A page with none has the plugin on it
+  // at once.
+  const setUpFirst = $derived(
+    answer !== null &&
+      builds.length + shared.length === 0 &&
+      !somethingListed &&
+      planned.ready,
+  );
+  $effect(() => {
+    if (panel === null && !setupOpen && !setUpFirst) late.missing = false;
+    else if (!lateParts.here) void lateParts.wanted();
+  });
+  const stands = $derived(answer !== null);
+  $effect(() => {
+    if (stands) return inAdvance(lateParts);
   });
 
   function shut(which: typeof panel): void {
@@ -677,8 +711,10 @@
         chosen = 'all';
     } catch (cause) {
       if (mine !== generation) return;
-      if (quiet) trouble = cause;
-      else if (cause instanceof ApiError && cause.status === 503)
+      if (quiet) {
+        trouble = cause;
+        troubleAt = Date.now();
+      } else if (cause instanceof ApiError && cause.status === 503)
         notReady = true;
       else problem = explain(cause);
     } finally {
@@ -1049,7 +1085,7 @@
   {#if problem}
     <p role="alert" data-testid="haul-problem">{problem}</p>
   {/if}
-  <NotAnswered {trouble} since={answeredAt} />
+  <NotAnswered {trouble} at={troubleAt} since={answeredAt} />
   <MarksUnreachable marks={buildMarks} what="Your ticks" />
   {#if builds.length + shared.length === 0}
     <section class="identity-panel" data-testid="haul-empty">
@@ -1070,10 +1106,10 @@
         </p>
       {/if}
     </section>
-    {#if !somethingListed && planned.ready}<FinishedBuilds
+    {#if setUpFirst}<FinishedBuilds
         builds={answer.finished ?? []}
         onputback={bringBack}
-      /><PluginKeysPanel />{/if}
+      />{#if parts}<parts.PluginKeysPanel />{/if}{/if}
   {/if}
   <RouteBox />
   <SiteNews
@@ -1538,7 +1574,7 @@
       open={panel === 'where'}
       onclose={() => shut('where')}
     >
-      {#if oneLoad}
+      {#if !parts}{:else if oneLoad}
         {@const { needs, system: forSystem } = oneLoad}
         <!-- Opened from Fill a carrier, for one load of many. -->
         <p class="state-copy" data-testid="haul-where-one-load">
@@ -1551,7 +1587,7 @@
           >
         </p>
         {#key oneLoad}
-          <WhereToBuy
+          <parts.WhereToBuy
             carriers={carriers?.carriers}
             marketId={null}
             {needs}
@@ -1577,7 +1613,7 @@
               .join(', ')}. What all your carriers already have is taken off.
           </p>
           {#key loadBuilds.map((build) => build.market_id).join(',')}
-            <WhereToBuy
+            <parts.WhereToBuy
               carriers={carriers?.carriers}
               marketId={null}
               needs={loadTable}
@@ -1591,7 +1627,7 @@
         {/if}
       {:else if table && somethingToBuy}
         {#key chosenBuild ? chosenBuild.market_id : (whereMemory ?? 'together')}
-          <WhereToBuy
+          <parts.WhereToBuy
             carriers={carriers?.carriers}
             marketId={chosenBuild && !isPlanned(chosenBuild)
               ? chosenBuild.market_id
@@ -1628,54 +1664,50 @@
       open={panel === 'fit'}
       onclose={() => shut('fit')}
     >
-      <CarrierFitPanel
-        builds={fitBuilds}
-        carriers={answer.carriers ?? []}
-        carrierAt={answer.carrier_at}
-        systemName={fitGroup?.name ?? 'this system'}
-        places={fitGroup?.key === haulingKey ? carriers?.carriers : []}
-        shown={panel === 'fit'}
-        onwhere={(markets) => {
-          oneLoad = null;
-          loadMarkets = markets;
-          panel = 'where';
-        }}
-        onload={(load) => {
-          // What the load's card has looked up is Where to buy's first answer.
-          if (load.found) rememberSearch('load', load.found);
-          loadMarkets = null;
-          oneLoad = load;
-          panel = 'where';
-        }}
-      />
+      {#if parts}<parts.CarrierFitPanel
+          builds={fitBuilds}
+          carriers={answer.carriers ?? []}
+          carrierAt={answer.carrier_at}
+          systemName={fitGroup?.name ?? 'this system'}
+          places={fitGroup?.key === haulingKey ? carriers?.carriers : []}
+          shown={panel === 'fit'}
+          onwhere={(markets) => {
+            oneLoad = null;
+            loadMarkets = markets;
+            panel = 'where';
+          }}
+          onload={(load) => {
+            // What the load's card has looked up is Where to buy's first answer.
+            if (load.found) rememberSearch('load', load.found);
+            loadMarkets = null;
+            oneLoad = load;
+            panel = 'where';
+          }}
+        />{/if}
     </SidePanel>
-    <!-- Made before it is opened: what the Carrier button says is asked for
-         in it. -->
     <SidePanel
       id="haul-carrier-panel"
       heading="Your carrier"
-      early
       trigger={() =>
         document.querySelector<HTMLElement>('[data-testid=haul-carrier-open]')}
       open={panel === 'carrier'}
       onclose={() => shut('carrier')}
     >
-      <CarrierPanel
-        goods={table?.goods ?? []}
-        mine={answer.my_carriers}
-        seen={answer.carrier_total_t !== null &&
-          answer.carrier_total_t !== undefined}
-        bind:link
-        bind:failed={linkFailed}
-        {carriers}
-        {carriersFailed}
-        haulingTo={chosenShared?.system_name ??
-          (planKey ? (active?.name ?? null) : null)}
-        oncarriers={() => void askForCarriers(haulingKey)}
-        counted={{ carriers: answer.carriers ?? [], at: answer.carrier_at }}
-        onreturned={backFromFrontier}
-        onsaved={() => refresh()}
-      />
+      {#if parts}<parts.CarrierPanel
+          goods={table?.goods ?? []}
+          mine={answer.my_carriers}
+          seen={answer.carrier_total_t !== null &&
+            answer.carrier_total_t !== undefined}
+          {links}
+          search={openedWith}
+          {carriers}
+          {carriersFailed}
+          haulingTo={chosenShared?.system_name ??
+            (planKey ? (active?.name ?? null) : null)}
+          oncarriers={() => void askForCarriers(haulingKey)}
+          counted={{ carriers: answer.carriers ?? [], at: answer.carrier_at }}
+          onsaved={() => refresh()}
+        />{/if}
     </SidePanel>
     <details
       class="haul-setup"
@@ -1684,10 +1716,13 @@
       data-testid="haul-setup"
     >
       <summary>The EDMC plugin: your PCs, their keys and the download</summary>
-      <PluginKeysPanel />
+      {#if parts}<parts.PluginKeysPanel />{/if}
     </details>
   {/if}
 {/if}
+{#if late.missing}<LateNotice
+    words="This part of Haul could not be opened. Your ticks are kept."
+  />{/if}
 
 <style>
   .haul-bar {

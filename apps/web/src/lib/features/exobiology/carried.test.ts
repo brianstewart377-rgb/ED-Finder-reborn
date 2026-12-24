@@ -9,6 +9,7 @@ import type {
   ExobiologyWhereToSell,
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { whosePlace } from '$lib/features/last-seen/whose-place';
 import { commanderShown } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
 import places from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
@@ -74,10 +75,13 @@ const theyAreIn = (system: typeof ETA) =>
     source: 'plugin',
   }));
 
-async function open(): Promise<void> {
+async function openMine(): Promise<void> {
   render(ExobiologyViews, { first: 'mine' });
   await screen.findByTestId('exo-lose');
   await later(0);
+}
+async function open(): Promise<void> {
+  await openMine();
   expect(atRisk()).toHaveTextContent('If you die now you lose about 108 M');
 }
 
@@ -88,6 +92,7 @@ beforeEach(() => {
   });
   localStorage.clear();
   commanderShown.set(FIRST.journal_fid!);
+  whosePlace.pick(null);
   session.set({ loading: false, authenticated: true });
   asked.mockReset().mockResolvedValue(real);
   vi.mocked(api.getExobiologyLastSeen).mockReset().mockResolvedValue({});
@@ -186,6 +191,40 @@ describe('what is on board, on a page left open', () => {
     await later(0.1);
     expect(document.body).toHaveTextContent('From Achenar');
     expect(document.body).not.toHaveTextContent('From Sol');
+  });
+
+  it('sells what both carry from where the same one is, whoever is seen last', async () => {
+    const [together, one, two] = real.holdings;
+    asked.mockResolvedValue({
+      ...real,
+      holdings: [together, one, { ...two, total_cr: one.total_cr }],
+    });
+    commanderShown.set('all');
+    const theyFly = (last: typeof one, before: typeof one, minutes: number) =>
+      vi.mocked(api.getExobiologyLastSeen).mockImplementation(async () => {
+        const commanders = [last, before].map((whose, at) => ({
+          system: whose === one ? ETA : SOL,
+          seen_at: new Date(Date.now() - at * minutes * MINUTE).toISOString(),
+          source: 'plugin' as const,
+          commander: whose.commander!,
+          journal_fid: whose.journal_fid!,
+        }));
+        return { ...commanders[0], commanders };
+      });
+    theyFly(one, two, 1);
+    await openMine();
+    theyFly(two, one, 1);
+    await later(5);
+    // The page is opened again: by then the site alone would go by Two.
+    cleanup();
+    whereToSell.mockClear();
+    await openMine();
+    await later(1);
+    expect(whereToSell.mock.lastCall?.[0]).toBe(one.journal_fid);
+    // One has stopped, and Two flies.
+    theyFly(two, one, 11);
+    await later(2);
+    expect(whereToSell.mock.lastCall?.[0]).toBe(two.journal_fid);
   });
 
   it('stays while the site does not answer, with what the member has open, and says when the sign-in has ended', async () => {

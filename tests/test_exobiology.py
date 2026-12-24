@@ -30,7 +30,7 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import cells, flown_past, jump_range, ranking, regions, rules, sightings, targets, to_sell  # noqa: E402
-from edfinder_api.haul import claims  # noqa: E402
+from edfinder_api.haul import claims, heard  # noqa: E402
 from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
@@ -974,6 +974,9 @@ def places(site, monkeypatch):
     async def no_jump(*_):
         return None
 
+    async def nothing_heard(*_):
+        return []
+
     async def one_commander(*_):
         return [{"commander_id": uuid.uuid4(), "journal_fid": "F1", "commander_name": "Test Commander One"}]
 
@@ -983,6 +986,7 @@ def places(site, monkeypatch):
     monkeypatch.setattr(to_sell, "nearest", nearest)
     monkeypatch.setattr(claims, "claimed", claimed)
     monkeypatch.setattr(route, "_longest_jump", no_jump)
+    monkeypatch.setattr(heard, "newest", nothing_heard)
     return placed
 
 
@@ -1035,6 +1039,45 @@ def test_each_of_two_commanders_comes_with_a_place_and_a_jump_of_their_own(site,
         answer["commanders"][0][name] for name in ("system", "longest_jump"))
     # Nothing was asked of anybody but the member.
     assert set(asked) == {MEMBER}
+
+
+def test_it_says_up_to_when_they_were_there_and_who_has_changed_over(site, places, monkeypatch):
+    """One jumped in 36 minutes ago and is on foot. Two was on the same PC before."""
+    ids, pc, laptop = {"F1": uuid.uuid4(), "F2": uuid.uuid4()}, uuid.uuid4(), uuid.uuid4()
+
+    def ago(minutes: int) -> datetime:
+        return SEEN_AT - timedelta(minutes=minutes)
+
+    where = {ids["F1"]: targets.LastSeen(SOL, "Sol", ago(36), "plugin"),
+             ids["F2"]: targets.LastSeen(5, "Far Out", ago(20), "plugin")}
+    lines = []
+
+    async def commanders(*_):
+        return [{"commander_id": ids[fid], "journal_fid": fid, "commander_name": fid} for fid in ids]
+
+    async def last_seen(_, schema, account_id, whose=None):
+        return where[whose.commander_id if whose else ids["F2"]]
+
+    async def newest(*_):
+        return [heard.Newest(*line) for line in lines]
+
+    monkeypatch.setattr(route, "verified_commanders", commanders)
+    monkeypatch.setattr(targets, "last_seen", last_seen)
+    monkeypatch.setattr(heard, "newest", newest)
+
+    def told():
+        answer = site("/api/v1/exobiology/last-seen").json()
+        # What stands beside the list is of whoever was seen last.
+        assert answer["system"] == answer["commanders"][0]["system"] and answer["seen_at"] == answer["commanders"][0]["seen_at"]
+        return [(one["journal_fid"], (SEEN_AT - datetime.fromisoformat(one["seen_at"])) / timedelta(minutes=1),
+                 one["changed_over"]) for one in answer["commanders"]]
+
+    assert told() == [("F2", 20, False), ("F1", 36, False)]
+    lines = [(pc, "F1", ago(3)), (pc, "F2", ago(20))]
+    assert told() == [("F1", 3, False), ("F2", 20, True)]
+    # Each on a PC of their own.
+    lines = [(pc, "F1", ago(3)), (laptop, "F2", ago(2))]
+    assert told() == [("F2", 2, False), ("F1", 3, False)]
 
 
 def test_one_commander_is_not_listed_apart(site, places):

@@ -4,6 +4,7 @@
 import { ApiError } from '@ed-finder/api-client/core';
 import { signInEnded } from '$lib/api/while-open';
 import { figure, LANGUAGE, millions } from '$lib/words/figures';
+import { onDay } from '$lib/words/on-day';
 import type {
   ExobiologyFind,
   ExobiologyStop,
@@ -14,7 +15,7 @@ import { ago as agoToTheMinute } from '$lib/features/haul/carrier-link';
 import type { Seen } from '$lib/features/last-seen/last-seen';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 
-export { millions };
+export { millions, onDay };
 
 /** What can be looked for (CHOICES in apps/api/src/edfinder_api/exobiology/rules.py). */
 export const SPECIES = [
@@ -81,16 +82,6 @@ export function bonusChip(target: ExobiologyTarget, now: Date): BonusBadge {
   return target.walked.state === 'yes'
     ? badge
     : { ...badge, text: `Bonus: ${badge.text.toLowerCase()}` };
-}
-
-const day = new Intl.DateTimeFormat(LANGUAGE, {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-export function onDay(when: string): string {
-  return day.format(new Date(when));
 }
 
 const month = new Intl.DateTimeFormat(LANGUAGE, {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { findHome } from '$lib/features/explore/find-home';
+  import { findHome } from '$lib/features/explore/find-link';
   import AccountControls from './AccountControls.svelte';
   import BrandLogo from './BrandLogo.svelte';
   import LookSwitch from './LookSwitch.svelte';

@@ -2,7 +2,7 @@
   // What the member carries unsold: gone if they die.
   import { resolve } from '$app/paths';
   import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
-  import { onDay } from '$lib/features/exobiology/exobiology';
+  import { onDay } from '$lib/words/on-day';
   import { knowing, onBoard, type AsOf } from '$lib/features/exobiology/as-of';
   import { counted, credits } from '$lib/features/exobiology/my-samples';
   import NothingKey from '$lib/features/exobiology/NothingKey.svelte';

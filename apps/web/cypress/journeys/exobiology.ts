@@ -526,6 +526,25 @@ describe('What a member does on the Exobiology page', () => {
         });
         nothingScrollsSideways();
         cy.checkA11y();
+        // The list they flew along is still there, as it was.
+        cy.get('[data-testid=exo-aside]').should(
+          'contain.text',
+          'This list is for Test Commander Two.',
+        );
+        cy.contains('button', "Back to Test Commander One's list").click();
+        // And so is this one: by the answer Two is at one of its targets.
+        cy.get('[data-testid=exo-aside]')
+          .should('contain.text', 'This list is for Test Commander One.')
+          .and('contain.text', "Back to Test Commander Two's list");
+        cy.get('[data-testid=exo-last-place]').should(
+          'contain.text',
+          `Test Commander One is in ${first.system.name} now.`,
+        );
+        cy.get('[data-testid=exo-next]').should(
+          'contain.text',
+          second.system.name,
+        );
+        cy.get('@targets.all').should('have.length', 2);
       });
     });
 

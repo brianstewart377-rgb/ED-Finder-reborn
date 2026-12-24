@@ -18,7 +18,11 @@
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { mapHref } from '$lib/features/map/map-href';
-  import { whereNow } from '$lib/features/last-seen/last-seen';
+  import {
+    anotherOne,
+    whereNow,
+    type Seen,
+  } from '$lib/features/last-seen/last-seen';
   import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import BringButton from './BringButton.svelte';
@@ -68,33 +72,38 @@
   );
   const note = $derived(answer && leftOut(answer, order, marked));
 
-  /** Where they are, when the distances are from somewhere else. */
+  /** Whose place the distances are from. */
+  let whose = $state.raw<Seen | null>(null);
+  /** Where that one is, when the distances are from somewhere else. */
+  const own = $derived(whose && where.of(whose.fid));
   const moved = $derived(
-    where.chosen &&
-      answer &&
-      where.chosen.system.id64 !== answer.last_seen.system?.id64
-      ? where.chosen
+    own && answer && own.system.id64 !== answer.last_seen.system?.id64
+      ? own
       : null,
   );
-  /** Whose place the distances are from, by name where they have two. */
-  let whose = $state<string | null>(null);
+  /** The other one of theirs: seen since, or picked by name. */
+  const other = $derived(
+    answer &&
+      (where.picked && where.picked !== own?.fid
+        ? where.of(where.picked)
+        : anotherOne(where.each, own, now.valueOf(), where.now)),
+  );
   let looking = $state(false);
   let begun = false;
   // Once it is known whose place that is.
   $effect(() => {
     if (!where.settled || begun) return;
     begun = true;
-    untrack(() => void ask());
+    untrack(() => void ask(where.chosen));
   });
   onDestroy(() => asking.abort());
 
-  async function ask(): Promise<void> {
-    const from = where.chosen;
+  async function ask(from: Seen | null): Promise<void> {
     trouble = null;
     looking = true;
     try {
       answer = await getExobiologyFlownPast(from?.fid ?? null, asking.signal);
-      whose = from?.commander ?? null;
+      whose = from;
       now = new Date();
     } catch (cause) {
       if (!asking.signal.aborted) trouble = cause;
@@ -106,7 +115,8 @@
 {#if trouble && !answer}
   <p role="alert" data-testid="exo-flown-problem">
     {whyNotRead(trouble)}
-    {#if !signInEnded(trouble)}<Key onclick={() => void ask()}>Try again</Key
+    {#if !signInEnded(trouble)}<Key onclick={() => void ask(where.chosen)}
+        >Try again</Key
       >{/if}
   </p>
 {:else if answer === null}
@@ -121,19 +131,31 @@
 {:else}
   <div class="summary" data-testid="exo-flown-total">
     <h2>{totalPassed(answer)}</h2>
-    {#if nearLine(answer, whose)}
-      <p data-testid="exo-flown-near">{nearLine(answer, whose)}</p>
-    {/if}
-    {#if moved}
-      {@const [who, place, when] = whereNow(moved, where.now)}
-      <p class="moved" data-testid="exo-flown-moved">
-        <span role="status">{who} <strong>{place}</strong> {when}.</span>
-        <Key disabled={looking} onclick={() => void ask()}
-          >{looking ? 'Looking…' : 'Look from there'}</Key
-        >
-        {#if trouble}<span role="alert">{whyNotRead(trouble)}</span>{/if}
+    {#if nearLine(answer, whose?.commander ?? null)}
+      <p data-testid="exo-flown-near">
+        {nearLine(answer, whose?.commander ?? null)}
       </p>
     {/if}
+    {#each [moved, other] as one, at (at)}
+      {#if one}
+        {@const [who, place, when] = whereNow(one, where.now)}
+        <p
+          class="moved"
+          data-testid={one === moved ? 'exo-flown-moved' : 'exo-flown-other'}
+        >
+          <span role="status">{who} <strong>{place}</strong> {when}.</span>
+          <Key
+            disabled={looking}
+            aria-label={one === other && !looking
+              ? `Look from there, for ${one.commander}`
+              : undefined}
+            onclick={() => void ask(one)}
+            >{looking ? 'Looking…' : 'Look from there'}</Key
+          >
+        </p>
+      {/if}
+    {/each}
+    {#if trouble}<p role="alert">{whyNotRead(trouble)}</p>{/if}
     <p>
       <Term
         label="Not in the journals ED-Finder has"

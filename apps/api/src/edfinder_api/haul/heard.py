@@ -19,6 +19,12 @@ first line of exploration from that time on clears it. The API is one process
 (haul/tracker.py), and one that has just started only takes a docking longer to
 know.
 
+WHO HAS CHANGED OVER. A commander whose PC has since sent lines of another one of
+the member's has stopped: the member changed commander there. Two who fly at once
+are on two PCs, with a key each, and neither has. The Exobiology page goes by it,
+and by how long a commander has stayed where they are (routers/exobiology.py,
+last-seen): a system is told once, and they may be on foot there for an hour.
+
 Until migration 063 has been applied the table is missing; ``ready`` says so.
 All SQL is parameterised.
 """
@@ -29,7 +35,7 @@ import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 from edfinder_api.config import log
 from edfinder_api.journal.commanders import verified_commanders
@@ -197,6 +203,60 @@ async def forget(conn: Any, plugin_key_id: uuid.UUID) -> None:
         del _berths[mine]
     if await ready(conn):
         await conn.execute("DELETE FROM v3_private.plugin_heard WHERE plugin_key_id = $1", plugin_key_id)
+
+
+class Newest(NamedTuple):
+    """Of one commander on one PC: up to when it is known what they did there."""
+    pc: uuid.UUID
+    journal_fid: str
+    # The game's time of the newest line of theirs from there, which past journals
+    # never make older; it is up to ``EVERY`` behind what has come.
+    game_at: datetime
+    explored_at: Optional[datetime] = None
+    unexplored_since: Optional[datetime] = None
+
+
+async def newest(conn: Any, account_id: uuid.UUID) -> list[Newest]:
+    """Of the member's own live keys, a row for each commander played there. None
+    until migration 063."""
+    if not await ready(conn):
+        return []
+    return [Newest(**row) for row in await conn.fetch(
+        """
+        SELECT plugin_key_id AS pc, journal_fid, game_at, explored_at, unexplored_since
+          FROM v3_identity.plugin_key JOIN v3_private.plugin_heard USING (plugin_key_id)
+         WHERE account_id = $1 AND revoked_at IS NULL
+        """, account_id)]
+
+
+def changed_over(lines: Iterable[Newest], seen: Mapping[str, Optional[datetime]]) -> frozenset[str]:
+    """Who has stopped, of the commanders in ``seen`` (by their FIDs, with when each
+    was last seen anywhere). Of one who has been seen since by another way, in a
+    journal uploaded by hand or from a PC whose key is gone, it is not known."""
+    lines = [one for one in lines if one.journal_fid in seen]
+    found = set()
+    for fid, seen_at in seen.items():
+        last = max((one for one in lines if one.journal_fid == fid), key=lambda one: one.game_at, default=None)
+        if last is None or (seen_at is not None and seen_at - last.game_at >= EVERY):
+            continue
+        since = max(last.game_at, seen_at or last.game_at)
+        if any(one.pc == last.pc and one.journal_fid != fid and one.game_at > since for one in lines):
+            found.add(fid)
+    return frozenset(found)
+
+
+def still_there(lines: Iterable[Newest], journal_fid: str, seen_at: datetime, told_by_plugin: bool) -> Optional[datetime]:
+    """Up to when a commander is known to have been where they were seen: a PC that
+    would have said if they had left has sent lines of them since. That is one that
+    tells each system (``told_by_plugin``: so it was known where they were), or
+    sends their exploration, a jump among it. None where nothing says so: another
+    PC has sent lines of them since too, or a jump is missing."""
+    since = [one for one in lines if one.journal_fid == journal_fid and one.game_at > seen_at - EVERY]
+    if len(since) != 1:
+        return None
+    (one,) = since
+    explores = one.explored_at is not None and one.explored_at > seen_at - EVERY
+    return one.game_at if one.game_at > seen_at and one.unexplored_since is None and (told_by_plugin or explores) else None
 
 
 @dataclass(frozen=True)

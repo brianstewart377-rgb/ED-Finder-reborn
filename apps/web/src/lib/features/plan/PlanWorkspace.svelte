@@ -108,7 +108,7 @@
   import { PLAN_WORDS } from './presentation';
   import { attentionCount, attentionItems } from './attention';
   import { facilityName, facilityShortName } from './facility-names';
-  import { findHome } from '$lib/features/explore/find-home';
+  import { findHome } from '$lib/features/explore/find-link';
   import type { PlanTab } from './tabs';
   import {
     signedPoints,

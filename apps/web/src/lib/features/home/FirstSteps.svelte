@@ -5,7 +5,7 @@
   import { Check } from '@lucide/svelte';
   import { resolve } from '$app/paths';
   import type { HaulSharedBuild } from '$lib/api/client';
-  import { findHome } from '$lib/features/explore/find-home';
+  import { findHome } from '$lib/features/explore/find-link';
   import { buildNames, tonnes } from '$lib/features/haul/haul';
 
   let {

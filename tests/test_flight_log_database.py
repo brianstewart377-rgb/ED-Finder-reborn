@@ -25,7 +25,7 @@ from tests.test_journal_history import the_galaxy  # noqa: E402
 from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
 from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 from tests.test_my_samples_database import SLOW, send, site  # noqa: E402, F401
-from edfinder_api.exobiology import my_samples  # noqa: E402
+from edfinder_api.exobiology import my_samples, targets  # noqa: E402
 from edfinder_api.journal import firsts, flight_log, holes  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
@@ -286,6 +286,9 @@ def test_only_the_lines_wanted_are_looked_at(long_records, mode):
         (flight_log.DAYS_SQL, flight_log.days_values(me, me, zone), BY_TIME, 417 * 20),
         (flight_log.EVENTS_SQL, flight_log.events_values(me, me, day, zone), BY_TIME, a_day + 20),
         (flight_log.BEFORE_SQL, [me, me, list(firsts.JUMPS), started], BY_TIME, 20),
+        # Where they were last seen: an open Exobiology page asks it every minute.
+        (targets.JOURNAL_SQL, [me, list(targets._TRAVELLED)], BY_TIME, 20),
+        (targets.JOURNAL_OF_ONE_SQL, [me, list(targets._TRAVELLED), me], BY_TIME, 20),
         (flight_log.SCANNED_BEFORE_SQL, [me, me, *bodies, started], BY_BODY, 2 * 200),
     ]
     for statement, values, suits, most in statements:
