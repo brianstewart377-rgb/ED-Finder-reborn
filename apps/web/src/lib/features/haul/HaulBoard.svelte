@@ -46,6 +46,7 @@
   import { createHaulAsking } from './haul-asking.svelte';
   import { createHaulCarriers } from './haul-carriers.svelte';
   import { createHaulLooking } from './haul-looking.svelte';
+  import HaulSetUp from './HaulSetUp.svelte';
   import { lateParts } from './late-parts';
   import type { LoadToBuy } from './load-to-buy';
   import { fitToWindow } from './pane-height';
@@ -129,6 +130,8 @@
   // looked at, or the builds being counted when none is chosen. The other two
   // stay open as builds are ticked or another is chosen.
   let panel = $state<'where' | 'fit' | 'carrier' | null>(null);
+  let setup = $state<HaulSetUp>();
+  let setupOpen = $state(false);
   // The sites of a carrier load, by market number, when Where to buy was
   // opened from Fill a carrier for them; null when it is about what is being
   // looked at.
@@ -411,16 +414,6 @@
       void asking.refresh().then(openAsked);
     }
   });
-
-  /** What each PC sends is with the plugin, at the foot of the page. */
-  let setup = $state<HTMLDetailsElement>();
-  let setupOpen = $state(false);
-  async function showPcs(): Promise<void> {
-    setupOpen = true;
-    await tick();
-    setup?.scrollIntoView?.({ block: 'start' });
-    setup?.querySelector('summary')?.focus({ preventScroll: true });
-  }
 </script>
 
 {#snippet status()}
@@ -447,7 +440,7 @@
         <button
           type="button"
           class="haul-text-button"
-          onclick={() => void showPcs()}
+          onclick={() => void setup?.show()}
           data-testid="haul-your-pcs">Your PCs</button
         >
       {/if}
@@ -1167,15 +1160,7 @@
           onsaved={() => asking.refresh()}
         />{/if}
     </SidePanel>
-    <details
-      class="haul-setup"
-      bind:open={setupOpen}
-      bind:this={setup}
-      data-testid="haul-setup"
-    >
-      <summary>The EDMC plugin: your PCs, their keys and the download</summary>
-      {#if parts}<parts.PluginKeysPanel />{/if}
-    </details>
+    <HaulSetUp bind:open={setupOpen} bind:this={setup} />
   {/if}
 {/if}
 {#if late.missing}<LateNotice
@@ -1530,17 +1515,6 @@
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
-  }
-
-  .haul-setup {
-    margin-block: 1.5rem 1rem;
-  }
-  .haul-setup summary {
-    width: fit-content;
-    margin-bottom: 0.5rem;
-    color: var(--neon);
-    font-size: 0.9rem;
-    cursor: pointer;
   }
 
   @media (max-width: 87.5rem) {
