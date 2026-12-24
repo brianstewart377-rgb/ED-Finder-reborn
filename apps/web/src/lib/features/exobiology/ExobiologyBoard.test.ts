@@ -423,15 +423,15 @@ describe('the list', () => {
     ).toBeVisible();
     // The trip's worth together, and each planet's own.
     expect(rowsShown()[0]).toHaveTextContent('2 planets on one trip');
-    expect(rowsShown()[0]).toHaveTextContent('174 M on average, 136 M an hour');
+    expect(rowsShown()[0]).toHaveTextContent('153 M on average, 119 M an hour');
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
     const planets = within(first).getAllByTestId('exo-planet');
     expect(planets).toHaveLength(2);
     expect(planets[0]).toHaveTextContent('Planet D 4');
     expect(planets[0]).toHaveTextContent('97%');
-    // What is likely is the bonus, and it says so.
-    expect(planets[0]).toHaveTextContent('Bonus: likely');
-    expect(planets[0]).toHaveTextContent('87 M');
+    // The word is about the bonus, and it says so.
+    expect(planets[0]).toHaveTextContent('Bonus: maybe');
+    expect(planets[0]).toHaveTextContent('76 M');
     // An old record cannot say whether the planet can be landed on.
     expect(FIRST.targets[0].landing).toBe('old_record');
     expect(planets[0]).toHaveTextContent('check you can land');
@@ -439,7 +439,7 @@ describe('the list', () => {
     const alone = screen.getAllByTestId('exo-stop')[2];
     expect(within(alone).queryAllByTestId('exo-planet')).toHaveLength(0);
     expect(alone).toHaveTextContent('Planet 3 check you can land');
-    expect(alone).toHaveTextContent('87 M on average, 129 M an hour');
+    expect(alone).toHaveTextContent('76 M on average, 113 M an hour');
     cleanup();
     asked.mockResolvedValue(many);
     await openAndSearch();
@@ -553,7 +553,7 @@ describe('the list', () => {
     );
     await openAndSearch();
     expect(rowsShown()[0]).toHaveTextContent('1 planet');
-    expect(rowsShown()[0]).toHaveTextContent('87 M');
+    expect(rowsShown()[0]).toHaveTextContent('76 M');
     // The hour is that of the trip to the one that is left.
     const { cr_per_hour } = withOnly(FIRST, [FIRST.targets[1]]);
     const anHour = Math.round(cr_per_hour / 1e6);
@@ -819,7 +819,7 @@ describe('one target', () => {
     expect(panel).toHaveTextContent('It pays 19.0 M, or 95.1 M with the bonus');
     expect(panel).toHaveTextContent('Class K, which suits it.');
     expect(panel).toHaveTextContent('no record of who has walked here');
-    expect(panel).toHaveTextContent('Of 192 planets like that, 17');
+    expect(panel).toHaveTextContent('Of 47 planets like that, 13');
     expect(panel).toHaveTextContent('1 more planet in this system');
     expect(panel).toHaveTextContent('About 77 minutes on average');
     expect(within(panel).getByTestId('exo-checklist')).toHaveTextContent(
@@ -918,11 +918,14 @@ describe('the words', () => {
       expect(odds(one)).not.toContain('mapped');
   });
 
+  /** No planet with no record has such odds: the best of them is 4 in 5. */
+  const withOdds = (chance: number) =>
+    as({ bonus: { ...MAPPED.bonus, chance } });
+
   it('says on a planet’s line that the word is about the bonus', () => {
     const chip = (one: ExobiologyTarget) => bonusChip(one, NOW).text;
-    expect(new Set(PLANETS.map(chip))).toEqual(
-      new Set(['Bonus: likely', 'Bonus: maybe']),
-    );
+    expect(new Set(PLANETS.map(chip))).toEqual(new Set(['Bonus: maybe']));
+    expect(chip(withOdds(0.93))).toBe('Bonus: likely');
     expect(chip(free(seen_at, 0.999))).toBe('Bonus: seen free 2 days ago');
     // Only a planet is walked on.
     expect(chip(as({ walked: { state: 'yes', seen_at } }))).toBe('Walked on');
@@ -983,13 +986,13 @@ describe('the words', () => {
   });
 
   it('calls the odds of the bonus likely only when they are', () => {
-    const words = PLANETS.map((one) => [
-      one.bonus.chance >= 0.9,
-      bonusBadge(one, NOW).text,
-    ]);
-    expect(new Set(words.map(String))).toEqual(
-      new Set(['true,Likely', 'false,Maybe']),
-    );
+    for (const one of PLANETS) {
+      expect(one.bonus.chance).toBeLessThan(0.9);
+      expect(bonusBadge(one, NOW).text).toBe('Maybe');
+    }
+    const [first] = PLANETS;
+    const likely = { ...first, bonus: { ...first.bonus, chance: 0.9 } };
+    expect(bonusBadge(likely, NOW).text).toBe('Likely');
   });
 
   it('says how often a Stratum on a map is the one that is looked for', () => {
@@ -1115,8 +1118,8 @@ describe('the figures', () => {
     expect(average / there).toBeCloseTo(planet.finds[0].chance!, 1);
     expect(planetPay(planet)).toBe(`${there} M if it is there`);
     // At 97% the two are the same to anybody.
-    expect(payInWords(FIRST, FIRST.targets)).toBe('174 M on average');
-    expect(planetPay(FIRST.targets[0])).toBe('87 M');
+    expect(payInWords(FIRST, FIRST.targets)).toBe('153 M on average');
+    expect(planetPay(FIRST.targets[0])).toBe('76 M');
     const several = real.stops.find(({ targets }) => targets.length === 3)!;
     expect(payInWords(several, several.targets)).toMatch(
       /on average, \d+ M if all of it is there$/u,

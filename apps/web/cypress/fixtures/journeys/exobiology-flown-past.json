@@ -59,13 +59,13 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.93,
+          "chance": 0.786,
           "basis": "nothing_recent",
-          "measured_walked": 17,
-          "measured": 192
+          "measured_walked": 13,
+          "measured": 47
         },
-        "pay_cr": 87967087,
-        "pay_if_there_cr": 89762334,
+        "pay_cr": 77183848,
+        "pay_if_there_cr": 78759029,
         "minutes": 36.75,
         "gravity_g": 0.38972988681554,
         "temperature_k": 205.98822,
@@ -126,13 +126,13 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.93,
+          "chance": 0.786,
           "basis": "nothing_recent",
-          "measured_walked": 17,
-          "measured": 192
+          "measured_walked": 13,
+          "measured": 47
         },
-        "pay_cr": 87967087,
-        "pay_if_there_cr": 89762334,
+        "pay_cr": 77183848,
+        "pay_if_there_cr": 78759029,
         "minutes": 36.75,
         "gravity_g": 0.152534210257979,
         "temperature_k": 179.025482,
@@ -193,13 +193,13 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.93,
+          "chance": 0.786,
           "basis": "nothing_recent",
-          "measured_walked": 17,
-          "measured": 192
+          "measured_walked": 13,
+          "measured": 47
         },
-        "pay_cr": 87967087,
-        "pay_if_there_cr": 89762334,
+        "pay_cr": 77183848,
+        "pay_if_there_cr": 78759029,
         "minutes": 36.75,
         "gravity_g": 0.197940246762517,
         "temperature_k": 177.205444,

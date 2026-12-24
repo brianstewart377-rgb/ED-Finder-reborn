@@ -1,5 +1,5 @@
 {
-  "version": "exobiology-5",
+  "version": "exobiology-6",
   "about": "What the Exobiology page's figures are made from. Every rule and number says where it is from. The species rules are measured from sightings and body records: none is taken from another tool's rules. Only species with measured chances are here; the others are in species_cells.json.",
   "odyssey_released": {
     "at": "2021-05-19T11:30:00+00:00",
@@ -24,9 +24,11 @@
       "genus_list": {"walked": 7, "of": 11},
       "signals": {"walked": 18, "of": 34},
       "recent_upload": {"walked": 20, "of": 58},
-      "nothing_recent": {"walked": 17, "of": 192}
+      "nothing_recent": {"walked": 13, "of": 47}
     },
-    "walked_source": "How many planets with life had been walked on, by what the public records said beforehand: 338 planets in 156 systems, from game journals, 20 December 2026. The groups overlap and the counts are small, so the ranking uses (walked + 1) / (of + 2). \"mapped\" is the one group that goes by the game's own word (WasMapped on the first scan) and not by the public records: 31 of the 48 planets it called mapped had been walked on, and 6 of the 289 it called not mapped. It is one figure for every planet: the lighter ones (up to 0.45 g) had 28 of 35 and the heavier 3 of 13, from too few systems to go by."
+    "walked_source": "How many planets with life had been walked on, by what the public records said beforehand, from game journals, December 2026. All but nothing_recent: 338 planets in 156 systems, up to 20 December. The groups overlap and the counts are small, so the ranking uses (walked + 1) / (of + 2). \"mapped\" is the one group that goes by the game's own word (WasMapped on the first scan) and not by the public records: 31 of the 48 planets it called mapped had been walked on, and 6 of the 289 it called not mapped. It is one figure for every planet: the lighter ones (up to 0.45 g) had 28 of 35 and the heavier 3 of 13, from too few systems to go by.",
+    "nothing_recent_source": "Planets on public record in a system nobody had reported from since Odyssey, from game journals, December 2026: 13 of 47 had been walked on (range 0.17 to 0.42). They lie in 29 systems, and 11 of those had one walked on. Systems are what is separate, for whoever walks on one planet of a system mostly does the others too, so the range is wider than that. Until version 5 this was 17 of 192. That was wrong for this page: 153 of the 250 planets behind it and recent_upload were on no public record at all, and only 4 of those had been walked on. So at least 95 of the 192 were planets this page can never list. Two things differ still: the count goes by Odyssey and the page by two years. A planet in a system last reported between the two gets this figure as well, which may be a little too hopeful: the nearest that was counted is a planet with a record since Odyssey that tells of no life, 6 of 18 (4 of 10 systems). It is not split by gravity: too few were counted.",
+    "recent_upload_source": "Counted before the planets on no record were known to be among them, so some of the 58 may be such, and the true figure is then higher. How many is not known. Those on record in a system reported from since Odyssey came to 15 of 37 (7 of 20 systems, range 0.26 to 0.57): 6 of 18 with a record since Odyssey that tells of no life, and 9 of 19 with an older one. That holds 20 of 58, and it is about another time than two years, so this one is left as it is."
   },
   "time": {
     "minutes_per_jump": 1.2,
