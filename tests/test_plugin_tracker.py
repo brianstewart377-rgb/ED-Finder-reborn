@@ -739,10 +739,27 @@ def test_a_tick_on_the_page_is_seen_within_a_minute_while_the_game_runs(site, tm
     # Without the game nobody is hauling.
     hauler.playing = False
     assert hauler.later(tracker.TICKS_EVERY_SECONDS) is None and len(hauler.asked) == 4
-    # Nor once a minute for any other choice.
-    hauler.playing = True
-    hauler.tracker.choose(tracker.ALL)
-    assert hauler.later() is None and hauler.asked[-1]["builds"] == "all"
+
+
+@pytest.mark.parametrize("chosen", [tracker.LAST, tracker.ALL, (WOMACK,)])
+def test_what_the_members_other_pc_delivers_is_seen_within_a_minute(site, tmp_path, chosen):
+    """Two commanders on two PCs, one build. Nothing happens on this PC."""
+    hauler = Hauler(site, tmp_path)
+    hauler.tracker.choose(chosen)
+    hauler.later()
+    before = hauler.shows().summary
+    less = copy.deepcopy(FIRST)
+    good = next(one for one in less["ResourcesRequired"] if one["RequiredAmount"] - one["ProvidedAmount"] > 100)
+    good["ProvidedAmount"] += 100
+    site.haul = {"listed": (less, SECOND)}
+    sums.changed(MEMBER)
+    hauler.later(60)
+    assert hauler.shows().summary != before
+    # Not while nobody plays here.
+    hauler.playing = False
+    hauler.later(60)
+    asked = len(hauler.asked)
+    assert hauler.later(3600) is None and len(hauler.asked) == asked
 
 
 def test_a_site_from_before_the_ticks_shows_the_one_docked_at_last(site, tmp_path):
