@@ -17,6 +17,7 @@
     getExobiologyLastSeen,
     getHaulCarriers,
     getWhereToSellFrom,
+    type JournalTrip,
     TRIP_NAME_MAX,
     TRIP_STOPS_MAX,
     type AutocompleteSystem,
@@ -166,13 +167,9 @@
   const asked = $derived(
     sent.map((one) => tripToEnd(one, flown.list, $newsPutAway)?.trip_id),
   );
-  /** The trip that whoever it would be sent to is on. With two to choose from
-   *  it is not known yet, and the site looks. */
-  const onOne = $derived(
-    flown.list.find(
-      (one) => isGoing(one) && one.journal_fid === route.chosen?.journal_fid,
-    ),
-  );
+  /** The trip of the flight log that a commander is on. */
+  const tripOf = (fid: string | null | undefined): JournalTrip | undefined =>
+    flown.list.find((one) => isGoing(one) && one.journal_fid === fid);
   const nameOf = (id: string): string | null =>
     commanders.length > 1
       ? (commanders.find((one) => one.commander_id === id)?.commander_name ??
@@ -422,6 +419,18 @@
   }
 </script>
 
+<!-- Why it is not in the flight log of a commander who is on another trip. -->
+{#snippet waits(fid: string | null | undefined)}
+  {@const other = tripOf(fid)}
+  {#if other && other.planned !== trip.trip_id}
+    {@const whose = nameOf(other.commander_id)}
+    <p data-planned-other>
+      {whose ? `${whose}: ` : ''}“{other.name}” is still going in the flight
+      log, so this one is not started there.
+    </p>
+  {/if}
+{/snippet}
+
 <div class="trip-ahead" data-planned-open={trip.trip_id}>
   <Field label="Name">
     <input
@@ -549,9 +558,9 @@
               : {}}
           onsent={() => void flown.look()}
         >
-          {#snippet also()}
+          {#snippet also(whom)}
             {#if flown.state === 'ready'}
-              {#if !onOne}
+              {#if !whom.length || whom.some((one) => !tripOf(one.journal_fid))}
                 <label class="tick">
                   <input
                     type="checkbox"
@@ -560,16 +569,15 @@
                   />
                   <span>Start it in the flight log too</span>
                 </label>
-              {:else if onOne.planned !== trip.trip_id}
-                <p data-planned-other>
-                  “{onOne.name}” is still going in the flight log, so this one
-                  is not started there.
-                </p>
               {/if}
+              {#each whom as one (one.journal_fid)}
+                {@render waits(one.journal_fid)}
+              {/each}
             {/if}
           {/snippet}
         </ToEdmc>
         {#each sent as one (one.route_id)}
+          {#if one.done < one.stops.length}{@render waits(one.commander)}{/if}
           <EndTrip of={one} trips={flown} />
         {/each}
       </div>
