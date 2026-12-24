@@ -69,6 +69,9 @@ export const JOURNEYS_WORDS = `Systems you have visited, from your imported jour
 /** The same, short, for the page's line about the journeys. */
 export const JOURNEY_LINES_IN_SHORT = `lines are trips over ${STEP_IN_WORDS}`;
 export const JOURNEY_LINES_WORDS = `Your trips of over ${STEP_IN_WORDS}, from your imported journals: the systems you visited, joined in the order you first reached them. Shorter travel has no line, only its markers. Only you see these.`;
+/** Added to them where more than one commander has travelled. */
+export const EACH_COMMANDERS_LINES =
+  'Each of your commanders has lines of their own.';
 /**
  * The furthest one jump goes: a fleet carrier's. Two systems first reached
  * one after the other but further apart than this were not one journey, so
@@ -110,6 +113,15 @@ export type Journey = Readonly<{
   visits: number;
   firstVisit: string | null;
   lastVisit: string | null;
+  /**
+   * When each of the player's commanders first reached it, where more than
+   * one has travelled. Not given, or empty, where one commander flew it all.
+   */
+  firstOf?: readonly Readonly<{
+    commander: number;
+    name: string | null;
+    at: string;
+  }>[];
 }>;
 
 export type MapGroup = Readonly<{
@@ -374,15 +386,49 @@ const routesOf = new WeakMap<readonly Journey[], readonly MapLine[]>();
  * and starts again there. Its points are visited systems at least
  * `JOURNEY_LINE_STEP_LY` apart, so wandering around one place adds nothing
  * to it, and a place never left makes no line.
+ *
+ * Two commanders can fly at the same time, in two places. Each one's systems
+ * are joined by themselves: together, one trip would break off wherever the
+ * other commander reached something, or run across to where they were.
  */
 export function journeyLines(journeys: readonly Journey[]): readonly MapLine[] {
   const known = routesOf.get(journeys);
   if (known) return known;
-  const dated = journeys
-    .map((journey) => ({
-      journey,
-      at: journey.firstVisit ? Date.parse(journey.firstVisit) : Number.NaN,
-    }))
+  const travels = new Map<
+    number,
+    { name: string | null; reached: Reached[] }
+  >();
+  const add = (
+    commander: number,
+    name: string | null,
+    journey: Journey,
+    at: string | null,
+  ) => {
+    const travel = travels.get(commander) ?? { name, reached: [] };
+    travels.set(commander, travel);
+    travel.reached.push({ journey, at: at ? Date.parse(at) : Number.NaN });
+  };
+  for (const journey of journeys)
+    if (journey.firstOf?.length)
+      for (const { commander, name, at } of journey.firstOf)
+        add(commander, name, journey, at);
+    else add(ONE_COMMANDER, null, journey, journey.firstVisit);
+  const lines = [...travels]
+    .sort(([one], [other]) => one - other)
+    .flatMap(([, { name, reached }]) => linesOf(reached, name));
+  routesOf.set(journeys, lines);
+  return lines;
+}
+
+/** One system of one commander's travel, and when they first reached it. */
+type Reached = Readonly<{ journey: Journey; at: number }>;
+/** Where the answer names nobody, all of it is one commander's. */
+const ONE_COMMANDER = -1;
+
+/** The lines of one commander's travel. `name` is null where it is the only one. */
+function linesOf(reached: readonly Reached[], name: string | null): MapLine[] {
+  const whose = name ? `${name}: route` : 'Your route';
+  const dated = reached
     .filter(({ at }) => Number.isFinite(at))
     .sort(
       (one, other) =>
@@ -398,7 +444,7 @@ export function journeyLines(journeys: readonly Journey[]): readonly MapLine[] {
     if (last && route.length >= 2 && route.at(-1) !== last) route.push(last);
     if (route.length >= 2)
       lines.push({
-        name: `Your route from ${route[0].name} to ${route.at(-1)!.name}`,
+        name: `${whose} from ${route[0].name} to ${route.at(-1)!.name}`,
         points: route.map(({ x, y, z }) => [x, y, z] as const),
         color: JOURNEY_LINE_COLOUR,
         width: JOURNEY_LINE_WIDTH_PX,
@@ -414,7 +460,6 @@ export function journeyLines(journeys: readonly Journey[]): readonly MapLine[] {
     last = journey;
   }
   finish();
-  routesOf.set(journeys, lines);
   return lines;
 }
 
@@ -457,6 +502,7 @@ export function starsDrawing(showing: Showing): MapDrawing {
 
 /** The systems the player has visited, and the lines of their long trips. */
 export function journeysDrawing(journeys: readonly Journey[]): MapDrawing {
+  const several = journeys.some((journey) => journey.firstOf?.length);
   return {
     groups: [
       {
@@ -470,7 +516,9 @@ export function journeysDrawing(journeys: readonly Journey[]): MapDrawing {
       {
         name: JOURNEY_LINES_GROUP,
         color: JOURNEY_LINE_COLOUR,
-        description: JOURNEY_LINES_WORDS,
+        description: several
+          ? `${JOURNEY_LINES_WORDS} ${EACH_COMMANDERS_LINES}`
+          : JOURNEY_LINES_WORDS,
       },
     ],
     systems: journeys.map(({ id64, name, x, y, z }) => ({

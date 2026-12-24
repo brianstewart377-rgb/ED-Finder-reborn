@@ -8681,6 +8681,20 @@ export type V3JournalSummaryResponse = {
 };
 
 /**
+ * V3TravelFirstVisit
+ */
+export type V3TravelFirstVisit = {
+    /**
+     * Commander
+     */
+    commander: number;
+    /**
+     * At
+     */
+    at: string;
+};
+
+/**
  * V3TravelHeatmapPoint
  */
 export type V3TravelHeatmapPoint = {
@@ -8720,6 +8734,10 @@ export type V3TravelHeatmapPoint = {
      * Last Visited At
      */
     last_visited_at: string;
+    /**
+     * First Visits
+     */
+    first_visits: Array<V3TravelFirstVisit>;
 };
 
 /**
@@ -8746,6 +8764,10 @@ export type V3TravelHeatmapResponse = {
      * Truncated
      */
     truncated: boolean;
+    /**
+     * Commanders
+     */
+    commanders: Array<string | null>;
 };
 
 /**

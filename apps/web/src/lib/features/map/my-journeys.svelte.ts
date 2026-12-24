@@ -119,7 +119,8 @@ export function createMyJourneys(shown: () => boolean) {
       !commanderVisits.data
     )
       return null;
-    return commanderVisits.data.visits.flatMap((visit) =>
+    const { visits, commanders = [] } = commanderVisits.data;
+    return visits.flatMap((visit) =>
       visit.kind === 'marker' && visit.systemId64
         ? [
             {
@@ -131,6 +132,11 @@ export function createMyJourneys(shown: () => boolean) {
               visits: visit.visitCount,
               firstVisit: visit.firstVisitedAt,
               lastVisit: visit.lastVisitedAt,
+              firstOf: (visit.firstVisits ?? []).map(({ commander, at }) => ({
+                commander,
+                name: commanders[commander] ?? null,
+                at,
+              })),
             },
           ]
         : [],

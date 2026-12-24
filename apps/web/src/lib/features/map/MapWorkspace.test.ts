@@ -1186,6 +1186,57 @@ describe('My journeys on the map', () => {
     });
   });
 
+  it('draws each commander’s trip by itself, though both flew at the same time', async () => {
+    await signIn();
+    const two = (
+      visit: ReturnType<typeof visitTo>,
+      ...firstVisits: { commander: number; at: string }[]
+    ) => ({ ...visit, firstVisitedAt: firstVisits[0].at, firstVisits });
+    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue({
+      ...travel([
+        two(SOL_VISIT, { commander: 0, at: '2026-03-01T12:00:00Z' }),
+        two(visitTo('83852530482', 'HIP 86404', [7.0625, 2, 461.90625], 1), {
+          commander: 0,
+          at: '2026-03-01T12:10:00Z',
+        }),
+        // The other commander is at Colonia, 22,000 ly away.
+        two(
+          visitTo(
+            '3238296097059',
+            'Colonia',
+            [-9530.5, -910.28125, 19808.125],
+            1,
+          ),
+          { commander: 1, at: '2026-03-01T12:15:00Z' },
+        ),
+        two(
+          visitTo('83852530570', 'HIP 86522', [11.90625, -1.125, 898.4375], 1),
+          { commander: 0, at: '2026-03-01T12:20:00Z' },
+        ),
+        two(
+          visitTo(
+            '3686969379315',
+            'Praea Euq EI-B d13-107',
+            [-9, -5.0625, 1345.53125],
+            1,
+          ),
+          { commander: 0, at: '2026-03-01T12:30:00Z' },
+        ),
+      ]),
+      commanders: ['Test Commander One', 'Test Commander Two'],
+    });
+    open('/map');
+    const map = await theMap();
+    const status = await showTravel();
+    await waitFor(() =>
+      expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
+    );
+    await waitFor(() => expect(map.lines).toHaveLength(1));
+    expect(map.lines[0].name).toBe(
+      'Test Commander One: route from Sol to Praea Euq EI-B d13-107',
+    );
+  });
+
   it('says nothing of lines where no trip is long enough to have one', async () => {
     await signIn();
     vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(

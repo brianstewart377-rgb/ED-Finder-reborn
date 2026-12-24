@@ -5,6 +5,7 @@ import towardsTheCore from './fixtures/systems-towards-the-core.json';
 import {
   boxAround,
   chosenFromFind,
+  EACH_COMMANDERS_LINES,
   JOURNEY_LINE_COLOUR,
   JOURNEY_LINE_STEP_LY,
   JOURNEY_LINE_WIDTH_PX,
@@ -644,6 +645,87 @@ describe('the routes the player travelled, as lines', () => {
     );
     expect(journeyLines(unreadable)).toEqual([]);
     expect(journeyLines(trip)).toHaveLength(1);
+  });
+
+  // When each of the two commanders first reached a place: `turns` is theirs,
+  // in the order of the clock, one after the other.
+  const flownByTwo = (...turns: [who: 0 | 1, place: Place][]): Journey[] => {
+    const names = ['Test Commander One', 'Test Commander Two'];
+    const found = new Map<string, Journey>();
+    turns.forEach(([commander, place], hour) => {
+      const at = `2026-03-01T${String(hour).padStart(2, '0')}:00:00Z`;
+      const before = found.get(place.id64);
+      found.set(place.id64, {
+        ...place,
+        visits: (before?.visits ?? 0) + 1,
+        firstVisit: before?.firstVisit ?? at,
+        lastVisit: at,
+        firstOf: [
+          ...(before?.firstOf ?? []),
+          { commander, name: names[commander], at },
+        ],
+      });
+    });
+    return [...found.values()];
+  };
+
+  it('keeps a long trip whole while the other commander flies somewhere else', () => {
+    // One leaves Sol for the core; the other is at Colonia all the while.
+    const journeys = flownByTwo(
+      [0, HOME],
+      [1, COLONIA],
+      [0, HIP_86404],
+      [0, HIP_86522],
+      [1, SAGITTARIUS_A],
+      [0, PRAEA_EUQ],
+      [0, BLU_THUA_C6],
+      [1, SMOJAI],
+      [0, BLU_THUA_D8],
+    );
+    expect(
+      journeyLines(journeys).map(({ name, points }) => ({ name, points })),
+    ).toEqual([
+      {
+        name: 'Test Commander One: route from Sol to Blu Thua AI-A d8-0',
+        points: [at(HOME), at(PRAEA_EUQ), at(BLU_THUA_D8)],
+      },
+    ]);
+  });
+
+  it('joins no system of one commander to one of the other', () => {
+    // Together these would be one road from Sol to Blu Thua. Neither of them
+    // flew it: each went under 1,000 ly.
+    expect(
+      journeyLines(
+        flownByTwo(
+          [0, HOME],
+          [0, HIP_86404],
+          [0, HIP_86522],
+          [1, PRAEA_EUQ],
+          [1, BLU_THUA_C6],
+          [1, BLU_THUA_D8],
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('draws the road for each of two who flew it, and says whose it is', () => {
+    const road = [HOME, HIP_86404, HIP_86522, PRAEA_EUQ];
+    const journeys = flownByTwo(
+      ...road.map((place): [0, Place] => [0, place]),
+      ...road.map((place): [1, Place] => [1, place]),
+    );
+    expect(journeys).toHaveLength(4);
+    expect(journeyLines(journeys).map(({ name }) => name)).toEqual([
+      'Test Commander One: route from Sol to Praea Euq EI-B d13-107',
+      'Test Commander Two: route from Sol to Praea Euq EI-B d13-107',
+    ]);
+    const said = (all: readonly Journey[]) =>
+      journeysDrawing(all).groups.find(
+        ({ name }) => name === JOURNEY_LINES_GROUP,
+      )?.description;
+    expect(said(journeys)).toContain(EACH_COMMANDERS_LINES);
+    expect(said(reachedInOrder(...road))).not.toContain(EACH_COMMANDERS_LINES);
   });
 
   it('hands the map the lines with the journeys, and none without them', () => {
