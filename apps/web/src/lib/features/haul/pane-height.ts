@@ -5,6 +5,8 @@
 // part of the window it is in, which no stylesheet rule can say: it depends
 // on how far the page has scrolled.
 
+import { onceAFrame } from './once-a-frame';
+
 /** The gap kept between the list and the window's top and bottom, in px. */
 export const PANE_GAP = 12;
 /** The least height the list is given, however short the window is. */
@@ -22,9 +24,7 @@ export function paneHeight(windowHeight: number, columnsTop: number): number {
  * scrolls, the window changes size, or what is above the columns grows. An
  * attachment: what it returns undoes it. */
 export function fitToWindow(node: HTMLElement): () => void {
-  let waiting = 0;
   const fit = (): void => {
-    waiting = 0;
     const height = paneHeight(
       window.innerHeight,
       node.getBoundingClientRect().top,
@@ -32,9 +32,7 @@ export function fitToWindow(node: HTMLElement): () => void {
     node.style.setProperty('--haul-pane-h', `${height}px`);
   };
   // At most once a frame: scrolling fires far more often than that.
-  const ask = (): void => {
-    if (waiting === 0) waiting = window.requestAnimationFrame(fit);
-  };
+  const { ask, stop } = onceAFrame(fit);
   fit();
   window.addEventListener('scroll', ask, { passive: true });
   window.addEventListener('resize', ask);
@@ -45,6 +43,6 @@ export function fitToWindow(node: HTMLElement): () => void {
     window.removeEventListener('scroll', ask);
     window.removeEventListener('resize', ask);
     watcher?.disconnect();
-    if (waiting !== 0) window.cancelAnimationFrame(waiting);
+    stop();
   };
 }

@@ -28,3 +28,27 @@ Cypress.on(
   'uncaught:exception',
   (err) => !/dynamically imported module/i.test(err.message),
 );
+
+// "ResizeObserver loop completed with undelivered notifications": something
+// that watches a size on the page changed that size, or one round it, while the
+// browser was telling it. Cypress hears that only when it comes in the middle of
+// a command, so a page that did it every time failed one run in fifty. Here
+// every one is heard, and fails the journey it came in.
+const loops: string[] = [];
+Cypress.on('window:before:load', (page) => {
+  page.addEventListener('error', (event) => {
+    if (/ResizeObserver loop/u.test(event.message))
+      loops.push(`${page.location.pathname}, ${page.innerWidth} wide`);
+  });
+});
+beforeEach(() => {
+  loops.length = 0;
+});
+afterEach(() => {
+  cy.then(() =>
+    expect(
+      loops,
+      'pages that changed a size while the browser was telling it',
+    ).to.deep.equal([]),
+  );
+});
