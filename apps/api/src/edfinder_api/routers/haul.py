@@ -242,6 +242,10 @@ class HaulMyCarrier(BaseModel):
     # What it can hold in all, when known: the game's own figure for it, with
     # its services aboard.
     capacity_t: Optional[int] = None
+    # Its cargo by its newest status line, and when that was. "carrier_total_t"
+    # is of all of them together, and says nothing of any one.
+    total_t: Optional[int] = None
+    total_at: Optional[datetime] = None
 
 
 class HaulCommanderHold(BaseModel):
@@ -363,7 +367,7 @@ async def get_haul(
                   for one in found.carriers],
         my_carriers=[HaulMyCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
                                    commander_name=names.get(one.journal_fid) if one.journal_fid else None,
-                                   capacity_t=one.capacity_t)
+                                   capacity_t=one.capacity_t, total_t=one.total_t, total_at=one.total_at)
                      for one in found.my_carriers],
         commanders=[HaulCommanderHold(commander_name=c["commander_name"],
                                       hold_size_t=holds[c["journal_fid"]].hold_size_t,

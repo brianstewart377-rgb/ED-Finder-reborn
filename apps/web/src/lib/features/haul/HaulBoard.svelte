@@ -22,6 +22,7 @@
     type HaulCarriersAnswer,
     type HaulTable,
   } from '$lib/api/client';
+  import { onComingBack } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
@@ -47,6 +48,7 @@
   import Term from '$lib/features/explore/Term.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
+  import { thisMinute } from '$lib/words/this-minute';
   import { tellAgain } from '$lib/marks/news-marks';
   import BringForm from './BringForm.svelte';
   import {
@@ -60,6 +62,7 @@
   import BuildPace from './BuildPace.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
   import { carrierState } from './carrier-link';
+  import { carriersNote } from './carriers-note';
   import CarrierPanel from './CarrierPanel.svelte';
   import FinishedBuilds from './FinishedBuilds.svelte';
   import GoodsTable from './GoodsTable.svelte';
@@ -92,7 +95,6 @@
   import WhereToBuy from './WhereToBuy.svelte';
   import {
     buildNames,
-    carrierNote,
     addsUpWanted,
     countedIds,
     groupTick,
@@ -192,6 +194,7 @@
   // Where the member's carriers are, asked for when a panel that says so opens.
   let carriers = $state.raw<HaulCarriersAnswer | null>(null);
   let carriersFailed = $state(false);
+  let carriersAskedAt = 0;
   // The system being looked at: the one chosen last time, kept in this
   // browser, otherwise the one docked at most recently.
   // A system named in the address (Plan's "Open Haul" link) comes first.
@@ -295,17 +298,7 @@
   const planKey = $derived(
     active && /^[0-9]{1,20}$/.test(active.key) ? active.key : null,
   );
-  const note = $derived(
-    answer
-      ? carrierNote(
-          answer.carrier_total_t,
-          answer.carrier_counted_t,
-          answer.carrier_total_at,
-          now,
-          answer.carrier_at,
-        )
-      : null,
-  );
+  const note = $derived(answer ? carriersNote(answer, now) : null);
   const chosenBuild = $derived(
     typeof chosen !== 'number'
       ? null
@@ -532,7 +525,7 @@
     );
   }
   // When the plugin last reached the site, amber once it has been quiet a while.
-  const plugin = $derived(pluginLine(answer?.plugin_seen_at, now));
+  const plugin = $derived(pluginLine(answer?.plugin_seen_at, thisMinute()));
   const trips = $derived(
     table &&
       tripsLeft(
@@ -552,7 +545,7 @@
         ? null
         : answer.carrier_at,
       linkFailed,
-      now.valueOf(),
+      thisMinute().valueOf(),
     ),
   );
 
@@ -560,6 +553,7 @@
    * is known stays on the screen until the answer has come. */
   async function askForCarriers(to: string | null): Promise<void> {
     carriersFailed = false;
+    carriersAskedAt = Date.now();
     try {
       const next = await getHaulCarriers(to);
       // Another system may have been chosen meanwhile.
@@ -684,6 +678,8 @@
   // when the member comes back to it, so what the plugin has just sent shows
   // without pressing Refresh. Not while they are typing in a box.
   const AGAIN_EVERY_MS = 30_000;
+  // It looks for a station that sells fuel too.
+  const CARRIERS_EVERY_MS = 5 * 60_000;
   // The boxes a member types into. A tick box or a drop-down keeps the focus
   // once it has been clicked, but nothing is being typed in it: counting those
   // would stop the page asking again until the member clicked somewhere else.
@@ -696,11 +692,14 @@
     'tel',
     'password',
   ]);
+  /** Not when they have gone back to the game and left the cursor in one: the
+   * page beside it would stand still for the evening. */
   function typing(): boolean {
     const active = document.activeElement;
     return (
-      active instanceof HTMLTextAreaElement ||
-      (active instanceof HTMLInputElement && TEXT_BOXES.has(active.type))
+      document.hasFocus() &&
+      (active instanceof HTMLTextAreaElement ||
+        (active instanceof HTMLInputElement && TEXT_BOXES.has(active.type)))
     );
   }
   function askAgain(): void {
@@ -712,13 +711,25 @@
     )
       return;
     void refresh(true);
+    if (panel !== null && Date.now() - carriersAskedAt >= CARRIERS_EVERY_MS)
+      void lookForCarriers();
+  }
+  /** Where the carriers are now, for a panel that is left open. What it says
+   * stays when the site does not answer. */
+  async function lookForCarriers(): Promise<void> {
+    const to = haulingKey;
+    carriersAskedAt = Date.now();
+    const next = await getHaulCarriers(to).catch(() => null);
+    if (!next || to !== haulingKey) return;
+    carriers = next;
+    carriersFailed = false;
   }
   onMount(() => {
     const timer = setInterval(askAgain, AGAIN_EVERY_MS);
-    document.addEventListener('visibilitychange', askAgain);
+    const stop = onComingBack(askAgain);
     return () => {
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', askAgain);
+      stop();
     };
   });
 

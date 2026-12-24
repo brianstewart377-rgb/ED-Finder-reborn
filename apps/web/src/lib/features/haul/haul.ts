@@ -131,13 +131,14 @@ export function carrierNote(
   seenAt: string | null | undefined,
   now: Date = new Date(),
   countedAt?: string | null,
+  name = 'Your carrier',
 ): string | null {
   if (total === null || total === undefined) return null;
   const known = counted ?? 0;
   if (known === total) return null;
   if (known > total && isLater(countedAt, seenAt)) return null;
   const when = asOf(seenAt, now);
-  const first = `Your carrier holds ${tonnes(total)} in all${when ? `, ${when}` : ''}.`;
+  const first = `${name} holds ${tonnes(total)} in all${when ? `, ${when}` : ''}.`;
   if (counted === null || counted === undefined) {
     return `${first} Haul does not know which goods, so none are taken off.`;
   }

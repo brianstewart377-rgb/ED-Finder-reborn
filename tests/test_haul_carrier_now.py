@@ -116,6 +116,9 @@ def test_only_the_carrier_each_commander_has_now_counts_and_never_a_squadrons(ga
     assert told(answer, good) == ([NOW, SECONDS], 47, 47, 47, [NOW, SECONDS])
     # The two parts of the page agree.
     assert places == [NOW, SECONDS]
+    # What each holds in all is its own, and as old as its own status line: they fly on two PCs.
+    assert [(int(one["carrier_id"]), one["total_t"], datetime.fromisoformat(one["total_at"]))
+            for one in answer["my_carriers"]] == [(NOW, 40, NOON), (SECONDS, 7, NOON - timedelta(days=60))]
 
 
 @pytest.mark.db

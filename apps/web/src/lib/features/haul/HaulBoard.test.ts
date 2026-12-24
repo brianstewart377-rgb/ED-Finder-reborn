@@ -1918,6 +1918,84 @@ describe('the Haul page', () => {
       box.remove();
     });
 
+    it('goes on asking when they have left the cursor in a box and gone back to the game, and what is typed stays', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answerFor(257),
+        carrier_total_t: 0,
+        carrier_total_at: ago(1),
+      });
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      await fireEvent.click(screen.getByTestId('haul-carrier-open'));
+      const box = within(
+        screen.getByTestId('haul-carrier-type'),
+      ).getAllByRole<HTMLInputElement>('textbox')[0];
+      box.focus();
+      await fireEvent.input(box, { target: { value: '123' } });
+      const asked = vi.mocked(api.getHaul).mock.calls.length;
+      const window = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      await vi.advanceTimersByTimeAsync(65_000);
+      expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
+      window.mockReturnValue(false);
+      await vi.advanceTimersByTimeAsync(65_000);
+      expect(vi.mocked(api.getHaul).mock.calls.length).toBeGreaterThan(asked);
+      expect(box.isConnected).toBe(true);
+      expect(box.value).toBe('123');
+      expect(document.activeElement).toBe(box);
+    });
+
+    it('goes along with a carrier while its panel is open, and says no wrong time when the site is away', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const answer = answerFor(257);
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answer,
+        plugin_seen_at: new Date().toISOString(),
+      });
+      const seen = (minutes: number, system_name: string) =>
+        vi.mocked(api.getHaulCarriers).mockResolvedValue({
+          ready: true,
+          carriers: [
+            {
+              carrier_id: '3700000007',
+              callsign: 'AAA-000',
+              system_id64: '10477373803',
+              system_name,
+              seen_at: new Date(Date.now() - minutes * 60_000).toISOString(),
+            },
+          ],
+        });
+      seen(3, 'Sol');
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      const minutes = (count: number) =>
+        vi.advanceTimersByTimeAsync(count * 60_000);
+      await minutes(30);
+      expect(api.getHaulCarriers).not.toHaveBeenCalled();
+      seen(3, 'Sol');
+      await fireEvent.click(screen.getByTestId('haul-carrier-open'));
+      const where = screen.getByTestId('haul-carrier-where');
+      await waitFor(() => expect(where).toHaveTextContent('Sol'));
+      expect(where).toHaveTextContent('seen 3 minutes ago');
+      await minutes(3);
+      expect(where).toHaveTextContent(/seen [56] minutes ago/u);
+      seen(0, 'Achenar');
+      await minutes(6);
+      expect(where).toHaveTextContent('Achenar');
+      vi.mocked(api.getHaulCarriers).mockRejectedValue(new Error('away'));
+      vi.mocked(api.getHaul).mockRejectedValue(new Error('away'));
+      vi.mocked(api.getHaulCarriers).mockClear();
+      await minutes(60);
+      expect(where).toHaveTextContent('Achenar');
+      expect(where).not.toHaveTextContent('could not be read');
+      expect(
+        vi.mocked(api.getHaulCarriers).mock.calls.length,
+      ).toBeLessThanOrEqual(12);
+      expect(screen.getByTestId('haul-plugin-line')).toHaveTextContent(
+        'Plugin: 1 hour ago. Is EDMC running?',
+      );
+    });
+
     it('keeps asking again after a tick or a system pick, though that box keeps the focus', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const answer = answerFor(257);

@@ -3423,6 +3423,14 @@ export type HaulMyCarrier = {
      * Capacity T
      */
     capacity_t?: number | null;
+    /**
+     * Total T
+     */
+    total_t?: number | null;
+    /**
+     * Total At
+     */
+    total_at?: string | null;
 };
 
 /**
