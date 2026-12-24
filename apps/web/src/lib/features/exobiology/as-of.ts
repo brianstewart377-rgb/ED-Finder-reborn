@@ -47,6 +47,9 @@ export interface AsOf {
    * worthwhile part of it, and of an earlier day. The largest part first. */
   ends: readonly End[];
   how: HowTo;
+  /** Known for certain, so that it is said and not asked: the plugin has
+   * reached the site since, and has never sent any of their exploration. */
+  notSent: boolean;
 }
 
 const time = (when: string | null | undefined): number =>
@@ -55,20 +58,18 @@ const time = (when: string | null | undefined): number =>
 /** When this commander was last seen at the game, journals apart. The plugin
  * alone does not say who was playing: it is taken for this one, unless another
  * of theirs was at that very time. Nor does it say that anybody was: EDMC asks
- * for stops every few minutes with the game shut too. So of a commander whose
- * journals it sends it says nothing: had they played, lines would have come. */
+ * for stops every few minutes with the game shut too. So it says nothing where
+ * it sends their exploration, which it does for every commander of theirs: had
+ * they played, lines would have come. And an old time says nothing at all:
+ * whoever flies a small ship may not have been seen for days. */
 function lastSeen(answer: ExobiologyMySamples, one: ExobiologyHolding): number {
-  if (one.by_plugin) return time(one.seen_at);
+  if (one.by_plugin || answer.plugin_sends) return time(one.seen_at);
   const heard = time(answer.plugin_heard_at);
   const another = answer.holdings.some(
     (other) =>
       other.journal_fid &&
       other.journal_fid !== one.journal_fid &&
-      Math.max(
-        time(other.seen_at),
-        other.by_plugin ? time(other.read_to) : -Infinity,
-      ) >=
-        heard - TOGETHER_MS,
+      time(other.seen_at) >= heard - TOGETHER_MS,
   );
   return Math.max(time(one.seen_at), another ? -Infinity : heard);
 }
@@ -87,6 +88,7 @@ function ofOne(
     now.valueOf() - since <= FRESH_MS && !playedOn(since);
   const end = time(one.read_to);
   const said = time(one.said_empty_at) > end ? one.said_empty_at! : null;
+  const without = playedOn(end);
   return {
     now: todays(said ? time(said) : end),
     upToDate: todays(end),
@@ -95,7 +97,8 @@ function ofOne(
     whose: null,
     apart: false,
     ends: [],
-    how: playedOn(end) ? 'tick' : one.by_plugin ? 'plugin' : 'upload',
+    how: without ? 'tick' : one.by_plugin ? 'plugin' : 'upload',
+    notSent: without && !one.by_plugin && !answer.plugin_sends,
   };
 }
 
@@ -146,14 +149,16 @@ export function asOf(
       apart: false,
       ends: [],
       how: 'upload',
+      notSent: false,
     };
-  const { now: todays, upToDate, at, said, how } = first;
+  const { now: todays, upToDate, at, said, how, notSent } = first;
   return {
     now: todays,
     upToDate,
     at,
     said,
     how,
+    notSent,
     whose: each.length > 1 ? first.whose : null,
     apart,
     ends: (loaded.length > 0 ? counting : [first]).flatMap((one) =>

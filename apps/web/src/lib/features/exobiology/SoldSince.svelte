@@ -21,8 +21,7 @@
     onbring: () => void;
   } = $props();
 
-  /** Known for certain: more is said than a question. */
-  const notSent = $derived(asOf.how === 'tick');
+  const { notSent } = $derived(asOf);
 </script>
 
 <p class="sold-since" data-testid="sold-since">

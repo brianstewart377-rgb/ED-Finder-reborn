@@ -63,7 +63,7 @@
           {asOf.whose ? `${asOf.whose}’s` : 'Your'} journals here end on
           <strong>{atTime(asOf.at, now)}</strong>.
         {/if}
-        {#if asOf.how === 'tick'}
+        {#if asOf.notSent}
           Your plugin is running, but it does not send your exploration.
         {/if}
       </p>

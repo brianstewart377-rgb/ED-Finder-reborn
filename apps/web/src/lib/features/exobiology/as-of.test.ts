@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
-import { asOf, atTime } from './as-of';
+import { asOf, atTime, onBoard, sampledUpTo, whoseEnd } from './as-of';
 
 const [TOGETHER, FIRST, SECOND] = (recorded as ExobiologyMySamples).holdings;
 const NOW = new Date('2026-12-23T18:00:00Z');
@@ -71,6 +71,86 @@ describe('one commander’s figure', () => {
   });
 });
 
+describe('that the plugin does not send it', () => {
+  const known = (
+    answer: Partial<ExobiologyMySamples>,
+    change: Partial<ExobiologyHolding> = {},
+  ) => {
+    const one = first({ read_to: ago(18), ...change });
+    return asOf({ holdings: [one], ...answer }, one, NOW);
+  };
+
+  it('is known where it was there since and has never sent any', () => {
+    expect(known({ plugin_heard_at: ago(0) }).notSent).toBe(true);
+    expect(known({}, { seen_at: ago(1) }).notSent).toBe(true);
+  });
+
+  it('is not known where it has, or was not there since', () => {
+    const sends = { plugin_heard_at: ago(0), plugin_sends: true };
+    expect(known(sends)).toMatchObject({ notSent: false, how: 'upload' });
+    expect(known(sends, { seen_at: ago(1) })).toMatchObject({
+      notSent: false,
+      how: 'tick',
+    });
+    expect(known({ plugin_heard_at: ago(18) }).notSent).toBe(false);
+  });
+
+  it('is said of nobody because they were not seen for days: a small ship is not', () => {
+    // The other one was seen long ago too, so nobody can tell who is playing.
+    const holdings = [
+      TOGETHER,
+      first({ read_to: ago(18), seen_at: ago(240) }),
+      second({ read_to: ago(60), seen_at: ago(300), by_plugin: false }),
+    ];
+    for (const one of holdings.slice(1)) {
+      expect(
+        asOf({ holdings, plugin_heard_at: ago(0) }, one, NOW),
+      ).toMatchObject({ now: false, notSent: true });
+      expect(
+        asOf(
+          { holdings, plugin_heard_at: ago(0), plugin_sends: true },
+          one,
+          NOW,
+        ),
+      ).toMatchObject({ now: false, notSent: false, how: 'upload' });
+    }
+  });
+});
+
+describe('one who said that nothing is on board any more', () => {
+  const of = (said: string, heard: string | null = null, change = {}) => {
+    const one = first({
+      read_to: ago(42),
+      said_empty_at: said,
+      total_cr: 0,
+      ...change,
+    });
+    return asOf({ holdings: [one], plugin_heard_at: heard }, one, NOW);
+  };
+
+  it('has a figure of that moment, and journals that still end where they end', () => {
+    expect(of(ago(1))).toMatchObject({
+      now: true,
+      upToDate: false,
+      at: ago(42),
+      said: ago(1),
+    });
+    const later = of(ago(20));
+    expect(later).toMatchObject({ now: false, how: 'upload' });
+    expect(onBoard(later, NOW)).toBe(` on ${atTime(ago(20), NOW)}`);
+    // Seen at the game since: what they sampled there is not known.
+    expect(of(ago(1), ago(0))).toMatchObject({ now: false, how: 'tick' });
+    expect(of(ago(1), ago(0.9))).toMatchObject({ now: true });
+  });
+
+  it('is of the journals again once they go further', () => {
+    expect(of(ago(20), null, { read_to: ago(19) })).toMatchObject({
+      said: null,
+      at: ago(19),
+    });
+  });
+});
+
 describe('with two commanders', () => {
   const together = (
     one: Partial<ExobiologyHolding>,
@@ -94,18 +174,79 @@ describe('with two commanders', () => {
     expect(asOf(answer, holdings[2], NOW)).toMatchObject({ now: true });
   });
 
-  it('is as old as the oldest of those who have something on board', () => {
-    expect(together({ read_to: ago(1) }, { read_to: ago(50) })).toEqual({
+  const named = (of: ReturnType<typeof asOf>) =>
+    of.ends.map(({ whose }) => whose);
+
+  it('goes by whose cargo it is, and not by whose journals end first', () => {
+    // 302 M of the one, and some scans of the other's from two days before.
+    const mostly = together(
+      { read_to: '2026-12-22T15:03:00Z', total_cr: 301_900_000 },
+      { read_to: '2026-12-20T17:17:00Z', total_cr: 30_000 },
+    );
+    expect(mostly).toMatchObject({
       now: false,
+      whose: 'Test Pilot',
+      apart: true,
+    });
+    expect(onBoard(mostly, NOW)).toBe(', as far as is known');
+    expect(whoseEnd(mostly, NOW)).toBe(
+      'Test Pilot’s journals end on 22 December, 15:03.',
+    );
+    // Both have a part worth a word: the largest first.
+    const both = together(
+      { read_to: '2026-12-22T15:03:00Z', total_cr: 40_000_000 },
+      { read_to: '2026-12-20T17:17:00Z', total_cr: 60_000_000 },
+    );
+    expect(whoseEnd(both, NOW)).toBe(
+      'Second Pilot’s journals end on 20 December, 17:17 and Test Pilot’s on 22 December, 15:03.',
+    );
+    expect(both.whose).toBe('Second Pilot');
+    // Nor do a few old scans make today's figure an old one.
+    expect(
+      together(
+        { read_to: ago(1), total_cr: 301_900_000 },
+        { total_cr: 30_000 },
+      ),
+    ).toMatchObject({ now: true, ends: [] });
+    // What may be sold or lost is theirs too.
+    const older = [
+      {
+        hole_from: ago(60),
+        hole_to: ago(55),
+        samples: [],
+        samples_total: 1,
+        bodies: 0,
+        worth_cr: 300_000_000,
+      },
+    ];
+    expect(
+      named(together({ total_cr: 0, older }, { total_cr: 30_000 })),
+    ).toEqual(['Test Pilot']);
+  });
+
+  it('does not name one whose journals are of today', () => {
+    const one = together({ read_to: ago(1) }, { read_to: ago(50) });
+    expect(one).toEqual({
+      now: false,
+      upToDate: false,
       at: ago(50),
+      said: null,
       whose: 'Second Pilot',
       apart: true,
+      ends: [{ whose: 'Second Pilot', at: ago(50) }],
       how: 'upload',
+      notSent: false,
     });
+  });
+
+  it('is of one moment where only one has something, or both ended together', () => {
     // One evening of both, or only one who has anything: it is of one moment.
     expect(
       together({ read_to: ago(50.2) }, { read_to: ago(50) }),
     ).toMatchObject({ now: false, at: ago(50.2), apart: false });
+    expect(
+      whoseEnd(together({ read_to: ago(50.2) }, { read_to: ago(50) }), NOW),
+    ).toBeNull();
     expect(
       together({ read_to: ago(5), total_cr: 0 }, { read_to: ago(50) }),
     ).toMatchObject({ at: ago(50), apart: false });
@@ -115,6 +256,7 @@ describe('with two commanders', () => {
     expect(
       together({ read_to: ago(1) }, { read_to: null, total_cr: 0 }),
     ).toMatchObject({ now: true, whose: null });
+    // Nothing on board of either: the one known least.
     expect(
       together(
         { read_to: ago(5), total_cr: 0 },
@@ -125,6 +267,25 @@ describe('with two commanders', () => {
       at: null,
       now: true,
     });
+  });
+
+  it('knows until when what they sampled is known', () => {
+    const upTo = (
+      one: Partial<ExobiologyHolding>,
+      other: Partial<ExobiologyHolding>,
+    ) => sampledUpTo({ holdings: [TOGETHER, first(one), second(other)] }, NOW);
+    // Said to be empty, a commander was out sampling all the same.
+    const empty = { read_to: ago(42), total_cr: 0, said_empty_at: ago(1) };
+    expect(upTo(empty, { read_to: ago(1) })).toEqual({
+      at: ago(42),
+      whose: 'Test Pilot',
+    });
+    expect(upTo(empty, { read_to: ago(900), total_cr: 0 })).toEqual({
+      at: ago(42),
+      whose: null,
+    });
+    expect(upTo({ read_to: ago(1) }, { read_to: ago(1) })).toBeNull();
+    expect(upTo({ read_to: null }, { read_to: null })).toBeNull();
   });
 });
 

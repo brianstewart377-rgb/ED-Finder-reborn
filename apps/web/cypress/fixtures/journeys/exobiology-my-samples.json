@@ -280,5 +280,6 @@
       ]
     }
   ],
-  "plugin_heard_at": null
+  "plugin_heard_at": null,
+  "plugin_sends": false
 }

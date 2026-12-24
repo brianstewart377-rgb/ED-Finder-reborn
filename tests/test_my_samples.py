@@ -440,9 +440,10 @@ def test_all_commanders_together_are_the_sum_of_each():
 def test_the_answer_says_what_tells_how_old_the_journals_are():
     """Of each commander apart: the pages say from it whether a figure is today's."""
     at, heard = datetime(2026, 12, 22, 9, tzinfo=timezone.utc), datetime(2026, 12, 23, 18, tzinfo=timezone.utc)
-    read = replace(j.read_from(j.STORY), seen={j.SECOND: my_samples.Seen(True, at)}, plugin_heard_at=heard)
+    read = replace(j.read_from(j.STORY), seen={j.SECOND: my_samples.Seen(True, at)}, plugin_heard_at=heard,
+                   plugin_sends=True)
     answer = route.my_samples_answer(read)
-    assert answer.plugin_heard_at == heard
+    assert answer.plugin_heard_at == heard and answer.plugin_sends is True
     assert [(one.by_plugin, one.seen_at) for one in answer.holdings] == [(False, None), (False, None), (True, at)]
 
 

@@ -58,6 +58,7 @@ vi.mock('$lib/api/client', async (original) => ({
   getExobiologyMySamples: vi.fn(),
   getExobiologyTargets: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
+  sayNothingOnBoard: vi.fn(),
   ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
   autocompleteSystems: vi.fn(),
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
@@ -307,13 +308,82 @@ describe('the front page of a member', () => {
       '13 older samples may be sold or lost: part of your journals is missing.',
     );
     expect(unsold).not.toHaveTextContent('at risk');
+    expect(unsold).toHaveTextContent(
+      'EDMC does not send your samples and sales. Turn it on',
+    );
     await fireEvent.click(
-      within(unsold).getByRole('button', { name: 'Bring it up to date' }),
+      within(unsold).getByRole('button', { name: 'Turn it on' }),
     );
     const panel = document.querySelector('#bring-up-to-date')!;
     expect(panel).toBeVisible();
     expect(panel).toHaveTextContent('Tick Send my exploration to ED-Finder');
     expect((await axe.run(document.body)).violations).toEqual([]);
+  });
+
+  it('takes the word of a member who sold or lost it all, and gives it back', async () => {
+    const [, first] = SAMPLES.holdings;
+    const one = { ...SAMPLES, holdings: [first] };
+    const empty = {
+      ...SAMPLES,
+      holdings: [
+        {
+          ...first,
+          samples: [],
+          unfinished: [],
+          samples_total: 0,
+          samples_cr: 0,
+          scans: null,
+          total_cr: 0,
+          said_empty_at: '2026-12-22T08:59:00Z',
+        },
+      ],
+    };
+    vi.setSystemTime(new Date('2026-12-22T09:00:00Z'));
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue(one);
+    vi.mocked(api.sayNothingOnBoard).mockImplementation(async (_, nothing) =>
+      nothing ? empty : one,
+    );
+    render(HomeNow);
+    const sell = await screen.findByTestId('now-sell');
+    // Behind the line that names the place: the tile is small.
+    const key = within(sell).getByRole('button', {
+      name: 'Nothing on board any more',
+      hidden: true,
+    });
+    expect(key).not.toBeVisible();
+    await fireEvent.click(sell.querySelector('summary')!);
+    expect(key).toBeVisible();
+    await fireEvent.click(key);
+    const tile = screen.getByTestId('now-unsold');
+    await waitFor(() =>
+      expect(tile).toHaveTextContent(
+        /^Nothing on board› You said on 22 December, 08:59 that nothing was on board\. Undo$/u,
+      ),
+    );
+    expect(api.sayNothingOnBoard).toHaveBeenCalledExactlyOnceWith(
+      first.journal_fid,
+      true,
+    );
+    await fireEvent.click(within(tile).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(tile).toHaveTextContent('108 M'));
+    expect(tile).not.toHaveTextContent('You said');
+    // With no place to sell it at, the key stands on the tile by itself.
+    cleanup();
+    vi.mocked(api.getExobiologyWhereToSell).mockRejectedValue(new Error('no'));
+    render(HomeNow);
+    expect(
+      await screen.findByRole('button', { name: 'Nothing on board any more' }),
+    ).toBeVisible();
+    expect(api.getExobiologyMySamples).toHaveBeenCalledTimes(2);
+    // Come back later, it is not brought up again.
+    cleanup();
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue(empty);
+    render(HomeNow);
+    await screen.findByTestId('now-build');
+    await waitFor(() =>
+      expect(screen.queryByText('Reading your journals…')).toBeNull(),
+    );
+    expect(screen.queryByTestId('now-unsold')).toBeNull();
   });
 
   it('leaves out a build that was unticked in Haul, and one not read for a fortnight', async () => {

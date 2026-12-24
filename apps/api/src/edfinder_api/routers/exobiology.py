@@ -423,8 +423,10 @@ class ExobiologyMySamples(_Model):
     # All of the member's commanders together, then each apart. One alone is
     # just that one; none where no commander is linked.
     holdings: list[ExobiologyHolding]
-    # When the member's plugin last reached the site, whichever commander it was.
+    # When the member's plugin last reached the site, whichever commander it was,
+    # and whether it has ever sent any of their exploration.
     plugin_heard_at: Optional[datetime] = None
+    plugin_sends: bool = False
 
 
 class ExobiologyPassed(_Model):
@@ -471,7 +473,7 @@ class ExobiologyNothingOnBoard(_Model):
 def my_samples_answer(read: my_samples.Read) -> ExobiologyMySamples:
     """The answer, from what was read."""
     return ExobiologyMySamples(holdings=[_holding(one) for one in my_samples.views(read)],
-                               plugin_heard_at=read.plugin_heard_at)
+                               plugin_heard_at=read.plugin_heard_at, plugin_sends=read.plugin_sends)
 
 
 def _holding(view: my_samples.View) -> ExobiologyHolding:

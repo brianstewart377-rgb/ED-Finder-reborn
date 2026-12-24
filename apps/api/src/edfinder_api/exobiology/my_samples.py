@@ -128,9 +128,19 @@ SELECT mine.commander_id, newest.read_to, run.importer_version LIKE 'edmc-plugin
   LEFT JOIN v3_source.source_run run ON run.source_run_id = newest.source_run_id
 """
 
+# Whether the plugin has ever sent any of the member's exploration. One that
+# has not, and has been heard from since their journals end, does not send it.
+SENDS_SQL = """
+SELECT EXISTS (SELECT 1 FROM v3_private.private_import sent
+                 JOIN v3_source.source_run run ON run.source_run_id = sent.source_run_id
+                WHERE sent.owner_account_id = $1 AND run.importer_version LIKE 'edmc-plugin-%')
+"""
+
 # The latest that anything but a journal says a commander was playing: the
 # system the plugin saw them in, a construction site they docked at, the ship
-# they flew. All from the plugin, each with the time of the game's own line.
+# they flew. All from the plugin, each with the time of the game's own line. An
+# old one says nothing: a smaller ship does not take the place of a hauler
+# (haul/readings.py), and the system is there for those who chose so.
 SEEN_SQL = """
 SELECT mine.journal_fid, greatest(
          (SELECT max(seen_at) FROM v3_private.commander_position
@@ -606,6 +616,8 @@ class Read:
     seen: Mapping[uuid.UUID, Seen] = field(default_factory=dict)
     # When the member's plugin last reached the site, whichever commander it was.
     plugin_heard_at: datetime | None = None
+    # It has sent some of their exploration, now or once.
+    plugin_sends: bool = False
 
 
 def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
@@ -805,6 +817,7 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
         seen = {number: Seen(number in newest and bool(newest[number]["by_plugin"]), seen_at.get(fids[number]))
                 for number in numbers}
         heard_at = await keys.last_heard(connection, account_id)
+        sends = await connection.fetchval(SENDS_SQL, account_id)
         said = await said_nothing(connection, account_id, numbers)
         found = by_commander(rows, said)
         scans = await _unsold_scans(connection, account_id, numbers, found)
@@ -821,7 +834,7 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
             for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))))
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                lived_in, fids, seen, heard_at)
+                lived_in, fids, seen, heard_at, sends)
 
 
 # -- what a death took, for the flight log --------------------------------------------

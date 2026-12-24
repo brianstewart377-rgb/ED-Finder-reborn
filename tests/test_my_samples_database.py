@@ -248,6 +248,7 @@ def test_what_says_that_a_commander_has_played_since_their_journals(site):
     assert sorted(mine.read_to.values()) == [datetime(2026, 12, one, 12, tzinfo=timezone.utc) for one in (1, 3)]
     assert mine.plugin_heard_at == datetime(2026, 12, 7, tzinfo=timezone.utc) and theirs.plugin_heard_at is None
     assert set(before.seen.values()) == {my_samples.Seen()} and before.plugin_heard_at is None
+    assert (before.plugin_sends, mine.plugin_sends, theirs.plugin_sends) == (False, True, False)
 
 
 def test_too_many_lines_are_refused_and_not_cut(site, monkeypatch):

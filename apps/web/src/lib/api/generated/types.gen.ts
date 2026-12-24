@@ -2112,6 +2112,10 @@ export type ExobiologyMySamples = {
      * Plugin Heard At
      */
     plugin_heard_at?: string | null;
+    /**
+     * Plugin Sends
+     */
+    plugin_sends?: boolean;
 };
 
 /**
