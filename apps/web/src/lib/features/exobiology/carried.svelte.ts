@@ -24,6 +24,8 @@ export interface Carried {
   /** Null until it is read. */
   readonly answer: ExobiologyMySamples | null;
   readonly failed: boolean;
+  /** What it came back with last, where it was asked in vain. */
+  readonly trouble: unknown;
   /** Where to sell what a commander carries, from where they were last seen,
    * by their Frontier ID; with null, what more than one carry. Null until it is
    * read (`look`), and 'not read' when it could not be. */
@@ -50,6 +52,7 @@ export function createCarried(): Carried {
     Readonly<Record<string, ExobiologyWhereToSell | 'not read'>>
   >({});
   let failed = $state(false);
+  let trouble = $state.raw<unknown>(null);
   let asking: AbortController | null = null;
   /** Whose places were asked for since what they carry was. */
   let looked: readonly string[] = [];
@@ -97,10 +100,8 @@ export function createCarried(): Carried {
       .catch((cause) => {
         if (mine.signal.aborted) return;
         quietly = false;
-        if (signInEnded(cause)) {
-          answer = null;
-          failed = true;
-        } else if (jumped) lookAgain();
+        trouble = cause;
+        if (jumped && !signInEnded(cause)) lookAgain();
       })
       .finally(() => (quietly = false));
   }
@@ -137,12 +138,14 @@ export function createCarried(): Carried {
     askedAt = Date.now();
     looked = [];
     failed = false;
+    trouble = null;
     return asking.signal;
   }
 
   async function show(found: ExobiologyMySamples): Promise<void> {
     now = atThisMoment();
     answer = found;
+    trouble = null;
     // All of them together come first.
     const [everybody] = found.holdings;
     if (everybody && everybody.total_cr > 0)
@@ -154,8 +157,10 @@ export function createCarried(): Carried {
     let found: ExobiologyMySamples;
     try {
       found = await getExobiologyMySamples(signal);
-    } catch {
-      if (!signal.aborted) failed = true;
+    } catch (cause) {
+      if (signal.aborted) return;
+      failed = true;
+      trouble = cause;
       return;
     }
     if (!signal.aborted) await show(found);
@@ -167,6 +172,9 @@ export function createCarried(): Carried {
     },
     get failed() {
       return failed;
+    },
+    get trouble() {
+      return trouble;
     },
     places: (commander) => places[commander ?? ''] ?? null,
     look,
@@ -185,6 +193,7 @@ export function createCarried(): Carried {
       answer = null;
       places = {};
       failed = false;
+      trouble = null;
     },
   };
 }

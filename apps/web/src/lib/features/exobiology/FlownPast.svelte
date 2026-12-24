@@ -10,6 +10,7 @@
     getExobiologyFlownPast,
     type ExobiologyFlownPast,
   } from '$lib/api/client';
+  import { signInEnded } from '$lib/api/while-open';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Switch from '$lib/components/kit/Switch.svelte';
@@ -22,7 +23,7 @@
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import BringButton from './BringButton.svelte';
   import ChanceDial from './ChanceDial.svelte';
-  import { FIRST_ROWS, millions, onDay } from './exobiology';
+  import { FIRST_ROWS, millions, onDay, whyNotRead } from './exobiology';
   import {
     bySystem,
     inOrder,
@@ -50,7 +51,7 @@
   } = $props();
 
   let answer = $state.raw<ExobiologyFlownPast | null>(null);
-  let failed = $state(false);
+  let trouble = $state.raw<unknown>(null);
   let everyRow = $state(false);
   let now = $state.raw(new Date());
   const asking = new AbortController();
@@ -89,23 +90,24 @@
 
   async function ask(): Promise<void> {
     const from = where.chosen;
-    failed = false;
+    trouble = null;
     looking = true;
     try {
       answer = await getExobiologyFlownPast(from?.fid ?? null, asking.signal);
       whose = from?.commander ?? null;
       now = new Date();
-    } catch {
-      if (!asking.signal.aborted) failed = true;
+    } catch (cause) {
+      if (!asking.signal.aborted) trouble = cause;
     }
     looking = false;
   }
 </script>
 
-{#if failed && !answer}
+{#if trouble && !answer}
   <p role="alert" data-testid="exo-flown-problem">
-    Your journals could not be read right now.
-    <Key onclick={() => void ask()}>Try again</Key>
+    {whyNotRead(trouble)}
+    {#if !signInEnded(trouble)}<Key onclick={() => void ask()}>Try again</Key
+      >{/if}
   </p>
 {:else if answer === null}
   <p role="status">Reading your journals…</p>
@@ -129,9 +131,7 @@
         <Key disabled={looking} onclick={() => void ask()}
           >{looking ? 'Looking…' : 'Look from there'}</Key
         >
-        {#if failed}<span role="alert"
-            >Your journals could not be read right now.</span
-          >{/if}
+        {#if trouble}<span role="alert">{whyNotRead(trouble)}</span>{/if}
       </p>
     {/if}
     <p>

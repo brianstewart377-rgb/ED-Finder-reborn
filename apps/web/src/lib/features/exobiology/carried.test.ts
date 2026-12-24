@@ -19,6 +19,7 @@ vi.mock('$lib/api/client', async () => ({
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
+  getExobiologyFlownPast: vi.fn(),
   sayNothingOnBoard: vi.fn(),
   getPluginKeys: vi.fn(async () => []),
   getMyRoute: vi.fn(),
@@ -187,7 +188,7 @@ describe('what is on board, on a page left open', () => {
     expect(document.body).not.toHaveTextContent('From Sol');
   });
 
-  it('stays while the site does not answer, with what the member has open, and goes when the sign-in has ended', async () => {
+  it('stays while the site does not answer, with what the member has open, and says when the sign-in has ended', async () => {
     await open();
     const all = screen.queryByRole('button', { name: /^Show all/u });
     if (all) await fireEvent.click(all);
@@ -200,7 +201,47 @@ describe('what is on board, on a page left open', () => {
     expect(screen.queryByTestId('exo-mine-problem')).toBeNull();
     asked.mockRejectedValue(new ApiError(401, 'Unauthorized', {}));
     await later(11);
-    expect(screen.queryByTestId('exo-lose')).toBeNull();
-    expect(screen.getByTestId('exo-mine-problem')).toBeInTheDocument();
+    expect(screen.getByTestId('not-answered')).toHaveTextContent(
+      'Your sign-in has ended, so nothing here changes any more. Sign in again',
+    );
+    expect(screen.getAllByTestId('exo-sample')).toHaveLength(rows);
+    expect(screen.queryByTestId('exo-mine-problem')).toBeNull();
+  });
+
+  it('says within a minute that the sign-in has ended, on each view, and after five that the site is away', async () => {
+    theyAreIn(ETA);
+    await open();
+    const line = () => screen.queryByTestId('not-answered');
+    const seen = vi.mocked(api.getExobiologyLastSeen);
+    seen.mockRejectedValue(new Error('away'));
+    await later(3);
+    expect(line()).toBeNull();
+    await later(4);
+    expect(line()).toHaveTextContent('ED-Finder has not answered since');
+    seen.mockRejectedValue(new ApiError(401, 'Unauthorized', {}));
+    await later(1.1);
+    expect(line()).toHaveTextContent('Your sign-in has ended');
+    // Trying again cannot help: the key for that is not there.
+    vi.mocked(api.getExobiologyFlownPast).mockRejectedValue(
+      new ApiError(401, 'Unauthorized', {}),
+    );
+    await fireEvent.click(screen.getByRole('tab', { name: 'Flown past' }));
+    const problem = await screen.findByTestId('exo-flown-problem');
+    expect(problem).toHaveTextContent(/^Your sign-in has ended\.$/u);
+    expect(line()).toBeVisible();
+    theyAreIn(ETA);
+    await later(1.1);
+    expect(line()).toBeNull();
+  });
+
+  it('says it too when it has ended before anything was read', async () => {
+    asked.mockRejectedValue(new ApiError(401, 'Unauthorized', {}));
+    render(ExobiologyViews, { first: 'mine' });
+    expect(await screen.findByTestId('exo-mine-problem')).toHaveTextContent(
+      /^Your sign-in has ended\.$/u,
+    );
+    expect(screen.getByTestId('not-answered')).toHaveTextContent(
+      'Sign in again',
+    );
   });
 });

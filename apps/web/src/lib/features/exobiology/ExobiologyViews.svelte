@@ -5,6 +5,8 @@
   import { Route } from '@lucide/svelte';
   import type { ExobiologyOlder } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import { signInEnded } from '$lib/api/while-open';
+  import NotAnswered from '$lib/components/NotAnswered.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import { mapHref } from '$lib/features/map/map-href';
@@ -168,6 +170,12 @@
   switches={member ? views : undefined}
   actions={trip ? toTheTrip : undefined}
 />
+{#if member}
+  <NotAnswered
+    trouble={signInEnded(carried.trouble) ? carried.trouble : where.trouble}
+    since={where.answeredAt}
+  />
+{/if}
 <!-- A search stays as it is while the member looks at their samples. -->
 <div
   id="exo-view-targets"
