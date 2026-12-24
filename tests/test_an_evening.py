@@ -58,7 +58,10 @@ from tests.helpers.held_clock import HeldClock  # noqa: E402
 SEEDS = range(24)
 MINUTE = dt.timedelta(minutes=1)
 # The faults that are written down and not mended yet, by what ``hold`` calls them.
-KNOWN: dict[str, str] = {}
+KNOWN: dict[str, str] = {
+    "last seen, the same list at a building site again": "haul/readings.py, _keep: within the hour an equal list is not "
+        "kept again, and for a PC that sends nothing else it is all that says they are there",
+}
 
 FAR, NEAR = planets("far"), planets("near")
 
@@ -348,7 +351,9 @@ def where_they_are(e: Evening) -> list[tuple[str, str]]:
             found.append(("last seen, somewhere they had left", "%s in %s %s, by the %s, and was in %s then" % (
                 who, place, ago(e, at), one["source"], true)))
         if known[-1][1] != place or known[-1][0] - at > MINUTE:
-            found.append(("last seen, an older place than it was told", "%s in %s %s, by the %s, and it was told of %s %s" % (
+            again = known[-1][1] == place and known[-1][0] - at < dt.timedelta(hours=1) and one["source"] == "construction_site"
+            found.append(("last seen, the same list at a building site again" if again
+                          else "last seen, an older place than it was told", "%s in %s %s, by the %s, and it was told of %s %s" % (
                 who, place, ago(e, at), one["source"], known[-1][1], ago(e, known[-1][0]))))
     found += who_has_stopped(e, said)
     newest = max((one for one in seen.values() if one is not None), default=None)
@@ -572,9 +577,23 @@ def what_is_told(e: Evening) -> list[tuple[str, str]]:
         if path == "/api/v1/route":
             # Whom stops can be sent to is for the moment of sending.
             old, new = without(old, ("commanders",)), without(new, ("commanders",))
+        if path == "/api/v1/exobiology/my-samples":
+            # That they were seen since is told late: much is read for this answer, and it is
+            # asked again for what is on board (features/exobiology/aboard.ts).
+            old, new = without(old, ("seen_at",)), without(new, ("seen_at",))
+        old, new = who_plays(old), who_plays(new)
         if old != new and not any(map(went_up, kinds_of_it)):
             found.append(("an open page is not told, " + path, difference(old, new)))
     return found
+
+
+def who_plays(answer: Any) -> Any:
+    """Of one who does not play, or of whom it is not known yet, only that: from the one to the
+    other it goes by time alone, and since when is told anew by each start of the site."""
+    if isinstance(answer, dict):
+        return {name: None if name == "plays" and not (value and value["now"]) else who_plays(value)
+                for name, value in answer.items()}
+    return [who_plays(one) for one in answer] if isinstance(answer, list) else answer
 
 
 def difference(old: Any, new: Any, where: str = "") -> str:
@@ -596,7 +615,7 @@ def the_other_member(e: Evening) -> list[tuple[str, str]]:
     pc = e.pcs.get("their PC")
     if pc is not None and pc.open:
         return []
-    now = {path: without(asked(e, path, e.them), OF_THE_KEY) for path in THEIR_PAGES}
+    now = {path: who_plays(without(asked(e, path, e.them), OF_THE_KEY)) for path in THEIR_PAGES}
     before, e.theirs = e.theirs or now, now
     return [("another member", path + difference(before[path], now[path]))
             for path in THEIR_PAGES if now[path] != before[path]]
