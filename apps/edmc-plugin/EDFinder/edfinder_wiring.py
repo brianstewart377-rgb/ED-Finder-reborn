@@ -18,7 +18,7 @@ from typing import Any, Optional
 from edfinder_choices import (
     KEY_SETTING, SITE_SETTING, CarrierChoice, ExploreChoice, PlaceChoice, TargetChoice)
 from edfinder_follow import Follower
-from edfinder_sending import Sender, asked_to_wait
+from edfinder_sending import Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
 from edfinder_watcher import Watcher
 
@@ -39,6 +39,8 @@ _tracker_session: Any = None
 _route_session: Any = None
 _tracker: Any = None
 _route: Any = None
+# The version of the plugin that ED-Finder gives out, when it is newer than this one.
+_newer: Optional[str] = None
 # The commander EDMC follows, by "fid" and "cmdr".
 _last_fid: dict = {}
 
@@ -107,7 +109,21 @@ def _ask_route(url: str, body: dict, key: str) -> Any:
     if _route_session is None:
         import timeout_session
         _route_session = timeout_session.new_session()
-    return _answer(_route_session, url, body, key)
+    answer = _answer(_route_session, url, body, key)
+    _hear_newest(answer)
+    return answer
+
+
+def _hear_newest(answer: Any) -> None:
+    """Which plugin ED-Finder gives out comes with its answer about the stops: the one
+    that comes with the game shut too. Nothing is asked or sent for it. An older
+    ED-Finder does not say it, and then nothing is known."""
+    global _newer
+    if isinstance(answer, tuple) and isinstance(answer[1], dict):
+        found = newer(answer[1].get("newest_plugin"))
+        if found != _newer:
+            _newer = found
+            _wake_window("<<EDFinderNewer>>")
 
 
 def _answer(session: Any, url: str, body: dict, key: str, **more: Any) -> Any:

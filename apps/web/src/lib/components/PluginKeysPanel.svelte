@@ -219,9 +219,9 @@
       <summary>How to install and update it</summary>
       <ol class="plugin-steps" data-testid="plugin-steps">
         <li>
-          Unzip it. In EDMC open File, Settings, Plugins, press Open, and put
-          the
-          <code>EDFinder</code> folder there. Restart EDMC.
+          Open the zip: the <code>EDFinder</code> folder is in it. In EDMC open File,
+          Settings, Plugins, press Open Plugins Folder, and drag it there. Restart
+          EDMC.
         </li>
         <li>
           Make a key below, one for each PC. In EDMC's Settings, open the
@@ -232,10 +232,25 @@
           journals once.
         </li>
       </ol>
-      <p class="identity-panel-copy">
-        To update, download it again, put the new folder in place of the old one
-        and restart EDMC. Your key is kept.
-      </p>
+      <h3 id="plugin-update-heading">To update, on each PC</h3>
+      <ol
+        class="plugin-steps"
+        aria-labelledby="plugin-update-heading"
+        data-testid="plugin-update-steps"
+      >
+        <li>
+          Download it and open the zip. If you unzip it instead, take the inner
+          <code>EDFinder</code> folder, not the one round it.
+        </li>
+        <li>
+          In EDMC open File, Settings, Plugins, and press Open Plugins Folder.
+          Then close EDMC: File, Exit.
+        </li>
+        <li>
+          Delete the old <code>EDFinder</code> folder there, drag the new one in,
+          and start EDMC. Your key is kept.
+        </li>
+      </ol>
     </details>
     {#if notReady}
       <p role="status" data-testid="plugin-keys-not-ready">
@@ -379,6 +394,9 @@
   }
   #plugin-boxes-heading {
     margin: 1.4rem 0 0.3rem;
+  }
+  #plugin-update-heading {
+    margin: 0;
   }
   /* The steps, in order, each with its number on a plate of its own. */
   .plugin-steps {

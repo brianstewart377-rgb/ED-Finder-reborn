@@ -73,6 +73,27 @@ describe('keys for the EDMC plugin on the Account page', () => {
     );
   });
 
+  it('says how to put a newer one in place, in the words of EDMC and of the plugin’s README', async () => {
+    vi.mocked(api.getPluginKeys).mockResolvedValue([made]);
+    render(PluginKeysPanel);
+    await screen.findByText('gaming PC');
+    await fireEvent.click(screen.getByText('How to install and update it'));
+    const steps = within(
+      screen.getByRole('list', { name: 'To update, on each PC' }),
+    ).getAllByRole('listitem');
+    expect(steps).toHaveLength(3);
+    // What goes wrong: a folder in a folder, EDMC still on, the old one's files.
+    expect(steps[0]).toHaveTextContent('take the inner EDFinder folder');
+    expect(steps[1]).toHaveTextContent('Then close EDMC: File, Exit.');
+    expect(steps[2]).toHaveTextContent(
+      /^Delete the old EDFinder folder there.*Your key is kept\.$/u,
+    );
+    const readme = readFileSync('../edmc-plugin/EDFinder/README.md', 'utf8');
+    for (const list of ['plugin-steps', 'plugin-update-steps'])
+      expect(screen.getByTestId(list)).toHaveTextContent('Open Plugins Folder');
+    expect(readme.match(/\*\*Open Plugins Folder\*\*/gu)).toHaveLength(2);
+  });
+
   it('says all that is sent behind one key, with the tracker and its picture', async () => {
     vi.mocked(api.getPluginKeys).mockResolvedValue([made]);
     render(PluginKeysPanel);

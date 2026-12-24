@@ -12,9 +12,11 @@ exobiology's first-time bonus, and can show where to go next for it.
 ## Installing
 
 1. On ED-Finder's Account page, make a key and copy it.
-2. Download the plugin from the same page and unzip it.
-3. In EDMC open **File → Settings → Plugins**, press **Open** to open the
-   plugins folder, and put the `EDFinder` folder there.
+2. Download the plugin from the same page, and open the zip: the `EDFinder` folder
+   is in it.
+3. In EDMC open **File → Settings → Plugins**, press **Open Plugins Folder**, and
+   drag the `EDFinder` folder there. If you unzipped it first, Windows has put a
+   folder round it: only the inner one goes there, the one with `load.py` in it.
 4. Restart EDMC. In **File → Settings**, open the **ED-Finder** tab, paste
    the key, and press **OK**. (**Test connection** and **Send past
    journals** save the key too.)
@@ -27,11 +29,26 @@ exobiology's first-time bonus, and can show where to go next for it.
 
 ## Updating
 
-On ED-Finder's Account page press **Download the EDMC plugin**, unzip it, and
-put the `EDFinder` folder in EDMC's plugins folder in place of the old one: all of
-it, since its files belong together. Restart EDMC. Your key stays in EDMC's
-settings. The **ED-Finder** tab there gives the plugin's version. If a file is
-missing, EDMC's main window says so, and nothing is sent.
+When ED-Finder gives out a newer plugin than yours, EDMC's main window says so
+below the buttons: **A newer plugin is out**, with its number. It is said once each
+time EDMC runs, and not while you are docking. **Open Account page** goes to the
+download, **Not now** takes the line away until you start EDMC again, and the
+**ED-Finder** tab in EDMC's settings has it too. ED-Finder gives the number with its
+answer about your stops, so nothing more is asked and nothing is sent for it. The
+plugin never changes itself: putting the new one in place is for you to do.
+
+1. On ED-Finder's Account page press **Download the EDMC plugin**, and open the
+   zip: the new `EDFinder` folder is in it.
+2. In EDMC open **File → Settings → Plugins** and press **Open Plugins Folder**. Then
+   close EDMC with **File → Exit**.
+3. Delete the old `EDFinder` folder there, drag the new one in from the zip, and start
+   EDMC.
+
+Delete it, and do not keep it there under another name: EDMC would run both, and
+an older version's files would stay behind. Your key and what you have ticked are in
+EDMC's settings and not in that folder, so they stay. The **ED-Finder** tab gives
+the plugin's version. If a file is missing, EDMC's main window says so, and nothing
+is sent.
 
 ## The tracker: a small window beside the game
 

@@ -12,11 +12,11 @@ from typing import Any
 
 import edfinder_wiring as wiring
 from edfinder_choices import (
-    ALWAYS_SENT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, KEY_SETTING, RANGE_SETTING, SEND_EXPLORATION,
+    ALWAYS_SENT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, KEY_SETTING, NEWER_LINE, RANGE_SETTING, SEND_EXPLORATION,
     SEND_EXPLORATION_MEANS, SHOW_TARGET, SHOW_TARGET_MEANS, SITE_SETTING, TELL_CARRIER, TELL_CARRIER_MEANS, TELL_PLACE,
     TELL_PLACE_MEANS)
 from edfinder_sending import ADDRESS, VERSION, safe_address
-from edfinder_window import _answered_not_sent, _queue_past_journals, _show_deaths_line
+from edfinder_window import _answered_not_sent, _open_account_page, _queue_past_journals, _show_deaths_line
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _explore_choice, _last_fid, _post, _settings, _target_choice, _tell,
     _ui)
@@ -37,8 +37,13 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     key, site = _settings()
     _ui["key_var"] = tk.StringVar(value=key)
     _ui["site_var"] = tk.StringVar(value=site)
-    nb.Label(frame, text="ED-Finder %s: sends your construction sites' lists to your ED-Finder account."
-             % VERSION).grid(row=0, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(10, 4))
+    top = nb.Frame(frame)
+    top.grid(row=0, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(10, 4))
+    nb.Label(top, text="ED-Finder %s: sends your construction sites' lists to your ED-Finder account."
+             % VERSION).grid(row=0, column=0, columnspan=2, sticky=tk.W)
+    if wiring._newer is not None:
+        nb.Label(top, text=NEWER_LINE % wiring._newer).grid(row=1, column=0, sticky=tk.W)
+        nb.Button(top, text="Open Account page", command=_open_account_page).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
     nb.Label(frame, text="Key (from ED-Finder's Account page)").grid(row=1, column=0, sticky=tk.W, padx=10)
     nb.EntryMenu(frame, textvariable=_ui["key_var"], show="*").grid(row=1, column=1, sticky=tk.EW, padx=10)
     nb.Label(frame, text="ED-Finder's address").grid(row=2, column=0, sticky=tk.W, padx=10)
