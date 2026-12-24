@@ -351,7 +351,7 @@ class PC:
         self.sender.stopping = Stopping(clock)
         self.follower = plugin.Follower(lambda: self.folder, self.sender, clock=clock.seconds)
         self.route = plugin.route.Route(self.post, settings, plugin.safe_address, config, lambda: self.plays is not None,
-                                  clock=clock.seconds, now=clock.seconds, explores=self.explores)
+                                  clock=clock.seconds, now=clock.seconds, explores=lambda: self.explores)
         self.window = plugin.tracker.Tracker(self.post, settings, plugin.safe_address, lambda: self.folder, plugin.tracker.Choices(config),
                                      clock=clock.seconds, say_time=lambda: "", running=lambda: self.plays is not None)
         self.open = True
