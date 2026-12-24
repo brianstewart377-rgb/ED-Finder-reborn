@@ -29,6 +29,7 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://plugin-position-test.invalid")
 
+from edfinder_api import playing  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
@@ -171,6 +172,8 @@ def database(position_database, monkeypatch):
     position_database.execute(MIGRATION.read_text(encoding="utf-8"))
     position_database.execute("DELETE FROM v3_private.commander_position")
     position_database.execute("DELETE FROM v3_identity.plugin_key")
+    monkeypatch.setattr(playing, "_seats", {})
+    monkeypatch.setattr(playing, "_flying", {})
     limiter.reset()
 
     async def who_is_asking(request):

@@ -34,7 +34,7 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://my-route-test.invalid")
 
-from edfinder_api import my_route  # noqa: E402
+from edfinder_api import my_route, playing  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
@@ -234,7 +234,10 @@ def linked(connection, account: uuid.UUID, fid: str, name: str) -> None:
 
 
 @pytest.fixture
-def database(route_database, asking):
+def database(route_database, asking, monkeypatch):
+    # Who plays is held in memory, and the plugin asks in most of these.
+    monkeypatch.setattr(playing, "_seats", {})
+    monkeypatch.setattr(playing, "_flying", {})
     for migration in (MIGRATION, EACH):
         route_database.execute(migration.read_text(encoding="utf-8"))
     route_database.execute("DELETE FROM v3_private.haul_commander_ship")
@@ -363,6 +366,10 @@ def test_the_commander_who_flew_last_is_offered_first(database):
     database.execute("INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) "
                      "VALUES (%s, %s, 10477373803, %s)", (MINE, ONE, datetime(2026, 12, 23, tzinfo=timezone.utc)))
     assert order() == [ONE, TWO]
+    # Whoever is playing now comes before that.
+    for fid, runs, first in ((TWO, True, [TWO, ONE]), (TWO, False, [ONE, TWO])):
+        through(database, lambda me, _: me.plugin({"fid": fid, "playing": runs}))
+        assert order() == first
 
 
 # -- the flight log --------------------------------------------------------------------------
