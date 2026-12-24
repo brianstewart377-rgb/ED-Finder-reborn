@@ -376,7 +376,7 @@ def test_seen_free_is_worth_less_the_older_it_is(group, days, visited, chance):
 
 @pytest.mark.parametrize("name, group, walked, of", [
     ("Bleia Eork XR-U c19-6 A 5", "genus_list", 7, 11), ("Bleia Eork XF-L d9-8 B 6", "signals", 18, 34),
-    ("NGC 3324 Sector ZA-E c12-0 2", "recent_upload", 20, 58), ("Bleia Eork ZM-U c19-0 B 6", "nothing_recent", 17, 192),
+    ("NGC 3324 Sector ZA-E c12-0 2", "recent_upload", 20, 58), ("Bleia Eork ZM-U c19-0 B 6", "nothing_recent", 13, 47),
 ])
 def test_the_chance_of_the_bonus_comes_from_what_the_records_say(listed, name, group, walked, of):
     bonus = listed[name].bonus

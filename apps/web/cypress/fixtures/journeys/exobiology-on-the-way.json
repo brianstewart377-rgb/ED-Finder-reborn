@@ -273,11 +273,11 @@
         "jumps": 0,
         "planets_known": 19,
         "evidence": "known",
-        "pay_cr": 239799904,
-        "pay_if_there_cr": 350985703,
+        "pay_cr": 210404595,
+        "pay_if_there_cr": 307960943,
         "minutes": 97.7,
         "minutes_if_nothing": 2.39,
-        "cr_per_hour": 147233858,
+        "cr_per_hour": 129185540,
         "targets": [
           {
             "body_id": "720578909140953425",
@@ -401,13 +401,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 239799904,
-            "pay_if_there_cr": 350985703,
+            "pay_cr": 210404595,
+            "pay_if_there_cr": 307960943,
             "minutes": 95.31,
             "gravity_g": 0.0534317324360151,
             "temperature_k": 410.915588,
@@ -434,11 +434,11 @@
         "jumps": 0,
         "planets_known": 15,
         "evidence": "known",
-        "pay_cr": 149903098,
-        "pay_if_there_cr": 179524668,
+        "pay_cr": 131527578,
+        "pay_if_there_cr": 157518057,
         "minutes": 64.7,
         "minutes_if_nothing": 2.73,
-        "cr_per_hour": 138977401,
+        "cr_per_hour": 121941182,
         "targets": [
           {
             "body_id": "36029443042383018",
@@ -478,13 +478,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 87967087,
-            "pay_if_there_cr": 89762334,
+            "pay_cr": 77183848,
+            "pay_if_there_cr": 78759029,
             "minutes": 36.75,
             "gravity_g": 0.38972988681554,
             "temperature_k": 205.98822,
@@ -537,13 +537,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 61936010,
-            "pay_if_there_cr": 89762334,
+            "pay_cr": 54343730,
+            "pay_if_there_cr": 78759029,
             "minutes": 25.87,
             "gravity_g": 0.377065361476496,
             "temperature_k": 189.939987,
@@ -570,11 +570,11 @@
         "jumps": 0,
         "planets_known": 14,
         "evidence": "known",
-        "pay_cr": 103226684,
-        "pay_if_there_cr": 269287002,
+        "pay_cr": 90572883,
+        "pay_if_there_cr": 236277086,
         "minutes": 45.6,
         "minutes_if_nothing": 2.81,
-        "cr_per_hour": 135732514,
+        "cr_per_hour": 119094062,
         "targets": [
           {
             "body_id": "756605108543755426",
@@ -614,13 +614,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 61936010,
-            "pay_if_there_cr": 89762334,
+            "pay_cr": 54343730,
+            "pay_if_there_cr": 78759029,
             "minutes": 25.87,
             "gravity_g": 0.393588008672414,
             "temperature_k": 175.0,
@@ -673,13 +673,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 25133454,
-            "pay_if_there_cr": 89762334,
+            "pay_cr": 22052528,
+            "pay_if_there_cr": 78759029,
             "minutes": 10.5,
             "gravity_g": 0.387092436728173,
             "temperature_k": 227.0,
@@ -732,13 +732,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 16157220,
-            "pay_if_there_cr": 89762334,
+            "pay_cr": 14176625,
+            "pay_if_there_cr": 78759029,
             "minutes": 6.75,
             "gravity_g": 0.412056937511953,
             "temperature_k": 210.0,
@@ -765,11 +765,11 @@
         "jumps": 0,
         "planets_known": 11,
         "evidence": "known",
-        "pay_cr": 87069464,
-        "pay_if_there_cr": 89762334,
+        "pay_cr": 76396258,
+        "pay_if_there_cr": 78759029,
         "minutes": 38.2,
         "minutes_if_nothing": 3.06,
-        "cr_per_hour": 136723567,
+        "cr_per_hour": 119963629,
         "targets": [
           {
             "body_id": "144115559221367978",
@@ -809,13 +809,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 87069464,
-            "pay_if_there_cr": 89762334,
+            "pay_cr": 76396258,
+            "pay_if_there_cr": 78759029,
             "minutes": 36.38,
             "gravity_g": 0.200309982665443,
             "temperature_k": 188.114014,
@@ -1145,11 +1145,11 @@
         "jumps": 0,
         "planets_known": 17,
         "evidence": "known",
-        "pay_cr": 32314440,
-        "pay_if_there_cr": 179524668,
+        "pay_cr": 28353250,
+        "pay_if_there_cr": 157518057,
         "minutes": 17.5,
         "minutes_if_nothing": 2.56,
-        "cr_per_hour": 111035556,
+        "cr_per_hour": 97424522,
         "targets": [
           {
             "body_id": "324262141663914337",
@@ -1189,13 +1189,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 16157220,
-            "pay_if_there_cr": 89762334,
+            "pay_cr": 14176625,
+            "pay_if_there_cr": 78759029,
             "minutes": 6.75,
             "gravity_g": 0.418505863158968,
             "temperature_k": 280.364807,
@@ -1248,13 +1248,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 16157220,
-            "pay_if_there_cr": 89762334,
+            "pay_cr": 14176625,
+            "pay_if_there_cr": 78759029,
             "minutes": 6.75,
             "gravity_g": 0.437601611094116,
             "temperature_k": 245.816635,
@@ -1281,11 +1281,11 @@
         "jumps": 0,
         "planets_known": 9,
         "evidence": "known",
-        "pay_cr": 10771480,
-        "pay_if_there_cr": 89762334,
+        "pay_cr": 9451083,
+        "pay_if_there_cr": 78759029,
         "minutes": 8.9,
         "minutes_if_nothing": 3.22,
-        "cr_per_hour": 72508853,
+        "cr_per_hour": 63620525,
         "targets": [
           {
             "body_id": "396319735701907777",
@@ -1325,13 +1325,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.93,
+              "chance": 0.786,
               "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
+              "measured_walked": 13,
+              "measured": 47
             },
-            "pay_cr": 10771480,
-            "pay_if_there_cr": 89762334,
+            "pay_cr": 9451083,
+            "pay_if_there_cr": 78759029,
             "minutes": 4.5,
             "gravity_g": 0.441980320179464,
             "temperature_k": 229.19162,
