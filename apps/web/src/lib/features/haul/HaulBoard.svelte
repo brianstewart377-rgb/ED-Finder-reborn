@@ -890,6 +890,16 @@
     }
   });
 
+  /** What each PC sends is with the plugin, at the foot of the page. */
+  let setup = $state<HTMLDetailsElement>();
+  let setupOpen = $state(false);
+  async function showPcs(): Promise<void> {
+    setupOpen = true;
+    await tick();
+    setup?.scrollIntoView?.({ block: 'start' });
+    setup?.querySelector('summary')?.focus({ preventScroll: true });
+  }
+
   onDestroy(() => {
     generation += 1;
   });
@@ -914,6 +924,14 @@
         disabled={loading}
         data-testid="haul-refresh">{loading ? 'Refreshing…' : 'Refresh'}</button
       >
+      {#if somethingListed}
+        <button
+          type="button"
+          class="haul-text-button"
+          onclick={() => void showPcs()}
+          data-testid="haul-your-pcs">Your PCs</button
+        >
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -1623,8 +1641,13 @@
         onsaved={() => refresh()}
       />
     </SidePanel>
-    <details class="haul-setup" data-testid="haul-setup">
-      <summary>The EDMC plugin: download it, and your keys</summary>
+    <details
+      class="haul-setup"
+      bind:open={setupOpen}
+      bind:this={setup}
+      data-testid="haul-setup"
+    >
+      <summary>The EDMC plugin: your PCs, their keys and the download</summary>
       <PluginKeysPanel />
     </details>
   {/if}

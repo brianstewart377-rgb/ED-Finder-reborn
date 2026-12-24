@@ -1,13 +1,17 @@
 // Keys for ED-Finder's EDMC plugin ("Haul — design", step 2a).
 // Offered to the app through ./client, like everything in this folder.
-import type { NewPluginKey, PluginKey } from './generated/types.gen';
+import type {
+  NewPluginKey,
+  PluginCommander,
+  PluginKey,
+} from './generated/types.gen';
 import {
   createPluginKey as createPluginKeyCall,
   listPluginKeys as listPluginKeysCall,
   revokePluginKey as revokePluginKeyCall,
 } from './generated/sdk.gen';
 
-export type { NewPluginKey, PluginKey };
+export type { NewPluginKey, PluginCommander, PluginKey };
 
 export const getPluginKeys = async (
   signal?: AbortSignal,
