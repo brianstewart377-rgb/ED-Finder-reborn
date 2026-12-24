@@ -1,7 +1,7 @@
 <script lang="ts">
   // One planned trip: its systems in order, put in a good order or moved by
   // hand, and sent to EDMC, which then shows them one at a time.
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import {
     ArrowDown,
@@ -115,6 +115,8 @@
   } | null>(null);
   let deleting = $state(false);
   let logging = $state(false);
+  /** The name, where from and the jump range: open for a new trip. */
+  let setting = $state(untrack(() => !named));
   let nameBox = $state<HTMLInputElement>();
   /** The stop whose note is being written. */
   let writing = $state<string | null>(null);
@@ -215,6 +217,12 @@
 
   const longest = $derived(seen.data?.longest_jump?.ly ?? null);
   const range = $derived(jumpRange(typedRange) ?? longest);
+  /** "from Sol (where you are), 30 ly a jump". */
+  const settingInWords = $derived(
+    `from ${start?.text ?? 'the first stop'}, ${
+      range === null ? 'jump range not known' : `${lightYears(range)} a jump`
+    }`,
+  );
   const ahead = $derived(
     stops.slice(done).filter((one) => places[one.system_id64]),
   );
@@ -431,7 +439,7 @@
   {/if}
 {/snippet}
 
-<div class="trip-ahead" data-planned-open={trip.trip_id}>
+{#snippet itsName()}
   <Field label="Name">
     <input
       bind:this={nameBox}
@@ -446,6 +454,42 @@
       data-planned-name
     />
   </Field>
+{/snippet}
+
+<div class="trip-ahead" data-planned-open={trip.trip_id}>
+  {#if stops.length}
+    <!-- What is set once stands behind one line that says how it is set. -->
+    <details bind:open={setting} data-planned-setting>
+      <summary><strong>{trip.name}</strong>, {settingInWords}</summary>
+      {@render itsName()}
+      <div class="setting-out">
+        <Select
+          label="From"
+          options={[
+            ...starts.map(({ value, text }) => ({ value, text })),
+            { value: FIRST, text: 'The first stop' },
+          ]}
+          value={start?.value ?? FIRST}
+          onchange={(event) =>
+            (from = (event.currentTarget as HTMLSelectElement).value)}
+          data-planned-from
+        />
+        <Field label="Jump range, ly">
+          <input
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder={longest === null ? '' : figure(longest, 2)}
+            bind:value={typedRange}
+            onchange={keepRange}
+            data-planned-range
+          />
+        </Field>
+      </div>
+    </details>
+  {:else}
+    {@render itsName()}
+  {/if}
 
   <div class="add">
     <SystemSearchBox
@@ -457,31 +501,6 @@
   </div>
 
   {#if stops.length}
-    <div class="setting-out">
-      <Select
-        label="From"
-        options={[
-          ...starts.map(({ value, text }) => ({ value, text })),
-          { value: FIRST, text: 'The first stop' },
-        ]}
-        value={start?.value ?? FIRST}
-        onchange={(event) =>
-          (from = (event.currentTarget as HTMLSelectElement).value)}
-        data-planned-from
-      />
-      <Field label="Jump range, ly">
-        <input
-          type="text"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder={longest === null ? '' : figure(longest, 2)}
-          bind:value={typedRange}
-          onchange={keepRange}
-          data-planned-range
-        />
-      </Field>
-    </div>
-
     <p class="whole" data-planned-whole>
       {#if done === stops.length}
         You have been everywhere on it.
@@ -780,10 +799,19 @@
     font-size: 0.88rem;
     line-height: 1.5;
   }
+  summary {
+    width: fit-content;
+    max-width: 100%;
+    padding-block: 0.15rem;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    cursor: pointer;
+  }
   .setting-out {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 6.5rem;
     gap: 0.6rem;
+    margin-top: 0.6rem;
   }
   .whole {
     display: flex;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "What is worth a stop on the way?", in a planned trip: the key, and the
+  // "Worth a stop?", in a planned trip: the key, and the
   // panel that lists it (./OnTheWay.svelte). Nothing is asked before it is
   // pressed.
   import { Lightbulb } from '@lucide/svelte';
@@ -59,10 +59,11 @@
   disabled={!open && (waiting || way.length < 2)}
   aria-expanded={open}
   onclick={() => (open = true)}
+  title="What is worth a stop on the way?"
   data-worth-a-stop
 >
   {#snippet icon()}<Lightbulb aria-hidden="true" size={15} />{/snippet}
-  What is worth a stop on the way?
+  Worth a stop?
 </Key>
 <SidePanel
   id="worth-a-stop"

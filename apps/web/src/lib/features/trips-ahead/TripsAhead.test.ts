@@ -314,7 +314,16 @@ describe('one trip', () => {
     await waitFor(() =>
       expect(whole()).toMatch(/^[\d.]+ ly about \d+ jumps$/u),
     );
+    // What is set once is one line until it is asked for.
+    const setting = log().querySelector('[data-planned-setting]')!;
+    const line = setting.querySelector('summary')!;
+    expect(line).toHaveTextContent(
+      'Carina, twice, from Eta Carinae (where you are), 30 ly a jump',
+    );
     const from = screen.getByLabelText('From');
+    expect(from).not.toBeVisible();
+    await fireEvent.click(line);
+    expect(from).toBeVisible();
     expect(from).toHaveValue('here');
     expect(from).toHaveTextContent('Eta Carinae (where you are)');
     expect(rows()[0]).toHaveTextContent('2 jumps');
@@ -326,6 +335,7 @@ describe('one trip', () => {
     await fireEvent.change(screen.getByLabelText('Jump range, ly'));
     expect(Number(/(\d+) jump/u.exec(whole())![1])).toBeGreaterThan(before);
     expect(exobiology.read().value.jumpRange).toBe('8');
+    expect(line).toHaveTextContent('8 ly a jump');
     // From the first stop there is no way to it.
     await fireEvent.change(from, { target: { value: 'first' } });
     expect(rows()[0]).not.toHaveTextContent('ly');
@@ -338,7 +348,7 @@ describe('one trip', () => {
     );
     await theTrip();
     const look = await screen.findByRole('button', {
-      name: 'What is worth a stop on the way?',
+      name: 'Worth a stop?',
     });
     expect(look).toBeDisabled();
     // Nothing known of where they are: from the first stop, then.

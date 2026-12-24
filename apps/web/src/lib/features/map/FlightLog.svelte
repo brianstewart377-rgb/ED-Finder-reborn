@@ -19,7 +19,6 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
-  import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Select from '$lib/components/kit/Select.svelte';
   import Switch from '$lib/components/kit/Switch.svelte';
@@ -145,7 +144,9 @@
   async function stopNaming(): Promise<void> {
     startingOn = null;
     await tick();
-    startKey?.querySelector('button')?.focus({ preventScroll: true });
+    startKey
+      ?.querySelector<HTMLElement>('[data-flight-start]')
+      ?.focus({ preventScroll: true });
   }
 
   async function endHere(one: JournalTrip, day: string): Promise<void> {
@@ -327,7 +328,7 @@
           }}
           oncancel={() => void stopNaming()}
         />
-      {:else if trips.state === 'ready'}
+      {:else if trips.state === 'ready' && (tripsHere.length || endFailed)}
         <div class="on-trips" data-flight-trips>
           {#each tripsHere as one (one.trip_id)}
             <div class="on-trip">
@@ -350,12 +351,6 @@
               {/if}
             </div>
           {/each}
-          <span bind:this={startKey}>
-            <Key onclick={() => (startingOn = log.open)} data-flight-start>
-              {#snippet icon()}<Flag aria-hidden="true" size={15} />{/snippet}
-              Start a trip here
-            </Key>
-          </span>
           {#if endFailed}
             <p role="alert">That could not be done just now. Try again.</p>
           {/if}
@@ -371,28 +366,31 @@
         <p role="status">Reading that day…</p>
       {:else}
         <div class="sums" data-flight-sums>
-          <BigNumber
-            label="Jumps"
-            value={day.jumps}
-            format={(one) => figure(one)}
-          />
-          <BigNumber
-            label="Light years"
-            value={day.light_years}
-            format={(one) => figure(Math.round(one))}
-          />
-          <BigNumber
-            label="Bodies scanned"
-            value={day.bodies_scanned}
-            format={(one) => figure(one)}
-          />
-          <BigNumber label="Earned" value={day.earned_cr} format={credits} />
+          <!-- Two lines: the route under them is what the day is about. -->
+          <p><strong>{figure(day.jumps)}</strong> <span>Jumps</span></p>
+          <p>
+            <strong>{figure(Math.round(day.light_years))}</strong>
+            <span>Light years</span>
+          </p>
+          <p>
+            <strong>{figure(day.bodies_scanned)}</strong>
+            <span>Bodies scanned</span>
+          </p>
+          <p><strong>{credits(day.earned_cr)}</strong> <span>Earned</span></p>
         </div>
         <div class="route-head">
           <h3>Route</h3>
-          {#if onwhole}
-            <Key onclick={onwhole} data-flight-whole>Show whole route</Key>
-          {/if}
+          <div bind:this={startKey}>
+            {#if onwhole}
+              <Key onclick={onwhole} data-flight-whole>Show whole route</Key>
+            {/if}
+            {#if trips.state === 'ready' && startingOn !== log.open}
+              <Key onclick={() => (startingOn = log.open)} data-flight-start>
+                {#snippet icon()}<Flag aria-hidden="true" size={15} />{/snippet}
+                Start a trip here
+              </Key>
+            {/if}
+          </div>
         </div>
         <ol class="route">
           {#each stops as stop, at (at)}
@@ -627,12 +625,24 @@
   }
   .sums {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-    --big-number-size: 2.3rem;
+    grid-template-columns: auto 1fr;
+    gap: 0.35rem 1.4rem;
   }
-  .route-head {
+  .sums p {
+    color: var(--text-muted);
+    line-height: 1.1;
+  }
+  .sums strong {
+    margin-right: 0.15rem;
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 1.35rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .route-head,
+  .route-head > div {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.6rem;
