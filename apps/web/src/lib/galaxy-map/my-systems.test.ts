@@ -3,6 +3,7 @@ import box from './fixtures/map-systems-sol-box.json';
 import { MAP_LAYERS, type MapData, type MapLayer } from './layers';
 import { mapContent, starsInRange, type MapSystem } from './map-content';
 import {
+  beenHereFrom,
   coloniesDrawing,
   colonyNote,
   type Been,
@@ -180,6 +181,39 @@ describe('Where I’ve been', () => {
       '1 visited · 1 with every body scanned · 4 not in the journals you have uploaded';
     expect(says(STARS.slice(0, 5))).toBe(four);
     expect(says(STARS)).toBe(`${four} · only the nearest stars are marked`);
+  });
+
+  it('names each of two commanders on the card, and counts the bodies together', () => {
+    const here = beenHereFrom([SOL.id64], {
+      systems: [
+        {
+          system_id64: SOL.id64,
+          visits: 4,
+          first_visited_at: '2026-02-01T10:00:00Z',
+          last_visited_at: '2026-12-04T10:00:00Z',
+          by_commander: [
+            {
+              name: 'Test Commander Two',
+              visits: 1,
+              first_visited_at: '2026-02-01T10:00:00Z',
+              last_visited_at: '2026-02-01T10:00:00Z',
+            },
+            {
+              name: 'Test Commander One',
+              visits: 3,
+              first_visited_at: '2026-02-01T10:00:00Z',
+              last_visited_at: '2026-12-04T10:00:00Z',
+            },
+          ],
+          bodies_scanned: 3,
+          every_body_scanned: false,
+        },
+      ],
+      bodies_on_record: {},
+    });
+    expect(layer('been').tells({ ...AROUND_SOL, been: here }, SOL.id64)).toBe(
+      'Test Commander One: 3 times, last 4 Dec 2026. Test Commander Two: once, 1 Feb 2026. 3 bodies scanned by you',
+    );
   });
 
   it('says on the card only what the journals can say', () => {

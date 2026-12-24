@@ -157,12 +157,22 @@ class JournalBodyFirsts(V1Model):
     done: JournalBodyDone
 
 
+class JournalCommanderVisits(V1Model):
+    # None for journals from before they were kept by commander.
+    name: str | None
+    visits: int = Field(ge=1)
+    first_visited_at: str
+    last_visited_at: str
+
+
 class JournalSystemFirsts(V1Model):
     system_id64: str
     # 0, and no dates, when the member's journals do not mention the system.
     visits: int = Field(ge=0)
     first_visited_at: str | None
     last_visited_at: str | None
+    # Each commander who was there, on an account with more than one.
+    by_commander: list[JournalCommanderVisits] = Field(default_factory=list)
     # The game's own line said that every body had been found.
     every_body_scanned: bool
     # Only the bodies the member's journals mention.
@@ -178,6 +188,8 @@ class JournalSystemHistory(V1Model):
     visits: int = Field(ge=1)
     first_visited_at: str
     last_visited_at: str
+    # Each commander who was there, on an account with more than one.
+    by_commander: list[JournalCommanderVisits] = Field(default_factory=list)
     # Stars and planets, not belts.
     bodies_scanned: int = Field(ge=0)
     # The game's own line said that every body had been found.
@@ -286,6 +298,9 @@ class V3TravelFirstVisit(V1Model):
     # Which of the answer's commanders, by their place in its list.
     commander: int = Field(ge=0)
     at: str
+    # How often they were there, and when last: on an account with more than one.
+    visits: int | None = None
+    last_at: str | None = None
 
 
 class V3TravelHeatmapPoint(V1Model):

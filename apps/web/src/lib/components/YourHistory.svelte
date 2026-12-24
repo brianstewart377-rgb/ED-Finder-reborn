@@ -2,7 +2,7 @@
   // The box "Your history here" on a system's page: when the member was
   // there and how much of it they have done, by their own journals.
   import type { JournalSystemFirsts } from '$lib/api/client';
-  import { visitsInWords } from '$lib/galaxy-map/map-content';
+  import { eachOf, visitsInWords } from '$lib/galaxy-map/map-content';
   import { firstsOf, NOT_IN_JOURNALS } from './journal-firsts';
 
   let {
@@ -15,6 +15,14 @@
   } = $props();
 
   const uid = $props.id();
+  /** Of each commander, where the member has more than one. */
+  const each = $derived(eachOf(history.by_commander));
+  const visits = $derived({
+    visits: history.visits,
+    firstVisit: history.first_visited_at,
+    lastVisit: history.last_visited_at,
+    each,
+  });
   const known = $derived(history.bodies.map((body) => body.done));
   const scanned = $derived(
     bodies.filter((body) => firstsOf(history.bodies, body)?.done.scanned)
@@ -47,11 +55,10 @@
     <p>{NOT_IN_JOURNALS}.</p>
   {:else}
     <p>
-      {visitsInWords({
-        visits: history.visits,
-        firstVisit: history.first_visited_at,
-        lastVisit: history.last_visited_at,
-      })}
+      <span class:wide={each.length > 0}>{visitsInWords(visits)}</span>
+      {#if each.length > 0}
+        <span class="narrow">{visitsInWords(visits, true)}</span>
+      {/if}
     </p>
     <ul>
       {#each facts as fact (fact)}<li>{fact}</li>{/each}
@@ -84,5 +91,17 @@
     padding: 0;
     list-style: none;
     color: var(--text-muted);
+  }
+  /* The same in few words, on a phone. */
+  .narrow {
+    display: none;
+  }
+  @media (max-width: 40rem) {
+    .wide {
+      display: none;
+    }
+    .narrow {
+      display: inline;
+    }
   }
 </style>

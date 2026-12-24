@@ -198,9 +198,18 @@ describe('What a member sees in a window between a phone and a desk', () => {
     theSystemsPageAnswers();
     cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {
       system_id64: LP_634_1,
-      visits: 0,
-      first_visited_at: null,
-      last_visited_at: null,
+      visits: 4,
+      first_visited_at: '2026-02-01T10:00:00Z',
+      last_visited_at: '2026-12-04T10:00:00Z',
+      by_commander: [
+        ['Test Commander One', 3, '2026-12-04'],
+        ['Test Commander Two', 1, '2026-02-01'],
+      ].map(([name, visits, day]) => ({
+        name,
+        visits,
+        first_visited_at: '2026-02-01T10:00:00Z',
+        last_visited_at: `${day}T10:00:00Z`,
+      })),
       every_body_scanned: false,
       bodies: [],
     });

@@ -52,6 +52,7 @@ export type {
   JournalTrips,
   JournalTripStop,
   JournalSystemFirsts,
+  JournalCommanderVisits,
   JournalSystemsHistory,
   PlanBodiesV1,
   PlanBodyChoicesV1,

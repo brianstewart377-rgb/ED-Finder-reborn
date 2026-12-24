@@ -4156,6 +4156,28 @@ export type JournalBodyFirsts = {
 };
 
 /**
+ * JournalCommanderVisits
+ */
+export type JournalCommanderVisits = {
+    /**
+     * Name
+     */
+    name: string | null;
+    /**
+     * Visits
+     */
+    visits: number;
+    /**
+     * First Visited At
+     */
+    first_visited_at: string;
+    /**
+     * Last Visited At
+     */
+    last_visited_at: string;
+};
+
+/**
  * JournalFlightCommander
  */
 export type JournalFlightCommander = {
@@ -4397,6 +4419,10 @@ export type JournalSystemFirsts = {
      */
     last_visited_at: string | null;
     /**
+     * By Commander
+     */
+    by_commander?: Array<JournalCommanderVisits>;
+    /**
      * Every Body Scanned
      */
     every_body_scanned: boolean;
@@ -4426,6 +4452,10 @@ export type JournalSystemHistory = {
      * Last Visited At
      */
     last_visited_at: string;
+    /**
+     * By Commander
+     */
+    by_commander?: Array<JournalCommanderVisits>;
     /**
      * Bodies Scanned
      */
@@ -8779,6 +8809,14 @@ export type V3TravelFirstVisit = {
      * At
      */
     at: string;
+    /**
+     * Visits
+     */
+    visits?: number | null;
+    /**
+     * Last At
+     */
+    last_at?: string | null;
 };
 
 /**

@@ -51,10 +51,12 @@ class Answers:
 def marker(name: str, *firsts: tuple[uuid.UUID | None, str]) -> dict[str, Any]:
     x, y, z = f.place(name)
     times = [dt.datetime.fromisoformat(when) for _, when in firsts]
+    # Each was there again two days later, and the second one of them three times.
+    again = [when + dt.timedelta(days=2) for when in times]
     return {"travel_events": 9, "kind": "marker", "system_id": str(f.BY_NAME[name]["id64"]), "system_name": name,
             "x": x, "y": y, "z": z, "visit_count": len(firsts), "first_visited_at": times[0],
             "last_visited_at": times[-1], "commanders": [str(one) if one else None for one, _ in firsts],
-            "commanders_first": times}
+            "commanders_first": times, "commanders_last": again, "commanders_visits": [2, 3][:len(times)]}
 
 
 def mine(*commanders: uuid.UUID) -> list[dict[str, Any]]:
@@ -72,14 +74,17 @@ def test_two_commanders_are_told_apart_in_the_accounts_order():
     found = journeys(pool)
     assert found["commanders"] == [j.NAMES[j.FIRST], j.NAMES[j.SECOND]]
     assert [point["first_visits"] for point in found["points"]] == [
-        [{"commander": 1, "at": "2026-12-20T18:40:00+00:00"}, {"commander": 0, "at": "2026-12-20T18:50:00+00:00"}],
-        [{"commander": 0, "at": "2026-12-20T19:06:00+00:00"}]]
+        [{"commander": 1, "at": "2026-12-20T18:40:00+00:00", "visits": 2, "last_at": "2026-12-22T18:40:00+00:00"},
+         {"commander": 0, "at": "2026-12-20T18:50:00+00:00", "visits": 3, "last_at": "2026-12-22T18:50:00+00:00"}],
+        [{"commander": 0, "at": "2026-12-20T19:06:00+00:00", "visits": 2, "last_at": "2026-12-22T19:06:00+00:00"}]]
 
 
-def test_one_commander_is_not_named_and_nothing_more_is_asked():
-    pool = Answers([marker(f.ETA, (j.FIRST, "2026-12-20T18:40:00+00:00"))], mine(j.FIRST, j.SECOND))
-    found = journeys(pool)
-    assert (found["commanders"], found["points"][0]["first_visits"], pool.asked) == ([], [], 1)
+def test_the_only_commander_is_not_named_and_one_of_two_is():
+    points = [marker(f.ETA, (j.FIRST, "2026-12-20T18:40:00+00:00"))]
+    alone, one_of_two = (journeys(Answers(points, mine(*theirs))) for theirs in ((j.FIRST,), (j.FIRST, j.SECOND)))
+    assert (alone["commanders"], alone["points"][0]["first_visits"]) == ([], [])
+    assert one_of_two["commanders"] == [j.NAMES[j.FIRST]]
+    assert [one["visits"] for one in one_of_two["points"][0]["first_visits"]] == [2]
 
 
 def test_a_journal_of_nobody_known_is_a_route_of_its_own_without_a_name():
@@ -88,6 +93,8 @@ def test_a_journal_of_nobody_known_is_a_route_of_its_own_without_a_name():
     found = journeys(pool)
     assert found["commanders"] == [j.NAMES[j.FIRST], None]
     assert [one["commander"] for one in found["points"][0]["first_visits"]] == [1, 0]
+    # The account has one commander, so it is not said of each how often.
+    assert all("visits" not in one for one in found["points"][0]["first_visits"])
 
 
 # -- on PostgreSQL ------------------------------------------------------------------------
@@ -113,6 +120,8 @@ def test_each_commanders_first_visits_are_their_own(site):  # noqa: F811
         for one, at in zip(point["first_visits"], times, strict=True):
             told[found["commanders"][one["commander"]]][point["system_id64"]] = at
     assert told == {j.NAMES[commander]: reached(lines) for commander, lines in f.BOTH.items()}
+    each = [one for point in found["points"] for one in point["first_visits"]]
+    assert all(one["visits"] >= 1 and one["last_at"] >= one["at"] for one in each)
     # A visit is counted once, whoever made it.
     jumps = [line for lines in f.BOTH.values() for line in lines if line["event"] in ("FSDJump", "CarrierJump")]
     assert sum(point["visit_count"] for point in found["points"]) == len(jumps)

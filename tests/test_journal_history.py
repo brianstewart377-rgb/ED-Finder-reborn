@@ -17,15 +17,19 @@ The database tests need RATINGS_V4_VALIDATION_DATABASE_URL, as theirs do.
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime
 
 import pytest
 
 from edfinder_api.journal import firsts, history
+from tests.helpers import my_flights as f
+from tests.helpers import my_journal as j
 from tests.helpers.finder_seed import _prepared, plan_nodes
 from tests.test_journal_upload import (  # noqa: F401
     FILE_NAME, MINE, MY_FID, RECORDED, THEIRS, as_the_page_sends_it, database, journal_database, me, sent, the_journal,
     them, through_the_routes, upload)
+from tests.test_my_samples_database import send, site  # noqa: F401
 
 HISTORY = "/api/v1/journal/systems/history"
 SYSTEM = json.loads((RECORDED / "system.json").read_text())
@@ -67,6 +71,22 @@ def test_visits_are_arrivals_and_any_other_line_proves_one():
         2, "2026-12-01", "2026-12-05")
     seen = firsts.visits_from([row("Scan", 6, "1")])
     assert (seen["visits"], seen["first_visited_at"][:10]) == (1, "2026-12-06")
+
+
+def test_each_commander_has_visits_of_their_own_where_there_is_more_than_one():
+    one, two = uuid.UUID(int=1), uuid.UUID(int=2)
+    names = {str(one): "Test Commander One", str(two): "Test Commander Two"}
+    rows = [row("FSDJump", 1, commander_id=one), row("FSDJump", 2, commander_id=None), row("Location", 3, commander_id=two),
+            row("FSDJump", 5, commander_id=one), row("Scan", 6, "1", commander_id=one)]
+
+    def told(names):
+        return [(each["name"], each["visits"], each["first_visited_at"][8:10], each["last_visited_at"][8:10])
+                for each in firsts.visits_by_commander(rows, names)]
+
+    assert told(names) == [("Test Commander One", 2, "01", "05"), (None, 1, "02", "02"), ("Test Commander Two", 1, "03", "03")]
+    # One who is linked no more has no name; and one commander alone is not told apart.
+    assert told({str(two): "Test Commander Two", "x": "Somebody"})[0] == (None, 3, "01", "05")
+    assert told({}) == []
 
 
 def test_every_body_scanned_is_only_the_games_own_line():
@@ -119,12 +139,38 @@ def test_a_member_sees_their_own_history_and_nobody_elses(database):  # noqa: F8
     assert mine.headers["cache-control"] == "private, no-store"
     assert mine.json()["systems"] == [{
         "system_id64": LP_634_1, "visits": 2, "first_visited_at": "2026-11-15T18:02:10+00:00",
-        "last_visited_at": "2026-11-20T10:00:00+00:00", "bodies_scanned": len(BODIES), "every_body_scanned": False}]
+        "last_visited_at": "2026-11-20T10:00:00+00:00", "by_commander": [], "bodies_scanned": len(BODIES),
+        "every_body_scanned": False}]
+    assert one["by_commander"] == []
     assert theirs["systems"] == []
     assert (one["visits"], one["first_visited_at"], one["every_body_scanned"]) == (
         2, "2026-11-15T18:02:10+00:00", False)
     assert [body["frontier_body_id"] for body in one["bodies"] if body["done"]["mapped"]] == ["1"]
     assert (others["visits"], others["first_visited_at"], others["bodies"]) == (0, None, [])
+
+
+def test_both_answers_say_who_of_two_commanders_was_there(site):  # noqa: F811
+    send(site, f.BOTH)
+    there: dict[str, dict[str, list[dict]]] = {}
+    for commander, lines in f.BOTH.items():
+        for line in lines:
+            if line["event"] in firsts.TRAVEL:
+                there.setdefault(str(line["SystemAddress"]), {}).setdefault(j.NAMES[commander], []).append(line)
+    systems = sorted(there)
+    assert {len(who) for who in there.values()} == {1, 2}
+
+    async def scenario(client):
+        many = (await asked(client, me(), *systems)).json()["systems"]
+        return many, [(await client.get(f"/api/v1/journal/systems/{one}/firsts", headers=me())).json() for one in systems]
+
+    many, each = through_the_routes(site, scenario)
+    for answers in (many, each):
+        told = {answer["system_id64"]: {one["name"]: one["visits"] for one in answer["by_commander"]} for answer in answers}
+        assert told == {system: {name: max(sum(line["event"] in firsts.JUMPS for line in lines), 1)
+                                 for name, lines in who.items()} for system, who in there.items()}
+        for answer in answers:
+            assert answer["last_visited_at"] == max(one["last_visited_at"] for one in answer["by_commander"])
+            assert answer["first_visited_at"] == min(one["first_visited_at"] for one in answer["by_commander"])
 
 
 def test_the_games_own_line_says_that_every_body_was_scanned(database):  # noqa: F811

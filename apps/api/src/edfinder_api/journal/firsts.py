@@ -17,6 +17,9 @@ Three answers, and a fourth that is no answer:
 
 What the member did is only ever a yes: a line that is not there may be in a
 journal that was never uploaded. Many systems at once are in history.py.
+
+Where the account has more than one commander, the visits are each one's as well
+(``by_commander``). Everything else is about the system, whoever flew.
 """
 from __future__ import annotations
 
@@ -25,6 +28,8 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 import asyncpg
+
+from edfinder_api.journal.commanders import verified_commanders
 
 QUERY_TIMEOUT_SECONDS = 5.0
 JUMPS = ('FSDJump', 'CarrierJump')
@@ -36,7 +41,7 @@ MAX_EVENTS = 20_000
 
 # The member's own lines about one system, by journal_event_system_idx.
 _SYSTEM_SQL = '''
-    SELECT event_type, event_timestamp,
+    SELECT event_type, event_timestamp, owner_commander_id AS commander_id,
            event_key->>'BodyID' AS body_id,
            event_payload->>'BodyName' AS body_name,
            event_payload->'WasDiscovered' AS discovered,
@@ -62,7 +67,30 @@ async def system_firsts(pool: asyncpg.Pool, account_id: uuid.UUID, system_id64: 
         _SYSTEM_SQL, account_id, list(_EVENT_TYPES), system_id64, MAX_EVENTS,
         timeout=QUERY_TIMEOUT_SECONDS,
     )
-    return {**visits_from(rows), 'bodies': bodies_from(rows)}
+    names = await names_to_tell_apart(pool, account_id) if rows else {}
+    return {**visits_from(rows), 'by_commander': visits_by_commander(rows, names), 'bodies': bodies_from(rows)}
+
+
+async def names_to_tell_apart(pool: asyncpg.Pool, account_id: uuid.UUID) -> dict[str, str]:
+    """The names of the account's commanders. None where it has one: nothing has
+    to be told apart then."""
+    names = {str(one['commander_id']): one['commander_name'] for one in await verified_commanders(pool, account_id)}
+    return names if len(names) > 1 else {}
+
+
+def visits_by_commander(rows: Iterable[Mapping[str, Any]], names: Mapping[str, str]) -> list[dict[str, Any]]:
+    """The same of each commander who was there. No name for the lines from before
+    the journals were kept by commander."""
+    if not names:
+        return []
+    theirs: dict[str | None, list[Mapping[str, Any]]] = {}
+    for row in rows:
+        whose = row['commander_id'] and str(row['commander_id'])
+        theirs.setdefault(whose if whose in names else None, []).append(row)
+    found = [(whose, visits_from(lines)) for whose, lines in theirs.items()]
+    return [{'name': names[whose] if whose else None,
+             **{key: visits[key] for key in ('visits', 'first_visited_at', 'last_visited_at')}}
+            for whose, visits in found]
 
 
 def visits_from(rows: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
