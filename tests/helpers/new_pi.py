@@ -18,7 +18,6 @@ from pathlib import Path
 import shutil
 import stat
 import subprocess
-import sys
 import time
 from uuid import uuid4
 
@@ -28,12 +27,11 @@ DATABASE = "edfinder_v3_phase4c_full_20260827_r5"
 USER = "edfinder_v3"
 TOOLS = "/opt/edfinder/"
 
-DOCKER = '''#!%(python)s
-"""docker, with the live container's name read as this test's."""
-import os, sys
-if sys.argv[1:2] == ["stop"] or sys.argv[1:2] == ["start"]:
-    sys.exit(0)  # the site's own containers: there are none here
-os.execv(%(real)r, ["docker"] + [arg.replace(%(live)r, %(new)r) for arg in sys.argv[1:]])
+# In bash and not in Python: an update asks for it a hundred times, and it starts four times as soon.
+DOCKER = '''#!/usr/bin/env bash
+# docker, with the live container's name read as this test's.
+case "$1" in stop|start) exit 0 ;; esac  # the site's own containers: there are none here
+exec "%(real)s" "${@//%(live)s/%(new)s}"
 '''
 SUDO = '#!/bin/sh\nexec "$@"\n'
 SYSTEMD_RUN = '''#!/bin/sh
@@ -76,7 +74,7 @@ class NewPi:
                            ("journalctl", "#!/bin/sh\nexit 0\n")):
             path = self.programs / name
             path.write_text(text if name != "docker" else text % {
-                "python": sys.executable, "real": self.real, "live": CONTAINER, "new": self.name})
+                "real": self.real, "live": CONTAINER, "new": self.name})
             path.chmod(path.stat().st_mode | stat.S_IXUSR)
         self.docker("run", "-d", "--name", self.name, "-e", "POSTGRES_USER=" + USER, "-e", "POSTGRES_DB=" + DATABASE,
                     "-e", "POSTGRES_HOST_AUTH_METHOD=trust", image, "-c", "fsync=off")
@@ -107,12 +105,13 @@ class NewPi:
         self.sql('CREATE DATABASE "%s"' % DATABASE, "postgres")
 
     def migrate(self, through: int = 999) -> None:
-        """The tables made from the migrations alone, with nothing else in them."""
-        for path in migrations():
-            if int(path.name[:3]) <= through:
-                done = self.docker("exec", "-i", self.name, "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", USER,
-                                   "-d", DATABASE, input=path.read_text(encoding="utf-8"), check=False)
-                assert done.returncode == 0, "%s: %s" % (path.name, done.stderr[-2000:])
+        """The tables made from the migrations alone, with nothing else in them. In one
+        call, and each in a session of its own, as on the Pi."""
+        texts = ["\\echo %s\n\\connect\n%s\n" % (path.name, path.read_text(encoding="utf-8")) for path in migrations()
+                 if int(path.name[:3]) <= through]
+        done = self.docker("exec", "-i", self.name, "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", USER, "-d", DATABASE,
+                           input="".join(texts), check=False)
+        assert done.returncode == 0, "%s: %s" % ((done.stdout.split() or ["?"])[-1], done.stderr[-2000:])
 
     def run(self, command: str, backups: Path) -> subprocess.CompletedProcess:
         """A command as the README gives it. The tools have the settings they
@@ -130,7 +129,8 @@ class NewPi:
         return {name: int(rows) for name, rows in (line.split("|") for line in self.sql(COUNT, database).splitlines())}
 
     def contents(self, tables: list[str]) -> dict[str, str]:
-        return {table: self.sql(CONTENT % table) for table in tables}
+        found = self.sql("".join(CONTENT % table + ";\n" for table in tables)).splitlines()
+        return dict(zip(tables, found, strict=True))
 
 
 def readme_commands(heading: str) -> list[str]:

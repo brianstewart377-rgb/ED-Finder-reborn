@@ -512,7 +512,8 @@ def an_answer(build: dict, wanted: list[tuple[str, str, int]], reach: int, arriv
     from edfinder_api.routers.haul import sellers_said
     to_buy = {symbol: tonnes for symbol, _, tonnes in wanted}
     names = {symbol: name for symbol, name, _ in wanted}
-    sol, site = record_of(SOL), record_of(int(build["system_id64"]))
+    known = {record["id64"]: record for record in records()}  # read once here: each reading takes a tenth of a second
+    sol, site = known[SOL], known[int(build["system_id64"])]
     offers = [offer for offer in offers_near(position(sol), reach, "L", arrival=arrival) if offer.symbol in to_buy]
     goods = []
     for symbol, tonnes in to_buy.items():
@@ -537,8 +538,8 @@ def an_answer(build: dict, wanted: list[tuple[str, str, int]], reach: int, arriv
     found = sellers.Sellers(
         build["market_id"], build["system_name"], reach, "L", False, False, False, False, arrival, SOL, "Sol",
         ASKED - timedelta(hours=10), True, goods, stops, left, stations,
-        {id64: record_of(id64)["name"] for id64 in shown}, elsewhere, site["id64"],
-        {id64: position(record_of(id64)) for id64 in shown},
+        {id64: known[id64]["name"] for id64 in shown}, elsewhere, site["id64"],
+        {id64: position(known[id64]) for id64 in shown},
         sellers.shorter_flights(offers, to_buy, stops, left, ASKED))
     return sellers_said(found).model_dump(mode="json")
 

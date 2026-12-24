@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.quick_waits import quick_waits
+
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "deploy" / "edfinder_deploy.py"
 STUBS = ROOT / "tests" / "deploy_stubs"
@@ -145,6 +147,7 @@ class Site:
         self.state_dir = tmp_path / "state"
         self.env_file = tmp_path / "api.env"
         self.env_file.write_text("STUB_SETTING=1\n")
+        self.quick = quick_waits(tmp_path / "quick")
         # The folder for the key that locks members' Frontier keys: closed to
         # other users, as the Pi's is.
         self.keys_dir = tmp_path / "keys"
@@ -173,6 +176,7 @@ class Site:
             # going live must not remove any. The one test of that removal
             # works on names of its own.
             "EDFINDER_KEEP_OLD_IMAGES": "1",
+            "PYTHONPATH": self.quick,
         })
         env.update(environ or {})
         return subprocess.run([sys.executable, str(TOOL), "--no-pull", *args],
@@ -217,10 +221,10 @@ class Site:
                "-e", "EDFINDER_API_UPSTREAM=%s:8000" % self.old_api,
                "-p", "127.0.0.1:%d:8080" % self.live_port,
                "%s:git-%s" % (self.images.web, SHA_OLD))
-        for _ in range(60):
+        for _ in range(300):
             if self.serving() == SHA_OLD:
                 return
-            subprocess.run(["sleep", "0.5"])
+            time.sleep(0.1)
         raise AssertionError("the stand-in old site did not start")
 
     def cleanup(self) -> None:

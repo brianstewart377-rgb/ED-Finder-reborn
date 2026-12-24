@@ -119,7 +119,7 @@ class Site(BaseHTTPRequestHandler):
 def site():
     Site.asked, Site.find_status = [], 200
     server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
     thread.start()
     yield "127.0.0.1:%d" % server.server_address[1]
     server.shutdown()

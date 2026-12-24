@@ -7,9 +7,11 @@ and fetching from it and from a web server that hands out a commit's archive as
 GitHub does. Stand-ins: the site's and the listener's programs (tests/deploy_stubs and
 a listener that says what it is told to), systemd, and being root: Python is told that
 it is, through a sitecustomize, so that it holds for every program the update starts.
+Through it too the update looks again sooner than on the Pi (tests/helpers/quick_waits.py).
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
 import http.server
@@ -29,6 +31,7 @@ import time
 from uuid import uuid4
 
 from tests.helpers.new_pi import DATABASE, NewPi
+from tests.helpers.quick_waits import quick_waits
 from tests.test_deploy_docker import NEBULA, STUBS, base_image, docker, two_free_ports
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,7 +41,7 @@ _spec.loader.exec_module(update)
 
 OLD, NEW, SAME, SICK, BAD = ("%s%s" % (letter * 8, "0" * 32) for letter in "12345")
 # What each build's listener is, and whether its site is well. A listener is not
-# well in its first two seconds: the real one takes a while to start too.
+# well in its first second: the real one takes a while to start too.
 BUILDS = {OLD: ("one", True), NEW: ("two", True), SAME: ("two", True), SICK: ("sick", True), BAD: ("two", False)}
 MADE = {OLD: 1_766_000_000, NEW: 1_766_400_000, SAME: 1_766_500_000, SICK: 1_766_450_000, BAD: 1_766_450_001}
 
@@ -46,29 +49,31 @@ LISTENER = '''ARG BASE
 FROM ${BASE}
 ARG PROGRAM
 USER root
-RUN printf '#!/bin/sh\\nup=$(cut -d. -f1 /proc/uptime)\\nbegan=$(cut -d" " -f22 /proc/1/stat)\\n[ $((up - began / 100)) -ge 2 ] || { echo "starting"; exit 1; }\\necho "ok, program %s"\\n[ "%s" != sick ]\\n' "$PROGRAM" "$PROGRAM" > /usr/local/bin/python && chmod 755 /usr/local/bin/python
+RUN printf '#!/bin/sh\\nup=$(cut -d" " -f1 /proc/uptime | tr -d .)\\nbegan=$(cut -d" " -f22 /proc/1/stat)\\n[ $((up - began)) -ge 100 ] || { echo "starting"; exit 1; }\\necho "ok, program %s"\\n[ "%s" != sick ]\\n' "$PROGRAM" "$PROGRAM" > /usr/local/bin/python && chmod 755 /usr/local/bin/python
 ENTRYPOINT []
-CMD ["sh", "-c", "trap 'exit 0' TERM QUIT; while :; do sleep 1; done"]
+CMD ["sh", "-c", "trap 'exit 0' TERM QUIT; while :; do sleep 0.1; done"]
 ARG BUILD_SHA
 LABEL org.opencontainers.image.revision="$BUILD_SHA"
 '''
 
-SYSTEMCTL = '''#!%(python)s
-import datetime, json, os, sys
-from pathlib import Path
-here = Path(os.environ["FAKE_SYSTEMD"])
-said = json.loads((here / "said.json").read_text())
+# -IS: without what it has no use for, as an update asks for it many times.
+SYSTEMCTL = '''#!%(python)s -IS
+import json, os, sys, time
+here = os.environ["FAKE_SYSTEMD"] + "/"
+with open(here + "said.json") as held:
+    said = json.load(held)
 args = sys.argv[1:]
-with open(here / "calls.log", "a") as log:
+with open(here + "calls.log", "a") as log:
     log.write(" ".join(args) + "\\n")
 if args[0] in said["fails"]:
     sys.stderr.write("Failed to do it: made to fail by the test\\n")
     sys.exit(1)
 if args[0] == "is-active":
     on = args[1] in said["running"]
-    if args[1] == "edfinder-update.service" and (here / "update.pid").exists():
+    if args[1] == "edfinder-update.service" and os.path.exists(here + "update.pid"):
         try:
-            os.kill(int((here / "update.pid").read_text()), 0)
+            with open(here + "update.pid") as pid:
+                os.kill(int(pid.read()), 0)
             on = True
         except ProcessLookupError:
             pass
@@ -80,8 +85,8 @@ if args[0] == "show":
 elif args[:2] == ["start", "edfinder-backup-small.service"]:
     if said["backup_fails"]:
         sys.exit(1)
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%%Y%%m%%dT%%H%%M%%SZ")
-    (Path(os.environ["EDFINDER_BACKUP_DIR"]) / "small" / ("edfinder-small-" + stamp)).mkdir(parents=True)
+    stamp = time.strftime("%%Y%%m%%dT%%H%%M%%SZ", time.gmtime())
+    os.makedirs(os.path.join(os.environ["EDFINDER_BACKUP_DIR"], "small", "edfinder-small-" + stamp))
 elif args[0] not in ("daemon-reload", "enable", "try-restart"):
     sys.exit(64)
 '''
@@ -126,29 +131,31 @@ class Store:
 
     def _build(self, folder: Path) -> None:
         base = base_image()
-        context = folder / "context"
-        context.mkdir()
+        with ThreadPoolExecutor(len(BUILDS)) as at_once:
+            for done in [at_once.submit(self._build_one, base, folder / commit, commit) for commit in BUILDS]:
+                done.result()
+
+    def _build_one(self, base: str, context: Path, commit: str) -> None:
+        program, well = BUILDS[commit]
+        html = context / "html"
+        (html / "_app" / "immutable").mkdir(parents=True)
         shutil.copy(STUBS / "api.conf.template", context / "api.conf.template")
         for name in ("default.conf.template", "proxy_params"):
             shutil.copy(ROOT / "apps/web/nginx" / name, context / name)
         (context / "eddn.Dockerfile").write_text(LISTENER)
-        for commit, (program, well) in BUILDS.items():
-            html = context / "html"
-            shutil.rmtree(html, ignore_errors=True)
-            (html / "_app" / "immutable").mkdir(parents=True)
-            page = '<html><head><meta name="edfinder-build-sha" content="%s"></head><body>stand-in</body></html>' % commit
-            for name in ("index.html", "200.html"):
-                (html / name).write_text(page)
-            (html / "_app" / "immutable" / "crab.ktx2").write_bytes(NEBULA)
-            for name, extra in (("api", ["DATABASE=" + ("connected" if well else "disconnected")]), ("web", []),
-                                ("eddn", ["PROGRAM=" + program])):
-                file = context / "eddn.Dockerfile" if name == "eddn" else STUBS / (name + ".Dockerfile")
-                tag = "%s:git-%s" % (self.images[name], commit)
-                docker("build", "-q", "-f", str(file), *(part for one in ["BASE=" + base, "BUILD_SHA=" + commit, *extra]
-                                                         for part in ("--build-arg", one)), "-t", tag, str(context))
-                docker("push", "-q", tag)
-                if commit != OLD:  # so that it has to be fetched
-                    docker("rmi", tag)
+        page = '<html><head><meta name="edfinder-build-sha" content="%s"></head><body>stand-in</body></html>' % commit
+        for name in ("index.html", "200.html"):
+            (html / name).write_text(page)
+        (html / "_app" / "immutable" / "crab.ktx2").write_bytes(NEBULA)
+        for name, extra in (("api", ["DATABASE=" + ("connected" if well else "disconnected")]), ("web", []),
+                            ("eddn", ["PROGRAM=" + program])):
+            file = context / "eddn.Dockerfile" if name == "eddn" else STUBS / (name + ".Dockerfile")
+            tag = "%s:git-%s" % (self.images[name], commit)
+            docker("build", "-q", "-f", str(file), *(part for one in ["BASE=" + base, "BUILD_SHA=" + commit, *extra]
+                                                     for part in ("--build-arg", one)), "-t", tag, str(context))
+            docker("push", "-q", tag)
+            if commit != OLD:  # so that it has to be fetched
+                docker("rmi", tag)
 
     def close(self) -> None:
         self.server.shutdown()
@@ -188,14 +195,13 @@ class APi:
         self.live_port, trial_port = two_free_ports()
         self.tools, self.units, self.backups = folder / "opt", folder / "units", folder / "backups"
         self.systemd, self.own = folder / "systemd", folder / "update"
-        programs, custom = folder / "bin", folder / "custom"
-        for made in (self.tools, self.units, self.backups / "full", self.backups / "small", self.systemd, programs, custom,
+        programs = folder / "bin"
+        for made in (self.tools, self.units, self.backups / "full", self.backups / "small", self.systemd, programs,
                      folder / "keys"):
             made.mkdir(parents=True)
         (folder / "keys").chmod(0o700)
         (folder / "api.env").write_text("STUB_SETTING=1\n")
         (folder / "eddn.env").write_text("STUB_SETTING=1\n")
-        (custom / "sitecustomize.py").write_text("import os\nos.geteuid = lambda: 0\n")
         for name, text in (("systemctl", SYSTEMCTL), ("systemd-run", SYSTEMD_RUN), ("journalctl", "#!/bin/sh\necho it said this\n")):
             path = programs / name
             path.write_text(text % {"python": sys.executable} if "%(python)s" in text else text)
@@ -205,12 +211,12 @@ class APi:
         self.environ = {
             **{key: value for key, value in os.environ.items() if not key.startswith("EDFINDER_")},
             "PATH": os.pathsep.join([str(programs), str(database.programs), os.environ["PATH"]]),
-            "PYTHONPATH": str(custom), "FAKE_SYSTEMD": str(self.systemd),
+            "PYTHONPATH": quick_waits(folder / "custom", "import os\nos.geteuid = lambda: 0\n"), "FAKE_SYSTEMD": str(self.systemd),
             "EDFINDER_TOOLS_DIR": str(self.tools), "EDFINDER_UNITS_DIR": str(self.units),
             "EDFINDER_UPDATE_DIR": str(self.own), "EDFINDER_UPDATE_ARCHIVE": store.address,
             "EDFINDER_API_REPOSITORY": store.images["api"], "EDFINDER_WEB_REPOSITORY": store.images["web"],
             "EDFINDER_EDDN_REPOSITORY": store.images["eddn"], "EDFINDER_LISTENER": self.listener,
-            "EDFINDER_LISTENER_STEADY_SECONDS": "3", "EDFINDER_BACKUP_DIR": str(self.backups),
+            "EDFINDER_LISTENER_STEADY_SECONDS": "1.5", "EDFINDER_BACKUP_DIR": str(self.backups),
             "EDFINDER_NETWORK": self.network, "EDFINDER_API_ENV_FILE": str(folder / "api.env"),
             "EDFINDER_KEYS_DIR": str(folder / "keys"), "EDFINDER_LIVE_BIND": "127.0.0.1:%d" % self.live_port,
             "EDFINDER_TRIAL_BIND": "127.0.0.1:%d" % trial_port, "EDFINDER_PROJECT": self.project,
@@ -306,11 +312,15 @@ class APi:
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=240, **more)
         return done
 
+    def started(self, *arguments: str) -> subprocess.Popen:
+        """The same, while it runs: what it says can be read as it says it."""
+        return subprocess.Popen([sys.executable, str(self.tools / "update.py"), *arguments], env=self.environ,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+
     def cut_off(self, after_lines: int, a_little_later: float, *arguments: str) -> str | None:
         """Run it, and kill it and all it started at some moment. None if it came to
         its end before that, and otherwise what it had said."""
-        process = subprocess.Popen([sys.executable, str(self.tools / "update.py"), *arguments], env=self.environ,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        process = self.started(*arguments)
         said, cut = [], False
         with process.stdout:
             for line in process.stdout:

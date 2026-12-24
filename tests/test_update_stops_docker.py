@@ -1,18 +1,11 @@
-"""The Pi's updater, stopped half way: by a step that fails, or cut off at any moment as
-by a power cut. The one before it goes on running, and the same command, given again,
-carries on to the end (tests/test_update_docker.py has the rest).
-
-Nothing is written down about how far it came, so there is no such note to be wrong.
-On 23 December 2026 the first version of the last test here found a listener that was
-gone for good: Compose, killed while it replaced a container, leaves the old one under
-another name and takes it for the new one the next time.
+"""The Pi's updater, stopped half way by a step that fails. The one before it goes on
+running, and the same command, given again, carries on to the end. (Cut off half way, as
+by a power cut: tests/test_update_cut_off_docker.py. All the rest: tests/test_update_docker.py.)
 """
 from __future__ import annotations
 
 import json
-import random
 import subprocess
-import time
 
 import pytest
 
@@ -106,34 +99,17 @@ def test_a_script_this_python_cannot_read_stops_it_before_anything(pi):
 
 
 def test_a_table_in_use_is_waited_for(pi):
-    busy = subprocess.Popen([pi.database.real, "exec", pi.database.name, "psql", "-U", USER, "-d", DATABASE, "-c",
-                             "BEGIN; LOCK TABLE v3_identity.oauth_login_state; SELECT pg_sleep(14); COMMIT"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        time.sleep(1)
-        went = pi.script("go", NEW, pi.publish(NEW))
-    finally:
-        busy.wait(timeout=90)
-    assert went.returncode == 0, went.stdout
-    in_order(went.stdout, "Migration 049", "A table it needs is in use. Trying again in 20 seconds", "Migration 052", "DONE.")
-
-
-@pytest.mark.parametrize("seed", [1, 2])
-def test_cut_off_at_any_moment_the_same_command_carries_on_to_the_end(pi, seed):
-    """Killed with all it had started, a line further each time."""
-    moments, fingerprint, cuts = random.Random(seed), pi.publish(NEW), []
-    for lines in range(1, 80):
-        said = pi.cut_off(lines, moments.random() * 3, "go", NEW, fingerprint, "--here")
-        if said is None:
-            break
-        result = pi.script("result")
-        # Killed after its last word, before it had quite closed: it had done it all.
-        if result.returncode == 0 and "\nDONE. " in result.stdout:
-            break
-        cuts.append(said.splitlines()[-1])
-        # Where it was cut off is said, with the command to carry on.
-        assert result.returncode == 1 and result.stdout.rstrip().endswith("go %s %s" % (NEW, fingerprint)), result.stdout
-        assert "It was cut off before its end" in result.stdout
-    print("cut off at:", *cuts, sep="\n  ")
-    assert len(cuts) >= 5, cuts
-    everything_is_there(pi, NEW, fingerprint)
+    """In use until the update has said so, however soon or late it comes to that table."""
+    fingerprint, said = pi.publish(NEW), []
+    with subprocess.Popen([pi.database.real, "exec", "-i", pi.database.name, "psql", "-X", "-q", "-U", USER, "-d", DATABASE],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as busy:
+        busy.stdin.write("BEGIN;\nLOCK TABLE v3_identity.oauth_login_state;\n\\echo in use\n")
+        busy.stdin.flush()
+        assert busy.stdout.readline() == "in use\n"
+        with pi.started("go", NEW, fingerprint) as going:
+            for line in going.stdout:
+                said.append(line)
+                if "A table it needs is in use" in line and not busy.stdin.closed:
+                    busy.stdin.close()  # which ends it, and lets go of the table
+    assert going.returncode == 0, "".join(said)
+    in_order("".join(said), "Migration 049", "A table it needs is in use. Trying again in 20 seconds", "Migration 052", "DONE.")
