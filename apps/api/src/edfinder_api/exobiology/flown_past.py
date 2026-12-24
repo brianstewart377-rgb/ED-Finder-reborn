@@ -32,7 +32,7 @@ import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import my_samples, rules, targets
+from edfinder_api.exobiology import my_samples, rules, sightings, targets
 
 LINES_MAX: Final = 20_000
 PLANETS_MAX: Final = 600
@@ -175,9 +175,10 @@ async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUI
         wanted = in_reading_order(planets, systems, here is not None)
         atmospheres, volcanism, quiet = await targets.words(connection)
         bodies = await connection.fetch(
-            targets.PLANETS_BY_NUMBER_SQL.format(schema=schema), [one.system_id64 for one in wanted],
-            rules.ODYSSEY, PLANETS_MAX + 1, quiet,
-            *map(list, zip(*targets.windows(SPECIES, atmospheres), strict=True)), [one.body_id for one in wanted])
+            targets.planets_sql(targets.PLANETS_BY_NUMBER_SQL, schema, await sightings.ready(connection)),
+            [one.system_id64 for one in wanted], rules.LANDABLE_TOLD_RIGHT, PLANETS_MAX + 1, quiet,
+            *map(list, zip(*targets.windows(SPECIES, atmospheres), strict=True)), account_id,
+            [one.body_id for one in wanted])
         complete = len(rows) <= LINES_MAX and len(bodies) <= PLANETS_MAX
         bodies = bodies[:PLANETS_MAX]
         parts = await targets.about(connection, schema, SPECIES, bodies, systems, atmospheres, volcanism, account_id,

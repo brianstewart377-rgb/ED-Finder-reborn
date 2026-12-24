@@ -172,7 +172,7 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
         systems = targets.systems_from(rows)
         atmospheres, volcanism, quiet = await targets.words(connection)
         planets, left_out = await targets.planets_in(connection, schema, species, systems, regions_along(asked),
-                                                     atmospheres, quiet)
+                                                     atmospheres, quiet, account_id)
         if left_out is not None:
             reached = along[left_out]
         own = await flown_past.passed_in(connection, account_id, sorted({row["system_id64"] for row in planets}))

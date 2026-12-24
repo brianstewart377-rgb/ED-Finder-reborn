@@ -175,7 +175,7 @@ describe('what was found', () => {
 
   it('is said in a line, and where players have hardly been', () => {
     const found = allOf([FIRST], {});
-    expect(foundInWords(found, false)).toBe('23 planets in 12 systems so far');
+    expect(foundInWords(found, false)).toBe('19 planets in 11 systems so far');
     expect(foundInWords(found.slice(-1), true)).toBe(
       '1 planet in 1 system near the way',
     );
@@ -237,7 +237,7 @@ describe('the panel', () => {
     );
     expect(panel()).toHaveTextContent('500 of 3,201 ly');
     // The one that is a stop already is not one more to add.
-    expect(panel()).toHaveTextContent('20 planets in 11 systems so far');
+    expect(panel()).toHaveTextContent('16 planets in 10 systems so far');
     expect(panel()).toHaveTextContent(
       'Your own stops have some too: NGC 3324 Sector WU-F c11-1.',
     );
@@ -258,6 +258,15 @@ describe('the panel', () => {
       rules: { 'color-contrast': { enabled: false } },
     });
     expect(found.violations.map((one) => one.id)).toEqual([]);
+  });
+
+  it('shows ten, and the rest when asked', async () => {
+    await open({
+      stops: STOPS.filter(
+        (stop) => stop.system !== 'NGC 3324 Sector WU-F c11-1',
+      ),
+    });
+    expect(rows()).toHaveLength(10);
     await press('Show all 11 systems');
     expect(rows()).toHaveLength(11);
   });
@@ -315,7 +324,7 @@ describe('the panel', () => {
   it('says when it is all of the way', async () => {
     asked.mockResolvedValue({ ...FIRST, to_ly: FIRST.way_ly });
     await open();
-    expect(panel()).toHaveTextContent('20 planets in 11 systems near the way');
+    expect(panel()).toHaveTextContent('16 planets in 10 systems near the way');
     expect(screen.queryByRole('button', { name: /^Look/u })).toBeNull();
   });
 

@@ -24,10 +24,10 @@ const order = (
     marks,
     here,
   );
-/** Three planets, the first at 41% and the others at 12%. */
+/** Three planets, the first at 69% and the others at 28% and 18%. */
 const THREE = real.stops.find(
   ({ targets }) =>
-    targets.map(({ finds }) => finds[0].chance).join() === '0.41,0.12,0.12',
+    targets.map(({ finds }) => finds[0].chance).join() === '0.69,0.28,0.18',
 )!;
 const [good, ...poor] = THREE.targets;
 const marked = (

@@ -55,7 +55,8 @@ SELECT e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS b
                                       ) AS been_down_at,
        min(e.event_timestamp) FILTER (WHERE e.event_type IN ('SAAScanComplete', 'SAASignalsFound')) AS mapped_at,
        min(e.event_timestamp) FILTER (WHERE e.event_type IN ('FSSBodySignals', 'SAASignalsFound')) AS counted_at,
-       array_agg(DISTINCT e.event_key->>'Species') FILTER (WHERE e.event_type = 'ScanOrganic') AS species
+       array_agg(DISTINCT e.event_key->>'Species') FILTER (WHERE e.event_type = 'ScanOrganic') AS species,
+       bool_or(e.event_type = 'Scan' AND e.event_payload->>'Landable' = 'true') AS landable
   FROM v3_private.journal_event e
  WHERE e.owner_account_id = $1
    AND e.event_type = ANY($2::text[])
@@ -83,6 +84,8 @@ class Own:
     counted_at: datetime | None = None
     # What they sampled there, whole or not ("stratum_07").
     species: frozenset[str] = frozenset()
+    # Their own scan said that it can be landed on, or they were down there.
+    can_be_landed_on: bool = False
 
     def sampled(self, species: str) -> bool:
         """``species`` as the feed has it, colour and all ("Stratum_07_K")."""
@@ -119,7 +122,8 @@ def own_from(rows: Sequence[Mapping[str, Any]]) -> dict[tuple[int, int], Own]:
             walked, None if walked is None else row["was_walked_at"],
             _before(row["was_mapped"], row["was_mapped_at"], row["mapped_at"]), row["first_at"],
             row["been_down_at"], row["mapped_at"], row["counted_at"],
-            frozenset(code for one in row["species"] or () if (code := species_code(one))))
+            frozenset(code for one in row["species"] or () if (code := species_code(one))),
+            bool(row["landable"]) or row["been_down_at"] is not None)
     return found
 
 
