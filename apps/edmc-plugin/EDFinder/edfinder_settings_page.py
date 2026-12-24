@@ -16,7 +16,7 @@ from edfinder_choices import (
     SEND_EXPLORATION_MEANS, SHOW_TARGET, SHOW_TARGET_MEANS, SITE_SETTING, TELL_CARRIER, TELL_CARRIER_MEANS, TELL_PLACE,
     TELL_PLACE_MEANS)
 from edfinder_sending import ADDRESS, VERSION, safe_address
-from edfinder_window import _queue_past_journals, _show_deaths_line
+from edfinder_window import _answered_not_sent, _queue_past_journals, _show_deaths_line
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _explore_choice, _last_fid, _post, _settings, _target_choice, _tell,
     _ui)
@@ -30,6 +30,10 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     import myNotebook as nb  # EDMC's
     frame = nb.Frame(parent)
     frame.columnconfigure(1, weight=1)
+    # EDMC makes every plugin's tab when its settings open, and OK is for all of them:
+    # this one has been looked at once it comes on the screen.
+    _ui["tab_seen"] = False
+    frame.bind("<Map>", lambda _event: _ui.update(tab_seen=True))
     key, site = _settings()
     _ui["key_var"] = tk.StringVar(value=key)
     _ui["site_var"] = tk.StringVar(value=site)
@@ -107,8 +111,9 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
     if _ui.get("carrier_var") is not None:
         _carrier_choice().choose(bool(_ui["carrier_var"].get()))
     if _ui.get("explore_var") is not None:
-        _explore_choice().choose(bool(_ui["explore_var"].get()))
+        _explore_choice().choose(bool(_ui["explore_var"].get()), seen=bool(_ui.get("tab_seen")))
         _show_deaths_line()
+        _answered_not_sent()
     if _ui.get("target_var") is not None:
         _target_choice().choose(bool(_ui["target_var"].get()), _ui["range_var"].get(), _ui["distance_var"].get())
     _save_settings()

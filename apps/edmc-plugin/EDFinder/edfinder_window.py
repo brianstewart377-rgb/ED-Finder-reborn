@@ -9,8 +9,9 @@ import threading
 from typing import Any, Callable
 
 import edfinder_wiring as wiring
-from edfinder_choices import DEATHS_LINE
+from edfinder_choices import DEATHS_LINE, NOT_SENT_LINE
 from edfinder_past import queue_past_journals
+from edfinder_watcher import changes_what_is_on_board
 from edfinder_wiring import DEFAULT_SITE, _explore_choice, _journal_folder, _settings, _status, _tell, _ui
 
 COPY, COPIED = "Copy name", "Copied"
@@ -55,6 +56,23 @@ def _agree_to_deaths() -> None:
     _explore_choice().agree()
     _show_deaths_line()
     _tell("Deaths go too from now on. Send past journals adds old ones")
+
+
+def _say_not_sent(entry: Any, is_beta: bool) -> None:
+    """Once while EDMC runs, when what the member carries has changed and the site
+    is not told. Without a key nothing is sent at all, and the window says that."""
+    if _ui.get("not_sent") is None or _ui.get("not_sent_said") or is_beta or not changes_what_is_on_board(entry):
+        return
+    if _settings()[0] and _explore_choice().may_say_not_sent():
+        _ui["not_sent_said"] = True
+        _explore_choice().said_not_sent()
+        _show_or_hide("not_sent", True)
+
+
+def _answered_not_sent() -> None:
+    """The line goes once the box is ticked, or left empty on purpose."""
+    if _ui.get("not_sent") is not None and not _explore_choice().may_say_not_sent():
+        _show_or_hide("not_sent", False)
 
 
 def _show_target(_event: Any = None) -> None:
@@ -133,6 +151,10 @@ def plugin_app(parent: Any) -> Any:
     tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=420).grid(
         row=0, column=0, sticky=tk.W)
     tk.Button(_ui["deaths"], text="OK, send deaths too", command=_agree_to_deaths).grid(row=1, column=0, sticky=tk.W)
+    # In the same place: that one is for a ticked box, and this one for an empty one.
+    _ui["not_sent"] = tk.Label(frame, text=NOT_SENT_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=420)
+    _ui["not_sent"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
+    _ui["not_sent"].grid_remove()
     buttons = tk.Frame(frame)
     buttons.grid(row=7, column=0, columnspan=2, sticky=tk.W)
     tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)

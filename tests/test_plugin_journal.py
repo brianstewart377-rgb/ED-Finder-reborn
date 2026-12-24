@@ -25,6 +25,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
+import types
 import uuid
 
 from fastapi import FastAPI
@@ -263,6 +265,166 @@ def test_the_settings_and_the_guide_say_what_is_sent_and_how_to_stop():
         encoding="utf-8")
     assert plugin.SEND_EXPLORATION in " ".join(page.split())
     assert plugin.SEND_EXPLORATION in " ".join(plugin.__doc__.split())
+
+
+# -- the box is empty, and it matters --------------------------------------------------
+
+
+class Line:
+    """Stands in for a line of EDMC's window."""
+
+    def __init__(self):
+        self.shown = False
+
+    def grid(self):
+        self.shown = True
+
+    def grid_remove(self):
+        self.shown = False
+
+
+SAMPLE = {"event": "ScanOrganic", "ScanType": "Analyse"}
+
+
+@pytest.fixture
+def window(monkeypatch):
+    """EDMC's window with the plugin's key saved. ``window()`` is EDMC started once more."""
+    config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key"})
+    monkeypatch.setattr(plugin, "_config", lambda: config)
+    for name in ("_sender", "_target", "_tracker", "_route"):
+        monkeypatch.setattr(plugin.wiring, name, None)
+    monkeypatch.setattr(plugin.wiring, "_watcher", plugin.Watcher())
+    for name in ("site", "deaths", "place_var", "carrier_var", "target_var", "key_var"):
+        monkeypatch.setitem(plugin._ui, name, None)
+
+    def start() -> Line:
+        monkeypatch.setitem(plugin._ui, "not_sent", Line())
+        monkeypatch.setitem(plugin._ui, "not_sent_said", False)
+        return plugin._ui["not_sent"]
+    start.config = config
+    return start
+
+
+def play(*entries, beta=False) -> None:
+    for entry in entries:
+        plugin.journal_entry("Test Pilot", beta, "Sol", None, {"timestamp": "2026-12-23T19:00:00Z", **entry}, {"FID": MY_FID})
+
+
+def press_ok(monkeypatch, ticked: bool, seen: bool = True) -> None:
+    monkeypatch.setitem(plugin._ui, "explore_var", Box(int(ticked)))
+    monkeypatch.setitem(plugin._ui, "tab_seen", seen)
+    plugin.prefs_changed("Test Pilot", False)
+
+
+@pytest.mark.parametrize("entry, said", [
+    (SAMPLE, True), ({"event": "SellOrganicData"}, True), ({"event": "SellExplorationData"}, True),
+    ({"event": "MultiSellExplorationData"}, True), ({"event": "Died"}, True),
+    ({**SAMPLE, "ScanType": "Log"}, False), ({**SAMPLE, "ScanType": "Sample"}, False), ({"event": "FSDJump"}, False),
+    ({"event": "Scan"}, False), ({"event": "MarketSell"}, False)])
+def test_the_window_says_that_samples_and_sales_are_not_sent_when_there_is_one(window, entry, said):
+    line = window()
+    play(entry)
+    assert line.shown is said
+
+
+def test_it_is_said_once_while_edmc_runs_and_never_to_who_has_no_key_or_plays_the_beta(window):
+    line = window()
+    play(SAMPLE, beta=True)
+    assert not line.shown
+    window.config.set(plugin.KEY_SETTING, "")
+    play(SAMPLE)
+    assert not line.shown and not window.config.get_str(plugin.NOT_SENT_SETTING)
+    window.config.set(plugin.KEY_SETTING, "edfp_key")
+    play(SAMPLE)
+    assert line.shown
+    line.grid_remove()
+    play(SAMPLE, {"event": "Died"})
+    assert not line.shown
+    line = window()
+    play({"event": "Died"})
+    assert line.shown
+
+
+def test_ticking_the_box_takes_the_line_away(window, monkeypatch):
+    line = window()
+    play(SAMPLE)
+    press_ok(monkeypatch, True)
+    assert not line.shown and plugin._explore_choice().on()
+    line = window()
+    play(SAMPLE)
+    assert not line.shown
+
+
+def test_ok_with_the_box_left_empty_is_the_last_of_it(window, monkeypatch):
+    line = window()
+    # The first OK, with the key put in, says nothing of the box yet.
+    press_ok(monkeypatch, False)
+    play(SAMPLE)
+    assert line.shown
+    # Nor does OK for something else in EDMC's settings.
+    press_ok(monkeypatch, False, seen=False)
+    assert line.shown
+    press_ok(monkeypatch, False)
+    assert not line.shown
+    for _ in range(2):
+        line = window()
+        play(SAMPLE, {"event": "SellOrganicData"})
+        assert not line.shown
+
+
+def test_who_took_the_tick_out_is_not_told(window, monkeypatch):
+    press_ok(monkeypatch, True)
+    press_ok(monkeypatch, False)
+    line = window()
+    play(SAMPLE)
+    assert not line.shown
+    # Ticked and taken out again it is the same, and nothing of it is a promise to send.
+    assert not plugin._explore_choice().on() and not plugin._explore_choice().deaths()
+
+
+def test_the_line_sends_nothing_and_the_guide_tells_of_it(window, monkeypatch):
+    site = Site()
+    out = plugin.Sender(site.post, lambda: ("edfp_key", "https://x.test"), lambda text: None,
+                        explore=plugin.ExploreChoice(lambda: window.config))
+    monkeypatch.setattr(plugin.wiring, "_sender", out)
+    line = window()
+    play(SAMPLE, {"event": "SellOrganicData"}, {"event": "Died"})
+    out.one_round()
+    assert line.shown and site.posted == [] and not out.items
+    guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    assert plugin.NOT_SENT_LINE.split(".")[0] in guide and "Nothing is sent by that" in guide
+
+
+def test_a_tab_that_came_on_the_screen_has_been_seen(window, monkeypatch):
+    """EDMC makes the tab of every plugin when its settings open."""
+    class Widget:
+        bound = {}
+
+        def __init__(self, *_, **__):
+            pass
+
+        def bind(self, event, call):
+            Widget.bound[event] = call
+
+        def __getattr__(self, name):
+            return lambda *_, **__: None
+
+    named = types.SimpleNamespace(**dict.fromkeys(("Frame", "Label", "EntryMenu", "Checkbutton", "Button"), Widget))
+    monkeypatch.setitem(sys.modules, "myNotebook", named)
+    monkeypatch.setitem(sys.modules, "tkinter", types.SimpleNamespace(
+        StringVar=lambda value: Box(value), IntVar=lambda value: Box(value), W="w", EW="ew", LEFT="left"))
+    for name in ("key_var", "site_var", "place_var", "carrier_var", "explore_var", "target_var", "range_var", "distance_var",
+                 "prefs_status", "tab_seen"):
+        monkeypatch.setitem(plugin._ui, name, None)
+    line = window()
+    play(SAMPLE)
+    plugin.plugin_prefs(None, "Test Pilot", False)
+    plugin.prefs_changed("Test Pilot", False)
+    assert line.shown
+    plugin.plugin_prefs(None, "Test Pilot", False)
+    Widget.bound["<Map>"](None)
+    plugin.prefs_changed("Test Pilot", False)
+    assert not line.shown
 
 
 # -- deaths, which the box did not cover at first ------------------------------------------------

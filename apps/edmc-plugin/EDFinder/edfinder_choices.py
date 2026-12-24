@@ -28,6 +28,11 @@ EXPLORE_SETTING = "edfinder_plugin_send_exploration"
 # Whether the member knows that the same box sends their deaths: YES once they
 # have ticked it beside words that say so, or pressed OK on the line about it.
 DEATHS_SETTING = "edfinder_plugin_send_deaths"
+# Whether the member knows that the same box is empty: TOLD once EDMC's window has
+# said so, and LEFT_EMPTY once they have seen the box after that and pressed OK with
+# it empty, or have taken the tick out. Then it is not said again.
+NOT_SENT_SETTING = "edfinder_plugin_not_sent"
+TOLD, LEFT_EMPTY = "told", "no"
 # Whether the member has ticked "Show my next exobiology target": YES, or
 # anything else (nothing, to start with) for no. Then how far they jump and how
 # far away to look, as they typed them; nothing for the plugin's own choice.
@@ -68,6 +73,8 @@ DEATHS_LINE = (
     "\"Send my exploration to ED-Finder\" now covers your deaths too: that you died, and whether you kept your ship, "
     "not who did it. What you carry unsold is then right. None is sent until you press OK. To send nothing at all, "
     "untick the box in Settings.")
+# For those who have not ticked it, when what they carry has changed. Nothing is sent by it.
+NOT_SENT_LINE = "Samples and sales are not sent to ED-Finder. Tick it in Settings, ED-Finder."
 SHOW_TARGET = "Show my next exobiology target"
 SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you to look for Stratum Tectonicas, from ED-Finder's own list. Needs "
@@ -140,11 +147,17 @@ class ExploreChoice:
     def deaths(self) -> bool:
         return self.on() and self.config().get_str(DEATHS_SETTING) == YES
 
-    def choose(self, on: bool) -> None:
+    def choose(self, on: bool, seen: bool = True) -> None:
         """Keep the choice. Called when the settings are saved. A box that was
         ticked already says nothing new about deaths: OK may have been pressed
-        for something else in the settings."""
+        for something else in the settings. Nor does one left empty say that they
+        want it so, unless they had been told and have ``seen`` it since: a member
+        who has just put their key in may not have read on."""
         config = self.config()
+        if on:
+            config.set(NOT_SENT_SETTING, "")
+        elif self.on() or (seen and config.get_str(NOT_SENT_SETTING) == TOLD):
+            config.set(NOT_SENT_SETTING, LEFT_EMPTY)
         if not on:
             config.set(DEATHS_SETTING, "")
         elif not self.on():
@@ -158,6 +171,13 @@ class ExploreChoice:
     def agree(self) -> None:
         if self.on():
             self.config().set(DEATHS_SETTING, YES)
+
+    def may_say_not_sent(self) -> bool:
+        """Whether to say that the box is empty: not to a member who left it so."""
+        return not self.on() and self.config().get_str(NOT_SENT_SETTING) != LEFT_EMPTY
+
+    def said_not_sent(self) -> None:
+        self.config().set(NOT_SENT_SETTING, TOLD)
 
 
 # The jump ranges the site takes.

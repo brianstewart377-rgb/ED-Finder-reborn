@@ -49,7 +49,9 @@ file, the line's place in it and fingerprints of both. The site keeps them with
 the journals you upload, for you alone. The Account page's upload makes the same
 fingerprint of a line, so a line that comes both ways counts once. If you ticked
 the box in version 0.6.0, whose words left deaths out, no death is sent until you
-press OK beside the line about it in EDMC's window.
+press OK beside the line about it in EDMC's window. While the box is empty the window
+says so, once each time EDMC runs, when you finish a sample, sell or die. Nothing is
+sent by that, and it is not said again once you have pressed OK with the box empty.
 
 And only if you tick "Show my next exobiology target" as well (it is not ticked
 to start with): the system you are in, how far your ship jumps, how far away to
@@ -149,7 +151,7 @@ if WHOLE:
     from edfinder_sending import VERSION, Sender, safe_address  # noqa: F401 - EDMC shows a plugin's VERSION
     from edfinder_target import NextTarget
     from edfinder_watcher import Watcher
-    from edfinder_window import _show_site, _stops_changed
+    from edfinder_window import _say_not_sent, _show_site, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
         _post, _settings, _target_changed, _target_choice, _tell)
@@ -260,6 +262,7 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
         wiring._route.entry(entry, state, is_beta)
     if wiring._watcher.entry(entry, is_beta):
         _show_site()
+    _say_not_sent(entry, is_beta)
     return None
 
 

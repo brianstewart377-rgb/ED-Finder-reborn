@@ -270,6 +270,13 @@ If you ticked the box in version 0.6.0, its words left deaths out. So none is
 sent until you press **OK, send deaths too** in EDMC's main window. Then press
 **Send past journals** once for those before that.
 
+**While the box is empty**, ED-Finder does not know what you sell or lose, and its
+Exobiology page goes on showing what your last journals said. So EDMC's main window
+says **Samples and sales are not sent to ED-Finder** when you finish a sample, sell
+samples or scans, or die: once each time you run EDMC. Nothing is sent by that. If you want
+it so, open the **ED-Finder** tab and press **OK** with the box empty: it is not said
+again.
+
 The box is for every commander you play on this PC, and each is kept apart. If
 you close EDMC before the game, the last lines may not be sent: start EDMC again
 within two hours, or press **Send past journals**.
