@@ -204,6 +204,7 @@
           ? `${count} ${count === 1 ? 'moon' : 'moons'}`
           : ''}
         <li>
+          <!-- svelte-ignore a11y_role_supports_aria_props_implicit (aria-description is for every role: Svelte's list is older) -->
           <button
             type="button"
             title={spokenOf(node)}

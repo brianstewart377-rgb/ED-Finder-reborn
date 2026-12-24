@@ -180,6 +180,7 @@
 <svelte:window onkeydown={keydown} onpointerdown={pointerdown} />
 
 <div class="slot-container" bind:this={container} {hidden} inert={hidden}>
+  <!-- svelte-ignore a11y_role_supports_aria_props_implicit (aria-description is for every role: Svelte's list is older) -->
   <button
     bind:this={trigger}
     type="button"
