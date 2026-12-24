@@ -6,28 +6,17 @@
   // is finished unless the member is docked there, so builds not read for a
   // fortnight start unticked, and the member ticks what counts.
   import { tick, untrack, type Snippet } from 'svelte';
-  import { resolve } from '$app/paths';
   import { auth } from '$lib/auth/auth';
-  import CopyText from '$lib/components/CopyText.svelte';
   import { inAdvance, late } from '$lib/components/late-part.svelte';
   import LateNotice from '$lib/components/LateNotice.svelte';
-  import Gauge from '$lib/components/kit/Gauge.svelte';
-  import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
-  import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
-  import {
-    commandersOf,
-    notKnownText,
-    whoseText,
-  } from '$lib/features/build/commanders';
-  import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
-  import { commanderShown } from '$lib/persistence/stores';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import BringForm from './BringForm.svelte';
   import { buildMarks } from './build-marks';
+  import BuildList from './BuildList.svelte';
   import { carriersNote } from './carriers-note';
   import FinishedBuilds from './FinishedBuilds.svelte';
   import GoodsTable from './GoodsTable.svelte';
@@ -43,24 +32,15 @@
   import { lateParts } from './late-parts';
   import type { LoadToBuy } from './load-to-buy';
   import { fitToWindow } from './pane-height';
-  import PlannedBuilds from './PlannedBuilds.svelte';
   import { isPlanned } from './planned';
-  import RemoveBuild from './RemoveBuild.svelte';
-  import SharedWithMe from './SharedWithMe.svelte';
   import SiteNews from './SiteNews.svelte';
   import RouteBox from '$lib/features/route/RouteBox.svelte';
-  import { canBring, readText, sharedWithText } from './sharing';
+  import { canBring } from './sharing';
   import {
     buildNames,
     buildTitle,
-    groupTick,
-    isForgotten,
-    percentDone,
     rememberSearch,
-    siteType,
-    STALE_AFTER_DAYS,
     togetherTable,
-    tonnes,
     type SearchMemory,
   } from './haul';
   import type { HaulBuild } from '$lib/api/client';
@@ -109,6 +89,7 @@
   let wasAuthenticated = false;
   // The side panel that is open, if any.
   let panel = $state<HaulPanel | null>(null);
+  let list = $state<BuildList>();
   let figures = $state<HTMLElement>();
   let setup = $state<HaulSetUp>();
   let setupOpen = $state(false);
@@ -119,16 +100,13 @@
   // One load of many, when Where to buy was opened for that.
   let oneLoad = $state.raw<LoadToBuy | null>(null);
   const { builds, shared, counted } = $derived(asking);
-  const { planned, claimOf, noneIn, pickSystem, commanderPicked, bringBack } =
-    at;
+  const { planned, pickSystem, bringBack } = at;
   const {
     chosen,
     chosenBuild,
     allPlanned,
     estimated,
-    together,
     chosenShared,
-    oneClaim,
     table,
     carrierColumn,
     somethingToBuy,
@@ -137,12 +115,6 @@
     haulingKey,
     coming,
     countedAll,
-    countedText,
-    commanders,
-    picked,
-    groups,
-    countedElsewhere,
-    notKnown,
     somethingListed,
     active,
     elsewhere,
@@ -160,34 +132,6 @@
   const loadTable = $derived(
     loadBuilds.length > 0 ? togetherTable(loadBuilds) : null,
   );
-  // Narrow, the list of builds folds into one line, as the search does on Find.
-  // A press on a build shuts it, and nothing else does: the page chooses one by
-  // itself too, when a plan comes in or a build has gone. With none ticked it
-  // opens: there is nothing else to look at.
-  let listOpen = $state(false);
-  const nothingToSee = $derived(
-    answer !== null && !chosenBuild && countedAll === 0,
-  );
-  $effect(() => {
-    if (nothingToSee) listOpen = true;
-  });
-  let list = $state<HTMLElement>();
-  let listLine = $state<HTMLElement>();
-  /** What has been chosen is above the list: it comes into view, and the focus
-   * goes to the line that the list has become. */
-  async function foldList(): Promise<void> {
-    if (!listOpen || nothingToSee) return;
-    listOpen = false;
-    await tick();
-    if (!list || getComputedStyle(list).display !== 'none') return;
-    listLine?.querySelector('button')?.focus({ preventScroll: true });
-    figures?.scrollIntoView?.({ block: 'start' });
-  }
-  /** The member has pressed a build, or all of them. */
-  function choose(which: typeof chosen): void {
-    at.chosen = which;
-    void foldList();
-  }
   const goodsTitle = $derived(
     chosenBuild
       ? `Goods for ${buildNames(chosenBuild).site}`
@@ -445,7 +389,8 @@
     onshop={(build) => {
       if (build.system_id64 && build.system_id64 !== active?.key)
         pickSystem(build.system_id64);
-      choose(build.market_id);
+      at.chosen = build.market_id;
+      void list?.fold();
     }}
   />
   {#if planned.failed}
@@ -486,269 +431,7 @@
       {#if table}
         <HaulNow {asking} {at} bind:element={figures} />
       {/if}
-      <nav
-        class="haul-builds"
-        class:haul-folded={!listOpen}
-        aria-label="Your builds"
-      >
-        <!-- Narrow, the list is this line until it is asked for: the goods are
-             what the page is about, and they stand under it. -->
-        <div class="haul-list-line kit-panel" bind:this={listLine}>
-          <p>{countedText} counted</p>
-          <Key
-            aria-expanded={listOpen}
-            aria-controls="haul-list"
-            onclick={() => (listOpen = !listOpen)}
-            data-testid="haul-list-open"
-            >{listOpen ? 'Hide' : 'Choose builds'}</Key
-          >
-        </div>
-        <div
-          id="haul-list"
-          class="haul-list"
-          data-testid="haul-list"
-          bind:this={list}
-        >
-          {#if commanders.length > 1}
-            <div class="haul-whose">
-              <CommanderSwitch {commanders} onpick={commanderPicked} />
-            </div>
-          {/if}
-          {#if groups.length > 1}
-            <label class="haul-system-pick">
-              <span>System</span>
-              <select
-                onchange={(event) => pickSystem(event.currentTarget.value)}
-                data-testid="haul-system-select"
-              >
-                {#each groups as group (group.key)}
-                  {@const on =
-                    group.builds.filter((build) =>
-                      counted.includes(build.market_id),
-                    ).length +
-                    group.planned.filter((build) =>
-                      planned.counted.includes(build),
-                    ).length}
-                  <!-- Says which systems have builds in the total, so nobody
-                     has to open each one to find a tick. -->
-                  <option value={group.key} selected={group.key === active?.key}
-                    >{group.name}{group.builds.length === 0
-                      ? `, ${noneIn(group.key).toLowerCase()}`
-                      : ''}{on > 0 ? ` (${on} counted)` : ''}</option
-                  >
-                {/each}
-              </select>
-            </label>
-          {/if}
-          <ul>
-            <li>
-              <button
-                type="button"
-                class="haul-build"
-                aria-pressed={chosenBuild === null && allPlanned.length === 0}
-                onclick={() => choose('all')}
-                data-testid="haul-all"
-              >
-                <strong>Builds you are counting</strong>
-                <span
-                  >{countedText} · {tonnes(together?.left_t ?? 0)} still to deliver</span
-                >
-              </button>
-              {#if countedElsewhere > 0}
-                <p class="haul-elsewhere" data-testid="haul-counted-elsewhere">
-                  {countedElsewhere === 1
-                    ? '1 build you are counting is not in this list.'
-                    : `${countedElsewhere} builds you are counting are not in this list.`}
-                  <button
-                    type="button"
-                    class="haul-text-button"
-                    onclick={() => {
-                      commanderShown.set('all');
-                      commanderPicked();
-                    }}>Show all</button
-                  >
-                </p>
-              {/if}
-            </li>
-            {#each active ? [active] : [] as group (group.key)}
-              {@const tick = groupTick(group, counted)}
-              {@const on = group.builds.filter((build) =>
-                counted.includes(build.market_id),
-              ).length}
-              {@const systemName = group.builds[0]?.system_name ?? null}
-              {@const whose = whoseText(
-                {
-                  fids: commandersOf(group.builds),
-                  claimed: answer.claims_known !== false,
-                },
-                commanders,
-              )}
-              <li class="haul-system" data-testid={`haul-system-${group.key}`}>
-                {#if group.builds.length === 0}
-                  <p class="haul-system-count haul-system-plan">
-                    <span
-                      ><strong>{group.name}</strong><CopyText
-                        text={group.name}
-                      /><small>{noneIn(group.key)}</small></span
-                    >
-                  </p>
-                {:else}
-                  <label class="haul-system-count">
-                    <span>
-                      <!-- One press copies the name for the galaxy map; it does
-                       not tick the box this label belongs to. -->
-                      <strong>{group.name}</strong>{#if systemName}<CopyText
-                          text={systemName}
-                        />{/if}
-                      <small
-                        >{#if whose}<span data-testid="haul-whose">{whose}</span
-                          > ·{/if}
-                        {on} of {group.builds.length === 1
-                          ? '1 build'
-                          : `${group.builds.length} builds`} counted</small
-                      >
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={tick === 'all'}
-                      indeterminate={tick === 'some'}
-                      onchange={(event) =>
-                        void asking.count(
-                          group.builds.map((build) => build.market_id),
-                          event.currentTarget.checked,
-                        )}
-                      data-testid={`haul-count-system-${group.key}`}
-                    />
-                    <span class="sr-only"
-                      >Count {group.builds.length === 1
-                        ? 'the 1 build'
-                        : `all ${group.builds.length} builds`} in {group.name} in
-                      the total</span
-                    >
-                  </label>
-                {/if}
-                {#if group.key !== oneClaim?.system_id64}
-                  <FirstPortClock claim={claimOf(group.key)} {now} />
-                {/if}
-                <ul class="haul-system-builds">
-                  {#each group.builds as build (build.market_id)}
-                    {@const names = buildNames(build)}
-                    <li class="haul-row">
-                      <label class="haul-count">
-                        <input
-                          type="checkbox"
-                          checked={counted.includes(build.market_id)}
-                          onchange={(event) =>
-                            void asking.count(
-                              [build.market_id],
-                              event.currentTarget.checked,
-                            )}
-                          data-testid={`haul-count-${build.market_id}`}
-                        />
-                        <span class="sr-only"
-                          >Count {names.site} in the total</span
-                        >
-                      </label>
-                      <button
-                        type="button"
-                        class="haul-build"
-                        aria-pressed={chosen === build.market_id}
-                        onclick={() => choose(build.market_id)}
-                        data-testid={`haul-build-${build.market_id}`}
-                      >
-                        <Gauge
-                          value={percentDone(build.progress)}
-                          max={100}
-                          text={`${percentDone(build.progress)}%`}
-                          label="done"
-                        />
-                        <span class="haul-build-words">
-                          <strong>{names.site}</strong>
-                          {#if siteType(build.site_type)}<span
-                              >{siteType(build.site_type)}</span
-                            >{/if}
-                          <span class="haul-build-left"
-                            >{tonnes(build.needs.left_t)} still to deliver</span
-                          >
-                          <small>{readText(build)}</small>
-                          {#if sharedWithText(build.sharing)}
-                            <small data-testid="haul-shared-mark"
-                              >{sharedWithText(build.sharing)}</small
-                            >
-                          {/if}
-                          {#if isForgotten(build, now)}
-                            <small class="haul-stale" data-testid="haul-stale"
-                              >{build.claim_over
-                                ? 'Not read for over four weeks: the port is finished, or its claim has run out.'
-                                : `Not read for over ${STALE_AFTER_DAYS} days: it may be finished.`}</small
-                            >
-                          {/if}
-                        </span>
-                      </button>
-                      <!-- For a site demolished in the game: on its own card,
-                         where the member sees it, and not inside the card's
-                         button. -->
-                      <RemoveBuild
-                        marketId={build.market_id}
-                        title={names.site}
-                        onremoved={() => asking.refresh()}
-                      />
-                    </li>
-                  {/each}
-                </ul>
-                {#if group.planned.length > 0}
-                  <PlannedBuilds
-                    builds={group.planned}
-                    systemName={group.name}
-                    counted={planned.counted}
-                    counting={answer.together}
-                    {chosen}
-                    placeOf={(build) => planned.placeOf(build)}
-                    onchoose={choose}
-                    oncount={(these, on) => planned.count(these, on)}
-                  />
-                {/if}
-              </li>
-            {/each}
-          </ul>
-          {#if picked && groups.length === 0}
-            <p class="haul-notice" data-testid="haul-none-picked">
-              No build here is {picked.commander_name}'s.
-            </p>
-          {/if}
-          {#if notKnown > 0}
-            <p class="haul-notice" data-testid="haul-whose-not-known">
-              {notKnownText(notKnown)}
-            </p>
-          {/if}
-          {#if planKey}
-            <a
-              class="haul-plan-link"
-              href={resolve(`/build/plan?system=${planKey}`)}
-              data-testid="haul-open-plan">Open the plan for this system</a
-            >
-          {/if}
-          <FinishedBuilds
-            builds={answer.finished ?? []}
-            onputback={bringBack}
-          />
-          {#if answer.claims_known === false && builds.length > 0}
-            <p class="haul-notice" data-testid="haul-claims-unknown">
-              This list may include other commanders' sites. To fix it, press
-              Send past journals in the plugin once.
-            </p>
-          {/if}
-          {#if shared.length > 0}
-            <SharedWithMe
-              builds={shared}
-              {chosen}
-              {now}
-              onpick={choose}
-              onticked={() => asking.refresh()}
-            />
-          {/if}
-        </div>
-      </nav>
+      <BuildList {asking} {at} {figures} bind:this={list} />
       {#if table}
         <Panel title={goodsTitle} class="haul-needs">
           {#if table.goods.length === 0}
@@ -971,33 +654,8 @@
     gap: 1rem;
     align-items: start;
   }
-  .haul-builds {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    display: block;
-  }
   .haul-layout > :global(.haul-needs) {
     grid-column: 2;
-  }
-  /* At a desk the list of builds keeps its place while the goods table
-     scrolls with the page, and scrolls on its own when it is longer than the
-     part of the window it is in (pane-height.ts sets that height). Before,
-     the two could only be scrolled together: the builds at the foot of a long
-     list and the goods at the foot of a long table were never on the screen
-     at once. The padding is room for a card's focus ring, which a scrolling
-     box would cut off. */
-  @media (width > 56.25rem) {
-    .haul-builds {
-      position: sticky;
-      top: 12px;
-      max-height: var(--haul-pane-h, calc(100vh - 24px));
-      overflow-y: auto;
-      scrollbar-gutter: stable;
-      scrollbar-width: thin;
-      scrollbar-color: var(--line-strong) transparent;
-      margin: -0.3rem 0 0 -0.3rem;
-      padding: 0.3rem 0.45rem 0.6rem 0.3rem;
-    }
   }
 
   h2 {
@@ -1007,222 +665,19 @@
     line-height: 1.15;
   }
 
-  .haul-builds ul {
-    display: grid;
-    gap: 0.7rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .haul-whose {
-    margin-bottom: 0.7rem;
-  }
-  .haul-elsewhere {
-    margin: 0.45rem 0.35rem 0;
-    color: var(--warn);
-    font-size: 0.8rem;
-    line-height: 1.5;
-  }
-  .haul-system-pick {
-    display: grid;
-    gap: 0.3rem;
-    margin-bottom: 0.7rem;
-    color: var(--text-muted);
-    font-size: 0.78rem;
-  }
-  .haul-system-pick select {
-    width: 100%;
-    min-height: 2.6rem;
-    padding: 0 0.7rem;
-    font-size: 0.9rem;
-  }
-  /* The navigation's own link colour is dim grey; this one has to read as a link. */
-  .haul-plan-link {
-    display: inline-block;
-    margin: 0.9rem 0 0 0.35rem;
-    color: var(--neon);
-    font-size: 0.85rem;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .haul-plan-link:hover,
-  .haul-plan-link:focus-visible {
-    color: var(--neon-hi);
-  }
-
-  /* A system: a metal plate, with each of its builds sunk into it. */
-  .haul-system {
-    --text-muted: var(--text-on-plate);
-    display: grid;
-    gap: 0.5rem;
-    padding: 0.5rem;
-    border: 1.5px solid var(--tile-line);
-    border-radius: var(--radius-lg);
-    background: var(--tile-face);
-    background-origin: border-box;
-    box-shadow: var(--shadow-tile);
-  }
-  .haul-system-builds {
-    display: grid;
-    gap: 0.5rem;
-  }
-  .haul-system-count {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.2rem 0.4rem;
-    cursor: pointer;
-  }
-  .haul-system-plan {
-    margin: 0;
-    cursor: default;
-  }
-  .haul-system-count strong {
-    font-family: var(--font-hud);
-    font-size: 1.1rem;
-  }
-  .haul-system-count small {
-    display: block;
-    color: var(--text-muted);
-    font-size: 0.78rem;
-  }
-  .haul-builds input[type='checkbox'] {
-    width: 1.15rem;
-    height: 1.15rem;
-    cursor: pointer;
-  }
-  .haul-row {
-    position: relative;
-  }
-  .haul-count {
-    position: absolute;
-    z-index: 1;
-    top: 0.75rem;
-    right: 0.9rem;
-    display: flex;
-    cursor: pointer;
-  }
-
-  /* A build is one press: the figures beside it are then about it. */
-  .haul-build {
-    --gauge-size: clamp(4.4rem, 6vw, 5.4rem);
-    display: grid;
-    gap: 0.2rem;
-    width: 100%;
-    padding: 0.75rem 0.9rem;
-    border: 1.5px solid var(--field-line);
-    border-radius: var(--radius);
-    background: var(--well-face);
-    background-origin: border-box;
-    box-shadow: var(--shadow-well);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      border-color 0.16s var(--ease),
-      box-shadow 0.16s var(--ease),
-      transform 0.16s var(--ease);
-  }
-  .haul-build:is(:hover, :focus-visible) {
-    border-color: var(--key-line-lit);
-  }
-  .haul-build:active {
-    transform: scale(0.985);
-  }
-  .haul-build[aria-pressed='true'] {
-    border-color: var(--accent);
-    background: var(--number-face);
-    background-origin: border-box;
-    box-shadow: var(--line-glow);
-  }
-  .haul-row .haul-build {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 0.8rem;
-    padding: 0.6rem 2.6rem 0.6rem 0.7rem;
-  }
-  .haul-build strong {
-    overflow-wrap: anywhere;
-    font-family: var(--font-hud);
-    font-size: 1.1rem;
-    line-height: 1.15;
-  }
-  .haul-build span,
-  .haul-build small {
-    color: var(--text-muted);
-  }
-  .haul-build-words {
-    display: grid;
-    gap: 0.15rem;
-  }
-  .haul-build .haul-build-left {
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-    font-weight: 650;
-  }
-  .haul-build small {
-    font-size: 0.75rem;
-  }
-  .haul-build .haul-stale {
-    color: var(--warn);
-  }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
   @media (max-width: 87.5rem) {
     h2 {
       font-size: 1.3rem;
     }
-  }
-  .haul-list-line {
-    display: none;
   }
   @media (max-width: 56.25rem) {
     .haul-layout {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: none;
     }
-    .haul-list-line {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.3rem 0.35rem 0.3rem 0.75rem;
-    }
-    .haul-list-line p {
-      flex: 1 1 0;
-      min-width: 0;
-      margin: 0;
-      font-size: 0.88rem;
-      font-weight: 650;
-      line-height: 1.3;
-    }
-    .haul-list {
-      margin-top: 0.7rem;
-    }
-    .haul-folded .haul-list {
-      display: none;
-    }
-    .haul-builds,
     .haul-layout > :global(.haul-needs) {
       grid-row: auto;
       grid-column: 1;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .haul-build {
-      transition: none;
     }
   }
 </style>

@@ -131,7 +131,7 @@
 
 <style>
   /* On the card's right edge, under the box that counts the build in the
-     total. The card keeps its text clear of this edge (HaulBoard's
+     total. The card keeps its text clear of this edge (BuildList's
      .haul-row .haul-build). It is placed from the top, so it stays put when
      the strip opens under the card. */
   .haul-bin {
