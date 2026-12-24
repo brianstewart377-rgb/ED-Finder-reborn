@@ -414,7 +414,11 @@ class Planets:
                 or best.clearly_before(self.top)):
             self.top = best
 
-    def lines(self) -> "list[str]":
+    def done_here(self) -> bool:
+        """It is sure that there is nothing left to sample: every body was scanned here."""
+        return self.all_found and not self._worth_it() and bool(self._nothing())
+
+    def lines(self, most: int = PLANETS_SHOWN) -> "list[str]":
         """The planet they are at and the one after it, or else the best few; and how many
         more there are."""
         here = self.bodies.get(self.at) if self.at is not None else None
@@ -425,7 +429,7 @@ class Planets:
         mapped = self.bodies.get(self.mapped) if self.mapped is not None else None
         told = here if here is not None and here.kinds else mapped
         # A line of kinds takes the place of a planet.
-        shown = others[:1 if here is not None else PLANETS_SHOWN - (told in others)]
+        shown = others[:1 if here is not None else max(1, most - (told in others))]
         if here is None and told in others and told not in shown:
             shown[-1] = told
         place = "" if not others else "next" if here is not None else "" if len(others) == 1 else (
@@ -492,8 +496,22 @@ class Life:
             self.told = True
             self.changed()
 
-    def lines(self) -> "list[str]":
+    def _shown(self) -> Optional[Planets]:
+        return self.each.get(self.fid or self.newest or "")
+
+    def lines(self, most: int = PLANETS_SHOWN) -> "list[str]":
+        """For the window, which looks again when it is told to."""
         self.told = False
+        return self.lines_now(most)
+
+    def lines_now(self, most: int = PLANETS_SHOWN) -> "list[str]":
         with self.lock:
-            planets = self.each.get(self.fid or self.newest or "")
-            return planets.lines() if planets is not None else []
+            planets = self._shown()
+            return planets.lines(most) if planets is not None else []
+
+    def done_in(self) -> Any:
+        """The number of the system they are in, once it is sure that nothing is left to
+        sample there; otherwise None."""
+        with self.lock:
+            planets = self._shown()
+            return planets.system if planets is not None and planets.done_here() else None

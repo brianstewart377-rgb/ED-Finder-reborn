@@ -189,6 +189,7 @@ def _game_running() -> bool:
 
 
 def plugin_start3(plugin_dir: str) -> str:
+    wiring._game_runs = _game_running
     if route is not None:
         wiring._route = route.Route(_ask_route, _settings, safe_address, _config, _game_running,
                                     explores=lambda: _explore_choice().on())
@@ -198,6 +199,7 @@ def plugin_start3(plugin_dir: str) -> str:
                                           tracker.Choices(_config), running=_game_running)
         if over_game is not None:
             wiring._tracker.over = over_game.OverGame(wiring._tracker)
+            wiring._over = over_game.HereOverGame(wiring._tracker.over, wiring._over_here)
         wiring._tracker.route = wiring._route
     wiring._sender = Sender(wiring._tracker.listening(_post) if wiring._tracker is not None else _post,
                             _settings, _tell, _choice(), explore=_explore_choice(), carrier=_carrier_choice(),

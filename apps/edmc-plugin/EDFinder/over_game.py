@@ -1,5 +1,5 @@
-"""The tracker's lines drawn over the game, for members who have an overlay
-plugin: EDMCModernOverlay, or the older EDMCOverlay. Both answer to the same
+"""The tracker's lines drawn over the game, and what to do in the system you are in
+(``HereOverGame``, further down), for members who have an overlay plugin: EDMCModernOverlay, or the older EDMCOverlay. Both answer to the same
 calls, ``edmcoverlay.Overlay()`` with ``send_message(id, text, colour, x, y,
 ttl, size)``, on the same canvas of 1280 across. Their published pages are where
 that comes from; none of their code is here.
@@ -13,7 +13,10 @@ stops sent from the Haul page, the next of them. It
 stays in the left or the right third of the screen, whatever is chosen, and it is
 gone when the build docked at last is done.
 
-It works on a thread of its own, because the overlay can keep a caller waiting
+The two are never there at once. While there is something to do in this system its lines
+have the screen; otherwise the tracker's have, where they are switched on.
+
+Each works on a thread of its own, because the overlay can keep a caller waiting
 (the older one starts a program and connects to it). Only lines that changed are
 sent, and all of them again now and then, since the overlay takes a line away by
 itself after ``LINE_SECONDS``: if EDMC stops, nothing stays on the game.
@@ -36,7 +39,9 @@ ON_SETTING = "edfinder_tracker_over_game"
 SIDE_SETTING = "edfinder_tracker_over_side"
 # How far it is moved from where it starts, in steps: in from the edge, and down.
 MOVED_SETTING = "edfinder_tracker_over_moved"
-YES = "yes"
+# The same three for what to do in the system you are in.
+HERE_SETTINGS = ("edfinder_here_over_game", "edfinder_here_over_side", "edfinder_here_over_moved")
+YES, NO = "yes", "no"
 LEFT, RIGHT = "left", "right"
 
 # The overlay's canvas, whatever size the game's window has.
@@ -47,6 +52,10 @@ LINE_HIGH = 20
 ACROSS_STEP, DOWN_STEP = 20, 40
 ACROSS_MOST = 3
 UP_MOST, DOWN_MOST = -5, 11
+# What to do here starts low on the right. SrvSurvey draws at the top, on the left and in
+# the middle of the right side (its wiki, "Custom overlay positioning", December 2026).
+HERE_TOP, HERE_UP_MOST, HERE_DOWN_MOST = 660, -15, 2
+HERE_ROWS = 10
 GOODS_MAX = 5
 LOAD_LINES = 2
 BUY_LINES = 3
@@ -61,7 +70,7 @@ COLUMNS = (0, 182, 234, 280)
 ON_DARK = ("#ff8c1a", "#ffffff", "#c9a27a")
 ON_NOTHING = ("#f07000", "#0095ff", "#f07000")
 BEHIND = "#d0000000"
-GROUP, PREFIX = "ED-Finder", "edfinder-tracker-"
+GROUP, PREFIX, HERE_PREFIX = "ED-Finder", "edfinder-tracker-", "edfinder-here-"
 
 LOOK_EVERY_SECONDS = 0.5
 LINE_SECONDS = 30
@@ -99,17 +108,22 @@ def held_to(value: int, least: int, most: int) -> int:
 
 class Place:
     """Where the block goes: a side, and the steps it was moved."""
+    top, up_most, down_most = TOP, UP_MOST, DOWN_MOST
 
     def __init__(self, side: str = LEFT, across: int = 0, down: int = 0):
         self.side = RIGHT if side == RIGHT else LEFT
         self.across = held_to(across, 0, ACROSS_MOST)
-        self.down = held_to(down, UP_MOST, DOWN_MOST)
+        self.down = held_to(down, self.up_most, self.down_most)
 
     def corner(self) -> "tuple[int, int]":
         """The block's left top corner. On the right side it is its right edge
         that keeps its distance, so that no column falls off the screen."""
         x = EDGE + self.across * ACROSS_STEP
-        return (x if self.side == LEFT else WIDE - x - BLOCK_WIDE), TOP + self.down * DOWN_STEP
+        return (x if self.side == LEFT else WIDE - x - BLOCK_WIDE), self.top + self.down * DOWN_STEP
+
+
+class HerePlace(Place):
+    top, up_most, down_most = HERE_TOP, HERE_UP_MOST, HERE_DOWN_MOST
 
 
 def lines_of(view: Any, place: Place, dark: bool) -> "dict[str, Any]":
@@ -164,11 +178,34 @@ def lines_of(view: Any, place: Place, dark: bool) -> "dict[str, Any]":
     return out
 
 
+def rows_of(line: str) -> "list[str]":
+    """A line cut to the block's width, between two of its parts where it can be."""
+    out: "list[str]" = []
+    for part in line.split(" · "):
+        if out and len(out[-1]) + 3 + len(part) <= LETTERS:
+            out[-1] += " · " + part
+        else:
+            out += textwrap.wrap(part, LETTERS) or [""]
+    return out
+
+
+def lines_here(lines: "list[str]", place: Place, dark: bool) -> "dict[str, Any]":
+    """What to do in this system, to draw: the first line stands out."""
+    normal, marked, _ = ON_DARK if dark else ON_NOTHING
+    left, top = place.corner()
+    rows = [(text, marked if number == 0 else normal) for number, line in enumerate(lines) for text in rows_of(line)]
+    return {"%s%d" % (HERE_PREFIX, number): (text, colour, left, top + number * LINE_HIGH)
+            for number, (text, colour) in enumerate(rows[:HERE_ROWS])}
+
+
 class OverGame:
     """Draws the tracker's lines over the game while the member wants that.
 
     ``tracker`` is tracker.py's ``Tracker``. ``there``, ``running`` and ``clock``
     are given in so that it can be tested without an overlay and the game."""
+
+    on_setting, side_setting, moved_setting = ON_SETTING, SIDE_SETTING, MOVED_SETTING
+    prefix, together, a_place, side_usual = PREFIX, "Tracker", Place, LEFT
 
     def __init__(self, tracker: Any, there: Callable[[], bool] = found, running: Callable[[], bool] = game_running,
                  clock: Callable[[], float] = time.monotonic):
@@ -190,6 +227,10 @@ class OverGame:
         # The side the overlay keeps them together for, and whether on a dark ground.
         self.grouped: Optional[str] = None
         self.dark = False
+        # What to do in this system, which takes turns with these.
+        self.here: "Optional[HereOverGame]" = None
+        # Whether there is something of its own to draw, although the other has the screen.
+        self.has = False
         self.failures = 0
         self.not_before = 0.0
         self.stopping = threading.Event()
@@ -207,44 +248,51 @@ class OverGame:
         return self.is_there
 
     def on(self) -> bool:
-        return self.choices.kept(ON_SETTING) == YES and self.there()
+        return self.choices.kept(self.on_setting) == YES and self.there()
 
     def place(self) -> Place:
-        moved = MOVED.fullmatch(self.choices.kept(MOVED_SETTING))
+        moved = MOVED.fullmatch(self.choices.kept(self.moved_setting))
         across, down = (int(moved.group(1)), int(moved.group(2))) if moved else (0, 0)
-        return Place(self.choices.kept(SIDE_SETTING), across, down)
+        return self.a_place(self.choices.kept(self.side_setting) or self.side_usual, across, down)
 
     def choose(self, on: bool) -> None:
-        self.choices.keep(ON_SETTING, YES if on else "")
+        self.choices.keep(self.on_setting, YES if on else "")
         self.begin()
+        if self.here is not None:
+            self.here.begin()
         self.wake.set()
         self.tracker.wanted()
 
     def move_to(self, place: Place) -> None:
-        self.choices.keep(SIDE_SETTING, place.side)
-        self.choices.keep(MOVED_SETTING, "%d,%d" % (place.across, place.down))
+        self.choices.keep(self.side_setting, place.side)
+        self.choices.keep(self.moved_setting, "%d,%d" % (place.across, place.down))
         self.wake.set()
 
     def nudge(self, across: int, down: int) -> None:
         now = self.place()
-        self.move_to(Place(now.side, now.across + across, now.down + down))
+        self.move_to(self.a_place(now.side, now.across + across, now.down + down))
 
     def menu(self, menu: Any, tk: Any, held: list, safely: Callable[[Callable], Callable]) -> None:
         """Its part of the tracker's Options. Nothing without an overlay plugin."""
         if not self.there():
             return
-        place, inwards = self.place(), "right" if self.place().side == LEFT else "left"
-        on, side = tk.BooleanVar(menu, self.on()), tk.StringVar(menu, place.side)
-        held += [on, side]
+        on = tk.BooleanVar(menu, self.on())
+        held.append(on)
         menu.add_separator()
         menu.add_command(label="Over the game", state=tk.DISABLED)
         menu.add_checkbutton(label="Draw it over the game", variable=on,
                              command=safely(lambda: self.choose(bool(on.get()))))
-        if not self.on():
-            return
+        if self.on():
+            self.places(menu, tk, held, safely)
+
+    def places(self, menu: Any, tk: Any, held: list, safely: Callable[[Callable], Callable]) -> None:
+        """The part of a menu that says where on the screen."""
+        place, inwards = self.place(), "right" if self.place().side == LEFT else "left"
+        side = tk.StringVar(menu, place.side)
+        held.append(side)
         for name, value in (("On the left", LEFT), ("On the right", RIGHT)):
             menu.add_radiobutton(label=name, value=value, variable=side,
-                                 command=safely(functools.partial(self.move_to, Place(value, place.across, place.down))))
+                                 command=safely(functools.partial(self.move_to, self.a_place(value, place.across, place.down))))
         for name, across, down in (("Up a bit", 0, -1), ("Down a bit", 0, 1), ("A bit to the %s" % inwards, 1, 0),
                                    ("Back to the edge", -ACROSS_MOST, 0)):
             menu.add_command(label=name, command=safely(functools.partial(self.nudge, across, down)))
@@ -255,12 +303,16 @@ class OverGame:
         """Every plugin is loaded: start the thread, if the member wants the
         lines. It ends by itself when they do not."""
         self.begun = True
+        if self.here is not None and not self.here.begun:
+            self.here.begin()
         if self.on() and not self.stopping.is_set() and (self.thread is None or not self.thread.is_alive()):
             self.thread = threading.Thread(target=self.run, name="ED-Finder over the game", daemon=True)
             self.thread.start()
 
     def stop(self) -> None:
         """EDMC is closing. It is not made to wait: what is not taken away now goes by itself."""
+        if self.here is not None:
+            self.here.stop()
         self.stopping.set()
         self.wake.set()
 
@@ -296,13 +348,13 @@ class OverGame:
         return LOOK_EVERY_SECONDS
 
     def draw(self, now: float) -> None:
-        seen = (self.tracker.seen(), self.choices.kept(SIDE_SETTING), self.choices.kept(MOVED_SETTING))
+        seen = (self._seen(), self.choices.kept(self.side_setting), self.choices.kept(self.moved_setting))
         if seen != self.seen:
-            view, place = self.tracker.view(), self.place()
-            self.lines = lines_of(view, place, self.dark)
+            place = self.place()
+            self.lines = self._lines(place)
             if self.lines and self.grouped != place.side:
                 self._group(place.side)
-                self.lines = lines_of(view, place, self.dark)
+                self.lines = self._lines(place)
             self.seen = seen
         again = now - self.drawn_at >= AGAIN_SECONDS
         if again or not self.drawn:
@@ -314,6 +366,15 @@ class OverGame:
             if again or self.drawn.get(name) != line:
                 self._send(name, line)
                 self.drawn[name] = line
+
+    def _seen(self) -> Any:
+        """Different whenever there may be something else to draw."""
+        return self.tracker.seen(), self.here is not None and self.here.has_the_screen()
+
+    def _lines(self, place: Place) -> "dict[str, Any]":
+        lines = lines_of(self.tracker.view(), place, self.dark)
+        self.has = bool(lines)
+        return {} if self.here is not None and self.here.has_the_screen() else lines
 
     def clear(self) -> None:
         """Both overlays take a line away when its text is empty."""
@@ -339,9 +400,50 @@ class OverGame:
             return
         try:
             from overlay_plugin.overlay_api import define_plugin_group
-            define_plugin_group(plugin_group=GROUP, matching_prefixes=[PREFIX], id_prefix_group="Tracker",
-                                id_prefixes=[PREFIX], id_prefix_group_anchor="nw" if side == LEFT else "ne",
+            define_plugin_group(plugin_group=GROUP, matching_prefixes=[self.prefix], id_prefix_group=self.together,
+                                id_prefixes=[self.prefix], id_prefix_group_anchor="nw" if side == LEFT else "ne",
                                 background_color=BEHIND, background_border_width=6)
             self.dark = True
         except Exception as failure:  # noqa: BLE001 - the lines are drawn without it
             logger.info("ED-Finder: the overlay gave the tracker no dark ground: %s", failure)
+
+
+class HereOverGame(OverGame):
+    """What to do in the system you are in, and the next one, over the game.
+
+    ``told`` gives the lines, and whether there is something to do in this system. Then
+    they have the screen, and the tracker's wait; with only the next system to name, they
+    give way to the tracker's. Which of the two is there depends on nothing else."""
+
+    on_setting, side_setting, moved_setting = HERE_SETTINGS
+    prefix, together, a_place, side_usual = HERE_PREFIX, "Here", HerePlace, RIGHT
+
+    def __init__(self, beside: OverGame, told: "Callable[[], tuple[list[str], bool]]"):
+        super().__init__(beside.tracker, beside.look_for, beside.running, beside.clock)
+        self.beside = beside
+        self.told = told
+        beside.here = self
+
+    def on(self) -> bool:
+        """Until the member has said yes or no to these, as they have it for the tracker's."""
+        return self.choices.kept(self.on_setting) in (YES, "" if self.beside.on() else YES) and self.there()
+
+    def choose(self, on: bool) -> None:
+        """Unlike the tracker's, nothing is asked of ED-Finder for these."""
+        self.choices.keep(self.on_setting, YES if on else NO)
+        if self.begun:
+            self.begin()
+        self.wake.set()
+
+    def has_the_screen(self) -> bool:
+        return self.on() and self.told()[1]
+
+    def _seen(self) -> Any:
+        lines, much = self.told()
+        return tuple(lines), much, self.beside.on() and self.beside.has
+
+    def _lines(self, place: Place) -> "dict[str, Any]":
+        lines, much = self.told()
+        if not much and self.beside.on() and self.beside.has:
+            return {}
+        return lines_here(lines, place, self.dark)

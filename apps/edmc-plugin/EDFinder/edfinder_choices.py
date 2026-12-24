@@ -47,6 +47,8 @@ WORDS_SETTING, WORDS = "edfinder_plugin_words", "1"
 TARGET_SETTING = "edfinder_plugin_next_target"
 RANGE_SETTING = "edfinder_plugin_jump_range"
 DISTANCE_SETTING = "edfinder_plugin_target_distance"
+# Whether the member has ticked "Copy the next system's name when I am done here".
+COPY_SETTING = "edfinder_copy_next"
 YES = "yes"
 
 # What goes with none of the boxes ticked. The guide says the same, line by line.
@@ -126,6 +128,31 @@ def utc(seconds: float) -> str:
 def taken_from(now: float) -> str:
     """Nothing has been taken yet of what is flown from now on."""
     return json.dumps({"since": utc(now)})
+
+
+COPY_NEXT = "Copy the next system's name when I am done here"
+COPY_NEXT_MEANS = (
+    "When every body was scanned and no life is left to sample, your next target or your trip's next stop goes on the "
+    "clipboard, in the place of what was there. Paste it in the galaxy map.")
+DRAW_HERE = "Draw what to do here over the game"
+DRAW_HERE_MEANS = (
+    "The planets to go to and the next system. The tracker's lines wait meanwhile: only one of the two is there.")
+NO_OVERLAY = (
+    "What to do here can be drawn over the game too, once EDMC has an overlay plugin: EDMCModernOverlay or EDMCOverlay.")
+
+
+class CopyChoice:
+    """The member's choice to have the next system's name copied by itself, as EDMC
+    keeps it on this PC. Off until the box is ticked."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(COPY_SETTING) == YES
+
+    def choose(self, on: bool) -> None:
+        self.config().set(COPY_SETTING, YES if on else "")
 
 
 class PlaceChoice:

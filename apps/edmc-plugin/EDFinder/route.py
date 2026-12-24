@@ -693,6 +693,15 @@ class Route:
             buy = "Buy %s%s" % (", ".join(names), more) if left else "All bought: it moves on when you leave"
             return Said(title, stop.where(), buy, stop.system, back=route.done > 0, whose=whose, gone=self._gone())
 
+    def trips_next(self) -> "Optional[str]":
+        """On a trip, the system after the one they are at, or the one they are on the way to."""
+        with self.lock:
+            stop = self._stop()
+            if self.route is None or stop is None or not stop.trip:
+                return None
+            place = self.route.done + bool(self.here)
+            return self.route.stops[place].system if place < len(self.route.stops) else None
+
     def on_trip(self) -> bool:
         """Whether a system of a trip is next."""
         with self.lock:

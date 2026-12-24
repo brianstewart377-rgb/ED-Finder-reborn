@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from edfinder_journal import DEPOT
+from edfinder_journal import ARRIVED, DEPOT
 
 
 # -- what is shown about a construction site -----------------------------------------
@@ -108,12 +108,15 @@ class Watcher:
         self.site_lines: tuple[str, str] = ("", "")
         # On the way in to a station: nothing new comes into the window meanwhile.
         self.docking = False
+        self.in_dock = False
 
     def entry(self, entry: dict, is_beta: bool = False) -> bool:
         """True when what is shown changed."""
         if not isinstance(entry, dict):
             return False
         kind = entry.get("event")
+        if kind in ("Docked", "Undocked", "Location", *ARRIVED):
+            self.in_dock = kind == "Docked" or (kind == "Location" and entry.get("Docked") is True)
         if kind in DOCKING or kind in DOCKING_IS_OVER:
             self.docking = kind in DOCKING
         if is_beta:

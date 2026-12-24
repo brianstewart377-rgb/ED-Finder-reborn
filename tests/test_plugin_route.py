@@ -854,6 +854,21 @@ def test_a_trip_moves_on_when_they_have_been_in_the_system_and_left(tripper, jum
     assert tripper.lines() == []
 
 
+def test_the_system_after_the_one_they_are_at_for_the_clipboard(tripper):
+    assert tripper.route.trips_next() == "Achenar"
+    tripper.line("FSDJump", SystemAddress=ACHENAR)
+    assert tripper.route.trips_next() == "Sol"
+    tripper.line("FSDJump", SystemAddress=SOL)
+    assert tripper.route.trips_next() is None
+
+
+def test_a_stop_to_buy_at_is_no_trips_next():
+    one = Pilot()
+    one.site.send(STOPS)
+    one.later(0)
+    assert one.route.said() is not None and one.route.trips_next() is None
+
+
 def test_from_one_stop_straight_to_the_next(tripper):
     tripper.line("FSDJump", SystemAddress=ACHENAR)
     tripper.line("FSDJump", SystemAddress=SOL)

@@ -194,6 +194,27 @@ All of it comes from the lines the game writes on this PC. It needs no key and n
 ED-Finder account, and nothing is sent for it. What you sampled on another PC, or before
 the last two hours when EDMC was started again, is not known to it.
 
+### Without leaving the game
+
+Two boxes in **File → Settings → ED-Finder**. Once ticked they stay so, and there is nothing
+to start or open. Nothing is sent for either. The first is off until you tick it. The second is
+ticked already if you have the tracker's lines drawn over the game, and otherwise off.
+
+- **Copy the next system's name when I am done here.** Once every body of the system was
+  scanned and no life is left to sample, the name of your next target, or of your trip's
+  next stop, goes on the clipboard by itself: open the galaxy map and paste. It says so in
+  EDMC's window. It takes the place of what you had copied, and does it once for each
+  system. Where the game does not write every scan, in a system scanned long ago, it is
+  not sure and copies nothing: use **Copy name**.
+- **Draw what to do here over the game.** The planet to go to first (or the one you are at,
+  with its kinds of life) and the next, and the next system. It needs an overlay
+  plugin, as the tracker does. It starts low on the right, where SrvSurvey draws nothing by
+  default; **Where on the screen** beside the box moves it. While there is something to do in
+  the system these lines have the screen, and the tracker's wait: there is only ever one of
+  the two. They are not there while you are docked.
+
+What it looks like in a VR headset has not been tried.
+
 ## Tell ED-Finder which system you are in
 
 ED-Finder's Exobiology page looks for planets near you. It can start from where

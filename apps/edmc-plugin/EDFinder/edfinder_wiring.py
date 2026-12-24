@@ -13,10 +13,10 @@ import logging
 import os
 import queue
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from edfinder_choices import (
-    KEY_SETTING, SITE_SETTING, CarrierChoice, ExploreChoice, PlaceChoice, TargetChoice, Unread)
+    KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, PlaceChoice, TargetChoice, Unread)
 from edfinder_follow import Follower
 from edfinder_life import Life
 from edfinder_missed import Taken
@@ -41,6 +41,10 @@ _target_session: Any = None
 _tracker_session: Any = None
 _route_session: Any = None
 _tracker: Any = None
+# over_game.py's lines about what to do here; None without that file or the tracker's.
+_over: Any = None
+# Whether the game is running, as load.py finds out.
+_game_runs: Optional[Callable[[], bool]] = None
 _route: Any = None
 # The version of the plugin that ED-Finder gives out, when it is newer than this one.
 _newer: Optional[str] = None
@@ -84,6 +88,45 @@ def _unread() -> Unread:
 
 def _target_choice() -> TargetChoice:
     return TargetChoice(_config)
+
+
+def _copy_choice() -> CopyChoice:
+    return CopyChoice(_config)
+
+
+def _over_here() -> "tuple[list[str], bool]":
+    """What to do in this system in a few lines, for over_game.py, and whether there is
+    anything to do. Nothing while they are docked."""
+    if _watcher is None or _life is None or _watcher.in_dock:
+        return [], False
+    lines = _life.lines_now(2)
+    much = bool(lines)
+    if _route is not None and _route.on_trip():
+        said = _route.said()
+        lines = [*(said.lines() if said is not None else []), *lines]
+    short = _target.in_short() if _target is not None else None
+    if short is not None:
+        _, name, jumps, _ = short
+        lines.append("Next: %s · %d jump%s" % (name, jumps, "" if jumps == 1 else "s"))
+    copied = _ui.get("copied_by_itself")
+    if copied and any(copied in line for line in lines):
+        lines.append("Copied: %s" % copied)
+    return lines, much
+
+
+def _next_when_done() -> "Optional[tuple[Any, str]]":
+    """The system they are in and the name of the next, once nothing is left here: only
+    when that is sure."""
+    system = _life.done_in() if _life is not None else None
+    if system is None:
+        return None
+    if _route is not None and _route.on_trip():
+        name = _route.trips_next()
+        return (system, name) if name else None
+    short = _target.in_short() if _target is not None else None
+    if short is None or short[0] != system or short[3]:
+        return None
+    return system, short[1]
 
 
 def _post(url: str, body: dict, key: str) -> Any:

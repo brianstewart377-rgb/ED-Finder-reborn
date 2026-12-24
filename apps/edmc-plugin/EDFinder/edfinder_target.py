@@ -375,6 +375,20 @@ class NextTarget:
             words.append(stop.chance(planets))
             return TargetView([*lines, "Next target: %s" % stop.name, stop.life(planets), " · ".join(words)], stop)
 
+    def in_short(self) -> "Optional[tuple[int, str, int, bool]]":
+        """For the lines over the game and the clipboard: the system they are in, the
+        name of the next target, how many jumps it is, and whether a target here still
+        has something to sample. None while there is no next one."""
+        if not self.choice.on() or not self.tells.on() or self.on_trip():
+            return None
+        with self.lock:
+            now, stop = self._place(), self._next() if self.problem is not None or not self.arrived else None
+            far = self._far(stop) if stop is not None else None
+            if now is None or stop is None or far is None:
+                return None
+            jumps = max(1, math.ceil(far / self._reach(now[0]) - 1e-9))
+            return now[1].system, stop.name, jumps, self.here is not None and bool(self._left(self.here))
+
     def _why_none(self, now: Optional[tuple[str, Place]]) -> str:
         if self.problem is not None:
             return self.problem
