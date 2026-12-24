@@ -34,7 +34,7 @@ const minutesAgo = (minutes: number): string =>
   new Date(AN_HOUR_AFTER - minutes * 60_000).toISOString();
 
 /** A signed-in member with two builds and two carriers opens Haul. */
-function aMemberOpensHaul(): void {
+function aMemberOpensHaul(keys: readonly object[] = []): void {
   // Defined first, so it is asked last: Cypress tries the newest rule first.
   cy.intercept({ url: '/api/**' }, (request) => {
     unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
@@ -55,7 +55,7 @@ function aMemberOpensHaul(): void {
   cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
     fixture: 'journeys/haul/haul.json',
   }).as('haul');
-  cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+  cy.intercept('GET', '/api/v1/plugin/keys', { body: keys });
   cy.intercept('GET', '/api/v1/haul/carrier-link', {
     fixture: 'journeys/haul/carrier-link.json',
   });
@@ -427,6 +427,71 @@ describe('What a member does on the Haul page', () => {
       expect(box.bottom, 'foot of the list').to.be.at.most(660);
     });
   });
+
+  // One question, asked once: which of the two PCs sends no exploration?
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const) {
+    it(`sees which PC sends no exploration, and how to turn it on there, ${width} wide`, () => {
+      cy.viewport(width, height);
+      const pc = (number: number, label: string, more: object) => ({
+        plugin_key_id: `00000000-0000-4000-8000-00000000003${number}`,
+        label,
+        created_at: '2026-11-28T09:30:00Z',
+        last_used_at: minutesAgo(2),
+        ...more,
+      });
+      aMemberOpensHaul([
+        pc(1, 'gaming PC', {
+          plugin_version: '0.13.1',
+          commanders: [
+            {
+              name: 'Test Commander One',
+              game_at: minutesAgo(4),
+              explored_at: minutesAgo(6),
+              sends_no_exploration: false,
+            },
+          ],
+        }),
+        pc(2, 'laptop', {
+          plugin_version: '0.13.0',
+          newer_version: '0.13.1',
+          commanders: [
+            {
+              name: 'Test Commander Two',
+              game_at: minutesAgo(9),
+              explored_at: null,
+              sends_no_exploration: true,
+            },
+          ],
+        }),
+      ]);
+      cy.get('[data-testid=haul-your-pcs]').click();
+      cy.get('[data-testid=your-pc]')
+        .should('have.length', 2)
+        .first()
+        .should('be.visible')
+        .and('contain.text', 'In touch')
+        .and('not.contain.text', 'Turn it on');
+      cy.get('[data-testid=your-pc]')
+        .last()
+        .should('contain.text', '0.13.1 is out')
+        .and('contain.text', 'not sent');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y('[data-testid=haul-setup]');
+      cy.contains('[data-testid=your-pc] button', 'Turn it on').click();
+      cy.get('#turn-exploration-on')
+        .should('be.visible')
+        .and('contain.text', 'On laptop, in EDMC')
+        .and('contain.text', 'Send past journals');
+      nothingScrollsSideways();
+      cy.checkA11y('#turn-exploration-on');
+      cy.get('[data-testid=turn-exploration-on-close]').click();
+      cy.focused().should('contain.text', 'Turn it on');
+    });
+  }
 
   // fixtures/journeys/haul/where-to-buy.json is the site's own answer for the
   // first of these builds, among real stations (tests/test_haul_sellers.py
