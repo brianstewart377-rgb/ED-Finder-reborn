@@ -232,7 +232,7 @@
     </tfoot>
   </table>
 </div>
-{#if table.goods.some(isCovered) || (table.delivered?.length ?? 0) > 0}
+{#if table.goods.some(isCovered)}
   <p class="state-copy haul-legend" data-testid="haul-legend">
     {#if table.goods.some((good) => isCovered(good) && !isSplit(good, splitCarriers))}<span
         class="haul-mark haul-mark-covered">Covered</span
@@ -242,10 +242,6 @@
         class="haul-mark haul-mark-split">Split</span
       >
       no one carrier holds all of it, but your carriers together do.{/if}
-    {#if (table.delivered?.length ?? 0) > 0}<span
-        class="haul-mark haul-mark-delivered">Delivered</span
-      >
-      the site has all of it, so the row is struck through.{/if}
   </p>
 {/if}
 

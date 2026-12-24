@@ -8,6 +8,7 @@
     site,
     steps,
     likely,
+    framed = true,
     onyes,
     onleave,
   }: {
@@ -17,6 +18,8 @@
     steps: readonly { id: string; words: string }[];
     /** The one whose goods it has; null when none is near. */
     likely: string | null;
+    /** A frame of its own; not where it is one line of several in one. */
+    framed?: boolean;
     onyes: (stepId: string) => void;
     /** It is not in the plan. */
     onleave: () => void;
@@ -28,7 +31,7 @@
 </script>
 
 <section
-  class="kit-panel new-site"
+  class={['new-site', framed && 'kit-panel framed']}
   aria-label="New site"
   data-testid="new-site"
 >
@@ -74,6 +77,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem 1.25rem;
+    padding-block: 0.5rem;
+  }
+  .framed {
     margin-bottom: 1rem;
     padding: 0.8rem 1.1rem;
   }

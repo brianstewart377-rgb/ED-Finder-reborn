@@ -254,41 +254,50 @@ export function isHauler(hold: number): boolean {
   return hold >= HAULER_HOLD_T;
 }
 
-/** What the page says after "Hold:", and what is told about it on asking. */
-export function holdLine(
+/** What stands after "Trips left:", a piece for each commander, and what is told
+ * about it on asking: when each hold was seen, and what to do for one that is
+ * not known. `trips` is the site's own count, at the one hold it has. */
+export function tripsLeft(
+  leftTonnes: number,
+  trips: number | null | undefined,
   size: number | null | undefined,
   seenAt: string | null | undefined,
   own: readonly HaulCommanderHold[],
   now: Date = new Date(),
-): { text: string; help: string } {
+): { each: string[]; help: string } {
   const seen = (at: string | null | undefined): string => {
     const when = asOf(at, now);
     return when ? `, ${when}` : '';
   };
-  if (own.length > 0)
+  if (own.length > 0) {
+    const ships = own
+      .map(
+        (one) =>
+          `${commanderName(one)}: ${tonnes(one.hold_size_t)}${seen(one.hold_size_at)}.`,
+      )
+      .join(' ');
     return {
-      text: own
-        .map((one) =>
-          isHauler(one.hold_size_t)
-            ? `${commanderName(one)} ${tonnes(one.hold_size_t)}`
-            : `${commanderName(one)} not known (only a ${tonnes(one.hold_size_t)} ship seen so far)`,
-        )
-        .join(', '),
-      help: `Trips use each commander's newest cargo ship. ${own
-        .map(
-          (one) =>
-            `${commanderName(one)}: ${tonnes(one.hold_size_t)}${seen(one.hold_size_at)}.`,
-        )
-        .join(' ')}`,
+      each: own.map((one) => {
+        const count = tripsAtHold(leftTonnes, one.hold_size_t);
+        return isHauler(one.hold_size_t) && count !== null
+          ? `${commanderName(one)} ${figure(count)} (hold ${tonnes(one.hold_size_t)})`
+          : `${commanderName(one)} not known (only a ${tonnes(one.hold_size_t)} ship seen so far)`;
+      }),
+      help: `Each of you carrying all of it alone, in your newest cargo ship. ${ships}${
+        own.every((one) => isHauler(one.hold_size_t))
+          ? ''
+          : ` For one that is not known, press Send past journals in the plugin, or fly a ship with a hold of ${tonnes(HAULER_HOLD_T)} or more.`
+      }`,
     };
-  if (size)
+  }
+  if (size && trips !== null && trips !== undefined)
     return {
-      text: tonnes(size),
-      help: `Trips use your newest cargo ship${seen(seenAt)}.`,
+      each: [`${figure(trips)} (hold ${tonnes(size)})`],
+      help: `In your newest cargo ship${seen(seenAt)}.`,
     };
   return {
-    text: 'not known yet',
-    help: 'How much your ship carries. Haul learns it when you fly a cargo ship with EDMC running, and can then count trips.',
+    each: ['fly a cargo ship with EDMC running to see them'],
+    help: 'Haul learns how much your ship carries when you fly a cargo ship with EDMC running, and can then count trips.',
   };
 }
 

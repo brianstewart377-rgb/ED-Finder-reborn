@@ -311,7 +311,7 @@ describe('sharing a build of your own', () => {
   it("says whose docking the list is from when it was a helper's", async () => {
     await open(answerOf([{ ...mine, read_by: FRIEND }], []), mine.market_id);
     expect(screen.getByTestId('haul-now')).toHaveTextContent(
-      new RegExp(`from the last docking there, as of .+, by ${FRIEND}\\.`, 'u'),
+      new RegExp(`As of .+, by ${FRIEND}`, 'u'),
     );
     expect(
       screen.getByTestId(`haul-build-${mine.market_id}`),

@@ -74,14 +74,13 @@
   <h3>
     <Term
       label="Planned, an estimate"
-      help="Steps of your plan that you have not started. The tonnes are an estimate: a real site asks a little more or less. Once you have docked at the site and it is linked to its step, the game's own list takes over."
+      help={`Steps of your plan that you have not started. The tonnes are an estimate: a real site asks a little more or less. Once you have docked at the site and it is linked to its step, the game's own list takes over.${
+        someAboard && twice
+          ? ' What is still to buy is for each step by itself: what is aboard can only be used once.'
+          : ''
+      }`}
     />
   </h3>
-  {#if someAboard && twice}
-    <p class="itself" data-testid="haul-planned-by-itself">
-      To buy: each step by itself. What is aboard can only be used once.
-    </p>
-  {/if}
   {#if ready}
     {@const { market_id: which, planned: step } = ready}
     <button
@@ -243,11 +242,6 @@
   }
   .figures .aboard {
     color: var(--ok);
-  }
-  .itself {
-    margin: 0 0.4rem;
-    color: var(--text-muted);
-    font-size: 0.75rem;
   }
   .more {
     justify-self: start;

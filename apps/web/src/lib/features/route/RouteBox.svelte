@@ -1,10 +1,11 @@
 <script lang="ts">
   // The stops sent to EDMC, at the top of Haul: the one that is next, large
-  // enough for a phone beside the game, and the whole list under it. With two
+  // enough for a phone beside the game, and the whole list behind its count.
+  // As low as it can be, for the page is about the builds under it: with room
+  // the stop, its goods and its keys stand beside each other. With two
   // commanders each one's, by name. Nothing stands here until some have been
   // sent.
   import Badge from '$lib/components/kit/Badge.svelte';
-  import Panel from '$lib/components/kit/Panel.svelte';
   import CopyText from '$lib/components/CopyText.svelte';
   import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
@@ -15,6 +16,7 @@
   import { createMyRoute } from './my-route.svelte';
   import SoldOut from './SoldOut.svelte';
 
+  const id = $props.id();
   const route = createMyRoute();
   // A trip has its own place, on the Map page.
   const lists = $derived(route.routes.filter((one) => one.kind === 'buying'));
@@ -22,28 +24,32 @@
 
 {#if lists.length}
   <div class="routes">
-    {#each lists as list, at (list.route_id)}
+    {#each lists as list (list.route_id)}
       {@const { done, stops } = list}
       {@const total = stops.length}
       {@const stop = stops[done]}
       {@const whose = route.whose(list)}
-      <Panel
-        title={whose ? `Your stops: ${whose}` : 'Your stops'}
+      <section
+        class="kit-panel route"
+        aria-labelledby={`${id}-${list.route_id}`}
         data-testid="route-box"
       >
-        {#snippet actions()}
-          <span class="place" role="status" data-testid="route-place"
-            >{stop
-              ? `Stop ${done + 1} of ${total}`
-              : total === 1
-                ? 'Done'
-                : `All ${total} done`}{isStale(list.sent_at, thisMinute())
-              ? `, sent on ${onDay(list.sent_at)}`
-              : ''}</span
-          >
-        {/snippet}
-        {#if stop}
-          <div class="next">
+        <div class="next">
+          <header>
+            <h2 id={`${id}-${list.route_id}`}>
+              {whose ? `Your stops: ${whose}` : 'Your stops'}
+            </h2>
+            <span class="place" role="status" data-testid="route-place"
+              >{stop
+                ? `Stop ${done + 1} of ${total}`
+                : total === 1
+                  ? 'Done'
+                  : `All ${total} done`}{isStale(list.sent_at, thisMinute())
+                ? `, sent on ${onDay(list.sent_at)}`
+                : ''}</span
+            >
+          </header>
+          {#if stop}
             <strong class="station">{stop.station ?? stop.system}</strong>
             <span class="where"
               >{stop.system}<CopyText text={stop.system} />
@@ -52,6 +58,10 @@
                 >{/if}
               <LongFlight ls={stop.arrival_ls} /></span
             >
+          {/if}
+        </div>
+        {#if stop}
+          <div class="goods">
             <SoldOut {stop} soldOut={route.soldOut} />
             <GoodsToBuy
               goods={(stop.goods ?? []).map((good) => ({
@@ -63,7 +73,7 @@
             />
           </div>
         {/if}
-        <RouteKeys {route} of={list} main={stop !== undefined && at === 0} />
+        <div class="keys"><RouteKeys {route} of={list} /></div>
         {#if total > 1}
           <details>
             <summary>All {total} stops</summary>
@@ -82,7 +92,7 @@
             </ol>
           </details>
         {/if}
-      </Panel>
+      </section>
     {/each}
   </div>
 {/if}
@@ -91,17 +101,41 @@
   /* Two side by side where there is room. */
   .routes {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
     align-items: start;
     gap: 1rem;
     margin-bottom: 1rem;
   }
+  .route {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.6rem;
+    min-width: 0;
+    padding: 0.7rem 1rem;
+  }
+  .next,
+  .goods {
+    flex: 1 1 15rem;
+    min-width: 0;
+  }
+  .goods {
+    flex-grow: 2;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.6rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
   .place {
     color: var(--text-muted);
+    font-size: 0.85rem;
     font-weight: 600;
-  }
-  .next {
-    margin-bottom: 0.8rem;
   }
   .station {
     display: block;
@@ -115,14 +149,16 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.1rem 0.6rem;
-    margin-bottom: 0.4rem;
     color: var(--text-muted);
+    font-size: 0.9rem;
   }
-  details {
-    margin-top: 0.8rem;
+  /* The whole list is one line until it is asked for. */
+  details[open] {
+    flex: 1 0 100%;
   }
   summary {
     width: fit-content;
+    padding-block: 0.2rem;
     cursor: pointer;
   }
   ol {

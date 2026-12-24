@@ -276,6 +276,7 @@ describe('What a member meets first', () => {
         }),
       );
       open('/build/haul');
+      if (width < 901) cy.get('[data-testid=haul-list-open]').click();
       cy.get('[data-testid=haul-shared-3963439106]').should('be.visible');
       cy.get(`[data-testid=haul-finished-${WREGOE}]`).should('not.exist');
     });
