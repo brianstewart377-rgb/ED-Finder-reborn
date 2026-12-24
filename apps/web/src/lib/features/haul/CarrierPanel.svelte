@@ -3,12 +3,12 @@
   // to tell Haul what is on it. Each is a job done once or now and then, so they are
   // kept off the page, whose Carrier button says how things stand.
   import type {
-    CarrierLinkAnswer,
     HaulCarriersAnswer,
     HaulGood,
     HaulMyCarrier,
   } from '$lib/api/client';
   import type { Counted } from './carrier-link';
+  import type { CarrierLinkAsking } from './carrier-link-asking.svelte';
   import CarrierLinkBox from './CarrierLinkBox.svelte';
   import CarrierStockBox from './CarrierStockBox.svelte';
   import CarrierWhere from './CarrierWhere.svelte';
@@ -17,8 +17,8 @@
     goods,
     mine = [],
     seen,
-    link = $bindable(null),
-    failed = $bindable(false),
+    links = undefined,
+    search = undefined,
     carriers,
     carriersFailed,
     haulingTo,
@@ -34,8 +34,10 @@
     /** Whether the game has told Haul that the member has a carrier: the site
      * takes no typed figures before that. */
     seen: boolean;
-    link?: CarrierLinkAnswer | null;
-    failed?: boolean;
+    /** The page's asking about the links to Frontier. */
+    links?: CarrierLinkAsking;
+    /** The query the page was opened with: how a sign-in at Frontier went. */
+    search?: string;
     /** Where the member's carriers are, or null until the site has said. */
     carriers: HaulCarriersAnswer | null;
     carriersFailed: boolean;
@@ -45,7 +47,7 @@
     oncarriers: () => void;
     /** What Haul counts on the carriers now. */
     counted?: Counted | null;
-    onreturned: () => void;
+    onreturned?: () => void;
     onsaved: () => void | Promise<void>;
   } = $props();
 </script>
@@ -62,7 +64,7 @@
     }}
   />
   <p class="ways">Tell Haul what is on it in any one of these ways:</p>
-  <CarrierLinkBox bind:answer={link} bind:failed {counted} {onreturned} />
+  <CarrierLinkBox asking={links} {search} {counted} {onreturned} />
   <section data-testid="haul-carrier-edmc">
     <h3>From EDMC</h3>
     <ol>
