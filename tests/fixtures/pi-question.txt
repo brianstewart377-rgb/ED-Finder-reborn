@@ -10,7 +10,7 @@ WITH first AS MATERIALIZED (
 ), seen AS MATERIALIZED (
   SELECT * FROM first WHERE walked IS NOT NULL ORDER BY hashint8(s) LIMIT 40000
 ), planet AS MATERIALIZED (
-  SELECT f.*, p.* FROM seen f CROSS JOIN LATERAL (
+  SELECT f.*, p.*, min(g) OVER (PARTITION BY s) AS least FROM seen f CROSS JOIN LATERAL (
     SELECT body_pk, surface_gravity_g AS g, source_updated_at AS told, source_updated_at >= f.came - interval '1 day' AS renewed
       FROM :"galaxy".bodies
      WHERE system_id64 = f.s AND frontier_body_id = f.b::bigint AND lifecycle_state = 'ACTIVE'
@@ -26,7 +26,8 @@ WITH first AS MATERIALIZED (
          CASE WHEN renewed THEN '4 renewed since' WHEN told < '2021-05-19' THEN '1 before Odyssey'
               WHEN told < came - interval '2 years' THEN '2 over 2 years' ELSE '3 younger' END AS record,
          CASE WHEN renewed THEN '-' WHEN life.n > 0 THEN 'known' ELSE 'not known' END AS life,
-         CASE WHEN g <= 0.10 THEN 0.10 WHEN g <= 0.27 THEN 0.27 WHEN g <= 0.35 THEN 0.35 WHEN g <= 0.45 THEN 0.45 ELSE 0.62 END AS up_to_g,
+         (ARRAY[0.10, 0.28, 0.35, 0.45, 0.62])[1 + width_bucket(g, ARRAY[0.100001, 0.280001, 0.350001, 0.450001])] AS up_to_g,
+         (ARRAY[0.10, 0.28, 0.35, 0.45, 0.62])[1 + width_bucket(least, ARRAY[0.100001, 0.280001, 0.350001, 0.450001])] AS lightest,
          CASE WHEN abs(y_ly) <= 100 THEN '1 to 100' WHEN abs(y_ly) <= 300 THEN '2 to 300' ELSE '3 over' END AS off_plane,
          CASE WHEN ly <= 50 THEN '1 to 50' WHEN ly <= 200 THEN '2 to 200' WHEN ly <= 1000 THEN '3 to 1000' ELSE '4 over' END AS to_people
     FROM planet
@@ -38,11 +39,11 @@ WITH first AS MATERIALIZED (
     LEFT JOIN LATERAL (SELECT position <-> cube(ARRAY[x_ly, y_ly, z_ly]) AS ly FROM v3_state.reach_anchor
          ORDER BY position <-> cube(ARRAY[x_ly, y_ly, z_ly]) LIMIT 1) home ON true
 )
-SELECT record, life, off_plane, to_people, up_to_g, count(*) AS planets, count(*) FILTER (WHERE walked) AS walked_on,
+SELECT record, life, up_to_g, lightest, off_plane, to_people, count(*) AS planets, count(*) FILTER (WHERE walked) AS walked_on,
        count(DISTINCT s) AS systems, count(DISTINCT s) FILTER (WHERE walked) AS with_walked,
        count(*) FILTER (WHERE mapped) AS mapped, count(*) FILTER (WHERE mapped AND walked) AS mapped_walked
-  FROM told GROUP BY GROUPING SETS ((record, life, up_to_g), (off_plane, to_people), (off_plane, up_to_g), (off_plane, record))
- ORDER BY grouping(life), grouping(to_people), grouping(up_to_g), 1, 2, 3, 4, 5;
+  FROM told GROUP BY GROUPING SETS ((record, life, up_to_g), (record, lightest), (off_plane, lightest), (off_plane, to_people))
+ ORDER BY grouping(life), grouping(record), grouping(lightest), 1, 2, 3, off_plane, 4, 6;
 \echo 'TABLE B: minutes from the jump in to the first map or landing, by distance'
 WITH done AS MATERIALIZED (
   SELECT owner_commander_id AS who, event_type AS kind, event_key->>'SystemAddress' AS s, event_key->>'BodyID' AS b, event_timestamp AS at

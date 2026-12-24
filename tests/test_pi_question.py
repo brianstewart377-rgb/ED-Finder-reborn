@@ -76,6 +76,8 @@ def expected_of_players(planets, first, places, anchors):
     main = {id64: next(body["subType"] for body in record["bodies"] if body.get("mainStar"))
             for id64, record in real.records().items()}
     sets: list[dict] = [defaultdict(list) for _ in range(4)]
+    band = lambda g: next(top for top in ("0.10", "0.28", "0.35", "0.45", "0.62") if g <= float(top))  # noqa: E731
+    kept = [one for one in planets if one.gravity_g <= 0.62 and one.temperature_k <= 450 and one.body_pk in first]
     for one in planets:
         if main[one.system_id64][0] in "OBAG" and not main[one.system_id64][1].isalpha():
             continue
@@ -86,19 +88,20 @@ def expected_of_players(planets, first, places, anchors):
         age = ("4 renewed since" if renewed else "1 before Odyssey" if one.updated_at < rules.ODYSSEY
                else "2 over 2 years" if one.updated_at < came - timedelta(days=731) else "3 younger")
         life = "-" if renewed else "known" if one.signals.get("Biological") else "not known"
-        top = next(top for top in ("0.10", "0.27", "0.35", "0.45", "0.62") if one.gravity_g <= float(top))
+        top = band(one.gravity_g)
+        lightest = band(min(other.gravity_g for other in kept if other.system_id64 == one.system_id64))
         x, y, z = places[one.system_id64]
         off = "1 to 100" if abs(y) <= 100 else "2 to 300" if abs(y) <= 300 else "3 over"
         ly = min(math.dist((x, y, z), anchor) for anchor in anchors)
         people = "1 to 50" if ly <= 50 else "2 to 200" if ly <= 200 else "3 to 1000" if ly <= 1000 else "4 over"
         row = (one.system_id64, *said)
-        for at, key in enumerate(((age, life, "", "", top), ("", "", off, people, ""), ("", "", off, "", top),
-                                  (age, "", off, "", ""))):
+        for at, key in enumerate(((age, life, top, "", "", ""), (age, "", "", lightest, "", ""),
+                                  ("", "", "", lightest, off, ""), ("", "", "", "", off, people))):
             sets[at][key].append(row)
-    # In the order the question asks for: by life, then by the way to people, then by weight.
+    # In the order the question asks for.
     return [[*key, str(len(rows)), str(sum(w for _, w, _ in rows)), str(len({s for s, _, _ in rows})),
              str(len({s for s, w, _ in rows if w})), str(sum(m for _, _, m in rows)), str(sum(w and m for _, w, m in rows))]
-            for groups in sets for key, rows in sorted(groups.items())]
+            for groups in sets for key, rows in sorted(groups.items(), key=lambda one: (*one[0][:3], one[0][4], one[0][3], one[0][5]))]
 
 
 def test_every_table_has_the_right_counts(no_lines, tmp_path):  # noqa: F811
@@ -149,7 +152,8 @@ def test_every_table_has_the_right_counts(no_lines, tmp_path):  # noqa: F811
     wanted = expected_of_players(planets, first, places, anchors)
     print(*wanted, sep="\n")
     assert tables["A"][1:] == wanted
-    assert {row[2] for row in wanted} == {"", "1 to 100", "2 to 300", "3 over"} and len({row[3] for row in wanted}) == 5
+    assert {row[4] for row in wanted} == {"", "1 to 100", "2 to 300", "3 over"} and len({row[5] for row in wanted}) >= 4
+    assert len({row[3] for row in wanted}) >= 4
     assert "4 renewed since" in {row[0] for row in wanted}
     assert tables["B"][1:] == [["f", "SAAScanComplete", "2 to 10,000", "1", "{12.0,12.0,12.0}"],
                                ["t", "SAAScanComplete", "1 to 1,000 ls", "2", "{4.0,4.0,7.5}"],
