@@ -26,7 +26,7 @@ def test_the_halves_are_about_as_heavy_as_each_other():
 def test_two_files_that_use_the_machines_docker_never_run_at_the_same_time():
     docker = with_docker()
     assert {"tests/test_deploy_docker.py", "tests/test_update_docker.py", "tests/test_update_stops_docker.py",
-            "tests/test_restore_docker.py", "tests/test_backup.py", "tests/test_pi_report.py",
+            "tests/test_update_cut_off_docker.py", "tests/test_restore_docker.py", "tests/test_backup.py", "tests/test_pi_report.py",
             "tests/test_eddn_check.py"} <= docker
     assert "tests/test_galaxy_update_launcher.py" not in docker, "its docker is a stand-in"
     for number in (1, 5):

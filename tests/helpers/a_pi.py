@@ -11,6 +11,7 @@ Through it too the update looks again sooner than on the Pi (tests/helpers/quick
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
 import http.server
@@ -130,29 +131,31 @@ class Store:
 
     def _build(self, folder: Path) -> None:
         base = base_image()
-        context = folder / "context"
-        context.mkdir()
+        with ThreadPoolExecutor(len(BUILDS)) as at_once:
+            for done in [at_once.submit(self._build_one, base, folder / commit, commit) for commit in BUILDS]:
+                done.result()
+
+    def _build_one(self, base: str, context: Path, commit: str) -> None:
+        program, well = BUILDS[commit]
+        html = context / "html"
+        (html / "_app" / "immutable").mkdir(parents=True)
         shutil.copy(STUBS / "api.conf.template", context / "api.conf.template")
         for name in ("default.conf.template", "proxy_params"):
             shutil.copy(ROOT / "apps/web/nginx" / name, context / name)
         (context / "eddn.Dockerfile").write_text(LISTENER)
-        for commit, (program, well) in BUILDS.items():
-            html = context / "html"
-            shutil.rmtree(html, ignore_errors=True)
-            (html / "_app" / "immutable").mkdir(parents=True)
-            page = '<html><head><meta name="edfinder-build-sha" content="%s"></head><body>stand-in</body></html>' % commit
-            for name in ("index.html", "200.html"):
-                (html / name).write_text(page)
-            (html / "_app" / "immutable" / "crab.ktx2").write_bytes(NEBULA)
-            for name, extra in (("api", ["DATABASE=" + ("connected" if well else "disconnected")]), ("web", []),
-                                ("eddn", ["PROGRAM=" + program])):
-                file = context / "eddn.Dockerfile" if name == "eddn" else STUBS / (name + ".Dockerfile")
-                tag = "%s:git-%s" % (self.images[name], commit)
-                docker("build", "-q", "-f", str(file), *(part for one in ["BASE=" + base, "BUILD_SHA=" + commit, *extra]
-                                                         for part in ("--build-arg", one)), "-t", tag, str(context))
-                docker("push", "-q", tag)
-                if commit != OLD:  # so that it has to be fetched
-                    docker("rmi", tag)
+        page = '<html><head><meta name="edfinder-build-sha" content="%s"></head><body>stand-in</body></html>' % commit
+        for name in ("index.html", "200.html"):
+            (html / name).write_text(page)
+        (html / "_app" / "immutable" / "crab.ktx2").write_bytes(NEBULA)
+        for name, extra in (("api", ["DATABASE=" + ("connected" if well else "disconnected")]), ("web", []),
+                            ("eddn", ["PROGRAM=" + program])):
+            file = context / "eddn.Dockerfile" if name == "eddn" else STUBS / (name + ".Dockerfile")
+            tag = "%s:git-%s" % (self.images[name], commit)
+            docker("build", "-q", "-f", str(file), *(part for one in ["BASE=" + base, "BUILD_SHA=" + commit, *extra]
+                                                     for part in ("--build-arg", one)), "-t", tag, str(context))
+            docker("push", "-q", tag)
+            if commit != OLD:  # so that it has to be fetched
+                docker("rmi", tag)
 
     def close(self) -> None:
         self.server.shutdown()

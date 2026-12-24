@@ -4,7 +4,7 @@ that are really there (tests/helpers/a_pi.py says what is real and what stands i
 What must hold: a look changes nothing and says everything; "go" does all of it in the
 one right order; and nothing is touched when the fingerprint is not the build's, when a nightly
 job runs or is near, or when there is no young full backup. What happens when it stops
-half way is in tests/test_update_stops_docker.py.
+half way is in tests/test_update_stops_docker.py and tests/test_update_cut_off_docker.py.
 
 Needs Docker and RATINGS_V4_VALIDATION_DATABASE_URL. Skipped without them, unless
 REQUIRE_DOCKER_TESTS=1 is set (CI sets it).

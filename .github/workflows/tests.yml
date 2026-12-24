@@ -99,14 +99,14 @@ jobs:
           python tests/ci_share.py ${{ matrix.share }} 5 2 > "$out/second.txt"
           SYSTEM_STATE_TEST_DSN="${SYSTEM_STATE_TEST_DSN/5432/5433}" \
           RATINGS_V4_VALIDATION_DATABASE_URL="${RATINGS_V4_VALIDATION_DATABASE_URL/5432/5433}" \
-          xargs python -m pytest -q --durations=0 --durations-min=0.3 < "$out/second.txt" > "$out/second.log" 2>&1 &
+          xargs python -m pytest -q --durations=5 < "$out/second.txt" > "$out/second.log" 2>&1 &
           second=$!
           ended=0
           cat "$out/first.txt"
-          xargs python -m pytest -q --durations=0 --durations-min=0.3 < "$out/first.txt" || ended=$?
+          xargs python -m pytest -q --durations=5 < "$out/first.txt" || ended=$?
           wait "$second" || ended=$?
           printf '\nThe second half, which ran at the same time:\n'
           cat "$out/second.txt" "$out/second.log"
-          sort "$RUNNER_TEMP/db.txt" | head -60; nproc; grep -m1 "model name" /proc/cpuinfo
+          sort "$RUNNER_TEMP/db.txt" | uniq -c | head -60; grep -m1 "model name" /proc/cpuinfo
           exit "$ended"
 

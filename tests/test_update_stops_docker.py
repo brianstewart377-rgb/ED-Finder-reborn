@@ -1,16 +1,10 @@
-"""The Pi's updater, stopped half way: by a step that fails, or cut off at any moment as
-by a power cut. The one before it goes on running, and the same command, given again,
-carries on to the end (tests/test_update_docker.py has the rest).
-
-Nothing is written down about how far it came, so there is no such note to be wrong.
-On 23 December 2026 the first version of the last test here found a listener that was
-gone for good: Compose, killed while it replaced a container, leaves the old one under
-another name and takes it for the new one the next time.
+"""The Pi's updater, stopped half way by a step that fails. The one before it goes on
+running, and the same command, given again, carries on to the end. (Cut off half way, as
+by a power cut: tests/test_update_cut_off_docker.py. All the rest: tests/test_update_docker.py.)
 """
 from __future__ import annotations
 
 import json
-import random
 import subprocess
 
 import pytest
@@ -119,25 +113,3 @@ def test_a_table_in_use_is_waited_for(pi):
                     busy.stdin.close()  # which ends it, and lets go of the table
     assert going.returncode == 0, "".join(said)
     in_order("".join(said), "Migration 049", "A table it needs is in use. Trying again in 20 seconds", "Migration 052", "DONE.")
-
-
-@pytest.mark.parametrize("seed", [1, 2])
-def test_cut_off_at_any_moment_the_same_command_carries_on_to_the_end(pi, seed):
-    """Killed with all it had started, a line further each time. The longest step takes
-    about three seconds here, and it is killed up to half of that after it was named."""
-    moments, fingerprint, cuts = random.Random(seed), pi.publish(NEW), []
-    for lines in range(1, 80):
-        said = pi.cut_off(lines, moments.random() * 1.5, "go", NEW, fingerprint, "--here")
-        if said is None:
-            break
-        result = pi.script("result")
-        # Killed after its last word, before it had quite closed: it had done it all.
-        if result.returncode == 0 and "\nDONE. " in result.stdout:
-            break
-        cuts.append(said.splitlines()[-1])
-        # Where it was cut off is said, with the command to carry on.
-        assert result.returncode == 1 and result.stdout.rstrip().endswith("go %s %s" % (NEW, fingerprint)), result.stdout
-        assert "It was cut off before its end" in result.stdout
-    print("cut off at:", *cuts, sep="\n  ")
-    assert len(cuts) >= 5, cuts
-    everything_is_there(pi, NEW, fingerprint)

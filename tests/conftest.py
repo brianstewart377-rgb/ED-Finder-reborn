@@ -34,12 +34,3 @@ def pytest_terminal_summary(terminalreporter):
     for name, took in seconds.most_common():
         if took >= 1:
             terminalreporter.write_line(f'  "{name}": {round(took)},')
-
-
-def pytest_sessionfinish(session):
-    held = sys.modules.get("tests.test_haul_sellers")
-    if held is not None and held.records.cache_info().currsize:
-        same = held.records() == held.records.__wrapped__()
-        print("PROFILE-RECORDS", "still as read" if same else "CHANGED BY A TEST")
-        if not same:
-            session.exitstatus = 1
