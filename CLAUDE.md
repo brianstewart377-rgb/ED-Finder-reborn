@@ -17,6 +17,9 @@
   within limits: at most 100 ly, the nearest 10,000 systems, 600 planets of
   the right kind, 50 targets, 5 seconds a statement, and as many searches a
   minute as Find allows. It reads by indexes the database already has.
+  "What is worth a stop on the way?", in a planned trip, is the same list along
+  the trip instead of round a system: at most 500 ly of the way at a time and
+  20 ly to each side of it, within the same limits.
 
 ## How we work
 
