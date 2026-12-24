@@ -12,17 +12,21 @@ from typing import Any
 
 import edfinder_wiring as wiring
 from edfinder_choices import (
-    ALWAYS_SENT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, KEY_SETTING, NEWER_LINE, RANGE_SETTING, SEND_EXPLORATION,
-    SEND_EXPLORATION_MEANS, SHOW_TARGET, SHOW_TARGET_MEANS, SITE_SETTING, TELL_CARRIER, TELL_CARRIER_MEANS, TELL_PLACE,
+    ALWAYS_SENT, COPY_NEXT, COPY_NEXT_MEANS, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, DRAW_HERE, DRAW_HERE_MEANS,
+    KEY_SETTING, NEWER_LINE, NO_OVERLAY, RANGE_SETTING, SEND_EXPLORATION, SEND_EXPLORATION_MEANS, SHOW_TARGET, SHOW_TARGET_MEANS, SITE_SETTING, TELL_CARRIER, TELL_CARRIER_MEANS, TELL_PLACE,
     TELL_PLACE_MEANS)
 from edfinder_sending import ADDRESS, VERSION, safe_address
 from edfinder_window import _answered_not_sent, _open_account_page, _queue_past_journals, _show_deaths_line, _show_unread
 from edfinder_wiring import (
-    DEFAULT_SITE, _carrier_choice, _choice, _config, _explore_choice, _last_fid, _post, _settings, _target_choice, _tell,
-    _ui, _taken, _unread)
+    DEFAULT_SITE, _carrier_choice, _choice, _config, _copy_choice, _explore_choice, _last_fid, _post, _settings,
+    _target_choice, _taken, _tell, _ui, _unread)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
+
+# EDMC's settings do not scroll, so the words go wide before they go down: OK has to stay
+# on the screen of a laptop.
+WIDE = 760
 
 
 def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
@@ -48,22 +52,22 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     nb.EntryMenu(frame, textvariable=_ui["key_var"], show="*").grid(row=1, column=1, sticky=tk.EW, padx=10)
     nb.Label(frame, text="ED-Finder's address").grid(row=2, column=0, sticky=tk.W, padx=10)
     nb.EntryMenu(frame, textvariable=_ui["site_var"]).grid(row=2, column=1, sticky=tk.EW, padx=10)
-    nb.Label(frame, text=ALWAYS_SENT, justify=tk.LEFT, wraplength=520).grid(
+    nb.Label(frame, text=ALWAYS_SENT, justify=tk.LEFT, wraplength=WIDE).grid(
         row=3, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     _ui["place_var"] = tk.IntVar(value=1 if _choice().on() else 0)
     nb.Checkbutton(frame, text=TELL_PLACE, variable=_ui["place_var"]).grid(
         row=4, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(10, 0))
-    nb.Label(frame, text=TELL_PLACE_MEANS, justify=tk.LEFT, wraplength=520).grid(
+    nb.Label(frame, text=TELL_PLACE_MEANS, justify=tk.LEFT, wraplength=WIDE).grid(
         row=5, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     _ui["carrier_var"] = tk.IntVar(value=1 if _carrier_choice().on() else 0)
     nb.Checkbutton(frame, text=TELL_CARRIER, variable=_ui["carrier_var"]).grid(
         row=6, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
-    nb.Label(frame, text=TELL_CARRIER_MEANS, justify=tk.LEFT, wraplength=520).grid(
+    nb.Label(frame, text=TELL_CARRIER_MEANS, justify=tk.LEFT, wraplength=WIDE).grid(
         row=7, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     _ui["explore_var"] = tk.IntVar(value=1 if _explore_choice().on() else 0)
     nb.Checkbutton(frame, text=SEND_EXPLORATION, variable=_ui["explore_var"]).grid(
         row=8, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
-    nb.Label(frame, text=SEND_EXPLORATION_MEANS, justify=tk.LEFT, wraplength=520).grid(
+    nb.Label(frame, text=SEND_EXPLORATION_MEANS, justify=tk.LEFT, wraplength=WIDE).grid(
         row=9, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     target = _target_choice()
     _ui["target_var"] = tk.IntVar(value=1 if target.on() else 0)
@@ -71,22 +75,45 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     _ui["distance_var"] = tk.StringVar(value=target.typed(DISTANCE_SETTING))
     nb.Checkbutton(frame, text=SHOW_TARGET, variable=_ui["target_var"]).grid(
         row=10, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
-    nb.Label(frame, text=SHOW_TARGET_MEANS, justify=tk.LEFT, wraplength=520).grid(
+    nb.Label(frame, text=SHOW_TARGET_MEANS, justify=tk.LEFT, wraplength=WIDE).grid(
         row=11, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     nb.Label(frame, text="Jump range, ly (empty: your ship's)").grid(row=12, column=0, sticky=tk.W, padx=10)
     nb.EntryMenu(frame, textvariable=_ui["range_var"]).grid(row=12, column=1, sticky=tk.EW, padx=10)
     nb.Label(frame, text="Look within, ly (empty: %d, at most %d)" % (DISTANCE_USUAL, DISTANCE_MAX)).grid(
         row=13, column=0, sticky=tk.W, padx=10)
     nb.EntryMenu(frame, textvariable=_ui["distance_var"]).grid(row=13, column=1, sticky=tk.EW, padx=10)
+    _ui["copy_var"] = tk.IntVar(value=1 if _copy_choice().on() else 0)
+    nb.Checkbutton(frame, text=COPY_NEXT, variable=_ui["copy_var"]).grid(
+        row=14, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+    nb.Label(frame, text=COPY_NEXT_MEANS, justify=tk.LEFT, wraplength=WIDE).grid(
+        row=15, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+    _ui["over_var"] = None
+    if wiring._over is not None and wiring._over.there():
+        _ui["over_var"] = tk.IntVar(value=1 if wiring._over.on() else 0)
+        nb.Checkbutton(frame, text=DRAW_HERE, variable=_ui["over_var"]).grid(
+            row=16, column=0, sticky=tk.W, padx=10, pady=(6, 0))
+        where = nb.Button(frame, text="Where on the screen", command=lambda: _where_on_the_screen(where))
+        where.grid(row=16, column=1, sticky=tk.W, padx=10, pady=(6, 0))
+    nb.Label(frame, text=NO_OVERLAY if _ui["over_var"] is None else DRAW_HERE_MEANS, justify=tk.LEFT, wraplength=WIDE).grid(
+        row=17, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     _ui["prefs_status"] = nb.Label(frame, text="")
     nb.Button(frame, text="Test connection", command=lambda: _test_connection(cmdr)).grid(
-        row=14, column=0, sticky=tk.W, padx=10, pady=6)
+        row=18, column=0, sticky=tk.W, padx=10, pady=6)
     nb.Button(frame, text="Send past journals", command=_send_past_journals).grid(
-        row=14, column=1, sticky=tk.W, padx=10, pady=6)
-    _ui["prefs_status"].grid(row=15, column=0, columnspan=2, sticky=tk.W, padx=10)
+        row=18, column=1, sticky=tk.W, padx=10, pady=6)
+    _ui["prefs_status"].grid(row=19, column=0, columnspan=2, sticky=tk.W, padx=10)
     nb.Label(frame, text="\"Send past journals\" and \"Open Haul page\" are also in EDMC's main window.").grid(
-        row=16, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
+        row=20, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
     return frame
+
+
+def _where_on_the_screen(button: Any) -> None:
+    """A small menu beside the button. What is chosen there is so at once."""
+    import tkinter as tk
+    menu, held = tk.Menu(button, tearoff=0), []
+    wiring._over.places(menu, tk, held, lambda work: work)
+    _ui["over_menu"] = (menu, held)
+    menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
 
 
 def _save_settings() -> None:
@@ -111,9 +138,14 @@ def _save_settings() -> None:
 
 
 def prefs_changed(cmdr: str, is_beta: bool) -> None:
-    """OK was pressed. Only this changes whether ED-Finder is told which
+    """OK was pressed. Only this changes what is done by itself here, and whether ED-Finder is told which
     system you are in and where your carrier is, is sent your exploration and is
-    asked for your next target; the tab's buttons leave all four as they were."""
+    asked for your next target; the tab's buttons leave all of them as they were."""
+    if _ui.get("copy_var") is not None:
+        _copy_choice().choose(bool(_ui["copy_var"].get()))
+    if _ui.get("over_var") is not None and bool(_ui["over_var"].get()) != wiring._over.on():
+        # Left as it was, it goes on following the tracker's.
+        wiring._over.choose(bool(_ui["over_var"].get()))
     if _ui.get("place_var") is not None:
         _choice().choose(bool(_ui["place_var"].get()))
     if _ui.get("carrier_var") is not None:

@@ -12,7 +12,8 @@ import edfinder_wiring as wiring
 from edfinder_choices import DEATHS_LINE, NEWER_LINE, NOT_SENT_LINE
 from edfinder_past import queue_past_journals
 from edfinder_watcher import changes_what_is_on_board
-from edfinder_wiring import DEFAULT_SITE, _explore_choice, _journal_folder, _settings, _status, _tell, _ui, _unread
+from edfinder_wiring import (
+    DEFAULT_SITE, _copy_choice, _explore_choice, _journal_folder, _settings, _status, _tell, _ui, _unread)
 
 COPY, COPIED = "Copy name", "Copied"
 # EDMC's window is as wide as the widest line in it: a longer one goes on below, so that
@@ -55,6 +56,22 @@ def _show_lines(name: str, text: str) -> None:
     _show_or_hide(name, bool(text))
 
 
+def _copy_when_done() -> None:
+    """Once for each system: the next one's name goes on the clipboard when nothing is left
+    here, for a member who has ticked that, while the game runs."""
+    frame, found = _ui.get("frame"), wiring._next_when_done()
+    if frame is None or found is None or found == _ui.get("copied_for") or not _copy_choice().on():
+        return
+    if wiring._game_runs is not None and not wiring._game_runs():
+        return
+    _ui["copied_for"], _ui["copied_by_itself"] = found, found[1]
+    frame.clipboard_clear()
+    frame.clipboard_append(found[1])
+    if _ui.get("target_name") == found[1]:
+        _ui["target_copy"]["text"] = COPIED
+    _tell("Copied the next system: %s" % found[1])
+
+
 def whole_parts(line: str) -> str:
     """A line too long for the window goes on below between two of its parts, and not
     between a figure and what it counts."""
@@ -65,6 +82,7 @@ def whole_parts(line: str) -> str:
 def _show_planets(_event: Any = None) -> None:
     if wiring._life is not None and _ui.get("planets") is not None:
         _show_lines("planets", "\n".join(whole_parts(line) for line in wiring._life.lines()))
+        _copy_when_done()
 
 
 def _show_or_hide(name: str, shown: bool) -> None:
@@ -132,6 +150,7 @@ def _show_target(_event: Any = None) -> None:
     if seen.system != _ui.get("target_system"):
         _ui["target_copy"]["text"] = COPY
     _ui["target_system"], _ui["target_name"] = seen.system, seen.name
+    _copy_when_done()
 
 
 def _stops_changed() -> None:

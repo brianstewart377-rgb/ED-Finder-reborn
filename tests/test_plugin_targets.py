@@ -460,6 +460,26 @@ def test_on_arriving_it_moves_on_and_says_what_to_do_here_until_it_is_done(site)
     assert len(pilot.asked) == 2 and FIRST in pilot.target.passed
 
 
+def test_the_next_target_in_short_is_the_windows_and_says_what_is_left_here(site):
+    pilot = Pilot(site)
+    assert pilot.target.in_short() is None
+    pilot.jump(HOME)
+    pilot.later()
+    seen = pilot.target.view()
+    system, name, jumps, left = pilot.target.in_short()
+    assert (system, name, left) == (HOME, seen.name, False) and seen.lines[2].startswith("%d jump" % jumps)
+    pilot.jump(FIRST)
+    # The next one is being looked for.
+    assert pilot.target.in_short() is None
+    pilot.later()
+    assert pilot.target.in_short()[1] == pilot.target.view().name and pilot.target.in_short()[3] is True
+    for number in (int(my_journal.YU_P_D4[1]), 39):
+        pilot.line(my_journal.sampled("Stratum Tectonicas", (str(FIRST), number), "2026-12-22T12:00:00Z"))
+    assert pilot.target.in_short()[::3] == (FIRST, False)
+    pilot.trip = True
+    assert pilot.target.in_short() is None
+
+
 def signals(number: int, event: str = "FSSBodySignals", life: int = 0, *kinds: str) -> dict:
     """What the game says of a planet's signals, in the shape of its own lines."""
     found = [{"Type": "$SAA_SignalType_Geological;", "Count": 3}]
