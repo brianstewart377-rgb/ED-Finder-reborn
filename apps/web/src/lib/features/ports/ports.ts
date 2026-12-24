@@ -2,6 +2,7 @@
 // finished step of a plan became, and how that stands beside the plan's own
 // figures. Nothing here changes a plan.
 import { figure, LANGUAGE } from '$lib/words/figures';
+import { thisMinute } from '$lib/words/this-minute';
 import type { HaulSite, SeenPort } from '$lib/api/client';
 import { economyWords } from '$lib/features/plan/economy-presentation';
 import { plainName } from '$lib/features/plan/haul-sites';
@@ -12,7 +13,7 @@ export const DOCK_THERE = 'Dock there once with EDMC running.';
 /** "20 December", with the year where it is not this one. */
 export function dayWords(
   time: string | null | undefined,
-  now: Date = new Date(),
+  now: Date = thisMinute(),
 ): string {
   const date = new Date(time ?? '');
   if (Number.isNaN(date.valueOf())) return '';
@@ -26,7 +27,7 @@ export function dayWords(
 /** "today", "yesterday", or the day. */
 export function seenWords(
   time: string | null | undefined,
-  now: Date = new Date(),
+  now: Date = thisMinute(),
 ): string {
   const date = new Date(time ?? '');
   if (Number.isNaN(date.valueOf())) return '';
