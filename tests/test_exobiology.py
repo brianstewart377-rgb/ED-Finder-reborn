@@ -29,7 +29,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import cells, ranking, regions, rules, sightings, targets, to_sell  # noqa: E402
+from edfinder_api.exobiology import cells, jump_range, ranking, regions, rules, sightings, targets, to_sell  # noqa: E402
 from edfinder_api.haul import claims  # noqa: E402
 from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
@@ -974,6 +974,10 @@ def places(site, monkeypatch):
     async def no_jump(*_):
         return None
 
+    async def one_commander(*_):
+        return [{"commander_id": uuid.uuid4(), "journal_fid": "F1", "commander_name": "Test Commander One"}]
+
+    monkeypatch.setattr(route, "verified_commanders", one_commander)
     monkeypatch.setattr(targets, "last_seen", last_seen)
     monkeypatch.setattr(targets, "places", where)
     monkeypatch.setattr(to_sell, "nearest", nearest)
@@ -992,6 +996,49 @@ def test_where_they_were_last_seen_comes_with_its_place(site, places):
     for system, said in ((SOL, {"x": 0.0, "y": 0.0, "z": 0.0}), (6, None), (7, None), (None, None)):
         places.seen = system
         assert place() == said
+
+
+def test_each_of_two_commanders_comes_with_a_place_and_a_jump_of_their_own(site, places, monkeypatch):
+    """The first hauls, the second explores and was seen last, and a third has never been seen."""
+    ids = {fid: uuid.uuid4() for fid in ("F1", "F2", "F3")}
+    names = {"F1": "Test Commander One", "F2": "Test Commander Two", "F3": "Test Commander Three"}
+    where = {ids["F1"]: targets.LastSeen(SOL, "Sol", SEEN_AT - timedelta(minutes=17), "plugin"),
+             ids["F2"]: targets.LastSeen(5, "Far Out", SEEN_AT, "plugin")}
+    jumps = {ids["F1"]: 14.2, ids["F2"]: 71.5, None: 99.0}
+    asked = []
+
+    async def commanders(_, account_id):
+        asked.append(account_id)
+        return [{"commander_id": ids[fid], "journal_fid": fid, "commander_name": names[fid]} for fid in ids]
+
+    async def last_seen(_, schema, account_id, whose=None):
+        asked.append(account_id)
+        return where.get(whose.commander_id) if whose else where[ids["F2"]]
+
+    async def jump(_, account_id, commander_id=None):
+        asked.append(account_id)
+        return jumps.get(commander_id) and jump_range.LongestJump(jumps[commander_id], SEEN_AT)
+
+    monkeypatch.setattr(route, "verified_commanders", commanders)
+    monkeypatch.setattr(targets, "last_seen", last_seen)
+    monkeypatch.setattr(route, "_longest_jump", jump)
+    reply = site("/api/v1/exobiology/last-seen")
+    assert reply.status_code == 200 and reply.headers["cache-control"] == "private, no-store"
+    answer = reply.json()
+    each = [(one["commander"], one["journal_fid"], one["system"] and one["system"]["name"], one["place"],
+             one["longest_jump"] and one["longest_jump"]["ly"]) for one in answer["commanders"]]
+    assert each == [("Test Commander Two", "F2", "Far Out", {"x": 40.0, "y": 0.0, "z": 9.5}, 71.5),
+                    ("Test Commander One", "F1", "Sol", {"x": 0.0, "y": 0.0, "z": 0.0}, 14.2),
+                    ("Test Commander Three", "F3", None, None, None)]
+    # Beside the list is whoever was seen last, with the jump that is theirs.
+    assert (answer["system"], answer["longest_jump"]) == tuple(
+        answer["commanders"][0][name] for name in ("system", "longest_jump"))
+    # Nothing was asked of anybody but the member.
+    assert set(asked) == {MEMBER}
+
+
+def test_one_commander_is_not_listed_apart(site, places):
+    assert site("/api/v1/exobiology/last-seen").json()["commanders"] == []
 
 
 def test_a_members_own_ports_are_looked_for_in_the_systems_they_claimed(site, places):

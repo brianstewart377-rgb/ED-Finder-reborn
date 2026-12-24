@@ -1811,6 +1811,34 @@ export type ExobiologyBonus = {
 };
 
 /**
+ * ExobiologyCommanderSeen
+ *
+ * Where one of the member's commanders was last seen, and how far that one
+ * jumped lately.
+ */
+export type ExobiologyCommanderSeen = {
+    system?: ExobiologyPlace | null;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+    /**
+     * Source
+     */
+    source?: 'plugin' | 'journal' | 'construction_site' | null;
+    longest_jump?: ExobiologyLongestJump | null;
+    place?: ExobiologyCoords | null;
+    /**
+     * Commander
+     */
+    commander: string;
+    /**
+     * Journal Fid
+     */
+    journal_fid: string;
+};
+
+/**
  * ExobiologyCoords
  */
 export type ExobiologyCoords = {
@@ -2047,23 +2075,6 @@ export type ExobiologyLastSeen = {
      */
     source?: 'plugin' | 'journal' | 'construction_site' | null;
     longest_jump?: ExobiologyLongestJump | null;
-};
-
-/**
- * ExobiologyLastSeenThere
- */
-export type ExobiologyLastSeenThere = {
-    system?: ExobiologyPlace | null;
-    /**
-     * Seen At
-     */
-    seen_at?: string | null;
-    /**
-     * Source
-     */
-    source?: 'plugin' | 'journal' | 'construction_site' | null;
-    longest_jump?: ExobiologyLongestJump | null;
-    place?: ExobiologyCoords | null;
 };
 
 /**
@@ -2608,6 +2619,27 @@ export type ExobiologyWalked = {
      * Visited Since
      */
     visited_since?: boolean;
+};
+
+/**
+ * ExobiologyWhereSeen
+ */
+export type ExobiologyWhereSeen = {
+    system?: ExobiologyPlace | null;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+    /**
+     * Source
+     */
+    source?: 'plugin' | 'journal' | 'construction_site' | null;
+    longest_jump?: ExobiologyLongestJump | null;
+    place?: ExobiologyCoords | null;
+    /**
+     * Commanders
+     */
+    commanders?: Array<ExobiologyCommanderSeen>;
 };
 
 /**
@@ -11449,7 +11481,7 @@ export type GetExobiologyLastSeenResponses = {
     /**
      * Successful Response
      */
-    200: ExobiologyLastSeenThere;
+    200: ExobiologyWhereSeen;
 };
 
 export type GetExobiologyLastSeenResponse = GetExobiologyLastSeenResponses[keyof GetExobiologyLastSeenResponses];
