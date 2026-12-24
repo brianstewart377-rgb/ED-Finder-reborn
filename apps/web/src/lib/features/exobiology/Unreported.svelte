@@ -159,8 +159,12 @@
       <p>
         <Term label="Their numbers are missing" help={HOW_KNOWN} />, so nobody
         can say what is in them.
-        <Term label="About 1 in 7" help={WHY_THESE} /> like them has a planet where
-        Stratum can grow.
+        <Term label="About 1 in 12" help={WHY_THESE} /> like them has a planet where
+        Stratum can grow. After the honk, those with a K star are worth the full scan.
+      </p>
+      <p data-testid="exo-unreported-for">
+        Go there to be first somewhere, or when one lies on your way. The list
+        on Targets earns more.
       </p>
       <p>
         Copy a name and paste it into the game's galaxy map. If the map does not
@@ -288,7 +292,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.25rem 0.6rem;
+    gap: 0.25rem 0.3rem;
     padding-block: 0.3rem;
     border-top: 1px solid var(--tile-line);
   }
@@ -309,7 +313,7 @@
   /* A name and its keys are one line in the narrowest column. */
   .keys :global(.kit-key) {
     min-height: 2rem;
-    padding-inline: 0.6rem;
+    padding-inline: 0.5rem;
   }
   .more {
     display: flex;
