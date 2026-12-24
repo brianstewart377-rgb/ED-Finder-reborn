@@ -87,7 +87,7 @@ station state:
    game there, the game says who runs it, every faction's influence and states,
    and the population. One row for each system that is on some member's own list
    (`v3_private.faction_watch`, which the nightly work keeps), written over at
-   once for news and else at most every hour. Any other arrival is let go unread:
+   once for news and else at most every ten minutes. Any other arrival is let go unread:
    about a hundred thousand a day.
    **The listener is told the systems and never whose they are:** its role
    cannot read the list, only ask `v3_observe.systems_wanted()` for the numbers.
