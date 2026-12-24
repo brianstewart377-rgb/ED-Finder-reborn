@@ -99,11 +99,11 @@
       "jumps": 1,
       "planets_known": 24,
       "evidence": "known",
-      "pay_cr": 156201485,
-      "pay_if_there_cr": 156201485,
-      "minutes": 87.5,
+      "pay_cr": 193647731,
+      "pay_if_there_cr": 193647731,
+      "minutes": 110.5,
       "minutes_if_nothing": 1.98,
-      "cr_per_hour": 107082666,
+      "cr_per_hour": 105127159,
       "targets": [
         {
           "body_id": "396317260064475803",
@@ -122,6 +122,7 @@
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
+              "measured_on": null,
               "seen_at": null,
               "counted": true,
               "sampled_at": null
@@ -134,9 +135,10 @@
               "value_with_bonus_cr": 81014000,
               "sample_spacing_m": 300,
               "grows_on": null,
-              "chance": null,
+              "chance": 1.0,
               "basis": "genus_list",
-              "sightings": 13347,
+              "sightings": null,
+              "measured_on": 137,
               "seen_at": null,
               "counted": true,
               "sampled_at": null
@@ -149,12 +151,51 @@
               "value_with_bonus_cr": 71568500,
               "sample_spacing_m": 200,
               "grows_on": null,
-              "chance": null,
+              "chance": 1.0,
               "basis": "genus_list",
-              "sightings": 13197,
+              "sightings": null,
+              "measured_on": 3738,
               "seen_at": null,
               "counted": true,
               "sampled_at": null
+            },
+            {
+              "species_id": "clypeus-margaritus",
+              "name": "Clypeus Margaritus",
+              "genus": "Clypeus",
+              "value_cr": 11873200,
+              "value_with_bonus_cr": 59366000,
+              "sample_spacing_m": 150,
+              "grows_on": null,
+              "chance": 1.0,
+              "basis": "genus_list",
+              "sightings": null,
+              "measured_on": 1576,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Tectonicas"],
+              "chance": 1.0
+            },
+            {
+              "genus": "Cactoida",
+              "species": ["Cactoida Vermis"],
+              "chance": 1.0
+            },
+            {
+              "genus": "Tussock",
+              "species": ["Tussock Virgam"],
+              "chance": 1.0
+            },
+            {
+              "genus": "Clypeus",
+              "species": ["Clypeus Margaritus"],
+              "chance": 1.0
             }
           ],
           "biological_signals": 7,
@@ -170,9 +211,9 @@
             "measured_walked": 7,
             "measured": 11
           },
-          "pay_cr": 156201485,
-          "pay_if_there_cr": 156201485,
-          "minutes": 83.5,
+          "pay_cr": 193647731,
+          "pay_if_there_cr": 193647731,
+          "minutes": 106.5,
           "gravity_g": 0.0536831854797594,
           "temperature_k": 411.526184,
           "atmosphere": "Thin Water",
@@ -221,9 +262,17 @@
               "chance": 0.98,
               "basis": "signals",
               "sightings": null,
+              "measured_on": null,
               "seen_at": null,
               "counted": true,
               "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Tectonicas"],
+              "chance": 0.98
             }
           ],
           "biological_signals": 4,
@@ -290,9 +339,17 @@
               "chance": 0.98,
               "basis": "signals",
               "sightings": null,
+              "measured_on": null,
               "seen_at": null,
               "counted": true,
               "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Tectonicas"],
+              "chance": 0.98
             }
           ],
           "biological_signals": 5,
@@ -329,6 +386,178 @@
     {
       "rank": 4,
       "system": {
+        "id64": "94589916466",
+        "name": "Stock 14 Sector MS-T c3-0"
+      },
+      "distance_ly": 0.0,
+      "jumps": 0,
+      "planets_known": 7,
+      "evidence": "known",
+      "pay_cr": 149386760,
+      "pay_if_there_cr": 199107617,
+      "minutes": 96.4,
+      "minutes_if_nothing": 3.39,
+      "cr_per_hour": 93016843,
+      "targets": [
+        {
+          "body_id": "396316861798520114",
+          "body_name": "Stock 14 Sector MS-T c3-0 1 c a",
+          "distance_to_arrival_ls": 2465.328781,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "fumerola-extremus",
+              "name": "Fumerola Extremus",
+              "genus": "Fumerola",
+              "value_cr": 16202800,
+              "value_with_bonus_cr": 81014000,
+              "sample_spacing_m": 100,
+              "grows_on": "fumaroles",
+              "chance": 0.99,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": 923,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            },
+            {
+              "species_id": "osseus-discus",
+              "name": "Osseus Discus",
+              "genus": "Osseus",
+              "value_cr": 12934900,
+              "value_with_bonus_cr": 64674500,
+              "sample_spacing_m": 800,
+              "grows_on": null,
+              "chance": 0.45,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": 893,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Fumerola",
+              "species": ["Fumerola Extremus"],
+              "chance": 0.99
+            },
+            {
+              "genus": "Osseus",
+              "species": ["Osseus Discus"],
+              "chance": 0.45
+            }
+          ],
+          "biological_signals": 4,
+          "geological_signals": 3,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.604,
+            "basis": "signals",
+            "measured_walked": 18,
+            "measured": 34
+          },
+          "pay_cr": 74693380,
+          "pay_if_there_cr": 99553808,
+          "minutes": 47.48,
+          "gravity_g": 0.0668233914550831,
+          "temperature_k": 95.391708,
+          "atmosphere": "Thin Methane",
+          "pressure_atm": 0.029187711068344405,
+          "star": null,
+          "landing": "yes",
+          "record_at": "2024-11-25T05:29:28Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        },
+        {
+          "body_id": "468374455836448050",
+          "body_name": "Stock 14 Sector MS-T c3-0 1 d a",
+          "distance_to_arrival_ls": 2462.152275,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "fumerola-extremus",
+              "name": "Fumerola Extremus",
+              "genus": "Fumerola",
+              "value_cr": 16202800,
+              "value_with_bonus_cr": 81014000,
+              "sample_spacing_m": 100,
+              "grows_on": "fumaroles",
+              "chance": 0.99,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": 923,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            },
+            {
+              "species_id": "osseus-discus",
+              "name": "Osseus Discus",
+              "genus": "Osseus",
+              "value_cr": 12934900,
+              "value_with_bonus_cr": 64674500,
+              "sample_spacing_m": 800,
+              "grows_on": null,
+              "chance": 0.45,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": 893,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Fumerola",
+              "species": ["Fumerola Extremus"],
+              "chance": 0.99
+            },
+            {
+              "genus": "Osseus",
+              "species": ["Osseus Discus"],
+              "chance": 0.45
+            }
+          ],
+          "biological_signals": 4,
+          "geological_signals": 3,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.604,
+            "basis": "signals",
+            "measured_walked": 18,
+            "measured": 34
+          },
+          "pay_cr": 74693380,
+          "pay_if_there_cr": 99553808,
+          "minutes": 47.48,
+          "gravity_g": 0.059724380544509,
+          "temperature_k": 93.611313,
+          "atmosphere": "Thin Methane",
+          "pressure_atm": 0.0233155369059956,
+          "star": null,
+          "landing": "yes",
+          "record_at": "2024-11-25T06:06:13Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        }
+      ]
+    },
+    {
+      "rank": 5,
+      "system": {
         "id64": "2293546095922",
         "name": "Stock 14 Sector JX-T c3-8"
       },
@@ -359,9 +588,17 @@
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
+              "measured_on": null,
               "seen_at": null,
               "counted": true,
               "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Tectonicas"],
+              "chance": 1.0
             }
           ],
           "biological_signals": 2,
@@ -396,7 +633,7 @@
       ]
     },
     {
-      "rank": 5,
+      "rank": 6,
       "system": {
         "id64": "458512911003",
         "name": "Graea Eork JO-X d2-13"
@@ -428,9 +665,17 @@
               "chance": 0.09,
               "basis": "signals",
               "sightings": null,
+              "measured_on": null,
               "seen_at": null,
               "counted": true,
               "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Tectonicas"],
+              "chance": 0.09
             }
           ],
           "biological_signals": 1,
@@ -459,120 +704,6 @@
           },
           "landing": "yes",
           "record_at": "2024-04-16T04:50:30Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        }
-      ]
-    },
-    {
-      "rank": 6,
-      "system": {
-        "id64": "94589916466",
-        "name": "Stock 14 Sector MS-T c3-0"
-      },
-      "distance_ly": 0.0,
-      "jumps": 0,
-      "planets_known": 7,
-      "evidence": "possible",
-      "pay_cr": 110719133,
-      "pay_if_there_cr": 110719133,
-      "minutes": 76.4,
-      "minutes_if_nothing": 3.39,
-      "cr_per_hour": 86939681,
-      "targets": [
-        {
-          "body_id": "396316861798520114",
-          "body_name": "Stock 14 Sector MS-T c3-0 1 c a",
-          "distance_to_arrival_ls": 2465.328781,
-          "evidence": "possible",
-          "finds": [
-            {
-              "species_id": "fumerola-extremus",
-              "name": "Fumerola Extremus",
-              "genus": "Fumerola",
-              "value_cr": 16202800,
-              "value_with_bonus_cr": 81014000,
-              "sample_spacing_m": 100,
-              "grows_on": "fumaroles",
-              "chance": null,
-              "basis": "signals",
-              "sightings": 2208,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "biological_signals": 4,
-          "geological_signals": 3,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.604,
-            "basis": "signals",
-            "measured_walked": 18,
-            "measured": 34
-          },
-          "pay_cr": 55359567,
-          "pay_if_there_cr": 55359567,
-          "minutes": 37.5,
-          "gravity_g": 0.0668233914550831,
-          "temperature_k": 95.391708,
-          "atmosphere": "Thin Methane",
-          "pressure_atm": 0.029187711068344405,
-          "star": null,
-          "landing": "yes",
-          "record_at": "2024-11-25T05:29:28Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        },
-        {
-          "body_id": "468374455836448050",
-          "body_name": "Stock 14 Sector MS-T c3-0 1 d a",
-          "distance_to_arrival_ls": 2462.152275,
-          "evidence": "possible",
-          "finds": [
-            {
-              "species_id": "fumerola-extremus",
-              "name": "Fumerola Extremus",
-              "genus": "Fumerola",
-              "value_cr": 16202800,
-              "value_with_bonus_cr": 81014000,
-              "sample_spacing_m": 100,
-              "grows_on": "fumaroles",
-              "chance": null,
-              "basis": "signals",
-              "sightings": 2208,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "biological_signals": 4,
-          "geological_signals": 3,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.604,
-            "basis": "signals",
-            "measured_walked": 18,
-            "measured": 34
-          },
-          "pay_cr": 55359567,
-          "pay_if_there_cr": 55359567,
-          "minutes": 37.5,
-          "gravity_g": 0.059724380544509,
-          "temperature_k": 93.611313,
-          "atmosphere": "Thin Methane",
-          "pressure_atm": 0.0233155369059956,
-          "star": null,
-          "landing": "yes",
-          "record_at": "2024-11-25T06:06:13Z",
           "record_before_odyssey": false,
           "sampled_at": null
         }

@@ -82,8 +82,8 @@ def read(galaxy: Galaxy, radius_ly: float = 60, account: uuid.UUID = MINE, speci
 
 @pytest.mark.parametrize("species, dumps, start, radius_ly, planets", [
     (STRATUM, "spansh-system-dumps", real.ETA_CARINAE, 25, 3), (STRATUM, "spansh-system-dumps", real.ETA_CARINAE, 60, 47),
-    (EVERYTHING, "spansh-system-dumps", real.ETA_CARINAE, 60, 53),
-    (EVERYTHING, SPECIES_FILE, real.STOCK_14, 50, 15),
+    (EVERYTHING, "spansh-system-dumps", real.ETA_CARINAE, 60, 48),
+    (EVERYTHING, SPECIES_FILE, real.STOCK_14, 50, 13),
     # Two planets with Stratum Cucumisis, 69 ly apart.
     (EVERYTHING, "spansh-cucumisis", real.OUTORST, 100, 2),
 ])

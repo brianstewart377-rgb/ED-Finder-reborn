@@ -9,6 +9,7 @@ holds the two together on PostgreSQL.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime, timezone
 import json
 import math
@@ -43,6 +44,14 @@ def stations() -> dict[int, dict[str, Any]]:
     bought (CUT, tests/fixtures/exobiology/README.md)."""
     found = json.loads((ROOT / "tests/fixtures/exobiology/spansh-stations.json").read_text(encoding="utf-8"))
     return {record["id64"]: record for record in found}
+
+
+def unmeasured(planet: rules.Planet, signals: Mapping[str, int]) -> rules.Planet:
+    """The planet as if of a kind that Recepta was logged on and nobody has measured:
+    rocky, under carbon dioxide with some sulphur dioxide in it."""
+    return replace(planet, signals=signals, signals_at=RECORDED, genera=frozenset(), seen={}, body_class="Rocky body",
+                   atmosphere="Thin Carbon dioxide", gravity_g=0.1, temperature_k=170.0, volcanism=None,
+                   sulphur_dioxide_pct=1.1, stored_pressure=None)
 
 
 def _names(domain: str, place: int) -> dict[int, str]:

@@ -14,11 +14,13 @@
   import {
     bonusBadge,
     bonusReason,
-    chanceReason,
+    chanceReasons,
     chanceText,
     jumpsText,
     millions,
     onDay,
+    percent,
+    STRATUM,
     payFigures,
     starReason,
     waterInTheAir,
@@ -47,6 +49,16 @@
   } = $props();
 
   const counted = $derived(target.finds.filter((find) => find.counted));
+  /** One species of each kind of life that counts: a planet has no two. */
+  const oneOfEach = $derived(
+    target.kinds.map(({ genus }) =>
+      counted.find((find) => find.genus === genus)!,
+    ),
+  );
+  const reasons = $derived(chanceReasons(target));
+  const oneOfSeveral = $derived(
+    target.kinds.filter(({ species }) => species.length > 1),
+  );
   const onVents = $derived(
     target.finds.find((find) => find.grows_on === 'fumaroles'),
   );
@@ -93,11 +105,11 @@
   <section aria-labelledby="exo-why">
     <h3 id="exo-why">Why this one</h3>
     <dl>
-      {#each target.finds as find (find.species_id)}
+      {#each target.finds as find, place (find.species_id)}
         <dt>{find.name}</dt>
         <dd>
           <strong>{chanceText(find)}</strong>
-          {chanceReason(target, find)} It pays {millions(find.value_cr)}, or {millions(
+          {reasons[place]} It pays {millions(find.value_cr)}, or {millions(
             find.value_with_bonus_cr,
           )} with the bonus{find.counted ? '' : '; not in the worth below'}.
           {#if find.sampled_at}You sampled it here on {onDay(
@@ -131,6 +143,10 @@
             ? ''
             : `, if ${counted[0].name} is there`}.
         {/if}
+        {#each oneOfSeveral as { genus, chance } (genus)}
+          A planet has one {genus} at most, so one is counted: some {genus} is here
+          {percent(chance)} of the time.
+        {/each}
         {#if target.finds.length > counted.length}
           {target.evidence === 'known'
             ? 'What only can grow here adds nothing.'
@@ -170,7 +186,7 @@
             know.
           </li>
         {/if}
-        {#if typeof target.finds[0].chance === 'number' && !waterInTheAir(target)}
+        {#if target.finds[0].species_id === STRATUM && typeof target.finds[0].chance === 'number' && !waterInTheAir(target)}
           <li>
             Look at the planet's biological signals. Two or more is a very good
             sign, one {target.temperature_k < 200
@@ -195,10 +211,11 @@
           </li>
         {/if}
         <li>
-          Land, and take three samples{counted.length > 1 ? ' of each' : ''} at least
-          {counted
+          Land, and take three samples{oneOfEach.length > 1 ? ' of each' : ''} at
+          least
+          {oneOfEach
             .map((find) =>
-              counted.length > 1
+              oneOfEach.length > 1
                 ? `${find.sample_spacing_m} m (${find.genus})`
                 : `${find.sample_spacing_m} m`,
             )

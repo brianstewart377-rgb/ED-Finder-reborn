@@ -473,7 +473,8 @@ def test_the_pressure_is_the_true_one(listed):
 # -- the other high-value species -----------------------------------------------------
 
 # Real planets on which players logged the species, as Spansh lists them
-# (tests/fixtures/exobiology/README.md).
+# (tests/fixtures/exobiology/README.md). The cheaper ones, which are not looked for,
+# have none.
 LOGGED = {
     "cactoida-vermis": "NGC 3293 Sector AQ-X c1-3 D 2", "clypeus-speculumi": "NGC 3324 Sector MI-S d4-8 6 a",
     "concha-biconcavis": "Graea Eork CA-E c0 4 a", "fonticulua-fluctus": "NGC 3324 Sector TJ-Q c5-3 1 e",
@@ -497,24 +498,27 @@ def everywhere() -> targets.Found:
 
 
 def grows_on(one: rules.Planet) -> set[str]:
-    return {name for name, species in cells.SPECIES.items() if cells.home(species, one)}
+    """Those looked for that can grow on such a planet, whatever its star."""
+    return {name for name, species in cells.SPECIES.items() if cells.looked_for(species) and cells.homes(species, one)}
 
 
 def test_each_species_can_grow_where_players_logged_it(everywhere):
-    assert set(LOGGED) == set(cells.SPECIES) and len(EVERYTHING) == 12
+    looked_for = {name for name, species in cells.SPECIES.items() if cells.looked_for(species)}
+    assert set(LOGGED) == looked_for and len(EVERYTHING) == 19 and STRATUM in filter(cells.looked_for, EVERYTHING)
+    known = {one.name: one for name in ("spansh-system-dumps", "spansh-species-sightings", "spansh-cucumisis")
+             for one in every_planet(name)}
     for species, name in LOGGED.items():
-        assert species in grows_on(planet(everywhere, name)), species
+        assert species in grows_on(known[name]), species
+    # The one find that is not read: under carbon dioxide, which nobody has measured.
+    assert set(LOGGED.values()) - {one.name for one in everywhere.planets} == {LOGGED["recepta-deltahedronix"]}
 
 
-COUNTS = {"cactoida-vermis": 4, "clypeus-speculumi": 2, "concha-biconcavis": 1, "fonticulua-fluctus": 1,
-          "fonticulua-segmentatus": 1, "fumerola-extremus": 2, "recepta-conditivus": 3, "recepta-deltahedronix": 3,
+COUNTS = {"cactoida-vermis": 5, "clypeus-speculumi": 2, "concha-biconcavis": 1, "fonticulua-fluctus": 1,
+          "fonticulua-segmentatus": 1, "fumerola-extremus": 2, "recepta-conditivus": 2, "recepta-deltahedronix": 2,
           "stratum-cucumisis": 3, "tussock-stigmasis": 1, "tussock-virgam": 4}
 
 
 def test_which_species_can_grow_on_the_real_planets(everywhere):
-    """What the ranges say of every planet read. The same answers came from the
-    table's own checker (observed_match.py, which is not in the repository) on
-    these and on 2,000 more real planets."""
     counts: dict[str, int] = {}
     for one in everywhere.planets:
         for species in grows_on(one):
@@ -523,75 +527,88 @@ def test_which_species_can_grow_on_the_real_planets(everywhere):
 
 
 @pytest.mark.parametrize("name, change", [
-    ("recepta-deltahedronix", {"sulphur_dioxide_pct": 1.0}), ("recepta-deltahedronix", {"sulphur_dioxide_pct": None}),
-    ("clypeus-speculumi", {"distance_from_arrival_ls": 2094.0}), ("clypeus-speculumi", {"distance_from_arrival_ls": None}),
+    ("clypeus-speculumi", {"distance_from_arrival_ls": 2499.0}), ("clypeus-speculumi", {"distance_from_arrival_ls": None}),
+    ("clypeus-speculumi", {"temperature_k": 195.6}),
     ("fumerola-extremus", {"volcanism": "No volcanism"}), ("fumerola-extremus", {"volcanism": None}),
     ("fumerola-extremus", {"volcanism": "Minor Water Geysers"}),
-    ("concha-biconcavis", {"volcanism": "Minor Water Geysers"}), ("concha-biconcavis", {"gravity_g": 0.28}),
+    ("concha-biconcavis", {"gravity_g": 0.2754}),
     ("concha-biconcavis", {"temperature_k": 53.1}), ("concha-biconcavis", {"gravity_g": None}),
     ("concha-biconcavis", {"temperature_k": None}), ("concha-biconcavis", {"body_class": "Icy body"}),
     ("concha-biconcavis", {"atmosphere": "Nitrogen"}), ("concha-biconcavis", {"atmosphere": "Thin Neon"}),
-    # The stored pressure is 101,325 times too small; this is what 0.01
-    # atmospheres looks like in the table, just outside the range.
-    ("concha-biconcavis", {"stored_pressure": 0.01 / 101_325}),
 ])
 def test_one_thing_outside_the_range_rules_a_species_out(everywhere, name, change):
     one = planet(everywhere, LOGGED[name])
     assert name in grows_on(one) and name not in grows_on(replace(one, **change))
 
 
-def test_a_pressure_nobody_recorded_and_a_hot_thin_atmosphere_rule_nothing_out(everywhere):
+def test_a_kind_that_was_not_measured_is_as_narrow_as_the_finds(everywhere):
+    """Recepta under carbon dioxide: players logged it there, and no more is known. It
+    needs some sulphur dioxide in the air, and the pressure is the true one."""
+    under = replace(real.unmeasured(planet(everywhere, LOGGED["recepta-conditivus"]), {"Biological": 2}),
+                    stored_pressure=0.05 / 101_325)
+    both = {"recepta-conditivus", "recepta-deltahedronix"}
+    assert both <= grows_on(under) and both <= grows_on(replace(under, stored_pressure=None))
+    likely = on(under, "recepta-conditivus")
+    assert (likely.basis, likely.chance, likely.sightings, likely.known) == ("signals", None, 154, False)
+    for change in ({"sulphur_dioxide_pct": 1.0}, {"sulphur_dioxide_pct": None}, {"stored_pressure": 0.11 / 101_325},
+                   {"volcanism": "Minor Water Geysers"}):
+        assert not both & grows_on(replace(under, **change)), change
+
+
+def test_a_hot_thin_atmosphere_rules_nothing_out(everywhere):
     one = planet(everywhere, LOGGED["tussock-stigmasis"])
-    assert "tussock-stigmasis" in grows_on(replace(one, stored_pressure=None))
     assert "tussock-stigmasis" in grows_on(replace(one, atmosphere="Hot thin Sulphur dioxide"))
 
 
 def test_no_planet_a_species_can_grow_on_is_left_unread(everywhere):
-    """What PostgreSQL is asked for never leaves out a planet a species can
-    grow on (tests/helpers/exobiology_systems.py asks the same)."""
+    """What PostgreSQL is asked for never leaves out a planet of a kind that was
+    measured (tests/helpers/exobiology_systems.py asks the same)."""
     read = {one.body_pk for one in everywhere.planets}
     for name in ("spansh-system-dumps", "spansh-species-sightings", "spansh-cucumisis"):
         for one in every_planet(name):
-            if (one.is_landable or one.updated_at < rules.ODYSSEY) and grows_on(one):
+            measured = any(cells.measured(kind) for name in grows_on(one) for kind in cells.homes(cells.SPECIES[name], one))
+            if (one.is_landable or one.updated_at < rules.ODYSSEY) and measured:
                 assert one.body_pk in read, one.name
 
 
 def every_planet(name: str) -> list[rules.Planet]:
     """Every planet with a thin atmosphere, in no window at all."""
-    wide = [{"grows": [{"atmosphere": gas, "body_classes": [kind], "gravity_g": [0, 99], "temperature_k": [0, 9999],
-                        "volcanism": ["none", "any"]}
-                       for gas in ("Ammonia", "Argon", "Carbon dioxide", "Methane", "Neon", "Neon-rich", "Nitrogen",
-                                   "Oxygen", "Sulphur dioxide", "Water")
+    wide = [{"value_cr": 20_000_000, "grows": [{"atmosphere": [gas], "body_classes": [kind], "gravity_g": [0, 99], "temperature_k": [0, 9999],
+                        "min_sulphur_dioxide_pct": 0.0, "chance_by_signals": []}
+                       for gas in ("ammonia", "argon", "carbon dioxide", "methane", "neon", "neon-rich", "nitrogen",
+                                   "oxygen", "sulphur dioxide", "water")
                        for kind in ("High metal content world", "Rocky body", "Rocky Ice world", "Icy body")]}]
     start = next(iter(real.records(name)))
-    return list(real.found_near(wide, start=start, radius_ly=100_000, name=name).planets)
+    planets = list(real.found_near(wide, start=start, radius_ly=100_000, name=name).planets)
+    assert planets
+    return planets
 
 
 def on(one: rules.Planet, species: str = "concha-biconcavis", **change) -> rules.Likely | None:
-    return rules.can_grow(cells.SPECIES[species], replace(one, **change))
+    return rules.can_grow(cells.SPECIES[species], replace(one, **change), {})
 
 
-def test_what_is_known_of_a_species_without_a_measured_chance(everywhere):
-    """Logged there, or its genus on a map: there. Life counted: possible.
-    None: no. And never a chance."""
+def test_what_a_species_chance_is_from(everywhere):
+    """Logged there, or its genus on a map: there. Otherwise as often as was
+    measured, by the signals of life where they were counted. None: no."""
     one = replace(planet(everywhere, LOGGED["concha-biconcavis"]), signals={}, signals_at=None, genera=frozenset())
     day = NOW - timedelta(days=1)
     counted = {"signals": {"Biological": 2}, "signals_at": day}
     answers = {
-        "not_counted": on(one), "signals": on(one, **counted),
+        "gravity": on(one), "signals": on(one, **counted),
         "genus_list": on(one, **counted, genera=frozenset({"Concha", "Bacterium"})),
         "seen": on(one, seen={"Conchas_04_Ytterbium": day}),
     }
-    for basis, likely in answers.items():
-        assert (likely.basis, likely.chance, likely.sightings) == (basis, None, 1032)
-        assert likely.known is (basis in ("genus_list", "seen"))
+    said = {"gravity": 0.97, "signals": 0.97, "genus_list": 1.0, "seen": None}
+    assert {basis: likely.chance for basis, likely in answers.items()} == said
+    assert all(likely.known and likely.basis == basis for basis, likely in answers.items())
     assert answers["seen"].seen_at == day
     assert on(one, signals={"Biological": 0, "Geological": 3}, signals_at=day) is None
     assert on(one, **counted, genera=frozenset({"Bacterium"})) is None
     # Another Concha was logged there, and a planet has one of a genus.
     assert on(one, **counted, genera=frozenset({"Concha"}), seen={"Conchas_01_K": day}) is None
     # Something else was logged: that says nothing about it.
-    assert on(one, seen={"Bacterial_04_K": day}).basis == "not_counted"
+    assert on(one, seen={"Bacterial_04_K": day}).basis == "gravity"
     assert on(one, is_landable=False) is None
 
 
@@ -638,33 +655,131 @@ def test_the_regions_round_a_place_are_those_of_every_place_there():
 def test_stratum_cucumisis_can_grow_where_it_was_found_and_where_its_twin_was_it_cannot():
     mine = found_on("Stratum Cucumisis")
     assert len(mine) == 67 and {planet.region for _, planet in mine} == set(CUCUMISIS["regions"])
-    assert all(cells.home(CUCUMISIS, planet) for _, planet in mine)
+    assert all(cells.homes(CUCUMISIS, planet) for _, planet in mine)
     # Stratum Frigus is found on the same planets, in the other regions.
     others = found_on("Stratum Frigus")
     assert len(others) == 24
     for _, planet in others:
-        assert cells.home(CUCUMISIS, planet) is None and cells.home(CUCUMISIS, replace(planet, region=None)) is None
-        assert cells.home(CUCUMISIS, replace(planet, region="Inner Orion Spur"))
+        assert not cells.homes(CUCUMISIS, planet) and not cells.homes(CUCUMISIS, replace(planet, region=None))
+        assert cells.homes(CUCUMISIS, replace(planet, region="Inner Orion Spur"))
     # Stratum Excutitus is found in its regions, on planets that are too cold.
     for _, planet in found_on("Stratum Excutitus"):
         assert planet.region in CUCUMISIS["regions"] and 187.4 < planet.temperature_k < 191
-        assert cells.home(CUCUMISIS, planet) is None and cells.home(CUCUMISIS, replace(planet, temperature_k=191.1))
+        assert not cells.homes(CUCUMISIS, planet) and cells.homes(CUCUMISIS, replace(planet, temperature_k=191.1))
 
 
 def test_a_stratum_on_a_map_is_this_one_as_often_as_was_measured(everywhere):
     mapped = planet(everywhere, LOGGED["stratum-cucumisis"])
-    likely = rules.can_grow(CUCUMISIS, mapped)
+    around = everywhere.neighbours[mapped.system_id64]
+    likely = rules.can_grow(CUCUMISIS, mapped, around)
     assert (likely.basis, likely.known, likely.weight) == ("genus_list", True, pytest.approx(3641 / 6878))
-    # Without a map nothing was measured, as for the others.
-    unmapped = rules.can_grow(CUCUMISIS, replace(mapped, genera=frozenset()))
-    assert (unmapped.basis, unmapped.chance, unmapped.known) == ("signals", None, False)
+    # Without a map: how often a Stratum is there, and then this one.
+    unmapped = rules.can_grow(CUCUMISIS, replace(mapped, genera=frozenset()), around)
+    assert (unmapped.basis, unmapped.chance, unmapped.known) == ("signals", 0.47, True)
     # Another Stratum logged there rules it out; this one logged is there.
     day = NOW - timedelta(days=1)
-    assert rules.can_grow(CUCUMISIS, replace(mapped, seen={"Stratum_04_K": day})) is None
-    assert rules.can_grow(CUCUMISIS, replace(mapped, seen={"Stratum_06_K": day})).chance is None
-    assert [cell["of_genus"][0] < cell["of_genus"][1] for cell in CUCUMISIS["grows"]] == [True] * 4
-    assert not any("of_genus" in cell or "regions" in one for one in cells.SPECIES.values() if one is not CUCUMISIS
-                   for cell in one["grows"])
+    assert rules.can_grow(CUCUMISIS, replace(mapped, seen={"Stratum_04_K": day}), around) is None
+    assert rules.can_grow(CUCUMISIS, replace(mapped, seen={"Stratum_06_K": day}), around).basis == "seen"
+
+
+# 900 mapped planets, of the kinds these species grow on, that no figure is from
+# (tests/fixtures/exobiology/README.md).
+MAPPED_ELSEWHERE = json.loads((ROOT / "tests/fixtures/exobiology/species-mapped.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("counted", [True, False], ids=["signals counted", "nothing told"])
+def test_the_chances_of_the_others_come_true_on_planets_they_were_not_made_from(counted):
+    """The rules are not told what the map says. Of each species as many planets
+    have its genus as it says, to within three times the luck of the draw and two; and where
+    players logged which of the genus it is, it is this one as often as it says."""
+    there, which, impossible = {}, {}, []
+    every_genus = frozenset(one["genus"] for one in cells.SPECIES.values())
+    for kind, air, gravity, kelvin, volcanism, far, region, star, signals, genera, logged in MAPPED_ELSEWHERE:
+        one = rules.Planet(
+            body_pk=9, system_id64=1, name="", body_class=kind, atmosphere=air, is_landable=True, gravity_g=gravity,
+            temperature_k=kelvin, stored_pressure=None, distance_from_arrival_ls=far, volcanism=volcanism, region=region,
+            updated_at=datetime(2022, 12, 1, tzinfo=timezone.utc), signals={"Biological": signals} if counted else {},
+            signals_at=NOW if counted else None)
+        around = {9: body(9, 1, "planet"), 1: replace(body(1, None, star_class=star), distance_from_arrival_ls=0.0)}
+        for name, species in cells.SPECIES.items():
+            likely = rules.can_grow(species, one, around)
+            if likely is None or likely.chance is None:
+                impossible.append(species["name"] in logged)
+                continue
+            share = rules.can_grow(species, replace(one, genera=every_genus), around).weight
+            there.setdefault(name, []).append((min(1.0, likely.chance / share), species["genus"] in genera))
+            if any(find.startswith(species["genus"]) for find in logged):
+                which.setdefault(name, []).append((share, species["name"] in logged))
+    assert len(MAPPED_ELSEWHERE) == 900 and set(there) == set(cells.SPECIES)
+    for asked in (there, which):
+        for name, planets in asked.items():
+            said, had = sum(chance for chance, _ in planets), sum(was for _, was in planets)
+            luck = math.sqrt(sum(chance * (1 - chance) for chance, _ in planets))
+            assert abs(said - had) <= 3 * luck + 2, (name, len(planets), said, had)
+    # Finds where the rules say no: mostly the Recepta that is there 3 or 4 times in 100.
+    assert sum(impossible) <= 13 < len(impossible) / 1000
+
+
+def test_the_star_the_distance_from_it_and_the_region_decide(everywhere):
+    """Of two real planets, by one change each."""
+    hot = replace(planet(everywhere, LOGGED["tussock-virgam"]), body_class="High metal content world", genera=frozenset(), signals={}, signals_at=None, seen={})
+
+    def under(star: str, species: str, one: rules.Planet = hot, star_at: float | None = 0.0, **change) -> float | None:
+        around = {one.body_pk: body(one.body_pk, 1, "planet"),
+                  1: replace(body(1, None, star_class=star), distance_from_arrival_ls=star_at)}
+        likely = rules.can_grow(cells.SPECIES[species], replace(one, **change), around)
+        return None if likely is None else likely.chance
+
+    assert [under(star, "tussock-virgam") for star in "FGKMABO"] == [*[0.98] * 4, None, None, None]
+    assert [under(star, "cactoida-vermis") for star in "FKM"] == [0.93, None, 0.68]
+    # A map that lists the genus knows better than the star.
+    assert under("A", "tussock-virgam", genera=frozenset({"Tussock"})) == 1.0
+    moon = replace(planet(everywhere, LOGGED["clypeus-speculumi"]), genera=frozenset(), signals={}, signals_at=None,
+                   seen={}, distance_from_arrival_ls=9_000.0)
+    for star_at, there, not_there in ((0.0, "clypeus-speculumi", "clypeus-lacrimam"),
+                                      (8_000.0, "clypeus-lacrimam", "clypeus-speculumi"),
+                                      (None, "clypeus-speculumi", "clypeus-lacrimam")):
+        assert under("F", there, moon, star_at) >= 0.98 and under("F", not_there, moon, star_at) is None
+    assert under("F", "tussock-triticum", moon, region="Elysian Shore") == 0.75
+    assert under("F", "tussock-triticum", moon, region="Empyrean Straits") is None
+    assert under("F", "osseus-pellebantus", moon, region="Elysian Shore") is None
+
+
+def test_a_silent_record_says_the_more_the_younger_it_is(everywhere):
+    """Where some planets of the kind have no life at all, as rules.json has it for
+    Stratum; where nearly all have, it says nothing."""
+    neon, nitrogen = (replace(planet(everywhere, LOGGED[name]), signals={}, signals_at=None, genera=frozenset())
+                      for name in ("fonticulua-segmentatus", "concha-biconcavis"))
+    year = lambda one, year, name: on(one, name, updated_at=datetime(year, 6, 1, tzinfo=timezone.utc)).chance  # noqa: E731
+    assert [year(neon, one, "fonticulua-segmentatus") for one in (2022, 2024, 2026)] == [0.95, 0.87, 0.63]
+    assert {year(nitrogen, one, "concha-biconcavis") for one in (2022, 2024, 2026)} == {0.97}
+
+
+def test_the_cheaper_ones_are_named_but_not_looked_for(everywhere):
+    """The limit is the owner's. A planet only Clypeus Margaritus and Aleoida Gravis
+    could be on is not read for them, and not listed; with Stratum it names them."""
+    assert {one["name"] for one in EVERYTHING if not cells.looked_for(one)} == {
+        "Aleoida Gravis", "Clypeus Lacrimam", "Clypeus Margaritus", "Osseus Discus", "Osseus Pellebantus",
+        "Recepta Umbrux", "Tussock Triticum"}
+    air = {7: "Thin Carbon dioxide"}
+    cheap = [one for one in EVERYTHING if not cells.looked_for(one)]
+    assert targets.windows(cheap, air) == []
+    # PostgreSQL takes a list of numbers of one kind only.
+    for figures in list(zip(*targets.windows(EVERYTHING, {7: "Thin Carbon dioxide", 8: "Thin Water"}), strict=True))[2:7]:
+        assert {type(one) for one in figures} == {float}
+    # Nor is a kind that nobody has measured: Recepta under carbon dioxide.
+    assert targets.windows([cells.SPECIES["recepta-conditivus"]], air) == []
+    assert {one.body_class for one in targets.windows(EVERYTHING, air)} == {"High metal content world", "Rocky body"}
+    warm = replace(planet(everywhere, MAPPED), genera=frozenset(), signals={}, signals_at=None, seen={}, gravity_g=0.24,
+                   atmosphere="Thin Carbon dioxide", temperature_k=192.0)
+    found = replace(everywhere, planets=[warm], sampled={})
+    [one] = targets.judged(EVERYTHING, found, NOW)
+    chances = {find.species["name"]: find.likely.chance for find in one.finds}
+    assert chances["Stratum Tectonicas"] == 0.97 and chances["Clypeus Margaritus"] == 0.99
+    assert all(find.counted for find in one.finds)
+    assert one.pay_cr == pytest.approx(sum(find.likely.chance * ranking.pay(find.species["value_cr"], one.bonus)
+                                           for find in one.finds))
+    assert targets.judged([one for one in EVERYTHING if one is not STRATUM], found, NOW) == []
 
 
 def test_its_planets_are_read_only_where_it_can_be():
@@ -677,8 +792,8 @@ def test_its_planets_are_read_only_where_it_can_be():
 
 
 def test_a_planet_where_several_can_grow(everywhere):
-    """The planet where both Cactoida Vermis and Tussock Virgam can grow, and
-    Recepta's two species where both can."""
+    """A hot planet under water vapour, where four of them grow and each counts for its
+    own chance; and Recepta, of which a planet has one of three."""
     def finds(name: str, **change):
         one = replace(planet(everywhere, name), genera=frozenset(), **change)
         stops = targets.ranked(EVERYTHING, replace(everywhere, planets=[one]), 30, NOW)
@@ -687,25 +802,40 @@ def test_a_planet_where_several_can_grow(everywhere):
         return target, {find.species["name"]: find.counted for find in target.finds}
 
     two = "Bleia Eork GY-S c20-2 A 1 a"
-    # Nothing is known: only the best paid counts.
-    target, counted = finds(two, signals={"Biological": 1}, signals_at=NOW)
-    assert counted == {"Cactoida Vermis": True, "Tussock Virgam": False} and target.evidence == "possible"
-    assert target.pay_cr == pytest.approx(ranking.pay(16_202_800, target.bonus))
-    # One was logged: it alone counts, though the other pays more.
+    target, counted = finds(two, signals={"Biological": 7}, signals_at=NOW)
+    chances = {find.species["name"]: find.likely.chance for find in target.finds}
+    assert set(counted.values()) == {True} and target.evidence == "known"
+    assert {"Cactoida Vermis", "Tussock Virgam", "Clypeus Lacrimam", "Osseus Discus"} == set(chances)
+    assert target.pay_cr == pytest.approx(sum(
+        find.likely.chance * ranking.pay(find.species["value_cr"], target.bonus) for find in target.finds))
+    # One was logged: it is there for certain, the others as likely as before.
     target, counted = finds(two, signals={}, signals_at=None, seen={"Tussocks_14_F": NOW})
-    assert counted == {"Tussock Virgam": True, "Cactoida Vermis": False} and target.evidence == "known"
-    assert target.pay_cr == pytest.approx(ranking.pay(14_313_700, target.bonus))
-    # Both were: both count, and it takes twice as long.
-    target, counted = finds(two, seen={"Tussocks_14_F": NOW, "Cactoid_03_F": NOW})
-    assert set(counted.values()) == {True} and target.landing_minutes == 37.5 + 23
-    assert target.pay_cr == pytest.approx(ranking.pay(16_202_800 + 14_313_700, target.bonus))
-    # A map that lists Recepta means one Recepta, not two, and the cheaper one
-    # to be careful: on this real planet players logged Conditivus.
+    assert set(counted.values()) == {True}
+    assert {find.species["name"]: find.likely.basis for find in target.finds}["Tussock Virgam"] == "seen"
+    # The time and the pay go by kinds of life: a whole landing for the likeliest, 23
+    # minutes for each more, by how likely each is.
+    first, *more = sorted((1.0 if find.likely.chance is None else find.likely.chance for find in target.finds), reverse=True)
+    assert first == 1.0 and target.landing_minutes == pytest.approx(37.5 + 23 * sum(more))
+    assert target.pay_if_there_cr == pytest.approx(sum(
+        ranking.pay(find.species["value_cr"], target.bonus) for find in target.finds))
+    # A map that lists Recepta means one of the three, each for its share, on this real
+    # planet where players logged Conditivus. Under 5 in 100 is not named.
     one = planet(everywhere, LOGGED["recepta-conditivus"])
-    assert one.genera == {"Recepta", "Bacterium"} and "recepta-deltahedronix" in grows_on(one)
+    assert one.genera == {"Recepta", "Bacterium"}
     target = targets.ranked(EVERYTHING, replace(everywhere, planets=[one]), 30, NOW)[0].targets[0]
-    counting = [find.species["name"] for find in target.finds if find.counted]
-    assert counting == ["Recepta Conditivus"] and target.landing_minutes == 37.5
+    shares = {find.species["name"]: find.likely.chance for find in target.finds if find.counted}
+    assert set(shares) <= {"Recepta Conditivus", "Recepta Umbrux", "Recepta Deltahedronix"} and len(shares) >= 2
+    assert 0.95 <= sum(shares.values()) <= 1.0
+    # One plant, one landing, and one's pay if it is there: the best paid of them.
+    assert len(target.kinds) == 1 and target.landing_minutes == pytest.approx(37.5 * sum(shares.values()))
+    assert target.pay_if_there_cr == pytest.approx(max(
+        ranking.pay(find.species["value_cr"], target.bonus) for find in target.finds if find.counted))
+    assert target.pay_cr < target.pay_if_there_cr
+    # Where nothing was measured, the cheaper one, to be careful; and nothing known, only the best paid.
+    under = real.unmeasured(one, {"Biological": 2})
+    for genera, counts in ((one.genera, "Recepta Conditivus"), (frozenset(), "Recepta Deltahedronix")):
+        target = targets.ranked(EVERYTHING, replace(everywhere, planets=[replace(under, genera=genera)]), 30, NOW)[0].targets[0]
+        assert [find.species["name"] for find in target.finds if find.counted] == [counts]
 
 
 def test_with_as_many_kinds_logged_as_it_has_signals_there_is_no_other(everywhere):
@@ -737,9 +867,9 @@ def test_a_t_tauri_star_is_no_brown_dwarf():
 
 
 def test_what_is_known_comes_before_what_only_can_grow(everywhere):
-    # Two planets as they were before anyone counted their life.
-    uncounted = {LOGGED["concha-biconcavis"], LOGGED["fumerola-extremus"]}
-    planets = [replace(one, signals={}, signals_at=None, genera=frozenset()) if one.name in uncounted else one
+    # Two planets of a kind nobody has measured: the life of one is counted.
+    unmeasured = {LOGGED["concha-biconcavis"]: {"Biological": 2}, LOGGED["fonticulua-fluctus"]: {}}
+    planets = [real.unmeasured(one, unmeasured[one.name]) if one.name in unmeasured else one
                for one in everywhere.planets]
     stops = targets.ranked(EVERYTHING, replace(everywhere, planets=planets), 30, NOW)
     order = [("known", "possible", "not_counted").index(one.evidence) for one in stops]
@@ -753,9 +883,8 @@ def test_what_is_known_comes_before_what_only_can_grow(everywhere):
         assert stop.targets[:len(counting)] == counting
         for one in stop.targets:
             for find in one.finds:
-                measured = find.species is STRATUM or (
-                    find.species["id"] == "stratum-cucumisis" and find.likely.basis == "genus_list")
-                assert (find.likely.chance is None) is not measured
+                # A kind of planet nobody has measured has the count of finds instead.
+                assert (find.likely.chance is None) is (find.likely.basis == "seen" or find.likely.sightings is not None)
 
 
 # -- what the listener has seen --------------------------------------------------------
@@ -900,14 +1029,27 @@ def test_every_rule_and_number_says_where_it_is_from():
                     "chance_by_signals", "chance_by_gravity", "silent_since"):
             assert f"{key}_source" in one
     assert {"grows_source", "value_source", "code_source", "sample_spacing_source", "grows_on_source",
-            "regions_source", "of_genus_source", "min_temperature_source"} <= set(cells.TABLE)
+            "regions_source", "of_genus_source", "min_temperature_source", "measured_source", "chance_source",
+            "silent_since_source", "star_source", "distance_source", "gravity_source", "looked_for_from_source"} <= set(cells.TABLE)
     for one in cells.SPECIES.values():
         assert one["grows"] and one["name"].startswith(one["genus"]) and one["species_code"].startswith(one["genus_code"])
         for cell in one["grows"]:
-            assert cell["sightings"] >= 5
+            assert all(gas == gas.casefold() for gas in cell["atmosphere"])
             for span in ("gravity_g", "temperature_k", "pressure_atm"):
-                low, high = cell[span]
+                low, high = cell.get(span, (0, 1))
                 assert 0 <= low < high
+            if not cells.measured(cell):
+                assert cell["sightings"] >= 5 and "chance" not in cell
+                continue
+            # Every figure is by the count beside it, and the last line fits any count.
+            there, planets = cell["measured"]
+            low, high = cell["range"]
+            assert 0 <= there <= planets >= 30 and low <= there / planets <= high
+            assert cell["chance_by_signals"][-1]["signals"] == 1 and cell["chance_by_signals"][-1]["or_more"]
+            share = there / planets * cells.share_of_genus(cell)
+            assert "chance" not in cell or cell["chance"] <= share + 0.011
+            if "silent_since" not in cell and "chance" in cell:
+                assert cell["chance"] == pytest.approx(share, abs=0.011)
 
 
 # -- the cells ------------------------------------------------------------------------
@@ -1008,7 +1150,7 @@ ASKED = {"system": str(real.ETA_CARINAE), "radius_ly": 60, "jump_range_ly": 30}
 
 
 def test_the_answer(site, listed):
-    response = site(**ASKED)
+    response = site(**ASKED, species="stratum-tectonicas")
     assert response.status_code == 200
     answer = response.json()
     assert site.asked == [("v3_gen_test", ["stratum-tectonicas"], (1.0, 2.0, 3.0), 60, MEMBER)]
@@ -1027,19 +1169,25 @@ def test_the_answer(site, listed):
     assert species["value_with_bonus_cr"] == 5 * species["value_cr"] == 95_054_000
 
 
-def test_all_the_high_value_species_are_one_more_choice(site):
+def test_all_the_high_value_species_are_looked_for_unless_told_otherwise(site):
     answer = site(**ASKED, species="high-value").json()
     assert site.asked[0][1] == list(rules.SPECIES)
+    # They are what is looked for where nothing is said.
+    assert site(**ASKED).json() == answer
     assert answer["looking_for"]["name"] == "All high-value species" and answer["total"] > 36
     finds = [find for stop in answer["stops"] for one in stop["targets"] for find in one["finds"]]
-    assert {find["name"] for find in finds if find["chance"] is not None} == {"Stratum Tectonicas"}
-    assert len({find["name"] for find in finds}) > 1
+    # Those looked for; and cheaper ones only named on a planet that is listed.
+    assert len(answer["looking_for"]["species"]) == 12
+    looked_for = {one["name"] for one in answer["looking_for"]["species"]}
+    measured = {find["name"] for find in finds if find["chance"] is not None}
+    assert {"Stratum Tectonicas", "Tussock Virgam"} <= measured & looked_for and measured - looked_for
+    assert all({find["name"] for find in one["finds"]} & looked_for for stop in answer["stops"] for one in stop["targets"])
     assert site(**ASKED, species="stratum-cucumisis").status_code == 422
 
 
 def test_the_list_is_cut_and_says_how_many_there_are(site, monkeypatch):
     monkeypatch.setattr(targets, "TARGETS_MAX", 5)
-    answer = site(**ASKED).json()
+    answer = site(**ASKED, species="stratum-tectonicas").json()
     assert answer["total"] == 36 and answer["total_stops"] > len(answer["stops"])
     assert sum(len(one["targets"]) for one in answer["stops"]) <= 5
 

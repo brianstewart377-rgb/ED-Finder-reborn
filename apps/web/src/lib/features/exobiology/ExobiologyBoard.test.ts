@@ -12,7 +12,11 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
-import type { ExobiologyTarget, ExobiologyTargets } from '$lib/api/client';
+import type {
+  ExobiologyOnTheWay,
+  ExobiologyTarget,
+  ExobiologyTargets,
+} from '$lib/api/client';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
@@ -22,6 +26,7 @@ import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import recordedAll from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import recordedCucumisis from '../../../../cypress/fixtures/journeys/exobiology-cucumisis.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
+import recordedWay from '../../../../cypress/fixtures/journeys/exobiology-on-the-way.json';
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import { inGoodOrder } from './good-order';
 import { forgetTargets, keptTargets } from './kept-targets';
@@ -33,11 +38,15 @@ import {
   bestChance,
   bonusReason,
   chanceReason,
+  chanceReasons,
   chanceText,
+  countedNames,
+  eachWithItsChance,
   farOut,
   FIRST_ROWS,
   jumpRange,
   lastSeenLine,
+  leading,
   leadingStops,
   payInWords,
   percent,
@@ -67,6 +76,29 @@ vi.mock('$lib/auth/auth', async () => {
 const real = recorded as ExobiologyTargets;
 /** Every high-value species, around another real system. */
 const all = recordedAll as ExobiologyTargets;
+/** The system of it whose planets have Fumerola Extremus, as if nobody had measured
+ * how often it is there, which is so for a few kinds of planet. */
+const [CAN_GROW] = all.stops
+  .filter(({ targets }) => targets[0].finds[0].name === 'Fumerola Extremus')
+  .map((stop) => ({
+    ...stop,
+    evidence: 'possible' as const,
+    targets: stop.targets.map(({ finds: [find], ...target }) => {
+      const pay = (find.value_cr * target.pay_if_there_cr) / 29_137_700;
+      return {
+        ...target,
+        evidence: 'possible' as const,
+        finds: [{ ...find, chance: null, measured_on: null, sightings: 2208 }],
+        kinds: [{ genus: 'Fumerola', species: [find.name], chance: 1 }],
+        pay_cr: pay,
+        pay_if_there_cr: pay,
+      };
+    }),
+  }));
+const withOneThatCanGrow: ExobiologyTargets = {
+  ...all,
+  stops: [...all.stops.filter(({ rank }) => rank !== CAN_GROW.rank), CAN_GROW],
+};
 /** Both answers in one, best first: more systems than are shown at first. */
 const many: ExobiologyTargets = {
   ...real,
@@ -250,7 +282,7 @@ describe('the search', () => {
       system: real.start.id64,
       radiusLy: 100,
       jumpRangeLy: 62.5,
-      species: 'stratum-tectonicas',
+      species: 'high-value',
     });
     expect(kept()).toMatchObject({ jumpRange: '62,5', distance: 100 });
     cleanup();
@@ -558,24 +590,20 @@ describe('the list', () => {
 });
 
 describe('all the high-value species', () => {
-  async function searchForAll(): Promise<void> {
-    asked.mockResolvedValue(all);
+  async function searchForAll(answer = all): Promise<void> {
+    asked.mockResolvedValue(answer);
     await open();
-    await fireEvent.change(screen.getByLabelText('Looking for'), {
-      target: { value: 'high-value' },
-    });
     await search();
     await screen.findByTestId('exo-table');
   }
-  const stopAt = (evidence: string) =>
-    all.stops.findIndex((stop) => stop.evidence === evidence);
-
-  it('is one more choice, and Stratum Tectonicas stays the first', async () => {
-    await open();
-    expect(screen.getByLabelText('Looking for')).toHaveValue(
-      'stratum-tectonicas',
+  const planetsOf = (stop: ExobiologyTargets['stops'][number]) =>
+    within(
+      screen
+        .getAllByTestId('exo-stop')
+        .find((one) => one.dataset.stop === stop.system.id64)!,
     );
-    cleanup();
+
+  it('is what the page looks for, and Stratum Tectonicas alone stays a choice of theirs', async () => {
     await searchForAll();
     expect(asked.mock.calls[0][0].species).toBe('high-value');
     expect(
@@ -583,31 +611,97 @@ describe('all the high-value species', () => {
         /These 12 species pay 14.3 M to 20.0 M, or 71.6 M to 100.0 M/u,
       ),
     ).toBeVisible();
+    expect(kept().lookFor).toBeNull();
+    await fireEvent.change(screen.getByLabelText('Looking for'), {
+      target: { value: 'stratum-tectonicas' },
+    });
+    await search();
+    expect(asked.mock.lastCall![0].species).toBe('stratum-tectonicas');
+    // The next visit remembers it.
+    cleanup();
+    forgetSearch();
+    await open();
+    expect(screen.getByLabelText('Looking for')).toHaveValue(
+      'stratum-tectonicas',
+    );
   });
 
-  it('gives a percentage only to the species whose chance was measured', async () => {
+  it('names each kind of life on a planet with its own chance', async () => {
     await searchForAll();
-    const row = rowsShown()[stopAt('possible')];
+    const [stop] = all.stops.filter(
+      ({ targets }) => targets[0].kinds.length === 2,
+    );
+    const [planet] = planetsOf(stop).getAllByTestId('exo-planet');
+    expect(planet).toHaveTextContent(
+      'Fumerola Extremus 99%, Osseus Discus 45%',
+    );
+    expect(planet).toHaveTextContent('if all of it is there');
+  });
+
+  it('gives no percentage where nobody has measured one', async () => {
+    await searchForAll(withOneThatCanGrow);
+    const row = rowsShown().at(-1)!;
     expect(row).toHaveTextContent('2 planets on one trip');
     expect(row).toHaveTextContent('111 M if all of it is there');
     expect(row).not.toHaveTextContent('an hour');
-    const planet = within(
-      row.closest<HTMLElement>('[data-testid=exo-stop]')!,
-    ).getAllByTestId('exo-planet')[0];
+    const [planet] = planetsOf(CAN_GROW).getAllByTestId('exo-planet');
     expect(planet).toHaveTextContent('Fumerola Extremus');
     expect(planet).toHaveTextContent(/Can grow · \d+ life signals/u);
     expect(planet).not.toHaveTextContent('%');
-    for (const find of all.stops.flatMap((stop) =>
-      stop.targets.flatMap((target) => target.finds),
-    ))
-      expect(chanceText(find).endsWith('%')).toBe(
-        find.name === 'Stratum Tectonicas',
-      );
+  });
+
+  it('counts a kind that is one of several species once', async () => {
+    // A planet the trip's list has: some Recepta is there, one of two.
+    const stop = (recordedWay as unknown as ExobiologyOnTheWay[])[0].stops.find(
+      ({ targets }) => targets[0].finds[0].genus === 'Recepta',
+    )!;
+    const [target] = stop.targets;
+    expect(target.finds.filter(({ counted }) => counted)).toHaveLength(2);
+    expect(countedNames(target)).toBe('a Recepta');
+    expect(chanceText(leading(target))).toBe('97%');
+    expect(target.finds.map(chanceText)).toEqual(['71%', '26%']);
+    expect(whatToCheck(target)).toBe('land. Recepta is on its map.');
+    asked.mockResolvedValue({ ...all, stops: [stop] });
+    await openAndSearch();
+    await fireEvent.click(screen.getAllByTestId('exo-open')[0]);
+    const panel = screen.getByTestId('exo-panel');
+    expect(panel).toHaveTextContent('A planet has one Recepta at most');
+    expect(panel).toHaveTextContent('three samples at least 150 m apart');
+  });
+
+  it('says a reason once where it is the same for several species', () => {
+    const [{ targets }] = (
+      recordedWay as unknown as ExobiologyOnTheWay[]
+    )[0].stops.filter(({ targets: [one] }) => one.kinds.length === 5);
+    const [first, ...others] = chanceReasons(targets[0]);
+    expect(first).toBe(chanceReason(targets[0], targets[0].finds[0]));
+    expect(first).toContain('Measured on 3,738 mapped planets.');
+    expect(others).toEqual([
+      'Measured on 1,576 mapped planets.',
+      'Measured on 1,383 mapped planets.',
+      '',
+      'Measured on 1,586 mapped planets.',
+    ]);
+    expect(eachWithItsChance(targets[0])).toBe(
+      'Tussock Virgam 98%, Clypeus Margaritus 99%, Cactoida Vermis 68%, Stratum Tectonicas 45%, Osseus Discus 42%',
+    );
+  });
+
+  it('names three kinds of life and counts the rest', () => {
+    const [{ targets }] = (
+      recordedWay as unknown as ExobiologyOnTheWay[]
+    )[0].stops.filter(({ targets: [one] }) => one.kinds.length === 5);
+    expect(countedNames(targets[0])).toBe(
+      'Tussock Virgam, Clypeus Margaritus, Cactoida Vermis and 2 more',
+    );
+    expect(whatToCheck({ ...targets[0], landing: 'yes' })).toBe(
+      'land if it has life.',
+    );
   });
 
   it('says in the panel what is known of each species on a planet', async () => {
     await searchForAll();
-    const stop = all.stops.find((one) => one.targets[0].finds.length === 3)!;
+    const stop = all.stops.find((one) => one.targets[0].finds.length === 4)!;
     await fireEvent.click(
       screen.getByRole('button', {
         name: new RegExp(`${stop.system.name}: why this one`, 'u'),
@@ -615,10 +709,8 @@ describe('all the high-value species', () => {
     );
     const panel = await screen.findByTestId('exo-panel');
     expect(panel).toHaveTextContent('A map of this planet lists Cactoida.');
-    expect(panel).toHaveTextContent('on 13,347 planets of this kind');
-    expect(panel).toHaveTextContent('It could still be another Cactoida.');
     expect(panel).toHaveTextContent(
-      'three samples of each at least 500 m (Stratum), 300 m (Cactoida), 200 m (Tussock) apart',
+      'three samples of each at least 500 m (Stratum), 300 m (Cactoida), 200 m (Tussock), 150 m (Clypeus) apart',
     );
     expect(await axe.run(document.body)).toHaveProperty('violations', []);
   });
@@ -627,7 +719,7 @@ describe('all the high-value species', () => {
     await searchForAll();
     await fireEvent.click(screen.getByRole('button', { name: 'On average' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'First come systems where a species is known to be there',
+      'each species by its own chance, and the time for each too',
     );
   });
 });
@@ -838,7 +930,7 @@ describe('the words', () => {
 
   it('says where to look for Fumerola: at the vents, if the planet has any', async () => {
     const steps = async (geological_signals: number | null) => {
-      const stop = all.stops.find((one) => one.evidence === 'possible')!;
+      const stop = CAN_GROW;
       asked.mockResolvedValue({
         ...all,
         stops: [
@@ -864,9 +956,7 @@ describe('the words', () => {
     expect(await steps(0)).toBe(
       'No geological signals were counted here, and Fumerola grows on fumaroles, the vents at such a site. So do not expect it.',
     );
-    const [target] = all.stops.find(
-      (one) => one.evidence === 'possible',
-    )!.targets;
+    const [target] = CAN_GROW.targets;
     expect(whatToCheck({ ...target, geological_signals: 0 })).toBe(
       'map it, and land for Fumerola.',
     );
@@ -950,8 +1040,7 @@ describe('the words', () => {
     expect(said.get('Stratum Tectonicas gravity null')![0]).toContain(
       'Nobody has told of any life here.',
     );
-    const possible = all.stops.find((stop) => stop.evidence === 'possible')!;
-    const [target] = possible.targets;
+    const [target] = CAN_GROW.targets;
     expect(chanceReason(target, target.finds[0])).toContain(
       'Players have found it on 2,208 planets of this kind.',
     );
@@ -1032,8 +1121,7 @@ describe('the figures', () => {
     expect(payInWords(several, several.targets)).toMatch(
       /on average, \d+ M if all of it is there$/u,
     );
-    const possible = all.stops.find(({ evidence }) => evidence === 'possible')!;
-    expect(payInWords(possible, possible.targets)).toBe(
+    expect(payInWords(CAN_GROW, CAN_GROW.targets)).toBe(
       '111 M if all of it is there',
     );
   });
@@ -1071,8 +1159,7 @@ describe('the figures', () => {
     expect(bestChance(PLANETS)).toMatchObject({
       chance: Math.max(...chances),
     });
-    const possible = all.stops.find((stop) => stop.evidence === 'possible')!;
-    expect(bestChance(possible.targets)).toBeNull();
+    expect(bestChance(CAN_GROW.targets)).toBeNull();
     expect(bestChance([])).toBeNull();
   });
 
@@ -1080,7 +1167,7 @@ describe('the figures', () => {
     expect(
       leadingStops(everything(all)).map(({ what, figure }) => [what, figure]),
     ).toEqual([
-      ['Pays most', '156 M'],
+      ['Pays most', '194 M'],
       ['Best chance', '99%'],
       ['Nearest', '15.1 ly'],
     ]);
@@ -1234,7 +1321,7 @@ describe('a page that knows where they are', () => {
         system: real.start.id64,
         radiusLy: 50,
         jumpRangeLy: 65.3,
-        species: 'stratum-tectonicas',
+        species: 'high-value',
       },
     ]);
     // Nobody pressed anything, so the keyboard stays where it was.

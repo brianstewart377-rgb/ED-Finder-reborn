@@ -57,7 +57,7 @@
   import {
     bonusChip,
     chanceText,
-    countedNames,
+    eachWithItsChance,
     DISTANCES,
     farOut,
     FIRST_ROWS,
@@ -66,6 +66,7 @@
     jumpRange,
     jumpsText,
     lastSeenLine,
+    leading,
     leadingStops,
     lifeText,
     lookedTo,
@@ -405,6 +406,7 @@
     typedRange = kept.jumpRange;
     if (DISTANCES.some((one) => one === kept.distance))
       distance = kept.distance!;
+    species = SPECIES.find(({ id }) => id === kept.lookFor)?.id ?? species;
   });
 
   // Once it is known who is asking: what was found before.
@@ -566,6 +568,7 @@
       // the ship they fly then.
       jumpRange: typedRange.trim() === lastFill ? '' : typedRange.trim(),
       distance,
+      lookFor: species === SPECIES[0].id ? null : species,
     });
     const mine = ++generation;
     asking?.abort();
@@ -780,8 +783,8 @@
         <p data-testid="exo-before">
           Say where you are and how far you jump, and ED-Finder lists the
           planets nearby where {species === SPECIES[0].id
-            ? `${SPECIES[0].name} is likely`
-            : 'one of the best-paid species is likely or can grow'}.
+            ? 'one of the best-paid species is likely'
+            : 'Stratum Tectonicas is likely'}.
         </p>
       </Panel>
     {:else if answer.total === 0 && sampledHere === 0}
@@ -881,14 +884,14 @@
               label="Chance"
               help={oneSpecies
                 ? 'How often planets like this one have the species.'
-                : 'A percentage is how often planets like this one have the species. That is measured for Stratum Tectonicas, and for Stratum Cucumisis where a map shows a Stratum. "Can grow" means players have found the species on planets of this kind, and no more.'}
+                : 'How often planets like this one have the species. The big figure is for the one named first. "Can grow" means players have found the species on planets of this kind, and nobody has measured how often.'}
             />
             <Term
               label="On average"
               help={`What such a trip pays on average: how likely the species and the bonus are is in it already. "If it is there" is the pay when you find it. Planets of one system are one trip, and the list goes by the trip's pay for each hour. That is a rough guide and on the high side: pauses and the way to sell are not in it. ${
                 oneSpecies
                   ? 'A long shot can rank high: you scan first, and land only if there is life.'
-                  : 'First come systems where a species is known to be there or its chance is measured; then those where one can grow and there is life; then those where nobody has counted the life. Of several species that can grow on a planet only the best paid counts, unless they are known to be there.'
+                  : 'All that is likely to live on a planet is in it, each species by its own chance, and the time for each too. Systems where something only can grow come last.'
               }`}
             />
             <Term
@@ -1092,7 +1095,7 @@
         >{farOut(target)}</span
       >{/if}
     {#if !oneSpecies}
-      <small>{countedNames(target)}</small>
+      <small>{eachWithItsChance(target)}</small>
     {/if}
   </span>
 {/snippet}
@@ -1100,7 +1103,7 @@
 {#snippet chance(target: ExobiologyTarget)}
   {#if !target.sampled_at}
     <span class="chance"
-      >{chanceText(target.finds[0])}
+      >{chanceText(leading(target))}
       {#if lifeText(target)}<small>· {lifeText(target)}</small>{/if}</span
     >
   {/if}

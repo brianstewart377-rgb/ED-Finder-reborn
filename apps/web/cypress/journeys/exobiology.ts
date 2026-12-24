@@ -93,6 +93,9 @@ function aMemberFindsTargets(): ReturnType<typeof aMembersTrips> {
   const trips = aMemberOnExobiology();
   cy.get('#exo-start').should('have.value', 'Eta Carinae');
   cy.get('#exo-range').type('30');
+  cy.get('#exo-species')
+    .should('have.value', 'high-value')
+    .select('Stratum Tectonicas');
   cy.contains('button', 'Find targets').click();
   cy.wait('@targets').then(({ request }) => {
     expect(new URL(request.url).search).to.equal(
@@ -169,7 +172,11 @@ describe('What a member does on the Exobiology page', () => {
     });
     cy.contains('[data-testid=exo-planet]', 'Fumerola Extremus').should(
       'contain.text',
-      'Can grow',
+      'Fumerola Extremus 99%, Osseus Discus 45%',
+    );
+    cy.contains('[data-testid=exo-stop]', 'Tussock Virgam').should(
+      'contain.text',
+      'Clypeus Margaritus',
     );
     cy.injectAxe();
     cy.checkA11y();

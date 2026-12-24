@@ -74,3 +74,14 @@ periapsis of 260 to 261 or 320 to 321 degrees, a number that has nothing to do
 with life; left out are those that go round a pair of stars, or a star with no
 class. The lines of the tables in `rules.json` were chosen on other planets
 (20 to 21 and 140 to 141 degrees) and their figures then counted on all.
+
+`species-mapped.json`: 900 planets somebody has mapped, of the kinds the other
+high-value species grow on, from Spansh's bodies search on 24 December 2026. CUT to
+what the rules look at, with no name or place: kind of planet, atmosphere, gravity
+in g, temperature in K, volcanism, distance from the arrival star in light seconds,
+region of the galaxy, the star it goes round, biological signals, the kinds of life
+the surface map lists, and the species players logged there; of the last two only
+the ten kinds those species belong to. Drawn at random from 2,204 in systems that
+no figure in `species_cells.json` is from; left out are those that go round a pair of
+stars, and those far out whose star is not the one they arrive at. The figures were
+made from about 59,000 others, drawn by the argument of periapsis.

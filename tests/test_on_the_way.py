@@ -148,8 +148,13 @@ def test_what_only_can_grow_comes_after_what_is_known():
     # Graea Eork WI-T c6-7 and Stock 14 Sector JX-T c3-8.
     way = [tuple(real.records(file)[id64]["coords"][axis] for axis in "xyz") for id64 in (2018802341178, 2293546095922)]
     near, _ = real.found_along(flown_past.SPECIES, along.piece(way, 0), file)
+    # Stock 14 Sector JX-T c3-8, as if its planet were of a kind that nobody has measured.
+    last = targets.best_paid(flown_past.SPECIES, near, NOW)[-2].system.id64
+    near = replace(near, planets=[real.unmeasured(one, {"Biological": 2}) if one.system_id64 == last else one
+                                  for one in near.planets])
     stops = targets.best_paid(flown_past.SPECIES, near, NOW)
-    assert [one.evidence for one in stops] == [targets.KNOWN] * 3 + [targets.POSSIBLE]
+    assert [one.evidence for one in stops] == [targets.KNOWN] * (len(stops) - 1) + [targets.POSSIBLE] and len(stops) > 2
+    assert stops[-1].system.id64 == last
     assert stops[-1].pay_cr > min(one.pay_cr for one in stops)
 
 

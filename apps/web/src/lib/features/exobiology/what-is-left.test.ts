@@ -65,12 +65,35 @@ describe('what is left of a system', () => {
     expect(left.cr_per_hour).toBeLessThan(THREE.cr_per_hour);
   });
 
+  it('counts a kind of life that is one of several species once', () => {
+    // As the site has it for Recepta: 50% this one and 46% that one is 96%.
+    const [first, second] = THREE.targets.map((target) => ({
+      ...target,
+      finds: [
+        { ...target.finds[0], chance: 0.5 },
+        { ...target.finds[0], chance: 0.46 },
+      ],
+      kinds: [{ genus: 'Recepta', species: ['this', 'that'], chance: 0.96 }],
+    }));
+    const stop = {
+      ...THREE,
+      targets: [first, second],
+      minutes_if_nothing: 100,
+      minutes: 5 + first.minutes + second.minutes + 100 * 0.04 * 0.04,
+    };
+    expect(withOnly(stop, [second]).minutes).toBeCloseTo(
+      5 + second.minutes + 100 * 0.04,
+      5,
+    );
+  });
+
   it('goes by the planets that are left, where the sure one is marked', () => {
     const sure = { ...good, evidence: 'known' as const };
     const other = {
       ...poor[0],
       evidence: 'possible' as const,
       finds: [{ ...poor[0].finds[0], chance: null }],
+      kinds: [{ ...poor[0].kinds[0], chance: 1 }],
     };
     const stop = {
       ...THREE,
