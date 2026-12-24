@@ -19,7 +19,7 @@ import secrets
 import unicodedata
 import uuid
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 PREFIX = "edfp_"
 MAX_ACTIVE_KEYS = 5
@@ -124,9 +124,21 @@ async def last_heard(conn: Any, account_id: uuid.UUID) -> Optional[datetime]:
         account_id)
 
 
+class InUse(NamedTuple):
+    """A live key, and whose it is."""
+    plugin_key_id: uuid.UUID
+    account_id: uuid.UUID
+
+
 async def account_for_key(conn: Any, secret: Optional[str], now: Optional[datetime] = None) -> Optional[uuid.UUID]:
-    """The account a key belongs to, if the key is live and its account is
-    active; None otherwise. Notes the key's use at most every few minutes."""
+    """The account a key belongs to, as ``live_key`` has it."""
+    key = await live_key(conn, secret, now)
+    return None if key is None else key.account_id
+
+
+async def live_key(conn: Any, secret: Optional[str], now: Optional[datetime] = None) -> Optional[InUse]:
+    """The key, if it is live and its account is active; None otherwise. Notes
+    the key's use at most every few minutes."""
     if not secret or not secret.startswith(PREFIX) or len(secret) > 200:
         return None
     row = await conn.fetchrow(
@@ -146,4 +158,4 @@ async def account_for_key(conn: Any, secret: Optional[str], now: Optional[dateti
                    OR last_used_at < coalesce($2, transaction_timestamp()) - make_interval(secs => $3))""",
         row["plugin_key_id"], now, LAST_USED_EVERY_SECONDS,
     )
-    return row["account_id"]
+    return InUse(row["plugin_key_id"], row["account_id"])

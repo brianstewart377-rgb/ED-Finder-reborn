@@ -7,6 +7,10 @@ another identity does, because a key lets a program send to the member's
 account. Every write needs the site's own origin. Making and cancelling are
 written to the security record.
 
+With each key goes what comes from the PC it is on (haul/heard.py): the
+plugin's version, and for each commander played there when something of the game
+last came and when exploration did. That goes with the key when it is cancelled.
+
 Until migration 034 has been applied the routes answer 503.
 """
 from __future__ import annotations
@@ -23,11 +27,26 @@ from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.exobiology import position
-from edfinder_api.haul import keys
+from edfinder_api.haul import heard, keys
+from edfinder_api.routers.plugin_download import plugin_zip
 
 router = APIRouter(prefix="/api/v1/plugin/keys", tags=["plugin-keys"])
 
 NOT_READY = "Plugin keys are not ready on this site yet."
+
+
+class PluginCommander(BaseModel):
+    """One of the member's commanders, played on the PC with this key."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    # The game's own time of the newest line that came from there.
+    game_at: datetime
+    # The same of the newest line of exploration; empty when none has come.
+    explored_at: Optional[datetime] = None
+    # They have flown on since, and no exploration of it came. False also means
+    # that it is not known yet.
+    sends_no_exploration: bool = False
 
 
 class PluginKey(BaseModel):
@@ -38,6 +57,13 @@ class PluginKey(BaseModel):
     created_at: datetime
     last_used_at: Optional[datetime] = None
     revoked_at: Optional[datetime] = None
+    # The plugin there, as it said last; empty until it has.
+    plugin_version: Optional[str] = None
+    # The one this site gives out, when that is newer.
+    newer_version: Optional[str] = None
+    # Who is played there, the one who played last first. Empty until something
+    # of the game has come, and until migration 063.
+    commanders: list[PluginCommander] = Field(default_factory=list)
 
 
 class PluginKeyRequest(BaseModel):
@@ -66,12 +92,33 @@ async def _ready(conn) -> None:
         raise HTTPException(503, NOT_READY)
 
 
+def _given_out() -> Optional[str]:
+    """The version of the plugin that this site gives out."""
+    try:
+        return plugin_zip()[0]
+    except FileNotFoundError:
+        return None
+
+
+def _shown(row: dict, pc: Optional[heard.PC]) -> PluginKey:
+    if pc is None:
+        return PluginKey(**row)
+    newest = _given_out()
+    return PluginKey(
+        **row, plugin_version=pc.plugin_version,
+        newer_version=newest if heard.is_older(pc.plugin_version, newest) else None,
+        commanders=[PluginCommander(
+            name=one.name, game_at=one.game_at, explored_at=one.explored_at,
+            sends_no_exploration=one.sends_no_exploration) for one in pc.commanders])
+
+
 @router.get("", response_model=list[PluginKey], operation_id="listPluginKeys")
 async def list_plugin_keys(request: Request, pool: asyncpg.Pool = Depends(get_pool)) -> list[PluginKey]:
     user = await _member(request)
     async with pool.acquire() as conn:
         await _ready(conn)
-        return [PluginKey(**row) for row in await keys.list_keys(conn, user.account_id)]
+        pcs = await heard.of_member(conn, user.account_id)
+        return [_shown(row, pcs.get(row["plugin_key_id"])) for row in await keys.list_keys(conn, user.account_id)]
 
 
 @router.post("", response_model=NewPluginKey, status_code=201, operation_id="createPluginKey")
@@ -114,6 +161,7 @@ async def revoke_plugin_key(
             await write_security_audit_event(
                 conn, event_type="plugin_key.revoked", succeeded=True, account_id=user.account_id,
                 metadata={"plugin_key_id": str(plugin_key_id)})
+            await heard.forget(conn, plugin_key_id)
             # With the last key goes where the plugin said the member is: a
             # plugin without a key can no longer ask for that to be forgotten.
             live = any(row["revoked_at"] is None for row in await keys.list_keys(conn, user.account_id))

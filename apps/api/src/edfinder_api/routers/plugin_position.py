@@ -14,7 +14,6 @@ The plugin signs in with the member's key, as it does for events
 from __future__ import annotations
 
 from typing import Optional
-import uuid
 
 import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -23,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.exobiology import position
-from edfinder_api.haul import keys, readings
+from edfinder_api.haul import heard, keys, readings
 from edfinder_api.journal.commanders import FID_PATTERN, verified_commanders
 from edfinder_api.routers.plugin_events import NOT_LINKED, key_from
 
@@ -63,13 +62,13 @@ def _key(authorization: Optional[str]) -> str:
     return secret
 
 
-async def _account(conn: asyncpg.Connection, secret: str) -> uuid.UUID:
+async def _key_in_use(conn: asyncpg.Connection, secret: str) -> keys.InUse:
     if not (await keys.ready(conn) and await position.ready(conn)):
         raise HTTPException(503, NOT_READY)
-    account = await keys.account_for_key(conn, secret)
-    if account is None:
+    key = await keys.live_key(conn, secret)
+    if key is None:
         raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
-    return account
+    return key
 
 
 @router.post("", response_model=PluginPositionKept, operation_id="sendPluginPosition")
@@ -83,12 +82,15 @@ async def send_plugin_position(
         seen_at = readings.when({"timestamp": body.at})
     except readings.Refused as refused:
         raise HTTPException(422, str(refused)) from None
-    async with pool.acquire() as conn, conn.transaction():
-        account = await _account(conn, secret)
-        linked = {row["journal_fid"] for row in await verified_commanders(conn, account)}
-        if not FID_PATTERN.fullmatch(body.fid) or body.fid not in linked:
-            raise HTTPException(403, NOT_LINKED)
-        return PluginPositionKept(kept=await position.keep(conn, account, body.fid, body.system, seen_at))
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            key = await _key_in_use(conn, secret)
+            linked = {row["journal_fid"] for row in await verified_commanders(conn, key.account_id)}
+            if not FID_PATTERN.fullmatch(body.fid) or body.fid not in linked:
+                raise HTTPException(403, NOT_LINKED)
+            kept = await position.keep(conn, key.account_id, body.fid, body.system, seen_at)
+        await heard.note_place(conn, key.plugin_key_id, body.fid, seen_at)
+    return PluginPositionKept(kept=kept)
 
 
 @router.post("/forget", response_model=PluginPositionsForgotten, operation_id="forgetPluginPositions")
@@ -98,5 +100,5 @@ async def forget_plugin_positions(
 ) -> PluginPositionsForgotten:
     secret = _key(authorization)
     async with pool.acquire() as conn, conn.transaction():
-        account = await _account(conn, secret)
-        return PluginPositionsForgotten(forgotten=await position.forget(conn, account))
+        key = await _key_in_use(conn, secret)
+        return PluginPositionsForgotten(forgotten=await position.forget(conn, key.account_id))

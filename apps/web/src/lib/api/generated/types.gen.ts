@@ -6976,6 +6976,30 @@ export type PluginBatch = {
 };
 
 /**
+ * PluginCommander
+ *
+ * One of the member's commanders, played on the PC with this key.
+ */
+export type PluginCommander = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Game At
+     */
+    game_at: string;
+    /**
+     * Explored At
+     */
+    explored_at?: string | null;
+    /**
+     * Sends No Exploration
+     */
+    sends_no_exploration?: boolean;
+};
+
+/**
  * PluginJournalFile
  */
 export type PluginJournalFile = {
@@ -7125,6 +7149,18 @@ export type PluginKey = {
      * Revoked At
      */
     revoked_at?: string | null;
+    /**
+     * Plugin Version
+     */
+    plugin_version?: string | null;
+    /**
+     * Newer Version
+     */
+    newer_version?: string | null;
+    /**
+     * Commanders
+     */
+    commanders?: Array<PluginCommander>;
 };
 
 /**

@@ -68,9 +68,9 @@ function isLater(
   return !Number.isNaN(a) && !Number.isNaN(b) && a > b;
 }
 
-/** "as of 14:02 today", "as of 14:02 yesterday", or "as of 3 Nov 2025,
- * 14:02". Empty when the time is not a time. */
-export function asOf(
+/** "14:02 today", "14:02 yesterday", or "3 Nov 2025, 14:02". Empty when the
+ * time is not a time. */
+export function clockAndDay(
   value: string | null | undefined,
   now: Date = new Date(),
   { timeZone }: TimeOptions = {},
@@ -84,16 +84,26 @@ export function asOf(
     minute: '2-digit',
   }).format(date);
   const yesterday = new Date(now.valueOf() - 24 * 60 * 60 * 1000);
-  if (day(date, timeZone) === day(now, timeZone)) return `as of ${clock} today`;
+  if (day(date, timeZone) === day(now, timeZone)) return `${clock} today`;
   if (day(date, timeZone) === day(yesterday, timeZone))
-    return `as of ${clock} yesterday`;
+    return `${clock} yesterday`;
   const when = new Intl.DateTimeFormat(LANGUAGE, {
     timeZone,
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   }).format(date);
-  return `as of ${when}, ${clock}`;
+  return `${when}, ${clock}`;
+}
+
+/** The same after "as of". Empty when the time is not a time. */
+export function asOf(
+  value: string | null | undefined,
+  now: Date = new Date(),
+  options: TimeOptions = {},
+): string {
+  const when = clockAndDay(value, now, options);
+  return when && `as of ${when}`;
 }
 
 /** Whether the carrier's column has anything to show: until its figures are
@@ -178,10 +188,25 @@ export function isCovered(good: HaulGood): boolean {
 /** How long the plugin has been quiet. Amber (`quiet`) from this many minutes. */
 export const PLUGIN_QUIET_AFTER_MINUTES = 30;
 
+/** How long ago the plugin reached the site. The site notes a key's use at most
+ * every five minutes, so a recent time is only "in the last 5 minutes". */
+export function heardAgo(date: Date, now: Date): string {
+  const minutes = minutesSince(date, now);
+  if (minutes < 5) return 'in the last 5 minutes';
+  if (minutes < 60) return `${minutes} minutes ago`;
+  if (minutes < 24 * 60) {
+    const hours = Math.floor(minutes / 60);
+    return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
+  }
+  const days = Math.floor(minutes / (24 * 60));
+  return days === 1 ? '1 day ago' : `${days} days ago`;
+}
+const minutesSince = (date: Date, now: Date): number =>
+  Math.max(0, Math.floor((now.valueOf() - date.valueOf()) / 60_000));
+
 /** What the page says after "Plugin:", which is when the plugin last reached
- * the site. The site notes a key's use at most every five minutes, so a recent
- * time is only "in the last 5 minutes". The game or EDMC may simply be closed,
- * so the amber line asks, and does not say that anything is wrong. */
+ * the site. The game or EDMC may simply be closed, so the amber line asks, and
+ * does not say that anything is wrong. */
 export function pluginLine(
   value: string | null | undefined,
   now: Date = new Date(),
@@ -192,21 +217,8 @@ export function pluginLine(
       text: 'not heard from yet. Is EDMC running?',
       quiet: true,
     };
-  const minutes = Math.max(
-    0,
-    Math.floor((now.valueOf() - date.valueOf()) / 60_000),
-  );
-  const quiet = minutes >= PLUGIN_QUIET_AFTER_MINUTES;
-  let ago: string;
-  if (minutes < 5) ago = 'in the last 5 minutes';
-  else if (minutes < 60) ago = `${minutes} minutes ago`;
-  else if (minutes < 24 * 60) {
-    const hours = Math.floor(minutes / 60);
-    ago = hours === 1 ? '1 hour ago' : `${hours} hours ago`;
-  } else {
-    const days = Math.floor(minutes / (24 * 60));
-    ago = days === 1 ? '1 day ago' : `${days} days ago`;
-  }
+  const ago = heardAgo(date, now);
+  const quiet = minutesSince(date, now) >= PLUGIN_QUIET_AFTER_MINUTES;
   return {
     text: quiet ? `${ago}. Is EDMC running?` : ago,
     quiet,
