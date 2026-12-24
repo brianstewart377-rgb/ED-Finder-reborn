@@ -460,7 +460,7 @@ def test_a_field_the_line_does_not_have_stays_not_known(database):
 
 
 def test_a_line_is_filled_in_only_from_itself_not_from_a_later_one_about_the_same_thing(database):
-    """Two samples of one species on one body are kept as one, the first."""
+    """Two samples of one species on one body are two lines, and each keeps what it said."""
     sample = real_line("ScanOrganic", ScanType="Log")
     later = {**sample, "timestamp": "2026-01-18T09:10:43Z", "WasLogged": True}
     old_file, old_events = as_the_page_sends_it([WHOSE, sample])
@@ -471,7 +471,10 @@ def test_a_line_is_filled_in_only_from_itself_not_from_a_later_one_about_the_sam
         return await sent(client, upload(new_file, new_events))
 
     receipt = through_the_routes(database, scenario)
-    assert receipt["events_filled"] == 0 and "WasLogged" not in payloads(database)["ScanOrganic"]
+    assert (receipt["events_filled"], receipt["events_inserted"]) == (0, 2)
+    assert database.execute("""SELECT event_payload->'WasLogged' FROM v3_private.journal_event
+                                WHERE event_type = 'ScanOrganic' ORDER BY event_timestamp""").fetchall() == [
+        (None,), (True,)]
 
 
 def test_a_file_is_asked_for_until_all_of_it_has_been_read_again_by_the_new_page(database):

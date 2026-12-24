@@ -221,16 +221,15 @@ def read_trip(lines: list[dict[str, Any]], first_day: str, last_day: str | None 
     new = {body(one) for one in scans
            if one["payload"].get("WasDiscovered") is False and one["payload"].get("WasMapped") is not True}
     sums = trips.sums_from(jumps, before[-1] if before else None)
+    finished = my_samples.carried([one for one in on_it if one["event_type"] == "ScanOrganic"]).samples
     return {
         "time_zone": zone,
         **sums,
         "bodies_scanned": len({body(one) for one in scans}),
         "first_discoveries": len(new - known),
-        "samples": sum(one["event_type"] == "ScanOrganic" and one["payload"]["ScanType"] == "Analyse"
-                       for one in on_it),
-        "sampled_cr": my_samples.worth_of(
-            my_samples.carried([one for one in on_it if one["event_type"] == "ScanOrganic"]).samples,
-            my_samples.Read({}, {}, {}, ())),
+        "samples": len({(*body(one), one["payload"]["Species"]) for one in on_it
+                        if one["event_type"] == "ScanOrganic" and one["payload"]["ScanType"] == "Analyse"}),
+        "sampled_cr": my_samples.worth_of(finished, my_samples.Read({}, {}, {}, ())),
         "stops_planned": None if planned is None else len(planned),
         "stops_visited": trips.visited(planned, jumps, sums["route"]),
         "earned_cr": sum(sale_income(one["event_type"], one["payload"]) for one in on_it if one["event_type"] in SALES),

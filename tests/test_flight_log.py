@@ -197,6 +197,20 @@ def test_on_foot_the_samples_go_and_the_scans_stay():
         "samples": 1, "bodies": 0, "worth_cr": 5 * 19_010_800, "older": 0}
 
 
+def test_a_sample_lost_and_taken_again_on_the_same_planet_is_one_and_each_death_takes_its_own():
+    lines = [*flown_with_a_death(came_back=j.RECOVER),
+             j.sampled("Stratum Tectonicas", j.YU_P_D4, f"{LONG}T11:30:00Z", logged=False),
+             j.changed(j.DIED, f"{LONG}T12:00:00Z"), j.changed(j.RECOVER, f"{LONG}T12:01:00Z"),
+             j.sampled("Stratum Tectonicas", j.YU_P_D4, f"{LONG}T12:30:00Z", logged=False)]
+    (stop,) = [one for one in day(*lines)["stops"] if one["deaths"]]
+    assert stop["samples"] == ["Stratum Tectonicas"]
+    assert [one["lost"]["samples"] for one in stop["deaths"]] == [1, 1]
+    # And two of one species on two planets are two, as ever.
+    other = j.sampled("Stratum Tectonicas", (*j.YU_P_D4[:1], 36, *j.YU_P_D4[2:]), f"{LONG}T12:40:00Z")
+    (stop,) = [one for one in day(*lines, other)["stops"] if one["deaths"]]
+    assert stop["samples"] == ["Stratum Tectonicas"] * 2
+
+
 def test_what_was_sold_before_or_lost_with_the_ship_before_is_not_lost_again():
     sold = j.changed(j.OLD_SCANS_SOLD, f"{LONG}T10:50:00Z", Systems=[f.YU_P])
     after = flown_with_a_death(j.sale(["Stratum Tectonicas"], f"{LONG}T10:50:00Z"), sold)
