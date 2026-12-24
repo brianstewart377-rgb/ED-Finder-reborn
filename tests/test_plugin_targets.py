@@ -41,7 +41,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://plugin-targets-test.invalid")
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import ranking, targets  # noqa: E402
+from edfinder_api.exobiology import ranking, rules, targets  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import my_route, plugin_targets as route  # noqa: E402
@@ -58,7 +58,9 @@ SOMEBODY = uuid.UUID(int=42)
 HOME = real.ETA_CARINAE
 # The first two systems on the page's list from there, with a 30 ly ship.
 FIRST, SECOND = 630496135763, 371145512098
-ASKED = {"system": HOME, "jump_range_ly": 30, "radius_ly": 50}
+# The first one for all high-value species: one planet with five kinds of life.
+MANY = 2968761674065
+ASKED = {"system": HOME, "jump_range_ly": 30, "radius_ly": 50, "look_for": rules.STRATUM}
 
 
 class Bodies(NoDatabase):
@@ -72,10 +74,10 @@ class Bodies(NoDatabase):
         return self
 
 
-def planets_of(system: int) -> dict[int, int]:
+def planets_of(system: int, look_for: str = rules.STRATUM) -> dict[int, int]:
     """The likely ones of a system: the game's number of each, and ED-Finder's."""
     return {one.planet.frontier_body_id: one.planet.body_pk
-            for stop in the_pages_list() if stop.system.id64 == system for one in stop.targets}
+            for stop in the_pages_list(look_for=look_for) if stop.system.id64 == system for one in stop.targets}
 
 
 @pytest.fixture(autouse=True)
@@ -152,8 +154,9 @@ def site(monkeypatch):
 
 def the_pages_list(**changes) -> list[targets.Stop]:
     asked = {**ASKED, **changes}
-    found = real.found_near(route.SPECIES, start=asked["system"], radius_ly=asked["radius_ly"])
-    return targets.ranked(route.SPECIES, found, asked["jump_range_ly"], datetime.now(timezone.utc))
+    species = rules.CHOICES[asked["look_for"]].species
+    found = real.found_near(species, start=asked["system"], radius_ly=asked["radius_ly"])
+    return targets.ranked(species, found, asked["jump_range_ly"], datetime.now(timezone.utc))
 
 
 def test_the_best_few_of_the_pages_own_list_in_its_order(site):
@@ -169,10 +172,36 @@ def test_the_best_few_of_the_pages_own_list_in_its_order(site):
         record["name"], *(record["coords"][axis] for axis in "xyz"))
     assert first["pay_cr"] == round(best[0].pay_cr)
     assert first["planets"] == [
-        {"name": name, "number": number, "species": ["Stratum Tectonicas"], "genera": ["Stratum"], "chance": 0.97,
-         "seen": False, "distance_ls": distance}
+        {"name": name, "number": number, "species": ["Stratum Tectonicas"], "genera": ["Stratum"],
+         "kinds": [{"genus": "Stratum", "name": "Stratum Tectonicas"}], "chance": 0.97, "seen": False, "distance_ls": distance}
         for name, number, distance in (("D 4", 35, 37885.453125), ("D 6", 39, 36433.910156))]
     assert first["pay_if_there_cr"] == round(best[0].pay_if_there_cr) and answer["searched_ly"] == 50
+
+
+def test_a_planet_of_many_kinds_names_each_as_the_page_does(site):
+    answer = site({**ASKED, "look_for": rules.HIGH_VALUE}).json()
+    assert site.read == [(HOME, list(rules.SPECIES), 50, MEMBER)]
+    best = the_pages_list(look_for=rules.HIGH_VALUE)
+    assert [one["id64"] for one in answer["stops"]] == [str(one.system.id64) for one in best[:route.STOPS_MAX]]
+    [planet], [wanted] = answer["stops"][0]["planets"], best[0].targets
+    assert answer["stops"][0]["id64"] == str(MANY)
+    assert planet["kinds"] == [
+        {"genus": "Tussocks", "name": "Tussock Virgam"}, {"genus": "Clypeus", "name": "Clypeus Margaritus"},
+        {"genus": "Cactoid", "name": "Cactoida Vermis"}, {"genus": "Stratum", "name": "Stratum Tectonicas"},
+        {"genus": "Osseus", "name": "Osseus Discus"}]
+    assert planet["chance"] == wanted.kinds[0].chance == wanted.finds[0].likely.weight
+    # What cannot be told apart from afar is a kind, and its chance is that of all of them.
+    several = next(one for one in best if any(len(kind.species) > 1 for kind in one.targets[0].kinds))
+    [kind] = several.targets[0].kinds
+    told = route._planet(several.targets[0], several.system.name)
+    assert [one.model_dump() for one in told.kinds] == [{"genus": "Recepta", "name": "a Recepta"}]
+    assert told.chance == kind.chance > several.targets[0].finds[0].likely.weight and len(told.species) > 1
+
+
+def test_a_plugin_from_before_is_answered_for_the_one_species_its_words_promise(site):
+    before = {key: value for key, value in ASKED.items() if key != "look_for"}
+    assert site(before).json() == site(ASKED).json()
+    assert [one[1] for one in site.read] == [["stratum-tectonicas"]] * 2
 
 
 def test_the_system_they_are_in_is_told_apart_and_the_ones_passed_are_left_out(site):
@@ -184,7 +213,7 @@ def test_the_system_they_are_in_is_told_apart_and_the_ones_passed_are_left_out(s
 
 
 def test_what_the_member_has_sampled_is_left_out(site):
-    found = real.found_near(route.SPECIES, radius_ly=50)
+    found = real.found_near(rules.CHOICES[rules.STRATUM].species, radius_ly=50)
     at = datetime(2026, 12, 1, tzinfo=timezone.utc)
     planets = {one.name: one.body_pk for one in found.planets}
     name = real.records()[FIRST]["name"]
@@ -256,7 +285,7 @@ def test_only_with_a_live_key(site):
 @pytest.mark.parametrize("change", [
     {"system": str(HOME)}, {"system": 0}, {"system": 2 ** 63}, {"radius_ly": 101}, {"radius_ly": 0},
     {"jump_range_ly": 4.9}, {"jump_range_ly": 501}, {"leave_out": [1] * 201}, {"leave_out": ["x"]}, {"fid": MY_FID},
-    {"name": "Eta Carinae"}], ids=str)
+    {"name": "Eta Carinae"}, {"look_for": "bacterium"}, {"look_for": None}], ids=str)
 def test_anything_else_is_refused_before_the_database(site, change):
     assert site({**ASKED, **change}, pool=NoDatabase(may_be_used=False)).status_code == 422
 
@@ -329,6 +358,11 @@ def test_the_plugin_asks_the_address_the_site_has_within_its_limits():
     assert (plugin.JUMP_RANGE_MIN, plugin.JUMP_RANGE_MAX) == (targets.JUMP_RANGE_MIN_LY, targets.JUMP_RANGE_MAX_LY)
     assert (plugin.DISTANCE_USUAL, plugin.DISTANCE_MAX) == (targets.RADIUS_DEFAULT_LY, targets.RADIUS_MAX_LY)
     assert plugin.PASSED_MAX == route.LEAVE_OUT_MAX
+    # What can be looked for, as the page names it, and the one it opens with.
+    page = {one["name"]: one["schema"] for one in app.openapi()["paths"]["/api/v1/exobiology/targets"]["get"]["parameters"]}
+    asked = app.openapi()["components"]["schemas"]["PluginTargetsAsked"]["properties"]["look_for"]
+    assert plugin.LOOK_FOR == {one.id: one.name for one in rules.CHOICES.values()} and set(asked["enum"]) == set(plugin.LOOK_FOR)
+    assert next(iter(plugin.LOOK_FOR)) == page["species"]["default"] == rules.HIGH_VALUE
 
 
 # -- the plugin's side ---------------------------------------------------------------------
@@ -338,10 +372,10 @@ class Pilot:
     """A member on one PC, with both boxes ticked unless told otherwise, whose
     plugin asks the site above."""
 
-    def __init__(self, site, tells=True, shows=True, jump_range="30", distance=""):
+    def __init__(self, site, tells=True, shows=True, jump_range="30", distance="", look_for=rules.STRATUM):
         self.site, self.config, self.clock = site, FakeConfig(), Clock(1000.0)
         plugin.PlaceChoice(lambda: self.config).choose(tells)
-        plugin.TargetChoice(lambda: self.config).choose(shows, jump_range, distance)
+        plugin.TargetChoice(lambda: self.config).choose(shows, jump_range, distance, look_for)
         self.asked, self.answers, self.changes = [], [], 0
         # What was told of Skip, and what the site is to say to it.
         self.told, self.replies = [], []
@@ -787,7 +821,7 @@ def test_however_fast_they_jump_it_asks_at_most_once_a_minute(site):
     ((503, 90), 90, "no answer from ED-Finder"), (429, 60, "no answer from ED-Finder"),
     (200, 60, "no answer from ED-Finder"), ((200, {"stops": "?"}), 60, "no answer from ED-Finder"),
     ((200, {"known": True, "here": None, "stops": [{"id64": "5"}]}), 60, "no answer from ED-Finder"),
-    (404, 3600, "this ED-Finder cannot say"), (422, 3600, "this ED-Finder cannot say")], ids=str)
+    (404, 3600, "this ED-Finder cannot say")], ids=str)
 def test_a_site_that_is_slow_old_or_away_is_left_alone_for_a_while(site, answer, wait, said):
     pilot = Pilot(site)
     pilot.answers = [answer]
@@ -798,6 +832,138 @@ def test_a_site_that_is_slow_old_or_away_is_left_alone_for_a_while(site, answer,
     assert len(pilot.asked) == 1
     pilot.later(2)
     assert len(pilot.asked) == 2 and pilot.target.view().system == FIRST
+
+
+# -- what is looked for
+
+
+def sampled(system: int, number: int, code: str) -> dict:
+    """The real line, with the game's name of another species."""
+    return {**my_journal.sampled("Stratum Tectonicas", (str(system), number), "2026-12-22T12:00:00Z"),
+            "Species": "$Codex_Ent_%s_Name;" % code}
+
+
+def test_a_planet_of_many_kinds_takes_one_line_and_loses_each_as_it_is_sampled(site):
+    pilot = Pilot(site, look_for=rules.HIGH_VALUE)
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.asked == [{**ASKED, "leave_out": [], "look_for": "high-value"}]
+    assert pilot.shows() == [
+        "Next target: Bleia Eork VJ-P b39-1", "Tussock Virgam, Clypeus Margaritus and 3 more on B 3",
+        "2 jumps · 240 M on average, 351 M if all of it is there · chance of Tussock Virgam 98%"]
+    pilot.jump(MANY)
+    pilot.later()
+    number = next(iter(planets_of(MANY, rules.HIGH_VALUE)))
+    for code, left in (("Tussocks_14", "Clypeus Margaritus, Cactoida Vermis and 2 more on B 3"),
+                       # One of a kind is all of that kind, whichever species it was.
+                       ("Clypeus_03", "Cactoida Vermis, Stratum Tectonicas and Osseus Discus on B 3"),
+                       ("Osseus_02", "Cactoida Vermis and Stratum Tectonicas on B 3"),
+                       ("Cactoid_05", "Stratum Tectonicas on B 3")):
+        pilot.line(sampled(MANY, number, code))
+        assert pilot.shows()[0] == "Here: " + left
+    pilot.line(sampled(MANY, number, "Stratum_07"))
+    assert pilot.shows()[0].startswith("Next target: ")
+
+
+def test_what_the_games_map_does_not_list_is_not_named(site):
+    pilot = Pilot(site, look_for=rules.HIGH_VALUE)
+    pilot.jump(MANY)
+    pilot.later()
+    number = next(iter(planets_of(MANY, rules.HIGH_VALUE)))
+    pilot.line({**signals(number, "SAASignalsFound", 3, "Bacterial", "Osseus", "Stratum"), "SystemAddress": MANY})
+    assert pilot.shows()[0] == "Here: Stratum Tectonicas and Osseus Discus on B 3"
+
+
+def a_stop(*planets: tuple, **changes) -> "plugin.Stop":
+    """Each planet: its name, its chance, whether it was seen, and the names of its kinds."""
+    return plugin.Stop({"id64": "1", "name": "Sol", "x_ly": 0, "y_ly": 0, "z_ly": 0, "pay_cr": 40_000_000,
+                        "pay_if_there_cr": 90_000_000, "planets": [{
+                            "name": name, "number": 1, "species": [], "genera": [], "chance": chance, "seen": seen,
+                            "kinds": [{"genus": kind.split()[-1], "name": kind} for kind in kinds]}
+                            for name, chance, seen, *kinds in planets], **changes})
+
+
+def test_planets_with_other_life_are_told_apart_and_the_chance_says_of_what():
+    stop = a_stop(("A 1", 0.6, False, "a Recepta", "Cactoida Vermis"), ("A 2", 0.7, False, "Stratum Tectonicas"),
+                  ("A 3", 0.2, False, "a Recepta", "Cactoida Vermis"))
+    assert stop.life(stop.planets) == "a Recepta and Cactoida Vermis on A 1 and A 3; Stratum Tectonicas on A 2"
+    assert stop.chance(stop.planets) == "chance of Stratum Tectonicas 70%"
+    assert stop.worth() == "40 M on average, 90 M if all of it is there"
+    # Three are named: "1 more" is no shorter than its name.
+    assert plugin.few_words(["a", "b", "c"]) == "a, b and c" and plugin.few_words(list("abcd")) == "a, b and 2 more"
+    seen = a_stop(("A 1", 1, True, "Recepta Umbrux", "Cactoida Vermis"), ("A 2", 1, False, "Stratum Tectonicas"))
+    assert seen.chance(seen.planets) == "Recepta Umbrux seen there"
+    one = a_stop(("A 1", 1, True, "Recepta Umbrux"))
+    assert one.chance(one.planets) == "seen there"
+    # Without anything to look for it is no target, and that is no answer.
+    with pytest.raises(ValueError, match="nothing"):
+        a_stop(("A 1", 0.6, False))
+
+
+class SiteBefore:
+    """An ED-Finder from before 0.16.0: it refuses the word, and its answer has no kinds."""
+
+    def __init__(self, site):
+        self.site, self.old = site, True
+
+    def __call__(self, body, **more):
+        if not self.old:
+            return self.site(body, **more)
+        if "look_for" in body:
+            return types.SimpleNamespace(status_code=422)
+        told = self.site(body, **more).json()
+        for stop in [*told["stops"], *([told["here"]] if told["here"] else [])]:
+            for planet in stop["planets"]:
+                del planet["kinds"]
+        return types.SimpleNamespace(status_code=200, json=lambda: told)
+
+
+def test_an_older_site_is_asked_again_at_once_without_the_word_and_an_hour_later_with_it(site):
+    before = SiteBefore(site)
+    pilot = Pilot(before, look_for=rules.HIGH_VALUE)
+    pilot.jump(HOME)
+    assert pilot.target.one_round() == 60
+    assert ["look_for" in one for one in pilot.asked] == [True, False]
+    # What it knows is shown as ever.
+    assert pilot.shows() == [
+        "Next target: NGC 3324 Sector YU-P d5-18",
+        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 174 M on average · chance 97%"]
+    pilot.jump(FIRST)
+    pilot.later()
+    assert ["look_for" in one for one in pilot.asked] == [True, False, False]
+    assert pilot.shows()[0] == "Here: Stratum Tectonicas on D 4 and D 6"
+    # Since brought up to date.
+    before.old = False
+    pilot.jump(pilot.target.view().system)
+    pilot.later(3600)
+    assert pilot.asked[-1]["look_for"] == "high-value" and len(pilot.asked) == 4
+
+
+def test_a_site_that_refuses_the_question_without_the_word_too_cannot_say(site):
+    pilot = Pilot(site)
+    pilot.answers = [422, 422]
+    pilot.jump(HOME)
+    assert pilot.target.one_round() == 3600 and len(pilot.asked) == 2
+    assert pilot.shows() == ["Next target: this ED-Finder cannot say"]
+    pilot.later(3599)
+    assert len(pilot.asked) == 2
+    pilot.later(2)
+    assert len(pilot.asked) == 3 and pilot.target.view().system == FIRST
+
+
+def test_another_choice_asks_again_and_what_is_kept_wrongly_is_the_first(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    choice = plugin.TargetChoice(lambda: pilot.config)
+    choice.choose(True, "30", "", rules.HIGH_VALUE)
+    pilot.target.settings_changed()
+    assert pilot.shows() == ["Next target: looking…"]
+    pilot.later()
+    assert [one["look_for"] for one in pilot.asked] == [rules.STRATUM, rules.HIGH_VALUE] and pilot.target.view().system == MANY
+    for kept in ("", "bacterium", None):
+        pilot.config.set(plugin.LOOK_SETTING, kept)
+        assert choice.look_for() == rules.HIGH_VALUE
 
 
 def test_failing_again_and_again_waits_longer(site):
@@ -869,7 +1035,7 @@ def test_the_ships_own_range_unless_the_member_gave_one(site):
     pilot.later()
     assert pilot.asked[-1]["jump_range_ly"] == round(miner["MaxJumpRange"], 2) == 45.94
     for typed, used in (("52,5", 52.5), (" 61.25 ", 61.25), ("4", 45.94), ("501", 45.94), ("far", 45.94), ("nan", 45.94)):
-        plugin.TargetChoice(lambda: pilot.config).choose(True, typed, "")
+        plugin.TargetChoice(lambda: pilot.config).choose(True, typed, "", rules.STRATUM)
         pilot.target.settings_changed()
         pilot.later()
         assert pilot.asked[-1]["jump_range_ly"] == used, typed
@@ -920,7 +1086,7 @@ def test_the_journals_are_read_for_it_and_a_slow_site_holds_up_nothing(site, tmp
     is answered."""
     config, posted = FakeConfig(), []
     plugin.PlaceChoice(lambda: config).choose(True)
-    plugin.TargetChoice(lambda: config).choose(True, "30", "")
+    plugin.TargetChoice(lambda: config).choose(True, "30", "", rules.STRATUM)
     thinking, answer_now = threading.Event(), threading.Event()
 
     def ask(url, body, key):
@@ -1036,18 +1202,24 @@ def test_only_ok_keeps_the_choice(monkeypatch):
     monkeypatch.setattr(plugin, "_config", lambda: config)
     monkeypatch.setattr(plugin, "_sender", None)
     monkeypatch.setattr(plugin, "_target", None)
-    for name, value in (("key_var", KEY), ("site_var", ""), ("target_var", 1), ("range_var", "52"), ("distance_var", "")):
+    for name, value in (("key_var", KEY), ("site_var", ""), ("target_var", 1), ("range_var", "52"), ("distance_var", ""),
+                        ("look_var", "Stratum Tectonicas")):
         monkeypatch.setitem(plugin._ui, name, Box(value))
     plugin._save_settings()
     assert plugin._target_choice().on() is False
     plugin.prefs_changed("Test Pilot", False)
     assert plugin._target_choice().on() is True and plugin._target_choice().jump_range() == 52
+    assert plugin._target_choice().look_for() == rules.STRATUM
 
 
 def test_the_settings_and_the_guide_say_what_it_does_and_what_is_sent():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     assert plugin.SHOW_TARGET in guide.replace("**", "") and plugin.SHOW_TARGET in " ".join(plugin.__doc__.split())
-    for said in ("Stratum Tectonicas", "best system near you", "our jump range", "you skipped or have been to",
+    page = (plugin.Path(__file__).resolve().parents[1] / "apps/web/src/lib/components/plugin-sent.ts").read_text(encoding="utf-8")
+    assert "what you look for" in plugin.SHOW_TARGET_MEANS and "how far to look, what you look for" in page
+    assert "which of the two you look for" in guide and "which life to look for" in " ".join(plugin.__doc__.split())
+    assert all("**%s**" % name in guide for name in plugin.LOOK_FOR.values())
+    for said in ("best system near you", "our jump range", "you skipped or have been to",
                  "at most once a minute", "keeps none of it", "hat system and its planets", "Exobiology page too",
                  "for all your commanders"):
         words = plugin.SHOW_TARGET_MEANS + " the systems you skipped or have been to"

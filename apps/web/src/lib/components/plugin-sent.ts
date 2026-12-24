@@ -99,7 +99,7 @@ export const BOXES: readonly Box[] = [
     sends: 'the system you are in.',
     gives:
       'Exobiology starts from where you are, and the plugin can show your next target.',
-    sent: 'The system and the time, after each jump (your carrier’s too, with you aboard) and when you start the game. The site keeps only the latest, and forgets it when you untick the box. If you tick “Show my next exobiology target” below it: your jump range, how far to look, and the systems you skipped or have been to. The site keeps none of that, only what you press Skip on.',
+    sent: 'The system and the time, after each jump (your carrier’s too, with you aboard) and when you start the game. The site keeps only the latest, and forgets it when you untick the box. If you tick “Show my next exobiology target” below it: your jump range, how far to look, what you look for, and the systems you skipped or have been to. The site keeps none of that, only what you press Skip on.',
   },
   {
     name: 'Tell ED-Finder where my fleet carrier is',

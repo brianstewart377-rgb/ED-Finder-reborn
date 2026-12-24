@@ -58,8 +58,9 @@ sent by that, and it is not said again once you have pressed OK with the box emp
 
 And only if you tick "Show my next exobiology target" as well (it is not ticked
 to start with): the system you are in, how far your ship jumps, how far away to
-look and the systems you have been to or skipped, when a new target is needed
-and at most once a minute. The site answers with the best few and keeps nothing
+look, which life to look for (all high-value species, or Stratum Tectonicas) and the
+systems you have been to or skipped, when a new target is needed and at most once a
+minute. The site answers with the best few and keeps nothing
 of it. While a trip you sent has stops left none is shown or asked for: the trip
 says where to go next. When you press Skip: that system and the numbers of its
 planets, which the site keeps as it does Skip on its Exobiology page, for you

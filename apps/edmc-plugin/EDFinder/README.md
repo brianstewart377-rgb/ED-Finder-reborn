@@ -266,18 +266,26 @@ yours once you have opened Carrier Management in the game with EDMC running.
 
 ## Your next exobiology target
 
-EDMC's main window can show the best system near you to look for Stratum
-Tectonicas: which planets, how many jumps, the chance, and what it pays: on
-average, with the chance counted in it already, and if it is there. A planet over
-10,000 ls out has its distance beside it. This is off until you switch it on:
+EDMC's main window can show the best system near you to look for high-value life,
+or for Stratum Tectonicas alone: which planets, how many jumps, the chance, and what
+it pays: on average, with the chance counted in it already, and if all of it is
+there. A planet over 10,000 ls out has its distance beside it. This is off until you
+switch it on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
 2. Tick **Tell ED-Finder which system I'm in**, and below it **Show my next
    exobiology target**.
-3. If you like, type your jump range and how far away to look. Left empty, the
+3. Beside it, choose what to **Look for**: **All high-value species**, as it is to start
+   with, or **Stratum Tectonicas**. They are the two choices of ED-Finder's Exobiology
+   page, and the page keeps its own.
+4. If you like, type your jump range and how far away to look. Left empty, the
    range is your ship's, as the game gives it (50 ly until the game has said),
    and it looks within 50 ly. The most is 100 ly.
-4. Press **OK**.
+5. Press **OK**.
+
+The window names the best two kinds of life on a planet and counts the others: `a Recepta,
+Tussock Stigmasis and 3 more on D 4`. **a Recepta** is one of several species of Recepta:
+a planet has one of them at most. The chance is that of the kind it names.
 
 Then in EDMC's main window:
 
@@ -297,8 +305,8 @@ Then in EDMC's main window:
 - When you arrive, the line **Here** says which planets to look at, until you have
   sampled them, and below it is the next system.
 
-It is the first part of the list on ED-Finder's Exobiology page, in the same
-order. Planets you marked Done or Skip on that page are left out here too. When you
+It is the first part of the list on ED-Finder's Exobiology page for what you look for,
+in the same order. Planets you marked Done or Skip on that page are left out here too. When you
 mark the one the window names, it goes from the window within a minute, or within five
 with the game shut, and the next one is there. ED-Finder says what you marked with its
 answer about your stops, so nothing is asked or sent for that. Planets you have
@@ -306,13 +314,14 @@ sampled are left out if ED-Finder has those journals, by the box below or by an
 upload. If you die before you sell a sample, its planet can come back.
 
 - **What is sent:** the system you are in, your jump range, the distance to look
-  within, and the systems you skipped or have been to. ED-Finder keeps none of
+  within, which of the two you look for, and the systems you skipped or have been to. ED-Finder keeps none of
   it. When you press **Skip**: that system and its planets. ED-Finder keeps
   those as skipped, for a year at most, until you put them back on the page.
 - **When:** only when you need a new target: on arriving at one, when the last
   one is too far away, or when you have skipped or marked them all. At most once a
   minute, and not while a trip has stops left.
-  If ED-Finder is slow or away, it tries again later by itself.
+  If ED-Finder is slow or away, it tries again later by itself. An ED-Finder from
+  before plugin 0.16.0 looks for Stratum Tectonicas, whatever you chose.
 
 ## Send your exploration
 

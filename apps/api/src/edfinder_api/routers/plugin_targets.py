@@ -4,8 +4,9 @@ ED-Finder which system I'm in" and "Show my next exobiology target" in its
 settings (both off to start with).
 
 It is the Exobiology page's own search and its own order
-(``edfinder_api.exobiology.targets``), for the species that page opens with,
-and it answers the best few systems instead of the whole list. What the member
+(``edfinder_api.exobiology.targets``), for what the member looks for ("Look for" in
+the plugin's settings, with the page's own two choices and its default), and it
+answers the best few systems instead of the whole list. What the member
 has sampled is left out, as on the page, and so is what they marked done or
 skipped there (``edfinder_api.member_marks``), so the window and the page name
 the same next target. Nothing that is asked is kept.
@@ -32,7 +33,7 @@ import asyncio
 from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 import time
-from typing import Annotated, Final, Optional
+from typing import Annotated, Final, Literal, Optional
 import uuid
 
 import asyncpg
@@ -49,9 +50,9 @@ from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
 
-# What the Exobiology page looks for unless told otherwise. Its chance has been
-# measured, but for a few kinds of planet: those are not named in the window.
-SPECIES: Final = rules.CHOICES[rules.STRATUM].species
+# A plugin before 0.16.0 does not say what to look for: its words promise this, and its
+# window would name each species that could be there.
+UNSAID: Final = rules.STRATUM
 STOPS_MAX: Final = 5
 LEAVE_OUT_MAX: Final = 200
 # Of what was marked, the plugin is told the last: it has heard of the others, or got
@@ -73,6 +74,8 @@ class PluginTargetsAsked(BaseModel):
     system: SystemNumber
     jump_range_ly: float = Field(ge=targets.JUMP_RANGE_MIN_LY, le=targets.JUMP_RANGE_MAX_LY, allow_inf_nan=False)
     radius_ly: int = Field(default=targets.RADIUS_DEFAULT_LY, ge=1, le=targets.RADIUS_MAX_LY)
+    # One of the page's choices (rules.CHOICES).
+    look_for: Literal["high-value", "stratum-tectonicas"] = UNSAID
     # Systems skipped, or been to already.
     leave_out: list[SystemNumber] = Field(default_factory=list, max_length=LEAVE_OUT_MAX)
 
@@ -104,6 +107,17 @@ class PluginMarked(BaseModel):
     planets: list[int]
 
 
+class PluginTargetKind(BaseModel):
+    """A kind of life that counts on a planet: one of it is there at most."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # The beginning of the game's own name for it, and the page's words: the species, or
+    # "a Recepta" where it can be one of several.
+    genus: str
+    name: str
+
+
 class PluginTargetPlanet(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -115,7 +129,9 @@ class PluginTargetPlanet(BaseModel):
     # kind ("Stratum"): a planet has one species of a kind.
     species: list[str]
     genera: list[str]
-    # From 0 to 1.
+    # The same as a member reads it, the best first. A plugin before 0.16.0 goes by the two above.
+    kinds: list[PluginTargetKind]
+    # That the first of the kinds is there, from 0 to 1.
     chance: float
     # Whether players have logged it there.
     seen: bool
@@ -185,13 +201,14 @@ def _stop(one: targets.Stop, places: Mapping[int, tuple[float, float, float]]) -
 
 def _planet(target: targets.Target, system: str) -> PluginTargetPlanet:
     counted = [find for find in target.finds if find.counted]
-    first, name = counted[0].likely, target.planet.name
+    kinds, name = target.kinds, target.planet.name
     return PluginTargetPlanet(
         name=name[len(system) + 1:] if name.startswith(system + " ") else name,
         number=target.planet.frontier_body_id,
         species=[find.species["name"] for find in counted],
         genera=sorted({find.species["genus_code"] for find in counted}),
-        chance=first.weight, seen=first.basis == rules.BASIS_SEEN,
+        kinds=[PluginTargetKind(genus=one.species[0]["genus_code"], name=one.name) for one in kinds],
+        chance=kinds[0].chance, seen=counted[0].likely.basis == rules.BASIS_SEEN,
         distance_ls=target.planet.distance_from_arrival_ls)
 
 
@@ -214,16 +231,16 @@ async def ask_plugin_targets(
     schema = await current_generation_schema(pool)
     if schema is None or _searching.locked():
         raise HTTPException(503, NOT_READY, headers=LATER)
-    started = time.monotonic()
+    started, species = time.monotonic(), rules.CHOICES[body.look_for].species
     async with _searching:
         try:
             async with pool.acquire() as conn:
                 start = await targets.start_system(conn, schema, body.system)
                 if start is None:
                     return PluginTargets(known=False, stops=[])
-                found = await targets.read(conn, schema, SPECIES, (start["x_ly"], start["y_ly"], start["z_ly"]),
+                found = await targets.read(conn, schema, species, (start["x_ly"], start["y_ly"], start["z_ly"]),
                                            body.radius_ly, account)
-                best = chosen(targets.ranked(SPECIES, found, body.jump_range_ly, datetime.now(timezone.utc)),
+                best = chosen(targets.ranked(species, found, body.jump_range_ly, datetime.now(timezone.utc)),
                               body.system, frozenset(body.leave_out), marked)
                 places = await targets.places(conn, schema, [one.system.id64 for one in best])
         except asyncpg.exceptions.QueryCanceledError as error:

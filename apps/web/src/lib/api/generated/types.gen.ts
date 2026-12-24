@@ -7539,6 +7539,22 @@ export type PluginSkipKept = {
 };
 
 /**
+ * PluginTargetKind
+ *
+ * A kind of life that counts on a planet: one of it is there at most.
+ */
+export type PluginTargetKind = {
+    /**
+     * Genus
+     */
+    genus: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * PluginTargetPlanet
  */
 export type PluginTargetPlanet = {
@@ -7558,6 +7574,10 @@ export type PluginTargetPlanet = {
      * Genera
      */
     genera: Array<string>;
+    /**
+     * Kinds
+     */
+    kinds: Array<PluginTargetKind>;
     /**
      * Chance
      */
@@ -7665,6 +7685,10 @@ export type PluginTargetsAsked = {
      * Radius Ly
      */
     radius_ly?: number;
+    /**
+     * Look For
+     */
+    look_for?: 'high-value' | 'stratum-tectonicas';
     /**
      * Leave Out
      */

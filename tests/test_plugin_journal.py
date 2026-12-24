@@ -411,11 +411,11 @@ def test_a_tab_that_came_on_the_screen_has_been_seen(window, monkeypatch):
         def __getattr__(self, name):
             return lambda *_, **__: None
 
-    named = types.SimpleNamespace(**dict.fromkeys(("Frame", "Label", "EntryMenu", "Checkbutton", "Button"), Widget))
+    named = types.SimpleNamespace(**dict.fromkeys(("Frame", "Label", "EntryMenu", "Checkbutton", "Button", "OptionMenu"), Widget))
     monkeypatch.setitem(sys.modules, "myNotebook", named)
     monkeypatch.setitem(sys.modules, "tkinter", types.SimpleNamespace(
         StringVar=lambda value: Box(value), IntVar=lambda value: Box(value), W="w", EW="ew", LEFT="left"))
-    for name in ("key_var", "site_var", "place_var", "carrier_var", "explore_var", "target_var", "range_var", "distance_var",
+    for name in ("key_var", "site_var", "place_var", "carrier_var", "explore_var", "target_var", "range_var", "distance_var", "look_var",
                  "prefs_status", "tab_seen"):
         monkeypatch.setitem(plugin._ui, name, None)
     line = window()

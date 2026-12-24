@@ -13,7 +13,7 @@ from typing import Any
 import edfinder_wiring as wiring
 from edfinder_choices import (
     ALWAYS_SENT, COPY_NEXT, COPY_NEXT_MEANS, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, DRAW_HERE, DRAW_HERE_MEANS,
-    KEY_SETTING, NEWER_LINE, NO_OVERLAY, RANGE_SETTING, SEND_EXPLORATION, SEND_EXPLORATION_MEANS, SHOW_TARGET, SHOW_TARGET_MEANS, SITE_SETTING, TELL_CARRIER, TELL_CARRIER_MEANS, TELL_PLACE,
+    KEY_SETTING, LOOK_FOR, NEWER_LINE, NO_OVERLAY, RANGE_SETTING, SEND_EXPLORATION, SEND_EXPLORATION_MEANS, SHOW_TARGET, SHOW_TARGET_MEANS, SITE_SETTING, TELL_CARRIER, TELL_CARRIER_MEANS, TELL_PLACE,
     TELL_PLACE_MEANS)
 from edfinder_sending import ADDRESS, VERSION, safe_address
 from edfinder_window import _answered_not_sent, _open_account_page, _queue_past_journals, _show_deaths_line, _show_unread
@@ -74,7 +74,13 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     _ui["range_var"] = tk.StringVar(value=target.typed(RANGE_SETTING))
     _ui["distance_var"] = tk.StringVar(value=target.typed(DISTANCE_SETTING))
     nb.Checkbutton(frame, text=SHOW_TARGET, variable=_ui["target_var"]).grid(
-        row=10, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+        row=10, column=0, sticky=tk.W, padx=10, pady=(6, 0))
+    _ui["look_var"] = tk.StringVar(value=LOOK_FOR[target.look_for()])
+    look = nb.Frame(frame)
+    look.grid(row=10, column=1, sticky=tk.W, padx=10, pady=(6, 0))
+    nb.Label(look, text="Look for:").grid(row=0, column=0, sticky=tk.W)
+    nb.OptionMenu(look, _ui["look_var"], LOOK_FOR[target.look_for()], *LOOK_FOR.values()).grid(
+        row=0, column=1, sticky=tk.W, padx=(6, 0))
     nb.Label(frame, text=SHOW_TARGET_MEANS, justify=tk.LEFT, wraplength=WIDE).grid(
         row=11, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     nb.Label(frame, text="Jump range, ly (empty: your ship's)").grid(row=12, column=0, sticky=tk.W, padx=10)
@@ -158,7 +164,9 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
             _unread().take_back("past")
             _show_unread()
     if _ui.get("target_var") is not None:
-        _target_choice().choose(bool(_ui["target_var"].get()), _ui["range_var"].get(), _ui["distance_var"].get())
+        look_for = next((word for word, name in LOOK_FOR.items() if name == _ui["look_var"].get()), "")
+        _target_choice().choose(
+            bool(_ui["target_var"].get()), _ui["range_var"].get(), _ui["distance_var"].get(), look_for)
     _save_settings()
 
 

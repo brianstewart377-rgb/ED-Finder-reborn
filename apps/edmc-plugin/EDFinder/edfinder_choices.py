@@ -40,13 +40,15 @@ UNREAD_SETTING = "edfinder_plugin_unread"
 # How much of the journals ED-Finder has taken since the box was ticked (edfinder_missed.py).
 TAKEN_SETTING = "edfinder_plugin_taken"
 # The newest change of what is sent that this PC has been told of (tell_of_the_new).
-WORDS_SETTING, WORDS = "edfinder_plugin_words", "1"
+WORDS_SETTING, WORDS = "edfinder_plugin_words", "2"
 # Whether the member has ticked "Show my next exobiology target": YES, or
 # anything else (nothing, to start with) for no. Then how far they jump and how
-# far away to look, as they typed them; nothing for the plugin's own choice.
+# far away to look, as they typed them; nothing for the plugin's own choice. And what
+# to look for, by ED-Finder's word for it (LOOK_FOR).
 TARGET_SETTING = "edfinder_plugin_next_target"
 RANGE_SETTING = "edfinder_plugin_jump_range"
 DISTANCE_SETTING = "edfinder_plugin_target_distance"
+LOOK_SETTING = "edfinder_plugin_look_for"
 # Whether the member has ticked "Copy the next system's name when I am done here".
 COPY_SETTING = "edfinder_copy_next"
 YES = "yes"
@@ -95,6 +97,10 @@ NEW_LINE = (
 NEW_LINE_TICKED = (
     " And what you fly while EDMC is closed is sent when you next start it, from today on. For what is missing from before, "
     "press \"Send past journals\" once.")
+# For who had "Show my next exobiology target" ticked before it had a choice, once.
+NEW_LINE_LOOK_FOR = (
+    "New: your next exobiology target is now the best for all high-value species, not only Stratum Tectonicas, and the plugin "
+    "tells ED-Finder which of the two you look for. To choose: Settings, ED-Finder, \"Look for\".")
 # When "Send past journals" was pressed with the box empty.
 PAST_NOT_SENT = (
     "Your exploration was NOT sent: jumps, scans, samples and sales. To send it, open File, Settings and the ED-Finder tab, "
@@ -112,9 +118,9 @@ LEFT_OUT = (
 NEWER_LINE = "A newer plugin is out: %s"
 SHOW_TARGET = "Show my next exobiology target"
 SHOW_TARGET_MEANS = (
-    "In EDMC's main window: the best system near you to look for Stratum Tectonicas, from ED-Finder's own list. Needs "
+    "In EDMC's main window: the best system near you for the life you choose beside it, from ED-Finder's own list. Needs "
     "\"Tell ED-Finder which system I'm in\" ticked too. When you need a new one it sends your system, your jump range, "
-    "the distance below and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it. "
+    "the distance below, what you look for and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it. "
     "While a trip you sent has stops left, only the trip's next stop is shown and nothing is asked. "
     "When you press Skip it sends that system and its planets, and they are skipped on ED-Finder's Exobiology page too, "
     "for all your commanders, until you put them back there.")
@@ -287,10 +293,14 @@ class Unread:
 def tell_of_the_new(config: Any, unread: Unread) -> None:
     """At a start of the plugin: what is new in what is sent, once, to who had it before.
     Whoever has no key yet reads it all in the settings."""
-    if config.get_str(WORDS_SETTING) == WORDS:
+    told = config.get_str(WORDS_SETTING)
+    if told == WORDS:
         return
     if config.get_str(KEY_SETTING):
-        unread.say("new", NEW_LINE + (NEW_LINE_TICKED if config.get_str(EXPLORE_SETTING) == YES else ""))
+        if told != "1":
+            unread.say("new", NEW_LINE + (NEW_LINE_TICKED if config.get_str(EXPLORE_SETTING) == YES else ""))
+        if config.get_str(TARGET_SETTING) == YES:
+            unread.say("look for", NEW_LINE_LOOK_FOR)
     config.set(WORDS_SETTING, WORDS)
 
 
@@ -299,6 +309,9 @@ JUMP_RANGE_MIN, JUMP_RANGE_MAX = 5.0, 500.0
 # Until the game has said what the ship can do, and the member has not either.
 JUMP_RANGE_USUAL = 50.0
 DISTANCE_USUAL, DISTANCE_MAX = 50, 100
+# What can be looked for: ED-Finder's word for each, and its name on the Exobiology page.
+# The first unless told otherwise, as there.
+LOOK_FOR = {"high-value": "All high-value species", "stratum-tectonicas": "Stratum Tectonicas"}
 
 
 def as_typed(text: Any, least: float, most: float) -> Optional[float]:
@@ -313,8 +326,8 @@ def as_typed(text: Any, least: float, most: float) -> Optional[float]:
 
 class TargetChoice:
     """The member's choice to be shown their next target, as EDMC keeps it on
-    this PC, with how far they jump and how far away to look. Off until the box
-    is ticked."""
+    this PC, with how far they jump, how far away to look and what for. Off until
+    the box is ticked."""
 
     def __init__(self, config: Callable[[], Any]):
         self.config = config
@@ -332,11 +345,17 @@ class TargetChoice:
     def distance(self) -> int:
         return int(as_typed(self.typed(DISTANCE_SETTING), 1, DISTANCE_MAX) or DISTANCE_USUAL)
 
-    def choose(self, on: bool, jump_range: str, distance: str) -> None:
+    def look_for(self) -> str:
+        """ED-Finder's word for it, one of LOOK_FOR."""
+        kept = self.typed(LOOK_SETTING)
+        return kept if kept in LOOK_FOR else next(iter(LOOK_FOR))
+
+    def choose(self, on: bool, jump_range: str, distance: str, look_for: str = "") -> None:
         """Keep the choice. A number that cannot be used is not kept, so that
         the settings show an empty box for it and not a promise."""
         config = self.config()
         config.set(TARGET_SETTING, YES if on else "")
+        config.set(LOOK_SETTING, look_for if look_for in LOOK_FOR else "")
         for setting, text, least, most in ((RANGE_SETTING, jump_range, JUMP_RANGE_MIN, JUMP_RANGE_MAX),
                                            (DISTANCE_SETTING, distance, 1, DISTANCE_MAX)):
             config.set(setting, text.strip() if as_typed(text, least, most) is not None else "")

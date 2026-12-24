@@ -38,6 +38,8 @@ SKIP_AGE_MAX_MINUTES = 7 * 24 * 60
 LONG_FLIGHT_LS = 10_000
 # Under this share of the pay for a find, the page and the window say both (exobiology.ts).
 NEAR_CERTAIN = 0.9
+# So many kinds of life are named, the best first, and the others counted: the window is small.
+MOST_NAMED = 2
 SPECIES_LINE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
@@ -57,14 +59,16 @@ class Stop:
         there = answer.get("pay_if_there_cr")
         self.pay_there = float(there) if there is not None else None
         self.planets = [{
-            "name": str(planet["name"]), "number": planet["number"],
-            "species": [str(one) for one in planet["species"]], "genera": [str(one) for one in planet["genera"]],
+            "name": str(planet["name"]), "number": planet["number"], "kinds": kinds_of(planet),
             "chance": float(planet["chance"]), "seen": bool(planet["seen"]), "far": a_number(planet.get("distance_ls")),
         } for planet in answer["planets"]]
 
     def life(self, planets: "list[dict]") -> str:
-        species = list(dict.fromkeys(one for planet in planets for one in planet["species"]))
-        return "%s on %s" % (in_words(species), in_words([planet["name"] for planet in planets]))
+        """What to look for, and on which: those with the same life together."""
+        where: "dict[str, list[str]]" = {}
+        for planet in planets:
+            where.setdefault(few_words([kind["name"] for kind in planet["kinds"]]), []).append(planet["name"])
+        return "; ".join("%s on %s" % (life, in_words(names)) for life, names in where.items())
 
     def way_in(self, planets: "list[dict]") -> str:
         """How far the furthest of them is from the star, where that is far."""
@@ -79,15 +83,39 @@ class Stop:
         average = "%.0f M on average" % (self.pay / 1e6)
         if self.pay >= NEAR_CERTAIN * self.pay_there:
             return average
-        lives = sum(len(planet["species"]) for planet in self.planets)
+        lives = sum(len(planet["kinds"]) for planet in self.planets)
         return "%s, %.0f M if %s is there" % (average, self.pay_there / 1e6, "all of it" if lives > 1 else "it")
 
     def chance(self, planets: "list[dict]") -> str:
-        """The best of these planets'. Never certain: the site has not looked."""
-        if any(planet["seen"] for planet in planets):
-            return "seen there"
-        best = max((planet["chance"] for planet in planets), default=0.0)
-        return "chance %d%%" % min(99, int(best * 100 + 0.5))
+        """The best of these planets', of the best paid life there. Never certain: the site
+        has not looked."""
+        best = max(planets, key=lambda planet: (planet["seen"], planet["chance"]))
+        life = {kind["name"] for planet in planets for kind in planet["kinds"]}
+        # Where there is more than one, which of them that is.
+        named = best["kinds"][0]["name"] if len(life) > 1 else ""
+        if best["seen"]:
+            return ("%s seen there" % named).strip()
+        return "chance %s%d%%" % ("of %s " % named if named else "", min(99, int(best["chance"] * 100 + 0.5)))
+
+
+def kinds_of(planet: dict) -> "list[dict]":
+    """The kinds of life a planet is listed for, the best first: the beginning of the game's
+    name for each, and its name for the window."""
+    told = planet.get("kinds")
+    if told is None:
+        # An ED-Finder from before 0.16.0 looks for one species only.
+        told = [{"genus": genus, "name": name} for genus, name in zip(
+            planet["genera"], planet["species"], strict=False)]
+    kinds = [{"genus": str(kind["genus"]), "name": str(kind["name"])} for kind in told]
+    if not kinds:
+        raise ValueError("a planet with nothing to look for")
+    return kinds
+
+
+def few_words(names: "list[str]") -> str:
+    """The first of them by name, and how many more: never "1 more", its name is no longer."""
+    many = len(names) > MOST_NAMED + 1
+    return in_words([*names[:MOST_NAMED], "%d more" % (len(names) - MOST_NAMED)] if many else names)
 
 
 def in_words(names: "list[str]") -> str:
@@ -203,6 +231,9 @@ class NextTarget:
         self.used_up = False
         self.refused = False
         self.problem: Optional[str] = None
+        # An ED-Finder from before 0.16.0 refuses the word for what to look for: until when
+        # it is asked without, and then it looks for Stratum Tectonicas.
+        self.without_word_until = 0.0
 
     # -- what the game says; called from the journals' thread and EDMC's main thread
 
@@ -361,16 +392,18 @@ class NextTarget:
         return [planet for planet in stop.planets if (stop.system, planet["number"]) not in self.marked]
 
     def _left(self, stop: Stop) -> "list[dict]":
-        """The planets of a system with something still to sample. A planet has
-        one species of a kind, so one of that kind sampled there is all; and what
-        the game says does not grow there is not looked for."""
+        """The planets of a system with something still to sample, each with that alone. A
+        planet has one species of a kind, so one of that kind sampled there is all; and
+        what the game says does not grow there is not looked for."""
         def done(planet: dict, genus: str) -> bool:
             grows = self.grows.get((stop.system, planet["number"]))
             if grows is not None and not any(code.startswith(genus.casefold() + "_") for code in grows):
                 return True
             return any(system == stop.system and body == planet["number"] and code.startswith(genus.casefold() + "_")
                        for system, body, code in self.sampled)
-        return [planet for planet in self._open(stop) if not all(done(planet, genus) for genus in planet["genera"])]
+        left = [{**planet, "kinds": [kind for kind in planet["kinds"] if not done(planet, kind["genus"])]}
+                for planet in self._open(stop)]
+        return [planet for planet in left if planet["kinds"]]
 
     def view(self) -> TargetView:
         if not self.choice.on():
@@ -398,7 +431,8 @@ class NextTarget:
                 # The site gives the pay of all of them together.
                 words.append(stop.worth())
             words.append(stop.chance(planets))
-            return TargetView([*lines, "Next target: %s" % stop.name, stop.life(planets) + stop.way_in(planets),
+            life = stop.life(planets)
+            return TargetView([*lines, "Next target: %s" % stop.name, life[:1].upper() + life[1:] + stop.way_in(planets),
                                " · ".join(words)], stop)
 
     def in_short(self) -> "Optional[tuple[int, str, int, bool]]":
@@ -439,8 +473,9 @@ class NextTarget:
         # Back where it was asked last, from a target nothing was asked at: that answer has gone by.
         if self.answered == (now[0], now[1].system) and not self.used_up and not self.arrived:
             return None
+        word = {"look_for": self.choice.look_for()} if self.clock() >= self.without_word_until else {}
         return now[0], {"system": now[1].system, "jump_range_ly": round(self._reach(now[0]), 2),
-                        "radius_ly": self.choice.distance(), "leave_out": list(self.passed)}
+                        "radius_ly": self.choice.distance(), "leave_out": list(self.passed), **word}
 
     def one_round(self) -> Optional[float]:
         """Tell the site what was skipped, and ask, if there is something to ask
@@ -508,6 +543,11 @@ class NextTarget:
             logger.info("ED-Finder: asking for the next target failed: %s", failure)
             self._failed("no answer from ED-Finder")
         else:
+            if status == 422 and "look_for" in body:
+                # Refused before anything was looked up, so it is asked again at once.
+                self.without_word_until = self.clock() + NO_SUCH_ADDRESS_SECONDS
+                self.not_before = self.clock()
+                return self._ask()
             if status == 401:
                 self._failed("once ED-Finder accepts the key", stop=True)
             elif status in (404, 405, 422):

@@ -199,6 +199,11 @@ class Kind:
     # How likely one of them is there. Where it was not measured, as much as it counts.
     chance: float
 
+    @property
+    def name(self) -> str:
+        """As the page has it (kindName in exobiology.ts)."""
+        return f"a {self.genus}" if len(self.species) > 1 else self.species[0]["name"]
+
 
 def kinds(finds: Sequence[Find]) -> list[Kind]:
     """The kinds of life in a planet's worth, in the order of ``finds``."""
