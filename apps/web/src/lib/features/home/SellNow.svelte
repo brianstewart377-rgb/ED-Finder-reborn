@@ -1,6 +1,6 @@
 <script lang="ts">
-  // On Home's "Not sold yet": where to sell it, the nearest place and the
-  // member's own port, each the next stop in EDMC in one press.
+  // On Home's "Not sold yet": the nearest place to sell it, and behind that
+  // line the member's own port too, each the next stop in EDMC in one press.
   import { createQuery } from '@tanstack/svelte-query';
   import {
     getExobiologyWhereToSell,
@@ -55,60 +55,83 @@
         ).replaces
       : false,
   );
+  const away = (one: ExobiologySellingStation): string =>
+    one.distance_ly < 0.05 ? 'where you are' : lightYears(one.distance_ly);
 </script>
 
 {#snippet place(one: ExobiologySellingStation, what: string)}
-  <span class="place">
-    <strong>{one.name}</strong>, {one.system.name}, {one.distance_ly < 0.05
-      ? 'where you are'
-      : lightYears(one.distance_ly)}. Services seen on {onDay(one.seen_at)}.
-  </span>
   <RunByYours station={one} scans={part!.service.includes('Cartographics')} />
   <NextInEdmc {route} stop={sellingStop(one, what)} {commander} />
 {/snippet}
 
 {#if part && (nearest || own)}
-  <div class="sell-now" data-testid="now-sell">
+  {@const first = (nearest ?? own)!}
+  <details class="sell-now" data-testid="now-sell">
+    <summary
+      >{!nearest
+        ? 'Your own port'
+        : nearestIsOwn(part.places)
+          ? 'Your own port is nearest'
+          : 'Nearest place to sell'}: <strong>{first.name}</strong>, {away(
+        first,
+      )}</summary
+    >
     {#if nearest}
-      <p data-sell="nearest">
-        {#if nearestIsOwn(part.places)}
-          <Term label="Your own port is nearest" help={OWN_HELP} />
-        {:else}
-          <span class="quiet">Nearest to sell</span>
-        {/if}
+      <div data-sell="nearest">
+        <span
+          >{#if nearestIsOwn(part.places)}<Term
+              label="Your own port"
+              help={OWN_HELP}
+            /> in{:else}In{/if}
+          {nearest.system.name}. Services seen on {onDay(
+            nearest.seen_at,
+          )}.</span
+        >
         {@render place(nearest, part.what)}
-      </p>
+      </div>
     {/if}
     {#if own}
-      <p data-sell="own">
-        <Term label="Your own port" help={OWN_HELP} />
+      <div data-sell="own">
+        <span
+          ><Term label="Your own port" help={OWN_HELP} />:
+          <strong>{own.name}</strong>, {own.system.name}, {away(own)}. Services
+          seen on {onDay(own.seen_at)}.</span
+        >
         {@render place(own, part.what)}
-      </p>
+      </div>
     {/if}
     {#if replaces && route.ready}
       <small>In EDMC it takes the place of the stops you sent before.</small>
     {/if}
     {#if route.problem}<small role="alert">{route.problem}</small>{/if}
-  </div>
+  </details>
 {/if}
 
 <style>
   .sell-now {
-    display: grid;
-    gap: 0.5rem;
-    margin-top: 0.25rem;
+    margin-top: 0.15rem;
   }
-  p {
+  /* The place is in view; how to go there is behind it. */
+  summary {
+    width: fit-content;
+    padding-block: 0.25rem;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  div {
     display: grid;
     justify-items: start;
-    gap: 0.2rem;
+    gap: 0.35rem;
+    margin-top: 0.4rem;
+    overflow-wrap: anywhere;
   }
-  .quiet,
+  div + div {
+    margin-top: 0.7rem;
+  }
   small {
+    display: block;
+    margin-top: 0.5rem;
     color: var(--text-muted);
     font-size: 0.8rem;
-  }
-  .place {
-    overflow-wrap: anywhere;
   }
 </style>

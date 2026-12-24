@@ -122,10 +122,10 @@ describe('What a member meets first', () => {
         cy.get('[data-testid=now-unsold]').should('contain.text', '120 M');
         // Their own port is one press from being next in EDMC; the press
         // stays on the page.
-        cy.get('[data-testid=now-sell] [data-sell=nearest]').should(
-          'contain.text',
-          'The Pipework',
-        );
+        cy.contains(
+          '[data-testid=now-sell] summary',
+          'Nearest place to sell: The Pipework, 3,118.5 ly',
+        ).click();
         cy.get('[data-testid=now-sell] [data-sell=own]').within(() => {
           cy.contains('button', 'Your own port');
           cy.contains(
@@ -252,6 +252,16 @@ describe('What a member meets first', () => {
           'Sol, which you saved, has been claimed',
         ]);
       });
+      // It comes last, and pushes nothing down: the build in hand is above it.
+      cy.get('[data-testid=now-build]').then(([build]) =>
+        cy
+          .get('[data-testid=now-since]')
+          .should(([box]) =>
+            expect(box.getBoundingClientRect().top).to.be.greaterThan(
+              build.getBoundingClientRect().bottom,
+            ),
+          ),
+      );
       nothingScrollsSideways();
       cy.injectAxe();
       cy.checkA11y();

@@ -24,13 +24,12 @@
     nextTarget,
     nextTargets,
   } from '$lib/features/exobiology/next-targets';
-  import { ago } from '$lib/features/haul/carrier-link';
   import {
     planetMarks,
     markedPlanets,
   } from '$lib/features/exobiology/planet-marks';
   import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
-  import { countedIds, isStale } from '$lib/features/haul/haul';
+  import { countedIds, isStale, pluginLine } from '$lib/features/haul/haul';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import { timeZone } from '$lib/features/map/flight-log.svelte';
   import { createTrips } from '$lib/features/map/trips.svelte';
@@ -188,31 +187,42 @@
   );
   const heard = $derived(
     haul?.plugin_seen_at
-      ? `Plugin last heard from ${ago(haul.plugin_seen_at, now.valueOf())}`
+      ? `Plugin: ${pluginLine(haul.plugin_seen_at, now).text}`
       : undefined,
   );
 </script>
 
 <PageHeader title="Now" facts={heard} />
-{#each lists as of (of.route_id)}<NextStop {route} {of} {trips} {now} />{/each}
-{#if left}<LeftOff {left} more={build !== null} {now} />{/if}
-{#if stands && account !== ''}
-  {#await sinceLast() then late}
-    {#if late}<late.default {account} answer={haul} />{/if}
-  {/await}
+{#if lists.length > 0}
+  <div class="stops">
+    {#each lists as of (of.route_id)}<NextStop
+        {route}
+        {of}
+        {trips}
+        {now}
+      />{/each}
+  </div>
 {/if}
+{#if left}<LeftOff {left} more={build !== null} {now} />{/if}
 <div
   class="now"
   class:with-build={build !== null || builds.isPending}
   class:beside
 >
-  {#if build && haul}
-    <div class="first">
+  <div class="first">
+    {#if build && haul}
       <BuildNow {build} answer={haul} {others} {now} />
-    </div>
-  {:else if builds.isPending}
-    <p class="first kit-panel wait" role="status">Reading your builds…</p>
-  {/if}
+    {:else if builds.isPending}
+      <p class="kit-panel wait" role="status">Reading your builds…</p>
+    {/if}
+    <!-- It is asked for last: under the build, it pushes nothing down as it
+         comes. -->
+    {#if stands && account !== ''}
+      {#await sinceLast() then late}
+        {#if late}<late.default {account} answer={haul} />{/if}
+      {/await}
+    {/if}
+  </div>
   {#if beside}
     <div class="side">
       {#if clocks.length > 0}<ClaimsNow {clocks} />{/if}
@@ -302,7 +312,20 @@
   }
   /* What stands in it goes by its width, not the window's. */
   .first {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
     container: first / inline-size;
+  }
+  .first:not(:has(*)) {
+    display: none;
+  }
+  /* Two commanders' stops beside each other, where there is room. */
+  .stops {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    gap: 0.9rem;
+    margin-bottom: 0.9rem;
   }
   .wait {
     display: grid;
@@ -313,7 +336,7 @@
     color: var(--text-muted);
     font-size: 0.9rem;
   }
-  .first.wait {
+  .first > .wait {
     min-height: 24rem;
   }
   .failed {
