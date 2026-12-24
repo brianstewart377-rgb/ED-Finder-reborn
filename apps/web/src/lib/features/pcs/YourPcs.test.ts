@@ -3,8 +3,10 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/svelte';
+import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginKey } from '$lib/api/plugin';
 import { SEND_EXPLORATION } from '$lib/components/plugin-sent';
@@ -135,7 +137,7 @@ describe('a PC in a sentence', () => {
   it('is called by the name of its key', () => {
     expect(
       ['laptop', 'the laptop', 'my laptop', 'an old one', 'Laptop', 'PC 2'].map(
-        called,
+        (label) => called(label),
       ),
     ).toEqual([
       'the laptop',
@@ -152,6 +154,33 @@ describe('a PC in a sentence', () => {
   });
 });
 
+describe('a PC named after a commander', () => {
+  const commanders = ['Test Commander One', 'Second Pilot'];
+  const line = (label: string) =>
+    silentLine([{ ...laptop, label }], commanders);
+
+  it('is said to be a PC, however much of the name it has', () => {
+    for (const label of [
+      'Test Commander One',
+      'test commander one',
+      'Test Commander',
+      'TEST',
+      'second',
+    ])
+      expect(line(label)).toBe(`The PC called ${label} sends no exploration.`);
+    expect(silentLine([{ ...laptop, label: 'Test' }, gaming], commanders)).toBe(
+      'The PC called Test and the gaming PC send no exploration.',
+    );
+  });
+
+  it('is not taken for one by a few letters, or a word further on', () => {
+    expect(line('Tes')).toBe('Tes sends no exploration.');
+    expect(line('pilot')).toBe('The pilot sends no exploration.');
+    expect(line('Test PC')).toBe('Test PC sends no exploration.');
+    expect(line('laptop')).toBe('The laptop sends no exploration.');
+  });
+});
+
 describe('Your PCs', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
@@ -162,17 +191,25 @@ describe('Your PCs', () => {
   });
   const show = () => {
     const oncancel = vi.fn();
-    render(YourPcs, { keys: [gaming, laptop], busy: null, oncancel });
+    const onrename = vi.fn<
+      (key: PluginKey, name: string) => Promise<string | null>
+    >(async () => null);
+    render(YourPcs, {
+      keys: [gaming, laptop],
+      busy: null,
+      oncancel,
+      onrename,
+    });
     const [first, second] = within(
       screen.getByRole('list', { name: 'Your PCs' }),
     ).getAllByTestId('your-pc');
-    return { first: first!, second: second!, oncancel };
+    return { first: first!, second: second!, oncancel, onrename };
   };
 
   it('has a card for each, with who is played there and what came', async () => {
     const { first, second, oncancel } = show();
     expect(first).toHaveTextContent(
-      /gaming PC In touch.*Heard in the last 5 minutes\. Plugin 0\.13\.1\./u,
+      /gaming PC Rename In touch.*Heard in the last 5 minutes\. Plugin 0\.13\.1\./u,
     );
     expect(first).toHaveTextContent(
       'Test Commander One From the game 09:55 today Exploration 09:41 today',
@@ -199,6 +236,70 @@ describe('Your PCs', () => {
       }),
     );
     expect(oncancel).toHaveBeenCalledWith(laptop);
+  });
+
+  it('gives a PC another name with the keyboard, and the key stays', async () => {
+    const { second, onrename } = show();
+    const open = async () => {
+      await fireEvent.click(
+        within(second).getByRole('button', { name: 'Rename the laptop' }),
+      );
+      return within(second).getByLabelText<HTMLInputElement>(
+        /^Name of this PC/u,
+      );
+    };
+    const back = () =>
+      waitFor(() =>
+        expect(
+          within(second).getByRole('button', { name: 'Rename the laptop' }),
+        ).toHaveFocus(),
+      );
+    let box = await open();
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue('the laptop');
+    expect(box).toHaveAttribute('maxlength', '60');
+    expect(second).toHaveTextContent(
+      'The key stays the same: nothing to paste again.',
+    );
+    // The page's own main part is not here.
+    const { violations } = await axe.run(second, {
+      rules: { region: { enabled: false } },
+    });
+    expect(violations).toEqual([]);
+
+    // Escape leaves it as it was, and so does the button beside it.
+    await fireEvent.input(box, { target: { value: 'something else' } });
+    await fireEvent.keyDown(box, { key: 'Escape' });
+    await back();
+    box = await open();
+    expect(box).toHaveValue('the laptop');
+    await fireEvent.click(
+      within(second).getByRole('button', { name: 'Leave it' }),
+    );
+    await back();
+    // The same name is no change, and none at all is no name.
+    box = await open();
+    await fireEvent.input(box, { target: { value: '  ' } });
+    expect(within(second).getByRole('button', { name: 'Save' })).toBeDisabled();
+    await fireEvent.input(box, { target: { value: ' the laptop ' } });
+    await fireEvent.submit(box.form!);
+    await back();
+    expect(onrename).not.toHaveBeenCalled();
+
+    // What is wrong with it is said there, with what was typed.
+    onrename.mockResolvedValueOnce(
+      'A key’s name can be at most 60 characters.',
+    );
+    box = await open();
+    await fireEvent.input(box, { target: { value: ' laptop, upstairs ' } });
+    await fireEvent.submit(box.form!);
+    expect(await within(second).findByRole('alert')).toHaveTextContent(
+      'at most 60 characters',
+    );
+    expect(box).toHaveValue(' laptop, upstairs ');
+    await fireEvent.submit(box.form!);
+    await back();
+    expect(onrename).toHaveBeenLastCalledWith(laptop, 'laptop, upstairs');
   });
 
   it('says how to turn it on, on that very PC', async () => {

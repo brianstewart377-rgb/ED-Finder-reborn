@@ -5,6 +5,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import TickSteps from '$lib/features/pcs/TickSteps.svelte';
+  import { auth } from '$lib/auth/auth';
   import { silentLine } from '$lib/features/pcs/who-sends';
   import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
   import { atTime, knowing, type AsOf } from './as-of';
@@ -69,7 +70,7 @@
           <strong>{atTime(asOf.at, now)}</strong>.
         {/if}
         {#if asOf.silent.length > 0}
-          {silentLine(asOf.silent)}
+          {silentLine(asOf.silent, $auth.user?.commander_names)}
         {:else if asOf.notSent}
           Your plugin is running, but it does not send your exploration.
         {/if}

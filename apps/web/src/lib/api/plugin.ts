@@ -8,6 +8,7 @@ import type {
 import {
   createPluginKey as createPluginKeyCall,
   listPluginKeys as listPluginKeysCall,
+  renamePluginKey as renamePluginKeyCall,
   revokePluginKey as revokePluginKeyCall,
 } from './generated/sdk.gen';
 
@@ -21,6 +22,19 @@ export const getPluginKeys = async (
 /** The answer holds the key itself, once: show it, then forget it. */
 export const makePluginKey = async (label: string): Promise<NewPluginKey> =>
   (await createPluginKeyCall({ throwOnError: true, body: { label } })).data;
+
+/** The key itself does not change. */
+export const renamePluginKey = async (
+  pluginKeyId: string,
+  label: string,
+): Promise<PluginKey> =>
+  (
+    await renamePluginKeyCall({
+      throwOnError: true,
+      path: { plugin_key_id: pluginKeyId },
+      body: { label },
+    })
+  ).data;
 
 export const cancelPluginKey = async (pluginKeyId: string): Promise<void> => {
   await revokePluginKeyCall({

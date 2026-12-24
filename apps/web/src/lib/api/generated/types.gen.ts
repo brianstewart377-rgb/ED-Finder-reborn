@@ -10405,6 +10405,36 @@ export type RevokePluginKeyResponses = {
 
 export type RevokePluginKeyResponse = RevokePluginKeyResponses[keyof RevokePluginKeyResponses];
 
+export type RenamePluginKeyData = {
+    body: PluginKeyRequest;
+    path: {
+        /**
+         * Plugin Key Id
+         */
+        plugin_key_id: string;
+    };
+    query?: never;
+    url: '/api/v1/plugin/keys/{plugin_key_id}';
+};
+
+export type RenamePluginKeyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenamePluginKeyError = RenamePluginKeyErrors[keyof RenamePluginKeyErrors];
+
+export type RenamePluginKeyResponses = {
+    /**
+     * Successful Response
+     */
+    200: PluginKey;
+};
+
+export type RenamePluginKeyResponse = RenamePluginKeyResponses[keyof RenamePluginKeyResponses];
+
 export type SendPluginEventsData = {
     body: PluginBatch;
     headers?: {

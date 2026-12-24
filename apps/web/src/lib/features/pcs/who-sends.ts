@@ -51,16 +51,39 @@ export function sendingSince(
   };
 }
 
-/** A PC in a sentence, by the name of its key: "the laptop", "Test PC". */
-export const called = (label: string): string =>
-  /^(?!(?:the|an?|my|our)\s)\p{Ll}/u.test(label) ? `the ${label}` : label;
+const words = (text: string): string =>
+  text.trim().replace(/\s+/gu, ' ').toLowerCase();
 
-/** "the laptop and the gaming PC". */
-export const calledAll = (keys: readonly PluginKey[]): string =>
-  new Intl.ListFormat(LANGUAGE).format(keys.map(({ label }) => called(label)));
+/** A PC in a sentence, by the name of its key: "the laptop", "Test PC". Where
+ * the key is named after one of the member's commanders, or how that name
+ * begins, "the PC called Test Commander One": else it would read as if the
+ * commander were meant. */
+export function called(
+  label: string,
+  commanders: readonly string[] = [],
+): string {
+  const name = `${words(label)} `;
+  if (commanders.some((one) => `${words(one)} `.startsWith(name)))
+    return `the PC called ${label}`;
+  return /^(?!(?:the|an?|my|our)\s)\p{Ll}/u.test(label)
+    ? `the ${label}`
+    : label;
+}
+
+/** "the laptop and the gaming PC". `commanders`: all of the member's, by name. */
+export const calledAll = (
+  keys: readonly PluginKey[],
+  commanders?: readonly string[],
+): string =>
+  new Intl.ListFormat(LANGUAGE).format(
+    keys.map(({ label }) => called(label, commanders)),
+  );
 
 /** "The laptop sends no exploration." */
-export function silentLine(keys: readonly PluginKey[]): string {
-  const names = calledAll(keys);
+export function silentLine(
+  keys: readonly PluginKey[],
+  commanders?: readonly string[],
+): string {
+  const names = calledAll(keys, commanders);
   return `${names.charAt(0).toUpperCase()}${names.slice(1)} ${keys.length === 1 ? 'sends' : 'send'} no exploration.`;
 }

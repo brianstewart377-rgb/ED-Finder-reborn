@@ -116,6 +116,19 @@ async def revoke_key(conn: Any, account_id: uuid.UUID, plugin_key_id: uuid.UUID)
     return bool(done)
 
 
+async def rename_key(conn: Any, account_id: uuid.UUID, plugin_key_id: uuid.UUID, label: str) -> Optional[dict]:
+    """Give one of the member's own live keys another name, by the rules of a new
+    one's. The key itself stays as it is. None when the member has no such key,
+    or it was cancelled."""
+    row = await conn.fetchrow(
+        """UPDATE v3_identity.plugin_key SET label = $3
+            WHERE plugin_key_id = $1 AND account_id = $2 AND revoked_at IS NULL
+        RETURNING plugin_key_id, label, created_at, last_used_at, revoked_at""",
+        plugin_key_id, account_id, clean_label(label),
+    )
+    return None if row is None else _row(row)
+
+
 async def last_heard(conn: Any, account_id: uuid.UUID) -> Optional[datetime]:
     """When the member's plugin last reached the site, to within a few minutes;
     None if it never has."""

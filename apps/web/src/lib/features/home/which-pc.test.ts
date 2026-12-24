@@ -61,7 +61,12 @@ describe('On board, on the front page', () => {
     (auth as typeof auth & { set: (value: Partial<AuthState>) => void }).set({
       loading: false,
       authenticated: true,
-      user: { account_id: 'one', commander_name: null, is_owner: false },
+      user: {
+        account_id: 'one',
+        commander_name: 'Test Pilot',
+        commander_names: ['Test Pilot', 'Second Pilot'],
+        is_owner: false,
+      },
     });
   });
   afterEach(() => {
@@ -69,11 +74,15 @@ describe('On board, on the front page', () => {
     vi.useRealTimers();
   });
 
-  it('names the PC, in one line, and opens the steps for it', async () => {
+  it.each([
+    ['laptop', 'laptop'],
+    // Named after its commander: the PC is meant, and that is said.
+    ['test pilot', 'PC called test pilot'],
+  ])('names the PC %s, in one line, with its steps', async (label, name) => {
     vi.mocked(api.getPluginKeys).mockResolvedValue([
       {
         plugin_key_id: '00000000-0000-4000-8000-000000000002',
-        label: 'laptop',
+        label,
         created_at: '2026-11-28T09:30:00Z',
         last_used_at: '2026-12-22T08:58:00Z',
         commanders: [
@@ -90,7 +99,7 @@ describe('On board, on the front page', () => {
     const tile = await screen.findByTestId('now-unsold');
     await waitFor(() =>
       expect(within(tile).getByTestId('sold-since')).toHaveTextContent(
-        /^The laptop sends no exploration\. Turn it on$/u,
+        new RegExp(`^The ${name} sends no exploration\\. Turn it on$`, 'u'),
       ),
     );
     await fireEvent.click(
@@ -98,6 +107,7 @@ describe('On board, on the front page', () => {
     );
     const panel = document.querySelector('#bring-up-to-date')!;
     expect(panel).toBeVisible();
-    expect(panel).toHaveTextContent('On the laptop, in EDMC, open File');
+    expect(panel).toHaveTextContent(`On the ${name}, in EDMC, open File`);
+    expect(panel).toHaveTextContent(`The ${name} sends no exploration.`);
   });
 });

@@ -305,6 +305,21 @@ def test_a_system_counts_as_heard_and_a_refused_commander_does_not(database):
 
 
 @pg
+def test_another_name_keeps_what_is_known_of_the_pc(database):
+    async def scenario(pcs):
+        await pcs.plays("laptop", docked(SOL, ago(5)))
+        answer = await pcs.client.patch("%s/%s" % (KEYS, pcs.keys["laptop"][0]), json={"label": "the old laptop"},
+                                        headers={"X-Test-Account": "mine", "Origin": THE_SITE})
+        # The plugin goes on with the same key.
+        await pcs.plays("laptop", docked(SOL, ago(1)))
+        return answer.json(), await pcs.listed()
+
+    renamed, listed = through(database, scenario)
+    assert renamed["label"] == "the old laptop" and said(renamed) == [("One", ago(5), None, False)]
+    assert sorted(listed) == ["gaming PC", "the old laptop"] and said(listed["the old laptop"]) == [("One", ago(1), None, False)]
+
+
+@pg
 def test_what_is_known_of_a_pc_goes_with_its_key(database):
     async def scenario(pcs):
         for pc in ("gaming PC", "laptop"):

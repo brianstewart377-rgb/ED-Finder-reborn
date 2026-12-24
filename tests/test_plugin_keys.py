@@ -153,6 +153,40 @@ def test_a_member_sees_and_cancels_only_their_own_keys(database):
     assert codes == ["plugin_key.created", "plugin_key.created", "plugin_key.revoked"]
 
 
+def test_a_member_renames_only_their_own_live_keys_and_the_key_stays_the_same(database):
+    async def scenario(client, pool):
+        mine = (await client.post(KEYS, json={"label": "Test Commander One"}, headers=me())).json()
+        theirs = (await client.post(KEYS, json={"label": "theirs"}, headers=them())).json()
+        gone = (await client.post(KEYS, json={"label": "gone"}, headers=me())).json()
+        await client.delete("%s/%s" % (KEYS, gone["key"]["plugin_key_id"]), headers=me())
+
+        def rename(key, label, **how):
+            return client.patch("%s/%s" % (KEYS, key["key"]["plugin_key_id"]), json={"label": label}, **(how or {"headers": me()}))
+        done = await rename(mine, "  gaming   PC ")
+        refused = {
+            "theirs": await rename(theirs, "mine now"), "cancelled": await rename(gone, "back"),
+            "none": await client.patch("%s/%s" % (KEYS, uuid.uuid4()), json={"label": "x"}, headers=me()),
+            "blank": await rename(mine, "   "), "control": await rename(mine, "PC\x07"),
+            "long": await rename(mine, "x" * (keys.LABEL_MAX + 1)),
+            "signed out": await rename(mine, "x", headers={"Origin": THE_SITE}),
+            "elsewhere": await rename(mine, "x", headers={"X-Test-Account": "mine", "Origin": "https://elsewhere.invalid"}),
+            "no origin": await rename(mine, "x", headers={"X-Test-Account": "mine"})}
+        # It needs no fresh sign-in: it lets nobody in.
+        later = await rename(mine, "gaming PC", headers=me(**{"X-Test-Old": "1"}))
+        async with pool.acquire() as conn:
+            accepted = await keys.account_for_key(conn, mine["secret"])
+        listed = (await client.get(KEYS, headers=me())).json(), (await client.get(KEYS, headers=them())).json()
+        return mine, done, {why: answer.status_code for why, answer in refused.items()}, later, accepted, listed
+
+    mine, done, refused, later, accepted, (my_list, their_list) = through_the_routes(database, scenario)
+    assert done.status_code == 200, done.text
+    assert done.json() == {**mine["key"], "label": "gaming PC"} and mine["secret"] not in done.text
+    assert refused == {"theirs": 404, "cancelled": 404, "none": 404, "blank": 422, "control": 422, "long": 422,
+                       "signed out": 401, "elsewhere": 403, "no origin": 403}
+    assert later.status_code == 200 and accepted == MINE
+    assert sorted(row["label"] for row in my_list) == ["gaming PC", "gone"] and [row["label"] for row in their_list] == ["theirs"]
+
+
 def test_nobody_makes_or_lists_a_key_without_signing_in(database):
     async def scenario(client, pool):
         return (await client.get(KEYS),

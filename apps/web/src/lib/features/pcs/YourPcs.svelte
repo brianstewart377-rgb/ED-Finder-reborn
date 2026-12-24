@@ -3,22 +3,28 @@
   // key: whether it is in touch, its plugin, and for each commander played there
   // when something of the game last came and when exploration did.
   import type { PluginKey } from '$lib/api/plugin';
+  import { auth } from '$lib/auth/auth';
   import Badge from '$lib/components/kit/Badge.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import { thisMinute } from '$lib/words/this-minute';
+  import PcName from './PcName.svelte';
   import TickSteps from './TickSteps.svelte';
+  import { called } from './who-sends';
   import { pcOf } from './your-pcs';
 
   let {
     keys,
     busy,
     oncancel,
+    onrename,
   }: {
     /** The keys in use. */
     keys: readonly PluginKey[];
     /** The key that is being cancelled, or something else that is under way. */
     busy: string | null;
     oncancel: (key: PluginKey) => void;
+    /** Resolves to what is wrong with the name, or to null once it is kept. */
+    onrename: (key: PluginKey, name: string) => Promise<string | null>;
   } = $props();
 
   const id = $props.id();
@@ -39,7 +45,11 @@
   {#each pcs as pc (pc.key.plugin_key_id)}
     <li data-testid="your-pc">
       <div class="top">
-        <strong class="name">{pc.key.label}</strong>
+        <PcName
+          name={pc.key.label}
+          disabled={busy !== null}
+          onrename={(name) => onrename(pc.key, name)}
+        />
         <Badge tone={pc.inTouch ? 'good' : 'quiet'}>{pc.badge}</Badge>
         <button
           type="button"
@@ -79,7 +89,7 @@
                     type="button"
                     class="turn"
                     aria-haspopup="dialog"
-                    aria-label={`Turn it on for ${pc.key.label}`}
+                    aria-label={`Turn it on for ${called(pc.key.label, $auth.user?.commander_names)}`}
                     onclick={(event) => {
                       opener = event.currentTarget;
                       turning = pc.key.plugin_key_id;
@@ -99,7 +109,6 @@
 <SidePanel
   id="turn-exploration-on"
   heading="Send your exploration"
-  subtitle={turned?.key.label}
   trigger={() => opener}
   open={turned !== undefined}
   onclose={() => (turning = null)}
@@ -140,10 +149,7 @@
     align-items: center;
     gap: 0.3rem 0.7rem;
   }
-  .name {
-    overflow-wrap: anywhere;
-  }
-  .top button {
+  .top > button {
     min-height: 0;
     margin-left: auto;
     padding: 0.3rem 0.7rem;
