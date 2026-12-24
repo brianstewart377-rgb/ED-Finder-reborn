@@ -38,9 +38,6 @@ def test_cut_off_at_any_moment_the_same_command_carries_on_to_the_end(pi, seed):
         # Where it was cut off is said, with the command to carry on.
         assert result.returncode == 1 and result.stdout.rstrip().endswith("go %s %s" % (NEW, fingerprint)), result.stdout
         assert "It was cut off before its end" in result.stdout
-    import os
-    with open(os.environ["RUNNER_TEMP"]+"/db.txt","a") as _f:
-        _f.write("PROFILE-CUTS seed %d: %d cuts: %s\n" % (seed, len(cuts), " / ".join(c.strip()[:34] for c in cuts)))
     print("cut off at:", *cuts, sep="\n  ")
     assert len(cuts) >= 5, cuts
     everything_is_there(pi, NEW, fingerprint)
