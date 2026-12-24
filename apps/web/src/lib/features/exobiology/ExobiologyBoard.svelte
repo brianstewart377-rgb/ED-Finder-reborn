@@ -105,6 +105,7 @@
   import NextStop from './NextStop.svelte';
   import { markedPlanets, markPlanets, planetMarks } from './planet-marks';
   import TargetPanel from './TargetPanel.svelte';
+  import { bestFirst, withOnly } from './what-is-left';
 
   let {
     shown = true,
@@ -195,14 +196,34 @@
     const at = order?.systems.indexOf(stop.system.id64) ?? -1;
     return at < 0 ? IN_ORDER : at;
   };
-  // Each system with its planets that are neither marked nor sampled.
-  const stops = $derived(
-    (measured?.stops ?? [])
-      .map((stop) => ({ stop, open: openPlanets(stop, marks) }))
+  /** The systems, best first for what is not marked. How far they are now does
+   * not change that: it goes by the way from where it was looked for. */
+  const ranking = $derived(
+    bestFirst(
+      (answer?.stops ?? []).map((stop) => ({
+        stop,
+        open: openPlanets(stop, marks),
+      })),
+      marks,
+      own && isLately(own, where.now) ? own.system.id64 : null,
+    ),
+  );
+  // Each system with its planets that are neither marked nor sampled, as a trip
+  // for those alone.
+  const stops = $derived.by(() => {
+    const at = new Map(ranking.map((id64, place) => [id64, place]));
+    return (measured?.stops ?? [])
+      .toSorted(
+        (one, other) => at.get(one.system.id64)! - at.get(other.system.id64)!,
+      )
+      .map((stop) => {
+        const open = openPlanets(stop, marks);
+        return { stop: withOnly(stop, open), open };
+      })
       .toSorted(
         (one, other) => placeInOrder(one.stop) - placeInOrder(other.stop),
-      ),
-  );
+      );
+  });
   /** In a good order, the way to each from the one before. What was skipped is
    * not on the way; nor, from where they are now, what is done. */
   const legs = $derived(
@@ -220,6 +241,29 @@
         )
       : null,
   );
+  /** The list and its order, as the front page has them. */
+  let forFrontPage = '';
+  const thisList = (): string => [answer?.start.id64, ...ranking].join(' ');
+  // The front page names the same next target, also once planets are marked.
+  $effect(() => {
+    void ranking;
+    untrack(() => {
+      if (!answer || forFrontPage === thisList()) return;
+      forFrontPage = thisList();
+      const byId = new Map(answer.stops.map((one) => [one.system.id64, one]));
+      keepNextTargets(
+        {
+          ...answer,
+          stops: ranking.map((id64) => {
+            const stop = byId.get(id64)!;
+            return withOnly(stop, openPlanets(stop, marks));
+          }),
+        },
+        now,
+        begun?.fid ?? null,
+      );
+    });
+  });
   const waiting = $derived(stops.filter(({ open }) => open.length > 0));
   /** They are flying along the list: it is not taken from under them. */
   const inUse = $derived(used && waiting.length > 0);
@@ -325,7 +369,7 @@
     if (where.picked && where.picked !== whose) where.pick(whose);
     everyRow = false;
     opened = null;
-    keepNextTargets(list.answer, now, whose);
+    forFrontPage = '';
     // It is this place that the page has looked from now.
     lookedFrom(account, list.answer.start.id64);
     remember();
@@ -389,6 +433,7 @@
       ({ answer, now, start, filled, follows, begun, species, order, aside } =
         before);
       ready = true;
+      forFrontPage = thisList();
     }
   });
 
@@ -558,7 +603,7 @@
       follows = fromTheirPlace;
       if (!quietly) searchFolded = found.stops.length > 0;
       now = new Date();
-      keepNextTargets(found, now, whose);
+      forFrontPage = '';
       everyRow = false;
       opened = null;
       order = null;

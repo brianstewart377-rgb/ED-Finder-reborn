@@ -26,7 +26,7 @@ from tests.test_journal_upload import database, journal_database  # noqa: E402, 
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import flown_past, my_samples, targets  # noqa: E402
+from edfinder_api.exobiology import flown_past, my_samples, own_visits, targets  # noqa: E402
 from edfinder_api.exobiology import position  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import holes, store  # noqa: E402
@@ -630,6 +630,7 @@ def test_only_the_members_own_rows_are_looked_into(many_members, mode):
         # By the system, or by the system and the body: there is an index for each.
         (my_samples.NAMES_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (my_samples.SAMPLED_SQL, [account, systems], "SystemAddress"),
+        (own_visits.OWN_SQL, [account, list(own_visits._EVENTS), systems], "SystemAddress"),
     ]
     indexes = leading_columns(many_members, "v3_private.journal_event")
     for statement, values, by in statements:

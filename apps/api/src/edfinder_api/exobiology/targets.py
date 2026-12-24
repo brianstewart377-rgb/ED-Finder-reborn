@@ -31,7 +31,8 @@ How it is read, by indexes the database already has:
   3. For the planets found only: their signals, the genera a surface map
      listed, what their atmosphere is made of where a rule asks, the other
      bodies of their systems, what the listener has seen there
-     (sightings.py), and what the member has sampled there (my_samples.py).
+     (sightings.py), and what the member has sampled there (my_samples.py)
+     and what is there because of them (own_visits.py).
 
 Planets of one system share the way there, so the list is one of systems: a
 ``Stop`` is a system with its targets, ranked as one trip.
@@ -48,7 +49,7 @@ import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import cells, my_samples, position, ranking, regions, rules, sightings
+from edfinder_api.exobiology import cells, my_samples, own_visits, position, ranking, regions, rules, sightings
 from edfinder_api.fake_systems import not_fake_sql
 from shared_contracts.surface_pressure import true_atmospheres
 
@@ -114,6 +115,11 @@ class Found:
     walks_recorded: bool = False
     # What the member has sampled themself, by planet: the species, and when.
     sampled: Mapping[int, Mapping[str, datetime]] = field(default_factory=dict)
+    # Of the planets the member has been to, how others left them: what they
+    # counted or mapped themself is no sign of somebody else.
+    others: Mapping[int, rules.Planet] = field(default_factory=dict)
+    # Bodies whose last report may be the member's own.
+    own_reports: Collection[int] = frozenset()
 
 
 class Window(NamedTuple):
@@ -143,6 +149,7 @@ def windows(species: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str]
                              cell.get("min_distance_ls", 0.0), need)
                       for kind in cell["body_classes"]
                       for number, gas in thin.items() if gas == cell["atmosphere"].casefold()]
+        # One too hot or too heavy is read all the same: a map can say that it is there (rules.py).
         if "grows" not in one:
             found += [Window(kind, number, 0.0, math.inf, float(one["min_temperature_k"]), math.inf, 0.0, 0)
                       for kind in one["body_classes"] for number in thin]
@@ -316,7 +323,8 @@ SELECT body.*
   FROM unnest($1::bigint[]) AS wanted(system_id64)
  CROSS JOIN LATERAL (
     SELECT b.body_pk, b.system_id64, b.direct_parent_body_pk, kind.public_code AS kind,
-           b.spectral_class, b.body_class, b.radius_km, b.surface_temperature_k, b.source_updated_at
+           b.spectral_class, b.body_class, b.radius_km, b.surface_temperature_k, b.source_updated_at,
+           b.frontier_body_id
       FROM {schema}.bodies b
       LEFT JOIN v3_vocab.body_type kind ON kind.body_type_id = b.body_type_id
      WHERE b.system_id64 = wanted.system_id64
@@ -379,7 +387,7 @@ def neighbours_from(rows: Sequence[Mapping[str, Any]]) -> dict[int, dict[int, ru
             # one is missing: "M (Red dwarf) Star".
             star_class=(row["spectral_class"] or row["body_class"]) if row["kind"] == "star" else None,
             radius_km=row["radius_km"], temperature_k=row["surface_temperature_k"],
-            updated_at=row["source_updated_at"])
+            updated_at=row["source_updated_at"], frontier_body_id=row["frontier_body_id"])
     return found
 
 
@@ -454,10 +462,14 @@ async def about(connection: asyncpg.Connection, schema: str, species: Sequence[M
     recorded = await sightings.ready(connection)
     seen = await sightings.read(connection, homes) if recorded else sightings.Sightings()
     mine = await my_samples.sampled_in(connection, account_id, homes)
-    known, walked = sightings.apply(
-        planets_from(rows, systems, atmospheres, volcanism, signals, genera, sulphur_dioxide),
-        replace(seen, life=[*seen.life, *own_life]))
-    return {"planets": known, "neighbours": neighbours_from(neighbours), "walked": walked, "walks_recorded": recorded,
+    own = await own_visits.read(connection, account_id, homes)
+    planets = planets_from(rows, systems, atmospheres, volcanism, signals, genera, sulphur_dioxide)
+    known, walked = sightings.apply(planets, replace(seen, life=[*seen.life, *own_life]), own)
+    bodies_of = neighbours_from(neighbours)
+    return {"planets": known, "neighbours": bodies_of, "walked": walked, "walks_recorded": recorded,
+            "others": sightings.left_by_others(planets, seen, own),
+            "own_reports": frozenset[int]().union(*(own_visits.reported_by_them(system, around, own)
+                                                    for system, around in bodies_of.items())),
             "sampled": {one.body_pk: mine[place] for one in known
                         if (place := (one.system_id64, one.frontier_body_id)) in mine}}
 
@@ -538,7 +550,9 @@ def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) ->
         finds, sampled_at = _still_to_sample(likely, mine)
         if finds:
             walked = found.walked.get(planet.body_pk, ranking.Walked())
-            still_there = ranking.bonus(walked, ranking.sign(planet, bodies.values(), now), now)
+            sign = ranking.sign(found.others.get(planet.body_pk, planet),
+                                [one for pk, one in bodies.items() if pk not in found.own_reports], now)
+            still_there = ranking.bonus(walked, sign, now)
             targets.append(_target(planet, finds, walked, still_there, sampled_at))
     return targets
 
@@ -555,18 +569,30 @@ def _stops(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: fl
         in_system.setdefault(one.planet.system_id64, []).append(one)
     stops = []
     for id64, targets in in_system.items():
-        targets.sort(key=surest_first)
-        evidence = targets[0].evidence
-        left = [one for one in targets if one.sampled_at is None] or targets
-        counting = [one for one in left if one.evidence == evidence]
         system = found.systems[id64]
         planets_known = sum(1 for body in found.neighbours.get(id64, {}).values() if body.kind == "planet")
-        jumps = ranking.jumps(system.distance_ly, jump_range_ly)
-        stops.append(Stop(
-            system=system, jumps=jumps, planets_known=planets_known, evidence=evidence, targets=targets,
-            pay_cr=sum(one.pay_cr for one in counting),
-            minutes=ranking.trip_minutes(jumps, planets_known) + sum(one.landing_minutes for one in counting)))
+        stops.append(_stop(system, ranking.jumps(system.distance_ly, jump_range_ly), planets_known, targets))
     return stops
+
+
+def _stop(system: System, jumps: int, planets_known: int, targets: Sequence[Target]) -> Stop:
+    """The trip to these targets of a system. The surest come first, and only
+    those as sure as the first count."""
+    targets = sorted(targets, key=surest_first)
+    evidence = targets[0].evidence
+    left = [one for one in targets if one.sampled_at is None] or targets
+    counting = [one for one in left if one.evidence == evidence]
+    return Stop(
+        system=system, jumps=jumps, planets_known=planets_known, evidence=evidence, targets=targets,
+        pay_cr=sum(one.pay_cr for one in counting),
+        minutes=ranking.trip_minutes(jumps, planets_known) + sum(one.landing_minutes for one in counting))
+
+
+def with_only(stop: Stop, targets: Sequence[Target]) -> Stop:
+    """The same trip for some of its targets: what is left once the others are
+    marked. It is worth less, takes less time, and may belong elsewhere on the
+    list (``in_order``)."""
+    return _stop(stop.system, stop.jumps, stop.planets_known, targets)
 
 
 def ranked(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: float, now: datetime) -> list[Stop]:
@@ -575,7 +601,12 @@ def ranked(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: fl
     life, then those where nobody has counted the life. Within each, the best
     credits an hour first, the trip as a whole. What the member has sampled
     adds nothing to a trip, and a system with nothing left comes last."""
-    return sorted(_stops(species, found, jump_range_ly, now), key=lambda one: (
+    return in_order(_stops(species, found, jump_range_ly, now))
+
+
+def in_order(stops: Sequence[Stop]) -> list[Stop]:
+    """The order of ``ranked``."""
+    return sorted(stops, key=lambda one: (
         one.sampled, _EVIDENCE.index(one.evidence), -round(one.cr_per_hour), one.system.distance_ly,
         one.system.id64))
 

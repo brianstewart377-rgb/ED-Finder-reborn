@@ -13,19 +13,24 @@ measured how often a Stratum on a map is this one, and that is its chance then.
 
 The order for Stratum Tectonicas, on one planet:
 
-  1. The kind of planet, a thin atmosphere, and the coldest it can be. This
-     comes before any chance is looked up: a colder planet has no figure.
+  1. The kind of planet, a thin atmosphere, and the coldest it can be; then the
+     hottest and the heaviest. This comes before any chance is looked up: a
+     planet past one of them has no figure.
   2. Conditions that are never landable, and a record since Odyssey that says
      the planet cannot be landed on.
   3. The deciding star: the brightest of the stars the planet goes round.
      One of a class the species is never under rules the planet out. A star
      that cannot be told is kept, and said.
   4. The chance: from the genera a surface map listed; otherwise from the
-     number of biological signals; otherwise from the gravity.
+     number of biological signals; otherwise from the gravity. The figure by
+     gravity is for planets whose life nobody has counted, so it is never used
+     for one with signals.
 
 One that somebody has already logged on the planet is there, whatever 2 and 3
-say of planets like it. And where as many kinds of life have been logged as the
-planet has signals of life, there is no other (``all_logged``).
+say of planets like it, or how hot or heavy it is; and a surface map that lists
+the genus is not overruled by the last two either. And where as many kinds of
+life have been logged as the planet has signals of life, there is no other
+(``all_logged``).
 """
 from __future__ import annotations
 
@@ -130,6 +135,8 @@ class Neighbour:
     radius_km: float | None
     temperature_k: float | None
     updated_at: datetime | None
+    # The game's own number for it, as in ``Planet``.
+    frontier_body_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -279,6 +286,12 @@ def _never_landable(species: Mapping[str, Any], planet: Planet) -> bool:
                for rule in species["never_landable"])
 
 
+def _past_a_limit(species: Mapping[str, Any], planet: Planet) -> bool:
+    """Whether it is hotter or heavier than any planet the species was found on."""
+    return (planet.gravity_g > species["max_gravity_g"]  # type: ignore[operator]
+            or planet.temperature_k > species["max_temperature_k"])  # type: ignore[operator]
+
+
 def _life_signals(planet: Planet) -> int | None:
     """How many biological signals it has; None where nobody has counted them
     since Odyssey."""
@@ -312,14 +325,14 @@ def _chance(species: Mapping[str, Any], planet: Planet) -> tuple[float, str, int
         if species["genus"] not in planet.genera:
             return None
         return species["chance_if_genus_listed"], BASIS_GENUS, signals
-    if signals == 0:
-        # Its signals were counted, and none is life.
+    if signals == 0 or _past_a_limit(species, planet):
+        # Its signals were counted, and none is life; or it is too hot or heavy.
         return None
     for band in species["chance_by_signals"] if signals else ():
         fits = signals >= band["signals"] if band.get("or_more") else signals == band["signals"]
         if fits and planet.gravity_g <= band.get("max_gravity_g", float("inf")):  # type: ignore[operator]
             return band["chance"], BASIS_SIGNALS, signals
-    for band in species["chance_by_gravity"]:
+    for band in () if signals else species["chance_by_gravity"]:
         if planet.gravity_g <= band["max_gravity_g"]:  # type: ignore[operator]
             return band["chance"], BASIS_GRAVITY, signals
     return None

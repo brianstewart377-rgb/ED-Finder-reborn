@@ -16,6 +16,10 @@ What each says, and how it is used:
     proves that, where the galaxy's own record is too old to know;
   * the newest count of life signals is used, and the newest list of genera;
   * a species logged there is there.
+
+The feed does not say who sent a line, and the member's own are among them. What
+their own journals can explain is told apart (own_visits.py): it is no sign that
+somebody else has been there.
 """
 from __future__ import annotations
 
@@ -26,7 +30,7 @@ from typing import Any, Final
 
 import asyncpg
 
-from edfinder_api.exobiology import ranking, rules
+from edfinder_api.exobiology import own_visits, ranking, rules
 
 READY_SQL = """
 SELECT bool_and(to_regclass(name) IS NOT NULL)
@@ -47,7 +51,7 @@ SELECT system_id64, body_id, biological_count, origin, genera, source_record_ts
  WHERE system_id64 = ANY($1::bigint[])
 """
 SEEN_SQL = """
-SELECT system_id64, body_id, body_name, species_code, source_record_ts
+SELECT system_id64, body_id, body_name, species_code, origin, source_record_ts
   FROM v3_observe.codex_sighting
  WHERE system_id64 = ANY($1::bigint[])
 """
@@ -73,6 +77,8 @@ class _Body:
     flags: Mapping[str, Any] | None = None
     life: list[Mapping[str, Any]] = field(default_factory=list)
     seen: dict[str, datetime] = field(default_factory=dict)
+    # Those of them that somebody took a sample of, on foot.
+    sampled: set[str] = field(default_factory=set)
 
 
 async def ready(connection: asyncpg.Connection) -> bool:
@@ -101,20 +107,46 @@ def _by_body(planets: Sequence[rules.Planet], sightings: Sightings) -> dict[int,
         pk = (name.get((row["system_id64"], row["body_name"])) if row["body_id"] is None
               else number.get((row["system_id64"], row["body_id"])))
         if pk is not None:
-            seen, code, when = found.setdefault(pk, _Body()).seen, row["species_code"], row["source_record_ts"]
-            seen[code] = min(seen.get(code, when), when)
+            body, code, when = found.setdefault(pk, _Body()), row["species_code"], row["source_record_ts"]
+            body.seen[code] = min(body.seen.get(code, when), when)
+            if row["origin"] == "sampled":
+                body.sampled.add(code)
     return found
 
 
-def _walked(body: _Body) -> ranking.Walked:
-    flags = body.flags
-    if flags is None or flags["walked"] is None:
-        return ranking.Walked()
-    if flags["walked"]:
+def _by_others(body: _Body, own: own_visits.Own) -> dict[str, datetime]:
+    """The species logged there, less those the member logged themself."""
+    since = own.been_down_at
+    return {code: when for code, when in body.seen.items()
+            if since is None or when < since or not own.sampled(code)}
+
+
+def _walked(body: _Body, own: own_visits.Own) -> ranking.Walked:
+    """Whether somebody else has walked there. "Free" goes by the last day it
+    was, by the feed or by the member's own first scan."""
+    flags = body.flags or {"walked": None, "first_seen_walked_at": None, "last_seen_free_at": None}
+    if flags["walked"] and not own.may_have_walked(flags["first_seen_walked_at"], body.sampled):
         return ranking.Walked(ranking.YES, flags["first_seen_walked_at"])
-    free = flags["last_seen_free_at"]
-    close = [*body.seen.values(), *(row["source_record_ts"] for row in body.life if row["origin"] == "surface_map")]
+    if own.was_walked:
+        return ranking.Walked(ranking.YES, own.was_walked_at)
+    free = max((when for when in (flags["last_seen_free_at"], own.was_walked_at) if when is not None), default=None)
+    if free is None:
+        return ranking.Walked()
+    close = [*_by_others(body, own).values(),
+             *(row["source_record_ts"] for row in body.life if row["origin"] == "surface_map"
+               and (own.mapped_at is None or row["source_record_ts"] < own.mapped_at))]
     return ranking.Walked(ranking.NO, free, any(when > free for when in close))
+
+
+def _as_others_left_it(planet: rules.Planet, body: _Body, own: own_visits.Own) -> rules.Planet:
+    """The planet with no more on it than others are known to have done, for
+    the signs that somebody has been there (ranking.sign)."""
+    counted = own.counted_at is not None and (planet.signals_at is None or planet.signals_at >= own.counted_at)
+    return replace(planet, seen=_by_others(body, own),
+                   signals={kind: count for kind, count in planet.signals.items() if kind != "Biological"}
+                   if counted else planet.signals,
+                   mapped=planet.mapped and not own.mapped_first,
+                   genera=frozenset() if own.mapped_first else planet.genera)
 
 
 def _with(planet: rules.Planet, body: _Body) -> rules.Planet:
@@ -137,9 +169,29 @@ def _with(planet: rules.Planet, body: _Body) -> rules.Planet:
     return replace(planet, **changed)
 
 
-def apply(planets: Sequence[rules.Planet],
-          sightings: Sightings) -> tuple[list[rules.Planet], dict[int, ranking.Walked]]:
-    """The planets with what was seen of them, and who has walked where."""
+def apply(planets: Sequence[rules.Planet], sightings: Sightings,
+          own: Mapping[tuple[int, int], own_visits.Own] = {},  # noqa: B006 (never changed)
+          ) -> tuple[list[rules.Planet], dict[int, ranking.Walked]]:
+    """The planets with what was seen of them, and who has walked where: with
+    the member's ``own`` visits, somebody else."""
     bodies = _by_body(planets, sightings)
-    return ([_with(one, bodies[one.body_pk]) if one.body_pk in bodies else one for one in planets],
-            {pk: _walked(body) for pk, body in bodies.items()})
+    walked = {}
+    for one in planets:
+        body, theirs = bodies.get(one.body_pk), own.get((one.system_id64, one.frontier_body_id))
+        if body is not None or theirs is not None:
+            walked[one.body_pk] = _walked(body or _Body(), theirs or own_visits.NOTHING)
+    return [_with(one, bodies[one.body_pk]) if one.body_pk in bodies else one for one in planets], walked
+
+
+def left_by_others(planets: Sequence[rules.Planet], sightings: Sightings,
+                   own: Mapping[tuple[int, int], own_visits.Own]) -> dict[int, rules.Planet]:
+    """Of the planets the member has been to, how others left them.
+    ``sightings`` is what the feed said, with nothing of the member's own."""
+    bodies = _by_body(planets, sightings)
+    left = {}
+    for one in planets:
+        theirs = own.get((one.system_id64, one.frontier_body_id))
+        if theirs is not None:
+            body = bodies.get(one.body_pk, _Body())
+            left[one.body_pk] = _as_others_left_it(_with(one, body) if one.body_pk in bodies else one, body, theirs)
+    return left

@@ -2541,6 +2541,10 @@ export type ExobiologyTarget = {
      */
     pay_cr: number;
     /**
+     * Minutes
+     */
+    minutes: number;
+    /**
      * Gravity G
      */
     gravity_g: number;

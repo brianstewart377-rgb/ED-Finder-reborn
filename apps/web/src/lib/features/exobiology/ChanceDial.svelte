@@ -1,16 +1,17 @@
 <script lang="ts">
   // How likely the species is on the planets of one stop: the best chance
-  // among them on a gauge. Where nobody has measured a chance there is no
-  // figure to show, so it is the word for what is known.
+  // among them on a gauge. Where one was seen there, or nobody has measured a
+  // chance, there is no figure to show, so it is the word for what is known.
   import type { ExobiologyTarget } from '$lib/api/client';
   import Gauge from '$lib/components/kit/Gauge.svelte';
-  import { bestChance, chanceText, lifeText } from './exobiology';
+  import { bestChance, chanceText, lifeText, surest } from './exobiology';
 
   let { planets }: { planets: readonly ExobiologyTarget[] } = $props();
 
   const LIKELY = 0.5;
   const best = $derived(bestChance(planets));
-  const life = $derived(planets[0] ? lifeText(planets[0]) : null);
+  const sure = $derived(surest(planets));
+  const life = $derived(sure && lifeText(sure));
 </script>
 
 {#if best}
@@ -24,9 +25,9 @@
       tone={likely ? 'good' : 'plain'}
     />
   </div>
-{:else if planets.length > 0}
+{:else if sure}
   <p class="cut-key">
-    <strong>{chanceText(planets[0].finds[0])}</strong>
+    <strong>{chanceText(sure.finds[0])}</strong>
     {#if life}<small>{life}</small>{/if}
   </p>
 {/if}

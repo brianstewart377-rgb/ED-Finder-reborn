@@ -1,0 +1,77 @@
+// The list once some of its planets are marked: what is left of each system is
+// another trip than the one the site worked out, and may belong further down.
+// The sums are the site's (apps/api/src/edfinder_api/exobiology/targets.py,
+// `with_only` and `in_order`), and the plugin's window goes by them too.
+import type { ExobiologyStop, ExobiologyTarget } from '$lib/api/client';
+import type { ExobiologyMark } from '$lib/persistence/storage';
+
+const SURE = ['known', 'possible', 'not_counted'] as const;
+const notSampled = ({ sampled_at }: ExobiologyTarget) => !sampled_at;
+
+/** The stop as a trip for these of its planets alone. It is as it was where
+ * nothing is marked, and where nothing is left. */
+export function withOnly(
+  stop: ExobiologyStop,
+  open: readonly ExobiologyTarget[],
+): ExobiologyStop {
+  const before = stop.targets.filter(notSampled);
+  if (open.length === 0 || open.length === before.length) return stop;
+  const minutesOf = (planets: readonly ExobiologyTarget[]) =>
+    planets.reduce((sum, { minutes }) => sum + minutes, 0);
+  const evidence = SURE.find((sure) =>
+    open.some((planet) => planet.evidence === sure),
+  )!;
+  // Only the planets as sure as the surest are in the sums.
+  const counted = open.filter((planet) => planet.evidence === evidence);
+  const minutes =
+    stop.minutes -
+    minutesOf(before.filter((planet) => planet.evidence === stop.evidence)) +
+    minutesOf(counted);
+  const pay_cr = counted.reduce((sum, planet) => sum + planet.pay_cr, 0);
+  return {
+    ...stop,
+    evidence,
+    pay_cr,
+    minutes,
+    cr_per_hour: (pay_cr / minutes) * 60,
+  };
+}
+
+type Listed = Readonly<{
+  stop: ExobiologyStop;
+  open: readonly ExobiologyTarget[];
+}>;
+
+/** The numbers of the systems, best first for what is left of each. With
+ * nothing marked it is the site's own order. The system they are in keeps its
+ * place, as the way there is behind them; where that is not known, one where
+ * they have marked a planet done does. */
+export function bestFirst(
+  stops: readonly Listed[],
+  marks: Readonly<Record<string, ExobiologyMark>>,
+  here: string | null,
+): string[] {
+  const placed = stops.map(({ stop, open }) => {
+    const there = here
+      ? here === stop.system.id64
+      : stop.targets.some(({ body_id }) => marks[body_id] === 'done');
+    const { evidence, cr_per_hour } = there ? stop : withOnly(stop, open);
+    return {
+      id64: stop.system.id64,
+      by: [
+        stop.targets.some(notSampled) ? 0 : 1,
+        SURE.indexOf(evidence),
+        -Math.round(cr_per_hour),
+      ],
+    };
+  });
+  // Of two alike, the one that the site has first.
+  return placed
+    .toSorted(
+      (one, other) =>
+        one.by
+          .map((figure, at) => figure - other.by[at])
+          .find((more) => more !== 0) ?? 0,
+    )
+    .map(({ id64 }) => id64);
+}

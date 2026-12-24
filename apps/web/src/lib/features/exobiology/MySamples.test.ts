@@ -325,6 +325,7 @@ describe('what the member would lose', () => {
     );
     await openAndRead();
     expect(said('exo-lose')).toContain('at least 3.0 M');
+    expect(said('exo-lose')).toContain('you lose at least');
   });
 
   it('says there is nothing to lose', async () => {

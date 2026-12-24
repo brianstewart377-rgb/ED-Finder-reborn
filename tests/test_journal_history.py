@@ -110,6 +110,21 @@ def test_what_was_done_at_a_body():
         "Ostrinum Brain Tree"]
 
 
+def test_a_sample_says_that_they_stood_there():
+    """The plugin sends samples and no landings, so it can be all there is."""
+    def walked(*rows) -> str | None:
+        (body,) = firsts.bodies_from(rows)
+        return body["walked"] and body["walked"]["state"]
+
+    free, taken = row("Scan", 1, "4", walked=False), row("Scan", 3, "4", walked=True)
+    sample = row("ScanOrganic", 2, "4", scan_type="Log")
+    assert walked(free) == "nobody_yet" and walked(free, sample) == "first"
+    # Said after they had been there: that may be them.
+    assert walked(taken) == "already" and walked(sample, taken) is None
+    (body,) = firsts.bodies_from([sample])
+    assert body["done"]["landed"]
+
+
 # -- through the addresses -----------------------------------------------------------------
 
 

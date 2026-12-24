@@ -166,6 +166,8 @@ class ExobiologyTarget(_Model):
     # The pay to expect, all chances counted; or, where nothing is known to be
     # there, the pay if the best species that can grow there is.
     pay_cr: int
+    # Its part of the stop's minutes: what is left of a trip without it.
+    minutes: float
     gravity_g: float
     temperature_k: float
     atmosphere: str
@@ -604,7 +606,7 @@ def _target(one: targets.Target) -> ExobiologyTarget:
                                 visited_since=one.walked.visited_since),
         bonus=ExobiologyBonus(chance=round(one.bonus.chance, 3), basis=one.bonus.basis,
                               measured_walked=one.bonus.walked, measured=one.bonus.of),
-        pay_cr=round(one.pay_cr), gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,
+        pay_cr=round(one.pay_cr), minutes=round(one.landing_minutes, 2), gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,
         atmosphere=planet.atmosphere, pressure_atm=one.pressure_atm,
         star=star and ExobiologyStar(state=star.state, star_class=star.star_class),
         landing=first.landing, record_at=planet.updated_at,
