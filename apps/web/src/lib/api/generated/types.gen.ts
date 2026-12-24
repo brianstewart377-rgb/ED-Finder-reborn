@@ -7394,6 +7394,10 @@ export type PluginRouteAsked = {
      * Playing
      */
     playing?: boolean | null;
+    /**
+     * Sends Exploration
+     */
+    sends_exploration?: boolean | null;
     move?: RouteMove | null;
 };
 

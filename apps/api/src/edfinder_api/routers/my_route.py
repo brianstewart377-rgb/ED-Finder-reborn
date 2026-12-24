@@ -9,8 +9,8 @@ the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 - ``DELETE``: take a list off.
 
 Each answers what is there then. The plugin signs in with the member's key and
-has one address: it says who is flying and whether the game runs (playing.py), asks
-for their stops, or moves on and is told what is there now, with what has sold out at
+has one address: it says who is flying, whether the game runs (playing.py) and whether
+its PC sends exploration (haul/heard.py), asks for their stops, or moves on and is told what is there now, with what has sold out at
 the next stop, and which plugin the site gives out and which targets were marked on
 the page. When it does not say who is flying it is given the list sent last, and
 whose that is. Only the member's own, always. Nothing is here unless they pressed
@@ -31,7 +31,7 @@ from edfinder_api import changes, my_route, playing
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import keys, markets
+from edfinder_api.haul import heard, keys, markets
 from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.my_route import Fid, Kept, MyRoute, RouteMove, RouteStop, RouteToSend
@@ -101,6 +101,9 @@ class PluginRouteAsked(BaseModel):
     # Whether the game runs there. A plugin before 0.14.0 does not say it, nor one that
     # cannot tell; edfinder_api/playing.py makes of it who is playing.
     playing: Optional[bool] = None
+    # Whether "Send my exploration to ED-Finder" is ticked there, and nothing else about
+    # it. A plugin before 0.14.1 does not say it (haul/heard.py).
+    sends_exploration: Optional[bool] = None
     # Empty: only say what is there.
     move: Optional[RouteMove] = None
 
@@ -208,7 +211,7 @@ async def ask_plugin_route(
             raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
         account = key.account_id
         playing.asked(key.plugin_key_id, account, body.fid, body.playing, by_itself=body.move is None)
-        if key.noted:
+        if heard.box_is(key.plugin_key_id, body.sends_exploration) or key.noted:
             changes.tell(account, changes.PCS)
 
         async def theirs() -> list[str]:

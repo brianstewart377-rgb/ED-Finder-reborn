@@ -504,7 +504,7 @@ def test_after_a_death_from_the_plugin_nothing_is_left_to_lose(tmp_path):
 
 def test_playing_sends_a_batch_now_and_then_and_not_a_request_a_line(tmp_path, monkeypatch):
     # Sales and deaths, which do not wait, have a test of their own below.
-    monkeypatch.setattr(sys.modules[plugin.Sender.__module__], "OFF_THE_SHIP", frozenset())
+    monkeypatch.setattr(plugin, "OFF_THE_SHIP", frozenset())
     parts = [line + b"\r\n" for line in JOURNAL.split(b"\r\n")[:-1]]
     site = Site()
     out, follower, told, clock = pc(tmp_path, site, Settings(True), b"".join(parts[:3]))

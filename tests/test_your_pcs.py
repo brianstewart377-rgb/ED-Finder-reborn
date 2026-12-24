@@ -37,7 +37,7 @@ from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.haul import heard, keys  # noqa: E402
 from edfinder_api.haul.heard import Berth, Heard  # noqa: E402
 from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
-from edfinder_api.routers import plugin_events, plugin_journal, plugin_keys, plugin_position  # noqa: E402
+from edfinder_api.routers import my_route, plugin_events, plugin_journal, plugin_keys, plugin_position  # noqa: E402
 from edfinder_api.routers.plugin_download import plugin_zip  # noqa: E402
 from tests.test_edmc_plugin import plugin  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
@@ -208,6 +208,7 @@ def database(pcs_database, monkeypatch):
         pcs_database.execute("DELETE FROM %s" % table)
     limiter.reset()
     monkeypatch.setattr(heard, "_berths", {})
+    monkeypatch.setattr(heard, "_boxes", {})
 
     async def who_is_asking(request):
         account = {"mine": MINE, "theirs": THEIRS}.get(request.headers.get("X-Test-Account", ""))
@@ -258,7 +259,7 @@ def through(connection, scenario):
         pool = await the_apis_own_pool(connection)
         app = FastAPI()
         app.state.limiter = limiter
-        for one in (plugin_events, plugin_journal, plugin_position, plugin_keys):
+        for one in (plugin_events, plugin_journal, plugin_position, plugin_keys, my_route):
             app.include_router(one.router)
         app.dependency_overrides[get_pool] = lambda: pool
         try:
@@ -311,6 +312,32 @@ def test_each_pc_says_who_is_played_there_and_which_sends_no_exploration(databas
     assert (ticked["laptop"]["plugin_version"], ticked["laptop"]["newer_version"]) == (NEWEST, None)
     # Another member sees their own PC, of which nothing is known.
     assert list(theirs) == ["their PC"] and theirs["their PC"]["commanders"] == []
+
+
+@pg
+def test_what_the_plugin_says_of_the_box_counts_before_what_is_worked_out(database):
+    async def scenario(pcs):
+        async def asks(pc, **says):
+            assert await pcs.post(pc, "/api/v1/plugin/route", {"fid": ONE_FID, **says}) == 200
+        # A visit to one system says nothing of the box, and the plugin does.
+        await pcs.plays("laptop", docked(SOL, ago(5)))
+        await asks("laptop", sends_exploration=False)
+        empty = await pcs.listed()
+        await asks("laptop", sends_exploration=True)
+        ticked = await pcs.listed()
+        # An older plugin has shown by its dockings that it sends none, until it is a new one that says so.
+        await pcs.plays("gaming PC", docked(SOL, ago(40)), docked(ACHENAR, ago(30)))
+        await asks("gaming PC")
+        older = await pcs.listed()
+        await asks("gaming PC", sends_exploration=True)
+        newer = await pcs.listed()
+        await asks("laptop", sends_exploration=False)
+        await pcs.cancel("laptop")
+        return [one[pc]["commanders"][0]["sends_no_exploration"] for one, pc in (
+            (empty, "laptop"), (ticked, "laptop"), (older, "gaming PC"), (newer, "gaming PC"))]
+
+    assert through(database, scenario) == [True, False, True, False]
+    assert len(heard._boxes) == 1
 
 
 @pg

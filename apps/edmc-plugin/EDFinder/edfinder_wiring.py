@@ -18,6 +18,7 @@ from typing import Any, Optional
 from edfinder_choices import (
     KEY_SETTING, SITE_SETTING, CarrierChoice, ExploreChoice, PlaceChoice, TargetChoice, Unread)
 from edfinder_follow import Follower
+from edfinder_missed import Taken
 from edfinder_sending import Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
 from edfinder_watcher import Watcher
@@ -67,6 +68,12 @@ def _explore_choice() -> ExploreChoice:
 
 def _carrier_choice() -> CarrierChoice:
     return CarrierChoice(_config)
+
+
+def _taken() -> Taken:
+    """The one that is running, which knows what was refused since EDMC was started."""
+    kept = _sender.kept if _sender is not None else None
+    return kept if kept is not None else Taken(_config)
 
 
 def _unread() -> Unread:

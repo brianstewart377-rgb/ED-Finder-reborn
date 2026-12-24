@@ -347,11 +347,11 @@ class PC:
         def config() -> FakeConfig:
             return self.config
         self.sender = plugin.Sender(self.post, settings, self.said.append, plugin.PlaceChoice(config), clock=clock.seconds,
-                                    explore=plugin.ExploreChoice(config), carrier=plugin.CarrierChoice(config))
+                                    explore=plugin.ExploreChoice(config), carrier=plugin.CarrierChoice(config), kept=plugin.Taken(config))
         self.sender.stopping = Stopping(clock)
         self.follower = plugin.Follower(lambda: self.folder, self.sender, clock=clock.seconds)
         self.route = plugin.route.Route(self.post, settings, plugin.safe_address, config, lambda: self.plays is not None,
-                                  clock=clock.seconds, now=clock.seconds)
+                                  clock=clock.seconds, now=clock.seconds, explores=lambda: self.explores)
         self.window = plugin.tracker.Tracker(self.post, settings, plugin.safe_address, lambda: self.folder, plugin.tracker.Choices(config),
                                      clock=clock.seconds, say_time=lambda: "", running=lambda: self.plays is not None)
         self.open = True

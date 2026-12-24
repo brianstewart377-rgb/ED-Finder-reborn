@@ -1913,7 +1913,8 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
     started = set(threading.enumerate()) - before
     try:
         assert {(thread.name, thread.daemon) for thread in started} == {(name, True) for name in (
-            "ED-Finder sender", "ED-Finder journals", "ED-Finder next target", "ED-Finder tracker", "ED-Finder stops")}
+            "ED-Finder sender", "ED-Finder journals", "ED-Finder next target", "ED-Finder tracker", "ED-Finder stops",
+            "ED-Finder missed exploration")}
         whose = {"timestamp": "2025-04-11T07:59:00Z", "event": "Commander", "FID": MY_FID}
         (tmp_path / "journals" / "Journal.2025-04-11T075900.01.log").write_text(
             "".join(json.dumps(line) + "\n" for line in (whose, docked_at(depot()["MarketID"]), depot())), encoding="utf-8")

@@ -575,6 +575,20 @@ def test_a_site_that_does_not_know_the_word_is_asked_without_it(pilot):
     assert [one.get("playing") for one in pilot.site.asked[1:]] == [False, None, None]
 
 
+def test_with_the_question_goes_whether_the_box_for_exploration_is_ticked_and_nothing_else(pilot):
+    pilot.route.explores = lambda: plugin.ExploreChoice(lambda: pilot.config).on()
+    pilot.later()
+    plugin.ExploreChoice(lambda: pilot.config).choose(True)
+    pilot.route.settings_changed()
+    pilot.later(0)
+    assert pilot.site.asked[-2:] == [{"playing": False, "sends_exploration": False}, {"playing": False, "sends_exploration": True}]
+    # A site that does not know this word is asked without it, and still told of the game.
+    pilot.site.answers = [422]
+    assert pilot.later() == 0
+    pilot.later(0)
+    assert pilot.site.asked[-1] == {"playing": False}
+
+
 def test_failing_again_and_again_waits_longer_and_a_refused_key_waits_for_the_settings(pilot):
     pilot.site.answers = [OSError("no way")] * 4 + [401]
     waits = [pilot.later()]

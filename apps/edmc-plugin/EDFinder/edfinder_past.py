@@ -101,7 +101,8 @@ def queue_past_exploration(files: list[Path], sender: Sender, tell: Callable[[st
             logger.info("ED-Finder: could not read %s: %s", path.name, failure)
             continue
         lines = ExplorationFile(path.name).read_all(data)
-        sender.add_exploration(lines, hurry=True)
+        # All of it, also what was taken before: that is what the button is for.
+        sender.add_exploration(lines, hurry=True, again=True)
         count += len(lines)
         if number % 20 == 0:
             tell("Reading past exploration: %d of %d files" % (number, len(files)))

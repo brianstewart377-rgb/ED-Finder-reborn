@@ -48,7 +48,7 @@ export const SENT_FOR_HAUL: readonly Sent[] = [
 /** Always, for every page that starts from where you are. */
 export const SENT_EACH_MINUTE: Sent = {
   when: 'Once a minute, and when the game starts or ends',
-  what: 'The Frontier ID of the commander who is flying, to ask whether there are stops for them, and whether the game is running. So the pages here go by the commander you are playing. It is known while you play and not written down',
+  what: 'The Frontier ID of the commander who is flying, to ask whether there are stops for them, and whether the game is running. So the pages here go by the commander you are playing. And whether “Send my exploration to ED-Finder” is ticked on that PC, so that they can say when it is not. Neither is written down',
 };
 
 /** Only for a member who uses these. */
@@ -89,7 +89,7 @@ export const SEND_EXPLORATION: Box = {
   sends:
     'your jumps, scans, mapping, samples, sales of scans and samples, and deaths.',
   gives: 'they come here as you play, and you need not upload them.',
-  sent: 'Those, each with its time, its place and the name of the journal file. Of a death: that it happened, and whether you kept your ship. Not where you land, and not codex entries. They are kept as an uploaded journal is.',
+  sent: 'Those, each with its time, its place and the name of the journal file. Of a death: that it happened, and whether you kept your ship. Not where you land, and not codex entries. What you fly while EDMC is closed comes when you next start it, up to 60 days later. They are kept as an uploaded journal is.',
 };
 
 /** The boxes in the plugin's settings. All are off until ticked. */

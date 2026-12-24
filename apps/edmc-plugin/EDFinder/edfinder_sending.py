@@ -3,7 +3,8 @@ commander is, and exploration, on one thread and with the member's key.
 
 The queue is in memory, and gone when EDMC is closed. What the game wrote lately is
 read again when EDMC starts (edfinder_follow.py), and the rest by "Send past
-journals" (edfinder_past.py).
+journals" (edfinder_past.py); exploration that ED-Finder has not taken is read again at
+the next start, however late that is (edfinder_missed.py).
 
 ED-Finder's own code. MIT licence: see LICENSE.
 """
@@ -19,10 +20,12 @@ from collections import deque
 from itertools import islice
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
-from edfinder_choices import PAST_NOT_SENT, REFUSED_BATCH, CarrierChoice, ExploreChoice, PlaceChoice, Unread
+from edfinder_choices import (
+    AGAIN_AT_START, AGAIN_BY_BUTTON, PAST_NOT_SENT, REFUSED_BATCH, CarrierChoice, ExploreChoice, PlaceChoice, Unread)
 from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, Exploration, Place
 
 if TYPE_CHECKING:
+    from edfinder_missed import Taken
     from edfinder_target import NextTarget
 
 VERSION = "0.14.1"
@@ -114,6 +117,7 @@ class ExplorationBatch:
     def __init__(self, waiting: "list[Exploration]"):
         self.fid = str(waiting[0].file.fid)
         self.events: list[dict] = []
+        self.lines: "list[Exploration]" = []
         # The last line of each file, whose fingerprint covers those before it.
         self.files: dict[str, Exploration] = {}
         size = 0
@@ -126,6 +130,7 @@ class ExplorationBatch:
                     or (known is not None and known.file is not one.file)):
                 break
             self.files[one.file.name] = one
+            self.lines.append(one)
             self.events.append(one.event)
             size += weight
 
@@ -231,9 +236,12 @@ class Sender:
     def __init__(self, post: Callable[[str, dict, str], Any], settings: Callable[[], tuple[str, str]],
                  tell: Callable[[str], None], choice: Optional[PlaceChoice] = None,
                  clock: Callable[[], float] = time.monotonic, explore: Optional[ExploreChoice] = None,
-                 carrier: Optional[CarrierChoice] = None, unread: Optional[Unread] = None):
+                 carrier: Optional[CarrierChoice] = None, unread: Optional[Unread] = None,
+                 kept: "Optional[Taken]" = None):
         self.carrier = carrier
         self.unread = unread
+        # What of the journals ED-Finder has taken, for the next start of EDMC.
+        self.kept = kept
         self.post = post
         self.settings = settings
         self.tell = tell
@@ -337,18 +345,24 @@ class Sender:
         return False
 
     # Called from the journals' thread, or from the past-journals thread.
-    def add_exploration(self, lines: "list[Exploration]", hurry: bool = False) -> None:
+    def add_exploration(self, lines: "list[Exploration]", hurry: bool = False, again: bool = False) -> None:
+        """``again``: also those that ED-Finder has taken already."""
         if not self.exploring():
             return
+        if self.kept is not None and not again:
+            lines = self.kept.wanted(lines)
         if self.explore is None or not self.explore.deaths():
             lines = [one for one in lines if one.event["event_type"] not in DEATHS]
+        pushed_out = []
         with self.lock:
             self.explored.extend(lines)
             while len(self.explored) > QUEUE_MAX:
-                self.explored.popleft()
+                pushed_out.append(self.explored.popleft())
             hurry = hurry or any(one.event["event_type"] in OFF_THE_SHIP for one in lines)
             if hurry and self.explored:
                 self.explore_hurry = True
+        if pushed_out and self.kept is not None:
+            self.kept.missed(pushed_out)
         if hurry:
             self.wake.set()
 
@@ -520,6 +534,12 @@ class Sender:
             self.explore_batch = None
             if not self.explored:
                 self.explore_hurry = False
+        if self.kept is not None:
+            # Those of a commander who is not linked go no more either.
+            if status in (200, 403):
+                self.kept.took(batch.lines)
+            else:
+                self.kept.missed(batch.lines, refused=True)
         if status == 200:
             batch.taken()
             refused = self.refused_in(batch, receipt)
@@ -669,7 +689,9 @@ class Sender:
         """A whole batch that the site will not have, and that is not sent again."""
         self.lost[what] += len(batch.events)
         if self.unread is not None:
-            self.unread.say(what, REFUSED_BATCH % ("{:,}".format(self.lost[what]), what, status))
+            self.unread.say(what, REFUSED_BATCH % (
+                "{:,}".format(self.lost[what]), what, status,
+                AGAIN_BY_BUTTON if what == "events" or self.kept is None else AGAIN_AT_START))
 
     def not_taken(self, text: str, at_the_end: str = "") -> None:
         """A batch that the site will not have: said now, and again when the
