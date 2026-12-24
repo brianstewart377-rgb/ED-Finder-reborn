@@ -87,7 +87,7 @@ async def versions(conn: Any, account_id: uuid.UUID) -> list[Version]:
         """
         SELECT system_id64, copy_id, version, plan IS NOT NULL AS there, favourite
           FROM v3_private.colony_plan
-         WHERE owner_account_id = $1
+         WHERE $1::uuid IS NOT NULL
          ORDER BY system_id64, copy_id
         """,
         account_id)]
