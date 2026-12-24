@@ -39,8 +39,9 @@
   let view = $state<View>(asked);
   let opened = $state<readonly View[]>([asked]);
   const member = $derived(!$auth.loading && $auth.authenticated);
+  const where = createLastSeen();
   // What is not sold is said above the targets too.
-  const carried = createCarried();
+  const carried = createCarried(() => where.chosen?.fid ?? null);
   const pcs = createYourPcs(() => Boolean(carried.answer?.plugin_heard_at));
   /** The planned trip that "Add to trip" adds to: the one changed last. */
   const trips = createTripsAhead(() => member);
@@ -60,14 +61,17 @@
   );
   // From where each of them is now: the nearest place to sell goes along, and
   // Flown past says when they have moved.
-  const where = createLastSeen();
   const places = $derived(
     where.each.map(({ fid, system }) => `${fid} ${system.id64}`).sort(),
   );
+  /** Before that is known the site itself goes by whoever was seen last. */
+  const ofWhom = $derived(where.chosen?.fid ?? where.each[0]?.fid ?? '');
   let from = '';
   $effect(() => {
-    const now = places.join();
-    if (from && now !== from) untrack(carried.lookAgain);
+    if (!where.settled) return;
+    const now = [ofWhom, ...places].join();
+    if (from ? now !== from : ofWhom !== (where.each[0]?.fid ?? ''))
+      untrack(carried.lookAgain);
     from = now;
   });
   const upTo = $derived(
@@ -173,6 +177,7 @@
 {#if member}
   <NotAnswered
     trouble={signInEnded(carried.trouble) ? carried.trouble : where.trouble}
+    at={where.troubleAt}
     since={where.answeredAt}
   />
 {/if}

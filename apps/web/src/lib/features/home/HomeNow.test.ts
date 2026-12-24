@@ -23,7 +23,6 @@ import { claimMarks, markClaim } from '$lib/features/build/claim-marks';
 import {
   keepNextTargets,
   nextTargets,
-  usedNextTargets,
 } from '$lib/features/exobiology/next-targets';
 import {
   PLAN_SYSTEM,
@@ -125,6 +124,7 @@ describe('the front page of a member', () => {
     vi.resetAllMocks();
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     localStorage.clear();
+    whosePlace.pick(null);
     theAccount.clear();
     exobiology.hydrate();
     vi.mocked(api.getHaul).mockResolvedValue(HAUL);
@@ -629,16 +629,50 @@ describe('the front page of a member', () => {
     // Both fly, and it is Two who was heard of last.
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(1, 0));
     expect(await from()).toContain('Test Commander One was seen there');
-    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(9, 0));
-    expect(await from()).toContain('Test Commander One was seen there');
-    // One has stopped. A list that has been pressed waits for longer.
+    // One has stopped, and it is their list all the same, also after a pick.
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(11, 0));
-    expect(await from()).toContain('Test Commander Two was seen there');
-    usedNextTargets(NOW.valueOf() - 11 * 60_000);
     expect(await from()).toContain('Test Commander One was seen there');
-    usedNextTargets(NOW.valueOf() - 61 * 60_000);
-    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(61, 0));
+    whosePlace.pick('F2');
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(3000, 0));
+    expect(await from()).toContain('Test Commander One was seen there');
+    // One that was kept before that was known goes by the one seen last.
+    whosePlace.pick(null);
+    keepNextTargets(TARGETS, NOW);
     expect(await from()).toContain('Test Commander Two was seen there');
+  });
+
+  it('sells what both carry from where the same one is, after a reload too', async () => {
+    const [together, one, two] = SAMPLES.holdings;
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+      ...SAMPLES,
+      holdings: [together, one, { ...two, total_cr: one.total_cr }],
+    });
+    const seen = (whose: typeof one, at: number, minutesAgo: number) => ({
+      system: TARGETS.stops[at].system,
+      seen_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+      source: 'plugin' as const,
+      commander: whose.commander!,
+      journal_fid: whose.journal_fid!,
+    });
+    const answers = (...commanders: ReturnType<typeof seen>[]) =>
+      vi
+        .mocked(api.getExobiologyLastSeen)
+        .mockResolvedValue({ ...commanders[0], commanders });
+    const soldFrom = async () => {
+      cleanup();
+      vi.mocked(api.getExobiologyWhereToSell).mockClear();
+      render(HomeNow);
+      await screen.findByTestId('now-sell');
+      const { calls } = vi.mocked(api.getExobiologyWhereToSell).mock;
+      return calls.map(([whose]) => whose);
+    };
+    answers(seen(one, 0, 0), seen(two, 1, 1));
+    expect(await soldFrom()).toEqual([one.journal_fid]);
+    answers(seen(two, 1, 0), seen(one, 0, 9));
+    expect(await soldFrom()).toEqual([one.journal_fid]);
+    // That one has stopped.
+    answers(seen(two, 1, 0), seen(one, 0, 11));
+    expect(await soldFrom()).toEqual([two.journal_fid]);
   });
 
   it('says how far that is from where they are now, and whose place it is', async () => {
@@ -772,6 +806,14 @@ describe('the front page of a member', () => {
     render(HomeNow);
     const build = await screen.findByTestId('now-build');
     const line = () => screen.queryByTestId('not-answered');
+    // The computer slept: the first question after it is asked in vain.
+    vi.mocked(api.getHaul).mockRejectedValue(new Error('away'));
+    vi.setSystemTime(Date.now() + 8 * 60 * 60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(line()).toBeNull();
+    vi.mocked(api.getHaul).mockResolvedValue(HAUL);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(line()).toBeNull();
     vi.mocked(api.getHaul).mockRejectedValue(new Error('away'));
     await vi.advanceTimersByTimeAsync(3 * 60_000);
     expect(line()).toBeNull();

@@ -2,7 +2,7 @@
 // looks at it on the map, so that it is still there when they come back.
 // Nothing is kept past a reload: where they are will have changed.
 import type { AutocompleteSystem, ExobiologyTargets } from '$lib/api/client';
-import type { Begun } from '$lib/features/last-seen/last-seen';
+import type { Begun } from '$lib/features/last-seen/whose-place';
 import type { GoodOrder } from './good-order';
 
 export type LastSearch = Readonly<{

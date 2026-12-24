@@ -3,7 +3,7 @@
 // (apps/api/src/edfinder_api/routers/exobiology.py, last-seen).
 import type { ExobiologyLastSeen, ExobiologyWhereSeen } from '$lib/api/client';
 import { ago } from '$lib/features/haul/carrier-link';
-import type { Picked } from './whose-place';
+import type { Begun, Picked } from './whose-place';
 
 type Place = Readonly<{ x: number; y: number; z: number }>;
 
@@ -59,17 +59,6 @@ const PRESSED_HOLDS_MS = 60 * MINUTE;
 /** The same for a list that nobody has pressed. */
 const UNPRESSED_HOLDS_MS = 10 * MINUTE;
 
-/** Something that was begun for one commander: a list of targets, a trip. */
-export type Begun = Readonly<{
-  /** Whose it is, by their Frontier ID. */
-  fid: string | null;
-  /** When it was asked for, or something of it was pressed last; nought for one
-   * that came by itself. */
-  at: number;
-  /** Something of it has been pressed. */
-  pressed: boolean;
-}>;
-
 /** THE RULE of whose place is gone by, where two of the member's commanders can
  * be flying at once: it stays with this one, whoever else is seen. It is over
  * once they have not been seen for so long, nor anything of theirs pressed, and
@@ -121,6 +110,21 @@ export const isNow = (
   { seen_at }: Pick<Seen, 'seen_at'>,
   nowMs: number,
 ): boolean => nowMs - Date.parse(seen_at) <= 60 * MINUTE;
+
+/** Another one of theirs who has been seen since something was found for this
+ * one, and lately: that is said beside it, and nothing else moves. */
+export const anotherOne = (
+  each: readonly Seen[],
+  own: Seen | null,
+  foundAt: number,
+  nowMs: number,
+): Seen | null =>
+  each.find(
+    (one) =>
+      one.fid !== own?.fid &&
+      Date.parse(one.seen_at) > foundAt &&
+      isNow(one, nowMs),
+  ) ?? null;
 
 /** "You are in Sol now", or "Test Commander One was in Sol 20 hours ago". */
 export function whereNow(seen: Seen, nowMs: number): [string, string, string] {

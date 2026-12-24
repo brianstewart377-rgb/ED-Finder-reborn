@@ -2,9 +2,9 @@
 // from it. One answer for all of them, kept in step here: it is asked for again
 // when the page is looked at again, and every minute while it is in view, since
 // the plugin tells the site of each jump. That is a small question. With two
-// commanders it goes by the one who is picked for this (whose-place.ts), or by
-// the one something was begun for, or else by whoever was seen last (`goneBy` in
-// last-seen.ts).
+// commanders it goes by the one who is picked for this, or by the one something
+// was begun for, or else by the one this tab stays with (whose-place.ts); and in
+// a new tab by whoever was seen last (`goneBy` in last-seen.ts).
 //
 // Keyed by the account, so a sign-out or a switch of account never shows
 // another's.
@@ -13,8 +13,8 @@ import { fromStore } from 'svelte/store';
 import { getExobiologyLastSeen } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
-import { everySeen, goneBy, holds, type Begun, type Seen } from './last-seen';
-import { whosePlace } from './whose-place';
+import { everySeen, goneBy, holds, type Seen } from './last-seen';
+import { staysWith, whosePlace, type Begun } from './whose-place';
 
 export const AGAIN_EVERY_MS = 60_000;
 
@@ -23,6 +23,7 @@ export type LastSeen = ReturnType<typeof createLastSeen>;
 export function createLastSeen(open: () => boolean = () => true) {
   const session = fromStore(auth);
   const choice = fromStore(whosePlace);
+  const tab = fromStore(staysWith);
   const account = $derived(
     session.current.loading || !session.current.authenticated
       ? null
@@ -49,6 +50,13 @@ export function createLastSeen(open: () => boolean = () => true) {
     if (fid && !picked && each.some((one) => one.fid === fid))
       whosePlace.pick(null);
   });
+  const whose = (begun: Begun | null): Seen | null =>
+    goneBy(each, choice.current, begun, answer.dataUpdatedAt);
+  const chosen = $derived(whose(tab.current));
+  $effect(() => {
+    if (chosen?.fid && chosen.fid !== tab.current?.fid)
+      staysWith.set({ fid: chosen.fid, at: 0, pressed: false });
+  });
   $effect(() => {
     const timer = setInterval(() => (clock = Date.now()), AGAIN_EVERY_MS / 2);
     return () => clearInterval(timer);
@@ -69,6 +77,9 @@ export function createLastSeen(open: () => boolean = () => true) {
     get trouble(): unknown {
       return answer.error;
     },
+    get troubleAt(): number {
+      return answer.errorUpdatedAt;
+    },
     get answeredAt(): number {
       return answer.dataUpdatedAt;
     },
@@ -78,11 +89,14 @@ export function createLastSeen(open: () => boolean = () => true) {
     },
     /** Whose place is gone by, where nothing has been begun for one of them. */
     get chosen(): Seen | null {
-      return picked ?? each[0] ?? null;
+      return chosen;
     },
     /** The same for something that was begun for one of them. */
-    goneBy: (begun: Begun | null): Seen | null =>
-      goneBy(each, choice.current, begun, answer.dataUpdatedAt),
+    goneBy: (begun: Begun | null): Seen | null => whose(begun ?? tab.current),
+    /** Something was begun for one of them, or pressed: the tab stays there. */
+    stay: (begun: Begun): void => {
+      if (begun.fid) staysWith.set(begun);
+    },
     /** The one who was picked, by their Frontier ID; null for whoever flew last. */
     get picked(): string | null {
       return picked?.fid ?? null;
@@ -94,25 +108,6 @@ export function createLastSeen(open: () => boolean = () => true) {
     /** The time, for how long ago that was. */
     get now(): number {
       return now;
-    },
-  };
-}
-
-/** Whose place a page goes by while it is open: it stays with one of them. The
- * page says when something of it was pressed. */
-export function createStaying(where: LastSeen) {
-  let begun = $state.raw<Begun | null>(null);
-  const here = $derived(where.goneBy(begun));
-  $effect(() => {
-    if (here && (!begun || begun.fid !== here.fid))
-      begun = { fid: here.fid, at: 0, pressed: false };
-  });
-  return {
-    get here(): Seen | null {
-      return here;
-    },
-    pressed(): void {
-      if (begun) begun = { ...begun, at: Date.now(), pressed: true };
     },
   };
 }

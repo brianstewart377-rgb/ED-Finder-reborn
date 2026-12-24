@@ -46,7 +46,11 @@ export interface Carried {
   forget: () => void;
 }
 
-export function createCarried(): Carried {
+export function createCarried(
+  /** Whose place is gone by, by their Frontier ID, for what more than one of
+   * them carry. */
+  fromWhom: () => string | null = () => null,
+): Carried {
   let answer = $state.raw<ExobiologyMySamples | null>(null);
   let places = $state.raw<
     Readonly<Record<string, ExobiologyWhereToSell | 'not read'>>
@@ -124,9 +128,10 @@ export function createCarried(): Carried {
     looked = [...looked, whose];
     const question = Symbol(whose);
     newest[whose] = question;
-    const found = await getExobiologyWhereToSell(commander, mine.signal).catch(
-      () => places[whose] ?? ('not read' as const),
-    );
+    const found = await getExobiologyWhereToSell(
+      commander ?? fromWhom(),
+      mine.signal,
+    ).catch(() => places[whose] ?? ('not read' as const));
     if (!mine.signal.aborted && newest[whose] === question)
       places = { ...places, [whose]: found };
   }

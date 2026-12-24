@@ -223,6 +223,66 @@ describe('with two commanders, on a page left open', () => {
     expect(asked).toHaveBeenCalledExactlyOnceWith('F2', expect.anything());
   });
 
+  it('stays with the one it was read for while the other one flies too, and says so', async () => {
+    whosePlace.pick(null);
+    let twoLast = false;
+    // One is seen last at first, and then Two each time.
+    vi.mocked(api.getExobiologyLastSeen).mockImplementation(async () => {
+      const at = (minutes: number) =>
+        new Date(Date.now() - minutes * MINUTE).toISOString();
+      const commanders = [
+        {
+          system: ETA,
+          seen_at: at(twoLast ? 1 : 0),
+          source: 'plugin' as const,
+          commander: 'Test Commander One',
+          journal_fid: 'F1',
+        },
+        {
+          system: SOL,
+          seen_at: at(twoLast ? 0 : 1),
+          source: 'plugin' as const,
+          commander: 'Test Commander Two',
+          journal_fid: 'F2',
+        },
+      ];
+      if (twoLast) commanders.reverse();
+      return { ...commanders[0], commanders };
+    });
+    await open();
+    await screen.findByTestId('exo-flown');
+    expect(screen.queryByTestId('exo-flown-other')).toBeNull();
+    twoLast = true;
+    for (let looks = 0; looks < 6; looks += 1) {
+      await vi.advanceTimersByTimeAsync(5 * MINUTE);
+      expect(text('exo-flown-other')).toBe(
+        'Test Commander Two is in Sol now. Look from there',
+      );
+      expect(screen.queryByTestId('exo-flown-moved')).toBeNull();
+    }
+    expect(asked).toHaveBeenCalledExactlyOnceWith('F1', expect.anything());
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    asked.mockResolvedValueOnce({
+      ...real,
+      last_seen: { ...real.last_seen, system: SOL },
+    });
+    await fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Look from there, for Test Commander Two',
+      }),
+    );
+    await waitFor(() =>
+      expect(text('exo-flown-near')).toContain(
+        'of Sol, where Test Commander Two was last seen',
+      ),
+    );
+    expect(asked).toHaveBeenLastCalledWith('F2', expect.anything());
+    // Now it is One's place that is the other one.
+    expect(screen.queryByTestId('exo-flown-moved')).toBeNull();
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(text('exo-flown-other')).toContain('Test Commander One is in');
+  });
+
   it('says that they are elsewhere, keeps the list, and looks from there when asked to', async () => {
     await open();
     await screen.findByTestId('exo-flown');

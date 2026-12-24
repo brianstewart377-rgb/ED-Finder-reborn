@@ -33,13 +33,13 @@
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
+  import type { Begun } from '$lib/features/last-seen/whose-place';
   import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import {
+    anotherOne,
     isLately,
-    isNow,
     seenThere,
     whereNow,
-    type Begun,
     type Seen,
   } from '$lib/features/last-seen/last-seen';
   import {
@@ -100,7 +100,7 @@
     mayLookFrom,
     rememberSearch,
   } from './last-search';
-  import { keepNextTargets, usedNextTargets } from './next-targets';
+  import { keepNextTargets } from './next-targets';
   import NextStop from './NextStop.svelte';
   import { markedPlanets, markPlanets, planetMarks } from './planet-marks';
   import TargetPanel from './TargetPanel.svelte';
@@ -181,12 +181,7 @@
   /** Another one of theirs who has been seen since it was found, and lately. */
   const other = $derived(
     answer && follows
-      ? (where.each.find(
-          (one) =>
-            one.fid !== own?.fid &&
-            Date.parse(one.seen_at) > now.valueOf() &&
-            isNow(one, where.now),
-        ) ?? null)
+      ? anotherOne(where.each, own, now.valueOf(), where.now)
       : null,
   );
   /** The list, with the distances from where they are. */
@@ -369,6 +364,11 @@
     }
   });
 
+  // The rest of the tab stays with the same one.
+  $effect(() => {
+    if (begun) untrack(() => where.stay(begun!));
+  });
+
   // Where they were last seen, each time that has been looked up: the box goes
   // along, and the page looks again by itself while the list is not in use.
   $effect(() => {
@@ -542,7 +542,6 @@
   /** Any press on the list, or a name copied by hand: they are flying along it. */
   function use(): void {
     begun = { fid: begun?.fid ?? null, at: Date.now(), pressed: true };
-    usedNextTargets(begun.at);
   }
   function noticeUse(box: HTMLElement): () => void {
     const kinds = ['click', 'copy'] as const;

@@ -44,10 +44,7 @@
   import { ago } from '$lib/features/haul/carrier-link';
   import { lightYears } from '$lib/features/haul/haul';
   import type { Seen } from '$lib/features/last-seen/last-seen';
-  import {
-    createLastSeen,
-    createStaying,
-  } from '$lib/features/last-seen/last-seen.svelte';
+  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import TripForm from '$lib/features/map/TripForm.svelte';
   import type { Trips } from '$lib/features/map/trips.svelte';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
@@ -130,8 +127,6 @@
   let list = $state<HTMLOListElement>();
 
   const where = createLastSeen();
-  /** Whose trip it is while it is open, whoever else flies. */
-  const staying = createStaying(where);
   const carriers = createQuery(() => ({
     queryKey: queryKeys.carriers(account),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -148,7 +143,7 @@
    *  one whose place is gone by counts, or the one who is picked for the whole
    *  site, or whom it was sent to last. */
   const running = $derived(
-    sent.find((one) => one.commander && one.commander === staying.here?.fid) ??
+    sent.find((one) => one.commander && one.commander === where.chosen?.fid) ??
       sent.find((one) => one.commander === route.chosen?.journal_fid) ??
       sent[0] ??
       null,
@@ -183,7 +178,7 @@
 
   /** Who flies it: the one who has it in EDMC, or whose place is gone by. */
   const flying = $derived(
-    (running?.commander ? where.of(running.commander) : null) ?? staying.here,
+    (running?.commander ? where.of(running.commander) : null) ?? where.chosen,
   );
   type Start = {
     value: string;
@@ -268,7 +263,9 @@
 
   /** A change by hand: what an Undo would bring back is no longer it. */
   function change(plan: Partial<TripAheadPlan>, words: string | null): void {
-    staying.pressed();
+    // Theirs for longer, where no list in EDMC says whose it is.
+    if (flying && !running?.commander)
+      where.stay({ fid: flying.fid, at: Date.now(), pressed: true });
     undo = null;
     choice = null;
     said = words;

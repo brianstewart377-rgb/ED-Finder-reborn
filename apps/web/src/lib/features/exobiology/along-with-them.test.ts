@@ -573,6 +573,31 @@ it('stays with its commander after a look at another page', async () => {
   expect(box()).toHaveValue(real.start.name);
 });
 
+it('looks for the same one again after a reload of the tab', async () => {
+  lastSeen.mockImplementation(async () => bothFly('One', real.start, BETWEEN));
+  await open();
+  expect(targets()).toEqual([real.start.id64]);
+  cleanup();
+  // Nothing of the list is kept over it, and Two was heard of last.
+  forgetSearch();
+  lastSeen.mockImplementation(async () => bothFly('Two', real.start, BETWEEN));
+  await open();
+  expect(targets()).toEqual([real.start.id64, real.start.id64]);
+  expect(nextTargets.read().value?.whose).toBe('F1');
+  // In another tab nobody is known yet.
+  cleanup();
+  forgetSearch();
+  whosePlace.pick(null);
+  lastSeen.mockImplementation(async () =>
+    both(
+      { who: 'Two', at: seen(BETWEEN) },
+      { who: 'One', at: seen(real.start, 1) },
+    ),
+  );
+  await open();
+  expect(targets().at(-1)).toBe('4242');
+});
+
 it('says "now" only of what was heard of within the hour', async () => {
   const words = (minutesAgo: number) => {
     const [one] = everySeen(
