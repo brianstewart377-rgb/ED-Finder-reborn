@@ -199,6 +199,9 @@ chrome-artifact/
 # Claude Code runtime lock
 .claude/scheduled_tasks.lock
 
+# Notes on the job in progress (CLAUDE.md, "How we work"): this machine only
+CLAUDE.local.md
+
 # Transient CI / Review Lab failure artifacts downloaded into the working tree
 artifacts/firefox-fail-*/
 artifacts/review-lab-fail/
