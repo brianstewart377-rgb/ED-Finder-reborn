@@ -25,10 +25,11 @@ from edfinder_choices import (
 from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, Exploration, Place
 
 if TYPE_CHECKING:
+    from edfinder_life import Life
     from edfinder_missed import Taken
     from edfinder_target import NextTarget
 
-VERSION = "0.14.1"
+VERSION = "0.15.0"
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
@@ -257,6 +258,8 @@ class Sender:
         self.explore = explore
         # What shows the next exobiology target, told each new line of the game.
         self.target: "Optional[NextTarget]" = None
+        # And what shows the planets of the system they are in.
+        self.life: "Optional[Life]" = None
         self.explored: "deque[Exploration]" = deque()
         # A batch on its way: sent again as it was until the site has answered.
         self.explore_batch: Optional[ExplorationBatch] = None

@@ -1265,7 +1265,9 @@ describe('into a planned trip', () => {
     for (const planet of FIRST.targets)
       expect(stop.words).toContain(shortBody(planet, FIRST.system.name));
     // Their own note on the system comes along behind them.
-    expect(stop.words).toMatch(/^Planets .+ about \d+ M · Land by the ridge$/u);
+    expect(stop.words).toMatch(
+      /^Stratum Tectonicas on .+ about \d+ M · Land by the ridge$/u,
+    );
   });
 
   it('go all that are on the screen, or the ten of the good order in it', async () => {
@@ -1381,7 +1383,9 @@ describe('the list on the map', () => {
       id64: SECOND.system.id64,
       name: SECOND.system.name,
       way: `${SECOND.jumps === 1 ? '1 jump' : `${SECOND.jumps} jumps`} · ${SECOND.distance_ly} ly`,
-      what: expect.stringMatching(/^Planets? .+, worth about \d+ M$/u),
+      what: expect.stringMatching(
+        /^Stratum Tectonicas on .+, worth about \d+ M$/u,
+      ),
     });
     cleanup();
     await open();

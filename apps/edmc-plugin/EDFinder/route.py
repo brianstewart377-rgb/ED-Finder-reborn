@@ -685,7 +685,8 @@ class Route:
             title = "%s %d of %d: %s" % ("At stop" if self.here else "Next stop", route.done + 1, total, stop.name())
             whose = "For %s" % self.whose if self.whose else ""
             if stop.trip:
-                return Said(title, "", stop.words, stop.system, back=route.done > 0, whose=whose)
+                words = "Here: %s" % stop.words if self.here and stop.words else stop.words
+                return Said(title, "", words, stop.system, back=route.done > 0, whose=whose)
             left = self._to_buy()
             names = ["%s %s t" % (name, "{:,}".format(tonnes)) for name, tonnes in left[:GOODS_SAID]]
             more = " and %d more" % (len(left) - GOODS_SAID) if len(left) > GOODS_SAID else ""

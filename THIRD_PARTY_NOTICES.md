@@ -289,6 +289,9 @@ for it to MattG's thread on Frontier's forum.
 License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
 as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.
 
+The plugin for EDMC (`apps/edmc-plugin/EDFinder`) carries a copy of `species_prices.json`,
+unchanged, with the licence's text beside it (`LICENSE-APACHE`).
+
 ## EDDI's table of the game's goods
 
 `apps/importer/src/spansh_delta/commodities.csv`, Haul's list of the game's

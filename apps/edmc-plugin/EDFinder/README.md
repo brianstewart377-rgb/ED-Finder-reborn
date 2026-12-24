@@ -6,8 +6,8 @@ what it still needs, as the game itself writes it, and how many trips that is
 in the ship you are flying. Below it are three buttons: **Send past journals**,
 **Open Haul page** and **Show tracker**.
 
-It also says whether anyone has walked on the planets you scan, for
-exobiology's first-time bonus, and can show where to go next for it.
+For exobiology it says which planet to go to first in the system you are in, whether
+anyone has walked there and what is left to sample, and can show where to go next.
 
 ## Installing
 
@@ -150,22 +150,45 @@ clipboard, to paste into the game's galaxy map.
 ED-Finder's pages go by that too: with two commanders they start from the place of the
 one you are playing, and say so. It is known while you play and not written down.
 
-## Has anyone walked here?
+## What to do in the system you are in
 
-When you scan a planet that has an atmosphere and can be landed on, EDMC's main
-window says one of:
+Once you have scanned it, EDMC's main window says which planet with life to go to
+first. There is nothing to switch on, and it does not matter whether you start the game
+or EDMC first:
 
-- `A 4: nobody has walked here`
-- `A 4: already walked on`
+- `C 2 first: 5 life signals · nobody yet · 812 ls · 0.24 g`
+- `D 4: 3 life signals · nobody yet · 37,885 ls · 0.24 g`
+- `C 3: 2 life signals · already walked on · 640 ls · 0.18 g`
 
-That is the game's own word, from the line it writes in your journal for the
-scan. Where the line does not say, nothing is shown. Once the game has counted
-the planet's signals (after a full scan of the system, or a surface map), the
-number of biological signals is beside it. At most four planets are shown, those
-most worth it, the newest scan first. They are cleared by your next jump.
+**nobody yet** means that nobody has walked there, by the game's own word: the
+first-time bonus should still be there. `ls` is how far it is from the star you arrive
+at, and `g` its gravity. From 1 g on it says **heavy**.
 
-It needs no key and no ED-Finder account. It shows what is scanned while EDMC is
-running, for the commander EDMC follows.
+**First** goes by a plain rule, and is not a chance: nobody has walked there; then the
+most life signals left; of two alike a light one before a heavy one; then the nearer.
+Planets without an atmosphere come after that, because what grows there pays little.
+While you are still scanning it says **so far**, and does not change for one signal more.
+In a system that was scanned before, the game does not write the scans again: then
+nothing is said to be first.
+
+Once you have mapped a planet, the kinds of life on it are below it with what each pays,
+the best first:
+
+- `Stratum 1.4 to 19 M · Frutexa 1.6 to 10 M · Bacterium 1 to 8.4 M`
+
+That is without the first-time bonus, which makes it five times as much. After your first
+scan of a plant the game has said which species it is, and there is one figure. When you
+have all three samples it gets a tick, and the planet says how many are left:
+`D 4: 2 left here`. The planet you are at stands on top until you leave it,
+and below it only the one to go to next.
+
+When there is nothing more to do it says `No life signals in this system` or `Nothing left
+to sample in this system`. At most four planets are shown. They are cleared by your next
+jump. If you die before you sell, what you had sampled there is to be done again.
+
+All of it comes from the lines the game writes on this PC. It needs no key and no
+ED-Finder account, and nothing is sent for it. What you sampled on another PC, or before
+the last two hours when EDMC was started again, is not known to it.
 
 ## Tell ED-Finder which system you are in
 
@@ -243,6 +266,8 @@ Then in EDMC's main window:
   never two different systems to go to. **Next target** is back after the last stop,
   or when you press **Take it off** on the page. The line **Here** stays. Stops to buy
   at do not hide it.
+- **At a stop of a trip** it says **Here** too, with the life to look for: `Here: Stratum
+  Tectonicas on D 4 and D 6`. An older trip names the planets alone.
 - When you arrive, the line **Here** says which planets to look at, until you have
   sampled them, and below it is the next system.
 
@@ -377,4 +402,6 @@ EDMC follows one commander at a time (the game started last), so the list
 comes for that commander's carrier. To send the other commander's carrier,
 close EDMC, start that commander's game, and open Carrier Management there.
 
-MIT licence: see `LICENSE`.
+MIT licence: see `LICENSE`. What each species pays (`species_prices.json`) is made from the
+figures of [EDDI](https://github.com/EDCD/EDDI), copyright its contributors, Apache License 2.0:
+see `LICENSE-APACHE`. The file says which of EDDI's files, and that only those were taken.

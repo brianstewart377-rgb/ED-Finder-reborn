@@ -35,7 +35,7 @@ class TripAheadStop(BaseModel):
 
     system_id64: SystemNumber
     system: Name
-    # What to do there, where it came with some words: "Planet D 4 and D 6".
+    # What to do there, where it came with some words: "Stratum Tectonicas on D 4 and D 6".
     words: Optional[Words] = None
 
 

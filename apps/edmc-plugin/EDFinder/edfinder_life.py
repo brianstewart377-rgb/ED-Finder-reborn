@@ -1,0 +1,486 @@
+"""What to do in the system you are in: which planet with life first, whether anyone
+has walked there, how far and how heavy it is, what the kinds of life on a mapped one
+pay, and what is left to sample. For exobiology.
+
+It is all from the game's own lines on this PC, as edfinder_follow.py reads them, so
+it does not matter whether the game or EDMC was started first. Nothing here is sent,
+and no site is asked.
+
+Which planet comes first is a plain rule and not a chance (``Planet.rank``): nobody
+has walked there; then the most life signals left; of two alike a light one before a
+heavy one; then the nearer.
+
+What a kind pays comes from species_prices.json, a copy of ED-Finder's own list (a
+test holds the two together). It is made from EDDI's figures, Apache License 2.0: the
+file says from what, and LICENSE-APACHE is the licence. The rest is ED-Finder's own
+code. MIT licence: see LICENSE.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import threading
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+from edfinder_journal import ARRIVED, a_number
+from edfinder_watcher import BIOLOGICAL, COUNTED
+
+PLANETS_SHOWN = 4
+# From here on a planet is said to be heavy, and stands after a light one that is alike.
+HEAVY_G = 1.0
+# The journal gives gravity in metres a second, each second.
+ONE_G = 9.80665
+# Until the last body is scanned, another planet takes the first place only with so
+# many more signals, or where the one before it was walked on: the line stays readable.
+CLEARLY_MORE = 2
+
+GENUS = re.compile(r"\$Codex_Ent_(\w+?)_Genus_Name;?", re.IGNORECASE)
+CODE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
+
+plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
+logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
+
+
+def _read_prices() -> "dict[str, int]":
+    try:
+        told = json.loads(Path(__file__).with_name("species_prices.json").read_text(encoding="utf-8"))
+        return {code.casefold(): int(one["value_cr"]) for code, one in told["species"].items()}
+    except Exception:  # noqa: BLE001 - without it the kinds are named and no pay is
+        logger.exception("ED-Finder: could not read species_prices.json")
+        return {}
+
+
+PRICES = _read_prices()
+
+
+def code_of(name: Any) -> Optional[str]:
+    """"$Codex_Ent_Stratum_07_Name;" is "stratum_07", as in ``PRICES``."""
+    found = CODE.fullmatch(name) if isinstance(name, str) else None
+    return found.group(1).casefold() if found else None
+
+
+def millions(credits_: int) -> str:
+    """1362000 is "1.4", 19010800 is "19"."""
+    return ("%.0f" if credits_ >= 9_950_000 else "%.1f") % (credits_ / 1e6) if credits_ % 1_000_000 else str(
+        credits_ // 1_000_000)
+
+
+class Kind:
+    """One kind of life on a planet, as its map lists it. The game's "genus"."""
+
+    def __init__(self, genus: str, name: str):
+        found = GENUS.fullmatch(genus)
+        # What its species' codes begin with. The older kinds have codes of another make.
+        self.family = found.group(1).casefold() + "_" if found else None
+        self.name = name
+        self.species: Optional[str] = None
+        self.done = False
+        # Sold: a death does not bring it back.
+        self.sold = False
+
+    def pays(self) -> "list[int]":
+        if self.species in PRICES:
+            return [PRICES[self.species]]
+        return sorted(value for code, value in PRICES.items() if self.family and code.startswith(self.family))
+
+    def words(self) -> str:
+        if self.done:
+            return "✓ %s" % self.name
+        pays = self.pays()
+        if not pays:
+            return self.name
+        least, most = millions(pays[0]), millions(pays[-1])
+        return "%s %s M" % (self.name, least if least == most else "%s to %s" % (least, most))
+
+
+class Planet:
+    """What the game has said, in this system, of one body."""
+
+    def __init__(self) -> None:
+        self.name = ""
+        # Whether anyone has walked there. None: the game has not said.
+        self.walked: Optional[bool] = None
+        # Its biological signals. None: they have not been counted.
+        self.life: Optional[int] = None
+        # An atmosphere: the kinds that came with Odyssey need one, and they pay the most.
+        self.air = False
+        self.lands = False
+        # It was looked at in the full spectrum scanner, which counts signals where there are any.
+        self.looked_at = False
+        self.distance_ls: Optional[float] = None
+        self.gravity_g: Optional[float] = None
+        # By the game's own word for each. Empty until its surface is mapped, or it is sampled.
+        self.kinds: "dict[str, Kind]" = {}
+        # Its place among the scans: a later one is higher.
+        self.scanned = 0
+
+    def done(self) -> int:
+        return sum(kind.done for kind in self.kinds.values())
+
+    def left(self) -> Optional[int]:
+        """How many kinds are still to be sampled. A signal is one kind."""
+        if self.life is None and not self.kinds:
+            return None
+        return max(self.life or 0, len(self.kinds)) - self.done()
+
+    def known(self) -> bool:
+        """Whether there is something to say of it."""
+        if self.kinds:
+            return True
+        return self.lands and self.walked is not None and (self.air or bool(self.life))
+
+    def group(self) -> int:
+        """Nobody has walked there and there is life; the same where the life was not
+        counted; life where someone has walked; the rest."""
+        if self.left() == 0:
+            return 5
+        if self.left() is None:
+            return 4 if self.walked else 1
+        # Without an atmosphere only the older kinds grow, which pay little.
+        return (2 if self.walked else 0) if self.air else 3
+
+    def heavy(self) -> bool:
+        return self.gravity_g is not None and self.gravity_g >= HEAVY_G
+
+    def rank(self) -> tuple:
+        far = float("inf") if self.distance_ls is None else self.distance_ls
+        return self.group(), -(self.left() or 0), self.heavy(), far, -self.scanned
+
+    def clearly_before(self, other: "Planet") -> bool:
+        return self.group() < other.group() or (self.left() or 0) >= (other.left() or 0) + CLEARLY_MORE
+
+    def line(self, place: str = "") -> str:
+        """``place``: "first", "so far" or "next", where there is a choice."""
+        name = "%s %s" % (self.name, place) if place else self.name
+        done, left = self.done(), self.left()
+        if left == 0 and done:
+            return "✓ %s: all done" % self.name
+        words = []
+        if done:
+            words.append("%d left here" % left)
+        elif left is not None:
+            words.append("%s life signal%s" % (left or "no", "" if left == 1 else "s"))
+        if self.walked is not None and not done:
+            # The game's word. Once they have sampled there it is no news.
+            words.append("already walked on" if self.walked else "nobody yet")
+        if self.distance_ls is not None:
+            words.append("%s ls" % "{:,.0f}".format(self.distance_ls))
+        if self.gravity_g is not None:
+            words.append("%s%.2f g" % ("heavy, " if self.heavy() else "", self.gravity_g))
+        return "%s: %s" % (name, " · ".join(words))
+
+    def kinds_line(self) -> str:
+        """What is left first, the best paid first, and what is done behind it."""
+        kinds = sorted(self.kinds.values(), key=lambda kind: (kind.done, -max(kind.pays(), default=0), kind.name))
+        return " · ".join(kind.words() for kind in kinds)
+
+
+def can_be_landed_on(scan: dict) -> bool:
+    return scan.get("Landable") is True
+
+
+def has_air(scan: dict) -> bool:
+    """The game gives the atmosphere as a kind and in words; an airless planet has
+    "None" and "" there."""
+    return any(isinstance(scan.get(key), str)
+               and scan[key].strip().lower() not in ("", "none", "no atmosphere")
+               for key in ("AtmosphereType", "Atmosphere"))
+
+
+def a_body(number: Any) -> bool:
+    return isinstance(number, int) and not isinstance(number, bool)
+
+
+class Planets:
+    """The planets of the system one commander is in, from the game's own lines alone."""
+
+    def __init__(self) -> None:
+        self.system: Any = None
+        self.system_name = ""
+        # What they sampled in systems they have left, while EDMC runs: the kinds by body.
+        self.sampled: "dict[tuple[Any, int], dict[str, Kind]]" = {}
+        self._clear()
+
+    def _clear(self) -> None:
+        self.bodies: "dict[int, Planet]" = {}
+        self.scans = 0
+        # How many bodies the game says there are, and which of them have been scanned.
+        self.count: Optional[int] = None
+        self.heard: "set[int]" = set()
+        self.all_found = False
+        # The body they are at, and the one mapped last.
+        self.at: Optional[int] = None
+        self.mapped: Optional[int] = None
+        # The one that stands first.
+        self.top: Optional[Planet] = None
+
+    def entry(self, entry: dict) -> bool:
+        """Take one journal line. True when it was about planets."""
+        changed = self._entry(entry)
+        if changed:
+            self._choose()
+        return changed
+
+    def _entry(self, entry: dict) -> bool:
+        kind = entry.get("event")
+        if kind in ARRIVED:
+            # A session that starts where the last one ended keeps its planets.
+            came = self._now_in(entry.get("SystemAddress"), kind != "Location", entry.get("StarSystem"))
+            return self._at(entry.get("BodyID") if entry.get("BodyType") == "Planet" and
+                            entry.get("Latitude") is not None else None) or came
+        if kind == "SellOrganicData":
+            return self._sold(entry.get("BioData"))
+        if kind == "Died":
+            return self._lost()
+        if kind == "LeaveBody":
+            return self._at(None)
+        if entry.get("SystemAddress") is not None and kind in (
+                "Scan", "ScanOrganic", "FSSDiscoveryScan", "FSSAllBodiesFound", *COUNTED):
+            self._now_in(entry["SystemAddress"], False, entry.get("StarSystem") or entry.get("SystemName"))
+        if kind == "FSSDiscoveryScan":
+            return self._counted(entry.get("BodyCount"), a_number(entry.get("Progress")) == 1)
+        if kind == "FSSAllBodiesFound":
+            return self._counted(entry.get("Count"), True)
+        number = entry.get("Body") if kind == "ScanOrganic" else entry.get("BodyID")
+        if not a_body(number):
+            return False
+        if kind == "Scan":
+            return self._scanned(number, entry)
+        if kind in COUNTED:
+            return self._signals(number, entry)
+        if kind == "ScanOrganic":
+            return self._sample(number, entry)
+        if kind == "ApproachBody" or (kind in ("Touchdown", "Disembark") and entry.get("OnPlanet") is True):
+            return self._at(number)
+        return False
+
+    def _now_in(self, system: Any, jumped: bool, name: Any = None) -> bool:
+        if isinstance(name, str) and name and (jumped or system != self.system or not self.system_name):
+            self.system_name = name
+        if system == self.system and not jumped:
+            return False
+        for number, planet in self.bodies.items():
+            if planet.done():
+                self.sampled[self.system, number] = planet.kinds
+        self.system = system
+        self._clear()
+        return True
+
+    def _at(self, number: Optional[int]) -> bool:
+        if number == self.at:
+            return False
+        self.at = number
+        return True
+
+    def _planet(self, number: int) -> Planet:
+        if number not in self.bodies:
+            planet = self.bodies[number] = Planet()
+            planet.kinds = self.sampled.pop((self.system, number), {})
+        return self.bodies[number]
+
+    def _counted(self, count: Any, all_found: bool) -> bool:
+        if a_body(count):
+            self.count = count
+        self.all_found = self.all_found or all_found
+        return True
+
+    def _own_name(self, name: str) -> str:
+        """"A 4", as the game's system map has it, not the system's name again."""
+        return name[len(self.system_name) + 1:] if self.system_name and name.startswith(self.system_name + " ") else name
+
+    def _scanned(self, number: int, scan: dict) -> bool:
+        if scan.get("StarType") or scan.get("PlanetClass"):
+            self.heard.add(number)
+        walked, name = scan.get("WasFootfalled"), scan.get("BodyName")
+        if not isinstance(name, str) or not can_be_landed_on(scan):
+            # Until the last one is found it is said how many there are to scan.
+            return self.count is not None
+        planet = self._planet(number)
+        if isinstance(scan.get("StarSystem"), str):
+            self.system_name = scan["StarSystem"]
+        planet.name = self._own_name(name)
+        planet.lands, planet.air = True, has_air(scan)
+        planet.looked_at = planet.looked_at or scan.get("ScanType") == "Detailed"
+        far, pull = a_number(scan.get("DistanceFromArrivalLS")), a_number(scan.get("SurfaceGravity"))
+        planet.distance_ls = planet.distance_ls if far is None else far
+        planet.gravity_g = planet.gravity_g if pull is None else pull / ONE_G
+        # A line that does not say whether anyone has walked there claims nothing. Walked on
+        # is final: one kind of scan has been seen to say yes and another no.
+        if isinstance(walked, bool):
+            planet.walked = walked or bool(planet.walked)
+        self.scans += 1
+        planet.scanned = self.scans
+        return True
+
+    def _signals(self, number: int, entry: dict) -> bool:
+        signals = entry.get("Signals")
+        if not isinstance(signals, list):
+            return False
+        counts = [one.get("Count") for one in signals if isinstance(one, dict) and one.get("Type") == BIOLOGICAL]
+        if not all(a_body(count) for count in counts):
+            return False
+        planet = self._planet(number)
+        planet.life = sum(counts)
+        if entry.get("event") == "SAASignalsFound":
+            if isinstance(entry.get("BodyName"), str):
+                planet.name = self._own_name(entry["BodyName"])
+            for one in entry.get("Genuses") if isinstance(entry.get("Genuses"), list) else ():
+                if isinstance(one, dict) and isinstance(one.get("Genus"), str):
+                    self._kind(planet, one)
+            if planet.kinds:
+                self.mapped = number
+        return True
+
+    @staticmethod
+    def _kind(planet: Planet, entry: dict) -> Kind:
+        genus = entry["Genus"]
+        said = entry.get("Genus_Localised")
+        name = said if isinstance(said, str) and said else (code_of(genus) or genus).replace("_genus", "").capitalize()
+        return planet.kinds.setdefault(genus.casefold(), Kind(genus, name))
+
+    def _sample(self, number: int, entry: dict) -> bool:
+        if not isinstance(entry.get("Genus"), str):
+            return False
+        planet = self._planet(number)
+        kind = self._kind(planet, entry)
+        kind.species = code_of(entry.get("Species")) or kind.species
+        if entry.get("ScanType") == "Analyse":
+            kind.done, kind.sold = True, False
+        planet.name = planet.name or "This planet"
+        self.at = number
+        return True
+
+    def _all_kinds(self) -> "list[Kind]":
+        return [kind for kinds in [*(planet.kinds for planet in self.bodies.values()), *self.sampled.values()]
+                for kind in kinds.values()]
+
+    def _sold(self, sold: Any) -> bool:
+        """A sale names the species and not the planet: every one of it that is done counts as sold."""
+        codes = {code_of(one.get("Species")) for one in sold if isinstance(one, dict)} if isinstance(sold, list) else set()
+        for kind in self._all_kinds():
+            if kind.done and kind.species in codes:
+                kind.sold = True
+        return False
+
+    def _lost(self) -> bool:
+        """They died: what was not sold is there to be sampled again."""
+        lost = [kind for kind in self._all_kinds() if kind.done and not kind.sold]
+        for kind in lost:
+            kind.done = False
+        self.at = None
+        return bool(lost)
+
+    # -- what is shown
+
+    def _final(self) -> bool:
+        """Every body was found and its scan was seen here. In a system scanned before EDMC
+        ran, the game writes the scans no more: then nothing is said to be the best."""
+        return self.all_found and self.count is not None and len(self.heard) >= self.count
+
+    def _none(self, planet: Planet) -> bool:
+        """No life there: counted, or looked at with the scanner that counts it, with none said."""
+        return not planet.kinds and (planet.life == 0 or (
+            planet.life is None and planet.looked_at and self._final()))
+
+    def _worth_it(self) -> "list[Planet]":
+        """The planets to choose from, the best first."""
+        known = [planet for planet in self.bodies.values()
+                 if planet.known() and planet.left() != 0 and not self._none(planet)]
+        if any(planet.left() for planet in known):
+            # Next to a planet with life, one whose life nobody has counted is not worth a line.
+            known = [planet for planet in known if planet.left()]
+        return sorted(known, key=Planet.rank)
+
+    def _choose(self) -> None:
+        """Which stands first. While they scan it does not change for a little."""
+        best = next(iter(self._worth_it()), None)
+        if (best is None or self._final() or self.top is None or self.top not in self._worth_it()
+                or best.clearly_before(self.top)):
+            self.top = best
+
+    def lines(self) -> "list[str]":
+        """The planet they are at and the one after it, or else the best few; and how many
+        more there are."""
+        here = self.bodies.get(self.at) if self.at is not None else None
+        here = here if here is not None and here.known() and not (self._none(here) and not here.kinds) else None
+        others = [planet for planet in self._worth_it() if planet is not here]
+        if self.top in others:
+            others.insert(0, others.pop(others.index(self.top)))
+        mapped = self.bodies.get(self.mapped) if self.mapped is not None else None
+        told = here if here is not None and here.kinds else mapped
+        # A line of kinds takes the place of a planet.
+        shown = others[:1 if here is not None else PLANETS_SHOWN - (told in others)]
+        if here is None and told in others and told not in shown:
+            shown[-1] = told
+        place = "" if not others else "next" if here is not None else "" if len(others) == 1 else (
+            "first" if self._final() else "" if self.all_found else "so far")
+        out = []
+        for planet in [*([here] if here is not None else []), *shown]:
+            out.append(planet.line(place if others and planet is others[0] else ""))
+            if planet is told and planet.kinds and planet.left() != 0:
+                out.append(planet.kinds_line())
+        if len(others) > len(shown):
+            out.append("and %d more" % (len(others) - len(shown)))
+        if out and others:
+            return out
+        return [*out, *self._nothing()]
+
+    def _nothing(self) -> "list[str]":
+        """What is said where there is no planet to choose."""
+        if self.count is not None and not self.all_found:
+            left = self.count - len(self.heard)
+            return ["%d of %d bodies still to scan" % (left, self.count)] if left > 0 else []
+        if not self._final():
+            return []
+        if any(planet.done() for planet in self.bodies.values()):
+            return ["Nothing left to sample in this system"]
+        return [] if any(planet.life for planet in self.bodies.values()) else ["No life signals in this system"]
+
+
+class Life:
+    """The planets for each commander played on this PC, and those of the one EDMC follows
+    shown. Told by the thread that reads the journals, asked by EDMC's main thread."""
+
+    def __init__(self, changed: Callable[[], None] = lambda: None):
+        self.changed = changed
+        # Held for a moment at a time.
+        self.lock = threading.Lock()
+        self.fid: Optional[str] = None
+        # The one whose game wrote last, until EDMC has said whom it follows.
+        self.newest: Optional[str] = None
+        self.each: "dict[str, Planets]" = {}
+        # The window has been told, and has not looked yet: a journal read from its
+        # start does not tell it once for each line.
+        self.told = False
+
+    def follow(self, fid: str) -> None:
+        with self.lock:
+            if fid == self.fid:
+                return
+            self.fid = fid
+        self._tell()
+
+    def line(self, fid: str, entry: dict) -> None:
+        try:
+            with self.lock:
+                self.newest = fid
+                changed = self.each.setdefault(fid, Planets()).entry(entry)
+        except Exception:  # noqa: BLE001 - it must never stop what is sent
+            logger.exception("ED-Finder: a line about planets could not be read")
+            return
+        if changed:
+            self._tell()
+
+    def _tell(self) -> None:
+        if not self.told:
+            self.told = True
+            self.changed()
+
+    def lines(self) -> "list[str]":
+        self.told = False
+        with self.lock:
+            planets = self.each.get(self.fid or self.newest or "")
+            return planets.lines() if planets is not None else []

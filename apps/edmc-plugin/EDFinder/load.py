@@ -4,8 +4,8 @@ It sends the journal events ED-Finder's Haul page uses to the member's
 ED-Finder account, and shows the construction site you are docked at in
 EDMC's main window: how far along it is, what it still needs, as the game
 itself writes it, and how many trips that is in the ship you are flying.
-It also says, of each planet you scan that has an atmosphere and can be landed
-on, whether anyone has walked there, from the game's own line for the scan.
+It also says which planet with life to go to first in the system you are in, whether
+anyone has walked there and what is left to sample, from the game's own lines.
 The main window also has "Send past journals", which sends what is already
 on this PC, the newest first, and says when it is done; and "Open Haul page".
 
@@ -94,7 +94,9 @@ This file starts the plugin and holds what EDMC calls. The rest, each after thos
 it uses:
 
 - edfinder_journal.py: what is sent of the game's lines, and nothing else;
-- edfinder_watcher.py: what the window shows of the site you are at and the planets;
+- edfinder_watcher.py: what the window shows of the site you are at;
+- edfinder_life.py: which planet of the system to go to first, and what is left there.
+  It reads species_prices.json (made from EDDI's figures: LICENSE-APACHE);
 - edfinder_choices.py: the settings kept, the boxes and their words;
 - edfinder_sending.py: the queue and the sending of it, and the plugin's version;
 - edfinder_follow.py: reading the journals as the game writes them;
@@ -151,8 +153,9 @@ def _own_file(name: str) -> Any:
 
 
 # The files nothing works without, each after those it uses: it finds them loaded.
-NEEDED = ("edfinder_journal", "edfinder_watcher", "edfinder_choices", "edfinder_sending", "edfinder_follow",
-          "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_wiring", "edfinder_window", "edfinder_settings_page")
+NEEDED = ("edfinder_journal", "edfinder_watcher", "edfinder_life", "edfinder_choices", "edfinder_sending",
+          "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_wiring", "edfinder_window",
+          "edfinder_settings_page")
 # After the first that is not there, no other is tried.
 WHOLE = all(_own_file(name) is not None for name in NEEDED)
 if WHOLE:
@@ -162,6 +165,7 @@ if WHOLE:
     from edfinder_choices import tell_of_the_new
     from edfinder_follow import FOLLOW_RECENT_SECONDS, Follower
     from edfinder_journal import _capi_time, fleet_carrier_event
+    from edfinder_life import Life
     from edfinder_missed import Missed, Taken
     from edfinder_sending import VERSION, Sender, safe_address  # noqa: F401 - EDMC shows a plugin's VERSION
     from edfinder_target import NextTarget
@@ -169,7 +173,7 @@ if WHOLE:
     from edfinder_window import _say_not_sent, _show_newer, _show_site, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
-        _post, _settings, _target_changed, _target_choice, _tell, _unread)
+        _life_changed, _post, _settings, _target_changed, _target_choice, _tell, _unread)
 
 # These the rest works without.
 tracker = _own_file("tracker")
@@ -206,6 +210,7 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice(),
                                 on_trip=wiring._route.on_trip if wiring._route is not None else lambda: False)
     wiring._sender.target = wiring._target
+    wiring._life = wiring._sender.life = Life(_life_changed)
     wiring._sender.start()
     wiring._target.start()
     wiring._follower.start()
@@ -277,6 +282,8 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
         _last_fid["cmdr"] = cmdr
         if wiring._target is not None:
             wiring._target.follow(fid)
+        if wiring._life is not None:
+            wiring._life.follow(fid)
     if wiring._tracker is not None:
         wiring._tracker.entry(entry, state, is_beta)
     if wiring._route is not None:

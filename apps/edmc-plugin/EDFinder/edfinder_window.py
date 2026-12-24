@@ -45,16 +45,26 @@ def _put_unread_away() -> None:
 def _show_site() -> None:
     if wiring._watcher is None or _ui.get("site") is None:
         return
-    first, second = wiring._watcher.site_lines
-    _ui["site"]["text"] = first
-    _ui["goods"]["text"] = second
-    planets = wiring._watcher.planets.lines()
-    _ui["planets"]["text"] = "\n".join(planets)
-    # No empty line in the window while there is nothing to say.
-    if planets:
-        _ui["planets"].grid()
-    else:
-        _ui["planets"].grid_remove()
+    for name, line in zip(("site", "goods"), wiring._watcher.site_lines, strict=True):
+        _show_lines(name, line)
+
+
+def _show_lines(name: str, text: str) -> None:
+    """No empty line in the window while there is nothing to say."""
+    _ui[name]["text"] = text
+    _show_or_hide(name, bool(text))
+
+
+def whole_parts(line: str) -> str:
+    """A line too long for the window goes on below between two of its parts, and not
+    between a figure and what it counts."""
+    parts = line.split(" · ")
+    return line if len(parts) == 1 else "\u00a0· ".join(part.replace(" ", "\u00a0") for part in parts)
+
+
+def _show_planets(_event: Any = None) -> None:
+    if wiring._life is not None and _ui.get("planets") is not None:
+        _show_lines("planets", "\n".join(whole_parts(line) for line in wiring._life.lines()))
 
 
 def _show_or_hide(name: str, shown: bool) -> None:
@@ -188,7 +198,6 @@ def plugin_app(parent: Any) -> Any:
         wiring._route.attach(frame, 3)
     _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["planets"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
-    _ui["planets"].grid_remove()
     _ui["target"] = tk.Frame(frame)
     _ui["target"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
     _ui["target_text"] = tk.Label(_ui["target"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
@@ -231,10 +240,12 @@ def plugin_app(parent: Any) -> Any:
     frame.bind("<<EDFinderStatus>>", _show_status)
     frame.bind("<<EDFinderTarget>>", _show_target)
     frame.bind("<<EDFinderNewer>>", _show_newer)
+    frame.bind("<<EDFinderPlanets>>", _show_planets)
     # An event from a thread is lost while the window is not on the screen yet.
     frame.bind("<Map>", _on_the_screen)
-    _show_target()
-    _show_newer()
+    for name in ("site", "goods", "planets"):
+        _show_lines(name, "")
+    _on_the_screen()
     _show_deaths_line()
     _show_unread()
     return frame
@@ -242,6 +253,8 @@ def plugin_app(parent: Any) -> Any:
 
 def _on_the_screen(_event: Any = None) -> None:
     _show_status()
+    _show_site()
+    _show_planets()
     _show_target()
     _show_newer()
 

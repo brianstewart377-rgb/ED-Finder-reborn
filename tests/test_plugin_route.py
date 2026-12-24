@@ -835,7 +835,7 @@ def test_a_trip_moves_on_when_they_have_been_in_the_system_and_left(tripper, jum
     tripper.line(jump, SystemAddress=FAR)
     assert tripper.place() == 0
     tripper.line(jump, SystemAddress=ACHENAR)
-    assert tripper.lines()[0] == "At stop 1 of 2: Achenar" and tripper.place() == 0
+    assert tripper.lines() == ["At stop 1 of 2: Achenar", "Here: Planet 3, worth about 19 M"] and tripper.place() == 0
     # Docking, buying and leaving a station there is not leaving the system.
     tripper.dock(FIRST)
     tripper.line("MarketBuy", MarketID=FIRST, Type="steel", Count=5)
