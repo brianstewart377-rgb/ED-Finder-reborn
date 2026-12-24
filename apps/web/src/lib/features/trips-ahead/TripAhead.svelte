@@ -265,7 +265,7 @@
   function change(plan: Partial<TripAheadPlan>, words: string | null): void {
     // Theirs for longer, where no list in EDMC says whose it is.
     if (flying && !running?.commander)
-      where.stay({ fid: flying.fid, at: Date.now(), pressed: true });
+      where.stay(where.press(where.choose(flying.fid)));
     undo = null;
     choice = null;
     said = words;

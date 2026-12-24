@@ -21,21 +21,25 @@ export type LastSearch = Readonly<{
   order: GoodOrder | null;
 }>;
 
+/** With the list of another one of theirs, where they were flying along that one
+ * when the page went over to this. */
+type Held = LastSearch & Readonly<{ aside: LastSearch | null }>;
+
 /** Between two searches that the page makes by itself: it is the largest
  * question it asks. */
 export const BY_ITSELF_EVERY_MS = 2 * 60_000;
 
-let held: LastSearch | null = null;
+let held: Held | null = null;
 /** Where the page has looked from last since it was loaded, and for whom. */
 let looked: Readonly<{ account: string; from: string; at: number }> | null =
   null;
 
-export function rememberSearch(search: LastSearch | null): void {
+export function rememberSearch(search: Held | null): void {
   held = search;
 }
 
 /** Only for the account that asked. */
-export const lastSearch = (account: string | undefined): LastSearch | null =>
+export const lastSearch = (account: string | undefined): Held | null =>
   held && held.account === account ? held : null;
 
 /** The site is asked for targets from here. */
@@ -44,13 +48,18 @@ export function lookedFrom(account: string | undefined, from: string): void {
 }
 
 /** Whether the page may look by itself from here now: once from each place,
- * also where no answer came, and not twice in two minutes. */
+ * also where no answer came, and not twice in two minutes; or `atOnce`, for
+ * another commander. */
 export function mayLookFrom(
   account: string | undefined,
   from: string,
+  atOnce = false,
 ): boolean {
   if (looked?.account !== (account ?? '')) return true;
-  return looked.from !== from && Date.now() - looked.at >= BY_ITSELF_EVERY_MS;
+  return (
+    looked.from !== from &&
+    (atOnce || Date.now() - looked.at >= BY_ITSELF_EVERY_MS)
+  );
 }
 
 /** The member has signed out. */

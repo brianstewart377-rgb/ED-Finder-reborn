@@ -19,12 +19,15 @@ export type Seen = Readonly<{
   commander: string | null;
   /** Their Frontier ID. */
   fid: string | null;
+  /** The PC they were last heard from has sent lines of another one since. */
+  changedOver: boolean;
 }>;
 
 function seenOf(
   one: Omit<ExobiologyWhereSeen, 'commanders'>,
   commander: string | null = null,
   fid: string | null = null,
+  changedOver = false,
 ): Seen[] {
   const { system, place, seen_at, source, longest_jump } = one;
   return system
@@ -37,6 +40,7 @@ function seenOf(
           longest_jump,
           commander,
           fid,
+          changedOver,
         },
       ]
     : [];
@@ -47,7 +51,7 @@ function seenOf(
 export function everySeen(answer: ExobiologyWhereSeen | undefined): Seen[] {
   if (!answer) return [];
   const each = (answer.commanders ?? []).flatMap((one) =>
-    seenOf(one, one.commander, one.journal_fid),
+    seenOf(one, one.commander, one.journal_fid, one.changed_over),
   );
   return each.length ? each : seenOf(answer);
 }
@@ -59,23 +63,55 @@ const PRESSED_HOLDS_MS = 60 * MINUTE;
 /** The same for a list that nobody has pressed. */
 const UNPRESSED_HOLDS_MS = 10 * MINUTE;
 
+const seenAt = (one: Seen): number => Date.parse(one.seen_at) || 0;
+
+/** They have stopped flying, for certain: the member has changed over to another
+ * one on the same PC, and that one has been seen since. Of two who fly at once,
+ * each on a PC of their own, neither has. */
+const hasStopped = (each: readonly Seen[], one: Seen): boolean =>
+  one.changedOver && each.some((other) => seenAt(other) > seenAt(one));
+
 /** THE RULE of whose place is gone by, where two of the member's commanders can
- * be flying at once: it stays with this one, whoever else is seen. It is over
- * once they have not been seen for so long, nor anything of theirs pressed, and
- * another one has been seen since: that one is flying now. */
+ * be flying at once: it stays with this one, whoever else is seen. It is over at
+ * once when they have stopped. Where that is not known, it is over once they
+ * have not been seen for so long, nor anything of theirs pressed, and another
+ * one has been seen since: that one is flying now. */
 function stays(
   each: readonly Seen[],
-  { fid, at, pressed }: Begun,
+  { fid, at, pressed, anyway }: Begun,
   nowMs: number,
 ): Seen | null {
   const one = each.find((seen) => seen.fid === fid);
   if (!one) return null;
-  const since = Math.max(Date.parse(one.seen_at) || 0, at);
+  // Chosen after they had stopped, it is by the minutes: until they fly again.
+  if (hasStopped(each, one) && !(anyway && seenAt(one) <= at)) return null;
+  const since = Math.max(seenAt(one), at);
   const over =
     nowMs - since > (pressed ? PRESSED_HOLDS_MS : UNPRESSED_HOLDS_MS) &&
-    each.some((other) => other !== one && Date.parse(other.seen_at) > since);
+    each.some((other) => other !== one && seenAt(other) > since);
   return over ? null : one;
 }
+
+/** One of them is chosen by a press. */
+export const chosenAnyway = (
+  each: readonly Seen[],
+  fid: string | null,
+): boolean => {
+  const one = each.find((seen) => seen.fid === fid);
+  return one !== undefined && hasStopped(each, one);
+};
+
+/** Something of it is pressed. */
+export const pressedAt = (
+  each: readonly Seen[],
+  { fid, at, anyway }: Begun,
+  nowMs: number,
+): Begun => ({
+  fid,
+  at: nowMs,
+  pressed: true,
+  anyway: anyway && each.some((one) => one.fid === fid && seenAt(one) <= at),
+});
 
 /** The one who was picked by name, while that holds. */
 export const holds = (

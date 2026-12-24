@@ -115,7 +115,8 @@
 {#if trouble && !answer}
   <p role="alert" data-testid="exo-flown-problem">
     {whyNotRead(trouble)}
-    {#if !signInEnded(trouble)}<Key onclick={() => void ask(where.chosen)}>Try again</Key
+    {#if !signInEnded(trouble)}<Key onclick={() => void ask(where.chosen)}
+        >Try again</Key
       >{/if}
   </p>
 {:else if answer === null}

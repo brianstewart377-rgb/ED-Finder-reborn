@@ -641,7 +641,7 @@ describe('the front page of a member', () => {
     expect(await from()).toContain('Test Commander Two was seen there');
   });
 
-  it('sells what both carry from where the same one is, after a reload too', async () => {
+  it('sells what both carry from where the same one is, after a look at another page too', async () => {
     const [together, one, two] = SAMPLES.holdings;
     vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
       ...SAMPLES,

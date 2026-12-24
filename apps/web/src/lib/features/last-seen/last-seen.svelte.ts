@@ -3,8 +3,8 @@
 // when the page is looked at again, and every minute while it is in view, since
 // the plugin tells the site of each jump. That is a small question. With two
 // commanders it goes by the one who is picked for this, or by the one something
-// was begun for, or else by the one this tab stays with (whose-place.ts); and in
-// a new tab by whoever was seen last (`goneBy` in last-seen.ts).
+// was begun for, or else by the one the page stays with (whose-place.ts); and at
+// first by whoever was seen last (`goneBy` in last-seen.ts).
 //
 // Keyed by the account, so a sign-out or a switch of account never shows
 // another's.
@@ -13,7 +13,14 @@ import { fromStore } from 'svelte/store';
 import { getExobiologyLastSeen } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
-import { everySeen, goneBy, holds, type Seen } from './last-seen';
+import {
+  chosenAnyway,
+  everySeen,
+  goneBy,
+  holds,
+  pressedAt,
+  type Seen,
+} from './last-seen';
 import { staysWith, whosePlace, type Begun } from './whose-place';
 
 export const AGAIN_EVERY_MS = 60_000;
@@ -23,7 +30,7 @@ export type LastSeen = ReturnType<typeof createLastSeen>;
 export function createLastSeen(open: () => boolean = () => true) {
   const session = fromStore(auth);
   const choice = fromStore(whosePlace);
-  const tab = fromStore(staysWith);
+  const staying = fromStore(staysWith);
   const account = $derived(
     session.current.loading || !session.current.authenticated
       ? null
@@ -52,9 +59,9 @@ export function createLastSeen(open: () => boolean = () => true) {
   });
   const whose = (begun: Begun | null): Seen | null =>
     goneBy(each, choice.current, begun, answer.dataUpdatedAt);
-  const chosen = $derived(whose(tab.current));
+  const chosen = $derived(whose(staying.current));
   $effect(() => {
-    if (chosen?.fid && chosen.fid !== tab.current?.fid)
+    if (chosen?.fid && chosen.fid !== staying.current?.fid)
       staysWith.set({ fid: chosen.fid, at: 0, pressed: false });
   });
   $effect(() => {
@@ -92,8 +99,18 @@ export function createLastSeen(open: () => boolean = () => true) {
       return chosen;
     },
     /** The same for something that was begun for one of them. */
-    goneBy: (begun: Begun | null): Seen | null => whose(begun ?? tab.current),
-    /** Something was begun for one of them, or pressed: the tab stays there. */
+    goneBy: (begun: Begun | null): Seen | null =>
+      whose(begun ?? staying.current),
+    /** Something is begun for one of them by a press: a search, a list. */
+    choose: (fid: string | null): Begun => ({
+      fid,
+      at: Date.now(),
+      pressed: false,
+      anyway: chosenAnyway(each, fid),
+    }),
+    /** Something of it is pressed. */
+    press: (begun: Begun): Begun => pressedAt(each, begun, Date.now()),
+    /** What was begun is what the whole site stays with. */
     stay: (begun: Begun): void => {
       if (begun.fid) staysWith.set(begun);
     },
@@ -101,7 +118,8 @@ export function createLastSeen(open: () => boolean = () => true) {
     get picked(): string | null {
       return picked?.fid ?? null;
     },
-    pick: whosePlace.pick,
+    pick: (fid: string | null): void =>
+      whosePlace.pick(fid, chosenAnyway(each, fid)),
     /** One of them by their Frontier ID; with none, whoever was seen last. */
     of: (fid: string | null): Seen | null =>
       (fid === null ? each[0] : each.find((one) => one.fid === fid)) ?? null,
