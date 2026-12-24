@@ -162,7 +162,7 @@ if WHOLE:
     from edfinder_window import _say_not_sent, _show_newer, _show_site, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
-        _post, _settings, _target_changed, _target_choice, _tell)
+        _post, _settings, _target_changed, _target_choice, _tell, _unread)
 
 # These the rest works without.
 tracker = _own_file("tracker")
@@ -188,7 +188,8 @@ def plugin_start3(plugin_dir: str) -> str:
             wiring._tracker.over = over_game.OverGame(wiring._tracker)
         wiring._tracker.route = wiring._route
     wiring._sender = Sender(wiring._tracker.listening(_post) if wiring._tracker is not None else _post,
-                            _settings, _tell, _choice(), explore=_explore_choice(), carrier=_carrier_choice())
+                            _settings, _tell, _choice(), explore=_explore_choice(), carrier=_carrier_choice(),
+                            unread=_unread())
     wiring._watcher = Watcher()
     wiring._follower = Follower(_journal_folder, wiring._sender)
     wiring._target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice(),

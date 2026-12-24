@@ -205,11 +205,13 @@ def test_not_ticked_nothing_of_it_leaves_the_pc(tmp_path, config):
         clock.now += 1000
     plugin.queue_past_journals(tmp_path, out, told.append)
     out.settings_changed()
+    assert not [text for text in told if "xploration" in text]
     out.one_round()
     assert {url for url, _, _ in site.posted} == {EVENTS} and not out.explored
     said = json.dumps([body for _, body, _ in site.posted])
     assert not [kind for kind in KINDS if '"%s"' % kind in said]
-    assert not [text for text in told if "xploration" in text]
+    # Said only to who pressed the button for it.
+    assert [text.split(". ")[1:] for text in told if "xploration" in text] in ([], [["Your exploration was not sent"]])
 
 
 def test_unticking_stops_it_at_once_and_throws_away_what_was_waiting(tmp_path):
@@ -643,6 +645,86 @@ def test_a_site_without_the_address_does_not_keep_the_past_journals_waiting(tmp_
     assert out.explore_no_address
     plugin.queue_past_exploration([tmp_path / NAME] * 3, out, told.append)
     assert told[-1] == "This ED-Finder cannot take your exploration yet: press Send past journals again later"
+
+
+def unread_of(config=None) -> "plugin.Unread":
+    config = config or FakeConfig()
+    return plugin.Unread(lambda: config)
+
+
+def whole_past(tmp_path, answers, choice) -> tuple:
+    """"Send past journals", to its end: what the window said last, and what stays there."""
+    site = AnySite(*answers)
+    (tmp_path / "on-its-own").mkdir()
+    out, _, told, clock = pc(tmp_path / "on-its-own", site, choice, b"")
+    (tmp_path / NAME).write_bytes(JOURNAL + json.dumps(samples()[3]).encode() + b"\r\n")
+    out.unread = unread_of()
+    plugin.queue_past_journals(tmp_path, out, told.append)
+    for _ in range(4):
+        out.one_round()
+        clock.now += plugin.EXPLORE_PAUSE_SECONDS
+    return told[-1], out.unread.text(), [url for url, _, _ in site.posted]
+
+
+@pytest.mark.parametrize("kept, begins", [(0, "Haul has all of it already"), (1, "1 new line sent")])
+def test_past_journals_with_the_box_empty_never_say_that_all_of_it_is_there(tmp_path, kept, begins):
+    last, stays, asked = whole_past(tmp_path, [(200, {**receipt(0, []), "kept": kept})], Settings(False))
+    assert last == "Done: %s. Your exploration was not sent" % begins
+    assert "NOT sent" in stays and plugin.SEND_EXPLORATION in stays and "File, Settings" in stays
+    assert asked == [EVENTS]
+
+
+def test_with_the_box_ticked_all_of_it_goes_and_nothing_stays_said(tmp_path):
+    nothing_new = (200, {**receipt(0, []), "kept": 0})
+    last, stays, asked = whole_past(tmp_path, [nothing_new, nothing_new], Settings(True))
+    assert (last, stays, asked) == ("Done: ED-Finder has all of it already", "", [EVENTS, LINES])
+
+
+def test_a_box_emptied_before_the_past_has_gone_is_said_too(tmp_path):
+    choice = Settings(True)
+    out, _, told, _ = pc(tmp_path, Site(), choice)
+    out.unread = unread_of()
+    plugin.queue_past_journals(tmp_path, out, told.append)
+    choice.tick(False)
+    out.settings_changed()
+    out.one_round()
+    assert told[-1].endswith("Your exploration was not sent") and out.unread.text()
+
+
+def test_a_refused_batch_stays_said_with_how_many_lines_were_in_it(tmp_path):
+    out, _, told, _ = pc(tmp_path, Site(422), Settings(True))
+    out.unread = unread_of()
+    haul = samples()[3]
+    out.one_round()
+    assert out.unread.text().startswith("ED-Finder refused %d lines of your exploration (422)" % ALL)
+    # What goes well after it takes the status line, and not this.
+    out.add(MY_FID, haul, None)
+    out.one_round()
+    assert told[-1].startswith("Sent 1 events") and "(422)" in out.unread.text()
+    for answer in (413, 400):
+        out.post = AnySite(answer).post
+        out.add(MY_FID, haul, None)
+        out.one_round()
+    assert "refused 2 events (400)" in out.unread.text() and out.unread.text().count("\n") == 1
+
+
+def test_a_past_with_a_refused_batch_in_it_is_not_all_there(tmp_path):
+    last, stays, _ = whole_past(tmp_path, [(200, {**receipt(0, []), "kept": 0}), 422], Settings(True))
+    assert last == "Done: nothing new was sent · ED-Finder refused some of your exploration (422)" and "(422)" in stays
+
+
+def test_what_is_unread_is_there_after_edmc_was_closed_and_goes_when_it_is_read():
+    config = FakeConfig()
+    unread_of(config).say("past", "one")
+    unread_of(config).say("events", "two")
+    assert unread_of(config).text() == "one\ntwo"
+    unread_of(config).take_back("past")
+    assert unread_of(config).text() == "two"
+    unread_of(config).read()
+    assert unread_of(config).text() == "" and not config.get_str(plugin.UNREAD_SETTING)
+    for broken in ("{", "[1]"):
+        config.set(plugin.UNREAD_SETTING, broken)
+        assert unread_of(config).text() == ""
 
 
 def test_a_refused_key_or_batch_is_said(tmp_path):

@@ -9,6 +9,7 @@ ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Callable, Optional
 
 KEY_SETTING = "edfinder_plugin_key"
@@ -33,6 +34,8 @@ DEATHS_SETTING = "edfinder_plugin_send_deaths"
 # it empty, or have taken the tick out. Then it is not said again.
 NOT_SENT_SETTING = "edfinder_plugin_not_sent"
 TOLD, LEFT_EMPTY = "told", "no"
+# What the member is still to read (Unread), so that it is there after EDMC is started again.
+UNREAD_SETTING = "edfinder_plugin_unread"
 # Whether the member has ticked "Show my next exobiology target": YES, or
 # anything else (nothing, to start with) for no. Then how far they jump and how
 # far away to look, as they typed them; nothing for the plugin's own choice.
@@ -76,6 +79,14 @@ DEATHS_LINE = (
     "untick the box in Settings.")
 # For those who have not ticked it, when what they carry has changed. Nothing is sent by it.
 NOT_SENT_LINE = "Samples and sales are not sent to ED-Finder. Tick it in Settings, ED-Finder."
+# When "Send past journals" was pressed with the box empty.
+PAST_NOT_SENT = (
+    "Your exploration was NOT sent: jumps, scans, samples and sales. To send it, open File, Settings and the ED-Finder tab, "
+    "tick \"%s\" and press OK. Then press \"Send past journals\" again." % SEND_EXPLORATION)
+# When the site would not take a batch: how many, of what, and its answer.
+REFUSED_BATCH = (
+    "ED-Finder refused %s %s (%d): they are not there. \"Send past journals\" tries them again. If this comes back, tell "
+    "whoever runs your ED-Finder.")
 # Said once each time EDMC runs, and in the settings.
 NEWER_LINE = "A newer plugin is out: %s"
 SHOW_TARGET = "Show my next exobiology target"
@@ -181,6 +192,36 @@ class ExploreChoice:
 
     def said_not_sent(self) -> None:
         self.config().set(NOT_SENT_SETTING, TOLD)
+
+
+class Unread:
+    """What the member must not miss: it stays in EDMC's window until they press OK beside
+    it, also when EDMC is closed in between. The newest of each kind."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def _kept(self) -> dict:
+        try:
+            kept = json.loads(self.config().get_str(UNREAD_SETTING) or "{}")
+        except ValueError:
+            kept = {}
+        return kept if isinstance(kept, dict) else {}
+
+    def text(self) -> str:
+        return "\n".join(str(one) for one in self._kept().values())
+
+    def say(self, kind: str, text: str) -> None:
+        self.config().set(UNREAD_SETTING, json.dumps({**self._kept(), kind: text}))
+
+    def take_back(self, kind: str) -> None:
+        kept = self._kept()
+        if kept.pop(kind, None) is not None:
+            self.config().set(UNREAD_SETTING, json.dumps(kept) if kept else "")
+
+    def read(self) -> None:
+        if self.text():
+            self.config().set(UNREAD_SETTING, "")
 
 
 # The jump ranges the site takes.

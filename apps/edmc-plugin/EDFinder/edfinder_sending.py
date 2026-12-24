@@ -19,7 +19,7 @@ from collections import deque
 from itertools import islice
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
-from edfinder_choices import CarrierChoice, ExploreChoice, PlaceChoice
+from edfinder_choices import PAST_NOT_SENT, REFUSED_BATCH, CarrierChoice, ExploreChoice, PlaceChoice, Unread
 from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, Exploration, Place
 
 if TYPE_CHECKING:
@@ -197,6 +197,9 @@ def batches(items: list[tuple[int, str, dict, Optional[dict]]]) -> list[Batch]:
     return out
 
 
+# Why past exploration was not sent, as "Send past journals" ends.
+BOX_EMPTY = "Your exploration was not sent"
+NOT_YET = "Your exploration was not sent: this ED-Finder cannot take it yet"
 NOT_LINKED = "one commander is not linked to your ED-Finder account"
 
 
@@ -220,13 +223,17 @@ class Sender:
 
     Where the member's carrier is goes with Haul's events, but only while
     ``carrier`` says so; with no ``carrier`` it never does.
+
+    What the member must not miss goes to ``unread`` as well: the next status line
+    takes the last one's place.
     """
 
     def __init__(self, post: Callable[[str, dict, str], Any], settings: Callable[[], tuple[str, str]],
                  tell: Callable[[str], None], choice: Optional[PlaceChoice] = None,
                  clock: Callable[[], float] = time.monotonic, explore: Optional[ExploreChoice] = None,
-                 carrier: Optional[CarrierChoice] = None):
+                 carrier: Optional[CarrierChoice] = None, unread: Optional[Unread] = None):
         self.carrier = carrier
+        self.unread = unread
         self.post = post
         self.settings = settings
         self.tell = tell
@@ -273,6 +280,9 @@ class Sender:
         self.past_last: "Optional[tuple[int, Optional[Exploration]]]" = None
         self.past_new = 0
         self.past_refusal = ""
+        self.past_left: Optional[str] = None
+        # How many of a batch the site refused whole, since EDMC started.
+        self.lost = {"events": 0, "lines of your exploration": 0}
         # Why nothing is being sent, as last said in the window.
         self.held: Optional[str] = None
         self.thread: Optional[threading.Thread] = None
@@ -360,7 +370,7 @@ class Sender:
 
     def past_begins(self) -> None:
         self.reading_past, self.past_last = True, None
-        self.past_new, self.past_refusal = 0, ""
+        self.past_new, self.past_refusal, self.past_left = 0, "", None
 
     def past_is_read(self) -> None:
         """All of the past is queued. What is queued after this is new."""
@@ -379,8 +389,16 @@ class Sender:
                 return
             self.past_last = None
         text = "Done: %s new line%s sent" % ("{:,}".format(self.past_new), "" if self.past_new == 1 else "s")
-        if self.past_new == 0:
-            text = "Done: ED-Finder has all of it already"
+        left = self.past_left
+        if self.explore is not None and not self.explore.on():
+            left = BOX_EMPTY
+        if left:
+            text = "Done: %s. %s" % (
+                "Haul has all of it already" if self.past_new == 0 and not self.past_refusal else text[len("Done: "):], left)
+            if left == BOX_EMPTY and self.unread is not None:
+                self.unread.say("past", PAST_NOT_SENT)
+        elif self.past_new == 0:
+            text = "Done: nothing new was sent" if self.past_refusal else "Done: ED-Finder has all of it already"
         if self.past_refusal:
             text += " · " + self.past_refusal
         self.tell(self.with_refused(text))
@@ -512,6 +530,7 @@ class Sender:
         elif status == 403:
             self.not_taken("This commander is not linked to your ED-Finder account", NOT_LINKED)
         else:
+            self.lose("lines of your exploration", batch, status)
             self.not_taken("ED-Finder refused some of your exploration (%d)" % status)
 
     def exploration_later(self, problem: str, at_least: int = 0) -> None:
@@ -639,10 +658,18 @@ class Sender:
             elif status == 403:
                 self.not_taken("This commander is not linked to your ED-Finder account", NOT_LINKED)
             elif status == 413:
+                self.lose("events", batch, status)
                 self.not_taken("ED-Finder found some events too big to take (413)")
             else:
+                self.lose("events", batch, status)
                 self.not_taken("ED-Finder refused some events (%d)" % status)
         return True
+
+    def lose(self, what: str, batch: Any, status: int) -> None:
+        """A whole batch that the site will not have, and that is not sent again."""
+        self.lost[what] += len(batch.events)
+        if self.unread is not None:
+            self.unread.say(what, REFUSED_BATCH % ("{:,}".format(self.lost[what]), what, status))
 
     def not_taken(self, text: str, at_the_end: str = "") -> None:
         """A batch that the site will not have: said now, and again when the

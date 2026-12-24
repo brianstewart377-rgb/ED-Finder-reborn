@@ -12,7 +12,7 @@ from typing import Callable, Optional
 
 from edfinder_follow import Reader, journal_files
 from edfinder_journal import ExplorationFile
-from edfinder_sending import QUEUE_MAX, Sender
+from edfinder_sending import BOX_EMPTY, NOT_YET, QUEUE_MAX, Sender
 
 # The past-journals thread waits while this many events are queued, so that the
 # oldest are not pushed out of the queue before they are sent.
@@ -80,12 +80,15 @@ def queue_past_exploration(files: list[Path], sender: Sender, tell: Callable[[st
     send it, the newest first. After Haul's events, and stopped by nothing of
     theirs. Returns how many lines."""
     count = 0
+    # Why it does not go, until all of it is read.
+    sender.past_left = BOX_EMPTY if sender.explore is not None else None
     if not sender.exploring():
         return count
     for number, path in enumerate(reversed(files), start=1):
         while len(sender.explored) > PAST_JOURNALS_ROOM and sender.exploring():
             if sender.explore_no_address:
                 # It may be hours before it can: nothing is left waiting for that.
+                sender.past_left = NOT_YET
                 tell("This ED-Finder cannot take your exploration yet: press Send past journals again later")
                 return count
             if sender.stopping.wait(1.0):
@@ -102,5 +105,6 @@ def queue_past_exploration(files: list[Path], sender: Sender, tell: Callable[[st
         count += len(lines)
         if number % 20 == 0:
             tell("Reading past exploration: %d of %d files" % (number, len(files)))
+    sender.past_left = None
     tell("Past exploration queued: %s lines" % "{:,}".format(count))
     return count
