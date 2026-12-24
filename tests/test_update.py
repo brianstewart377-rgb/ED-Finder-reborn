@@ -163,6 +163,27 @@ def test_an_archive_with_something_odd_in_it_is_refused():
         update.unpack(archive("a" * 40, files_here(), 7)[:-2000], "a" * 40)
 
 
+def test_the_database_is_asked_about_every_migration_in_one_call(monkeypatch):
+    """Each call starts a program in the database's container, and there are more migrations every week."""
+    settings, calls = SimpleNamespace(db_container="a-database", db_user="a-user", db_name="a-name"), []
+
+    def answers(text: str) -> None:
+        monkeypatch.setattr(update, "run", lambda command, **_: calls.append(command) or (0, text, ""))
+
+    answers("t\nf\nt")
+    assert update.are_so(settings, ["one", "two", "three"]) == [True, False, True]
+    (call,) = calls
+    assert [part for part in call if part.startswith(("BEGIN", "SELECT", "ROLLBACK"))] == [
+        "BEGIN READ ONLY", "SELECT (one)", "SELECT (two)", "SELECT (three)", "ROLLBACK"]
+    assert update.are_so(settings, []) == [] and len(calls) == 1
+    # An answer that is missing or is neither is never taken for another question's.
+    with pytest.raises(update.UpdateError, match="3 answers to 2 questions"):
+        update.are_so(settings, ["one", "two"])
+    answers("t\n\nt")
+    with pytest.raises(update.UpdateError, match="no yes or no to: two"):
+        update.are_so(settings, ["one", "two", "three"])
+
+
 def test_only_a_safe_address_is_asked():
     with pytest.raises(update.UpdateError, match="not a safe address"):
         update.fetch("http://example.invalid/x")

@@ -17,8 +17,9 @@ jobs:
     name: Python, database and deploy-tool tests (${{ matrix.share }} of 5)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # One machine took 16 minutes. Each of these runs its share of the files
-    # against a database of its own (tests/ci_share.py says which).
+    # One machine took 16 minutes. Each of these runs its share of the files, in
+    # two halves side by side, each against a database server of its own
+    # (tests/ci_share.py says which, and why).
     strategy:
       fail-fast: false
       matrix:
@@ -34,9 +35,22 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 20
+          --health-retries 60
+      # The second half's own server.
+      postgres-second:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: state_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 1s
+          --health-timeout 5s
+          --health-retries 60
     env:
       SYSTEM_STATE_TEST_DSN: postgresql://postgres@localhost:5432/state_test
       # The Finder tests create and drop their own throwaway databases; this
@@ -70,7 +84,10 @@ jobs:
           docker version --format '{{.Server.Version}}'
           docker compose version --short
       - name: Create the database the Finder tests connect to
-        run: psql -X -q -v ON_ERROR_STOP=1 -d "$SYSTEM_STATE_TEST_DSN" -c "CREATE DATABASE ratings_v4_validation"
+        run: |
+          for port in 5432 5433; do
+            psql -X -q -v ON_ERROR_STOP=1 -d "${SYSTEM_STATE_TEST_DSN/5432/$port}" -c "CREATE DATABASE ratings_v4_validation"
+          done
       - name: Lint the Python (settings in pyproject.toml)
         run: python -m ruff check .
       - name: Check the names, imports and arguments (ty, settings in pyproject.toml)
@@ -78,9 +95,20 @@ jobs:
       - name: Run tests
         run: |
           set -euo pipefail
-          python tests/ci_share.py ${{ matrix.share }} 5 > share.txt
-          cat share.txt
-          xargs python -m pytest -q --durations=5 < share.txt
+          out="$RUNNER_TEMP"  # not in the repo: some tests look through every file in it
+          python tests/ci_share.py ${{ matrix.share }} 5 1 > "$out/first.txt"
+          python tests/ci_share.py ${{ matrix.share }} 5 2 > "$out/second.txt"
+          SYSTEM_STATE_TEST_DSN="${SYSTEM_STATE_TEST_DSN/5432/5433}" \
+          RATINGS_V4_VALIDATION_DATABASE_URL="${RATINGS_V4_VALIDATION_DATABASE_URL/5432/5433}" \
+          xargs python -m pytest -q --durations=5 < "$out/second.txt" > "$out/second.log" 2>&1 &
+          second=$!
+          ended=0
+          cat "$out/first.txt"
+          xargs python -m pytest -q --durations=5 < "$out/first.txt" || ended=$?
+          wait "$second" || ended=$?
+          printf '\nThe second half, which ran at the same time:\n'
+          cat "$out/second.txt" "$out/second.log"
+          exit "$ended"
 
   web:
     name: Web app checks and build

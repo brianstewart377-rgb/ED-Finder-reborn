@@ -291,12 +291,22 @@ def sql(settings: Settings, *commands: str) -> str:
     return printed
 
 
+def are_so(settings: Settings, questions: Sequence[str]) -> List[bool]:
+    """Yes-or-no questions to the database, which can change nothing. All in one call:
+    each call starts a program in the database's container."""
+    if not questions:
+        return []
+    answers = sql(settings, "BEGIN READ ONLY", *("SELECT (%s)" % question for question in questions), "ROLLBACK").split("\n")
+    if len(answers) != len(questions):
+        raise UpdateError("the database gave %d answers to %d questions" % (len(answers), len(questions)))
+    for number, answer in enumerate(answers):
+        if answer not in ("t", "f"):
+            raise UpdateError("the database gave no yes or no to: %s" % questions[number][:200])
+    return [answer == "t" for answer in answers]
+
+
 def is_so(settings: Settings, question: str) -> bool:
-    """A yes-or-no question to the database, which can change nothing."""
-    answer = sql(settings, "BEGIN READ ONLY", "SELECT (%s)" % question, "ROLLBACK")
-    if answer not in ("t", "f"):
-        raise UpdateError("the database gave no yes or no to: %s" % question[:200])
-    return answer == "t"
+    return are_so(settings, [question])[0]
 
 
 def running(unit: str) -> bool:
@@ -683,8 +693,10 @@ def survey(settings: Settings, release: Release) -> Plan:
     if not is_so(settings, BEFORE_IT[1]):
         raise UpdateError("migration %s is not in this database. This script starts at %03d and does not know what is "
                           "missing before it" % (BEFORE_IT[0], FIRST_MIGRATION))
-    for migration in migrations_of(release):
-        if is_so(settings, migration.seen_by):
+    migrations = migrations_of(release)
+    seen = are_so(settings, [migration.seen_by for migration in migrations])
+    for number, migration in enumerate(migrations):
+        if seen[number]:
             plan.there.append(migration.number)
         else:
             plan.migrations.append(migration)

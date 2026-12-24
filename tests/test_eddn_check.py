@@ -420,7 +420,7 @@ def test_a_real_web_server_is_read_rightly(monkeypatch):
 
     monkeypatch.setenv("no_proxy", "127.0.0.1")
     with HTTPServer(("127.0.0.1", 0), Answers) as server:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
         here = "http://127.0.0.1:%d" % server.server_port
         assert (tool.fetch(here + "/"), tool.fetch(here + "/api/health")) == (PAGE, API_WELL)
         assert tool.fetch(here + "/other") == (503, b"")
