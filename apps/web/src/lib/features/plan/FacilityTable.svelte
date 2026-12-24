@@ -184,7 +184,7 @@
   }}
 >
   <div class="table-heading">
-    <h2 id={`${id}-title`}>Compare all facilities</h2>
+    <h3 id={`${id}-title`}>Compare all facilities</h3>
     <button type="button" bind:this={closeButton} onclick={close}>Close</button>
   </div>
   <div class="table-filters">
@@ -414,8 +414,9 @@
     gap: 0.75rem;
     margin-bottom: 0.6rem;
   }
-  .table-heading h2 {
+  .table-heading h3 {
     margin: 0;
+    color: var(--heading);
     font-family: var(--font-hud, inherit);
     font-size: 1rem;
   }

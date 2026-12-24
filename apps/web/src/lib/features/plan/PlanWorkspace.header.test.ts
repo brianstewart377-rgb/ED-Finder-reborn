@@ -327,10 +327,10 @@ it(
       )) {
         const found = button
           .getAttribute('aria-label')!
-          .match(/: (\d+) used, (\d+|unknown) total/);
+          .match(/^(\d+)(?:\/(\d+))? \w+ slots used on /);
         if (!found) continue;
         used += Number(found[1]);
-        total += found[2] === 'unknown' ? 0 : Number(found[2]);
+        total += Number(found[2] ?? 0);
       }
       expect(slotTotal(kind)).toHaveTextContent(`${label} ${used} / ${total}`);
     }

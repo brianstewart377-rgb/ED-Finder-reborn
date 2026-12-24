@@ -332,7 +332,7 @@ it(
       'Selected site: Mining installation (Phorcys)',
     );
     expect(mining).toHaveAccessibleName(
-      expect.stringContaining(', Mining installation (Phorcys), '),
+      expect.stringMatching(/^Mining installation, 49, .+, Phorcys layout, /),
     );
     const undo = screen.getByRole('button', { name: 'Undo' });
     expect(undo).toHaveAttribute(
