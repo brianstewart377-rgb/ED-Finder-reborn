@@ -37,6 +37,7 @@ from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
 from edfinder_api.journal.event_contract import strip_payload  # noqa: E402
 from edfinder_api.journal.identity import event_identity  # noqa: E402
+from edfinder_api.journal.store import OBSERVATION_HISTORY_EVENTS  # noqa: E402
 from tests import test_flown_past as flown  # noqa: E402
 from tests import test_on_the_way as trip  # noqa: E402
 from tests import test_own_visits as own  # noqa: E402
@@ -482,6 +483,8 @@ def uploaded(galaxy: Galaxy, line: dict, account: uuid.UUID, commander: uuid.UUI
     upload it came in."""
     fields = {key: value for key, value in line.items() if key not in ("timestamp", "event")}
     key = event_identity(line["event"], fields, bytes(32), event_timestamp=line["timestamp"])
+    if line["event"] in OBSERVATION_HISTORY_EVENTS:
+        key["ObservedAt"] = line["timestamp"]
     with galaxy.connection.transaction():
         galaxy.connection.execute("SET LOCAL session_replication_role = replica")
         galaxy.connection.execute(
