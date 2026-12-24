@@ -21,7 +21,10 @@
   import RunByYours from '$lib/features/exobiology/RunByYours.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { lightYears } from '$lib/features/haul/haul';
-  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
+  import {
+    createLastSeen,
+    createStaying,
+  } from '$lib/features/last-seen/last-seen.svelte';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { asNextStop } from '$lib/features/route/next-stop';
@@ -41,8 +44,12 @@
 
   const account = $derived($auth.user?.account_id ?? '');
   const lastSeen = createLastSeen();
-  /** Of the one who carries it, or with more than one whoever was seen last. */
-  const from = $derived(lastSeen.of(commander));
+  const staying = createStaying(lastSeen);
+  /** Of the one who carries it. Where more than one does it is one of them, and
+   * stays so while both fly. */
+  const from = $derived(
+    commander === null ? staying.here : lastSeen.of(commander),
+  );
   const where = createQuery(() => ({
     queryKey: queryKeys.whereToSell(
       account,
@@ -50,7 +57,7 @@
       from?.system.id64 ?? null,
     ),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getExobiologyWhereToSell(commander, signal),
+      getExobiologyWhereToSell(commander ?? from?.fid ?? null, signal),
     enabled: account !== '' && lastSeen.settled,
     // While it is asked again from the next system, this member's stays there.
     placeholderData: (before, of) =>

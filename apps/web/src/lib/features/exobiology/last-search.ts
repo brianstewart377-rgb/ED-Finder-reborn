@@ -2,6 +2,7 @@
 // looks at it on the map, so that it is still there when they come back.
 // Nothing is kept past a reload: where they are will have changed.
 import type { AutocompleteSystem, ExobiologyTargets } from '$lib/api/client';
+import type { Begun } from '$lib/features/last-seen/last-seen';
 import type { GoodOrder } from './good-order';
 
 export type LastSearch = Readonly<{
@@ -14,8 +15,8 @@ export type LastSearch = Readonly<{
   filled: string | null;
   /** It was looked for from there, and not from a start they typed. */
   follows: boolean;
-  /** Something on the list has been pressed since. */
-  used: boolean;
+  /** The commander it was found for, and whether they fly along it. */
+  begun: Begun;
   species: string;
   order: GoodOrder | null;
 }>;

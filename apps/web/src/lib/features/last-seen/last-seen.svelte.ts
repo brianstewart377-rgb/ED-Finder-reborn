@@ -2,8 +2,9 @@
 // from it. One answer for all of them, kept in step here: it is asked for again
 // when the page is looked at again, and every minute while it is in view, since
 // the plugin tells the site of each jump. That is a small question. With two
-// commanders it goes by the one seen last, or by the one who is picked for this
-// (whose-place.ts).
+// commanders it goes by the one who is picked for this (whose-place.ts), or by
+// the one something was begun for, or else by whoever was seen last (`goneBy` in
+// last-seen.ts).
 //
 // Keyed by the account, so a sign-out or a switch of account never shows
 // another's.
@@ -12,7 +13,7 @@ import { fromStore } from 'svelte/store';
 import { getExobiologyLastSeen } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
-import { everySeen, holds, type Seen } from './last-seen';
+import { everySeen, goneBy, holds, type Begun, type Seen } from './last-seen';
 import { whosePlace } from './whose-place';
 
 export const AGAIN_EVERY_MS = 60_000;
@@ -67,10 +68,13 @@ export function createLastSeen(open: () => boolean = () => true) {
     get each(): readonly Seen[] {
       return each;
     },
-    /** Whose place is gone by. */
+    /** Whose place is gone by, where nothing has been begun for one of them. */
     get chosen(): Seen | null {
       return picked ?? each[0] ?? null;
     },
+    /** The same for something that was begun for one of them. */
+    goneBy: (begun: Begun | null): Seen | null =>
+      goneBy(each, choice.current, begun, answer.dataUpdatedAt),
     /** The one who was picked, by their Frontier ID; null for whoever flew last. */
     get picked(): string | null {
       return picked?.fid ?? null;
@@ -82,6 +86,25 @@ export function createLastSeen(open: () => boolean = () => true) {
     /** The time, for how long ago that was. */
     get now(): number {
       return now;
+    },
+  };
+}
+
+/** Whose place a page goes by while it is open: it stays with one of them. The
+ * page says when something of it was pressed. */
+export function createStaying(where: LastSeen) {
+  let begun = $state.raw<Begun | null>(null);
+  const here = $derived(where.goneBy(begun));
+  $effect(() => {
+    if (here && (!begun || begun.fid !== here.fid))
+      begun = { fid: here.fid, at: 0, pressed: false };
+  });
+  return {
+    get here(): Seen | null {
+      return here;
+    },
+    pressed(): void {
+      if (begun) begun = { ...begun, at: Date.now(), pressed: true };
     },
   };
 }

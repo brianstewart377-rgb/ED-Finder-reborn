@@ -52,37 +52,80 @@ export function everySeen(answer: ExobiologyWhereSeen | undefined): Seen[] {
   return each.length ? each : seenOf(answer);
 }
 
-/** So long a pick stands by itself. */
-const PICK_HOLDS_MS = 60 * 60_000;
+const MINUTE = 60_000;
+/** So long something that was pressed stays with its commander by itself: a
+ * name that was picked, a list they fly along. */
+const PRESSED_HOLDS_MS = 60 * MINUTE;
+/** The same for a list that nobody has pressed. */
+const UNPRESSED_HOLDS_MS = 10 * MINUTE;
 
-/** The one who was picked. Null once they have not been seen for an hour, nor
- * been pressed, and another one has been seen since: that one is flying now. */
-export function holds(
+/** Something that was begun for one commander: a list of targets, a trip. */
+export type Begun = Readonly<{
+  /** Whose it is, by their Frontier ID. */
+  fid: string | null;
+  /** When it was asked for, or something of it was pressed last; nought for one
+   * that came by itself. */
+  at: number;
+  /** Something of it has been pressed. */
+  pressed: boolean;
+}>;
+
+/** THE RULE of whose place is gone by, where two of the member's commanders can
+ * be flying at once: it stays with this one, whoever else is seen. It is over
+ * once they have not been seen for so long, nor anything of theirs pressed, and
+ * another one has been seen since: that one is flying now. */
+function stays(
+  each: readonly Seen[],
+  { fid, at, pressed }: Begun,
+  nowMs: number,
+): Seen | null {
+  const one = each.find((seen) => seen.fid === fid);
+  if (!one) return null;
+  const since = Math.max(Date.parse(one.seen_at) || 0, at);
+  const over =
+    nowMs - since > (pressed ? PRESSED_HOLDS_MS : UNPRESSED_HOLDS_MS) &&
+    each.some((other) => other !== one && Date.parse(other.seen_at) > since);
+  return over ? null : one;
+}
+
+/** The one who was picked by name, while that holds. */
+export const holds = (
   each: readonly Seen[],
   picked: Picked | null,
   /** When it was looked up where they are. */
   nowMs: number,
-): Seen | null {
-  const one = each.find(({ fid }) => fid !== null && fid === picked?.fid);
-  if (!one || !picked) return null;
-  const since = Math.max(Date.parse(one.seen_at) || 0, picked.at);
-  const over =
-    nowMs - since > PICK_HOLDS_MS &&
-    each.some((other) => other !== one && Date.parse(other.seen_at) > since);
-  return over ? null : one;
-}
+): Seen | null => picked && stays(each, { ...picked, pressed: true }, nowMs);
+
+/** Whose place is gone by: the one who was picked, or whose this was begun for,
+ * or else whoever was seen last. */
+export const goneBy = (
+  each: readonly Seen[],
+  picked: Picked | null,
+  begun: Begun | null,
+  nowMs: number,
+): Seen | null =>
+  holds(each, picked, nowMs) ??
+  (begun && stays(each, begun, nowMs)) ??
+  each[0] ??
+  null;
 
 /** Seen no longer than a day ago: by then they may well be somewhere else, and
  * no journal has said so. */
 export const isLately = (
   { seen_at }: Pick<Seen, 'seen_at'>,
   nowMs: number,
-): boolean => nowMs - Date.parse(seen_at) <= 86_400_000;
+): boolean => nowMs - Date.parse(seen_at) <= 24 * 60 * MINUTE;
 
-/** "You are in Sol now", or "Test Commander One was in Sol 3 days ago". */
+/** Heard of within the hour: only so long is it "now". */
+export const isNow = (
+  { seen_at }: Pick<Seen, 'seen_at'>,
+  nowMs: number,
+): boolean => nowMs - Date.parse(seen_at) <= 60 * MINUTE;
+
+/** "You are in Sol now", or "Test Commander One was in Sol 20 hours ago". */
 export function whereNow(seen: Seen, nowMs: number): [string, string, string] {
   const { commander, system, seen_at } = seen;
-  return isLately(seen, nowMs)
+  return isNow(seen, nowMs)
     ? [`${commander ? `${commander} is` : 'You are'} in`, system.name, 'now']
     : [
         `${commander ? `${commander} was` : 'You were'} in`,
