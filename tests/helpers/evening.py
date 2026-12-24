@@ -306,15 +306,16 @@ class Stopping:
 
 
 class PC:
-    """One PC with EDMC. ``explores``, ``tells`` and ``carrier`` are the plugin's boxes."""
+    """One PC with EDMC. ``explores``, ``tells`` and ``carrier`` are the plugin's boxes, and with
+    ``window`` its small window of what the builds need is open."""
 
     def __init__(self, e: Evening, name: str, account: str, folder: Path, explores: bool = False, tells: bool = False,
-                 carrier: bool = False):
+                 carrier: bool = False, window: bool = False):
         self.e, self.name, self.account, self.folder = e, name, account, folder
         folder.mkdir()
         self.key_id, secret = e.site.key(account, name)
         self.live = True
-        self.config = FakeConfig(**{plugin.KEY_SETTING: secret, "edfinder_tracker_open": "yes",
+        self.config = FakeConfig(**{plugin.KEY_SETTING: secret, "edfinder_tracker_open": "yes" if window else "no",
                                     "edfinder_tracker_builds": "all"})
         plugin.ExploreChoice(lambda: self.config).choose(explores)
         plugin.PlaceChoice(lambda: self.config).choose(tells)
@@ -512,7 +513,7 @@ class Evening:
         self.let_in: list[str] = []
         # What the member's pages answered, at this step; and at the one before, with the counters.
         self.answers: dict[str, Any] = {}
-        self.before: tuple[dict[str, Any], Any] = {}, None
+        self.before: dict[str, tuple[Any, Any]] = {}
         self.visit = Visit()
         # Since when each of them plays, or does not, as far as their PC could say; and the site.
         self.changed = dict.fromkeys(self.pilots, clock.now)
@@ -526,10 +527,12 @@ class Evening:
 
     def on(self, seconds: float) -> None:
         """Time goes by, and the plugins do their work every five seconds for a quarter
-        of a minute after something was written, and then every half minute."""
+        of a minute after something was written, and then every half minute. In the middle
+        of a long time every two: nothing is new for them there."""
         left, quick = seconds, 3
         while left > 0:
-            step = min(left, 5.0 if quick > 0 else 30.0)
+            middle = seconds - left >= 180 and left >= 300
+            step = min(left, 5.0 if quick > 0 else 120.0 if middle else 30.0)
             quick, left = quick - 1, left - step
             self.clock.on(step)
             for pc in self.pcs.values():

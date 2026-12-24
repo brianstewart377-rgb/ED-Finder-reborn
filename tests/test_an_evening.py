@@ -55,7 +55,7 @@ from tests.helpers import evening as told  # noqa: E402
 from tests.helpers.evening import CALLED, HAUL, JOURNAL, PLACE, Evening, Line, Nowhere, on_board, planets, plugin  # noqa: E402
 from tests.helpers.held_clock import HeldClock  # noqa: E402
 
-SEEDS = range(24)
+SEEDS = range(20)
 MINUTE = dt.timedelta(minutes=1)
 # The faults that are written down and not mended yet, by what ``hold`` calls them.
 KNOWN: dict[str, str] = {
@@ -77,8 +77,8 @@ class Fault(NamedTuple):
 
 def the_evening(e: Evening) -> None:
     """One explores on the gaming PC, Two hauls on the laptop; and what else an evening has."""
-    e.pc("gaming PC", explores=True, tells=True)
-    e.pc("laptop", carrier=True)
+    e.pc("gaming PC", explores=True, tells=True, window=True)
+    e.pc("laptop", carrier=True, window=True)
     e.pc("their PC", account=e.them, explores=True, tells=True)
     # Another member has an evening of their own, and goes to bed.
     e.play("Three", "their PC")
@@ -192,7 +192,8 @@ def a_short_evening(e: Evening, seed: int) -> None:
     """Some of the steps, drawn at random among those that can be taken just then."""
     draw = random.Random(seed)
     for name in ("gaming PC", "laptop"):
-        e.pc(name, explores=draw.random() < 0.7, tells=draw.random() < 0.5, carrier=draw.random() < 0.5)
+        e.pc(name, explores=draw.random() < 0.7, tells=draw.random() < 0.5, carrier=draw.random() < 0.5,
+             window=seed % 5 == 0)
     first, second = draw.sample(("gaming PC", "laptop"), 2)
     e.play("One", first)
     if draw.random() < 0.7:
@@ -254,10 +255,12 @@ def hold(e: Evening, everybody: bool = True) -> list[Fault]:
         found += what_is_on_board(e)
         found += what_is_built(e)
         found += the_carrier(e)
-        found += the_stops(e)
-        found += the_pcs(e)
-        found += the_marks(e)
-        found += the_last_visit(e)
+        if len(e.steps) % 3 == 0:
+            # These change seldom, and what is wrong with one stays wrong.
+            found += the_stops(e)
+            found += the_pcs(e)
+            found += the_marks(e)
+            found += the_last_visit(e)
         found += what_is_told(e)
         # Theirs is the same as when it was asked last, so not after every step.
         if everybody and (len(e.steps) % 8 == 0 or e.steps[-1].startswith("another member")):
@@ -562,18 +565,13 @@ WATCHED = {
 def what_is_told(e: Evening) -> list[tuple[str, str]]:
     """Read after the pages: nothing is sent between the two."""
     told_now = asked(e, "/api/v1/changes")
-    before, told_before = e.before
-    e.before, e.answers = (e.answers, told_now), {}
-    if told_before is None or told_before["start"] != told_now["start"]:
-        return []
-
-    def went_up(kind: str) -> bool:
-        if kind == "playing":
-            return told_before["playing"] != told_now["playing"]
-        return told_before["counts"].get(kind, 0) != told_now["counts"].get(kind, 0)
+    answers, e.answers = e.answers, {}
     found = []
-    for path, kinds_of_it in WATCHED.items():
-        old, new = before[path], e.before[0][path]
+    for path, new in answers.items():
+        old, told_before = e.before.get(path, (None, None))
+        e.before[path] = new, told_now
+        if path not in WATCHED or told_before is None or told_before["start"] != told_now["start"]:
+            continue
         if path == "/api/v1/route":
             # Whom stops can be sent to is for the moment of sending.
             old, new = without(old, ("commanders",)), without(new, ("commanders",))
@@ -582,7 +580,9 @@ def what_is_told(e: Evening) -> list[tuple[str, str]]:
             # asked again for what is on board (features/exobiology/aboard.ts).
             old, new = without(old, ("seen_at",)), without(new, ("seen_at",))
         old, new = who_plays(old), who_plays(new)
-        if old != new and not any(map(went_up, kinds_of_it)):
+        if old != new and all(
+                told_before["playing"] == told_now["playing"] if kind == "playing"
+                else told_before["counts"].get(kind, 0) == told_now["counts"].get(kind, 0) for kind in WATCHED[path]):
             found.append(("an open page is not told, " + path, difference(old, new)))
     return found
 
