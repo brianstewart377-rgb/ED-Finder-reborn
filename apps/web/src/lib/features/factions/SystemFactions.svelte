@@ -188,7 +188,7 @@
     <Panel title="The last weeks" data-testid="faction-history">
       {#snippet actions()}
         {#if accountId}
-          <Key href={resolve('/system/factions')}>All my systems</Key>
+          <Key href={resolve('/system/factions')}>All your systems</Key>
         {/if}
       {/snippet}
       {#if noChart}

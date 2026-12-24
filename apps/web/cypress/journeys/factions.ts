@@ -155,7 +155,7 @@ describe('What a member sees of the factions of their systems', () => {
       // From the Overview it is one press away; and back to all of them.
       cy.contains('[role=tab]', 'Overview').click();
       cy.contains('button', 'The Armory Coalition, 48.2%').click();
-      cy.contains('a', 'All my systems').click();
+      cy.contains('a', 'All your systems').click();
       cy.location('pathname').should('eq', '/system/factions');
 
       // Signed out, the system's factions are there and its history is not.

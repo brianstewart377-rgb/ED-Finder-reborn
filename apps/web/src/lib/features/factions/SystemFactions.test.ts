@@ -103,6 +103,10 @@ describe('who runs a system', () => {
     expect(
       screen.getByRole('button', { name: 'Read 19 hours ago' }),
     ).toBeVisible();
+    // By the name the choice has on that page.
+    expect(
+      screen.getByRole('link', { name: 'All your systems' }),
+    ).toHaveAttribute('href', '/system/factions');
   });
 
   it('works signed out, and asks for no history', async () => {
@@ -121,7 +125,7 @@ describe('who runs a system', () => {
       'Mako Militia In control Criminal · Independent 39.9% War',
     );
     expect(history).not.toHaveBeenCalled();
-    expect(screen.queryByRole('link', { name: 'All my systems' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'All your systems' })).toBeNull();
   });
 
   it('does not say that an old reading’s war is on', async () => {
