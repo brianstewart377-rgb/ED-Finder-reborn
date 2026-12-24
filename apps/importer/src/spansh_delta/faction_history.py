@@ -235,6 +235,10 @@ def keep(connection: psycopg.Connection[Any]) -> HistoryReport:
         connection, [system for system, too_old, nobodys in held if too_old and not nobodys], KEEP_DAYS)
     if seen_kept:
         connection.execute(LISTED_DONE)
+        # Broken on purpose: as it was in #507.
+        report.seen_cleared += connection.execute(
+            f"DELETE FROM {factions.SEEN} WHERE system_id64::text IN (SELECT thing FROM {factions.MARKS} "
+            f"WHERE kind = '{member_marks.LISTED}' AND changed_at > now() - interval '1 minute')").rowcount
         while gone := connection.execute(SEEN_DONE, {"rows": SEEN_ROWS}).rowcount:
             report.seen_cleared += gone
     report.seconds = time.monotonic() - started
