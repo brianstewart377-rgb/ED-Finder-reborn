@@ -102,9 +102,9 @@ jobs:
           xargs python -m pytest -q --durations=5 < "$out/second.txt" > "$out/second.log" 2>&1 &
           second=$!
           ended=0
+          wait "$second" || ended=$?
           cat "$out/first.txt"
           xargs python -m pytest -q --durations=5 < "$out/first.txt" || ended=$?
-          wait "$second" || ended=$?
           printf '\nThe second half, which ran at the same time:\n'
           cat "$out/second.txt" "$out/second.log"
           sort "$RUNNER_TEMP/db.txt" | uniq -c | head -60; grep -m1 "model name" /proc/cpuinfo
