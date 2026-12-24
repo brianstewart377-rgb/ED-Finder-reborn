@@ -288,9 +288,8 @@ describe('design-kit action opt-in', () => {
     expect(mapStyle.backgroundImage).toContain('linear-gradient');
     // Positive control: an opted-in action really receives the mounted kit CSS.
     expect(
-      getComputedStyle(
-        screen.getByRole('button', { name: 'How to read a result' }),
-      ).borderRadius,
+      getComputedStyle(screen.getByRole('button', { name: /^Saved systems/u }))
+        .borderRadius,
     ).toBe(resolveToken('--radius-key'));
   });
 

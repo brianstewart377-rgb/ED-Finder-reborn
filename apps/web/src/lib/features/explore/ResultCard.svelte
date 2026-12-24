@@ -149,7 +149,7 @@
         href={systemHref}
         class="over"
         aria-label={`System page: ${name}`}
-        onclick={onsystem}>System</Key
+        onclick={onsystem}>System page</Key
       >
       {#if mapHref}
         <Key

@@ -974,6 +974,21 @@
               counting={countingMatches}
             />
           {/if}
+          {#if economyAnswer && systems.length > 0}
+            <button
+              type="button"
+              class="as-link"
+              data-economy-key
+              data-inspect-popout-trigger
+              aria-haspopup="dialog"
+              aria-expanded={guideOpen}
+              aria-controls={guideOpen ? 'find-guide' : undefined}
+              onclick={(event) => {
+                guideTrigger = pressed(event);
+                guideOpen = !guideOpen;
+              }}>How to read a result</button
+            >
+          {/if}
           {#if figures?.level && !updatingResults}
             <span data-gauge-note
               >All reach {figures.level}, so the gauges show ground slots.</span
@@ -982,6 +997,18 @@
           {#if workedOut && !updatingResults}
             <span data-claimable-age
               >What can be claimed was worked out {workedOut}.</span
+            >
+          {/if}
+          <!-- Each system says so of itself, too: here is the way on. -->
+          {#if noneNow && !results.isError}
+            <span data-none-now
+              >Nothing on this page can be claimed today.
+              <button
+                type="button"
+                class="as-link"
+                onclick={() => commitClaimable(true)}
+                >Only what I can claim now</button
+              ></span
             >
           {/if}
           <div role="status" aria-live="polite" class="ranking-status">
@@ -998,20 +1025,6 @@
               >
             {/if}
           </div>
-          {#if economyAnswer && systems.length > 0}
-            <Key
-              class="how-to-read"
-              data-economy-key
-              data-inspect-popout-trigger
-              aria-haspopup="dialog"
-              aria-expanded={guideOpen}
-              aria-controls={guideOpen ? 'find-guide' : undefined}
-              onclick={(event) => {
-                guideTrigger = pressed(event);
-                guideOpen = !guideOpen;
-              }}>How to read a result</Key
-            >
-          {/if}
         </div>
         {#if results.isError}
           <!-- Not worked out yet is no fault: it is said, not sounded. -->
@@ -1054,13 +1067,6 @@
                 >See what can be claimed later</Key
               >
             {/if}
-          </Panel>
-        {:else if noneNow}
-          <Panel class="none-now" data-none-now>
-            <p>Nothing on this page can be claimed today.</p>
-            <Key onclick={() => commitClaimable(true)}
-              >Only what I can claim now</Key
-            >
           </Panel>
         {/if}
 
@@ -1284,17 +1290,6 @@
   .only-now small {
     color: var(--text-muted);
   }
-  .results :global(.none-now) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem 1rem;
-    padding: 0.7rem 1rem;
-  }
-  .results :global(.none-now p) {
-    margin: 0;
-  }
   .notice {
     margin: 0;
     font-size: 0.82rem;
@@ -1315,8 +1310,19 @@
     color: var(--text-muted);
     font-size: 0.82rem;
   }
-  .results-bar :global(.how-to-read) {
-    margin-left: auto;
+  .as-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .as-link:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   .ranking-status p {
     margin: 0;

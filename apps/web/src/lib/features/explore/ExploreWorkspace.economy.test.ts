@@ -425,6 +425,10 @@ describe('Find by economy on the Explore page', () => {
           .getAllByRole('link')
           .map((link) => link.getAttribute('aria-label')),
       ).toEqual([`System page: ${name}`, `Show on map: ${name}`]);
+      // The name it has on the map's card and on Exobiology.
+      expect(
+        within(row).getByRole('link', { name: /^System page/u }),
+      ).toHaveTextContent('System page');
     }
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -582,6 +586,8 @@ describe('Find by economy on the Explore page', () => {
       const offer = await screen.findByText(
         'Nothing on this page can be claimed today.',
       );
+      // One line among the others about the list, and no box over it.
+      expect(offer.closest('.results-bar')).not.toBeNull();
       await fireEvent.click(screen.getByRole('button', { name: SWITCH }));
       await waitFor(() => expect(theSwitch()).toBeChecked());
       expect(offer).not.toBeInTheDocument();
