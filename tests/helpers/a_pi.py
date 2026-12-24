@@ -112,6 +112,9 @@ class Store:
         port = docker("port", self.name, "5000/tcp").splitlines()[0].rpartition(":")[2]
         self.images = {name: "localhost:%s/edf-%s/%s" % (port, uuid4().hex[:6], name) for name in ("api", "eddn", "web")}
         self.archives: dict[str, bytes] = {}
+        # The builds share most of their layers, and the store has answered 500 when
+        # two that hold the same one were pushed at the same moment.
+        self.pushing = threading.Lock()
         self._build(folder)
         outer = self
 
@@ -153,7 +156,8 @@ class Store:
             tag = "%s:git-%s" % (self.images[name], commit)
             docker("build", "-q", "-f", str(file), *(part for one in ["BASE=" + base, "BUILD_SHA=" + commit, *extra]
                                                      for part in ("--build-arg", one)), "-t", tag, str(context))
-            docker("push", "-q", tag)
+            with self.pushing:
+                docker("push", "-q", tag)
             if commit != OLD:  # so that it has to be fetched
                 docker("rmi", tag)
 
