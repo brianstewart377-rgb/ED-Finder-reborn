@@ -291,6 +291,9 @@ def test_journals_that_come_in_later_bring_income_and_nothing_back():
     assert (lost[second].samples, lost[second].bodies, lost[second].worth_cr) == (0, 0, 0)
     without = f.losses(lines, [first, second])
     assert without[first] == lost[first] and without[second].samples == 1
+    # Nor does one take the scans that were off by then.
+    alone = [*EVERYTHING_OF, *lines[-2:]]
+    assert (f.losses(alone, [second])[second].bodies, f.losses(alone, [second], said=(at(3),))[second].bodies) == (1, 0)
 
 
 def test_a_death_after_it_does_not_put_a_planet_back_on_the_target_list():
@@ -309,6 +312,10 @@ def test_what_was_of_unknown_fate_is_off_too():
                        (datetime(2026, 12, 21, 9, tzinfo=timezone.utc), ["Frutexa Acus"]), (at(24, "09:20"), [])):
         found = after_saying(*known, said=[said])
         assert (found.older, names(found)) == ([], left), said
+    # So it is where the hole is known already.
+    hole = j.carried_by(known).hole
+    assert my_samples.carried(j.rows(known), hole=hole).older != []
+    assert my_samples.carried(j.rows(known), hole=hole, said=[at(24)]).older == []
 
 
 def test_said_twice_each_holds_and_it_can_be_taken_back_until_a_sale_or_a_death():

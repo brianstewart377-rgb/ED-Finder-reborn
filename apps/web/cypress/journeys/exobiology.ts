@@ -305,14 +305,14 @@ describe('What a member does on the Exobiology page', () => {
       'contain.text',
       'On board, as far as is known',
     );
-    // What this very member has to do. Two commanders, and one whose journals
-    // are not of today.
+    // What this very member has to do. Two commanders: the one who carries the
+    // most of it.
     cy.get('[data-testid=exo-lose]')
       .contains('button', 'Bring it up to date')
       .click();
     cy.get('#bring-up-to-date')
       .should('be.visible')
-      .and('contain.text', 'Second Pilot’s journals here end on')
+      .and('contain.text', 'Test Pilot’s journals here end on')
       .and('contain.text', 'upload your newer journals');
     cy.get('[data-testid=bring-up-to-date-close]').click();
     cy.get('[data-testid=exo-sample]').should('have.length', 5);
