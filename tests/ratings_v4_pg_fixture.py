@@ -58,8 +58,12 @@ def canonical_database():
     database = 'v4_test_' + uuid4().hex
     canonical, metadata, payloads = load_source_fixture(ROOT / 'tests/fixtures/ratings_v4_sources')
     with psycopg.connect(dsn, autocommit=True) as admin:
+        import time as _t; _a=_t.monotonic()
+        _name = _the_first(admin, dsn, canonical, metadata); _b=_t.monotonic()
         admin.execute(sql.SQL('CREATE DATABASE {} TEMPLATE {}').format(
-            sql.Identifier(database), sql.Identifier(_the_first(admin, dsn, canonical, metadata))))
+            sql.Identifier(database), sql.Identifier(_name)))
+        with open(os.environ['RUNNER_TEMP']+'/db.txt','a') as _f:
+            _f.write('PROFILE-DB first %.2f copy %.2f\n' % (_b-_a,_t.monotonic()-_b))
         try:
             with psycopg.connect(make_conninfo(dsn, dbname=database), autocommit=True) as connection:
                 yield connection, canonical, metadata, payloads

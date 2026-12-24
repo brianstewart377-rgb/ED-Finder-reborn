@@ -22,12 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {share: 1, ref: 5c567074b38fcbf0e36c99a2af0b5826feb2ec83, scale: 3}
-          - {share: 2, ref: '', scale: 1.5}
-          - {share: 3, ref: '', scale: 0.8}
-          - {share: 4, ref: '', scale: 0.5}
-          - {share: 5, ref: '', scale: 0.3}
+        share: [1, 2, 3, 4, 5]
     services:
       postgres:
         # Same major version as the real database.
@@ -67,9 +62,6 @@ jobs:
       REQUIRE_DOCKER_TESTS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ matrix.ref }}
-          fetch-depth: 0
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.14"
@@ -95,20 +87,26 @@ jobs:
           for port in 5432 5433; do
             psql -X -q -v ON_ERROR_STOP=1 -d "${SYSTEM_STATE_TEST_DSN/5432/$port}" -c "CREATE DATABASE ratings_v4_validation"
           done
-      - name: Cuts
-        env:
-          SCALE: ${{ matrix.scale }}
+      - name: Lint the Python (settings in pyproject.toml)
+        run: python -m ruff check .
+      - name: Check the names, imports and arguments (ty, settings in pyproject.toml)
+        run: python -m ty check --error-on-warning
+      - name: Run tests
         run: |
           set -euo pipefail
-          python - <<'X'
-          import os, re, glob
-          for p in glob.glob("tests/test_update_*docker.py"):
-              s = open(p).read()
-              if 'print("cut off at:"' in s:
-                  s = re.sub(r"moments\.random\(\) \* [\d.]+", "moments.random() * " + os.environ["SCALE"], s)
-                  s = s.replace('    print("cut off at:"', '    import os\n    with open(os.environ["RUNNER_TEMP"] + "/db.txt", "a") as _f:\n        _f.write("CUTS seed %d: %d\\n   %s\\n" % (seed, len(cuts), "\\n   ".join(cuts)))\n    print("cut off at:"')
-                  open(p, "w").write(s)
-          X
-          git diff --stat
-          python -m pytest -q --durations=4 tests/test_update_*docker.py -k "cut_off"
-          cat "$RUNNER_TEMP/db.txt"
+          out="$RUNNER_TEMP"  # not in the repo: some tests look through every file in it
+          python tests/ci_share.py ${{ matrix.share }} 5 1 > "$out/first.txt"
+          python tests/ci_share.py ${{ matrix.share }} 5 2 > "$out/second.txt"
+          SYSTEM_STATE_TEST_DSN="${SYSTEM_STATE_TEST_DSN/5432/5433}" \
+          RATINGS_V4_VALIDATION_DATABASE_URL="${RATINGS_V4_VALIDATION_DATABASE_URL/5432/5433}" \
+          xargs python -m pytest -q --durations=5 < "$out/second.txt" > "$out/second.log" 2>&1 &
+          second=$!
+          ended=0
+          cat "$out/first.txt"
+          xargs python -m pytest -q --durations=5 < "$out/first.txt" || ended=$?
+          wait "$second" || ended=$?
+          printf '\nThe second half, which ran at the same time:\n'
+          cat "$out/second.txt" "$out/second.log"
+          sort "$RUNNER_TEMP/db.txt" | uniq -c | head -60; grep -m1 "model name" /proc/cpuinfo
+          exit "$ended"
+
