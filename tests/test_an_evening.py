@@ -380,10 +380,12 @@ ALL_ASKED = 9 * MINUTE
 
 
 def taken_over(e: Evening, name: str | None) -> bool:
-    """Another one plays there now, and the site has been told: it knows at once."""
+    """Another one plays there now, and the site has been told: it knows at once. Not when it has
+    just been started: then lines of the last five minutes, sent again as EDMC is started too,
+    are all it has of the one who left."""
     pc = e.pcs[name] if name else None
     return pc is not None and pc.plays is not None and pc.live and pc.open and not pc.asleep and (
-        pc.trouble is None or e.clock.now - pc.trouble > ALL_ASKED)
+        e.clock.now - e.site_started > ALL_ASKED) and (pc.trouble is None or e.clock.now - pc.trouble > ALL_ASKED)
 
 
 def who_has_stopped(e: Evening, said: dict) -> list[tuple[str, str]]:
