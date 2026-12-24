@@ -32,7 +32,7 @@ export interface Carried {
   ) => ExobiologyWhereToSell | 'not read' | null;
   /** Reads those, once. */
   look: (commander: string | null) => Promise<void>;
-  /** Reads the same again: they are somewhere else now. */
+  /** Reads again what `look` has read: they are somewhere else now. */
   lookAgain: () => void;
   /** The time, for what is only true for some hours. */
   readonly now: Date;
@@ -53,10 +53,14 @@ export function createCarried(): Carried {
   let asking: AbortController | null = null;
   /** Whose places were asked for since what they carry was. */
   let looked: readonly string[] = [];
+  /** The newest question for each: an older one that comes later is dropped. */
+  const newest: Record<string, symbol> = {};
   let now = $state.raw(atThisMoment());
   /** When it was asked last, answered or not. */
   let askedAt = 0;
+  /** It is being asked by itself, and they were seen elsewhere meanwhile. */
   let quietly = false;
+  let jumped = false;
   $effect(() => {
     const timer = setInterval(() => {
       now = atThisMoment();
@@ -72,27 +76,44 @@ export function createCarried(): Carried {
     };
   });
 
-  /** Asks by itself. What is on the page stays until there is something to take
-   * its place, and when the site does not answer. */
+  /** Asks by itself: what they carry, and then where to sell it. What is on the
+   * page stays until there is something to take its place, and when the site
+   * does not answer. */
   function again(after: number): void {
     const mine = asking;
     if (!mine || answer === null || quietly) return;
     if (Date.now() - askedAt < after) return;
     quietly = true;
+    jumped = false;
     askedAt = Date.now();
     void getExobiologyMySamples(mine.signal)
       .then((found) => {
         // Unless they have asked themselves meanwhile, or said something.
         if (mine.signal.aborted) return;
+        quietly = false;
         looked = [];
-        return show(found);
+        void show(found);
       })
       .catch((cause) => {
-        if (!signInEnded(cause) || mine.signal.aborted) return;
-        answer = null;
-        failed = true;
+        if (mine.signal.aborted) return;
+        quietly = false;
+        if (signInEnded(cause)) {
+          answer = null;
+          failed = true;
+        } else if (jumped) lookAgain();
       })
       .finally(() => (quietly = false));
+  }
+
+  function lookAgain(): void {
+    // Where to sell comes after what they carry, once.
+    if (quietly) {
+      jumped = true;
+      return;
+    }
+    const before = looked;
+    looked = [];
+    for (const whose of before) void look(whose || null);
   }
 
   async function look(commander: string | null): Promise<void> {
@@ -100,10 +121,13 @@ export function createCarried(): Carried {
     const whose = commander ?? '';
     if (!mine || looked.includes(whose)) return;
     looked = [...looked, whose];
+    const question = Symbol(whose);
+    newest[whose] = question;
     const found = await getExobiologyWhereToSell(commander, mine.signal).catch(
       () => places[whose] ?? ('not read' as const),
     );
-    if (!mine.signal.aborted) places = { ...places, [whose]: found };
+    if (!mine.signal.aborted && newest[whose] === question)
+      places = { ...places, [whose]: found };
   }
 
   /** What is asked from now on. An answer to what was asked before is dropped. */
@@ -146,11 +170,7 @@ export function createCarried(): Carried {
     },
     places: (commander) => places[commander ?? ''] ?? null,
     look,
-    lookAgain() {
-      const before = looked;
-      looked = [];
-      for (const whose of before) void look(whose || null);
-    },
+    lookAgain,
     get now() {
       return now;
     },

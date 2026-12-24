@@ -56,8 +56,9 @@
       ? asOf(carried.answer, everybody, carried.now, pcs.keys)
       : null,
   );
-  // From where each of them is now: the nearest place to sell goes along.
-  const where = createLastSeen(() => view !== 'flown');
+  // From where each of them is now: the nearest place to sell goes along, and
+  // Flown past says when they have moved.
+  const where = createLastSeen();
   const places = $derived(
     where.each.map(({ fid, system }) => `${fid} ${system.id64}`).sort(),
   );
@@ -210,7 +211,7 @@
     hidden={view !== 'flown'}
   >
     {#if opened.includes('flown')}<FlownPast
-        shown={view === 'flown'}
+        {where}
         upTo={upTo &&
           atTime(upTo.at, carried.now) +
             (upTo.whose ? ` for ${upTo.whose}` : '')}

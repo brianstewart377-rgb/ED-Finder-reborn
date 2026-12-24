@@ -62,6 +62,16 @@ const tabIs = (now: DocumentVisibilityState) => {
   document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 };
 const atRisk = () => screen.getByTestId('exo-lose');
+const whereToSell = vi.mocked(api.getExobiologyWhereToSell);
+const ETA = { id64: '11304103', name: 'Eta Carinae' };
+const SOL = { id64: '10477373803', name: 'Sol' };
+const ACHENAR = { id64: '164098653', name: 'Achenar' };
+const theyAreIn = (system: typeof ETA) =>
+  vi.mocked(api.getExobiologyLastSeen).mockImplementation(async () => ({
+    system,
+    seen_at: new Date(Date.now()).toISOString(),
+    source: 'plugin',
+  }));
 
 async function open(): Promise<void> {
   render(ExobiologyViews, { first: 'mine' });
@@ -117,6 +127,64 @@ describe('what is on board, on a page left open', () => {
       window.dispatchEvent(new Event('focus'));
     await later(1);
     expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['', async () => structuredClone(real)],
+    [
+      ', though what they carry cannot be read',
+      () => Promise.reject(new Error('away')),
+    ],
+  ])(
+    'asks once where to sell when they come back and have jumped meanwhile%s',
+    async (_, answers) => {
+      theyAreIn(ETA);
+      await open();
+      const once = whereToSell.mock.calls.length;
+      expect(once).toBeGreaterThan(0);
+      tabIs('hidden');
+      await later(20);
+      theyAreIn(SOL);
+      // All of their scans are read for it: it is the slower answer.
+      let read = () => {};
+      asked
+        .mockClear()
+        .mockReturnValue(
+          new Promise<void>((done) => (read = done)).then(answers),
+        );
+      tabIs('visible');
+      await later(0.1);
+      expect(whereToSell).toHaveBeenCalledTimes(once);
+      read();
+      await later(0.1);
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(whereToSell).toHaveBeenCalledTimes(2 * once);
+      // Another jump, while the page is in view: only where to sell is new.
+      theyAreIn(ETA);
+      await later(1.1);
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(whereToSell).toHaveBeenCalledTimes(3 * once);
+    },
+  );
+
+  it('shows where to sell from the last jump, though the answer for the one before comes later', async () => {
+    const from = (system: typeof ETA): ExobiologyWhereToSell => ({
+      ...(places as ExobiologyWhereToSell),
+      last_seen: { ...(places as ExobiologyWhereToSell).last_seen, system },
+    });
+    theyAreIn(ETA);
+    await open();
+    let late: (found: ExobiologyWhereToSell) => void = () => {};
+    whereToSell.mockReturnValue(new Promise((done) => (late = done)));
+    theyAreIn(SOL);
+    await later(1.1);
+    whereToSell.mockResolvedValue(from(ACHENAR));
+    theyAreIn(ACHENAR);
+    await later(1.1);
+    late(from(SOL));
+    await later(0.1);
+    expect(document.body).toHaveTextContent('From Achenar');
+    expect(document.body).not.toHaveTextContent('From Sol');
   });
 
   it('stays while the site does not answer, with what the member has open, and goes when the sign-in has ended', async () => {

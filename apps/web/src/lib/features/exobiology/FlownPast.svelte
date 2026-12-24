@@ -1,9 +1,9 @@
 <script lang="ts">
   // "Flown past": planets in the member's own journals with life they never
   // sampled, the nearest or the best paid first, each with a way back to it.
-  // Read when the view is first opened, from where the commander who is picked
-  // was last seen. Once they are elsewhere it says so, and looks from there when
-  // it is asked to: many lines are read for it, and the list may be in use.
+  // Read when the view is first opened, from the place the page goes by. Once
+  // they are elsewhere it says so, and looks from there when it is asked to:
+  // many lines are read for it, and the list may be in use.
   import { onDestroy, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import {
@@ -18,7 +18,7 @@
   import Term from '$lib/features/explore/Term.svelte';
   import { mapHref } from '$lib/features/map/map-href';
   import { whereNow } from '$lib/features/last-seen/last-seen';
-  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
+  import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import BringButton from './BringButton.svelte';
   import ChanceDial from './ChanceDial.svelte';
@@ -36,12 +36,12 @@
   import { markedPlanets, planetMarks } from './planet-marks';
 
   let {
-    shown = true,
+    where,
     upTo = null,
     onbring = null,
   }: {
-    /** The view is open. */
-    shown?: boolean;
+    /** Where they are, and whose place the page goes by. */
+    where: LastSeen;
     /** Until when it is known what they sampled, and of whom, where that is not
      * now, or not of all of them. */
     upTo?: string | null;
@@ -67,7 +67,6 @@
   );
   const note = $derived(answer && leftOut(answer, order, marked));
 
-  const where = createLastSeen(() => shown);
   /** Where they are, when the distances are from somewhere else. */
   const moved = $derived(
     where.chosen &&
@@ -80,7 +79,7 @@
   let whose = $state<string | null>(null);
   let looking = $state(false);
   let begun = false;
-  // Once it is known who is picked.
+  // Once it is known whose place that is.
   $effect(() => {
     if (!where.settled || begun) return;
     begun = true;

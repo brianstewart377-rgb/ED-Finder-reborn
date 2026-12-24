@@ -15,6 +15,7 @@ import * as api from '$lib/api/client';
 import type { ExobiologyFlownPast } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
+import { whosePlace } from '$lib/features/last-seen/whose-place';
 import { commanderShown, exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-flown-past.json';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
@@ -194,12 +195,13 @@ describe('with two commanders, on a page left open', () => {
       now: NOW,
       toFake: ['Date', 'setInterval', 'clearInterval'],
     });
-    commanderShown.set('F1');
+    whosePlace.pick('F1');
     seen(ETA, SOL);
   });
   afterEach(() => {
     cleanup();
     commanderShown.set('all');
+    whosePlace.pick(null);
     vi.useRealTimers();
   });
 
@@ -211,6 +213,14 @@ describe('with two commanders, on a page left open', () => {
       '4 within 100 ly of Eta Carinae, where Test Commander One was last seen.',
     );
     expect(screen.queryByTestId('exo-flown-moved')).toBeNull();
+  });
+
+  it('goes by whoever flew last until a name is pressed, whosever samples are looked at', async () => {
+    whosePlace.pick(null);
+    commanderShown.set('F1');
+    await open();
+    await screen.findByTestId('exo-flown');
+    expect(asked).toHaveBeenCalledExactlyOnceWith('F2', expect.anything());
   });
 
   it('says that they are elsewhere, keeps the list, and looks from there when asked to', async () => {
