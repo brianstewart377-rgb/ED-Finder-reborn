@@ -604,34 +604,18 @@ describe('What a visitor does', () => {
       cy.contains('summary', 'Room in the whole system').click();
       cy.contains(
         'The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted)',
-      ).should('be.visible');
+      )
+        .scrollIntoView()
+        .should('be.visible');
       // What the galaxy data cannot tell is said as that, not as a guess.
       cy.contains('either it has none, or nobody has scanned it');
       cy.contains('look for the flag in the system map');
-      // The details are the last fold: the same numbers in a table.
-      cy.contains('summary', 'Details: ').click();
-      cy.contains('Build at HD 52057 16 i, Rocky body').should('be.visible');
-      cy.contains(
-        'HD 52057 16 i has room for 7 or more ground builds (predicted)',
-      );
-      // Each facility adds 1.2, a port starts with 1.4, up to 9.8.
-      cy.contains('[data-economy-card] tbody tr', 'Refinery').within(() => {
-        cy.get('td').should(($cells) => {
-          expect(
-            $cells.toArray().map((cell) => cell.textContent?.trim()),
-          ).to.deep.equal(['1.2', '1.4', '9.8']);
-        });
-      });
-      cy.contains('Nothing else at that port: a pure market.');
-      cy.contains('orbital slots probably 58 to 77 across these 51 bodies');
-      // A word's meaning, with the pointer on it.
-      cy.contains('th button', 'Up to').trigger('mouseenter');
-      cy.get('[role=tooltip]').should(
-        'contain.text',
-        'How far the economy can be built up here',
-      );
-      cy.contains('th button', 'Up to').trigger('mouseleave');
-      cy.get('[role=tooltip]').should('not.exist');
+      cy.contains('For the whole system, orbital slots probably 58 to 77');
+      cy.contains('summary', 'More about this body and port').click();
+      cy.contains('HD 52057 16 i: Rocky body · 5,921 ls from the arrival star')
+        .scrollIntoView()
+        .should('be.visible');
+      cy.contains('Nothing else at that port.').should('be.visible');
     });
     cy.injectAxe();
     cy.checkA11y();
@@ -684,9 +668,10 @@ describe('What a visitor does', () => {
       cy.wrap($line).click('left');
       cy.get('#explore-result')
         .should('have.attr', 'aria-label', `Why here? ${name}`)
-        .find('[data-economy-card] .also')
+        .find('[data-why-other]')
+        .should('have.length', 1)
         .invoke('text')
-        .should('match', /\(second\)\.\s*$/u);
+        .should('match', /It would sit second, which does no harm\.\s*$/u);
     });
   });
 
@@ -828,34 +813,28 @@ describe('What a visitor does', () => {
         );
         cy.get('[data-result-select]').click();
       });
-    cy.get('#explore-result')
-      .contains('summary', 'Details: ')
-      .click()
-      .parents('#explore-result')
-      .within(() => {
-        cy.contains('.kit-chip', 'Industrial + Refinery');
-        cy.contains('Col 285 Sector GD-F b26-1');
-        cy.contains('Build at Col 285 Sector GD-F b26-1 2, Rocky Ice world');
-        // The body's seven ground slots are shared out between the two.
-        cy.get('[data-economy-card] tbody tr').should(($lines) => {
-          expect(
-            $lines
-              .toArray()
-              .map((line) =>
-                [...line.querySelectorAll('th, td')].map((cell) =>
-                  cell.textContent?.replace(/\s+/gu, ' ').trim(),
-                ),
-              ),
-          ).to.deep.equal([
-            ['Industrial', '1.2', '1.4', '5.0'],
-            ['Refinery', '1.2', '1.4', '6.2'],
-          ]);
-        });
-        cy.contains(
-          'The ground slots of Col 285 Sector GD-F b26-1 2 are shared out: 3 for Industrial, 4 for Refinery.',
-        );
-        cy.contains('Nothing else at that port: a pure pair.');
-      });
+    cy.get('#explore-result').within(() => {
+      cy.contains('h3', 'Industrial + Refinery at Col 285 Sector GD-F b26-1 2');
+      // The body's seven ground slots are shared out between the two.
+      const sum = (economy: string) =>
+        cy
+          .get(`[data-why-sum="${economy}"]`)
+          .scrollIntoView()
+          .should('be.visible');
+      sum('Industrial')
+        .should('contain.text', "Port's start: 1.4")
+        .and('contain.text', '= up to 5.0')
+        .contains('dt', '3 ground builds on this body')
+        .should('contain.text', '1.2');
+      sum('Refinery')
+        .should('contain.text', "Port's start: 1.4")
+        .and('contain.text', '= up to 6.2')
+        .contains('dt', '4 ground builds on this body')
+        .should('contain.text', '1.2');
+      cy.contains('No other economy gets into that port.')
+        .scrollIntoView()
+        .should('be.visible');
+    });
   });
 
   it('opens the planner for a system, and is told what its marks mean', () => {

@@ -34,7 +34,6 @@ import {
   LEVEL_WORDS,
   marksWords,
   modifierWords,
-  noGroundWords,
   nothingElseWords,
   orbitalWords,
   PICKER_HELP,
@@ -47,10 +46,8 @@ import {
   populationWords,
   reserveRangeWords,
   roomBrief,
-  roomLineWords,
   roomWords,
   scopeWords,
-  sharesWords,
   signalsWords,
   signedAmount,
   SPECIALISED_PORT_WORDS,
@@ -58,7 +55,6 @@ import {
   summaryWords,
   systemGroundWords,
   unknownNames,
-  unknownWords,
   warningWords,
   worstColour,
 } from './economy-words';
@@ -321,63 +317,34 @@ describe('how a number is made up', () => {
       }
   });
 
-  it('says how a pair shares the ground slots, and nothing where there are none', () => {
+  it('gives a pair all of the body’s ground slots between them, and none where there are none', () => {
     const pairs = picks.filter((pick) => pick.numbers.length > 1);
-    const singles = picks.filter((pick) => pick.numbers.length === 1);
-    expect(singles.length).toBeGreaterThan(0);
-    // One economy has the body's ground slots to itself: nothing to say.
-    for (const pick of singles) expect(sharesWords(pick)).toBeNull();
     let onTheGround = 0;
     let inOrbitOnly = 0;
     for (const pick of pairs) {
       const [first, second] = pick.numbers;
       const shared = first.ground_slots_used + second.ground_slots_used;
       if (pick.body.is_landable === true) {
-        // The two shares are all of the body's ground slots.
         onTheGround += 1;
         expect(shared).toBe(pick.body.ground_slots);
-        expect(sharesWords(pick)).toBe(
-          `The ground slots of ${pick.body.name} are shared out: ${first.ground_slots_used} for ${economiesLabel([first.economy])}, ${second.ground_slots_used} for ${economiesLabel([second.economy])}.`,
-        );
       } else {
         // An ammonia world: nothing to land on, so nothing to share out.
         inOrbitOnly += 1;
         expect(shared).toBe(0);
-        expect(sharesWords(pick)).toBeNull();
       }
     }
     expect(onTheGround).toBeGreaterThan(0);
     expect(inOrbitOnly).toBeGreaterThan(0);
-    // By hand: a rocky ice body's seven ground slots, and an ammonia world.
-    const shared = pairs.find(
-      (pick) => pick.body.name === 'Col 285 Sector GD-F b26-1 2',
-    )!;
-    expect(sharesWords(shared)).toBe(
-      'The ground slots of Col 285 Sector GD-F b26-1 2 are shared out: 3 for Industrial, 4 for Refinery.',
-    );
-    expect(sharesWords(pickAt('Eol Prou GG-Y f32 B 5'))).toBeNull();
   });
 
-  it('says so where "up to" counts no ground slot at all', () => {
-    const none =
-      'No ground slots are counted here, so "up to" is the port\'s start alone. Facilities in orbit add to it.';
+  it('counts no ground slot only where none is predicted', () => {
     let without = 0;
     for (const pick of picks) {
       const counted = pick.numbers.some((each) => each.ground_slots_used > 0);
       if (!counted) without += 1;
-      expect(noGroundWords(pick.numbers)).toBe(counted ? null : none);
-      // No ground slot is counted only where none is predicted.
       expect(counted).toBe((pick.body.ground_slots ?? 0) > 0);
     }
     expect(without).toBeGreaterThan(0);
-    // A white dwarf, an ammonia world and a water world; and a rocky body.
-    for (const body of [
-      'Charick Drift A',
-      'Eol Prou GG-Y f32 B 5',
-      'Eol Prou PX-U e2-1579 B 1',
-    ])
-      expect(noGroundWords(pickAt(body).numbers)).toBe(none);
-    expect(noGroundWords(pickAt('HD 52057 16 i').numbers)).toBeNull();
   });
 
   it('says two economies at one body cannot both have all its ground slots', () => {
@@ -508,40 +475,11 @@ describe("the port's other economies", () => {
 });
 
 describe('what is not known, and what to take care with', () => {
-  it('names each thing not known, and leaves signals to "Why here?"', () => {
-    let seen = 0;
-    for (const pick of picks) {
-      const words = unknownWords(pick);
-      const named = pick.unknowns.filter((unknown) => unknown !== 'signals');
-      expect(words).toHaveLength(named.length);
-      seen += named.length;
-      named.forEach((unknown, index) => {
-        if (unknown === 'volcanism') expect(words[index]).toBe('volcanism');
-        if (unknown === 'tidal_lock') expect(words[index]).toBe('tidal lock');
-        if (unknown === 'reserve')
-          expect(words[index]).toMatch(
-            /^reserves( \(counted as pristine; with the worst, .*\))?$/u,
-          );
-      });
+  it('says of signals only where none are on record', () => {
+    for (const pick of picks)
       expect(signalsWords(pick) !== null).toBe(
         pick.unknowns.includes('signals'),
       );
-    }
-    expect(seen).toBeGreaterThan(0);
-    // By hand: a rocky ice body whose system's reserves are not on record.
-    expect(unknownWords(pickAt('Col 285 Sector UB-I b24-1 A 3'))).toEqual([
-      'reserves (counted as pristine; with the worst, up to 3.0)',
-    ]);
-    // No recorded pick has a tidal lock that is not known: a recorded pick,
-    // given that one. And a thing this page has no name for yet is shown as
-    // the API names it, not dropped.
-    const pick = pickAt('HD 52057 16 i');
-    expect(unknownWords({ ...pick, unknowns: ['tidal_lock'] })).toEqual([
-      'tidal lock',
-    ]);
-    expect(
-      unknownWords({ ...pick, unknowns: ['something_new' as never] }),
-    ).toEqual(['something new']);
   });
 
   it('names what is not known of several picks once each, without the numbers', () => {
@@ -663,8 +601,8 @@ describe("the system's room, and its place in the list", () => {
   it('says of a system only what its known bodies can tell', () => {
     // Every body known: HD 52057, 51 of 51.
     expect(roomBrief(roomOf('HD 52057'))).toBe('51 bodies · 33 landable');
-    expect(roomLineWords(roomOf('HD 52057'))).toBe(
-      'Room: the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game.',
+    expect(roomWords(roomOf('HD 52057'))).toBe(
+      'the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game.',
     );
     expect(landableWords(roomOf('HD 52057'))).toBe(
       "The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source.",
@@ -672,8 +610,8 @@ describe("the system's room, and its place in the list", () => {
     // Five bodies nobody has found yet: Eol Prou WY-P c6-0, 51 of 56.
     const partly = roomOf('Eol Prou WY-P c6-0');
     expect(roomBrief(partly)).toBe('51 of 56 bodies known · 34 landable');
-    expect(roomLineWords(partly)).toBe(
-      'Room: the bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game. Only 51 of its 56 bodies are known, so it may be better than this.',
+    expect(roomWords(partly)).toBe(
+      'the bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game. Only 51 of its 56 bodies are known, so it may be better than this.',
     );
     expect(landableWords(partly)).toBe(
       "The bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted). The prediction is this site's; the game is the only sure source.",
@@ -682,12 +620,12 @@ describe("the system's room, and its place in the list", () => {
     const uncounted = roomOf('Eol Prou NH-V d2-183');
     expect(uncounted.bodies_total).toBeNull();
     expect(roomBrief(uncounted)).toBe('44 bodies known · 22 landable');
-    expect(roomLineWords(uncounted)).toBe(
-      'Room: the bodies known so far have room for 46 ground builds in total, across 22 landable bodies (about 2 each, predicted); orbital slots probably 50 to 67 across these 44 bodies; check each body in game.',
+    expect(roomWords(uncounted)).toBe(
+      'the bodies known so far have room for 46 ground builds in total, across 22 landable bodies (about 2 each, predicted); orbital slots probably 50 to 67 across these 44 bodies; check each body in game.',
     );
     // Two stars and nothing else: Charick Drift, 2 of 2.
-    expect(roomLineWords(roomOf('Charick Drift'))).toBe(
-      'Room: nothing to land on in the system; orbital slots very uncertain with fewer than 7 bodies known; check in game.',
+    expect(roomWords(roomOf('Charick Drift'))).toBe(
+      'nothing to land on in the system; orbital slots very uncertain with fewer than 7 bodies known; check in game.',
     );
     expect(landableWords(roomOf('Charick Drift'))).toBe(
       'None of them can be landed on.',
@@ -701,8 +639,8 @@ describe("the system's room, and its place in the list", () => {
     // can be landed on: EE Leonis's room, given eight more bodies not found
     // yet, and then given ground.
     const one = roomOf('EE Leonis');
-    expect(roomLineWords({ ...one, bodies_total: 9 })).toBe(
-      'Room: nothing to land on among its known bodies; orbital slots very uncertain with fewer than 7 bodies known; check in game. Only 1 of its 9 bodies is known, so it may be better than this.',
+    expect(roomWords({ ...one, bodies_total: 9 })).toBe(
+      'nothing to land on among its known bodies; orbital slots very uncertain with fewer than 7 bodies known; check in game. Only 1 of its 9 bodies is known, so it may be better than this.',
     );
     expect(landableWords({ ...one, landable_bodies: 1, ground_slots: 3 })).toBe(
       "The whole system has room for 3 ground builds, all on the one landable body (predicted). The prediction is this site's; the game is the only sure source.",
@@ -1023,7 +961,6 @@ describe('the search, in words', () => {
       'port_starts_with',
       'room',
       'up_to',
-      'up_to_pair',
     ]);
     for (const words of [
       ...Object.values(HELP),
@@ -1037,14 +974,10 @@ describe('the search, in words', () => {
       'The words.',
       'The bars',
       'Press it',
-      'A coloured dot',
       'A dotted line',
     ]);
     // Each point reads as a sentence after its lead word.
     for (const point of HOW_TO_READ) expect(point.words).toMatch(/\.$/u);
-    // The room's words, with and without "Room:" before them.
-    const room = systems.find((each) => each.name === 'HD 52057')!.card!.room;
-    expect(roomLineWords(room)).toBe(`Room: ${roomWords(room)}`);
   });
 });
 
@@ -1171,5 +1104,12 @@ describe('"Why here?" in short', () => {
         body: { ...pick.body, ground_slots: null },
       }).map((each) => each.words),
     ).toEqual(['Its ground slots could not be predicted: none is counted.']);
+    // A thing this page has no name for yet is shown as the API names it,
+    // not dropped.
+    expect(
+      watchOut({ ...pick, unknowns: ['something_new' as never] }).map(
+        (each) => each.words,
+      ),
+    ).toEqual(['Not known, so not counted: something new.']);
   });
 });

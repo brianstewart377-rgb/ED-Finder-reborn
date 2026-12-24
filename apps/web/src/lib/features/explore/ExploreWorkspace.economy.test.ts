@@ -19,6 +19,12 @@ import {
   recordedBeforeItsCount,
   SOL,
 } from './economy-fixtures';
+import {
+  amount,
+  economyLabel,
+  landableWords,
+  orbitalWords,
+} from './economy-words';
 import type { ExploreAnchor } from './navigation';
 import ExploreWorkspaceTestHost from './ExploreWorkspaceTestHost.svelte';
 import { ExploreViewState } from './explore-view-state.svelte';
@@ -266,16 +272,14 @@ describe('Find by economy on the Explore page', () => {
     ).toBe(
       'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
-    // Each result says why it is good in one line; its details are shut.
+    // Each result says why it is good in one line.
     const first = rows()[0];
     expect(said(first.querySelector('[data-economy-summary]'))).toBe(
       'Refinery up to 9.8 at HD 52057 16 i pure',
     );
     expect(first).toHaveTextContent('B (Blue-White) Star');
-    for (const row of rows()) {
+    for (const row of rows())
       expect(row.querySelectorAll('[data-economy-summary]')).toHaveLength(1);
-      expect(row.querySelector('[data-economy-card]')).toBeNull();
-    }
     // The old Find's column headings and scores are not here.
     expect(document.querySelector('.result-columns')).toBeNull();
     expect(screen.queryByText(/Colony potential/iu)).toBeNull();
@@ -399,8 +403,8 @@ describe('Find by economy on the Explore page', () => {
     );
     const panel = await openPanel(rows()[0]);
     expect(
-      [...panel.querySelectorAll('[data-economy-card] tbody tr th')].map(
-        (cell) => said(cell),
+      [...panel.querySelectorAll('[data-why-sum] h4')].map((name) =>
+        said(name),
       ),
     ).toEqual(['Industrial', 'Refinery']);
   });
@@ -717,7 +721,7 @@ describe('Find by economy on the Explore page', () => {
     );
   });
 
-  it('opens one side panel for a result: the answer first, then its details, and where to go', async () => {
+  it('opens one side panel for a result: the answer first, then every number, and where to go', async () => {
     open('page_size=10&by=economy&economy=Refinery');
     await waitFor(() => expect(rows()).toHaveLength(10));
     const panel = await openPanel(rows()[0]);
@@ -730,19 +734,18 @@ describe('Find by economy on the Explore page', () => {
     expect(said(panel)).toContain(
       'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
     );
-    // The answer stands before the details, which are folded.
+    // The answer stands before the full sums, which are folded.
     const verdict = panel.querySelector('[data-why-verdict]')!;
-    const card = panel.querySelector('[data-economy-card]')!;
+    const sums = panel.querySelector('[data-why-economy]')!;
     expect(
-      verdict.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+      verdict.compareDocumentPosition(sums) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(verdict).toBeVisible();
-    expect(card).not.toBeVisible();
-    await fireEvent.click(within(panel).getByText(/^Details: /u));
-    expect(card).toBeVisible();
-    expect(said(card.querySelector('.build-at'))).toBe(
-      'Build at HD 52057 16 i, Rocky body',
+    expect(sums).not.toBeVisible();
+    await fireEvent.click(
+      within(panel).getByText('Other ways to build, and the full sums'),
     );
+    expect(sums).toBeVisible();
     // The panel is the result's: it selects the system, and has everything
     // that can be done with it.
     const chosen = rows()[0].getAttribute('data-system-result');
@@ -843,19 +846,48 @@ describe('Find by economy on the Explore page', () => {
     expect(await guideIntro()).toContain(
       'Each result names its strongest economies, and the body where each does best.',
     );
-    // Its line names the two, in brief; its details have a table for each
-    // body to build on, named for it.
+    // Its line names the two, in brief; "Why here?" has a part for each.
     expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
       'Extraction up to 11.4 · Industrial up to 8.6 at Hypoae Ain RM-Z c27-18 A 3',
     );
     for (const row of rows().slice(0, 3)) {
       const panel = await openPanel(row);
-      await fireEvent.click(within(panel).getByText(/^Details: /u));
       expect(
-        within(panel).getAllByRole('table', {
-          name: /^Its strongest economies Build at /u,
-        }).length,
-      ).toBeGreaterThan(0);
+        within(panel)
+          .getAllByRole('heading', { level: 3 })
+          .map((heading) => said(heading)),
+      ).toHaveLength(2);
+    }
+  });
+
+  it('has every figure of a result in words, also for who cannot see its gauges', async () => {
+    const drawn = (element: Element) => [
+      ...element.querySelectorAll('[aria-hidden="true"]'),
+    ];
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const answer = recorded('refinery-band');
+    for (const [at, row] of rows().entries()) {
+      const { card } = answer.results[at];
+      const [numbers] = card!.picks[0].numbers;
+      const panel = await openPanel(row);
+      // What is only for the eye holds no figure, but for the place in the
+      // list, on the star's ball.
+      for (const each of [...drawn(row), ...drawn(panel)])
+        if (!each.matches('.star-ball')) expect(said(each)).not.toMatch(/\d/u);
+      expect(said(row)).toContain(`up to ${amount(numbers.ground_part)}`);
+      const text = said(panel);
+      for (const figure of [
+        `Each facility adds ${amount(numbers.each_facility_adds)}.`,
+        `A port here starts with ${amount(numbers.port_starts_with)}.`,
+        `Up to ${amount(numbers.ground_part)}:`,
+        ...card!.picks[0].also_at_that_port.map(
+          (other) => `${economyLabel(other.economy)} ${amount(other.value)}.`,
+        ),
+        landableWords(card!.room),
+        orbitalWords(card!.room),
+      ])
+        expect(text).toContain(figure);
     }
   });
 
@@ -1206,7 +1238,7 @@ describe('Find by economy on the Explore page', () => {
     expect(said(guide.querySelector('.intro'))).toBe(
       'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
-    expect(guide.querySelectorAll('li')).toHaveLength(6);
+    expect(guide.querySelectorAll('li')).toHaveLength(5);
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(button).toHaveFocus();
