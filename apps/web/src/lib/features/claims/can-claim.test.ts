@@ -166,8 +166,10 @@ describe('what the member has in a system, in words', () => {
       { building: 2, complete: 4 },
       true,
       [seen],
-      '2 being built, 4 finished. Your carrier is here, seen 2 hours ago.',
+      '4 finished. Your carrier is here, seen 2 hours ago.',
     ],
+    // Its own line says what is being built.
+    [{ building: 2, complete: 0 }, true, [], ''],
     [{ building: 0, complete: 0 }, true, [], 'Nothing built yet.'],
     [
       { building: 1, complete: 0 },

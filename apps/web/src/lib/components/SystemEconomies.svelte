@@ -138,7 +138,12 @@
   aria-labelledby={`${headingId}-economies`}
   aria-busy={economies.isPending && active}
 >
-  <h2 id={`${headingId}-economies`}>Economies</h2>
+  <h2 id={`${headingId}-economies`}>
+    {#if picks.length}<Term
+        label="Economies"
+        help="Strongest first, each at the body that suits it best."
+      />{:else}Economies{/if}
+  </h2>
   {#if economies.isPending}
     <p class="state-copy" role="status">Reading its economies…</p>
   {:else if economies.isError}
@@ -162,7 +167,6 @@
       None of its bodies are known yet, so there is nothing to work out.
     </p>
   {:else if card}
-    <p class="lede">Strongest first, each at the body that suits it best.</p>
     <!-- What to take care of comes before the numbers it is about. -->
     {#each warnings as warning (warning)}
       <p class="note take-care" data-economies-warning>{warning}</p>
@@ -177,7 +181,12 @@
         <thead>
           <tr>
             <th scope="col">Economy</th>
-            <th scope="col"><Term label="Up to" help={HELP.up_to} /></th>
+            <th scope="col"
+              ><Term
+                label="Up to"
+                help={[HELP.up_to, alternatives].filter(Boolean).join(' ')}
+              /></th
+            >
             <th scope="col">Best body</th>
             <th scope="col" class="wide"
               ><Term
@@ -254,9 +263,6 @@
         </tbody>
       </table>
     </div>
-    {#if alternatives}
-      <p class="note" data-economies-alternatives>{alternatives}</p>
-    {/if}
     {#if unknown.length}
       <p class="note" data-economies-unknown>
         Not known, so not counted: {inWords(unknown, 'and')}.
@@ -296,7 +302,6 @@
   .system-economies p {
     margin: 0;
   }
-  .lede,
   .note,
   .room,
   .also,

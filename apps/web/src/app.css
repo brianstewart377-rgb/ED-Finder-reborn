@@ -1129,7 +1129,6 @@ footer {
   background: var(--panel-raised);
 }
 .suggestions code,
-.system-identity code,
 .selection-status code {
   color: var(--text-dim);
   font-size: 0.76rem;
@@ -1219,9 +1218,6 @@ footer {
   margin-bottom: 1rem;
 }
 .system-title h1 {
-  margin: 0;
-}
-.system-identity {
   margin: 0;
 }
 .detail-grid {

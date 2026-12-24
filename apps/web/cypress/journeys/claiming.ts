@@ -224,17 +224,9 @@ describe('What a member is told about claiming a system', () => {
         .should('have.attr', 'href', `/build/haul?system=${LP_634_1}`);
       cy.get('[data-system-stands]')
         .should('contain.text', 'Your colony')
-        .and(
-          'contain.text',
-          '2 being built, 4 finished. Your carrier is here.',
-        );
+        .and('contain.text', '4 finished. Your carrier is here.');
       cy.get('nav[aria-label="System actions"]').within(() => {
         cy.contains('a', 'Plan here');
-        cy.contains('a', 'Haul').should(
-          'have.attr',
-          'href',
-          `/build/haul?system=${LP_634_1}`,
-        );
       });
       cy.injectAxe();
       cy.checkA11y('.system-top');

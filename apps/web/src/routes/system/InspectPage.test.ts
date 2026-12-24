@@ -429,16 +429,10 @@ describe('the line under the name', () => {
       ),
     );
     expect(links()).toEqual([
-      'Back to Find',
       'Search near this system',
       'Show on map',
-      'Haul',
       'Open your plan',
     ]);
-    expect(screen.getByRole('link', { name: 'Haul' })).toHaveAttribute(
-      'href',
-      `/build/haul?system=${inspectedId}`,
-    );
     // One line each for the plan, the builds and the claim's clock, and the
     // first two are the way there.
     const place = screen.getByRole('list', { name: 'Yours here' });
@@ -564,17 +558,11 @@ describe('Inspect Explore navigation', () => {
       expect(found).not.toBeNull();
       return found as Element;
     });
-    // Back to Explore leads the row; the forward actions follow it.
     expect(
       [...actions.querySelectorAll('a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual([
-      'Back to Find',
-      'Search near this system',
-      'Show on map',
-      'Plan here',
-    ]);
+    ).toEqual(['Search near this system', 'Show on map', 'Plan here']);
     expect(screen.getByRole('link', { name: 'Show on map' })).toHaveAttribute(
       'href',
       `/map?system=${inspectedId}`,
@@ -632,9 +620,11 @@ describe('Inspect Explore navigation', () => {
     });
   });
 
-  it('opened with no search to go back to, offers Find by economy, as Find opens, and a search near the system', () => {
+  it('opened with no search to go back to, offers none, and a search near the system', () => {
     render(InspectPageTestHost);
-    expect(screen.getByRole('link', { name: 'Back to Find' })).toHaveAttribute(
+    // The way to Find is the menu's.
+    expect(screen.queryByRole('link', { name: /^Back to/u })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Find' })).toHaveAttribute(
       'href',
       '/find?by=economy',
     );
@@ -645,32 +635,6 @@ describe('Inspect Explore navigation', () => {
       `/find?by=economy&near=${inspectedId}&selected=${inspectedId}`,
     );
   });
-
-  it.each(['Back to Find'])(
-    'opens Find by economy, with nothing asked yet, from %s with no search to go back to',
-    async (action) => {
-      const mounted = render(InspectPageTestHost);
-      const href = '/find?by=economy';
-      expect(screen.getByRole('link', { name: action })).toHaveAttribute(
-        'href',
-        href,
-      );
-      await fireEvent.click(screen.getByRole('link', { name: action }));
-      expect(mockedPage.url.href).toBe(`http://localhost${href}`);
-      expect(mockedPage.state).toEqual({});
-      mounted.unmount();
-      renderExplore();
-      expect(
-        await screen.findByText(
-          'Choose an economy, or search for a system to see what is near it.',
-        ),
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('list', { name: 'System results' }),
-      ).not.toBeInTheDocument();
-      expect(api.findByEconomy).not.toHaveBeenCalled();
-    },
-  );
 
   it('Search near this system, opened from Find by economy, keeps its economy', () => {
     arriveFrom(

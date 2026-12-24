@@ -21,7 +21,7 @@
   import { createMyPlace } from '$lib/features/claims/my-place.svelte';
   import MyPlace from '$lib/features/claims/MyPlace.svelte';
   import SystemStands from '$lib/features/claims/SystemStands.svelte';
-  import { findHome, findOptions } from '$lib/features/explore/find-home';
+  import { findOptions } from '$lib/features/explore/find-home';
   import {
     navigateWithAnchor,
     readExploreAnchor,
@@ -77,10 +77,11 @@
   });
   /** What the signed-in member has there. */
   const mine = createMyPlace(() => systemId);
-  const backHref = $derived(exploreHref());
-  // Back to the search Inspect was opened from; "results" only if there was one.
-  const backLabel = $derived(
-    page.url.searchParams.get('from') ? 'Back to results' : 'Back to Find',
+  // Back to the search this page was opened from. From none there is no way
+  // back to offer: Find itself is in the menu.
+  const from = $derived(page.url.searchParams.get('from'));
+  const backHref = $derived(
+    from ? `${resolve('/find')}?${new URLSearchParams(from)}` : null,
   );
   const nearHref = $derived(systemId ? searchNearHref(systemId) : null);
 
@@ -116,15 +117,6 @@
     void navigateWithAnchor(nearHref!, anchor ? { state: { anchor } } : {});
   }
 
-  /** Back to the search Inspect was opened from; from none, to Find as it
-   *  opens. */
-  function exploreHref(): string {
-    const query = page.url.searchParams.get('from') ?? '';
-    return query
-      ? `${resolve('/find')}?${new URLSearchParams(query)}`
-      : resolve(findHome());
-  }
-
   function followExplore(event: MouseEvent, destination: string): void {
     if (
       event.button !== 0 ||
@@ -139,25 +131,22 @@
   }
 </script>
 
-{#snippet back()}
-  <Key href={backHref} onclick={(event) => followExplore(event, backHref)}
-    >{backLabel}</Key
+{#snippet back(href: string)}
+  <Key {href} onclick={(event) => followExplore(event, href)}
+    >Back to results</Key
   >
 {/snippet}
 {#snippet actions()}
   <nav
     class="system-actions"
-    class:four={mine.building || $auth.authenticated}
+    class:four={backHref && $auth.authenticated}
     aria-label="System actions"
   >
-    {@render back()}
+    {#if backHref}{@render back(backHref)}{/if}
     <Key href={nearHref!} onclick={followSearchNear}
       >Search near this system</Key
     >
     <Key href={mapHref(systemId)}>Show on map</Key>
-    {#if mine.building}
-      <Key href={resolve(`/build/haul?system=${systemId}`)}>Haul</Key>
-    {/if}
     <Key kind="main" href={resolve(`/build/plan?system=${systemId}`)}
       >{mine.planned ? 'Open your plan' : 'Plan here'}</Key
     >
@@ -190,9 +179,9 @@
       autofocusHeading
     />
   {:else}
-    {#if page.url.searchParams.get('from')}
+    {#if backHref}
       <nav class="system-actions" aria-label="System actions">
-        {@render back()}
+        {@render back(backHref)}
       </nav>
     {/if}
     <SystemLookUp asked={rawSystem || null} />
@@ -213,7 +202,7 @@
       grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 0.4rem;
     }
-    /* With Haul among them: two and two. */
+    /* With a way back among them: two and two. */
     .system-actions.four {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
