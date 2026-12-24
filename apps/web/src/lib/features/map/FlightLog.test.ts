@@ -199,6 +199,8 @@ describe('opening the flight log', () => {
     open('/map?log=latest');
     await theDay();
     const sums = log().querySelector('[data-flight-sums]')!;
+    // One way to start a trip, beside the route it is about.
+    expect(button('Start a trip here').closest('.route-head')).not.toBeNull();
     for (const [name, value] of [
       ['Jumps', '6'],
       ['Light years', '252'],

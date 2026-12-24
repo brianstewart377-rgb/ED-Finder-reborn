@@ -203,8 +203,7 @@ describe('the panel', () => {
     onstops,
     ...change,
   });
-  const key = () =>
-    screen.getByRole('button', { name: 'What is worth a stop on the way?' });
+  const key = () => screen.getByRole('button', { name: 'Worth a stop?' });
   const panel = () => screen.getByTestId('worth-a-stop');
   const rows = () => [
     ...panel().querySelectorAll<HTMLElement>('[data-way-stop]'),
