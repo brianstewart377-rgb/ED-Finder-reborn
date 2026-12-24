@@ -22,7 +22,7 @@ export type TargetOnMap = Readonly<{
   name: string;
   /** "2 jumps · 45 ly" */
   way: string;
-  /** "Planet D 4 and D 6, worth about 174 M" */
+  /** "Stratum Tectonicas on D 4 and D 6, worth about 174 M" */
   what: string;
 }>;
 

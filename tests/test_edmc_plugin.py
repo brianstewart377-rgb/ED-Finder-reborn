@@ -1061,7 +1061,7 @@ def test_a_closed_settings_window_is_not_written_to(monkeypatch):
     assert "prefs_status" not in plugin._ui
 
 
-# -- the planets scanned, in EDMC's window -------------------------------------------------------
+# -- the game's lines about planets (test_plugin_life.py tests what the window says of them) ------
 
 
 def planet_line(event: str, **wanted) -> dict:
@@ -1103,104 +1103,6 @@ def jumped(system: int = 10477373803, event: str = "FSDJump", name: str = "Next 
     line of a jump. Nothing else a real one holds is read or sent."""
     return {"timestamp": "2026-12-22T10:00:00Z", "event": event, "StarSystem": name, "SystemAddress": system,
             "StarPos": [1.0, 2.0, 3.0], "Body": name, "BodyID": 0, "BodyType": "Star", **changes}
-
-
-def planets_shown(*entries: dict) -> list[str]:
-    watcher = plugin.Watcher()
-    for entry in entries:
-        watcher.entry(entry)
-    return watcher.planets.lines()
-
-
-def test_a_scanned_planet_says_whether_anyone_has_walked_there():
-    assert planets_shown(scanned(walked=False)) == ["A 4: nobody has walked here"]
-    assert planets_shown(scanned(walked=True)) == ["A 4: already walked on"]
-    # A name that does not begin with its system's is shown whole.
-    assert planets_shown(scanned(BodyName="Test's Rest")) == ["Test's Rest: nobody has walked here"]
-
-
-def test_nothing_is_claimed_where_the_game_does_not_say():
-    # The real line as it is: airless, and written before the game said who had walked.
-    assert planets_shown(planet_line("Scan")) == []
-    for walked in (None, "false", 0, 1, []):
-        assert planets_shown(scanned(walked=walked)) == [], walked
-    # Its signals alone say nothing of who has walked there.
-    assert planets_shown(counted(), scanned(walked=None)) == []
-
-
-def test_only_planets_with_an_atmosphere_that_can_be_landed_on_are_shown():
-    for change in ({"Landable": False}, {"AtmosphereType": "None", "Atmosphere": ""},
-                   {"AtmosphereType": "", "Atmosphere": ""}, {"Landable": None}):
-        assert planets_shown(scanned(**change)) == [], change
-
-
-def test_the_number_of_biological_signals_is_beside_it_whichever_line_comes_first():
-    said = ["A 4: nobody has walked here · 3 biological signals"]
-    assert planets_shown(scanned(), counted()) == said
-    assert planets_shown(counted(), scanned()) == said
-    assert planets_shown(scanned(), counted(life=1)) == ["A 4: nobody has walked here · 1 biological signal"]
-    # The game's real count, geological signals alone.
-    assert planets_shown(scanned(walked=True), counted(life=None)) == ["A 4: already walked on · no biological signals"]
-
-
-def test_a_real_surface_maps_count_is_read_too():
-    """The game's real line for a mapped planet with 8 biological signals; the
-    scan is put in its system."""
-    mapped = planet_line("SAASignalsFound", BodyName="Gurabru 4 a")
-    scan = scanned(walked=True, StarSystem="Gurabru", BodyName="Gurabru 4 a", BodyID=mapped["BodyID"],
-                   SystemAddress=mapped["SystemAddress"])
-    assert planets_shown(scan, mapped) == ["4 a: already walked on · 8 biological signals"]
-
-
-def test_walked_on_is_final_and_a_second_scan_is_not_a_second_planet():
-    assert planets_shown(scanned(walked=True), scanned(walked=False)) == ["A 4: already walked on"]
-    assert planets_shown(scanned(walked=False), scanned(walked=True)) == ["A 4: already walked on"]
-
-
-def test_several_planets_show_the_ones_worth_it_newest_scan_first():
-    few = [scanned("A %d" % number, number, walked=number == 2) for number in range(1, 5)]
-    assert planets_shown(*few) == ["A 4: nobody has walked here", "A 3: nobody has walked here",
-                                   "A 2: already walked on", "A 1: nobody has walked here"]
-    # Seven: life where nobody has walked, then life not counted, then the walked ones.
-    many = [scanned("A 1", 1), scanned("A 2", 2), scanned("A 3", 3, walked=True), scanned("A 4", 4, walked=True),
-            scanned("A 5", 5), scanned("A 6", 6), scanned("A 7", 7),
-            counted(1, 2), counted(2, None), counted(3, 9), counted(5, 1)]
-    assert planets_shown(*many) == [
-        "A 7: nobody has walked here", "A 6: nobody has walked here",
-        "A 5: nobody has walked here · 1 biological signal", "A 1: nobody has walked here · 2 biological signals",
-        "and 3 more"]
-
-
-def test_the_planets_are_cleared_by_the_next_jump_and_kept_by_a_restart_of_the_game():
-    for arrival in (jumped(), jumped(event="CarrierJump"), jumped(HOME_ADDRESS), jumped(event="Location")):
-        assert planets_shown(scanned(), arrival) == [], arrival
-    # The game started again in the same system.
-    assert planets_shown(scanned(), jumped(HOME_ADDRESS, "Location")) == ["A 4: nobody has walked here"]
-    # The jump itself was not seen: the next scan is of another system all the same.
-    assert planets_shown(scanned(), scanned("B 1", 20, SystemAddress=77)) == ["B 1: nobody has walked here"]
-
-
-def test_the_window_is_told_when_the_planets_change_and_never_shows_the_games_beta():
-    watcher = plugin.Watcher()
-    assert watcher.entry(scanned(), is_beta=True) is False and watcher.planets.lines() == []
-    assert watcher.entry(scanned()) is True and watcher.entry(counted()) is True
-    assert watcher.entry(jumped()) is True
-    # A planet scanned while docked at a site leaves the site's lines as they are.
-    watcher.entry(docked_at(depot()["MarketID"]))
-    watcher.entry(depot())
-    site = watcher.site_lines
-    watcher.entry(scanned())
-    assert watcher.site_lines == site and site[0] and watcher.planets.lines()
-
-
-def test_lines_that_are_not_what_the_game_writes_are_passed_over():
-    good = scanned()
-    for odd in ({"BodyID": None}, {"BodyID": [1]}, {"BodyID": True}, {"BodyName": None}):
-        assert planets_shown({**good, **odd}) == [], odd
-    for odd in ({"Signals": None}, {"Signals": [{"Type": plugin.BIOLOGICAL, "Count": "3"}]}):
-        assert planets_shown(good, {**counted(), **odd}) == ["A 4: nobody has walked here"], odd
-    assert planets_shown(good, {**counted(), "Signals": ["odd"]}) == [
-        "A 4: nobody has walked here · no biological signals"]
 
 
 # -- two games at once on one PC ---------------------------------------------------------------
@@ -1794,7 +1696,8 @@ def test_the_download_holds_the_plugin_its_licence_and_its_guide():
     assert answer.headers["content-disposition"] == 'attachment; filename="EDFinder-plugin-%s.zip"' % plugin.VERSION
     with zipfile.ZipFile(io.BytesIO(answer.body)) as archive:
         # Every file there is, so that none is left behind on the site.
-        assert sorted(archive.namelist()) == sorted("EDFinder/%s" % name for name in ("LICENSE", "README.md", *CODE))
+        assert sorted(archive.namelist()) == sorted("EDFinder/%s" % name for name in (
+            "LICENSE", "LICENSE-APACHE", "species_prices.json", "README.md", *CODE))
         assert {"%s.py" % name for name in ("load", "tracker", "over_game", "route", *plugin.NEEDED)} == set(CODE)
         for name in archive.namelist():
             assert archive.read(name) == (PLUGIN.parents[1] / name).read_bytes(), name

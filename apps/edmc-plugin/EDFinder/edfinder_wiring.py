@@ -18,6 +18,7 @@ from typing import Any, Optional
 from edfinder_choices import (
     KEY_SETTING, SITE_SETTING, CarrierChoice, ExploreChoice, PlaceChoice, TargetChoice, Unread)
 from edfinder_follow import Follower
+from edfinder_life import Life
 from edfinder_missed import Taken
 from edfinder_sending import Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
@@ -32,6 +33,7 @@ _sender: Optional[Sender] = None
 _watcher: Optional[Watcher] = None
 _follower: Optional[Follower] = None
 _target: Optional[NextTarget] = None
+_life: Optional[Life] = None
 _status: "queue.Queue[str]" = queue.Queue()
 _ui: dict = {}
 _session: Any = None
@@ -161,6 +163,11 @@ def _tell(text: str) -> None:
 def _target_changed() -> None:
     """From any thread: what is shown about the next target has changed."""
     _wake_window("<<EDFinderTarget>>")
+
+
+def _life_changed() -> None:
+    """From any thread: what is shown of the planets here has changed."""
+    _wake_window("<<EDFinderPlanets>>")
 
 
 def _wake_window(event: str) -> None:

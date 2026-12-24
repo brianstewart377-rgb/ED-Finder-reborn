@@ -1,0 +1,359 @@
+"""EDMC's window on the planets of the system a member is in: which one first, and what is
+left there (apps/edmc-plugin/EDFinder/edfinder_life.py).
+
+The lines are the game's own where the repo has them (tests/fixtures/eddn_bodies), moved to
+one system and changed in what a test is about; each helper says what it changed. Lines the
+repo has no real one of are MADE UP from the game's own field names, and say so.
+"""
+from __future__ import annotations
+
+import json
+import time
+import types
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from edfinder_api.exobiology import my_samples
+from edfinder_api.routers import plugin_download
+from tests.helpers import eddn_bodies
+from tests.test_edmc_plugin import (
+    HOME_ADDRESS, MY_FID, OTHER_FID, PLUGIN, Clock, counted, jumped, loaded, plugin, scanned, sender, write)
+
+HOME = "Flyae Drye HT-X b48-1"
+SITES_PRICES = Path(my_samples.__file__).with_name("species_prices.json")
+A_G = 9.80665
+MAP = eddn_bodies.line("SAASignalsFound", BodyName="Gurabru 4 a")
+
+
+def planet(name="A 4", number=13, life=3, walked=False, ls=812.4, gravity=0.24, **changes) -> "list[dict]":
+    """A planet looked at in the full spectrum scanner: its count, and its scan."""
+    scan = scanned(name, number, walked, ScanType="Detailed", SystemAddress=HOME_ADDRESS, DistanceFromArrivalLS=ls,
+                   SurfaceGravity=gravity * A_G, **changes)
+    return [scan] if life is None else [counted(number, life), scan]
+
+
+def bodies(kind: str, count: int, progress: float = 0.1) -> dict:
+    """MADE UP from the game's field names: the honk, or that all are found."""
+    more = {"Count": count} if kind == "FSSAllBodiesFound" else {"BodyCount": count, "Progress": progress}
+    return {"timestamp": "2026-12-24T20:01:00Z", "event": kind, "SystemName": HOME, "SystemAddress": HOME_ADDRESS, **more}
+
+
+def honk(count: int) -> dict:
+    return bodies("FSSDiscoveryScan", count)
+
+
+def found(count: int) -> dict:
+    return bodies("FSSAllBodiesFound", count)
+
+
+GENERA = {"Stratum": "Stratum", "Frutexa": "Shrubs", "Bacterium": "Bacterial"}
+
+
+def mapped(*kinds: str, name="A 4", number=13) -> dict:
+    """The game's real line for a mapped planet, with other kinds in its list."""
+    return {**MAP, "SystemAddress": HOME_ADDRESS, "BodyID": number, "BodyName": "%s %s" % (HOME, name),
+            "Signals": [{"Type": plugin.BIOLOGICAL, "Count": len(kinds)}],
+            "Genuses": [{"Genus": "$Codex_Ent_%s_Genus_Name;" % GENERA[one], "Genus_Localised": one} for one in kinds]}
+
+
+def sampled(kind="Stratum", species="Stratum_07", scan="Analyse", number=13) -> dict:
+    """The game's real line of a plant scanned, of another kind and planet."""
+    return {**eddn_bodies.line("ScanOrganic", Body=42), "ScanType": scan, "SystemAddress": HOME_ADDRESS, "Body": number,
+            "Genus": "$Codex_Ent_%s_Genus_Name;" % GENERA[kind], "Genus_Localised": kind,
+            "Species": "$Codex_Ent_%s_Name;" % species}
+
+
+def near(kind: str, number=13) -> dict:
+    """MADE UP from the game's field names: at a planet, or away from one."""
+    return {"timestamp": "2026-12-24T20:30:00Z", "event": kind, "SystemAddress": HOME_ADDRESS, "BodyID": number}
+
+
+def shown(*lines) -> "list[str]":
+    life = plugin.Life()
+    for line in lines:
+        for one in line if isinstance(line, list) else [line]:
+            life.line(MY_FID, one)
+    return life.lines()
+
+
+# -- one planet -------------------------------------------------------------------------------
+
+
+def test_a_planet_says_its_life_who_walked_there_how_far_and_how_heavy_it_is():
+    assert shown(planet()) == ["A 4: 3 life signals · not walked on · 812 ls · 0.24 g"]
+    assert shown(planet(life=1, walked=True, ls=37885.4)) == ["A 4: 1 life signal · already walked on · 37,885 ls · 0.24 g"]
+    # Whichever of the two lines comes first.
+    assert shown(planet()[::-1]) == shown(planet())
+    assert shown(planet(gravity=0.99))[0].endswith("· 0.99 g") and shown(planet(gravity=1.5))[0].endswith("· heavy, 1.50 g")
+    # Walked on is final, and a second scan is not a second planet.
+    assert shown(planet(walked=True), planet()) == shown(planet(), planet(walked=True)) == shown(planet(walked=True))
+
+
+def test_nothing_is_said_that_the_game_does_not_say():
+    # The real line as it is: airless, and written before the game said who had walked.
+    assert shown(eddn_bodies.line("Scan")) == []
+    for walked in (None, "false", 0, 1, []):
+        assert shown(planet(walked=walked)) == [], walked
+    assert shown(planet(life=None)) == ["A 4: life not counted · not walked on · 812 ls · 0.24 g"]
+    for change in ({"Landable": False}, {"Landable": None}, {"BodyID": True}, {"BodyID": [1]}, {"BodyName": None}):
+        assert shown(planet(**change)) == [], change
+    odd = [{**one, "DistanceFromArrivalLS": "far", "SurfaceGravity": None} for one in planet()]
+    assert shown(odd) == ["A 4: 3 life signals · not walked on"]
+    for signals in (None, [{"Type": plugin.BIOLOGICAL, "Count": "3"}]):
+        assert shown(planet(life=None), {**counted(), "Signals": signals}) == ["A 4: life not counted · not walked on · 812 ls · 0.24 g"]
+
+
+def test_the_real_map_of_a_planet_with_eight_kinds_is_read():
+    lines = shown([{**MAP, "event": "SAASignalsFound"}])
+    assert lines[0] == "%s: 8 life signals" % MAP["BodyName"]
+    assert lines[1].count(" · ") == 7 and all(" M" in one for one in lines[1].split(" · ")) and "Cactoida 2.5 to 16 M" in lines[1]
+
+
+# -- which one first --------------------------------------------------------------------------
+
+
+def first_of(*planets, all_found=True) -> str:
+    lines = [one for lines in planets for one in lines]
+    end = [found(len(planets))] if all_found else []
+    return shown(jumped(HOME_ADDRESS, name=HOME), honk(len(planets) + (not all_found)), *lines, *end)[0]
+
+
+def test_first_goes_by_who_walked_then_life_then_weight_then_distance():
+    assert first_of(planet("A 1", 1, life=1), planet("A 2", 2, life=9, walked=True)).startswith("A 1 first: 1 life signal ·")
+    assert first_of(planet("A 1", 1, life=2, ls=10), planet("A 2", 2, life=3, ls=9000, gravity=1.4)).startswith("A 2 first:")
+    assert first_of(planet("A 1", 1, ls=10, gravity=1.4), planet("A 2", 2, ls=9000)).startswith("A 2 first:")
+    assert first_of(planet("A 1", 1, ls=90), planet("A 2", 2, ls=80)).startswith("A 2 first:")
+    # Without an atmosphere only the older kinds grow: after the others, even those walked on.
+    airless = planet("A 1", 1, life=5, AtmosphereType="None", Atmosphere="")
+    assert first_of(airless, planet("A 2", 2, life=1, walked=True)).startswith("A 2 first:")
+    # There is nothing to choose where there is one.
+    assert first_of(planet()).startswith("A 4: ")
+
+
+def test_no_chance_and_no_pay_is_named_before_a_planet_is_mapped():
+    words = " ".join(shown(planet("A 1", 1), planet("A 2", 2)))
+    assert "%" not in words and " M" not in words and "chance" not in words
+
+
+def test_while_they_scan_the_first_changes_only_for_one_that_is_clearly_better():
+    life = plugin.Life()
+
+    def then(*lines):
+        for line in lines:
+            life.line(MY_FID, line)
+        return life.lines()[0].split(":")[0]
+
+    then(jumped(HOME_ADDRESS, name=HOME), honk(6))
+    then(*planet("A 1", 1, life=2))
+    assert then(*planet("A 2", 2, life=3)) == "A 1 so far"
+    assert then(*planet("A 3", 3, life=4)) == "A 3 so far"
+    assert then(*planet("A 4", 4, life=5, ls=1)) == "A 3 so far"
+    assert then(*planet("A 5", 5, life=9, walked=True)) == "A 3 so far"
+    then(*planet("A 6", 6, life=0))
+    # The last one is found: now it is by the rule alone.
+    assert then(found(6)) == "A 4 first"
+
+
+def test_nothing_is_called_first_where_not_every_scan_was_heard():
+    """A system scanned long ago: the game says that all is known, and writes no scans again."""
+    lines = shown(jumped(HOME_ADDRESS, name=HOME), bodies("FSSDiscoveryScan", 30, 1.0), planet("A 1", 1), planet("A 2", 2))
+    assert sorted(line.split(":")[0] for line in lines) == ["A 1", "A 2"]
+    assert shown(jumped(HOME_ADDRESS, name=HOME), bodies("FSSDiscoveryScan", 30, 1.0)) == []
+
+
+def test_after_the_honk_it_counts_down_and_at_the_end_says_that_there_is_nothing():
+    barren = planet("B 1", 2, life=None, Landable=False)
+    start = [jumped(HOME_ADDRESS, name=HOME), honk(3)]
+    assert shown(*start) == ["3 of 3 bodies still to scan"]
+    assert shown(*start, barren) == ["2 of 3 bodies still to scan"]
+    # Landable, looked at, and no signals counted: the game writes none where there are none.
+    rest = [*planet("B 2", 3, life=None), *planet("B 3", 4, life=0)]
+    assert shown(*start, barren, *rest, found(3)) == ["No life signals reported in this system"]
+    # A planet that only came by on the way was not looked at: nothing is said of all.
+    passing = planet("B 2", 3, life=None)
+    passing[0]["ScanType"] = "AutoScan"
+    assert shown(*start, barren, passing, planet("B 3", 4, life=0), found(3)) == ["B 2: life not counted · not walked on · 812 ls · 0.24 g"]
+    # Nor is it kept back beside one with life, once all is found: it may be the best of them.
+    lines = shown(*start, barren, passing, planet("B 3", 4, life=1), found(3))
+    assert [line.split(" · ")[0] for line in lines] == ["B 3 first: 1 life signal", "B 2: life not counted"]
+    # Looked at after all, its signals come after the game has said that all is found.
+    assert shown(*start, barren, passing, planet("B 3", 4, life=1), found(3), counted(3, 4))[0].startswith("B 2 first: 4")
+    # Nor where there is life that cannot be landed at.
+    assert shown(*start, barren, counted(2, 4), *rest, found(3)) == []
+
+
+def test_at_most_four_planets_and_those_without_life_give_way():
+    many = [planet("A %d" % number, number, life=number) for number in range(1, 8)]
+    lines = shown(jumped(HOME_ADDRESS, name=HOME), honk(9), *many, planet("B 1", 20, life=None),
+                  planet("B 2", 21, life=0), found(9))
+    assert [line.split(":")[0] for line in lines] == ["A 7 first", "A 6", "A 5", "A 4", "and 3 more"]
+    # The kinds of a mapped one take the place of a planet, and it is among them.
+    lines = shown(*many, mapped("Stratum", name="A 1", number=1))
+    assert [line.split(":")[0] for line in lines] == ["A 7 so far", "A 6", "A 1", "Stratum 1.4 to 19 M", "and 4 more"]
+
+
+# -- once it is mapped ------------------------------------------------------------------------
+
+
+def test_a_mapped_planet_names_each_kind_with_its_pay_the_best_first():
+    assert shown(planet(), mapped("Bacterium", "Stratum", "Frutexa")) == [
+        "A 4: 3 life signals · not walked on · 812 ls · 0.24 g",
+        "Stratum 1.4 to 19 M · Frutexa 1.6 to 10 M · Bacterium 1 to 8.4 M"]
+
+
+def test_a_sample_gives_one_figure_then_a_tick_and_says_what_is_left():
+    before = [planet(), mapped("Bacterium", "Stratum", "Frutexa")]
+    assert shown(*before, sampled(scan="Log"))[1].startswith("Stratum 19 M · Frutexa")
+    done = [*before, sampled(scan="Log"), sampled()]
+    assert shown(*done) == ["A 4: 2 left here · 812 ls · 0.24 g", "Frutexa 1.6 to 10 M · Bacterium 1 to 8.4 M · ✓ Stratum"]
+    all_done = [*done, sampled("Frutexa", "Shrubs_05"), sampled("Bacterium", "Bacterial_01")]
+    assert shown(*all_done) == ["✓ A 4: all done"]
+    assert shown(*all_done, near("LeaveBody")) == []
+    whole = [jumped(HOME_ADDRESS, name=HOME), honk(1), *all_done, found(1)]
+    assert shown(*whole) == ["✓ A 4: all done", "Nothing left to sample in this system"]
+    assert shown(*whole, near("LeaveBody")) == ["Nothing left to sample in this system"]
+
+
+def test_the_planet_they_are_at_stands_on_top_until_they_leave():
+    two = [planet("A 1", 1, life=2), planet("A 2", 2, life=6)]
+    assert [line.split(":")[0] for line in shown(*two, near("ApproachBody", 1))] == ["A 1", "A 2 next"]
+    assert shown(*two, near("ApproachBody", 1), near("LeaveBody", 1)) == shown(*two)
+    assert shown(*two, planet("A 3", 3, life=1), near("ApproachBody", 1))[1:] == [shown(two[1])[0].replace(":", " next:", 1), "and 1 more"]
+    # With its kinds, also those of a planet mapped earlier than the last.
+    maps = [mapped("Stratum", "Frutexa", name="A 1", number=1), mapped("Bacterium", name="A 2", number=2)]
+    assert shown(*two, *maps, near("ApproachBody", 1))[1].startswith("Stratum")
+    # Done with it, what is left there counts and not what was there.
+    after = shown(*two, maps[0], sampled(number=1), sampled("Frutexa", "Shrubs_05", number=1))
+    assert after[0] == "✓ A 1: all done" and after[1].startswith("A 2 next: 6 life signals")
+
+
+def test_a_death_brings_back_what_was_not_sold_and_a_jump_forgets_nothing_done():
+    done = [planet(life=2), mapped("Stratum", "Frutexa"), sampled()]
+    died = {"timestamp": "2026-12-24T21:00:00Z", "event": "Died"}
+    sale = {"timestamp": "2026-12-24T20:50:00Z", "event": "SellOrganicData", "BioData": [
+        {"Species": "$Codex_Ent_Stratum_07_Name;", "Value": 1, "Bonus": 1}]}
+    assert "✓" not in "".join(shown(*done, died)) and "✓ Stratum" in "".join(shown(*done, sale, died, near("ApproachBody")))
+    # Away and back again.
+    back = [jumped(), jumped(HOME_ADDRESS, name=HOME)]
+    assert shown(*done, *back) == []
+    assert shown(*done, *back, planet(life=2)) == ["A 4: 1 left here · 812 ls · 0.24 g"]
+    assert "✓" not in "".join(shown(*done, back[0], died, back[1], planet(life=2)))
+
+
+def test_the_planets_go_with_the_next_jump_and_stay_through_a_restart_of_the_game():
+    for arrival in (jumped(), jumped(event="CarrierJump"), jumped(HOME_ADDRESS), jumped(event="Location")):
+        assert shown(planet(), arrival) == [], arrival
+    assert shown(planet(), jumped(HOME_ADDRESS, "Location")) == shown(planet())
+    # The jump itself was not seen: the next scan is of another system all the same.
+    assert shown(planet(), planet("B 1", 20, life=None)[0] | {"SystemAddress": 77}) == ["B 1: life not counted · not walked on · 812 ls · 0.24 g"]
+
+
+# -- nothing to remember ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("first", ["game", "edmc"])
+def test_it_works_whichever_was_started_first_and_nothing_is_sent_for_it(tmp_path, first):
+    """No box, no key, no button: EDMC started before the game, or in the middle of it."""
+    path = tmp_path / "Journal.2026-12-24T200000.01.log"
+    lines = [loaded(MY_FID), jumped(HOME_ADDRESS, name=HOME), honk(2), *planet("A 1", 1), *planet("A 2", 2, life=5), found(2)]
+    out, _ = sender(types.SimpleNamespace(post=None))
+    told = []
+    out.life = plugin.Life(lambda: told.append(1))
+    if first == "game":
+        write(path, *lines)
+    follower = plugin.Follower(lambda: tmp_path, out, clock=Clock(time.time()))
+    follower.look()
+    if first == "edmc":
+        write(path, *lines)
+        follower.look()
+    assert out.life.lines()[0].startswith("A 2 first: 5 life signals") and len(told) == 1
+    assert not [item for item in out.items if item[2]["event"] not in plugin.KINDS]
+    # EDMC says whom it follows, with its first line: before that it is the one who played last.
+    out.life.follow(MY_FID)
+    assert out.life.lines()[0].startswith("A 2 first")
+
+
+def test_two_commanders_on_one_pc_each_have_their_own():
+    life = plugin.Life()
+    for fid, name in ((MY_FID, "A 1"), (OTHER_FID, "B 2")):
+        for line in planet(name):
+            life.line(fid, line)
+    assert life.lines()[0].startswith("B 2")
+    life.follow(MY_FID)
+    assert life.lines()[0].startswith("A 1")
+    life.follow(OTHER_FID)
+    assert life.lines()[0].startswith("B 2")
+
+
+def test_the_window_shows_the_lines_and_no_empty_ones(monkeypatch):
+    class Label(dict):
+        on = True
+
+        def grid(self):
+            self.on = True
+
+        def grid_remove(self):
+            self.on = False
+
+    ui = {name: Label() for name in ("site", "goods", "planets")}
+    life = plugin.Life()
+    monkeypatch.setattr(plugin.wiring, "_life", life)
+    monkeypatch.setattr(plugin.wiring, "_watcher", plugin.Watcher())
+    monkeypatch.setattr(plugin, "_ui", ui)
+    plugin._on_the_screen()
+    assert not any(label.on for label in ui.values())
+    for line in planet():
+        life.line(MY_FID, line)
+    plugin._show_planets()
+    assert ui["planets"].on and ui["planets"]["text"].replace("\u00a0", " ") == "A 4: 3 life signals · not walked on · 812 ls · 0.24 g"
+    # Where it is too long for the window it breaks between the parts alone.
+    assert ui["planets"]["text"].count(" ") == 3
+
+
+def test_a_line_it_cannot_read_stops_nothing(caplog):
+    life = plugin.Life()
+    life.line(MY_FID, {"event": "Scan", "SystemAddress": {}, "BodyID": 3, "Landable": True, "BodyName": "X", "StarSystem": 4})
+    life.line(MY_FID, {"event": ["Scan"]})
+    for line in planet():
+        life.line(MY_FID, line)
+    assert life.lines() == ["A 4: 3 life signals · not walked on · 812 ls · 0.24 g"]
+
+
+# -- what a kind pays -------------------------------------------------------------------------
+
+
+def test_the_plugins_prices_are_the_sites_and_come_with_their_licence(tmp_path):
+    folder = PLUGIN.parent
+    assert (folder / "species_prices.json").read_bytes() == SITES_PRICES.read_bytes()
+    prices = json.loads(SITES_PRICES.read_text(encoding="utf-8"))
+    assert "Apache License 2.0" in prices["source"] and len(plugin.PRICES) == len(prices["species"])
+    licence = (folder / "LICENSE-APACHE").read_text(encoding="utf-8")
+    assert "Apache License" in licence and "END OF TERMS AND CONDITIONS" in licence
+    assert "LICENSE-APACHE" in (folder / "README.md").read_text(encoding="utf-8")
+    name = tmp_path / "plugin.zip"
+    name.write_bytes(plugin_download.plugin_zip()[1])
+    with zipfile.ZipFile(name) as archive:
+        assert {"EDFinder/species_prices.json", "EDFinder/LICENSE-APACHE"} <= set(archive.namelist())
+
+
+def test_every_kind_that_came_with_odyssey_has_its_pay_and_an_older_one_only_its_name():
+    families = {code.split("_")[0] for code in plugin.PRICES if code.split("_")[-1].isdigit()}
+    for family in ("Aleoids", "Bacterial", "Cactoid", "Clypeus", "Conchas", "Electricae", "Fonticulus", "Fumerolas",
+                   "Fungoids", "Osseus", "Recepta", "Shrubs", "Stratum", "Tubus", "Tussocks", "Ingensradices"):
+        assert plugin.Kind("$Codex_Ent_%s_Genus_Name;" % family, family).pays(), family
+        assert family.casefold() in families or family == "Ingensradices"
+    # Its species have codes of another make, so nothing is claimed until one is scanned.
+    trees = plugin.Kind("$Codex_Ent_Brancae_Name;", "Brain Trees")
+    assert trees.words() == "Brain Trees"
+    trees.species = plugin.code_of("$Codex_Ent_SeedABCD_02_Name;")
+    assert trees.words() == "Brain Trees 1.6 M"
+
+
+def test_no_rule_or_table_of_where_species_live_is_in_the_plugin():
+    """Whether that table may go out in a download is an open question."""
+    folder = PLUGIN.parent
+    assert [path.name for path in folder.glob("*.json")] == ["species_prices.json"]
+    words = "".join(path.read_text(encoding="utf-8") for path in folder.glob("*.py"))
+    assert "min_temperature_k" not in words and "species_cells" not in words

@@ -257,7 +257,9 @@ describe('What a member does on the Exobiology page', () => {
       cy.checkA11y();
       cy.then(() => {
         expect(trips).to.have.length(1);
-        expect(trips[0].stops[0].words).to.match(/^Planets? .+ about/u);
+        expect(trips[0].stops[0].words).to.match(
+          /^Stratum Tectonicas on .+ about/u,
+        );
       });
 
       noStopsSent();
@@ -281,7 +283,7 @@ describe('What a member does on the Exobiology page', () => {
       cy.get('[data-planned-stop]')
         .should('have.length', 10)
         .first()
-        .should('contain.text', 'Planet');
+        .should('contain.text', 'Stratum Tectonicas on ');
       nothingScrollsSideways();
       cy.injectAxe();
       cy.checkA11y('#map-tools');

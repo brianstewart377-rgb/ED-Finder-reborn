@@ -269,7 +269,8 @@ describe('the panel', () => {
     const added = {
       system_id64: id64,
       system: name,
-      words: 'Planets A 5, B 6, B 7 and B 8, worth about 240 M. Mine',
+      words:
+        'Stratum Tectonicas on A 5, B 6, B 7 and B 8, worth about 240 M. Mine',
     };
     const [first, last] = STOPS;
     expect(onstops).toHaveBeenLastCalledWith(

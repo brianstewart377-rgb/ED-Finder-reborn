@@ -76,6 +76,8 @@ class Reader:
                 self.sender.arrived(self.fid, place)
             if self.sender.target is not None:
                 self.sender.target.line(self.fid, entry, place)
+            if self.sender.life is not None:
+                self.sender.life.line(self.fid, entry)
         if kind == "Docked":
             self.docked = slim(entry)
         elif kind == "Location":
