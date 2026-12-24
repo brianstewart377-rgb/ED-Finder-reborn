@@ -8,7 +8,9 @@ is kept of each system some member has, only when it is a new one, and dropped
 after a year; the nightly work neither fails nor writes where 048 is not
 applied or nobody has a system, and never takes the markets down with it; and
 nothing a member is told, or a visitor, says that another member has a system:
-the history they see starts on the first night they had it themselves.
+the history they see starts on the first night they had it themselves, and what a
+player saw of a system since the night (migration 062) is told to those who had
+it that night and to nobody else.
 
 The systems and factions are real: Spansh's records of ten systems, and what
 EDSM had read of them on the nights before (tests/fixtures/factions). EDSM does
@@ -218,7 +220,7 @@ def database(factions_database, monkeypatch):
     # Again, over tables that are there: the owner may press it twice.
     factions_database.execute(MIGRATION.read_text(encoding="utf-8"))
     for table in (factions.READINGS, factions.WATCH, factions.CLAIMS, factions.PLANS, factions.NOTES,
-                  factions.MARKS, "v3_state.system_state"):
+                  factions.MARKS, factions.SEEN, "v3_state.system_state"):
         factions_database.execute(f"DELETE FROM {table}")
     limiter.reset()
     who_is_asking_from_a_header(monkeypatch)
@@ -562,7 +564,8 @@ def test_a_reading_from_over_a_year_ago_is_not_kept_only_to_be_dropped_again(dat
 def test_a_night_when_nobody_has_a_system(database):
     report = a_night(database, read("32 Lyncis", 1))
     assert report.as_dict() | {"seconds": 0} == {
-        "members": 0, "systems": 0, "systems_written": 0, "rows_written": 0, "rows_dropped": 0, "seconds": 0}
+        "members": 0, "systems": 0, "systems_written": 0, "rows_written": 0, "rows_dropped": 0, "seen_cleared": 0,
+        "seconds": 0}
 
 
 @pg
@@ -647,3 +650,104 @@ def test_every_question_finds_its_readings_by_the_primary_key(database):
         assert any(node.get("Index Name") == "faction_reading_pkey" for node in nodes), nodes
         assert not [node for node in nodes
                     if node["Node Type"] == "Seq Scan" and node["Relation Name"] == "faction_reading"], nodes
+
+
+# -- what a player saw since the night (migration 062) ---------------------------------------------
+
+
+def seen(connection, name: str, days_ago: float, population: int = 77, **shares: float) -> datetime:
+    """Somebody came by, and the listener kept it: the real record, with other shares."""
+    record = read(name, days_ago, **shares)
+    kept = [{"name": one["name"], "allegiance": one["allegiance"], "government": one["government"],
+             "influence": one["influence"], "active": ["Boom"], "coming": [], "ending": []} for one in record["factions"]]
+    when = at(record["date"])
+    connection.execute(
+        f"INSERT INTO {factions.SEEN} (system_id64, seen_at, population, controlling_faction, factions) "
+        "VALUES (%s, %s, %s, %s, %s::jsonb) ON CONFLICT (system_id64) DO UPDATE SET seen_at = excluded.seen_at, "
+        "population = excluded.population, controlling_faction = excluded.controlling_faction, factions = excluded.factions",
+        (record["id64"], when, population, max(kept, key=lambda one: one["influence"])["name"], json.dumps(kept)))
+    return when
+
+
+THREE = (("mine", f"/systems/{LYNCIS}/factions"), ("theirs", f"/systems/{LYNCIS}/factions"),
+         ("nobody", f"/systems/{LYNCIS}/factions"))
+TURNED = {"The_Armory_Coalition": 0.444444, "The_Fatherhood": 0.482482}
+
+
+@pg
+def test_a_member_sees_what_a_player_saw_since_whole_and_nobody_else_can_tell(database):
+    claimed(database, LYNCIS)
+    a_night(database, read("32 Lyncis", 6))
+    a_night(database, read("32 Lyncis", 1))
+    was, *_ = ask(database, *THREE)
+    kept = rows(database)
+    when = seen(database, "32 Lyncis", 0.01, **TURNED)
+    mine, theirs, visitor = ask(database, *THREE)
+    # To anybody else the system is as the night left it: the same answer, to the letter.
+    assert theirs == visitor == was and was["read_at"] < text_of(when)
+    assert (mine["read_at"], mine["population"]) == (text_of(when), 77)
+    assert [(one["name"], one["influence"], one["controlling"], one["active"]) for one in mine["factions"]] == [
+        ("The Fatherhood", 0.482482, True, ["Boom"]), ("The Armory Coalition", 0.444444, False, ["Boom"]),
+        ("HIP 43296 Labour", 0.073073, False, ["Boom"])]
+    # On the Factions page too, with the change since the first night's reading. The history has none of it.
+    listed = ask(database, ("mine", "/my-factions"))[0]["systems"][0]
+    assert (listed["system_name"], listed["read_at"], listed["factions"]) == ("32 Lyncis", mine["read_at"], mine["factions"])
+    assert listed["before"]["controlling"] == "The Armory Coalition" and rows(database) == kept
+    assert len(history(database)["readings"]) == 2
+
+
+@pg
+def test_a_member_who_puts_a_system_on_their_list_is_not_told_that_it_was_on_one(database):
+    claimed(database, LYNCIS)
+    a_night(database, read("32 Lyncis", 1))
+    seen(database, "32 Lyncis", 0.02, **TURNED)
+    before = ask(database, *THREE)
+    # They bookmark it to find out: that day, and after the night, they see the night's picture.
+    bookmarked(database, LYNCIS, THEIRS)
+    assert ask(database, *THREE) == before
+    report = a_night(database)
+    mine, theirs, visitor = ask(database, *THREE)
+    assert report.seen_cleared == 1 and mine == theirs == visitor == before[2]
+    # From then on both see what players see.
+    when = seen(database, "32 Lyncis", 0.001, **TURNED)
+    mine, theirs, visitor = ask(database, *THREE)
+    assert mine == theirs and mine["read_at"] == text_of(when) and visitor == before[2]
+
+
+@pg
+def test_the_newer_of_the_two_counts_and_the_night_clears_what_its_picture_has(database):
+    claimed(database, LYNCIS)
+    bookmarked(database, ACHENAR)
+    a_night(database, read("32 Lyncis", 2), read("Achenar", 2))
+    seen(database, "32 Lyncis", 1.5, **TURNED)
+    seen(database, "Achenar", 0.1)
+    # The night's file has a later reading of one, and is behind for the other.
+    the_refresh(database, read("32 Lyncis", 1), read("Achenar", 1))
+    lyncis, achenar = ask(database, ("mine", f"/systems/{LYNCIS}/factions"), ("mine", f"/systems/{ACHENAR}/factions"))
+    assert lyncis["factions"][0]["name"] == "The Armory Coalition" and achenar["population"] == 77
+    kept = len(rows(database))
+    report = faction_history.keep(database)
+    held = [row[0] for row in database.execute(f"SELECT system_id64 FROM {factions.SEEN}").fetchall()]
+    assert (report.seen_cleared, held) == (1, [ACHENAR])
+    # Of each a night's reading more, by the file's own time, and nothing of the player's: no day twice, none mixed.
+    assert len(rows(database)) == kept + 3 + len(RECORDS["Achenar"]["factions"])
+    assert {row[1] for row in rows(database, ACHENAR)} == {
+        at(ask(database, ("nobody", f"/systems/{ACHENAR}/factions"))[0]["read_at"]), rows(database, ACHENAR)[0][1]}
+    # Nobody has it any more: it goes, however new.
+    database.execute(f"DELETE FROM {factions.NOTES}")
+    assert faction_history.keep(database).seen_cleared == 1
+    assert database.execute(f"SELECT count(*) FROM {factions.SEEN}").fetchone() == (0,)
+
+
+@pg
+def test_before_062_every_answer_is_the_nights(database):
+    claimed(database, LYNCIS)
+    a_night(database, read("32 Lyncis", 1))
+    asked = (*THREE, ("mine", "/my-factions"))
+    empty = ask(database, *asked)
+    database.execute(f"ALTER TABLE {factions.SEEN} RENAME TO system_seen_away")
+    try:
+        assert ask(database, *asked) == empty and faction_history.keep(database).seen_cleared == 0
+    finally:
+        database.execute("ALTER TABLE v3_observe.system_seen_away RENAME TO system_seen")
+    assert empty[0] == empty[1] == empty[2]

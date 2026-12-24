@@ -341,14 +341,17 @@ const CLOCK = new Intl.DateTimeFormat(LANGUAGE, {
 });
 export const clock = (when: string): string => CLOCK.format(new Date(when));
 
-/** How long ago a system's factions were read: "20 hours ago", "3 days ago". */
+/** How long ago a system's factions were read: "12 minutes ago", "20 hours ago",
+ * "3 days ago". */
 export function readAgo(when: string | null | undefined, now: Date): string {
   const time = when ? Date.parse(when) : NaN;
   if (Number.isNaN(time)) return 'not known when';
   const ago = (count: number, what: string) =>
     `${figure(count)} ${what}${count === 1 ? '' : 's'} ago`;
-  const hours = Math.floor((now.getTime() - time) / 3_600_000);
-  if (hours < 1) return 'just now';
+  const minutes = Math.floor((now.getTime() - time) / 60_000);
+  if (minutes < 2) return 'just now';
+  if (minutes < 60) return ago(minutes, 'minute');
+  const hours = Math.floor(minutes / 60);
   return hours < 24 ? ago(hours, 'hour') : ago(Math.floor(hours / 24), 'day');
 }
 
@@ -358,5 +361,5 @@ export const HELP = {
   lead: 'How many points the faction in control is ahead of the next one. When two factions meet at the same share, a conflict can start.',
   change:
     'How much the lead has changed since a reading about a week older, or the last one before.',
-  read: 'When a player was last there and their game sent the figures in. The site takes them over once a night.',
+  read: 'When a player was last there and their game sent the figures in. For the systems on your own list the site takes them over at once, for any other once a night.',
 } as const;

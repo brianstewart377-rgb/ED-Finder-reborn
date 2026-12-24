@@ -10,7 +10,9 @@ Two different facts, which are never mixed:
 * ``run_by``: the faction that runs the station itself, as somebody docking
   there last saw it, with the day (``v3_observe.station_seen``, migration 055);
 * ``system_run_by``: the faction in control of the station's system, from the
-  nightly file. It often runs a few of the stations there and not the rest.
+  nightly file, or, for a system on the member's own list, from a player who came
+  by since (``factions.seen_since``). It often runs a few of the stations there
+  and not the rest.
 
 Asked for one system at a time, when somebody opens the box that says where its
 claim is sold (``can_claim`` answers for a whole page, with the nearest place
@@ -25,6 +27,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Final, NamedTuple, Optional
 
+from edfinder_api import factions
 from edfinder_api.can_claim import ANCHORS, FAR_FROM_STAR_LS, NEIGHBOURS, SELLERS, SERVICE, Seller, sellers_kept
 from edfinder_api.claim_rule import CLAIM_REACH_LY
 
@@ -130,6 +133,15 @@ def one_of_each(places: Iterable[Place], most: int = MOST_LISTED) -> Places:
         first.setdefault((one.run_by, None if one.run_by else one.seller.system_id64), one)
     listed = list(first.values())
     return Places(listed[:most], max(0, len(listed) - most))
+
+
+def with_who_runs_the_system(places: Places, seen: Mapping[int, factions.Picture]) -> Places:
+    """Each place with who runs its system now, where that is known better than
+    from the night's file (``factions.seen_since``, for one member)."""
+    return places._replace(listed=[
+        replace(one, system_run_by=newer.controlling)
+        if (newer := seen.get(one.seller.system_id64)) is not None and newer.controlling else one
+        for one in places.listed])
 
 
 async def load(conn: Any, schema: str, system_id64: int) -> Optional[Places]:

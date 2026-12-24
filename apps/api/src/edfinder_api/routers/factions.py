@@ -1,7 +1,8 @@
 """Who runs a system, and how the member's own systems stand.
 
 - ``GET /api/v1/systems/{system}/factions``: the factions of any system, from
-  the newest picture. Works signed out.
+  the night's picture. Works signed out. A member who has the system on their
+  own list gets what a player saw of it since, where that is newer.
 - ``GET /api/v1/my-factions``: the member's own systems with their factions,
   each with an earlier reading to measure a change from, and after them the ones
   that a faction they follow is in. Which they follow is a mark
@@ -137,11 +138,14 @@ def _factions(picture: kept.Picture) -> list[SystemFaction]:
 @limiter.limit("120/minute")
 async def get_system_factions(
     request: Request, response: Response, system_id64: SystemInPath,
-    pool: asyncpg.Pool = Depends(get_readonly_pool),
+    pool: asyncpg.Pool = Depends(get_pool), readonly: asyncpg.Pool = Depends(get_readonly_pool),
 ) -> SystemFactions:
     """The factions of a system, as last read in the game."""
-    async with pool.acquire() as conn:
-        found = (await kept.pictures(conn, [system_id64])).get(system_id64)
+    user = await get_request_user(request)
+    if user is not None:
+        response.headers.update(PRIVATE)
+    async with (readonly if user is None else pool).acquire() as conn:
+        found = (await kept.pictures(conn, [system_id64], user.account_id if user else None)).get(system_id64)
     if found is None:
         return SystemFactions(system_id64=str(system_id64), population=0, factions=[])
     return SystemFactions(system_id64=str(system_id64), population=found.population, read_at=found.read_at,
@@ -159,7 +163,7 @@ async def get_my_factions(
     response.headers.update(PRIVATE)
     async with pool.acquire() as conn:
         mine, left_out, without = await kept.own_systems(conn, user.account_id)
-        now = await kept.pictures(conn, [one.system_id64 for one in mine]) if mine else {}
+        now = await kept.pictures(conn, [one.system_id64 for one in mine], user.account_id) if mine else {}
         followed = await kept.followed(conn, user.account_id)
         ready = await kept.ready(conn)
         before = await kept.before(conn, user.account_id, list(now.values())) if ready and now else {}

@@ -20,6 +20,7 @@
   } from '$lib/features/build/commanders';
   import Term from '$lib/features/explore/Term.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
+  import { thisMinute } from '$lib/words/this-minute';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import { commanderShown } from '$lib/persistence/stores';
   import {
@@ -49,7 +50,8 @@
   import SystemRows, { type SystemRow } from './SystemRows.svelte';
   import SystemSwitch from './SystemSwitch.svelte';
 
-  let { now = new Date() }: { now?: Date } = $props();
+  let { now: given }: { now?: Date } = $props();
+  const now = $derived(given ?? thisMinute());
 
   const accountId = $derived(
     $auth.authenticated ? ($auth.user?.account_id ?? null) : null,
