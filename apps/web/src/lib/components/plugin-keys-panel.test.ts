@@ -214,6 +214,47 @@ describe('keys for the EDMC plugin on the Account page', () => {
     confirm.mockRestore();
   });
 
+  it('asks again when the member comes back to the page, and keeps what it has', async () => {
+    const heard = {
+      ...made,
+      last_used_at: new Date().toISOString(),
+      commanders: [
+        { name: 'Test Commander One', game_at: new Date().toISOString() },
+      ],
+    };
+    vi.mocked(api.getPluginKeys)
+      .mockResolvedValueOnce([made])
+      .mockResolvedValueOnce([heard])
+      .mockRejectedValue(new Error('no connection'));
+    render(PluginKeysPanel);
+    expect(await screen.findByTestId('your-pc')).toHaveTextContent(
+      'Not used yet',
+    );
+    await fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() =>
+      expect(screen.getByTestId('your-pc')).toHaveTextContent(
+        'Test Commander One',
+      ),
+    );
+    await fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(api.getPluginKeys).toHaveBeenCalledTimes(3));
+    expect(screen.getByTestId('your-pc')).toHaveTextContent('In touch');
+    expect(screen.queryByTestId('plugin-keys-problem')).toBeNull();
+  });
+
+  it('does not ask while it is folded away, and does when it is opened', async () => {
+    vi.mocked(api.getPluginKeys).mockResolvedValue([made]);
+    const fold = document.body.appendChild(document.createElement('details'));
+    render(PluginKeysPanel, { target: fold });
+    await screen.findByText('gaming PC');
+    await fireEvent(document, new Event('visibilitychange'));
+    expect(api.getPluginKeys).toHaveBeenCalledTimes(1);
+    fold.open = true;
+    await fireEvent(fold, new Event('toggle'));
+    await waitFor(() => expect(api.getPluginKeys).toHaveBeenCalledTimes(2));
+    fold.remove();
+  });
+
   it('says so plainly when the site is not ready for keys yet', async () => {
     vi.mocked(api.getPluginKeys).mockRejectedValue(
       new ApiError(503, '/api/v1/plugin/keys', {

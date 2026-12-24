@@ -2,7 +2,6 @@
   // Keys for ED-Finder's EDMC plugin ("Haul — design", step 2a). A key is
   // shown once, straight after it is made; the site keeps only a scrambled
   // copy, so it can never show it again.
-  import { LANGUAGE } from '$lib/words/figures';
   import { onDestroy } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
@@ -12,6 +11,7 @@
     type PluginKey,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import YourPcs from '$lib/features/pcs/YourPcs.svelte';
   import { BOXES } from './plugin-sent';
   import PluginSent from './PluginSent.svelte';
   import SidePanel from './SidePanel.svelte';
@@ -35,16 +35,6 @@
   let sentButton = $state<HTMLButtonElement>();
 
   const live = $derived(keys.filter((key) => !key.revoked_at));
-
-  function when(value: string | null | undefined, never: string): string {
-    if (!value) return never;
-    const date = new Date(value);
-    if (Number.isNaN(date.valueOf())) return never;
-    return new Intl.DateTimeFormat(LANGUAGE, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date);
-  }
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -79,6 +69,43 @@
       if (mine === generation) loading = false;
     }
   }
+
+  // While it can be seen it asks again every half minute, and when the member
+  // comes back to it: they tick a box in EDMC, and look here whether it helped.
+  // A question that fails says nothing, and the next one comes soon.
+  const AGAIN_EVERY_MS = 30_000;
+  let section = $state<HTMLElement>();
+  async function askAgain(): Promise<void> {
+    if (
+      live.length === 0 ||
+      loading ||
+      busy !== null ||
+      document.visibilityState !== 'visible' ||
+      section?.closest('details:not([open])')
+    )
+      return;
+    const mine = ++generation;
+    try {
+      const next = await getPluginKeys();
+      if (mine === generation) keys = next;
+    } catch {
+      // What was read before stays.
+    }
+  }
+  $effect(() => {
+    if (!section) return;
+    const again = () => void askAgain();
+    const timer = setInterval(again, AGAIN_EVERY_MS);
+    document.addEventListener('visibilitychange', again);
+    // Haul keeps all of this folded away.
+    const fold = section.closest('details');
+    fold?.addEventListener('toggle', again);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', again);
+      fold?.removeEventListener('toggle', again);
+    };
+  });
 
   async function make(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -148,7 +175,11 @@
 </script>
 
 {#if $auth.authenticated}
-  <section class="identity-panel" aria-labelledby="plugin-keys-heading">
+  <section
+    class="identity-panel"
+    aria-labelledby="plugin-keys-heading"
+    bind:this={section}
+  >
     <h2 id="plugin-keys-heading">The EDMC plugin</h2>
     <p class="identity-panel-copy">
       It sends your construction sites to Haul as you play, and shows what to
@@ -220,6 +251,9 @@
           </div>
         </div>
       {/if}
+      {#if live.length > 0}
+        <YourPcs keys={live} {busy} oncancel={(key) => void cancel(key)} />
+      {/if}
       <form class="plugin-key-form" onsubmit={(event) => void make(event)}>
         <label for="plugin-key-label">Name for the new key</label>
         <input
@@ -245,31 +279,6 @@
         <p aria-live="polite">Loading your keys…</p>
       {:else if live.length === 0}
         <p class="state-copy">You have no keys yet.</p>
-      {:else}
-        <ul class="identity-list" data-testid="plugin-keys">
-          {#each live as key (key.plugin_key_id)}
-            <li>
-              <div>
-                <strong>{key.label}</strong>
-                <small
-                  >Made {when(key.created_at, 'recently')} · last used {when(
-                    key.last_used_at,
-                    'never',
-                  )}</small
-                >
-              </div>
-              <button
-                type="button"
-                class="quiet-button"
-                onclick={() => void cancel(key)}
-                disabled={busy !== null}
-                aria-label={`Cancel the key ${key.label}`}
-                data-testid={`cancel-plugin-key-${key.plugin_key_id}`}
-                >{busy === key.plugin_key_id ? 'Cancelling…' : 'Cancel'}</button
-              >
-            </li>
-          {/each}
-        </ul>
       {/if}
     {/if}
     <h3 id="plugin-boxes-heading">Three boxes you can tick</h3>

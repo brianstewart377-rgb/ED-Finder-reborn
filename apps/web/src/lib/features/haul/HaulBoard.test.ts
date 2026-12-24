@@ -576,6 +576,15 @@ describe('the Haul page', () => {
     expect(within(setup).getByTestId('plugin-download')).toBeTruthy();
   });
 
+  it('opens what each PC sends from the line about the plugin', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+    render(HaulBoard);
+    const setup = await screen.findByTestId('haul-setup');
+    await fireEvent.click(screen.getByRole('button', { name: 'Your PCs' }));
+    await waitFor(() => expect(setup).toHaveAttribute('open'));
+    expect(within(setup).getByText(/^The EDMC plugin:/u)).toHaveFocus();
+  });
+
   it('puts the plugin setup below the builds, so the table starts near the top', async () => {
     vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
     render(HaulBoard);
