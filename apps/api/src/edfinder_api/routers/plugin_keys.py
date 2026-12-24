@@ -1,7 +1,7 @@
 """Keys for ED-Finder's EDMC plugin (``/api/v1/plugin/keys``).
 
-"Haul — design", step 2a. A signed-in member lists, makes and cancels their
-own keys on the Account page. A key is shown once, in the answer that makes
+"Haul — design", step 2a. A signed-in member lists, makes, renames and cancels
+their own keys on the Account page. A key is shown once, in the answer that makes
 it; only its SHA-256 is kept. Making a key needs a recent sign-in, as linking
 another identity does, because a key lets a program send to the member's
 account. Every write needs the site's own origin. Making and cancelling are
@@ -145,6 +145,25 @@ async def create_plugin_key(
                 conn, event_type="plugin_key.created", succeeded=True, account_id=user.account_id,
                 metadata={"plugin_key_id": str(row["plugin_key_id"])})
     return NewPluginKey(key=PluginKey(**row), secret=secret)
+
+
+@router.patch("/{plugin_key_id}", response_model=PluginKey, operation_id="renamePluginKey")
+@limiter.limit("30/minute")
+async def rename_plugin_key(
+    request: Request, plugin_key_id: uuid.UUID, body: PluginKeyRequest, pool: asyncpg.Pool = Depends(get_pool),
+) -> PluginKey:
+    """Another name for a key, and nothing else: the plugin goes on with it."""
+    require_same_origin(request)
+    user = await _member(request)
+    async with pool.acquire() as conn:
+        await _ready(conn)
+        try:
+            row = await keys.rename_key(conn, user.account_id, plugin_key_id, body.label)
+        except keys.KeyRefused as refused:
+            raise HTTPException(422, str(refused)) from None
+        if row is None:
+            raise HTTPException(404, "No such key")
+        return _shown(row, (await heard.of_member(conn, user.account_id)).get(plugin_key_id))
 
 
 @router.delete("/{plugin_key_id}", status_code=204, operation_id="revokePluginKey")
