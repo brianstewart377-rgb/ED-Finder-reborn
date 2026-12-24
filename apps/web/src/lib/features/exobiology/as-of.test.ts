@@ -222,6 +222,16 @@ describe('with two commanders', () => {
     expect(
       named(together({ total_cr: 0, older }, { total_cr: 30_000 })),
     ).toEqual(['Test Pilot']);
+    // The only one who has any is named as well.
+    expect(
+      whoseEnd(
+        together(
+          { read_to: ago(1), total_cr: 0 },
+          { read_to: '2026-12-20T17:17:00Z' },
+        ),
+        NOW,
+      ),
+    ).toBe('Second Pilot’s journals end on 20 December, 17:17.');
   });
 
   it('does not name one whose journals are of today', () => {

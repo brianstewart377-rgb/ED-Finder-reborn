@@ -17,6 +17,7 @@
     saying: Saying;
   } = $props();
 
+  const uid = $props.id();
   const those = $derived(withSomething(answer, holding));
   let asking = $state(false);
 
@@ -40,7 +41,8 @@
       >Nothing on board any more</Key
     >
     {#if asking && those.length > 1}
-      <span role="group" aria-label="Whose is gone">
+      <span role="group" aria-labelledby={`${uid}-whom`}>
+        <span id={`${uid}-whom`}>For whom?</span>
         {#each those as one (one.journal_fid)}
           <Key disabled={saying.busy} onclick={() => void say(one)}
             >{one.commander}</Key
@@ -62,7 +64,7 @@
     align-items: center;
     gap: 0.5rem;
   }
-  [role='alert'] {
+  span {
     font-size: 0.88rem;
   }
 </style>

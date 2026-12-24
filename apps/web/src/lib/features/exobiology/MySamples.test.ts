@@ -574,7 +574,7 @@ describe('nothing on board any more', () => {
     await openAndRead();
     await fireEvent.click(key()!);
     expect(saying).not.toHaveBeenCalled();
-    const whose = within(box().getByRole('group', { name: 'Whose is gone' }));
+    const whose = within(box().getByRole('group', { name: 'For whom?' }));
     expect(
       whose.getAllByRole('button').map((one) => one.textContent?.trim()),
     ).toEqual(['Test Pilot', 'Second Pilot']);

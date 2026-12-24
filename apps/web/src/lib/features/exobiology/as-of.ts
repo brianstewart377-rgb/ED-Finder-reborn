@@ -197,10 +197,11 @@ export function onBoard(asOf: AsOf | null, now: Date): string | null {
     : ` on ${atTime(asOf.said ?? asOf.at, now)}`;
 }
 
-/** Under such a figure of no one moment: where the journals end of those whose
- * cargo it is. */
+/** Under a figure of several commanders: where the journals end of those whose
+ * cargo it is. Not where they all ended together: the figure says when. */
 export function whoseEnd(asOf: AsOf | null, now: Date): string | null {
-  if (!asOf?.apart || asOf.now || asOf.ends.length === 0) return null;
+  if (!asOf || asOf.now || asOf.ends.length === 0) return null;
+  if (!asOf.apart && asOf.ends.length > 1) return null;
   const each = asOf.ends.map(
     ({ whose, at }, place) =>
       `${whose}’s ${place === 0 ? 'journals end ' : ''}on ${atTime(at, now)}`,

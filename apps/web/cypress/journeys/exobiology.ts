@@ -56,6 +56,33 @@ function aMemberOnExobiology(
   return trips;
 }
 
+/** "Nothing on board any more" of the first commander: only what the second one
+ * has is left, until it is taken back. */
+function theSiteTakesTheirWord(): void {
+  cy.fixture('journeys/exobiology-my-samples.json').then((kept) => {
+    const [, first, second] = kept.holdings;
+    const gone = {
+      ...first,
+      said_empty_at: new Date().toISOString(),
+      samples: [],
+      unfinished: [],
+      samples_total: 0,
+      samples_cr: 0,
+      scans: { ...first.scans, bodies: 0, systems: 0, mapped: 0, worth_cr: 0 },
+      total_cr: 0,
+    };
+    const together = { ...second, commander: null, journal_fid: null };
+    cy.intercept('POST', '/api/v1/exobiology/nothing-on-board', (request) => {
+      expect(request.body.journal_fid).to.equal(first.journal_fid);
+      request.reply(
+        request.body.nothing
+          ? { ...kept, holdings: [together, gone, second] }
+          : kept,
+      );
+    });
+  });
+}
+
 function aMemberFindsTargets(): ReturnType<typeof aMembersTrips> {
   const trips = aMemberOnExobiology();
   cy.get('#exo-start').should('have.value', 'Eta Carinae');
@@ -278,7 +305,8 @@ describe('What a member does on the Exobiology page', () => {
       'contain.text',
       'On board, as far as is known',
     );
-    // What this very member has to do. Two commanders: the oldest journals.
+    // What this very member has to do. Two commanders, and one whose journals
+    // are not of today.
     cy.get('[data-testid=exo-lose]')
       .contains('button', 'Bring it up to date')
       .click();
@@ -290,6 +318,19 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-sample]').should('have.length', 5);
     cy.injectAxe();
     cy.checkA11y();
+    // They sold it where the site could not see, and take that back.
+    theSiteTakesTheirWord();
+    cy.contains('button', 'Nothing on board any more').click();
+    cy.contains('[data-testid=nothing-on-board] button', 'Test Pilot').click();
+    cy.get('[data-testid=said-empty]').should(
+      'contain.text',
+      'that Test Pilot had nothing on board.',
+    );
+    cy.get('[data-testid=exo-sample]').should('have.length', 1);
+    cy.checkA11y();
+    cy.get('[data-testid=said-empty]').contains('button', 'Undo').click();
+    cy.get('[data-testid=said-empty]').should('not.exist');
+    cy.get('[data-testid=exo-sample]').should('have.length', 5);
     cy.get('[data-testid=exo-month]').eq(7).focus();
     cy.get('[data-testid=exo-income-said]').should(
       'contain.text',
