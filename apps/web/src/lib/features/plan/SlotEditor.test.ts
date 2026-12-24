@@ -22,7 +22,7 @@ describe('commander slot editor', () => {
     });
     await fireEvent.click(
       screen.getByRole('button', {
-        name: 'Orbital slots on A 1: 0 used, 4 total',
+        name: '0/4 orbital slots used on A 1',
       }),
     );
     const tablist = document.createElement('div');
@@ -48,7 +48,7 @@ describe('commander slot editor', () => {
       onchange,
     });
     const trigger = screen.getByRole('button', {
-      name: 'Orbital slots on A 1: 2 used, unknown total',
+      name: '2 orbital slots used on A 1',
     });
     expect(trigger).toHaveTextContent('2/?');
     await fireEvent.click(trigger);
@@ -123,7 +123,7 @@ describe('commander slot editor', () => {
       onchange: vi.fn(),
     });
     const trigger = screen.getByRole('button', {
-      name: 'Surface slots on B 2: 0 used, 4 total',
+      name: '0/4 surface slots used on B 2',
     });
     trigger.focus();
     await fireEvent.click(trigger);
@@ -147,6 +147,38 @@ describe('commander slot editor', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('begins its spoken name with the figures in the box, and the pop-up text says them in words', async () => {
+    const { rerender } = render(SlotEditor, {
+      label: 'A 1',
+      kind: 'orbital',
+      used: 1,
+      value: 3,
+      onchange: vi.fn(),
+    });
+    const box = screen.getByRole('button');
+    expect(box).toHaveTextContent('1/3');
+    expect(box).toHaveAccessibleName('1/3 orbital slots used on A 1');
+    // Not the pop-up text, which would be the whole of it a second time.
+    expect(box).toHaveAccessibleDescription('2 free');
+    expect(box.title).toBe('Orbital slots on A 1: 1 used, 3 total');
+    await rerender({ keep: 1 });
+    expect(box).toHaveAccessibleName(
+      '1/3 orbital slots used on A 1, 1 left empty',
+    );
+    await rerender({ keep: 0, value: null });
+    expect(box).toHaveTextContent('1/?');
+    expect(box).toHaveAccessibleName('1 orbital slots used on A 1');
+    expect(box).toHaveAccessibleDescription('total unknown');
+    // A guess is told by its own words, not by the sign for one.
+    await rerender({ kind: 'surface', value: 3, source: 'predicted' });
+    expect(box).toHaveTextContent('1/~3');
+    expect(box).toHaveAccessibleName('1/3 surface slots used on A 1');
+    expect(box).toHaveAccessibleDescription('our guess');
+    await rerender({ used: 0, value: null, disabled: true });
+    expect(box).toHaveAccessibleName('0 surface slots on A 1');
+    expect(box).toHaveAccessibleDescription('not available');
+  });
+
   it('marks over-capacity counts with words as well as styling', () => {
     render(SlotEditor, {
       label: 'A Belt',
@@ -157,7 +189,7 @@ describe('commander slot editor', () => {
     });
     expect(
       screen.getByRole('button', {
-        name: 'Orbital slots on A Belt: 3 used, 1 total, over capacity',
+        name: '3/1 orbital slots used on A Belt, over capacity',
       }),
     ).toHaveClass('over-capacity');
     expect(screen.getByText('Over capacity')).toBeInTheDocument();
@@ -173,7 +205,7 @@ describe('commander slot editor', () => {
       onchange: vi.fn(),
     });
     const trigger = screen.getByRole('button', {
-      name: 'Surface slots on A: not available',
+      name: '0 surface slots on A',
     });
     expect(trigger).toBeDisabled();
     expect(trigger).toHaveTextContent(/^0$/);

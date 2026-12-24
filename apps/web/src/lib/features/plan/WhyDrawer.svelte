@@ -254,7 +254,7 @@
                   <button
                     type="button"
                     disabled={!canInsert}
-                    aria-label={`Add ${payerName} before this step`}
+                    aria-label={`Add before this step: ${payerName}`}
                     onclick={() => oninsert(facilityId)}
                     >Add before this step</button
                   >

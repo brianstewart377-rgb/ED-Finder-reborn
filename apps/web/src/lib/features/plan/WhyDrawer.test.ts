@@ -142,7 +142,7 @@ describe('plan step Why drawer', () => {
     const dialog = screen.getByRole('dialog', { name: 'Step 2: Second port' });
     const close = screen.getByRole('button', { name: 'Close why panel' });
     const insert = screen.getByRole('button', {
-      name: 'Add Orbital Outpost before this step',
+      name: 'Add before this step: Orbital Outpost',
     });
     await waitFor(() => expect(dialog).toHaveFocus());
     expect(dialog).toHaveAttribute('aria-modal', 'true');
@@ -239,7 +239,7 @@ describe('plan step Why drawer', () => {
     const input = props();
     const { rerender } = render(WhyDrawer, input);
     const insert = screen.getByRole('button', {
-      name: 'Add Orbital Outpost before this step',
+      name: 'Add before this step: Orbital Outpost',
     });
     await fireEvent.click(insert);
     expect(input.oninsert).toHaveBeenCalledWith('outpost');

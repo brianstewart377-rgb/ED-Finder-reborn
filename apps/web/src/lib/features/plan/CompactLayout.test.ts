@@ -172,12 +172,12 @@ describe('compact planner layout', () => {
     }
     expect(
       screen.getByRole('button', {
-        name: 'Orbital slots on Compact Test System A: 2 used, unknown total',
+        name: '2 orbital slots used on Compact Test System A',
       }),
     ).toHaveTextContent('2/?');
     expect(
       screen.getByRole('button', {
-        name: 'Surface slots on Compact Test System A: not available',
+        name: '0 surface slots on Compact Test System A',
       }),
     ).toBeDisabled();
   });
@@ -187,10 +187,11 @@ describe('compact planner layout', () => {
     const system = renderSystem(fixture);
     for (const site of fixture.model.sites) {
       const tile = within(system.container).getByRole('button', {
-        name: new RegExp(
-          `^Step ${fixture.model.sites.indexOf(site) + 1}, ${fixture.model.sites.indexOf(site) === 0 ? 'Primary Port, ' : ''}${STATUS_LABELS[site.status]},`,
-        ),
+        name: new RegExp(`, ${fixture.model.sites.indexOf(site) + 1}, `),
       });
+      expect(tile).toHaveAccessibleName(
+        new RegExp(`, ${STATUS_LABELS[site.status]},`),
+      );
       expect(tile.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     }
     const order = renderOrder(fixture);

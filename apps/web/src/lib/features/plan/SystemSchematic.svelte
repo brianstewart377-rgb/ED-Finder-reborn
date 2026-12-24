@@ -79,8 +79,14 @@
     const look = looks(item.body_ref);
     return look ? `${item.name}, ${look.words}` : item.name;
   }
+  /** Its name as it stands under it: "Star B", "10 a". */
+  const nameOf = (item: SchematicItem): string =>
+    placeName({ name: item.name, body: { body_type: item.kind } }, systemName);
+  /** Its spoken name begins with the one on screen (WCAG 2.5.3). */
   function label(item: SchematicItem): string {
-    return `${title(item)}${item.moons ? `, ${moonNote(item.moons)}` : ''}: ${item.marker ?? 'no builds'}`;
+    const name = nameOf(item);
+    const kind = looks(item.body_ref)?.words ?? name;
+    return `${name}${kind === name ? '' : `, ${kind}`}${item.moons ? `, ${moonNote(item.moons)}` : ''}: ${item.marker ?? 'no builds'}`;
   }
   /** The key's circle: a few of the body colours side by side. */
   const keyColours = `conic-gradient(${[
@@ -274,12 +280,7 @@
                   class="schematic-disc"
                 />
                 <span class="schematic-tag">
-                  <span class="schematic-name"
-                    >{placeName(
-                      { name: item.name, body: { body_type: item.kind } },
-                      systemName,
-                    )}</span
-                  >
+                  <span class="schematic-name">{nameOf(item)}</span>
                   {#if here.length}<span
                       class="schematic-builds"
                       data-schematic-builds={here.length}

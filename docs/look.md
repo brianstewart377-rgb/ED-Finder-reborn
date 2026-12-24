@@ -32,6 +32,11 @@ lettering and the logo. It never moves anything.
 5. **It runs beside the game.** Nothing moves by itself, no blur, no filter over
    a large area. Movement answers a press, and stops for anyone who has asked
    their computer for less of it.
+6. **A key is called by the words on it.** Where a key needs a longer name for a
+   screen reader, that name has the words on the key in it, in their order, and
+   what it adds comes after them: "Put back Test Site", "0/1 orbital slots used
+   on 3 a". Someone who speaks to their computer says what they see. The
+   journeys check it.
 
 ## Which token
 

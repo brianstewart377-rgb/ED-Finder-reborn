@@ -240,7 +240,7 @@
               {#if fresh}
                 <Key
                   disabled={busy !== null}
-                  aria-label={`Let ${nameOf(member)} back in`}
+                  aria-label={`Let back in: ${nameOf(member)}`}
                   onclick={() => letBackIn(member)}>Let back in</Key
                 >
               {:else}

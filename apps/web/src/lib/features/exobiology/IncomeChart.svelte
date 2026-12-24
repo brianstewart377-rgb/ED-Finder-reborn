@@ -77,7 +77,7 @@
             class="column"
             bind:this={columns[place]}
             tabindex={place === stopAt ? 0 : -1}
-            aria-label={monthLine(one)}
+            aria-label={monthLine(one, `${one.short} ${one.key.slice(0, 4)}`)}
             onkeydown={move}
             onfocus={() => (at = shown = place)}
             onblur={() => (shown = null)}

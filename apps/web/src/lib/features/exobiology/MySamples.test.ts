@@ -575,10 +575,12 @@ describe('the income', () => {
     await openAndRead();
     const columns = screen.getAllByTestId('exo-month');
     expect(columns).toHaveLength(12);
+    // As it is written under the column: "Jan".
+    expect(columns[0]).toHaveTextContent(/^Jan$/u);
     expect(columns[0]).toHaveAccessibleName(
-      'January 2026: 2.6 M from samples, 0 from scans',
+      'Jan 2026: 2.6 M from samples, 0 from scans',
     );
-    expect(columns[1]).toHaveAccessibleName('February 2026: nothing sold');
+    expect(columns[1]).toHaveAccessibleName('Feb 2026: nothing sold');
     // 2.6 + 3.2 + 57.9 + 16.6 + 15.0 million; the big sale of 2023 is older.
     expect(said('exo-income-said')).toBe(
       '95.3 M in these 12 months, up to 21 December 2026',

@@ -23,9 +23,7 @@
   <button
     type="button"
     class="quiet-button"
-    aria-label={compared
-      ? `Remove ${snapshot.name} from comparison`
-      : `Compare ${snapshot.name}`}
+    aria-label={`${compared ? 'Comparing' : 'Compare'} ${snapshot.name}`}
     aria-pressed={compared}
     disabled={!$compare.hydrated}
     onclick={() => {

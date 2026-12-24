@@ -167,7 +167,7 @@ describe("the owner's page", () => {
     expect(api.stopMember).toHaveBeenCalledWith('account-one');
     expect(await screen.findByText('Stopped')).toBeVisible();
     await fireEvent.click(
-      screen.getByRole('button', { name: /^Let Test Commander One/ }),
+      screen.getByRole('button', { name: /^Let back in: Test Commander One/ }),
     );
     expect(api.letMemberBackIn).toHaveBeenCalledWith('account-one');
   });

@@ -190,7 +190,7 @@
                 type="button"
                 class="quiet-button"
                 disabled={busy}
-                aria-label={`Stop sharing with ${name}`}
+                aria-label={`Remove ${name}`}
                 onclick={() => void remove(name)}
                 data-testid="haul-share-remove">Remove</button
               >

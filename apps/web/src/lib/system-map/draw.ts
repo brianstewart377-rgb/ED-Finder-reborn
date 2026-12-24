@@ -129,8 +129,12 @@ export function lookOf(
 }
 
 /** What a screen reader and a tooltip say of a body. */
-export function spokenOf(node: MapNode): string {
-  const parts = [`${node.short}, ${lookOf(node).words}`];
+export const spokenOf = (node: MapNode): string =>
+  `${node.short}, ${aboutOf(node)}`;
+
+/** The same without its name. */
+export function aboutOf(node: MapNode): string {
+  const parts = [lookOf(node).words];
   const slots = node.groundSlots?.count ?? null;
   if (node.orbit.length > 0) parts.push(`${node.orbit.length} in orbit`);
   if (node.ground.length > 0) parts.push(`${node.ground.length} on the ground`);

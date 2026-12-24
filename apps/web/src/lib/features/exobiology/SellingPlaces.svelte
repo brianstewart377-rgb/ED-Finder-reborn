@@ -75,7 +75,7 @@
     <NextInEdmc {route} stop={sellingStop(one, what)} {commander} />
     <Key
       href={mapHref(one.system.id64)}
-      aria-label={`Show ${one.system.name} on the map`}>Show on map</Key
+      aria-label={`Show on map: ${one.system.name}`}>Show on map</Key
     >
   </span>
 {/snippet}

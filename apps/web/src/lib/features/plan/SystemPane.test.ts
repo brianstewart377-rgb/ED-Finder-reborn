@@ -43,7 +43,7 @@ function renderSystem(fixture = siteGroupsFixture(), onselectsite = vi.fn()) {
 }
 
 function siteButton(step: number) {
-  return screen.getByRole('button', { name: new RegExp(`^Step ${step},`) });
+  return screen.getByRole('button', { name: new RegExp(`, ${step}, `) });
 }
 
 afterEach(cleanup);
@@ -159,13 +159,13 @@ describe('surface slot sources', () => {
       });
       renderSystem(fixture);
       const surface = screen.getByRole('button', {
-        name: `Surface slots on Compact Test System A 1: 0 used, ${count} total`,
+        name: `0/${count} surface slots used on Compact Test System A 1`,
       });
       expect(surface).toHaveTextContent(`0/~${count}`);
       expect(surface).toHaveAccessibleDescription('our guess');
       expect(
         screen.getByRole('button', {
-          name: 'Orbital slots on Compact Test System A 1: 0 used, unknown total',
+          name: '0 orbital slots used on Compact Test System A 1',
         }),
       ).toHaveTextContent('0/?');
     },
@@ -183,7 +183,7 @@ describe('surface slot sources', () => {
     const model = setSlotCount(fixture.model, '2', 'surface', 0);
     await rerender({ model, onslot });
     const surface = screen.getByRole('button', {
-      name: 'Surface slots on Compact Test System A 1: 0 used, 0 total',
+      name: '0/0 surface slots used on Compact Test System A 1',
     });
     expect(surface).toHaveAccessibleDescription('entered by you');
     expect(surface).toHaveTextContent('0/0');
@@ -216,7 +216,7 @@ describe('surface slot sources', () => {
     });
     renderSystem(fixture);
     const surface = screen.getByRole('button', {
-      name: 'Surface slots on Compact Test System A 1: 0 used, unknown total',
+      name: '0 surface slots used on Compact Test System A 1',
     });
     expect(surface).toHaveTextContent('0/?');
     expect(screen.queryByText('our guess')).not.toBeInTheDocument();
@@ -326,9 +326,13 @@ describe('System pane site groups', () => {
     expect(type.nextElementSibling).toHaveClass('tile-tier');
     expect(type.nextElementSibling).toHaveTextContent(/^Tier 2$/);
     expect(button.querySelector('.plan-chip')).toBeNull();
-    const fullLabel = `Step 3, Planned, ${name}, Communication Installation, High Tech economy, Orbital, Needs info`;
-    expect(button).toHaveAccessibleName(fullLabel);
-    expect(button).toHaveAttribute('title', fullLabel);
+    expect(button).toHaveAccessibleName(
+      `${name}, 3, Communication Installation, Tier 2, Planned, High Tech economy, Orbital, Needs info`,
+    );
+    expect(button).toHaveAttribute(
+      'title',
+      `Step 3, Planned, ${name}, Communication Installation, High Tech economy, Orbital, Needs info`,
+    );
   });
 
   it('uses the facility type once in the name position when the station has no name', () => {
@@ -345,7 +349,7 @@ describe('System pane site groups', () => {
       1,
     );
     expect(button).toHaveAccessibleName(
-      'Step 2, Being built, Research Installation, High Tech economy, Surface',
+      'Research Installation, 2, Being built, Tier 2, High Tech economy, Surface',
     );
     expect(button).toHaveAttribute(
       'title',
@@ -380,7 +384,7 @@ describe('System pane site groups', () => {
       expect(button.getAttribute('title')).not.toContain(site.name);
     }
     expect(siteButton(1)).toHaveAccessibleName(
-      'Step 1, Primary Port, Finished, Primary Outpost, Orbital',
+      'Primary Outpost, 1, Tier 1, Primary Port, Finished, Orbital',
     );
     await fireEvent.click(toggle);
     expect(toggle).toHaveAccessibleName('Show names');
@@ -390,14 +394,17 @@ describe('System pane site groups', () => {
     }
   });
 
-  it('starts the primary accessible name with its step and Primary Port, and selects the site for its card', async () => {
+  it('says which one is the Primary Port, and selects the site for its card', async () => {
     const onselectsite = vi.fn();
     renderSystem(siteGroupsFixture(), onselectsite);
     const button = siteButton(1);
-    const fullLabel =
-      'Step 1, Primary Port, Finished, Colony site 1, Primary Outpost, Orbital';
-    expect(button).toHaveAccessibleName(fullLabel);
-    expect(button).toHaveAttribute('title', fullLabel);
+    expect(button).toHaveAccessibleName(
+      'Colony site 1, 1, Primary Outpost, Tier 1, Primary Port, Finished, Orbital',
+    );
+    expect(button).toHaveAttribute(
+      'title',
+      'Step 1, Primary Port, Finished, Colony site 1, Primary Outpost, Orbital',
+    );
     expect(button.querySelector('.tile-number')).toHaveTextContent(/^★\s*1$/);
     expect(within(button).getByText('★')).toHaveAttribute(
       'aria-hidden',
@@ -495,9 +502,7 @@ describe('System pane site groups', () => {
       const button = siteButton(step);
       expect(button).toHaveClass('plan-tile');
       expect(button).toHaveAccessibleName(
-        expect.stringContaining(
-          `${location}, ${state}, location no longer current`,
-        ),
+        expect.stringContaining(`, ${step}, ${location}, ${state}, `),
       );
       expect(button.getAttribute('aria-label')).toMatch(
         /, location no longer current$/,
@@ -544,7 +549,7 @@ describe('System pane site groups', () => {
     renderSystem(fixture);
     expect(
       screen.getByRole('button', {
-        name: `Orbital slots on ${belt.name}: 1 used, 2 total`,
+        name: `1/2 orbital slots used on ${belt.name}`,
       }),
     ).toBeVisible();
   });
@@ -788,7 +793,7 @@ describe('System pane facility popup', () => {
   it('keeps a slot editor mounted while its task panel is hidden and suspends global keyboard handling', async () => {
     const { rerender } = renderSystem(compactPlanFixture(2, 0));
     const trigger = screen.getByRole('button', {
-      name: /^Orbital slots on Compact Test System A 1:/,
+      name: /orbital slots used on Compact Test System A 1$/,
     });
     await fireEvent.click(trigger);
     await fireEvent.click(
@@ -988,7 +993,7 @@ describe('economies on the system layout', () => {
       economyColour('Extraction'),
     );
     expect(siteButton(31)).toHaveAccessibleName(
-      'Step 31, Finished, Commercial outpost, Extraction economy, Orbital',
+      'Commercial outpost, 31, Tier 1, Finished, Extraction economy, Orbital',
     );
     // Planned, so not there now.
     expect(square(44)).toBeNull();
@@ -999,7 +1004,7 @@ describe('economies on the system layout', () => {
       economyColour('Tourism'),
     );
     expect(siteButton(31)).toHaveAccessibleName(
-      'Step 31, Finished, Commercial outpost, Tourism economy, Orbital',
+      'Commercial outpost, 31, Tier 1, Finished, Tourism economy, Orbital',
     );
     expect(square(44)).toHaveAttribute('title', 'Tourism economy');
   });

@@ -23,7 +23,7 @@
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
   import { colonyProjects } from '$lib/persistence/stores';
   import { stellarClassification } from '$lib/spatial/system-scene';
-  import { lookOf, rgb1, spokenOf } from '$lib/system-map/draw';
+  import { aboutOf, lookOf, rgb1, spokenOf } from '$lib/system-map/draw';
   import { drawnRadius } from '$lib/system-map/layout';
   import type { MapNode, MapTree } from '$lib/system-map/tree';
   import Badge from './kit/Badge.svelte';
@@ -199,21 +199,24 @@
   {#each rows.filter((row) => row.standing.length) as row (row.head.id)}
     <ol class="bodies" aria-label={`Bodies from ${row.head.name} outwards`}>
       {#each row.standing as node (node.id)}
-        {@const moons = node.type === 'star' ? 0 : moonsOf(node)}
+        {@const count = node.type === 'star' ? 0 : moonsOf(node)}
+        {@const moons = count
+          ? `${count} ${count === 1 ? 'moon' : 'moons'}`
+          : ''}
         <li>
+          <!-- svelte-ignore a11y_role_supports_aria_props_implicit (aria-description is for every role: Svelte's list is older) -->
           <button
             type="button"
             title={spokenOf(node)}
-            aria-label={`${spokenOf(node)}. Show it on the Bodies tab`}
+            aria-label={[node.short, moons, aboutOf(node)]
+              .filter(Boolean)
+              .join(', ')}
+            aria-description="Show it on the Bodies tab"
             onclick={() => onbody(node.id)}
           >
             <span class="stand">{@render ball(node, size(node))}</span>
             <span class="short">{node.short}</span>
-            <small
-              >{moons
-                ? `${moons} ${moons === 1 ? 'moon' : 'moons'}`
-                : ''}</small
-            >
+            <small>{moons}</small>
           </button>
         </li>
       {/each}

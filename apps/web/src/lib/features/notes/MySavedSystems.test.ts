@@ -306,6 +306,9 @@ describe('the member’s own list', () => {
       id64: LP.id64,
       coords: LP.place,
     });
+    expect(
+      await screen.findByRole('button', { name: `Comparing ${LP.name}` }),
+    ).toHaveTextContent('Comparing');
   });
 });
 

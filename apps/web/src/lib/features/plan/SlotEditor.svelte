@@ -69,10 +69,25 @@
   const keepWords = $derived(
     kept === 0 ? 'none' : kept === most ? 'all' : `${kept}`,
   );
+  /** The tooltip: the figures in words. */
   const said = $derived(
     disabled
       ? `${slotLabel} slots on ${label}: not available`
       : `${slotLabel} slots on ${label}: ${used} used, ${value ?? 'unknown'} total${overCapacity ? ', over capacity' : ''}${kept ? `, ${keepWords} left empty` : ''}`,
+  );
+  /** Its spoken name begins with the figures as the box shows them (WCAG
+   * 2.5.3); that they are our guess, or what is not known, comes after it. */
+  const spoken = $derived(
+    disabled
+      ? `0 ${kind} slots on ${label}`
+      : `${value === null ? used : `${used}/${value}`} ${kind} slots used on ${label}${overCapacity ? ', over capacity' : ''}${kept ? `, ${keepWords} left empty` : ''}`,
+  );
+  const more = $derived(
+    disabled
+      ? 'not available'
+      : free === null
+        ? 'total unknown'
+        : `${free} free`,
   );
 
   async function toggle() {
@@ -165,6 +180,7 @@
 <svelte:window onkeydown={keydown} onpointerdown={pointerdown} />
 
 <div class="slot-container" bind:this={container} {hidden} inert={hidden}>
+  <!-- svelte-ignore a11y_role_supports_aria_props_implicit (aria-description is for every role: Svelte's list is older) -->
   <button
     bind:this={trigger}
     type="button"
@@ -172,11 +188,12 @@
     data-slot-kind={kind}
     class:over-capacity={overCapacity && !disabled}
     {disabled}
-    aria-label={said}
+    aria-label={spoken}
     aria-haspopup="dialog"
     aria-expanded={open}
     aria-controls={open ? `${id}-editor` : undefined}
     aria-describedby={showSource ? `${id}-source` : undefined}
+    aria-description={showSource ? undefined : more}
     title={showSource ? `${said} (${SOURCE_WORDS[source]})` : said}
     data-slot-source={showSource ? source : undefined}
     onclick={toggle}

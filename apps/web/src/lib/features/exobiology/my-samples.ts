@@ -161,7 +161,7 @@ export function axis(amount: number): string {
 }
 
 /** What a column of the chart stands for. */
-export function monthLine(one: Month): string {
-  if (one.samples + one.scans === 0) return `${one.long}: nothing sold`;
-  return `${one.long}: ${credits(one.samples)} from samples, ${credits(one.scans)} from scans`;
+export function monthLine(one: Month, called = one.long): string {
+  if (one.samples + one.scans === 0) return `${called}: nothing sold`;
+  return `${called}: ${credits(one.samples)} from samples, ${credits(one.scans)} from scans`;
 }

@@ -256,7 +256,7 @@
           {#snippet actions()}
             <Key
               disabled={at < 0 && (full || !place)}
-              aria-label={at < 0 ? `Add ${name}` : `Take ${name} off`}
+              aria-label={`${at < 0 ? 'Add' : 'Take off'} ${name}`}
               onclick={() => (at < 0 ? add(one) : takeOff(one))}
               data-way-add>{at < 0 ? 'Add' : 'Take off'}</Key
             >

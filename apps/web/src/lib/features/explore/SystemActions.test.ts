@@ -24,8 +24,6 @@ it('puts a result of Find beside others in Compare, and takes it out again', asy
   render(SystemActionsTestHost, { system });
   await fireEvent.click(screen.getByRole('button', { name: 'Compare Lave' }));
   expect(get(compare).value[0]).toMatchObject(system);
-  await fireEvent.click(
-    screen.getByRole('button', { name: 'Remove Lave from comparison' }),
-  );
+  await fireEvent.click(screen.getByRole('button', { name: 'Comparing Lave' }));
   expect(get(compare).value).toEqual([]);
 });
