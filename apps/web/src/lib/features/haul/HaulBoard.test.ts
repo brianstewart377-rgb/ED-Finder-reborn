@@ -301,7 +301,7 @@ describe('the Haul page', () => {
     await waitFor(() => expect(key).toHaveAttribute('aria-expanded', 'true'));
     await fireEvent.click(key);
     expect(key).toHaveAttribute('aria-expanded', 'false');
-    // The page asks again every half minute: that opens nothing.
+    // Asking again opens nothing.
     const asked = vi.mocked(api.getHaul).mock.calls.length;
     await fireEvent.click(screen.getByTestId('haul-refresh'));
     await waitFor(() =>
