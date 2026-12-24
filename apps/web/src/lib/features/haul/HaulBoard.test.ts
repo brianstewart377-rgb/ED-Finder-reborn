@@ -18,6 +18,7 @@ import type {
   HaulGood,
   HaulTable,
 } from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
@@ -30,6 +31,7 @@ import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 
 vi.mock('$lib/api/client', async () => ({
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
+  getChanges: vi.fn(),
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulPace: vi.fn(),
@@ -202,6 +204,8 @@ describe('the Haul page', () => {
     vi.resetAllMocks();
     localStorage.clear();
     theAccount.clear();
+    fakeChanges.begin('account-one');
+    vi.mocked(api.getChanges).mockImplementation(fakeChanges.answer);
     commanderShown.hydrate();
     vi.mocked(api.getPluginKeys).mockResolvedValue([]);
     // The carrier link box has its own tests (CarrierLinkBox.test.ts); here the
@@ -996,43 +1000,15 @@ describe('the Haul page', () => {
     // All of them: none need naming.
     expect(lastAsked()).toBeUndefined();
     expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds');
-    // Unticked on the phone, and the member comes back to the PC.
+    // Unticked on the phone.
     theAccount.has['account-one'] = {
       build: { [oldId]: 'on', [recentId]: 'off' },
     };
-    document.dispatchEvent(new Event('visibilitychange'));
+    fakeChanges.say('marks');
     await waitFor(() =>
       expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 2 builds'),
     );
     await waitFor(() => expect(lastAsked()).toEqual([oldId]));
-  });
-
-  it('asks once when they come back to the tab, and not again within ten seconds', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    try {
-      vi.mocked(api.getHaul).mockResolvedValue(oneRecentOneOld());
-      render(HaulBoard);
-      await screen.findByTestId('haul-table');
-      const before = vi.mocked(api.getHaul).mock.calls.length;
-      const asked = () => vi.mocked(api.getHaul).mock.calls.length - before;
-      // The tab says so, and then the window does.
-      const comeBack = async () => {
-        document.dispatchEvent(new Event('visibilitychange'));
-        await new Promise((done) => setTimeout(done, 0));
-        window.dispatchEvent(new Event('focus'));
-        await new Promise((done) => setTimeout(done, 0));
-      };
-      await comeBack();
-      expect(asked()).toBe(1);
-      vi.setSystemTime(Date.now() + 9_000);
-      await comeBack();
-      expect(asked()).toBe(1);
-      vi.setSystemTime(Date.now() + 2_000);
-      await comeBack();
-      expect(asked()).toBe(2);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('shows no other total while a slow account still has to say what is ticked', async () => {
@@ -1910,18 +1886,22 @@ describe('the Haul page', () => {
       );
     });
 
-    it('asks the site again by itself every half minute, without a spinner', async () => {
+    it('goes along with a delivery within a beat, without a spinner, and asks little while nothing changes', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
       render(HaulBoard);
       await screen.findByTestId('haul-table');
-      const asked = vi.mocked(api.getHaul).mock.calls.length;
-      await vi.advanceTimersByTimeAsync(29_000);
-      expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
-      await vi.advanceTimersByTimeAsync(2_000);
-      expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked + 1);
+      const asked = () => vi.mocked(api.getHaul).mock.calls.length;
+      const before = asked();
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(asked()).toBe(before);
+      fakeChanges.tell('haul');
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(asked()).toBe(before + 1);
       // What is on screen stays while it asks.
       expect(screen.getByTestId('haul-table')).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(asked()).toBeLessThanOrEqual(before + 5);
     });
 
     it('keeps what is on screen, and says nothing, when a quiet check fails', async () => {
@@ -1930,7 +1910,10 @@ describe('the Haul page', () => {
       render(HaulBoard);
       await screen.findByTestId('haul-table');
       vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
+      const asked = vi.mocked(api.getHaul).mock.calls.length;
+      fakeChanges.tell('haul');
       await vi.advanceTimersByTimeAsync(31_000);
+      expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked + 1);
       expect(screen.getByTestId('haul-table')).toBeInTheDocument();
       expect(screen.queryByTestId('haul-problem')).toBeNull();
     });
@@ -1944,6 +1927,8 @@ describe('the Haul page', () => {
       document.body.appendChild(box);
       box.focus();
       const asked = vi.mocked(api.getHaul).mock.calls.length;
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      fakeChanges.tell('haul');
       await vi.advanceTimersByTimeAsync(65_000);
       expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
       box.remove();
@@ -1966,6 +1951,7 @@ describe('the Haul page', () => {
       await fireEvent.input(box, { target: { value: '123' } });
       const asked = vi.mocked(api.getHaul).mock.calls.length;
       const window = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      fakeChanges.tell('haul');
       await vi.advanceTimersByTimeAsync(65_000);
       expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
       window.mockReturnValue(false);
@@ -2011,12 +1997,14 @@ describe('the Haul page', () => {
       await minutes(3);
       expect(where).toHaveTextContent(/seen [56] minutes ago/u);
       seen(0, 'Achenar');
-      await minutes(6);
+      fakeChanges.tell('carriers');
+      await minutes(1);
       expect(where).toHaveTextContent('Achenar');
       vi.mocked(api.getHaulCarriers).mockRejectedValue(new Error('away'));
       vi.mocked(api.getHaul).mockRejectedValue(new Error('away'));
+      vi.mocked(api.getChanges).mockRejectedValue(new Error('away'));
       vi.mocked(api.getHaulCarriers).mockClear();
-      await minutes(60);
+      await minutes(65);
       expect(where).toHaveTextContent('Achenar');
       expect(where).not.toHaveTextContent('could not be read');
       expect(
@@ -2040,6 +2028,7 @@ describe('the Haul page', () => {
       tick.focus();
       expect(document.activeElement).toBe(tick);
       let asked = vi.mocked(api.getHaul).mock.calls.length;
+      fakeChanges.tell('haul');
       await vi.advanceTimersByTimeAsync(31_000);
       expect(vi.mocked(api.getHaul).mock.calls.length).toBeGreaterThan(asked);
 
@@ -2048,6 +2037,7 @@ describe('the Haul page', () => {
       select.focus();
       expect(document.activeElement).toBe(select);
       asked = vi.mocked(api.getHaul).mock.calls.length;
+      fakeChanges.tell('haul');
       await vi.advanceTimersByTimeAsync(31_000);
       expect(vi.mocked(api.getHaul).mock.calls.length).toBeGreaterThan(asked);
     });
@@ -2062,6 +2052,8 @@ describe('the Haul page', () => {
       document.body.appendChild(box);
       box.focus();
       const asked = vi.mocked(api.getHaul).mock.calls.length;
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      fakeChanges.tell('haul');
       await vi.advanceTimersByTimeAsync(65_000);
       expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
       box.remove();
@@ -3340,6 +3332,14 @@ describe('the Haul page', () => {
   describe('on a page left open, once the site answers no more', () => {
     const MINUTE = 60_000;
     const line = () => screen.queryByTestId('not-answered');
+    const away = (why: unknown = new Error('network down')) => {
+      vi.mocked(api.getHaul).mockRejectedValue(why);
+      vi.mocked(api.getChanges).mockRejectedValue(why);
+    };
+    const there = () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      vi.mocked(api.getChanges).mockImplementation(fakeChanges.answer);
+    };
     beforeEach(() => {
       vi.useFakeTimers({
         now: new Date(2026, 11, 24, 14, 2),
@@ -3355,7 +3355,7 @@ describe('the Haul page', () => {
     it('says since when after five minutes, keeps the figures, and takes it back', async () => {
       render(HaulBoard);
       await screen.findByTestId('haul-table');
-      vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
+      away();
       // A new build of the site is away for less than that.
       await vi.advanceTimersByTimeAsync(3 * MINUTE);
       expect(line()).toBeNull();
@@ -3365,7 +3365,7 @@ describe('the Haul page', () => {
       );
       expect(screen.getByTestId('haul-table')).toBeInTheDocument();
       expect((await axe.run(document.body)).violations).toEqual([]);
-      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      there();
       await vi.advanceTimersByTimeAsync(MINUTE);
       expect(line()).toBeNull();
     });
@@ -3374,15 +3374,15 @@ describe('the Haul page', () => {
       render(HaulBoard);
       await screen.findByTestId('haul-table');
       // One is asked in vain as the computer goes to sleep, and two as it wakes.
-      vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
+      away();
       await vi.advanceTimersByTimeAsync(MINUTE / 2);
       vi.setSystemTime(Date.now() + 8 * 60 * MINUTE);
       await vi.advanceTimersByTimeAsync(MINUTE);
       expect(line()).toBeNull();
-      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      there();
       await vi.advanceTimersByTimeAsync(MINUTE / 2);
       // It is still away, minutes later: that is said, with the last answer.
-      vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
+      away();
       vi.setSystemTime(Date.now() + 60 * MINUTE);
       await vi.advanceTimersByTimeAsync(MINUTE);
       expect(line()).toBeNull();
@@ -3393,9 +3393,7 @@ describe('the Haul page', () => {
     it('says at once that the sign-in has ended, with the way back in', async () => {
       render(HaulBoard);
       await screen.findByTestId('haul-table');
-      vi.mocked(api.getHaul).mockRejectedValue(
-        new ApiError(401, '/api/v1/haul', { detail: 'Sign-in required' }),
-      );
+      away(new ApiError(401, '/api/v1/haul', { detail: 'Sign-in required' }));
       await vi.advanceTimersByTimeAsync(MINUTE);
       expect(line()).toHaveTextContent(
         'Your sign-in has ended, so nothing here changes any more.',
@@ -3413,6 +3411,7 @@ describe('the Haul page', () => {
       vi.mocked(api.getHaul).mockRejectedValueOnce(new Error('network down'));
       await fireEvent.click(screen.getByTestId('haul-refresh'));
       await screen.findByTestId('haul-problem');
+      fakeChanges.tell('haul');
       await vi.advanceTimersByTimeAsync(MINUTE);
       expect(screen.queryByTestId('haul-problem')).toBeNull();
     });
