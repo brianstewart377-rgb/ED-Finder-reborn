@@ -50,6 +50,7 @@ UP_MOST, DOWN_MOST = -5, 11
 GOODS_MAX = 5
 LOAD_LINES = 2
 BUY_LINES = 3
+GONE_LINES = 2
 # Letters that fit across the block, and in a good's name.
 LETTERS, NAME_LETTERS = 40, 21
 # Where the columns begin in the block: name, left, ship, carrier.
@@ -134,8 +135,9 @@ def lines_of(view: Any, place: Place, dark: bool) -> "dict[str, Any]":
             line("planned", textwrap.shorten(view.planned, LETTERS, placeholder="…"), quiet)
     if stop is not None:
         # The stop says what to buy, so it takes the place of the goods.
-        for name, words, most, colour in (("stop", stop.title, 1, marked), ("where", stop.where, 1, normal),
-                                          ("buy", stop.buy, BUY_LINES, normal)):
+        for name, words, most, colour in (("stop", stop.title, 1, marked), ("whose", stop.whose, 1, quiet),
+                                          ("where", stop.where, 1, normal), ("buy", stop.buy, BUY_LINES, normal),
+                                          ("gone", stop.gone, GONE_LINES, quiet)):
             for number, text in enumerate(textwrap.wrap(words, LETTERS, max_lines=most, placeholder="…")):
                 top += LINE_HIGH
                 line("%s%d" % (name, number), text, colour)

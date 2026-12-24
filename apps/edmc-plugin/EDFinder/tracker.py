@@ -727,9 +727,9 @@ class Tracker:
             return Here(MARKET, self.market[1])
         return None
 
-    def seen(self) -> "tuple[int, int]":
+    def seen(self) -> "tuple[int, Any]":
         """Different whenever there may be something new to show."""
-        return self.changes, self.route.changes if self.route is not None else 0
+        return self.changes, self.route.seen() if self.route is not None else None
 
     def view(self) -> View:
         view = self._view()

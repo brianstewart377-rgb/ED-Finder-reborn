@@ -22,6 +22,11 @@ Each commander has stops of their own. ED-Finder is told who is flying, and with
 another commander in the game their stops are shown; what was bought for the
 first one's is kept for when they are back.
 
+With each answer ED-Finder also says what has sold out at the stop that is next, as
+the last player there found it, and it is said in the words its own pages have. While
+nobody is flying it answers with the list that was sent last. A member with more than
+one commander is then told whose that is.
+
 A stop of a trip is a system: it moves on when they have arrived in it and jumped
 out again. Waking up elsewhere after the ship was lost is no jump.
 
@@ -42,6 +47,7 @@ import os
 import re
 import threading
 import time
+from datetime import datetime
 from typing import Any, Callable, Optional
 
 ADDRESS = "/api/v1/plugin/route"
@@ -99,6 +105,32 @@ def whole(value: Any) -> Optional[int]:
     return number if number > 0 else None
 
 
+def ago(seconds: float) -> str:
+    """"14 minutes ago", in the words of ED-Finder's pages."""
+    minutes = max(0, int(seconds // 60))
+    if minutes < 1:
+        return "less than a minute ago"
+    if minutes < 60:
+        return "1 minute ago" if minutes == 1 else "%d minutes ago" % minutes
+    hours = minutes // 60
+    if hours < 48:
+        return "1 hour ago" if hours == 1 else "%d hours ago" % hours
+    return "%d days ago" % (hours // 24)
+
+
+def sold_out_in(told: Any) -> "dict[tuple[int, str], float]":
+    """When each good was gone from the shelf, by the market's number and the good's name.
+    Nothing from an ED-Finder that does not say; and what cannot be read is left out, as
+    the stops are what matters."""
+    found = {}
+    for one in told if isinstance(told, list) else []:
+        try:
+            found[int(one["market_id"]), str(one["symbol"])] = datetime.fromisoformat(one["seen_at"]).timestamp()
+        except (KeyError, TypeError, ValueError):
+            continue
+    return found
+
+
 class Good:
     def __init__(self, told: dict):
         self.symbol = str(told["symbol"])
@@ -147,18 +179,22 @@ class Stops:
 
 
 class Said:
-    """What there is to show, in words: which stop, where, what to buy there and
-    the system's name to copy. ``back``: there is a stop to go back to."""
+    """What there is to show, in words: which stop, whose stops if that is to be said,
+    where, what to buy there, what of that has sold out and the system's name to copy.
+    ``back``: there is a stop to go back to."""
 
-    def __init__(self, title: str, where: str = "", buy: str = "", system: str = "", back: bool = False):
+    def __init__(self, title: str, where: str = "", buy: str = "", system: str = "", back: bool = False,
+                 whose: str = "", gone: str = ""):
         self.title = title
+        self.whose = whose
         self.where = where
         self.buy = buy
+        self.gone = gone
         self.system = system
         self.back = back
 
     def lines(self) -> "list[str]":
-        return [one for one in (self.title, self.where, self.buy) if one]
+        return [one for one in (self.title, self.whose, self.where, self.buy, self.gone) if one]
 
 
 class Route:
@@ -170,22 +206,25 @@ class Route:
 
     def __init__(self, ask: Callable[[str, dict, str], Any], settings: Callable[[], "tuple[str, str]"],
                  safe: Callable[[str], bool], config: Callable[[], Any], running: Callable[[], bool],
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic, now: Callable[[], float] = time.time):
         self.ask = ask
         self.settings = settings
         self.safe = safe
         self.config = config
         self.running = running
         self.clock = clock
+        # The time of day, for how long ago something sold out.
+        self.now = now
         # Held for a moment at a time, never while ED-Finder is asked.
         self.lock = threading.Lock()
         # Goes up with everything that may change what is shown.
         self.changes = 0
         # Called on EDMC's main thread when something else may be shown now.
         self.on_change: Callable[[], None] = lambda: None
-        # Its part of EDMC's main window.
+        # Its part of EDMC's main window: what was drawn last, and for which of the changes.
         self.panel: Any = None
-        self.drawn = -1
+        self.drawn: Any = None
+        self.told = -1
         self.route: Optional[Stops] = None
         # Where ED-Finder last said the member is; ``route.done`` may be ahead of it.
         self.known = 0
@@ -197,6 +236,10 @@ class Route:
         self.here = False
         # Whose ship that is, and whose stops are asked for.
         self.pilot: Any = None
+        # While that is not known: whose stops ED-Finder says these are.
+        self.whose = ""
+        # What was gone from the shelf at the stop that is next, and when that was seen.
+        self.sold_out: "dict[tuple[int, str], float]" = {}
         # Moves of another commander's list that ED-Finder has not been told of.
         self.owed: "list[dict]" = []
         self.visit = 0
@@ -256,6 +299,9 @@ class Route:
         if self.pilot is not None:
             self.dock = self.system = None
             self._see_where()
+        if self.whose:
+            self.whose = ""
+            self._changed()
         self.pilot = pilot
         route = self.route
         if route is not None and route.commander not in (None, pilot):
@@ -392,6 +438,20 @@ class Route:
         left = [(good.name, good.tonnes - self.bought.get(good.symbol, 0)) for good in stop.goods] if stop else []
         return [(name, tonnes) for name, tonnes in left if tonnes > 0]
 
+    def _gone(self) -> str:
+        """What is still to buy at the next stop and has sold out: "Steel and Titanium sold out
+        20 minutes ago", in the words of ED-Finder's pages."""
+        stop = self._stop()
+        found = [(good.name, self.sold_out[stop.market, good.symbol]) for good in stop.goods
+                 if (stop.market, good.symbol) in self.sold_out
+                 and good.tonnes > self.bought.get(good.symbol, 0)] if stop is not None else []
+        if not found:
+            return ""
+        names = [name for name, _ in found]
+        said = [*names[:2], "%d more" % (len(names) - 2)] if len(names) > 3 else names
+        goods = " and ".join(one for one in (", ".join(said[:-1]), said[-1]) if one)
+        return "%s sold out %s" % (goods, ago(self.now() - found[0][1]))
+
     def _move(self, done: int) -> None:
         """Shown at once, and ED-Finder is told as soon as it can be."""
         route = self.route
@@ -481,7 +541,7 @@ class Route:
             answer = self.ask(site.rstrip("/") + ADDRESS, body, key)
             status, more = answer if isinstance(answer, tuple) else (answer, None)
             if status == 200:
-                self._take(more["route"], asked, pilot)
+                self._take(more["route"], asked, pilot, more)
         except Exception as failure:  # noqa: BLE001 - any failure means "try later"
             logger.info("ED-Finder: asking for the stops failed: %s", failure)
             return self._failed()
@@ -511,13 +571,18 @@ class Route:
         wait = AGAIN_SECONDS[min(self.failures, len(AGAIN_SECONDS)) - 1]
         return self._later(max(float(wait), min(float(at_least), float(WAIT_MOST_SECONDS))))
 
-    def _take(self, told: Any, asked: int, pilot: Any) -> None:
-        """What ED-Finder says is there. ``asked``: the place in the list when it was asked, and
-        ``pilot`` who was flying."""
+    def _take(self, told: Any, asked: int, pilot: Any, more: dict) -> None:
+        """What ED-Finder says is there. ``asked``: the place in the list when it was asked,
+        ``pilot`` who was flying, and ``more`` what else it says of it."""
         found = Stops(told) if told is not None else None
         with self.lock:
             if pilot != self.pilot:
                 return  # somebody else is by now, and theirs is asked for next
+            self.sold_out = sold_out_in(more.get("sold_out"))
+            whose = str(more.get("commander_name") or "") if pilot is None else ""
+            if whose != self.whose:
+                self.whose = whose
+                self._changed()
             before = self.route
             if found is None:
                 if before is not None:
@@ -563,6 +628,12 @@ class Route:
 
     # -- what is shown
 
+    def seen(self) -> "tuple[int, str]":
+        """Different whenever there may be something new to show: also when "20 minutes ago"
+        has become 21."""
+        with self.lock:
+            return self.changes, self._gone()
+
     def said(self) -> Optional[Said]:
         """The stop that is next, in words; None when there is nothing to show."""
         with self.lock:
@@ -573,13 +644,14 @@ class Route:
             if stop is None:
                 return Said("All %d stops done" % total if total > 1 else "Stop done", back=True) if self.finished else None
             title = "%s %d of %d: %s" % ("At stop" if self.here else "Next stop", route.done + 1, total, stop.name())
+            whose = "For %s" % self.whose if self.whose else ""
             if stop.trip:
-                return Said(title, "", stop.words, stop.system, back=route.done > 0)
+                return Said(title, "", stop.words, stop.system, back=route.done > 0, whose=whose)
             left = self._to_buy()
             names = ["%s %s t" % (name, "{:,}".format(tonnes)) for name, tonnes in left[:GOODS_SAID]]
             more = " and %d more" % (len(left) - GOODS_SAID) if len(left) > GOODS_SAID else ""
             buy = "Buy %s%s" % (", ".join(names), more) if left else "All bought: it moves on when you leave"
-            return Said(title, stop.where(), buy, stop.system, back=route.done > 0)
+            return Said(title, stop.where(), buy, stop.system, back=route.done > 0, whose=whose, gone=self._gone())
 
     def on_trip(self) -> bool:
         """Whether a system of a trip is next."""
@@ -608,10 +680,13 @@ class Route:
     @quietly
     def _look(self) -> None:
         self.panel.after(LOOK_EVERY_MS, self._look)
-        if self.drawn == self.changes:
+        seen = self.seen()
+        if self.drawn == seen:
             return
-        self.drawn = self.changes
-        self.on_change()
+        self.drawn = seen
+        if self.told != seen[0]:
+            self.told = seen[0]
+            self.on_change()
         said = self.said()
         # No empty line in the window while there is nothing to say.
         if said is None:
