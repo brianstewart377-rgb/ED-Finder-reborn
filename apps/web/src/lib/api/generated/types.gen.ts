@@ -7214,6 +7214,22 @@ export type PluginKeyRequest = {
 };
 
 /**
+ * PluginMarked
+ *
+ * Planets of a system that the member marked Done or Skip.
+ */
+export type PluginMarked = {
+    /**
+     * Id64
+     */
+    id64: string;
+    /**
+     * Planets
+     */
+    planets: Array<number>;
+};
+
+/**
  * PluginPosition
  */
 export type PluginPosition = {
@@ -7722,6 +7738,10 @@ export type RouteMoved = {
      * Newest Plugin
      */
     newest_plugin?: string | null;
+    /**
+     * Targets Marked
+     */
+    targets_marked?: Array<PluginMarked>;
 };
 
 /**
