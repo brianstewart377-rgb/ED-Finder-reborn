@@ -280,7 +280,8 @@ you switch it on:
 - **What is sent:** your jumps (and your fleet carrier's, with you aboard), your
   scans, mapping, samples, your sales of scans and samples, and your deaths. Each
   has its time and place, the name of the journal file, and your commander's
-  Frontier ID. They go every couple of minutes, and when you close the game.
+  Frontier ID. They go every couple of minutes; a sale or a death, and what
+  waits before it, at once; and the rest when you close the game.
 - **Of a death:** that it happened, and whether you kept your ship. The
   Exobiology page then stops counting what you lost. Not who did it, and not
   what coming back cost.
