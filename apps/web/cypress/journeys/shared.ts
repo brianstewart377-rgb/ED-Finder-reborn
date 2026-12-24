@@ -1,11 +1,11 @@
 // What more than one group of journeys needs: the answers played back, and the
 // ways to open a page.
 import canClaim from '../fixtures/journeys/can-claim.json';
+import { unanswered } from './apart';
 
 export const LP_634_1 = '6131166483162';
 
-/** Questions the page asked that no journey has an answer for. */
-export const unanswered: string[] = [];
+export { unanswered };
 
 /** The browser cannot draw the maps: every request for WebGL is refused. */
 export function withoutGraphics(win: Cypress.AUTWindow): void {
