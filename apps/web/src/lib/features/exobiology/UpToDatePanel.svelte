@@ -27,7 +27,7 @@
 
   let reading = $state(false);
   let read = $state(false);
-  const done = $derived(missing === null && asOf.now);
+  const done = $derived(missing === null && asOf.upToDate);
 
   async function again(): Promise<void> {
     reading = true;
@@ -63,7 +63,7 @@
           {asOf.whose ? `${asOf.whose}’s` : 'Your'} journals here end on
           <strong>{atTime(asOf.at, now)}</strong>.
         {/if}
-        {#if asOf.how === 'tick'}
+        {#if asOf.notSent}
           Your plugin is running, but it does not send your exploration.
         {/if}
       </p>
@@ -78,6 +78,10 @@
         <p>
           From then on they come by themselves as you play. It sends {SEND_EXPLORATION.sends}
           Only you can see them.
+        </p>
+        <p>
+          Is there no such box? Then your plugin is an older one. The newest is
+          on your <a href={resolve('/account')}>Account page</a>.
         </p>
       {:else if asOf.how === 'plugin'}
         <ol>

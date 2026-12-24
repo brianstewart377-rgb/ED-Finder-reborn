@@ -1,10 +1,13 @@
 <script lang="ts">
   // What the member carries unsold: gone if they die.
   import { resolve } from '$app/paths';
-  import type { ExobiologyHolding } from '$lib/api/client';
+  import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
   import { onDay } from '$lib/features/exobiology/exobiology';
-  import { onBoard, whoseEnd, type AsOf } from '$lib/features/exobiology/as-of';
+  import { onBoard, type AsOf } from '$lib/features/exobiology/as-of';
   import { counted, credits } from '$lib/features/exobiology/my-samples';
+  import NothingKey from '$lib/features/exobiology/NothingKey.svelte';
+  import SaidEmpty from '$lib/features/exobiology/SaidEmpty.svelte';
+  import type { Saying } from '$lib/features/exobiology/saying.svelte';
   import SoldSince from '$lib/features/exobiology/SoldSince.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import NowTile from './NowTile.svelte';
@@ -12,54 +15,71 @@
   import { unsoldParts } from './now';
 
   let {
+    answer,
     holding,
     commander,
     asOf,
     now,
+    saying,
     onbring,
   }: {
+    answer: ExobiologyMySamples;
     holding: ExobiologyHolding;
     /** Whose it is, by their Frontier ID; none for more than one. */
     commander: string | null;
     asOf: AsOf;
     now: Date;
+    saying: Saying;
     /** Opens what brings it up to date. */
     onbring: () => void;
   } = $props();
   /** The moment it was so, when that is not now. */
   const old = $derived(onBoard(asOf, now));
+  /** They have just said so here, and can take it back. */
+  const nothing = $derived(holding.total_cr === 0);
   const older = $derived(
     (holding.older ?? []).reduce((sum, one) => sum + one.samples_total, 0),
   );
 </script>
 
 <NowTile
-  title={old === null ? 'Not sold yet' : `On board${old}`}
+  title={nothing
+    ? 'Nothing on board'
+    : old === null
+      ? 'Not sold yet'
+      : `On board${old}`}
   href={resolve('/exobiology?view=mine' as '/exobiology')}
   data-testid="now-unsold"
 >
-  <p class="sum">
-    <strong class:old={old !== null}
-      >{holding.scans && !holding.scans.complete ? 'at least ' : ''}{credits(
-        holding.total_cr,
-      )}</strong
-    >
-    {#if old === null}
-      <Term
-        label="at risk"
-        help={`Lose your ship and all of it goes. The scans are a rough guess. From your journals${holding.read_to ? `, up to ${onDay(holding.read_to)}` : ''}.`}
-      />
-    {/if}
-  </p>
-  <p>{unsoldParts(holding)}</p>
+  {#if !nothing}
+    <p class="sum">
+      <strong class:old={old !== null}
+        >{holding.scans && !holding.scans.complete ? 'at least ' : ''}{credits(
+          holding.total_cr,
+        )}</strong
+      >
+      {#if old === null}
+        <Term
+          label="at risk"
+          help={`Lose your ship and all of it goes. The scans are a rough guess. From your journals${holding.read_to ? `, up to ${onDay(holding.read_to)}` : ''}.`}
+        />
+      {/if}
+    </p>
+    <p>{unsoldParts(holding)}</p>
+  {/if}
   {#if older > 0}
     <p data-testid="now-older">
       {counted(older, 'older sample')} may be sold or lost: part of your journals
       is missing.
     </p>
   {/if}
-  {#if old !== null}<SoldSince end={whoseEnd(asOf, now)} {onbring} />{/if}
-  <SellNow {holding} {commander} />
+  {#if saying.said}<SaidEmpty {answer} {holding} {saying} {now} />{/if}
+  {#if old !== null}<SoldSince {asOf} {now} {nothing} short {onbring} />{/if}
+  {#if !nothing}
+    <SellNow {holding} {commander}>
+      {#snippet more()}<NothingKey {answer} {holding} {saying} />{/snippet}
+    </SellNow>
+  {/if}
 </NowTile>
 
 <style>

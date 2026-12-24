@@ -13,7 +13,8 @@
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { commanderShown } from '$lib/persistence/stores';
-  import { asOf as asOfWhen, onBoard, whoseEnd } from './as-of';
+  import { auth } from '$lib/auth/auth';
+  import { asOf as asOfWhen, onBoard } from './as-of';
   import type { Carried } from './carried.svelte';
   import { onDay } from './exobiology';
   import IncomeChart from './IncomeChart.svelte';
@@ -27,6 +28,9 @@
     worthOf,
   } from './my-samples';
   import { carriedBy } from './selling';
+  import NothingKey from './NothingKey.svelte';
+  import SaidEmpty from './SaidEmpty.svelte';
+  import { createSaying } from './saying.svelte';
   import SellingPlaces from './SellingPlaces.svelte';
   import SoldSince from './SoldSince.svelte';
 
@@ -71,6 +75,12 @@
   const asOf = $derived(answer && holding && asOfWhen(answer, holding, now));
   /** The moment every figure here is of, when that is not now. */
   const old = $derived(onBoard(asOf, now));
+  /** They said it themselves, and nothing newer is known. */
+  const said = $derived(Boolean(asOf?.said && !asOf.apart));
+  const saying = createSaying(
+    () => $auth.user?.account_id ?? '',
+    (found) => void carried.take(found),
+  );
   const older = $derived(holding?.older ?? []);
   const samples = $derived(
     holding ? [...holding.samples, ...holding.unfinished] : [],
@@ -140,12 +150,14 @@
               ? `Nothing on board for certain${asOf?.apart ? '' : (old ?? '')}`
               : old === null
                 ? 'You are carrying nothing to lose'
-                : `Nothing on board${old}`}
+                : `Nothing on board${said ? '' : old}`}
           </h3>
         {/if}
-        {#if old !== null}
+        <SaidEmpty {answer} {holding} {saying} {now} />
+        {#if old !== null && asOf}
           <SoldSince
-            end={whoseEnd(asOf, now)}
+            {asOf}
+            {now}
             nothing={holding.total_cr === 0 && older.length === 0}
             onbring={() => onbring(holding.journal_fid ?? null)}
           />
@@ -159,6 +171,7 @@
             />
           </p>
         {/each}
+        <NothingKey {answer} {holding} {saying} />
         {#if scans && holding.total_cr > 0}
           <div class="shares" aria-hidden="true">
             <i style:flex-grow={holding.samples_cr}></i>
@@ -233,13 +246,17 @@
     </Panel>
     <IncomeChart
       {holding}
-      upTo={old !== null && holding.read_to ? onDay(holding.read_to) : null}
+      upTo={asOf && !asOf.upToDate && holding.read_to
+        ? onDay(holding.read_to)
+        : null}
     />
   </div>
 
   <Panel title={`Samples on board${old ?? ''}`}>
     {#if every === 0}
-      <p class="words">None, by these journals.</p>
+      <p class="words">
+        {said ? 'None, as you said.' : 'None, by these journals.'}
+      </p>
     {:else}
       <table class="samples" data-testid="exo-samples">
         <thead>

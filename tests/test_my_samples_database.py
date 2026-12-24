@@ -17,10 +17,15 @@ from datetime import datetime, timezone
 import uuid
 
 import asyncpg
+from fastapi import FastAPI
+import httpx
 import pytest
 
 from tests import test_journal_upload as upload  # noqa: E402 (sets the API's settings first)
 from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
+from edfinder_api import member_marks  # noqa: E402
+from edfinder_api.config import limiter  # noqa: E402
+from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import flown_past, my_samples  # noqa: E402
 from edfinder_api.exobiology import position  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
@@ -243,6 +248,7 @@ def test_what_says_that_a_commander_has_played_since_their_journals(site):
     assert sorted(mine.read_to.values()) == [datetime(2026, 12, one, 12, tzinfo=timezone.utc) for one in (1, 3)]
     assert mine.plugin_heard_at == datetime(2026, 12, 7, tzinfo=timezone.utc) and theirs.plugin_heard_at is None
     assert set(before.seen.values()) == {my_samples.Seen()} and before.plugin_heard_at is None
+    assert (before.plugin_sends, mine.plugin_sends, theirs.plugin_sends) == (False, True, False)
 
 
 def test_too_many_lines_are_refused_and_not_cut(site, monkeypatch):
@@ -285,6 +291,163 @@ def test_a_sample_that_went_with_a_death_does_not_count_on_the_target_list(site)
     assert on_a_pool(site, work) == {
         (there, j.YU_P_D4[1]): {"stratum_07": at(2)}, (here, j.WU_F_A2[1]): {"shrubs_02": at(1)},
         (here, j.WU_F_A3[1]): {"shrubs_02": at(5)}}
+
+
+# -- nothing on board any more --------------------------------------------------------
+
+SAY = "/api/v1/exobiology/nothing-on-board"
+
+
+@pytest.fixture
+def saying(site, monkeypatch):
+    """Says it, or takes it back, at the page's own address, as the member or as the other one."""
+    monkeypatch.setattr(route, "get_request_user", upload.journal_route.get_request_user)
+    site.execute("DELETE FROM v3_private.member_mark")
+    limiter.reset()
+
+    def say(fid: str = upload.MY_FID, nothing: bool = True, headers: dict | None = None, **more) -> httpx.Response:
+        async def work(pool):
+            app = FastAPI()
+            app.state.limiter = limiter
+            app.include_router(route.router)
+            app.dependency_overrides[get_pool] = lambda: pool
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://exo.test") as client:
+                return await client.post(SAY, json={"journal_fid": fid, "nothing": nothing, **more},
+                                         headers=upload.me() if headers is None else headers)
+        return on_a_pool(site, work)
+    yield say
+    site.execute("DELETE FROM v3_private.member_mark")
+
+
+def moments(connection, account: uuid.UUID = upload.MINE) -> list[datetime]:
+    return [at for (at,) in connection.execute(
+        "SELECT changed_at FROM v3_private.member_mark WHERE owner_account_id = %s AND kind = 'on_board' ORDER BY changed_at",
+        (account,)).fetchall()]
+
+
+def move_what_was_said(connection, to: str) -> None:
+    """The last time it was said, as if it had been then."""
+    connection.execute(
+        "UPDATE v3_private.member_mark SET changed_at = %s, thing = split_part(thing, '.', 1) || '.1' "
+        "WHERE changed_at = (SELECT max(changed_at) FROM v3_private.member_mark)", (to,))
+
+
+def test_a_member_says_that_nothing_is_on_board_and_takes_it_back(site, saying):
+    story = {**j.STORY, j.FIRST: [*BEFORE[:3], *AFTER]}
+    send(site, story)
+    before = holdings(site)
+    assert of("Test Pilot", before)["older"] != []
+    first = datetime.now(timezone.utc)
+    answer = saying()
+    assert answer.status_code == 200 and answer.headers["cache-control"] == "private, no-store"
+    (said,) = moments(site)
+    assert first <= said <= datetime.now(timezone.utc)
+    found = answer.json()["holdings"]
+    # Those of Python and of PostgreSQL say the same, and only that commander's is off.
+    assert found == holdings(site) == expected(story, said={j.FIRST: (said,)})
+    mine = of("Test Pilot", found)
+    assert (mine["total_cr"], mine["older"], mine["scans"]["bodies"]) == (0, [], 0) and mine["said_empty_at"]
+    assert of("Second Pilot", found) == of("Second Pilot", before) and of("Second Pilot", before)["total_cr"] > 0
+    assert saying(nothing=False).json()["holdings"] == before == holdings(site)
+    # Once more takes nothing else back.
+    assert saying(nothing=False).status_code == 200 and moments(site) == []
+
+
+def test_a_line_that_comes_in_after_it_was_said_and_is_from_before_it_is_off(site, saying):
+    send(site, {j.FIRST: [j.sampled("Concha Labiata", j.WU_F_A2, DAY(1)), j.scanned(j.WU_F_A2, DAY(1))]})
+    saying()
+    move_what_was_said(site, "2026-12-05T12:05:00Z")
+    late = {j.FIRST: [
+        # Five minutes before it, the sale of another evening, and after it: sent all together, later.
+        j.sampled("Stratum Tectonicas", j.YU_P_D4, DAY(5)), j.scanned(j.YU_P_D4, DAY(5)),
+        j.sale(["Frutexa Acus"], DAY(4)),
+        j.sampled("Tubus Compagibus", j.YR_U_3, DAY(6)), j.scanned(j.YR_U_3, DAY(6)), j.scanned(j.WU_F_A2, DAY(6))]}
+    send(site, late)
+    mine = of("Test Pilot", holdings(site))
+    assert [one["name"] for one in mine["samples"]] == ["Tubus Compagibus"] and mine["scans"]["bodies"] == 1
+    assert mine["said_empty_at"] == "2026-12-05T12:05:00Z" and [one["month"] for one in mine["income"]] == ["2026-12"]
+
+
+def test_what_was_on_board_then_is_not_lost_again(site, saying):
+    """Not on the target list, which says once more to sample it, and not in the flight log."""
+    lines = [j.scanned(j.WU_F_A2, DAY(1)), j.sampled("Concha Labiata", j.WU_F_A2, DAY(1)), j.changed(j.DIED, DAY(5)),
+             j.changed(j.REBUY, DAY(6))]
+    send(site, {j.FIRST: lines})
+    died = datetime(2026, 12, 5, 12, tzinfo=timezone.utc)
+
+    async def work(pool):
+        async with pool.acquire() as one:
+            (mine,) = [row["commander_id"] for row in await verified_commanders(one, upload.MINE)
+                       if row["journal_fid"] == upload.MY_FID]
+            return ((await my_samples.lost_in(one, upload.MINE, mine, [died]))[died],
+                    await my_samples.sampled_in(one, upload.MINE, [int(j.WU_F_A2[0])]))
+    lost, sampled = on_a_pool(site, work)
+    assert (lost.samples, lost.bodies) == (1, 1) and sampled == {}
+    saying()
+    move_what_was_said(site, "2026-12-03T12:00:00Z")
+    lost, sampled = on_a_pool(site, work)
+    assert (lost.samples, lost.bodies, lost.worth_cr) == (0, 0, 0)
+    assert lost == f.losses(lines, [died], said=(datetime(2026, 12, 3, 12, tzinfo=timezone.utc),))[died]
+    assert sampled == {(int(j.WU_F_A2[0]), j.WU_F_A2[1]): {"conchas_03": datetime(2026, 12, 1, 12, tzinfo=timezone.utc)}}
+
+
+def test_nobody_says_it_of_another_members_commander(site, saying):
+    send(site, j.STORY)
+    before = holdings(site)
+    # The other member says it of their own: nothing of this one's changes.
+    theirs = saying(upload.THEIR_FID, headers=upload.them())
+    assert theirs.status_code == 200 and holdings(site) == before
+    assert [one["journal_fid"] for one in theirs.json()["holdings"]] == [upload.THEIR_FID]
+    # Nor can they say it of this one's, or take back what this one said.
+    saying()
+    after, kept = holdings(site), (moments(site), moments(site, upload.THEIRS))
+    assert after != before and [len(one) for one in kept] == [1, 1]
+    for nothing in (True, False):
+        for fid in (upload.MY_FID, SECOND_FID, "F999"):
+            assert saying(fid, nothing, headers=upload.them()).status_code == 404
+    assert saying(upload.THEIR_FID, nothing=False).status_code == 404
+    assert (moments(site), moments(site, upload.THEIRS)) == kept and holdings(site) == after
+    # Even with a row that names this member's commander on the other's account.
+    site.execute("INSERT INTO v3_private.member_mark SELECT %s, kind, split_part(thing, '.', 1) || '.9', mark, now() "
+                 "FROM v3_private.member_mark WHERE owner_account_id = %s", (upload.THEIRS, upload.MINE))
+    assert saying(nothing=False).status_code == 200
+    assert len(moments(site, upload.THEIRS)) == 2 and holdings(site) == before
+
+
+def test_signed_out_or_from_another_site_nothing_is_said(site, saying):
+    assert saying(headers={"Origin": upload.THE_SITE}).status_code == 401
+    for origin in ({}, {"Origin": "https://somewhere-else.example"}):
+        assert saying(headers={"X-Test-Account": "mine", **origin}).status_code == 403
+    assert saying("Test Pilot").status_code == 422 and saying(account="mine").status_code == 422
+    assert moments(site) == []
+
+
+def test_no_yearly_clearing_takes_it_and_each_time_it_was_said_is_kept(site, saying):
+    saying()
+    move_what_was_said(site, "2024-11-01T12:00:00Z")
+    saying(SECOND_FID)
+    saying()
+
+    async def another_mark(pool):
+        async with pool.acquire() as one, one.transaction():
+            await member_marks.change(one, upload.MINE, [member_marks.Change("planet", "7", "done"),
+                                                         member_marks.Change("build", "8", "on", 500 * 24 * 60)])
+    on_a_pool(site, another_mark)
+    assert len(moments(site)) == 3
+    assert site.execute("SELECT kind FROM v3_private.member_mark WHERE kind <> 'on_board'").fetchall() == [("planet",)]
+    # Taken back, the one said before it holds again, and the other commander's is left.
+    assert of("Test Pilot", saying(nothing=False).json()["holdings"])["said_empty_at"] == "2024-11-01T12:00:00Z"
+    assert len(moments(site)) == 2
+
+
+def test_before_the_migration_the_page_is_read_and_it_cannot_be_said(site, saying):
+    send(site, j.STORY)
+    before = holdings(site)
+    site.execute("ALTER TABLE v3_private.member_mark RENAME TO member_mark_away")
+    try:
+        assert holdings(site) == before and saying().status_code == 503
+    finally:
+        site.execute("ALTER TABLE v3_private.member_mark_away RENAME TO member_mark")
 
 
 # -- how it is read -------------------------------------------------------------------
@@ -341,9 +504,9 @@ def test_only_the_members_own_rows_are_looked_into(many_members, mode):
         (my_samples.EVENTS_SQL, [account, commanders, list(my_samples._EVENTS), my_samples.EVENTS_MAX + 1], ""),
         (my_samples.READ_TO_SQL, [account, commanders], ""),
         (my_samples.SCANS_SQL, [account, commanders, commanders, since, commanders, ["Sol"], since,
-                                my_samples.BODIES_MAX + 1], ""),
+                                my_samples.BODIES_MAX + 1, since], ""),
         (my_samples.SCANS_BEFORE_SQL, [account, commanders, commanders, since, commanders, ["Sol"], since,
-                                       my_samples.BODIES_MAX + 1, datetime(2026, 1, 1, 5, tzinfo=timezone.utc)], ""),
+                                       my_samples.BODIES_MAX + 1, since, datetime(2026, 1, 1, 5, tzinfo=timezone.utc)], ""),
         (flown_past.LIFE_SQL, [account, flown_past.LINES_MAX + 1], ""),
         (flown_past.READ_TO_SQL, [account], ""),
         (holes.PLACES_SQL, [account, commanders[0], since[0], 0, holes.END_OF_TIME, 2000], ""),

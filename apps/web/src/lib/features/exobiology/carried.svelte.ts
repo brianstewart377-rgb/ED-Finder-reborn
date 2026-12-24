@@ -27,6 +27,8 @@ export interface Carried {
   readonly now: Date;
   /** Reads what is carried, and then where to sell it if there is any. */
   ask: () => Promise<void>;
+  /** Takes an answer that came another way: what they said has changed it. */
+  take: (answer: ExobiologyMySamples) => Promise<void>;
   /** Drops it all: the member has signed out, or the page is left. */
   forget: () => void;
 }
@@ -57,24 +59,34 @@ export function createCarried(): Carried {
     if (!mine.signal.aborted) places = { ...places, [whose]: found };
   }
 
-  async function ask(): Promise<void> {
+  /** What is asked from now on. An answer to what was asked before is dropped. */
+  function begin(): AbortSignal {
     asking?.abort();
-    const mine = (asking = new AbortController());
+    asking = new AbortController();
     looked = [];
     failed = false;
+    return asking.signal;
+  }
+
+  async function show(found: ExobiologyMySamples): Promise<void> {
+    now = atThisMoment();
+    answer = found;
+    // All of them together come first.
+    const [everybody] = found.holdings;
+    if (everybody && everybody.total_cr > 0)
+      await look(carriedBy(found, everybody));
+  }
+
+  async function ask(): Promise<void> {
+    const signal = begin();
+    let found: ExobiologyMySamples;
     try {
-      const found = await getExobiologyMySamples(mine.signal);
-      if (mine.signal.aborted) return;
-      now = atThisMoment();
-      answer = found;
+      found = await getExobiologyMySamples(signal);
     } catch {
-      if (!mine.signal.aborted) failed = true;
+      if (!signal.aborted) failed = true;
       return;
     }
-    // All of them together come first.
-    const [everybody] = answer.holdings;
-    if (everybody && everybody.total_cr > 0)
-      await look(carriedBy(answer, everybody));
+    if (!signal.aborted) await show(found);
   }
 
   return {
@@ -90,6 +102,10 @@ export function createCarried(): Carried {
       return now;
     },
     ask,
+    async take(found) {
+      begin();
+      await show(found);
+    },
     forget() {
       asking?.abort();
       asking = null;

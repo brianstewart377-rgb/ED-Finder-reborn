@@ -138,7 +138,8 @@ async def run_with(code, request: Request) -> object:
 
 def test_the_whole_api_is_walked():
     assert len(ADDRESSES) > 80
-    assert {"GET /api/v1/haul", "PUT /api/v1/my-plans/{system_id64}/plan", "GET /api/health"} <= set(ADDRESSES)
+    assert {"GET /api/v1/haul", "PUT /api/v1/my-plans/{system_id64}/plan", "GET /api/health",
+            "POST /api/v1/exobiology/nothing-on-board"} <= set(ADDRESSES)
     gone = sorted(set(FOR_EVERYBODY) - set(ADDRESSES))
     assert not gone, "take these off the list of addresses for everybody: they are not there any more"
 

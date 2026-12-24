@@ -41,6 +41,7 @@ vi.mock('$lib/api/client', async () => ({
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
+  sayNothingOnBoard: vi.fn(),
   getMyRoute: vi.fn(),
   sendMyRoute: vi.fn(),
   autocompleteSystems: vi.fn(),
@@ -338,7 +339,7 @@ describe('a figure that is not today’s', () => {
       within(since()).getByRole('button', { name: 'Bring it up to date' }),
     );
 
-  it('gives no one moment for two commanders whose journals end apart, and says whose end first', async () => {
+  it('gives no one moment for two commanders whose journals end apart, and says whose cargo is of when', async () => {
     await openAndRead();
     // Most of it was sampled in December: it was not there on 30 November.
     expect(said('exo-samples')).toContain('21 December 2026');
@@ -371,7 +372,13 @@ describe('a figure that is not today’s', () => {
     asked.mockResolvedValue(heard);
     await openAndRead();
     expect(headings()[0]).toContain('On board on 21 December, 20:00');
-    await bring();
+    // It is known, so it is said outright.
+    expect(since()).toHaveTextContent(
+      /^EDMC runs, but does not send your samples and sales, so this figure stands still\. Turn it on$/u,
+    );
+    await fireEvent.click(
+      within(since()).getByRole('button', { name: 'Turn it on' }),
+    );
     expect(panel()).toBeVisible();
     expect(panel()).toHaveTextContent(
       'Your plugin is running, but it does not send your exploration.',
@@ -382,6 +389,7 @@ describe('a figure that is not today’s', () => {
       'Tick Send my exploration to ED-Finder and press OK.',
       'In EDMC’s main window press Send past journals.',
     ]);
+    expect(panel()).toHaveTextContent('Is there no such box?');
     expect((await axe.run(document.body)).violations).toEqual([]);
     // Nothing has come, and then it has.
     const again = () =>
@@ -400,6 +408,33 @@ describe('a figure that is not today’s', () => {
     );
     expect(headings()[0]).toContain('If you die now you lose about');
     expect(asked).toHaveBeenCalledTimes(3);
+  });
+
+  it('says nothing of the box to a member whose plugin does send', async () => {
+    // The game is shut, and EDMC is not: they had uploaded the last evening.
+    asked.mockResolvedValue({
+      ...only({}),
+      plugin_heard_at: '2026-12-21T20:58:00Z',
+      plugin_sends: true,
+    });
+    await openAndRead();
+    expect(headings()[0]).toContain('If you die now');
+    cleanup();
+    // It saw them play after that: what became of it is asked, not said.
+    asked.mockResolvedValue({
+      ...only({ seen_at: '2026-12-21T20:40:00Z' }),
+      plugin_heard_at: '2026-12-21T20:58:00Z',
+      plugin_sends: true,
+    });
+    await openAndRead();
+    expect(since()).toHaveTextContent(
+      /^Sold or lost since\? Bring it up to date$/u,
+    );
+    await bring();
+    expect(panel()).not.toHaveTextContent('does not send');
+    expect(panel()).toHaveTextContent(
+      'Tick Send my exploration to ED-Finder and press OK.',
+    );
   });
 
   it('asks for an upload, or for EDMC, from a member who has no other way', async () => {
@@ -444,6 +479,187 @@ describe('a figure that is not today’s', () => {
     await waitFor(() =>
       expect(headings()[0]).toContain('On board on 21 December, 20:00'),
     );
+  });
+});
+
+describe('nothing on board any more', () => {
+  const NOTHING: Partial<ExobiologyHolding> = {
+    samples: [],
+    unfinished: [],
+    older: [],
+    samples_total: 0,
+    samples_cr: 0,
+    samples_with_bonus: 0,
+    scans: { systems: 0, bodies: 0, mapped: 0, worth_cr: 0, complete: true },
+    total_cr: 0,
+  };
+  const saying = vi.mocked(api.sayNothingOnBoard);
+  /** What the site gives once it was said of these. */
+  const without = (...fids: (string | null | undefined)[]) => {
+    const [, ...each] = real.holdings.map((one) =>
+      fids.includes(one.journal_fid)
+        ? { ...one, ...NOTHING, said_empty_at: '2026-12-24T09:20:00Z' }
+        : one,
+    );
+    const left = each.filter((one) => one.total_cr > 0);
+    return {
+      holdings: [
+        left.length === 1
+          ? {
+              ...left[0],
+              commander: null,
+              journal_fid: null,
+              income: TOGETHER.income,
+              read_to: TOGETHER.read_to,
+            }
+          : { ...TOGETHER, ...NOTHING },
+        ...each,
+      ],
+    };
+  };
+  const box = () => within(screen.getByTestId('exo-lose'));
+  const key = () => box().queryByRole('button', { name: /^Nothing on board/u });
+  const said = () =>
+    box()
+      .queryAllByTestId('said-empty')
+      .map((one) => one.textContent!.replace(/\s+/gu, ' ').trim());
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date('2026-12-24T09:20:00Z'));
+    saying
+      .mockReset()
+      .mockImplementation(async (fid, nothing) =>
+        nothing ? without(fid) : real,
+      );
+  });
+
+  it('is said in one press by a member with one commander, and taken back in one', async () => {
+    const empty = only({ ...NOTHING, said_empty_at: '2026-12-24T09:20:00Z' });
+    saying.mockImplementation(async (_, nothing) =>
+      nothing ? empty : only({}),
+    );
+    asked.mockResolvedValue(only({}));
+    await openAndRead();
+    await screen.findByTestId('exo-sell');
+    await fireEvent.click(key()!);
+    await waitFor(() =>
+      expect(said()).toEqual([
+        'You said on 24 December, 09:20 that nothing was on board. Undo',
+      ]),
+    );
+    expect(saying).toHaveBeenLastCalledWith(FIRST.journal_fid, true);
+    expect(key()).toBeNull();
+    expect(screen.queryByTestId('exo-sell')).toBeNull();
+    expect(screen.queryByTestId('exo-at-risk')).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'You are carrying nothing to lose' }),
+    ).toBeVisible();
+    expect(screen.getByText('None, as you said.')).toBeVisible();
+    // It is no income, and the journals end where they ended.
+    expect(screen.getByTestId('exo-income-said')).toHaveTextContent(
+      'up to 21 December 2026',
+    );
+    await waitFor(() => expect(box().getByTestId('said-empty')).toHaveFocus());
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    await fireEvent.click(box().getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(key()).toHaveFocus());
+    expect(saying).toHaveBeenLastCalledWith(FIRST.journal_fid, false);
+    expect(said()).toEqual([]);
+    expect(await screen.findByTestId('exo-sell')).toBeVisible();
+    // The answers come with the presses: nothing is read again.
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks of whom where more than one has something', async () => {
+    await openAndRead();
+    await fireEvent.click(key()!);
+    expect(saying).not.toHaveBeenCalled();
+    const whose = within(box().getByRole('group', { name: 'For whom?' }));
+    expect(
+      whose.getAllByRole('button').map((one) => one.textContent?.trim()),
+    ).toEqual(['Test Pilot', 'Second Pilot']);
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    await fireEvent.click(whose.getByRole('button', { name: 'Test Pilot' }));
+    await waitFor(() =>
+      expect(said()).toEqual([
+        'You said on 24 December, 09:20 that Test Pilot had nothing on board. Undo',
+      ]),
+    );
+    expect(saying).toHaveBeenCalledExactlyOnceWith(FIRST.journal_fid, true);
+    // What the other one has is there still, and can be said of them alone.
+    expect(screen.getAllByTestId('exo-sample')).toHaveLength(
+      SECOND.samples.length,
+    );
+    expect(key()).toHaveAccessibleName('Nothing on board any more');
+    await fireEvent.click(key()!);
+    expect(saying).toHaveBeenLastCalledWith(SECOND.journal_fid, true);
+  });
+
+  it('is said of the one who is picked', async () => {
+    commanderShown.set(SECOND.journal_fid!);
+    await openAndRead();
+    await fireEvent.click(key()!);
+    expect(saying).toHaveBeenCalledExactlyOnceWith(SECOND.journal_fid, true);
+    await waitFor(() =>
+      expect(said()[0]).toContain('that nothing was on board.'),
+    );
+    // Nothing is said of it on the other one's.
+    await fireEvent.click(screen.getByRole('button', { name: 'Test Pilot' }));
+    expect(said()).toEqual([]);
+  });
+
+  it('is there for what may be sold or lost too, and not with nothing at all', async () => {
+    const [older] = [
+      {
+        hole_from: '2026-12-20T17:52:00Z',
+        hole_to: '2026-12-21T11:02:00Z',
+        samples: [],
+        samples_total: 23,
+        bodies: 0,
+        worth_cr: 1,
+      },
+    ];
+    asked.mockResolvedValue(only({ ...NOTHING, older: [older] }));
+    await openAndRead();
+    expect(key()).toBeVisible();
+    cleanup();
+    asked.mockResolvedValue(only(NOTHING));
+    await openAndRead();
+    expect(key()).toBeNull();
+  });
+
+  it('asks no more of what was said some time ago than whether they played since', async () => {
+    vi.setSystemTime(new Date('2026-12-25T09:00:00Z'));
+    const holding = { ...NOTHING, said_empty_at: '2026-12-24T09:20:00Z' };
+    asked.mockResolvedValue(only(holding));
+    await openAndRead();
+    expect(
+      box().getByRole('heading', { level: 3, name: 'Nothing on board' }),
+    ).toBeVisible();
+    expect(box().getByTestId('sold-since')).toHaveTextContent(
+      /^Played since\? Bring it up to date$/u,
+    );
+    cleanup();
+    asked.mockResolvedValue({
+      ...only(holding),
+      plugin_heard_at: '2026-12-25T08:58:00Z',
+    });
+    await openAndRead();
+    expect(box().getByTestId('sold-since')).toHaveTextContent(
+      'EDMC runs, but does not send your samples and sales, so new ones do not show here. Turn it on',
+    );
+  });
+
+  it('says so when it could not be kept, and leaves the figure', async () => {
+    saying.mockRejectedValue(new ApiError(503, '', null));
+    asked.mockResolvedValue(only({}));
+    await openAndRead();
+    await fireEvent.click(key()!);
+    expect(await box().findByRole('alert')).toHaveTextContent(
+      'That could not be kept just now.',
+    );
+    expect(said()).toEqual([]);
+    expect(key()).toBeEnabled();
   });
 });
 

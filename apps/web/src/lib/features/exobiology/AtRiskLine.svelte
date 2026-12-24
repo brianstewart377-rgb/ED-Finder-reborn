@@ -3,7 +3,7 @@
   // far it is to sell it. Not there while there is little to lose.
   import type { ExobiologyHolding } from '$lib/api/client';
   import type { ExobiologyWhereToSell } from '$lib/api/client';
-  import { onBoard, whoseEnd, type AsOf } from './as-of';
+  import { onBoard, type AsOf } from './as-of';
   import { onDay } from './exobiology';
   import { atRiskLine } from './selling';
   import SoldSince from './SoldSince.svelte';
@@ -33,8 +33,10 @@
 {#if line}
   <div class="at-risk" data-testid="exo-at-risk">
     <strong class:old={old !== null}>{line.sum}</strong>
-    {#if old !== null}<SoldSince
-        end={whoseEnd(asOf, now)}
+    {#if old !== null && asOf}<SoldSince
+        {asOf}
+        {now}
+        short
         {onbring}
       />{:else if holding?.read_to}<span
         >by your journals up to {onDay(holding.read_to)}.</span

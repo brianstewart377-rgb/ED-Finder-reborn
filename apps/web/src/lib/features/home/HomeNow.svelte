@@ -48,6 +48,7 @@
   import TargetNow from './TargetNow.svelte';
   import UnsoldNow from './UnsoldNow.svelte';
   import { asOf } from '$lib/features/exobiology/as-of';
+  import { createSaying } from '$lib/features/exobiology/saying.svelte';
   import UpToDatePanel from '$lib/features/exobiology/UpToDatePanel.svelte';
 
   /** While the page is in view, what the plugin sends shows by itself. */
@@ -135,7 +136,14 @@
       (one) => one.system_id64 || one.jump,
     ),
   );
-  const unsold = $derived(unsoldOf(journals.data));
+  const saying = createSaying(() => account);
+  /** Said here: the tile stays with what was said, to take it back. */
+  const justSaid = $derived(
+    saying.said && journals.data?.holdings.some((one) => one.said_empty_at)
+      ? journals.data.holdings[0]
+      : null,
+  );
+  const unsold = $derived(unsoldOf(journals.data) ?? justSaid);
   const asOfUnsold = $derived(
     journals.data && unsold && asOf(journals.data, unsold, now),
   );
@@ -240,10 +248,12 @@
         <p class="kit-tile wait" role="status">Looking for your carriers…</p>
       {/if}
       {#if unsold && asOfUnsold && journals.data}<UnsoldNow
+          answer={journals.data}
           holding={unsold}
           commander={carriedBy(journals.data, unsold)}
           asOf={asOfUnsold}
           {now}
+          {saying}
           onbring={() => (bringing = true)}
         />
       {:else if journals.isPending}

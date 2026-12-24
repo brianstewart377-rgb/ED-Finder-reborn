@@ -11,7 +11,7 @@
   import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { plannedHref } from '$lib/galaxy-map/trip-ahead';
   import AtRiskLine from './AtRiskLine.svelte';
-  import { asOf, atTime } from './as-of';
+  import { asOf, atTime, sampledUpTo } from './as-of';
   import { createCarried } from './carried.svelte';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
   import FlownPast from './FlownPast.svelte';
@@ -55,7 +55,7 @@
       : null,
   );
   const upTo = $derived(
-    together?.at && !together.now ? atTime(together.at, carried.now) : null,
+    carried.answer && sampledUpTo(carried.answer, carried.now),
   );
   // The one panel that says how to bring it up to date: whose, and whether it
   // is about a part that is missing.
@@ -173,8 +173,8 @@
   {/if}
   <ExobiologyBoard
     shown={view === 'targets'}
-    sampledUpTo={upTo}
-    sampledBy={together?.apart ? together.whose : null}
+    sampledUpTo={upTo && atTime(upTo.at, carried.now)}
+    sampledBy={upTo?.whose ?? null}
   />
 </div>
 {#if member}

@@ -1,6 +1,7 @@
 <script lang="ts">
   // On Home's "Not sold yet": the nearest place to sell it, and behind that
   // line the member's own port too, each the next stop in EDMC in one press.
+  import type { Snippet } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import {
     getExobiologyWhereToSell,
@@ -27,10 +28,14 @@
   let {
     holding,
     commander,
+    more,
   }: {
     holding: ExobiologyHolding;
     /** Whose it is, by their Frontier ID; none for more than one. */
     commander: string | null;
+    /** What else can be done with it: behind the same line, or by itself where
+     * there is no such line. */
+    more: Snippet;
   } = $props();
 
   const account = $derived($auth.user?.account_id ?? '');
@@ -104,7 +109,10 @@
       <small>In EDMC it takes the place of the stops you sent before.</small>
     {/if}
     {#if route.problem}<small role="alert">{route.problem}</small>{/if}
+    <div>{@render more()}</div>
   </details>
+{:else if !where.isPending}
+  {@render more()}
 {/if}
 
 <style>

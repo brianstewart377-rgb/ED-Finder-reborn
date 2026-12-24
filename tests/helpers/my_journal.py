@@ -163,7 +163,8 @@ def unsold_scans(lines: list[dict[str, Any]], mine: my_samples.Carried, commande
     for place, one in first.items():
         sold = mine.sold.get(one["StarSystem"])
         if last[place] > (mine.ship_lost_at or my_samples.BEFORE_ANY_JOURNAL) and (
-                sold is None or sold < written_at(one)):
+                sold is None or sold < written_at(one)) and (
+                mine.cleared_at is None or mine.cleared_at < written_at(one)):
             found.append(scan_row(one, commander))
     return found
 
@@ -212,17 +213,20 @@ def hole_of(lines: list[dict[str, Any]], mine: my_samples.Carried, scans: list[d
     return next(iter(holes_from(lines, min(board), until, uploaded=uploaded)), None) if board else None
 
 
-def carried_by(lines: list[dict[str, Any]], commander: uuid.UUID = FIRST, uploaded: bool = True) -> my_samples.Carried:
-    """One commander's, with the hole in their journals if there is one."""
-    mine = my_samples.carried(rows(lines, commander))
+def carried_by(lines: list[dict[str, Any]], commander: uuid.UUID = FIRST, uploaded: bool = True,
+               said: tuple[datetime, ...] = ()) -> my_samples.Carried:
+    """One commander's, with the hole in their journals if there is one, and
+    when they ``said`` that nothing was on board."""
+    mine = my_samples.carried(rows(lines, commander), said=said)
     hole = hole_of(lines, mine, unsold_scans(lines, mine, commander), uploaded=uploaded)
-    return my_samples.carried(rows(lines, commander), hole=hole) if hole else mine
+    return my_samples.carried(rows(lines, commander), hole=hole, said=said) if hole else mine
 
 
 def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[str] = frozenset(),
-              uploaded: bool = True) -> my_samples.Read:
+              uploaded: bool = True, said: dict[uuid.UUID, tuple[datetime, ...]] | None = None) -> my_samples.Read:
     """What ``my_samples.read`` gives for these journals."""
-    carried = {commander: carried_by(lines, commander, uploaded) for commander, lines in story.items()}
+    carried = {commander: carried_by(lines, commander, uploaded, (said or {}).get(commander, ()))
+               for commander, lines in story.items()}
     scans, names = [], {}
     for commander, lines in story.items():
         for one in sorted((one for one in lines if one["event"] == "Scan"), key=written_at):

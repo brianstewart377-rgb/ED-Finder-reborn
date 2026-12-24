@@ -6,6 +6,7 @@
       "read_to": "2026-12-21T20:00:00Z",
       "by_plugin": false,
       "seen_at": null,
+      "said_empty_at": null,
       "samples": [
         {
           "name": "Stratum Tectonicas",
@@ -129,6 +130,7 @@
       "read_to": "2026-12-21T20:00:00Z",
       "by_plugin": false,
       "seen_at": null,
+      "said_empty_at": null,
       "samples": [
         {
           "name": "Stratum Tectonicas",
@@ -237,6 +239,7 @@
       "read_to": "2026-11-30T12:30:00Z",
       "by_plugin": false,
       "seen_at": null,
+      "said_empty_at": null,
       "samples": [
         {
           "name": "Osseus Spiralis",
@@ -277,5 +280,6 @@
       ]
     }
   ],
-  "plugin_heard_at": null
+  "plugin_heard_at": null,
+  "plugin_sends": false
 }

@@ -27,6 +27,27 @@ board before such a hole may have been sold or lost in it, so it is told apart
 (``Older``) and is in no sum. The next sale of samples settles it: those that
 were still there would have been sold then too.
 
+**Nothing on board any more.** The journals can end while the member plays on,
+and then only they know what was sold or lost since. So they can say, for one
+commander, that nothing is on board any more (``say_nothing``). Kept is the
+moment they said it, and it goes by the time of the game's own lines:
+
+  * Everything sampled or scanned up to that moment is off the board from then
+    on: in no sum and no list, what was told apart (``Older``) too, and no later
+    death takes it once more. Whenever its line reaches the site: a sample taken
+    five minutes before they said it and sent an hour after is off as well, as
+    they said that nothing was there.
+  * It says nothing of what became of it. So it is no income, and a planet
+    sampled before it stays sampled on the target list.
+  * What journals that come in later say of the time before it counts as
+    always: a sale is income, and a death took what was on board then. Nothing
+    comes back by them.
+  * What is sampled after it is on board as ever. A body first scanned before
+    it and once more after adds nothing: its scan may have been sold.
+  * It can be taken back, and then the one said before it holds, if there is
+    one. That is offered until the journals have a sale of samples or a death
+    after it: these say what is on board better than it does.
+
 All of it is as of the newest line, and a member may have sold or lost what they
 carried since. So what says that a commander has played later is given with it,
 and whether the plugin sends their exploration: the pages say from that whether
@@ -48,6 +69,7 @@ import uuid
 
 import asyncpg
 
+from edfinder_api import member_marks
 from edfinder_api.exobiology.rules import RULES
 from edfinder_api.haul import keys
 from edfinder_api.journal.commanders import verified_commanders
@@ -106,9 +128,19 @@ SELECT mine.commander_id, newest.read_to, run.importer_version LIKE 'edmc-plugin
   LEFT JOIN v3_source.source_run run ON run.source_run_id = newest.source_run_id
 """
 
+# Whether the plugin has ever sent any of the member's exploration. One that
+# has not, and has been heard from since their journals end, does not send it.
+SENDS_SQL = """
+SELECT EXISTS (SELECT 1 FROM v3_private.private_import sent
+                 JOIN v3_source.source_run run ON run.source_run_id = sent.source_run_id
+                WHERE sent.owner_account_id = $1 AND run.importer_version LIKE 'edmc-plugin-%')
+"""
+
 # The latest that anything but a journal says a commander was playing: the
 # system the plugin saw them in, a construction site they docked at, the ship
-# they flew. All from the plugin, each with the time of the game's own line.
+# they flew. All from the plugin, each with the time of the game's own line. An
+# old one says nothing: a smaller ship does not take the place of a hauler
+# (haul/readings.py), and the system is there for those who chose so.
 SEEN_SQL = """
 SELECT mine.journal_fid, greatest(
          (SELECT max(seen_at) FROM v3_private.commander_position
@@ -122,8 +154,9 @@ SELECT mine.journal_fid, greatest(
 
 # The bodies scanned since the ship was last lost ($3, $4) whose system has not
 # been sold since the first scan of them ($5 to $7). A body pays once, so a
-# scan of one that was sold before adds nothing. What a scan from a navigation
-# beacon says was bought with no flying, and is not counted.
+# scan of one that was sold before adds nothing, and neither does one first
+# scanned before the member said that nothing was on board ($9). What a scan
+# from a navigation beacon says was bought with no flying, and is not counted.
 SCANS_SQL = """
 WITH scans AS (
     SELECT e.owner_commander_id AS commander_id,
@@ -146,18 +179,19 @@ WITH scans AS (
 )
 SELECT bodies.*
   FROM bodies
-  JOIN unnest($3::uuid[], $4::timestamptz[]) AS mine(commander_id, since)
+  JOIN unnest($3::uuid[], $4::timestamptz[], $9::timestamptz[]) AS mine(commander_id, since, cleared_at)
     ON mine.commander_id = bodies.commander_id
   LEFT JOIN unnest($5::uuid[], $6::text[], $7::timestamptz[]) AS sold(commander_id, system_name, sold_at)
     ON sold.commander_id = bodies.commander_id AND sold.system_name = bodies.system_name
  WHERE bodies.last_scanned_at > mine.since
+   AND bodies.scanned_at > mine.cleared_at
    AND (sold.sold_at IS NULL OR sold.sold_at < bodies.scanned_at)
  LIMIT $8
 """
 
-# The same as it stood when the member died ($9), for the flight log.
+# The same as it stood when the member died ($10), for the flight log.
 SCANS_BEFORE_SQL = SCANS_SQL.replace(
-    "AND e.event_type = 'Scan'", "AND e.event_type = 'Scan'\n       AND e.event_timestamp < $9")
+    "AND e.event_type = 'Scan'", "AND e.event_type = 'Scan'\n       AND e.event_timestamp < $10")
 
 # What the member's own journals call a planet. ``ScanOrganic`` has only its
 # numbers.
@@ -280,6 +314,10 @@ class Carried:
     hole: Hole | None = None
     older: list[Sample] = field(default_factory=list)
     scans_sold_at: datetime | None = None
+    # When the member last said that nothing was on board: what is from before
+    # it is off. And the same while they can still take it back.
+    cleared_at: datetime | None = None
+    said_at: datetime | None = None
 
 
 def _sample(row: Mapping[str, Any], scans: int, before: Sample | None) -> Sample:
@@ -310,17 +348,22 @@ def _take_sold(samples: dict[tuple[str, str, str], Sample], entry: Mapping[str, 
     return True
 
 
-def went_with_a_death(rows: Rows) -> set[tuple[str, str, str]]:
+def went_with_a_death(rows: Rows, said: Sequence[datetime] = ()) -> set[tuple[str, str, str]]:
     """The planets and species one commander sampled, and lost unsold when they
     died: there is something to sample there again. ``rows`` are their samples,
-    sales and deaths, oldest first.
+    sales and deaths, oldest first. What was on board when they ``said`` that
+    nothing was did not go with a death after it.
 
     A second sample of the same species on the same planet is not in the table,
     so a sale of one that was not on board is taken as the sale of that one."""
     samples: dict[tuple[str, str, str], Sample] = {}
     lost: dict[tuple[str, str, str], Sample] = {}
+    ahead = sorted(said)
     for row in rows:
         kind, line = row["event_type"], row["payload"]
+        while ahead and row["event_timestamp"] > ahead[0]:
+            samples = {}
+            del ahead[0]
         if kind == "ScanOrganic" and line.get("ScanType") == "Analyse":
             one = _sample(row, 3, None)
             samples[_place(one)] = one
@@ -345,16 +388,26 @@ def _ship_lost(rows: Rows, after: int) -> bool:
     return True
 
 
-def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = None) -> Carried:
+def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = None,
+            said: Sequence[datetime] = ()) -> Carried:
     """What is left of one commander's lines, given oldest first; and what
     there was at each of ``deaths``. What was on board before ``hole`` is not
-    known to be there any more."""
+    known to be there any more, and what was there at any of the moments they
+    ``said`` that nothing was is off."""
     found = Carried(hole=hole)
     samples: dict[tuple[str, str, str], Sample] = {}
     older: dict[tuple[str, str, str], Sample] = {}
-    ahead = hole
+    ahead, saying = hole, sorted(said)
+
+    def off_the_board() -> None:
+        nonlocal samples, older
+        samples, older, found.unfinished, found.since = {}, {}, None, None
+        found.cleared_at = found.said_at = saying.pop(0)
+
     for place, row in enumerate(rows):
         kind, at, line = row["event_type"], row["event_timestamp"], row["payload"]
+        while saying and at > saying[0]:
+            off_the_board()
         if ahead is not None and at >= ahead.end:
             samples, older, found.unfinished, ahead = {}, samples, None, None
         month = found.months.setdefault(at.astimezone(timezone.utc).strftime("%Y-%m"), [0, 0]) if (
@@ -376,15 +429,17 @@ def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = N
                 if not _take_sold(samples, entry):
                     _take_sold(older, entry)
             older = {}
-            found.since = found.since if samples else None
+            found.since, found.said_at = found.since if samples else None, None
         elif kind == "Died":
             lost = _ship_lost(rows, place)
             if at in deaths:
                 found.until[at] = Carried(list(samples.values()), last_death=Death(at, lost),
                                           ship_lost_at=found.ship_lost_at, sold=dict(found.sold),
                                           mapped=dict(found.mapped), since=found.since, hole=hole,
-                                          older=list(older.values()), scans_sold_at=found.scans_sold_at)
+                                          older=list(older.values()), scans_sold_at=found.scans_sold_at,
+                                          cleared_at=found.cleared_at)
             samples, older, found.unfinished, found.last_death, found.since = {}, {}, None, Death(at, lost), None
+            found.said_at = None
             if lost:
                 found.ship_lost_at = at
         elif kind in ("SellExplorationData", "MultiSellExplorationData"):
@@ -401,6 +456,8 @@ def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = N
     if ahead is not None:
         # Nothing this page reads came after it.
         samples, older, found.unfinished = {}, samples, None
+    while saying:
+        off_the_board()
     found.samples, found.older = list(samples.values()), list(older.values())
     return found
 
@@ -524,6 +581,9 @@ class View:
     older: Sequence[Older] = ()
     # Of one commander; nothing for all of them together.
     seen: Seen = Seen()
+    # When the member said that this commander had nothing on board any more,
+    # while they can take it back.
+    said_at: datetime | None = None
 
     @property
     def samples_cr(self) -> int:
@@ -556,6 +616,8 @@ class Read:
     seen: Mapping[uuid.UUID, Seen] = field(default_factory=dict)
     # When the member's plugin last reached the site, whichever commander it was.
     plugin_heard_at: datetime | None = None
+    # It has sent some of their exploration, now or once.
+    plugin_sends: bool = False
 
 
 def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
@@ -566,7 +628,7 @@ def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
 
 
 def _scans(rows: Rows, mine: Carried, complete: bool) -> Scans:
-    since = mine.ship_lost_at or BEFORE_ANY_JOURNAL
+    since = max(mine.ship_lost_at or BEFORE_ANY_JOURNAL, mine.cleared_at or BEFORE_ANY_JOURNAL)
     systems, bodies, mapped, worth = set(), 0, 0, 0.0
     for row in rows:
         at, few = mine.mapped.get((row["system_id64"], row["body_id"]), (since, False))
@@ -615,7 +677,7 @@ def views(read: Read) -> list[View]:
             [_unsold(mine.unfinished, read, whose)] if mine.unfinished else [],
             None if read.scans is None else _scans(sure, mine, complete), mine.last_death,
             {month: (sums[0], sums[1]) for month, sums in sorted(mine.months.items()) if any(sums)},
-            older, read.seen.get(number, Seen())))
+            older, read.seen.get(number, Seen()), mine.said_at))
     return [_together(each), *each] if len(each) > 1 else each
 
 
@@ -638,15 +700,68 @@ def _together(each: Sequence[View]) -> View:
         last_death=None, months=dict(sorted(months.items())), older=[one for view in each for one in view.older])
 
 
+# -- nothing on board any more --------------------------------------------------------
+
+# One row of the member's marks (``v3_private.member_mark``) for each time they
+# said it, named by the commander's number here and the second it was said.
+SAID_SQL = """
+SELECT mine.commander_id, said.changed_at AS said_at
+  FROM unnest($2::uuid[]) AS mine(commander_id)
+  JOIN v3_private.member_mark said
+    ON said.owner_account_id = $1 AND said.kind = $3 AND split_part(said.thing, '.', 1) = mine.commander_id::text
+ ORDER BY said.changed_at
+"""
+SAY_SQL = """
+INSERT INTO v3_private.member_mark (owner_account_id, kind, thing, mark, changed_at)
+SELECT $1::uuid, $3::text, $2::uuid::text || '.' || floor(extract(epoch FROM said.at))::text, $4::text, said.at
+  FROM (SELECT clock_timestamp() AS at) said
+ON CONFLICT (owner_account_id, kind, thing) DO NOTHING
+"""
+TAKE_BACK_SQL = """
+DELETE FROM v3_private.member_mark
+ WHERE owner_account_id = $1 AND kind = $3
+   AND thing = (SELECT said.thing FROM v3_private.member_mark said
+                 WHERE said.owner_account_id = $1 AND said.kind = $3
+                   AND split_part(said.thing, '.', 1) = $2::uuid::text
+                 ORDER BY said.changed_at DESC LIMIT 1)
+"""
+
+
+async def said_nothing(connection: asyncpg.Connection, account_id: uuid.UUID,
+                       commanders: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[datetime]]:
+    """When the member said that nothing was on board, for each of these
+    commanders of theirs of whom they ever did, the first first. Nothing before
+    migration 057 is there."""
+    found: dict[uuid.UUID, list[datetime]] = {}
+    if await member_marks.ready(connection):
+        for row in await connection.fetch(SAID_SQL, account_id, commanders, member_marks.ON_BOARD):
+            found.setdefault(row["commander_id"], []).append(row["said_at"])
+    return found
+
+
+async def say_nothing(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID) -> None:
+    """Keep that this commander of the member's has nothing on board any more,
+    as of now. Call it in a transaction, where migration 057 is there."""
+    await connection.execute(SAY_SQL, account_id, commander_id, member_marks.ON_BOARD, member_marks.NOTHING)
+    await member_marks.clear_old(connection, account_id)
+
+
+async def take_back(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID) -> None:
+    """Forget the last time the member said so of this commander."""
+    await connection.execute(TAKE_BACK_SQL, account_id, commander_id, member_marks.ON_BOARD)
+
+
 # -- the reading ----------------------------------------------------------------------
 
 
-def by_commander(rows: Iterable[Mapping[str, Any]],
+def by_commander(rows: Iterable[Mapping[str, Any]], said: Mapping[uuid.UUID, Sequence[datetime]],
                  holes: Mapping[uuid.UUID, Hole] | None = None) -> dict[uuid.UUID, Carried]:
-    lines: dict[uuid.UUID, list[Mapping[str, Any]]] = {}
+    # One who said that nothing is on board may have no line of these kinds.
+    lines: dict[uuid.UUID, list[Mapping[str, Any]]] = {commander: [] for commander in said}
     for row in rows:
         lines.setdefault(row["commander_id"], []).append(row)
-    return {commander: carried(mine, hole=(holes or {}).get(commander)) for commander, mine in lines.items()}
+    return {commander: carried(mine, hole=(holes or {}).get(commander), said=said.get(commander, ()))
+            for commander, mine in lines.items()}
 
 
 async def _hole(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID, mine: Carried,
@@ -666,13 +781,15 @@ async def _hole(connection: asyncpg.Connection, account_id: uuid.UUID, commander
 
 async def _unsold_scans(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID],
                         found: Mapping[uuid.UUID, Carried], before: datetime | None = None) -> Rows | None:
-    lost = [(found[one].ship_lost_at if one in found else None) or BEFORE_ANY_JOURNAL for one in commanders]
+    mine = [found.get(one, Carried()) for one in commanders]
+    lost = [one.ship_lost_at or BEFORE_ANY_JOURNAL for one in mine]
+    cleared = [one.cleared_at or BEFORE_ANY_JOURNAL for one in mine]
     sold = [(one, name, at) for one, mine in found.items() for name, at in mine.sold.items()]
     try:
         async with connection.transaction():
             return await connection.fetch(
                 SCANS_SQL if before is None else SCANS_BEFORE_SQL, account_id, commanders, commanders, lost,
-                *([one[column] for one in sold] for column in range(3)), BODIES_MAX + 1,
+                *([one[column] for one in sold] for column in range(3)), BODIES_MAX + 1, cleared,
                 *([] if before is None else [before]))
     except asyncpg.QueryCanceledError:
         # The samples are what the page is for: they are shown without.
@@ -700,13 +817,15 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
         seen = {number: Seen(number in newest and bool(newest[number]["by_plugin"]), seen_at.get(fids[number]))
                 for number in numbers}
         heard_at = await keys.last_heard(connection, account_id)
-        found = by_commander(rows)
+        sends = await connection.fetchval(SENDS_SQL, account_id)
+        said = await said_nothing(connection, account_id, numbers)
+        found = by_commander(rows, said)
         scans = await _unsold_scans(connection, account_id, numbers, found)
         # Only what is on board can have gone in a hole.
         holes = {number: hole for number in numbers
                  if (hole := await _hole(connection, account_id, number, found.get(number, Carried()), scans or ()))}
         if holes:
-            found = {**{number: Carried(hole=hole) for number, hole in holes.items()}, **by_commander(rows, holes)}
+            found = {**{number: Carried(hole=hole) for number, hole in holes.items()}, **by_commander(rows, said, holes)}
         places = sorted({(one.system_id64, one.body_id) for mine in found.values()
                          for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))})
         names = await connection.fetch(NAMES_SQL, account_id, [one[0] for one in places], [one[1] for one in places])
@@ -715,7 +834,7 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
             for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))))
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                lived_in, fids, seen, heard_at)
+                lived_in, fids, seen, heard_at, sends)
 
 
 # -- what a death took, for the flight log --------------------------------------------
@@ -769,14 +888,15 @@ async def lost_in(connection: asyncpg.Connection, account_id: uuid.UUID, command
             rows = await connection.fetch(EVENTS_SQL, account_id, [commander_id], list(_EVENTS), EVENTS_MAX + 1)
             if len(rows) > EVENTS_MAX:
                 return dict.fromkeys(deaths)
-            until = carried(rows, deaths).until
+            said = (await said_nothing(connection, account_id, [commander_id])).get(commander_id, ())
+            until = carried(rows, deaths, said=said).until
             ships = [at for at, mine in until.items() if mine.last_death and mine.last_death.ship_lost][:SHIPS_MAX]
             scans = {at: await _unsold_scans(connection, account_id, [commander_id], {commander_id: until[at]}, at)
                      for at in ships}
             for at, mine in until.items():
                 before = at - timedelta(microseconds=1)
                 if hole := await _hole(connection, account_id, commander_id, mine, scans.get(at) or (), before):
-                    until[at] = carried(rows, [at], hole).until[at]
+                    until[at] = carried(rows, [at], hole, said).until[at]
             lived_in = await _lived_in(connection, (one for mine in until.values() for one in mine.samples))
     except asyncpg.QueryCanceledError:
         return dict.fromkeys(deaths)
@@ -827,6 +947,7 @@ async def _lost_unsold(connection: asyncpg.Connection, account_id: uuid.UUID,
             if not died:
                 return {}
             rows = await connection.fetch(EVENTS_SQL, account_id, died, list(_SOLD_OR_LOST), EVENTS_MAX + 1)
+            said = await said_nothing(connection, account_id, died)
     except asyncpg.QueryCanceledError:
         return {}
     if len(rows) > EVENTS_MAX:
@@ -834,4 +955,4 @@ async def _lost_unsold(connection: asyncpg.Connection, account_id: uuid.UUID,
     lines: dict[uuid.UUID, list[Mapping[str, Any]]] = {}
     for row in rows:
         lines.setdefault(row["commander_id"], []).append(row)
-    return {commander: went_with_a_death(mine) for commander, mine in lines.items()}
+    return {commander: went_with_a_death(mine, said.get(commander, ())) for commander, mine in lines.items()}

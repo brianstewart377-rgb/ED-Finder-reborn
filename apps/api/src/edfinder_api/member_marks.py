@@ -19,7 +19,8 @@ A kind the member does not make themselves, and no page is given: ``visit``,
 when they were last on the front page and what it had told them by then
 (last_visit.py). Nor ``listed``: the night a system came on their own list
 (spansh_delta.faction_history), so that nothing seen there before is shown to
-them (factions.py).
+them (factions.py). Nor ``on_board``: each time they said that a commander of
+theirs had nothing on board any more (exobiology/my_samples.py).
 
 A thing without a row is not marked. Every statement here names the member
 whose rows they are, so nobody can read or change another member's.
@@ -29,8 +30,9 @@ change says how long ago it was made, and the last made is kept.
 
 Marks do not pile up: with each change the member's own older than ``MAX_AGE``
 go, and the oldest beyond ``MAX_OF_A_KIND``. A faction followed is a choice, not
-a thing done with: it stays for good, and only the two chosen last. The visits
-are written over by the next one, and are left alone here.
+a thing done with: it stays for good, and only the two chosen last. That nothing
+was on board stays too: what it took off the page would come back with it. The
+visits are written over by the next one, and are left alone here.
 
 Until migration 057 has been applied the table is missing; ``ready`` says so,
 and the pages keep the marks in the browser as they did before, so the build
@@ -51,6 +53,8 @@ NEWS: Final = "news"
 SEEN: Final = "seen"
 VISIT: Final = "visit"
 LISTED: Final = "listed"
+ON_BOARD: Final = "on_board"
+NOTHING: Final = "nothing"
 # What can be said of each kind of thing.
 MARKS: Final[dict[str, frozenset[str]]] = {
     PLANET: frozenset({"done", "skip"}),
@@ -129,10 +133,10 @@ async def change(conn: Any, account_id: uuid.UUID, changes: Sequence[Change], *,
             """,
             account_id, [one.kind for one in on], [one.thing for one in on], [one.mark for one in on],
             [one.minutes_ago for one in on], from_before)
-    await _clear_old(conn, account_id)
+    await clear_old(conn, account_id)
 
 
-async def _clear_old(conn: Any, account_id: uuid.UUID) -> None:
+async def clear_old(conn: Any, account_id: uuid.UUID) -> None:
     await conn.execute(
         """
         DELETE FROM v3_private.member_mark kept
@@ -143,6 +147,6 @@ async def _clear_old(conn: Any, account_id: uuid.UUID) -> None:
          WHERE kept.owner_account_id = $1 AND kept.kind = mine.kind AND kept.thing = mine.thing
            AND mine.kind <> $6
            AND CASE WHEN mine.kind = $4 THEN mine.place > $5
-                    ELSE mine.place > $2 OR mine.changed_at < now() - $3::interval END
+                    ELSE mine.place > $2 OR mine.kind <> $7 AND mine.changed_at < now() - $3::interval END
         """,
-        account_id, MAX_OF_A_KIND, MAX_AGE, FACTION, MAX_FACTIONS, VISIT)
+        account_id, MAX_OF_A_KIND, MAX_AGE, FACTION, MAX_FACTIONS, VISIT, ON_BOARD)
