@@ -115,10 +115,15 @@ export function createMySystems(now: () => number = Date.now) {
             (one, other) =>
               Number(other === where.chosen) - Number(one === where.chosen),
           )
-          .map(({ system, seen_at, commander }) => ({
+          .map(({ system, seen_at, commander, plays }) => ({
             ...system,
             note:
-              [commander, seen_at && `seen ${ago(seen_at, at)}`]
+              [
+                commander,
+                plays?.now
+                  ? 'playing now'
+                  : seen_at && `seen ${ago(seen_at, at)}`,
+              ]
                 .filter(Boolean)
                 .join(', ') || null,
           })),

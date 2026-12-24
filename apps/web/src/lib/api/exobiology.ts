@@ -19,6 +19,8 @@ import type {
   ExobiologyTarget,
   ExobiologyTargets,
   ExobiologyWhereSeen,
+  ExobiologyCommanderSeen,
+  ExobiologyPlays,
   ExobiologyWhereToSell,
 } from './generated/types.gen';
 import {
@@ -48,6 +50,8 @@ export type {
   ExobiologyTarget,
   ExobiologyTargets,
   ExobiologyWhereSeen,
+  ExobiologyCommanderSeen,
+  ExobiologyPlays,
   ExobiologyWhereToSell,
 };
 

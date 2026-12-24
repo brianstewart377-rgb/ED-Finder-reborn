@@ -69,6 +69,17 @@ describe('what is said of a PC', () => {
       'Heard in the last 5 minutes.',
       null,
     ]);
+    // The site knows who is in the game, whatever else has come from there.
+    expect(
+      said({ playing: ['Test Commander One'], commanders: [] }).slice(0, 3),
+    ).toEqual([
+      'Playing now',
+      true,
+      'Test Commander One is playing there now.',
+    ]);
+    expect(
+      said({ playing: ['Test Commander One', 'Test Commander Two'] })[2],
+    ).toBe('Test Commander One and Test Commander Two are playing there now.');
     // It has only asked for stops since: no game is on there.
     expect(said({ commanders: laptop.commanders!.slice(1) })).toEqual([
       'In touch',

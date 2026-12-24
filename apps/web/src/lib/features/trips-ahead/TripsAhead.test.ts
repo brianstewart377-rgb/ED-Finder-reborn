@@ -393,7 +393,7 @@ describe('one trip', () => {
     await theTrip();
     await waitFor(() => expect(line()).toContain('Test Commander One'));
     commanderShown.set('all');
-    whosePlace.pick('F2');
+    whosePlace.pick({ fid: 'F2', during: '' });
     await waitFor(() => expect(line()).toContain('Test Commander Two'));
   });
 
@@ -406,7 +406,9 @@ describe('one trip', () => {
       longest_jump: { ly: 30, at: '2026-12-23T11:00:00Z' },
       commander: `Test Commander ${who}`,
       journal_fid: who === 'One' ? 'F1' : 'F2',
+      plays: { now: playing.includes(who), since: '2026-12-23T11:00:00Z' },
     });
+    let playing = ['One', 'Two'];
     const answers = (...commanders: ReturnType<typeof seen>[]) =>
       vi
         .mocked(api.getExobiologyLastSeen)
@@ -431,7 +433,8 @@ describe('one trip', () => {
       expect(whole()).toBe(way);
     }
     // That one has stopped, and it is the other one who flies.
-    answers(seen('Two', 5, 0), seen('One', 4, 11));
+    playing = ['Two'];
+    answers(seen('Two', 5, 0), seen('One', 4, 1));
     await lookAgain();
     await waitFor(() => expect(line()).toContain('Test Commander Two'));
   });

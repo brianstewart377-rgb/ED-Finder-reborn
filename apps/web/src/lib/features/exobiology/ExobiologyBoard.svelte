@@ -33,7 +33,6 @@
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
-  import type { Begun } from '$lib/features/last-seen/whose-place';
   import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import {
     anotherOne,
@@ -99,6 +98,7 @@
     lookedFrom,
     mayLookFrom,
     rememberSearch,
+    type Begun,
     type LastSearch,
   } from './last-search';
   import { keepNextTargets } from './next-targets';
@@ -165,7 +165,7 @@
   let order = $state.raw<GoodOrder | null>(null);
   let showMarked = $state(false);
 
-  const NOBODYS: Begun = { fid: null, at: 0, pressed: false };
+  const NOBODYS: Begun = { fid: null, during: '', pressed: false };
   let generation = 0;
   let asking: AbortController | null = null;
   /** A search is on its way, also one that shows nothing of it. */
@@ -321,7 +321,7 @@
     aside = inUse ? theList() : null;
     ({ answer, now, start, filled, follows, species, order } = list);
     const whose = list.begun.fid;
-    begun = where.press(where.choose(whose));
+    begun = { ...where.choose(whose), pressed: true };
     if (where.picked && where.picked !== whose) where.pick(whose);
     everyRow = false;
     opened = null;
@@ -482,7 +482,7 @@
     )
       return;
     if (answer || failed || isLately(to, Date.now())) void findTargets(to.fid);
-    else begun = where.choose(to.fid);
+    else begun = { ...where.choose(to.fid), pressed: false };
   }
   /** A pick of one of them gives way to the other one's key. */
   function lookFromOther(to: Seen): void {
@@ -529,7 +529,9 @@
     loading = !quietly;
     if (!quietly) {
       failed = null;
-      begun = byItself ? { ...NOBODYS, fid: whose } : where.choose(whose);
+      begun = byItself
+        ? { ...NOBODYS, fid: whose }
+        : { ...where.choose(whose), pressed: false };
     }
     const before = begun;
     lookedFrom(account, start.id64);
@@ -575,7 +577,7 @@
 
   /** Any press on the list, or a name copied by hand: they are flying along it. */
   function use(): void {
-    begun = where.press(begun ?? NOBODYS);
+    begun = { ...(begun ?? NOBODYS), pressed: true };
   }
   function noticeUse(box: HTMLElement): () => void {
     const kinds = ['click', 'copy'] as const;
@@ -758,8 +760,9 @@
             {#if moved}
               {@const [who, place, when] = whereNow(moved, where.now)}
               <span role="status"
-                >{who} <strong>{place}</strong>
-                {when}.{moved.place ? ' Distances are from there.' : ''}</span
+                >{who} <strong>{place}</strong>{when}.{moved.place
+                  ? ' Distances are from there.'
+                  : ''}</span
               >
               <Key onclick={() => lookFrom(moved)}>Look from there</Key>
             {:else}
@@ -769,7 +772,7 @@
           {#if other}
             {@const [who, place, when] = whereNow(other, where.now)}
             <p class="whose" data-testid="exo-other-place">
-              <span role="status">{who} <strong>{place}</strong> {when}.</span>
+              <span role="status">{who} <strong>{place}</strong>{when}.</span>
               <Key
                 aria-label={`Look from there, for ${other.commander}`}
                 onclick={() => lookFromOther(other)}>Look from there</Key

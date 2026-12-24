@@ -195,7 +195,7 @@ describe('with two commanders, on a page left open', () => {
       now: NOW,
       toFake: ['Date', 'setInterval', 'clearInterval'],
     });
-    whosePlace.pick('F1');
+    whosePlace.pick({ fid: 'F1', during: '' });
     seen(ETA, SOL);
   });
   afterEach(() => {

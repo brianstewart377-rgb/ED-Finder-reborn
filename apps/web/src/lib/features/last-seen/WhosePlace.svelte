@@ -1,8 +1,9 @@
 <script lang="ts">
-  // Whose place the page goes by: whoever flew last, or one of the member's two
-  // commanders, each with when they were last seen. Not there with one.
+  // Whose place the page goes by: whoever plays, or one of the member's two
+  // commanders, each with that they play or when they were last seen. Not there
+  // with one.
   import Switch from '$lib/components/kit/Switch.svelte';
-  import { ago } from '$lib/features/haul/carrier-link';
+  import { lastHeard } from './last-seen';
   import type { LastSeen } from './last-seen.svelte';
 
   let {
@@ -19,12 +20,12 @@
 
   const LAST = 'last';
   const each = $derived(
-    where.each.flatMap(({ fid, commander, system, seen_at }) =>
-      fid && commander
+    where.each.flatMap((one) =>
+      one.fid && one.commander
         ? [
             {
-              value: fid,
-              text: `${commander}, ${system.id64 === here ? 'here ' : ''}${ago(seen_at, where.now)}`,
+              value: one.fid,
+              text: `${one.commander}, ${one.system.id64 === here ? 'here ' : ''}${lastHeard(one, where.now)}`,
             },
           ]
         : [],
@@ -37,7 +38,7 @@
     <Switch
       label="Whose place to start from"
       value={where.picked ?? LAST}
-      options={[{ value: LAST, text: 'Whoever flew last' }, ...each]}
+      options={[{ value: LAST, text: 'Whoever is playing' }, ...each]}
       onchange={(value) => {
         where.pick(value === LAST ? null : value);
         onpick();

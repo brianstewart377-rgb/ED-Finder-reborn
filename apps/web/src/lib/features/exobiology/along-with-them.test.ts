@@ -14,12 +14,12 @@ import axe from 'axe-core';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
-import type { ExobiologyTargets } from '$lib/api/client';
+import type { ExobiologyPlays, ExobiologyTargets } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { everySeen, whereNow } from '$lib/features/last-seen/last-seen';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
-import { staysWith, whosePlace } from '$lib/features/last-seen/whose-place';
+import { pageStays, whosePlace } from '$lib/features/last-seen/whose-place';
 import { commanderShown } from '$lib/persistence/stores';
 import rules from '../../../../../api/src/edfinder_api/exobiology/rules.json';
 import recordedElsewhere from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
@@ -80,13 +80,13 @@ function both(
     at: Omit<ReturnType<typeof seen>, 'longest_jump'> & {
       longest_jump: typeof JUMP | null;
     };
-    /** The site has heard another one from the same PC since. */
-    over?: boolean;
+    /** On which PC they play since when, or since when they do not. */
+    plays?: ExobiologyPlays;
   }[]
 ) {
-  const commanders = each.map(({ who, at, over = false }) => ({
+  const commanders = each.map(({ who, at, plays }) => ({
     ...at,
-    changed_over: over,
+    plays,
     commander: `Test Commander ${who}`,
     journal_fid: who === 'One' ? 'F1' : 'F2',
   }));
@@ -311,7 +311,7 @@ it('goes by the commander seen last, says whose place it is, and lets them choos
   );
   await open();
   expect(said()).toEqual([
-    ['Whoever flew last', 'true'],
+    ['Whoever is playing', 'true'],
     ['Test Commander One, here 9 minutes ago', 'false'],
     ['Test Commander Two, 17 minutes ago', 'false'],
   ]);
@@ -358,7 +358,7 @@ it('is not moved by whose samples or builds are looked at', async () => {
   await open();
   expect(targets()).toEqual([real.start.id64]);
   expect(box()).toHaveValue(real.start.name);
-  expect(said()[0]).toEqual(['Whoever flew last', 'true']);
+  expect(said()[0]).toEqual(['Whoever is playing', 'true']);
   const way = card().textContent;
   commanderShown.set('F1');
   commanderShown.set('F2');
@@ -399,46 +399,23 @@ it('keeps to the one who was picked while two fly at once, also after a reload o
   expect(said()[0][1]).toBe('false');
 });
 
-it('lets go of a pick once that one has stopped and the other one flies', async () => {
-  const stopped = (minutesAgo: number) => ({
-    who: 'Two' as const,
-    at: seen(BETWEEN, minutesAgo),
-  });
-  // Pressed though they were last seen days ago: that holds for an hour too.
-  lastSeen.mockResolvedValue(
-    both({ who: 'One', at: seen(real.start, 9) }, stopped(4000)),
-  );
-  await open();
-  await press(/Commander Two/u);
-  await waitFor(() => expect(box()).toHaveValue('Between Stars'));
-  const pickedAt = () => said().findIndex(([, on]) => on === 'true');
-  const One = (minutesAgo: number) => ({
-    who: 'One' as const,
-    at: seen(FIRST.system, minutesAgo),
-  });
-  vi.setSystemTime(Date.now() + 50 * MINUTE);
-  lastSeen.mockResolvedValue(both(One(0), stopped(4050)));
-  await lookAgain(0.5);
-  expect(pickedAt()).toBe(2);
-  expect(box()).toHaveValue('Between Stars');
-  vi.setSystemTime(Date.now() + 15 * MINUTE);
-  lastSeen.mockResolvedValue(both(One(0), stopped(4065)));
-  await lookAgain(0.5);
-  await waitFor(() => expect(pickedAt()).toBe(0));
-  await waitFor(() => expect(box()).toHaveValue(FIRST.system.name));
-  // For good: it does not come back when that one flies again.
-  lastSeen.mockResolvedValue(both(One(0), stopped(3)));
-  await lookAgain(5);
-  expect(pickedAt()).toBe(0);
+const plays = (pc: string): ExobiologyPlays => ({
+  now: true,
+  since: '2026-12-24T11:00:00Z',
+  pc,
 });
-
 /** They have one PC for each: both are heard of within the last minute. Two has
  * no known jump. */
 const bothFly = (last: 'One' | 'Two', one: Where, two: Where) => {
-  const ofOne = { who: 'One' as const, at: seen(one, last === 'One' ? 0 : 1) };
+  const ofOne = {
+    who: 'One' as const,
+    at: seen(one, last === 'One' ? 0 : 1),
+    plays: plays('gaming PC'),
+  };
   const ofTwo = {
     who: 'Two' as const,
     at: { ...seen(two, last === 'Two' ? 0 : 1), longest_jump: null },
+    plays: plays('laptop'),
   };
   return last === 'One' ? both(ofOne, ofTwo) : both(ofTwo, ofOne);
 };
@@ -463,13 +440,15 @@ it.each([true, false])(
       await lookAgain(3);
       await waitFor(() =>
         expect(otherLine()).toHaveTextContent(
-          'Test Commander Two is in Between Stars now.',
+          'Test Commander Two is playing on the laptop, in Between Stars.',
         ),
       );
       expect(card().textContent).toBe(way);
       expect(range()).toHaveValue('30');
       expect(box()).toHaveValue(real.start.name);
-      expect(line()).toHaveTextContent('Test Commander One was seen there');
+      expect(line()).toHaveTextContent(
+        'Test Commander One is playing on the gaming PC, and is there now.',
+      );
     }
     expect(targets()).toEqual([real.start.id64]);
     // Home goes by the same one.
@@ -496,7 +475,7 @@ it.each([true, false])(
     );
     await lookAgain(5);
     await waitFor(() =>
-      expect(otherLine()).toHaveTextContent('Test Commander One is in'),
+      expect(otherLine()).toHaveTextContent('Test Commander One is playing'),
     );
     expect(targets()).toHaveLength(2);
     expect(box()).toHaveValue('Between Stars');
@@ -522,46 +501,6 @@ it('goes over a pick when the key of the other one is pressed', async () => {
   expect(said().find(([, on]) => on === 'true')![0]).toContain('Two, here');
 });
 
-// One PC for both: the one stops, and the other one is flown.
-it.each([
-  { pressed: false, holds: 10 },
-  { pressed: true, holds: 60 },
-])(
-  'goes over to the other commander $holds minutes after its own has stopped (pressed: $pressed)',
-  async ({ pressed, holds }) => {
-    const stopped = Date.now();
-    const flown = () => {
-      const ago = (Date.now() - stopped) / MINUTE;
-      return both(
-        { who: 'Two', at: seen(BETWEEN, 0, 14.2) },
-        { who: 'One', at: seen(real.start, ago) },
-      );
-    };
-    lastSeen.mockImplementation(async () =>
-      both({ who: 'One', at: seen(real.start, 0) }),
-    );
-    await open();
-    if (pressed) await fireEvent.click(screen.getByTestId('exo-go'));
-    lastSeen.mockImplementation(async () => flown());
-    await lookAgain(holds - 1);
-    await waitFor(() =>
-      expect(otherLine()).toHaveTextContent(
-        'Test Commander Two is in Between Stars now.',
-      ),
-    );
-    expect(targets()).toHaveLength(1);
-    expect(box()).toHaveValue(real.start.name);
-    await lookAgain(2);
-    await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
-    expect(asked.mock.calls[1][0].jumpRangeLy).toBe(14.2);
-    await waitFor(() =>
-      expect(names()[0]).toBe(elsewhere.stops[0].system.name),
-    );
-    expect(line()).toHaveTextContent('Test Commander Two was seen there');
-    expect(nextTargets.read().value?.whose).toBe('F2');
-  },
-);
-
 it('stays with its commander after a look at another page', async () => {
   lastSeen.mockImplementation(async () =>
     both({ who: 'One', at: seen(real.start) }),
@@ -577,23 +516,25 @@ it('stays with its commander after a look at another page', async () => {
   expect(box()).toHaveValue(real.start.name);
 });
 
-// One PC for both, and the site knows it: nobody waits for the minutes. The
-// other one has not been seen since now.
+// One PC for both: the other one has not been seen since now.
 function changedOver(to: 'One' | 'Two', one: Where = real.start) {
   const left = Date.now();
+  const since = new Date(left).toISOString();
+  const now = { now: true, since, pc: 'gaming PC' };
+  const not = { now: false, since };
   return async () => {
     const minutes = (Date.now() - left) / MINUTE;
     const ofOne = {
       who: 'One' as const,
       at: seen(one, to === 'One' ? 0 : minutes),
+      plays: to === 'One' ? now : not,
     };
     const ofTwo = {
       who: 'Two' as const,
       at: seen(BETWEEN, to === 'Two' ? 0 : minutes, 14.2),
+      plays: to === 'Two' ? now : not,
     };
-    return to === 'One'
-      ? both(ofOne, { ...ofTwo, over: true })
-      : both(ofTwo, { ...ofOne, over: true });
+    return to === 'One' ? both(ofOne, ofTwo) : both(ofTwo, ofOne);
   };
 }
 const back = (who: string) =>
@@ -615,7 +556,9 @@ it.each([true, false])(
     await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
     expect(asked.mock.calls[1][0].jumpRangeLy).toBe(14.2);
     await waitFor(() =>
-      expect(line()).toHaveTextContent('Test Commander Two was seen there'),
+      expect(line()).toHaveTextContent(
+        'Test Commander Two is playing on the gaming PC, and is there now.',
+      ),
     );
     expect(box()).toHaveValue('Between Stars');
     expect(nextTargets.read().value?.whose).toBe('F2');
@@ -636,7 +579,7 @@ it.each([true, false])(
     await lookAgain(5);
     expect(names()).toEqual(before);
     expect(box()).toHaveValue(real.start.name);
-    expect(otherLine()).toHaveTextContent('Test Commander Two is in');
+    expect(otherLine()).toHaveTextContent('Test Commander Two is playing');
     // One flies again, and is left again.
     lastSeen.mockImplementation(changedOver('One', FIRST.system));
     await lookAgain(5);
@@ -684,10 +627,15 @@ it('lets go of a pick at once too, but not of one made after they had stopped', 
   // They look at the one's place, though it is the other one who flies.
   await press(/Commander One/u);
   await lookAgain(5);
-  await lookAgain(40);
+  await lookAgain(400);
   expect(said()[pickedAt()][0]).toContain('Test Commander One');
+  expect(said().map(([one]) => one)).toContain(
+    'Test Commander Two, playing now',
+  );
   expect(box()).toHaveValue(real.start.name);
-  await lookAgain(20);
+  // Until anybody starts or stops.
+  lastSeen.mockImplementation(changedOver('Two'));
+  await lookAgain(1);
   await waitFor(() => expect(pickedAt()).toBe(0));
 });
 
@@ -695,40 +643,17 @@ it('begins afresh after a reload, with whoever was seen last or was picked', asy
   const page = async () => {
     // What a reload leaves of it all is what the tab has stored.
     vi.resetModules();
-    const { whosePlace: picked, staysWith } =
+    const { whosePlace: picked, pageStays: stays } =
       await import('$lib/features/last-seen/whose-place');
-    return [get(picked)?.fid ?? null, get(staysWith)];
+    return [get(picked)?.fid ?? null, get(stays)];
   };
   lastSeen.mockImplementation(async () => bothFly('One', real.start, BETWEEN));
   await open();
   await lookAgain(1);
-  expect(get(staysWith)?.fid).toBe('F1');
+  expect(get(pageStays)?.fid).toBe('F1');
   expect(await page()).toEqual([null, null]);
   await press(/Commander Two/u);
   expect(await page()).toEqual(['F2', null]);
-});
-
-it('says "now" only of what was heard of within the hour', async () => {
-  const words = (minutesAgo: number) => {
-    const [one] = everySeen(
-      both({ who: 'Two', at: seen(BETWEEN, minutesAgo) }),
-    );
-    return whereNow(one, Date.now()).join(' ');
-  };
-  expect(words(59)).toBe('Test Commander Two is in Between Stars now');
-  expect(words(61)).toBe('Test Commander Two was in Between Stars 1 hour ago');
-  expect(words(20 * 60)).toBe(
-    'Test Commander Two was in Between Stars 20 hours ago',
-  );
-  // One who was last heard of so long ago has no line of their own.
-  lastSeen.mockResolvedValue(
-    both(
-      { who: 'One', at: seen(real.start, 9) },
-      { who: 'Two', at: seen(BETWEEN, 20 * 60) },
-    ),
-  );
-  await open();
-  expect(otherLine()).toBeNull();
 });
 
 it('names nobody where there is one commander, and only those seen somewhere', () => {
@@ -736,9 +661,11 @@ it('names nobody where there is one commander, and only those seen somewhere', (
   expect(everySeen(undefined)).toEqual([]);
   expect(everySeen({ system: null })).toEqual([]);
   const [alone] = everySeen(one);
-  expect(whereNow(alone, Date.now()).join(' ')).toBe(
-    'You were in Between Stars 3 days ago',
-  );
+  expect(whereNow(alone, Date.now())).toEqual([
+    'You were in',
+    'Between Stars',
+    ' 3 days ago',
+  ]);
   const each = everySeen({
     ...one,
     commanders: [

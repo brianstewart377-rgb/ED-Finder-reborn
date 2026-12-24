@@ -41,9 +41,8 @@
   } from '$lib/features/exobiology/selling';
   import RunByYours from '$lib/features/exobiology/RunByYours.svelte';
   import Term from '$lib/features/explore/Term.svelte';
-  import { ago } from '$lib/features/haul/carrier-link';
   import { lightYears } from '$lib/features/haul/haul';
-  import type { Seen } from '$lib/features/last-seen/last-seen';
+  import { lastHeard, type Seen } from '$lib/features/last-seen/last-seen';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import TripForm from '$lib/features/map/TripForm.svelte';
   import type { Trips } from '$lib/features/map/trips.svelte';
@@ -196,7 +195,7 @@
               value: `here${seen.fid ?? ''}`,
               text: `${seen.system.name} (${
                 seen.commander
-                  ? `${seen.commander}, ${ago(seen.seen_at, where.now)}`
+                  ? `${seen.commander}, ${lastHeard(seen, where.now)}`
                   : 'where you are'
               })`,
               at: seen.place,
@@ -263,9 +262,6 @@
 
   /** A change by hand: what an Undo would bring back is no longer it. */
   function change(plan: Partial<TripAheadPlan>, words: string | null): void {
-    // Theirs for longer, where no list in EDMC says whose it is.
-    if (flying && !running?.commander)
-      where.stay(where.press(where.choose(flying.fid)));
     undo = null;
     choice = null;
     said = words;

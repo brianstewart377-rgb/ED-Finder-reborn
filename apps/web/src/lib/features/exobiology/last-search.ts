@@ -2,8 +2,15 @@
 // looks at it on the map, so that it is still there when they come back.
 // Nothing is kept past a reload: where they are will have changed.
 import type { AutocompleteSystem, ExobiologyTargets } from '$lib/api/client';
-import type { Begun } from '$lib/features/last-seen/whose-place';
+import type { Chosen } from '$lib/features/last-seen/whose-place';
 import type { GoodOrder } from './good-order';
+
+/** Whose the list is. */
+export type Begun = Chosen &
+  Readonly<{
+    /** Something on it has been pressed, or they have flown to one of it. */
+    pressed: boolean;
+  }>;
 
 export type LastSearch = Readonly<{
   account: string;

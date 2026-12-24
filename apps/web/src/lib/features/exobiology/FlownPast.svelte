@@ -143,7 +143,7 @@
           class="moved"
           data-testid={one === moved ? 'exo-flown-moved' : 'exo-flown-other'}
         >
-          <span role="status">{who} <strong>{place}</strong> {when}.</span>
+          <span role="status">{who} <strong>{place}</strong>{when}.</span>
           <Key
             disabled={looking}
             aria-label={one === other && !looking

@@ -401,9 +401,11 @@ export const lastSeenIn = (
     place: { x: number; y: number; z: number };
     ago: number;
     ly: number;
+    /** The PC they play on; null: they do not, and none: it is not known. */
+    pc?: string | null;
   }[]
 ) => {
-  const commanders = each.map(({ who, system, place, ago, ly }) => ({
+  const commanders = each.map(({ who, system, place, ago, ly, pc }) => ({
     commander: `Test Commander ${who}`,
     journal_fid: who === 'One' ? 'F1000001' : 'F1000002',
     system,
@@ -411,6 +413,10 @@ export const lastSeenIn = (
     seen_at: new Date(now - ago * 60_000).toISOString(),
     source: 'plugin',
     longest_jump: { ly, at: '2026-12-14T10:00:00Z' },
+    plays:
+      pc === undefined
+        ? null
+        : { now: pc !== null, since: '2026-12-14T20:00:00Z', pc },
   }));
   return { ...commanders[0], commander: undefined, commanders };
 };

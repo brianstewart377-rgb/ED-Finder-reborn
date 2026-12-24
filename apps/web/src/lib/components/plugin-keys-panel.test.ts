@@ -11,7 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
-import { BOXES, NEVER_SENT, SENT_FOR_HAUL, SENT_IF_USED } from './plugin-sent';
+import {
+  BOXES,
+  NEVER_SENT,
+  SENT_EACH_MINUTE,
+  SENT_FOR_HAUL,
+  SENT_IF_USED,
+} from './plugin-sent';
 import PluginKeysPanel from './PluginKeysPanel.svelte';
 
 vi.mock('$lib/api/client', () => ({
@@ -116,7 +122,7 @@ describe('keys for the EDMC plugin on the Account page', () => {
     ])
       expect(panel).toHaveTextContent(words);
     for (const box of BOXES) expect(panel).toHaveTextContent(box.sent);
-    for (const row of [...SENT_FOR_HAUL, ...SENT_IF_USED])
+    for (const row of [...SENT_FOR_HAUL, SENT_EACH_MINUTE, ...SENT_IF_USED])
       expect(panel).toHaveTextContent(`${row.when} ${row.what}`);
     await fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
     expect(open).toHaveFocus();
