@@ -132,6 +132,9 @@ const ago = (days: number): string =>
 // Both builds were read an hour ago, so both count by default.
 function answerFor(hold: number | null): HaulAnswer {
   const [first, second] = depots;
+  // One moment for both: a millisecond between them, and the page would open
+  // on the other one.
+  const read_at = ago(1 / 24);
   return {
     hold_size_t: hold,
     hold_size_at: hold ? '2026-06-04T18:54:51Z' : null,
@@ -139,7 +142,7 @@ function answerFor(hold: number | null): HaulAnswer {
     builds: [
       {
         market_id: second.MarketID,
-        read_at: ago(1 / 24),
+        read_at,
         system_id64: null,
         system_name: null,
         site_name: null,
@@ -149,7 +152,7 @@ function answerFor(hold: number | null): HaulAnswer {
       },
       {
         market_id: first.MarketID,
-        read_at: ago(1 / 24),
+        read_at,
         system_id64: null,
         system_name: 'Col 285 Sector BW-U c3-5',
         site_name: null,
