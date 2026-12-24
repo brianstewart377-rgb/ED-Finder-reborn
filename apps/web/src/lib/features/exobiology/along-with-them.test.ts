@@ -102,7 +102,7 @@ const press = (name: RegExp) =>
 async function lookAgain(minutes = 1): Promise<void> {
   const before = lastSeen.mock.calls.length;
   vi.setSystemTime(Date.now() + minutes * MINUTE);
-  window.dispatchEvent(new Event('visibilitychange'));
+  document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
   await waitFor(() =>
     expect(lastSeen.mock.calls.length).toBeGreaterThan(before),
   );

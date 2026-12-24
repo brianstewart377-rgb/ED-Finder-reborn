@@ -151,7 +151,7 @@ describe('the two views', () => {
     const lookAgain = async () => {
       const seen = vi.mocked(api.getExobiologyLastSeen).mock.calls.length;
       vi.setSystemTime(Date.now() + 60_000);
-      window.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
       await waitFor(() =>
         expect(
           vi.mocked(api.getExobiologyLastSeen).mock.calls.length,
