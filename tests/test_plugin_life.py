@@ -82,7 +82,7 @@ def shown(*lines) -> "list[str]":
 
 
 def test_a_planet_says_its_life_who_walked_there_how_far_and_how_heavy_it_is():
-    assert shown(planet()) == ["A 4: 3 life signals · nobody yet · 812 ls · 0.24 g"]
+    assert shown(planet()) == ["A 4: 3 life signals · not walked on · 812 ls · 0.24 g"]
     assert shown(planet(life=1, walked=True, ls=37885.4)) == ["A 4: 1 life signal · already walked on · 37,885 ls · 0.24 g"]
     # Whichever of the two lines comes first.
     assert shown(planet()[::-1]) == shown(planet())
@@ -96,13 +96,13 @@ def test_nothing_is_said_that_the_game_does_not_say():
     assert shown(eddn_bodies.line("Scan")) == []
     for walked in (None, "false", 0, 1, []):
         assert shown(planet(walked=walked)) == [], walked
-    assert shown(planet(life=None)) == ["A 4: nobody yet · 812 ls · 0.24 g"]
+    assert shown(planet(life=None)) == ["A 4: life not counted · not walked on · 812 ls · 0.24 g"]
     for change in ({"Landable": False}, {"Landable": None}, {"BodyID": True}, {"BodyID": [1]}, {"BodyName": None}):
         assert shown(planet(**change)) == [], change
     odd = [{**one, "DistanceFromArrivalLS": "far", "SurfaceGravity": None} for one in planet()]
-    assert shown(odd) == ["A 4: 3 life signals · nobody yet"]
+    assert shown(odd) == ["A 4: 3 life signals · not walked on"]
     for signals in (None, [{"Type": plugin.BIOLOGICAL, "Count": "3"}]):
-        assert shown(planet(life=None), {**counted(), "Signals": signals}) == ["A 4: nobody yet · 812 ls · 0.24 g"]
+        assert shown(planet(life=None), {**counted(), "Signals": signals}) == ["A 4: life not counted · not walked on · 812 ls · 0.24 g"]
 
 
 def test_the_real_map_of_a_planet_with_eight_kinds_is_read():
@@ -170,11 +170,16 @@ def test_after_the_honk_it_counts_down_and_at_the_end_says_that_there_is_nothing
     assert shown(*start, barren) == ["2 of 3 bodies still to scan"]
     # Landable, looked at, and no signals counted: the game writes none where there are none.
     rest = [*planet("B 2", 3, life=None), *planet("B 3", 4, life=0)]
-    assert shown(*start, barren, *rest, found(3)) == ["No life signals in this system"]
+    assert shown(*start, barren, *rest, found(3)) == ["No life signals reported in this system"]
     # A planet that only came by on the way was not looked at: nothing is said of all.
     passing = planet("B 2", 3, life=None)
     passing[0]["ScanType"] = "AutoScan"
-    assert shown(*start, barren, passing, planet("B 3", 4, life=0), found(3)) == ["B 2: nobody yet · 812 ls · 0.24 g"]
+    assert shown(*start, barren, passing, planet("B 3", 4, life=0), found(3)) == ["B 2: life not counted · not walked on · 812 ls · 0.24 g"]
+    # Nor is it kept back beside one with life, once all is found: it may be the best of them.
+    lines = shown(*start, barren, passing, planet("B 3", 4, life=1), found(3))
+    assert [line.split(" · ")[0] for line in lines] == ["B 3 first: 1 life signal", "B 2: life not counted"]
+    # Looked at after all, its signals come after the game has said that all is found.
+    assert shown(*start, barren, passing, planet("B 3", 4, life=1), found(3), counted(3, 4))[0].startswith("B 2 first: 4")
     # Nor where there is life that cannot be landed at.
     assert shown(*start, barren, counted(2, 4), *rest, found(3)) == []
 
@@ -194,7 +199,7 @@ def test_at_most_four_planets_and_those_without_life_give_way():
 
 def test_a_mapped_planet_names_each_kind_with_its_pay_the_best_first():
     assert shown(planet(), mapped("Bacterium", "Stratum", "Frutexa")) == [
-        "A 4: 3 life signals · nobody yet · 812 ls · 0.24 g",
+        "A 4: 3 life signals · not walked on · 812 ls · 0.24 g",
         "Stratum 1.4 to 19 M · Frutexa 1.6 to 10 M · Bacterium 1 to 8.4 M"]
 
 
@@ -242,7 +247,7 @@ def test_the_planets_go_with_the_next_jump_and_stay_through_a_restart_of_the_gam
         assert shown(planet(), arrival) == [], arrival
     assert shown(planet(), jumped(HOME_ADDRESS, "Location")) == shown(planet())
     # The jump itself was not seen: the next scan is of another system all the same.
-    assert shown(planet(), planet("B 1", 20, life=None)[0] | {"SystemAddress": 77}) == ["B 1: nobody yet · 812 ls · 0.24 g"]
+    assert shown(planet(), planet("B 1", 20, life=None)[0] | {"SystemAddress": 77}) == ["B 1: life not counted · not walked on · 812 ls · 0.24 g"]
 
 
 # -- nothing to remember ----------------------------------------------------------------------
@@ -302,7 +307,7 @@ def test_the_window_shows_the_lines_and_no_empty_ones(monkeypatch):
     for line in planet():
         life.line(MY_FID, line)
     plugin._show_planets()
-    assert ui["planets"].on and ui["planets"]["text"].replace("\u00a0", " ") == "A 4: 3 life signals · nobody yet · 812 ls · 0.24 g"
+    assert ui["planets"].on and ui["planets"]["text"].replace("\u00a0", " ") == "A 4: 3 life signals · not walked on · 812 ls · 0.24 g"
     # Where it is too long for the window it breaks between the parts alone.
     assert ui["planets"]["text"].count(" ") == 3
 
@@ -313,7 +318,7 @@ def test_a_line_it_cannot_read_stops_nothing(caplog):
     life.line(MY_FID, {"event": ["Scan"]})
     for line in planet():
         life.line(MY_FID, line)
-    assert life.lines() == ["A 4: 3 life signals · nobody yet · 812 ls · 0.24 g"]
+    assert life.lines() == ["A 4: 3 life signals · not walked on · 812 ls · 0.24 g"]
 
 
 # -- what a kind pays -------------------------------------------------------------------------

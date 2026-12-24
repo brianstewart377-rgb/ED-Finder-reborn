@@ -156,11 +156,11 @@ Once you have scanned it, EDMC's main window says which planet with life to go t
 first. There is nothing to switch on, and it does not matter whether you start the game
 or EDMC first:
 
-- `C 2 first: 5 life signals · nobody yet · 812 ls · 0.24 g`
-- `D 4: 3 life signals · nobody yet · 37,885 ls · 0.24 g`
+- `C 2 first: 5 life signals · not walked on · 812 ls · 0.24 g`
+- `D 4: 3 life signals · not walked on · 37,885 ls · 0.24 g`
 - `C 3: 2 life signals · already walked on · 640 ls · 0.18 g`
 
-**nobody yet** means that nobody has walked there, by the game's own word: the
+**not walked on** means that nobody has walked there, by the game's own word: the
 first-time bonus should still be there. `ls` is how far it is from the star you arrive
 at, and `g` its gravity. From 1 g on it says **heavy**.
 
@@ -170,6 +170,10 @@ Planets without an atmosphere come after that, because what grows there pays lit
 While you are still scanning it says **so far**, and does not change for one signal more.
 In a system that was scanned before, the game does not write the scans again: then
 nothing is said to be first.
+
+**Life not counted** is a planet that your ship scanned by itself as you flew past. The game
+counts no signals then, and leaves the planet out of what the full spectrum scanner still
+asks for: zoom in on it there, and its signals are counted.
 
 Once you have mapped a planet, the kinds of life on it are below it with what each pays,
 the best first:
@@ -182,8 +186,8 @@ have all three samples it gets a tick, and the planet says how many are left:
 `D 4: 2 left here`. The planet you are at stands on top until you leave it,
 and below it only the one to go to next.
 
-When there is nothing more to do it says `No life signals in this system` or `Nothing left
-to sample in this system`. At most four planets are shown. They are cleared by your next
+When there is nothing more to do it says `No life signals reported in this system` or
+`Nothing left to sample in this system`. At most four planets are shown. They are cleared by your next
 jump. If you die before you sell, what you had sampled there is to be done again.
 
 All of it comes from the lines the game writes on this PC. It needs no key and no

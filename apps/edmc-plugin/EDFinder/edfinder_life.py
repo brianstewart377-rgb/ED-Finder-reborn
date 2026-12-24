@@ -10,6 +10,17 @@ Which planet comes first is a plain rule and not a chance (``Planet.rank``): nob
 has walked there; then the most life signals left; of two alike a light one before a
 heavy one; then the nearer.
 
+How the game writes these lines, from Frontier's journal manual as
+https://elite-journal.readthedocs.io has it (Travel, Exploration): ``ApproachBody`` when
+the distance to a planet drops to within Orbital Cruise, ``LeaveBody`` when it rises above
+it; ``FSSAllBodiesFound`` once every body is identified; ``FSSBodySignals`` for a body in the
+full spectrum scan, with its signals. It does not say that a body without signals gets no
+line. Players report so, and that a body the ship scanned by itself in passing gets none
+either, whatever lives there, until it is looked at in the scanner:
+https://forums.frontier.co.uk/threads/journal-file-entry-fssbodysignals-missing-for-autoscanned-bodies.620100
+So no signals are "reported" here, never "there are none"; and a planet that was only
+passed is said to be not counted.
+
 What a kind pays comes from species_prices.json, a copy of ED-Finder's own list (a
 test holds the two together). It is made from EDDI's figures, Apache License 2.0: the
 file says from what, and LICENSE-APACHE is the licence. The rest is ED-Finder's own
@@ -161,11 +172,13 @@ class Planet:
         words = []
         if done:
             words.append("%d left here" % left)
-        elif left is not None:
+        elif left is None:
+            words.append("life not counted")
+        else:
             words.append("%s life signal%s" % (left or "no", "" if left == 1 else "s"))
         if self.walked is not None and not done:
             # The game's word. Once they have sampled there it is no news.
-            words.append("already walked on" if self.walked else "nobody yet")
+            words.append("already walked on" if self.walked else "not walked on")
         if self.distance_ls is not None:
             words.append("%s ls" % "{:,.0f}".format(self.distance_ls))
         if self.gravity_g is not None:
@@ -389,8 +402,8 @@ class Planets:
         """The planets to choose from, the best first."""
         known = [planet for planet in self.bodies.values()
                  if planet.known() and planet.left() != 0 and not self._none(planet)]
-        if any(planet.left() for planet in known):
-            # Next to a planet with life, one whose life nobody has counted is not worth a line.
+        if any(planet.left() for planet in known) and not self._final():
+            # Its life may be counted yet: next to a planet with life it is not worth a line.
             known = [planet for planet in known if planet.left()]
         return sorted(known, key=Planet.rank)
 
@@ -437,7 +450,7 @@ class Planets:
             return []
         if any(planet.done() for planet in self.bodies.values()):
             return ["Nothing left to sample in this system"]
-        return [] if any(planet.life for planet in self.bodies.values()) else ["No life signals in this system"]
+        return [] if any(planet.life for planet in self.bodies.values()) else ["No life signals reported in this system"]
 
 
 class Life:
