@@ -17,6 +17,9 @@ jumped lately (``edfinder_api.exobiology.jump_range``).
 what they have sold, month by month, from the journals they uploaded
 (``edfinder_api.exobiology.my_samples``).
 
+``POST /api/v1/exobiology/nothing-on-board``: the member says that one of their
+commanders has nothing on board any more, or takes that back.
+
 ``GET /api/v1/exobiology/where-to-sell``: the nearest stations that buy samples
 and scans, from where the member was last seen
 (``edfinder_api.exobiology.to_sell``).
@@ -37,7 +40,8 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
-from edfinder_api.auth import get_request_user
+from edfinder_api import member_marks
+from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
@@ -57,6 +61,7 @@ TOO_SLOW = "That search took too long. Try a smaller distance, or try again in a
 WAY_TOO_SLOW = "That took too long. Try again: a second time is often quicker."
 NO_WAY = "ED-Finder does not know where two of these systems are, so there is no way to look along."
 PAST_THE_END = "The way ends before that."
+PRIVATE = {"Cache-Control": "private, no-store"}
 
 
 class _Model(BaseModel):
@@ -389,6 +394,9 @@ class ExobiologyHolding(_Model):
     # which can be later.
     by_plugin: bool = False
     seen_at: Optional[datetime] = None
+    # Of one commander: when the member said that nothing was on board any
+    # more, while they can take it back. What is from before that is not in here.
+    said_empty_at: Optional[datetime] = None
     # The best paid of them, and how many there are.
     samples: list[ExobiologySample]
     samples_total: int
@@ -451,6 +459,15 @@ class ExobiologyFlownPast(_Model):
     complete: bool
 
 
+class ExobiologyNothingOnBoard(_Model):
+    """What the member says of one of their commanders."""
+
+    # The commander's number in the game's journals (their FID).
+    journal_fid: Fid
+    # That nothing is on board any more; or that this was not so.
+    nothing: bool
+
+
 def my_samples_answer(read: my_samples.Read) -> ExobiologyMySamples:
     """The answer, from what was read."""
     return ExobiologyMySamples(holdings=[_holding(one) for one in my_samples.views(read)],
@@ -461,7 +478,7 @@ def _holding(view: my_samples.View) -> ExobiologyHolding:
     priced = [one for one in view.samples if one.value_cr is not None]
     return ExobiologyHolding(
         commander=view.commander, journal_fid=view.journal_fid, read_to=view.read_to,
-        by_plugin=view.seen.by_plugin, seen_at=view.seen.at,
+        by_plugin=view.seen.by_plugin, seen_at=view.seen.at, said_empty_at=view.said_at,
         samples=[_sample(one) for one in view.samples[:my_samples.LISTED_MAX]],
         samples_total=len(view.samples), samples_cr=view.samples_cr,
         samples_with_bonus=sum(one.bonus == my_samples.BONUS_YES for one in priced),
@@ -748,18 +765,43 @@ async def exobiology_my_samples(request: Request, response: Response,
                                 pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyMySamples:
     """What the member carries and has not sold, and what they have sold."""
     user = await _member(request)
-    private = {"Cache-Control": "private, no-store"}
-    response.headers.update(private)
+    response.headers.update(PRIVATE)
+    return await _my_samples(pool, user.account_id)
+
+
+async def _my_samples(pool: asyncpg.Pool, account_id: uuid.UUID) -> ExobiologyMySamples:
     started = time.monotonic()
     try:
         async with pool.acquire() as connection:
-            found = await my_samples.read(connection, user.account_id)
+            found = await my_samples.read(connection, account_id)
         result = await run_cpu_bound(my_samples_answer, found)
     except (asyncpg.exceptions.QueryCanceledError, my_samples.TooManyLines, CpuWorkBusy) as error:
         log.warning("exobiology: a member's samples could not be read: %s", type(error).__name__)
-        raise HTTPException(503, NOT_READ, headers=private) from error
+        raise HTTPException(503, NOT_READ, headers=PRIVATE) from error
     log_slow("exobiology_my_samples", (time.monotonic() - started) * 1000)
     return result
+
+
+@router.post("/nothing-on-board", response_model=ExobiologyMySamples, operation_id="sayNothingOnBoard")
+@limiter.limit(settings.rate_limit_search)
+async def exobiology_nothing_on_board(request: Request, response: Response, body: ExobiologyNothingOnBoard,
+                                      pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyMySamples:
+    """Say that one of the member's commanders has nothing on board any more, as
+    of now, or take that back; and what the member carries then. Only of their
+    own commanders, on their own account."""
+    require_same_origin(request)
+    user = await _member(request)
+    response.headers.update(PRIVATE)
+    async with pool.acquire() as connection:
+        if not await member_marks.ready(connection):
+            raise HTTPException(503, "This cannot be kept on this site yet.", headers=PRIVATE)
+        mine = next((one["commander_id"] for one in await verified_commanders(connection, user.account_id)
+                     if one["journal_fid"] == body.journal_fid), None)
+        if mine is None:
+            raise HTTPException(404, "That is not one of your commanders.", headers=PRIVATE)
+        async with connection.transaction():
+            await (my_samples.say_nothing if body.nothing else my_samples.take_back)(connection, user.account_id, mine)
+    return await _my_samples(pool, user.account_id)
 
 
 def flown_past_answer(seen: targets.LastSeen | None, read: flown_past.FlownPast, now: datetime) -> ExobiologyFlownPast:

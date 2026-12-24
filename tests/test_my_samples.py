@@ -27,8 +27,9 @@ from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import my_samples, rules, targets  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
-from tests.helpers import exobiology_systems as real, my_journal as j  # noqa: E402
+from tests.helpers import exobiology_systems as real, my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.eddn_bodies import line as body_line  # noqa: E402
+from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parents[1] / "apps/web/cypress/fixtures/journeys/exobiology-my-samples.json"
 DAY = "2026-12-{:02}T12:00:00Z".format
@@ -220,6 +221,120 @@ def test_what_the_first_of_the_three_scans_said_counts():
     log, last = (j.sampled("Frutexa Acus", j.WU_F_A2, DAY(day), stage, logged=logged)
                  for day, stage, logged in ((1, "Log", False), (2, "Analyse", None)))
     assert view(log, last).samples[0].bonus == "yes"
+
+
+# -- nothing on board any more --------------------------------------------------------
+
+
+def at(day: int, clock: str = "12:00") -> datetime:
+    return datetime.fromisoformat(f"2026-12-{day:02}T{clock}:00Z")
+
+
+def after_saying(*lines, said=(3,)) -> my_samples.View:
+    (found,) = my_samples.views(j.read_from({j.FIRST: list(lines)}, said={j.FIRST: tuple(
+        one if isinstance(one, datetime) else at(one) for one in said)}))
+    return found
+
+
+EVERYTHING_OF = (*ABOARD, j.sampled("Frutexa Acus", j.WU_F_A3, DAY(2)))
+
+
+def names(found: my_samples.View) -> list[str]:
+    return [one.name for one in found.samples]
+
+
+def test_what_is_from_before_it_was_said_is_off_the_board():
+    assert view(*EVERYTHING_OF).total_cr > 0
+    found = after_saying(*EVERYTHING_OF)
+    assert (found.total_cr, names(found), found.unfinished, found.scans.bodies) == (0, [], [], 0)
+    assert (found.said_at, found.months, found.last_death) == (at(3), {}, None)
+    # The moment itself is before it, by the game's own clock; the second after is not.
+    line = j.sampled("Concha Labiata", j.WU_F_A2, DAY(3))
+    assert names(after_saying(line)) == [] and names(after_saying(line, said=[at(3, "11:59")])) == ["Concha Labiata"]
+    # One never picked on foot again, begun before it, is not one of them.
+    assert after_saying(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(2), "Log")).unfinished == []
+
+
+def test_what_is_taken_after_it_counts_as_ever():
+    found = after_saying(*EVERYTHING_OF, j.scanned(j.YR_U_3, DAY(4)), j.sampled("Tubus Compagibus", j.YR_U_3, DAY(4)))
+    assert names(found) == ["Tubus Compagibus"] and found.scans.bodies == 1 and found.said_at == at(3)
+    # One begun before it and finished after it is whole.
+    begun = [j.sampled("Tubus Compagibus", j.YR_U_3, DAY(2), stage) for stage in ("Log", "Sample")]
+    assert names(after_saying(*begun, j.sampled("Tubus Compagibus", j.YR_U_3, DAY(4)))) == ["Tubus Compagibus"]
+    # A body scanned before it and again after it may have been sold: rather too little than too much.
+    assert after_saying(*EVERYTHING_OF, j.scanned(j.WU_F_A2, DAY(4))).scans.bodies == 0
+
+
+def test_a_sample_that_is_sent_after_it_was_said_and_was_taken_before_it_is_off_too():
+    """The plugin was behind: the line comes in an hour later, of five minutes before."""
+    said = [at(3, "09:20")]
+    known = [j.sampled("Concha Labiata", j.WU_F_A2, "2026-12-01T12:00:00Z")]
+    late = j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-12-03T09:15:00Z")
+    assert names(after_saying(*known, said=said)) == names(after_saying(*known, late, said=said)) == []
+
+
+def test_journals_that_come_in_later_bring_income_and_nothing_back():
+    # The evening he played on another PC: a death with it all on board, another sample, and a sale of that.
+    evening = [j.changed(j.DIED, "2026-12-02T18:00:00Z"), j.changed(j.REBUY, "2026-12-02T18:01:00Z"),
+               j.sampled("Tubus Compagibus", j.YR_U_3, "2026-12-02T19:00:00Z"),
+               j.sale(["Tubus Compagibus"], "2026-12-02T20:00:00Z"),
+               j.sampled("Concha Labiata", j.WU_F_A3, "2026-12-02T21:00:00Z")]
+    sold = view(j.sale(["Tubus Compagibus"], DAY(2))).months
+    found = after_saying(*EVERYTHING_OF, *evening)
+    assert found.total_cr == 0 and found.months == sold and sum(map(sum, sold.values())) > 0
+    assert found.last_death.at == at(2, "18:00")
+    # That death took what was there then; one after it was said takes nothing once more.
+    first, second = at(2, "18:00"), at(5)
+    lines = [*EVERYTHING_OF, *evening, j.changed(j.DIED, DAY(5)), j.changed(j.REBUY, DAY(6))]
+    lost = f.losses(lines, [first, second], said=(at(3),))
+    assert (lost[first].samples, lost[first].bodies) == (2, 1) and lost[first].worth_cr > 0
+    assert (lost[second].samples, lost[second].bodies, lost[second].worth_cr) == (0, 0, 0)
+    without = f.losses(lines, [first, second])
+    assert without[first] == lost[first] and without[second].samples == 1
+
+
+def test_a_death_after_it_does_not_put_a_planet_back_on_the_target_list():
+    """What became of it is not known, so it stays sampled. A death before it says that it was lost."""
+    rows = j.rows([*LOST, j.changed(j.DIED, DAY(4))])
+    assert my_samples.went_with_a_death(rows, [at(3)]) == set()
+    assert my_samples.went_with_a_death(rows, [at(1), at(5)]) == {WU_20}
+    assert my_samples.went_with_a_death(rows, [at(5)]) == {WU_19, WU_20}
+
+
+def test_what_was_of_unknown_fate_is_off_too():
+    known = [*BEFORE[:3], *AFTER]
+    assert view(*known).older != []
+    for said, left in ((datetime(2026, 12, 21, 11, 30, tzinfo=timezone.utc), ["Frutexa Acus"]),
+                       # In the hole itself, and after everything.
+                       (datetime(2026, 12, 21, 9, tzinfo=timezone.utc), ["Frutexa Acus"]), (at(24, "09:20"), [])):
+        found = after_saying(*known, said=[said])
+        assert (found.older, names(found)) == ([], left), said
+
+
+def test_said_twice_each_holds_and_it_can_be_taken_back_until_a_sale_or_a_death():
+    line = [j.sampled("Concha Labiata", j.WU_F_A2, DAY(1)), j.sampled("Frutexa Acus", j.WU_F_A3, DAY(4))]
+    twice = after_saying(*line, said=[5, 3])
+    assert (twice.said_at, names(twice)) == (at(5), [])
+    # The last one taken back, the first still holds.
+    assert names(after_saying(*line)) == ["Frutexa Acus"]
+    # A sale of scans says nothing of the samples.
+    for later, said_at in (([j.sale(["Frutexa Acus"], DAY(6))], None), ([j.changed(j.DIED, DAY(6))], None),
+                           ([j.changed(j.SCANS_SOLD, DAY(6))], at(3)), ([j.sampled("Frutexa Acus", j.YR_U_3, DAY(6))], at(3))):
+        found = after_saying(*line, *later)
+        assert found.said_at == said_at and "Concha Labiata" not in names(found)
+
+
+def test_it_is_said_of_one_commander_and_in_the_answer_of_that_one():
+    answer = route.my_samples_answer(j.read_from(j.STORY, said={j.FIRST: (at(24, "09:20"),)}))
+    together, first, second = answer.holdings
+    assert (first.total_cr, first.said_empty_at) == (0, at(24, "09:20"))
+    assert second == route.my_samples_answer(j.read_from(j.STORY)).holdings[2] and second.said_empty_at is None
+    assert (together.total_cr, together.said_empty_at) == (second.total_cr, None)
+    assert together.income == route.my_samples_answer(j.read_from(j.STORY)).holdings[0].income
+    # Nor does one with no journal lose the page.
+    (nothing,) = my_samples.views(my_samples.Read(
+        {j.FIRST: "Test Pilot"}, {j.FIRST: None}, my_samples.by_commander([], {j.FIRST: [at(3)]}), ()))
+    assert (nothing.said_at, nothing.total_cr) == (at(3), 0)
 
 
 # -- the scans ------------------------------------------------------------------------

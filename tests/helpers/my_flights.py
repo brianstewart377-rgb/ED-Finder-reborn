@@ -156,15 +156,16 @@ def known(systems: set[str]) -> list[dict[str, Any]]:
 
 
 def losses(lines: list[dict[str, Any]], deaths: list[dt.datetime], commander: uuid.UUID = j.FIRST,
-           lived_in: frozenset[str] = frozenset()) -> dict[dt.datetime, my_samples.Lost | None]:
+           lived_in: frozenset[str] = frozenset(),
+           said: tuple[dt.datetime, ...] = ()) -> dict[dt.datetime, my_samples.Lost | None]:
     """What ``my_samples.lost_in`` gives for these journals."""
-    until = my_samples.carried(j.rows(lines, commander), deaths).until
+    until = my_samples.carried(j.rows(lines, commander), deaths, said=said).until
     found = {}
     for at, mine in until.items():
         scans = j.unsold_scans(lines, mine, commander, at)
         hole = j.hole_of(lines, mine, scans, at - dt.timedelta(microseconds=1))
         if hole:
-            mine = my_samples.carried(j.rows(lines, commander), [at], hole).until[at]
+            mine = my_samples.carried(j.rows(lines, commander), [at], hole, said).until[at]
         found[at] = my_samples.lost(mine, scans, lived_in)
     return found
 
