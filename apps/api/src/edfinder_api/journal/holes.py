@@ -22,8 +22,8 @@ to it. That is a hole, unless one of these did it:
   * Lines the site does not keep: less than ``FEW_LY``, or ``SHORT``, is no hole.
 
 In doubt it is no hole: a member who is told of one that is not there cannot
-fill it. The table keeps the first of two equal ``Location`` lines, so that one
-is missing says nothing. ``Shutdown`` is not kept at all, so a file that was cut
+fill it. Until December 2026 the table kept the first of two equal ``Location``
+lines, so that one is missing says nothing. ``Shutdown`` is not kept at all, so a file that was cut
 short cannot be told by its end.
 """
 from __future__ import annotations

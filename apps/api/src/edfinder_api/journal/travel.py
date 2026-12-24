@@ -8,8 +8,8 @@ personal projections; nothing client-supplied selects whose history is read.
 
 Travel events carry a star position. ``FSDJump`` and ``CarrierJump`` are
 one row per arrival (their semantic identity includes the timestamp) and are
-what ``visit_count`` counts. ``Location`` (session start/respawn) is
-deduplicated by position rather than time, so it only proves presence: a
+what ``visit_count`` counts. ``Location`` (session start/respawn) says that
+they were there and not that they came again, so it only proves presence: a
 system seen only through ``Location`` counts as at least one visit. ``StarPos`` is journal-verbatim and unvalidated at import, so
 every coordinate is shape- and range-checked in SQL and malformed rows are
 dropped rather than failing the whole read.
@@ -117,7 +117,7 @@ WITH travel AS MATERIALIZED (
      GROUP BY system_id, commander_id
 ), per_system AS (
     -- Visits are jump arrivals (FSDJump/CarrierJump carry a timestamped
-    -- identity). Location events are deduplicated by position, not time, so
+    -- identity). Location events are starts of the game, not arrivals, so
     -- they only prove presence: a Location-only system counts as at least one
     -- visit and never inflates or hides a jump count.
     SELECT system_id,
