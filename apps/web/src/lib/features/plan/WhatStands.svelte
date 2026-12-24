@@ -142,14 +142,6 @@
       ? []
       : newSince(rows, offeredOf(newestRows)).map(({ build }) => build),
   );
-  const offerWords = $derived(
-    [
-      empty
-        ? `${missing}. You only say what the game does not.`
-        : `${missing} here ${offered.length === 1 ? 'is' : 'are'} not in the plan yet.`,
-      ...(since.length > 0 ? [`${sinceWords(since)}.`] : []),
-    ].join(' '),
-  );
   /** The key goes with its line: the focus stays in the panel. */
   async function showNewest(): Promise<void> {
     held = standing.data ?? null;
@@ -165,6 +157,14 @@
     done && !rows.some(({ id }) => done?.ids.includes(id)) ? done.words : '',
   );
   const missing = $derived(countWords(offered.map(({ build }) => build)));
+  const offerWords = $derived(
+    [
+      empty
+        ? `${missing}. You only say what the game does not.`
+        : `${missing} here ${offered.length === 1 ? 'is' : 'are'} not in the plan yet.`,
+      ...(since.length > 0 ? [`${sinceWords(since)}.`] : []),
+    ].join(' '),
+  );
 
   function put(answers: Record<string, Answer>, first: string | null): void {
     const next = putIn(model, offered, answers, facilities, first);
