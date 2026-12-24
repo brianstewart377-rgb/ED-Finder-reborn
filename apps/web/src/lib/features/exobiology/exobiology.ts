@@ -159,7 +159,7 @@ export function chanceReason(
   if (typeof chance !== 'number') {
     const found = `Players have found it on ${figure(find.sightings ?? 0, 0)} planets of this kind.`;
     if (basis === 'genus_list')
-      return `Someone has mapped this planet, and ${genus} is on the map. ${found} It could still be another ${genus}.`;
+      return `A map of this planet lists ${genus}. ${found} It could still be another ${genus}.`;
     const life =
       signals === null
         ? 'Nobody has counted the life here yet.'
@@ -167,17 +167,19 @@ export function chanceReason(
     return `${found} ${life} How often it is there has not been measured.`;
   }
   if (basis === 'genus_list') {
-    const mapped = `Someone has mapped this planet, and ${genus} is on the map.`;
+    const mapped = `A map of this planet lists ${genus}.`;
     // Only where several of its genus can grow on such a planet.
     return typeof find.sightings === 'number'
       ? `${mapped} Where players logged a ${genus} on planets of this kind, it was this one ${percent(chance)} of the time.`
       : mapped;
   }
-  if (basis === 'signals')
-    return signals === 1
-      ? 'It has 1 biological signal. Most planets like this with only one have something else.'
-      : `It has ${signals} biological signals. Nearly every planet like this with that many has it.`;
-  return 'Nobody has counted its life yet. This is how often planets of this kind and weight have it.';
+  if (basis === 'signals') {
+    const has = `It has ${signals} biological signal${signals === 1 ? '' : 's'}.`;
+    if (chance >= 0.9)
+      return `${has} Nearly every planet like this with that many has it.`;
+    return `${has} Of planets as warm as this, with that many and the same air, ${percent(chance)} have it.`;
+  }
+  return 'Nobody has told of any life here. This is how often planets of this weight, warmth and air have it, by how old the last record is.';
 }
 
 /** What is known of the first-time bonus, in one or two sentences. */
@@ -407,6 +409,12 @@ export function leadingStops(
   ];
 }
 
+/** Under water vapour nearly every planet has five signals or more, and it takes
+ * a map to tell whose they are. */
+export function waterInTheAir(target: ExobiologyTarget): boolean {
+  return /\bwater\b/i.test(target.atmosphere);
+}
+
 /** What to look at before landing on a planet, short enough to read beside
  * the game. */
 export function whatToCheck(target: ExobiologyTarget): string {
@@ -424,9 +432,10 @@ export function whatToCheck(target: ExobiologyTarget): string {
     return `${land}land. ${listed(genera, 'and')} ${genera.length === 1 ? 'is' : 'are'} on its map.`;
   }
   if (typeof first.chance === 'number') {
-    if (signals === null)
+    if (signals === null && !waterInTheAir(target))
       return `${land}land if it has 2 or more life signals.`;
-    if (signals > 1) return `${land}land. It has ${signals} life signals.`;
+    if (signals !== null && signals > 1 && first.chance >= 0.5)
+      return `${land}land. It has ${signals} life signals.`;
   }
   const genera = listed(
     [...new Set(target.finds.map((find) => find.genus))],

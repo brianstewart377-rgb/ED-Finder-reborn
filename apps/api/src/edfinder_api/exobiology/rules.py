@@ -16,15 +16,18 @@ The order for Stratum Tectonicas, on one planet:
   1. The kind of planet, a thin atmosphere, and the coldest it can be; then the
      hottest and the heaviest. This comes before any chance is looked up: a
      planet past one of them has no figure.
-  2. Conditions that are never landable, and a record since Odyssey that says
-     the planet cannot be landed on.
+  2. Conditions that are never landable, and a record since 29 November 2022
+     that says the planet cannot be landed on. Where the feed or the member's
+     own journals show that it can, they win.
   3. The deciding star: the brightest of the stars the planet goes round.
      One of a class the species is never under rules the planet out. A star
      that cannot be told is kept, and said.
   4. The chance: from the genera a surface map listed; otherwise from the
-     number of biological signals; otherwise from the gravity. The figure by
-     gravity is for planets whose life nobody has counted, so it is never used
-     for one with signals.
+     number of biological signals; otherwise from the gravity and the year of
+     the record. The figure by gravity is for planets whose life nobody has
+     counted, so it is never used for one with signals. Both go by the air and
+     the warmth too: the first line that fits counts. One under
+     ``least_chance`` is not listed.
 
 One that somebody has already logged on the planet is there, whatever 2 and 3
 say of planets like it, or how hot or heavy it is; and a surface map that lists
@@ -34,7 +37,7 @@ life have been logged as the planet has signals of life, there is no other
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 import json
@@ -64,11 +67,14 @@ CHOICES: Final[dict[str, Choice]] = {one.id: one for one in (
     Choice("high-value", "All high-value species", tuple(SPECIES.values())),
 )}
 ODYSSEY: Final[datetime] = datetime.fromisoformat(RULES["odyssey_released"]["at"])
+# From when on a record's "cannot be landed on" is believed.
+LANDABLE_TOLD_RIGHT: Final[datetime] = datetime.fromisoformat(RULES["landable_told_right"]["since"])
+_LEAST_CHANCE: Final[float] = RULES["least_chance"]
 
 # Star classes the measured rule covers when they are not blocked: main
-# sequence and brown dwarfs. Any other (carbon stars, white dwarfs, neutron
-# stars, ...) is "not sure", and the planet is kept.
-_COVERED_CLASSES: Final = frozenset("OBAFGKMLTY")
+# sequence, brown dwarfs and T Tauri stars. Any other (carbon stars, white
+# dwarfs, ...) is "not sure", and the planet is kept.
+_COVERED_CLASSES: Final = frozenset((*"OBAFGKMLTY", "TTS"))
 # How the game's own names begin for each genus that came with Odyssey, as EDDI lists them
 # (species_prices.json has the source). A planet has one species of each at most, and a signal for
 # each. The older kinds are left out: of those it can have several under names of their own.
@@ -105,6 +111,8 @@ class Planet:
     genera: frozenset[str] = frozenset()
     volcanism: str | None = None
     sulphur_dioxide_pct: float | None = None
+    # Whether there is water vapour in the atmosphere; None where that was not read.
+    water_in_air: bool | None = None
     # The game's own number for the body in its system: how the listener's
     # sightings (v3_observe) name it.
     frontier_body_id: int | None = None
@@ -184,15 +192,19 @@ def is_thin(atmosphere: str | None) -> bool:
 
 def star_letter(star_class: str | None) -> str | None:
     """"G2" and "G (White-Yellow) Star" are "G"; "DA4" is "DA". A "T Tauri Star" is a
-    young star, "TTS" for short, and not one of the brown dwarfs called T."""
-    if (star_class or "").casefold().startswith("t tauri"):
-        return "TTS"
+    young star, "TTS" for short, and not one of the brown dwarfs called T. A "Neutron
+    Star" is "N"."""
+    said = (star_class or "").casefold()
+    if said.startswith(("t tauri", "neutron")):
+        return "TTS" if said.startswith("t") else "N"
     found = _CLASS.match(star_class or "")
     return found.group(1).upper() if found else None
 
 
-def _state(star: Neighbour, blocked: Iterable[str]) -> str:
+def _state(star: Neighbour, blocked: Collection[str], alone: Collection[str]) -> str:
     letter = star_letter(star.star_class)
+    if letter in alone:
+        return STAR_BLOCKED
     if letter not in _COVERED_CLASSES:
         return STAR_UNKNOWN
     return STAR_BLOCKED if letter in blocked else STAR_FITS
@@ -245,21 +257,24 @@ def _stars_under(centre: int, bodies: Mapping[int, Neighbour]) -> list[Neighbour
     return found
 
 
-def deciding_star(body_pk: int, bodies: Mapping[int, Neighbour], blocked: Iterable[str]) -> Star:
+def deciding_star(body_pk: int, bodies: Mapping[int, Neighbour], blocked: Collection[str],
+                  blocked_when_alone: Collection[str] = ()) -> Star:
     """The brightest star the planet goes round, and what the species makes
     of it. Where the way up to the star is not known, every star of the
-    system is taken: if they all say the same, that is the answer."""
+    system is taken: if they all say the same, that is the answer. A class of
+    ``blocked_when_alone`` counts only where the planet goes round no other star."""
     stars, known = _stars_circled(body_pk, bodies)
     if not known:
         stars = [body for body in bodies.values() if body.kind == "star"]
     if not stars:
         return Star(STAR_UNKNOWN, None)
-    states = {_state(star, blocked) for star in stars}
+    alone = blocked_when_alone if len(stars) == 1 else ()
+    states = {_state(star, blocked, alone) for star in stars}
     letters = sorted({letter for star in stars if (letter := star_letter(star.star_class))})
     light = [_brightness(star) for star in stars]
     if known and None not in light:
         decider = stars[light.index(max(light))]  # type: ignore[type-var]
-        return Star(_state(decider, blocked), star_letter(decider.star_class))
+        return Star(_state(decider, blocked, alone), star_letter(decider.star_class))
     if len(states) == 1:
         return Star(states.pop(), " or ".join(letters) or None)
     return Star(STAR_UNKNOWN, " or ".join(letters) or None)
@@ -272,18 +287,22 @@ def _landing(planet: Planet) -> str | None:
     """Whether the planet can be landed on; None where it cannot."""
     if planet.is_landable:
         return LANDING_YES
-    # Before Odyssey the game let nobody land on a planet with an atmosphere,
-    # so such a record's "not landable" is no answer.
-    if planet.updated_at is not None and planet.updated_at < ODYSSEY:
+    # Before Odyssey the game let nobody land on a planet with an atmosphere, and
+    # its old version said so until 29 November 2022: no answer. A sighting or the
+    # member's own scan that says otherwise is in ``is_landable`` (sightings.py).
+    if planet.updated_at is not None and planet.updated_at < LANDABLE_TOLD_RIGHT:
         return LANDING_OLD_RECORD
     return None
 
 
 def _never_landable(species: Mapping[str, Any], planet: Planet) -> bool:
-    return any(rule["atmosphere_contains"] in (planet.atmosphere or "").casefold()
-               and planet.gravity_g <= rule["max_gravity_g"]  # type: ignore[operator]
-               and planet.temperature_k > rule["above_temperature_k"]  # type: ignore[operator]
-               for rule in species["never_landable"])
+    """Where nothing says that it can be landed on."""
+    return not planet.is_landable and any(
+        rule["atmosphere_contains"] in (planet.atmosphere or "").casefold()
+        and planet.gravity_g <= rule.get("max_gravity_g", float("inf"))  # type: ignore[operator]
+        and planet.temperature_k > rule["above_temperature_k"]  # type: ignore[operator]
+        and (planet.water_in_air is True or not rule.get("with_water"))
+        for rule in species["never_landable"])
 
 
 def _past_a_limit(species: Mapping[str, Any], planet: Planet) -> bool:
@@ -318,8 +337,24 @@ def all_logged(planet: Planet, seen: Mapping[str, datetime]) -> bool:
     return not planet.genera and signals is not None and 0 < signals <= len(kinds)
 
 
+def _like_it(band: Mapping[str, Any], planet: Planet) -> bool:
+    """Whether a line of the measured tables is about planets like this one."""
+    return (("atmosphere" not in band or cells.thin_gas(planet.atmosphere) in band["atmosphere"])
+            and planet.gravity_g <= band.get("max_gravity_g", float("inf"))  # type: ignore[operator]
+            and planet.temperature_k < band.get("below_temperature_k", float("inf")))  # type: ignore[operator]
+
+
+def _going_by_the_record(band: Mapping[str, Any], planet: Planet) -> float:
+    """The chance where no life was told, by the year of the planet's record: a
+    new one would have told of it."""
+    years = band.get("silent_since", {})
+    since = [year for year in years if planet.updated_at is not None and planet.updated_at.year >= int(year)]
+    return years[max(since)] if since else band["chance"]
+
+
 def _chance(species: Mapping[str, Any], planet: Planet) -> tuple[float, str, int | None] | None:
-    """(chance, what it is from, biological signals), or None for no figure."""
+    """(chance, what it is from, biological signals), or None for no figure, or
+    one too low to go there for."""
     signals = _life_signals(planet)
     if planet.genera:
         if species["genus"] not in planet.genera:
@@ -328,14 +363,14 @@ def _chance(species: Mapping[str, Any], planet: Planet) -> tuple[float, str, int
     if signals == 0 or _past_a_limit(species, planet):
         # Its signals were counted, and none is life; or it is too hot or heavy.
         return None
-    for band in species["chance_by_signals"] if signals else ():
-        fits = signals >= band["signals"] if band.get("or_more") else signals == band["signals"]
-        if fits and planet.gravity_g <= band.get("max_gravity_g", float("inf")):  # type: ignore[operator]
-            return band["chance"], BASIS_SIGNALS, signals
-    for band in () if signals else species["chance_by_gravity"]:
-        if planet.gravity_g <= band["max_gravity_g"]:  # type: ignore[operator]
-            return band["chance"], BASIS_GRAVITY, signals
-    return None
+    if signals:
+        band = next((one for one in species["chance_by_signals"] if _like_it(one, planet)
+                     and (signals >= one["signals"] if one.get("or_more") else signals == one["signals"])), None)
+        chance, basis = band and band["chance"], BASIS_SIGNALS
+    else:
+        band = next((one for one in species["chance_by_gravity"] if _like_it(one, planet)), None)
+        chance, basis = band and _going_by_the_record(band, planet), BASIS_GRAVITY
+    return None if chance is None or chance < _LEAST_CHANCE else (chance, basis, signals)
 
 
 def likely(species: Mapping[str, Any], planet: Planet, bodies: Mapping[int, Neighbour]) -> Likely | None:
@@ -348,7 +383,7 @@ def likely(species: Mapping[str, Any], planet: Planet, bodies: Mapping[int, Neig
     landing = _landing(planet)
     if landing is None:
         return None
-    star = deciding_star(planet.body_pk, bodies, species["blocked_star_classes"])
+    star = deciding_star(planet.body_pk, bodies, species["blocked_star_classes"], species["blocked_when_alone"])
     genus_seen, seen_at = logged(species, planet.seen)
     if seen_at is not None:
         return Likely(1.0, BASIS_SEEN, _life_signals(planet), star, landing, seen_at=seen_at)

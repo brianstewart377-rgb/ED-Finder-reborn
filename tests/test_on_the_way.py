@@ -130,10 +130,10 @@ def test_the_best_paid_come_first_and_each_is_near_the_line():
     answer = route.on_the_way_answer(read(), NOW)
     assert (answer.from_ly, answer.to_ly, round(answer.way_ly)) == (0, 500, 3201)
     assert answer.complete and answer.systems_looked_at == 14
-    assert answer.total_stops == len(answer.stops) == 12
+    assert answer.total_stops == len(answer.stops) == 11
     assert {one.evidence for one in answer.stops} == {"known"}
     assert [one.pay_cr for one in answer.stops] == sorted((one.pay_cr for one in answer.stops), reverse=True)
-    assert [one.rank for one in answer.stops] == list(range(1, 13))
+    assert [one.rank for one in answer.stops] == list(range(1, 12))
     assert all(one.distance_ly <= along.REACH_LY and one.jumps == 0 for one in answer.stops)
     assert set(answer.places) == {one.system.id64 for one in answer.stops}
     # The rest of the way has nothing that anybody has reported.
@@ -149,7 +149,7 @@ def test_what_only_can_grow_comes_after_what_is_known():
     way = [tuple(real.records(file)[id64]["coords"][axis] for axis in "xyz") for id64 in (2018802341178, 2293546095922)]
     near, _ = real.found_along(flown_past.SPECIES, along.piece(way, 0), file)
     stops = targets.best_paid(flown_past.SPECIES, near, NOW)
-    assert [one.evidence for one in stops] == [targets.KNOWN] * 4 + [targets.POSSIBLE]
+    assert [one.evidence for one in stops] == [targets.KNOWN] * 3 + [targets.POSSIBLE]
     assert stops[-1].pay_cr > min(one.pay_cr for one in stops)
 
 
@@ -177,7 +177,7 @@ def test_a_planet_with_nothing_left_to_sample_is_not_listed():
 def test_the_list_is_cut_and_says_how_many_there_are(monkeypatch):
     monkeypatch.setattr(targets, "TARGETS_MAX", 5)
     answer = route.on_the_way_answer(read(), NOW)
-    assert answer.total_stops == 12 > len(answer.stops) == len(answer.places)
+    assert answer.total_stops == 11 > len(answer.stops) == len(answer.places)
     assert sum(len(one.targets) for one in answer.stops) <= 5 < answer.total
 
 

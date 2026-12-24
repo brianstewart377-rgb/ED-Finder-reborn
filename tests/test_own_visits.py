@@ -67,7 +67,8 @@ def own_rows(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "been_down_at": first(down, "ScanOrganic", "Touchdown", "Disembark"),
             "mapped_at": first(rows, "SAAScanComplete", "SAASignalsFound"),
             "counted_at": first(rows, "FSSBodySignals", "SAASignalsFound"),
-            "species": sorted({row["payload"]["Species"] for row in rows if row["event_type"] == "ScanOrganic"}) or None})
+            "species": sorted({row["payload"]["Species"] for row in rows if row["event_type"] == "ScanOrganic"}) or None,
+            "landable": any(row["event_type"] == "Scan" and row["payload"].get("Landable") is True for row in rows)})
     return found
 
 
@@ -203,3 +204,18 @@ def test_a_fresh_word_of_their_own_fades_as_any_other():
     assert old.basis == "not_walked_on"
     half = ranking.bonus(ranking.Walked("no", NOW - timedelta(days=365)), "recent_upload", NOW)
     assert old.chance == pytest.approx(half.chance)
+
+
+def test_their_own_scan_or_being_down_there_says_that_it_can_be_landed_on():
+    """Whatever the galaxy's record says, and however new it is."""
+    found = real.found_near(STRATUM)
+    planet = next(one for one in found.planets if (one.system_id64, one.frontier_body_id) == (int(PLACE[0]), PLACE[1]))
+    refused = replace(planet, is_landable=False, updated_at=NOW)
+
+    def known(*lines):
+        return sightings.apply([refused], sightings.Sightings(), own_visits.own_from(own_rows(list(lines))))[0][0]
+
+    assert known().is_landable is False and known(count(CAME)).is_landable is False
+    assert known({**scan(CAME), "Landable": False}).is_landable is False
+    assert known({**scan(CAME), "Landable": True}).is_landable is True
+    assert known(j.sampled(OTHER, PLACE, LANDED, "Log")).is_landable is True

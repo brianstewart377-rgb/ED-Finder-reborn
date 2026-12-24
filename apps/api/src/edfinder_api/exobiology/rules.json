@@ -1,10 +1,16 @@
 {
-  "version": "exobiology-3",
+  "version": "exobiology-4",
   "about": "What the Exobiology page's figures are made from. Every rule and number says where it is from. The species rules are measured from sightings and body records: none is taken from another tool's rules. Only species with measured chances are here; the others are in species_cells.json.",
   "odyssey_released": {
     "at": "2021-05-19T11:30:00+00:00",
     "source": "Odyssey's release. Until then no planet with an atmosphere could be landed on, and life on them was not counted, so an older record says nothing about either."
   },
+  "landable_told_right": {
+    "since": "2022-11-29T00:00:00+00:00",
+    "source": "Update 14, 29 November 2022, which parted the old version of the game from the new one. Until then players of the old one went on reporting that no planet with an atmosphere can be landed on. Spansh, 24 December 2026, a random draw of high metal content worlds under thin ammonia or sulphur dioxide, 165 to 450 K, up to 0.62 g: of the records from Odyssey to that day 241 of 796 say \"not landable\", of the later ones 5 of 2,338."
+  },
+  "least_chance": 0.05,
+  "least_chance_source": "A working rule: a planet with less than 5 in 100 is not worth the flight, so it is not listed.",
   "bonus": {
     "multiplier": 5,
     "multiplier_source": "Frontier's notes for Update 14: the first-time bonus went from 2 to 5 times. 5 is the whole pay, the ordinary pay included.",
@@ -42,7 +48,7 @@
       "sample_spacing_m": 500,
       "sample_spacing_source": "The game's own minimum distance between samples of Stratum.",
       "body_classes": ["High metal content world"],
-      "body_classes_source": "On these planets a Stratum is always Tectonicas: 8,609 of 8,609 logged. It grows on some other planets too, which this version does not list.",
+      "body_classes_source": "On these planets a Stratum is always Tectonicas: 8,609 of 8,609 logged. It has been found on no other kind of planet: Spansh, 24 December 2026, has none logged on a rocky, rocky ice or metal rich one, and 4 on icy ones, none of them on a surface map (more than 10,000 on high metal content worlds).",
       "atmosphere": "thin",
       "min_temperature_k": 165.0,
       "min_temperature_source": "The coldest of 83,915 Canonn records checked is 165.0 K.",
@@ -50,32 +56,55 @@
       "max_gravity_g": 0.62,
       "limits_source": "Mapped planets on Spansh, the whole galaxy, 24 December 2026 (https://spansh.co.uk, its bodies search). Hotter than 450 K: 0 of 2,255 have a Stratum; from 445 to 450 K 329 of 1,282. Heavier than 0.62 g: 0 of 2,532 with 1 signal and 0 of 60 with 2, and no planet with 3; the heaviest with a Stratum are between 0.61 and 0.62 g. A planet past either is left out before any chance is looked up, unless a surface map or a sighting says that the species is there.",
       "blocked_star_classes": ["O", "B", "A", "G"],
-      "star_source": "Of 1,675 planets whose brightest parent star was one of these, 5 had Stratum; none of 8,051 confirmed planets was under a G, A or B star. The brightest parent star gives the same answer as working out the light at the planet on all but 36 of 9,808 planets.",
+      "blocked_when_alone": ["N"],
+      "blocked_when_alone_source": "Neutron stars: 0 of 77 mapped planets that go round nothing else have a Stratum, though each is right for it otherwise (Spansh, 24 December 2026). One that goes round a brown dwarf beside a neutron star has it, so with any other star about it is not known.",
+      "star_source": "Of 1,675 planets whose brightest parent star was one of these, 5 had Stratum; none of 8,051 confirmed planets was under a G, A or B star. The brightest parent star gives the same answer as working out the light at the planet on all but 36 of 9,808 planets. Checked again on 24 December 2026 (Spansh, mapped planets drawn at random): 0 of 1,045 under G, 0 of 322 under A and 0 of 5 under B, and 56 of 92 under T Tauri stars, which fit like any other.",
       "never_landable": [
         {
           "atmosphere_contains": "carbon dioxide",
           "max_gravity_g": 0.27,
           "above_temperature_k": 195.5,
           "source": "Planets like this are never landable in the records checked, whatever an old record says."
+        },
+        {
+          "atmosphere_contains": "carbon dioxide",
+          "with_water": true,
+          "above_temperature_k": 195.5,
+          "source": "With water vapour in the air as well: 0 of 23 can be landed on by records of the newer game (Spansh, a random draw, 24 December 2026)."
         }
       ],
       "chance_if_genus_listed": 1.0,
       "chance_if_genus_listed_source": "A surface map that lists Stratum on such a planet: always Tectonicas, as above.",
       "chance_by_signals": [
-        {"signals": 1, "chance": 0.21},
+        {"atmosphere": ["carbon dioxide-rich", "argon-rich"], "signals": 1, "or_more": true, "chance": 0.99},
+        {"atmosphere": ["water"], "signals": 8, "or_more": true, "chance": 0.97},
+        {"atmosphere": ["water"], "signals": 7, "chance": 0.80},
+        {"atmosphere": ["water"], "signals": 6, "chance": 0.18},
+        {"atmosphere": ["water"], "signals": 1, "or_more": true, "chance": 0.02},
+        {"atmosphere": ["oxygen"], "signals": 1, "below_temperature_k": 200, "chance": 0.66},
+        {"atmosphere": ["oxygen"], "signals": 1, "chance": 0.29},
+        {"signals": 1, "below_temperature_k": 200, "chance": 0.49},
+        {"signals": 1, "below_temperature_k": 300, "chance": 0.15},
+        {"signals": 1, "chance": 0.09},
         {"signals": 2, "chance": 0.99},
-        {"signals": 3, "or_more": true, "max_gravity_g": 0.45, "chance": 0.95},
+        {"signals": 3, "or_more": true, "max_gravity_g": 0.45, "chance": 0.98},
         {"signals": 3, "or_more": true, "chance": 0.94}
       ],
-      "chance_by_signals_source": "Measured by the number of biological signals, on planets of 165 K or warmer, 20 and 21 December 2026. 2 signals held above 0.45 g too (239 of 239). 3 or more between 0.45 and 0.62 g: 33 of 35 (0.81 to 0.98), every such planet Spansh has with a surface map, 24 December 2026 (https://spansh.co.uk, its bodies search). A number of signals with no figure here gives no chance, and never the one by gravity.",
+      "chance_by_signals_source": "The first line that fits counts. Planets with a surface map on Spansh (https://spansh.co.uk, its bodies search, 24 December 2026), drawn at random over the known galaxy and near Sol: the map says what grows there, so a planet without Stratum is counted too. 1 signal: 489 of 989 below 200 K, 562 of 3,774 below 300 K, 150 of 1,729 hotter; under oxygen 157 of 238 below 200 K and 35 of 119 warmer; under carbon dioxide-rich air 388 of 391, argon-rich 126 of 126. 2 signals: 3,378 of 3,399. 3 or more: 3,011 of 3,070 up to 0.45 g, and 33 of 35 above. Under water vapour: 1 of 52 with up to 5 signals, 56 of 315 with 6, 205 of 255 with 7, 37 of 37 with more. A number of signals with no figure here gives no chance, and never the one by gravity.",
       "chance_by_gravity": [
-        {"max_gravity_g": 0.10, "chance": 0.72},
+        {"atmosphere": ["water"], "chance": 0.45},
         {"max_gravity_g": 0.27, "chance": 0.97},
-        {"max_gravity_g": 0.35, "chance": 0.92},
-        {"max_gravity_g": 0.45, "chance": 0.41},
-        {"max_gravity_g": 0.62, "chance": 0.12}
+        {"max_gravity_g": 0.35, "chance": 0.95},
+        {"max_gravity_g": 0.40, "below_temperature_k": 200, "chance": 0.69, "silent_since": {"2023": 0.53, "2025": 0.29, "2026": 0.14}},
+        {"max_gravity_g": 0.40, "chance": 0.28, "silent_since": {"2023": 0.16, "2025": 0.07, "2026": 0.03}},
+        {"max_gravity_g": 0.45, "below_temperature_k": 200, "chance": 0.58, "silent_since": {"2023": 0.37, "2025": 0.17, "2026": 0.07}},
+        {"max_gravity_g": 0.45, "chance": 0.18, "silent_since": {"2023": 0.12, "2025": 0.05, "2026": 0.02}},
+        {"max_gravity_g": 0.50, "chance": 0.15, "silent_since": {"2023": 0.07, "2025": 0.02, "2026": 0.01}},
+        {"max_gravity_g": 0.55, "chance": 0.08, "silent_since": {"2023": 0.03, "2025": 0.01, "2026": 0.0}},
+        {"max_gravity_g": 0.62, "chance": 0.03, "silent_since": {"2023": 0.01, "2025": 0.0, "2026": 0.0}}
       ],
-      "chance_by_gravity_source": "Measured by surface gravity where no signals are known, on planets of 165 K or warmer under a star that is not ruled out, 20 December 2026. Canonn's species records against EDSM's body counts gave the same shape."
+      "chance_by_gravity_source": "Where no signals are known; the first line that fits counts. Up to 0.35 g life is always there: 3,853 of 3,983 mapped planets have Stratum, under water vapour 299 of 659. Above that these are ESTIMATES and not a test, for nobody maps a planet without life: from 3,764 planets seen in 2026, the nearest to Sol in a random draw and not spread over the galaxy (Spansh, 24 December 2026), where one with no signals told is taken to have no life. Visited planets may have life a little more often than others.",
+      "silent_since_source": "By the year of the planet's record. The newer it is, the more it says that no life was told: of the planets over 0.35 g that should have life, the record tells of it for about 208 of 313 last seen in 2023, 248 of 380 in 2024, 518 of 572 in 2025, and in 2026 for 97 in 100 (259 of 268 planets up to 0.35 g, which always have life). Spansh, 24 December 2026, drawn at random over the known galaxy. Worked out from that and from how many planets of the kind have life; an estimate like the others, and 2025 the least sure: a few in 100 more or less told would make 0.29 anything from 0.15 to 0.40."
     }
   ]
 }

@@ -63,3 +63,14 @@ with a c in their name and to these two columns:
   of its own;
 - `beside-sol`: every one in a cube beside Sol;
 - `near-colonia`: every one in the fullest box of a cube near Colonia.
+
+`stratum-mapped.json`: 800 high metal content worlds under a thin atmosphere,
+160 K or warmer, that somebody has mapped, from Spansh's bodies search on 24
+December 2026. CUT to what the rules look at, with no name or place: atmosphere,
+gravity in g, temperature in K, biological signals, the stars the planet goes
+round from the nearest outwards, and whether the surface map lists Stratum (1)
+or not (0). Drawn at random from the 6,018 whose orbit has an argument of
+periapsis of 260 to 261 or 320 to 321 degrees, a number that has nothing to do
+with life; left out are those that go round a pair of stars, or a star with no
+class. The lines of the tables in `rules.json` were chosen on other planets
+(20 to 21 and 140 to 141 degrees) and their figures then counted on all.

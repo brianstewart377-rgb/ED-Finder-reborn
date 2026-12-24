@@ -156,9 +156,12 @@ def windows(species: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str]
     return found
 
 
-def asks_for_sulphur_dioxide(species: Sequence[Mapping[str, Any]]) -> bool:
-    """Whether a rule of any of them looks at what the atmosphere is made of."""
-    return any("min_sulphur_dioxide_pct" in cell for one in species for cell in one.get("grows", ()))
+def whose_air_counts(species: Sequence[Mapping[str, Any]], rows: Sequence[Mapping[str, Any]]) -> list[int]:
+    """The planets of which a rule looks at what the atmosphere is made of: all
+    where a species needs its sulphur dioxide, and otherwise those that no record
+    says can be landed on, for the water vapour in it (``never_landable``)."""
+    every = any("min_sulphur_dioxide_pct" in cell for one in species for cell in one.get("grows", ()))
+    return [row["body_pk"] for row in rows if every or not row["is_landable"]]
 
 
 # How sure it is that something worth landing for is there: it is known (a
@@ -254,23 +257,40 @@ SELECT s.id64, s.name, sqrt({_SQUARED}) AS distance, s.x_ly, s.y_ly, s.z_ly
 VOLCANISM_SQL = "SELECT volcanism_type_id, display_name FROM v3_vocab.volcanism_type"
 ATMOSPHERES_SQL = "SELECT atmosphere_classification_id, display_name FROM v3_vocab.atmosphere_classification"
 
-# $1 the systems, nearest first; $2 Odyssey's release; $3 one more than the
-# most planets taken; $4 the number of "No volcanism"; $5 to $12 the windows,
-# column by column (``Window``). OFFSET 0 keeps the inner query a lookup made
-# for one system.
-PLANETS_SQL = """
+# Where the galaxy's record says "cannot be landed on" and is to be believed: the
+# feed (which keeps only planets that can be), or the member's own journals, may
+# have shown that it can. Looked up for such planets alone, which are few; OFFSET 0
+# keeps it a lookup, and never one reading of the whole table.
+_SHOWN_BY_THE_FEED = """
+            OR EXISTS (SELECT 1 FROM v3_observe.body_flag_sighting shown
+                        WHERE shown.system_id64 = b.system_id64 AND shown.body_id = b.frontier_body_id
+                       OFFSET 0)"""
+_SHOWN_BY_THEMSELF = """
+            OR EXISTS (SELECT 1 FROM v3_private.journal_event own
+                        WHERE own.owner_account_id = $13::uuid
+                          AND own.event_type IN ('Scan', 'ScanOrganic', 'Touchdown')
+                          AND own.event_key->>'SystemAddress' = b.system_id64::text
+                          AND own.event_key->>'BodyID' = b.frontier_body_id::text
+                          AND (own.event_type <> 'Scan' OR own.event_payload->>'Landable' = 'true')
+                       OFFSET 0)"""
+
+# $1 the systems, nearest first; $2 from when on "cannot be landed on" is
+# believed; $3 one more than the most planets taken; $4 the number of "No
+# volcanism"; $5 to $12 the windows, column by column (``Window``); $13 the
+# member. OFFSET 0 keeps the inner query a lookup made for one system.
+PLANETS_SQL = f"""
 SELECT planet.*
   FROM unnest($1::bigint[]) WITH ORDINALITY AS wanted(system_id64, place)
  CROSS JOIN LATERAL (
     SELECT b.body_pk, b.system_id64, b.frontier_body_id, b.name, b.body_class, b.atmosphere_classification_id,
            b.volcanism_type_id, b.is_landable, b.surface_gravity_g, b.surface_temperature_k, b.surface_pressure_atm,
            b.distance_from_arrival_ls, b.source_updated_at
-      FROM {schema}.bodies b
+      FROM {{schema}}.bodies b
      WHERE b.system_id64 = wanted.system_id64
        AND b.lifecycle_state = 'ACTIVE'
        AND b.body_class = ANY($5::text[])
        AND b.atmosphere_classification_id = ANY($6::smallint[])
-       AND (b.is_landable OR b.source_updated_at < $2)
+       AND (b.is_landable OR b.source_updated_at < $2{_SHOWN_BY_THE_FEED}{_SHOWN_BY_THEMSELF})
        AND EXISTS (
            SELECT 1
              FROM unnest($5::text[], $6::smallint[], $7::float8[], $8::float8[], $9::float8[], $10::float8[],
@@ -289,13 +309,20 @@ SELECT planet.*
  LIMIT $3
 """
 
-# The same for planets that are known by their own numbers: $13, the game's
+# The same for planets that are known by their own numbers: $14, the game's
 # number for each in its system, beside $1.
 PLANETS_BY_NUMBER_SQL = PLANETS_SQL.replace(
     "unnest($1::bigint[]) WITH ORDINALITY AS wanted(system_id64, place)",
-    "unnest($1::bigint[], $13::bigint[]) WITH ORDINALITY AS wanted(system_id64, body_id, place)").replace(
+    "unnest($1::bigint[], $14::bigint[]) WITH ORDINALITY AS wanted(system_id64, body_id, place)").replace(
     "WHERE b.system_id64 = wanted.system_id64",
     "WHERE b.system_id64 = wanted.system_id64\n       AND b.frontier_body_id = wanted.body_id")
+
+
+def planets_sql(statement: str, schema: str, recorded: bool) -> str:
+    """``PLANETS_SQL`` or the one by number, for this galaxy. Until the
+    listener's tables are there (``recorded``) they are not asked."""
+    return (statement if recorded else statement.replace(_SHOWN_BY_THE_FEED, "")).format(schema=schema)
+
 
 SIGNALS_SQL = """
 SELECT signal.body_pk, kind.display_name AS signal, signal.signal_count, signal.observed_at
@@ -311,9 +338,10 @@ SELECT listed.body_pk, genus.display_name AS genus
  WHERE listed.body_pk = ANY($1::bigint[])
 """
 
-# Read only where a species needs it (Recepta).
-SULPHUR_DIOXIDE_SQL = """
-SELECT made_of.body_pk, (made_of.atmosphere->>'Sulphur dioxide')::float8 AS pct
+# Read only for ``whose_air_counts``.
+AIR_SQL = """
+SELECT made_of.body_pk, (made_of.atmosphere->>'Sulphur dioxide')::float8 AS sulphur_dioxide,
+       (made_of.atmosphere->>'Water')::float8 AS water
   FROM {schema}.body_composition made_of
  WHERE made_of.body_pk = ANY($1::bigint[])
 """
@@ -351,7 +379,7 @@ async def places(connection: asyncpg.Connection, schema: str,
 def planets_from(rows: Sequence[Mapping[str, Any]], systems: Mapping[int, System],
                  atmospheres: Mapping[int, str], volcanism: Mapping[int, str],
                  signals: Sequence[Mapping[str, Any]], genera: Sequence[Mapping[str, Any]],
-                 sulphur_dioxide: Sequence[Mapping[str, Any]] = ()) -> list[rules.Planet]:
+                 air: Sequence[Mapping[str, Any]] = ()) -> list[rules.Planet]:
     """The planets, with their signals and genera, in the order of ``rows``."""
     region = {id64: regions.at(systems[id64].at) for id64 in {row["system_id64"] for row in rows}}
     counts: dict[int, dict[str, int]] = {}
@@ -362,7 +390,7 @@ def planets_from(rows: Sequence[Mapping[str, Any]], systems: Mapping[int, System
         seen[row["body_pk"]] = max(seen.get(row["body_pk"], row["observed_at"]), row["observed_at"])
     for row in genera:
         listed.setdefault(row["body_pk"], set()).add(row["genus"])
-    shares = {row["body_pk"]: row["pct"] for row in sulphur_dioxide}
+    made_of = {row["body_pk"]: (row["sulphur_dioxide"], (row["water"] or 0) > 0) for row in air}
     return [rules.Planet(
         body_pk=row["body_pk"], system_id64=row["system_id64"], name=row["name"], body_class=row["body_class"],
         atmosphere=atmospheres.get(row["atmosphere_classification_id"]), is_landable=row["is_landable"],
@@ -370,7 +398,9 @@ def planets_from(rows: Sequence[Mapping[str, Any]], systems: Mapping[int, System
         stored_pressure=row["surface_pressure_atm"], distance_from_arrival_ls=row["distance_from_arrival_ls"],
         updated_at=row["source_updated_at"], signals=counts.get(row["body_pk"], {}),
         signals_at=seen.get(row["body_pk"]), genera=frozenset(listed.get(row["body_pk"], ())),
-        volcanism=volcanism.get(row["volcanism_type_id"]), sulphur_dioxide_pct=shares.get(row["body_pk"]),
+        volcanism=volcanism.get(row["volcanism_type_id"]),
+        sulphur_dioxide_pct=made_of.get(row["body_pk"], (None, None))[0],
+        water_in_air=made_of.get(row["body_pk"], (None, None))[1],
         frontier_body_id=row["frontier_body_id"],
         geological_signals=counts[row["body_pk"]].get("Geological", 0) if row["body_pk"] in counts else None,
         region=region[row["system_id64"]],
@@ -405,7 +435,7 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
         systems = systems_from(rows)
         atmospheres, volcanism, quiet = await words(connection)
         planets, left_out = await planets_in(connection, schema, species, systems,
-                                             regions.within(centre, radius_ly), atmospheres, quiet)
+                                             regions.within(centre, radius_ly), atmospheres, quiet, account_id)
         if left_out is not None:
             searched = systems[left_out].distance_ly
         parts = await about(connection, schema, species, planets, systems, atmospheres, volcanism, account_id)
@@ -421,7 +451,7 @@ def systems_from(rows: Sequence[Mapping[str, Any]]) -> dict[int, System]:
 
 async def planets_in(connection: asyncpg.Connection, schema: str, species: Sequence[Mapping[str, Any]],
                      systems: Mapping[int, System], near: Collection[str], atmospheres: Mapping[int, str],
-                     quiet: int) -> tuple[Sequence[Mapping[str, Any]], int | None]:
+                     quiet: int, account_id: uuid.UUID) -> tuple[Sequence[Mapping[str, Any]], int | None]:
     """The planets of the right kind in these systems, in the order of the
     systems, and the system of the first there was no room for. ``near``: the
     regions of the galaxy looked in."""
@@ -429,8 +459,9 @@ async def planets_in(connection: asyncpg.Connection, schema: str, species: Seque
     # not read: they would take the room of those worth a look.
     possible = cells.that_can_be_within(species, near)
     planets = await connection.fetch(
-        PLANETS_SQL.format(schema=schema), list(systems), rules.ODYSSEY, PLANETS_MAX + 1, quiet,
-        *map(list, zip(*windows(possible, atmospheres), strict=True)))
+        planets_sql(PLANETS_SQL, schema, await sightings.ready(connection)), list(systems),
+        rules.LANDABLE_TOLD_RIGHT, PLANETS_MAX + 1, quiet,
+        *map(list, zip(*windows(possible, atmospheres), strict=True)), account_id)
     if len(planets) <= PLANETS_MAX:
         return planets, None
     return planets[:PLANETS_MAX], planets[PLANETS_MAX]["system_id64"]
@@ -456,14 +487,14 @@ async def about(connection: asyncpg.Connection, schema: str, species: Sequence[M
     homes = list(dict.fromkeys(row["system_id64"] for row in rows))
     signals = await connection.fetch(SIGNALS_SQL.format(schema=schema), bodies)
     genera = await connection.fetch(GENERA_SQL.format(schema=schema), bodies)
-    sulphur_dioxide = (await connection.fetch(SULPHUR_DIOXIDE_SQL.format(schema=schema), bodies)
-                       if asks_for_sulphur_dioxide(species) else ())
+    asked = whose_air_counts(species, rows)
+    air = await connection.fetch(AIR_SQL.format(schema=schema), asked) if asked else ()
     neighbours = await connection.fetch(NEIGHBOURS_SQL.format(schema=schema), homes)
     recorded = await sightings.ready(connection)
     seen = await sightings.read(connection, homes) if recorded else sightings.Sightings()
     mine = await my_samples.sampled_in(connection, account_id, homes)
     own = await own_visits.read(connection, account_id, homes)
-    planets = planets_from(rows, systems, atmospheres, volcanism, signals, genera, sulphur_dioxide)
+    planets = planets_from(rows, systems, atmospheres, volcanism, signals, genera, air)
     known, walked = sightings.apply(planets, replace(seen, life=[*seen.life, *own_life]), own)
     bodies_of = neighbours_from(neighbours)
     return {"planets": known, "neighbours": bodies_of, "walked": walked, "walks_recorded": recorded,

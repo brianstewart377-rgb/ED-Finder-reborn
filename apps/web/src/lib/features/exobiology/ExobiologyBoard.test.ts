@@ -63,6 +63,15 @@ vi.mock('$lib/auth/auth', async () => {
 const real = recorded as ExobiologyTargets;
 /** Every high-value species, around another real system. */
 const all = recordedAll as ExobiologyTargets;
+/** Both answers in one, best first: more systems than are shown at first. */
+const many: ExobiologyTargets = {
+  ...real,
+  places: { ...real.places, ...all.places },
+  stops: [
+    ...real.stops,
+    ...all.stops.filter(({ evidence }) => evidence === 'known'),
+  ].sort((one, other) => other.cr_per_hour - one.cr_per_hour),
+};
 const NOW = new Date('2026-12-22T12:00:00Z');
 const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
 const asked = vi.mocked(api.getExobiologyTargets);
@@ -349,9 +358,9 @@ describe('the list', () => {
   it('has one entry for each system, with its planets under it', async () => {
     await openAndSearch();
     expect(screen.getByTestId('exo-total')).toHaveTextContent(
-      '28 planets in 17 systems within 50 ly of Eta Carinae',
+      '23 planets in 14 systems within 50 ly of Eta Carinae',
     );
-    expect(rowsShown()).toHaveLength(FIRST_ROWS);
+    expect(rowsShown()).toHaveLength(real.stops.length);
     const first = screen.getAllByTestId('exo-stop')[0];
     expect(
       within(first).getByRole('heading', { name: FIRST.system.name }),
@@ -378,8 +387,12 @@ describe('the list', () => {
     expect(within(alone).queryAllByTestId('exo-planet')).toHaveLength(0);
     expect(alone).toHaveTextContent('Planet 3 check you can land');
     expect(alone).toHaveTextContent('87 M 129 M an hour');
+    cleanup();
+    asked.mockResolvedValue(many);
+    await openAndSearch();
+    expect(rowsShown()).toHaveLength(FIRST_ROWS);
     await fireEvent.click(screen.getByTestId('exo-every-row'));
-    expect(rowsShown()).toHaveLength(real.stops.length);
+    expect(rowsShown()).toHaveLength(many.stops.length);
   });
 
   describe('for a member whose account keeps them', () => {
@@ -498,7 +511,7 @@ describe('the list', () => {
   it('puts a system down once its good planet is skipped, here and at home', async () => {
     const good = real.stops.findIndex(
       ({ targets }) =>
-        targets.map(({ finds }) => finds[0].chance).join() === '0.41,0.12,0.12',
+        targets.map(({ finds }) => finds[0].chance).join() === '0.69,0.28,0.18',
     );
     const { system, targets } = real.stops[good];
     session.set({
@@ -511,7 +524,6 @@ describe('the list', () => {
       JSON.stringify({ marks: { [targets[0].body_id]: 'skip' } }),
     );
     await openAndSearch();
-    await fireEvent.click(screen.getByTestId('exo-every-row'));
     const listed = screen
       .getAllByTestId('exo-stop')
       .map((one) => one.dataset.stop);
@@ -580,7 +592,7 @@ describe('all the high-value species', () => {
       }),
     );
     const panel = await screen.findByTestId('exo-panel');
-    expect(panel).toHaveTextContent('Cactoida is on the map');
+    expect(panel).toHaveTextContent('A map of this planet lists Cactoida.');
     expect(panel).toHaveTextContent('on 13,347 planets of this kind');
     expect(panel).toHaveTextContent('It could still be another Cactoida.');
     expect(panel).toHaveTextContent(
@@ -694,7 +706,6 @@ describe('one target', () => {
     expect(panel).toHaveTextContent('Class K, which suits it.');
     expect(panel).toHaveTextContent('no record of who has walked here');
     expect(panel).toHaveTextContent('Of 192 planets like that, 17');
-    expect(panel).toHaveTextContent('does not change its place');
     expect(panel).toHaveTextContent('1 more planet in this system');
     expect(panel).toHaveTextContent('About 77 minutes on average');
     expect(within(panel).getByTestId('exo-checklist')).toHaveTextContent(
@@ -877,7 +888,7 @@ describe('the words', () => {
     expect(evidence).toBe('known');
     expect(chanceText(find)).toBe('53%');
     expect(chanceReason(target, find)).toBe(
-      'Someone has mapped this planet, and Stratum is on the map. Where players logged a Stratum on planets of this kind, it was this one 53% of the time.',
+      'A map of this planet lists Stratum. Where players logged a Stratum on planets of this kind, it was this one 53% of the time.',
     );
   });
 
@@ -889,7 +900,7 @@ describe('the words', () => {
       ]),
     );
     const [mapped, checkMapped] = said.get('Stratum Tectonicas genus_list 5')!;
-    expect(mapped).toContain('Stratum is on the map');
+    expect(mapped).toContain('A map of this planet lists Stratum.');
     expect(checkMapped).toBe('land. Stratum is on its map.');
     const [single, checkSingle] = said.get('Stratum Tectonicas signals 1')!;
     expect(single).toContain('1 biological signal.');
@@ -897,8 +908,25 @@ describe('the words', () => {
     const [two, checkTwo] = said.get('Stratum Tectonicas signals 2')!;
     expect(two).toContain('2 biological signals');
     expect(checkTwo).toBe('land. It has 2 life signals.');
+    // Under water vapour it takes far more signals, and then a map.
+    const inWater = as({
+      biological_signals: 6,
+      atmosphere: 'Thin Water',
+      finds: [{ ...PLANETS[0].finds[0], basis: 'signals', chance: 0.18 }],
+    });
+    expect(chanceReason(inWater, inWater.finds[0])).toBe(
+      'It has 6 biological signals. Of planets as warm as this, with that many and the same air, 18% have it.',
+    );
+    expect(whatToCheck(inWater)).toBe('map it, and land for Stratum.');
+    expect(
+      whatToCheck({
+        ...inWater,
+        biological_signals: null,
+        landing: 'yes',
+      }),
+    ).toBe('if it has life, map it, and land for Stratum.');
     expect(said.get('Stratum Tectonicas gravity null')![0]).toContain(
-      'Nobody has counted',
+      'Nobody has told of any life here.',
     );
     const possible = all.stops.find((stop) => stop.evidence === 'possible')!;
     const [target] = possible.targets;
@@ -941,7 +969,7 @@ describe('the words', () => {
     expect(jumpRange('30ly')).toBeNull();
     expect(searchedLine(real)).toBeNull();
     expect(totalLine({ ...real, total: 200, total_stops: 90 })).toBe(
-      '200 planets in 90 systems within 50 ly of Eta Carinae, the best 17 listed',
+      '200 planets in 90 systems within 50 ly of Eta Carinae, the best 14 listed',
     );
     const now = NOW;
     expect(
@@ -964,7 +992,7 @@ describe('the figures', () => {
     answer.stops.map((stop) => ({ stop, open: stop.targets }));
 
   it('says that it was seen there, and not the chance on the planet beside it', () => {
-    const low = PLANETS.find((one) => one.finds[0].chance === 0.21)!;
+    const low = PLANETS.find((one) => one.finds[0].chance === 0.15)!;
     const as = (find: Partial<(typeof low.finds)[0]>) => ({
       ...low,
       finds: [{ ...low.finds[0], ...find }],
@@ -1086,7 +1114,6 @@ describe('planets the member has sampled already', () => {
     asked.mockResolvedValue(withSampled(alone.targets[0].body_id));
     await openAndSearch();
     await fireEvent.click(box()!);
-    await fireEvent.click(screen.getByTestId('exo-every-row'));
     const row = rowsShown().find((one) =>
       one.textContent?.includes(alone.system.name),
     )!;
@@ -1271,13 +1298,14 @@ describe('into a planned trip', () => {
   });
 
   it('go all that are on the screen, or the ten of the good order in it', async () => {
+    asked.mockResolvedValue(many);
     await openAndSearch();
     await fireEvent.click(
       screen.getByRole('button', { name: `Add these ${FIRST_ROWS} to trip` }),
     );
     await waitFor(() =>
       expect(theTrips.systems).toEqual(
-        real.stops.slice(0, FIRST_ROWS).map((stop) => stop.system.name),
+        many.stops.slice(0, FIRST_ROWS).map((stop) => stop.system.name),
       ),
     );
     await fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
@@ -1287,8 +1315,8 @@ describe('into a planned trip', () => {
       screen.getByRole('button', { name: 'Add these 10 to trip' }),
     );
     const order = inGoodOrder(
-      real,
-      real.stops.map((stop) => stop.system.id64),
+      many,
+      many.stops.map((stop) => stop.system.id64),
     )!;
     await waitFor(() =>
       expect(theTrips.kept[0]?.stops.map((stop) => stop.system_id64)).toEqual(
@@ -1311,9 +1339,7 @@ describe('the list in a good order', () => {
   it('puts the first ten in it, says the jumps saved, and goes back', async () => {
     await openAndSearch();
     const before = names();
-    expect(before).toEqual(
-      real.stops.slice(0, FIRST_ROWS).map((stop) => stop.system.name),
-    );
+    expect(before).toEqual(real.stops.map((stop) => stop.system.name));
     await fireEvent.click(
       screen.getByRole('button', { name: 'First 10 in a good order' }),
     );

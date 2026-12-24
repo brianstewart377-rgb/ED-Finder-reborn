@@ -174,8 +174,8 @@ class ExobiologyTarget(_Model):
     pressure_atm: Optional[float] = None
     # Only where a species asks for it.
     star: Optional[ExobiologyStar] = None
-    # "old_record": from before Odyssey, when no planet with an atmosphere
-    # could be landed on, so the record does not say.
+    # "old_record": from before 29 November 2022, when the old version of the
+    # game still said that no planet with an atmosphere can be landed on.
     landing: Literal["yes", "old_record"]
     record_at: Optional[datetime] = None
     record_before_odyssey: bool

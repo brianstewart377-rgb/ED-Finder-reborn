@@ -128,14 +128,15 @@ def _found_in(species: Sequence[Mapping[str, Any]], systems: dict[int, targets.S
         planets += [row for row in bodies
                     if _in_a_window(row, windows, quiet)
                     and (only is None or (row["system_id64"], row["frontier_body_id"]) in only)
-                    and (row["is_landable"] or row["source_updated_at"] < rules.ODYSSEY)]
+                    and (row["is_landable"] or row["source_updated_at"] < rules.LANDABLE_TOLD_RIGHT)]
         neighbours += [{**row, "kind": kinds.get(row["body_type_id"])} for row in bodies]
         signals += [{**row, "signal": signal_names[row["signal_type_id"]]}
                     for row in table_rows(record, "body_signal_current")]
         genera += [{**row, "genus": genus_names[row["genus_id"]]}
                    for row in table_rows(record, "body_genus_current")]
-        made_of += [{"body_pk": row["body_pk"], "pct": json.loads(row["atmosphere"] or "{}").get("Sulphur dioxide")}
-                    for row in table_rows(record, "body_composition")]
+        made_of += [{"body_pk": row["body_pk"], "sulphur_dioxide": air.get("Sulphur dioxide"), "water": air.get("Water")}
+                    for row in table_rows(record, "body_composition")
+                    for air in [json.loads(row["atmosphere"] or "{}")]]
     wanted = {row["body_pk"] for row in planets}
     homes = {row["system_id64"] for row in planets}
     return targets.Found(
@@ -143,6 +144,6 @@ def _found_in(species: Sequence[Mapping[str, Any]], systems: dict[int, targets.S
         planets=targets.planets_from(planets, systems, atmospheres, volcanism,
                                      [row for row in signals if row["body_pk"] in wanted],
                                      [row for row in genera if row["body_pk"] in wanted],
-                                     [row for row in made_of if row["body_pk"] in wanted]
-                                     if targets.asks_for_sulphur_dioxide(species) else ()),
+                                     [row for row in made_of
+                                      if row["body_pk"] in targets.whose_air_counts(species, planets)]),
         neighbours=targets.neighbours_from([row for row in neighbours if row["system_id64"] in homes]))

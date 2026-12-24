@@ -595,6 +595,52 @@ def test_how_a_planet_stood_before_them_is_read_from_their_own_lines_alone(no_li
         assert read(no_lines, account=THEIRS).walked[planet.body_pk] == ranking.Walked("yes", landed)
 
 
+def test_a_planet_said_not_to_be_landable_is_read_where_something_shows_that_it_is(no_lines):
+    """The galaxy's record, newer than the old game, says that nobody can land. It is
+    believed until the feed, or this member's own journal, shows otherwise."""
+    place = (int(own.PLACE[0]), own.PLACE[1])
+    bodies = sql.Identifier(no_lines.schema, "bodies")
+    where = sql.SQL("WHERE system_id64 = %s AND frontier_body_id = %s")
+    before = no_lines.connection.execute(
+        sql.SQL("SELECT is_landable, source_updated_at FROM {} ").format(bodies) + where, place).fetchone()
+
+    def said(landable, when) -> None:
+        no_lines.connection.execute(
+            sql.SQL("UPDATE {} SET is_landable = %s, source_updated_at = %s ").format(bodies) + where,
+            (landable, when, *place))
+
+    def landable(account=MINE) -> bool | None:
+        """None where it is not read at all."""
+        return next((one.is_landable for one in read(no_lines, account=account).planets
+                     if (one.system_id64, one.frontier_body_id) == place), None)
+
+    parted = rules.LANDABLE_TOLD_RIGHT
+    try:
+        said(False, parted - timedelta(days=1))
+        assert landable() is False
+        said(False, parted)
+        assert landable() is None
+        planet = replace(real.found_near(STRATUM).planets[0], system_id64=place[0], frontier_body_id=place[1])
+        with heard(no_lines, body_flag_sighting=[about(planet, own.when(own.CAME), mapped=False)]):
+            assert landable() is True
+        uploaded(no_lines, {**own.scan(own.CAME), "Landable": False}, MINE, j.FIRST)
+        assert landable() is None
+        uploaded(no_lines, {**own.scan(own.LEFT), "Landable": True}, MINE, j.FIRST)
+        assert (landable(), landable(THEIRS)) == (True, None)
+        no_lines.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
+        uploaded(no_lines, j.sampled(own.OTHER, own.PLACE, own.LANDED, "Log"), MINE, j.FIRST)
+        assert (landable(), landable(THEIRS)) == (True, None)
+        # Of the planets they flew past as well, which are looked up by their numbers.
+        uploaded(no_lines, own.surface_map(own.CAME), MINE, j.FIRST)
+
+        async def past(connection):
+            await as_the_sites_own(connection)
+            return await flown_past.read(connection, no_lines.schema, MINE, None)
+        assert flown.places(on_the_database(no_lines, past)) == [place]
+    finally:
+        said(*before)
+
+
 def test_only_so_many_of_their_lines_and_planets_are_read_and_it_says_so(no_lines, monkeypatch):
     for line in flown.STORY:
         uploaded(no_lines, line, MINE, j.FIRST)
@@ -903,22 +949,24 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
     piece = along.piece([(14.0 * n, 14.0 * n, 15.0 * n) for n in range(30)], 0)
     kinds = {number: name for name, number in (("Thin Ammonia", 2), ("Thin Sulphur dioxide", 3), ("Thin Water", 4))}
 
+    looked_in = (f"{SIZED}.bodies", "v3_observe.body_flag_sighting")
+
     def planets_of(species) -> list:
-        return [systems, rules.ODYSSEY, targets.PLANETS_MAX + 1, 1,
-                *map(list, zip(*targets.windows(species, kinds), strict=True))]
+        return [systems, rules.LANDABLE_TOLD_RIGHT, targets.PLANETS_MAX + 1, 1,
+                *map(list, zip(*targets.windows(species, kinds), strict=True)), MINE]
 
     listening = tuple(f"v3_observe.{name}" for name in LISTENERS)
     return [
         (targets.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", [
             targets.grid_keys_within(centre, reach), *centre, reach ** 2, MINE, targets.SYSTEMS_MAX + 1]),
         (along.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", along.values(piece, MINE)),
-        (targets.PLANETS_SQL, (f"{SIZED}.bodies",), "system_id64", planets_of(STRATUM)),
-        (targets.PLANETS_SQL, (f"{SIZED}.bodies",), "system_id64", planets_of(EVERYTHING)),
-        (targets.PLANETS_BY_NUMBER_SQL, (f"{SIZED}.bodies",), "system_id64", [*planets_of(EVERYTHING), [1] * len(systems)]),
+        (targets.PLANETS_SQL, looked_in, "system_id64", planets_of(STRATUM)),
+        (targets.PLANETS_SQL, looked_in, "system_id64", planets_of(EVERYTHING)),
+        (targets.PLANETS_BY_NUMBER_SQL, looked_in, "system_id64", [*planets_of(EVERYTHING), [1] * len(systems)]),
         (flown_past.HOMES_SQL, (f"{SIZED}.systems",), "id64", [homes]),
         (targets.SIGNALS_SQL, (f"{SIZED}.body_signal_current",), "body_pk", [planets]),
         (targets.GENERA_SQL, (f"{SIZED}.body_genus_current",), "body_pk", [planets]),
-        (targets.SULPHUR_DIOXIDE_SQL, (f"{SIZED}.body_composition",), "body_pk", [planets]),
+        (targets.AIR_SQL, (f"{SIZED}.body_composition",), "body_pk", [planets]),
         (targets.NEIGHBOURS_SQL, (f"{SIZED}.bodies",), "system_id64", [homes]),
         (targets.START_SQL, (f"{SIZED}.systems",), "id64", [42]),
         (targets.PLACES_SQL, (f"{SIZED}.systems",), "id64", [[42, 43, 44, 45, 46, 47]]),

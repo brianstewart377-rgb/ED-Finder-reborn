@@ -13,7 +13,8 @@ What each says, and how it is used:
   * a flag that somebody had mapped it is final too, and is a sign of its own
     of how likely it is that somebody walked there (ranking.sign);
   * the listener keeps only planets that can be landed on, so a row about one
-    proves that, where the galaxy's own record is too old to know;
+    proves that, whatever the galaxy's own record says; so does the member's
+    own scan, or their having been down there;
   * the newest count of life signals is used, and the newest list of genera;
   * a species logged there is there.
 
@@ -180,7 +181,10 @@ def apply(planets: Sequence[rules.Planet], sightings: Sightings,
         body, theirs = bodies.get(one.body_pk), own.get((one.system_id64, one.frontier_body_id))
         if body is not None or theirs is not None:
             walked[one.body_pk] = _walked(body or _Body(), theirs or own_visits.NOTHING)
-    return [_with(one, bodies[one.body_pk]) if one.body_pk in bodies else one for one in planets], walked
+    known = [_with(one, bodies[one.body_pk]) if one.body_pk in bodies else one for one in planets]
+    return [replace(one, is_landable=True) if not one.is_landable
+            and own.get((one.system_id64, one.frontier_body_id), own_visits.NOTHING).can_be_landed_on else one
+            for one in known], walked
 
 
 def left_by_others(planets: Sequence[rules.Planet], sightings: Sightings,

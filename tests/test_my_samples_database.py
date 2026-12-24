@@ -313,7 +313,7 @@ def test_how_a_planet_stood_when_they_came_outlives_their_second_visit(site, new
     came = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
     assert theirs == {} and mine == {(int(place[0]), place[1]): own_visits.Own(
         was_walked=False, was_walked_at=came, was_mapped=False, first_at=came,
-        been_down_at=came.replace(minute=20), species=frozenset({"shrubs_02"}))}
+        been_down_at=came.replace(minute=20), species=frozenset({"shrubs_02"}), can_be_landed_on=True)}
 
 
 # -- lost with a death, and sampled again ----------------------------------------------

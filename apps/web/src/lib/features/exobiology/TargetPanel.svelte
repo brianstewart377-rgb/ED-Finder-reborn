@@ -20,6 +20,7 @@
     millions,
     onDay,
     starReason,
+    waterInTheAir,
   } from './exobiology';
 
   let {
@@ -146,8 +147,7 @@
         <dt>Last reported</dt>
         <dd>
           {onDay(target.record_at)}{#if target.record_before_odyssey}, before
-            anyone could land on planets with an atmosphere{/if}. This does not
-          change its place on the list.
+            anyone could land on planets with an atmosphere{/if}.
         </dd>
       {/if}
     </dl>
@@ -163,10 +163,12 @@
             know.
           </li>
         {/if}
-        {#if typeof target.finds[0].chance === 'number'}
+        {#if typeof target.finds[0].chance === 'number' && !waterInTheAir(target)}
           <li>
             Look at the planet's biological signals. Two or more is a very good
-            sign, one usually is not, and none means move on.
+            sign, one {target.temperature_k < 200
+              ? 'is about even on a planet as cold as this'
+              : 'usually is not'}, and none means move on.
           </li>
         {:else}
           <li>

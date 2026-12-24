@@ -224,9 +224,9 @@ def test_what_is_left_is_worth_what_its_surest_planets_are(site):
 
 def test_a_system_with_its_best_planets_marked_goes_where_the_rest_belong():
     stops = the_pages_list(jump_range_ly=65)
-    # Three planets, one of them good; what is left is a chance of 12 in 100.
+    # Three planets, one of them good; what is left is a chance of 18 in 100.
     stop = next(one for one in stops if [round(planet.finds[0].likely.weight, 2) for planet in one.targets]
-                == [0.41, 0.12, 0.12])
+                == [0.69, 0.28, 0.18])
     *marked, last = stop.targets
     after = route.chosen(stops, HOME, (), {one.planet.body_pk for one in marked})
     assert after == targets.in_order(after)[:route.STOPS_MAX]

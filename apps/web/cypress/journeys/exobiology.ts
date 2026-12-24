@@ -99,7 +99,7 @@ function aMemberFindsTargets(): ReturnType<typeof aMembersTrips> {
       '?system=11304103&radius_ly=50&jump_range_ly=30&species=stratum-tectonicas',
     );
   });
-  cy.get('[data-testid=exo-row]').should('have.length', 15);
+  cy.get('[data-testid=exo-row]').should('have.length', 14);
   return trips;
 }
 
@@ -357,7 +357,7 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-sample]').should('have.length', 1);
     // The search is as it was left.
     cy.contains('[role=tab]', 'Targets').click();
-    cy.get('[data-testid=exo-row]').should('have.length', 15);
+    cy.get('[data-testid=exo-row]').should('have.length', 14);
   });
 
   // The site's own answer for real planets and real journal lines moved to
@@ -445,11 +445,11 @@ describe('What a member does on the Exobiology page', () => {
       longest_jump: { ly: 30, at: new Date().toISOString() },
     });
     cy.wait('@targets');
-    cy.get('[data-testid=exo-row]').should('have.length', 15);
+    cy.get('[data-testid=exo-row]').should('have.length', 14);
     cy.window().its('scrollY').should('equal', 0);
     cy.contains('[role=tab]', 'My samples').click();
     cy.contains('[role=tab]', 'Targets').click();
-    cy.get('[data-testid=exo-row]').should('have.length', 15);
+    cy.get('[data-testid=exo-row]').should('have.length', 14);
     cy.get('@targets.all').should('have.length', 1);
   });
 
@@ -532,7 +532,7 @@ describe('What a member does on the Exobiology page', () => {
           .should('contain.text', second.system.name)
           .invoke('text')
           .should('match', /\d jumps? · [\d.]+ ly/u);
-        cy.get('[data-testid=exo-row]').should('have.length', 15);
+        cy.get('[data-testid=exo-row]').should('have.length', 13);
         cy.injectAxe();
         cy.checkA11y();
         nothingScrollsSideways();

@@ -138,48 +138,126 @@ def test_the_kind_of_planet_and_its_atmosphere(found, listed):
     assert all(rules.is_thin(target.planet.atmosphere) for target in listed.values())
 
 
-def test_hot_light_carbon_dioxide_planets_are_never_landable(found):
+def test_some_carbon_dioxide_planets_are_never_landable(found):
+    """Hot and light ones, and hot ones with water vapour in the air. That is for a
+    planet of which nothing says that it can be landed on."""
     one = planet(found, "Bleia Eork YR-U c19-1 3")
-    assert (one.atmosphere, round(one.gravity_g, 1)) == ("Thin Carbon dioxide", 0.2)
+    assert (one.atmosphere, round(one.gravity_g, 1), one.is_landable) == ("Thin Carbon dioxide", 0.2, False)
     assert judged(found, one) is not None
-    assert judged(found, replace(one, temperature_k=195.6)) is None
+    hot = replace(one, temperature_k=195.6)
+    assert judged(found, hot) is None and judged(found, replace(hot, is_landable=True)) is not None
     assert judged(found, replace(one, temperature_k=195.5)) is not None
-    assert judged(found, replace(one, temperature_k=195.6, gravity_g=0.28)) is not None
-    assert judged(found, replace(one, temperature_k=195.6, atmosphere="Thin Ammonia")) is not None
+    assert judged(found, replace(hot, gravity_g=0.28)) is not None
+    assert judged(found, replace(hot, gravity_g=0.28, water_in_air=True)) is None
+    assert judged(found, replace(one, water_in_air=True)) is not None
+    assert judged(found, replace(hot, atmosphere="Thin Ammonia", water_in_air=True)) is not None
 
 
-def test_not_landable_counts_only_since_odyssey(found):
-    """Before Odyssey nobody could land on a planet with an atmosphere, so
-    every older record says "not landable"."""
+def test_the_water_vapour_in_the_air_is_read_where_a_rule_asks(found):
+    """Of a planet that a record says can be landed on it is not asked."""
+    assert planet(found, "Bleia Eork VJ-P b39-1 B 3").water_in_air is True
+    assert planet(found, "Bleia Eork YR-U c19-1 3").water_in_air is False
+    assert planet(found, "Bleia Eork XF-L d9-8 B 6").water_in_air is None
+
+
+def test_not_landable_counts_only_since_the_old_game_was_parted_from_the_new(found):
+    """Before Odyssey nobody could land on a planet with an atmosphere, and the
+    old version of the game said so until 29 November 2022."""
     old = planet(found, "Bleia Eork ZM-U c19-0 B 6")
     assert old.is_landable is False and old.updated_at < rules.ODYSSEY
     assert judged(found, old).landing == "old_record"
-    assert judged(found, replace(old, updated_at=rules.ODYSSEY)) is None
+    parted = datetime(2022, 11, 29, tzinfo=timezone.utc)
+    assert judged(found, replace(old, updated_at=parted - timedelta(days=1))).landing == "old_record"
+    assert judged(found, replace(old, updated_at=parted)) is None
     assert judged(found, replace(old, updated_at=None)) is None
     assert judged(found, replace(old, is_landable=True)).landing == "yes"
+    assert judged(found, replace(old, updated_at=parted, is_landable=True)).landing == "yes"
 
 
-@pytest.mark.parametrize("signals, gravity, chance, basis", [
-    (1, 0.20, 0.21, "signals"), (1, 0.50, 0.21, "signals"), (2, 0.20, 0.99, "signals"), (2, 0.50, 0.99, "signals"),
-    (3, 0.45, 0.95, "signals"), (6, 0.20, 0.95, "signals"), (3, 0.46, 0.94, "signals"), (5, 0.62, 0.94, "signals"),
-    (None, 0.10, 0.72, "gravity"), (None, 0.11, 0.97, "gravity"), (None, 0.27, 0.97, "gravity"),
-    (None, 0.28, 0.92, "gravity"), (None, 0.36, 0.41, "gravity"), (None, 0.46, 0.12, "gravity"),
+# A real planet whose signals nobody has told of. What a test asks about is put on it.
+UNTOLD = "NGC 3324 Sector UU-F c11-4 1"
+
+
+def with_(found, signals=None, gravity=0.37, kelvin=260.0, air="Sulphur dioxide", year=2021) -> rules.Likely | None:
+    return judged(found, replace(
+        planet(found, UNTOLD), gravity_g=gravity, temperature_k=kelvin, atmosphere=f"Thin {air}",
+        updated_at=datetime(year, 6, 1, tzinfo=timezone.utc),
+        signals={} if signals is None else {"Biological": signals}, signals_at=NOW))
+
+
+@pytest.mark.parametrize("signals, gravity, kelvin, air, chance", [
+    (1, 0.20, 199.9, "Ammonia", 0.49), (1, 0.50, 200.0, "Sulphur dioxide", 0.15),
+    (1, 0.50, 299.9, "Carbon dioxide", 0.15), (1, 0.50, 300.0, "Sulphur dioxide", 0.09),
+    (1, 0.40, 199.9, "Oxygen", 0.66), (1, 0.40, 200.0, "Oxygen", 0.29), (2, 0.40, 200.0, "Oxygen", 0.99),
+    (1, 0.50, 250.0, "Carbon dioxide-rich", 0.99), (1, 0.50, 250.0, "Argon-rich", 0.99), (1, 0.50, 250.0, "Argon", 0.15),
+    (2, 0.20, 180.0, "Ammonia", 0.99), (2, 0.62, 449.0, "Sulphur dioxide", 0.99),
+    (3, 0.45, 300.0, "Sulphur dioxide", 0.98), (3, 0.46, 300.0, "Sulphur dioxide", 0.94), (5, 0.62, 300.0, "Oxygen", 0.94),
+    (6, 0.05, 420.0, "Water", 0.18), (7, 0.05, 420.0, "Water", 0.80), (8, 0.05, 420.0, "Water", 0.97),
 ])
-def test_the_measured_chances(found, signals, gravity, chance, basis):
-    """The edges are the measured tables' own; each is put on a real planet. The
-    figure by weight is only for one whose signals nobody has counted."""
-    one = replace(planet(found, "NGC 3324 Sector UU-F c11-4 1"), gravity_g=gravity,
-                  signals={} if signals is None else {"Biological": signals}, signals_at=NOW)
-    likely = judged(found, one)
-    assert (likely.chance, likely.basis) == (chance, basis)
-    assert likely.biological_signals == signals
+def test_the_chances_by_signals(found, signals, gravity, kelvin, air, chance):
+    """The edges are the measured tables' own; each is put on a real planet."""
+    likely = with_(found, signals, gravity, kelvin, air)
+    assert (likely.chance, likely.basis, likely.biological_signals) == (chance, "signals", signals)
 
 
-@pytest.mark.parametrize("signals", [None, 1, 2, 3])
-@pytest.mark.parametrize("at_it, past_it", [({"gravity_g": 0.62}, {"gravity_g": 0.6201}),
-                                            ({"temperature_k": 450.0}, {"temperature_k": 450.1})])
+@pytest.mark.parametrize("gravity, kelvin, air, year, chance", [
+    (0.10, 180.0, "Ammonia", 2021, 0.97), (0.27, 180.0, "Ammonia", 2021, 0.97), (0.28, 180.0, "Ammonia", 2021, 0.95),
+    (0.05, 420.0, "Water", 2021, 0.45), (0.05, 420.0, "Water", 2026, 0.45),
+    (0.36, 199.9, "Sulphur dioxide", 2021, 0.69), (0.36, 200.0, "Sulphur dioxide", 2021, 0.28),
+    (0.41, 199.9, "Sulphur dioxide", 2022, 0.58), (0.41, 200.0, "Sulphur dioxide", 2022, 0.18),
+    (0.50, 260.0, "Sulphur dioxide", 2021, 0.15), (0.55, 260.0, "Sulphur dioxide", 2021, 0.08),
+    # A newer record would have told of life; one of a light planet need not.
+    (0.35, 180.0, "Ammonia", 2026, 0.95), (0.36, 199.9, "Sulphur dioxide", 2023, 0.53),
+    (0.36, 199.9, "Sulphur dioxide", 2024, 0.53), (0.36, 199.9, "Sulphur dioxide", 2025, 0.29),
+    (0.36, 199.9, "Sulphur dioxide", 2026, 0.14),
+    (0.36, 199.9, "Sulphur dioxide", 2027, 0.14), (0.41, 200.0, "Sulphur dioxide", 2024, 0.12),
+])
+def test_the_chances_where_no_life_was_told(found, gravity, kelvin, air, year, chance):
+    likely = with_(found, None, gravity, kelvin, air, year)
+    assert (likely.chance, likely.basis, likely.biological_signals) == (chance, "gravity", None)
+
+
+def test_less_than_5_in_100_is_not_listed(found, listed):
+    assert with_(found, None, 0.62) is None and with_(found, 5, 0.05, 420.0, "Water") is None
+    assert with_(found, None, 0.37, year=2026) is None and with_(found, None, 0.37, year=2025) is not None
+    assert planet(found, UNTOLD).updated_at.year == 2026 and UNTOLD not in listed
+
+
+def test_a_warmth_or_an_air_that_is_not_known_gives_no_figure(found):
+    """Whether it is above 165 K is not known then, nor whether the air is thin."""
+    one = replace(planet(found, UNTOLD), signals={"Biological": 2}, signals_at=NOW)
+    assert judged(found, one) is not None
+    assert judged(found, replace(one, temperature_k=None)) is None and judged(found, replace(one, atmosphere=None)) is None
+
+
+def test_the_chances_come_true_on_planets_they_were_not_made_from(found):
+    """800 mapped planets drawn at random (tests/fixtures/exobiology/README.md). The
+    rules are not told what the map says. Of each figure as many have it as it
+    says, to within three times the luck of the draw."""
+    rows = json.loads((ROOT / "tests/fixtures/exobiology/stratum-mapped.json").read_text(encoding="utf-8"))
+    by_chance, left_out = {}, []
+    for air, gravity, kelvin, signals, stars, there in rows:
+        one = replace(planet(found, UNTOLD), atmosphere=air, gravity_g=gravity, temperature_k=kelvin, body_pk=9,
+                      signals={"Biological": signals}, signals_at=NOW)
+        around = {9: body(9, 1, "planet"), **{
+            place: body(place, place + 1 if place < len(stars) else None, star_class=star)
+            for place, star in enumerate(stars, 1)}}
+        likely = rules.likely(STRATUM, one, around)
+        (left_out if likely is None else by_chance.setdefault(likely.chance, [])).append(there)
+    assert len(rows) == 800 and len(left_out) > 50 and sum(left_out) == 0
+    for chance, there in by_chance.items():
+        luck = math.sqrt(chance * (1 - chance) * len(there))
+        assert abs(sum(there) - chance * len(there)) <= 3 * luck + 1, chance
+    said = sum(chance * len(there) for chance, there in by_chance.items())
+    assert said == pytest.approx(sum(map(sum, by_chance.values())), rel=0.03)
+
+
+@pytest.mark.parametrize("signals, at_it, past_it", [
+    *((signals, {"gravity_g": 0.62}, {"gravity_g": 0.6201}) for signals in (1, 2, 3)),
+    *((signals, {"temperature_k": 450.0}, {"temperature_k": 450.1}) for signals in (None, 1, 2, 3)),
+])
 def test_past_the_heaviest_or_the_hottest_only_what_says_it_is_there_counts(found, signals, at_it, past_it):
-    one = replace(planet(found, "NGC 3324 Sector UU-F c11-4 1"),
+    one = replace(planet(found, UNTOLD), updated_at=datetime(2021, 6, 1, tzinfo=timezone.utc),
                   signals={} if signals is None else {"Biological": signals}, signals_at=NOW)
     assert judged(found, replace(one, **at_it)) is not None and judged(found, replace(one, **past_it)) is None
     mapped = replace(one, **past_it, genera=frozenset({"Stratum", "Bacterium"}))
@@ -189,7 +267,8 @@ def test_past_the_heaviest_or_the_hottest_only_what_says_it_is_there_counts(foun
 
 
 def test_signals_counted_before_odyssey_say_nothing_about_life(found):
-    one = replace(planet(found, "NGC 3324 Sector UU-F c11-4 1"), signals={"Geological": 3}, signals_at=NOW)
+    one = replace(planet(found, UNTOLD), signals={"Geological": 3}, signals_at=NOW,
+                  updated_at=rules.ODYSSEY + timedelta(days=1))
     assert judged(found, one) is None
     before = replace(one, signals_at=rules.ODYSSEY - timedelta(days=1))
     assert judged(found, before).basis == "gravity"
@@ -204,7 +283,7 @@ def body(pk, parent, kind="star", star_class=None, radius=700_000.0, temperature
 
 def star_of(*bodies):
     everything = {one.body_pk: one for one in bodies}
-    return rules.deciding_star(9, everything, STRATUM["blocked_star_classes"])
+    return rules.deciding_star(9, everything, STRATUM["blocked_star_classes"], STRATUM["blocked_when_alone"])
 
 
 def test_the_brightest_star_a_planet_goes_round_decides():
@@ -236,9 +315,22 @@ def test_a_star_that_cannot_be_told_keeps_the_planet():
     assert star_of(body(9, None, "planet"), k) == rules.Star("fits", "K")
     assert star_of(body(9, None, "planet"), g) == rules.Star("blocked", "G")
     # A class the rule was not measured on, and no star at all.
-    for odd in ("C5", "MS4", "S3", "N0", "DA2", "AEBE4"):
+    for odd in ("C5", "CN5", "MS4", "S3", "DA2", "AEBE4"):
         assert star_of(planet_, body(1, None, star_class=odd)).state == "unknown", odd
     assert star_of(planet_) == rules.Star("unknown", None)
+
+
+def test_a_neutron_star_alone_rules_the_planet_out_and_a_t_tauri_star_fits():
+    """With another star about it is not known: a planet of a brown dwarf beside a
+    neutron star has it."""
+    planet_ = body(9, 1, "planet")
+    for name in ("N0", "Neutron Star"):
+        alone = body(1, None, star_class=name, radius=10.0, temperature=9_000_000.0)
+        assert star_of(planet_, alone) == rules.Star("blocked", "N")
+        dwarf = body(2, 1, star_class="Y1", radius=70_000.0, temperature=400.0)
+        assert star_of(body(9, 2, "planet"), dwarf, alone) == rules.Star("unknown", "N")
+    for name in ("TTS5", "T Tauri Star"):
+        assert star_of(planet_, body(1, None, star_class=name)) == rules.Star("fits", "TTS")
 
 
 def test_damaged_parents_do_not_go_round_for_ever():
@@ -284,7 +376,7 @@ def test_seen_free_is_worth_less_the_older_it_is(group, days, visited, chance):
 
 @pytest.mark.parametrize("name, group, walked, of", [
     ("Bleia Eork XR-U c19-6 A 5", "genus_list", 7, 11), ("Bleia Eork XF-L d9-8 B 6", "signals", 18, 34),
-    ("NGC 3324 Sector UU-F c11-4 1", "recent_upload", 20, 58), ("Bleia Eork ZM-U c19-0 B 6", "nothing_recent", 17, 192),
+    ("NGC 3324 Sector ZA-E c12-0 2", "recent_upload", 20, 58), ("Bleia Eork ZM-U c19-0 B 6", "nothing_recent", 17, 192),
 ])
 def test_the_chance_of_the_bonus_comes_from_what_the_records_say(listed, name, group, walked, of):
     bonus = listed[name].bonus
@@ -321,7 +413,7 @@ def test_jumps(distance, reach, count):
 def test_the_order_is_credits_an_hour_and_a_longer_jump_range_never_costs(found, listed):
     stops = targets.ranked(ALONE, found, 30, NOW)
     rates = [round(one.cr_per_hour) for one in stops]
-    assert len(listed) == 41 and rates == sorted(rates, reverse=True)
+    assert len(listed) == 36 and rates == sorted(rates, reverse=True)
     further = {one.system.id64: one for one in targets.ranked(ALONE, found, 80, NOW)}
     assert all(further[one.system.id64].jumps <= one.jumps for one in stops)
     assert {one.jumps for one in further.values()} == {1}
@@ -342,7 +434,7 @@ def test_planets_of_one_system_are_one_stop_and_share_the_way_there(found, liste
 
 def test_the_list_is_cut_between_stops(found, monkeypatch):
     stops = targets.ranked(ALONE, found, 30, NOW)
-    for most in (1, 5, 12, 41):
+    for most in (1, 5, 12, 36):
         monkeypatch.setattr(targets, "TARGETS_MAX", most)
         kept = targets.listed(stops)
         count = sum(len(one.targets) for one in kept)
@@ -701,7 +793,7 @@ def test_mapped_by_somebody_is_a_group_of_its_own(found, listed):
     """Whatever else is known of the planet: 31 of 48 the game called mapped
     had been walked on. "Not mapped" was true on that day only, and adds
     nothing."""
-    for name in (MAPPED, LONG_AGO, "Bleia Eork XF-L d9-8 B 6", "NGC 3324 Sector UU-F c11-4 1"):
+    for name in (MAPPED, LONG_AGO, "Bleia Eork XF-L d9-8 B 6", "NGC 3324 Sector ZA-E c12-0 2"):
         bonus = told(found, name, flags=[flag(None, mapped=True)]).bonus
         assert (bonus.basis, bonus.walked, bonus.of) == ("mapped", 31, 48)
         assert bonus.chance == pytest.approx(1 - 32 / 50 * 0.75)
@@ -786,8 +878,8 @@ def test_every_rule_and_number_says_where_it_is_from():
     found = dict(sources(rules.RULES))
     assert len(found) >= 14 and all(len(text) > 20 for text in found.values())
     for one in rules.RULES["species"]:
-        for key in ("value", "body_classes", "min_temperature", "star", "chance_if_genus_listed",
-                    "chance_by_signals", "chance_by_gravity"):
+        for key in ("value", "body_classes", "min_temperature", "star", "blocked_when_alone", "chance_if_genus_listed",
+                    "chance_by_signals", "chance_by_gravity", "silent_since"):
             assert f"{key}_source" in one
     assert {"grows_source", "value_source", "code_source", "sample_spacing_source", "grows_on_source",
             "regions_source", "of_genus_source", "min_temperature_source"} <= set(cells.TABLE)
@@ -904,11 +996,11 @@ def test_the_answer(site, listed):
     assert site.asked == [("v3_gen_test", ["stratum-tectonicas"], (1.0, 2.0, 3.0), 60, MEMBER)]
     assert answer["start"] == {"id64": str(real.ETA_CARINAE), "name": "Eta Carinae"}
     stops = answer["stops"]
-    assert (answer["total"], answer["total_stops"], answer["systems_looked_at"]) == (41, len(stops), 33)
+    assert (answer["total"], answer["total_stops"], answer["systems_looked_at"]) == (36, len(stops), 33)
     assert [one["rank"] for one in stops] == list(range(1, len(stops) + 1))
     assert all(isinstance(one["system"]["id64"], str) for one in stops)
     planets = [one for stop in stops for one in stop["targets"]]
-    assert len(planets) == 41 and {one["body_name"] for one in planets} == set(listed)
+    assert len(planets) == 36 and {one["body_name"] for one in planets} == set(listed)
     for one in planets:
         assert one["walked"] == {"state": "unknown", "seen_at": None, "visited_since": False}
         assert isinstance(one["body_id"], str) and len(one["finds"]) == 1
@@ -920,7 +1012,7 @@ def test_the_answer(site, listed):
 def test_all_the_high_value_species_are_one_more_choice(site):
     answer = site(**ASKED, species="high-value").json()
     assert site.asked[0][1] == list(rules.SPECIES)
-    assert answer["looking_for"]["name"] == "All high-value species" and answer["total"] > 41
+    assert answer["looking_for"]["name"] == "All high-value species" and answer["total"] > 36
     finds = [find for stop in answer["stops"] for one in stop["targets"] for find in one["finds"]]
     assert {find["name"] for find in finds if find["chance"] is not None} == {"Stratum Tectonicas"}
     assert len({find["name"] for find in finds}) > 1
@@ -930,7 +1022,7 @@ def test_all_the_high_value_species_are_one_more_choice(site):
 def test_the_list_is_cut_and_says_how_many_there_are(site, monkeypatch):
     monkeypatch.setattr(targets, "TARGETS_MAX", 5)
     answer = site(**ASKED).json()
-    assert answer["total"] == 41 and answer["total_stops"] > len(answer["stops"])
+    assert answer["total"] == 36 and answer["total_stops"] > len(answer["stops"])
     assert sum(len(one["targets"]) for one in answer["stops"]) <= 5
 
 
