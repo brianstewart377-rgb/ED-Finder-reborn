@@ -19,7 +19,6 @@ import {
   getJournalFilesToSendAgain,
   getJournalFlightDay,
   getJournalFlightDays,
-  getJournalGalaxyImpact,
   getJournalSystemFirsts,
   getJournalSystemsHistory,
   getJournalTrip,
@@ -35,9 +34,6 @@ export const getVerifiedCommanders = async (signal?: AbortSignal) =>
 /** Account-wide import metadata distinguishes no journals from an empty viewport. */
 export const getCommanderJournalSummary = async (signal?: AbortSignal) =>
   (await getV3JournalSummary({ throwOnError: true, signal })).data;
-
-export const getGalaxyImpact = async (signal?: AbortSignal) =>
-  (await getJournalGalaxyImpact({ throwOnError: true, signal })).data;
 
 export const importVerifiedJournals = async (
   body: V3JournalImportRequest,
