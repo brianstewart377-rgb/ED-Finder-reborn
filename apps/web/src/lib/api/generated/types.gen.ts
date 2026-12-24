@@ -7718,6 +7718,10 @@ export type RouteMoved = {
      * Sold Out
      */
     sold_out?: Array<RouteSoldOut>;
+    /**
+     * Newest Plugin
+     */
+    newest_plugin?: string | null;
 };
 
 /**

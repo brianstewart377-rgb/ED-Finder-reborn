@@ -44,11 +44,11 @@ plugin never changes itself: putting the new one in place is for you to do.
 3. Delete the old `EDFinder` folder there, drag the new one in from the zip, and start
    EDMC.
 
-Delete it, and do not keep it there under another name: EDMC would run both, and
-an older version's files would stay behind. Your key and what you have ticked are in
-EDMC's settings and not in that folder, so they stay. The **ED-Finder** tab gives
-the plugin's version. If a file is missing, EDMC's main window says so, and nothing
-is sent.
+Put over the old one instead, files that the new one no longer has would stay
+behind. An old one kept there under another name would run beside the new one. Your
+key and what you have ticked are in EDMC's settings and not in that folder, so they
+stay. The **ED-Finder** tab gives the plugin's version. If a file is missing, EDMC's
+main window says so, and nothing is sent.
 
 ## The tracker: a small window beside the game
 
