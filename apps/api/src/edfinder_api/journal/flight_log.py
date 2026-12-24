@@ -169,7 +169,8 @@ class Stop:
     scanned: set[str] = field(default_factory=set)
     mapped: set[str] = field(default_factory=set)
     discovered: set[str] = field(default_factory=set)
-    samples: list[str] = field(default_factory=list)
+    # The species finished here, by planet and species.
+    samples: dict[tuple[str | None, str | None], str] = field(default_factory=dict)
     sold_samples_cr: int = 0
     sold_scans_cr: int = 0
     # Each death here, and what it took; None where that is not known.
@@ -227,8 +228,10 @@ def stops_from(rows: Iterable[Row], before: Row | None = None) -> list[Stop]:
         elif kind == 'SAAScanComplete' and body is not None:
             stop.mapped.add(body)
         elif kind == 'ScanOrganic' and line.get('ScanType') == 'Analyse':
-            # The third scan of three: the sample is whole.
-            stop.samples.append(_text(line.get('Species_Localised')) or 'A species with no name')
+            # The third scan of three: the sample is whole. One lost with a death
+            # and taken again on the same planet is still one.
+            stop.samples[body, _text(line.get('Species'))] = _text(
+                line.get('Species_Localised')) or 'A species with no name'
         elif kind == 'SellOrganicData':
             stop.sold_samples_cr += sale_income(kind, line)
         elif kind in SALES:
@@ -309,7 +312,7 @@ def day_from(stops: list[Stop], commander_id: uuid.UUID) -> dict[str, Any]:
             'first_discoveries': len(stop.discovered),
             'bodies_scanned': len(stop.scanned),
             'bodies_mapped': len(stop.mapped),
-            'samples': stop.samples,
+            'samples': list(stop.samples.values()),
             'sold_samples_cr': stop.sold_samples_cr,
             'sold_scans_cr': stop.sold_scans_cr,
             'deaths': [{

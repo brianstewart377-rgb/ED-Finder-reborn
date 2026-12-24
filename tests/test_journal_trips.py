@@ -81,6 +81,18 @@ def test_what_was_sampled_is_worth_what_my_samples_says_sold_or_not():
     assert f.read_trip(MINE, "2026-12-18", "2026-12-18")["sampled_cr"] == 0
 
 
+def lost_and_taken_again() -> list[dict]:
+    """The story, with a death after its first Stratum Tectonicas, and the same one taken again."""
+    return [*MINE, j.changed(j.DIED, "2026-12-20T23:00:00Z"), j.changed(j.RECOVER, "2026-12-20T23:01:00Z"),
+            *(j.sampled("Stratum Tectonicas", j.YU_P_D4, f"2026-12-20T23:{minute}:00Z", stage, logged=False)
+              for minute, stage in ((20, "Log"), (30, "Sample"), (40, "Analyse")))]
+
+
+def test_a_sample_taken_twice_on_one_planet_is_one_sample_in_the_number_and_in_the_sum():
+    once, twice = f.read_trip(MINE, FIRST_DAY, LAST_DAY), f.read_trip(lost_and_taken_again(), FIRST_DAY, LAST_DAY)
+    assert (twice["samples"], twice["sampled_cr"]) == (once["samples"], once["sampled_cr"])
+
+
 def test_the_stops_visited_are_those_they_came_to_or_set_out_from():
     def said(planned, first=FIRST_DAY, last=LAST_DAY):
         whole = f.read_trip(MINE, first, last, planned=planned)
@@ -238,6 +250,22 @@ def test_what_a_trip_comes_to_is_what_the_same_lines_give_without_a_database(nam
     for told, expected in through(named, scenario):
         assert told == expected
     assert told["jumps"] > 0
+
+
+@pytest.mark.db
+def test_a_sample_lost_and_taken_again_is_one_in_a_trip(named):
+    send(named, {j.FIRST: lost_and_taken_again()})
+
+    async def scenario(client):
+        made = await client.post(TRIPS, json=a_trip(commander(named)), headers=upload.me())
+        return (await client.get(f"{TRIPS}/{made.json()['trip_id']}", params={"time_zone": "UTC"},
+                                 headers=upload.me())).json()
+    told, expected = through(named, scenario), f.read_trip(lost_and_taken_again(), FIRST_DAY, LAST_DAY)
+    assert (told["samples"], told["sampled_cr"]) == (expected["samples"], expected["sampled_cr"]) == (
+        3, 5 * 19_010_800 + 7_774_700 + 2_352_400)
+    assert named.execute("""SELECT count(*) FROM v3_private.journal_event
+                             WHERE event_type = 'ScanOrganic' AND event_key->>'ScanType' = 'Analyse'
+                               AND event_timestamp >= '2026-12-17'""").fetchone() == (4,)
 
 
 @pytest.mark.db

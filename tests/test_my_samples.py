@@ -189,8 +189,8 @@ WU_19, WU_20 = ((j.WU_F_A2[0], number, "conchas_03") for number in ("19", "20"))
     # What was sold before the death was not on board: the oldest went.
     ([j.sale(["Concha Labiata"], DAY(3)), j.changed(j.DIED, DAY(4))], {WU_20}),
     ([j.changed(j.DIED, DAY(4)), j.sampled("Concha Labiata", j.WU_F_A3, DAY(5))], {WU_19}),
-    # A species sampled on the same planet once more is not in the table
-    # (journal/identity.py). A sale of one that was not on board says it was.
+    # A species sampled on the same planet once more may not be in the table
+    # (the head of my_samples.py). A sale of one that was not on board says it was.
     ([j.changed(j.DIED, DAY(4)), j.sale(["Concha Labiata"], DAY(6))], {WU_20}),
     ([j.changed(j.DIED, DAY(4)), j.sale(["Frutexa Acus"], DAY(6))], {WU_19, WU_20}),
     ([j.changed(j.DIED, DAY(4)), j.changed(j.DIED, DAY(5))], {WU_19, WU_20})])

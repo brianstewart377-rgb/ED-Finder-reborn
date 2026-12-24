@@ -43,9 +43,10 @@ EVENT_INSERT_CHUNK_SIZE = 5_000
 # the same subject are kept as history instead of collapsing to the first.
 # Replaying the same journal line stays idempotent (same hash and time).
 # Unverified (``commander_id=None``) imports keep the plain semantic key.
-# ``SellOrganicData`` joined in December 2026: until then two sales of exactly
-# the same samples at one port were kept as one.
-OBSERVATION_HISTORY_EVENTS: frozenset[str] = frozenset({'Scan', 'Docked', 'SellOrganicData'})
+# ``SellOrganicData`` and then ``ScanOrganic`` joined in December 2026: until
+# then two sales of exactly the same samples at one port were kept as one, and
+# so was a species sampled on one planet, lost with a death and sampled again.
+OBSERVATION_HISTORY_EVENTS: frozenset[str] = frozenset({'Scan', 'Docked', 'SellOrganicData', 'ScanOrganic'})
 
 _SOURCE_CODE = 'frontier_journal'
 _RIGHTS_POLICY_VERSION = '1.0'
@@ -121,7 +122,8 @@ async def _key_by_observation(
     """Verified imports keep each observation of the same thing. A later scan
     must not be discarded as if it were the earlier one merely because BodyID
     matches; a later docking at a station is a new observation of its economies
-    and services; a second sale of the same samples is a second sale.
+    and services; a second sale of the same samples is a second sale; a species
+    lost with a death and sampled again on the same planet is on board again.
     Replaying the same line stays idempotent (same hash and time).
 
     A line kept from before its type was treated so has the plain key. It keeps

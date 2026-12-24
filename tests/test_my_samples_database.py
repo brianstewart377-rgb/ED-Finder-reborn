@@ -293,6 +293,83 @@ def test_a_sample_that_went_with_a_death_does_not_count_on_the_target_list(site)
         (here, j.WU_F_A3[1]): {"shrubs_02": at(5)}}
 
 
+# -- lost with a death, and sampled again ----------------------------------------------
+
+
+def two_in_a_minute(day: int) -> list[dict]:
+    """All three stages of two species on one planet, within one minute of that day."""
+    return [j.sampled(species, j.YU_P_D4, f"2026-12-{day:02}T12:00:{start + step * 9:02}Z", stage, logged=False)
+            for start, species in ((0, "Stratum Tectonicas"), (28, "Frutexa Acus"))
+            for step, stage in enumerate(("Log", "Sample", "Analyse"))]
+
+
+LOST_AND_AGAIN = [*two_in_a_minute(5), j.changed(j.DIED, DAY(6)), j.changed(j.RECOVER, "2026-12-06T12:01:00Z"),
+                  *two_in_a_minute(7)]
+AGAIN_AND_SOLD = [*LOST_AND_AGAIN, j.sale(["Stratum Tectonicas"], DAY(8))]
+
+
+def of_the_first(story_or_site) -> dict:
+    """What the first commander has on board: in the site, or by their lines alone."""
+    found = expected({j.FIRST: story_or_site, j.SECOND: []}) if isinstance(story_or_site, list) else holdings(story_or_site)
+    return of(j.NAMES[j.FIRST], found)
+
+
+def rows_of(connection) -> list[tuple]:
+    """Every line kept, and what is kept of it: all that anything reads of one but its number."""
+    return connection.execute(
+        """SELECT event_type, event_timestamp, source_offset, encode(source_record_hash, 'hex'), event_payload::text,
+                  (event_key - 'RecordHash' - 'ObservedAt')::text
+             FROM v3_private.journal_event ORDER BY source_offset, event_type""").fetchall()
+
+
+def sampled_here(connection) -> dict:
+    async def work(pool):
+        async with pool.acquire() as one:
+            return await my_samples.sampled_in(one, upload.MINE, [int(j.YU_P_D4[0])])
+    return on_a_pool(connection, work)
+
+
+@pytest.mark.parametrize("lines, on_board", [(LOST_AND_AGAIN, 2), (AGAIN_AND_SOLD, 1)])
+def test_a_species_lost_with_a_death_and_sampled_again_is_on_board_again(site, lines, on_board):
+    send(site, {j.FIRST: lines})
+    found = of_the_first(site)
+    assert found == of_the_first(lines) and found["samples_total"] == on_board
+    # "You sampled it here on ...": the day of the one that was not lost.
+    (done,) = sampled_here(site).values()
+    assert {at.day for at in done.values()} == {7} and len(done) == 2
+    # The same file once more changes nothing.
+    settled = upload.everything(site)
+    send(site, {j.FIRST: lines})
+    assert upload.everything(site) == settled and of_the_first(site) == found
+
+
+@pytest.mark.parametrize("lines, on_board", [(LOST_AND_AGAIN, 2), (AGAIN_AND_SOLD, 1)])
+def test_lines_kept_before_and_sent_again_count_once_and_those_left_out_then_come_in(site, monkeypatch, lines, on_board):
+    """Until December 2026 the second sampling was left out. The journal is sent again: what was
+    kept stays the very row it was, and what was left out is added beside it."""
+    with monkeypatch.context() as until_december:
+        until_december.setattr(store, "OBSERVATION_HISTORY_EVENTS", store.OBSERVATION_HISTORY_EVENTS - {"ScanOrganic"})
+        send(site, {j.FIRST: lines})
+    kept = rows_of(site)
+    assert sum(kind == "ScanOrganic" for kind, *_ in kept) == 6 and len(kept) == len(lines) + 1 - 6
+    assert of_the_first(site)["samples_total"] == 0
+    written = site.execute("SELECT xmin::text, event_key::text FROM v3_private.journal_event ORDER BY 1, 2").fetchall()
+
+    send(site, {j.FIRST: lines})
+    found, mixed = of_the_first(site), rows_of(site)
+    assert found == of_the_first(lines) and found["samples_total"] == on_board
+    assert set(kept) < set(mixed) and len(mixed) == len(set(mixed)) == len(lines) + 1
+    assert set(written) < set(site.execute("SELECT xmin::text, event_key::text FROM v3_private.journal_event").fetchall())
+    done, settled = sampled_here(site), upload.everything(site)
+    send(site, {j.FIRST: lines})
+    assert upload.everything(site) == settled
+
+    # And it is what a site has that never kept them the old way.
+    site.execute("TRUNCATE v3_private.private_import, v3_private.journal_event, v3_private.journal_import_file CASCADE")
+    send(site, {j.FIRST: lines})
+    assert rows_of(site) == mixed and of_the_first(site) == found and sampled_here(site) == done
+
+
 # -- nothing on board any more --------------------------------------------------------
 
 SAY = "/api/v1/exobiology/nothing-on-board"
