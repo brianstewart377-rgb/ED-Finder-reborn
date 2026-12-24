@@ -18,9 +18,9 @@ knows nothing else; over_game.py draws a few lines of the same ``View`` over the
 game.
 
 ED-Finder is asked only while the window is open (or its lines are drawn over
-the game), only when something has changed and at most every ``ASK_EVERY_SECONDS``, on a thread and a connection of
-its own. Which builds are ticked on the Haul page only ED-Finder knows: while those are shown and the game runs, it is
-asked once a minute. The window looks for something new to draw on EDMC's main thread, a few
+the game), when something has changed and at most every ``ASK_EVERY_SECONDS``, on a thread and a connection of
+its own. What changes elsewhere only ED-Finder knows: a tick on the Haul page, and what the member's other commander
+delivers from another PC. So while the game runs it is asked once a minute too. The window looks for something new to draw on EDMC's main thread, a few
 times a second; no other thread touches Tk. Nothing that goes wrong here reaches
 EDMC: it is written to EDMC's log.
 
@@ -65,8 +65,9 @@ SEE_THROUGH_USUAL = "Not at all"
 TICKED_MAX = 100
 
 ASK_EVERY_SECONDS = 10.0
-# For a tick on the Haul page, which nobody tells the plugin of.
-TICKS_EVERY_SECONDS = 60.0
+# For what nobody tells this plugin of: a tick on the Haul page, and what the
+# member's other PC delivers.
+AGAIN_EVERY_SECONDS = 60.0
 # After something the member chose, so that a tick is answered at once.
 ASK_BY_HAND_SECONDS = 2.0
 # After a failure, longer each time.
@@ -470,7 +471,8 @@ class Tracker:
             now = (self.fid, self.aboard, self.capacity, self.dock)
             if now != before:
                 self.changes += 1
-            if now[0] != before[0]:
+            if now[0] != before[0] or kind == "LoadGame":
+                # Nothing was asked while the game was closed.
                 self._want(0.0)
             if now[3] != before[3] and self.dock is not None:
                 self._want(SENT_BY_SECONDS)
@@ -652,8 +654,8 @@ class Tracker:
             self.failures = 0
             self.behind = self.due is not None and self.behind
             self.changes += 1
-            if question["builds"] == TICKED and self.running():
-                self._want(TICKS_EVERY_SECONDS)
+            if self.running():
+                self._want(AGAIN_EVERY_SECONDS)
 
     def _failed(self, problem: str, at_least: int = 0, stop: bool = False) -> None:
         with self.lock:
