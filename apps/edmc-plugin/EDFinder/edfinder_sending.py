@@ -20,19 +20,20 @@ from itertools import islice
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from edfinder_choices import CarrierChoice, ExploreChoice, PlaceChoice
-from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, DEATHS, EXPLORATION_READER, Exploration, Place
+from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, Exploration, Place
 
 if TYPE_CHECKING:
     from edfinder_target import NextTarget
 
-VERSION = "0.14.0"
+VERSION = "0.14.1"
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
 FORGET_ADDRESS = PLACE_ADDRESS + "/forget"
 JOURNAL_ADDRESS = "/api/v1/plugin/journal"
 # Exploration goes in batches, not line by line: at most this often while you
-# play, sooner when this many lines are waiting, and at once when the game closes.
+# play, sooner when this many lines are waiting, and at once when the game closes, or
+# when samples or scans were sold or the commander has died.
 EXPLORE_EVERY_SECONDS = 120.0
 EXPLORE_MANY = 200
 # The time between two batches when there are more waiting (past journals).
@@ -335,6 +336,7 @@ class Sender:
             self.explored.extend(lines)
             while len(self.explored) > QUEUE_MAX:
                 self.explored.popleft()
+            hurry = hurry or any(one.event["event_type"] in OFF_THE_SHIP for one in lines)
             if hurry and self.explored:
                 self.explore_hurry = True
         if hurry:

@@ -500,7 +500,9 @@ def test_after_a_death_from_the_plugin_nothing_is_left_to_lose(tmp_path):
 # -- how it goes ------------------------------------------------------------------------------
 
 
-def test_playing_sends_a_batch_now_and_then_and_not_a_request_a_line(tmp_path):
+def test_playing_sends_a_batch_now_and_then_and_not_a_request_a_line(tmp_path, monkeypatch):
+    # Sales and deaths, which do not wait, have a test of their own below.
+    monkeypatch.setattr(sys.modules[plugin.Sender.__module__], "OFF_THE_SHIP", frozenset())
     parts = [line + b"\r\n" for line in JOURNAL.split(b"\r\n")[:-1]]
     site = Site()
     out, follower, told, clock = pc(tmp_path, site, Settings(True), b"".join(parts[:3]))
@@ -527,6 +529,44 @@ def test_playing_sends_a_batch_now_and_then_and_not_a_request_a_line(tmp_path):
     clock.now += plugin.EXPLORE_PAUSE_SECONDS
     out.one_round()
     assert len(bodies(site)) == 3 and not out.explored
+
+
+@pytest.mark.parametrize("kind", ["SellOrganicData", "SellExplorationData", "MultiSellExplorationData", "Died"])
+def test_a_sale_or_a_death_does_not_wait_and_takes_along_what_waited(tmp_path, kind):
+    from tests.helpers import my_journal as j
+
+    whose = {"timestamp": "2026-09-01T00:00:00Z", "event": "Commander", "FID": MY_FID}
+    ended = {
+        "SellOrganicData": j.sale(["Stratum Tectonicas"], "2026-09-03T20:00:00Z"),
+        "Died": j.changed(j.DIED, "2026-09-03T20:00:00Z"),
+    }.get(kind, {"timestamp": "2026-09-03T20:00:00Z", "event": kind, "TotalEarnings": 1000})
+
+    def written(*lines):
+        return b"".join(json.dumps(line).encode() + b"\r\n" for line in lines)
+
+    def sampled(day):
+        return j.sampled("Stratum Tectonicas", j.YU_P_D4, day)
+
+    site = Site()
+    out, follower, _, clock = pc(tmp_path, site, Settings(True), written(whose, sampled("2026-09-02T20:00:00Z")))
+    out.one_round()
+    more(tmp_path, written(sampled("2026-09-02T21:00:00Z")))
+    follower.look()
+    clock.now += plugin.EXPLORE_PAUSE_SECONDS
+    out.one_round()
+    assert len(bodies(site)) == 1, "a sample waits for the next batch"
+    out.wake.clear()
+    more(tmp_path, written(ended))
+    follower.look()
+    assert out.wake.is_set()
+    out.one_round()
+    assert [one["event_type"] for one in bodies(site)[-1]["events"]] == ["ScanOrganic", kind]
+    # And then it is as before.
+    more(tmp_path, written(sampled("2026-09-04T21:00:00Z")))
+    follower.look()
+    clock.now += plugin.EXPLORE_PAUSE_SECONDS
+    out.one_round()
+    assert len(bodies(site)) == 2
 
 
 def test_a_growing_file_says_what_it_grew_from(tmp_path):

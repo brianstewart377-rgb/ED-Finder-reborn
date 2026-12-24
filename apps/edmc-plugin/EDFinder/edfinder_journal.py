@@ -70,6 +70,9 @@ EXPLORED = {
     "Resurrect": ("Option",),
 }
 DEATHS = frozenset({"Died", "Resurrect"})
+# After these something is on board no longer, and what ED-Finder's pages say would be
+# lost by dying is wrong until they are sent: they do not wait for the next batch.
+OFF_THE_SHIP = frozenset({"SellOrganicData", "SellExplorationData", "MultiSellExplorationData", *DEATHS})
 # These carry the game's version too, from the lines that start a session.
 WITH_GAME_VERSION = frozenset({"FSSDiscoveryScan", "FSSAllBodiesFound", "FSSBodySignals", "Scan",
                                "SAAScanComplete", "SAASignalsFound", "ScanOrganic", "SellOrganicData"})
