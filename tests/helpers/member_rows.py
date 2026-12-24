@@ -96,6 +96,9 @@ ROWS: list[tuple[str, str, tuple]] = [
     ("v3_identity.plugin_key",
      "INSERT INTO v3_identity.plugin_key (plugin_key_id, account_id, key_sha256, label) VALUES (%s, %s, %s, %s)",
      (UUID(int=0xB9), TWO, _sha("a plugin key"), "gaming PC, upstairs")),
+    ("v3_private.plugin_heard",
+     "INSERT INTO v3_private.plugin_heard (plugin_key_id, journal_fid, heard_at, plugin_version, game_at, explored_at, "
+     "unexplored_since) VALUES (%s, %s, %s, '0.13.0', %s, NULL, %s)", (UUID(int=0xB9), FIDS[TWO], LATER, LATER, WHEN)),
     # The sharing of one line of a journal, and its end.
     ("v3_private.private_fact",
      "INSERT INTO v3_private.private_fact (private_fact_id, private_import_id, owner_account_id, source_run_id, fact_kind, "

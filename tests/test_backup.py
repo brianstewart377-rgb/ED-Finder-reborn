@@ -259,8 +259,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 138
-    assert "DONE:" in said and "138 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 139
+    assert "DONE:" in said and "139 tables" in said
     # It was read back from the drive to its end, and its fingerprint kept.
     assert "Reading the file back from the drive, to its end ..." in said and "to read it back." in said
     assert about["sha256"] == hashlib.sha256(backup.read_bytes()).hexdigest() and about["read_back_seconds"] >= 0
@@ -286,8 +286,9 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # until 056 added the stops a member has sent to EDMC, 133 until 057 added
     # what a member marks, 134 until 059 added the trips a member is planning, 135
     # until 060 added a list of stops for each commander, 136 until 061 added what
-    # players saw in stock, 137 until 062 added who ran members' systems.
-    assert len(live) == 138
+    # players saw in stock, 137 until 062 added who ran members' systems, 138 until
+    # 063 added what each of a member's PCs sends.
+    assert len(live) == 139
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -393,9 +394,10 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     # colony plans, 048 the systems whose factions are kept for them, 049 the
     # owner's invites, 050 the two of builds shared with other members, 056 the
     # stops a member has sent to EDMC, 057 what a member marks, 059 the trips
-    # they are planning and 060 a list of stops for each commander.
-    assert about["tables"] == 47 and about["schemas"] == ["v3_identity", "v3_private"]
-    assert "47 tables" in said
+    # they are planning, 060 a list of stops for each commander and 063 what each
+    # of a member's PCs sends.
+    assert about["tables"] == 48 and about["schemas"] == ["v3_identity", "v3_private"]
+    assert "48 tables" in said
     # What the listener has gathered: the station sightings and, since 042, the
     # three about planets, since 055 when each station was last seen and since 061
     # what it had in stock, and since 062 who runs members' systems. One table more there is filled by migration 030.
@@ -618,7 +620,7 @@ def test_a_backup_that_is_not_what_was_written_is_no_backup(kit, capsys, monkeyp
         # A small backup's tables are counted as it is read. Where the changed byte lies,
         # which moves with every new table, decides whether one of them is missing from
         # that count or the file cannot be read: either is a right refusal.
-        refusals.append("FAILED: the backup holds 46 tables, and the database has 47 there")
+        refusals.append("FAILED: the backup holds 47 tables, and the database has 48 there")
     assert code == 1 and any(one in said for one in refusals), said
     assert noticed and not any(noticed)
     assert kit.names(kind) == []
@@ -887,7 +889,7 @@ def test_the_list_of_drives_is_read_for_the_backup_folder_only(tmp_path):
 def test_check_and_status_change_nothing_and_say_what_is_there(kit, capsys):
     code, said = kit.run("check", capsys)
     assert code == 0, said
-    assert "The small backup: 47 tables (v3_identity, v3_private)." in said and "READY." in said
+    assert "The small backup: 48 tables (v3_identity, v3_private)." in said and "READY." in said
     assert "And in it, what the listener has gathered: 7 tables (v3_observe)." in said
     assert "Not checked: whether that is the database's own drive" in said
     code, said = kit.run("status", capsys)

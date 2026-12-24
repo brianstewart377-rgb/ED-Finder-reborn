@@ -330,6 +330,19 @@
       "backup_deletion_ledger_behavior": "Only the latest system is kept, so a backup holds one for each commander; backups expire under the nightly retention, and a restore must remove the rows of members who have stopped since."
     },
     {
+      "data_class": "What each of a member's PCs sends",
+      "schema": "v3_private",
+      "relation": "plugin_heard",
+      "relation_fq": "v3_private.plugin_heard",
+      "logical_domain": "For each of a member's plugin keys (a PC each) and each commander played there: the plugin's version, the game's own time of the newest line that came and of the newest exploration, and since when a jump is missing. No system and nothing of what was sent",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Through plugin_key_id to the key's account_id; journal_fid names the commander.",
+      "export_behavior": "Include the key's name, the commander's Frontier ID, the version and the times.",
+      "delete_withdraw_behavior": "Deleted at once when the member cancels the key; the rows go with the key (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Only the latest times are kept, so a backup holds one row for each key and commander; backups expire under the nightly retention."
+    },
+    {
       "data_class": "Notes and bookmarks on systems",
       "schema": "v3_private",
       "relation": "system_note",

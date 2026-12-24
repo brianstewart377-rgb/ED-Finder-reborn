@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import frontier_link, keys, readings, tracker
+from edfinder_api.haul import frontier_link, heard, keys, readings, tracker
 from edfinder_api.journal.commanders import FID_PATTERN, verified_commanders
 
 router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
@@ -90,9 +90,10 @@ async def send_plugin_events(
         if not (await keys.ready(conn) and await readings.ready(conn)):
             raise HTTPException(503, NOT_READY)
         async with conn.transaction():
-            account = await keys.account_for_key(conn, secret)
-            if account is None:
+            key = await keys.live_key(conn, secret)
+            if key is None:
                 raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
+            account = key.account_id
             linked = {row["journal_fid"] for row in await verified_commanders(conn, account)}
             if not FID_PATTERN.fullmatch(batch.fid) or batch.fid not in linked:
                 raise HTTPException(403, NOT_LINKED)
@@ -100,6 +101,7 @@ async def send_plugin_events(
         if outcome.kept:
             tracker.changed(account)
         await _carrier_activity(conn, account, batch)
+        await heard.note_events(conn, key.plugin_key_id, batch.fid, batch.plugin_version, batch.events, batch.docked)
     return PluginReceipt(
         received=outcome.received, kept=outcome.kept, repeated=outcome.repeated,
         left_for_later=outcome.left_for_later, refused=outcome.refused, reasons=outcome.reasons)
