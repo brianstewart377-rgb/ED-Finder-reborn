@@ -21,6 +21,6 @@
     "src"
   ],
   "dependencies": {
-    "json-with-bigint": "3.5.11"
+    "json-with-bigint": "3.5.14"
   }
 }
