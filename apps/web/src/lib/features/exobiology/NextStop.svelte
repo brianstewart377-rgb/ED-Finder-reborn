@@ -17,11 +17,12 @@
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
   import {
+    farOut,
     millions,
+    payFigures,
     perHour,
     shortBody,
     whatToCheck,
-    worthTogether,
   } from './exobiology';
 
   let {
@@ -62,10 +63,7 @@
     stop === null
       ? []
       : [
-          {
-            label: stop.evidence === 'known' ? 'worth' : 'if it is there',
-            text: millions(worthTogether(stop, planets), 0),
-          },
+          ...payFigures(stop, planets),
           ...(perHour(stop, planets)
             ? [{ label: 'an hour', text: millions(stop.cr_per_hour, 0) }]
             : []),
@@ -131,6 +129,8 @@
             <strong>Planet {shortBody(planet, stop.system.name)}</strong>: {whatToCheck(
               planet,
             )}
+            {#if farOut(planet)}<span class="far">It is {farOut(planet)}.</span
+              >{/if}
           </li>
         {/each}
         {#if planets.length > LINES}
@@ -193,6 +193,9 @@
     padding: 0;
     list-style: none;
     line-height: 1.55;
+  }
+  .far {
+    white-space: nowrap;
   }
   .check strong {
     color: var(--ok);

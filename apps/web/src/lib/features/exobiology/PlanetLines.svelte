@@ -10,8 +10,10 @@
     chanceReason,
     chanceText,
     countedNames,
+    farOut,
     millions,
     onDay,
+    planetPay,
     shortBody,
   } from './exobiology';
 
@@ -46,7 +48,11 @@
         {#if planet.landing === 'old_record'}<span class="check"
             >check you can land</span
           >{/if}
-        <small>{countedNames(planet)}</small>
+        <small
+          >{[countedNames(planet), farOut(planet)]
+            .filter(Boolean)
+            .join(' · ')}</small
+        >
         {#if flownPast}<small data-flown-past
             >You flew past on {onDay(flownPast)} and never sampled it</small
           >{/if}</span
@@ -55,7 +61,7 @@
         >{#if why}<Term
             label={chanceText(first)}
             help={`${chanceReason(planet, first)} It pays ${millions(first.value_cr)}, or ${millions(first.value_with_bonus_cr)} with the first-time bonus.`}
-          />{:else}{chanceText(first)}{/if} · {millions(planet.pay_cr, 0)}</span
+          />{:else}{chanceText(first)}{/if} · {planetPay(planet)}</span
       >
       <Badge tone={TONES[badge.tone]}
         >{#if why}<Term

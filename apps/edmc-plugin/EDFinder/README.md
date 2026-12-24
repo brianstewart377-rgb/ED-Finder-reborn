@@ -267,8 +267,9 @@ yours once you have opened Carrier Management in the game with EDMC running.
 ## Your next exobiology target
 
 EDMC's main window can show the best system near you to look for Stratum
-Tectonicas: which planets, how many jumps, about what it is worth and the
-chance. This is off until you switch it on:
+Tectonicas: which planets, how many jumps, the chance, and what it pays: on
+average, with the chance counted in it already, and if it is there. A planet over
+10,000 ls out has its distance beside it. This is off until you switch it on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
 2. Tick **Tell ED-Finder which system I'm in**, and below it **Show my next

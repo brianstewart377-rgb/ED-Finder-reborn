@@ -20,7 +20,9 @@
         "planets_known": 14,
         "evidence": "known",
         "pay_cr": 239828554,
+        "pay_if_there_cr": 239828554,
         "minutes": 152.0,
+        "minutes_if_nothing": 2.81,
         "cr_per_hour": 94674149,
         "targets": [
           {
@@ -59,6 +61,7 @@
               "measured": 11
             },
             "pay_cr": 59957138,
+            "pay_if_there_cr": 59957138,
             "minutes": 37.5,
             "gravity_g": 0.193616090547568,
             "temperature_k": 169.18985,
@@ -109,6 +112,7 @@
               "measured": 11
             },
             "pay_cr": 59957138,
+            "pay_if_there_cr": 59957138,
             "minutes": 37.5,
             "gravity_g": 0.257559804221474,
             "temperature_k": 170.565201,
@@ -159,6 +163,7 @@
               "measured": 11
             },
             "pay_cr": 59957138,
+            "pay_if_there_cr": 59957138,
             "minutes": 37.5,
             "gravity_g": 0.200601916998063,
             "temperature_k": 183.415161,
@@ -209,6 +214,7 @@
               "measured": 11
             },
             "pay_cr": 59957138,
+            "pay_if_there_cr": 59957138,
             "minutes": 37.5,
             "gravity_g": 0.199930661772204,
             "temperature_k": 183.319962,
@@ -236,8 +242,10 @@
         "planets_known": 15,
         "evidence": "known",
         "pay_cr": 149903098,
+        "pay_if_there_cr": 179524668,
         "minutes": 64.7,
-        "cr_per_hour": 139013692,
+        "minutes_if_nothing": 2.73,
+        "cr_per_hour": 138977401,
         "targets": [
           {
             "body_id": "36029443042383018",
@@ -275,6 +283,7 @@
               "measured": 192
             },
             "pay_cr": 87967087,
+            "pay_if_there_cr": 89762334,
             "minutes": 36.75,
             "gravity_g": 0.38972988681554,
             "temperature_k": 205.98822,
@@ -325,6 +334,7 @@
               "measured": 192
             },
             "pay_cr": 61936010,
+            "pay_if_there_cr": 89762334,
             "minutes": 25.87,
             "gravity_g": 0.377065361476496,
             "temperature_k": 189.939987,
@@ -352,8 +362,10 @@
         "planets_known": 14,
         "evidence": "known",
         "pay_cr": 103226684,
-        "minutes": 45.1,
-        "cr_per_hour": 137278654,
+        "pay_if_there_cr": 269287002,
+        "minutes": 45.6,
+        "minutes_if_nothing": 2.81,
+        "cr_per_hour": 135732514,
         "targets": [
           {
             "body_id": "756605108543755426",
@@ -391,6 +403,7 @@
               "measured": 192
             },
             "pay_cr": 61936010,
+            "pay_if_there_cr": 89762334,
             "minutes": 25.87,
             "gravity_g": 0.393588008672414,
             "temperature_k": 175.0,
@@ -441,6 +454,7 @@
               "measured": 192
             },
             "pay_cr": 25133454,
+            "pay_if_there_cr": 89762334,
             "minutes": 10.5,
             "gravity_g": 0.387092436728173,
             "temperature_k": 227.0,
@@ -491,6 +505,7 @@
               "measured": 192
             },
             "pay_cr": 16157220,
+            "pay_if_there_cr": 89762334,
             "minutes": 6.75,
             "gravity_g": 0.412056937511953,
             "temperature_k": 210.0,
@@ -518,8 +533,10 @@
         "planets_known": 11,
         "evidence": "known",
         "pay_cr": 87069464,
-        "minutes": 38.1,
-        "cr_per_hour": 137052517,
+        "pay_if_there_cr": 89762334,
+        "minutes": 38.2,
+        "minutes_if_nothing": 3.06,
+        "cr_per_hour": 136723567,
         "targets": [
           {
             "body_id": "144115559221367978",
@@ -557,6 +574,7 @@
               "measured": 192
             },
             "pay_cr": 87069464,
+            "pay_if_there_cr": 89762334,
             "minutes": 36.38,
             "gravity_g": 0.200309982665443,
             "temperature_k": 188.114014,
@@ -584,8 +602,10 @@
         "planets_known": 8,
         "evidence": "known",
         "pay_cr": 64304031,
-        "minutes": 38.6,
-        "cr_per_hour": 99905276,
+        "pay_if_there_cr": 64953567,
+        "minutes": 38.7,
+        "minutes_if_nothing": 3.31,
+        "cr_per_hour": 99819825,
         "targets": [
           {
             "body_id": "360288257105185363",
@@ -623,6 +643,7 @@
               "measured": 34
             },
             "pay_cr": 64304031,
+            "pay_if_there_cr": 64953567,
             "minutes": 37.12,
             "gravity_g": 0.399834098093199,
             "temperature_k": 205.416458,
@@ -650,8 +671,10 @@
         "planets_known": 13,
         "evidence": "known",
         "pay_cr": 53604119,
-        "minutes": 31.2,
-        "cr_per_hour": 103220487,
+        "pay_if_there_cr": 140046227,
+        "minutes": 32.2,
+        "minutes_if_nothing": 2.89,
+        "cr_per_hour": 99865367,
         "targets": [
           {
             "body_id": "108086487257388202",
@@ -689,6 +712,7 @@
               "measured": 34
             },
             "pay_cr": 31827248,
+            "pay_if_there_cr": 64953567,
             "minutes": 18.38,
             "gravity_g": 0.399445600081574,
             "temperature_k": 180.545197,
@@ -739,6 +763,7 @@
               "measured": 58
             },
             "pay_cr": 21776871,
+            "pay_if_there_cr": 75092660,
             "minutes": 10.88,
             "gravity_g": 0.356227082696033,
             "temperature_k": 195.147018,
@@ -766,7 +791,9 @@
         "planets_known": 13,
         "evidence": "known",
         "pay_cr": 45143208,
+        "pay_if_there_cr": 45143208,
         "minutes": 39.4,
+        "minutes_if_nothing": 2.89,
         "cr_per_hour": 68730302,
         "targets": [
           {
@@ -820,6 +847,7 @@
               "measured": 11
             },
             "pay_cr": 45143208,
+            "pay_if_there_cr": 45143208,
             "minutes": 37.5,
             "gravity_g": 0.270116141531559,
             "temperature_k": 198.645401,
@@ -844,8 +872,10 @@
         "planets_known": 19,
         "evidence": "known",
         "pay_cr": 40393050,
-        "minutes": 19.3,
-        "cr_per_hour": 125691475,
+        "pay_if_there_cr": 89762334,
+        "minutes": 20.6,
+        "minutes_if_nothing": 2.39,
+        "cr_per_hour": 117660228,
         "targets": [
           {
             "body_id": "720578909140953425",
@@ -913,6 +943,7 @@
               "measured": 192
             },
             "pay_cr": 40393050,
+            "pay_if_there_cr": 89762334,
             "minutes": 16.88,
             "gravity_g": 0.0534317324360151,
             "temperature_k": 410.915588,
@@ -940,8 +971,10 @@
         "planets_known": 17,
         "evidence": "known",
         "pay_cr": 32314440,
-        "minutes": 15.7,
-        "cr_per_hour": 123173014,
+        "pay_if_there_cr": 179524668,
+        "minutes": 17.5,
+        "minutes_if_nothing": 2.56,
+        "cr_per_hour": 111035556,
         "targets": [
           {
             "body_id": "324262141663914337",
@@ -979,6 +1012,7 @@
               "measured": 192
             },
             "pay_cr": 16157220,
+            "pay_if_there_cr": 89762334,
             "minutes": 6.75,
             "gravity_g": 0.418505863158968,
             "temperature_k": 280.364807,
@@ -1029,6 +1063,7 @@
               "measured": 192
             },
             "pay_cr": 16157220,
+            "pay_if_there_cr": 89762334,
             "minutes": 6.75,
             "gravity_g": 0.437601611094116,
             "temperature_k": 245.816635,
@@ -1056,8 +1091,10 @@
         "planets_known": 9,
         "evidence": "known",
         "pay_cr": 10771480,
-        "minutes": 6.1,
-        "cr_per_hour": 106349976,
+        "pay_if_there_cr": 89762334,
+        "minutes": 8.9,
+        "minutes_if_nothing": 3.22,
+        "cr_per_hour": 72508853,
         "targets": [
           {
             "body_id": "396319735701907777",
@@ -1095,6 +1132,7 @@
               "measured": 192
             },
             "pay_cr": 10771480,
+            "pay_if_there_cr": 89762334,
             "minutes": 4.5,
             "gravity_g": 0.441980320179464,
             "temperature_k": 229.19162,
@@ -1122,8 +1160,10 @@
         "planets_known": 13,
         "evidence": "known",
         "pay_cr": 5845821,
-        "minutes": 5.3,
-        "cr_per_hour": 66379497,
+        "pay_if_there_cr": 64953567,
+        "minutes": 7.9,
+        "minutes_if_nothing": 2.89,
+        "cr_per_hour": 44315563,
         "targets": [
           {
             "body_id": "324259906746042963",
@@ -1161,6 +1201,7 @@
               "measured": 34
             },
             "pay_cr": 5845821,
+            "pay_if_there_cr": 64953567,
             "minutes": 3.38,
             "gravity_g": 0.569558682573672,
             "temperature_k": 305.873383,

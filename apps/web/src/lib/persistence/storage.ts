@@ -1517,7 +1517,14 @@ export interface NextTargetStop {
   star: string | null;
   /** Whether what it is worth is known to be there, or only can be. */
   known: boolean;
-  planets: { id: string; name: string; check: string; worth_cr: number }[];
+  planets: {
+    id: string;
+    name: string;
+    check: string;
+    worth_cr: number;
+    /** The pay when it is found there. */
+    there_cr?: number;
+  }[];
 }
 
 const placeOrNone = (value: unknown): NextTargetStop['place'] =>
@@ -1564,6 +1571,9 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
                       name: planet.name,
                       check: planet.check,
                       worth_cr: planet.worth_cr,
+                      ...(typeof planet.there_cr === 'number'
+                        ? { there_cr: planet.there_cr }
+                        : {}),
                     },
                   ]
                 : [],

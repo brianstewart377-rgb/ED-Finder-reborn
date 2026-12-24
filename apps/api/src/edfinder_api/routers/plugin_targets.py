@@ -119,6 +119,8 @@ class PluginTargetPlanet(BaseModel):
     chance: float
     # Whether players have logged it there.
     seen: bool
+    # From the star they arrive at; none where nobody has said.
+    distance_ls: Optional[float] = None
 
 
 class PluginTargetStop(BaseModel):
@@ -135,6 +137,8 @@ class PluginTargetStop(BaseModel):
     z_ly: float
     # The pay to expect, all chances counted.
     pay_cr: int
+    # The pay if it is on every one of the planets.
+    pay_if_there_cr: int
     planets: list[PluginTargetPlanet]
 
 
@@ -147,6 +151,9 @@ class PluginTargets(BaseModel):
     here: Optional[PluginTargetStop] = None
     # The best others, best first.
     stops: list[PluginTargetStop]
+    # Everything out to here was looked at: less than was asked for where there
+    # is too much. None where nothing was looked for.
+    searched_ly: Optional[float] = None
 
 
 def left_to_do(stop: targets.Stop, marked: Collection[int]) -> Optional[targets.Stop]:
@@ -173,7 +180,7 @@ def _stop(one: targets.Stop, places: Mapping[int, tuple[float, float, float]]) -
     x, y, z = places[one.system.id64]
     return PluginTargetStop(
         id64=str(one.system.id64), name=name, x_ly=x, y_ly=y, z_ly=z, pay_cr=round(one.pay_cr),
-        planets=[_planet(target, name) for target in one.targets])
+        pay_if_there_cr=round(one.pay_if_there_cr), planets=[_planet(target, name) for target in one.targets])
 
 
 def _planet(target: targets.Target, system: str) -> PluginTargetPlanet:
@@ -184,7 +191,8 @@ def _planet(target: targets.Target, system: str) -> PluginTargetPlanet:
         number=target.planet.frontier_body_id,
         species=[find.species["name"] for find in counted],
         genera=sorted({find.species["genus_code"] for find in counted}),
-        chance=first.weight, seen=first.basis == rules.BASIS_SEEN)
+        chance=first.weight, seen=first.basis == rules.BASIS_SEEN,
+        distance_ls=target.planet.distance_from_arrival_ls)
 
 
 @router.post("/targets", response_model=PluginTargets, operation_id="askPluginTargets")
@@ -225,7 +233,8 @@ async def ask_plugin_targets(
     log_slow("plugin_targets", (time.monotonic() - started) * 1000)
     stops = [_stop(one, places) for one in best if one.system.id64 in places]
     here = next((one for one in stops if one.id64 == str(body.system)), None)
-    return PluginTargets(known=True, here=here, stops=[one for one in stops if one is not here])
+    return PluginTargets(known=True, here=here, stops=[one for one in stops if one is not here],
+                         searched_ly=round(found.searched_ly, 1))
 
 
 # The unique index on these two columns finds each at once.

@@ -2487,9 +2487,17 @@ export type ExobiologyStop = {
      */
     pay_cr: number;
     /**
+     * Pay If There Cr
+     */
+    pay_if_there_cr: number;
+    /**
      * Minutes
      */
     minutes: number;
+    /**
+     * Minutes If Nothing
+     */
+    minutes_if_nothing: number;
     /**
      * Cr Per Hour
      */
@@ -2540,6 +2548,10 @@ export type ExobiologyTarget = {
      * Pay Cr
      */
     pay_cr: number;
+    /**
+     * Pay If There Cr
+     */
+    pay_if_there_cr: number;
     /**
      * Minutes
      */
@@ -7488,6 +7500,10 @@ export type PluginTargetPlanet = {
      * Seen
      */
     seen: boolean;
+    /**
+     * Distance Ls
+     */
+    distance_ls?: number | null;
 };
 
 /**
@@ -7539,6 +7555,10 @@ export type PluginTargetStop = {
      */
     pay_cr: number;
     /**
+     * Pay If There Cr
+     */
+    pay_if_there_cr: number;
+    /**
      * Planets
      */
     planets: Array<PluginTargetPlanet>;
@@ -7557,6 +7577,10 @@ export type PluginTargets = {
      * Stops
      */
     stops: Array<PluginTargetStop>;
+    /**
+     * Searched Ly
+     */
+    searched_ly?: number | null;
 };
 
 /**

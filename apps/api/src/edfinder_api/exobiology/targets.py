@@ -194,9 +194,16 @@ class Target:
     # The pay to expect where the evidence is "known"; otherwise the pay if
     # the best species that can grow there is there.
     pay_cr: float
+    # The same if all that counts is there; the bonus's odds stay in it.
+    pay_if_there_cr: float
     landing_minutes: float
     # When the member had sampled all that counts there: nothing is left to do.
     sampled_at: datetime | None = None
+
+    @property
+    def chances(self) -> list[float]:
+        """How likely each species is that counts."""
+        return [one.likely.weight for one in self.finds if one.counted]
 
     @property
     def pressure_atm(self) -> float | None:
@@ -214,6 +221,7 @@ class Stop:
     evidence: str
     targets: Sequence[Target]
     pay_cr: float
+    pay_if_there_cr: float
     minutes: float
 
     @property
@@ -563,7 +571,8 @@ def _target(planet: rules.Planet, finds: Sequence[Find], walked: ranking.Walked,
     return Target(planet=planet, finds=finds, evidence=evidence, walked=walked, bonus=still_there,
                   pay_cr=sum(one.likely.weight * ranking.pay(one.species["value_cr"], still_there)
                              for one in counting),
-                  landing_minutes=ranking.landing_minutes(sum(one.likely.weight for one in counting)),
+                  pay_if_there_cr=sum(ranking.pay(one.species["value_cr"], still_there) for one in counting),
+                  landing_minutes=ranking.landing_minutes(one.likely.weight for one in counting),
                   sampled_at=sampled_at)
 
 
@@ -616,7 +625,10 @@ def _stop(system: System, jumps: int, planets_known: int, targets: Sequence[Targ
     return Stop(
         system=system, jumps=jumps, planets_known=planets_known, evidence=evidence, targets=targets,
         pay_cr=sum(one.pay_cr for one in counting),
-        minutes=ranking.trip_minutes(jumps, planets_known) + sum(one.landing_minutes for one in counting))
+        pay_if_there_cr=sum(one.pay_if_there_cr for one in counting),
+        minutes=ranking.trip_minutes(jumps, planets_known) + sum(one.landing_minutes for one in counting)
+        + ranking.minutes_if_nothing(planets_known) * ranking.none_there(
+            chance for one in counting for chance in one.chances))
 
 
 def with_only(stop: Stop, targets: Sequence[Target]) -> Stop:

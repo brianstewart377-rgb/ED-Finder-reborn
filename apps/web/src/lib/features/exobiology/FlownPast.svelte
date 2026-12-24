@@ -204,8 +204,8 @@
               {#if order === 'near'}
                 <strong>{system.away}</strong>
                 <span
-                  >{system.known ? 'worth about' : 'if it is there'}
-                  {millions(system.worthCr, 0)}</span
+                  >{millions(system.worthCr, 0)}
+                  {system.known ? 'on average' : 'if it is there'}</span
                 >
               {:else}
                 <strong>{millions(system.worthCr, 0)}</strong>

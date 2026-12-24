@@ -400,9 +400,27 @@ def test_an_old_record_is_shown_but_not_ranked_by(found, listed):
 def test_the_pay_and_the_minutes_by_hand():
     """2 jumps, 9 planets, 99 in 100, an even chance of the bonus."""
     assert ranking.pay(19_010_800, ranking.Bonus(0.5, "walked_on")) == 19_010_800 * 3
-    assert ranking.trip_minutes(2, 9) + ranking.landing_minutes(0.99) == pytest.approx(
+    assert ranking.trip_minutes(2, 9) + ranking.landing_minutes([0.99]) == pytest.approx(
         1.2 * 2 + 0.83 + 0.083 * 9 + 0.99 * 37.5) == pytest.approx(41.102)
     assert ranking.with_bonus(19_010_800) == 95_054_000
+    # A second species adds 23 minutes; the likelier one is what they land for.
+    assert ranking.landing_minutes([0.4, 1.0]) == pytest.approx(37.5 + 0.4 * 23)
+    # Six minutes for a system looked at and left, with one jump and the scan of nine planets in them.
+    assert ranking.minutes_if_nothing(9) == pytest.approx(6 - 1.2 - 0.83 - 0.083 * 9)
+    assert ranking.minutes_if_nothing(60) == 0
+    assert ranking.none_there([0.4, 0.5]) == pytest.approx(0.3) and ranking.none_there([1.0, 0.4]) == 0
+
+
+def test_what_a_miss_costs_is_in_the_minutes_as_often_as_it_happens(found):
+    """By hand, for every system: the two outcomes, each with its chance."""
+    for stop in targets.ranked(ALONE, found, 30, NOW):
+        chances = [chance for one in stop.targets for chance in one.chances]
+        nothing = math.prod(1 - chance for chance in chances)
+        way = 1.2 * stop.jumps + 0.83 + 0.083 * stop.planets_known
+        there = way + 37.5 * sum(chances)
+        assert stop.minutes == pytest.approx(there + nothing * max(0, 6 - 1.2 - 0.83 - 0.083 * stop.planets_known))
+        assert stop.pay_if_there_cr == pytest.approx(sum(
+            one.pay_cr / chance for one in stop.targets for chance in one.chances))
 
 
 @pytest.mark.parametrize("distance, reach, count", [(0, 30, 0), (0.1, 30, 1), (30, 30, 1), (30.1, 30, 2), (90, 30, 3)])
@@ -679,7 +697,7 @@ def test_a_planet_where_several_can_grow(everywhere):
     assert target.pay_cr == pytest.approx(ranking.pay(14_313_700, target.bonus))
     # Both were: both count, and it takes twice as long.
     target, counted = finds(two, seen={"Tussocks_14_F": NOW, "Cactoid_03_F": NOW})
-    assert set(counted.values()) == {True} and target.landing_minutes == 75
+    assert set(counted.values()) == {True} and target.landing_minutes == 37.5 + 23
     assert target.pay_cr == pytest.approx(ranking.pay(16_202_800 + 14_313_700, target.bonus))
     # A map that lists Recepta means one Recepta, not two, and the cheaper one
     # to be careful: on this real planet players logged Conditivus.

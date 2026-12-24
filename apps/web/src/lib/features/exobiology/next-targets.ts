@@ -9,6 +9,7 @@ import { auth } from '$lib/auth/auth';
 import type { NextTargets, NextTargetStop } from '$lib/persistence/storage';
 import { createNextTargets } from '$lib/persistence/stores';
 import {
+  farOut,
   shortBody,
   unsampled,
   whatToCheck,
@@ -53,8 +54,14 @@ export function keepNextTargets(
           planets: planets.map((planet) => ({
             id: planet.body_id,
             name: shortBody(planet, stop.system.name),
-            check: whatToCheck(planet),
+            check: [
+              whatToCheck(planet),
+              ...(farOut(planet) ? [`It is ${farOut(planet)}.`] : []),
+            ].join(' '),
             worth_cr: worthTogether(stop, [planet]),
+            // As little as the other where it is not as sure as the best.
+            there_cr:
+              planet.evidence === stop.evidence ? planet.pay_if_there_cr : 0,
           })),
         };
       }),

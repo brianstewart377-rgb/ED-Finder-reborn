@@ -34,8 +34,10 @@
       "planets_known": 12,
       "evidence": "known",
       "pay_cr": 174138928,
+      "pay_if_there_cr": 179524668,
       "minutes": 77.0,
-      "cr_per_hour": 135734978,
+      "minutes_if_nothing": 2.97,
+      "cr_per_hour": 135730259,
       "targets": [
         {
           "body_id": "1261008526159874643",
@@ -73,6 +75,7 @@
             "measured": 192
           },
           "pay_cr": 87069464,
+          "pay_if_there_cr": 89762334,
           "minutes": 36.38,
           "gravity_g": 0.241488630570001,
           "temperature_k": 172.837509,
@@ -123,6 +126,7 @@
             "measured": 192
           },
           "pay_cr": 87069464,
+          "pay_if_there_cr": 89762334,
           "minutes": 36.38,
           "gravity_g": 0.197940246762517,
           "temperature_k": 177.205444,
@@ -150,8 +154,10 @@
       "planets_known": 14,
       "evidence": "known",
       "pay_cr": 103226684,
-      "minutes": 47.5,
-      "cr_per_hour": 130344951,
+      "pay_if_there_cr": 269287002,
+      "minutes": 48.0,
+      "minutes_if_nothing": 2.81,
+      "cr_per_hour": 128950259,
       "targets": [
         {
           "body_id": "756605108543755426",
@@ -189,6 +195,7 @@
             "measured": 192
           },
           "pay_cr": 61936010,
+          "pay_if_there_cr": 89762334,
           "minutes": 25.87,
           "gravity_g": 0.393588008672414,
           "temperature_k": 175.0,
@@ -239,6 +246,7 @@
             "measured": 192
           },
           "pay_cr": 25133454,
+          "pay_if_there_cr": 89762334,
           "minutes": 10.5,
           "gravity_g": 0.387092436728173,
           "temperature_k": 227.0,
@@ -289,6 +297,7 @@
             "measured": 192
           },
           "pay_cr": 16157220,
+          "pay_if_there_cr": 89762334,
           "minutes": 6.75,
           "gravity_g": 0.412056937511953,
           "temperature_k": 210.0,
@@ -316,8 +325,10 @@
       "planets_known": 11,
       "evidence": "known",
       "pay_cr": 87069464,
-      "minutes": 40.5,
-      "cr_per_hour": 128934494,
+      "pay_if_there_cr": 89762334,
+      "minutes": 40.6,
+      "minutes_if_nothing": 3.06,
+      "cr_per_hour": 128643318,
       "targets": [
         {
           "body_id": "144115559221367978",
@@ -355,6 +366,7 @@
             "measured": 192
           },
           "pay_cr": 87069464,
+          "pay_if_there_cr": 89762334,
           "minutes": 36.38,
           "gravity_g": 0.200309982665443,
           "temperature_k": 188.114014,
@@ -382,8 +394,10 @@
       "planets_known": 15,
       "evidence": "known",
       "pay_cr": 87069464,
-      "minutes": 40.9,
-      "cr_per_hour": 127886606,
+      "pay_if_there_cr": 179524668,
+      "minutes": 41.5,
+      "minutes_if_nothing": 2.73,
+      "cr_per_hour": 126010423,
       "targets": [
         {
           "body_id": "108087037080310954",
@@ -421,6 +435,7 @@
             "measured": 192
           },
           "pay_cr": 61936010,
+          "pay_if_there_cr": 89762334,
           "minutes": 25.87,
           "gravity_g": 0.377065361476496,
           "temperature_k": 189.939987,
@@ -471,6 +486,7 @@
             "measured": 192
           },
           "pay_cr": 25133454,
+          "pay_if_there_cr": 89762334,
           "minutes": 10.5,
           "gravity_g": 0.38972988681554,
           "temperature_k": 205.98822,
@@ -498,8 +514,10 @@
       "planets_known": 19,
       "evidence": "known",
       "pay_cr": 40393050,
-      "minutes": 21.7,
-      "cr_per_hour": 111778573,
+      "pay_if_there_cr": 89762334,
+      "minutes": 23.0,
+      "minutes_if_nothing": 2.39,
+      "cr_per_hour": 105381651,
       "targets": [
         {
           "body_id": "720578909140953425",
@@ -537,6 +555,7 @@
             "measured": 192
           },
           "pay_cr": 40393050,
+          "pay_if_there_cr": 89762334,
           "minutes": 16.88,
           "gravity_g": 0.0534317324360151,
           "temperature_k": 410.915588,
@@ -556,122 +575,6 @@
     {
       "rank": 6,
       "system": {
-        "id64": "96200496298",
-        "name": "NGC 3324 Sector ZA-E c12-0"
-      },
-      "distance_ly": 27.1,
-      "jumps": 1,
-      "planets_known": 13,
-      "evidence": "known",
-      "pay_cr": 53604119,
-      "minutes": 32.4,
-      "cr_per_hour": 99392662,
-      "targets": [
-        {
-          "body_id": "108086487257388202",
-          "body_name": "NGC 3324 Sector ZA-E c12-0 3",
-          "distance_to_arrival_ls": 645.031247,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "stratum-tectonicas",
-              "name": "Stratum Tectonicas",
-              "genus": "Stratum",
-              "value_cr": 19010800,
-              "value_with_bonus_cr": 95054000,
-              "sample_spacing_m": 500,
-              "grows_on": null,
-              "chance": 0.49,
-              "basis": "signals",
-              "sightings": null,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "biological_signals": 1,
-          "geological_signals": 0,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.604,
-            "basis": "signals",
-            "measured_walked": 18,
-            "measured": 34
-          },
-          "pay_cr": 31827248,
-          "minutes": 18.38,
-          "gravity_g": 0.399445600081574,
-          "temperature_k": 180.545197,
-          "atmosphere": "Thin Carbon dioxide",
-          "pressure_atm": 0.00441072898100173,
-          "star": {
-            "state": "fits",
-            "star_class": "K"
-          },
-          "landing": "yes",
-          "record_at": "2025-04-08T22:18:42Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        },
-        {
-          "body_id": "72057690238424234",
-          "body_name": "NGC 3324 Sector ZA-E c12-0 2",
-          "distance_to_arrival_ls": 479.688052,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "stratum-tectonicas",
-              "name": "Stratum Tectonicas",
-              "genus": "Stratum",
-              "value_cr": 19010800,
-              "value_with_bonus_cr": 95054000,
-              "sample_spacing_m": 500,
-              "grows_on": null,
-              "chance": 0.29,
-              "basis": "gravity",
-              "sightings": null,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "biological_signals": null,
-          "geological_signals": null,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.738,
-            "basis": "recent_upload",
-            "measured_walked": 20,
-            "measured": 58
-          },
-          "pay_cr": 21776871,
-          "minutes": 10.88,
-          "gravity_g": 0.356227082696033,
-          "temperature_k": 195.147018,
-          "atmosphere": "Thin Sulphur dioxide",
-          "pressure_atm": 0.00147413124105601,
-          "star": {
-            "state": "fits",
-            "star_class": "K"
-          },
-          "landing": "yes",
-          "record_at": "2025-04-08T22:18:34Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        }
-      ]
-    },
-    {
-      "rank": 7,
-      "system": {
         "id64": "645889201314",
         "name": "NGC 3324 Sector UU-F c11-2"
       },
@@ -680,8 +583,10 @@
       "planets_known": 9,
       "evidence": "known",
       "pay_cr": 127308991,
+      "pay_if_there_cr": 129907133,
       "minutes": 77.5,
-      "cr_per_hour": 98591059,
+      "minutes_if_nothing": 3.22,
+      "cr_per_hour": 98589418,
       "targets": [
         {
           "body_id": "108087036946093218",
@@ -719,6 +624,7 @@
             "measured": 34
           },
           "pay_cr": 63654495,
+          "pay_if_there_cr": 64953567,
           "minutes": 36.75,
           "gravity_g": 0.209991128785561,
           "temperature_k": 172.47406,
@@ -769,6 +675,7 @@
             "measured": 34
           },
           "pay_cr": 63654495,
+          "pay_if_there_cr": 64953567,
           "minutes": 36.75,
           "gravity_g": 0.203667992250433,
           "temperature_k": 171.651184,
@@ -786,6 +693,126 @@
       ]
     },
     {
+      "rank": 7,
+      "system": {
+        "id64": "96200496298",
+        "name": "NGC 3324 Sector ZA-E c12-0"
+      },
+      "distance_ly": 27.1,
+      "jumps": 1,
+      "planets_known": 13,
+      "evidence": "known",
+      "pay_cr": 53604119,
+      "pay_if_there_cr": 140046227,
+      "minutes": 33.4,
+      "minutes_if_nothing": 2.89,
+      "cr_per_hour": 96278016,
+      "targets": [
+        {
+          "body_id": "108086487257388202",
+          "body_name": "NGC 3324 Sector ZA-E c12-0 3",
+          "distance_to_arrival_ls": 645.031247,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "stratum-tectonicas",
+              "name": "Stratum Tectonicas",
+              "genus": "Stratum",
+              "value_cr": 19010800,
+              "value_with_bonus_cr": 95054000,
+              "sample_spacing_m": 500,
+              "grows_on": null,
+              "chance": 0.49,
+              "basis": "signals",
+              "sightings": null,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "biological_signals": 1,
+          "geological_signals": 0,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.604,
+            "basis": "signals",
+            "measured_walked": 18,
+            "measured": 34
+          },
+          "pay_cr": 31827248,
+          "pay_if_there_cr": 64953567,
+          "minutes": 18.38,
+          "gravity_g": 0.399445600081574,
+          "temperature_k": 180.545197,
+          "atmosphere": "Thin Carbon dioxide",
+          "pressure_atm": 0.00441072898100173,
+          "star": {
+            "state": "fits",
+            "star_class": "K"
+          },
+          "landing": "yes",
+          "record_at": "2025-04-08T22:18:42Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        },
+        {
+          "body_id": "72057690238424234",
+          "body_name": "NGC 3324 Sector ZA-E c12-0 2",
+          "distance_to_arrival_ls": 479.688052,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "stratum-tectonicas",
+              "name": "Stratum Tectonicas",
+              "genus": "Stratum",
+              "value_cr": 19010800,
+              "value_with_bonus_cr": 95054000,
+              "sample_spacing_m": 500,
+              "grows_on": null,
+              "chance": 0.29,
+              "basis": "gravity",
+              "sightings": null,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "biological_signals": null,
+          "geological_signals": null,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.738,
+            "basis": "recent_upload",
+            "measured_walked": 20,
+            "measured": 58
+          },
+          "pay_cr": 21776871,
+          "pay_if_there_cr": 75092660,
+          "minutes": 10.88,
+          "gravity_g": 0.356227082696033,
+          "temperature_k": 195.147018,
+          "atmosphere": "Thin Sulphur dioxide",
+          "pressure_atm": 0.00147413124105601,
+          "star": {
+            "state": "fits",
+            "star_class": "K"
+          },
+          "landing": "yes",
+          "record_at": "2025-04-08T22:18:34Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        }
+      ]
+    },
+    {
       "rank": 8,
       "system": {
         "id64": "286915545683",
@@ -796,8 +823,10 @@
       "planets_known": 8,
       "evidence": "known",
       "pay_cr": 64304031,
-      "minutes": 41.0,
-      "cr_per_hour": 94059871,
+      "pay_if_there_cr": 64953567,
+      "minutes": 41.1,
+      "minutes_if_nothing": 3.31,
+      "cr_per_hour": 93984123,
       "targets": [
         {
           "body_id": "360288257105185363",
@@ -835,6 +864,7 @@
             "measured": 34
           },
           "pay_cr": 64304031,
+          "pay_if_there_cr": 64953567,
           "minutes": 37.12,
           "gravity_g": 0.399834098093199,
           "temperature_k": 205.416458,
@@ -862,7 +892,9 @@
       "planets_known": 14,
       "evidence": "known",
       "pay_cr": 239828554,
+      "pay_if_there_cr": 239828554,
       "minutes": 154.4,
+      "minutes_if_nothing": 2.81,
       "cr_per_hour": 93202454,
       "targets": [
         {
@@ -901,6 +933,7 @@
             "measured": 11
           },
           "pay_cr": 59957138,
+          "pay_if_there_cr": 59957138,
           "minutes": 37.5,
           "gravity_g": 0.193616090547568,
           "temperature_k": 169.18985,
@@ -951,6 +984,7 @@
             "measured": 11
           },
           "pay_cr": 59957138,
+          "pay_if_there_cr": 59957138,
           "minutes": 37.5,
           "gravity_g": 0.257559804221474,
           "temperature_k": 170.565201,
@@ -1001,6 +1035,7 @@
             "measured": 11
           },
           "pay_cr": 59957138,
+          "pay_if_there_cr": 59957138,
           "minutes": 37.5,
           "gravity_g": 0.200601916998063,
           "temperature_k": 183.415161,
@@ -1051,6 +1086,7 @@
             "measured": 11
           },
           "pay_cr": 59957138,
+          "pay_if_there_cr": 59957138,
           "minutes": 37.5,
           "gravity_g": 0.199930661772204,
           "temperature_k": 183.319962,
@@ -1070,72 +1106,6 @@
     {
       "rank": 10,
       "system": {
-        "id64": "2968493304129",
-        "name": "NGC 3324 Sector JO-N b21-1"
-      },
-      "distance_ly": 20.5,
-      "jumps": 1,
-      "planets_known": 9,
-      "evidence": "known",
-      "pay_cr": 10771480,
-      "minutes": 7.3,
-      "cr_per_hour": 88812533,
-      "targets": [
-        {
-          "body_id": "396319735701907777",
-          "body_name": "NGC 3324 Sector JO-N b21-1 A 2",
-          "distance_to_arrival_ls": 195.353041,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "stratum-tectonicas",
-              "name": "Stratum Tectonicas",
-              "genus": "Stratum",
-              "value_cr": 19010800,
-              "value_with_bonus_cr": 95054000,
-              "sample_spacing_m": 500,
-              "grows_on": null,
-              "chance": 0.12,
-              "basis": "gravity",
-              "sightings": null,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "biological_signals": null,
-          "geological_signals": null,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.93,
-            "basis": "nothing_recent",
-            "measured_walked": 17,
-            "measured": 192
-          },
-          "pay_cr": 10771480,
-          "minutes": 4.5,
-          "gravity_g": 0.441980320179464,
-          "temperature_k": 229.19162,
-          "atmosphere": "Thin Carbon dioxide",
-          "pressure_atm": 0.0200277716753022,
-          "star": {
-            "state": "fits",
-            "star_class": "M"
-          },
-          "landing": "yes",
-          "record_at": "2023-07-20T17:54:07Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        }
-      ]
-    },
-    {
-      "rank": 11,
-      "system": {
         "id64": "1195644982434",
         "name": "NGC 3324 Sector WP-F c11-4"
       },
@@ -1144,8 +1114,10 @@
       "planets_known": 8,
       "evidence": "known",
       "pay_cr": 31827248,
-      "minutes": 22.3,
-      "cr_per_hour": 85753059,
+      "pay_if_there_cr": 64953567,
+      "minutes": 24.0,
+      "minutes_if_nothing": 3.31,
+      "cr_per_hour": 79717390,
       "targets": [
         {
           "body_id": "216173977758766242",
@@ -1183,6 +1155,7 @@
             "measured": 34
           },
           "pay_cr": 31827248,
+          "pay_if_there_cr": 64953567,
           "minutes": 18.38,
           "gravity_g": 0.361122565514428,
           "temperature_k": 187.308807,
@@ -1200,7 +1173,7 @@
       ]
     },
     {
-      "rank": 12,
+      "rank": 11,
       "system": {
         "id64": "371011294370",
         "name": "NGC 3324 Sector UU-F c11-1"
@@ -1210,8 +1183,10 @@
       "planets_known": 8,
       "evidence": "known",
       "pay_cr": 31827248,
-      "minutes": 22.3,
-      "cr_per_hour": 85753059,
+      "pay_if_there_cr": 64953567,
+      "minutes": 24.0,
+      "minutes_if_nothing": 3.31,
+      "cr_per_hour": 79717390,
       "targets": [
         {
           "body_id": "108086762068186274",
@@ -1249,6 +1224,7 @@
             "measured": 34
           },
           "pay_cr": 31827248,
+          "pay_if_there_cr": 64953567,
           "minutes": 18.38,
           "gravity_g": 0.358176914448863,
           "temperature_k": 192.857437,
@@ -1266,6 +1242,75 @@
       ]
     },
     {
+      "rank": 12,
+      "system": {
+        "id64": "2968493304129",
+        "name": "NGC 3324 Sector JO-N b21-1"
+      },
+      "distance_ly": 20.5,
+      "jumps": 1,
+      "planets_known": 9,
+      "evidence": "known",
+      "pay_cr": 10771480,
+      "pay_if_there_cr": 89762334,
+      "minutes": 10.1,
+      "minutes_if_nothing": 3.22,
+      "cr_per_hour": 63905218,
+      "targets": [
+        {
+          "body_id": "396319735701907777",
+          "body_name": "NGC 3324 Sector JO-N b21-1 A 2",
+          "distance_to_arrival_ls": 195.353041,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "stratum-tectonicas",
+              "name": "Stratum Tectonicas",
+              "genus": "Stratum",
+              "value_cr": 19010800,
+              "value_with_bonus_cr": 95054000,
+              "sample_spacing_m": 500,
+              "grows_on": null,
+              "chance": 0.12,
+              "basis": "gravity",
+              "sightings": null,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "biological_signals": null,
+          "geological_signals": null,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.93,
+            "basis": "nothing_recent",
+            "measured_walked": 17,
+            "measured": 192
+          },
+          "pay_cr": 10771480,
+          "pay_if_there_cr": 89762334,
+          "minutes": 4.5,
+          "gravity_g": 0.441980320179464,
+          "temperature_k": 229.19162,
+          "atmosphere": "Thin Carbon dioxide",
+          "pressure_atm": 0.0200277716753022,
+          "star": {
+            "state": "fits",
+            "star_class": "M"
+          },
+          "landing": "yes",
+          "record_at": "2023-07-20T17:54:07Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        }
+      ]
+    },
+    {
       "rank": 13,
       "system": {
         "id64": "561776675411",
@@ -1276,8 +1321,10 @@
       "planets_known": 8,
       "evidence": "known",
       "pay_cr": 9743035,
-      "minutes": 9.5,
-      "cr_per_hour": 61412134,
+      "pay_if_there_cr": 64953567,
+      "minutes": 12.3,
+      "minutes_if_nothing": 3.31,
+      "cr_per_hour": 47414823,
       "targets": [
         {
           "body_id": "108086952833567315",
@@ -1315,6 +1362,7 @@
             "measured": 34
           },
           "pay_cr": 9743035,
+          "pay_if_there_cr": 64953567,
           "minutes": 5.62,
           "gravity_g": 0.444349342306516,
           "temperature_k": 290.017578,
@@ -1342,8 +1390,10 @@
       "planets_known": 13,
       "evidence": "known",
       "pay_cr": 5845821,
-      "minutes": 6.5,
-      "cr_per_hour": 54094581,
+      "pay_if_there_cr": 64953567,
+      "minutes": 9.1,
+      "minutes_if_nothing": 2.89,
+      "cr_per_hour": 38481248,
       "targets": [
         {
           "body_id": "324259906746042963",
@@ -1381,6 +1431,7 @@
             "measured": 34
           },
           "pay_cr": 5845821,
+          "pay_if_there_cr": 64953567,
           "minutes": 3.38,
           "gravity_g": 0.569558682573672,
           "temperature_k": 305.873383,
@@ -1429,15 +1480,15 @@
       "y": -100.0,
       "z": 2351.28125
     },
-    "96200496298": {
-      "x": 7350.75,
-      "y": -74.15625,
-      "z": 2349.875
-    },
     "645889201314": {
       "x": 7311.15625,
       "y": -70.78125,
       "z": 2326.84375
+    },
+    "96200496298": {
+      "x": 7350.75,
+      "y": -74.15625,
+      "z": 2349.875
     },
     "286915545683": {
       "x": 7375.125,
@@ -1449,11 +1500,6 @@
       "y": -81.9375,
       "z": 2367.90625
     },
-    "2968493304129": {
-      "x": 7336.21875,
-      "y": -71.5625,
-      "z": 2312.1875
-    },
     "1195644982434": {
       "x": 7326.03125,
       "y": -119.8125,
@@ -1463,6 +1509,11 @@
       "x": 7301.3125,
       "y": -102.4375,
       "z": 2302.125
+    },
+    "2968493304129": {
+      "x": 7336.21875,
+      "y": -71.5625,
+      "z": 2312.1875
     },
     "561776675411": {
       "x": 7312.59375,

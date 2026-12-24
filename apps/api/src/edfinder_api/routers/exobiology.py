@@ -166,7 +166,9 @@ class ExobiologyTarget(_Model):
     # The pay to expect, all chances counted; or, where nothing is known to be
     # there, the pay if the best species that can grow there is.
     pay_cr: int
-    # Its part of the stop's minutes: what is left of a trip without it.
+    # The pay if all that counts is there, the bonus's odds counted.
+    pay_if_there_cr: int
+    # Its part of the stop's minutes, by how likely it is that they land.
     minutes: float
     gravity_g: float
     temperature_k: float
@@ -203,7 +205,12 @@ class ExobiologyStop(_Model):
     evidence: Literal["known", "possible", "not_counted"]
     # Estimates, for the trip as a whole.
     pay_cr: int
+    # If all that counts is there, on every planet.
+    pay_if_there_cr: int
     minutes: float
+    # What it takes longer where none of it is there: in ``minutes`` as often as
+    # that happens.
+    minutes_if_nothing: float
     cr_per_hour: int
     targets: list[ExobiologyTarget]
 
@@ -585,7 +592,8 @@ def _stop(rank: int, one: targets.Stop) -> ExobiologyStop:
     return ExobiologyStop(
         rank=rank, system=ExobiologyPlace(id64=str(one.system.id64), name=one.system.name),
         distance_ly=round(one.system.distance_ly, 1), jumps=one.jumps, planets_known=one.planets_known,
-        evidence=one.evidence, pay_cr=round(one.pay_cr), minutes=round(one.minutes, 1),
+        evidence=one.evidence, pay_cr=round(one.pay_cr), pay_if_there_cr=round(one.pay_if_there_cr),
+        minutes=round(one.minutes, 1), minutes_if_nothing=round(ranking.minutes_if_nothing(one.planets_known), 2),
         cr_per_hour=round(one.cr_per_hour), targets=[_target(target) for target in one.targets])
 
 
@@ -606,7 +614,8 @@ def _target(one: targets.Target) -> ExobiologyTarget:
                                 visited_since=one.walked.visited_since),
         bonus=ExobiologyBonus(chance=round(one.bonus.chance, 3), basis=one.bonus.basis,
                               measured_walked=one.bonus.walked, measured=one.bonus.of),
-        pay_cr=round(one.pay_cr), minutes=round(one.landing_minutes, 2), gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,
+        pay_cr=round(one.pay_cr), pay_if_there_cr=round(one.pay_if_there_cr),
+        minutes=round(one.landing_minutes, 2), gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,
         atmosphere=planet.atmosphere, pressure_atm=one.pressure_atm,
         star=star and ExobiologyStar(state=star.state, star_class=star.star_class),
         landing=first.landing, record_at=planet.updated_at,

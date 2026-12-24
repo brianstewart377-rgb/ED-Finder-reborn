@@ -44,6 +44,10 @@
   const worth = $derived(
     stop.planets.reduce((sum, planet) => sum + planet.worth_cr, 0),
   );
+  /** The pay when it is found; none in a search kept from before this. */
+  const there = $derived(
+    stop.planets.reduce((sum, planet) => sum + (planet.there_cr ?? 0), 0),
+  );
 </script>
 
 <section aria-label="Next exobiology target" data-testid="now-target">
@@ -54,7 +58,12 @@
       )}{/snippet}
     {#snippet dial()}{#if worth > 0}<p class="worth">
           <strong>{millions(worth, 0)}</strong>
-          <span>{stop.known ? 'worth about' : 'if it is there'}</span>
+          <span>{stop.known ? 'on average' : 'if it is there'}</span>
+          {#if stop.known && worth < there * 0.9}<small
+              >{millions(there, 0)} if {stop.planets.length > 1
+                ? 'all of it'
+                : 'it'} is there</small
+            >{/if}
         </p>{/if}{/snippet}
     <ul>
       {#each stop.planets.slice(0, LINES) as planet (planet.id)}
@@ -97,6 +106,10 @@
     font-size: 1.7rem;
     line-height: 1;
     text-shadow: var(--number-glow);
+  }
+  .worth small {
+    color: var(--text-on-plate);
+    font-size: 0.75rem;
   }
   .worth span {
     order: -1;

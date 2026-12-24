@@ -19,6 +19,7 @@
     jumpsText,
     millions,
     onDay,
+    payFigures,
     starReason,
     waterInTheAir,
   } from './exobiology';
@@ -51,11 +52,12 @@
   );
   const others = $derived(stop.targets.length - 1);
   const arrival = $derived(target.distance_to_arrival_ls ?? null);
+  const [first, there] = $derived(
+    payFigures({ ...stop, evidence: target.evidence }, [target]),
+  );
   const figures = $derived([
-    {
-      label: target.evidence === 'known' ? 'worth' : 'if it is there',
-      text: millions(target.pay_cr, 0),
-    },
+    first,
+    ...(there ? [there] : []),
     { label: 'gravity', text: `${target.gravity_g.toFixed(2)} g` },
     ...(arrival === null
       ? []
@@ -120,10 +122,15 @@
       </dd>
       <dt>Worth</dt>
       <dd>
-        About {millions(target.pay_cr, 0)}, the odds of the bonus counted{target.evidence ===
-        'known'
-          ? ''
-          : `, if ${counted[0].name} is there`}.
+        {#if there}
+          About {first.text} on average, how likely it is to be there counted. {there.text}
+          {there.label}, the odds of the bonus counted.
+        {:else}
+          About {millions(target.pay_cr, 0)}, the odds of the bonus counted{target.evidence ===
+          'known'
+            ? ''
+            : `, if ${counted[0].name} is there`}.
+        {/if}
         {#if target.finds.length > counted.length}
           {target.evidence === 'known'
             ? 'What only can grow here adds nothing.'
@@ -141,7 +148,7 @@
           : ', if you land'}, the way there included{#if stop.evidence === 'known'}:
           roughly
           {millions(stop.cr_per_hour, 0)} an hour. That is a rough guide and on the
-          high side; use it to compare{/if}.
+          high side, as pauses and the way to sell are not in it; use it to compare{/if}.
       </dd>
       {#if target.record_at}
         <dt>Last reported</dt>
@@ -196,7 +203,8 @@
                 : `${find.sample_spacing_m} m`,
             )
             .join(', ')}
-          apart.
+          apart. The Nomad has a biological scanner of its own, which finds life from
+          its cockpit.
         </li>
         <li>
           Sell them soon. Players report that the bonus goes to the first to
