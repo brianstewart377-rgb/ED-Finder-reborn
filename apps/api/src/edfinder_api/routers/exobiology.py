@@ -592,6 +592,14 @@ def _target(one: targets.Target) -> ExobiologyTarget:
         sampled_at=one.sampled_at)
 
 
+async def _whose(connection: asyncpg.Connection, account_id: uuid.UUID, fid: str | None) -> targets.Whose | None:
+    """The one of the member's commanders with this Frontier ID. One who is not
+    theirs, or no longer, is as if nobody had been named."""
+    return next((targets.Whose(one["commander_id"], one["journal_fid"])
+                 for one in await verified_commanders(connection, account_id)
+                 if one["journal_fid"] == fid), None) if fid else None
+
+
 async def _member(request: Request):
     user = await get_request_user(request)
     if user is None:
@@ -787,11 +795,8 @@ async def exobiology_where_to_sell(request: Request, response: Response,
     found = to_sell.Nearest()
     try:
         async with pool.acquire() as connection:
-            # One who is not theirs, or no longer, is as if nobody had been named.
-            whose = next((targets.Whose(one["commander_id"], one["journal_fid"])
-                          for one in await verified_commanders(connection, user.account_id)
-                          if one["journal_fid"] == commander), None) if commander else None
-            seen = await targets.last_seen(connection, schema, user.account_id, whose)
+            seen = await targets.last_seen(connection, schema, user.account_id,
+                                           await _whose(connection, user.account_id, commander))
             start = int(near) if near is not None else seen and seen.id64
             here = await _place(connection, schema, start) if start and start < 1 << 63 else None
             if here:
@@ -872,8 +877,12 @@ def _passed(one: targets.Target, seen: targets.LastSeen | None, read: flown_past
 @router.get("/flown-past", response_model=ExobiologyFlownPast, operation_id="getExobiologyFlownPast")
 @limiter.limit(settings.rate_limit_search)
 async def exobiology_flown_past(request: Request, response: Response,
+                                commander: Optional[Fid] = Query(
+                                    None, description="How far they are is from where this one of the member's "
+                                                      "commanders was last seen, by the Frontier ID"),
                                 pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyFlownPast:
-    """Planets with life in the member's own journals that they never sampled."""
+    """Planets with life in the member's own journals that they never sampled,
+    whichever of their commanders flew past."""
     user = await _member(request)
     private = {"Cache-Control": "private, no-store"}
     response.headers.update(private)
@@ -881,7 +890,8 @@ async def exobiology_flown_past(request: Request, response: Response,
     started = time.monotonic()
     try:
         async with pool.acquire() as connection:
-            seen = await targets.last_seen(connection, schema, user.account_id)
+            seen = await targets.last_seen(connection, schema, user.account_id,
+                                           await _whose(connection, user.account_id, commander))
             here = seen and (await targets.places(connection, schema, [seen.id64])).get(seen.id64)
             found = await flown_past.read(connection, schema, user.account_id, here)
     except asyncpg.exceptions.QueryCanceledError as error:

@@ -1,8 +1,10 @@
 <script lang="ts">
   // "Flown past": planets in the member's own journals with life they never
   // sampled, the nearest or the best paid first, each with a way back to it.
-  // Read when the view is first opened.
-  import { onDestroy, onMount } from 'svelte';
+  // Read when the view is first opened, from where the commander who is picked
+  // was last seen. Once they are elsewhere it says so, and looks from there when
+  // it is asked to: many lines are read for it, and the list may be in use.
+  import { onDestroy, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import {
     getExobiologyFlownPast,
@@ -15,6 +17,8 @@
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { mapHref } from '$lib/features/map/map-href';
+  import { whereNow } from '$lib/features/last-seen/last-seen';
+  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import BringButton from './BringButton.svelte';
   import ChanceDial from './ChanceDial.svelte';
@@ -32,8 +36,15 @@
   import { markedPlanets, planetMarks } from './planet-marks';
 
   let {
+    shown = true,
+    upTo = null,
     onbring = null,
   }: {
+    /** The view is open. */
+    shown?: boolean;
+    /** Until when it is known what they sampled, and of whom, where that is not
+     * now, or not of all of them. */
+    upTo?: string | null;
     /** Opens what brings their journals up to date; null when they are. */
     onbring?: (() => void) | null;
   } = $props();
@@ -56,21 +67,43 @@
   );
   const note = $derived(answer && leftOut(answer, order, marked));
 
-  onMount(() => void ask());
+  const where = createLastSeen(() => shown);
+  /** Where they are, when the distances are from somewhere else. */
+  const moved = $derived(
+    where.chosen &&
+      answer &&
+      where.chosen.system.id64 !== answer.last_seen.system?.id64
+      ? where.chosen
+      : null,
+  );
+  /** Whose place the distances are from, by name where they have two. */
+  let whose = $state<string | null>(null);
+  let looking = $state(false);
+  let begun = false;
+  // Once it is known who is picked.
+  $effect(() => {
+    if (!where.settled || begun) return;
+    begun = true;
+    untrack(() => void ask());
+  });
   onDestroy(() => asking.abort());
 
   async function ask(): Promise<void> {
+    const from = where.chosen;
     failed = false;
+    looking = true;
     try {
-      answer = await getExobiologyFlownPast(asking.signal);
+      answer = await getExobiologyFlownPast(from?.fid ?? null, asking.signal);
+      whose = from?.commander ?? null;
       now = new Date();
     } catch {
       if (!asking.signal.aborted) failed = true;
     }
+    looking = false;
   }
 </script>
 
-{#if failed}
+{#if failed && !answer}
   <p role="alert" data-testid="exo-flown-problem">
     Your journals could not be read right now.
     <Key onclick={() => void ask()}>Try again</Key>
@@ -87,14 +120,26 @@
 {:else}
   <div class="summary" data-testid="exo-flown-total">
     <h2>{totalPassed(answer)}</h2>
-    {#if nearLine(answer)}
-      <p data-testid="exo-flown-near">{nearLine(answer)}</p>
+    {#if nearLine(answer, whose)}
+      <p data-testid="exo-flown-near">{nearLine(answer, whose)}</p>
+    {/if}
+    {#if moved}
+      {@const [who, place, when] = whereNow(moved, where.now)}
+      <p class="moved" data-testid="exo-flown-moved">
+        <span role="status">{who} <strong>{place}</strong> {when}.</span>
+        <Key disabled={looking} onclick={() => void ask()}
+          >{looking ? 'Looking…' : 'Look from there'}</Key
+        >
+        {#if failed}<span role="alert"
+            >Your journals could not be read right now.</span
+          >{/if}
+      </p>
     {/if}
     <p>
       <Term
         label="Not in the journals ED-Finder has"
         help="A sample you took is known here only from your journals. One you lost by dying before you sold it counts as not taken. Systems people live in are left out: the first-time bonus is gone there."
-      />, up to {onDay(answer.read_to)}.
+      />, up to {upTo ?? onDay(answer.read_to)}.
       {#if onbring}<BringButton
           words="Bring it up to date"
           onpress={onbring}
@@ -184,6 +229,16 @@
     margin: 0;
     font-size: 0.88rem;
     line-height: 1.6;
+  }
+  .summary .moved {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.8rem;
+    margin-block: 0.35rem;
+  }
+  .moved strong {
+    color: var(--name);
   }
   .words {
     margin: 0;

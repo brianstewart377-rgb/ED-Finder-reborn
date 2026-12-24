@@ -37,8 +37,7 @@
   let view = $state<View>(asked);
   let opened = $state<readonly View[]>([asked]);
   const member = $derived(!$auth.loading && $auth.authenticated);
-  // Read once, when the page opens: what is not sold is said above the targets
-  // too.
+  // What is not sold is said above the targets too.
   const carried = createCarried();
   const pcs = createYourPcs(() => Boolean(carried.answer?.plugin_heard_at));
   /** The planned trip that "Add to trip" adds to: the one changed last. */
@@ -211,6 +210,10 @@
     hidden={view !== 'flown'}
   >
     {#if opened.includes('flown')}<FlownPast
+        shown={view === 'flown'}
+        upTo={upTo &&
+          atTime(upTo.at, carried.now) +
+            (upTo.whose ? ` for ${upTo.whose}` : '')}
         onbring={upTo ? () => bring(null) : null}
       />{/if}
   </div>

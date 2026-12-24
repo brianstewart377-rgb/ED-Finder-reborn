@@ -92,16 +92,23 @@ export function totalPassed(answer: ExobiologyFlownPast): string {
   }`;
 }
 
-/** How many of those are near, or null where nobody knows where they are. */
-export function nearLine(answer: ExobiologyFlownPast): string | null {
+/** How many of those are near, and near where; null where nobody knows where
+ * they are. `whose`: the commander's name, where they have two. */
+export function nearLine(
+  answer: ExobiologyFlownPast,
+  whose: string | null = null,
+): string | null {
   const { within_100_ly: close, within_1000_ly: near, total } = answer;
   if (typeof close !== 'number' || typeof near !== 'number' || total === 0)
     return null;
-  if (near === 0) return 'None within 1,000 ly of where you were last seen.';
+  const seen = `${whose ?? 'you'} ${whose ? 'was' : 'were'} last seen`;
+  const { system } = answer.last_seen;
+  const there = system ? `${system.name}, where ${seen}` : `where ${seen}`;
+  if (near === 0) return `None within 1,000 ly of ${there}.`;
   const count = (many: number) => (many === 0 ? 'None' : figure(many));
-  return close === near
-    ? `${count(close)} within 100 ly of where you were last seen.`
-    : `${count(close)} within 100 ly of where you were last seen, ${figure(near)} within 1,000 ly.`;
+  return `${count(close)} within 100 ly of ${there}${
+    close === near ? '' : `, and ${figure(near)} within 1,000 ly`
+  }.`;
 }
 
 /** What the list leaves out, or null. */
