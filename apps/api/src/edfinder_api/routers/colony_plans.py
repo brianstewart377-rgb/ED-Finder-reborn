@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, Re
 from pydantic import AfterValidator, AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field
 from pydantic import StringConstraints, model_validator
 
-from edfinder_api import colony_plans as plans
+from edfinder_api import changes, colony_plans as plans
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -279,6 +279,7 @@ async def _save(request: Request, response: Response, pool: asyncpg.Pool, plans_
 
 @router.put("/{system_id64}/plan", response_model=ColonyPlanSaved, operation_id="putMyPlan")
 @limiter.limit("240/minute")
+@changes.says(changes.PLANS)
 async def put_my_plan(
     request: Request, response: Response, system_id64: SystemInPath, plans_of: PlansOf, body: ColonyPlanSave,
     pool: asyncpg.Pool = Depends(get_pool),
@@ -289,6 +290,7 @@ async def put_my_plan(
 
 @router.put("/{system_id64}/copies/{copy_id}", response_model=ColonyPlanSaved, operation_id="putMyPlanCopy")
 @limiter.limit("240/minute")
+@changes.says(changes.PLANS)
 async def put_my_plan_copy(
     request: Request, response: Response, system_id64: SystemInPath, copy_id: CopyId, plans_of: PlansOf,
     body: ColonyPlanSave, pool: asyncpg.Pool = Depends(get_pool),
@@ -299,6 +301,7 @@ async def put_my_plan_copy(
 
 @router.delete("/{system_id64}/copies/{copy_id}", status_code=204, operation_id="deleteMyPlanCopy")
 @limiter.limit("240/minute")
+@changes.says(changes.PLANS)
 async def delete_my_plan_copy(
     request: Request, response: Response, system_id64: SystemInPath, copy_id: CopyId, plans_of: PlansOf,
     pool: asyncpg.Pool = Depends(get_pool),
@@ -315,6 +318,7 @@ async def delete_my_plan_copy(
 
 @router.put("/{system_id64}/favourite", status_code=204, operation_id="starMyPlan")
 @limiter.limit("120/minute")
+@changes.says(changes.PLANS)
 async def star_my_plan(
     request: Request, response: Response, system_id64: SystemInPath, plans_of: PlansOf, body: ColonyPlanStar,
     pool: asyncpg.Pool = Depends(get_pool),

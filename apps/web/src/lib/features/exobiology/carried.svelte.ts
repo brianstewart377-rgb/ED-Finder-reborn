@@ -7,15 +7,12 @@ import {
   type ExobiologyMySamples,
   type ExobiologyWhereToSell,
 } from '$lib/api/client';
+import { whenChanged } from '$lib/api/pulse';
 import { onComingBack, signInEnded } from '$lib/api/while-open';
+import { ABOARD } from './aboard';
 import { carriedBy } from './selling';
 
 const MINUTE = 60_000;
-/** While the page is in view. All of the member's scans are read for it: no
- * oftener than this. */
-const AGAIN_EVERY_MS = 10 * MINUTE;
-/** Read longer ago than this, it is asked again as they come back to the page. */
-const OLD_MS = 5 * MINUTE;
 
 /** Always made anew, and never changed. */
 const atThisMoment = (): Date => new Date(Date.now());
@@ -63,51 +60,45 @@ export function createCarried(
   /** The newest question for each: an older one that comes later is dropped. */
   const newest: Record<string, symbol> = {};
   let now = $state.raw(atThisMoment());
-  /** When it was asked last, answered or not. */
-  let askedAt = 0;
   /** It is being asked by itself, and they were seen elsewhere meanwhile. */
   let quietly = false;
   let jumped = false;
   $effect(() => {
-    const timer = setInterval(() => {
-      now = atThisMoment();
-      if (document.visibilityState === 'visible') again(AGAIN_EVERY_MS);
-    }, MINUTE);
-    const stop = onComingBack(() => {
-      now = atThisMoment();
-      again(OLD_MS);
-    });
+    const tick = () => (now = atThisMoment());
+    const timer = setInterval(tick, MINUTE);
+    const stops = [onComingBack(tick), whenChanged(ABOARD, again)];
     return () => {
       clearInterval(timer);
-      stop();
+      for (const stop of stops) stop();
     };
   });
 
   /** Asks by itself: what they carry, and then where to sell it. What is on the
    * page stays until there is something to take its place, and when the site
-   * does not answer. */
-  function again(after: number): void {
+   * does not answer. False: it did not, and is to be asked again. */
+  async function again(): Promise<boolean> {
     const mine = asking;
-    if (!mine || answer === null || quietly) return;
-    if (Date.now() - askedAt < after) return;
+    if (!mine || answer === null || quietly) return true;
     quietly = true;
     jumped = false;
-    askedAt = Date.now();
-    void getExobiologyMySamples(mine.signal)
-      .then((found) => {
-        // Unless they have asked themselves meanwhile, or said something.
-        if (mine.signal.aborted) return;
-        quietly = false;
-        looked = [];
-        void show(found);
-      })
-      .catch((cause) => {
-        if (mine.signal.aborted) return;
-        quietly = false;
-        trouble = cause;
-        if (jumped && !signInEnded(cause)) lookAgain();
-      })
-      .finally(() => (quietly = false));
+    try {
+      const found = await getExobiologyMySamples(mine.signal);
+      // Unless they have asked themselves meanwhile, or said something.
+      if (mine.signal.aborted) return true;
+      quietly = false;
+      looked = [];
+      void show(found);
+      return true;
+    } catch (cause) {
+      if (mine.signal.aborted) return true;
+      quietly = false;
+      trouble = cause;
+      if (signInEnded(cause)) return true;
+      if (jumped) lookAgain();
+      return false;
+    } finally {
+      quietly = false;
+    }
   }
 
   function lookAgain(): void {
@@ -140,7 +131,6 @@ export function createCarried(
   function begin(): AbortSignal {
     asking?.abort();
     asking = new AbortController();
-    askedAt = Date.now();
     looked = [];
     failed = false;
     trouble = null;

@@ -22,6 +22,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 
+from edfinder_api import changes
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -189,6 +190,7 @@ async def get_journal_trips(
 
 @router.post("", response_model=JournalTrip, status_code=201, operation_id="addJournalTrip")
 @limiter.limit("60/minute")
+@changes.says(changes.NOTES)
 async def add_journal_trip(
     request: Request, response: Response, body: JournalTripNew, pool: asyncpg.Pool = Depends(get_pool),
 ) -> JournalTrip:
@@ -210,6 +212,7 @@ async def add_journal_trip(
 
 @router.put("/{trip_id}", response_model=JournalTrip, operation_id="changeJournalTrip")
 @limiter.limit("60/minute")
+@changes.says(changes.NOTES)
 async def change_journal_trip(
     request: Request, response: Response, trip_id: uuid.UUID, body: JournalTripDays,
     pool: asyncpg.Pool = Depends(get_pool),
@@ -228,6 +231,7 @@ async def change_journal_trip(
 
 @router.post("/{trip_id}/end", response_model=JournalTrip, operation_id="endJournalTrip")
 @limiter.limit("60/minute")
+@changes.says(changes.NOTES)
 async def end_journal_trip(
     request: Request, response: Response, trip_id: uuid.UUID, body: JournalTripEnd,
     pool: asyncpg.Pool = Depends(get_pool),
@@ -248,6 +252,7 @@ async def end_journal_trip(
 
 @router.delete("/{trip_id}", status_code=204, operation_id="removeJournalTrip")
 @limiter.limit("60/minute")
+@changes.says(changes.NOTES)
 async def remove_journal_trip(
     request: Request, response: Response, trip_id: uuid.UUID, pool: asyncpg.Pool = Depends(get_pool),
 ) -> None:

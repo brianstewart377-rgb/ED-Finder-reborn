@@ -61,7 +61,7 @@
     queryKey: queryKeys.myFactions(accountId ?? ''),
     queryFn: ({ signal }: { signal: AbortSignal }) => getMyFactions(signal),
     enabled: accountId !== null,
-    ...whileOpen(10),
+    ...whileOpen({ marks: 60, notes: 60, haul: 600, plans: 600 }),
     retry: false,
   }));
   const answer = $derived(accountId ? asked.data : undefined);

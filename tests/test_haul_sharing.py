@@ -111,6 +111,7 @@ def shared_database(database, monkeypatch):
                 "SELECT account_state FROM v3_identity.account WHERE account_id = %s", (account,)
         ).fetchone() != ("ACTIVE",):
             return None
+        request.state.member = account
         return AuthenticatedUser(account_id=account, commander_name=None, is_owner=False,
                                  recent_auth_at=datetime.now(timezone.utc), session_id=uuid.uuid4())
     monkeypatch.setattr(haul_route, "get_request_user", who_is_asking)

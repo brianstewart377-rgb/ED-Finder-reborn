@@ -62,6 +62,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Optional, Sequence
 
+from edfinder_api.changes import CARRIERS, HAUL
+
 DEPOT = "ColonisationConstructionDepot"
 DOCKED = "Docked"
 # Written when the game starts (or the commander is brought back) at a place:
@@ -238,6 +240,9 @@ class Outcome:
     left_for_later: int = 0
     refused: int = 0
     reasons: list = field(default_factory=list)
+    # What is another than before (changes.py), and the sites of the lists kept.
+    changed: set[str] = field(default_factory=set)
+    markets: set[int] = field(default_factory=set)
 
 
 async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
@@ -401,7 +406,8 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             places.append(carrier_place.docked_at(event, at_carrier))
             docked = site_of(event)
             if docked is not None:
-                await _name_earlier_readings(conn, account_id, docked)
+                if await _name_earlier_readings(conn, account_id, docked):
+                    outcome.changed.add(HAUL)
             else:
                 outcome.left_for_later += 1
             continue
@@ -420,18 +426,21 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
         if reading.market_id in gone and reading.read_at > gone[reading.market_id]:
             # The member removed this build from their list, and has docked at it since.
             await removed.put_back(conn, account_id, reading.market_id, reading.read_at)
+            outcome.changed.add(HAUL)
             del gone[reading.market_id]
         if await _keep(conn, account_id, reading, site, whose):
             outcome.kept += 1
+            outcome.markets.add(reading.market_id)
         else:
             outcome.repeated += 1
+    before = outcome.kept
     for carrier_id, (moment, found) in stats.items():
         if await carrier.keep_stats(conn, account_id, found, moment, journal_fid):
             outcome.kept += 1
         else:
             outcome.repeated += 1
-    if where_kept:
-        await _keep_whereabouts(conn, account_id, own, places, jumps, located, outcome)
+    if where_kept and await _keep_whereabouts(conn, account_id, own, places, jumps, located, outcome):
+        outcome.changed.add(CARRIERS)
     for moment, carrier_id, goods in lists:
         if journal_fid is not None:
             await carrier.tag_owner(conn, account_id, carrier_id, journal_fid)
@@ -446,6 +455,8 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             outcome.kept += 1
         else:
             outcome.repeated += 1
+    if outcome.kept > before:
+        outcome.changed.add(CARRIERS)
     if loadouts:
         # Only the newest matters, the newest hauler's if the batch has one; the
         # others in the batch are spent.
@@ -461,16 +472,18 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             outcome.kept += 1
         else:
             outcome.repeated += 1
+    if outcome.kept:
+        outcome.changed.add(HAUL)
     outcome.reasons = outcome.reasons[:20]
     return outcome
 
 
 async def _keep_whereabouts(conn: Any, account_id: uuid.UUID, own: set[int], places: Sequence[Any],
-                            jumps: Sequence[Any], located: Sequence[Any], outcome: Outcome) -> None:
+                            jumps: Sequence[Any], located: Sequence[Any], outcome: Outcome) -> bool:
     """Keep where the member's own carriers are and the jumps asked for: of
     each carrier the newest of the batch, unless something as new is kept.
     ``located`` is the ones of ``places`` with a line of their own to count; a
-    docking is not counted, here as elsewhere."""
+    docking is not counted, here as elsewhere. Whether anything was kept."""
     from . import carrier_place
 
     kept = []
@@ -484,6 +497,7 @@ async def _keep_whereabouts(conn: Any, account_id: uuid.UUID, own: set[int], pla
     counted = sum(1 for one in (*located, *jumps) if any(one is each for each in kept))
     outcome.kept += counted
     outcome.repeated += len(located) + len(jumps) - counted
+    return bool(kept)
 
 
 async def _keep_hold_size(conn: Any, account_id: uuid.UUID, size: int, moment: datetime) -> bool:
@@ -593,13 +607,15 @@ NAME_THE_COMMANDER_SQL = """
 """
 
 
-async def _name_earlier_readings(conn: Any, account_id: uuid.UUID, site: Site) -> None:
-    await conn.execute(
+async def _name_earlier_readings(conn: Any, account_id: uuid.UUID, site: Site) -> bool:
+    """Whether there were any."""
+    done = await conn.execute(
         """UPDATE v3_private.haul_site_reading
               SET system_id64 = $3, site_name = $4, site_type = $5
             WHERE owner_account_id = $1 AND market_id = $2 AND site_name IS NULL""",
         account_id, site.market_id, site.system_id64, site.name, site.kind,
     )
+    return done != "UPDATE 0"
 
 
 async def ready(conn: Any) -> bool:

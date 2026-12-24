@@ -40,7 +40,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import member_marks
+from edfinder_api import changes, member_marks
 from edfinder_api.config import limiter, log
 from edfinder_api.deps import get_pool, log_slow
 from edfinder_api.exobiology import rules, targets
@@ -276,4 +276,5 @@ async def skip_plugin_target(
                 await member_marks.change(conn, account, [
                     member_marks.Change(member_marks.PLANET, str(row["body_pk"]), "skip", body.minutes_ago)
                     for row in found], from_before=True)
+            changes.tell(account, changes.MARKS)
         return PluginSkipKept(kept=bool(found))

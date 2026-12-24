@@ -60,7 +60,7 @@ export function createMyColonies(
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getHaulColonies(planned, signal),
       enabled: accountId !== null && (shown().colonies || shown().planned),
-      ...whileOpen(5),
+      ...whileOpen({ haul: 60 }),
       retry: 0,
       // Switching the plans on leaves the same member's colonies in place.
       placeholderData: (

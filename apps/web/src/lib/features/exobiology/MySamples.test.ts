@@ -20,6 +20,7 @@ import type {
   ExobiologyWhereToSell,
 } from '$lib/api/client';
 import { commanderShown } from '$lib/persistence/stores';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
 import places from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
@@ -66,6 +67,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   localStorage.clear();
   commanderShown.set('all');
+  fakeChanges.begin();
   session.set({ loading: false, authenticated: true });
   asked.mockReset().mockResolvedValue(real);
   vi.mocked(api.getExobiologyLastSeen).mockReset().mockResolvedValue({});
@@ -151,7 +153,7 @@ describe('the two views', () => {
     const lookAgain = async () => {
       const seen = vi.mocked(api.getExobiologyLastSeen).mock.calls.length;
       vi.setSystemTime(Date.now() + 60_000);
-      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+      fakeChanges.say('place');
       await waitFor(() =>
         expect(
           vi.mocked(api.getExobiologyLastSeen).mock.calls.length,

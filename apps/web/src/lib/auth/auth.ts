@@ -6,6 +6,7 @@ import {
   frontierLoginUrl,
   getAuthSession,
 } from '$lib/api/client';
+import { begin, forget } from '$lib/api/pulse';
 import { showingFor, whenSomebodyElse } from '$lib/api/shown-for';
 import { adminToken } from '$lib/persistence/stores';
 import { forgetInvite, keptInvite, signInWithInvite } from './invite';
@@ -47,6 +48,9 @@ export function createAuthStore(
   let operationGeneration = 0;
   const accept = (session: Awaited<ReturnType<AuthApi['session']>>) => {
     showingFor(session.user?.account_id ?? null);
+    // Before any page asks: what changes from here on is asked again.
+    if (!session.user) forget();
+    else if (session.changes) begin(session.user.account_id, session.changes);
     // Somebody is in: an invite this tab still holds has done its work.
     if (session.authenticated) forgetInvite();
     state.set({

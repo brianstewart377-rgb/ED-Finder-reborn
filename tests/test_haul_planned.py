@@ -28,6 +28,7 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://haul-planned-test.invalid")
 
+from edfinder_api import changes  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.cpe import cargo  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
@@ -202,7 +203,7 @@ def ticked(site, hauler):  # noqa: F811
         ticked.steps = counted((), {}, steps)
         site.ticks = {str(one.market_id): "on" if one.market_id in real else "off" for one in the_haul().builds}
         site.haul = {"listed": depot_lists()[:listed]}
-        sums.changed(MEMBER)
+        changes.tell(MEMBER, changes.HAUL)
         hauler.tracker.choose(tracker.TICKED)
         hauler.later()
         return hauler.shows()
@@ -323,10 +324,10 @@ def test_only_the_members_own_plans_and_ticks_and_never_a_copy(site, events_data
                 "INSERT INTO v3_private.haul_site_reading (owner_account_id, market_id, read_at, system_id64, site_name, "
                 "progress, complete, failed, needs) VALUES (%s, 1, now(), %s, 'Womack Landing', 1, true, false, '[]'::jsonb)",
                 (MINE, LP_634_1))
-            sums.changed(MINE)
+            changes.tell(MINE, changes.HAUL)
             asks.append(await ask(pool))
             events_database.execute("DROP TABLE v3_private.colony_plan")
-            sums.changed(MINE)
+            changes.tell(MINE, changes.HAUL)
             asks.append(await ask(pool))
             return out, asks
         finally:

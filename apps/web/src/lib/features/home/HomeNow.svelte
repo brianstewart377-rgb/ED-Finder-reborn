@@ -22,6 +22,7 @@
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import { claimMarks } from '$lib/features/build/claim-marks';
   import { clocksOf } from '$lib/features/build/first-port';
+  import { ABOARD } from '$lib/features/exobiology/aboard';
   import {
     nextTarget,
     nextTargets,
@@ -53,19 +54,12 @@
   import { createSaying } from '$lib/features/exobiology/saying.svelte';
   import UpToDatePanel from '$lib/features/exobiology/UpToDatePanel.svelte';
 
-  /** While the page is in view, what the plugin sends shows by itself. */
-  const AGAIN_EVERY_MS = 60_000;
-  /** Journals come in now and then, and are the slowest to read. But what they
-   * have on board is only true until they sell it. */
-  const JOURNALS_AGAIN_MIN = 10;
-
   const account = $derived($auth.user?.account_id ?? '');
   const builds = createQuery(() => ({
     queryKey: queryKeys.haulNow(account),
     queryFn: ({ signal }: { signal: AbortSignal }) => getHaul(signal),
     enabled: account !== '',
-    refetchInterval: AGAIN_EVERY_MS,
-    refetchOnWindowFocus: true,
+    ...whileOpen({ haul: 0, pcs: 300 }),
     retry: false,
   }));
   const carriers = createQuery(() => ({
@@ -73,8 +67,7 @@
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getHaulCarriers(null, signal),
     enabled: account !== '',
-    refetchInterval: AGAIN_EVERY_MS,
-    refetchOnWindowFocus: true,
+    ...whileOpen({ carriers: 0 }),
     retry: false,
   }));
   const journals = createQuery(() => ({
@@ -82,7 +75,7 @@
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getExobiologyMySamples(signal),
     enabled: account !== '',
-    ...whileOpen(JOURNALS_AGAIN_MIN),
+    ...whileOpen(ABOARD),
     retry: false,
   }));
 

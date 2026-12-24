@@ -1,8 +1,7 @@
 // The stops the signed-in member has sent to EDMC, a list for each of their
 // commanders, for every place that shows them: one answer from the site, kept in
-// step here. While there are stops left it is asked again every half minute,
-// since EDMC moves on by itself; with none left now and then, as they can be
-// sent from the other PC or the phone.
+// step here: EDMC moves on by itself, and they can be sent from the other PC or
+// the phone.
 //
 // Keyed by the account, so a sign-out or a switch of account never shows
 // another's.
@@ -20,13 +19,16 @@ import {
   type RouteStop,
   type RouteToSend,
 } from '$lib/api/client';
+import { AT_LEAST_EVERY_MS } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
+import { whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import { pickedCommander } from '$lib/features/build/commanders';
 import { commanderShown } from '$lib/persistence/stores';
 
-export const AGAIN_EVERY_MS = 30_000;
-const WITHOUT_STOPS_MS = 2 * 60_000;
+/** While there are stops left: what sells out there is heard by another program
+ * than the site, which cannot say so. */
+export const SOLD_OUT_EVERY_MS = 2 * 60_000;
 
 /** The stops of a Where to buy answer, as they are sent. */
 export function stopsOf(answer: Pick<HaulSellersAnswer, 'stops'>): RouteStop[] {
@@ -79,17 +81,16 @@ export function createMyRoute() {
       there: await getMyRoute(signal),
     }),
     enabled: accountId !== null,
-    staleTime: AGAIN_EVERY_MS / 2,
+    ...whileOpen({ stops: 0 }),
     retry: 0,
-    refetchOnWindowFocus: true,
     refetchInterval: ({
       state,
     }: {
       state: { data?: { there: MyRoutes | undefined } | undefined };
     }) =>
       state.data?.there?.routes.some((one) => one.done < one.stops.length)
-        ? AGAIN_EVERY_MS
-        : WITHOUT_STOPS_MS,
+        ? SOLD_OUT_EVERY_MS
+        : AT_LEAST_EVERY_MS,
   }));
   const signedOutSince = $derived(
     answer.error instanceof ApiError && answer.error.status === 401,

@@ -66,11 +66,19 @@ def redact_request_target(target: str) -> str:
     return redact_key_in_path(redact_frontier_oauth_target(target))
 
 
+# Asked four times a minute by every open page (routers/changes.py): one that was
+# answered is no news.
+CHANGES = '/api/v1/changes'
+
+
 class FrontierOAuthAccessLogFilter(logging.Filter):
-    """Redact the path-with-query argument emitted by Uvicorn access logging."""
+    """Redact the path-with-query argument emitted by Uvicorn access logging,
+    and leave out what an open page asks all day."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
+        if isinstance(args, tuple) and args[2:3] == (CHANGES,) and args[-1] == 200:
+            return False
         if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
             redacted_target = redact_request_target(args[2])
             if redacted_target != args[2]:

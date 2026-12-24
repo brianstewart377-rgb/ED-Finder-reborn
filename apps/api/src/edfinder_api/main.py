@@ -87,6 +87,7 @@ from edfinder_api.routers.last_visit import router as last_visit_router
 from edfinder_api.routers.member_marks import router as member_marks_router
 from edfinder_api.routers.trips_ahead import router as trips_ahead_router
 from edfinder_api.routers.can_claim import router as can_claim_router
+from edfinder_api.routers.changes import router as changes_router
 from edfinder_api.routers.colony_plans import router as colony_plans_router
 from edfinder_api.routers.factions import router as factions_router
 from edfinder_api.share_router import router as share_router
@@ -381,6 +382,7 @@ app.include_router(carrier_link_router)
 app.include_router(exobiology_router)
 app.include_router(system_notes_router)
 app.include_router(my_route_router)
+app.include_router(changes_router)
 app.include_router(member_marks_router)
 app.include_router(last_visit_router)
 app.include_router(trips_ahead_router)

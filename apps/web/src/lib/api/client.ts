@@ -158,6 +158,7 @@ client.interceptors.error.use((error, response, request) => {
 export * from './auth';
 export * from './can-claim';
 export * from './carrier-link';
+export * from './changes';
 export * from './exobiology';
 export * from './factions';
 export * from './find';

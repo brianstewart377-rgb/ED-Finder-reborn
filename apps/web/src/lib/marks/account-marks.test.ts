@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type { MarkChange, Marks } from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
+import { noticeTheWindow } from '$lib/api/while-open';
 import { auth, type AuthState } from '$lib/auth/auth';
 import {
   markedPlanets,
@@ -370,6 +372,7 @@ describe('a page that shows marks and is left open', () => {
       now: new Date('2026-12-23T14:00:00Z'),
       toFake: ['Date', 'setInterval', 'clearInterval'],
     });
+    fakeChanges.begin();
   });
   afterEach(() => {
     cleanup();
@@ -382,25 +385,21 @@ describe('a page that shows marks and is left open', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(planets()).toEqual({});
     accounts.me = { planet: { 1: 'skip' } };
-    await vi.advanceTimersByTimeAsync(4 * MINUTE);
+    fakeChanges.say('marks');
+    await vi.advanceTimersByTimeAsync(0);
     expect(planets()).toEqual({ 1: 'skip' });
 
     read.mockClear();
     await vi.advanceTimersByTimeAsync(60 * MINUTE);
-    expect(read.mock.calls.length).toBeGreaterThan(15);
-    expect(read.mock.calls.length).toBeLessThanOrEqual(20);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(4);
     tabIs('hidden');
     read.mockClear();
     await vi.advanceTimersByTimeAsync(60 * MINUTE);
     expect(read).not.toHaveBeenCalled();
     accounts.me = { planet: { 1: 'skip', 2: 'done' } };
+    noticeTheWindow();
     tabIs('visible');
     await vi.advanceTimersByTimeAsync(0);
     expect(planets()).toEqual({ 1: 'skip', 2: 'done' });
-    // Back from the game, which had the keyboard: the page was in view.
-    accounts.me = { planet: { 2: 'done' } };
-    window.dispatchEvent(new Event('focus'));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(planets()).toEqual({ 2: 'done' });
   });
 });

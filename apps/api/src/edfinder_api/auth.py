@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -292,18 +293,36 @@ SHOWN_FOR = 'X-Signed-In-As'
 SOMEBODY_ELSE = 'Another member is signed in in this browser now.'
 
 
-async def get_request_user(request: Request) -> Optional[AuthenticatedUser]:
+# Who was signed in with a cookie, as looked up last, for the one address that an
+# open page asks four times a minute (routers/changes.py). It goes by this for a
+# minute, so most of its answers take no question of the database, and a sign-in
+# that has ended is told within that minute. No other address goes by it.
+LATELY_SECONDS = 60.0
+_lately: dict[bytes, tuple[float, AuthenticatedUser]] = {}
+
+
+async def get_request_user(request: Request, *, lately: bool = False) -> Optional[AuthenticatedUser]:
     """The signed-in member. Refused when the page asking is another member's.
 
     A request that does not say whose page it is from goes by the cookie alone.
     """
-    authentication = await get_request_authentication(request)
-    if authentication is None:
-        return None
+    cookie = token_digest(request.cookies.get(settings.auth_session_cookie_name, ''))
+    now = time.monotonic()
+    until, user = _lately.get(cookie, (0.0, None))
+    if user is None or not lately or now >= until:
+        authentication = await get_request_authentication(request)
+        for old in [one for one, (its_until, _) in _lately.items() if its_until <= now or one == cookie]:
+            del _lately[old]
+        if authentication is None:
+            return None
+        user = authentication.user
+        _lately[cookie] = (now + LATELY_SECONDS, user)
     shown_for = request.headers.get(SHOWN_FOR)
-    if shown_for and shown_for.strip().lower() != str(authentication.user.account_id):
+    if shown_for and shown_for.strip().lower() != str(user.account_id):
         raise HTTPException(403, SOMEBODY_ELSE, headers={SHOWN_FOR: 'somebody-else'})
-    return authentication.user
+    # For what an address says has changed (changes.says).
+    request.state.member = user.account_id
+    return user
 
 
 def set_session_cookie(

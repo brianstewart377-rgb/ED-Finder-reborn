@@ -18,6 +18,7 @@ import type {
   HaulSellersAnswer,
   HaulSharedBuild,
 } from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { claimMarks, markClaim } from '$lib/features/build/claim-marks';
 import {
@@ -57,6 +58,7 @@ import WHERE from '../../../../cypress/fixtures/journeys/exobiology-where-to-sel
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$lib/api/client', async (original) => ({
   ...(await original<typeof import('$lib/api/client')>()),
+  getChanges: vi.fn(),
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulPace: vi.fn(),
@@ -127,6 +129,8 @@ describe('the front page of a member', () => {
     whosePlace.pick(null);
     theAccount.clear();
     exobiology.hydrate();
+    fakeChanges.begin('one');
+    vi.mocked(api.getChanges).mockImplementation(fakeChanges.answer);
     vi.mocked(api.getHaul).mockResolvedValue(HAUL);
     vi.mocked(api.visitHome).mockResolvedValue({
       lived_in: [],
@@ -196,9 +200,11 @@ describe('the front page of a member', () => {
     const tile = await screen.findByTestId('now-unsold');
     expect(tile).toHaveTextContent('120 M');
     const asked = () => vi.mocked(api.getExobiologyMySamples).mock.calls.length;
-    // The site is away for a while: what is known stays.
-    vi.mocked(api.getExobiologyMySamples).mockRejectedValue(new Error('away'));
-    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    // An hour of flying: the scans come in every two minutes.
+    for (let minute = 0; minute < 60; minute += 2) {
+      fakeChanges.tell('flown', 'place', 'pcs');
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+    }
     expect(screen.getByTestId('now-unsold')).toHaveTextContent('120 M');
     expect(screen.queryByTestId('now-failed')).toBeNull();
     // All of the member's scans are read for it.
@@ -214,7 +220,8 @@ describe('the front page of a member', () => {
         total_cr: 0,
       })),
     });
-    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    fakeChanges.tell('sold', 'flown');
+    await vi.advanceTimersByTimeAsync(75_000);
     expect(screen.queryByTestId('now-unsold')).toBeNull();
   });
 
@@ -761,7 +768,8 @@ describe('the front page of a member', () => {
     const lookAgain = async () => {
       const before = vi.mocked(api.getExobiologyLastSeen).mock.calls.length;
       vi.setSystemTime(Date.now() + 60_000);
-      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+      // They have been seen: a jump, or a scan where they were.
+      fakeChanges.say('place');
       await waitFor(() =>
         expect(
           vi.mocked(api.getExobiologyLastSeen).mock.calls.length,
@@ -809,28 +817,60 @@ describe('the front page of a member', () => {
     render(HomeNow);
     const build = await screen.findByTestId('now-build');
     const line = () => screen.queryByTestId('not-answered');
+    const away = (why: unknown = new Error('away')) => {
+      vi.mocked(api.getHaul).mockRejectedValue(why);
+      vi.mocked(api.getChanges).mockRejectedValue(why);
+    };
     // The computer slept: the first question after it is asked in vain.
-    vi.mocked(api.getHaul).mockRejectedValue(new Error('away'));
+    away();
     vi.setSystemTime(Date.now() + 8 * 60 * 60_000);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(line()).toBeNull();
     vi.mocked(api.getHaul).mockResolvedValue(HAUL);
+    vi.mocked(api.getChanges).mockImplementation(fakeChanges.answer);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(line()).toBeNull();
-    vi.mocked(api.getHaul).mockRejectedValue(new Error('away'));
+    away();
     await vi.advanceTimersByTimeAsync(3 * 60_000);
     expect(line()).toBeNull();
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(line()).toHaveTextContent('ED-Finder has not answered since');
-    vi.mocked(api.getHaul).mockRejectedValue(
-      new ApiError(401, '/api/v1/haul', { detail: 'Sign-in required' }),
-    );
-    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    away(new ApiError(401, '/api/v1/haul', { detail: 'Sign-in required' }));
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(line()).toHaveTextContent('Your sign-in has ended');
     expect(
       screen.getByRole('button', { name: 'Sign in again' }),
     ).toBeInTheDocument();
     expect(build).toBeInTheDocument();
+  });
+
+  it('goes along with a delivery and a carrier within a beat, and asks little while nothing changes', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    });
+    render(HomeNow);
+    await screen.findByTestId('now-build');
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...HAUL,
+      builds: [{ ...SITE, progress: 0.5 }],
+    });
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [{ ...CARRIER, system_name: 'Achenar', jump: null }],
+    });
+    fakeChanges.tell('haul', 'carriers', 'place', 'pcs');
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(screen.getByTestId('now-build')).toHaveTextContent('50%');
+    expect(screen.getByTestId('now-carriers')).toHaveTextContent('Achenar');
+    vi.mocked(api.getHaul).mockClear();
+    vi.mocked(api.getHaulCarriers).mockClear();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(vi.mocked(api.getHaul).mock.calls.length).toBeLessThanOrEqual(4);
+    expect(
+      vi.mocked(api.getHaulCarriers).mock.calls.length,
+    ).toBeLessThanOrEqual(4);
   });
 
   it('waits for nothing slow, and says what could not be read', async () => {

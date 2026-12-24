@@ -95,6 +95,7 @@ from typing import Any, Callable, Optional
 import asyncpg
 import httpx
 
+from edfinder_api import changes
 from edfinder_api.config import settings
 from edfinder_api.haul import carrier, frontier_link as lock, removed
 from edfinder_api.haul.carrier_answer import list_event, list_time, tank_of
@@ -455,6 +456,8 @@ class CarrierReader:
             # belongs: the read broke, took too long or was cut by a shutdown.
             await self._wanted_again(row)
             raise
+        finally:
+            changes.tell(row['account_id'], changes.HAUL, changes.CARRIERS)
 
     async def _read(self, row: asyncpg.Record) -> str:
         """Read the commander whose row was just taken."""

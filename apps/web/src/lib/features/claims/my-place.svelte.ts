@@ -129,7 +129,7 @@ export function createMyPlace(
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getHaulCarriers(null, signal),
     enabled: accountId !== null && system() !== null,
-    ...whileOpen(2),
+    ...whileOpen({ carriers: 30 }),
     retry: 0,
   }));
   colonyProjects.hydrate();
@@ -160,7 +160,7 @@ export function createMyPlace(
     queryKey: HAUL_SITES_KEY,
     queryFn: ({ signal }: { signal: AbortSignal }) => getHaulSites(signal),
     enabled: accountId !== null && colony !== null,
-    ...whileOpen(2),
+    ...whileOpen({ haul: 30 }),
     retry: false,
   }));
   const known = $derived(

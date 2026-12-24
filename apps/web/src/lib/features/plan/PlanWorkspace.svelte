@@ -22,6 +22,7 @@
     removeHaulBuild,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
   import { colonyProjects, planStatsWeighting } from '$lib/persistence/stores';
@@ -180,12 +181,9 @@
     queryKey: HAUL_SITES_KEY,
     queryFn: ({ signal }) => getHaulSites(signal),
     enabled: $auth.authenticated,
-    staleTime: 60_000,
+    // An open plan follows the game.
+    ...whileOpen({ haul: 0 }),
     retry: false,
-    // An open plan follows the game: it asks as often as Haul does, while the
-    // page is in view, and when the member comes back to it.
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: 'always' as const,
   }));
   const realSites = $derived(
     $auth.authenticated && haulSites.data

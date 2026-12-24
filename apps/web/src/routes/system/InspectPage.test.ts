@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import realPlan from '$lib/features/plan/__fixtures__/plan-propose-real.json';
 import * as api from '$lib/api/client';
 import type { AuthState } from '$lib/auth/auth';
+import { fakeChanges } from '$lib/api/fake-changes';
+import { follows } from '$lib/api/pulse';
 import { queryClient } from '$lib/api/query';
 import { referenceSystemDetail } from '$lib/api/v3-system-fixtures';
 import { parseId64 } from '$lib/domain/id64';
@@ -488,6 +490,8 @@ describe('the line under the name', () => {
             },
           ],
         }) as unknown as api.HaulCarriersAnswer;
+      fakeChanges.begin('me');
+      follows(queryClient, async () => {});
       vi.mocked(api.getHaulColonies).mockResolvedValue(answer(500));
       vi.mocked(api.getHaulCarriers).mockResolvedValue(carrier(inspectedId, 2));
       renderInspect();
@@ -498,7 +502,8 @@ describe('the line under the name', () => {
       expect(stands()).toHaveTextContent('here, seen 3 minutes ago');
       vi.mocked(api.getHaulColonies).mockResolvedValue(answer(100));
       vi.mocked(api.getHaulCarriers).mockResolvedValue(carrier('1', 0));
-      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      fakeChanges.say('haul', 'carriers');
+      await vi.advanceTimersByTimeAsync(0);
       expect(stands()).not.toHaveTextContent('Your carrier is here');
       expect(
         screen.getByRole('list', { name: 'Yours here' }),

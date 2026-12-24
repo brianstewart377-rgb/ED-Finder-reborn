@@ -22,7 +22,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
-from edfinder_api import system_notes as notes
+from edfinder_api import changes, system_notes as notes
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -158,6 +158,7 @@ async def get_system_notes(
 
 @router.put("/{system_id64}/note", response_model=SystemNoteSaved, operation_id="putSystemNote")
 @limiter.limit("120/minute")
+@changes.says(changes.NOTES)
 async def put_system_note(
     request: Request, response: Response, system_id64: SystemInPath, body: SystemNoteSave,
     pool: asyncpg.Pool = Depends(get_pool),
@@ -180,6 +181,7 @@ async def put_system_note(
 
 @router.put("/{system_id64}/bookmark", response_model=SystemNoteSaved, operation_id="putSystemBookmark")
 @limiter.limit("120/minute")
+@changes.says(changes.NOTES)
 async def put_system_bookmark(
     request: Request, response: Response, system_id64: SystemInPath, body: SystemBookmark,
     pool: asyncpg.Pool = Depends(get_pool),
@@ -201,6 +203,7 @@ async def put_system_bookmark(
 
 @router.post("/bookmarks", response_model=SystemBookmarksKept, operation_id="addSystemBookmarks")
 @limiter.limit("20/minute")
+@changes.says(changes.NOTES)
 async def add_system_bookmarks(
     request: Request, response: Response, body: SystemBookmarks, pool: asyncpg.Pool = Depends(get_pool),
 ) -> SystemBookmarksKept:

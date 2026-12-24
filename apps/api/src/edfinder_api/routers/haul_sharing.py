@@ -31,10 +31,11 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from edfinder_api import changes
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import builds, sharing, tracker
+from edfinder_api.haul import builds, sharing
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/haul", tags=["haul"])
@@ -126,12 +127,11 @@ async def _asking(
                 yield conn, user.account_id, galaxy
         except sharing.Refused as refused:
             raise HTTPException(refused.status, str(refused)) from None
-    # What the plugin's window was told may name a build that is no longer shared.
-    tracker.changed_for_all()
 
 
 @router.put("/builds/{market_id}/share", response_model=HaulSharing, operation_id="shareHaulBuild")
 @limiter.limit("60/hour")
+@changes.says(changes.HAUL, everybody=True)
 async def share_haul_build(
     request: Request, change: HaulShareChange, market_id: int = MARKET, pool: asyncpg.Pool = Depends(get_pool),
 ) -> HaulSharing:
@@ -151,6 +151,7 @@ async def share_haul_build(
 
 @router.delete("/builds/{market_id}/share", status_code=204, operation_id="stopSharingHaulBuild")
 @limiter.limit("300/hour")
+@changes.says(changes.HAUL, everybody=True)
 async def stop_sharing_haul_build(
     request: Request, market_id: int = MARKET, pool: asyncpg.Pool = Depends(get_pool),
 ) -> None:
@@ -161,6 +162,7 @@ async def stop_sharing_haul_build(
 
 @router.put("/shared/{market_id}/ticked", status_code=204, operation_id="tickSharedHaulBuild")
 @limiter.limit("300/hour")
+@changes.says(changes.HAUL, everybody=True)
 async def tick_shared_haul_build(
     request: Request, body: HaulTicked, market_id: int = MARKET, pool: asyncpg.Pool = Depends(get_pool),
 ) -> None:
@@ -172,6 +174,7 @@ async def tick_shared_haul_build(
 
 @router.put("/builds/{market_id}/bringing", status_code=204, operation_id="bringToHaulBuild")
 @limiter.limit("300/hour")
+@changes.says(changes.HAUL, everybody=True)
 async def bring_to_haul_build(
     request: Request, body: HaulBringingSaid, market_id: int = MARKET, pool: asyncpg.Pool = Depends(get_pool),
 ) -> None:
@@ -184,6 +187,7 @@ async def bring_to_haul_build(
 
 @router.post("/builds/{market_id}/bringing", status_code=204, operation_id="bringAllToHaulBuild")
 @limiter.limit("60/hour")
+@changes.says(changes.HAUL, everybody=True)
 async def bring_all_to_haul_build(
     request: Request, body: HaulBringingAll, market_id: int = MARKET, pool: asyncpg.Pool = Depends(get_pool),
 ) -> None:

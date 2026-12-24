@@ -21,6 +21,7 @@ import {
   type TripAheadStop,
   type TripsAhead,
 } from '$lib/api/client';
+import { whenChanged } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { wordsForAStop } from './trip-ahead';
@@ -375,9 +376,14 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     enabled: shown() && changes.accountId !== null,
     staleTime: STALE_MS,
     retry: 0,
-    // Not over a change that is still to be kept.
-    refetchOnWindowFocus: !changes.pending,
   }));
+  // Changed on another device. Not over a change that is still to be kept.
+  $effect(() =>
+    whenChanged({ notes: 0 }, async () => {
+      if (!shown() || changes.accountId === null) return true;
+      return !changes.pending && !(await answer.refetch()).isError;
+    }),
+  );
   const signedOutSince = $derived(
     answer.error instanceof ApiError && answer.error.status === 401,
   );

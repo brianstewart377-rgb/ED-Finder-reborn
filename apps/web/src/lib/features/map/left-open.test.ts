@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { queryClient } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { forgetKeptResults } from '$lib/features/explore/kept-results';
@@ -31,6 +32,7 @@ vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({ nebulae: {} }));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getAuthSession: vi.fn(),
+  getChanges: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
   getFlightDay: vi.fn(),
   getFlightDays: vi.fn(),
@@ -128,6 +130,8 @@ beforeEach(async () => {
     planned: [],
   });
   known();
+  fakeChanges.begin('account-a');
+  vi.mocked(api.getChanges).mockImplementation(fakeChanges.answer);
   vi.mocked(api.getAuthSession).mockResolvedValue({
     authenticated: true,
     user: {
@@ -170,7 +174,8 @@ describe('the map left open beside the game', () => {
     expect(theCarrier()).toContain('seen 2 minutes ago');
     expect(theCarrier()).toContain('Jumping to Achenar at');
     known(carrier(ACHENAR, 0));
-    await later(20);
+    fakeChanges.tell('carriers');
+    await later(1);
     expect(theCarrier()).toContain('Achenar');
     expect(theCarrier()).not.toContain('Jumping');
     expect(theMap().namesIn('My carriers')).toEqual(['Achenar']);
@@ -198,14 +203,19 @@ describe('the map left open beside the game', () => {
     await waitFor(() => expect(theCarrier()).toContain('Sol'));
     vi.mocked(api.getHaulCarriers).mockRejectedValue(new Error('away'));
     vi.mocked(api.getHaulColonies).mockRejectedValue(new Error('away'));
+    fakeChanges.tell('carriers', 'haul');
     await later(10);
-    expect(calls('getHaulCarriers')).toBeGreaterThan(2);
+    // Once more every minute.
+    expect(calls('getHaulCarriers')).toBeGreaterThan(5);
+    expect(calls('getHaulCarriers')).toBeLessThan(14);
     expect(theCarrier()).toContain('seen 12 minutes ago');
     expect(document.body).not.toHaveTextContent('Could not be read just now');
-    vi.mocked(api.getHaulCarriers).mockRejectedValue(
-      new ApiError(401, 'Unauthorized', { detail: 'Sign-in required' }),
-    );
-    await later(3);
+    const ended = new ApiError(401, 'Unauthorized', {
+      detail: 'Sign-in required',
+    });
+    vi.mocked(api.getHaulCarriers).mockRejectedValue(ended);
+    vi.mocked(api.getChanges).mockRejectedValue(ended);
+    await later(1);
     expect(theCarrier()).toBe('none');
     expect(theMap().namesIn('My carriers')).toEqual([]);
   });
@@ -215,12 +225,16 @@ describe('the map left open beside the game', () => {
     open('/map');
     await waitFor(() => expect(theCarrier()).toContain('Sol'));
     await later(60);
-    expect(calls('getHaulCarriers')).toBeLessThanOrEqual(32);
-    expect(calls('getHaulColonies')).toBeLessThanOrEqual(14);
+    expect(calls('getChanges')).toBeLessThanOrEqual(242);
+    // As it opens, and then every quarter of an hour.
+    expect(calls('getHaulCarriers')).toBeLessThanOrEqual(6);
+    expect(calls('getHaulColonies')).toBeLessThanOrEqual(6);
     tabIs('hidden');
-    const before = calls('getHaulCarriers') + calls('getHaulColonies');
+    const all = () =>
+      calls('getChanges') + calls('getHaulCarriers') + calls('getHaulColonies');
+    const before = all();
     await later(180);
-    expect(calls('getHaulCarriers') + calls('getHaulColonies')).toBe(before);
+    expect(all()).toBe(before);
     known(carrier(ACHENAR, 0));
     tabIs('visible');
     await waitFor(() => expect(theCarrier()).toContain('Achenar'));
@@ -252,7 +266,8 @@ describe('the flight log left open beside the game', () => {
     await waitFor(() => expect(card()).toBeDefined());
     const picked = card();
     vi.mocked(api.getFlightDay).mockResolvedValue(upTo(4));
-    await later(6);
+    fakeChanges.tell('flown', 'place');
+    await later(1.5);
     expect(stops()).toHaveLength(4);
     expect(card()).toBe(picked);
     // The camera stays where the member has it.
@@ -267,7 +282,10 @@ describe('the flight log left open beside the game', () => {
       .reverse();
     open(`/map?log=${before}`);
     await waitFor(() => expect(stops().length).toBeGreaterThan(0));
-    await later(60);
+    for (let minute = 0; minute < 60; minute += 2) {
+      fakeChanges.tell('flown', 'place');
+      await later(2);
+    }
     expect(calls('getFlightDay')).toBe(1);
     expect(calls('getFlightDays')).toBeLessThanOrEqual(14);
   });

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type { ExobiologyTarget, ExobiologyTargets } from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
@@ -415,9 +416,10 @@ describe('the list', () => {
         ),
       );
       expect(screen.queryByTestId('marks-unreachable')).toBeNull();
-      // Put back on the other one, it is back when they come back to this one.
+      // Put back on the other one, it is back on this one.
       theAccount.has.me = {};
-      document.dispatchEvent(new Event('visibilitychange'));
+      fakeChanges.begin('me');
+      fakeChanges.say('marks');
       await waitFor(() => expect(next()).toHaveTextContent(FIRST.system.name));
     });
 

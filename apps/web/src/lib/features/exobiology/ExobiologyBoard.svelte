@@ -42,7 +42,7 @@
     type Seen,
   } from '$lib/features/last-seen/last-seen';
   import {
-    AGAIN_EVERY_MS,
+    LATELY_MS,
     createLastSeen,
   } from '$lib/features/last-seen/last-seen.svelte';
   import WhosePlace from '$lib/features/last-seen/WhosePlace.svelte';
@@ -404,7 +404,7 @@
     void where.lookedAt;
     const [seen, theirs] = [here, own];
     // Not from what was known the last time this was looked at.
-    const fresh = shown && Date.now() - where.lookedAt < AGAIN_EVERY_MS;
+    const fresh = shown && Date.now() - where.lookedAt < LATELY_MS;
     untrack(() => {
       if (seen && (!begun || (!answer && begun.fid !== seen.fid)))
         begun = { ...NOBODYS, fid: seen.fid };

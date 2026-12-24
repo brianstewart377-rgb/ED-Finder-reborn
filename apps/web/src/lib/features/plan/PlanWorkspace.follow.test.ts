@@ -32,6 +32,8 @@ import {
   type HaulSite,
   type PlanBodiesV1,
 } from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
+import { follows } from '$lib/api/pulse';
 import { queryClient } from '$lib/api/query';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { colonyProjects, planLinks } from '$lib/persistence/stores';
@@ -78,6 +80,8 @@ const statusOf = (id: string) =>
   ).sites.find((step) => step.site_id === id)!.status;
 
 beforeEach(() => {
+  fakeChanges.begin('account-one');
+  follows(queryClient, async () => {});
   vi.useFakeTimers({ shouldAdvanceTime: true });
   localStorage.clear();
   queryClient.clear();
@@ -114,7 +118,7 @@ afterEach(() => {
 const HEAVY = 30_000;
 
 it(
-  'asks every half minute, says at the top what the game moved on, and leaves it alone once it is undone',
+  'says at the top what the game moved on, within a beat, and leaves it alone once it is undone',
   async () => {
     const step = STEPS.find(
       (one) => one.status === 'building' && one.slot_kind === 'orbital',
@@ -131,7 +135,8 @@ it(
 
     // The member finishes it in the game, with the plan open beside it.
     vi.mocked(getHaulSites).mockResolvedValue({ sites: [site('complete')] });
-    await vi.advanceTimersByTimeAsync(30_000);
+    fakeChanges.say('haul');
+    await vi.advanceTimersByTimeAsync(0);
     const line = await screen.findByTestId('plan-moved');
     expect(vi.mocked(getHaulSites).mock.calls.length).toBe(asked + 1);
     expect(line).toHaveTextContent(
@@ -153,7 +158,8 @@ it(
     await fireEvent.click(screen.getByTestId('plan-moved-undo'));
     expect(statusOf(step.site_id)).toBe('building');
     expect(screen.queryByTestId('plan-moved')).toBeNull();
-    await vi.advanceTimersByTimeAsync(30_000);
+    fakeChanges.say('haul');
+    await vi.advanceTimersByTimeAsync(0);
     expect(statusOf(step.site_id)).toBe('building');
     // Nor when the plan is opened again: the member said no.
     unmount();

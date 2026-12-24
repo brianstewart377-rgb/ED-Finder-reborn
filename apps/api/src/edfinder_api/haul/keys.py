@@ -21,6 +21,8 @@ import uuid
 from datetime import datetime
 from typing import Any, NamedTuple, Optional
 
+from edfinder_api import changes
+
 PREFIX = "edfp_"
 MAX_ACTIVE_KEYS = 5
 LABEL_MAX = 60
@@ -138,15 +140,21 @@ async def last_heard(conn: Any, account_id: uuid.UUID) -> Optional[datetime]:
 
 
 class InUse(NamedTuple):
-    """A live key, and whose it is."""
+    """A live key, whose it is, and whether its use was noted just now."""
     plugin_key_id: uuid.UUID
     account_id: uuid.UUID
+    noted: bool
 
 
 async def account_for_key(conn: Any, secret: Optional[str], now: Optional[datetime] = None) -> Optional[uuid.UUID]:
-    """The account a key belongs to, as ``live_key`` has it."""
+    """The account a key belongs to, as ``live_key`` has it. Not for use in a
+    transaction: an open page is told that the plugin has been heard."""
     key = await live_key(conn, secret, now)
-    return None if key is None else key.account_id
+    if key is None:
+        return None
+    if key.noted:
+        changes.tell(key.account_id, changes.PCS)
+    return key.account_id
 
 
 async def live_key(conn: Any, secret: Optional[str], now: Optional[datetime] = None) -> Optional[InUse]:
@@ -164,11 +172,11 @@ async def live_key(conn: Any, secret: Optional[str], now: Optional[datetime] = N
     )
     if row is None:
         return None
-    await conn.execute(
+    noted = await conn.execute(
         """UPDATE v3_identity.plugin_key SET last_used_at = coalesce($2, transaction_timestamp())
             WHERE plugin_key_id = $1
               AND (last_used_at IS NULL
                    OR last_used_at < coalesce($2, transaction_timestamp()) - make_interval(secs => $3))""",
         row["plugin_key_id"], now, LAST_USED_EVERY_SECONDS,
     )
-    return InUse(row["plugin_key_id"], row["account_id"])
+    return InUse(row["plugin_key_id"], row["account_id"], noted != "UPDATE 0")

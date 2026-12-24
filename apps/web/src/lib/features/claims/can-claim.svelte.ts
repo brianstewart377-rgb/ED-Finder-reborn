@@ -30,7 +30,7 @@ export function createMyColoniesAnswer(wanted: () => boolean = () => true) {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getHaulColonies([], signal),
     enabled: accountId !== null && wanted(),
-    ...whileOpen(5),
+    ...whileOpen({ haul: 60 }),
     retry: 0,
   }));
   return {

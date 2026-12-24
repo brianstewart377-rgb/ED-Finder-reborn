@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import {
   BOXES,
@@ -57,6 +58,7 @@ function signIn(): void {
 describe('keys for the EDMC plugin on the Account page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    fakeChanges.begin();
     signIn();
   });
   afterEach(() => cleanup());
@@ -229,7 +231,7 @@ describe('keys for the EDMC plugin on the Account page', () => {
       .mockResolvedValueOnce({ ...made, label: 'laptop' });
     render(PluginKeysPanel);
     await screen.findByTestId('your-pc');
-    await fireEvent(document, new Event('visibilitychange'));
+    fakeChanges.say('pcs');
     await fireEvent.click(
       screen.getByRole('button', { name: 'Rename gaming PC' }),
     );
@@ -280,7 +282,7 @@ describe('keys for the EDMC plugin on the Account page', () => {
     confirm.mockRestore();
   });
 
-  it('asks again when the member comes back to the page, and keeps what it has', async () => {
+  it('asks again when a PC of theirs has been heard, and keeps what it has', async () => {
     const heard = {
       ...made,
       last_used_at: new Date().toISOString(),
@@ -296,13 +298,13 @@ describe('keys for the EDMC plugin on the Account page', () => {
     expect(await screen.findByTestId('your-pc')).toHaveTextContent(
       'Not used yet',
     );
-    await fireEvent(document, new Event('visibilitychange'));
+    fakeChanges.say('pcs');
     await waitFor(() =>
       expect(screen.getByTestId('your-pc')).toHaveTextContent(
         'Test Commander One',
       ),
     );
-    await fireEvent(document, new Event('visibilitychange'));
+    fakeChanges.say('pcs');
     await waitFor(() => expect(api.getPluginKeys).toHaveBeenCalledTimes(3));
     expect(screen.getByTestId('your-pc')).toHaveTextContent('In touch');
     expect(screen.queryByTestId('plugin-keys-problem')).toBeNull();
@@ -313,7 +315,7 @@ describe('keys for the EDMC plugin on the Account page', () => {
     const fold = document.body.appendChild(document.createElement('details'));
     render(PluginKeysPanel, { target: fold });
     await screen.findByText('gaming PC');
-    await fireEvent(document, new Event('visibilitychange'));
+    fakeChanges.say('pcs');
     expect(api.getPluginKeys).toHaveBeenCalledTimes(1);
     fold.open = true;
     await fireEvent(fold, new Event('toggle'));

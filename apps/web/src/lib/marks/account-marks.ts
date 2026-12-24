@@ -20,6 +20,7 @@ import {
   type MarkKind,
   type Marks,
 } from '$lib/api/client';
+import { whenChanged } from '$lib/api/pulse';
 import { onComingBack } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import type { WaitingMark } from '$lib/persistence/storage';
@@ -49,8 +50,6 @@ export interface AccountMarks extends Readable<MarksNow> {
 
 const MINUTE = 60_000;
 const AGAIN_EVERY_MS = MINUTE / 2;
-/** How often it is looked for what was marked on another device, or in EDMC. */
-const LOOK_EVERY_MS = 3 * MINUTE;
 /** What the account can take: the API's own rule. A planned step from a file
  * somebody made can have any id, and stays in the browser then. A faction has
  * the name the site gave. */
@@ -248,38 +247,40 @@ export function createAccountMarks({
 }
 
 /** For a page that shows them, called while it is being made: asks the account
- * when the page opens, when the member comes back to it, now and then while it
- * is in view, and every half minute while something could not be sent. */
+ * when the page opens, when something was marked on another device or in EDMC, and
+ * every half minute while something could not be sent. */
 export function lookWhileOpen(...all: readonly AccountMarks[]): void {
   for (const one of all) one.show();
   onMount(() => {
-    let lookedAt = 0;
-    const look = () => {
-      if (document.visibilityState !== 'visible') return;
-      lookedAt = Date.now();
-      for (const one of all) void one.look();
+    const look = async (): Promise<boolean> => {
+      await Promise.all(all.map((one) => one.look()));
+      return !all.some((one) => get(one).unreachable);
     };
     // Also when it is not known until later who is there.
     let of: string | undefined;
     const signedIn = auth.subscribe(({ user }) => {
       if (user?.account_id === of) return;
       of = user?.account_id;
-      look();
+      void look();
     });
-    const timer = setInterval(() => {
+    const send = () => {
       if (
-        all.some((one) => one.waits()) ||
-        Date.now() - lookedAt >= LOOK_EVERY_MS
+        document.visibilityState === 'visible' &&
+        all.some((one) => one.waits())
       )
-        look();
-    }, AGAIN_EVERY_MS);
-    const stop = onComingBack(look);
-    window.addEventListener('online', look);
+        void look();
+    };
+    const timer = setInterval(send, AGAIN_EVERY_MS);
+    const stops = [
+      signedIn,
+      whenChanged({ marks: 0 }, look),
+      onComingBack(send),
+    ];
+    window.addEventListener('online', send);
     return () => {
-      signedIn();
       clearInterval(timer);
-      stop();
-      window.removeEventListener('online', look);
+      for (const stop of stops) stop();
+      window.removeEventListener('online', send);
     };
   });
 }

@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
+import { fakeChanges } from '$lib/api/fake-changes';
 import type { HaulSellersAnswer, MyRoute, MyRoutes } from '$lib/api/client';
 import { sameStops, stopsOf } from './my-route.svelte';
 import { ONE, TWO } from './__fixtures__/the-routes';
@@ -153,23 +154,28 @@ describe('the stops sent to EDMC', () => {
   });
 
   it('shows the stops that were sent from the phone meanwhile', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    fakeChanges.begin();
     try {
       vi.mocked(api.getMyRoute).mockResolvedValue(only());
       render(RouteTestHost);
       await waitFor(() => expect(api.getMyRoute).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(0);
       expect(screen.queryByTestId('route-box')).toBeNull();
       vi.mocked(api.getMyRoute).mockResolvedValue(only(at(0)));
-      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      fakeChanges.say('stops');
+      await vi.advanceTimersByTimeAsync(0);
       expect(screen.getByTestId('route-box')).toHaveTextContent('Stop 1 of 4');
-      // With none left it is not asked as often as on the way.
+      const inAnHour = async () => {
+        vi.mocked(api.getMyRoute).mockClear();
+        await vi.advanceTimersByTimeAsync(60 * 60_000);
+        return vi.mocked(api.getMyRoute).mock.calls.length;
+      };
+      // What sells out on the way is not among what the site can tell.
+      expect(await inAnHour()).toBe(30);
       vi.mocked(api.getMyRoute).mockResolvedValue(only(at(stops.length)));
-      await vi.advanceTimersByTimeAsync(60_000);
-      const before = vi.mocked(api.getMyRoute).mock.calls.length;
-      await vi.advanceTimersByTimeAsync(60 * 60_000);
-      const asked = vi.mocked(api.getMyRoute).mock.calls.length - before;
-      expect(asked).toBeGreaterThan(20);
-      expect(asked).toBeLessThanOrEqual(30);
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(await inAnHour()).toBeLessThanOrEqual(4);
     } finally {
       vi.useRealTimers();
     }

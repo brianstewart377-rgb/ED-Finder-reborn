@@ -7,12 +7,10 @@ ones ticked on the page the planned builds ticked there are added
 (haul/planned.py): an estimate, and said to be one.
 
 An answer is kept for a few seconds for the member it is for, since a window may
-ask more often than anything changes. It is thrown away the moment that member's
-plugin sends something the site keeps (``changed``, called by
-routers/plugin_events.py), which is when the window asks, or ticks a build on
-the page (routers/member_marks.py). What changes another
-way (a figure typed on the page, Frontier's own list, a plan) is seen when the few
-seconds are over. The API is one process, so one list is enough.
+ask more often than anything changes. It is kept beside the member's counters
+(``counted``, changes.py) as they stood before it was worked out, so one from
+before a delivery, a tick or a figure typed on the page is not given again. The API
+is one process, so one list is enough.
 """
 from __future__ import annotations
 
@@ -23,7 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional, Union
 
-from edfinder_api import member_marks
+from edfinder_api import changes, member_marks
 
 from . import builds, planned, readings
 from .becomes import COUNTS_FOR
@@ -133,6 +131,12 @@ def chosen(found: builds.Haul, asked: Asked, fid: Optional[str], steps: Sequence
                   builds.trips(table.left_t, hold), tuple(steps))
 
 
+def counted(account: uuid.UUID) -> tuple[int, ...]:
+    """How often what these sums are made of has changed for the member."""
+    counts = changes.of(account).counts
+    return tuple(counts.get(kind, 0) for kind in (changes.HAUL, changes.CARRIERS, changes.MARKS, changes.PLANS))
+
+
 class Kept:
     """Each member's last few answers, for a moment."""
 
@@ -144,9 +148,9 @@ class Kept:
         self.members: dict[uuid.UUID, dict[Hashable, tuple[float, Any]]] = {}
 
     def of(self, account: uuid.UUID) -> dict[Hashable, tuple[float, Any]]:
-        """The member's own answers. Take this before reading the database and
-        ``put`` into it after: if something changed meanwhile it has been let go
-        of, and the answer that missed the change is kept nowhere."""
+        """The member's own answers. ``counted`` is part of each question, taken
+        before the database is read: an answer that missed a change is kept as
+        what it is, one from before it."""
         return self.members.setdefault(account, {})
 
     def get(self, mine: dict[Hashable, tuple[float, Any]], question: Hashable) -> Optional[Any]:
@@ -158,13 +162,5 @@ class Kept:
             mine.clear()
         mine[question] = (self.clock() + self.SECONDS, answer)
 
-    def changed(self, account: uuid.UUID) -> None:
-        self.members.pop(account, None)
-
-    def changed_for_all(self) -> None:
-        self.members.clear()
-
 
 kept = Kept()
-changed = kept.changed
-changed_for_all = kept.changed_for_all

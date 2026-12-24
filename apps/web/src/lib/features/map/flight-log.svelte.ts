@@ -38,7 +38,7 @@ export function createFlightLog(
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getFlightDays(timeZone(), signal),
     enabled: shown().open && accountId !== null,
-    ...whileOpen(5),
+    ...whileOpen({ flown: 300 }),
     retry: 0,
   }));
   const known = $derived(
@@ -76,7 +76,7 @@ export function createFlightLog(
         getFlightDay(day, whose, zone, signal),
       enabled: shown().open && !shown().trips && open !== null,
       // The newest day may still be flown.
-      ...(day === days[0] ? whileOpen(5) : { staleTime: 60_000 }),
+      ...(day === days[0] ? whileOpen({ flown: 60 }) : { staleTime: 60_000 }),
       retry: 0,
     };
   });

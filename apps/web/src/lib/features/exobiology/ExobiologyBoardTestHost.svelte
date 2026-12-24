@@ -3,6 +3,7 @@
   // part and the app's query client, which the system search box needs.
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
   import type { ComponentProps } from 'svelte';
+  import { follows } from '$lib/api/pulse';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
 
   const board: ComponentProps<typeof ExobiologyBoard> = $props();
@@ -10,6 +11,8 @@
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  // A test says itself what has changed (fakeChanges.say).
+  $effect(() => follows(client, async () => {}));
 </script>
 
 <QueryClientProvider {client}>

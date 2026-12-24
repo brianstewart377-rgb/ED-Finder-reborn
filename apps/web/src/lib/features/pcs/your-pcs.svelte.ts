@@ -5,9 +5,8 @@ import { createQuery } from '@tanstack/svelte-query';
 import { fromStore } from 'svelte/store';
 import { getPluginKeys, type PluginKey } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
+import { whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
-
-const KEPT_MS = 60_000;
 
 /** `wanted`: a plugin of theirs has reached the site at all. */
 export function createYourPcs(wanted: () => boolean): {
@@ -21,9 +20,8 @@ export function createYourPcs(wanted: () => boolean): {
     queryKey: [...queryKeys.auth(), account, 'plugin-keys'],
     queryFn: ({ signal }: { signal: AbortSignal }) => getPluginKeys(signal),
     enabled: asks,
-    staleTime: KEPT_MS,
-    // They tick the box in EDMC, and come back here.
-    refetchOnWindowFocus: true,
+    // They tick the box in EDMC, and look here.
+    ...whileOpen({ pcs: 60, playing: 0 }),
     retry: false,
   }));
   return {

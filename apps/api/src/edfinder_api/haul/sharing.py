@@ -140,6 +140,14 @@ async def ready(conn: Any) -> bool:
         "AND to_regclass('v3_private.haul_build_helper') IS NOT NULL"))
 
 
+async def any_shared(conn: Any, markets: Collection[int]) -> bool:
+    """Whether a build at one of these sites is shared, by anybody: then others
+    see what is delivered there."""
+    return bool(markets) and await ready(conn) and bool(await conn.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM v3_private.haul_build_share WHERE market_id = ANY($1::bigint[]))",
+        sorted(markets)))
+
+
 def _lets_in(account: str) -> str:
     """SQL for whether the row ``share`` lets an account in: it is for all
     members, or for a commander who is on that account now. ``account`` is a

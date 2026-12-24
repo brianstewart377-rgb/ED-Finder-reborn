@@ -48,7 +48,8 @@
     queryKey: queryKeys.systemFactions(id64),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getSystemFactions(id64, signal),
-    ...whileOpen(10),
+    // Nothing of the member's: the site cannot say when somebody has read it.
+    ...whileOpen({}),
   }));
   const accountId = $derived(
     $auth.authenticated ? ($auth.user?.account_id ?? null) : null,

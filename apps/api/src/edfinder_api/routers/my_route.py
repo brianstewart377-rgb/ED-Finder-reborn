@@ -27,7 +27,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import my_route, playing
+from edfinder_api import changes, my_route, playing
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -151,6 +151,7 @@ async def get_my_route(request: Request, response: Response, pool: asyncpg.Pool 
 
 @router.put("/api/v1/route", response_model=RouteAnswer, operation_id="sendMyRoute")
 @limiter.limit("30/minute")
+@changes.says(changes.STOPS, changes.NOTES)
 async def send_my_route(request: Request, body: RouteToSend, pool: asyncpg.Pool = Depends(get_pool)) -> RouteAnswer:
     user = await _member(request, changes=True)
     async with pool.acquire() as conn:
@@ -169,6 +170,7 @@ async def send_my_route(request: Request, body: RouteToSend, pool: asyncpg.Pool 
 
 @router.post("/api/v1/route/move", response_model=RouteAnswer, operation_id="moveMyRoute")
 @limiter.limit("60/minute")
+@changes.says(changes.STOPS)
 async def move_my_route(request: Request, body: RouteMove, pool: asyncpg.Pool = Depends(get_pool)) -> RouteAnswer:
     user = await _member(request, changes=True)
     async with pool.acquire() as conn:
@@ -179,6 +181,7 @@ async def move_my_route(request: Request, body: RouteMove, pool: asyncpg.Pool = 
 
 @router.delete("/api/v1/route/{route_id}", response_model=RouteAnswer, operation_id="takeOffMyRoute")
 @limiter.limit("30/minute")
+@changes.says(changes.STOPS)
 async def take_off_my_route(request: Request, route_id: uuid.UUID, pool: asyncpg.Pool = Depends(get_pool)) -> RouteAnswer:
     user = await _member(request, changes=True)
     async with pool.acquire() as conn:
@@ -205,10 +208,14 @@ async def ask_plugin_route(
             raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
         account = key.account_id
         playing.asked(key.plugin_key_id, account, body.fid, body.playing, by_itself=body.move is None)
+        if key.noted:
+            changes.tell(account, changes.PCS)
 
         async def theirs() -> list[str]:
             return [one["journal_fid"] for one in await verified_commanders(conn, account)]
         moved = body.move is not None and await my_route.move(conn, where, account, body.move)
+        if moved:
+            changes.tell(account, changes.STOPS)
         shown = await my_route.of_commander(conn, where, account, body.fid, theirs)
         marked = await marked_lately(conn, account)
         if shown is None:

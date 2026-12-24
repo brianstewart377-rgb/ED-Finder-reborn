@@ -55,7 +55,7 @@
     queryKey: HAUL_SITES_KEY,
     queryFn: ({ signal }) => getHaulSites(signal),
     enabled: $auth.authenticated,
-    ...whileOpen(2),
+    ...whileOpen({ haul: 30 }),
     retry: false,
   }));
   /** Haul has answered, or will not be asked. */
