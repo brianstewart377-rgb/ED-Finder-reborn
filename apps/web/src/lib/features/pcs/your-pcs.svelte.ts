@@ -21,7 +21,7 @@ export function createYourPcs(wanted: () => boolean): {
     queryFn: ({ signal }: { signal: AbortSignal }) => getPluginKeys(signal),
     enabled: asks,
     // They tick the box in EDMC, and look here.
-    ...whileOpen({ pcs: 60, playing: 0 }),
+    ...whileOpen({ pcs: 300, playing: 0 }),
     retry: false,
   }));
   return {
