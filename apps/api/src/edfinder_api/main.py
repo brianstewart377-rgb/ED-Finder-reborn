@@ -146,12 +146,16 @@ async def lifespan(app: FastAPI):
         dsn: str,
         *,
         application_name: str,
-        min_size: int,
+        init_size: int,
         max_size: int,
     ) -> asyncpg.Pool:
         return await asyncpg.create_pool(
             dsn=dsn,
-            min_size=min_size,
+            # Opened at the start. One that has been idle for five minutes is
+            # closed, and min_size=0 lets the last of them go too: the Pi keeps
+            # none open for nobody. (Before asyncpg 0.32 that was always so.)
+            init_size=init_size,
+            min_size=0,
             max_size=max_size,
             # asyncpg's client-side ceiling — kept generous as a final
             # backstop. The real query budget is enforced server-side via
@@ -167,7 +171,7 @@ async def lifespan(app: FastAPI):
     pool = await _create_pool(
         settings.database_url,
         application_name='ed_finder_api',
-        min_size=5,
+        init_size=5,
         max_size=20,
     )
     set_pool(pool)
@@ -178,7 +182,7 @@ async def lifespan(app: FastAPI):
         readonly_pool = await _create_pool(
             readonly_dsn,
             application_name='ed_finder_api_readonly',
-            min_size=1,
+            init_size=1,
             max_size=5,
         )
         log.info('PostgreSQL read-only pool ready ✓')

@@ -1,19 +1,19 @@
 # syntax=docker/dockerfile:1
 # V3 EDDN Docked station-sighting worker. NOT wired into any compose file,
 # release workflow or production deploy authority; see README.md.
-FROM ghcr.io/brianstewart377-rgb/ed-finder/mirror/python:3.14-slim@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6 AS build
+FROM ghcr.io/brianstewart377-rgb/ed-finder/mirror/python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS build
 
 WORKDIR /app
 
 # uv is itself pinned; dependencies resolve only from the committed lock.
 # psycopg[binary] and pyzmq ship manylinux wheels, so no compiler is needed.
-RUN python -m pip install --no-cache-dir uv==0.11.33
+RUN python -m pip install --no-cache-dir uv==0.13.17
 COPY apps/eddn_v3/pyproject.toml apps/eddn_v3/uv.lock ./
 RUN python -c "import platform, sys; assert platform.python_implementation() == 'CPython'; assert sys.version_info[:2] == (3, 14)" && \
-    test "$(python -m uv --version | cut -d' ' -f1-2)" = "uv 0.11.33" && \
+    test "$(python -m uv --version | cut -d' ' -f1-2)" = "uv 0.13.17" && \
     python -m uv sync --frozen --no-dev --no-install-project
 
-FROM ghcr.io/brianstewart377-rgb/ed-finder/mirror/python:3.14-slim@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6 AS runtime
+FROM ghcr.io/brianstewart377-rgb/ed-finder/mirror/python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS runtime
 
 WORKDIR /app
 

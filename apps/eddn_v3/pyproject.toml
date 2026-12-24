@@ -6,11 +6,11 @@ requires-python = ">=3.14,<3.15"
 # Deliberately minimal: the ZeroMQ relay client and the synchronous Psycopg 3
 # driver, pinned to the same versions the V3 API lock already carries.
 dependencies = [
-  "psycopg[binary]==3.3.4",
-  "pyzmq==27.2.0",
+  "psycopg[binary]==3.3.10",
+  "pyzmq==27.3.0",
 ]
 
 [tool.uv]
 package = false
-required-version = "==0.11.33"
+required-version = "==0.13.17"
 exclude-newer = "1 week"
