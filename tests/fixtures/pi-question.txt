@@ -1,0 +1,92 @@
+sudo docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres psql -X -q -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 <<'SQL'
+SET default_transaction_read_only = on;
+SET statement_timeout = '25s';
+SELECT g.relation_schema AS galaxy FROM v3_meta.current_canonical_generation c JOIN v3_meta.canonical_generation g USING (generation_id) \gset
+SELECT owner_account_id AS me FROM v3_private.journal_import_file GROUP BY 1 ORDER BY count(*) DESC LIMIT 1 \gset
+\echo 'TABLE A: walked on already, when somebody came'
+WITH first AS MATERIALIZED (
+  SELECT DISTINCT ON (system_id64, body_id) system_id64 AS s, body_id AS b, source_record_ts AS came, walked, mapped
+    FROM v3_observe.body_flag_sighting ORDER BY system_id64, body_id, source_record_ts
+), seen AS MATERIALIZED (
+  SELECT * FROM first WHERE walked IS NOT NULL ORDER BY hashint8(s) LIMIT 40000
+), planet AS MATERIALIZED (
+  SELECT f.*, p.* FROM seen f CROSS JOIN LATERAL (
+    SELECT body_pk, surface_gravity_g AS g, source_updated_at AS told, source_updated_at >= f.came - interval '1 day' AS renewed
+      FROM :"galaxy".bodies
+     WHERE system_id64 = f.s AND frontier_body_id = f.b::bigint AND lifecycle_state = 'ACTIVE'
+       AND body_class = 'High metal content world' AND surface_temperature_k BETWEEN 165 AND 450 AND surface_gravity_g <= 0.62
+       AND atmosphere_classification_id = ANY (ARRAY(SELECT atmosphere_classification_id
+             FROM v3_vocab.atmosphere_classification WHERE display_name ~* '^(hot )?thin '))
+    OFFSET 0) p
+   WHERE NOT EXISTS (SELECT 1 FROM v3_state.system_state x WHERE x.system_id64 = f.s)
+     AND NOT EXISTS (SELECT 1 FROM :"galaxy".bodies WHERE system_id64 = f.s AND is_main_star
+                        AND coalesce(spectral_class, body_class) ~ '^[OBAG]([^A-Za-z]|$)' OFFSET 0)
+), told AS (
+  SELECT s, walked, mapped,
+         CASE WHEN renewed THEN '4 renewed since' WHEN told < '2021-05-19' THEN '1 before Odyssey'
+              WHEN told < came - interval '2 years' THEN '2 over 2 years' ELSE '3 younger' END AS record,
+         CASE WHEN renewed THEN '-' WHEN life.n > 0 THEN 'known' ELSE 'not known' END AS life,
+         CASE WHEN g <= 0.10 THEN 0.10 WHEN g <= 0.27 THEN 0.27 WHEN g <= 0.35 THEN 0.35 WHEN g <= 0.45 THEN 0.45 ELSE 0.62 END AS up_to_g,
+         CASE WHEN abs(y_ly) <= 100 THEN '1 to 100' WHEN abs(y_ly) <= 300 THEN '2 to 300' ELSE '3 over' END AS off_plane,
+         CASE WHEN ly <= 50 THEN '1 to 50' WHEN ly <= 200 THEN '2 to 200' WHEN ly <= 1000 THEN '3 to 1000' ELSE '4 over' END AS to_people
+    FROM planet
+    LEFT JOIN LATERAL (SELECT signal_count AS n FROM :"galaxy".body_signal_current
+         WHERE body_pk = planet.body_pk AND observed_at < came
+           AND signal_type_id = (SELECT signal_type_id FROM v3_vocab.signal_type WHERE display_name = 'Biological')
+         OFFSET 0) life ON true
+   CROSS JOIN LATERAL (SELECT x_ly, y_ly, z_ly FROM :"galaxy".systems WHERE id64 = s OFFSET 0) place
+    LEFT JOIN LATERAL (SELECT position <-> cube(ARRAY[x_ly, y_ly, z_ly]) AS ly FROM v3_state.reach_anchor
+         ORDER BY position <-> cube(ARRAY[x_ly, y_ly, z_ly]) LIMIT 1) home ON true
+)
+SELECT record, life, off_plane, to_people, up_to_g, count(*) AS planets, count(*) FILTER (WHERE walked) AS walked_on,
+       count(DISTINCT s) AS systems, count(DISTINCT s) FILTER (WHERE walked) AS with_walked,
+       count(*) FILTER (WHERE mapped) AS mapped, count(*) FILTER (WHERE mapped AND walked) AS mapped_walked
+  FROM told GROUP BY GROUPING SETS ((record, life, up_to_g), (off_plane, to_people), (off_plane, up_to_g), (off_plane, record))
+ ORDER BY grouping(life), grouping(to_people), grouping(up_to_g), 1, 2, 3, 4, 5;
+\echo 'TABLE B: minutes from the jump in to the first map or landing, by distance'
+WITH done AS MATERIALIZED (
+  SELECT owner_commander_id AS who, event_type AS kind, event_key->>'SystemAddress' AS s, event_key->>'BodyID' AS b, event_timestamp AS at
+    FROM v3_private.journal_event WHERE owner_account_id = :'me' AND event_type IN ('SAAScanComplete', 'Touchdown')
+), arrived AS (
+  SELECT DISTINCT ON (who, kind, came) * FROM done CROSS JOIN LATERAL (
+    SELECT event_timestamp AS came, event_key->>'SystemAddress' AS into_s FROM v3_private.journal_event
+     WHERE owner_account_id = :'me' AND owner_commander_id = who AND event_type = 'FSDJump'
+       AND event_timestamp BETWEEN at - interval '2 hours' AND at
+     ORDER BY event_timestamp DESC LIMIT 1) jump
+   WHERE into_s = s ORDER BY who, kind, came, at
+)
+SELECT came >= '2026-01-01' AS this_year, kind,
+       CASE WHEN ls < 1000 THEN '1 to 1,000 ls' WHEN ls < 10000 THEN '2 to 10,000' WHEN ls < 100000 THEN '3 to 100,000' ELSE '4 over' END AS distance,
+       count(*) AS times, percentile_disc(ARRAY[0.25, 0.5, 0.75]) WITHIN GROUP (ORDER BY round(extract(epoch FROM at - came) / 60, 1)) AS minutes
+  FROM arrived CROSS JOIN LATERAL (
+    SELECT (event_payload->>'DistanceFromArrivalLS')::float8 AS ls FROM v3_private.journal_event
+     WHERE owner_account_id = :'me' AND event_type = 'Scan' AND event_key->>'SystemAddress' = s AND event_key->>'BodyID' = b
+       AND event_payload->>'DistanceFromArrivalLS' IS NOT NULL LIMIT 1) body
+ GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+\echo 'TABLE C: minutes from the first sample to the third'
+WITH line AS (
+  SELECT event_key->>'Species' AS species, event_key->>'ScanType' AS kind, event_timestamp AS at,
+         max(event_timestamp) FILTER (WHERE event_key->>'ScanType' = 'Log') OVER (PARTITION BY owner_commander_id,
+           event_key->>'SystemAddress', event_key->>'BodyID', event_key->>'Species' ORDER BY event_timestamp) AS begun
+    FROM v3_private.journal_event WHERE owner_account_id = :'me' AND event_type = 'ScanOrganic'
+)
+SELECT species, count(*) AS samples, percentile_disc(ARRAY[0.25, 0.5, 0.75]) WITHIN GROUP (ORDER BY round(extract(epoch FROM at - begun) / 60, 1)) AS minutes
+  FROM line WHERE kind = 'Analyse' AND at > begun AND at < begun + interval '2 hours'
+ GROUP BY 1 HAVING count(*) >= 3 ORDER BY 2 DESC, 1;
+\echo 'TABLE D: was the bonus still there (logged_before = false), by walked on before'
+WITH sample AS MATERIALIZED (
+  SELECT event_key->>'SystemAddress' AS s, event_key->>'BodyID' AS b, event_key->>'Species' AS species,
+         (array_agg(event_payload->>'WasLogged' ORDER BY event_timestamp) FILTER (WHERE event_payload ? 'WasLogged'))[1] AS logged
+    FROM v3_private.journal_event
+   WHERE owner_account_id = :'me' AND event_type = 'ScanOrganic' AND event_timestamp >= '2026-01-25'
+   GROUP BY 1, 2, 3 HAVING bool_or(event_key->>'ScanType' = 'Analyse')
+)
+SELECT species LIKE '%Stratum_07%' AS tectonicas, walked AS walked_before, logged AS logged_before,
+       count(*) AS samples, count(DISTINCT (s, b)) AS planets, count(DISTINCT s) AS systems
+  FROM sample LEFT JOIN LATERAL (
+    SELECT event_payload->>'WasFootfalled' AS walked FROM v3_private.journal_event
+     WHERE owner_account_id = :'me' AND event_type = 'Scan' AND event_key->>'SystemAddress' = s AND event_key->>'BodyID' = b
+       AND event_payload ? 'WasFootfalled' ORDER BY event_timestamp LIMIT 1) seen ON true
+ GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+\echo 'END'
+SQL
