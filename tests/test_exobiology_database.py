@@ -30,14 +30,17 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
-from edfinder_api.exobiology import along, flown_past, jump_range, ranking, rules, sightings, targets, to_sell  # noqa: E402
+from edfinder_api.exobiology import (  # noqa: E402
+    along, flown_past, jump_range, own_visits, ranking, rules, sightings, targets, to_sell)
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
 from edfinder_api.journal.event_contract import strip_payload  # noqa: E402
 from edfinder_api.journal.identity import event_identity  # noqa: E402
+from edfinder_api.journal.store import OBSERVATION_HISTORY_EVENTS  # noqa: E402
 from tests import test_flown_past as flown  # noqa: E402
 from tests import test_on_the_way as trip  # noqa: E402
+from tests import test_own_visits as own  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
 from tests.test_galaxy_update import Galaxy, migrated_galaxy, run  # noqa: E402
 from tests.test_map_star_queries import on_the_database  # noqa: E402
@@ -480,6 +483,8 @@ def uploaded(galaxy: Galaxy, line: dict, account: uuid.UUID, commander: uuid.UUI
     upload it came in."""
     fields = {key: value for key, value in line.items() if key not in ("timestamp", "event")}
     key = event_identity(line["event"], fields, bytes(32), event_timestamp=line["timestamp"])
+    if line["event"] in OBSERVATION_HISTORY_EVENTS:
+        key["ObservedAt"] = line["timestamp"]
     with galaxy.connection.transaction():
         galaxy.connection.execute("SET LOCAL session_replication_role = replica")
         galaxy.connection.execute(
@@ -525,6 +530,7 @@ def test_the_life_they_flew_past_is_their_own_and_what_the_lines_say(no_lines):
     assert sorted(stored.found.planets, key=lambda one: one.body_pk) == sorted(
         expected.found.planets, key=lambda one: one.body_pk)
     assert flown.places(stored) == flown.places(expected)
+    assert (stored.found.walked, stored.found.others) == (expected.found.walked, expected.found.others)
     assert all(stored.seen_at[place] == expected.seen_at[place] for place in flown.places(expected))
     assert {id64: one.name for id64, one in stored.found.systems.items()} == {
         id64: real.records()[id64]["name"] for id64 in stored.found.systems}
@@ -533,6 +539,30 @@ def test_the_life_they_flew_past_is_their_own_and_what_the_lines_say(no_lines):
     death = j.changed(j.DIED, "2026-12-21T10:00:00Z")
     uploaded(no_lines, death, MINE, j.FIRST)
     assert flown.places(read_for(MINE)) == flown.places(flown.read([*flown.STORY, death]))
+
+
+def test_how_a_planet_stood_before_them_is_read_from_their_own_lines_alone(no_lines):
+    """Their sample went over the feed, which does not say whose it is."""
+    place = (int(own.PLACE[0]), own.PLACE[1])
+    lines = [own.scan(own.CAME), own.count(own.CAME), own.surface_map(own.LANDED),
+             j.sampled(own.OTHER, own.PLACE, own.LANDED, "Log"), j.sampled(own.OTHER, own.PLACE, own.LEFT),
+             j.changed(j.real("Disembark", "2021"), own.LEFT, SystemAddress=place[0], BodyID=place[1]),
+             own.scan(own.LEFT, walked=True, mapped=True)]
+    for line in lines:
+        uploaded(no_lines, line, MINE, j.FIRST)
+    planet = next(one for one in read(no_lines).planets if (one.system_id64, one.frontier_body_id) == place)
+
+    async def visits(connection, account=MINE):
+        await as_the_sites_own(connection)
+        return await own_visits.read(connection, account, [place[0], 11304103])
+
+    assert on_the_database(no_lines, visits) == own_visits.own_from(own.own_rows(lines))
+    assert on_the_database(no_lines, lambda connection: visits(connection, THEIRS)) == {}
+    came, landed = own.when(own.CAME), own.when(own.LANDED)
+    with heard(no_lines, body_flag_sighting=[about(planet, came, walked=False)],
+               codex_sighting=[about(planet, landed, species_code="Bacterial_01_A", origin="sampled")]):
+        assert read(no_lines).walked[planet.body_pk] == ranking.Walked("no", came)
+        assert read(no_lines, account=THEIRS).walked[planet.body_pk] == ranking.Walked("yes", landed)
 
 
 def test_only_so_many_of_their_lines_and_planets_are_read_and_it_says_so(no_lines, monkeypatch):
@@ -613,8 +643,9 @@ def test_along_a_way_too_the_members_own_are_theirs_alone(no_lines):
     assert mine.passed_at == expected.passed_at and len(mine.passed_at) == 2
     assert list(mine.found.planets) == list(expected.found.planets)
     assert mine.found.sampled == expected.found.sampled
+    assert (mine.found.walked, mine.found.others) == (expected.found.walked, expected.found.others)
     theirs = read_along(no_lines, asked, THEIRS)
-    assert (theirs.passed_at, theirs.found.sampled) == ({}, {})
+    assert (theirs.passed_at, theirs.found.sampled, theirs.found.others) == ({}, {}, {})
     assert list(theirs.found.planets) == list(trip.read(lines=[]).found.planets)
     no_lines.connection.execute(
         "INSERT INTO v3_private.haul_system_claim (owner_account_id, system_id64, system_name, claimed_at) "

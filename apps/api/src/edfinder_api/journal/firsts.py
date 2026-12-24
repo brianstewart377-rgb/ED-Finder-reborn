@@ -117,10 +117,11 @@ def bodies_from(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         scans = [line for line in lines if line['event_type'] == 'Scan']
         mapped = [line for line in lines if line['event_type'] == 'SAAScanComplete']
         # Only stepping out onto the ground is a footfall. A landing alone is
-        # not one, but the member may have stepped out then all the same.
-        walked = [line for line in lines if line['event_type'] == 'Disembark'
-                  and line['on_planet'] is True and line['on_station'] is not True]
-        landed = [line for line in lines if line['event_type'] in ('Touchdown', 'Disembark')]
+        # not one, but the member may have stepped out then all the same. And
+        # they stood there to take a sample: the plugin sends that, and no landing.
+        walked = [line for line in lines if line['event_type'] == 'ScanOrganic' or (
+                  line['event_type'] == 'Disembark' and line['on_planet'] is True and line['on_station'] is not True)]
+        landed = [line for line in lines if line['event_type'] in ('Touchdown', 'Disembark', 'ScanOrganic')]
         answers.append({
             'frontier_body_id': body_id,
             'body_name': next((line['body_name'] for line in lines if line['body_name']), None),
@@ -132,7 +133,8 @@ def bodies_from(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
                 'mapped': bool(mapped),
                 # Stepping out onto the ground counts: a taxi or a friend's
                 # ship may have landed. Stepping out in a port in orbit does not.
-                'landed': any(line['event_type'] == 'Touchdown' or line['on_planet'] is True for line in landed),
+                'landed': any(line['event_type'] in ('Touchdown', 'ScanOrganic') or line['on_planet'] is True
+                              for line in landed),
                 # A sample is the third scan of a species: the game's "Analyse".
                 'sampled': sorted({line['species'] for line in lines if line['event_type'] == 'ScanOrganic'
                                    and line['scan_type'] == 'Analyse' and line['species']}),

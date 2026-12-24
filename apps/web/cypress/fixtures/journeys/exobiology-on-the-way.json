@@ -59,6 +59,7 @@
               "measured": 11
             },
             "pay_cr": 59957138,
+            "minutes": 37.5,
             "gravity_g": 0.193616090547568,
             "temperature_k": 169.18985,
             "atmosphere": "Thin Ammonia",
@@ -108,6 +109,7 @@
               "measured": 11
             },
             "pay_cr": 59957138,
+            "minutes": 37.5,
             "gravity_g": 0.257559804221474,
             "temperature_k": 170.565201,
             "atmosphere": "Thin Ammonia",
@@ -157,6 +159,7 @@
               "measured": 11
             },
             "pay_cr": 59957138,
+            "minutes": 37.5,
             "gravity_g": 0.200601916998063,
             "temperature_k": 183.415161,
             "atmosphere": "Thin Carbon dioxide",
@@ -206,6 +209,7 @@
               "measured": 11
             },
             "pay_cr": 59957138,
+            "minutes": 37.5,
             "gravity_g": 0.199930661772204,
             "temperature_k": 183.319962,
             "atmosphere": "Thin Carbon dioxide",
@@ -224,169 +228,6 @@
       {
         "rank": 2,
         "system": {
-          "id64": "371145512098",
-          "name": "NGC 3324 Sector WU-F c11-1"
-        },
-        "distance_ly": 0.0,
-        "jumps": 0,
-        "planets_known": 14,
-        "evidence": "known",
-        "pay_cr": 110407671,
-        "minutes": 48.1,
-        "cr_per_hour": 137674008,
-        "targets": [
-          {
-            "body_id": "684547514505827490",
-            "body_name": "NGC 3324 Sector WU-F c11-1 A 2",
-            "distance_to_arrival_ls": 439.0,
-            "evidence": "known",
-            "finds": [
-              {
-                "species_id": "stratum-tectonicas",
-                "name": "Stratum Tectonicas",
-                "genus": "Stratum",
-                "value_cr": 19010800,
-                "value_with_bonus_cr": 95054000,
-                "sample_spacing_m": 500,
-                "grows_on": null,
-                "chance": 0.41,
-                "basis": "gravity",
-                "sightings": null,
-                "seen_at": null,
-                "counted": true,
-                "sampled_at": null
-              }
-            ],
-            "biological_signals": null,
-            "geological_signals": null,
-            "walked": {
-              "state": "unknown",
-              "seen_at": null,
-              "visited_since": false
-            },
-            "bonus": {
-              "chance": 0.93,
-              "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
-            },
-            "pay_cr": 36802557,
-            "gravity_g": 0.387092436728173,
-            "temperature_k": 227.0,
-            "atmosphere": "Thin Sulphur dioxide",
-            "pressure_atm": 0.00189976403651616,
-            "star": {
-              "state": "fits",
-              "star_class": "K"
-            },
-            "landing": "old_record",
-            "record_at": "2019-08-30T16:52:33Z",
-            "record_before_odyssey": true,
-            "sampled_at": null
-          },
-          {
-            "body_id": "720576311524791458",
-            "body_name": "NGC 3324 Sector WU-F c11-1 A 3",
-            "distance_to_arrival_ls": 517.0,
-            "evidence": "known",
-            "finds": [
-              {
-                "species_id": "stratum-tectonicas",
-                "name": "Stratum Tectonicas",
-                "genus": "Stratum",
-                "value_cr": 19010800,
-                "value_with_bonus_cr": 95054000,
-                "sample_spacing_m": 500,
-                "grows_on": null,
-                "chance": 0.41,
-                "basis": "gravity",
-                "sightings": null,
-                "seen_at": null,
-                "counted": true,
-                "sampled_at": null
-              }
-            ],
-            "biological_signals": null,
-            "geological_signals": null,
-            "walked": {
-              "state": "unknown",
-              "seen_at": null,
-              "visited_since": false
-            },
-            "bonus": {
-              "chance": 0.93,
-              "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
-            },
-            "pay_cr": 36802557,
-            "gravity_g": 0.412056937511953,
-            "temperature_k": 210.0,
-            "atmosphere": "Thin Sulphur dioxide",
-            "pressure_atm": 0.00229600659264742,
-            "star": {
-              "state": "fits",
-              "star_class": "K"
-            },
-            "landing": "old_record",
-            "record_at": "2019-08-30T16:51:27Z",
-            "record_before_odyssey": true,
-            "sampled_at": null
-          },
-          {
-            "body_id": "756605108543755426",
-            "body_name": "NGC 3324 Sector WU-F c11-1 A 4",
-            "distance_to_arrival_ls": 770.0,
-            "evidence": "known",
-            "finds": [
-              {
-                "species_id": "stratum-tectonicas",
-                "name": "Stratum Tectonicas",
-                "genus": "Stratum",
-                "value_cr": 19010800,
-                "value_with_bonus_cr": 95054000,
-                "sample_spacing_m": 500,
-                "grows_on": null,
-                "chance": 0.41,
-                "basis": "gravity",
-                "sightings": null,
-                "seen_at": null,
-                "counted": true,
-                "sampled_at": null
-              }
-            ],
-            "biological_signals": null,
-            "geological_signals": null,
-            "walked": {
-              "state": "unknown",
-              "seen_at": null,
-              "visited_since": false
-            },
-            "bonus": {
-              "chance": 0.93,
-              "basis": "nothing_recent",
-              "measured_walked": 17,
-              "measured": 192
-            },
-            "pay_cr": 36802557,
-            "gravity_g": 0.393588008672414,
-            "temperature_k": 175.0,
-            "atmosphere": "Thin Sulphur dioxide",
-            "pressure_atm": 0.00209479025906736,
-            "star": {
-              "state": "fits",
-              "star_class": "K"
-            },
-            "landing": "old_record",
-            "record_at": "2019-08-30T16:51:12Z",
-            "record_before_odyssey": true,
-            "sampled_at": null
-          }
-        ]
-      },
-      {
-        "rank": 3,
-        "system": {
           "id64": "646023419050",
           "name": "Bleia Eork YR-U c19-2"
         },
@@ -394,9 +235,9 @@
         "jumps": 0,
         "planets_known": 15,
         "evidence": "known",
-        "pay_cr": 98508445,
+        "pay_cr": 122076774,
         "minutes": 53.1,
-        "cr_per_hour": 111361408,
+        "cr_per_hour": 138004832,
         "targets": [
           {
             "body_id": "36029443042383018",
@@ -428,12 +269,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.604,
-              "basis": "signals",
-              "measured_walked": 18,
-              "measured": 34
+              "chance": 0.93,
+              "basis": "nothing_recent",
+              "measured_walked": 17,
+              "measured": 192
             },
-            "pay_cr": 61705888,
+            "pay_cr": 85274217,
+            "minutes": 35.62,
             "gravity_g": 0.38972988681554,
             "temperature_k": 205.98822,
             "atmosphere": "Thin Sulphur dioxide",
@@ -483,6 +325,7 @@
               "measured": 192
             },
             "pay_cr": 36802557,
+            "minutes": 15.37,
             "gravity_g": 0.377065361476496,
             "temperature_k": 189.939987,
             "atmosphere": "Thin Carbon dioxide",
@@ -493,6 +336,172 @@
             },
             "landing": "old_record",
             "record_at": "2021-01-31T09:40:49Z",
+            "record_before_odyssey": true,
+            "sampled_at": null
+          }
+        ]
+      },
+      {
+        "rank": 3,
+        "system": {
+          "id64": "371145512098",
+          "name": "NGC 3324 Sector WU-F c11-1"
+        },
+        "distance_ly": 0.0,
+        "jumps": 0,
+        "planets_known": 14,
+        "evidence": "known",
+        "pay_cr": 110407671,
+        "minutes": 48.1,
+        "cr_per_hour": 137674008,
+        "targets": [
+          {
+            "body_id": "684547514505827490",
+            "body_name": "NGC 3324 Sector WU-F c11-1 A 2",
+            "distance_to_arrival_ls": 439.0,
+            "evidence": "known",
+            "finds": [
+              {
+                "species_id": "stratum-tectonicas",
+                "name": "Stratum Tectonicas",
+                "genus": "Stratum",
+                "value_cr": 19010800,
+                "value_with_bonus_cr": 95054000,
+                "sample_spacing_m": 500,
+                "grows_on": null,
+                "chance": 0.41,
+                "basis": "gravity",
+                "sightings": null,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              }
+            ],
+            "biological_signals": null,
+            "geological_signals": null,
+            "walked": {
+              "state": "unknown",
+              "seen_at": null,
+              "visited_since": false
+            },
+            "bonus": {
+              "chance": 0.93,
+              "basis": "nothing_recent",
+              "measured_walked": 17,
+              "measured": 192
+            },
+            "pay_cr": 36802557,
+            "minutes": 15.37,
+            "gravity_g": 0.387092436728173,
+            "temperature_k": 227.0,
+            "atmosphere": "Thin Sulphur dioxide",
+            "pressure_atm": 0.00189976403651616,
+            "star": {
+              "state": "fits",
+              "star_class": "K"
+            },
+            "landing": "old_record",
+            "record_at": "2019-08-30T16:52:33Z",
+            "record_before_odyssey": true,
+            "sampled_at": null
+          },
+          {
+            "body_id": "720576311524791458",
+            "body_name": "NGC 3324 Sector WU-F c11-1 A 3",
+            "distance_to_arrival_ls": 517.0,
+            "evidence": "known",
+            "finds": [
+              {
+                "species_id": "stratum-tectonicas",
+                "name": "Stratum Tectonicas",
+                "genus": "Stratum",
+                "value_cr": 19010800,
+                "value_with_bonus_cr": 95054000,
+                "sample_spacing_m": 500,
+                "grows_on": null,
+                "chance": 0.41,
+                "basis": "gravity",
+                "sightings": null,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              }
+            ],
+            "biological_signals": null,
+            "geological_signals": null,
+            "walked": {
+              "state": "unknown",
+              "seen_at": null,
+              "visited_since": false
+            },
+            "bonus": {
+              "chance": 0.93,
+              "basis": "nothing_recent",
+              "measured_walked": 17,
+              "measured": 192
+            },
+            "pay_cr": 36802557,
+            "minutes": 15.37,
+            "gravity_g": 0.412056937511953,
+            "temperature_k": 210.0,
+            "atmosphere": "Thin Sulphur dioxide",
+            "pressure_atm": 0.00229600659264742,
+            "star": {
+              "state": "fits",
+              "star_class": "K"
+            },
+            "landing": "old_record",
+            "record_at": "2019-08-30T16:51:27Z",
+            "record_before_odyssey": true,
+            "sampled_at": null
+          },
+          {
+            "body_id": "756605108543755426",
+            "body_name": "NGC 3324 Sector WU-F c11-1 A 4",
+            "distance_to_arrival_ls": 770.0,
+            "evidence": "known",
+            "finds": [
+              {
+                "species_id": "stratum-tectonicas",
+                "name": "Stratum Tectonicas",
+                "genus": "Stratum",
+                "value_cr": 19010800,
+                "value_with_bonus_cr": 95054000,
+                "sample_spacing_m": 500,
+                "grows_on": null,
+                "chance": 0.41,
+                "basis": "gravity",
+                "sightings": null,
+                "seen_at": null,
+                "counted": true,
+                "sampled_at": null
+              }
+            ],
+            "biological_signals": null,
+            "geological_signals": null,
+            "walked": {
+              "state": "unknown",
+              "seen_at": null,
+              "visited_since": false
+            },
+            "bonus": {
+              "chance": 0.93,
+              "basis": "nothing_recent",
+              "measured_walked": 17,
+              "measured": 192
+            },
+            "pay_cr": 36802557,
+            "minutes": 15.37,
+            "gravity_g": 0.393588008672414,
+            "temperature_k": 175.0,
+            "atmosphere": "Thin Sulphur dioxide",
+            "pressure_atm": 0.00209479025906736,
+            "star": {
+              "state": "fits",
+              "star_class": "K"
+            },
+            "landing": "old_record",
+            "record_at": "2019-08-30T16:51:12Z",
             "record_before_odyssey": true,
             "sampled_at": null
           }
@@ -563,6 +572,7 @@
               "measured": 11
             },
             "pay_cr": 45143208,
+            "minutes": 37.5,
             "gravity_g": 0.270116141531559,
             "temperature_k": 198.645401,
             "atmosphere": "Thin Sulphur dioxide",
@@ -609,6 +619,7 @@
               "measured": 58
             },
             "pay_cr": 30787991,
+            "minutes": 15.37,
             "gravity_g": 0.444818904863873,
             "temperature_k": 288.822968,
             "atmosphere": "Thin Sulphur dioxide",
@@ -658,6 +669,7 @@
               "measured": 58
             },
             "pay_cr": 9011119,
+            "minutes": 4.5,
             "gravity_g": 0.525532476802284,
             "temperature_k": 300.594696,
             "atmosphere": "Thin Carbon dioxide",
@@ -707,6 +719,7 @@
               "measured": 58
             },
             "pay_cr": 9011119,
+            "minutes": 4.5,
             "gravity_g": 0.468001835423677,
             "temperature_k": 246.659485,
             "atmosphere": "Thin Carbon dioxide",
@@ -772,6 +785,7 @@
               "measured": 192
             },
             "pay_cr": 87069464,
+            "minutes": 36.38,
             "gravity_g": 0.200309982665443,
             "temperature_k": 188.114014,
             "atmosphere": "Thin Carbon dioxide",
@@ -837,6 +851,7 @@
               "measured": 192
             },
             "pay_cr": 36802557,
+            "minutes": 15.37,
             "gravity_g": 0.418505863158968,
             "temperature_k": 280.364807,
             "atmosphere": "Thin Sulphur dioxide",
@@ -886,6 +901,7 @@
               "measured": 192
             },
             "pay_cr": 36802557,
+            "minutes": 15.37,
             "gravity_g": 0.437601611094116,
             "temperature_k": 245.816635,
             "atmosphere": "Thin Sulphur dioxide",
@@ -981,6 +997,7 @@
               "measured": 192
             },
             "pay_cr": 64628880,
+            "minutes": 27.0,
             "gravity_g": 0.0534317324360151,
             "temperature_k": 410.915588,
             "atmosphere": "Thin Water",
@@ -1046,6 +1063,7 @@
               "measured": 34
             },
             "pay_cr": 64304031,
+            "minutes": 37.12,
             "gravity_g": 0.399834098093199,
             "temperature_k": 205.416458,
             "atmosphere": "Thin Sulphur dioxide",
@@ -1111,6 +1129,7 @@
               "measured": 58
             },
             "pay_cr": 30787991,
+            "minutes": 15.37,
             "gravity_g": 0.356227082696033,
             "temperature_k": 195.147018,
             "atmosphere": "Thin Sulphur dioxide",
@@ -1160,6 +1179,7 @@
               "measured": 34
             },
             "pay_cr": 13640249,
+            "minutes": 7.88,
             "gravity_g": 0.399445600081574,
             "temperature_k": 180.545197,
             "atmosphere": "Thin Carbon dioxide",
@@ -1225,6 +1245,7 @@
               "measured": 192
             },
             "pay_cr": 36802557,
+            "minutes": 15.37,
             "gravity_g": 0.441980320179464,
             "temperature_k": 229.19162,
             "atmosphere": "Thin Carbon dioxide",
@@ -1290,6 +1311,7 @@
               "measured": 58
             },
             "pay_cr": 30787991,
+            "minutes": 15.37,
             "gravity_g": 0.370277862751096,
             "temperature_k": 264.407837,
             "atmosphere": "Thin Sulphur dioxide",
@@ -1355,6 +1377,7 @@
               "measured": 34
             },
             "pay_cr": 13640249,
+            "minutes": 7.88,
             "gravity_g": 0.569558682573672,
             "temperature_k": 305.873383,
             "atmosphere": "Thin Sulphur dioxide",
@@ -1377,15 +1400,15 @@
         "y": -81.9375,
         "z": 2367.90625
       },
-      "371145512098": {
-        "x": 7375.75,
-        "y": -75.96875,
-        "z": 2301.46875
-      },
       "646023419050": {
         "x": 7375.71875,
         "y": -75.65625,
         "z": 2346.78125
+      },
+      "371145512098": {
+        "x": 7375.75,
+        "y": -75.96875,
+        "z": 2301.46875
       },
       "2968761674057": {
         "x": 7366.125,

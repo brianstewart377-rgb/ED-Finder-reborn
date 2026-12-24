@@ -21,12 +21,13 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
-from edfinder_api.exobiology import along, flown_past, my_samples, regions, sightings, targets  # noqa: E402
+from edfinder_api.exobiology import along, flown_past, my_samples, own_visits, regions, sightings, targets  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests import test_flown_past as flown  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
 from tests.test_exobiology import MEMBER, NoDatabase, found, site  # noqa: E402, F401
+from tests.test_own_visits import own_rows  # noqa: E402
 from v3_spansh.contracts import macro_grid_key  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parents[1] / "apps/web/cypress/fixtures/journeys/exobiology-on-the-way.json"
@@ -51,13 +52,15 @@ def read(from_ly: float = 0, lines: list[dict[str, Any]] = flown.STORY, way: lis
     asked = along.piece(way, from_ly)
     near, _ = real.found_along(flown_past.SPECIES, asked)
     own = flown_past.passed(flown.life_rows(lines))
-    known, walked = sightings.apply(near.planets, sightings.Sightings(life=flown_past.own_life(own)))
+    visits = own_visits.own_from(own_rows(lines))
+    known, walked = sightings.apply(near.planets, sightings.Sightings(life=flown_past.own_life(own)), visits)
     done = flown.sampled_in(lines)
     taken: dict[tuple[int, int], dict[str, Any]] = {}
     for row in j.rows(lines):
         if row["event_type"] == "ScanOrganic" and (at := (int(row["system_id64"]), int(row["body_id"]))) in done:
             taken.setdefault(at, {})[my_samples.species_code(row["payload"]["Species"])] = row["event_timestamp"]
-    near = replace(near, planets=known, walked=walked, sampled={
+    others = sightings.left_by_others(near.planets, sightings.Sightings(), visits)
+    near = replace(near, planets=known, walked=walked, others=others, sampled={
         one.body_pk: taken[at] for one in known if (at := (one.system_id64, one.frontier_body_id)) in taken})
     return along.Along(near, asked, asked.to_ly, True, along.never_sampled(own, near))
 

@@ -198,8 +198,11 @@ def test_what_the_member_marked_on_the_page_is_left_out(site):
     first, second = the_pages_list()[:2]
     done, left = first.targets
     site.marked = {done.planet.body_pk}
-    now = site(ASKED).json()["stops"][0]
-    assert (now["id64"], len(now["planets"]), now["pay_cr"]) == (str(first.system.id64), 1, round(left.pay_cr))
+    stops = site(ASKED).json()["stops"]
+    now = next(one for one in stops if one["id64"] == str(first.system.id64))
+    assert (len(now["planets"]), now["pay_cr"]) == (1, round(left.pay_cr))
+    # With one planet left the way there is dear: a system with more goes first now.
+    assert stops[0]["id64"] == str(second.system.id64)
     site.marked = {one.planet.body_pk for one in first.targets}
     answer = site(ASKED).json()
     assert answer["stops"][0]["id64"] == str(second.system.id64)
@@ -214,8 +217,24 @@ def test_what_is_left_is_worth_what_its_surest_planets_are(site):
     known, other = stop.targets[0], replace(stop.targets[1], evidence="possible")
     both = replace(stop, targets=[known, other])
     assert route.left_to_do(both, ()).pay_cr == known.pay_cr
-    assert route.left_to_do(both, {known.planet.body_pk}).pay_cr == other.pay_cr
+    # The window says a chance of each planet, and that one has none.
+    assert route.left_to_do(both, {known.planet.body_pk}) is None
     assert route.left_to_do(both, {one.planet.body_pk for one in both.targets}) is None
+
+
+def test_a_system_with_its_best_planets_marked_goes_where_the_rest_belong():
+    stops = the_pages_list(jump_range_ly=65)
+    # Three planets, one of them good; what is left is a chance of 12 in 100.
+    stop = next(one for one in stops if [round(planet.finds[0].likely.weight, 2) for planet in one.targets]
+                == [0.41, 0.12, 0.12])
+    *marked, last = stop.targets
+    after = route.chosen(stops, HOME, (), {one.planet.body_pk for one in marked})
+    assert after == targets.in_order(after)[:route.STOPS_MAX]
+    left = route.left_to_do(stop, {one.planet.body_pk for one in marked})
+    assert left.targets == [last] and left.cr_per_hour < stop.cr_per_hour
+    assert left.minutes == pytest.approx(stop.minutes - sum(one.landing_minutes for one in marked))
+    everything = targets.in_order([left if one is stop else one for one in stops])
+    assert everything.index(left) > stops.index(stop)
 
 
 def test_a_system_ed_finder_does_not_have_is_an_answer_not_a_missing_address(site):

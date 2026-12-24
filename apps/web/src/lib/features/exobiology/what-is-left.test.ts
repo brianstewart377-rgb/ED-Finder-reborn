@@ -1,0 +1,97 @@
+// The list once planets are marked. The answers are the ones the site's own code
+// gives for real systems, and what is left is held to its own sums for one planet.
+import { describe, expect, it } from 'vitest';
+import type { ExobiologyTargets } from '$lib/api/client';
+import type { ExobiologyMark } from '$lib/persistence/storage';
+import recordedAll from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
+import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
+import { openPlanets } from './exobiology';
+import { bestFirst, withOnly } from './what-is-left';
+
+const real = recorded as ExobiologyTargets;
+const all = recordedAll as ExobiologyTargets;
+type Marks = Record<string, ExobiologyMark>;
+
+const ids = (answer: ExobiologyTargets) =>
+  answer.stops.map(({ system }) => system.id64);
+const order = (
+  answer: ExobiologyTargets,
+  marks: Marks,
+  here: string | null = null,
+) =>
+  bestFirst(
+    answer.stops.map((stop) => ({ stop, open: openPlanets(stop, marks) })),
+    marks,
+    here,
+  );
+/** Three planets, the first at 41% and the others at 12%. */
+const THREE = real.stops.find(
+  ({ targets }) =>
+    targets.map(({ finds }) => finds[0].chance).join() === '0.41,0.12,0.12',
+)!;
+const [good, ...poor] = THREE.targets;
+const marked = (
+  planets: readonly { body_id: string }[],
+  as: ExobiologyMark,
+): Marks => Object.fromEntries(planets.map(({ body_id }) => [body_id, as]));
+
+describe('what is left of a system', () => {
+  it('is the same trip where nothing is marked, or nothing is left', () => {
+    for (const { stops } of [real, all])
+      for (const stop of stops) {
+        expect(withOnly(stop, stop.targets)).toBe(stop);
+        expect(withOnly(stop, [])).toBe(stop);
+      }
+  });
+
+  it('is worth less and takes less time, and the way there is as long', () => {
+    const left = withOnly(THREE, poor);
+    expect(left.pay_cr).toBe(poor[0].pay_cr + poor[1].pay_cr);
+    expect(left.minutes).toBeCloseTo(THREE.minutes - good.minutes, 5);
+    expect(left.cr_per_hour).toBeCloseTo((left.pay_cr / left.minutes) * 60, 5);
+    expect(left.cr_per_hour).toBeLessThan(THREE.cr_per_hour);
+  });
+
+  it('goes by the planets that are left, where the sure one is marked', () => {
+    const sure = { ...good, evidence: 'known' as const };
+    const other = { ...poor[0], evidence: 'possible' as const };
+    const stop = {
+      ...THREE,
+      targets: [sure, other],
+      pay_cr: sure.pay_cr,
+      minutes: 5 + sure.minutes,
+    };
+    expect(withOnly(stop, [other])).toMatchObject({
+      evidence: 'possible',
+      pay_cr: other.pay_cr,
+    });
+    expect(withOnly(stop, [other]).minutes).toBeCloseTo(5 + other.minutes, 5);
+  });
+});
+
+describe('the order', () => {
+  it("is the site's own while nothing is marked", () => {
+    expect(order(real, {})).toEqual(ids(real));
+    expect(order(all, {})).toEqual(ids(all));
+  });
+
+  it('puts a system down once its good planet is skipped', () => {
+    const after = order(real, marked([good], 'skip'));
+    const { id64 } = THREE.system;
+    expect(after.indexOf(id64)).toBeGreaterThan(ids(real).indexOf(id64));
+    expect(after.filter((one) => one !== id64)).toEqual(
+      ids(real).filter((one) => one !== id64),
+    );
+  });
+
+  it('leaves the system where they are in its place', () => {
+    const { id64 } = THREE.system;
+    expect(order(real, marked([good], 'skip'), id64)).toEqual(ids(real));
+    // It is not known where they are: they have been on one of its planets.
+    expect(order(real, marked([good], 'done'))).toEqual(ids(real));
+    // They are somewhere else by now.
+    expect(order(real, marked([good], 'done'), 'elsewhere')).not.toEqual(
+      ids(real),
+    );
+  });
+});

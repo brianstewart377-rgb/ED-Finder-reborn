@@ -14,6 +14,7 @@ import {
   type Marks,
 } from '$lib/features/exobiology/exobiology';
 import { leg, type Point } from '$lib/features/exobiology/good-order';
+import { withOnly } from '$lib/features/exobiology/what-is-left';
 import { counted } from '$lib/features/exobiology/my-samples';
 import { lightYears } from '$lib/features/haul/haul';
 import type { Places } from '$lib/galaxy-map/numbered-stops';
@@ -115,7 +116,10 @@ export function allOf(
     ),
   );
   return [...systems.values()]
-    .map(({ stop, place }) => ({ stop, place, open: openPlanets(stop, marks) }))
+    .map(({ stop, place }) => {
+      const open = openPlanets(stop, marks);
+      return { stop: withOnly(stop, open), place, open };
+    })
     .filter(({ open }) => open.length > 0)
     .toSorted(
       (one, other) =>

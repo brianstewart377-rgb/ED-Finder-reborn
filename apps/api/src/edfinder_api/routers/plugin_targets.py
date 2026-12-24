@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import time
 from typing import Annotated, Final, Optional
@@ -51,7 +50,7 @@ from edfinder_api.v3_schema import current_generation_schema
 router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
 
 # What the Exobiology page looks for unless told otherwise. Its chance has been
-# measured, so the window can always say one.
+# measured, but for a few kinds of planet: those are not named in the window.
 SPECIES: Final = rules.CHOICES[rules.STRATUM].species
 STOPS_MAX: Final = 5
 LEAVE_OUT_MAX: Final = 200
@@ -152,18 +151,18 @@ class PluginTargets(BaseModel):
 
 def left_to_do(stop: targets.Stop, marked: Collection[int]) -> Optional[targets.Stop]:
     """The stop with only the planets that are neither sampled nor marked, and
-    what those are worth; None where there is none."""
-    left = [one for one in stop.targets if one.sampled_at is None and one.planet.body_pk not in marked]
-    if not left:
-        return None
-    # The surest come first, and only those as sure as they are count.
-    return replace(stop, targets=left, pay_cr=sum(one.pay_cr for one in left if one.evidence == left[0].evidence))
+    what those are worth; None where there is none. The window says a chance of
+    each, so one that has none is left to the page."""
+    left = [one for one in stop.targets if one.sampled_at is None and one.planet.body_pk not in marked
+            and one.evidence == targets.KNOWN]
+    return targets.with_only(stop, left) if left else None
 
 
 def chosen(stops: Sequence[targets.Stop], system: int, leave_out: Collection[int],
            marked: Collection[int] = ()) -> list[targets.Stop]:
     """The system they are in, where it is a target, and the best few others."""
-    open_ones = [left for one in stops if (left := left_to_do(one, marked)) is not None]
+    # In order again: one whose best planet is marked is not as good as it was.
+    open_ones = targets.in_order([left for one in stops if (left := left_to_do(one, marked)) is not None])
     here = [one for one in open_ones if one.system.id64 == system]
     others = [one for one in open_ones if one.system.id64 != system and one.system.id64 not in leave_out]
     return here + others[:STOPS_MAX]

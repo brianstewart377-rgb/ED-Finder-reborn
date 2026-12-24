@@ -161,17 +161,31 @@ def test_not_landable_counts_only_since_odyssey(found):
 
 @pytest.mark.parametrize("signals, gravity, chance, basis", [
     (1, 0.20, 0.21, "signals"), (1, 0.50, 0.21, "signals"), (2, 0.20, 0.99, "signals"), (2, 0.50, 0.99, "signals"),
-    (3, 0.45, 0.95, "signals"), (6, 0.20, 0.95, "signals"), (3, 0.46, 0.12, "gravity"),
+    (3, 0.45, 0.95, "signals"), (6, 0.20, 0.95, "signals"), (3, 0.46, 0.94, "signals"), (5, 0.62, 0.94, "signals"),
     (None, 0.10, 0.72, "gravity"), (None, 0.11, 0.97, "gravity"), (None, 0.27, 0.97, "gravity"),
     (None, 0.28, 0.92, "gravity"), (None, 0.36, 0.41, "gravity"), (None, 0.46, 0.12, "gravity"),
 ])
 def test_the_measured_chances(found, signals, gravity, chance, basis):
-    """The edges are the measured tables' own; each is put on a real planet."""
+    """The edges are the measured tables' own; each is put on a real planet. The
+    figure by weight is only for one whose signals nobody has counted."""
     one = replace(planet(found, "NGC 3324 Sector UU-F c11-4 1"), gravity_g=gravity,
                   signals={} if signals is None else {"Biological": signals}, signals_at=NOW)
     likely = judged(found, one)
     assert (likely.chance, likely.basis) == (chance, basis)
     assert likely.biological_signals == signals
+
+
+@pytest.mark.parametrize("signals", [None, 1, 2, 3])
+@pytest.mark.parametrize("at_it, past_it", [({"gravity_g": 0.62}, {"gravity_g": 0.6201}),
+                                            ({"temperature_k": 450.0}, {"temperature_k": 450.1})])
+def test_past_the_heaviest_or_the_hottest_only_what_says_it_is_there_counts(found, signals, at_it, past_it):
+    one = replace(planet(found, "NGC 3324 Sector UU-F c11-4 1"),
+                  signals={} if signals is None else {"Biological": signals}, signals_at=NOW)
+    assert judged(found, replace(one, **at_it)) is not None and judged(found, replace(one, **past_it)) is None
+    mapped = replace(one, **past_it, genera=frozenset({"Stratum", "Bacterium"}))
+    assert (judged(found, mapped).basis, judged(found, mapped).chance) == ("genus_list", 1.0)
+    logged = replace(one, **past_it, seen={"Stratum_07_K": NOW})
+    assert judged(found, logged).basis == "seen"
 
 
 def test_signals_counted_before_odyssey_say_nothing_about_life(found):
@@ -660,6 +674,10 @@ def flag(walked, first=None, free=None, mapped=None) -> dict:
     return {"walked": walked, "first_seen_walked_at": first, "last_seen_free_at": free, "mapped": mapped}
 
 
+def seen(species, when, origin="codex") -> dict:
+    return {"species_code": species, "origin": origin, "source_record_ts": when}
+
+
 def life(count, when, origin="system_scan", genera=None) -> dict:
     return {"biological_count": count, "origin": origin, "genera": genera, "source_record_ts": when}
 
@@ -707,7 +725,7 @@ def test_mapped_but_seen_free_fades_to_what_a_mapped_planet_is_worth(found):
 def test_a_map_or_a_find_after_it_was_seen_free_takes_the_certainty_away(found, listed):
     free, later = NOW - timedelta(days=5), NOW - timedelta(days=4)
     for rows in ({"life": [life(5, later, "surface_map", ["Stratum"])]},
-                 {"seen": [{"species_code": "Stratum_07_K", "source_record_ts": later}]}):
+                 {"seen": [seen("Stratum_07_K", later)]}):
         since = told(found, MAPPED, flags=[flag(False, free=free)], **rows)
         assert since.walked.visited_since and since.bonus.chance == pytest.approx(listed[MAPPED].bonus.chance)
     # A count from the system scan is made from far away.
@@ -736,23 +754,22 @@ def test_the_newest_count_and_the_newest_map_are_used(found, listed):
 
 
 def test_a_logged_stratum_tectonicas_is_there_and_somebody_was(found, listed):
-    seen = told(found, LONG_AGO, seen=[{"species_code": "Stratum_07_K", "source_record_ts": NOW}])
-    assert (stratum(seen).chance, stratum(seen).basis, stratum(seen).seen_at) == (1.0, "seen", NOW)
-    assert seen.bonus.basis == "genus_list" and seen.bonus.chance < listed[LONG_AGO].bonus.chance
+    logged = told(found, LONG_AGO, seen=[seen("Stratum_07_K", NOW)])
+    assert (stratum(logged).chance, stratum(logged).basis, stratum(logged).seen_at) == (1.0, "seen", NOW)
+    assert logged.bonus.basis == "genus_list" and logged.bonus.chance < listed[LONG_AGO].bonus.chance
     # Some apps give the planet's name and not its number.
-    unnumbered = told(found, LONG_AGO, seen=[{"species_code": "Stratum_07_K", "source_record_ts": NOW,
-                                              "body_id": None}])
-    assert unnumbered == seen
+    unnumbered = told(found, LONG_AGO, seen=[{**seen("Stratum_07_K", NOW), "body_id": None}])
+    assert unnumbered == logged
     # Another species logged there says nothing about Stratum.
-    other = told(found, LONG_AGO, seen=[{"species_code": "Bacterial_04_K", "source_record_ts": NOW}])
+    other = told(found, LONG_AGO, seen=[seen("Bacterial_04_K", NOW)])
     assert stratum(other) == stratum(listed[LONG_AGO])
 
 
 def test_what_was_seen_wins_over_the_star_and_the_weight(found):
     """Under a class G star, where it is almost never found."""
     name = "Bleia Eork WF-L d9-9 A 1"
-    seen = stratum(told(found, name, seen=[{"species_code": "Stratum_07_G", "source_record_ts": NOW}]))
-    assert (seen.basis, seen.star.state) == ("seen", "blocked")
+    logged = stratum(told(found, name, seen=[seen("Stratum_07_G", NOW)]))
+    assert (logged.basis, logged.star.state) == ("seen", "blocked")
 
 
 def test_every_rule_and_number_says_where_it_is_from():

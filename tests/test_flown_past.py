@@ -17,10 +17,11 @@ from typing import Any
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
-from edfinder_api.exobiology import flown_past, my_samples, ranking, sightings, targets  # noqa: E402
+from edfinder_api.exobiology import flown_past, my_samples, own_visits, ranking, sightings, targets  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
+from tests.test_own_visits import own_rows  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parents[1] / "apps/web/cypress/fixtures/journeys/exobiology-flown-past.json"
 NOW = datetime(2026, 12, 22, 12, tzinfo=timezone.utc)
@@ -83,9 +84,12 @@ def read(lines: list[dict[str, Any]]) -> flown_past.FlownPast:
     done = sampled_in(lines)
     planets = [one for one in flown_past.passed(life_rows(lines)) if (one.system_id64, one.body_id) not in done]
     found = real.found_near(flown_past.SPECIES, only={(one.system_id64, one.body_id) for one in planets})
-    known, walked = sightings.apply(found.planets, sightings.Sightings(life=flown_past.own_life(planets)))
+    own = own_visits.own_from(own_rows(lines))
+    known, walked = sightings.apply(found.planets, sightings.Sightings(life=flown_past.own_life(planets)), own)
+    found = replace(found, planets=known, walked=walked,
+                    others=sightings.left_by_others(found.planets, sightings.Sightings(), own))
     return flown_past.FlownPast(
-        max(j.written_at(one) for one in lines), len(planets), True, replace(found, planets=known, walked=walked),
+        max(j.written_at(one) for one in lines), len(planets), True, found,
         {(one.system_id64, one.body_id): one.seen_at for one in planets})
 
 
@@ -130,6 +134,11 @@ def test_their_own_map_is_no_sign_that_somebody_else_has_been_there():
     mine = flown_past.own_life(flown_past.passed(life_rows([line(A_5, "2026-12-19T19:10:00Z", mapped=True)])))
     _, walked = sightings.apply([planet], sightings.Sightings(flags=[flags], life=mine))
     assert walked[planet.body_pk] == ranking.Walked(ranking.NO, free, False)
+    # Nor is their own count: only what others are known to have done. (Of A 5 the galaxy
+    # had a map before theirs.)
+    signs = {(one.planet.system_id64, one.planet.frontier_body_id): (one.finds[0].likely.basis, one.bonus.basis)
+             for one in flown_past.best_first(read(STORY), NOW)}
+    assert signs[D_6] == ("signals", "nothing_recent") and signs[A_5] == ("genus_list", "genus_list")
 
 
 def test_a_line_that_says_nothing_of_use_is_passed_over():

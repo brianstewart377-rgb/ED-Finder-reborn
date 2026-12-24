@@ -73,6 +73,7 @@
             "measured": 192
           },
           "pay_cr": 87069464,
+          "minutes": 36.38,
           "gravity_g": 0.241488630570001,
           "temperature_k": 172.837509,
           "atmosphere": "Thin Ammonia",
@@ -122,6 +123,7 @@
             "measured": 192
           },
           "pay_cr": 87069464,
+          "minutes": 36.38,
           "gravity_g": 0.197940246762517,
           "temperature_k": 177.205444,
           "atmosphere": "Thin Carbon dioxide",
@@ -187,6 +189,7 @@
             "measured": 192
           },
           "pay_cr": 36802557,
+          "minutes": 15.37,
           "gravity_g": 0.387092436728173,
           "temperature_k": 227.0,
           "atmosphere": "Thin Sulphur dioxide",
@@ -236,6 +239,7 @@
             "measured": 192
           },
           "pay_cr": 36802557,
+          "minutes": 15.37,
           "gravity_g": 0.412056937511953,
           "temperature_k": 210.0,
           "atmosphere": "Thin Sulphur dioxide",
@@ -285,6 +289,7 @@
             "measured": 192
           },
           "pay_cr": 36802557,
+          "minutes": 15.37,
           "gravity_g": 0.393588008672414,
           "temperature_k": 175.0,
           "atmosphere": "Thin Sulphur dioxide",
@@ -350,6 +355,7 @@
             "measured": 192
           },
           "pay_cr": 87069464,
+          "minutes": 36.38,
           "gravity_g": 0.200309982665443,
           "temperature_k": 188.114014,
           "atmosphere": "Thin Carbon dioxide",
@@ -415,6 +421,7 @@
             "measured": 192
           },
           "pay_cr": 36802557,
+          "minutes": 15.37,
           "gravity_g": 0.38972988681554,
           "temperature_k": 205.98822,
           "atmosphere": "Thin Sulphur dioxide",
@@ -464,6 +471,7 @@
             "measured": 192
           },
           "pay_cr": 36802557,
+          "minutes": 15.37,
           "gravity_g": 0.377065361476496,
           "temperature_k": 189.939987,
           "atmosphere": "Thin Carbon dioxide",
@@ -529,6 +537,7 @@
             "measured": 192
           },
           "pay_cr": 64628880,
+          "minutes": 27.0,
           "gravity_g": 0.0534317324360151,
           "temperature_k": 410.915588,
           "atmosphere": "Thin Water",
@@ -594,6 +603,7 @@
             "measured": 192
           },
           "pay_cr": 36802557,
+          "minutes": 15.37,
           "gravity_g": 0.441980320179464,
           "temperature_k": 229.19162,
           "atmosphere": "Thin Carbon dioxide",
@@ -659,6 +669,7 @@
             "measured": 58
           },
           "pay_cr": 30787991,
+          "minutes": 15.37,
           "gravity_g": 0.370277862751096,
           "temperature_k": 264.407837,
           "atmosphere": "Thin Sulphur dioxide",
@@ -724,6 +735,7 @@
             "measured": 58
           },
           "pay_cr": 30787991,
+          "minutes": 15.37,
           "gravity_g": 0.444818904863873,
           "temperature_k": 288.822968,
           "atmosphere": "Thin Sulphur dioxide",
@@ -773,6 +785,7 @@
             "measured": 58
           },
           "pay_cr": 9011119,
+          "minutes": 4.5,
           "gravity_g": 0.525532476802284,
           "temperature_k": 300.594696,
           "atmosphere": "Thin Carbon dioxide",
@@ -822,6 +835,7 @@
             "measured": 58
           },
           "pay_cr": 9011119,
+          "minutes": 4.5,
           "gravity_g": 0.468001835423677,
           "temperature_k": 246.659485,
           "atmosphere": "Thin Carbon dioxide",
@@ -887,6 +901,7 @@
             "measured": 58
           },
           "pay_cr": 30787991,
+          "minutes": 15.37,
           "gravity_g": 0.356227082696033,
           "temperature_k": 195.147018,
           "atmosphere": "Thin Sulphur dioxide",
@@ -936,6 +951,7 @@
             "measured": 34
           },
           "pay_cr": 13640249,
+          "minutes": 7.88,
           "gravity_g": 0.399445600081574,
           "temperature_k": 180.545197,
           "atmosphere": "Thin Carbon dioxide",
@@ -1001,6 +1017,7 @@
             "measured": 34
           },
           "pay_cr": 61705888,
+          "minutes": 35.62,
           "gravity_g": 0.209991128785561,
           "temperature_k": 172.47406,
           "atmosphere": "Thin Carbon dioxide",
@@ -1050,6 +1067,7 @@
             "measured": 34
           },
           "pay_cr": 61705888,
+          "minutes": 35.62,
           "gravity_g": 0.203667992250433,
           "temperature_k": 171.651184,
           "atmosphere": "Thin Carbon dioxide",
@@ -1115,6 +1133,7 @@
             "measured": 34
           },
           "pay_cr": 64304031,
+          "minutes": 37.12,
           "gravity_g": 0.399834098093199,
           "temperature_k": 205.416458,
           "atmosphere": "Thin Sulphur dioxide",
@@ -1180,6 +1199,7 @@
             "measured": 11
           },
           "pay_cr": 59957138,
+          "minutes": 37.5,
           "gravity_g": 0.193616090547568,
           "temperature_k": 169.18985,
           "atmosphere": "Thin Ammonia",
@@ -1229,6 +1249,7 @@
             "measured": 11
           },
           "pay_cr": 59957138,
+          "minutes": 37.5,
           "gravity_g": 0.257559804221474,
           "temperature_k": 170.565201,
           "atmosphere": "Thin Ammonia",
@@ -1278,6 +1299,7 @@
             "measured": 11
           },
           "pay_cr": 59957138,
+          "minutes": 37.5,
           "gravity_g": 0.200601916998063,
           "temperature_k": 183.415161,
           "atmosphere": "Thin Carbon dioxide",
@@ -1327,6 +1349,7 @@
             "measured": 11
           },
           "pay_cr": 59957138,
+          "minutes": 37.5,
           "gravity_g": 0.199930661772204,
           "temperature_k": 183.319962,
           "atmosphere": "Thin Carbon dioxide",
@@ -1392,6 +1415,7 @@
             "measured": 34
           },
           "pay_cr": 13640249,
+          "minutes": 7.88,
           "gravity_g": 0.569558682573672,
           "temperature_k": 305.873383,
           "atmosphere": "Thin Sulphur dioxide",
@@ -1457,6 +1481,7 @@
             "measured": 34
           },
           "pay_cr": 13640249,
+          "minutes": 7.88,
           "gravity_g": 0.361122565514428,
           "temperature_k": 187.308807,
           "atmosphere": "Thin Sulphur dioxide",
@@ -1522,6 +1547,7 @@
             "measured": 34
           },
           "pay_cr": 13640249,
+          "minutes": 7.88,
           "gravity_g": 0.444349342306516,
           "temperature_k": 290.017578,
           "atmosphere": "Thin Sulphur dioxide",
@@ -1587,6 +1613,7 @@
             "measured": 34
           },
           "pay_cr": 13640249,
+          "minutes": 7.88,
           "gravity_g": 0.358176914448863,
           "temperature_k": 192.857437,
           "atmosphere": "Thin Sulphur dioxide",
@@ -1652,6 +1679,7 @@
             "measured": 58
           },
           "pay_cr": 9011119,
+          "minutes": 4.5,
           "gravity_g": 0.518272866319975,
           "temperature_k": 247.828735,
           "atmosphere": "Thin Carbon dioxide",

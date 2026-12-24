@@ -26,7 +26,7 @@ from tests.test_journal_upload import database, journal_database  # noqa: E402, 
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import flown_past, my_samples, targets  # noqa: E402
+from edfinder_api.exobiology import flown_past, my_samples, own_visits, targets  # noqa: E402
 from edfinder_api.exobiology import position  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import holes, store  # noqa: E402
@@ -291,6 +291,29 @@ def test_a_sample_that_went_with_a_death_does_not_count_on_the_target_list(site)
     assert on_a_pool(site, work) == {
         (there, j.YU_P_D4[1]): {"stratum_07": at(2)}, (here, j.WU_F_A2[1]): {"shrubs_02": at(1)},
         (here, j.WU_F_A3[1]): {"shrubs_02": at(5)}}
+
+
+@pytest.mark.parametrize("newest_first", [False, True])
+def test_how_a_planet_stood_when_they_came_outlives_their_second_visit(site, newest_first):
+    """Every scan of a commander's is kept, by its time (``OBSERVATION_HISTORY_EVENTS``), and the first by the
+    game's clock is the one that counts, whichever journal is sent first. The second says "walked on"
+    because of them."""
+    place = j.YU_P_D4
+    first = [j.scanned(place, DAY(1), WasFootfalled=False, WasMapped=False),
+             j.sampled("Frutexa Acus", place, "2026-12-01T12:20:00Z", "Log")]
+    again = [j.scanned(place, DAY(9), WasFootfalled=True, WasMapped=True)]
+    for lines in (again, first) if newest_first else (first, again):
+        send(site, {j.FIRST: lines})
+    assert sum(kind == "Scan" for kind, *_ in rows_of(site)) == 2
+
+    async def work(pool):
+        async with pool.acquire() as one:
+            return [await own_visits.read(one, account, [int(place[0])]) for account in (upload.MINE, upload.THEIRS)]
+    mine, theirs = on_a_pool(site, work)
+    came = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+    assert theirs == {} and mine == {(int(place[0]), place[1]): own_visits.Own(
+        was_walked=False, was_walked_at=came, was_mapped=False, first_at=came,
+        been_down_at=came.replace(minute=20), species=frozenset({"shrubs_02"}))}
 
 
 # -- lost with a death, and sampled again ----------------------------------------------
@@ -630,6 +653,7 @@ def test_only_the_members_own_rows_are_looked_into(many_members, mode):
         # By the system, or by the system and the body: there is an index for each.
         (my_samples.NAMES_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (my_samples.SAMPLED_SQL, [account, systems], "SystemAddress"),
+        (own_visits.OWN_SQL, [account, list(own_visits._EVENTS), systems], "SystemAddress"),
     ]
     indexes = leading_columns(many_members, "v3_private.journal_event")
     for statement, values, by in statements:

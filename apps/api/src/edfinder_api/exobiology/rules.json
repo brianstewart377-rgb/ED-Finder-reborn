@@ -1,5 +1,5 @@
 {
-  "version": "exobiology-2",
+  "version": "exobiology-3",
   "about": "What the Exobiology page's figures are made from. Every rule and number says where it is from. The species rules are measured from sightings and body records: none is taken from another tool's rules. Only species with measured chances are here; the others are in species_cells.json.",
   "odyssey_released": {
     "at": "2021-05-19T11:30:00+00:00",
@@ -46,6 +46,9 @@
       "atmosphere": "thin",
       "min_temperature_k": 165.0,
       "min_temperature_source": "The coldest of 83,915 Canonn records checked is 165.0 K.",
+      "max_temperature_k": 450.0,
+      "max_gravity_g": 0.62,
+      "limits_source": "Mapped planets on Spansh, the whole galaxy, 24 December 2026 (https://spansh.co.uk, its bodies search). Hotter than 450 K: 0 of 2,255 have a Stratum; from 445 to 450 K 329 of 1,282. Heavier than 0.62 g: 0 of 2,532 with 1 signal and 0 of 60 with 2, and no planet with 3; the heaviest with a Stratum are between 0.61 and 0.62 g. A planet past either is left out before any chance is looked up, unless a surface map or a sighting says that the species is there.",
       "blocked_star_classes": ["O", "B", "A", "G"],
       "star_source": "Of 1,675 planets whose brightest parent star was one of these, 5 had Stratum; none of 8,051 confirmed planets was under a G, A or B star. The brightest parent star gives the same answer as working out the light at the planet on all but 36 of 9,808 planets.",
       "never_landable": [
@@ -61,9 +64,10 @@
       "chance_by_signals": [
         {"signals": 1, "chance": 0.21},
         {"signals": 2, "chance": 0.99},
-        {"signals": 3, "or_more": true, "max_gravity_g": 0.45, "chance": 0.95}
+        {"signals": 3, "or_more": true, "max_gravity_g": 0.45, "chance": 0.95},
+        {"signals": 3, "or_more": true, "chance": 0.94}
       ],
-      "chance_by_signals_source": "Measured by the number of biological signals, on planets of 165 K or warmer, 20 and 21 December 2026. 2 signals held above 0.45 g too (239 of 239); 3 or more has only been measured up to 0.45 g.",
+      "chance_by_signals_source": "Measured by the number of biological signals, on planets of 165 K or warmer, 20 and 21 December 2026. 2 signals held above 0.45 g too (239 of 239). 3 or more between 0.45 and 0.62 g: 33 of 35 (0.81 to 0.98), every such planet Spansh has with a surface map, 24 December 2026 (https://spansh.co.uk, its bodies search). A number of signals with no figure here gives no chance, and never the one by gravity.",
       "chance_by_gravity": [
         {"max_gravity_g": 0.10, "chance": 0.72},
         {"max_gravity_g": 0.27, "chance": 0.97},
@@ -71,7 +75,7 @@
         {"max_gravity_g": 0.45, "chance": 0.41},
         {"max_gravity_g": 0.62, "chance": 0.12}
       ],
-      "chance_by_gravity_source": "Measured by surface gravity where no signals are known, on planets of 165 K or warmer under a star that is not ruled out, 20 December 2026. Canonn's species records against EDSM's body counts gave the same shape. Heavier than 0.62 g has not been measured and is not listed."
+      "chance_by_gravity_source": "Measured by surface gravity where no signals are known, on planets of 165 K or warmer under a star that is not ruled out, 20 December 2026. Canonn's species records against EDSM's body counts gave the same shape."
     }
   ]
 }

@@ -101,6 +101,12 @@
     everySample ? samples : samples.slice(0, FIRST_SAMPLES),
   );
   const scans = $derived(holding?.scans ?? null);
+  /** Something on board is not in the sum: that is the least they lose. */
+  const more = $derived(
+    older.length > 0 ||
+      !scans?.complete ||
+      (holding?.samples_without_price ?? 0) > 0,
+  );
   const fidOf = (one: ExobiologyOlder): string | null =>
     answer?.holdings.find((each) => each.commander === one.commander)
       ?.journal_fid ??
@@ -149,7 +155,7 @@
           <div role="heading" aria-level="3">
             <BigNumber
               label={old === null
-                ? `If you die now you lose ${older.length > 0 ? 'at least' : 'about'}`
+                ? `If you die now you lose ${more ? 'at least' : 'about'}`
                 : `On board${old}`}
               value={holding.total_cr}
               format={credits}

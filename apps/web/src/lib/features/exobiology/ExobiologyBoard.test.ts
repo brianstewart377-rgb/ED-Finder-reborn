@@ -41,6 +41,7 @@ import {
   searchedLine,
   shortBody,
   starReason,
+  surest,
   totalLine,
   whatToCheck,
 } from './exobiology';
@@ -487,9 +488,38 @@ describe('the list', () => {
     await openAndSearch();
     expect(rowsShown()[0]).toHaveTextContent('1 planet');
     expect(rowsShown()[0]).toHaveTextContent('87 M');
-    // The pay for an hour was for the whole trip.
-    expect(rowsShown()[0]).not.toHaveTextContent('an hour');
+    // The hour is that of the trip to the one that is left.
+    const minutes = FIRST.minutes - FIRST.targets[0].minutes;
+    const anHour = Math.round(FIRST.targets[1].pay_cr / minutes / (1e6 / 60));
+    expect(rowsShown()[0]).toHaveTextContent(`${anHour} M an hour`);
     expect(screen.getByTestId('exo-next')).not.toHaveTextContent('Planet D 4');
+  });
+
+  it('puts a system down once its good planet is skipped, here and at home', async () => {
+    const good = real.stops.findIndex(
+      ({ targets }) =>
+        targets.map(({ finds }) => finds[0].chance).join() === '0.41,0.12,0.12',
+    );
+    const { system, targets } = real.stops[good];
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    localStorage.setItem(
+      PERSISTENCE_KEYS.exobiology,
+      JSON.stringify({ marks: { [targets[0].body_id]: 'skip' } }),
+    );
+    await openAndSearch();
+    await fireEvent.click(screen.getByTestId('exo-every-row'));
+    const listed = screen
+      .getAllByTestId('exo-stop')
+      .map((one) => one.dataset.stop);
+    expect(listed.indexOf(system.id64)).toBeGreaterThan(good);
+    const home = JSON.parse(
+      localStorage.getItem(`${PERSISTENCE_KEYS.nextTargets}:me`)!,
+    ).stops.map(({ id64 }: { id64: string }) => id64);
+    expect(home).toEqual(listed.slice(0, home.length));
   });
 });
 
@@ -932,6 +962,22 @@ describe('the words', () => {
 describe('the figures', () => {
   const everything = (answer: ExobiologyTargets) =>
     answer.stops.map((stop) => ({ stop, open: stop.targets }));
+
+  it('says that it was seen there, and not the chance on the planet beside it', () => {
+    const low = PLANETS.find((one) => one.finds[0].chance === 0.21)!;
+    const as = (find: Partial<(typeof low.finds)[0]>) => ({
+      ...low,
+      finds: [{ ...low.finds[0], ...find }],
+    });
+    const seen = as({ basis: 'seen', chance: 1 });
+    const onMap = as({ basis: 'genus_list', chance: null });
+    const canGrow = as({ basis: 'signals', chance: null });
+    expect(bestChance([low, seen])).toBeNull();
+    expect(surest([low, seen])).toBe(seen);
+    expect(surest([low, onMap, canGrow])).toBe(onMap);
+    expect(surest([canGrow, low])).toBe(low);
+    expect(surest([])).toBeNull();
+  });
 
   it('takes the best chance that was measured, and none where none was', () => {
     expect(bestChance(FIRST.targets)).toMatchObject({ text: '97%' });

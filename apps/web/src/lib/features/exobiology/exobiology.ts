@@ -320,32 +320,37 @@ export function worthTogether(
     .reduce((sum, target) => sum + target.pay_cr, 0);
 }
 
-/** Whether the site's pay for each hour is for what is still to do here: it
- * was worked out for the whole trip, and only where a species is known. */
-export function perHour(
+/** Whether there is a pay for each hour: only where a species is known. */
+export const perHour = (
   stop: ExobiologyStop,
   planets: readonly ExobiologyTarget[],
-): boolean {
-  return (
-    stop.evidence === 'known' &&
-    planets.length > 0 &&
-    planets.length === unsampled(stop).length
+): boolean => stop.evidence === 'known' && planets.length > 0;
+
+/** How sure the surest of these planets is: seen there, else the best measured
+ * chance, else its genus on a map. The first of them where nothing is known. */
+export function surest(
+  planets: readonly ExobiologyTarget[],
+): ExobiologyTarget | null {
+  const sure = ({ finds: [{ basis, chance }] }: ExobiologyTarget): number => {
+    if (basis === 'seen') return 2;
+    if (typeof chance === 'number') return chance;
+    return basis === 'genus_list' ? 0.5 : 0;
+  };
+  return planets.reduce<ExobiologyTarget | null>(
+    (best, one) => (best && sure(best) >= sure(one) ? best : one),
+    null,
   );
 }
 
-/** The best measured chance among planets; null where none was measured. */
+/** The best chance among planets, for a gauge; null where one is certain, or
+ * nothing measured is the best there is. */
 export function bestChance(
   planets: readonly ExobiologyTarget[],
 ): { chance: number; text: string } | null {
-  const measured = planets
-    .map((planet) => planet.finds[0])
-    .filter(
-      (find) =>
-        find && find.basis !== 'seen' && typeof find.chance === 'number',
-    );
-  if (measured.length === 0) return null;
-  const best = measured.reduce((a, b) => (b.chance! > a.chance! ? b : a));
-  return { chance: best.chance!, text: chanceText(best) };
+  const find = surest(planets)?.finds[0];
+  return find && find.basis !== 'seen' && typeof find.chance === 'number'
+    ? { chance: find.chance, text: chanceText(find) }
+    : null;
 }
 
 /** The stops that lead the rest in one thing, to look at first. */
