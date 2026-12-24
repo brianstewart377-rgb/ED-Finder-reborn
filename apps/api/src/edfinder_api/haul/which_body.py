@@ -51,7 +51,8 @@ _ON_THE_GROUND = ("planetary", "crater", "surface", "settlement")
 _IN_ORBIT = ("coriolis", "orbis", "ocellus", "dodec", "outpost", "asteroid", "space")
 
 MOST_DOCKINGS = 5_000
-MOST_LINES = 1_000
+# A start of the game in the system is a line of its own each time.
+MOST_LINES = 5_000
 MOST_LANDINGS = 1_000
 # The newest sessions of each site are enough, and of all sites together.
 FILES_A_SITE = 12

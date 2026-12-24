@@ -124,7 +124,7 @@ def test_a_time_that_is_missing_is_found(lines, uploaded, expected):
     # A carrier that jumped while the game was off, twice.
     ([docked(A, EVENING("18:00")), loaded(MORNING("08:00")), located(C, MORNING("08:01"), **CARRIER),
       loaded(MORNING("11:02")), located(B, MORNING("11:03"), **CARRIER), GONE_ON], True),
-    # An equal Location is kept only once: the later one can be missing.
+    # An equal Location was kept only once until December 2026: the later one can be missing.
     ([docked(A, EVENING("18:00")), loaded(MORNING("11:02")), GONE_ON], True),
     ([docked(A, EVENING("18:00"), kind=None), loaded(MORNING("11:02")), GONE_ON], True),
     ([f.carrier_jump(C, EVENING("18:00")), GONE_ON], False),

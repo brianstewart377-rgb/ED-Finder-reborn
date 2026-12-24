@@ -26,7 +26,7 @@ from tests.test_journal_upload import database, journal_database  # noqa: E402, 
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import flown_past, my_samples  # noqa: E402
+from edfinder_api.exobiology import flown_past, my_samples, targets  # noqa: E402
 from edfinder_api.exobiology import position  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import holes, store  # noqa: E402
@@ -36,7 +36,7 @@ from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import plan_nodes  # noqa: E402
 from tests.test_exobiology_database import leading_columns, plan  # noqa: E402
-from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
+from tests.test_journal_holes import AFTER, BEFORE, located  # noqa: E402
 
 pytestmark = pytest.mark.db
 
@@ -368,6 +368,44 @@ def test_lines_kept_before_and_sent_again_count_once_and_those_left_out_then_com
     site.execute("TRUNCATE v3_private.private_import, v3_private.journal_event, v3_private.journal_import_file CASCADE")
     send(site, {j.FIRST: lines})
     assert rows_of(site) == mixed and of_the_first(site) == found and sampled_here(site) == done
+
+
+def test_a_planet_mapped_again_after_the_ship_was_lost_is_worth_a_mapped_one_again(site, monkeypatch):
+    whole = [j.scanned(j.YU_P_D4, DAY(1), WasMapped=False), j.mapped(j.YU_P_D4, DAY(2)),
+             j.changed(j.DIED, DAY(3)), j.changed(j.REBUY, "2026-12-03T12:01:00Z"),
+             j.scanned(j.YU_P_D4, DAY(4), WasMapped=False), j.mapped(j.YU_P_D4, DAY(5))]
+    with monkeypatch.context() as until_december:
+        until_december.setattr(
+            store, "OBSERVATION_HISTORY_EVENTS", store.OBSERVATION_HISTORY_EVENTS - {"SAAScanComplete", "Location"})
+        send(site, {j.FIRST: whole})
+    before = of_the_first(site)["scans"]
+    send(site, {j.FIRST: whole})
+    after = of_the_first(site)
+    assert after == of_the_first(whole) and len(rows_of(site)) == len(whole) + 1
+    assert (before["bodies"], before["mapped"], after["scans"]["bodies"], after["scans"]["mapped"]) == (1, 0, 1, 1)
+    assert after["scans"]["worth_cr"] > before["worth_cr"] > 0
+    settled = upload.everything(site)
+    send(site, {j.FIRST: whole})
+    assert upload.everything(site) == settled
+
+
+def test_a_commander_who_wakes_up_where_they_once_began_is_last_seen_there(site, monkeypatch):
+    lines = [located(f.ETA, DAY(1), StationName="Test Port", StationType="Orbis"), f.jump(f.ETA, f.YU_P, DAY(2)),
+             j.changed(j.DIED, DAY(3)), located(f.ETA, "2026-12-03T12:01:00Z", StationName="Test Port", StationType="Orbis")]
+
+    def last_seen() -> tuple:
+        async def work(pool):
+            async with pool.acquire() as one:
+                return tuple(await one.fetchrow(targets.JOURNAL_SQL, upload.MINE, list(targets._TRAVELLED)))
+        return on_a_pool(site, work)
+    with monkeypatch.context() as until_december:
+        until_december.setattr(
+            store, "OBSERVATION_HISTORY_EVENTS", store.OBSERVATION_HISTORY_EVENTS - {"SAAScanComplete", "Location"})
+        send(site, {j.FIRST: lines})
+    assert last_seen()[0] == str(lines[1]["SystemAddress"])
+    for _ in range(2):
+        send(site, {j.FIRST: lines})
+        assert last_seen() == (str(lines[0]["SystemAddress"]), j.written_at(lines[3])) and len(rows_of(site)) == 5
 
 
 # -- nothing on board any more --------------------------------------------------------

@@ -19,10 +19,10 @@ What the lines say, and what they do not:
     only with the ship. Frontier has not said. Where the line is missing or
     says anything else, the ship counts as lost.
   * A species sampled again on the same planet, after a death took the first,
-    is on board again. Until December 2026 the table kept the first of two such
-    ``ScanOrganic`` lines (journal/store.py): one that was left out then is not
-    seen until its journal is sent again. Of two ``SAAScanComplete`` lines about
-    one planet it still keeps the first.
+    is on board again, and a planet mapped again after the ship was lost is a
+    mapped one again. Until December 2026 the table kept the first of two such
+    lines (journal/store.py): one that was left out then is not seen until its
+    journal is sent again.
 
 Part of a member's journals can be missing (journal/holes.py). What was on
 board before such a hole may have been sold or lost in it, so it is told apart
