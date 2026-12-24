@@ -308,6 +308,12 @@ LOST_AND_AGAIN = [*two_in_a_minute(5), j.changed(j.DIED, DAY(6)), j.changed(j.RE
 AGAIN_AND_SOLD = [*LOST_AND_AGAIN, j.sale(["Stratum Tectonicas"], DAY(8))]
 
 
+def of_the_first(story_or_site) -> dict:
+    """What the first commander has on board: in the site, or by their lines alone."""
+    found = expected({j.FIRST: story_or_site, j.SECOND: []}) if isinstance(story_or_site, list) else holdings(story_or_site)
+    return of(j.NAMES[j.FIRST], found)
+
+
 def rows_of(connection) -> list[tuple]:
     """Every line kept, and what is kept of it: all that anything reads of one but its number."""
     return connection.execute(
@@ -326,15 +332,15 @@ def sampled_here(connection) -> dict:
 @pytest.mark.parametrize("lines, on_board", [(LOST_AND_AGAIN, 2), (AGAIN_AND_SOLD, 1)])
 def test_a_species_lost_with_a_death_and_sampled_again_is_on_board_again(site, lines, on_board):
     send(site, {j.FIRST: lines})
-    found = holdings(site)
-    assert found == expected({j.FIRST: lines}) and of(j.NAMES[j.FIRST], found)["samples_total"] == on_board
+    found = of_the_first(site)
+    assert found == of_the_first(lines) and found["samples_total"] == on_board
     # "You sampled it here on ...": the day of the one that was not lost.
     (done,) = sampled_here(site).values()
     assert {at.day for at in done.values()} == {7} and len(done) == 2
     # The same file once more changes nothing.
     settled = upload.everything(site)
     send(site, {j.FIRST: lines})
-    assert upload.everything(site) == settled and holdings(site) == found
+    assert upload.everything(site) == settled and of_the_first(site) == found
 
 
 @pytest.mark.parametrize("lines, on_board", [(LOST_AND_AGAIN, 2), (AGAIN_AND_SOLD, 1)])
@@ -346,12 +352,12 @@ def test_lines_kept_before_and_sent_again_count_once_and_those_left_out_then_com
         send(site, {j.FIRST: lines})
     kept = rows_of(site)
     assert sum(kind == "ScanOrganic" for kind, *_ in kept) == 6 and len(kept) == len(lines) + 1 - 6
-    assert of(j.NAMES[j.FIRST], holdings(site))["samples_total"] == 0
+    assert of_the_first(site)["samples_total"] == 0
     written = site.execute("SELECT xmin::text, event_key::text FROM v3_private.journal_event ORDER BY 1, 2").fetchall()
 
     send(site, {j.FIRST: lines})
-    found, mixed = holdings(site), rows_of(site)
-    assert found == expected({j.FIRST: lines}) and of(j.NAMES[j.FIRST], found)["samples_total"] == on_board
+    found, mixed = of_the_first(site), rows_of(site)
+    assert found == of_the_first(lines) and found["samples_total"] == on_board
     assert set(kept) < set(mixed) and len(mixed) == len(set(mixed)) == len(lines) + 1
     assert set(written) < set(site.execute("SELECT xmin::text, event_key::text FROM v3_private.journal_event").fetchall())
     done, settled = sampled_here(site), upload.everything(site)
@@ -361,7 +367,7 @@ def test_lines_kept_before_and_sent_again_count_once_and_those_left_out_then_com
     # And it is what a site has that never kept them the old way.
     site.execute("TRUNCATE v3_private.private_import, v3_private.journal_event, v3_private.journal_import_file CASCADE")
     send(site, {j.FIRST: lines})
-    assert rows_of(site) == mixed and holdings(site) == found and sampled_here(site) == done
+    assert rows_of(site) == mixed and of_the_first(site) == found and sampled_here(site) == done
 
 
 # -- nothing on board any more --------------------------------------------------------
