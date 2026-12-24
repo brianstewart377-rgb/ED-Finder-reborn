@@ -6,7 +6,12 @@
 //
 // They can also say themselves that nothing is on board any more. The figure is
 // then of that moment, and their journals still end where they end.
-import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
+import type {
+  ExobiologyHolding,
+  ExobiologyMySamples,
+  PluginKey,
+} from '$lib/api/client';
+import { sendingSince } from '$lib/features/pcs/who-sends';
 import { LANGUAGE } from '$lib/words/figures';
 
 const MINUTE = 60_000;
@@ -48,8 +53,14 @@ export interface AsOf {
   ends: readonly End[];
   how: HowTo;
   /** Known for certain, so that it is said and not asked: the plugin has
-   * reached the site since, and has never sent any of their exploration. */
+   * reached the site since, and has never sent any of their exploration; or it
+   * is known of the PCs below. */
   notSent: boolean;
+  /** The PCs that this commander has played on since, and that send none. Where
+   * the site knows it (migration 063) it goes before the guess. */
+  silent: readonly PluginKey[];
+  /** What this was worked out from, for `knowing`. */
+  from: { answer: ExobiologyMySamples; holding: ExobiologyHolding };
 }
 
 const time = (when: string | null | undefined): number =>
@@ -78,17 +89,24 @@ function ofOne(
   answer: ExobiologyMySamples,
   one: ExobiologyHolding,
   now: Date,
+  pcs: readonly PluginKey[],
 ): AsOf {
   const seen = lastSeen(answer, one);
   // Where the plugin sends their journals, that they are at the game and no
   // line has come says that nothing has happened.
-  const playedOn = (since: number) =>
-    seen - since > (one.by_plugin ? FRESH_MS : ABOUT_THE_SAME_MS);
+  const playedOn = (since: number) => {
+    const { silent, all } = sendingSince(pcs, one.commander, since);
+    return (
+      silent.length > 0 ||
+      (!all && seen - since > (one.by_plugin ? FRESH_MS : ABOUT_THE_SAME_MS))
+    );
+  };
   const todays = (since: number) =>
     now.valueOf() - since <= FRESH_MS && !playedOn(since);
   const end = time(one.read_to);
   const said = time(one.said_empty_at) > end ? one.said_empty_at! : null;
   const without = playedOn(end);
+  const { silent, all } = sendingSince(pcs, one.commander, end);
   return {
     now: todays(said ? time(said) : end),
     upToDate: todays(end),
@@ -97,8 +115,11 @@ function ofOne(
     whose: null,
     apart: false,
     ends: [],
-    how: without ? 'tick' : one.by_plugin ? 'plugin' : 'upload',
-    notSent: without && !one.by_plugin && !answer.plugin_sends,
+    how: without ? 'tick' : one.by_plugin || all ? 'plugin' : 'upload',
+    notSent:
+      silent.length > 0 || (without && !one.by_plugin && !answer.plugin_sends),
+    silent,
+    from: { answer, holding: one },
   };
 }
 
@@ -116,13 +137,15 @@ export function asOf(
   answer: ExobiologyMySamples,
   holding: ExobiologyHolding,
   now: Date,
+  /** What is known of the member's PCs, once it is. */
+  pcs: readonly PluginKey[] = [],
 ): AsOf {
   if (holding.journal_fid || answer.holdings.length < 2)
-    return ofOne(answer, holding, now);
+    return ofOne(answer, holding, now, pcs);
   const each = answer.holdings
     .filter((one) => one.journal_fid && one.read_to)
     .map((one) => ({
-      ...ofOne(answer, one, now),
+      ...ofOne(answer, one, now, pcs),
       whose: one.commander ?? null,
       cargo: cargo(one),
     }));
@@ -139,6 +162,7 @@ export function asOf(
   const times = (loaded.length > 0 ? loaded : each).map(moment);
   const apart = Math.max(...times) - Math.min(...times) > TOGETHER_MS;
   const [first] = counting;
+  const from = { answer, holding };
   if (!first)
     return {
       now: true,
@@ -150,8 +174,10 @@ export function asOf(
       ends: [],
       how: 'upload',
       notSent: false,
+      silent: [],
+      from,
     };
-  const { now: todays, upToDate, at, said, how, notSent } = first;
+  const { now: todays, upToDate, at, said, how, notSent, silent } = first;
   return {
     now: todays,
     upToDate,
@@ -159,6 +185,8 @@ export function asOf(
     said,
     how,
     notSent,
+    silent,
+    from,
     whose: each.length > 1 ? first.whose : null,
     apart,
     ends: (loaded.length > 0 ? counting : [first]).flatMap((one) =>
@@ -167,6 +195,13 @@ export function asOf(
   };
 }
 
+/** The same, once more is known: what each of the member's PCs sends. */
+export const knowing = (
+  { from: { answer, holding } }: AsOf,
+  pcs: readonly PluginKey[],
+  now: Date,
+): AsOf => asOf(answer, holding, now, pcs);
+
 /** Until when it is known what the member sampled, for the lists that leave
  * that out: null while it is known to this day. Of all their commanders it is
  * the one known least of those who are out sampling: they have something on
@@ -174,11 +209,12 @@ export function asOf(
 export function sampledUpTo(
   answer: ExobiologyMySamples,
   now: Date,
+  pcs: readonly PluginKey[] = [],
 ): { at: string; whose: string | null } | null {
   const each = answer.holdings.filter((one) => one.journal_fid && one.read_to);
   const out = each.filter((one) => cargo(one) > 0 || one.said_empty_at);
   const those = (out.length > 0 ? out : each)
-    .filter((one) => !ofOne(answer, one, now).upToDate)
+    .filter((one) => !ofOne(answer, one, now, pcs).upToDate)
     .toSorted((one, other) => time(one.read_to) - time(other.read_to));
   const [first] = those;
   if (!first?.read_to) return null;

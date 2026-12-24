@@ -3,13 +3,14 @@
   import { resolve } from '$app/paths';
   import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
   import { onDay } from '$lib/features/exobiology/exobiology';
-  import { onBoard, type AsOf } from '$lib/features/exobiology/as-of';
+  import { knowing, onBoard, type AsOf } from '$lib/features/exobiology/as-of';
   import { counted, credits } from '$lib/features/exobiology/my-samples';
   import NothingKey from '$lib/features/exobiology/NothingKey.svelte';
   import SaidEmpty from '$lib/features/exobiology/SaidEmpty.svelte';
   import type { Saying } from '$lib/features/exobiology/saying.svelte';
   import SoldSince from '$lib/features/exobiology/SoldSince.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
   import NowTile from './NowTile.svelte';
   import SellNow from './SellNow.svelte';
   import { unsoldParts } from './now';
@@ -18,7 +19,7 @@
     answer,
     holding,
     commander,
-    asOf,
+    asOf: guessed,
     now,
     saying,
     onbring,
@@ -33,6 +34,8 @@
     /** Opens what brings it up to date. */
     onbring: () => void;
   } = $props();
+  const pcs = createYourPcs(() => Boolean(answer.plugin_heard_at));
+  const asOf = $derived(knowing(guessed, pcs.keys, now));
   /** The moment it was so, when that is not now. */
   const old = $derived(onBoard(asOf, now));
   /** They have just said so here, and can take it back. */

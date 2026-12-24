@@ -1,8 +1,12 @@
 // Whether a figure from the journals is today's, and what brings it up to date.
 import { describe, expect, it } from 'vitest';
-import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
+import type {
+  ExobiologyHolding,
+  ExobiologyMySamples,
+  PluginKey,
+} from '$lib/api/client';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
-import { asOf, atTime, onBoard, sampledUpTo, whoseEnd } from './as-of';
+import { asOf, atTime, knowing, onBoard, sampledUpTo, whoseEnd } from './as-of';
 
 const [TOGETHER, FIRST, SECOND] = (recorded as ExobiologyMySamples).holdings;
 const NOW = new Date('2026-12-23T18:00:00Z');
@@ -68,6 +72,134 @@ describe('one commander’s figure', () => {
     expect(
       of({ read_to: ago(8), by_plugin: true, seen_at: ago(8.2) }, ago(0)),
     ).toEqual([false, 'plugin']);
+  });
+});
+
+describe('what each PC sends, where the site knows it', () => {
+  const pc = (
+    label: string,
+    played: number,
+    explored: number | null,
+    sends_no_exploration = false,
+    name = 'Test Pilot',
+  ): PluginKey => ({
+    plugin_key_id: label,
+    label,
+    created_at: ago(900),
+    last_used_at: ago(0),
+    commanders: [
+      {
+        name,
+        game_at: ago(played),
+        explored_at: explored === null ? null : ago(explored),
+        sends_no_exploration,
+      },
+    ],
+  });
+  const gaming = pc('gaming PC', 40, 40);
+  const laptop = pc('laptop', 1, null, true);
+  /** The plugin has sent their exploration from the other PC. */
+  const sends = { plugin_heard_at: ago(0), plugin_sends: true };
+  const of = (
+    pcs: readonly PluginKey[],
+    change: Partial<ExobiologyHolding> = {},
+    answer: Partial<ExobiologyMySamples> = sends,
+  ) => {
+    const one = first({ read_to: ago(40), by_plugin: true, ...change });
+    const found = asOf({ holdings: [one], ...answer }, one, NOW, pcs);
+    return {
+      now: found.now,
+      how: found.how,
+      notSent: found.notSent,
+      silent: found.silent.map(({ label }) => label),
+    };
+  };
+
+  it('names the PC they have played on since, though another one sends', () => {
+    // Without it nobody could say more than that the journals are old.
+    expect(of([])).toEqual({
+      now: false,
+      how: 'plugin',
+      notSent: false,
+      silent: [],
+    });
+    expect(of([gaming, laptop])).toEqual({
+      now: false,
+      how: 'tick',
+      notSent: true,
+      silent: ['laptop'],
+    });
+    // An hour ago is not today's any more either.
+    expect(of([laptop], { read_to: ago(1.5) })).toMatchObject({
+      now: false,
+      silent: ['laptop'],
+    });
+    expect(of([pc('gaming PC', 2, 41, true), laptop]).silent).toEqual([
+      'gaming PC',
+      'laptop',
+    ]);
+  });
+
+  it('does not name one that is not why', () => {
+    // Their journals go on after that, so they came another way.
+    expect(of([gaming, pc('laptop', 50, null, true)])).toMatchObject({
+      how: 'plugin',
+      silent: [],
+    });
+    // Nor another commander's, nor a key that is cancelled.
+    expect(of([pc('laptop', 1, null, true, 'Second Pilot')]).silent).toEqual(
+      [],
+    );
+    expect(of([{ ...laptop, revoked_at: ago(1) }]).silent).toEqual([]);
+  });
+
+  it('does not take the box for the cause where every PC sends', () => {
+    // They were seen at the game hours after the newest line.
+    const seen = { read_to: ago(10), seen_at: ago(1) };
+    expect(of([], seen)).toMatchObject({ how: 'tick' });
+    expect(of([pc('gaming PC', 1, 10)], seen)).toEqual({
+      now: false,
+      how: 'plugin',
+      notSent: false,
+      silent: [],
+    });
+    const lately = { read_to: ago(2), by_plugin: false, seen_at: ago(1) };
+    expect(of([], lately, { plugin_heard_at: ago(0) })).toMatchObject({
+      now: false,
+      notSent: true,
+    });
+    expect(
+      of([pc('gaming PC', 1, 2)], lately, { plugin_heard_at: ago(0) }),
+    ).toMatchObject({ now: true, how: 'plugin', notSent: false });
+  });
+
+  it('goes by the guess while it is not known of one of them', () => {
+    const seen = { read_to: ago(10), seen_at: ago(1) };
+    const guess = of([], seen);
+    expect(of([pc('laptop', 1, null)], seen)).toEqual(guess);
+    const unheard = { ...laptop, label: 'new one', commanders: [] };
+    expect(of([pc('gaming PC', 1, 10), unheard], seen)).toEqual(guess);
+    // One that was never used since does not count.
+    expect(
+      of([pc('gaming PC', 1, 10), { ...unheard, last_used_at: ago(90) }], seen),
+    ).toMatchObject({ how: 'plugin' });
+  });
+
+  it('goes for the figure of several too, and later than the figure', () => {
+    const holdings = [
+      TOGETHER,
+      first({ read_to: ago(1), total_cr: 5_000_000 }),
+      second({ read_to: ago(2), total_cr: 5_000_000 }),
+    ];
+    const guessed = asOf({ holdings, ...sends }, TOGETHER, NOW);
+    expect(guessed).toMatchObject({ now: true, silent: [] });
+    const theirs = pc('laptop', 0.5, null, true, 'Second Pilot');
+    expect(knowing(guessed, [theirs], NOW)).toMatchObject({
+      now: false,
+      whose: 'Second Pilot',
+      notSent: true,
+      silent: [theirs],
+    });
   });
 });
 
@@ -246,6 +378,8 @@ describe('with two commanders', () => {
       ends: [{ whose: 'Second Pilot', at: ago(50) }],
       how: 'upload',
       notSent: false,
+      silent: [],
+      from: expect.anything(),
     });
   });
 

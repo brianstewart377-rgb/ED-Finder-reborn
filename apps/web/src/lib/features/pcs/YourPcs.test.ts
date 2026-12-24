@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginKey } from '$lib/api/plugin';
 import { SEND_EXPLORATION } from '$lib/components/plugin-sent';
 import YourPcs from './YourPcs.svelte';
-import { pcOf } from './your-pcs';
+import { called, silentLine } from './who-sends';
+import { pcOf, tooOld } from './your-pcs';
 
 const NOW = new Date('2026-12-24T10:00:00Z');
 const at = (clock: string, day = 24): string => `2026-12-${day}T${clock}:00Z`;
@@ -95,9 +96,9 @@ describe('what is said of a PC', () => {
   });
 
   it('knows which plugins cannot send exploration at all', () => {
-    const tooOld = (plugin_version: string | null) =>
-      pcOf({ ...gaming, plugin_version, newer_version: '0.13.1' }, NOW).tooOld;
-    expect(['0.1.0', '0.5.0', '0.6.0', '0.13.0', null].map(tooOld)).toEqual([
+    const old = (plugin_version: string | null) =>
+      tooOld({ ...gaming, plugin_version, newer_version: '0.13.1' });
+    expect(['0.1.0', '0.5.0', '0.6.0', '0.13.0', null].map(old)).toEqual([
       true,
       true,
       false,
@@ -127,6 +128,27 @@ describe('what is said of a PC', () => {
       words: 'none since 20 Dec 2026, 12:30',
       off: true,
     });
+  });
+});
+
+describe('a PC in a sentence', () => {
+  it('is called by the name of its key', () => {
+    expect(
+      ['laptop', 'the laptop', 'my laptop', 'an old one', 'Laptop', 'PC 2'].map(
+        called,
+      ),
+    ).toEqual([
+      'the laptop',
+      'the laptop',
+      'my laptop',
+      'an old one',
+      'Laptop',
+      'PC 2',
+    ]);
+    expect(silentLine([laptop])).toBe('The laptop sends no exploration.');
+    expect(silentLine([gaming, laptop])).toBe(
+      'The gaming PC and the laptop send no exploration.',
+    );
   });
 });
 

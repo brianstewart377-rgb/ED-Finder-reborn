@@ -104,24 +104,7 @@
   open={turned !== undefined}
   onclose={() => (turning = null)}
 >
-  {#if turned}
-    <div class="steps">
-      {#if turned.tooOld}
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- the API's download, not a page of the app -->
-        <p>
-          The plugin there is {turned.version}, and it cannot send exploration.
-          First
-          <a href="/api/v1/plugin/download" download>download {turned.newer}</a
-          >, put it in place of the old one and restart EDMC. Your key is kept.
-        </p>
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
-      {/if}
-      <TickSteps pc={turned.key.label} />
-      <p>
-        Is it ticked already? Then EDMC’s main window says what is in the way.
-      </p>
-    </div>
-  {/if}
+  {#if turned}<TickSteps pcs={[turned.key]} />{/if}
 </SidePanel>
 
 <style>
@@ -176,8 +159,7 @@
   .newer {
     color: var(--warn);
   }
-  .newer a,
-  .steps a {
+  .newer a {
     text-decoration: underline;
     text-underline-offset: 0.2rem;
   }
@@ -235,17 +217,5 @@
   .turn:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
-  }
-  .steps {
-    display: grid;
-    gap: 0.9rem;
-    font-size: 0.95rem;
-    line-height: 1.55;
-  }
-  .steps p {
-    font-size: inherit;
-  }
-  .steps a {
-    color: var(--neon-hi);
   }
 </style>

@@ -4,12 +4,14 @@
   import { resolve } from '$app/paths';
   import Key from '$lib/components/kit/Key.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
-  import { SEND_EXPLORATION } from '$lib/components/plugin-sent';
-  import { atTime, type AsOf } from './as-of';
+  import TickSteps from '$lib/features/pcs/TickSteps.svelte';
+  import { silentLine } from '$lib/features/pcs/who-sends';
+  import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
+  import { atTime, knowing, type AsOf } from './as-of';
 
   let {
     open,
-    asOf,
+    asOf: guessed,
     missing = null,
     now,
     onagain,
@@ -25,6 +27,9 @@
     onclose: () => void;
   } = $props();
 
+  const pcs = createYourPcs(() => Boolean(guessed.from.answer.plugin_heard_at));
+  const asOf = $derived(knowing(guessed, pcs.keys, now));
+
   let reading = $state(false);
   let read = $state(false);
   const done = $derived(missing === null && asOf.upToDate);
@@ -32,7 +37,7 @@
   async function again(): Promise<void> {
     reading = true;
     try {
-      await onagain();
+      await Promise.all([onagain(), pcs.again()]);
       read = true;
     } finally {
       reading = false;
@@ -63,26 +68,14 @@
           {asOf.whose ? `${asOf.whose}’s` : 'Your'} journals here end on
           <strong>{atTime(asOf.at, now)}</strong>.
         {/if}
-        {#if asOf.notSent}
+        {#if asOf.silent.length > 0}
+          {silentLine(asOf.silent)}
+        {:else if asOf.notSent}
           Your plugin is running, but it does not send your exploration.
         {/if}
       </p>
       {#if asOf.how === 'tick'}
-        <ol>
-          <li>In EDMC open File, Settings, and the ED-Finder tab.</li>
-          <li>Tick <strong>{SEND_EXPLORATION.name}</strong> and press OK.</li>
-          <li>
-            In EDMC’s main window press <strong>Send past journals</strong>.
-          </li>
-        </ol>
-        <p>
-          From then on they come by themselves as you play. It sends {SEND_EXPLORATION.sends}
-          Only you can see them.
-        </p>
-        <p>
-          Is there no such box? Then your plugin is an older one. The newest is
-          on your <a href={resolve('/account')}>Account page</a>.
-        </p>
+        <TickSteps pcs={asOf.silent} />
       {:else if asOf.how === 'plugin'}
         <ol>
           <li>Start EDMC on the PC you played on.</li>
