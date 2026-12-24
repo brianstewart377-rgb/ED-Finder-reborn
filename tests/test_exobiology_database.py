@@ -319,7 +319,7 @@ def docked(galaxy: Galaxy, system_id64: int, at: datetime, journal_fid: str | No
            VALUES (%s, 1, %s, %s, 0, false, false, '[]', %s)""", (MINE, at, system_id64, journal_fid))
 
 
-def jumped(galaxy: Galaxy, kind: str, system: str, at: datetime, payload: dict | None = None,
+def jumped(galaxy: Galaxy, kind: str, system: str | None, at: datetime, payload: dict | None = None,
            commander: uuid.UUID | None = None) -> None:
     """One line of an uploaded journal, without the upload it came in."""
     with galaxy.connection.transaction():
@@ -343,14 +343,40 @@ def test_the_newest_place_a_member_was_seen(galaxy):
     seen = last_seen(galaxy)
     assert (seen.id64, seen.name, seen.source) == (LOGGED, real.records()[LOGGED]["name"], "journal")
     assert seen.seen_at == day + timedelta(days=1)
-    # A later line that is no journey says nothing of where they are; a system
-    # the galaxy does not have, or a number that is none, is passed over.
-    jumped(galaxy, "Scan", str(MAPPED), day + timedelta(days=2))
-    assert last_seen(galaxy).id64 == LOGGED
+    # A system the galaxy does not have, or a number that is none, is passed over.
     jumped(galaxy, "FSDJump", "18446744073709551615", day + timedelta(days=3))
     assert last_seen(galaxy).id64 == MAPPED
     # Nobody else's.
     assert last_seen(galaxy, THEIRS) is None
+
+
+def test_half_an_hour_on_foot_is_half_an_hour_there(galaxy):
+    galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
+    far_out = targets.Whose(j.FIRST, "F1")
+    came = datetime(2026, 12, 23, 20, tzinfo=timezone.utc)
+
+    def line(kind: str, system: int | None, minutes: int) -> None:
+        jumped(galaxy, kind, None if system is None else str(system), came + timedelta(minutes=minutes),
+               commander=far_out.commander_id)
+
+    def places() -> set[tuple]:
+        return {(one.id64, (one.seen_at - came) / timedelta(minutes=1), one.source)
+                for one in (last_seen(galaxy), last_seen(galaxy, whose=far_out))}
+
+    line("FSDJump", LOGGED, 0)
+    # What is still said of the system they left, at the second they came.
+    line("LeaveBody", MAPPED, 0)
+    assert places() == {(LOGGED, 0, "journal")}
+    for kind, minutes in (("Scan", 1), ("Touchdown", 9), ("Disembark", 10), ("ScanOrganic", 33)):
+        line(kind, LOGGED, minutes)
+        assert places() == {(LOGGED, minutes, "journal")}
+    # A target is of where they mean to go, and names no system in its key.
+    line("FSDTarget", None, 35)
+    assert places() == {(LOGGED, 33, "journal")}
+    # A hole in the journals: the jump is not there, and what they scanned next is.
+    line("Scan", MAPPED, 90)
+    assert places() == {(MAPPED, 90, "journal")}
+    galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
 
 
 def test_each_commander_was_last_seen_somewhere_of_their_own(galaxy):
