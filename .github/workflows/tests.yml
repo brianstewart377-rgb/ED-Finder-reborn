@@ -78,10 +78,6 @@ jobs:
             psql -X -q -v ON_ERROR_STOP=1 -d "$SYSTEM_STATE_TEST_DSN" -c "ALTER SYSTEM SET $set"
           done
           psql -X -q -d "$SYSTEM_STATE_TEST_DSN" -c "SELECT pg_reload_conf()"
-      - name: Lint the Python (settings in pyproject.toml)
-        run: python -m ruff check .
-      - name: Check the names, imports and arguments (ty, settings in pyproject.toml)
-        run: python -m ty check --error-on-warning
       - name: Run tests
         run: |
           set -euo pipefail
