@@ -48,7 +48,7 @@ from typing import Any
 import asyncpg
 
 from edfinder_api import trips_ahead
-from edfinder_api.exobiology.my_samples import SALES, sale_income, worth_sampled
+from edfinder_api.exobiology.my_samples import SALES, finished_in, sale_income
 from edfinder_api.journal import flight_log
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.firsts import JUMPS
@@ -376,7 +376,7 @@ async def one_trip(pool: asyncpg.Pool, account_id: uuid.UUID, trip_id: uuid.UUID
         before = await conn.fetchrow(
             flight_log.BEFORE_SQL, account_id, trip.commander_id, list(JUMPS), jumps[0]['event_timestamp'],
             timeout=flight_log.QUERY_TIMEOUT_SECONDS) if jumps else None
-        sampled = await worth_sampled(conn, samples)
+        finished, sampled_cr = await finished_in(conn, samples)
         planned = await _stops_planned(conn, account_id, trip, zone)
     # A long trip takes the processor a while: not on the thread that answers
     # everybody else.
@@ -387,8 +387,8 @@ async def one_trip(pool: asyncpg.Pool, account_id: uuid.UUID, trip_id: uuid.UUID
         **sums,
         'bodies_scanned': scans[0]['bodies_scanned'],
         'first_discoveries': scans[0]['first_discoveries'],
-        'samples': sum(one['payload'].get('ScanType') == 'Analyse' for one in samples),
-        'sampled_cr': sampled,
+        'samples': finished,
+        'sampled_cr': sampled_cr,
         'earned_cr': sum(sale_income(one['event_type'], one['payload']) for one in sales),
         'stops_planned': None if planned is None else len(planned),
         'stops_visited': visited(planned, jumps, sums['route']),

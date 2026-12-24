@@ -18,9 +18,11 @@ What the lines say, and what they do not:
     Players report that every unsold sample goes with any death, and the scans
     only with the ship. Frontier has not said. Where the line is missing or
     says anything else, the ship counts as lost.
-  * The table keeps the first of two equal ``ScanOrganic`` or
-    ``SAAScanComplete`` lines about one planet (journal/identity.py), so a
-    species sampled a second time on the same planet is not seen.
+  * A species sampled again on the same planet, after a death took the first,
+    is on board again. Until December 2026 the table kept the first of two such
+    ``ScanOrganic`` lines (journal/store.py): one that was left out then is not
+    seen until its journal is sent again. Of two ``SAAScanComplete`` lines about
+    one planet it still keeps the first.
 
 Part of a member's journals can be missing (journal/holes.py). What was on
 board before such a hole may have been sold or lost in it, so it is told apart
@@ -219,7 +221,7 @@ LIVED_IN_SQL = "SELECT system_id64 FROM v3_state.system_state WHERE system_id64 
 SAMPLED_SQL = """
 SELECT e.owner_commander_id AS commander_id,
        e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS body_id,
-       e.event_key->>'Species' AS species, min(e.event_timestamp) AS sampled_at
+       e.event_key->>'Species' AS species, max(e.event_timestamp) AS sampled_at
   FROM v3_private.journal_event e
  WHERE e.owner_account_id = $1
    AND e.event_type = 'ScanOrganic'
@@ -354,8 +356,9 @@ def went_with_a_death(rows: Rows, said: Sequence[datetime] = ()) -> set[tuple[st
     sales and deaths, oldest first. What was on board when they ``said`` that
     nothing was did not go with a death after it.
 
-    A second sample of the same species on the same planet is not in the table,
-    so a sale of one that was not on board is taken as the sale of that one."""
+    A second sample of the same species on the same planet may not be in the
+    table (above), so a sale of one that was not on board is taken as the sale
+    of that one."""
     samples: dict[tuple[str, str, str], Sample] = {}
     lost: dict[tuple[str, str, str], Sample] = {}
     ahead = sorted(said)
@@ -857,12 +860,13 @@ def worth_of(samples: Iterable[Sample], read: Read) -> int:
     return sum(_unsold(one, read).worth_cr for one in samples)
 
 
-async def worth_sampled(connection: asyncpg.Connection, rows: Rows) -> int:
-    """What the samples finished in some of one commander's ``ScanOrganic``
-    lines pay, by the rules of what they carry; sold or lost since makes no
-    difference. One with no price here adds nothing."""
+async def finished_in(connection: asyncpg.Connection, rows: Rows) -> tuple[int, int]:
+    """How many samples were finished in some of one commander's ``ScanOrganic``
+    lines, and what they pay, by the rules of what they carry; sold or lost since
+    makes no difference. A species taken twice on one planet is one: only one of
+    the two can have been sold. One with no price here adds nothing to the sum."""
     samples = carried(rows).samples
-    return worth_of(samples, Read({}, {}, {}, (), lived_in=await _lived_in(connection, samples)))
+    return len(samples), worth_of(samples, Read({}, {}, {}, (), lived_in=await _lived_in(connection, samples)))
 
 
 def lost(mine: Carried, scans: Rows | None, lived_in: Collection[str]) -> Lost | None:
