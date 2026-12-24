@@ -159,10 +159,8 @@
       <p>
         <Term label="Their numbers are missing" help={HOW_KNOWN} />, so nobody
         can say what is in them.
-        <Term
-          label="About 1 in 7 like them has a planet where Stratum can grow"
-          help={WHY_THESE}
-        />.
+        <Term label="About 1 in 7" help={WHY_THESE} /> like them has a planet where
+        Stratum can grow.
       </p>
       <p>
         Copy a name and paste it into the game's galaxy map. If the map does not
