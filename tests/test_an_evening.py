@@ -129,8 +129,12 @@ def the_evening(e: Evening) -> None:
     e.dock("One", "site")
     e.deliver("One", 100)
 
-    # Two goes with the carrier, and dies on the way.
+    # Two docks there too, with nothing delivered since. Then onto the carrier, which goes, and
+    # Two dies on the way.
+    e.dock("Two", "site")
     e.dock("Two", "carrier")
+    e.carrier_board("Two", listed=True)
+    e.move_goods("Two", "steel", -150)
     e.carrier_jump("Two", "near")
     e.scan("Two", NEAR[1])
     e.sample("Two", "Concha Labiata", NEAR[1], minutes=2)
@@ -141,6 +145,7 @@ def the_evening(e: Evening) -> None:
     e.jump("One", "far")
     e.sample("One", "Tubus Compagibus", FAR[2], minutes=4)
     e.die("One", on_foot=True)
+    e.sample("One", "Tubus Compagibus", FAR[2], minutes=4)
     e.sample("One", "Tussock Cultro", FAR[2], minutes=4)
     e.sleep("gaming PC", 125)
     e.jump("One", "farther")
@@ -248,7 +253,8 @@ def hold(e: Evening, everybody: bool = True) -> list[Fault]:
         found += the_pcs(e)
         found += the_marks(e)
         found += the_last_visit(e)
-        if everybody:
+        # Theirs is the same as when it was asked last, so not after every step.
+        if everybody and (len(e.steps) % 8 == 0 or e.steps[-1].startswith("another member")):
             found += the_other_member(e)
     return [Fault(name, step, words) for name, words in found]
 
@@ -298,15 +304,12 @@ def what_the_window_says(e: Evening) -> list[tuple[str, str]]:
 
 
 def places_known(e: Evening, who: str) -> list[tuple[dt.datetime, str]]:
-    """When and where the site has been told that they were: each jump, each start of a
-    session in an uploaded journal, and each list of a building site they docked at."""
-    found = []
-    for one in e.of(who):
-        for what, *more in one.means:
-            if what == "is in" and (one.line["event"] in plugin.ARRIVED and (
-                    PLACE in one.came or JOURNAL in one.came) or one.line["event"] == plugin.DEPOT and HAUL in one.came):
-                found.append((one.at, more[0]))
-    return sorted(found)
+    """When and where the site has been told that they were: by each line in their journals
+    that names a system, each place the plugin was to tell, and each list of a building site
+    they docked at."""
+    return sorted((one.at, e.true_place(who, one.at) or "") for one in e.of(who) if (
+        JOURNAL in one.came and "SystemAddress" in one.line or PLACE in one.came
+        or one.line["event"] == plugin.DEPOT and HAUL in one.came))
 
 
 def where_they_are(e: Evening) -> list[tuple[str, str]]:
@@ -315,54 +318,56 @@ def where_they_are(e: Evening) -> list[tuple[str, str]]:
     said = {one["commander"].removeprefix("Test Commander "): one for one in answer["commanders"]}
     if set(said) != {"One", "Two"}:
         return [("last seen, who", "it names %s" % sorted(said))]
-    seen = {}
+    seen = {who: when(one["seen_at"]) for who, one in said.items()}
     for who, one in said.items():
-        known = places_known(e, who)
-        seen[who] = when(one["seen_at"])
-        if one["system"] is None:
+        known, at = places_known(e, who), seen[who]
+        if one["system"] is None or at is None:
             if known:
                 found.append(("last seen, nowhere", "%s was told of %d times" % (who, len(known))))
             continue
-        place = CALLED[int(one["system"]["id64"])]
-        true = e.true_place(who, seen[who])
-        if place != true:
-            found.append(("last seen, somewhere they had left", "%s in %s %s, by the %s, and was in %s then" % (
-                who, place, ago(e, seen[who]), one["source"], true)))
         if not known:
             found.append(("last seen, by nothing", who))
-        elif known[-1][1] != place or known[-1][0] - seen[who] > dt.timedelta(hours=1):
-            found.append(("last seen, an older place than it was told", "%s in %s %s, and it was told of %s %s" % (
-                who, place, ago(e, seen[who]), known[-1][1], ago(e, known[-1][0]))))
-    found += who_has_stopped(e, said, seen)
+            continue
+        place, true = CALLED[int(one["system"]["id64"])], e.true_place(who, at)
+        if place != true:
+            found.append(("last seen, somewhere they had left", "%s in %s %s, by the %s, and was in %s then" % (
+                who, place, ago(e, at), one["source"], true)))
+        if known[-1][1] != place or known[-1][0] - at > MINUTE:
+            found.append(("last seen, an older place than it was told", "%s in %s %s, by the %s, and it was told of %s %s" % (
+                who, place, ago(e, at), one["source"], known[-1][1], ago(e, known[-1][0]))))
+    found += who_has_stopped(e, said)
     newest = max((one for one in seen.values() if one is not None), default=None)
     if newest is not None and when(answer["seen_at"]) != newest:
         found.append(("last seen, the first is not the newest", "%s and %s" % (ago(e, when(answer["seen_at"])), ago(e, newest))))
     return found
 
 
-def last_heard(e: Evening, who: str) -> dt.datetime | None:
-    """The game's time of the newest line of theirs that a plugin has brought from a PC whose key is good."""
-    return max((one.at for one in e.of(who) if one.came and not one.by_hand and e.pcs[one.pc].live), default=None)
+# How late the site may know who plays: three minutes after the last word of a PC that
+# sleeps or whose EDMC is closed (edfinder_api/playing.py, HOLDS), and with the time
+# between two questions. After a start of the site, or trouble, six minutes more.
+KNOWN_LATE = 5 * MINUTE
+ALL_ASKED = 9 * MINUTE
 
 
-def who_has_stopped(e: Evening, said: dict, seen: dict) -> list[tuple[str, str]]:
+def who_has_stopped(e: Evening, said: dict) -> list[tuple[str, str]]:
+    """Who plays is known by the plugin's own question, whatever its boxes are. So a page never
+    goes by one who has stopped while the other plays."""
     found = []
-    for who, other in (("One", "Two"), ("Two", "One")):
-        pc = e.pilots[who].pc
-        mine, theirs = last_heard(e, who), last_heard(e, other)
-        # A PC with a cancelled key is not heard: there it cannot be known that they play.
-        if said[who]["changed_over"] and pc is not None and e.pcs[pc].live and mine is not None and e.clock.now - mine > MINUTE:
-            started = next(one[1] for one in reversed(list(e.sessions(pc))) if one[0] == who)
-            if mine >= started:
-                found.append(("stopped, who plays", "%s plays on the %s, and is said to have changed over" % (who, pc)))
-        if pc is not None and e.pilots[other].pc is None and mine is not None and theirs is not None and (
-                mine - theirs > 2 * MINUTE) and e.pcs[pc].live and (
-                    e.pcs[pc].explores and any(JOURNAL in one.came for one in e.of(who) if one.pc == pc)):
-            # Only this one plays, and has been heard of since the other one stopped.
-            if seen[who] is not None and seen[other] is not None and (
-                    seen[other] > seen[who] and not said[other]["changed_over"]):
-                found.append(("stopped, and still gone by", "%s stopped %s and is seen %s; %s plays, was heard %s and is seen %s" % (
-                    other, ago(e, theirs), ago(e, seen[other]), who, ago(e, mine), ago(e, seen[who]))))
+    for who, one in said.items():
+        plays, pilot, since = one["plays"], e.pilots[who], e.clock.now - e.changed[who]
+        pc = pilot.pc and e.pcs[pilot.pc]
+        heard_of = pc and pc.live and pc.open and not pc.asleep
+        settled = since > KNOWN_LATE and e.clock.now - e.site_started > ALL_ASKED
+        if plays is None:
+            if settled:
+                found.append(("who plays, not known", "%s, %s" % (who, ago(e, e.changed[who]))))
+        elif heard_of and not plays["now"]:
+            if settled and (pc.trouble is None or e.clock.now - pc.trouble > ALL_ASKED):
+                found.append(("who plays, said to have stopped", "%s plays on the %s since %s" % (who, pc.name, ago(e, e.changed[who]))))
+        elif plays["now"] and not heard_of and since > KNOWN_LATE:
+            found.append(("who plays, stopped and said to play", "%s, who is not heard of since %s" % (who, ago(e, e.changed[who]))))
+        elif plays["now"] and heard_of and plays["pc"] != pc.name and since > KNOWN_LATE:
+            found.append(("who plays, on which PC", "%s on the %s, and it says %s" % (who, pc.name, plays["pc"])))
     return found
 
 
@@ -530,14 +535,25 @@ THEIR_PAGES = ("/api/v1/exobiology/last-seen", "/api/v1/exobiology/my-samples", 
                "/api/v1/route", "/api/v1/marks?kinds=planet", "/api/v1/plugin/keys")
 
 
+# What moves with their own PC's key, whatever it asked.
+OF_THE_KEY = ("last_used_at", "plugin_heard_at")
+
+
+def without(answer: Any, names: tuple[str, ...]) -> Any:
+    if isinstance(answer, dict):
+        return {name: without(value, names) for name, value in answer.items() if name not in names}
+    return [without(one, names) for one in answer] if isinstance(answer, list) else answer
+
+
 def the_other_member(e: Evening) -> list[tuple[str, str]]:
-    """What they are told is the same as before each step, once they have gone to bed."""
+    """What they are told is the same as before, once they have gone to bed."""
     pc = e.pcs.get("their PC")
     if pc is not None and pc.open:
         return []
-    now = {path: asked(e, path, e.them) for path in THEIR_PAGES}
+    now = {path: without(asked(e, path, e.them), OF_THE_KEY) for path in THEIR_PAGES}
     before, e.theirs = e.theirs or now, now
-    return [("another member", path) for path in THEIR_PAGES if now[path] != before[path]]
+    return [("another member", "%s: %s, and it was %s" % (path, now[path], before[path]))
+            for path in THEIR_PAGES if now[path] != before[path]]
 
 
 # -- without a database: the plugin's side of it ----------------------------------------------------------------

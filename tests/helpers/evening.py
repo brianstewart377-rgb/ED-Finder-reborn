@@ -26,7 +26,7 @@ import hashlib
 import json
 import math
 import os
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -192,6 +192,7 @@ class Site:
         """The API started once more: what it kept in memory is gone."""
         from fastapi import FastAPI
         import httpx
+        from edfinder_api import playing
         from edfinder_api.config import limiter
         from edfinder_api.deps import get_pool
         from edfinder_api.haul import heard, tracker
@@ -202,6 +203,9 @@ class Site:
         self.monkeypatch.setattr(tracker.kept, "clock", self.clock.seconds)
         tracker.kept.changed_for_all()
         store.kept_today.forget()
+        for name in ("_seats", "_flying"):
+            self.monkeypatch.setattr(playing, name, {})
+        self.monkeypatch.setattr(playing, "_started", self.clock.now)
         app = FastAPI()
         app.state.limiter = limiter
         for module in self.routers:
@@ -502,6 +506,9 @@ class Evening:
         self.theirs: dict[str, Any] = {}
         self.let_in: list[str] = []
         self.visit = Visit()
+        # Since when each of them plays, or does not, as far as their PC could say; and the site.
+        self.changed = dict.fromkeys(self.pilots, clock.now)
+        self.site_started = clock.now
 
     def pc(self, name: str, account: Optional[str] = None, **boxes: bool) -> PC:
         self.pcs[name] = PC(self, name, account or self.me, self.folder / name.replace(" ", "-"), **boxes)
@@ -571,6 +578,7 @@ class Evening:
                 self.stop(other, look=False)
                 self.on(90)
         pilot.pc, machine.plays = pc, who
+        self.changed[who] = self.clock.now
         machine.file = machine.folder / ("Journal.%s.01.log" % self.clock.now.strftime("%Y-%m-%dT%H%M%S"))
         self.writes(who, {"event": "Fileheader", "part": 1, "language": "English/UK", "Odyssey": True,
                           "gameversion": "4.2.0.0", "build": "r312744/r0 "})
@@ -607,6 +615,7 @@ class Evening:
         self.writes(who, {"event": "Shutdown"}, ("stops",))
         machine = self.pcs[pilot.pc or ""]
         machine.plays, pilot.pc = None, None
+        self.changed[who] = self.clock.now
         self.on(20)
         if look:
             self.look("%s closes the game" % who)
@@ -794,12 +803,19 @@ class Evening:
 
     # -- the PCs
 
+    def _changes(self, pc: str) -> None:
+        """Whoever plays there is heard of no more, or again."""
+        if self.pcs[pc].plays is not None:
+            self.changed[self.pcs[pc].plays] = self.clock.now
+
     def sleep(self, pc: str, minutes: float) -> None:
         """The PC sleeps, with the game and EDMC open on it."""
+        self._changes(pc)
         self.pcs[pc].asleep = True
         self.on(minutes * 60)
         self.look("the %s sleeps" % pc)
         self.pcs[pc].asleep, self.pcs[pc].trouble = False, self.clock.now
+        self._changes(pc)
         self.on(20)
         self.look("the %s wakes" % pc)
 
@@ -829,6 +845,7 @@ class Evening:
         self.pcs[pc].close_edmc()
         self.on(30)
         self.pcs[pc].start_edmc()
+        self._changes(pc)
         self.on(20)
         self.look("EDMC is started again on the %s" % pc)
 
@@ -836,6 +853,7 @@ class Evening:
         machine = self.pcs[pc]
         self.site.cancel(machine.account, machine.key_id)
         machine.live = False
+        self._changes(pc)
         for one in self.lines:
             if one.pc == pc:
                 one.due.clear()
@@ -849,6 +867,7 @@ class Evening:
         self.on(seconds)
         self.site.restart()
         self.site.down = False
+        self.site_started = self.clock.now
         self.on(20)
         self.look("the site is started again")
 
@@ -968,18 +987,6 @@ class Evening:
 
     def true_carrier(self, when: dt.datetime) -> Optional[str]:
         return _newest_of(self.lines, "carrier is in", when)
-
-    def sessions(self, pc: str) -> Iterator[tuple[str, dt.datetime, Optional[dt.datetime]]]:
-        """Who played on a PC, from when to when."""
-        begun: Optional[tuple[str, dt.datetime]] = None
-        for one in self.lines:
-            if one.pc == pc and ("plays",) in one.means:
-                begun = (one.who, one.at)
-            elif one.pc == pc and ("stops",) in one.means and begun:
-                yield (*begun, one.at)
-                begun = None
-        if begun:
-            yield (*begun, None)
 
 
 def journals_of(folder: Path) -> tuple[list[dict], list[dict]]:
