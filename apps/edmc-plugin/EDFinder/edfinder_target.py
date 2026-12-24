@@ -34,6 +34,10 @@ PASSED_MAX = 200
 # The presses of Skip that wait for the site, the newest, and how old one may say it is.
 SKIPS_MAX = 50
 SKIP_AGE_MAX_MINUTES = 7 * 24 * 60
+# Further out than this the window says how far, as the page does (haul.ts).
+LONG_FLIGHT_LS = 10_000
+# Under this share of the pay for a find, the page and the window say both (exobiology.ts).
+NEAR_CERTAIN = 0.9
 SPECIES_LINE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
@@ -49,15 +53,34 @@ class Stop:
         self.name = str(answer["name"])
         self.spot = (float(answer["x_ly"]), float(answer["y_ly"]), float(answer["z_ly"]))
         self.pay = float(answer["pay_cr"])
+        # When it is found on every planet. An older ED-Finder does not say.
+        there = answer.get("pay_if_there_cr")
+        self.pay_there = float(there) if there is not None else None
         self.planets = [{
             "name": str(planet["name"]), "number": planet["number"],
             "species": [str(one) for one in planet["species"]], "genera": [str(one) for one in planet["genera"]],
-            "chance": float(planet["chance"]), "seen": bool(planet["seen"]),
+            "chance": float(planet["chance"]), "seen": bool(planet["seen"]), "far": a_number(planet.get("distance_ls")),
         } for planet in answer["planets"]]
 
     def life(self, planets: "list[dict]") -> str:
         species = list(dict.fromkeys(one for planet in planets for one in planet["species"]))
         return "%s on %s" % (in_words(species), in_words([planet["name"] for planet in planets]))
+
+    def way_in(self, planets: "list[dict]") -> str:
+        """How far the furthest of them is from the star, where that is far."""
+        far = max((planet["far"] or 0 for planet in planets), default=0)
+        return ", {:,.0f} ls from the star".format(far) if far > LONG_FLIGHT_LS else ""
+
+    def worth(self) -> str:
+        """The pay of all its planets together. The average has the chance in it already, so
+        where that is low the pay for a find is said beside it."""
+        if self.pay_there is None:
+            return "worth about %.0f M" % (self.pay / 1e6)
+        average = "%.0f M on average" % (self.pay / 1e6)
+        if self.pay >= NEAR_CERTAIN * self.pay_there:
+            return average
+        lives = sum(len(planet["species"]) for planet in self.planets)
+        return "%s, %.0f M if %s is there" % (average, self.pay_there / 1e6, "all of it" if lives > 1 else "it")
 
     def chance(self, planets: "list[dict]") -> str:
         """The best of these planets'. Never certain: the site has not looked."""
@@ -172,6 +195,8 @@ class NextTarget:
         # The commander and system the site last answered for.
         self.answered: Optional[tuple[str, int]] = None
         self.known = True
+        # How far out the site looked, where there was too much for all of it.
+        self.searched: Optional[float] = None
         # Ask although there is something to show, or although the site has
         # answered for this system.
         self.arrived = False
@@ -371,9 +396,10 @@ class NextTarget:
                 words.append("%d jump%s" % (jumps, "" if jumps == 1 else "s"))
             if len(planets) == len(stop.planets):
                 # The site gives the pay of all of them together.
-                words.append("worth about %.0f M" % (stop.pay / 1e6))
+                words.append(stop.worth())
             words.append(stop.chance(planets))
-            return TargetView([*lines, "Next target: %s" % stop.name, stop.life(planets), " · ".join(words)], stop)
+            return TargetView([*lines, "Next target: %s" % stop.name, stop.life(planets) + stop.way_in(planets),
+                               " · ".join(words)], stop)
 
     def in_short(self) -> "Optional[tuple[int, str, int, bool]]":
         """For the lines over the game and the clipboard: the system they are in, the
@@ -398,7 +424,8 @@ class NextTarget:
             return "looking…"
         if not self.known:
             return "ED-Finder does not have this system. It looks again after your next jump"
-        return "none known within %d ly. It looks again after your next jump" % self.choice.distance()
+        return "none known within %d ly. It looks again after your next jump" % min(
+            self.choice.distance(), int(self.searched or self.choice.distance()))
 
     # -- asking the site; on this class's own thread
 
@@ -503,6 +530,7 @@ class NextTarget:
             self.marked -= {(stop.system, planet["number"]) for stop in [*stops, *([here] if here else [])]
                             for planet in stop.planets}
             self.known = known
+            self.searched = a_number(answer.get("searched_ly"))
             self.answered = (fid, system)
             self.arrived = self.used_up = False
             self.failures = 0

@@ -12,6 +12,7 @@ import type {
   ExobiologyTargets,
 } from '$lib/api/client';
 import { ago as agoToTheMinute } from '$lib/features/haul/carrier-link';
+import { fromArrival, isLongFlight } from '$lib/features/haul/haul';
 import type { Seen } from '$lib/features/last-seen/last-seen';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 
@@ -100,7 +101,7 @@ export function ago(when: string, now: Date): string {
 }
 
 /** What there is at a stop, for the map, a trip and EDMC: "Stratum Tectonicas on
- * D 4 and D 6, worth about 174 M". */
+ * D 4 and D 6, 174 M on average". */
 export function whatIsThere(
   stop: ExobiologyStop,
   planets: readonly ExobiologyTarget[],
@@ -113,7 +114,7 @@ export function whatIsThere(
       shortBody(planet, stop.system.name),
     ]);
   }
-  const pay = `${stop.evidence === 'known' ? 'worth about' : 'if it is there'} ${millions(worthTogether(stop, planets), 0)}`;
+  const pay = payInWords(stop, planets);
   return `${[...where].map(([life, names]) => `${life} on ${listed(names, 'and')}`).join('; ')}, ${pay}`;
 }
 
@@ -248,6 +249,28 @@ export const whyNotRead = (cause: unknown): string =>
     ? 'Sign in again to read your journals.'
     : 'Your journals could not be read right now.';
 
+/** How far out everything was looked at. */
+export const lookedTo = ({
+  searched_ly,
+  radius_ly,
+}: ExobiologyTargets): number => Math.min(searched_ly, radius_ly);
+
+/** The site looks at no more systems than this (SYSTEMS_MAX in
+ * apps/api/src/edfinder_api/exobiology/targets.py). */
+const SYSTEMS_MAX = 10_000;
+
+/** What to say where nothing was found. */
+export function noneLine(answer: ExobiologyTargets): string {
+  const none = `ED-Finder knows of none within ${lookedTo(answer)} ly of ${answer.start.name}`;
+  if (lookedTo(answer) === answer.radius_ly)
+    return `${none}. Try a longer distance, or search again once you have moved on.`;
+  const what =
+    answer.systems_looked_at >= SYSTEMS_MAX
+      ? `the nearest ${figure(SYSTEMS_MAX, 0)} systems`
+      : 'the nearest planets of the right kind';
+  return `${none}: there is so much here that only ${what} were looked at. Search again once you have moved on.`;
+}
+
 /** How much was searched, when that is less than was asked for. */
 export function searchedLine(answer: ExobiologyTargets): string | null {
   if (answer.searched_ly >= answer.radius_ly) return null;
@@ -263,7 +286,7 @@ export function totalLine(answer: ExobiologyTargets): string {
     (stop) => unsampled(stop).length > 0,
   ).length;
   const best = answer.total_stops > shown ? `, the best ${shown} listed` : '';
-  return `${count(answer.total, 'planet')} in ${count(answer.total_stops, 'system')} within ${answer.radius_ly} ly of ${answer.start.name}${best}`;
+  return `${count(answer.total, 'planet')} in ${count(answer.total_stops, 'system')} within ${lookedTo(answer)} ly of ${answer.start.name}${best}`;
 }
 
 /** What the species looked for pay, with and without the bonus. */
@@ -326,6 +349,65 @@ export function worthTogether(
   return planets
     .filter((target) => target.evidence === stop.evidence)
     .reduce((sum, target) => sum + target.pay_cr, 0);
+}
+
+/** Under this share of the pay for a find, the average is said beside it: a
+ * chance of 97% makes no difference worth a word. */
+const NEAR_CERTAIN = 0.9;
+
+/** What a stop pays, as figures with what each is: 37 M "on average", and 90 M
+ * "if it is there". The average has the chance in it already, so it never stands
+ * alone where that is low. */
+export function payFigures(
+  stop: ExobiologyStop,
+  planets: readonly ExobiologyTarget[],
+): { text: string; label: string }[] {
+  const counted = planets.filter(({ evidence }) => evidence === stop.evidence);
+  const lives = counted.flatMap(({ finds }) =>
+    finds.filter((one) => one.counted),
+  );
+  const all = counted.reduce((sum, one) => sum + one.pay_if_there_cr, 0);
+  const average = worthTogether(stop, planets);
+  const known = stop.evidence === 'known';
+  return [
+    ...(known ? [{ text: millions(average, 0), label: 'on average' }] : []),
+    ...(!known || average < all * NEAR_CERTAIN
+      ? [
+          {
+            text: millions(all, 0),
+            label: `if ${lives.length > 1 ? 'all of it' : 'it'} is there`,
+          },
+        ]
+      : []),
+  ];
+}
+
+/** The same in a line: "37 M on average, 90 M if it is there". */
+export function payInWords(
+  stop: ExobiologyStop,
+  planets: readonly ExobiologyTarget[],
+): string {
+  return payFigures(stop, planets)
+    .map(({ text, label }) => `${text} ${label}`)
+    .join(', ');
+}
+
+/** What one planet pays, to stand beside its chance: what a find brings, and
+ * where that is as good as certain the average, of which the stop's is the sum. */
+export function planetPay(planet: ExobiologyTarget): string {
+  const sure =
+    planet.evidence === 'known' &&
+    planet.pay_cr >= planet.pay_if_there_cr * NEAR_CERTAIN;
+  return sure
+    ? millions(planet.pay_cr, 0)
+    : `${millions(planet.pay_if_there_cr, 0)} if it is there`;
+}
+
+/** "37,885 ls from the star", for a planet that is far out; else null. */
+export function farOut({
+  distance_to_arrival_ls: ls,
+}: ExobiologyTarget): string | null {
+  return isLongFlight(ls) ? fromArrival(ls) : null;
 }
 
 /** Whether there is a pay for each hour: only where a species is known. */

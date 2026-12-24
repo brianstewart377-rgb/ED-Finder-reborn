@@ -568,6 +568,19 @@ describe('the front page of a member', () => {
     expect(screen.queryByTestId('now-claims')).toBeNull();
   });
 
+  it('says what a long shot pays on average, and if it is there', async () => {
+    const low = TARGETS.stops.find(
+      ({ targets: [one] }) => (one.finds[0].chance ?? 1) < 0.5,
+    )!;
+    keepNextTargets({ ...TARGETS, stops: [low] }, NOW);
+    render(HomeNow);
+    const target = await screen.findByTestId('now-target');
+    expect(target).toHaveTextContent('on average');
+    const [, there] = target.textContent!.match(/(\d+) M if it is there/u)!;
+    expect(Number(there)).toBe(Math.round(low.pay_if_there_cr / 1e6));
+    expect(target).toHaveTextContent(`${Math.round(low.pay_cr / 1e6)} M`);
+  });
+
   it('gives the next target of the last search, past the ones marked since, and asks for none', async () => {
     keepNextTargets(TARGETS, NOW);
     const [first, second] = TARGETS.stops;

@@ -1,5 +1,5 @@
 {
-  "version": "exobiology-4",
+  "version": "exobiology-5",
   "about": "What the Exobiology page's figures are made from. Every rule and number says where it is from. The species rules are measured from sightings and body records: none is taken from another tool's rules. Only species with measured chances are here; the others are in species_cells.json.",
   "odyssey_released": {
     "at": "2021-05-19T11:30:00+00:00",
@@ -33,7 +33,12 @@
     "minutes_to_scan_system": 0.83,
     "minutes_per_planet": 0.083,
     "minutes_per_landing": 37.5,
-    "source": "Medians from game journals, December 2026. A landing is the whole visit, from approach to leaving (measured averages 30 to 38 minutes). The credits an hour that come out are still on the high side: use them to compare targets."
+    "minutes_per_species_more": 23,
+    "minutes_looked_at_and_left": 6,
+    "source": "Medians from game journals, December 2026. A landing is the whole visit (measured averages 30 to 38 minutes), and the flight in from the star is covered by it: whole stops, from one arrival to the next, came to 36 minutes for each planet with Stratum (13 stops), and planets over 10,000 ls out took no longer than near ones (5 and 13 times, from the jump in to the first whole sample). So nothing is added for the distance.",
+    "minutes_per_species_more_source": "What one more species on the same planet added to the stop, 24 December 2026. Only 4 stops: a rough figure.",
+    "minutes_looked_at_and_left_source": "From one arrival to the next where the system was scanned and left, 6 bodies or more: 6 to 7 minutes, 10 systems, 24 December 2026. It has one jump and the scan in it. It is counted as often as none of the species is there.",
+    "still_high": "The credits an hour that come out are still on the high side: pauses, deaths and the way to sell are not in them. Use them to compare targets."
   },
   "species": [
     {

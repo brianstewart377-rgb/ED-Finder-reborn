@@ -170,7 +170,9 @@ def test_the_best_few_of_the_pages_own_list_in_its_order(site):
     assert first["pay_cr"] == round(best[0].pay_cr)
     assert first["planets"] == [
         {"name": name, "number": number, "species": ["Stratum Tectonicas"], "genera": ["Stratum"], "chance": 0.97,
-         "seen": False} for name, number in (("D 4", 35), ("D 6", 39))]
+         "seen": False, "distance_ls": distance}
+        for name, number, distance in (("D 4", 35, 37885.453125), ("D 6", 39, 36433.910156))]
+    assert first["pay_if_there_cr"] == round(best[0].pay_if_there_cr) and answer["searched_ly"] == 50
 
 
 def test_the_system_they_are_in_is_told_apart_and_the_ones_passed_are_left_out(site):
@@ -232,7 +234,10 @@ def test_a_system_with_its_best_planets_marked_goes_where_the_rest_belong():
     assert after == targets.in_order(after)[:route.STOPS_MAX]
     left = route.left_to_do(stop, {one.planet.body_pk for one in marked})
     assert left.targets == [last] and left.cr_per_hour < stop.cr_per_hour
-    assert left.minutes == pytest.approx(stop.minutes - sum(one.landing_minutes for one in marked))
+    # The way there is as long; a landing less for each marked one, and a miss is likelier.
+    assert left.minutes == pytest.approx(
+        ranking.trip_minutes(stop.jumps, stop.planets_known) + last.landing_minutes
+        + ranking.none_there(last.chances) * ranking.minutes_if_nothing(stop.planets_known))
     everything = targets.in_order([left if one is stop else one for one in stops])
     assert everything.index(left) > stops.index(stop)
 
@@ -240,7 +245,7 @@ def test_a_system_with_its_best_planets_marked_goes_where_the_rest_belong():
 def test_a_system_ed_finder_does_not_have_is_an_answer_not_a_missing_address(site):
     """The plugin takes 404 for a site from before this."""
     answer = site({**ASKED, "system": 1})
-    assert (answer.status_code, answer.json()) == (200, {"known": False, "here": None, "stops": []})
+    assert (answer.status_code, answer.json()) == (200, {"known": False, "here": None, "stops": [], "searched_ly": None})
 
 
 def test_only_with_a_live_key(site):
@@ -395,7 +400,7 @@ def test_the_first_target_from_where_they_are(site):
     assert pilot.asked == [{**ASKED, "leave_out": []}]
     assert pilot.shows() == [
         "Next target: NGC 3324 Sector YU-P d5-18",
-        "Stratum Tectonicas on D 4 and D 6", "2 jumps · worth about 174 M · chance 97%"]
+        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 174 M on average · chance 97%"]
     seen = pilot.target.view()
     assert (seen.system, seen.name) == (FIRST, "NGC 3324 Sector YU-P d5-18")
     # The jumps are counted as the page counts them.
@@ -596,10 +601,10 @@ def test_a_target_marked_on_the_page_goes_and_nothing_is_asked_or_told_for_it(si
 
 def test_of_a_system_with_a_planet_left_only_that_one_is_named(site):
     pilot = at_the_first(site)
-    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6", "2 jumps · worth about 174 M · chance 97%"]
+    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 174 M on average · chance 97%"]
     pilot.target.hear_marked(marked(FIRST, 35))
     # What the one alone is worth the site has not said.
-    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 6", "2 jumps · chance 97%"]
+    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 6, 36,434 ls from the star", "2 jumps · chance 97%"]
     pilot.target.skip(FIRST)
     pilot.target.one_round()
     assert pilot.told == [{"system": FIRST, "planets": [39], "minutes_ago": 0}]
@@ -648,7 +653,7 @@ def test_what_the_site_offers_again_was_put_back_and_another_key_starts_again(si
     pilot.jump(HOME)
     pilot.later()
     assert len(pilot.asked) == 2 and pilot.target.view().system == FIRST
-    assert pilot.shows()[1] == "Stratum Tectonicas on D 4 and D 6"
+    assert pilot.shows()[1] == "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star"
     pilot.target.hear_marked(marked(FIRST, 35))
     pilot.target.settings_changed()
     assert pilot.target.marked == set()
@@ -720,6 +725,29 @@ def test_only_the_newest_of_very_many_wait(site):
     pilot.target.skip(SECOND)
     assert [one[1] for one in pilot.target.skips] == [
         numbers for numbers in [list(planets_of(SECOND))[1:]] if numbers]
+
+
+def test_with_too_much_to_look_at_it_says_how_far_the_site_came(site):
+    pilot = Pilot(site, distance="100")
+    pilot.answers.append((200, {"known": True, "here": None, "stops": [], "searched_ly": 37.2}))
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.shows() == ["Next target: none known within 37 ly. It looks again after your next jump"]
+
+
+def test_the_pay_says_what_the_chance_has_in_it_already(site):
+    """The page's words (payFigures in exobiology.ts)."""
+    def stop(**changes) -> str:
+        planet = {"name": "A 2", "number": 1, "species": ["Stratum Tectonicas"], "genera": ["Stratum"],
+                  "chance": 0.41, "seen": False}
+        answer = {"id64": "1", "name": "Sol", "x_ly": 0, "y_ly": 0, "z_ly": 0, "pay_cr": 36_802_557,
+                  "pay_if_there_cr": 89_762_334, "planets": [planet] * changes.pop("planets", 1), **changes}
+        return plugin.Stop({key: value for key, value in answer.items() if value is not None}).worth()
+    assert stop() == "37 M on average, 90 M if it is there"
+    assert stop(planets=3) == "37 M on average, 90 M if all of it is there"
+    assert stop(pay_cr=87_069_464) == "87 M on average"
+    # An ED-Finder from before this.
+    assert stop(pay_if_there_cr=None) == "worth about 37 M"
 
 
 def test_a_place_with_nothing_is_asked_about_once(site):
@@ -1114,7 +1142,7 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
     kept, done, other, after = skips
     assert kept == [{"kept": True}, {"kept": False}] and (done, other) == ("done", "skip")
     assert str(FIRST) not in after and len(after) == route.STOPS_MAX
-    assert unknown.json() == {"known": False, "here": None, "stops": []} and stranger.status_code == 401
+    assert unknown.json() == {"known": False, "here": None, "stops": [], "searched_ly": None} and stranger.status_code == 401
     mine, theirs, last = marks
     assert mine == [{"id64": str(system), "planets": sorted(planets_of(system))} for system in sorted((FIRST, SECOND))]
     assert theirs == [] and sum(len(one.planets) for one in last) == 1

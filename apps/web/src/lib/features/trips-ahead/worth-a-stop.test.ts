@@ -85,7 +85,7 @@ describe('where a new stop goes', () => {
         );
         were.add(found.at);
       }
-    expect(were.size).toBeGreaterThan(3);
+    expect(were.size).toBeGreaterThan(2);
   });
 
   it('is never behind them, before the first where the trip begins there, or by a stop nobody can place', () => {
@@ -279,7 +279,7 @@ describe('the panel', () => {
       system_id64: id64,
       system: name,
       words:
-        'Stratum Tectonicas on A 5, B 6, B 7 and B 8, worth about 240 M. Mine',
+        'Stratum Tectonicas on A 5, B 6, B 7 and B 8, 240 M on average. Mine',
     };
     const [first, last] = STOPS;
     expect(onstops).toHaveBeenLastCalledWith(

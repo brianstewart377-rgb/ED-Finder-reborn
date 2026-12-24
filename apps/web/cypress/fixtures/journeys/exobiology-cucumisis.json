@@ -100,8 +100,10 @@
       "planets_known": 6,
       "evidence": "known",
       "pay_cr": 78152497,
-      "minutes": 58.7,
-      "cr_per_hour": 79911431,
+      "pay_if_there_cr": 102202277,
+      "minutes": 51.0,
+      "minutes_if_nothing": 3.47,
+      "cr_per_hour": 91937828,
       "targets": [
         {
           "body_id": "684547772010989795",
@@ -154,7 +156,8 @@
             "measured": 11
           },
           "pay_cr": 78152497,
-          "minutes": 57.35,
+          "pay_if_there_cr": 102202277,
+          "minutes": 49.68,
           "gravity_g": 0.202514530437443,
           "temperature_k": 193.912018,
           "atmosphere": "Thin Carbon dioxide",

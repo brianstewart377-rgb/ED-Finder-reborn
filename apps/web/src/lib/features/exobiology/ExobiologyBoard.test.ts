@@ -26,6 +26,7 @@ import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import { inGoodOrder } from './good-order';
 import { forgetTargets, keptTargets } from './kept-targets';
 import { forgetSearch } from './last-search';
+import { withOnly } from './what-is-left';
 import {
   bonusBadge,
   bonusChip,
@@ -33,11 +34,14 @@ import {
   bonusReason,
   chanceReason,
   chanceText,
+  farOut,
   FIRST_ROWS,
   jumpRange,
   lastSeenLine,
   leadingStops,
+  payInWords,
   percent,
+  planetPay,
   searchedLine,
   shortBody,
   starReason,
@@ -143,7 +147,7 @@ it('keeps what it found for the front page, for this member alone', async () => 
     name: FIRST.system.name,
     planets: FIRST.targets.map((planet) => ({
       id: planet.body_id,
-      check: whatToCheck(planet),
+      check: `${whatToCheck(planet)} It is ${farOut(planet)}.`,
     })),
   });
   expect(localStorage.getItem(PERSISTENCE_KEYS.nextTargets)).toBeNull();
@@ -347,6 +351,23 @@ describe('the search', () => {
     );
   });
 
+  it('says no more than it looked at, where it stopped and found nothing', async () => {
+    const nothing = { ...real, stops: [], total: 0, total_stops: 0 };
+    asked.mockResolvedValue({
+      ...nothing,
+      radius_ly: 100,
+      searched_ly: 37.2,
+      systems_looked_at: 10_000,
+    });
+    await open();
+    await search();
+    const said = await screen.findByTestId('exo-empty');
+    expect(said).toHaveTextContent('none within 37.2 ly of Eta Carinae');
+    expect(said).toHaveTextContent('the nearest 10,000 systems');
+    expect(said).not.toHaveTextContent('100 ly');
+    expect(said).not.toHaveTextContent('Try a longer distance');
+  });
+
   it('says how far it got when a limit stopped it', async () => {
     asked.mockResolvedValue({ ...real, searched_ly: 38.2 });
     await openAndSearch();
@@ -370,7 +391,7 @@ describe('the list', () => {
     ).toBeVisible();
     // The trip's worth together, and each planet's own.
     expect(rowsShown()[0]).toHaveTextContent('2 planets on one trip');
-    expect(rowsShown()[0]).toHaveTextContent('174 M 136 M an hour');
+    expect(rowsShown()[0]).toHaveTextContent('174 M on average, 136 M an hour');
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
     const planets = within(first).getAllByTestId('exo-planet');
     expect(planets).toHaveLength(2);
@@ -386,7 +407,7 @@ describe('the list', () => {
     const alone = screen.getAllByTestId('exo-stop')[2];
     expect(within(alone).queryAllByTestId('exo-planet')).toHaveLength(0);
     expect(alone).toHaveTextContent('Planet 3 check you can land');
-    expect(alone).toHaveTextContent('87 M 129 M an hour');
+    expect(alone).toHaveTextContent('87 M on average, 129 M an hour');
     cleanup();
     asked.mockResolvedValue(many);
     await openAndSearch();
@@ -502,8 +523,9 @@ describe('the list', () => {
     expect(rowsShown()[0]).toHaveTextContent('1 planet');
     expect(rowsShown()[0]).toHaveTextContent('87 M');
     // The hour is that of the trip to the one that is left.
-    const minutes = FIRST.minutes - FIRST.targets[0].minutes;
-    const anHour = Math.round(FIRST.targets[1].pay_cr / minutes / (1e6 / 60));
+    const { cr_per_hour } = withOnly(FIRST, [FIRST.targets[1]]);
+    const anHour = Math.round(cr_per_hour / 1e6);
+    expect(cr_per_hour).toBeLessThan(FIRST.cr_per_hour);
     expect(rowsShown()[0]).toHaveTextContent(`${anHour} M an hour`);
     expect(screen.getByTestId('exo-next')).not.toHaveTextContent('Planet D 4');
   });
@@ -567,7 +589,7 @@ describe('all the high-value species', () => {
     await searchForAll();
     const row = rowsShown()[stopAt('possible')];
     expect(row).toHaveTextContent('2 planets on one trip');
-    expect(row).toHaveTextContent('111 M if it is there');
+    expect(row).toHaveTextContent('111 M if all of it is there');
     expect(row).not.toHaveTextContent('an hour');
     const planet = within(
       row.closest<HTMLElement>('[data-testid=exo-stop]')!,
@@ -603,7 +625,7 @@ describe('all the high-value species', () => {
 
   it('says how the list is ordered, in the help of its column', async () => {
     await searchForAll();
-    await fireEvent.click(screen.getByRole('button', { name: 'Worth about' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'On average' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       'First come systems where a species is known to be there',
     );
@@ -991,6 +1013,41 @@ describe('the figures', () => {
   const everything = (answer: ExobiologyTargets) =>
     answer.stops.map((stop) => ({ stop, open: stop.targets }));
 
+  it('says what it pays on average, and beside a low chance what it pays if it is there', () => {
+    const low = real.stops.find(
+      ({ targets: [one, ...more] }) =>
+        more.length === 0 && one.finds[0].chance! < 0.5,
+    )!;
+    const [planet] = low.targets;
+    const words = payInWords(low, low.targets);
+    expect(words).toMatch(/^\d+ M on average, \d+ M if it is there$/u);
+    // Held to the chance: the average is that share of the pay for a find.
+    const [average, there] = words.match(/\d+/gu)!.map(Number);
+    expect(average / there).toBeCloseTo(planet.finds[0].chance!, 1);
+    expect(planetPay(planet)).toBe(`${there} M if it is there`);
+    // At 97% the two are the same to anybody.
+    expect(payInWords(FIRST, FIRST.targets)).toBe('174 M on average');
+    expect(planetPay(FIRST.targets[0])).toBe('87 M');
+    const several = real.stops.find(({ targets }) => targets.length === 3)!;
+    expect(payInWords(several, several.targets)).toMatch(
+      /on average, \d+ M if all of it is there$/u,
+    );
+    const possible = all.stops.find(({ evidence }) => evidence === 'possible')!;
+    expect(payInWords(possible, possible.targets)).toBe(
+      '111 M if all of it is there',
+    );
+  });
+
+  it('says how far out a planet is where that is far', () => {
+    expect(farOut(FIRST.targets[0])).toBe('37,885 ls from the star');
+    expect(farOut({ ...FIRST.targets[0], distance_to_arrival_ls: 9_000 })).toBe(
+      null,
+    );
+    expect(
+      farOut({ ...FIRST.targets[0], distance_to_arrival_ls: null }),
+    ).toBeNull();
+  });
+
   it('says that it was seen there, and not the chance on the planet beside it', () => {
     const low = PLANETS.find((one) => one.finds[0].chance === 0.15)!;
     const as = (find: Partial<(typeof low.finds)[0]>) => ({
@@ -1293,7 +1350,7 @@ describe('into a planned trip', () => {
       expect(stop.words).toContain(shortBody(planet, FIRST.system.name));
     // Their own note on the system comes along behind them.
     expect(stop.words).toMatch(
-      /^Stratum Tectonicas on .+ about \d+ M · Land by the ridge$/u,
+      /^Stratum Tectonicas on .+, \d+ M on average · Land by the ridge$/u,
     );
   });
 
@@ -1410,7 +1467,7 @@ describe('the list on the map', () => {
       name: SECOND.system.name,
       way: `${SECOND.jumps === 1 ? '1 jump' : `${SECOND.jumps} jumps`} · ${SECOND.distance_ly} ly`,
       what: expect.stringMatching(
-        /^Stratum Tectonicas on .+, worth about \d+ M$/u,
+        /^Stratum Tectonicas on .+, \d+ M on average, \d+ M if all of it is there$/u,
       ),
     });
     cleanup();

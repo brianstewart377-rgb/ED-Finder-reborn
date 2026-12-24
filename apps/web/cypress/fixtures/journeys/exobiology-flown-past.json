@@ -57,6 +57,7 @@
           "measured": 192
         },
         "pay_cr": 87967087,
+        "pay_if_there_cr": 89762334,
         "minutes": 36.75,
         "gravity_g": 0.38972988681554,
         "temperature_k": 205.98822,
@@ -115,6 +116,7 @@
           "measured": 192
         },
         "pay_cr": 87967087,
+        "pay_if_there_cr": 89762334,
         "minutes": 36.75,
         "gravity_g": 0.152534210257979,
         "temperature_k": 179.025482,
@@ -173,6 +175,7 @@
           "measured": 192
         },
         "pay_cr": 87967087,
+        "pay_if_there_cr": 89762334,
         "minutes": 36.75,
         "gravity_g": 0.197940246762517,
         "temperature_k": 177.205444,
@@ -231,6 +234,7 @@
           "measured": 11
         },
         "pay_cr": 59957138,
+        "pay_if_there_cr": 59957138,
         "minutes": 37.5,
         "gravity_g": 0.193616090547568,
         "temperature_k": 169.18985,

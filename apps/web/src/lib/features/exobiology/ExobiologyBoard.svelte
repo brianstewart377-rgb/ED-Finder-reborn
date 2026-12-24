@@ -59,6 +59,7 @@
     chanceText,
     countedNames,
     DISTANCES,
+    farOut,
     FIRST_ROWS,
     JUMP_RANGE_MAX,
     JUMP_RANGE_MIN,
@@ -67,12 +68,16 @@
     lastSeenLine,
     leadingStops,
     lifeText,
+    lookedTo,
     millions,
+    noneLine,
     offTheList,
     onDay,
     openPlanets,
+    payFigures,
     payRange,
     perHour,
+    planetPay,
     searchedLine,
     shortBody,
     showLeftOut,
@@ -81,7 +86,6 @@
     unsampled,
     whatIsThere,
     whyNoAnswer,
-    worthTogether,
   } from './exobiology';
   import { fromHere } from './from-here';
   import {
@@ -786,18 +790,14 @@
         title="No likely planets here"
         data-testid="exo-empty"
       >
-        <p>
-          ED-Finder knows of none within {answer.radius_ly} ly of {answer.start
-            .name}. Try a longer distance, or search again once you have moved
-          on.
-        </p>
+        <p>{noneLine(answer)}</p>
       </Panel>
     {:else}
       <MarksUnreachable marks={planetMarks} what="Done and Skip" />
       <div class="summary">
         <h2 data-testid="exo-total">
           {answer.total === 0
-            ? `You have sampled every likely planet within ${answer.radius_ly} ly of ${answer.start.name}`
+            ? `You have sampled every likely planet within ${lookedTo(answer)} ly of ${answer.start.name}`
             : totalLine(answer)}
         </h2>
         {#if own && follows}
@@ -884,8 +884,8 @@
                 : 'A percentage is how often planets like this one have the species. That is measured for Stratum Tectonicas, and for Stratum Cucumisis where a map shows a Stratum. "Can grow" means players have found the species on planets of this kind, and no more.'}
             />
             <Term
-              label="Worth about"
-              help={`The pay to expect, with the odds of the species and of the bonus counted. Planets of one system are one trip, and the list goes by the trip's pay for each hour. That is a rough guide and on the high side. ${
+              label="On average"
+              help={`What such a trip pays on average: how likely the species and the bonus are is in it already. "If it is there" is the pay when you find it. Planets of one system are one trip, and the list goes by the trip's pay for each hour. That is a rough guide and on the high side: pauses and the way to sell are not in it. ${
                 oneSpecies
                   ? 'A long shot can rank high: you scan first, and land only if there is life.'
                   : 'First come systems where a species is known to be there or its chance is measured; then those where one can grow and there is life; then those where nobody has counted the life. Of several species that can grow on a planet only the best paid counts, unless they are known to be there.'
@@ -938,7 +938,10 @@
               {@const planets = showMarked ? stop.targets : open}
               {@const alone =
                 stop.targets.length === 1 ? stop.targets[0] : null}
-              {@const left = open.length ? open : stop.targets}
+              {@const [pay, ...more] = payFigures(
+                stop,
+                open.length ? open : stop.targets,
+              )}
               <li data-testid="exo-stop" data-stop={stop.system.id64}>
                 <SystemTile
                   name={stop.system.name}
@@ -974,25 +977,25 @@
                         >
                           {@render planetName(stop, target)}
                           {@render chance(target)}
-                          <span class="pay"
-                            >{millions(target.pay_cr, 0)}{stop.evidence ===
-                              'known' && target.evidence !== 'known'
-                              ? ' if it is there'
-                              : ''}</span
-                          >
+                          <span class="pay">{planetPay(target)}</span>
                           {@render bonus(target)}
                         </div>
                       {/each}
                     {/if}
                   </div>
                   <p class="worth">
-                    <strong>{millions(worthTogether(stop, left), 0)}</strong>
+                    <strong>{pay.text}</strong>
                     <span
-                      >{stop.evidence !== 'known'
-                        ? 'if it is there'
-                        : perHour(stop, open)
-                          ? `${millions(stop.cr_per_hour, 0)} an hour`
-                          : ''}</span
+                      >{[
+                        pay.label,
+                        ...more.map(({ text, label }) => `${text} ${label}`),
+                        ...(perHour(stop, open)
+                          ? [`${millions(stop.cr_per_hour, 0)} an hour`]
+                          : []),
+                      ]
+                        // A figure and its unit stay on one line.
+                        .map((part) => part.replaceAll(' ', '\u00a0'))
+                        .join(', ')}</span
                     >
                   </p>
                   {#snippet actions()}
@@ -1085,6 +1088,9 @@
     {:else if target.landing === 'old_record'}
       <span class="check">check you can land</span>
     {/if}
+    {#if farOut(target)}<span class="far" data-testid="exo-far"
+        >{farOut(target)}</span
+      >{/if}
     {#if !oneSpecies}
       <small>{countedNames(target)}</small>
     {/if}
@@ -1277,6 +1283,10 @@
   .worth {
     margin: 0;
     color: var(--text-on-plate);
+    font-size: 0.85rem;
+  }
+  .far {
+    display: block;
     font-size: 0.85rem;
   }
   .worth strong {

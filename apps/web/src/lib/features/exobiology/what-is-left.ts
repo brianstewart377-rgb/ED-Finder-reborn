@@ -16,8 +16,14 @@ export function withOnly(
 ): ExobiologyStop {
   const before = stop.targets.filter(notSampled);
   if (open.length === 0 || open.length === before.length) return stop;
+  // Landing, by the chance of it; and what a system with nothing costs, by the
+  // chance of that (ranking.py, `none_there`).
   const minutesOf = (planets: readonly ExobiologyTarget[]) =>
-    planets.reduce((sum, { minutes }) => sum + minutes, 0);
+    planets.reduce((sum, { minutes }) => sum + minutes, 0) +
+    stop.minutes_if_nothing *
+      planets
+        .flatMap(({ finds }) => finds.filter((one) => one.counted))
+        .reduce((none, { chance }) => none * (1 - (chance ?? 1)), 1);
   const evidence = SURE.find((sure) =>
     open.some((planet) => planet.evidence === sure),
   )!;
@@ -32,6 +38,7 @@ export function withOnly(
     ...stop,
     evidence,
     pay_cr,
+    pay_if_there_cr: counted.reduce((sum, one) => sum + one.pay_if_there_cr, 0),
     minutes,
     cr_per_hour: (pay_cr / minutes) * 60,
   };

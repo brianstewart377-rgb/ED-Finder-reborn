@@ -47,19 +47,37 @@ describe('what is left of a system', () => {
   it('is worth less and takes less time, and the way there is as long', () => {
     const left = withOnly(THREE, poor);
     expect(left.pay_cr).toBe(poor[0].pay_cr + poor[1].pay_cr);
-    expect(left.minutes).toBeCloseTo(THREE.minutes - good.minutes, 5);
+    // By hand: the way and the scan, two landings at 28% and 18%, and what it costs that
+    // nothing is there, which is likelier than with the good one.
+    const miss = THREE.minutes_if_nothing;
+    const way =
+      THREE.minutes -
+      THREE.targets.reduce((sum, { minutes }) => sum + minutes, 0) -
+      miss * 0.31 * 0.72 * 0.82;
+    expect(left.minutes).toBeCloseTo(
+      way + (0.28 + 0.18) * 37.5 + miss * 0.72 * 0.82,
+      5,
+    );
+    expect(left.pay_if_there_cr).toBe(
+      poor[0].pay_if_there_cr + poor[1].pay_if_there_cr,
+    );
     expect(left.cr_per_hour).toBeCloseTo((left.pay_cr / left.minutes) * 60, 5);
     expect(left.cr_per_hour).toBeLessThan(THREE.cr_per_hour);
   });
 
   it('goes by the planets that are left, where the sure one is marked', () => {
     const sure = { ...good, evidence: 'known' as const };
-    const other = { ...poor[0], evidence: 'possible' as const };
+    const other = {
+      ...poor[0],
+      evidence: 'possible' as const,
+      finds: [{ ...poor[0].finds[0], chance: null }],
+    };
     const stop = {
       ...THREE,
       targets: [sure, other],
       pay_cr: sure.pay_cr,
-      minutes: 5 + sure.minutes,
+      minutes_if_nothing: 2,
+      minutes: 5 + sure.minutes + 2 * (1 - sure.finds[0].chance!),
     };
     expect(withOnly(stop, [other])).toMatchObject({
       evidence: 'possible',

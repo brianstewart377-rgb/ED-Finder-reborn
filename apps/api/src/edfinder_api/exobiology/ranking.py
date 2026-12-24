@@ -92,11 +92,11 @@ def pay(value_cr: int, still_there: Bonus) -> float:
     return value_cr * (1 + (_BONUS["multiplier"] - 1) * still_there.chance)
 
 
-def landing_minutes(species_there: float) -> float:
-    """The time on the planets: a landing for each species that is there. No
-    figure exists for a second species on the same landing, so it is given a
-    whole one's time."""
-    return _TIME["minutes_per_landing"] * species_there
+def landing_minutes(chances: Iterable[float]) -> float:
+    """The time on one planet, by how likely each of its species is there: a
+    whole landing for the likeliest, and for each more what it adds."""
+    first, *more = sorted(chances, reverse=True)
+    return _TIME["minutes_per_landing"] * first + _TIME["minutes_per_species_more"] * sum(more)
 
 
 def trip_minutes(jump_count: int, planets: int) -> float:
@@ -104,6 +104,17 @@ def trip_minutes(jump_count: int, planets: int) -> float:
     shares."""
     return (_TIME["minutes_per_jump"] * jump_count + _TIME["minutes_to_scan_system"]
             + _TIME["minutes_per_planet"] * planets)
+
+
+def minutes_if_nothing(planets: int) -> float:
+    """What a system where none of it is there costs beside the way and the scan."""
+    return max(0.0, _TIME["minutes_looked_at_and_left"] - trip_minutes(1, planets))
+
+
+def none_there(chances: Iterable[float]) -> float:
+    """How likely it is that none of these is there. As if each were by itself:
+    how far planets of one system go together has not been measured."""
+    return math.prod(1 - chance for chance in chances)
 
 
 def with_bonus(value_cr: int) -> int:

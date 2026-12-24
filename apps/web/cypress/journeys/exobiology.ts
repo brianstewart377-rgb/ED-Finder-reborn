@@ -258,7 +258,7 @@ describe('What a member does on the Exobiology page', () => {
       cy.then(() => {
         expect(trips).to.have.length(1);
         expect(trips[0].stops[0].words).to.match(
-          /^Stratum Tectonicas on .+ about/u,
+          /^Stratum Tectonicas on .+ M on average/u,
         );
       });
 
