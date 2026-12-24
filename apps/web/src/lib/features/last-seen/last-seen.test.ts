@@ -106,7 +106,10 @@ describe('whose place is gone by, in every state of two commanders', () => {
     for (const state of states) {
       const { play, pick, begun } = state;
       const chosen = pick ?? begun;
-      if (chosen && !(play[chosen] === 'stopped' && play[other(chosen)] === 'plays'))
+      if (
+        chosen &&
+        !(play[chosen] === 'stopped' && play[other(chosen)] === 'plays')
+      )
         expect(goes(state), JSON.stringify(state)).toBe(chosen);
     }
   });
@@ -171,8 +174,9 @@ describe('a page that is left open while they play', () => {
         const playedBefore = { ...at };
         if (pc) {
           // One commander is in one game at a time.
-          if (who) for (const each of ['gaming PC', 'laptop'] as const)
-            if (at[each] === who) at[each] = null;
+          if (who)
+            for (const each of ['gaming PC', 'laptop'] as const)
+              if (at[each] === who) at[each] = null;
           at[pc] = who;
         }
         const plays = (one: Who) => Object.values(at).includes(one);
