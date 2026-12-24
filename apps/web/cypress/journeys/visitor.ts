@@ -610,9 +610,9 @@ describe('What a visitor does', () => {
       cy.contains('look for the flag in the system map');
       cy.contains('For the whole system, orbital slots probably 58 to 77');
       cy.contains('summary', 'More about this body and port').click();
-      cy.contains(
-        'HD 52057 16 i: Rocky body · 5,921 ls from the arrival star',
-      ).should('be.visible');
+      cy.contains('HD 52057 16 i: Rocky body · 5,921 ls from the arrival star')
+        .scrollIntoView()
+        .should('be.visible');
       cy.contains('Nothing else at that port.').should('be.visible');
     });
     cy.injectAxe();
@@ -815,7 +815,10 @@ describe('What a visitor does', () => {
       cy.contains('h3', 'Industrial + Refinery at Col 285 Sector GD-F b26-1 2');
       // The body's seven ground slots are shared out between the two.
       const sum = (economy: string) =>
-        cy.get(`[data-why-sum="${economy}"]`).should('be.visible');
+        cy
+          .get(`[data-why-sum="${economy}"]`)
+          .scrollIntoView()
+          .should('be.visible');
       sum('Industrial')
         .should('contain.text', "Port's start: 1.4")
         .and('contain.text', '= up to 5.0')
@@ -826,7 +829,9 @@ describe('What a visitor does', () => {
         .and('contain.text', '= up to 6.2')
         .contains('dt', '4 ground builds on this body')
         .should('contain.text', '1.2');
-      cy.contains('No other economy gets into that port.').should('be.visible');
+      cy.contains('No other economy gets into that port.')
+        .scrollIntoView()
+        .should('be.visible');
     });
   });
 
