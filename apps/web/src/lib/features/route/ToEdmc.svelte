@@ -5,7 +5,7 @@
   // for the whole site, and with All it is asked for whom.
   import { tick, type Snippet } from 'svelte';
   import { Route as RouteIcon } from '@lucide/svelte';
-  import type { MyRoute, RouteStop } from '$lib/api/client';
+  import type { HaulCommander, MyRoute, RouteStop } from '$lib/api/client';
   import type { RouteToSend } from '$lib/api/route';
   import Key from '$lib/components/kit/Key.svelte';
   import { placeOf, sameStops, type MyRouteState } from './my-route.svelte';
@@ -38,8 +38,9 @@
     /** How many of these are behind a commander, by such a part of a list that
      *  was sent before these were changed. */
     behind?: (route: MyRoute) => number;
-    /** Under the key, while there is somebody who does not have them. */
-    also?: Snippet;
+    /** Under the key, while there is somebody who does not have them: with
+     *  those they would go to, or more than one while it is not known whom. */
+    also?: Snippet<[whom: readonly HaulCommander[]]>;
     /** What goes with them the first time, and not with a change to them. */
     more?: () => Partial<RouteToSend>;
     onsent?: () => void;
@@ -163,7 +164,7 @@
           <small>{placeOf(route.before(one.journal_fid)) ?? ''}</small>
         </div>
       {/each}
-      {#if others.length}{@render also?.()}{/if}
+      {#if others.length}{@render also?.(others)}{/if}
     {:else}
       <div class="line">
         <Key
@@ -188,7 +189,11 @@
           >
         {/if}
       </div>
-      {@render also?.()}
+      {@render also?.(
+        chosen && !asking
+          ? route.commanders.filter((one) => one.journal_fid === chosen)
+          : route.commanders,
+      )}
       {#if asking}{@render choose()}{/if}
     {/if}
     {#if route.problem && !sent.length}<p role="alert">{route.problem}</p>{/if}

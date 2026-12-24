@@ -686,6 +686,11 @@ describe('one trip, planned and flown', () => {
       one.textContent!.replaceAll(/\s+/gu, ' ').trim(),
     );
 
+  const others = () =>
+    [...log().querySelectorAll('[data-planned-other]')].map((one) =>
+      one.textContent!.replaceAll(/\s+/gu, ' ').trim(),
+    );
+
   it('is started in the flight log as it is sent to EDMC', async () => {
     await theTrip();
     expect(await tickBox()).toBeChecked();
@@ -744,6 +749,31 @@ describe('one trip, planned and flown', () => {
     await waitFor(() => expect(log()).toHaveTextContent('stop 1 of 6 is next'));
     expect(flightLog).toHaveLength(1);
     expect(inTheLog()).toEqual([]);
+    // It is not to be looked for there.
+    expect(others()).toEqual([
+      '“All winter” is still going in the flight log, so this one is not started there.',
+    ]);
+  });
+
+  it('says whose other trip is going where there are two, before it is sent and after', async () => {
+    theRoutes.commanders = [ONE, TWO];
+    flightLog = [logged({ name: 'All winter', planned: null })];
+    await theTrip();
+    // Two would start it.
+    await tickBox();
+    const ones =
+      'Test Commander One: “All winter” is still going in the flight log, so this one is not started there.';
+    expect(others()).toEqual([ones]);
+    await press('Send to EDMC');
+    await press('Test Commander One');
+    await waitFor(() => expect(log()).toHaveTextContent('stop 1 of 6 is next'));
+    expect(others()).toEqual([ones]);
+    expect(await tickBox()).toBeChecked();
+    await press('Send to Test Commander Two too');
+    await waitFor(() =>
+      expect(inTheLog()[0]).toContain('Test Commander Two: in the flight log'),
+    );
+    expect(others()).toEqual([ones]);
   });
 
   it('is started for the commander it is sent to, and each has their own', async () => {
