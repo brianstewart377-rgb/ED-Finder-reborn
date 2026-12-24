@@ -4,6 +4,7 @@ import {
   aMembersStops,
   claimsAnswer,
   marksStayInTheBrowser,
+  nothingHasChanged,
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
@@ -39,6 +40,7 @@ describe('What a member does on the Map page', () => {
       unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
       request.reply({ statusCode: 501, body: {} });
     });
+    nothingHasChanged();
     claimsAnswer();
     marksStayInTheBrowser();
     cy.intercept('GET', '/api/v1/auth/session', {

@@ -9,6 +9,7 @@ import {
   nothingScrollsSideways,
   placesToSell,
   plansStayInTheBrowser,
+  somethingChanged,
   unanswered,
   visit,
 } from './shared';
@@ -448,7 +449,10 @@ describe('What a member does on the Exobiology page', () => {
         );
         /** They come back to the page, minutes later. */
         const lookAgain = (minutes: number) => {
-          cy.tick(minutes * 60_000).then(() => (now += minutes * 60_000));
+          cy.tick(minutes * 60_000).then(() => {
+            now += minutes * 60_000;
+            somethingChanged('place');
+          });
           cy.get('@looked.all').then(({ length }) => {
             cy.window().then((page) =>
               page.document.dispatchEvent(

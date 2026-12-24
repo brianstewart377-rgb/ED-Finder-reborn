@@ -170,7 +170,7 @@ describe('something has changed', () => {
   });
 
   it('does not ask while an answer is on its way, but once it is there: that one may have missed it', async () => {
-    let answer = (_: string): void => {};
+    let answer: (said: string) => void = () => {};
     const slow = open(
       { haul: 0 },
       () => new Promise<string>((done) => (answer = done)),

@@ -6,6 +6,7 @@ import {
   claimsAnswer,
   LP_634_1,
   marksStayInTheBrowser,
+  nothingHasChanged,
   noPaceYet,
   noStopsSent,
   nothingScrollsSideways,
@@ -43,6 +44,7 @@ function aMemberOpensHaul(keys: readonly object[] = []): void {
       body: { detail: 'no journey answers this' },
     });
   });
+  nothingHasChanged();
   claimsAnswer();
   marksStayInTheBrowser();
   cy.intercept('GET', '/api/v1/auth/session', {
