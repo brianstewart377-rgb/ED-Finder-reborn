@@ -255,7 +255,7 @@
     box-shadow: var(--shadow-well);
   }
   /* On a phone the words get the width that the metal round them takes. */
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     header {
       padding-inline: 0.85rem;
     }

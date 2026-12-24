@@ -66,7 +66,7 @@
     align-items: center;
     gap: 0.5rem 1.1rem;
   }
-  @media (max-width: 480px) {
+  @media (max-width: 30rem) {
     .why-head {
       --ball: 2.4rem;
       --gauge-size: 5rem;

@@ -11,6 +11,7 @@ import {
 } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { fits } from '$lib/look/__fixtures__/a-window';
 import {
   TWO_SITE_MARKETS,
   realSites,
@@ -282,8 +283,7 @@ it.each([1568, 390])(
       'matchMedia',
       vi.fn((query: string) =>
         Object.assign(new EventTarget(), {
-          matches:
-            width >= Number(/min-width:\s*(\d+)px/u.exec(query)?.[1] ?? 0),
+          matches: fits(query, width),
           media: query,
         }),
       ),

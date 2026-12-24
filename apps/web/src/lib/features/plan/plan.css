@@ -622,7 +622,7 @@
 /* The narrowest phones (up to 400 px): a little less room round each
    command, so that the blocked steps in short still fit beside the points
    down to 360 px. */
-@media (max-width: 400px) {
+@media (max-width: 25rem) {
   .plan-command-bar.phone {
     gap: 0.15rem;
   }
@@ -729,7 +729,7 @@
 }
 /* On a phone the panel's title needs the room: Undo and Redo are their
    pictures, with their names still said. */
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   .side-panel-actions .plan-history-word {
     position: absolute;
     width: 1px;
@@ -900,7 +900,7 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-@media (min-width: 1100px) {
+@media (min-width: 68.75rem) {
   .plan-columns {
     grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
   }
@@ -924,7 +924,7 @@
    stats: editing a build never hides the points or what needs attention.
    (At 1400 px the plan keeps about 670 px, as at 1100 px with one column
    beside it.) */
-@media (min-width: 1400px) {
+@media (min-width: 87.5rem) {
   .plan-workspace {
     --plan-order-width: 46rem;
   }
@@ -1032,14 +1032,14 @@
   color: var(--neon-hi);
   white-space: nowrap;
 }
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   .plan-workspace .plan-summary-strip {
     gap: 0.3rem 0.45rem;
     padding-inline: 0.5rem;
     font-size: 0.8rem;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 30rem) {
   .plan-summary-strip-name {
     position: absolute;
     width: 1px;

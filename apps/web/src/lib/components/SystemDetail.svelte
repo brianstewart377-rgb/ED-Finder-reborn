@@ -32,6 +32,7 @@
   import { countedSlots } from '$lib/features/plan/counted-slots';
   import { colonyProjects } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
+  import { windowRem } from '$lib/look/window-width';
   import SystemMap from '$lib/system-map/SystemMap.svelte';
   import SystemMapLegend from '$lib/system-map/SystemMapLegend.svelte';
   import { buildTree, systemFromDetail } from '$lib/system-map/tree';
@@ -99,8 +100,8 @@
   // the key under it leave. Only where the list stands beside the map; below that width the
   // list goes under it.
   const MAP_LEAST_PX = 352;
-  // The width below which app.css puts the list under the map.
-  const NARROWEST_BESIDE_PX = 1001;
+  // The widest window in which app.css puts the list under the map.
+  const UNDER_IT_REM = 62.5;
   let mapHeight = $state<number | null>(null);
   function fitMap(): void {
     if (tab !== 'bodies' || !bodiesPanel) return;
@@ -110,7 +111,7 @@
       bodiesPanel.querySelector<HTMLDetailsElement>('.system-map-key');
     // An open key is read below the map: the map keeps its height.
     if (!stage || !section || key?.open) return;
-    if (window.innerWidth < NARROWEST_BESIDE_PX) {
+    if (windowRem() <= UNDER_IT_REM) {
       if (mapHeight !== null) mapHeight = null;
       return;
     }
@@ -489,7 +490,7 @@
   /** Where the list is under the map, its details are above it: show them. */
   function pickFromList(bodyKey: string): void {
     selectBody(bodyKey);
-    if (window.innerWidth >= NARROWEST_BESIDE_PX) return;
+    if (windowRem() > UNDER_IT_REM) return;
     void tick().then(() =>
       bodiesPanel
         ?.querySelector('.system-body-card')
@@ -1142,7 +1143,7 @@
     padding: 0 0.95rem;
   }
   /* Four of them fill the width of a phone. */
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     [role='tablist'] {
       flex: 1 1 100%;
       min-width: 0;
@@ -1228,7 +1229,7 @@
     font-weight: 650;
     text-align: right;
   }
-  @media (min-width: 1101px) {
+  @media (width > 68.75rem) {
     .overview-tab:not([hidden]) {
       grid-template-columns: minmax(0, 1fr) 19.5rem;
       grid-template-rows: auto auto 1fr;
@@ -1262,7 +1263,7 @@
   /* Where the list stands beside the map, the Bodies tab fills the window
      below its tabs, once scrolled to them: the map is the point of it.
      A key that is opened makes the tab longer. */
-  @media (min-width: 1001px) {
+  @media (width > 62.5rem) {
     [role='tabpanel'].bodies-tab {
       min-height: calc(100dvh - 5.5rem);
     }

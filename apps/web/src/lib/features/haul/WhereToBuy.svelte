@@ -1127,7 +1127,7 @@
   }
   /* Where seven columns do not fit, each station is a card: its name, then its
      figures in twos, each under the heading of its column. */
-  @media (max-width: 760px) {
+  @media (max-width: 47.5rem) {
     .haul-stations,
     .haul-stations tbody,
     .haul-sellers,

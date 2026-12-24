@@ -103,27 +103,36 @@
     </div>
     <details>
       <summary>Every month in figures</summary>
-      <table data-testid="exo-income-table">
-        <caption>Credits paid, by the month of the sale</caption>
-        <thead>
-          <tr>
-            <th scope="col">Month</th>
-            <th scope="col">Samples</th>
-            <th scope="col">Scans</th>
-            <th scope="col">Together</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each every as one (one.key)}
+      <!-- With larger letters it scrolls sideways, so the keyboard must reach it. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div
+        class="figures"
+        role="region"
+        aria-label="Every month in figures"
+        tabindex="0"
+      >
+        <table data-testid="exo-income-table">
+          <caption>Credits paid, by the month of the sale</caption>
+          <thead>
             <tr>
-              <th scope="row">{one.long}</th>
-              <td>{figure(one.samples)}</td>
-              <td>{figure(one.scans)}</td>
-              <td>{figure(one.samples + one.scans)}</td>
+              <th scope="col">Month</th>
+              <th scope="col">Samples</th>
+              <th scope="col">Scans</th>
+              <th scope="col">Together</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each every as one (one.key)}
+              <tr>
+                <th scope="row">{one.long}</th>
+                <td>{figure(one.samples)}</td>
+                <td>{figure(one.scans)}</td>
+                <td>{figure(one.samples + one.scans)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     </details>
   {/if}
 </Panel>
@@ -243,6 +252,9 @@
     color: var(--neon-hi);
     cursor: pointer;
   }
+  .figures {
+    overflow-x: auto;
+  }
   table {
     width: 100%;
     max-width: 40rem;
@@ -270,7 +282,7 @@
     color: var(--text-muted);
     font-size: 0.8rem;
   }
-  @media (max-width: 480px) {
+  @media (max-width: 30rem) {
     /* Every other month: all twelve would run into each other. */
     .column:nth-child(odd) .name {
       visibility: hidden;

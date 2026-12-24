@@ -653,15 +653,15 @@
   $effect(() => {
     const queries = [
       [
-        window.matchMedia?.('(min-width: 1100px)'),
+        window.matchMedia?.('(min-width: 68.75rem)'),
         (on: boolean) => (wide = on),
       ],
       [
-        window.matchMedia?.('(min-width: 1400px)'),
+        window.matchMedia?.('(min-width: 87.5rem)'),
         (on: boolean) => (roomy = on),
       ],
       [
-        window.matchMedia?.('(min-width: 601px)'),
+        window.matchMedia?.('(width > 37.5rem)'),
         (on: boolean) => (phone = !on),
       ],
     ] as const;

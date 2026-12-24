@@ -38,7 +38,7 @@
     font-weight: 700;
     line-height: 1.05;
   }
-  @media (max-width: 480px) {
+  @media (max-width: 30rem) {
     .figures {
       gap: 0.4rem 1rem;
     }

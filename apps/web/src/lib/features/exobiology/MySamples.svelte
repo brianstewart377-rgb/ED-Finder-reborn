@@ -522,12 +522,12 @@
   .more p {
     margin: 0.5rem 0 0;
   }
-  @media (max-width: 1000px) {
+  @media (max-width: 62.5rem) {
     .two {
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  @media (max-width: 700px) {
+  @media (max-width: 43.75rem) {
     .samples th,
     .samples td {
       padding-inline: 0.3rem;
@@ -536,6 +536,34 @@
     .pips {
       display: flex;
       margin-bottom: 0.2rem;
+    }
+  }
+  /* The narrowest phones, or larger letters: each sample under the other, with
+     its worth at the right of how far it is. */
+  @media (max-width: 22rem) {
+    .samples,
+    .samples tbody {
+      display: block;
+    }
+    .samples thead {
+      display: none;
+    }
+    .samples tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding-block: 0.5rem;
+      border-top: 1px solid var(--line);
+    }
+    .samples tbody :is(th, td) {
+      padding-block: 0.15rem;
+      border-top: 0;
+    }
+    .samples tbody th,
+    .samples td:nth-child(2) {
+      grid-column: 1 / -1;
+    }
+    .samples .worth {
+      text-align: right;
     }
   }
 </style>

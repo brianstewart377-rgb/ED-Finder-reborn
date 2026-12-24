@@ -73,7 +73,7 @@
     min-width: 0;
   }
   /* On a phone the actions have a row of their own. */
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     .actions {
       flex: 1 1 100%;
     }

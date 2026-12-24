@@ -121,7 +121,7 @@
   }
   let phone = $state(false);
   $effect(() => {
-    const query = window.matchMedia?.('(min-width: 641px)');
+    const query = window.matchMedia?.('(width > 40rem)');
     if (!query) return;
     const update = () => (phone = !query.matches);
     update();
@@ -770,7 +770,7 @@
   }
   /* On a phone, the name and facility stay narrow enough for the status to
      be on the first screen too. */
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     :global(.plan-workspace) .sites-name {
       max-width: 8.5rem;
     }

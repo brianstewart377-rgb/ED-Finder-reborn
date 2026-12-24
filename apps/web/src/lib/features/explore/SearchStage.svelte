@@ -90,7 +90,7 @@
   .found {
     container: found / inline-size;
   }
-  @media (min-width: 1200px) {
+  @media (min-width: 75rem) {
     :global(main:has(.search-stage.beside)) {
       width: auto;
       margin-right: calc(var(--side-panel-width, 34rem) + 1.9rem);
@@ -100,7 +100,7 @@
   .asked {
     display: none;
   }
-  @media (max-width: 900px) {
+  @media (max-width: 56.25rem) {
     .search-stage {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -128,7 +128,7 @@
       display: none;
     }
   }
-  @media (min-width: 901px) {
+  @media (width > 56.25rem) {
     /* Its own padding is the room the frames' light needs. */
     .search-column {
       position: sticky;

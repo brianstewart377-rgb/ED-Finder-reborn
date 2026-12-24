@@ -1083,7 +1083,7 @@
   }
   /* On a phone the points go under the chips, and the economy beside them,
      so that a row is still only one line taller than its name. */
-  @media (max-width: 400px) {
+  @media (max-width: 25rem) {
     .picker-list > ul > li {
       grid-template-columns: minmax(0, 1fr) auto;
     }

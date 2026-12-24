@@ -237,13 +237,13 @@
     margin: 0.75rem 0 0;
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: 56.25rem) {
     .home-steps {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     .home-page,
     .site-footer {
       width: calc(100% - 1rem);

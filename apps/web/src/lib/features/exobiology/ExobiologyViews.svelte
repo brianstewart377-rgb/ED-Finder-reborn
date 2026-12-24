@@ -234,6 +234,7 @@
   /* Painted by the kit, as the tabs of a system's page are. */
   [role='tablist'] {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.15rem;
     width: fit-content;
     max-width: 100%;

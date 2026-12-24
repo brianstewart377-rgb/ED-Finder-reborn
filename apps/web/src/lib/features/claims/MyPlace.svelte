@@ -118,7 +118,7 @@
     align-items: center;
     gap: 0 0.9rem;
   }
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     a {
       min-height: 2.5rem;
     }

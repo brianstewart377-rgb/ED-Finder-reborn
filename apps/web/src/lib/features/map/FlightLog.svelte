@@ -487,6 +487,7 @@
 <style>
   .flight-log {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
     min-width: 0;
   }
@@ -751,6 +752,13 @@
     gap: 0.25rem;
     margin-top: 0.15rem;
   }
+  .what li {
+    max-width: 100%;
+  }
+  .what li > :global(*) {
+    max-width: 100%;
+    white-space: normal;
+  }
   .gap {
     padding: 0.3rem 0 0.3rem 1.5rem;
     border-left: 2px dashed var(--line-strong);
@@ -761,6 +769,12 @@
   .zone {
     color: var(--text-muted);
     font-size: 0.78rem;
+  }
+  /* The narrowest phones, or larger letters. */
+  @media (max-width: 22rem) {
+    .date {
+      white-space: normal;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .stop,

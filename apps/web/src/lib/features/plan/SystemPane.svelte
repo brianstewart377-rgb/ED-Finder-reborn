@@ -1470,7 +1470,7 @@
     }
   }
   /* On a phone the controls keep to two lines. */
-  @media (max-width: 600px) {
+  @media (max-width: 37.5rem) {
     .system-controls {
       padding: 0.35rem 0.4rem;
     }

@@ -526,7 +526,7 @@
     font-weight: 700;
   }
   /* On a phone the last column is the one that matters: keep it in view. */
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     .fit-load {
       font-size: 0.85rem;
     }

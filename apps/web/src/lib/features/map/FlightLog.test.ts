@@ -139,7 +139,7 @@ beforeEach(async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches:
       query.includes('reduced-motion') ||
-      (phone && query === '(max-width: 900px)'),
+      (phone && query === '(max-width: 56.25rem)'),
   }));
   vi.stubGlobal('scrollTo', vi.fn());
   vi.mocked(api.getFlightDays).mockResolvedValue(DAYS);

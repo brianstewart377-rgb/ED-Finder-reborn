@@ -292,12 +292,12 @@
   .list li:last-child {
     border-bottom: 0;
   }
-  @media (min-width: 1201px) {
+  @media (width > 75rem) {
     .factions-tab {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     }
   }
-  @media (max-width: 480px) {
+  @media (max-width: 30rem) {
     .lead {
       --gauge-size: 6.5rem;
     }

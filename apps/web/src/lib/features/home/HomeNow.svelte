@@ -372,7 +372,7 @@
     font-size: 0.9rem;
   }
   /* With room, the build has most of the page and the rest stands beside it. */
-  @media (min-width: 1080px) {
+  @media (min-width: 67.5rem) {
     .now.with-build.beside {
       grid-template:
         'first side' auto

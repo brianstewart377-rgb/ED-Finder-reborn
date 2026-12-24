@@ -125,7 +125,7 @@
     color: var(--text);
   }
   /* On a phone the keys go under the words, and the cross stays at the top. */
-  @media (max-width: 700px) {
+  @media (max-width: 43.75rem) {
     section {
       grid-template: 'says away' auto 'keys keys' auto / minmax(0, 1fr) auto;
     }

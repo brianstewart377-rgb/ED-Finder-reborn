@@ -121,7 +121,7 @@
   import WhereToBuyList from './WhereToBuyList.svelte';
 
   /** Must match the phone breakpoint in this component's styles. */
-  const PHONE = '(max-width: 900px)';
+  const PHONE = '(max-width: 56.25rem)';
   const SOL = { id64: SOL_ID64, name: 'Sol', x: 0, y: 0, z: 0 };
 
   const kept = keptResults();
@@ -1363,7 +1363,7 @@
   .card-place > :global(*) {
     pointer-events: auto;
   }
-  @media (max-width: 900px) {
+  @media (max-width: 56.25rem) {
     .map-page {
       width: calc(100% - 1rem);
       padding-bottom: 0.5rem;
