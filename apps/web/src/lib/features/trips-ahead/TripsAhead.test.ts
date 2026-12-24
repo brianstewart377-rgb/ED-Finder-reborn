@@ -397,6 +397,45 @@ describe('one trip', () => {
     await waitFor(() => expect(line()).toContain('Test Commander Two'));
   });
 
+  it('stays with the one it was opened for while the other one is seen too', async () => {
+    const seen = (who: 'One' | 'Two', at: number, minutesAgo: number) => ({
+      system: { id64: STOPS[at].system_id64, name: STOPS[at].system },
+      place: PLACES[STOPS[at].system_id64],
+      seen_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+      source: 'plugin' as const,
+      longest_jump: { ly: 30, at: '2026-12-23T11:00:00Z' },
+      commander: `Test Commander ${who}`,
+      journal_fid: who === 'One' ? 'F1' : 'F2',
+    });
+    const answers = (...commanders: ReturnType<typeof seen>[]) =>
+      vi
+        .mocked(api.getExobiologyLastSeen)
+        .mockResolvedValue({ ...commanders[0], commanders });
+    const line = () =>
+      log().querySelector('[data-planned-setting] summary')!.textContent;
+    const lookAgain = async () => {
+      const { calls } = vi.mocked(api.getExobiologyLastSeen).mock;
+      const before = calls.length;
+      await queryClient.invalidateQueries();
+      await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+      await new Promise((done) => setTimeout(done, 0));
+    };
+    answers(seen('One', 4, 0), seen('Two', 5, 1));
+    await theTrip();
+    await waitFor(() => expect(line()).toContain('Test Commander One'));
+    const way = whole();
+    for (const minutesAgo of [1, 9]) {
+      answers(seen('Two', 5, 0), seen('One', 4, minutesAgo));
+      await lookAgain();
+      expect(line()).toContain('Test Commander One');
+      expect(whole()).toBe(way);
+    }
+    // That one has stopped, and it is the other one who flies.
+    answers(seen('Two', 5, 0), seen('One', 4, 11));
+    await lookAgain();
+    await waitFor(() => expect(line()).toContain('Test Commander Two'));
+  });
+
   it('begins where the one is who has it in EDMC, though the other flew last', async () => {
     const seen = (whose: typeof ONE, at: number, minutesAgo: number) => ({
       system: { id64: STOPS[at].system_id64, name: STOPS[at].system },

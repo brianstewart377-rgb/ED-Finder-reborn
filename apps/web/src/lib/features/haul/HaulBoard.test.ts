@@ -1005,6 +1005,34 @@ describe('the Haul page', () => {
     await waitFor(() => expect(lastAsked()).toEqual([oldId]));
   });
 
+  it('asks once when they come back to the tab, and not again within ten seconds', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.mocked(api.getHaul).mockResolvedValue(oneRecentOneOld());
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      const before = vi.mocked(api.getHaul).mock.calls.length;
+      const asked = () => vi.mocked(api.getHaul).mock.calls.length - before;
+      // The tab says so, and then the window does.
+      const comeBack = async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        await new Promise((done) => setTimeout(done, 0));
+        window.dispatchEvent(new Event('focus'));
+        await new Promise((done) => setTimeout(done, 0));
+      };
+      await comeBack();
+      expect(asked()).toBe(1);
+      vi.setSystemTime(Date.now() + 9_000);
+      await comeBack();
+      expect(asked()).toBe(1);
+      vi.setSystemTime(Date.now() + 2_000);
+      await comeBack();
+      expect(asked()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows no other total while a slow account still has to say what is ticked', async () => {
     const answer = oneRecentOneOld();
     const [recentId, oldId] = answer.builds.map((build) => build.market_id);

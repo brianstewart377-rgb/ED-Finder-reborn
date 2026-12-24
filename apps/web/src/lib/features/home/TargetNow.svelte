@@ -9,7 +9,7 @@
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import { ago } from '$lib/features/haul/carrier-link';
   import { lightYears } from '$lib/features/haul/haul';
-  import { seenThere } from '$lib/features/last-seen/last-seen';
+  import { seenThere, type Begun } from '$lib/features/last-seen/last-seen';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import type { NextTargetStop } from '$lib/persistence/storage';
 
@@ -18,6 +18,7 @@
     start,
     foundAt,
     rangeLy,
+    begun,
     now,
   }: {
     stop: NextTargetStop;
@@ -26,12 +27,14 @@
     foundAt: string;
     /** The jump range it was searched with. */
     rangeLy: number | null;
+    /** The commander it was for: it goes by where that one is. */
+    begun: Begun;
     now: Date;
   } = $props();
 
   const LINES = 2;
   const lastSeen = createLastSeen();
-  const here = $derived(lastSeen.chosen);
+  const here = $derived(lastSeen.goneBy(begun));
   const way = $derived(
     here?.place && stop.place && rangeLy
       ? leg(here.place, stop.place, rangeLy)

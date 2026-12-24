@@ -23,6 +23,7 @@ import { claimMarks, markClaim } from '$lib/features/build/claim-marks';
 import {
   keepNextTargets,
   nextTargets,
+  usedNextTargets,
 } from '$lib/features/exobiology/next-targets';
 import {
   PLAN_SYSTEM,
@@ -591,6 +592,53 @@ describe('the front page of a member', () => {
     await screen.findByTestId('now-unsold');
     expect(screen.queryByTestId('now-target')).toBeNull();
     expect(nextTargets.read().value?.stops.length).toBeGreaterThan(1);
+  });
+
+  it('measures the next target from where the one is whose list it is, while two fly', async () => {
+    const [first, second] = TARGETS.stops;
+    const of = (
+      who: 'One' | 'Two',
+      one: { id64: string; name: string },
+      minutesAgo: number,
+    ) => ({
+      system: one,
+      place: TARGETS.places[one.id64],
+      seen_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+      source: 'plugin' as const,
+      commander: `Test Commander ${who}`,
+      journal_fid: who === 'One' ? 'F1' : 'F2',
+    });
+    const answer = (oneAgo: number, twoAgo: number) => {
+      const commanders = [
+        of('One', first.system, oneAgo),
+        of('Two', second.system, twoAgo),
+      ].toSorted((a, b) => b.seen_at.localeCompare(a.seen_at));
+      return { ...commanders[0], commanders };
+    };
+    const from = async () => {
+      cleanup();
+      render(HomeNow);
+      await waitFor(() =>
+        expect(screen.getByTestId('now-target-from')).toHaveTextContent(
+          'was seen there',
+        ),
+      );
+      return screen.getByTestId('now-target-from').textContent;
+    };
+    keepNextTargets(TARGETS, NOW, 'F1');
+    // Both fly, and it is Two who was heard of last.
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(1, 0));
+    expect(await from()).toContain('Test Commander One was seen there');
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(9, 0));
+    expect(await from()).toContain('Test Commander One was seen there');
+    // One has stopped. A list that has been pressed waits for longer.
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(11, 0));
+    expect(await from()).toContain('Test Commander Two was seen there');
+    usedNextTargets(NOW.valueOf() - 11 * 60_000);
+    expect(await from()).toContain('Test Commander One was seen there');
+    usedNextTargets(NOW.valueOf() - 61 * 60_000);
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(61, 0));
+    expect(await from()).toContain('Test Commander Two was seen there');
   });
 
   it('says how far that is from where they are now, and whose place it is', async () => {

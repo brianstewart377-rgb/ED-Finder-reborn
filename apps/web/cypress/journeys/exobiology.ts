@@ -27,6 +27,8 @@ import {
 function aMemberOnExobiology(
   seen: Record<string, unknown> = {},
   marks: () => void = () => {},
+  /** What else the site says of them, before the page is opened. */
+  besides: () => void = () => {},
 ): ReturnType<typeof aMembersTrips> {
   aSignedOutVisitor();
   marks();
@@ -54,6 +56,7 @@ function aMemberOnExobiology(
   placesToSell();
   noStopsSent();
   const trips = aMembersTrips();
+  besides();
   visit('/exobiology');
   return trips;
 }
@@ -416,15 +419,26 @@ describe('What a member does on the Exobiology page', () => {
           system: found.start,
           place: found.places[found.start.id64],
         };
-        const two = { ...second, who: 'Two' as const, ago: 17, ly: 14.2 };
+        let two = { ...second, who: 'Two' as const, ago: 17, ly: 14.2 };
         let [flies, now] = [start, AN_HOUR_AFTER];
-        aMemberOnExobiology();
-        cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
-          request.reply(
-            lastSeenIn(now, { ...flies, who: 'One', ago: 1, ly: 30 }, two),
-          ),
-        ).as('looked');
-        visit('/exobiology');
+        // The page is opened once: a first visit that is slow to go away makes
+        // a search too, and it would be counted with the one of the second.
+        aMemberOnExobiology(
+          {},
+          () => {},
+          () =>
+            cy
+              .intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+                request.reply(
+                  lastSeenIn(
+                    now,
+                    { ...flies, who: 'One', ago: 1, ly: 30 },
+                    two,
+                  ),
+                ),
+              )
+              .as('looked'),
+        );
         /** They come back to the page, minutes later. */
         const lookAgain = (minutes: number) => {
           cy.tick(minutes * 60_000).then(() => (now += minutes * 60_000));
@@ -478,9 +492,21 @@ describe('What a member does on the Exobiology page', () => {
         cy.document().then(
           (page) => (page.documentElement.style.fontSize = ''),
         );
-        // Nothing was looked for by itself while they fly along the list. Which
-        // search it was is said when there was one: it was seen once in CI, on
-        // 24 December 2026, and not in sixty more runs.
+        // The other one flies as well, on another PC: that is said, and the list
+        // stays as it is.
+        cy.then(() => (two = { ...two, ago: 0 }));
+        lookAgain(9);
+        cy.get('[data-testid=exo-other-place]').should(
+          'contain.text',
+          `Test Commander Two is in ${second.system.name} now.`,
+        );
+        cy.get('[data-testid=exo-last-place]').should(
+          'contain.text',
+          `Test Commander One is in ${first.system.name} now. Distances are from there.`,
+        );
+        nothingScrollsSideways();
+        cy.checkA11y();
+        // Nothing was looked for by itself while they fly along the list.
         cy.get('@targets.all').should((all) => {
           const from = (all as unknown as { request: { url: string } }[]).map(
             ({ request }) => new URL(request.url).searchParams.get('system'),

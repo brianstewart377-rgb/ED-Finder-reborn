@@ -717,14 +717,21 @@
         (active instanceof HTMLInputElement && TEXT_BOXES.has(active.type)))
     );
   }
+  /** Coming back to the tab is told twice, by the tab and by the window; and
+   * somebody who goes to and fro between the game and the page comes back all
+   * the time. */
+  const NOT_AGAIN_MS = 10_000;
+  let askedAgainAt = 0;
   function askAgain(): void {
     if (
+      Date.now() - askedAgainAt < NOT_AGAIN_MS ||
       answer === null ||
       loading ||
       document.visibilityState !== 'visible' ||
       typing()
     )
       return;
+    askedAgainAt = Date.now();
     void refresh(true);
     if (panel !== null && Date.now() - carriersAskedAt >= CARRIERS_EVERY_MS)
       void lookForCarriers();

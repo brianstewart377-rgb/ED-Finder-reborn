@@ -6,6 +6,7 @@
 import { get } from 'svelte/store';
 import type { ExobiologyTargets } from '$lib/api/client';
 import { auth } from '$lib/auth/auth';
+import type { Begun } from '$lib/features/last-seen/last-seen';
 import type { NextTargets, NextTargetStop } from '$lib/persistence/storage';
 import { createNextTargets } from '$lib/persistence/stores';
 import {
@@ -26,8 +27,14 @@ export const nextTargets = createNextTargets(
 );
 auth.subscribe(() => nextTargets.hydrate());
 
-export function keepNextTargets(found: ExobiologyTargets, now: Date): void {
+export function keepNextTargets(
+  found: ExobiologyTargets,
+  now: Date,
+  /** The commander it was found for, by their Frontier ID. */
+  whose: string | null = null,
+): void {
   nextTargets.set({
+    whose,
     found_at: now.toISOString(),
     start: found.start.name,
     range_ly: found.jump_range_ly,
@@ -53,6 +60,20 @@ export function keepNextTargets(found: ExobiologyTargets, now: Date): void {
         };
       }),
   });
+}
+
+/** For whom it was, and whether they fly along it. */
+export const begunOf = ({ whose, pressed_at }: NextTargets): Begun => ({
+  fid: whose ?? null,
+  at: pressed_at ?? 0,
+  pressed: typeof pressed_at === 'number',
+});
+
+/** Something on the list has been pressed: it stays with its commander for
+ * longer, on the front page too. */
+export function usedNextTargets(at: number): void {
+  const kept = nextTargets.latest();
+  if (kept) nextTargets.set({ ...kept, pressed_at: at });
 }
 
 /** The next stop with a planet that is not marked, holding only those; null

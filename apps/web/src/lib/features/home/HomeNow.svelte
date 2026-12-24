@@ -23,6 +23,7 @@
   import { claimMarks } from '$lib/features/build/claim-marks';
   import { clocksOf } from '$lib/features/build/first-port';
   import {
+    begunOf,
     nextTarget,
     nextTargets,
   } from '$lib/features/exobiology/next-targets';
@@ -276,6 +277,7 @@
           start={kept.start}
           foundAt={kept.found_at}
           rangeLy={kept.range_ly ?? null}
+          begun={begunOf(kept)}
           {now}
         />
       {/if}

@@ -1500,6 +1500,10 @@ export interface NextTargets {
   start: string;
   /** The jump range it was searched with. */
   range_ly?: number;
+  /** The commander it was for, by their Frontier ID, and when something on that
+   * list was pressed last. */
+  whose?: string | null;
+  pressed_at?: number | null;
   stops: NextTargetStop[];
 }
 export interface NextTargetStop {
@@ -1571,6 +1575,10 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
     found_at: value.found_at,
     start: value.start,
     ...(typeof value.range_ly === 'number' ? { range_ly: value.range_ly } : {}),
+    ...(typeof value.whose === 'string' ? { whose: value.whose } : {}),
+    ...(typeof value.pressed_at === 'number'
+      ? { pressed_at: value.pressed_at }
+      : {}),
     stops,
   };
 });

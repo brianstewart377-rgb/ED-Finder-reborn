@@ -27,6 +27,7 @@ import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import { fromHere, MINUTES_PER_JUMP } from './from-here';
 import { leg } from './good-order';
 import { BY_ITSELF_EVERY_MS, forgetSearch } from './last-search';
+import { nextTargets } from './next-targets';
 
 vi.mock('$lib/api/client', async () => ({
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
@@ -72,7 +73,14 @@ const seen = (system: Where, minutesAgo = 0, ly = JUMP.ly) => ({
   longest_jump: { ...JUMP, ly },
 });
 /** Two commanders, the one seen last first. */
-function both(...each: { who: 'One' | 'Two'; at: ReturnType<typeof seen> }[]) {
+function both(
+  ...each: {
+    who: 'One' | 'Two';
+    at: Omit<ReturnType<typeof seen>, 'longest_jump'> & {
+      longest_jump: typeof JUMP | null;
+    };
+  }[]
+) {
   const commanders = each.map(({ who, at }) => ({
     ...at,
     commander: `Test Commander ${who}`,
@@ -420,32 +428,172 @@ it('lets go of a pick once that one has stopped and the other one flies', async 
   expect(pickedAt()).toBe(0);
 });
 
-it('goes over to the other commander once that one flies', async () => {
+/** They have one PC for each: both are heard of within the last minute. Two has
+ * no known jump. */
+const bothFly = (last: 'One' | 'Two', one: Where, two: Where) => {
+  const ofOne = { who: 'One' as const, at: seen(one, last === 'One' ? 0 : 1) };
+  const ofTwo = {
+    who: 'Two' as const,
+    at: { ...seen(two, last === 'Two' ? 0 : 1), longest_jump: null },
+  };
+  return last === 'One' ? both(ofOne, ofTwo) : both(ofTwo, ofOne);
+};
+const otherLine = () => screen.queryByTestId('exo-other-place');
+
+it.each([true, false])(
+  'leaves the list with its commander while both fly for half an hour (pressed: %s)',
+  async (pressed) => {
+    lastSeen.mockImplementation(async () =>
+      both({ who: 'One', at: seen(real.start, 0) }),
+    );
+    await open();
+    if (pressed) await fireEvent.click(screen.getByTestId('exo-go'));
+    const way = card().textContent;
+    const range = () => screen.getByLabelText('Jump range, ly');
+    expect(range()).toHaveValue('30');
+    for (let minutes = 0; minutes < 30; minutes += 3) {
+      const last = minutes % 2 ? 'One' : 'Two';
+      lastSeen.mockImplementation(async () =>
+        bothFly(last, real.start, BETWEEN),
+      );
+      await lookAgain(3);
+      await waitFor(() =>
+        expect(otherLine()).toHaveTextContent(
+          'Test Commander Two is in Between Stars now.',
+        ),
+      );
+      expect(card().textContent).toBe(way);
+      expect(range()).toHaveValue('30');
+      expect(box()).toHaveValue(real.start.name);
+      expect(line()).toHaveTextContent('Test Commander One was seen there');
+    }
+    expect(targets()).toEqual([real.start.id64]);
+    // Home goes by the same one.
+    expect(nextTargets.read().value).toMatchObject({
+      whose: 'F1',
+      start: real.start.name,
+    });
+    // Only the key makes a list for the other one, and that one keeps it.
+    await fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Look from there, for Test Commander Two',
+      }),
+    );
+    await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
+    await waitFor(() =>
+      expect(names()[0]).toBe(elsewhere.stops[0].system.name),
+    );
+    // Nothing is known of how far Two jumps: what is in the box stays.
+    expect(asked.mock.calls[1][0].jumpRangeLy).toBe(30);
+    expect(range()).toHaveValue('30');
+    expect(nextTargets.read().value?.whose).toBe('F2');
+    lastSeen.mockImplementation(async () =>
+      bothFly('One', real.start, BETWEEN),
+    );
+    await lookAgain(5);
+    await waitFor(() =>
+      expect(otherLine()).toHaveTextContent('Test Commander One is in'),
+    );
+    expect(targets()).toHaveLength(2);
+    expect(box()).toHaveValue('Between Stars');
+  },
+);
+
+it('goes over a pick when the key of the other one is pressed', async () => {
+  lastSeen.mockImplementation(async () => bothFly('One', real.start, BETWEEN));
+  await open();
+  await press(/Commander One/u);
+  await waitFor(() => expect(box()).toHaveValue(real.start.name));
+  await lookAgain(3);
+  await waitFor(() => expect(otherLine()).not.toBeNull());
+  expect((await axe.run(document.body)).violations).toEqual([]);
+  await fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Look from there, for Test Commander Two',
+    }),
+  );
+  await waitFor(() => expect(box()).toHaveValue('Between Stars'));
+  await lookAgain(1);
+  expect(box()).toHaveValue('Between Stars');
+  expect(said().find(([, on]) => on === 'true')![0]).toContain('Two, here');
+});
+
+// One PC for both: the one stops, and the other one is flown.
+it.each([
+  { pressed: false, holds: 10 },
+  { pressed: true, holds: 60 },
+])(
+  'goes over to the other commander $holds minutes after its own has stopped (pressed: $pressed)',
+  async ({ pressed, holds }) => {
+    const stopped = Date.now();
+    const flown = () => {
+      const ago = (Date.now() - stopped) / MINUTE;
+      return both(
+        { who: 'Two', at: seen(BETWEEN, 0, 14.2) },
+        { who: 'One', at: seen(real.start, ago) },
+      );
+    };
+    lastSeen.mockImplementation(async () =>
+      both({ who: 'One', at: seen(real.start, 0) }),
+    );
+    await open();
+    if (pressed) await fireEvent.click(screen.getByTestId('exo-go'));
+    lastSeen.mockImplementation(async () => flown());
+    await lookAgain(holds - 1);
+    await waitFor(() =>
+      expect(otherLine()).toHaveTextContent(
+        'Test Commander Two is in Between Stars now.',
+      ),
+    );
+    expect(targets()).toHaveLength(1);
+    expect(box()).toHaveValue(real.start.name);
+    await lookAgain(2);
+    await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
+    expect(asked.mock.calls[1][0].jumpRangeLy).toBe(14.2);
+    await waitFor(() =>
+      expect(names()[0]).toBe(elsewhere.stops[0].system.name),
+    );
+    expect(line()).toHaveTextContent('Test Commander Two was seen there');
+    expect(nextTargets.read().value?.whose).toBe('F2');
+  },
+);
+
+it('stays with its commander after a look at another page', async () => {
+  lastSeen.mockImplementation(async () =>
+    both({ who: 'One', at: seen(real.start) }),
+  );
+  await open();
+  await fireEvent.click(screen.getByTestId('exo-go'));
+  cleanup();
+  lastSeen.mockImplementation(async () => bothFly('Two', real.start, BETWEEN));
+  await open();
+  await lookAgain(5);
+  await waitFor(() => expect(otherLine()).not.toBeNull());
+  expect(targets()).toHaveLength(1);
+  expect(box()).toHaveValue(real.start.name);
+});
+
+it('says "now" only of what was heard of within the hour', async () => {
+  const words = (minutesAgo: number) => {
+    const [one] = everySeen(
+      both({ who: 'Two', at: seen(BETWEEN, minutesAgo) }),
+    );
+    return whereNow(one, Date.now()).join(' ');
+  };
+  expect(words(59)).toBe('Test Commander Two is in Between Stars now');
+  expect(words(61)).toBe('Test Commander Two was in Between Stars 1 hour ago');
+  expect(words(20 * 60)).toBe(
+    'Test Commander Two was in Between Stars 20 hours ago',
+  );
+  // One who was last heard of so long ago has no line of their own.
   lastSeen.mockResolvedValue(
     both(
-      { who: 'Two', at: seen(real.start, 1) },
-      { who: 'One', at: seen(BETWEEN, 600) },
+      { who: 'One', at: seen(real.start, 9) },
+      { who: 'Two', at: seen(BETWEEN, 20 * 60) },
     ),
   );
   await open();
-  expect(line()).toHaveTextContent('Test Commander Two was seen there');
-  await fireEvent.click(screen.getByTestId('exo-go'));
-  lastSeen.mockResolvedValue(
-    both(
-      { who: 'One', at: seen(BETWEEN) },
-      { who: 'Two', at: seen(real.start, 9) },
-    ),
-  );
-  await lookAgain(8);
-  await waitFor(() =>
-    expect(line()).toHaveTextContent(
-      'Test Commander One is in Between Stars now. Distances are from there.',
-    ),
-  );
-  await fireEvent.click(
-    screen.getByRole('button', { name: 'Look from there' }),
-  );
-  await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
+  expect(otherLine()).toBeNull();
 });
 
 it('names nobody where there is one commander, and only those seen somewhere', () => {
