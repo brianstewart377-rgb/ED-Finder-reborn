@@ -522,6 +522,52 @@ def test_an_older_transfer_of_a_good_the_games_list_leaves_out_adds_nothing(data
     assert stock(database) == {"steel": (1200, "frontier", False), "liquidoxygen": (40, "transfers", False)}
 
 
+EMPTY = the_games_list("2026-11-08T12:00:00Z", {})
+NOTHING = ("frontier", False)
+
+
+def moved(minute: str, good: str, tonnes: int, direction: str = "tocarrier") -> list[dict]:
+    """Docked at the carrier, and goods moved half a minute after."""
+    return [docked_at_a_carrier(CARRIER, "2026-11-08T%s:00Z" % minute),
+            transfer("2026-11-08T%s:30Z" % minute, good, tonnes, direction)]
+
+
+def test_a_list_with_nothing_on_it_is_a_list_and_goods_put_on_later_count_from_nothing(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    (receipt,) = run(database, [stats, EMPTY])
+    assert receipt["kept"] == 2 and stock(database) == {"tritium": (0, *NOTHING)}
+    before, after, taken, again = run(
+        database, moved("11:00", "steel", 300), moved("12:10", "steel", 700), moved("12:20", "steel", 50, "toship"),
+        [*moved("11:00", "steel", 300), EMPTY, *moved("12:10", "steel", 700)])
+    # What was moved before the list is in its nothing already, and nothing sent again counts twice.
+    assert (before["kept"], after["kept"], taken["kept"], again["kept"]) == (0, 1, 1, 0)
+    assert stock(database) == {"tritium": (0, *NOTHING), "steel": (650, "transfers", False)}
+    # The next lists take over: one with goods, and one with none again.
+    run(database, [the_games_list("2026-11-08T13:00:00Z", {"steel": 640})])
+    assert stock(database) == {"tritium": (0, *NOTHING), "steel": (640, *NOTHING)}
+    (emptied,) = run(database, [the_games_list("2026-11-08T14:00:00Z", {})])
+    assert emptied["kept"] == 1 and stock(database) == {"tritium": (0, *NOTHING), "steel": (0, *NOTHING)}
+
+
+def test_an_empty_list_that_comes_behind_a_movement_leaves_it_alone(database):
+    """The list is up to a quarter of an hour old: goods, and tritium, were put on since."""
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    run(database, [stats, *moved("12:05", "steel", 700), *moved("12:06", "tritium", 90)])
+    (late, again) = run(database, [EMPTY], [EMPTY])
+    assert (late["kept"], again["kept"]) == (1, 0)
+    assert stock(database) == {"advancedcatalysers": (0, *NOTHING), "steel": (700, "transfers", False),
+                               "tritium": (90, "transfers", False)}
+
+
+def test_transfers_from_both_sides_of_an_empty_list_wait_for_the_next_one(database):
+    """300 t were put on and are gone again, unseen, by the time of the list. What was added
+    up of them and of the 700 t since is not what is aboard, so it goes on counting for nothing."""
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    run(database, [stats, *moved("11:00", "steel", 300), *moved("12:05", "steel", 700)])
+    (late,) = run(database, [EMPTY])
+    assert late["kept"] == 0 and stock(database) == {"steel": (1000, "transfers", False)}
+
+
 def test_an_older_transfer_in_the_same_batch_as_a_newer_list_adds_nothing(database):
     stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
     (receipt,) = run(database, [

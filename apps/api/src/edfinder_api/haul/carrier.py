@@ -25,7 +25,9 @@ a carrier, which EDMC fetches for the plugin (``capi_fleetcarrier``) and the
 plugin sends as one ``CapiFleetCarrier`` line. It is the carrier's real stock,
 so it replaces every good's figure for that carrier ("frontier" in
 ``haul_carrier_stock.source``, goods not on its list set to nothing), and the
-transfers made after it are added on top, as with a typed figure. Adding up
+transfers made after it are added on top, as with a typed figure. A list with
+no goods on it is a list too: whatever is put on the carrier after it is counted
+from nothing (``_NOTHING_ABOARD_SQL``). Adding up
 transfers alone cannot be trusted to stay right: one missed or repeated line
 moves a figure for good, so a carrier whose figures are only added up has no
 starting figure, and the page does not take them off what is still to buy
@@ -545,6 +547,26 @@ async def carrier_of(conn: Any, account_id: uuid.UUID, callsign: str) -> Optiona
         "ORDER BY total_seen_at DESC NULLS LAST LIMIT 1", account_id, callsign)
 
 
+# What says that a carrier's list has been read when there was nothing on it: one
+# good, at nothing, which is what the list says of every good. One that has a
+# figure already is not taken, and none where a list was kept before. Nor where
+# transfers from before the list and after it are added up in one figure: that
+# one is not counted from nothing, so it waits for the next list, as ever.
+_NOTHING_ABOARD_SQL = """
+INSERT INTO v3_private.haul_carrier_stock
+       (owner_account_id, carrier_id, symbol, tonnes, source, source_at, changed_at, does_not_add_up)
+SELECT $1, $2, good.symbol, 0, 'frontier', $4, NULL, false
+  FROM unnest($3::text[]) WITH ORDINALITY AS good(symbol, place)
+ WHERE NOT EXISTS (SELECT 1 FROM v3_private.haul_carrier_stock AS kept
+                    WHERE kept.owner_account_id = $1 AND kept.carrier_id = $2
+                      AND (kept.symbol = good.symbol OR kept.source = 'frontier'
+                           OR (kept.source = 'transfers' AND kept.source_at <= $4)))
+ ORDER BY good.place
+ LIMIT 1
+RETURNING true
+"""
+
+
 async def set_frontier(conn: Any, account_id: uuid.UUID, carrier_id: int,
                        goods: Mapping[str, int], moment: datetime) -> bool:
     """Keep the game's own list of what is on the carrier, taken at ``moment``.
@@ -579,4 +601,8 @@ async def set_frontier(conn: Any, account_id: uuid.UUID, carrier_id: int,
         RETURNING 1
         """,
         account_id, carrier_id, symbols, moment)
+    if not symbols and not gone:
+        # Tritium first: it is not for building, so no typed figure takes its place.
+        return bool(await conn.fetchval(
+            _NOTHING_ABOARD_SQL, account_id, carrier_id, ["tritium", *sorted(good_names())], moment))
     return bool(listed or gone)
