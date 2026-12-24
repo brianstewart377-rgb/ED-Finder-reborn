@@ -23,6 +23,8 @@ export interface Carried {
   ) => ExobiologyWhereToSell | 'not read' | null;
   /** Reads those, once. */
   look: (commander: string | null) => Promise<void>;
+  /** Reads the same again: they are somewhere else now. */
+  lookAgain: () => void;
   /** The time, for what is only true for some hours. */
   readonly now: Date;
   /** Reads what is carried, and then where to sell it if there is any. */
@@ -98,6 +100,11 @@ export function createCarried(): Carried {
     },
     places: (commander) => places[commander ?? ''] ?? null,
     look,
+    lookAgain() {
+      const before = looked;
+      looked = [];
+      for (const whose of before) void look(whose || null);
+    },
     get now() {
       return now;
     },

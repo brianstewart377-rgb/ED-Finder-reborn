@@ -3,6 +3,7 @@
 // (apps/api/src/edfinder_api/routers/exobiology.py, last-seen).
 import type { ExobiologyLastSeen, ExobiologyWhereSeen } from '$lib/api/client';
 import { ago } from '$lib/features/haul/carrier-link';
+import type { Picked } from './whose-place';
 
 type Place = Readonly<{ x: number; y: number; z: number }>;
 
@@ -51,17 +52,24 @@ export function everySeen(answer: ExobiologyWhereSeen | undefined): Seen[] {
   return each.length ? each : seenOf(answer);
 }
 
-/** Whose place is gone by: the commander who is picked for the whole site, or
- * else the one seen last. */
-export const chosenOf = (each: readonly Seen[], kept: string): Seen | null =>
-  each.find((one) => one.fid !== null && one.fid === kept) ?? each[0] ?? null;
+/** So long a pick stands by itself. */
+const PICK_HOLDS_MS = 60 * 60_000;
 
-/** All of them, the one whose place is gone by first. */
-export function chosenFirst(each: readonly Seen[], kept: string): Seen[] {
-  const chosen = chosenOf(each, kept);
-  return each.toSorted(
-    (one, other) => Number(other === chosen) - Number(one === chosen),
-  );
+/** The one who was picked. Null once they have not been seen for an hour, nor
+ * been pressed, and another one has been seen since: that one is flying now. */
+export function holds(
+  each: readonly Seen[],
+  picked: Picked | null,
+  /** When it was looked up where they are. */
+  nowMs: number,
+): Seen | null {
+  const one = each.find(({ fid }) => fid !== null && fid === picked?.fid);
+  if (!one || !picked) return null;
+  const since = Math.max(Date.parse(one.seen_at) || 0, picked.at);
+  const over =
+    nowMs - since > PICK_HOLDS_MS &&
+    each.some((other) => other !== one && Date.parse(other.seen_at) > since);
+  return over ? null : one;
 }
 
 /** Seen no longer than a day ago: by then they may well be somewhere else, and

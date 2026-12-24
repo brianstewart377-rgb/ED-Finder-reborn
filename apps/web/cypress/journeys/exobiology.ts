@@ -479,7 +479,7 @@ describe('What a member does on the Exobiology page', () => {
         cy.get('@targets.all').should('have.length', 1);
         // The other one's place, with how far that one jumps.
         if (width < 901) cy.contains('button', 'Change').click();
-        cy.contains('.commander-switch button', 'Test Commander Two').click();
+        cy.contains('[data-testid=whose-place] button', 'Two').click();
         cy.get('@targets.all').should('have.length', 2);
         cy.get('@targets').then((search) => {
           const { url } = (search as unknown as { request: { url: string } })

@@ -24,6 +24,7 @@ import {
 } from '$lib/features/route/__fixtures__/the-routes';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import flownTrips from '../../../../cypress/fixtures/journeys/trips.json';
+import { whosePlace } from '$lib/features/last-seen/whose-place';
 import { cameOfInWords, dayToday } from './flown';
 import { commanderShown, exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
@@ -168,6 +169,7 @@ beforeEach(async () => {
   exobiology.set({ ...exobiology.read().value, jumpRange: '' });
   resetFakeMaps();
   forgetMapLeftAt();
+  whosePlace.pick(null);
   [kept, ready] = [[trip()], true];
   theRoutes.clear();
   vi.stubGlobal(
@@ -384,11 +386,59 @@ describe('one trip', () => {
     ]);
     await fireEvent.change(from, { target: { value: 'hereF2' } });
     expect(line()).toContain('(Test Commander Two, 17 minutes ago), 14.2 ly');
-    // Unless it is said, it is whoever is picked for the whole site.
+    // Unless it is said, it is the one whose place is gone by, and not the one
+    // whose builds are looked at.
     cleanup();
     commanderShown.set('F2');
     await theTrip();
+    await waitFor(() => expect(line()).toContain('Test Commander One'));
+    commanderShown.set('all');
+    whosePlace.pick('F2');
     await waitFor(() => expect(line()).toContain('Test Commander Two'));
+  });
+
+  it('begins where the one is who has it in EDMC, though the other flew last', async () => {
+    const seen = (whose: typeof ONE, at: number, minutesAgo: number) => ({
+      system: { id64: STOPS[at].system_id64, name: STOPS[at].system },
+      place: PLACES[STOPS[at].system_id64],
+      seen_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+      source: 'plugin' as const,
+      commander: whose.commander_name,
+      journal_fid: whose.journal_fid,
+    });
+    const commanders = [seen(ONE, 4, 2), seen(TWO, 5, 17)];
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      ...commanders[0],
+      commanders,
+    });
+    theRoutes.commanders = [ONE, TWO];
+    const has = (whose: typeof ONE, done: number) =>
+      theRoutes.has({
+        kind: 'trip',
+        stops: toRoute(STOPS),
+        done,
+        commander: whose.journal_fid,
+      });
+    const line = () =>
+      log().querySelector('[data-planned-setting] summary')!.textContent;
+    const behind = () =>
+      rows().filter((row) => row.textContent!.includes('Done')).length;
+    has(TWO, 1);
+    await theTrip();
+    await waitFor(() =>
+      expect(line()).toContain(
+        `from ${STOPS[5].system} (Test Commander Two, 17 minutes ago)`,
+      ),
+    );
+    expect(behind()).toBe(1);
+    // Both have it: whoever flew last, with how far that one is.
+    cleanup();
+    queryClient.clear();
+    has(ONE, 3);
+    commanderShown.set(TWO.journal_fid);
+    await theTrip();
+    await waitFor(() => expect(line()).toContain('Test Commander One'));
+    expect(behind()).toBe(3);
     commanderShown.set('all');
   });
 

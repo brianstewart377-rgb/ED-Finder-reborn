@@ -141,6 +141,36 @@ describe('the two views', () => {
     expect(screen.queryByRole('link', { name: /^Your trip/u })).toBeNull();
   });
 
+  it('looks for the nearest place to sell again once they are somewhere else', async () => {
+    const at = (id64: string) => ({
+      system: { id64, name: 'Somewhere' },
+      seen_at: new Date().toISOString(),
+      source: 'plugin' as const,
+    });
+    const sell = vi.mocked(api.getExobiologyWhereToSell);
+    const lookAgain = async () => {
+      const seen = vi.mocked(api.getExobiologyLastSeen).mock.calls.length;
+      vi.setSystemTime(Date.now() + 60_000);
+      window.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() =>
+        expect(
+          vi.mocked(api.getExobiologyLastSeen).mock.calls.length,
+        ).toBeGreaterThan(seen),
+      );
+      await new Promise((done) => setTimeout(done, 0));
+    };
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(at('1'));
+    render(ExobiologyViews);
+    await screen.findByTestId('exo-at-risk');
+    await waitFor(() => expect(sell).toHaveBeenCalledTimes(1));
+    await lookAgain();
+    expect(sell).toHaveBeenCalledTimes(1);
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(at('2'));
+    await lookAgain();
+    await waitFor(() => expect(sell).toHaveBeenCalledTimes(2));
+    expect(sell.mock.calls[1][0]).toBe(sell.mock.calls[0][0]);
+  });
+
   it('looks for no targets while the samples are what is open', async () => {
     forgetSearch();
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({

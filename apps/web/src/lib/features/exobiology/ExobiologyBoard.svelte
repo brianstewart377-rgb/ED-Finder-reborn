@@ -22,7 +22,6 @@
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import { parseId64 } from '$lib/domain/id64';
-  import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import AmongThese from '$lib/features/explore/AmongThese.svelte';
   import FoundList from '$lib/features/explore/FoundList.svelte';
   import { searchedFor } from '$lib/features/explore/searched-for';
@@ -31,7 +30,6 @@
   import Term from '$lib/features/explore/Term.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
   import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
-  import { ago } from '$lib/features/haul/carrier-link';
   import {
     isLately,
     seenThere,
@@ -42,6 +40,7 @@
     AGAIN_EVERY_MS,
     createLastSeen,
   } from '$lib/features/last-seen/last-seen.svelte';
+  import WhosePlace from '$lib/features/last-seen/WhosePlace.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
@@ -119,8 +118,8 @@
   /** Where they are is known, or that it is not. */
   let ready = $state(false);
   const where = createLastSeen(() => shown || !ready);
-  /** Where they were last seen: the commander who is picked, or else the one
-   * seen last. */
+  /** Where they were last seen: the commander seen last, or the one who is
+   * picked. */
   const here = $derived(where.chosen);
 
   // The search, as the member has it.
@@ -243,19 +242,6 @@
       ? 'Off the list for all your commanders, until you put it back'
       : 'Off the list until you put it back',
   );
-  /** For the choice of whose place, with two of them. */
-  const commanders = $derived(
-    where.each.flatMap(({ commander, fid }) =>
-      commander && fid ? [{ commander_name: commander, journal_fid: fid }] : [],
-    ),
-  );
-  /** ", here 9 minutes ago" of the one whose place is in the box. */
-  function whenThere({ journal_fid }: { journal_fid: string }): string {
-    const seen = where.of(journal_fid);
-    return seen
-      ? `, ${seen.system.id64 === start?.id64 ? 'here ' : ''}${ago(seen.seen_at, where.now)}`
-      : '';
-  }
   const suggested = $derived(longestJump ? String(longestJump.ly) : null);
   const whoseJump = $derived(here?.commander ? `${here.commander}'s` : 'Your');
   const canOrder = $derived(
@@ -572,11 +558,9 @@
                   ? lastSeenLine(here, where.now)
                   : '')}
             </p>
-            <CommanderSwitch
-              {commanders}
-              label="Whose place to start from"
-              all="Whoever flew last"
-              about={whenThere}
+            <WhosePlace
+              {where}
+              here={start?.id64 ?? null}
               onpick={lookFromHere}
             />
           </div>
@@ -1032,17 +1016,6 @@
   /* Its parts stand under one another as if it were not there. */
   .list {
     display: contents;
-  }
-  /* Whose place, one under the other: a name and a time are long for a
-     switch. */
-  form :global(.commander-switch) {
-    margin-top: 0.4rem;
-    font-size: 0.8rem;
-  }
-  form :global(.commander-switch button) {
-    padding: 0.3rem 0.5rem;
-    line-height: 1.25;
-    text-wrap: balance;
   }
   /* As high with its key as without, so that nothing moves when that comes. */
   .summary .whose {
