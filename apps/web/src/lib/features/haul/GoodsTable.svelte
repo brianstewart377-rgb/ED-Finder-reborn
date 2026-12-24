@@ -17,8 +17,9 @@
     tonnes,
   } from './haul';
   import OnTheWay from './OnTheWay.svelte';
+  import { onceAFrame } from './once-a-frame';
   import type { onTheWay } from './sharing';
-  import { PHONE_PX, tableShape } from './table-shape';
+  import { PHONE_PX, tableShape, type TableShape } from './table-shape';
 
   let {
     table,
@@ -50,7 +51,10 @@
   // How much of the table there is room for. The width is 0 until it is on the
   // screen, and on a phone, where each good is a card with room for all of it.
   let tableRem = $state(0);
-  const shape = $derived(tableShape(tableRem, splitCarriers.length));
+  let was: TableShape = 'whole';
+  const shape = $derived(
+    (was = tableShape(tableRem, splitCarriers.length, was)),
+  );
   // The carriers' columns, unless they share one because there is no room.
   const columnsOfTheirOwn = $derived(shape === 'merged' ? [] : splitCarriers);
   const carrierSpan = $derived(
@@ -60,7 +64,9 @@
   const carrierSlots = $derived(
     Array.from({ length: carrierSpan }, (_, slot) => slot),
   );
-  /** Keeps the table's width, in the page's own letter sizes. */
+  /** Keeps the table's width, in the page's own letter sizes. Another shape is
+   * another height, of the table and of the page, so it is never taken while
+   * the browser is still telling sizes. */
   function measure(node: HTMLElement): () => void {
     const read = (): void => {
       const rem = parseFloat(
@@ -70,10 +76,16 @@
         window.innerWidth <= PHONE_PX ? 0 : node.clientWidth / (rem || 16);
     };
     read();
-    if (typeof ResizeObserver === 'undefined') return () => {};
-    const watcher = new ResizeObserver(read);
-    watcher.observe(node);
-    return () => watcher.disconnect();
+    const { ask, stop } = onceAFrame(read);
+    window.addEventListener('resize', ask);
+    const watcher =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(ask);
+    watcher?.observe(node);
+    return () => {
+      window.removeEventListener('resize', ask);
+      watcher?.disconnect();
+      stop();
+    };
   }
 </script>
 
