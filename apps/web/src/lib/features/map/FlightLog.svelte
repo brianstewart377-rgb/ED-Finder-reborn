@@ -33,6 +33,7 @@
     deathNote,
     gapBefore,
     gapNote,
+    FILL_THE_HOLE,
     holeNote,
     monthsOf,
     nameOfStop,
@@ -397,6 +398,7 @@
             {#if stop.hole_before}
               <li class="gap" data-flight-hole>
                 {holeNote(stop.hole_before, day.time_zone)}
+                <small>{FILL_THE_HOLE}</small>
               </li>
             {:else if gapBefore(day, at)}
               <li class="gap">{gapNote(day, at)}</li>
@@ -405,6 +407,7 @@
             {#if stop.hole_after}
               <li class="gap" data-flight-hole>
                 {holeNote(stop.hole_after, day.time_zone)}
+                <small>{FILL_THE_HOLE}</small>
               </li>
             {/if}
           {/each}
@@ -765,6 +768,11 @@
     margin-left: calc(3.95rem - 1px);
     color: var(--warn);
     font-size: 0.78rem;
+  }
+  .gap small {
+    display: block;
+    color: var(--text-muted);
+    font-size: inherit;
   }
   .zone {
     color: var(--text-muted);

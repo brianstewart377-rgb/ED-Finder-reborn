@@ -416,16 +416,21 @@ describe('going from day to day', () => {
         at === 2
           ? { ...stop, joined: false, hole_before: hole }
           : at === last
-            ? { ...stop, hole_after: hole }
+            ? { ...stop, hole_after: { ...hole, sure: false } }
             : stop,
       ),
     });
     open('/map?log=latest');
     await theDay();
     const said = [...log().querySelectorAll('[data-flight-hole]')];
-    expect(said.map((one) => one.textContent?.trim())).toEqual([
-      'Missing from your journals: 20 December, 17:52 to 21 December, 11:02',
-      'Missing from your journals: 20 December, 17:52 to 21 December, 11:02',
+    const what =
+      '20 December, 17:52 to 21 December, 11:02 Press Send past journals in EDMC on the PC you played on, or upload them.';
+    expect(
+      said.map((one) => one.textContent?.trim().replace(/\s+/gu, ' ')),
+    ).toEqual([
+      `Missing from your journals: ${what}`,
+      // A carrier may have moved them, but a sale proves that lines are missing.
+      `Likely missing from your journals: ${what}`,
     ]);
     expect(said[1].nextElementSibling).toBeNull();
     // In place of the line that only says that something is.

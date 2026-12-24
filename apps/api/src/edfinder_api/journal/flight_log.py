@@ -15,7 +15,9 @@ Two questions: which days have anything in them, and what happened on one.
   far apart they are. Where it does not, some of the journals are missing (or
   a carrier moved while the member was away), and no line is drawn. Where it is
   sure that a time of play is missing (journal/holes.py), the log says from when
-  to when, also over a night.
+  to when, also over a night. Where a carrier may have moved them, it says so
+  only when a sale of samples never seen here proves that lines are missing, and
+  calls it likely.
 - A body counts as the member's first discovery when the game said nobody had
   found it and this commander had not scanned it on an earlier day: until the
   scans are sold, the game says the same at every visit.
@@ -38,7 +40,7 @@ from typing import Any
 
 import asyncpg
 
-from edfinder_api.exobiology.my_samples import SALES, Lost, lost_in, sale_income
+from edfinder_api.exobiology.my_samples import SALES, Lost, lost_in, proven, sale_income
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.firsts import JUMPS, QUERY_TIMEOUT_SECONDS
 from edfinder_api.journal.holes import LONGEST_CARRIER_JUMP_LY, SAME_LENGTH_LY, Hole, Position, holes_in, position_of
@@ -283,8 +285,8 @@ def join(stops: Sequence[Stop]) -> None:
             stop.joined = stop.distance_ly is not None and abs(apart - stop.distance_ly) <= SAME_LENGTH_LY
 
 
-def _hole(hole: Hole | None) -> dict[str, str] | None:
-    return hole and {'from_at': hole.start.isoformat(), 'to_at': hole.end.isoformat()}
+def _hole(hole: Hole | None) -> dict[str, Any] | None:
+    return hole and {'from_at': hole.start.isoformat(), 'to_at': hole.end.isoformat(), 'sure': hole.sure}
 
 
 def day_from(stops: list[Stop], commander_id: uuid.UUID) -> dict[str, Any]:
@@ -402,7 +404,8 @@ async def _stops_of(
     if deaths := [at for stop in stops for at in stop.deaths]:
         tell_what_was_lost(stops, await lost_in(conn, account_id, commander_id, deaths))
     try:
-        holes = await holes_in(conn, account_id, commander_id, first_at, rows[-1]['event_timestamp'])
+        holes = await proven(conn, account_id, commander_id, await holes_in(
+            conn, account_id, commander_id, first_at, rows[-1]['event_timestamp']))
     except (asyncpg.QueryCanceledError, TimeoutError):
         # The day is what was asked for: it is shown without.
         holes = []

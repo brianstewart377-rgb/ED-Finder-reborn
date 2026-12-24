@@ -13,6 +13,7 @@ tests/test_my_samples_database.py holds the two together.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 import json
 from pathlib import Path
@@ -188,7 +189,7 @@ def hole_rows(lines: list[dict[str, Any]], uploaded: bool = True) -> list[dict[s
 
 
 def holes_from(lines: list[dict[str, Any]], since: datetime, until: datetime = holes.END_OF_TIME, most: int = 1,
-               jumps_before: int = 0, uploaded: bool = True) -> list[holes.Hole]:
+               jumps_before: int = 0, uploaded: bool = True, doubtful: bool = False) -> list[holes.Hole]:
     """What holes.py finds in one commander's lines, the newest first."""
     kept = [one for one in hole_rows(lines, uploaded) if one["event_type"] != "FSDTarget"]
     jumps = [one for one in kept if one["event_type"] in holes.JUMPS and one["event_timestamp"] <= until]
@@ -198,7 +199,7 @@ def holes_from(lines: list[dict[str, Any]], since: datetime, until: datetime = h
     async def around(first: datetime, last: datetime) -> list[dict[str, Any]]:
         return [one for one in kept if first <= one["event_timestamp"] <= last]
     # It waits for nothing here, so it needs no loop: some tests run in one.
-    work = holes._holes([holes.place_of(one) for one in places], around, since, until, most)
+    work = holes._holes([holes.place_of(one) for one in places], around, since, until, most, doubtful)
     try:
         work.send(None)
     except StopIteration as done:
@@ -211,6 +212,12 @@ def hole_of(lines: list[dict[str, Any]], mine: my_samples.Carried, scans: list[d
     """The one that matters for what is on board, as ``my_samples`` asks for it."""
     board = [one for one in (mine.since, *(row["scanned_at"] for row in scans)) if one is not None]
     return next(iter(holes_from(lines, min(board), until, uploaded=uploaded)), None) if board else None
+
+
+def with_the_time(lines: list[dict[str, Any]], sale: my_samples.Unseen, uploaded: bool = True) -> my_samples.Unseen:
+    """What ``my_samples._when_missing`` makes of a sale of samples never seen here."""
+    return replace(sale, hole=holes.the_only(holes_from(
+        lines, my_samples.looked_from(sale), sale.sold_at, 2, uploaded=uploaded, doubtful=True), sale.sold_at))
 
 
 def carried_by(lines: list[dict[str, Any]], commander: uuid.UUID = FIRST, uploaded: bool = True,
@@ -227,11 +234,14 @@ def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[
     """What ``my_samples.read`` gives for these journals."""
     carried = {commander: carried_by(lines, commander, uploaded, (said or {}).get(commander, ()))
                for commander, lines in story.items()}
+    read_to = {one: max(map(written_at, lines), default=None) for one, lines in story.items()}
+    unseen = {one: with_the_time(lines, sale, uploaded) for one, lines in story.items()
+              if (sale := my_samples.to_tell(carried[one], read_to[one]))}
     scans, names = [], {}
     for commander, lines in story.items():
         for one in sorted((one for one in lines if one["event"] == "Scan"), key=written_at):
             names[(str(one["SystemAddress"]), str(one["BodyID"]))] = (one["BodyName"], one["StarSystem"])
         scans += unsold_scans(lines, carried[commander], commander)
     return my_samples.Read(
-        {one: NAMES[one] for one in story}, {one: max(map(written_at, lines), default=None) for one, lines in story.items()},
-        carried, scans, names, lived_in, {one: FIDS[one] for one in story})
+        {one: NAMES[one] for one in story}, read_to, carried, scans, names, lived_in,
+        {one: FIDS[one] for one in story}, unseen=unseen)

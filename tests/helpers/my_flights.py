@@ -170,15 +170,19 @@ def losses(lines: list[dict[str, Any]], deaths: list[dt.datetime], commander: uu
     return found
 
 
-def holes_of(lines: list[dict[str, Any]], first: dt.datetime, last: dt.datetime) -> list[holes.Hole]:
-    """What ``holes.holes_in`` gives for a day with these first and last lines."""
+def holes_of(lines: list[dict[str, Any]], first: dt.datetime, last: dt.datetime, uploaded: bool = True) -> list[holes.Hole]:
+    """What ``holes.holes_in`` gives for a day with these first and last lines,
+    less what no sale proves (``my_samples.proven``)."""
     following = [j.written_at(one) for one in lines if one["event"] in flight_log.JUMPS and j.written_at(one) > last]
-    found = j.holes_from(lines, first, min(following, default=holes.END_OF_TIME), holes.LOOKS_MAX, holes.JUMPS_BEFORE)
-    return [one for one in reversed(found) if one.start <= last]
+    found = j.holes_from(lines, first, min(following, default=holes.END_OF_TIME), holes.LOOKS_MAX, holes.JUMPS_BEFORE,
+                         uploaded, True)
+    sales = my_samples.sales_after(my_samples.unseen_sales(j.rows(lines)), found)
+    told = {j.with_the_time(lines, sale, uploaded).hole for sale in sales}
+    return [one for one in reversed(found) if one.start <= last and (one.sure or one in told)]
 
 
 def read_day(lines: list[dict[str, Any]], day: str, zone: str = "UTC",
-             commander: uuid.UUID = j.FIRST) -> dict[str, Any]:
+             commander: uuid.UUID = j.FIRST, uploaded: bool = True) -> dict[str, Any]:
     """What ``flight_log.one_day`` gives for these journals."""
     every = rows(lines)
     wanted = [one for one in every if local_day(one, zone).isoformat() == day]
@@ -191,7 +195,7 @@ def read_day(lines: list[dict[str, Any]], day: str, zone: str = "UTC",
         flight_log.only_first_scans(stops, frozenset(
             (one["system_id64"], one["body_id"]) for one in earlier if one["event_type"] == "Scan"))
         flight_log.tell_what_was_lost(stops, losses(lines, [at for stop in stops for at in stop.deaths], commander))
-        flight_log.tell_the_holes(stops, holes_of(lines, first_at, wanted[-1]["event_timestamp"]))
+        flight_log.tell_the_holes(stops, holes_of(lines, first_at, wanted[-1]["event_timestamp"], uploaded))
     flight_log.fill_in(stops, known({stop.system_id64 or "" for stop in stops}))
     return {"commander_id": str(commander), "time_zone": zone, "day": day, **flight_log.day_from(stops, commander)}
 

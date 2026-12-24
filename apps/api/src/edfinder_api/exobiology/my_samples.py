@@ -29,6 +29,14 @@ board before such a hole may have been sold or lost in it, so it is told apart
 (``Older``) and is in no sum. The next sale of samples settles it: those that
 were still there would have been sold then too.
 
+**Sold, and never seen here.** A sale names every sample in it. One with more
+of a species than was ever finished in the journals here and not sold since
+proves that lines are missing (``Unseen``), whatever the reason: EDMC was not
+running, a PC does not send, or the journals were never uploaded. Nothing else
+is taken as proof. A sample counts here whether or not a death, a hole or the
+member themselves took it off the board, so the number is the least it can be,
+and in doubt nothing is said.
+
 **Nothing on board any more.** The journals can end while the member plays on,
 and then only they know what was sold or lost since. So they can say, for one
 commander, that nothing is on board any more (``say_nothing``). Kept is the
@@ -60,8 +68,9 @@ is an estimate (scan_values.json).
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -75,7 +84,7 @@ from edfinder_api import member_marks
 from edfinder_api.exobiology.rules import RULES
 from edfinder_api.haul import keys
 from edfinder_api.journal.commanders import verified_commanders
-from edfinder_api.journal.holes import Hole, last_hole
+from edfinder_api.journal.holes import Hole, last_hole, only_hole
 
 PRICES: Final[dict[str, dict[str, Any]]] = {
     code.casefold(): one for code, one in json.loads(
@@ -92,6 +101,14 @@ BODIES_MAX: Final = 50_000
 SHIPS_MAX: Final = 5
 # The best paid of the samples are listed; the sums count them all.
 LISTED_MAX: Final = 500
+
+# Sales less than this apart are one visit to Vista Genomics.
+ONE_VISIT: Final = timedelta(hours=1)
+# A sale of samples never seen here is told of for so long, by the commander's
+# newest line: past that the files are gone or nobody will look for them.
+TOLD_FOR: Final = timedelta(days=14)
+# How far back the missing time is looked for, with no sale or death before it.
+LOOKED_FOR: Final = timedelta(days=30)
 
 ON_FOOT: Final = frozenset({"recover", "rejoin"})
 BEFORE_ANY_JOURNAL: Final = datetime(2014, 1, 1, tzinfo=timezone.utc)
@@ -292,6 +309,21 @@ class Death:
     ship_lost: bool
 
 
+@dataclass(frozen=True)
+class Unseen:
+    """Samples sold on one visit that are not in the journals here."""
+
+    sold_at: datetime
+    # The least there can be.
+    samples: int
+    # The last sale or death before that visit: they were taken after it.
+    since: datetime | None = None
+    # The time that is probably missing, where only one can be.
+    hole: Hole | None = None
+    # Whose, for a member with more than one commander.
+    commander: str | None = None
+
+
 @dataclass
 class Carried:
     """What one commander's lines come to."""
@@ -320,6 +352,38 @@ class Carried:
     # it is off. And the same while they can still take it back.
     cleared_at: datetime | None = None
     said_at: datetime | None = None
+    # The sales with samples in them that are not in these lines, oldest first.
+    unseen: list[Unseen] = field(default_factory=list)
+
+
+def unseen_sales(rows: Rows) -> list[Unseen]:
+    """The sales of one commander's lines, oldest first, with samples in them
+    that are not in the lines."""
+    finished: Counter[str] = Counter()
+    found: list[Unseen] = []
+    began = sold_at = settled = since = None
+    for row in rows:
+        kind, at, line = row["event_type"], row["event_timestamp"], row["payload"]
+        if kind == "ScanOrganic" and line.get("ScanType") == "Analyse":
+            finished[species_code(line.get("Species"))] += 1
+        elif kind == "Died":
+            settled, sold_at = at, None
+        elif kind == "SellOrganicData":
+            if began is None or sold_at is None or at - sold_at >= ONE_VISIT:
+                began, since = at, settled
+            settled = sold_at = at
+            missing = 0
+            for entry in _records(line.get("BioData")):
+                species = species_code(entry.get("Species"))
+                if finished[species] > 0:
+                    finished[species] -= 1
+                elif species:
+                    missing += 1
+            if missing and found and found[-1].sold_at == began:
+                missing += found.pop().samples
+            if missing:
+                found.append(Unseen(began, missing, since))
+    return found
 
 
 def _sample(row: Mapping[str, Any], scans: int, before: Sample | None) -> Sample:
@@ -397,7 +461,7 @@ def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = N
     there was at each of ``deaths``. What was on board before ``hole`` is not
     known to be there any more, and what was there at any of the moments they
     ``said`` that nothing was is off."""
-    found = Carried(hole=hole)
+    found = Carried(hole=hole, unseen=unseen_sales(rows))
     samples: dict[tuple[str, str, str], Sample] = {}
     older: dict[tuple[str, str, str], Sample] = {}
     ahead, saying = hole, sorted(said)
@@ -587,6 +651,9 @@ class View:
     # When the member said that this commander had nothing on board any more,
     # while they can take it back.
     said_at: datetime | None = None
+    # The newest sale of each commander with samples in it that were never seen
+    # here, while that is told of.
+    unseen: Sequence[Unseen] = ()
 
     @property
     def samples_cr(self) -> int:
@@ -621,6 +688,8 @@ class Read:
     plugin_heard_at: datetime | None = None
     # It has sent some of their exploration, now or once.
     plugin_sends: bool = False
+    # Of each commander who has one, the sale to tell of.
+    unseen: Mapping[uuid.UUID, Unseen] = field(default_factory=dict)
 
 
 def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
@@ -680,7 +749,8 @@ def views(read: Read) -> list[View]:
             [_unsold(mine.unfinished, read, whose)] if mine.unfinished else [],
             None if read.scans is None else _scans(sure, mine, complete), mine.last_death,
             {month: (sums[0], sums[1]) for month, sums in sorted(mine.months.items()) if any(sums)},
-            older, read.seen.get(number, Seen()), mine.said_at))
+            older, read.seen.get(number, Seen()), mine.said_at,
+            [replace(read.unseen[number], commander=whose)] if number in read.unseen else []))
     return [_together(each), *each] if len(each) > 1 else each
 
 
@@ -700,7 +770,8 @@ def _together(each: Sequence[View]) -> View:
             sum(one.systems for one in scans), sum(one.bodies for one in scans), sum(one.mapped for one in scans),
             sum(one.worth_cr for one in scans), all(one.complete for one in scans)),
         # One commander's death says nothing of what another carries.
-        last_death=None, months=dict(sorted(months.items())), older=[one for view in each for one in view.older])
+        last_death=None, months=dict(sorted(months.items())), older=[one for view in each for one in view.older],
+        unseen=[one for view in each for one in view.unseen])
 
 
 # -- nothing on board any more --------------------------------------------------------
@@ -782,6 +853,47 @@ async def _hole(connection: asyncpg.Connection, account_id: uuid.UUID, commander
         return None
 
 
+def to_tell(mine: Carried, read_to: datetime | None) -> Unseen | None:
+    """The newest sale with samples never seen here, for as long as it is told of."""
+    newest = mine.unseen[-1] if mine.unseen else None
+    return newest if newest and read_to and read_to - newest.sold_at <= TOLD_FOR else None
+
+
+async def _when_missing(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
+                        sale: Unseen) -> Unseen:
+    """The sale, with the time that is probably missing. Without it where that
+    cannot be told, and where it took too long."""
+    try:
+        async with connection.transaction():
+            return replace(sale, hole=await only_hole(
+                connection, account_id, commander_id, looked_from(sale), sale.sold_at))
+    except (asyncpg.QueryCanceledError, TimeoutError):
+        return sale
+
+
+def looked_from(sale: Unseen) -> datetime:
+    return max(sale.since or BEFORE_ANY_JOURNAL, sale.sold_at - LOOKED_FOR)
+
+
+async def proven(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
+                 holes: Sequence[Hole]) -> list[Hole]:
+    """Of these times in one commander's journals, those that are sure, and those
+    that a sale of samples never seen here speaks for."""
+    if all(hole.sure for hole in holes):
+        return list(holes)
+    rows = await connection.fetch(EVENTS_SQL, account_id, [commander_id], list(_SOLD_OR_LOST), EVENTS_MAX + 1)
+    sales = unseen_sales(rows) if len(rows) <= EVENTS_MAX else []
+    told = {(await _when_missing(connection, account_id, commander_id, sale)).hole
+            for sale in sales_after(sales, holes)}
+    return [hole for hole in holes if hole.sure or hole in told]
+
+
+def sales_after(sales: Iterable[Unseen], holes: Iterable[Hole]) -> list[Unseen]:
+    """The sales that may speak for one of ``holes`` that is not sure."""
+    return [sale for sale in sales
+            if any(not hole.sure and looked_from(sale) <= hole.end <= sale.sold_at for hole in holes)]
+
+
 async def _unsold_scans(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID],
                         found: Mapping[uuid.UUID, Carried], before: datetime | None = None) -> Rows | None:
     mine = [found.get(one, Carried()) for one in commanders]
@@ -829,6 +941,8 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
                  if (hole := await _hole(connection, account_id, number, found.get(number, Carried()), scans or ()))}
         if holes:
             found = {**{number: Carried(hole=hole) for number, hole in holes.items()}, **by_commander(rows, said, holes)}
+        unseen = {number: await _when_missing(connection, account_id, number, sale) for number in numbers
+                  if (sale := to_tell(found.get(number, Carried()), read_to[number]))}
         places = sorted({(one.system_id64, one.body_id) for mine in found.values()
                          for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))})
         names = await connection.fetch(NAMES_SQL, account_id, [one[0] for one in places], [one[1] for one in places])
@@ -837,7 +951,7 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
             for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))))
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                lived_in, fids, seen, heard_at, sends)
+                lived_in, fids, seen, heard_at, sends, unseen)
 
 
 # -- what a death took, for the flight log --------------------------------------------

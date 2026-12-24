@@ -49,6 +49,77 @@ def view(*lines, lived_in=()) -> my_samples.View:
     return found
 
 
+# -- sold, and never seen here -----------------------------------------------------------
+
+
+def unseen(*lines) -> list[tuple[str, int]]:
+    return [(one.sold_at.strftime("%d %H:%M"), one.samples) for one in carried(*lines).unseen]
+
+
+TWO, ONE = ["Stratum Tectonicas", "Stratum Tectonicas"], ["Stratum Tectonicas"]
+
+
+def test_a_real_sale_with_none_of_its_samples_here_says_so():
+    # Both files have the sale, and no line of the sampling.
+    for name, samples in (("eddi-sales-scans-and-deaths", 60), ("eddi-journal-samples", 2)):
+        found = (Path(__file__).parent / "fixtures/journal" / f"{name}.jsonl").read_text(encoding="utf-8")
+        lines = [json.loads(line) for line in found.splitlines() if line]
+        assert [one.samples for one in carried(*lines).unseen] == [samples]
+
+
+def test_a_member_whose_journals_are_whole_is_told_nothing():
+    assert all(view.unseen == () or view.unseen == [] for view in my_samples.views(j.read_from(j.STORY)))
+
+
+@pytest.mark.parametrize("lines, said", [
+    ([j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.sale(TWO, DAY(2))], [("02 12:00", 1)]),
+    ([j.sampled("Frutexa Acus", j.YU_P_D4, DAY(1)), j.sale(ONE, DAY(2))], [("02 12:00", 1)]),
+    # Begun here, and finished where nothing was sent from.
+    ([j.sampled(ONE[0], j.YU_P_D4, DAY(1), "Log"), j.sale(ONE, DAY(2))], [("02 12:00", 1)]),
+    # Taken after the sale it is said to be in.
+    ([j.sale(ONE, DAY(2)), j.sampled(ONE[0], j.YU_P_D4, DAY(3))], [("02 12:00", 1)]),
+    # One after the other on one visit, and on two.
+    ([j.sale(ONE, DAY(2)), j.sale(TWO, "2026-12-02T12:05:00Z")], [("02 12:00", 3)]),
+    ([j.sale(ONE, DAY(2)), j.sale(TWO, DAY(3))], [("02 12:00", 1), ("03 12:00", 2)]),
+    ([j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.sale(ONE, DAY(2)), j.sale(ONE, "2026-12-02T12:05:00Z")], [("02 12:00", 1)]),
+], ids=["one of two", "another species", "not finished", "later", "one visit", "two visits", "the second sale"])
+def test_a_sale_of_what_was_never_seen_is_told(lines, said):
+    assert unseen(*lines) == said
+
+
+@pytest.mark.parametrize("lines", [
+    [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.sale(ONE, DAY(2))],
+    # Two alike from one planet, which are one on the board.
+    [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.sampled(ONE[0], j.YU_P_D4, DAY(2)), j.sale(TWO, DAY(3))],
+    # Taken off the board by a death, and sold all the same.
+    [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.changed(j.DIED, DAY(2)), j.sale(ONE, DAY(3))],
+    # Another colour of it.
+    [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), {**j.sale(ONE, DAY(2)), "BioData": [
+        {**j.sold_entry(ONE[0]), "Variant": "$Codex_Ent_Stratum_07_F_Name;"}]}],
+    # Something the game does not name.
+    [{**j.sale(ONE, DAY(2)), "BioData": [{"Value": 5, "Bonus": 0}]}],
+    [{**j.sale(ONE, DAY(2)), "BioData": []}],
+], ids=["seen", "twice on a planet", "after a death", "another colour", "no name", "nothing in it"])
+def test_in_doubt_nothing_is_said(lines):
+    assert unseen(*lines) == []
+
+
+def test_what_they_said_of_the_board_proves_nothing():
+    lines = [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.sale(ONE, DAY(4))]
+    assert my_samples.carried(j.rows(lines), said=[datetime(2026, 12, 3, tzinfo=timezone.utc)]).unseen == []
+
+
+def test_the_newest_is_told_for_two_weeks_of_play_and_whose():
+    first = [j.sale(TWO, DAY(2)), j.sale(ONE, DAY(4))]
+    later = j.sampled("Frutexa Acus", j.YU_P_D4, DAY(18))
+    assert [one.samples for one in view(*first, later).unseen] == [1]
+    assert view(*first, j.changed(later, "2026-12-18T12:00:01Z")).unseen == []
+    together, theirs, other = my_samples.views(j.read_from({j.FIRST: first, j.SECOND: [later]}))
+    assert [one.commander for one in together.unseen] == ["Test Pilot"] and other.unseen == []
+    (said,) = route.my_samples_answer(j.read_from({j.FIRST: first})).model_dump(mode="json")["holdings"][0]["unseen"]
+    assert said == {"commander": None, "sold_at": DAY(4), "samples": 1, "hole_from": None, "hole_to": None}
+
+
 # -- the prices -----------------------------------------------------------------------
 
 

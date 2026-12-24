@@ -7,6 +7,7 @@ import type {
   ExobiologyIncome,
   ExobiologyOlder,
   ExobiologySample,
+  ExobiologyUnseen,
 } from '$lib/api/client';
 import { atTime } from './as-of';
 import { millions, onDay } from './exobiology';
@@ -53,6 +54,28 @@ export function olderLine(older: ExobiologyOlder, now: Date): string {
   ].join(' and ');
   const whose = older.commander ? `${older.commander}’s` : 'your';
   return `${what}, ${credits(older.worth_cr)}, may be sold or lost: part of ${whose} journals is missing, from ${atTime(older.hole_from, now)} to ${atTime(older.hole_to, now)}.`;
+}
+
+/** Samples that were sold and never seen here, and when they are from. */
+export function unseenLine(unseen: ExobiologyUnseen, now: Date): string {
+  const { commander, samples, sold_at, hole_from, hole_to } = unseen;
+  const said = `At least ${counted(samples, 'sample')} ${commander ?? 'you'} sold on ${onDay(sold_at)} ${samples === 1 ? 'is' : 'are'} not in ${commander ? 'their' : 'your'} journals here.`;
+  return hole_from && hole_to
+    ? `${said} Likely missing: ${atTime(hole_from, now)} to ${atTime(hole_to, now)}.`
+    : said;
+}
+
+/** A part of the journals that is missing, by what tells of it. */
+export type MissingPart = ExobiologyOlder | ExobiologyUnseen;
+
+/** The same part in a newer answer; undefined once it is filled in. */
+export function stillMissing(
+  part: MissingPart,
+  holding: ExobiologyHolding | undefined,
+): MissingPart | undefined {
+  return 'sold_at' in part
+    ? holding?.unseen?.find((one) => one.sold_at === part.sold_at)
+    : holding?.older?.find((one) => one.hole_from === part.hole_from);
 }
 
 /** The planet's own part of its name. */

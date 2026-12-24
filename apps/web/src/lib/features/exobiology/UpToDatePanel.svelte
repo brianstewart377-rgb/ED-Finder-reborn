@@ -9,6 +9,7 @@
   import { silentLine } from '$lib/features/pcs/who-sends';
   import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
   import { atTime, knowing, type AsOf } from './as-of';
+  import { unseenLine, type MissingPart } from './my-samples';
 
   let {
     open,
@@ -21,7 +22,7 @@
     open: boolean;
     asOf: AsOf;
     /** The part of their journals that is missing, when it is about that. */
-    missing?: { hole_from: string; hole_to: string } | null;
+    missing?: MissingPart | null;
     now: Date;
     /** Reads the journals again. */
     onagain: () => Promise<void>;
@@ -61,7 +62,9 @@
       <p role="status">It is up to date now.</p>
     {:else}
       <p>
-        {#if missing}
+        {#if missing && 'sold_at' in missing}
+          {unseenLine(missing, now)}
+        {:else if missing}
           Your journals here have nothing from
           <strong>{atTime(missing.hole_from, now)}</strong> to
           <strong>{atTime(missing.hole_to, now)}</strong>.
@@ -96,8 +99,10 @@
       {/if}
       {#if missing}
         <p>
-          Are those files gone? Then the older samples leave this page when you
-          next sell some.
+          Are those files gone?
+          {'sold_at' in missing
+            ? 'What you were paid is counted all the same, and the line goes away by itself.'
+            : 'Then the older samples leave this page when you next sell some.'}
         </p>
       {/if}
       <div class="again">

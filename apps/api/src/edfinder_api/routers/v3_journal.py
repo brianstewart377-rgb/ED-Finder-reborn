@@ -244,6 +244,9 @@ class JournalFlightHole(V1Model):
 
     from_at: str
     to_at: str
+    # False: a carrier may have moved them then. But they sold samples after it
+    # that are not in the journals, and it is the only time that fits.
+    sure: bool = True
 
 
 class JournalFlightDeath(V1Model):

@@ -2062,6 +2062,10 @@ export type ExobiologyHolding = {
      * Older
      */
     older?: Array<ExobiologyOlder>;
+    /**
+     * Unseen
+     */
+    unseen?: Array<ExobiologyUnseen>;
     last_death?: ExobiologyDeath | null;
     /**
      * Income
@@ -2684,6 +2688,35 @@ export type ExobiologyUnreportedBox = {
      * Systems
      */
     systems: Array<ExobiologyPlace>;
+};
+
+/**
+ * ExobiologyUnseen
+ *
+ * A sale with samples in it that are not in the journals here: some of
+ * their play never reached the site.
+ */
+export type ExobiologyUnseen = {
+    /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
+     * Sold At
+     */
+    sold_at: string;
+    /**
+     * Samples
+     */
+    samples: number;
+    /**
+     * Hole From
+     */
+    hole_from?: string | null;
+    /**
+     * Hole To
+     */
+    hole_to?: string | null;
 };
 
 /**
@@ -4342,6 +4375,10 @@ export type JournalFlightHole = {
      * To At
      */
     to_at: string;
+    /**
+     * Sure
+     */
+    sure?: boolean;
 };
 
 /**
