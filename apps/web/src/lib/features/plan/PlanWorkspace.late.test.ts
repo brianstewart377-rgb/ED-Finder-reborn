@@ -174,13 +174,6 @@ describe('a press before they are there', () => {
       expect(within(card).getAllByRole('heading')[0]).toHaveFocus(),
     );
   });
-
-  it('opens Review and export', async () => {
-    await thePlan();
-    await press('Review & export');
-    arrives();
-    expect(await screen.findByRole('dialog', { name: /Review/ })).toBeVisible();
-  });
 });
 
 describe('when they cannot be fetched', () => {

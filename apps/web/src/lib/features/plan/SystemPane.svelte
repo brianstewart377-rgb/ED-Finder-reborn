@@ -231,7 +231,7 @@
     planHideEmptyBodies.set('no');
   }
   /**
-   * Shows a body, for the Summary and Review when they point at one: the
+   * Shows a body, for the Summary when it points at one: the
    * bodies come back in place of the table, and a filter that hides the body
    * is lifted (as Raven Colonial's body pills do). Line has every body too.
    */

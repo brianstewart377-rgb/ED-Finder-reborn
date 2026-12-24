@@ -314,6 +314,65 @@ describe('what needs attention', () => {
   });
 });
 
+describe('a plan the check could not read', () => {
+  it('lists first what stops it, each thing once, with the steps it is about', () => {
+    const issue = (site_id: string | null, code: string, message: string) => ({
+      site_id,
+      code,
+      message,
+    });
+    const list = attentionItems({
+      model: realModel(),
+      bodies,
+      facilities,
+      // The check's answer from before the change that broke it.
+      evaluation: check(realCheck.evaluation),
+      // Three of its own sentences (cpe/plan.py), and a step long gone.
+      issues: [
+        issue(
+          'site-02',
+          'UNKNOWN_BODY',
+          'Site body reference must name a body in this plan.',
+        ),
+        issue(
+          'site-02',
+          'UNKNOWN_FACILITY',
+          'Facility id must be in the planner catalogue.',
+        ),
+        issue(
+          'site-26',
+          'UNKNOWN_FACILITY',
+          'Facility id must be in the planner catalogue.',
+        ),
+        issue(
+          'no-longer-in-the-plan',
+          'UNKNOWN_FACILITY',
+          'Facility id must be in the planner catalogue.',
+        ),
+        issue(null, 'TOO_MANY_SITES', 'A plan may contain at most 300 sites.'),
+      ],
+      view: 'after_plan',
+      systemName,
+    });
+    expect(lines(list).slice(0, 2)).toEqual([
+      [
+        'This stops the check. Site body reference must name a body in this plan:',
+        [expect.stringMatching(/^2 /u)],
+      ],
+      [
+        'This stops the check. Facility id must be in the planner catalogue:',
+        [expect.stringMatching(/^2 /u), '26 Space bar'],
+      ],
+    ]);
+    // It is of the plan as it is now, so it is not greyed with the figures.
+    expect(list.slice(0, 2).every((item) => !item.from_check)).toBe(true);
+    // The rest of the list stands after them, as it was.
+    expect(list.slice(2)).toEqual(
+      items(realModel(), check(realCheck.evaluation)),
+    );
+  });
+});
+
 describe('which prerequisite is missing', () => {
   it('does not count a demolished build', () => {
     // Step 18, the plan's only Satellite, was demolished: the Tourism
@@ -471,11 +530,25 @@ describe('how much needs attention', () => {
     expect(attentionCount(list)).toBe(17 - 2 + 3 + 2);
   });
 
-  it('adds the builds the check could not read, once each', () => {
-    const list = items(realModel(), check(realCheck.evaluation));
+  it('counts a build the check could not read once, with the steps listed already', () => {
+    const unread = (...ids: string[]) =>
+      attentionCount(
+        attentionItems({
+          model: realModel(),
+          bodies,
+          facilities,
+          evaluation: check(realCheck.evaluation),
+          issues: ids.map((site_id) => ({
+            site_id,
+            code: 'LOCATION_MISMATCH',
+            message: 'Slot kind does not suit this facility.',
+          })),
+          view: 'after_plan',
+        }),
+      );
     // Step 26 is already listed (short of a Tier 2 point); step 1 is not.
-    expect(attentionCount(list, ['site-26'])).toBe(6);
-    expect(attentionCount(list, ['site-01', 'site-26'])).toBe(7);
-    expect(attentionCount([], [])).toBe(0);
+    expect(unread('site-26')).toBe(6);
+    expect(unread('site-01', 'site-26')).toBe(7);
+    expect(attentionCount([])).toBe(0);
   });
 });

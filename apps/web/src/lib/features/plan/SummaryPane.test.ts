@@ -591,7 +591,7 @@ describe('needs attention', () => {
 
   it('says in its heading how much is listed: each step and body once, and each line about the whole plan', () => {
     // The real plan: two lines, six blocked steps. Six, as the Summary in
-    // short and Review & export say, beside "6 Blocked".
+    // short says, beside "6 Blocked".
     withRealCheck(realEvaluation(), 'after_plan');
     expect(
       screen.getByRole('heading', { name: 'Needs attention (6)' }),

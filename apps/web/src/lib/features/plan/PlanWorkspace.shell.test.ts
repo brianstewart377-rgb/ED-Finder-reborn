@@ -1,8 +1,8 @@
 // The page shell after the second review, on a real system with its real plan,
 // the check's real answer for it, and the member's real construction sites
-// (EDDI's lists, put in this system): More on a short screen, Review & export
-// closing before a card opens, one count of what needs attention, the blocked
-// steps on a phone, the card's head and the side panel's Close staying in
+// (EDDI's lists, put in this system): More on a short screen, the Summary's
+// panel closing before a card opens, one count of what needs attention, the
+// blocked steps on a phone, the card's head and the side panel's Close staying in
 // view, and facilities called by one name. Each fixture's `source` says how
 // it was made. How tall a window is, and what is drawn where, is a browser
 // matter: here the page's own stylesheet is read for what it says.
@@ -23,6 +23,7 @@ import {
   TWO_SITE_MARKETS,
   realSites,
 } from '$lib/features/haul/__fixtures__/real-sites';
+import { ApiError } from '@ed-finder/api-client/core';
 import {
   evaluateV3Plan,
   getHaul,
@@ -122,8 +123,6 @@ const siteCard = () =>
   document.querySelector<HTMLElement>('[data-plan-site-card]');
 const tile = (id: string) =>
   document.querySelector<HTMLElement>(`[data-plan-tile="${id}"]`)!;
-const reviewDialog = () =>
-  screen.queryByRole('dialog', { name: 'Review & export' });
 /** The words of an element, with its spacing made single. */
 const words = (element: Element) =>
   (element.textContent ?? '').replace(/\s+/gu, ' ').trim();
@@ -332,38 +331,35 @@ describe('More on a short screen', () => {
   );
 });
 
-describe('choosing a build or a body in Review & export', () => {
+describe('choosing a build in the Summary', () => {
   it.each([
     [1568, 'its own column'],
     [1280, 'the column under the strip'],
     [390, 'a side panel on a phone'],
   ])(
-    'at %i px closes Review first, then opens the build’s card (in %s) with focus on its name',
+    'at %i px opens the build’s card (in %s) with focus on its name, and nothing over it',
     async (width) => {
       windowWidth(width);
       await open();
-      if (width <= 600) {
-        const menu = await openMore();
-        await fireEvent.click(
-          within(menu).getByRole('button', { name: 'Review & export' }),
-        );
-      } else
-        await fireEvent.click(
-          within(bar()).getByRole('button', { name: 'Review & export' }),
-        );
-      const review = await screen.findByRole('dialog', {
-        name: 'Review & export',
-      });
+      const strip = bar().querySelector<HTMLElement>(
+        '[data-plan-summary-strip]',
+      );
+      // On a phone the Summary is a panel, which its short form opens.
+      if (strip) await fireEvent.click(strip);
+      const summary = document.querySelector<HTMLElement>(
+        '[data-plan-summary]',
+      )!;
+      expect(summary).toBeVisible();
       const scrolled = watchScrolling();
       await fireEvent.click(
-        within(review).getByRole('button', {
+        within(summary).getByRole('button', {
           name: 'Step 26: Space bar, needs 1 more',
         }),
       );
       await vi.waitFor(() => expect(scrolled).toContain(tile('site-26')));
-      expect(reviewDialog()).toBeNull();
       expect(siteCard()).toHaveAttribute('data-plan-site-card', 'site-26');
       const phone = width <= 600;
+      if (phone) expect(summary).not.toBeVisible();
       if (phone)
         expect(screen.getByTestId('plan-panel-site')).toContainElement(
           siteCard(),
@@ -377,44 +373,11 @@ describe('choosing a build or a body in Review & export', () => {
     },
     HEAVY,
   );
-
-  it(
-    'closes Review first for a body too, with focus on that body in its row',
-    async () => {
-      windowWidth(1568);
-      await open();
-      await fireEvent.click(
-        within(bar()).getByRole('button', { name: 'Review & export' }),
-      );
-      const review = await screen.findByRole('dialog', {
-        name: 'Review & export',
-      });
-      // The first note about the data: a body the galaxy data says too
-      // little about, or a slot count not known.
-      const note = within(review)
-        .getByRole('list', { name: /^Notes about the data/u })
-        .querySelector<HTMLElement>('button[data-body-ref]')!;
-      const { bodyRef, slotKind } = note.dataset;
-      const slot = document.querySelector<HTMLElement>(
-        `[data-plan-body="${bodyRef}"] ${slotKind ? `[data-slot-kind="${slotKind}"]` : '.body-name'}`,
-      )!;
-      Object.defineProperty(slot, 'scrollIntoView', {
-        value: vi.fn(),
-        configurable: true,
-      });
-      await fireEvent.click(note);
-      await tick();
-      await tick();
-      expect(reviewDialog()).toBeNull();
-      expect(slot).toHaveFocus();
-    },
-    HEAVY,
-  );
 });
 
 describe('one count of what needs attention', () => {
   it(
-    'gives the same number in the strip, the Summary and Review & export, beside the blocked steps it lists',
+    'gives the same number in the strip and the Summary, beside the blocked steps it lists',
     async () => {
       windowWidth(1280);
       await open();
@@ -445,19 +408,46 @@ describe('one count of what needs attention', () => {
           name: 'Needs attention (6)',
         }),
       ).toBeVisible();
-      await fireEvent.click(screen.getByTestId('plan-panel-summary-close'));
-      await fireEvent.click(
-        within(bar()).getByRole('button', { name: 'Review & export' }),
+    },
+    HEAVY,
+  );
+
+  it(
+    'counts the builds the check could not read in both',
+    async () => {
+      windowWidth(1024);
+      vi.mocked(evaluateV3Plan).mockRejectedValue(
+        new ApiError(400, '/api/v1/plan/evaluate', {
+          error: 'plan_invalid',
+          issues: ['site-26', 'site-48'].map((site_id) => ({
+            site_id,
+            code: 'LOCATION_MISMATCH',
+            message: 'Slot kind does not suit this facility.',
+          })),
+        }),
       );
-      const review = await screen.findByRole('dialog', {
-        name: 'Review & export',
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      const strip = await vi.waitFor(() => {
+        const found = bar().querySelector<HTMLElement>(
+          '[data-plan-summary-strip]',
+        );
+        expect(found).toHaveTextContent('Needs attention: 2');
+        return found!;
       });
-      expect(review.querySelector('[data-review-banner]')).toHaveTextContent(
-        /^6 items need attention and \d+ notes about the data/u,
+      await fireEvent.click(strip);
+      const list = within(screen.getByTestId('plan-panel-summary')).getByRole(
+        'list',
+        { name: 'Needs attention (2)' },
       );
-      expect(
-        within(review).getByRole('heading', { name: 'Needs attention (6)' }),
-      ).toBeVisible();
+      expect(words(list)).toContain(
+        'This stops the check. Slot kind does not suit this facility: Step 26: Space bar',
+      );
+      await fireEvent.click(
+        within(list).getByRole('button', { name: /^Step 48: / }),
+      );
+      await vi.waitFor(() =>
+        expect(siteCard()).toHaveAttribute('data-plan-site-card', 'site-48'),
+      );
     },
     HEAVY,
   );
