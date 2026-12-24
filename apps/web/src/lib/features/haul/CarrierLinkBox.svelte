@@ -10,6 +10,7 @@
   import { onMount } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import { frontierLoginUrl } from '$lib/api/auth';
+  import { onComingBack } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import {
     agreeToCarrierFuel,
@@ -72,6 +73,8 @@
   // says how long is left when it answers; the page counts down from there
   // with its own clock, so a clock that is out cannot make it wrong.
   let loadedAt = $state(now());
+  /** When it was asked last, answered or not. */
+  let askedAt = 0;
   let clock = $state(now());
 
   const note = $derived(
@@ -137,7 +140,10 @@
     return cause instanceof Error ? cause.message : String(cause);
   }
 
-  async function load(): Promise<void> {
+  /** `quietly`: the page does it by itself, and what it says stays when the
+   * site does not answer. */
+  async function load(quietly = false): Promise<void> {
+    askedAt = now();
     try {
       const next = await getCarrierLink();
       answer =
@@ -149,7 +155,7 @@
       clock = loadedAt;
     } catch (cause) {
       // Not signed in is not a problem to report here; the page says so.
-      if (!(cause instanceof ApiError && cause.status === 401)) {
+      if (!quietly && !(cause instanceof ApiError && cause.status === 401)) {
         failed = true;
         problem = 'The carrier link could not be checked just now.';
       }
@@ -208,12 +214,27 @@
     }
   }
 
+  /** The page is left open for hours, and its Carrier button says when the last
+   * list came. A few rows of the member's own. */
+  const AGAIN_EVERY_MS = 5 * 60_000;
+  function again(): void {
+    if (busy || !answer || now() - askedAt < AGAIN_EVERY_MS) return;
+    void load(true);
+  }
+
   onMount(() => {
     void load().then(() => {
       if (cameBack(search, answer?.links.length ?? 0)) onreturned?.();
     });
-    const timer = setInterval(() => (clock = now()), 15_000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      clock = now();
+      if (document.visibilityState === 'visible') again();
+    }, 15_000);
+    const stop = onComingBack(again);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
   });
 </script>
 

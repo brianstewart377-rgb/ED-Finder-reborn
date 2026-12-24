@@ -6,6 +6,7 @@
   import { tick } from 'svelte';
   import CopyText from '$lib/components/CopyText.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import { thisMinute } from '$lib/words/this-minute';
   import CarrierFuelLine from './CarrierFuelLine.svelte';
   import CarrierGone from './CarrierGone.svelte';
   import { siteSaid } from './site-said';
@@ -23,7 +24,7 @@
     haulingTo,
     onretry,
     onchanged,
-    now = () => Date.now(),
+    now = () => thisMinute().valueOf(),
   }: {
     /** What the site says, or null until it has. */
     answer: HaulCarriersAnswer | null;
@@ -36,7 +37,6 @@
     now?: () => number;
   } = $props();
 
-  // The clock as the answer came: the panel is shut most of the time.
   const read = $derived(answer ? now() : 0);
 
   // The carrier just said to be gone, to put it back. It leaves the list at
