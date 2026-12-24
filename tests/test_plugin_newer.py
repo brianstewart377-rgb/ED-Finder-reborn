@@ -181,7 +181,7 @@ def test_nothing_is_asked_or_sent_for_it():
         return status, {**told, "newest_plugin": "9.0.0"}
     after.route.ask = answered
     waits = [[one.later(seconds) for seconds in (0, 61, 61)] for one in (before, after)]
-    assert waits[0] == waits[1] and before.site.asked == after.site.asked == [{}] * 3
+    assert waits[0] == waits[1] and before.site.asked == after.site.asked == [{"playing": False}] * 3
 
 
 def test_the_site_says_it_under_the_name_the_plugin_reads_and_only_what_it_gives_out(monkeypatch):

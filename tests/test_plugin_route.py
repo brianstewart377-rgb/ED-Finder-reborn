@@ -106,7 +106,7 @@ def buys(stop) -> str:
 
 
 def test_the_next_stop_its_system_and_what_to_buy_there(pilot):
-    assert pilot.site.asked == [{}]
+    assert pilot.site.asked == [{"playing": False}]
     assert pilot.lines() == ["Next stop, 1 of 3: ".replace(",", "") + STOPS[0]["station"], STOPS[0]["system"], buys(STOPS[0])]
     said = pilot.route.said()
     assert said.system == STOPS[0]["system"] and said.back is False
@@ -184,7 +184,7 @@ def test_with_nothing_sent_nothing_is_shown():
     pilot.line("Undocked")
     pilot.route.next()
     pilot.route.back()
-    assert pilot.lines() == [] and pilot.later() == 60 and pilot.site.asked == [{}, {}]
+    assert pilot.lines() == [] and pilot.later() == 60 and pilot.site.asked == [{"playing": False}, {"playing": True}]
 
 
 def test_it_moves_on_when_they_have_docked_there_bought_it_and_left(pilot):
@@ -200,7 +200,8 @@ def test_it_moves_on_when_they_have_docked_there_bought_it_and_left(pilot):
     assert pilot.lines()[0] == "Next stop 2 of 3: " + STOPS[1]["station"]
     # At once, not at the next minute; and nothing of what was bought is in it.
     pilot.later(0)
-    assert pilot.site.asked[-1] == {"move": {"route_id": pilot.site.now["route_id"], "was": 0, "done": 1}}
+    assert pilot.site.asked[-1] == {
+        "move": {"route_id": pilot.site.now["route_id"], "was": 0, "done": 1}, "playing": True}
     assert pilot.site.now["done"] == 1
 
 
@@ -472,7 +473,7 @@ def test_moved_on_the_page_it_follows_and_does_not_take_it_back(pilot):
     assert pilot.place() == 0
     asked = len(pilot.site.asked)
     pilot.later()
-    assert pilot.site.asked[asked:] == [{}]
+    assert pilot.site.asked[asked:] == [{"playing": False}]
 
 
 def test_pressed_while_the_site_is_answering_it_goes_with_the_next_round(pilot):
@@ -509,7 +510,7 @@ def test_once_a_minute_with_the_game_and_every_five_without(pilot):
 
 
 @pytest.mark.parametrize("answer, wait", [
-    (OSError("no way"), 60), (503, 60), ((503, 3600), 3600), ((503, 10 ** 8), 3600), (429, 60), (404, 3600), (422, 3600),
+    (OSError("no way"), 60), (503, 60), ((503, 3600), 3600), ((503, 10 ** 8), 3600), (429, 60), (404, 3600), (405, 3600),
     (200, 60), ((200, {"route": {"kind": "scouting"}}), 60)], ids=str)
 def test_a_site_that_is_old_slow_or_away_is_left_alone_and_the_stop_stays(pilot, answer, wait):
     pilot.site.answers = [answer]
@@ -520,6 +521,58 @@ def test_a_site_that_is_old_slow_or_away_is_left_alone_and_the_stop_stays(pilot,
     assert len(pilot.site.asked) == asked and pilot.lines()[0].startswith("Next stop 2")
     pilot.later(1)
     assert pilot.site.now["done"] == 1
+
+
+def test_it_says_at_once_when_the_game_starts_and_ends(both):
+    def told(seconds: float) -> list:
+        before = len(both.site.asked)
+        both.later(seconds)
+        return [(one["fid"], one.get("playing")) for one in both.site.asked[before:]]
+
+    both.line("Music", {"FID": ONE})
+    assert told(1) == [] and told(60) == [(ONE, True)]
+    for ends in ("Shutdown", "ShutDown"):
+        both.line(ends, {"FID": ONE})
+        both.game = False
+        assert told(1) == [(ONE, False)]
+        # EDMC says it as well, after the game itself.
+        both.line("ShutDown", {"FID": ONE})
+        assert told(299) == [] and told(1) == [(ONE, False)]
+        both.game = True
+        both.line("Fileheader")
+        assert told(1) == []
+        both.line("LoadGame", {"FID": ONE}, FID=ONE)
+        assert told(1) == [(ONE, True)]
+    # The other one, by way of the game's menu.
+    both.line("Commander", {"FID": TWO}, FID=TWO)
+    assert told(1) == [(TWO, True)]
+    # And in a new game: never the one before, who is not in it.
+    both.line("Shutdown", {"FID": TWO})
+    told(1)
+    both.line("Fileheader", {"FID": TWO})
+    both.line("Commander", {"FID": ONE}, FID=ONE)
+    both.line("LoadGame", {"FID": ONE}, FID=ONE)
+    assert told(1) == [(ONE, True)]
+    # In somebody else's ship they play as well.
+    both.line("Shutdown")
+    told(1)
+    both.line("Location", {"FID": ONE}, Multicrew=True)
+    assert told(1) == [(ONE, True)]
+
+
+def test_where_edmc_does_not_see_the_game_it_does_not_say_that_it_runs(both):
+    both.game = False
+    both.line("Music", {"FID": ONE})
+    both.later(300)
+    assert both.site.asked[-1] == {"fid": ONE}
+
+
+def test_a_site_that_does_not_know_the_word_is_asked_without_it(pilot):
+    pilot.site.answers = [422]
+    assert pilot.later() == 0
+    pilot.later(0)
+    pilot.later()
+    assert [one.get("playing") for one in pilot.site.asked[1:]] == [False, None, None]
 
 
 def test_failing_again_and_again_waits_longer_and_a_refused_key_waits_for_the_settings(pilot):
@@ -605,12 +658,12 @@ def both():
 
 
 def test_it_says_who_is_flying_and_shows_theirs(both):
-    assert both.site.asked == [{"fid": ONE}] and both.lines()[0].startswith("Next stop 1 of 3")
+    assert both.site.asked == [{"fid": ONE, "playing": True}] and both.lines()[0].startswith("Next stop 1 of 3")
     both.line("LoadGame", FID=TWO)
     # Not the first one's meanwhile, and not only at the next minute.
     assert both.lines() == []
     both.later(0)
-    assert both.site.asked[-1] == {"fid": TWO} and both.lines()[0].startswith("Next stop 1 of 2")
+    assert both.site.asked[-1] == {"fid": TWO, "playing": True} and both.lines()[0].startswith("Next stop 1 of 2")
     # EDMC names the commander with each line; the same one asks for nothing more.
     asked = len(both.site.asked)
     both.line("Music", {"FID": TWO})
@@ -628,7 +681,7 @@ def test_while_nobody_flies_it_says_whose_stops_they_are():
     # The site gives a name only to who does not say, and only with more than one commander.
     pilot.site.name = "Test Commander Two"
     pilot.later(0)
-    assert pilot.site.asked == [{}]
+    assert pilot.site.asked == [{"playing": False}]
     assert pilot.lines()[:2] == ["Next stop 1 of 2: " + STOPS[1]["station"], "For Test Commander Two"]
     pilot.site.name = None
     pilot.line("LoadGame", FID=TWO)
@@ -994,8 +1047,9 @@ def test_a_window_that_fails_and_a_broken_config_go_no_further(monkeypatch):
 def test_the_settings_and_the_guide_say_what_is_sent():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     assert route.ADDRESS == PLUGIN and MIGRATION.exists()
-    for said in ("stops from the Haul page, or a trip, it says which of them is next", "Once a minute it asks"):
+    for said in ("stops from the Haul page, or a trip, it says which of them is next", "Once a minute it asks",
+                 "says whether the game is running"):
         assert said in plugin.ALWAYS_SENT, said
     for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", route.COPY, "Take it off",
-                 "sold out 20 minutes ago", "says whose they are"):
+                 "sold out 20 minutes ago", "says whose they are", "whether the game is running", "not written down"):
         assert said in guide, said

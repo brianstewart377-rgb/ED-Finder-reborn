@@ -7,6 +7,7 @@
 // happened before the site began to note any of this is not known.
 import type { PluginCommander, PluginKey } from '$lib/api/plugin';
 import { clockAndDay, heardAgo } from '$lib/features/haul/haul';
+import { LANGUAGE } from '$lib/words/figures';
 
 const MINUTE = 60_000;
 /** The plugin asks for stops every five minutes with the game shut, and the site
@@ -82,11 +83,20 @@ export function pcOf(key: PluginKey, now: Date): Pc {
   }));
   const inTouch = now.valueOf() - time(key.last_used_at) < IN_TOUCH_MS;
   const used = Boolean(key.last_used_at);
+  const playing = key.playing ?? [];
   return {
     key,
     inTouch,
-    badge: inTouch ? 'In touch' : used ? 'Silent' : 'Not used yet',
-    touch: touchOf(key, inTouch, now),
+    badge: playing.length
+      ? 'Playing now'
+      : inTouch
+        ? 'In touch'
+        : used
+          ? 'Silent'
+          : 'Not used yet',
+    touch: playing.length
+      ? `${new Intl.ListFormat(LANGUAGE).format(playing)} ${playing.length > 1 ? 'are' : 'is'} playing there now.`
+      : touchOf(key, inTouch, now),
     version: key.plugin_version ?? null,
     newer: key.newer_version ?? null,
     commanders,

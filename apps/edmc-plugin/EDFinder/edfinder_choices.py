@@ -47,7 +47,8 @@ ALWAYS_SENT = (
     "construction site's list of goods; the systems you claim and give up; your ship's cargo space; your fleet carrier's number, "
     "call sign, cargo, free space and fuel, and the goods you move to or from it. And that you started the game, bought "
     "something at a market or bought a carrier: only that, not what or for how much. Once a minute it asks whether there "
-    "are stops for you, also with that ID, and if you have sent stops from the Haul page, or a trip, it says which of "
+    "are stops for you, also with that ID, and says whether the game is running, so that ED-Finder's pages go by the "
+    "commander you are playing; and if you have sent stops from the Haul page, or a trip, it says which of "
     "them is next. Your credits and your carrier's bank balance are never sent.")
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (

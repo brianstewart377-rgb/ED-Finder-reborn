@@ -40,7 +40,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import hashlib
 import math
 from typing import Any, Final, NamedTuple
@@ -633,6 +633,15 @@ SELECT system_id64::text AS system_id64, seen_at
  ORDER BY seen_at DESC
  LIMIT 1
 """
+# What only somebody who explores does; a hauler jumps and scans stars too. By
+# journal_event_commander_time_idx, the lines since then.
+EXPLORED_SQL = """
+SELECT max(event_timestamp)
+  FROM v3_private.journal_event
+ WHERE owner_account_id = $1 AND owner_commander_id = $2 AND event_timestamp > $3
+   AND event_type IN ('ScanOrganic', 'SAAScanComplete', 'FSSAllBodiesFound')
+"""
+EXPLORED_LATELY: Final = timedelta(hours=12)
 NAME_SQL = "SELECT name FROM {schema}.systems WHERE id64 = $1"
 BIGGEST_ID: Final = (1 << 63) - 1
 
@@ -661,6 +670,12 @@ class LastSeen:
     name: str
     seen_at: datetime
     source: str
+
+
+async def explored(connection: asyncpg.Connection, account_id: uuid.UUID, whose: Whose) -> datetime | None:
+    """When this commander last explored, if that was lately."""
+    return await connection.fetchval(EXPLORED_SQL, account_id, whose.commander_id,
+                                     datetime.now(timezone.utc) - EXPLORED_LATELY)
 
 
 async def last_seen(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID,

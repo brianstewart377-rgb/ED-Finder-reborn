@@ -1828,6 +1828,7 @@ export type ExobiologyCommanderSeen = {
     source?: 'plugin' | 'journal' | 'construction_site' | null;
     longest_jump?: ExobiologyLongestJump | null;
     place?: ExobiologyCoords | null;
+    plays?: ExobiologyPlays | null;
     /**
      * Commander
      */
@@ -1837,9 +1838,9 @@ export type ExobiologyCommanderSeen = {
      */
     journal_fid: string;
     /**
-     * Changed Over
+     * Explored At
      */
-    changed_over?: boolean;
+    explored_at?: string | null;
 };
 
 /**
@@ -2276,6 +2277,26 @@ export type ExobiologyPlace = {
 };
 
 /**
+ * ExobiologyPlays
+ *
+ * Whether a commander is in the game (edfinder_api/playing.py).
+ */
+export type ExobiologyPlays = {
+    /**
+     * Now
+     */
+    now: boolean;
+    /**
+     * Since
+     */
+    since: string;
+    /**
+     * Pc
+     */
+    pc?: string | null;
+};
+
+/**
  * ExobiologySample
  *
  * One sample not sold yet.
@@ -2640,6 +2661,7 @@ export type ExobiologyWhereSeen = {
     source?: 'plugin' | 'journal' | 'construction_site' | null;
     longest_jump?: ExobiologyLongestJump | null;
     place?: ExobiologyCoords | null;
+    plays?: ExobiologyPlays | null;
     /**
      * Commanders
      */
@@ -7202,6 +7224,10 @@ export type PluginKey = {
      */
     newer_version?: string | null;
     /**
+     * Playing
+     */
+    playing?: Array<string>;
+    /**
      * Commanders
      */
     commanders?: Array<PluginCommander>;
@@ -7309,6 +7335,10 @@ export type PluginRouteAsked = {
      * Fid
      */
     fid?: string | null;
+    /**
+     * Playing
+     */
+    playing?: boolean | null;
     move?: RouteMove | null;
 };
 

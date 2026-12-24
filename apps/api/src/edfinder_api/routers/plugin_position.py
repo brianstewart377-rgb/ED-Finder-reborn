@@ -19,6 +19,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from edfinder_api import playing
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.exobiology import position
@@ -89,7 +90,8 @@ async def send_plugin_position(
             if not FID_PATTERN.fullmatch(body.fid) or body.fid not in linked:
                 raise HTTPException(403, NOT_LINKED)
             kept = await position.keep(conn, key.account_id, body.fid, body.system, seen_at)
-        await heard.note_place(conn, key.plugin_key_id, body.fid, seen_at)
+        newest = await heard.note_place(conn, key.plugin_key_id, body.fid, seen_at)
+    playing.told(key.plugin_key_id, key.account_id, body.fid, newest)
     return PluginPositionKept(kept=kept)
 
 

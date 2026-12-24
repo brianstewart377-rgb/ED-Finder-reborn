@@ -200,20 +200,21 @@ describe('what is on board, on a page left open', () => {
       holdings: [together, one, { ...two, total_cr: one.total_cr }],
     });
     commanderShown.set('all');
-    const theyFly = (last: typeof one, before: typeof one, minutes: number) =>
+    const theyFly = (last: typeof one, before: typeof one, playing = 2) =>
       vi.mocked(api.getExobiologyLastSeen).mockImplementation(async () => {
         const commanders = [last, before].map((whose, at) => ({
           system: whose === one ? ETA : SOL,
-          seen_at: new Date(Date.now() - at * minutes * MINUTE).toISOString(),
+          seen_at: new Date(Date.now() - at * MINUTE).toISOString(),
           source: 'plugin' as const,
           commander: whose.commander!,
           journal_fid: whose.journal_fid!,
+          plays: { now: at < playing, since: '2026-12-21T20:00:00Z' },
         }));
         return { ...commanders[0], commanders };
       });
-    theyFly(one, two, 1);
+    theyFly(one, two);
     await openMine();
-    theyFly(two, one, 1);
+    theyFly(two, one);
     await later(5);
     // The page is opened again: by then the site alone would go by Two.
     cleanup();
@@ -222,7 +223,7 @@ describe('what is on board, on a page left open', () => {
     await later(1);
     expect(whereToSell.mock.lastCall?.[0]).toBe(one.journal_fid);
     // One has stopped, and Two flies.
-    theyFly(two, one, 11);
+    theyFly(two, one, 1);
     await later(2);
     expect(whereToSell.mock.lastCall?.[0]).toBe(two.journal_fid);
   });

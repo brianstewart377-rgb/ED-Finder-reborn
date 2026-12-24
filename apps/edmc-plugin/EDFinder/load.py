@@ -69,10 +69,12 @@ It asks the site for the builds you chose there, with your commander's Frontier
 ID, when something has changed, and once a minute while they are the ones you
 ticked on the Haul page; what is in your ship stays on this PC.
 
-And once a minute while the game runs, every five minutes otherwise: whether you
-have sent stops from the Haul page or a trip from the Map page (route.py). It is
-asked with your key and the Frontier ID of the commander who is flying, since each
-has stops of their own, and nothing else. When you leave a stop, or press Next or Back, the site is told
+And once a minute while the game runs, every five minutes otherwise, and at once
+when it starts or ends: whether you have sent stops from the Haul page or a trip
+from the Map page (route.py). It is asked with your key, the Frontier ID of who is
+flying, since each commander has stops of their own, and whether the game is running,
+so that ED-Finder's pages go by the commander you are playing; nothing else, and that
+is not written down there. When you leave a stop, or press Next or Back, the site is told
 which stop is next, so that the page shows the same; not what you bought there.
 With the answer comes the number of the plugin the site gives out. When that is
 newer than this one the window says so, once each time EDMC runs. It only says it:

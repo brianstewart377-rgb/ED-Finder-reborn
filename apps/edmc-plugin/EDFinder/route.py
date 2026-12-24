@@ -32,7 +32,9 @@ out again. Waking up elsewhere after the ship was lost is no jump.
 
 ED-Finder is asked for the list once a minute while the game runs and every five
 minutes otherwise, since the page is where it is sent from and nothing in the
-game says so. That, and the moving on, is on a thread and a connection of its
+game says so. With that question it is told who is flying and whether the game runs,
+and it is asked at once when the game is started or shut, or another commander
+enters it: so its pages know whose place to go by. That, and the moving on, is on a thread and a connection of its
 own; the window looks for something new to draw a few times a second, on EDMC's
 main thread. Nothing that goes wrong here reaches EDMC.
 
@@ -236,6 +238,10 @@ class Route:
         self.here = False
         # Whose ship that is, and whose stops are asked for.
         self.pilot: Any = None
+        # They are in the game, by what it has said last; and whether ED-Finder is told.
+        # One from before 0.14.0 refuses the word.
+        self.playing = False
+        self.tells = True
         # While that is not known: whose stops ED-Finder says these are.
         self.whose = ""
         # What was gone from the shelf at the stop that is next, and when that was seen.
@@ -264,9 +270,10 @@ class Route:
             return
         kind = entry.get("event")
         state = state if isinstance(state, dict) else {}
-        if entry.get("Taxi") is True or entry.get("Multicrew") is True:
-            return  # their own ship stays where it is
         with self.lock:
+            self._in_the_game(kind)
+            if entry.get("Taxi") is True or entry.get("Multicrew") is True:
+                return  # their own ship stays where it is
             self._flown_by(state.get("FID") or (entry.get("FID") if kind == "LoadGame" else None))
             if kind in ("FSDJump", "CarrierJump", "Location"):
                 self._arrived(whole(entry.get("SystemAddress")), entry.get("OnFoot") is True)
@@ -292,6 +299,26 @@ class Route:
                 count = whole(entry.get("Count")) or 0
                 self._buys(str(entry.get("Type") or "").strip().lower(), count if kind == "MarketBuy" else -count)
 
+    def _in_the_game(self, kind: Any) -> None:
+        """ED-Finder is told at once when that has changed. EDMC says "ShutDown" of a game
+        that ended without a word; and the first lines of one come before it is known who
+        enters it."""
+        playing = kind not in ("Shutdown", "ShutDown")
+        if playing == self.playing or kind in ("Fileheader", "Commander"):
+            return
+        self.playing = playing
+        self._ask_now()
+
+    def _ask_now(self) -> None:
+        if self.failures == 0:
+            self.not_before = 0.0
+        self.wake.set()
+
+    def _runs(self) -> Optional[bool]:
+        """None: the game says that it runs, and EDMC does not see it. On some PCs it cannot,
+        and then it would not see it end either."""
+        return False if not self.playing else True if self.running() else None
+
     def _flown_by(self, pilot: Any) -> None:
         """Another commander's ship is somewhere else, and says nothing of this one's."""
         if not pilot or pilot == self.pilot:
@@ -311,9 +338,7 @@ class Route:
             self.bought, self.visit, self.left = {}, 0, None
             self._changed()
         # Theirs are asked for at once.
-        if self.failures == 0:
-            self.not_before = 0.0
-        self.wake.set()
+        self._ask_now()
 
     def _moving(self, route: Stops) -> dict:
         return {"route_id": route.id, "was": self.known, "done": route.done}
@@ -462,9 +487,7 @@ class Route:
         self.here = False
         self._see_where()
         self._changed()
-        if self.failures == 0:
-            self.not_before = 0.0
-        self.wake.set()
+        self._ask_now()
 
     # -- what was bought at the stop, kept over a restart of EDMC
 
@@ -537,6 +560,9 @@ class Route:
         body: dict = {"move": moving} if moving else {}
         if isinstance(pilot, str) and FID.match(pilot):
             body["fid"] = pilot
+        playing, runs = self.playing, self._runs()
+        if self.tells and runs is not None:
+            body["playing"] = runs
         try:
             answer = self.ask(site.rstrip("/") + ADDRESS, body, key)
             status, more = answer if isinstance(answer, tuple) else (answer, None)
@@ -548,6 +574,9 @@ class Route:
         if status == 401:
             self.refused = True
             return WAIT_MOST_SECONDS
+        if status == 422 and "playing" in body:
+            self.tells = False
+            return 0.0
         if status in (404, 405, 422):
             # An ED-Finder from before this, or a list this plugin cannot be told.
             return self._failed(WAIT_MOST_SECONDS)
@@ -558,7 +587,7 @@ class Route:
             if owed is not None:
                 # The answer was the list of who is flying now, all the same.
                 self.owed.remove(owed)
-            again = bool(self.owed) or self.pilot != pilot or (
+            again = bool(self.owed) or self.pilot != pilot or self.playing != playing or (
                 self.route is not None and self.route.done != self.known)
         return 0.0 if again else self._later(GAME_EVERY_SECONDS if self.running() else IDLE_EVERY_SECONDS)
 

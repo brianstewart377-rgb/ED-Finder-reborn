@@ -5,6 +5,7 @@
   import {
     BOXES,
     NEVER_SENT,
+    SENT_EACH_MINUTE,
     SENT_FOR_HAUL,
     SENT_IF_USED,
     type Sent,
@@ -26,6 +27,8 @@
   <h3>Always, for Haul</h3>
   <p>As you play, each with its time and your commander's Frontier ID.</p>
   {@render list(SENT_FOR_HAUL)}
+  <h3>Always, for whose place the pages go by</h3>
+  {@render list([SENT_EACH_MINUTE])}
   <h3>If you use these</h3>
   {@render list(SENT_IF_USED)}
   <h3>Only with its box ticked</h3>

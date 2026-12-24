@@ -632,7 +632,7 @@ describe('the front page of a member', () => {
     // One has stopped, and it is their list all the same, also after a pick.
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(11, 0));
     expect(await from()).toContain('Test Commander One was seen there');
-    whosePlace.pick('F2');
+    whosePlace.pick({ fid: 'F2', during: '' });
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer(3000, 0));
     expect(await from()).toContain('Test Commander One was seen there');
     // One that was kept before that was known goes by the one seen last.
@@ -653,11 +653,13 @@ describe('the front page of a member', () => {
       source: 'plugin' as const,
       commander: whose.commander!,
       journal_fid: whose.journal_fid!,
+      plays: { now: playing.includes(whose), since: '2026-12-14T20:00:00Z' },
     });
     const answers = (...commanders: ReturnType<typeof seen>[]) =>
       vi
         .mocked(api.getExobiologyLastSeen)
         .mockResolvedValue({ ...commanders[0], commanders });
+    let playing = [one, two];
     const soldFrom = async () => {
       cleanup();
       vi.mocked(api.getExobiologyWhereToSell).mockClear();
@@ -671,7 +673,8 @@ describe('the front page of a member', () => {
     answers(seen(two, 1, 0), seen(one, 0, 9));
     expect(await soldFrom()).toEqual([one.journal_fid]);
     // That one has stopped.
-    answers(seen(two, 1, 0), seen(one, 0, 11));
+    playing = [two];
+    answers(seen(two, 1, 0), seen(one, 0, 1));
     expect(await soldFrom()).toEqual([two.journal_fid]);
   });
 
@@ -737,7 +740,7 @@ describe('the front page of a member', () => {
     await tick();
     expect(from()).toHaveTextContent(`From ${first.system.name}.`);
     commanderShown.set('all');
-    whosePlace.pick(holds.journal_fid!);
+    whosePlace.pick({ fid: holds.journal_fid!, during: '' });
     await waitFor(() =>
       expect(from()).toHaveTextContent(
         `From ${system.name}. ${holds.commander} was seen there 17 minutes ago.`,

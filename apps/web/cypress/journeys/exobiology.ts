@@ -419,7 +419,20 @@ describe('What a member does on the Exobiology page', () => {
           system: found.start,
           place: found.places[found.start.id64],
         };
-        let two = { ...second, who: 'Two' as const, ago: 17, ly: 14.2 };
+        type Pc = string | null;
+        let two = {
+          ...second,
+          who: 'Two' as const,
+          ago: 17,
+          ly: 14.2,
+          pc: null as Pc,
+        };
+        let one = {
+          who: 'One' as const,
+          ago: 1,
+          ly: 30,
+          pc: 'gaming PC' as Pc,
+        };
         let [flies, now] = [start, AN_HOUR_AFTER];
         // The page is opened once: a first visit that is slow to go away makes
         // a search too, and it would be counted with the one of the second.
@@ -429,13 +442,7 @@ describe('What a member does on the Exobiology page', () => {
           () =>
             cy
               .intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
-                request.reply(
-                  lastSeenIn(
-                    now,
-                    { ...flies, who: 'One', ago: 1, ly: 30 },
-                    two,
-                  ),
-                ),
+                request.reply(lastSeenIn(now, { ...flies, ...one }, two)),
               )
               .as('looked'),
         );
@@ -453,7 +460,7 @@ describe('What a member does on the Exobiology page', () => {
         };
         cy.get('[data-testid=exo-last-place]').should(
           'have.text',
-          'Test Commander One was seen there 1 minute ago.',
+          'Test Commander One is playing on the gaming PC, and is there now.',
         );
         cy.get('[data-testid=exo-go]').click();
         cy.contains('[data-testid=exo-go]', 'Done, copy the next');
@@ -462,7 +469,7 @@ describe('What a member does on the Exobiology page', () => {
         cy.get('[data-testid=exo-next]').should('contain.text', 'Here · 0 ly');
         cy.get('[data-testid=exo-last-place]').should(
           'contain.text',
-          `Test Commander One is in ${first.system.name} now. Distances are from there.`,
+          `Test Commander One is playing on the gaming PC, in ${first.system.name}. Distances are from there.`,
         );
         cy.get('[data-testid=exo-go]').click();
         cy.get('[data-testid=exo-next]')
@@ -494,15 +501,15 @@ describe('What a member does on the Exobiology page', () => {
         );
         // The other one flies as well, on another PC: that is said, and the list
         // stays as it is.
-        cy.then(() => (two = { ...two, ago: 0 }));
+        cy.then(() => (two = { ...two, ago: 0, pc: 'laptop' }));
         lookAgain(9);
         cy.get('[data-testid=exo-other-place]').should(
           'contain.text',
-          `Test Commander Two is in ${second.system.name} now.`,
+          `Test Commander Two is playing on the laptop, in ${second.system.name}.`,
         );
         cy.get('[data-testid=exo-last-place]').should(
           'contain.text',
-          `Test Commander One is in ${first.system.name} now. Distances are from there.`,
+          `Test Commander One is playing on the gaming PC, in ${first.system.name}. Distances are from there.`,
         );
         nothingScrollsSideways();
         cy.checkA11y();
@@ -538,12 +545,23 @@ describe('What a member does on the Exobiology page', () => {
           .and('contain.text', "Back to Test Commander Two's list");
         cy.get('[data-testid=exo-last-place]').should(
           'contain.text',
-          `Test Commander One is in ${first.system.name} now.`,
+          `Test Commander One is playing on the gaming PC, in ${first.system.name}.`,
         );
         cy.get('[data-testid=exo-next]').should(
           'contain.text',
           second.system.name,
         );
+        // They change commander on that PC: it follows, with nothing pressed.
+        cy.then(() => {
+          one = { ...one, pc: null };
+          two = { ...two, pc: 'gaming PC' };
+        });
+        lookAgain(1);
+        cy.get('[data-testid=exo-last-place]').should(
+          'contain.text',
+          'Test Commander Two is playing on the gaming PC',
+        );
+        cy.contains('button', "Back to Test Commander One's list");
         cy.get('@targets.all').should('have.length', 2);
       });
     });

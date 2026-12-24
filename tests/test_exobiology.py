@@ -26,11 +26,12 @@ from slowapi.errors import RateLimitExceeded
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
+from edfinder_api import playing  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import cells, flown_past, jump_range, ranking, regions, rules, sightings, targets, to_sell  # noqa: E402
-from edfinder_api.haul import claims, heard  # noqa: E402
+from edfinder_api.haul import claims, heard, keys  # noqa: E402
 from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
@@ -1041,8 +1042,8 @@ def test_each_of_two_commanders_comes_with_a_place_and_a_jump_of_their_own(site,
     assert set(asked) == {MEMBER}
 
 
-def test_it_says_up_to_when_they_were_there_and_who_has_changed_over(site, places, monkeypatch):
-    """One jumped in 36 minutes ago and is on foot. Two was on the same PC before."""
+def test_it_says_up_to_when_they_were_there_and_who_is_playing(site, places, monkeypatch):
+    """One jumped in 36 minutes ago and is on foot. Two hauls on the laptop."""
     ids, pc, laptop = {"F1": uuid.uuid4(), "F2": uuid.uuid4()}, uuid.uuid4(), uuid.uuid4()
 
     def ago(minutes: int) -> datetime:
@@ -1050,7 +1051,7 @@ def test_it_says_up_to_when_they_were_there_and_who_has_changed_over(site, place
 
     where = {ids["F1"]: targets.LastSeen(SOL, "Sol", ago(36), "plugin"),
              ids["F2"]: targets.LastSeen(5, "Far Out", ago(20), "plugin")}
-    lines = []
+    lines, plays, looked = [], {}, []
 
     async def commanders(*_):
         return [{"commander_id": ids[fid], "journal_fid": fid, "commander_name": fid} for fid in ids]
@@ -1061,23 +1062,36 @@ def test_it_says_up_to_when_they_were_there_and_who_has_changed_over(site, place
     async def newest(*_):
         return [heard.Newest(*line) for line in lines]
 
+    async def explored(_, account_id, whose):
+        looked.append(whose.journal_fid)
+        return ago(5) if whose.journal_fid == "F1" else None
+
+    async def pcs(*_):
+        return [{"plugin_key_id": pc, "label": "gaming PC"}, {"plugin_key_id": laptop, "label": "laptop"}]
+
     monkeypatch.setattr(route, "verified_commanders", commanders)
     monkeypatch.setattr(targets, "last_seen", last_seen)
+    monkeypatch.setattr(targets, "explored", explored)
     monkeypatch.setattr(heard, "newest", newest)
+    monkeypatch.setattr(keys, "list_keys", pcs)
+    monkeypatch.setattr(playing, "of", lambda account, fid: plays.get(fid) if account == MEMBER else 1 / 0)
 
     def told():
         answer = site("/api/v1/exobiology/last-seen").json()
         # What stands beside the list is of whoever was seen last.
-        assert answer["system"] == answer["commanders"][0]["system"] and answer["seen_at"] == answer["commanders"][0]["seen_at"]
+        assert all(answer[name] == answer["commanders"][0][name] for name in ("system", "seen_at", "plays"))
         return [(one["journal_fid"], (SEEN_AT - datetime.fromisoformat(one["seen_at"])) / timedelta(minutes=1),
-                 one["changed_over"]) for one in answer["commanders"]]
+                 one["plays"] and (one["plays"]["now"], one["plays"]["pc"]), one["explored_at"] is not None)
+                for one in answer["commanders"]]
 
-    assert told() == [("F2", 20, False), ("F1", 36, False)]
+    assert told() == [("F2", 20, None, False), ("F1", 36, None, False)]
     lines = [(pc, "F1", ago(3)), (pc, "F2", ago(20))]
-    assert told() == [("F1", 3, False), ("F2", 20, True)]
-    # Each on a PC of their own.
+    plays = {"F1": playing.Plays(True, ago(50), pc), "F2": playing.Plays(False, ago(51))}
+    assert told() == [("F1", 3, (True, "gaming PC"), False), ("F2", 20, (False, None), False)] and looked == []
+    # Each on a PC of their own: then it is asked who explores.
     lines = [(pc, "F1", ago(3)), (laptop, "F2", ago(2))]
-    assert told() == [("F2", 2, False), ("F1", 3, False)]
+    plays["F2"] = playing.Plays(True, ago(9), laptop)
+    assert told() == [("F2", 2, (True, "laptop"), False), ("F1", 3, (True, "gaming PC"), True)]
 
 
 def test_one_commander_is_not_listed_apart(site, places):

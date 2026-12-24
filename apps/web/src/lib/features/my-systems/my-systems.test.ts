@@ -61,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   queryClient.clear();
+  whosePlace.pick(null);
   signedIn(true);
   vi.mocked(getExobiologyLastSeen).mockResolvedValue({
     system: { id64: SOL, name: 'Sol', x: 0, y: 0, z: 0 },
@@ -207,9 +208,25 @@ describe.each(['reference', 'search'] as const)('the %s box', (which) => {
     // Whose builds are looked at is no matter.
     commanderShown.set('F2');
     expect(await here()).toEqual(['Where you are', first, second]);
-    whosePlace.pick('F2');
+    whosePlace.pick({ fid: 'F2', during: '' });
     expect(await here()).toEqual(['Where you are', second, first]);
     whosePlace.pick(null);
+    // Two plays, though it is One who was seen last.
+    queryClient.clear();
+    const since = '2026-12-24T11:00:00Z';
+    const commanders = [
+      { ...one, plays: { now: false, since } },
+      { ...two, plays: { now: true, since, pc: 'laptop' } },
+    ];
+    vi.mocked(getExobiologyLastSeen).mockResolvedValue({
+      ...one,
+      commanders,
+    } as Awaited<ReturnType<typeof getExobiologyLastSeen>>);
+    expect(await here()).toEqual([
+      'Where you are',
+      'LP 634-1 Test Commander Two, playing now',
+      first,
+    ]);
   });
 
   it('works by the keyboard alone: down, up, Enter and Escape', async () => {
