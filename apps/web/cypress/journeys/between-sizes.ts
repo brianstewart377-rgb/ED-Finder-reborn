@@ -2,6 +2,7 @@ import {
   AN_HOUR_AFTER,
   aMembersNotes,
   aSignedOutVisitor,
+  canSetText,
   LP_634_1,
   noPaceYet,
   noStopsSent,
@@ -9,6 +10,7 @@ import {
   placesToSell,
   SOL,
   plansStayInTheBrowser,
+  setText,
   theSystemsPageAnswers,
   unanswered,
   withoutGraphics,
@@ -82,6 +84,41 @@ function everythingHasItsPlace(where: string): void {
   }
 }
 
+/** What is wrong with the header: something of it is off the page, over
+ * something else or too small to press, or a name is on more than one line. */
+function wrongWithTheHeader(page: Document): string[] {
+  const width = page.documentElement.clientWidth;
+  const parts = [
+    ...page.querySelectorAll<HTMLElement>(
+      '.workspace-header :is(.brand, nav a, button, .commander-link)',
+    ),
+  ].map((part) => ({
+    is: part.textContent?.trim() || part.className,
+    at: part.getBoundingClientRect(),
+  }));
+  const wrong = parts.flatMap(({ is, at }, index) => [
+    ...(at.left < 0 || at.right > width + 0.5 ? [`${is} is off the page`] : []),
+    ...(at.width < 24 || at.height < 24 ? [`${is} is too small`] : []),
+    ...parts
+      .slice(index + 1)
+      .filter(
+        (other) =>
+          Math.min(at.right, other.at.right) -
+            Math.max(at.left, other.at.left) >
+            1 &&
+          Math.min(at.bottom, other.at.bottom) -
+            Math.max(at.top, other.at.top) >
+            1,
+      )
+      .map((other) => `${is} is over ${other.is}`),
+  ]);
+  const letters = parseFloat(getComputedStyle(page.documentElement).fontSize);
+  for (const name of page.querySelectorAll('.commander-names > span'))
+    if (name.getBoundingClientRect().height > 2 * letters)
+      wrong.push(`${name.textContent} is on more than one line`);
+  return wrong;
+}
+
 describe('What a member sees in a window between a phone and a desk', () => {
   beforeEach(() => {
     unanswered.length = 0;
@@ -94,6 +131,47 @@ describe('What a member sees in a window between a phone and a desk', () => {
       ).to.deep.equal([]),
     );
   });
+
+  afterEach(() => {
+    if (canSetText) setText(100);
+  });
+
+  // Two commanders, with names of 22 letters.
+  (canSetText ? it : it.skip)(
+    'has all of the header at hand, whatever the size of the text',
+    () => {
+      aSignedOutVisitor();
+      cy.fixture('journeys/haul/session-member.json').then((session) => {
+        session.user.commander_names = [
+          'Test Commander Seventy',
+          'TESTCOMMANDERSEVENTEEN',
+        ];
+        cy.intercept('GET', '/api/v1/auth/session', session);
+      });
+      plansStayInTheBrowser();
+      aMembersNotes();
+      cy.visit('/system', { onBeforeLoad: withoutGraphics });
+      cy.get('.commander-link').should('exist');
+      for (const percent of [100, 125, 150, 200]) {
+        setText(percent);
+        for (const width of [1568, 1477, 1280, 930, 390, 320]) {
+          cy.viewport(width, 900);
+          for (const look of ['steel', 'hud'])
+            cy.document().should((page) => {
+              page.documentElement.dataset.look = look;
+              expect(
+                parseFloat(getComputedStyle(page.documentElement).fontSize),
+                'the size of the text',
+              ).to.equal((16 * percent) / 100);
+              expect(
+                wrongWithTheHeader(page),
+                `the header at ${percent}%, ${width} wide, ${look}`,
+              ).to.deep.equal([]);
+            });
+        }
+      }
+    },
+  );
 
   it('has every word in its frame and clear of the others', () => {
     cy.viewport(929, 900);

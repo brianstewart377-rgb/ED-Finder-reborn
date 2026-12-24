@@ -419,6 +419,19 @@ export const SOL = {
   place: { x: 0, y: 0, z: 0 },
 };
 
+/** Larger text, as a member sets it in their browser: "Font size" in Chrome's
+ *  settings, 150 being "Very large". It holds until it is set again. Only
+ *  Chrome lets a journey do that. */
+export const canSetText = Cypress.isBrowser({ family: 'chromium' });
+export function setText(percent: number): void {
+  cy.then(() =>
+    Cypress.automation('remote:debugger:protocol', {
+      command: 'Page.setFontSizes',
+      params: { fontSizes: { standard: Math.round((16 * percent) / 100) } },
+    }),
+  );
+}
+
 export function searchNearSol(): void {
   cy.get('#system-search').type('Sol');
   cy.wait('@suggestions');

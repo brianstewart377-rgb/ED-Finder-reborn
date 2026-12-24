@@ -236,7 +236,7 @@
   .w-solid.w-ed {
     fill: var(--logo-hot);
   }
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     .logo {
       gap: 0.4rem;
     }

@@ -84,6 +84,16 @@ describe('shared account controls', () => {
         'Test Commander One',
         'Test Commander Two',
       ]);
+      // Where a name is cut, or only the picture is there, the title has both.
+      for (const part of ['.commander-names', '.commander-person'])
+        expect(link().querySelector(part)).toHaveAttribute(
+          'title',
+          'Test Commander One · Test Commander Two',
+        );
+      // And each is said once to a screen reader.
+      expect(link()).toHaveAccessibleName(
+        /^Test Commander One\s*Test Commander Two$/u,
+      );
     });
 
     it('names a single commander on its own', () => {
