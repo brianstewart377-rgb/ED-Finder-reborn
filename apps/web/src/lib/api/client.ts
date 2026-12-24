@@ -37,7 +37,6 @@ export type {
   EconomyItemV1,
   EconomyNoteV1,
   EconomyV1,
-  GalaxyImpactSummary,
   JournalBodyFact,
   JournalBodyDone,
   JournalBodyFirsts,

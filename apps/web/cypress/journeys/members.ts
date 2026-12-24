@@ -61,16 +61,9 @@ describe('Who gets in', () => {
       },
     ]);
     cy.intercept('GET', '/api/v1/plugin/keys', []);
-    cy.intercept('GET', '/api/v1/journal/send-again', { files: 0 });
-    cy.intercept('GET', '/api/v1/journal/galaxy-impact', {
-      systems_discovered: 1302,
-      bodies_scanned: 9000,
-      earth_like_worlds: 6,
-      water_worlds: 4,
-      ammonia_worlds: 2,
-      terraformable_candidates: 12,
-      gas_giants: 301,
-    }).as('impact');
+    cy.intercept('GET', '/api/v1/journal/send-again', { files: 0 }).as(
+      'journals',
+    );
   }
 
   for (const [width, height] of [
@@ -121,8 +114,8 @@ describe('Who gets in', () => {
       signedInAs('Test Commander One', true);
       theAccountPageAnswers('Test Commander One');
       visit('/account');
-      cy.wait('@impact');
-      cy.contains('dt', 'Systems scanned').next().should('have.text', '1,302');
+      cy.wait('@journals');
+      cy.contains('li', 'Test Commander One · F1000012');
       cy.contains('a', 'Members and invites').click();
       cy.location('pathname').should('eq', '/account/members');
       cy.wait('@members');

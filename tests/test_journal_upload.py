@@ -202,7 +202,7 @@ def stored(connection) -> int:
     return connection.execute("SELECT count(*) FROM v3_private.journal_event").fetchone()[0]
 
 
-READS = ["/summary", "/galaxy-impact", "/send-again", "/systems/6131166483162/firsts",
+READS = ["/summary", "/send-again", "/systems/6131166483162/firsts",
          "/travel-heatmap?min_x=-50&max_x=50&min_y=-50&max_y=50&min_z=-50&max_z=50&zoom=1"]
 
 

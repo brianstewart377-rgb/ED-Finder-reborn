@@ -23,7 +23,6 @@ import JournalAccountPanel from './JournalAccountPanelTestHost.svelte';
 vi.mock('$lib/api/client', () => ({
   getVerifiedCommanders: vi.fn(),
   importVerifiedJournals: vi.fn(),
-  getGalaxyImpact: vi.fn(),
   getFilesToSendAgain: vi.fn(),
 }));
 vi.mock('$lib/journal/parse', () => ({ streamJournals: vi.fn() }));
@@ -84,15 +83,6 @@ describe('private journal import', () => {
       },
       ownerClaimAvailable: false,
       error: null,
-    });
-    vi.mocked(api.getGalaxyImpact).mockResolvedValue({
-      systems_discovered: 0,
-      bodies_scanned: 0,
-      earth_like_worlds: 0,
-      water_worlds: 0,
-      ammonia_worlds: 0,
-      terraformable_candidates: 0,
-      gas_giants: 0,
     });
     vi.mocked(api.getVerifiedCommanders).mockResolvedValue([
       {
@@ -183,7 +173,7 @@ describe('private journal import', () => {
   });
 
   it.each(['complete', 'partial', 'cancelled', 'interrupted'] as const)(
-    'refreshes impact after saved batches when an import is %s',
+    'has who was first asked again after saved batches when an import is %s',
     async (outcome) => {
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false } },
@@ -218,10 +208,9 @@ describe('private journal import', () => {
       );
       await waitFor(() =>
         expect(invalidate).toHaveBeenCalledWith({
-          queryKey: queryKeys.galaxyImpact('account-one'),
+          queryKey: [...queryKeys.auth(), 'account-one', 'journal-firsts'],
         }),
       );
-      await waitFor(() => expect(api.getGalaxyImpact).toHaveBeenCalledTimes(2));
       if (outcome === 'cancelled') {
         expect(importSignal?.aborted).toBe(true);
         expect(

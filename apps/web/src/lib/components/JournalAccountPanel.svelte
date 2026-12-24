@@ -4,7 +4,6 @@
   import { useQueryClient } from '@tanstack/svelte-query';
   import { auth } from '$lib/auth/auth';
   import { queryKeys } from '$lib/api/query';
-  import GalaxyImpactPanel from './GalaxyImpactPanel.svelte';
   import {
     getFilesToSendAgain,
     getVerifiedCommanders,
@@ -26,7 +25,7 @@
   }: {
     /** What comes before the journals, in the same column. */
     first?: Snippet;
-    /** What stands beside them, first in its column. */
+    /** What stands beside them. */
     beside?: Snippet;
   } = $props();
 
@@ -179,9 +178,6 @@
         void queryClient.invalidateQueries({
           queryKey: [...queryKeys.auth(), importingAccountId, 'journal-firsts'],
         });
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.galaxyImpact(importingAccountId),
-        });
       }
     }
   }
@@ -197,7 +193,7 @@
 </script>
 
 <!-- What a member comes to do is at the left, in the order they need it; who
-     they sign in as and what they have found stand beside it. -->
+     they sign in as stands beside it. -->
 <div class="account-parts">
   <div class="account-do">
     {@render first?.()}
@@ -318,7 +314,6 @@
   </div>
   <div class="account-beside">
     {@render beside?.()}
-    <GalaxyImpactPanel {accountId} />
   </div>
 </div>
 

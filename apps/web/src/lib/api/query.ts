@@ -18,8 +18,6 @@ const anchorIdentity = (anchor: DistanceAnchor | null | undefined): string =>
 export const queryKeys = {
   all: ['ed-finder'] as const,
   auth: () => [...queryKeys.all, 'auth'] as const,
-  galaxyImpact: (accountId: string) =>
-    [...queryKeys.auth(), accountId, 'galaxy-impact'] as const,
   /** Where the account was last seen, by its plugin or its journals. */
   lastSeen: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'last-seen'] as const,
