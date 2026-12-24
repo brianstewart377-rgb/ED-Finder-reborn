@@ -16,9 +16,6 @@ describe('Who gets in', () => {
     unanswered.length = 0;
     aSignedOutVisitor();
     plansStayInTheBrowser();
-    // The page of the journey before this one sends what it had not saved yet
-    // as it closes, and that can still be on its way here. Not this one's.
-    cy.intercept('PUT', '/api/v1/my-plans/**', { statusCode: 503, body: {} });
   });
   afterEach(() => {
     cy.then(() =>
