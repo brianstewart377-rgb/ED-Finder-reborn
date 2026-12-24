@@ -13,7 +13,7 @@ RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import uuid
 
 import asyncpg
@@ -29,14 +29,14 @@ from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import flown_past, my_samples, own_visits, targets  # noqa: E402
 from edfinder_api.exobiology import position  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
-from edfinder_api.journal import holes, store  # noqa: E402
+from edfinder_api.journal import flight_log, holes, store  # noqa: E402
 from edfinder_api.journal.commanders import ISSUER, associate_verified_commander, verified_commanders  # noqa: E402
 from edfinder_api.journal.event_contract import EXPLORATION_READER  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import plan_nodes  # noqa: E402
 from tests.test_exobiology_database import leading_columns, plan  # noqa: E402
-from tests.test_journal_holes import AFTER, BEFORE, located  # noqa: E402
+from tests.test_journal_holes import AFTER, AWAY, BEFORE, SOLD, located  # noqa: E402
 
 pytestmark = pytest.mark.db
 
@@ -168,21 +168,46 @@ def test_what_was_on_board_before_a_hole_is_told_apart(site):
     assert [(one["samples_total"], one["bodies"]) for one in uploaded["older"]] == [(1, 1)]
 
 
+async def sent(pool, lines: list[dict]) -> my_samples.Read:
+    """The second commander's lines, as the plugin sends them, and what is read then."""
+    async with pool.acquire() as one:
+        ids = {row["journal_fid"]: row["commander_id"] for row in await verified_commanders(one, upload.MINE)}
+    file, events = upload.as_the_page_sends_it(lines, "Journal.%d.01.log" % len(lines))
+    await store.import_journal_batch(
+        pool, account_id=upload.MINE, commander_id=ids[SECOND_FID], commander_fid=SECOND_FID,
+        parser_version=EXPLORATION_READER, files=[file], events=events)
+    async with pool.acquire() as one:
+        return await my_samples.read(one, upload.MINE)
+
+
+def second(read: my_samples.Read) -> dict:
+    return of("Second Pilot", route.my_samples_answer(read).model_dump(mode="json")["holdings"])
+
+
+def test_a_sale_of_samples_never_seen_is_told_with_the_time_until_they_come(site):
+    """Both pages say it, and neither once the lines that were missing are here."""
+    async def scenario(pool, lines: list[dict]) -> tuple[dict, list[dict]]:
+        found = second(await sent(pool, lines))
+        async with pool.acquire() as one:
+            (number,) = [row["commander_id"] for row in await verified_commanders(one, upload.MINE)
+                         if row["journal_fid"] == SECOND_FID]
+        day = await flight_log.one_day(pool, upload.MINE, number, date(2026, 12, 20), "UTC", None)
+        return found, [hole for stop in day["stops"] for hole in (stop["hole_before"], stop["hole_after"]) if hole]
+
+    lines = [*AWAY, SOLD]
+    found, log = on_a_pool(site, lambda pool: scenario(pool, lines))
+    assert found["unseen"] == [{"commander": "Second Pilot", "sold_at": "2026-12-20T20:51:00Z", "samples": 2,
+                                "hole_from": "2026-12-20T07:59:00Z", "hole_to": "2026-12-20T19:50:00Z"}]
+    assert log == [{"from_at": "2026-12-20T07:59:00+00:00", "to_at": "2026-12-20T19:50:00+00:00", "sure": False}]
+    missing = [f.jump(f.YU_P, f.ETA, "2026-12-20T09:00:00Z"),
+               *(j.sampled("Stratum Tectonicas", place, f"2026-12-20T09:{minute}:00Z")
+                 for place, minute in ((j.WU_F_A2, 20), (j.WU_F_A3, 40)))]
+    found, log = on_a_pool(site, lambda pool: scenario(pool, [*lines, *missing]))
+    assert found["unseen"] == [] and log == []
+
+
 def test_a_hole_in_what_the_plugin_sent(site):
     """It does not say where they docked, so the last line before it has to be work on a planet."""
-    async def sent(pool, lines: list[dict]):
-        async with pool.acquire() as one:
-            ids = {row["journal_fid"]: row["commander_id"] for row in await verified_commanders(one, upload.MINE)}
-        file, events = upload.as_the_page_sends_it(lines, "Journal.%d.01.log" % len(lines))
-        await store.import_journal_batch(
-            pool, account_id=upload.MINE, commander_id=ids[SECOND_FID], commander_fid=SECOND_FID,
-            parser_version=EXPLORATION_READER, files=[file], events=events)
-        async with pool.acquire() as one:
-            return await my_samples.read(one, upload.MINE)
-
-    def second(read) -> dict:
-        return of("Second Pilot", route.my_samples_answer(read).model_dump(mode="json")["holdings"])
-
     lines = [*BEFORE[:3], *AFTER]
     found = second(on_a_pool(site, lambda pool: sent(pool, lines)))
     assert found == of("Second Pilot", [{**one, "by_plugin": one["commander"] is not None} for one in expected(

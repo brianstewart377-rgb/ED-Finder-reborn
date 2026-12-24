@@ -3,11 +3,7 @@
   // and what they have been paid each month. All of it from their journals, as
   // uploaded or as the plugin sent them, so how far those go is said first.
   import { resolve } from '$app/paths';
-  import type {
-    ExobiologyOlder,
-    ExobiologySample,
-    PluginKey,
-  } from '$lib/api/client';
+  import type { ExobiologySample, PluginKey } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import { signInEnded } from '$lib/api/while-open';
@@ -30,7 +26,9 @@
     freshLine,
     olderLine,
     placeOf,
+    unseenLine,
     worthOf,
+    type MissingPart,
   } from './my-samples';
   import { carriedBy } from './selling';
   import NothingKey from './NothingKey.svelte';
@@ -49,7 +47,7 @@
     pcs: readonly PluginKey[];
     /** Opens what brings this commander's journals up to date, or fills the
      * part that is missing. */
-    onbring: (fid: string | null, missing?: ExobiologyOlder) => void;
+    onbring: (fid: string | null, missing?: MissingPart) => void;
   } = $props();
 
   const answer = $derived(carried.answer);
@@ -107,7 +105,7 @@
       !scans?.complete ||
       (holding?.samples_without_price ?? 0) > 0,
   );
-  const fidOf = (one: ExobiologyOlder): string | null =>
+  const fidOf = (one: MissingPart): string | null =>
     answer?.holdings.find((each) => each.commander === one.commander)
       ?.journal_fid ??
     holding?.journal_fid ??
@@ -183,6 +181,15 @@
         {#each older as one (one.commander)}
           <p class="older" data-testid="exo-older">
             {olderLine(one, now)}
+            <BringButton
+              words="Fill it in"
+              onpress={() => onbring(fidOf(one), one)}
+            />
+          </p>
+        {/each}
+        {#each holding.unseen ?? [] as one (one.commander)}
+          <p class="words" data-testid="exo-unseen">
+            {unseenLine(one, now)}
             <BringButton
               words="Fill it in"
               onpress={() => onbring(fidOf(one), one)}

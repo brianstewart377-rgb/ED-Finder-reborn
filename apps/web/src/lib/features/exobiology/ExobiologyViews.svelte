@@ -3,7 +3,6 @@
   // they left behind, and the systems near them that nobody has reported.
   import { onDestroy, tick, untrack } from 'svelte';
   import { Route } from '@lucide/svelte';
-  import type { ExobiologyOlder } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import { signInEnded } from '$lib/api/while-open';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
@@ -15,6 +14,7 @@
   import { plannedHref } from '$lib/galaxy-map/trip-ahead';
   import AtRiskLine from './AtRiskLine.svelte';
   import { asOf, atTime, sampledUpTo } from './as-of';
+  import { stillMissing, type MissingPart } from './my-samples';
   import { createCarried } from './carried.svelte';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
   import FlownPast from './FlownPast.svelte';
@@ -83,7 +83,7 @@
   // is about a part that is missing.
   let bringing = $state(false);
   let whose = $state<string | null>(null);
-  let missing = $state.raw<ExobiologyOlder | null>(null);
+  let missing = $state.raw<MissingPart | null>(null);
   const theirs = $derived.by(() => {
     const { answer, now } = carried;
     const one =
@@ -92,13 +92,8 @@
     return answer && one ? { one, asOf: asOf(answer, one, now) } : null;
   });
   /** Gone from the answer once it is filled in. */
-  const stillMissing = $derived(
-    missing &&
-      (theirs?.one.older ?? []).find(
-        (one) => one.hole_from === missing?.hole_from,
-      ),
-  );
-  function bring(fid: string | null, part?: ExobiologyOlder): void {
+  const notFilled = $derived(missing && stillMissing(missing, theirs?.one));
+  function bring(fid: string | null, part?: MissingPart): void {
     whose = fid;
     missing = part ?? null;
     bringing = true;
@@ -248,7 +243,7 @@
     <UpToDatePanel
       open={bringing}
       asOf={theirs.asOf}
-      missing={stillMissing ?? null}
+      missing={notFilled ?? null}
       now={carried.now}
       onagain={carried.ask}
       onclose={() => (bringing = false)}

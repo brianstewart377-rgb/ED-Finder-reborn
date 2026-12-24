@@ -265,8 +265,11 @@ export const gapNote = (day: JournalFlightDay, place: number): string =>
 export function holeNote(hole: JournalFlightHole, timeZone: string): string {
   const at = (when: string) =>
     `${holeDay(timeZone).format(new Date(when))}, ${clock(when, timeZone)}`;
-  return `Missing from your journals: ${at(hole.from_at)} to ${at(hole.to_at)}`;
+  return `${hole.sure === false ? 'Likely missing' : 'Missing'} from your journals: ${at(hole.from_at)} to ${at(hole.to_at)}`;
 }
+/** What to do about one. */
+export const FILL_THE_HOLE =
+  'Press Send past journals in EDMC on the PC you played on, or upload them.';
 const holeDay = (timeZone: string) =>
   new Intl.DateTimeFormat(LANGUAGE, {
     day: 'numeric',

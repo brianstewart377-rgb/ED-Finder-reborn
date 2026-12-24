@@ -233,6 +233,55 @@ def test_a_death_takes_what_was_surely_there():
 def test_the_flight_log_says_from_when_to_when_also_over_a_night():
     lines = [*BEFORE[:3], *AFTER]
     evening, morning = (f.read_day(lines, day)["stops"] for day in ("2026-12-20", "2026-12-21"))
-    said = {"from_at": "2026-12-20T17:30:00+00:00", "to_at": "2026-12-21T11:20:00+00:00"}
+    said = {"from_at": "2026-12-20T17:30:00+00:00", "to_at": "2026-12-21T11:20:00+00:00", "sure": True}
     assert [stop["hole_after"] for stop in evening] == [None] * (len(evening) - 1) + [said]
     assert morning[0]["hole_before"] == said and not any(stop["hole_before"] for stop in [*evening, *morning[1:]])
+
+
+# -- when a sale proves that lines are missing -------------------------------------------
+
+# From the plugin: the last jump of the day, and that evening they are somewhere
+# else, sample one and sell more. A carrier could have moved them.
+AWAY = [f.jump(C, A, EVENING("07:59")), f.scan(B, 1, EVENING("19:50")), sample(EVENING("20:10"))]
+SOLD = j.sale(["Stratum Tectonicas"] * 3, EVENING("20:51"))
+
+
+def when_missing(*lines: dict) -> tuple[str, str] | None:
+    (mine,) = my_samples.views(j.read_from({j.FIRST: list(lines)}, uploaded=False))
+    (sale,) = mine.unseen
+    return sale.hole and (sale.hole.start.strftime("%d %H:%M"), sale.hole.end.strftime("%d %H:%M"))
+
+
+def said_in_the_log(*lines: dict) -> list[dict]:
+    stops = f.read_day(list(lines), "2026-12-20", uploaded=False)["stops"]
+    return [one for stop in stops for one in (stop["hole_before"], stop["hole_after"]) if one]
+
+
+def test_a_sale_of_samples_never_seen_says_when_they_are_missing_from():
+    assert when_missing(*AWAY, SOLD) == ("20 07:59", "20 19:50")
+    assert said_in_the_log(*AWAY, SOLD) == [
+        {"from_at": "2026-12-20T07:59:00+00:00", "to_at": "2026-12-20T19:50:00+00:00", "sure": False}]
+
+
+@pytest.mark.parametrize("lines", [
+    AWAY,
+    [*AWAY, j.sale(["Stratum Tectonicas"], EVENING("20:51"))],
+    # A sale before it says nothing of what came after.
+    [j.sale(["Stratum Tectonicas"], EVENING("07:00")), *AWAY],
+], ids=["no sale", "all of them seen", "sold before"])
+def test_without_that_the_flight_log_stays_silent(lines):
+    assert said_in_the_log(*lines) == []
+
+
+def test_with_two_such_times_neither_is_named():
+    lines = [*AWAY, f.jump(B, D, EVENING("20:20")), f.scan(C, 1, EVENING("20:40")), SOLD]
+    assert when_missing(*lines) is None and said_in_the_log(*lines) == []
+    # A sale between them leaves only the second.
+    assert when_missing(*AWAY, j.sale(["Stratum Tectonicas"], EVENING("20:15")), *lines[3:-1],
+                        j.changed(SOLD, EVENING("22:30"))) == ("20 20:20", "20 20:40")
+
+
+def test_a_death_or_a_carrier_seen_leaves_no_time_to_name():
+    died = [j.changed(j.DIED, EVENING("08:30")), j.changed(j.REBUY, EVENING("08:31"))]
+    assert when_missing(AWAY[0], *died, *AWAY[1:], SOLD) is None
+    assert when_missing(AWAY[0], f.carrier_jump(B, EVENING("12:00")), *AWAY[1:], SOLD) is None

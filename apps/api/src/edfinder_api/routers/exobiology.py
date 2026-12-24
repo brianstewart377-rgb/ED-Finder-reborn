@@ -418,6 +418,20 @@ class ExobiologyOlder(_Model):
     worth_cr: int
 
 
+class ExobiologyUnseen(_Model):
+    """A sale with samples in it that are not in the journals here: some of
+    their play never reached the site."""
+
+    # For a member with more than one.
+    commander: Optional[str] = None
+    sold_at: datetime
+    # The least there can be.
+    samples: int
+    # When that was, probably. None where it cannot be told.
+    hole_from: Optional[datetime] = None
+    hole_to: Optional[datetime] = None
+
+
 class ExobiologyHolding(_Model):
     """What one commander has, or all of the member's together."""
 
@@ -452,6 +466,8 @@ class ExobiologyHolding(_Model):
     total_cr: int
     # Not in any figure above.
     older: list[ExobiologyOlder] = []
+    # The newest such sale of each commander, for two weeks of play after it.
+    unseen: list[ExobiologyUnseen] = []
     last_death: Optional[ExobiologyDeath] = None
     # Only months with a sale, oldest first.
     income: list[ExobiologyIncome]
@@ -533,6 +549,9 @@ def _holding(view: my_samples.View) -> ExobiologyHolding:
             commander=one.commander, hole_from=one.hole.start, hole_to=one.hole.end,
             samples=[_sample(sample) for sample in one.samples[:my_samples.LISTED_MAX]],
             samples_total=len(one.samples), bodies=one.bodies, worth_cr=one.worth_cr) for one in view.older],
+        unseen=[ExobiologyUnseen(
+            commander=one.commander, sold_at=one.sold_at, samples=one.samples,
+            hole_from=one.hole and one.hole.start, hole_to=one.hole and one.hole.end) for one in view.unseen],
         last_death=view.last_death and ExobiologyDeath(at=view.last_death.at, ship_lost=view.last_death.ship_lost),
         income=[ExobiologyIncome(month=month, samples_cr=samples, scans_cr=scans)
                 for month, (samples, scans) in view.months.items()])

@@ -437,6 +437,13 @@ def what_is_on_board(e: Evening) -> list[tuple[str, str]]:
         elif not missing and sorted(aboard) != should:
             found.append(("on board, not all of it", "%s: %s and apart %s, and it was told of %s" % (
                 who, sorted(aboard), sorted(apart), should)))
+        # That lines are missing is said only when they are, and never of more than there are.
+        kept_back = [line for line in missing if any(what == "sampled" for what, *_ in line.means)]
+        for sale in one["unseen"]:
+            before = [line for line in kept_back if line.at < when(sale["sold_at"]) + dt.timedelta(hours=1)]
+            if sale["samples"] > len(before):
+                found.append(("on board, sold and never seen", "%s: %d sold %s, and %d were kept from it" % (
+                    who, sale["samples"], ago(e, when(sale["sold_at"])), len(before))))
         if one["samples_cr"] != sum(pays for _, pays in aboard):
             found.append(("money, the sum of what is on board", who))
         bodies = one["scans"]["bodies"] + sum(older["bodies"] for older in one["older"])

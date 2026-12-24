@@ -22,7 +22,9 @@ to it. That is a hole, unless one of these did it:
   * Lines the site does not keep: less than ``FEW_LY``, or ``SHORT``, is no hole.
 
 In doubt it is no hole: a member who is told of one that is not there cannot
-fill it. Until December 2026 the table kept the first of two equal ``Location``
+fill it. Only where something else proves that lines are missing, a sale of
+samples that were never seen here (exobiology/my_samples.py), is a time that the
+plugin's lines leave open looked at too (``doubtful``). Until December 2026 the table kept the first of two equal ``Location``
 lines, so that one is missing says nothing. ``Shutdown`` is not kept at all, so a file that was cut
 short cannot be told by its end.
 """
@@ -127,6 +129,8 @@ class Hole:
 
     start: datetime
     end: datetime
+    # False: a carrier may have moved them, and nothing be missing.
+    sure: bool = True
 
 
 @dataclass(frozen=True)
@@ -191,11 +195,13 @@ def _aboard(row: Row) -> bool:
     return bool(_CARRIERS_NAME.fullmatch(row["station_name"] or ""))
 
 
-def between(lines: Sequence[Row], carriers_at: Collection[str] = ()) -> Hole | None:
+def between(lines: Sequence[Row], carriers_at: Collection[str] = (), doubtful: bool = False) -> Hole | None:
     """The hole in these lines, oldest first; None where something explains why
     they do not fit, or may. The first is the jump to the last place the way
     leads to. The last is the jump that does not start there, or the newest line
-    there is. ``carriers_at``: systems a carrier has brought them to."""
+    there is. ``carriers_at``: systems a carrier has brought them to.
+    ``doubtful``: one in which they may only have docked at a carrier counts too,
+    and says that it is not sure."""
     if len(lines) < 2 or any(row["event_type"] == "Died" for row in lines):
         return None
     here, end = lines[0]["system_id64"], lines[-1]
@@ -231,12 +237,15 @@ def between(lines: Sequence[Row], carriers_at: Collection[str] = ()) -> Hole | N
     # The plugin sent the last of it: they may have docked at a carrier since,
     # and it does not say.
     back = next((row for row in lines[came:] if row["event_type"] == "Location"), None)
-    if lines[left]["event_type"] not in _ON_A_PLANET or here in carriers_at or (back is not None and _aboard(back)):
+    if here in carriers_at or (back is not None and _aboard(back)):
         return None
+    if lines[left]["event_type"] not in _ON_A_PLANET:
+        return Hole(hole.start, hole.end, sure=False) if doubtful else None
     return hole
 
 
-async def _holes(places: Sequence[Place], around: Around, since: datetime, until: datetime, most: int) -> list[Hole]:
+async def _holes(places: Sequence[Place], around: Around, since: datetime, until: datetime, most: int,
+                 doubtful: bool = False) -> list[Hole]:
     """The last ``most`` holes after ``since``, the newest first. ``places`` are
     the jumps from the last one before it, oldest first; ``around`` gives every
     line between two times."""
@@ -256,7 +265,8 @@ async def _holes(places: Sequence[Place], around: Around, since: datetime, until
             continue
         first = next((number for number, row in enumerate(lines)
                       if row["event_type"] in JUMPS and row["system_id64"] == place.system_id64), None)
-        hole = None if first is None else between(_up_to_the_jump(lines[first:], to), carriers_at)
+        hole = None if first is None else between(
+            _up_to_the_jump(lines[first:], to), carriers_at, doubtful)
         if hole is not None and hole.end >= since:
             found.append(hole)
             if len(found) == most:
@@ -293,10 +303,25 @@ async def last_hole(connection: asyncpg.Connection, account_id: uuid.UUID, comma
     return hole
 
 
+async def only_hole(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
+                    since: datetime, until: datetime) -> Hole | None:
+    """The one time between these two that may be missing, for lines of which it
+    is known that they are; None where there is no such time, or more than one."""
+    rows = await connection.fetch(PLACES_SQL, account_id, commander_id, since, 0, until, JUMPS_MAX[0],
+                                  timeout=QUERY_TIMEOUT_SECONDS)
+    return the_only(await _holes([place_of(row) for row in reversed(rows)],
+                                 _reader(connection, account_id, commander_id), since, until, 2, True), until)
+
+
+def the_only(found: Sequence[Hole], until: datetime) -> Hole | None:
+    return found[0] if len(found) == 1 and found[0].end <= until else None
+
+
 async def holes_in(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
                    first: datetime, last: datetime) -> list[Hole]:
     """The holes that end after ``first`` or begin before ``last``, oldest first:
-    those of a day, with the one before its first line and after its last."""
+    those of a day, with the one before its first line and after its last. Those
+    that are not ``sure`` are among them, for the caller to prove or to leave out."""
     following = await connection.fetchval(NEXT_JUMP_SQL, account_id, commander_id, last,
                                           timeout=QUERY_TIMEOUT_SECONDS)
     rows = await connection.fetch(PLACES_SQL, account_id, commander_id, first, JUMPS_BEFORE,
@@ -305,5 +330,6 @@ async def holes_in(connection: asyncpg.Connection, account_id: uuid.UUID, comman
         return []
     places = [place_of(row) for row in reversed(rows)]
     around = _reader(connection, account_id, commander_id)
-    found = await _holes(places, around, first, END_OF_TIME if following is None else following, LOOKS_MAX)
+    found = await _holes(places, around, first, END_OF_TIME if following is None else following,
+                         LOOKS_MAX, True)
     return [hole for hole in reversed(found) if hole.start <= last]

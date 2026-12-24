@@ -1018,3 +1018,67 @@ it('has no accessibility fault', async () => {
     [],
   );
 });
+
+describe('samples that were sold and never seen here', () => {
+  const UNSEEN = {
+    commander: null,
+    sold_at: '2026-12-20T20:51:00Z',
+    samples: 4,
+    hole_from: '2026-12-20T07:59:00Z',
+    hole_to: '2026-12-20T19:50:00Z',
+  };
+
+  it('says how many, when they are likely from, and what to do', async () => {
+    asked.mockResolvedValue(only({ unseen: [UNSEEN], by_plugin: true }));
+    await openAndRead();
+    const line =
+      'At least 4 samples you sold on 20 December 2026 are not in your journals here. Likely missing: 20 December, 07:59 to 20 December, 19:50.';
+    expect(said('exo-unseen')).toBe(`${line} Fill it in`);
+    await fireEvent.click(screen.getByRole('button', { name: 'Fill it in' }));
+    const panel = document.querySelector('#bring-up-to-date')!;
+    expect(panel).toBeVisible();
+    expect(panel).toHaveTextContent(`Fill in what is missing`);
+    expect(panel).toHaveTextContent(line);
+    expect(panel).toHaveTextContent('press Send past journals');
+    expect(panel).toHaveTextContent('What you were paid is counted');
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    // Half of them came: it still says the rest.
+    asked.mockResolvedValue(only({ unseen: [{ ...UNSEEN, samples: 1 }] }));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'I have done that' }),
+    );
+    await waitFor(() =>
+      expect(panel).toHaveTextContent(
+        'At least 1 sample you sold on 20 December 2026 is not in your journals here.',
+      ),
+    );
+    asked.mockResolvedValue(only({}));
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'I have done that' }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('exo-unseen')).toBeNull());
+    expect(panel).toHaveTextContent('It is up to date now.');
+  });
+
+  it('says whose, and no time where none can be told', async () => {
+    const theirs = {
+      ...UNSEEN,
+      commander: 'Test Pilot',
+      hole_from: null,
+      hole_to: null,
+    };
+    asked.mockResolvedValue({
+      holdings: [{ ...TOGETHER, unseen: [theirs] }, FIRST, SECOND],
+    });
+    await openAndRead();
+    expect(said('exo-unseen')).toBe(
+      'At least 4 samples Test Pilot sold on 20 December 2026 are not in their journals here. Fill it in',
+    );
+  });
+
+  it('is silent when nothing is missing', async () => {
+    asked.mockResolvedValue(only({}));
+    await openAndRead();
+    expect(screen.queryByTestId('exo-unseen')).toBeNull();
+  });
+});

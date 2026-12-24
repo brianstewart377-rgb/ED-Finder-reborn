@@ -90,6 +90,7 @@
       },
       "total_cr": 120186433,
       "older": [],
+      "unseen": [],
       "last_death": null,
       "income": [
         {
@@ -201,6 +202,7 @@
       },
       "total_cr": 108146755,
       "older": [],
+      "unseen": [],
       "last_death": {
         "at": "2026-09-03T20:00:00Z",
         "ship_lost": false
@@ -270,6 +272,7 @@
       },
       "total_cr": 12039678,
       "older": [],
+      "unseen": [],
       "last_death": null,
       "income": [
         {
