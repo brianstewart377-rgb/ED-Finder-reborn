@@ -296,6 +296,116 @@ describe('an own colony with no plan yet', () => {
   );
 
   it(
+    'says that more has been built since they opened the list, and changes nothing before they press',
+    async () => {
+      const MINUTE = 60_000;
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        const asked = vi.mocked(getHaulStanding).mock.calls;
+        const comeBack = async (minutes: number) => {
+          vi.setSystemTime(Date.now() + minutes * MINUTE);
+          document.dispatchEvent(
+            new Event('visibilitychange', { bubbles: true }),
+          );
+          await new Promise((done) => setTimeout(done, 20));
+        };
+        render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+        const panel = await openTheList();
+        const where = (name: string) =>
+          within(row(panel, name)).getByRole('combobox', {
+            name: 'Which body does it circle?',
+          }) as HTMLSelectElement;
+        const body = where('Test Port 1').options[1].value;
+        await fireEvent.change(where('Test Port 1'), {
+          target: { value: body },
+        });
+        const names = () =>
+          within(panel)
+            .getAllByRole('listitem')
+            .map((one) => one.getAttribute('data-standing-row'));
+        const before = names();
+        // One of the two being built is finished, and there is a new site.
+        const newer = {
+          ...standing,
+          builds: [
+            ...standing.builds.map((one) =>
+              one.name === 'Test Site 13' ? { ...one, finished: true } : one,
+            ),
+            {
+              ...standing.builds.find(({ name }) => name === 'Test Site 15')!,
+              site_id: 3960000099,
+              name: 'Test Site 99',
+            },
+          ],
+        } as StandingHere;
+        vi.mocked(getHaulStanding).mockResolvedValue(newer);
+        await comeBack(9);
+        expect(asked).toHaveLength(1);
+        await comeBack(2);
+        expect(asked).toHaveLength(2);
+        const line = await within(panel).findByTestId('plan-standing-since');
+        expect(line).toHaveTextContent(
+          '1 more has been built since, and 1 started. Show',
+        );
+        expect(names()).toEqual(before);
+        expect(where('Test Port 1')).toHaveValue(body);
+        // Shut and open: it is still the list they began.
+        const key = () => screen.getByTestId('plan-standing-open');
+        await fireEvent.click(key());
+        expect(screen.getByTestId('plan-standing')).toHaveTextContent(
+          '1 more has been built since, and 1 started.',
+        );
+        await fireEvent.click(key());
+        expect(names()).toEqual(before);
+        await fireEvent.click(
+          within(line).getByRole('button', { name: 'Show' }),
+        );
+        expect(within(panel).queryByTestId('plan-standing-since')).toBeNull();
+        expect(names()).toContain('game:3960000099');
+        await waitFor(() =>
+          expect(panel).toContainElement(document.activeElement as HTMLElement),
+        );
+        expect(row(panel, 'Test Site 13')).toHaveTextContent('Finished');
+        // What they had said is still said.
+        expect(where('Test Port 1')).toHaveValue(body);
+        // Nothing new: nothing is said.
+        vi.mocked(getHaulStanding).mockResolvedValue(structuredClone(newer));
+        await comeBack(11);
+        expect(asked).toHaveLength(3);
+        expect(within(panel).queryByTestId('plan-standing-since')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+    HEAVY,
+  );
+
+  it(
+    'shows what is new by itself while the list has not been opened',
+    async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+        const offer = await screen.findByTestId('plan-standing');
+        vi.mocked(getHaulStanding).mockResolvedValue({
+          ...standing,
+          builds: standing.builds.map((one) => ({ ...one, finished: true })),
+        } as StandingHere);
+        vi.setSystemTime(Date.now() + 11 * 60_000);
+        document.dispatchEvent(
+          new Event('visibilitychange', { bubbles: true }),
+        );
+        await waitFor(() =>
+          expect(offer).toHaveTextContent('14 finished builds.'),
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+    HEAVY,
+  );
+
+  it(
     'puts in what is known and said in one press, and takes all of it out with one Undo',
     async () => {
       render(PlanWorkspaceTestHost, { systemId: SYSTEM });

@@ -114,6 +114,7 @@
     togetherTable,
     tonnes,
     tripsLeft,
+    whoseHold,
     type CountChoices,
     type SearchMemory,
   } from './haul';
@@ -540,6 +541,7 @@
         answer?.hold_size_at,
         ownHolds,
         now,
+        answer && whoseHold(answer),
       ),
   );
   const carrier = $derived(

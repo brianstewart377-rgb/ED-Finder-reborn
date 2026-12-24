@@ -27,8 +27,10 @@ import {
   firstPorts,
   goesIn,
   isAsked,
+  newSince,
   putIn,
   rowsFor,
+  sinceWords,
   startOf,
   type Answer,
   type StandingRow,
@@ -554,4 +556,28 @@ it('counts them in words', () => {
   expect(countWords(some(17, 5))).toBe('17 finished builds and 5 being built');
   expect(countWords(some(1, 0))).toBe('1 finished build');
   expect(countWords(some(0, 1))).toBe('1 build being built');
+});
+
+it('tells what has been built since from what has only got another number', () => {
+  const before = rowsOf();
+  const since = (all: StandingBuild[]) =>
+    newSince(before, rowsOf(empty, {}, all)).map(({ build }) => build.name);
+  expect(since(builds)).toEqual([]);
+  const other = { ...named('Test Port 1'), port_id: 1, site_id: 2 };
+  expect(
+    since(builds.map((one) => (one.name === other.name ? other : one))),
+  ).toEqual([]);
+  const finished = { ...named('Test Site 13'), finished: true };
+  expect(
+    since([
+      ...builds.filter(({ name }) => name !== finished.name),
+      finished,
+      { ...named('Test Site 15'), site_id: 5, name: 'Test Site 99' },
+    ]),
+  ).toEqual(['Test Site 13', 'Test Site 99']);
+  const said = (...done: boolean[]) =>
+    sinceWords(done.map((one) => ({ finished: one })));
+  expect(said(true, true)).toBe('2 more have been built since');
+  expect(said(true, false)).toBe('1 more has been built since, and 1 started');
+  expect(said(false)).toBe('1 more has been started since');
 });

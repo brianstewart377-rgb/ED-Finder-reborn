@@ -64,6 +64,14 @@ export function createLastSeen(open: () => boolean = () => true) {
     get lookedAt(): number {
       return Math.max(answer.dataUpdatedAt, answer.errorUpdatedAt);
     },
+    /** What it came back with where it was asked in vain, and when it was
+     * answered last: for a page that is left open (NotAnswered). */
+    get trouble(): unknown {
+      return answer.error;
+    },
+    get answeredAt(): number {
+      return answer.dataUpdatedAt;
+    },
     /** Those who were seen somewhere, the one seen last first. */
     get each(): readonly Seen[] {
       return each;

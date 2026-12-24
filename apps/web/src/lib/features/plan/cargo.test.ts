@@ -72,6 +72,18 @@ describe("a plan's cargo", () => {
           commanders: [one('Test Commander One', 500)],
         }),
       ).toBe('2 trips at your hold of 500 t');
+      // There are two, and the other's ship has not been seen.
+      const both = ['One', 'Two'].map((who) => ({
+        commander_name: `Test Commander ${who}`,
+        journal_fid: who,
+      }));
+      expect(
+        tripsPhrase(1_000, {
+          hold_size_t: 500,
+          commanders: [one('Test Commander One', 500)],
+          my_commanders: both,
+        }),
+      ).toBe("2 trips at Test Commander One's hold of 500 t");
     });
 
     it("counts at each commander's own hold when two or more have one", () => {
@@ -117,7 +129,9 @@ describe("a plan's cargo", () => {
           one('Test Commander Two', 16),
         ],
       };
-      expect(tripsPhrase(2_464, ships)).toBe('2 trips at your hold of 1,232 t');
+      expect(tripsPhrase(2_464, ships)).toBe(
+        "2 trips at Test Commander One's hold of 1,232 t",
+      );
       expect(tripsShort(2_464, ships)).toBe('2 trips');
     });
 

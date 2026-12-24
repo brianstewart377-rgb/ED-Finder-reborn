@@ -14,14 +14,16 @@
   }: {
     /** What the last question came back with; null when it was answered. */
     trouble: unknown;
-    /** When the site answered last, in milliseconds. */
+    /** When the site answered last, in milliseconds; 0 for never. */
     since: number;
   } = $props();
 
   const QUIET_FOR_MS = 5 * 60_000;
   const ended = $derived(signInEnded(trouble));
   const long = $derived(
-    Boolean(trouble) && thisMinute().valueOf() - since >= QUIET_FOR_MS,
+    Boolean(trouble) &&
+      since > 0 &&
+      thisMinute().valueOf() - since >= QUIET_FOR_MS,
   );
 </script>
 

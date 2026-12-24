@@ -2,6 +2,7 @@
 // time come from the site (apps/api/src/edfinder_api/exobiology); nothing is worked out
 // again here.
 import { ApiError } from '@ed-finder/api-client/core';
+import { signInEnded } from '$lib/api/while-open';
 import { figure, LANGUAGE, millions } from '$lib/words/figures';
 import type {
   ExobiologyFind,
@@ -240,6 +241,13 @@ export function whyNoAnswer(cause: unknown): string {
   }
   return 'The site could not be reached. Try again in a minute.';
 }
+
+/** Why the member's journals could not be read. Trying again does not help once
+ * the sign-in has ended. */
+export const whyNotRead = (cause: unknown): string =>
+  signInEnded(cause)
+    ? 'Sign in again to read your journals.'
+    : 'Your journals could not be read right now.';
 
 /** How much was searched, when that is less than was asked for. */
 export function searchedLine(answer: ExobiologyTargets): string | null {

@@ -1218,6 +1218,14 @@ describe('what a build needs', () => {
         commanders: [one, { ...two, hold_size_t: 8 }],
       })?.whose,
     ).toBe('Test Commander One');
+    // Only one of the two has been seen in a ship: it is that one's.
+    expect(
+      tripsLeft(mine, {
+        ...both,
+        commanders: [one],
+        hold_size_t: one.hold_size_t,
+      }),
+    ).toMatchObject({ hold: one.hold_size_t, whose: 'Test Commander One' });
     expect(tripsLeft(SITE, { ...HAUL, hold_size_t: 700 })).toEqual({
       trips: Math.ceil(SITE.needs.left_t / 700),
       hold: 700,

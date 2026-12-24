@@ -50,6 +50,7 @@ import {
   siteType,
   tripsAtHold,
   tripsLeft,
+  whoseHold,
   STALE_AFTER_DAYS,
   systemGroups,
   togetherTable,
@@ -704,6 +705,38 @@ describe('what the page says of the trips left', () => {
     const line = tripsLeft(7_841, 11, 784, at, [], now);
     expect(line.each).toEqual(['11 (hold 784 t)']);
     expect(line.help).toMatch(/^In your newest cargo ship, as of .+\.$/u);
+  });
+
+  it('says whose hold it is, when only one of two commanders’ ships has been seen', () => {
+    const one = {
+      commander_name: 'Test Commander One',
+      journal_fid: 'F1',
+      hold_size_t: 784,
+      hold_size_at: at,
+    };
+    const both = ['One', 'Two'].map((who, place) => ({
+      commander_name: `Test Commander ${who}`,
+      journal_fid: `F${place + 1}`,
+    }));
+    const answer = {
+      hold_size_t: 784,
+      commanders: [one],
+      my_commanders: both,
+    };
+    expect(whoseHold(answer)).toBe('Test Commander One');
+    const line = tripsLeft(7_841, 11, 784, at, [], now, whoseHold(answer));
+    expect(line.each).toEqual(['Test Commander One 11 (hold 784 t)']);
+    expect(line.help).toMatch(
+      /^In Test Commander One's newest cargo ship, as of .+\. No ship of your other commander/u,
+    );
+    // The only commander there is; the hold of nobody knows whom; and with two
+    // seen each is named already.
+    expect(whoseHold({ ...answer, my_commanders: both.slice(1) })).toBeNull();
+    expect(
+      whoseHold({ ...answer, commanders: [{ ...one, hold_size_t: 6 }] }),
+    ).toBeNull();
+    expect(whoseHold({ ...answer, commanders: [one, one] })).toBeNull();
+    expect(whoseHold({ ...answer, commanders: [] })).toBeNull();
   });
 
   it('says how to see them while no hold is known', () => {

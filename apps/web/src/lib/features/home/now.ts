@@ -16,6 +16,7 @@ import {
   isHauler,
   isStale,
   tripsAtHold,
+  whoseHold,
   type CountChoices,
 } from '$lib/features/haul/haul';
 import { findPlannerProject, recordToPlanner } from '$lib/features/plan/model';
@@ -128,7 +129,7 @@ export function tripsLeft(
   if (each.length < 2) {
     const hold = answer.hold_size_t ?? 0;
     const trips = tripsAtHold(left, hold);
-    return trips === null ? null : { trips, hold, whose: null };
+    return trips === null ? null : { trips, hold, whose: whoseHold(answer) };
   }
   const owner = answer.my_commanders?.find(
     (one) => one.journal_fid === build.journal_fid,

@@ -10,6 +10,7 @@
   } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
+  import { signInEnded } from '$lib/api/while-open';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import { pickedCommander } from '$lib/features/build/commanders';
@@ -20,7 +21,7 @@
   import { auth } from '$lib/auth/auth';
   import { asOf as asOfWhen, onBoard } from './as-of';
   import type { Carried } from './carried.svelte';
-  import { onDay } from './exobiology';
+  import { onDay, whyNotRead } from './exobiology';
   import IncomeChart from './IncomeChart.svelte';
   import {
     counted,
@@ -109,8 +110,10 @@
 
 {#if carried.failed}
   <p role="alert" data-testid="exo-mine-problem">
-    Your journals could not be read right now.
-    <Key onclick={() => void carried.ask()}>Try again</Key>
+    {whyNotRead(carried.trouble)}
+    {#if !signInEnded(carried.trouble)}<Key onclick={() => void carried.ask()}
+        >Try again</Key
+      >{/if}
   </p>
 {:else if answer === null}
   <p role="status">Reading your journals…</p>

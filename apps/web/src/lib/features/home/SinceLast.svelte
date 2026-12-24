@@ -4,6 +4,7 @@
   // what Haul says of the same finished build. The front page asks this last,
   // once the rest of it stands; with nothing to say there is no box.
   import { createQuery } from '@tanstack/svelte-query';
+  import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import {
     getHaulSites,
@@ -12,6 +13,7 @@
     type HaulAnswer,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { onComingBack } from '$lib/api/while-open';
   import Key from '$lib/components/kit/Key.svelte';
   import { parseId64 } from '$lib/domain/id64';
   import { buildsPutBack } from '$lib/features/haul/build-marks';
@@ -37,17 +39,35 @@
     answer: HaulAnswer | undefined;
   } = $props();
 
-  // Each asking says that the member is here: so again now and then while the
-  // page is in view, and when they come back to it.
-  const HOUR = 60 * 60_000;
+  // Each asking says that the member is here. So the page never asks by itself:
+  // left in view overnight it would say so all night, and they would not have
+  // been away. It asks as it is opened, and then when they do something on it.
+  const AGAIN_AFTER_MS = 10 * 60_000;
   const visit = createQuery(() => ({
     queryKey: queryKeys.lastVisit(account),
     queryFn: ({ signal }: { signal: AbortSignal }) => visitHome(signal),
-    staleTime: HOUR / 6,
-    refetchInterval: HOUR,
-    refetchOnWindowFocus: true,
+    staleTime: AGAIN_AFTER_MS,
+    refetchOnReconnect: false,
     retry: false,
   }));
+  function here(): void {
+    const last = Math.max(visit.dataUpdatedAt, visit.errorUpdatedAt);
+    if (visit.isFetching || Date.now() - last < AGAIN_AFTER_MS) return;
+    void visit.refetch();
+  }
+  onMount(() => {
+    // What a hand does, and not "scroll": that also comes when the page itself
+    // gets longer or shorter. A press is taken as it ends, so that "Got it" is
+    // for what they have read, and not for what came of the press.
+    const kinds = ['click', 'keyup', 'wheel', 'touchmove'] as const;
+    const how = { capture: true, passive: true };
+    for (const kind of kinds) document.addEventListener(kind, here, how);
+    const stop = onComingBack(here);
+    return () => {
+      for (const kind of kinds) document.removeEventListener(kind, here, how);
+      stop();
+    };
+  });
   lookWhileOpen(newsMarks);
   const news = $derived(
     visit.data?.box && !$newsPutAway.has(visit.data.box) ? visit.data : null,
