@@ -109,7 +109,7 @@
 </section>
 
 <style>
-  /* The same plate and cards as the member's own systems (HaulBoard's
+  /* The same plate and cards as the member's own systems (BuildList's
      .haul-system and .haul-build), under a heading of its own. */
   .shared {
     --text-muted: var(--text-on-plate);

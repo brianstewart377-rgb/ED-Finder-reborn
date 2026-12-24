@@ -377,6 +377,13 @@ export function isSplit(
   );
 }
 
+/** "Site, System" once both are known; otherwise whichever is. */
+export function buildTitle(build: HaulBuild): string {
+  if (build.site_name && build.system_name)
+    return `${build.site_name}, ${build.system_name}`;
+  return build.site_name ?? build.system_name ?? 'A construction site';
+}
+
 /** The build's system and site, as the page names them. */
 export function buildNames(build: HaulBuild): { system: string; site: string } {
   return {
