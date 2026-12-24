@@ -1,12 +1,21 @@
-// What the member carries unsold and where to sell it: asked for once, and
-// read by both of the Exobiology page's first views.
+// What the member carries unsold and where to sell it: one answer, read by both
+// of the Exobiology page's first views. "If you die now you lose 108 M" is only
+// true until the next sale, so a page that is left open asks again by itself.
 import {
   getExobiologyMySamples,
   getExobiologyWhereToSell,
   type ExobiologyMySamples,
   type ExobiologyWhereToSell,
 } from '$lib/api/client';
+import { onComingBack, signInEnded } from '$lib/api/while-open';
 import { carriedBy } from './selling';
+
+const MINUTE = 60_000;
+/** While the page is in view. All of the member's scans are read for it: no
+ * oftener than this. */
+const AGAIN_EVERY_MS = 10 * MINUTE;
+/** Read longer ago than this, it is asked again as they come back to the page. */
+const OLD_MS = 5 * MINUTE;
 
 /** Always made anew, and never changed. */
 const atThisMoment = (): Date => new Date(Date.now());
@@ -45,10 +54,46 @@ export function createCarried(): Carried {
   /** Whose places were asked for since what they carry was. */
   let looked: readonly string[] = [];
   let now = $state.raw(atThisMoment());
+  /** When it was asked last, answered or not. */
+  let askedAt = 0;
+  let quietly = false;
   $effect(() => {
-    const timer = setInterval(() => (now = atThisMoment()), 60_000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      now = atThisMoment();
+      if (document.visibilityState === 'visible') again(AGAIN_EVERY_MS);
+    }, MINUTE);
+    const stop = onComingBack(() => {
+      now = atThisMoment();
+      again(OLD_MS);
+    });
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
   });
+
+  /** Asks by itself. What is on the page stays until there is something to take
+   * its place, and when the site does not answer. */
+  function again(after: number): void {
+    const mine = asking;
+    if (!mine || answer === null || quietly) return;
+    if (Date.now() - askedAt < after) return;
+    quietly = true;
+    askedAt = Date.now();
+    void getExobiologyMySamples(mine.signal)
+      .then((found) => {
+        // Unless they have asked themselves meanwhile, or said something.
+        if (mine.signal.aborted) return;
+        looked = [];
+        return show(found);
+      })
+      .catch((cause) => {
+        if (!signInEnded(cause) || mine.signal.aborted) return;
+        answer = null;
+        failed = true;
+      })
+      .finally(() => (quietly = false));
+  }
 
   async function look(commander: string | null): Promise<void> {
     const mine = asking;
@@ -65,6 +110,7 @@ export function createCarried(): Carried {
   function begin(): AbortSignal {
     asking?.abort();
     asking = new AbortController();
+    askedAt = Date.now();
     looked = [];
     failed = false;
     return asking.signal;
