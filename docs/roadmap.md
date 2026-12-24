@@ -24,7 +24,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **Written so far:** plugin 0.13.1; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
+- **Written so far:** plugin 0.14.0; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
 
 ## What each page does today
 
@@ -50,19 +50,20 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 
 ## Being built now
 
-The last few places that stand still in a tab left open (Haul's carriers, what is on
-board) are being mended; everything else is on `main`. In the night to 24 December:
+Nothing is half done: everything built so far is on `main`. In the night to 24 December:
 who runs a member's systems and what a station has sold out of, from the live feed the
 same hour; calmer pages, with the thing you came for higher up; Review & export, Find's
 table and Your Galaxy Impact taken away; every package brought up to date. On the 24th,
 after a figure of samples that stood still and distances from the wrong commander: Your
 PCs, "Nothing on board any more", EDMC saying it when samples and sales are not sent,
-Exobiology that goes along with whoever is flying, and pages left open that go along
-with the game.
+the site knows which commander plays on which PC and its pages go by that, and a page left
+open asks one small question every 15 seconds and reads again only what has changed. A
+test plays whole evenings of two commanders through the plugin and the site
+(`tests/test_an_evening.py`); it found samples taken again after a death that were not kept.
 
 ## Next, in this order
 
-1. **The next build on the Pi** (`063`, plugin 0.13.1 on every PC), then in the game: the
+1. **The next build on the Pi** (no migration, plugin 0.14.0 on every PC), then in the game: the
    stops and a trip in EDMC, the carrier's fuel, a planned build in the tracker's window,
    and both commanders on both PCs.
 2. **What its use shows.** Much was built in four days; a few evenings of flying with it
