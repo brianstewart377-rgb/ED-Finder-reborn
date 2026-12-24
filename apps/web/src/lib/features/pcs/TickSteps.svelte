@@ -3,6 +3,7 @@
   // the past to send. The one text for it, wherever it is missing.
   import { resolve } from '$app/paths';
   import type { PluginKey } from '$lib/api/plugin';
+  import { auth } from '$lib/auth/auth';
   import { SEND_EXPLORATION } from '$lib/components/plugin-sent';
   import { calledAll } from './who-sends';
   import { tooOld } from './your-pcs';
@@ -30,8 +31,8 @@
   <ol>
     {#if pcs.length > 0}
       <li>
-        On <strong>{calledAll(pcs)}</strong>, in EDMC, open File, Settings, and
-        the ED-Finder tab.
+        On <strong>{calledAll(pcs, $auth.user?.commander_names)}</strong>, in
+        EDMC, open File, Settings, and the ED-Finder tab.
       </li>
     {:else}
       <li>In EDMC open File, Settings, and the ED-Finder tab.</li>

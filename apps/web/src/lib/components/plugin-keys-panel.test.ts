@@ -17,6 +17,7 @@ import PluginKeysPanel from './PluginKeysPanel.svelte';
 vi.mock('$lib/api/client', () => ({
   getPluginKeys: vi.fn(),
   makePluginKey: vi.fn(),
+  renamePluginKey: vi.fn(),
   cancelPluginKey: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', async () => {
@@ -187,6 +188,42 @@ describe('keys for the EDMC plugin on the Account page', () => {
       (await screen.findByTestId('plugin-keys-problem')).textContent,
     ).toContain('needs a fresh sign-in');
     expect(screen.queryByTestId('plugin-key-secret')).toBeNull();
+  });
+
+  it('gives a key another name, and an answer from before does not take it back', async () => {
+    let late: (keys: api.PluginKey[]) => void = () => {};
+    vi.mocked(api.getPluginKeys)
+      .mockResolvedValueOnce([made])
+      .mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    vi.mocked(api.renamePluginKey)
+      .mockRejectedValueOnce(
+        new ApiError(404, '/api/v1/plugin/keys', { detail: 'No such key' }),
+      )
+      .mockResolvedValueOnce({ ...made, label: 'laptop' });
+    render(PluginKeysPanel);
+    await screen.findByTestId('your-pc');
+    await fireEvent(document, new Event('visibilitychange'));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Rename gaming PC' }),
+    );
+    const box = screen.getByLabelText<HTMLInputElement>(/^Name of this PC/u);
+    await fireEvent.input(box, { target: { value: 'laptop' } });
+    await fireEvent.submit(box.form!);
+    expect(await screen.findByText('No such key')).toBeVisible();
+    await fireEvent.submit(box.form!);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Rename laptop' }),
+      ).toHaveFocus(),
+    );
+    expect(api.renamePluginKey).toHaveBeenLastCalledWith(
+      made.plugin_key_id,
+      'laptop',
+    );
+    late([made]);
+    await Promise.resolve();
+    expect(screen.getByTestId('your-pc')).toHaveTextContent('laptop');
+    expect(screen.getByTestId('your-pc')).not.toHaveTextContent('gaming PC');
   });
 
   it('cancels a key only after the member says yes', async () => {

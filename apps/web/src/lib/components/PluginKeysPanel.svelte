@@ -8,6 +8,7 @@
     cancelPluginKey,
     getPluginKeys,
     makePluginKey,
+    renamePluginKey,
     type PluginKey,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
@@ -154,6 +155,24 @@
     }
   }
 
+  /** What is wrong with the name, or null once it is kept. */
+  async function rename(key: PluginKey, name: string): Promise<string | null> {
+    busy = 'rename';
+    // What was asked before this still has the old name.
+    generation += 1;
+    try {
+      const { label } = await renamePluginKey(key.plugin_key_id, name);
+      keys = keys.map((one) =>
+        one.plugin_key_id === key.plugin_key_id ? { ...one, label } : one,
+      );
+      return null;
+    } catch (cause) {
+      return explain(cause);
+    } finally {
+      busy = null;
+    }
+  }
+
   $effect(() => {
     const authenticated = $auth.authenticated;
     if (!authenticated) {
@@ -252,7 +271,12 @@
         </div>
       {/if}
       {#if live.length > 0}
-        <YourPcs keys={live} {busy} oncancel={(key) => void cancel(key)} />
+        <YourPcs
+          keys={live}
+          {busy}
+          oncancel={(key) => void cancel(key)}
+          onrename={rename}
+        />
       {/if}
       <form class="plugin-key-form" onsubmit={(event) => void make(event)}>
         <label for="plugin-key-label">Name for the new key</label>

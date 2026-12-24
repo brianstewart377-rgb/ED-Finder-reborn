@@ -2,6 +2,7 @@
   // Under a figure that is not today's: one line, and the way to a newer one.
   import type { AsOf } from './as-of';
   import { whoseEnd } from './as-of';
+  import { auth } from '$lib/auth/auth';
   import { silentLine } from '$lib/features/pcs/who-sends';
   import BringButton from './BringButton.svelte';
 
@@ -29,7 +30,7 @@
   <!-- One line. Whose journals they are is in what the button opens. -->
   {silent.length > 0 ? '' : (whoseEnd(asOf, now) ?? '')}
   {#if silent.length > 0}
-    {silentLine(silent)}
+    {silentLine(silent, $auth.user?.commander_names)}
   {:else if notSent}
     {short
       ? 'EDMC does not send your samples and sales.'
