@@ -24,7 +24,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **Written so far:** plugin 0.14.1; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
+- **Written so far:** plugin 0.16.0; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
 
 ## What each page does today
 
@@ -37,9 +37,9 @@ underneath, Exobiology alongside, and BGS to come.
 | Build | A card for each system you colonise, for all commanders or one | [plan](history/plan.md) |
 | Build: Plan | The planner, which can start from what already stands in a colony: bodies, slots, points, build order, economies, stats, cargo, what needs attention. It finds out itself on which body most of what stands is. "Work it out for me" proposes layouts for a good, an economy or a stat, and "What could this body have?" the best for one body; it may take down a build that you name and tick. How many people the system will have when full. It says what a port will sell, and beside a finished one what it really became. It follows the game, goes to and from Raven Colonial, and is kept on the account | [plan](history/plan.md) |
 | Build: Haul | What each build still needs, from the game's own list; what your carriers hold; where to buy it in the fewest stops, by last night's file or by what a player saw there since, whichever is newer, what sold out minutes ago left out, long flights counted in, and those stops sent to EDMC one at a time; how far a carrier's fuel goes and who sells more; what each carrier loads next, and what one load can finish; shopping for a build that is only planned, and what comes next. A build can be shared with a friend. A finished build and a claim given up leave by themselves | [haul](history/haul.md) |
-| Exobiology | High-value targets near whichever commander is flying, best first, and whether anyone has walked there, also on the map. Life you flew past and never sampled. Done and Skip are the same on every device and in EDMC. The nearest place to sell, your own ports first if you like. My samples: what you would lose by dying, as of when, whose journals end when, and what is not sure because some are missing; "Nothing on board any more" for what the site could not see; income by month | [journals](history/exobiology-and-journals.md) |
+| Exobiology | Planets near whichever commander is flying where high-value life is likely, or Stratum Tectonicas alone, best first, also on the map: the measured chance, what it pays on average and if all of it is there, how far out it is, and whether anyone has walked there. Your own scans come before any estimate. Systems nobody has reported. Life you flew past and never sampled. Done and Skip are the same on every device and in EDMC. The nearest place to sell, your own ports first if you like. My samples: what you would lose by dying, as of when, whose journals end when, and what is not sure because some are missing; "Nothing on board any more" for what the site could not see; income by month | [journals](history/exobiology-and-journals.md) |
 | Account | Frontier sign-in, journals, the plugin itself, and Your PCs: a key for each, and what each of them sends of which commander. For the owner: members and invites | [haul](history/haul.md) |
-| EDMC plugin | Sends builds and carriers. Each of these only if its box is ticked: exploration, where you are, where your carrier is, your next target. A small window beside the game, or lines drawn over it, show what is still needed, planned builds among it, and the next stop with a key to copy its name. Each commander has stops of their own | [haul](history/haul.md), [journals](history/exobiology-and-journals.md) |
+| EDMC plugin | Sends builds and carriers. Each of these only if its box is ticked: exploration, where you are, where your carrier is, your next target, for the same two choices as the page. What was flown while EDMC was closed goes at its next start. In the system you are in it says which planet first, what lives there and what is left, also over the game, and it can copy the next system's name when you are done. A small window beside the game, or lines drawn over it, show what is still needed, planned builds among it, and the next stop with a key to copy its name. Each commander has stops of their own | [haul](history/haul.md), [journals](history/exobiology-and-journals.md) |
 
 Both looks, Steel and HUD, are described in [`look.md`](look.md).
 
@@ -60,12 +60,15 @@ the site knows which commander plays on which PC and its pages go by that, and a
 open asks one small question every 15 seconds and reads again only what has changed. A
 test plays whole evenings of two commanders through the plugin and the site
 (`tests/test_an_evening.py`); it found samples taken again after a death that were not kept.
+In the evening Exobiology: measured chances for eighteen more species, a fairer one for
+Stratum Tectonicas, and My samples and the flight log saying which journals never came.
 
 ## Next, in this order
 
-1. **The next build on the Pi** (no migration, plugin 0.14.0 on every PC), then in the game: the
-   stops and a trip in EDMC, the carrier's fuel, a planned build in the tracker's window,
-   and both commanders on both PCs.
+1. **The next build on the Pi** (migration `063`, plugin 0.16.0 on every PC), then in the game: the
+   next target for each choice, how often the life is where the page says, the stops and a
+   trip in EDMC, the carrier's fuel, a planned build in the tracker's window, and both
+   commanders on both PCs.
 2. **What its use shows.** Much was built in four days; a few evenings of flying with it
    will say what is in the way.
 

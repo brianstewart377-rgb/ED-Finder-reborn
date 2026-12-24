@@ -48,8 +48,8 @@ def edmc(monkeypatch):
     for name in ("_sender", "_target", "_tracker", "_route", "_newer"):
         monkeypatch.setattr(plugin.wiring, name, None)
     named = dict.fromkeys(("Frame", "Label", "EntryMenu", "Checkbutton"), Widget)
-    tk = types.SimpleNamespace(**named, Button=Button, W="w", NW="nw", EW="ew", LEFT="left", StringVar=lambda value: value,
-                               IntVar=lambda value: value)
+    tk = types.SimpleNamespace(**named, Button=Button, OptionMenu=lambda parent, *_: Widget(parent), W="w", NW="nw", EW="ew",
+                               LEFT="left", StringVar=lambda value: value, IntVar=lambda value: value)
     monkeypatch.setitem(sys.modules, "tkinter", tk)
     monkeypatch.setitem(sys.modules, "myNotebook", tk)
     monkeypatch.setitem(sys.modules, "webbrowser", types.SimpleNamespace(open=opened.append))

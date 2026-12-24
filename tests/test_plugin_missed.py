@@ -263,6 +263,21 @@ def test_who_had_the_plugin_before_is_told_once_what_is_new():
         assert unread.text() == ""
 
 
+def test_who_is_shown_a_next_target_is_told_once_that_it_has_a_choice_now():
+    line = plugin.NEW_LINE_LOOK_FOR
+    # Told of the ones before it already, or not; and the box ticked or not.
+    for told, ticked, said in (("1", True, line), ("1", False, ""), ("", True, plugin.NEW_LINE + "\n" + line),
+                               (plugin.WORDS, True, "")):
+        config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key", plugin.WORDS_SETTING: told,
+                               plugin.TARGET_SETTING: plugin.YES if ticked else ""})
+        unread = plugin.Unread(lambda config=config: config)
+        plugin.tell_of_the_new(config, unread)
+        assert unread.text() == said
+        unread.read()
+        plugin.tell_of_the_new(config, unread)
+        assert unread.text() == ""
+
+
 def test_the_settings_the_guide_and_the_page_say_both_new_things():
     root = Path(plugin.__file__).parent
     guide = " ".join((root / "README.md").read_text(encoding="utf-8").split())
