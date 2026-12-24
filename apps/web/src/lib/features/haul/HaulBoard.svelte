@@ -11,7 +11,6 @@
   import LateNotice from '$lib/components/LateNotice.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
-  import SidePanel from '$lib/components/SidePanel.svelte';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import BringForm from './BringForm.svelte';
@@ -26,24 +25,16 @@
   import HaulKeys from './HaulKeys.svelte';
   import HaulNow from './HaulNow.svelte';
   import type { HaulPanel } from './haul-panel';
+  import HaulPanels from './HaulPanels.svelte';
   import HaulSetUp from './HaulSetUp.svelte';
   import HaulStatus from './HaulStatus.svelte';
   import './haul-words.css';
   import { lateParts } from './late-parts';
-  import type { LoadToBuy } from './load-to-buy';
   import { fitToWindow } from './pane-height';
-  import { isPlanned } from './planned';
   import SiteNews from './SiteNews.svelte';
   import RouteBox from '$lib/features/route/RouteBox.svelte';
   import { canBring } from './sharing';
-  import {
-    buildNames,
-    buildTitle,
-    rememberSearch,
-    togetherTable,
-    type SearchMemory,
-  } from './haul';
-  import type { HaulBuild } from '$lib/api/client';
+  import { buildNames } from './haul';
 
   let {
     system = null,
@@ -89,49 +80,25 @@
   let wasAuthenticated = false;
   // The side panel that is open, if any.
   let panel = $state<HaulPanel | null>(null);
+  let panels = $state<HaulPanels>();
   let list = $state<BuildList>();
   let figures = $state<HTMLElement>();
   let setup = $state<HaulSetUp>();
   let setupOpen = $state(false);
-  // The sites of a carrier load, by market number, when Where to buy was
-  // opened from Fill a carrier for them; null when it is about what is being
-  // looked at.
-  let loadMarkets = $state<number[] | null>(null);
-  // One load of many, when Where to buy was opened for that.
-  let oneLoad = $state.raw<LoadToBuy | null>(null);
-  const { builds, shared, counted } = $derived(asking);
+  const { builds, shared } = $derived(asking);
   const { planned, pickSystem, bringBack } = at;
   const {
-    chosen,
     chosenBuild,
-    allPlanned,
-    estimated,
-    chosenShared,
     table,
     carrierColumn,
-    somethingToBuy,
-    fitGroup,
-    fitBuilds,
     haulingKey,
     coming,
     countedAll,
     somethingListed,
     active,
     elsewhere,
-    planKey,
   } = $derived(at);
   const note = $derived(answer ? carriersNote(answer, now) : null);
-  // The load's sites that are still listed, and what they need together.
-  const loadBuilds = $derived(
-    loadMarkets
-      ? [...builds, ...shared, ...planned.builds].filter((build) =>
-          loadMarkets?.includes(build.market_id),
-        )
-      : [],
-  );
-  const loadTable = $derived(
-    loadBuilds.length > 0 ? togetherTable(loadBuilds) : null,
-  );
   const goodsTitle = $derived(
     chosenBuild
       ? `Goods for ${buildNames(chosenBuild).site}`
@@ -139,48 +106,6 @@
         ? 'Goods for 1 build'
         : `Goods for ${countedAll} builds`,
   );
-  /** The one shared build Where to buy is about, looked at or the only one
-   * that counts. */
-  const tellOf = $derived.by((): HaulBuild | null => {
-    const one =
-      chosenBuild ??
-      (counted.length === 1 && estimated.length === 0
-        ? [...builds, ...shared].find((build) => build.market_id === counted[0])
-        : null);
-    return one && !isPlanned(one) && canBring(one) ? one : null;
-  });
-  // What the Where to buy panel is about.
-  const whereAbout = $derived(
-    oneLoad
-      ? oneLoad.about
-      : loadTable
-        ? loadBuilds.length === 1
-          ? `A carrier load: ${buildTitle(loadBuilds[0])}`
-          : `A carrier load: ${loadBuilds.length} sites`
-        : chosenBuild
-          ? buildTitle(chosenBuild)
-          : allPlanned.length > 0
-            ? `Planned in ${active?.name}`
-            : 'Builds you are counting',
-  );
-  // The search kept for what is being looked at. A planned build has no
-  // market number, so its step's id names it.
-  const whereMemory = $derived.by((): SearchMemory | undefined => {
-    if (chosenBuild)
-      return isPlanned(chosenBuild)
-        ? `plan:${chosenBuild.planned.id}`
-        : undefined;
-    return allPlanned.length > 0 && active
-      ? `planned:${active.key}`
-      : undefined;
-  });
-  /** The system goods for planned builds are for: the newest real build's
-   * among those counted, as the site has it, or else the planned ones'. */
-  function estimatedFor(all: readonly HaulBuild[]): string | null {
-    return (
-      (all.find((build) => build.system_id64) ?? null)?.system_id64 ?? null
-    );
-  }
   const carriers = createHaulCarriers(
     {
       get answer() {
@@ -215,19 +140,6 @@
   const stands = $derived(answer !== null);
   $effect(() => {
     if (stands) return inAdvance(lateParts);
-  });
-
-  function shut(which: typeof panel): void {
-    if (panel === which) panel = null;
-  }
-
-  // The panel belongs to what was being looked at: choosing another build, or
-  // all of them, shuts it.
-  $effect(() => {
-    void chosen;
-    untrack(() => shut('where'));
-    loadMarkets = null;
-    oneLoad = null;
   });
 
   // What the address asks for among the planned builds: "Shop for this" in
@@ -307,16 +219,7 @@
 {/snippet}
 
 {#snippet actions()}
-  <HaulKeys
-    {at}
-    {carriers}
-    bind:panel
-    onwhere={() => {
-      loadMarkets = null;
-      oneLoad = null;
-      panel = 'where';
-    }}
-  />
+  <HaulKeys {at} {carriers} bind:panel onwhere={() => panels?.where()} />
 {/snippet}
 
 <PageHeader
@@ -477,153 +380,7 @@
         </Panel>
       {/if}
     </div>
-    <SidePanel
-      id="haul-where-panel"
-      heading="Where to buy"
-      subtitle={whereAbout}
-      label={`Where to buy for ${whereAbout}`}
-      width="wide"
-      open={panel === 'where'}
-      onclose={() => shut('where')}
-    >
-      {#if !parts}{:else if oneLoad}
-        {@const { needs, system: forSystem } = oneLoad}
-        <!-- Opened from Fill a carrier, for one load of many. -->
-        <p class="state-copy" data-testid="haul-where-one-load">
-          For this load alone.
-          <button
-            type="button"
-            class="haul-text-button"
-            onclick={() => (panel = 'fit')}
-            data-testid="haul-back-to-loads">Back to the loads</button
-          >
-        </p>
-        {#key oneLoad}
-          <parts.WhereToBuy
-            carriers={carriers.places?.carriers}
-            marketId={null}
-            {needs}
-            memory="load"
-            listed={{ system: forSystem }}
-          />
-        {/key}
-      {:else if loadTable}
-        <!-- Opened from Fill a carrier: the sites of the load alone. -->
-        {#if loadTable.to_buy_t === 0}
-          <p class="state-copy" data-testid="haul-where-load-nothing">
-            Nothing to buy for this load: your carriers already have what {loadBuilds.length ===
-            1
-              ? 'this site still needs'
-              : 'these sites still need'}.
-          </p>
-        {:else}
-          <p class="state-copy" data-testid="haul-where-load-note">
-            For {loadBuilds.length === 1
-              ? 'the site'
-              : `the ${loadBuilds.length} sites`} in the load: {loadBuilds
-              .map((build) => buildNames(build).site)
-              .join(', ')}. What all your carriers already have is taken off.
-          </p>
-          {#key loadBuilds.map((build) => build.market_id).join(',')}
-            <parts.WhereToBuy
-              carriers={carriers.places?.carriers}
-              marketId={null}
-              needs={loadTable}
-              counted={loadBuilds.map((build) => build.market_id)}
-              memory="load"
-              listed={loadBuilds.some(isPlanned)
-                ? { system: estimatedFor(loadBuilds) }
-                : null}
-            />
-          {/key}
-        {/if}
-      {:else if table && somethingToBuy}
-        {#key chosenBuild ? chosenBuild.market_id : (whereMemory ?? 'together')}
-          <parts.WhereToBuy
-            carriers={carriers.places?.carriers}
-            marketId={chosenBuild && !isPlanned(chosenBuild)
-              ? chosenBuild.market_id
-              : null}
-            needs={table}
-            {counted}
-            memory={whereMemory}
-            tell={tellOf && {
-              build: tellOf,
-              ontold: () => asking.refresh(true),
-            }}
-            listed={estimated.length > 0
-              ? {
-                  system: estimatedFor([
-                    ...(chosenBuild || allPlanned.length > 0
-                      ? []
-                      : [...builds, ...shared].filter((build) =>
-                          counted.includes(build.market_id),
-                        )),
-                    ...estimated,
-                  ]),
-                }
-              : null}
-          />
-        {/key}
-      {:else}
-        <p class="state-copy">Nothing is left to buy.</p>
-      {/if}
-    </SidePanel>
-    <SidePanel
-      id="haul-fit-panel"
-      heading="Fill a carrier"
-      subtitle={fitGroup
-        ? `${fitGroup.name}: the builds you are counting`
-        : 'The builds you are counting'}
-      width="wide"
-      open={panel === 'fit'}
-      onclose={() => shut('fit')}
-    >
-      {#if parts}<parts.CarrierFitPanel
-          builds={fitBuilds}
-          carriers={answer.carriers ?? []}
-          carrierAt={answer.carrier_at}
-          systemName={fitGroup?.name ?? 'this system'}
-          places={fitGroup?.key === haulingKey ? carriers.places?.carriers : []}
-          shown={panel === 'fit'}
-          onwhere={(markets) => {
-            oneLoad = null;
-            loadMarkets = markets;
-            panel = 'where';
-          }}
-          onload={(load) => {
-            // What the load's card has looked up is Where to buy's first answer.
-            if (load.found) rememberSearch('load', load.found);
-            loadMarkets = null;
-            oneLoad = load;
-            panel = 'where';
-          }}
-        />{/if}
-    </SidePanel>
-    <SidePanel
-      id="haul-carrier-panel"
-      heading="Your carrier"
-      trigger={() =>
-        document.querySelector<HTMLElement>('[data-testid=haul-carrier-open]')}
-      open={panel === 'carrier'}
-      onclose={() => shut('carrier')}
-    >
-      {#if parts}<parts.CarrierPanel
-          goods={table?.goods ?? []}
-          mine={answer.my_carriers}
-          seen={answer.carrier_total_t !== null &&
-            answer.carrier_total_t !== undefined}
-          links={carriers.links}
-          search={carriers.openedWith}
-          carriers={carriers.places}
-          carriersFailed={carriers.failed}
-          haulingTo={chosenShared?.system_name ??
-            (planKey ? (active?.name ?? null) : null)}
-          oncarriers={() => void carriers.ask()}
-          counted={{ carriers: answer.carriers ?? [], at: answer.carrier_at }}
-          onsaved={() => asking.refresh()}
-        />{/if}
-    </SidePanel>
+    <HaulPanels {asking} {at} {carriers} bind:panel bind:this={panels} />
     <HaulSetUp bind:open={setupOpen} bind:this={setup} />
   {/if}
 {/if}
