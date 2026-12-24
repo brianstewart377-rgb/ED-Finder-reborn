@@ -298,7 +298,7 @@
     gap: 1rem;
     min-width: 0;
   }
-  @media (max-width: 1000px) {
+  @media (max-width: 62.5rem) {
     .parts {
       grid-template-columns: minmax(0, 1fr);
     }

@@ -319,13 +319,13 @@ describe('the sites table', () => {
       // What the page asks: is the window wider than a phone?
       const media = Object.assign(new EventTarget(), {
         matches: false,
-        media: '(min-width: 641px)',
+        media: '(width > 40rem)',
       });
       const matchMedia = vi.fn().mockReturnValue(media);
       vi.stubGlobal('matchMedia', matchMedia);
       try {
         show();
-        expect(matchMedia).toHaveBeenCalledWith('(min-width: 641px)');
+        expect(matchMedia).toHaveBeenCalledWith('(width > 40rem)');
         const headings = () =>
           within(table())
             .getAllByRole('columnheader')

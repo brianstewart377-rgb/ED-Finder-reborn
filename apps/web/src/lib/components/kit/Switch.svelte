@@ -64,4 +64,13 @@
     text-decoration: none;
     white-space: nowrap;
   }
+  /* The narrowest phones, or larger letters: on two lines, and not off the
+     page. */
+  @media (max-width: 22rem) {
+    .kit-switch-row {
+      flex-shrink: 1;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+  }
 </style>

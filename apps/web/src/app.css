@@ -942,7 +942,7 @@ h2 {
   }
 }
 /* One row still, with no room for this. */
-@media (min-width: 62.51rem) and (max-width: 77.5rem) {
+@media (62.5rem < width <= 77.5rem) {
   .workspace-header .sign-in-rest {
     position: absolute;
     width: 1px;
@@ -1546,7 +1546,7 @@ footer {
 .station-carriers-note {
   max-width: 48rem;
 }
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   .rating-table th,
   .rating-table td,
   .rating-contributions th,
@@ -1629,7 +1629,7 @@ footer {
 }
 /* Below this the map needs the whole width: the body's details and the list
    go under it. */
-@media (max-width: 1000px) {
+@media (max-width: 62.5rem) {
   .system-map-layout {
     grid-template-columns: 1fr;
   }
@@ -1647,7 +1647,7 @@ footer {
     overflow: visible;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 43.75rem) {
   .product-page {
     --page-sides: 1rem;
   }

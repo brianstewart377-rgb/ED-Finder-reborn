@@ -195,7 +195,7 @@
   .system-actions {
     gap: 0.5rem;
   }
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     .system-actions {
       display: grid;
       flex: 1 1 100%;

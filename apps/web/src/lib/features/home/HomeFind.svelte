@@ -107,7 +107,7 @@
     color: var(--neon-hi);
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     .home-find-form {
       grid-template-columns: minmax(0, 1fr);
     }

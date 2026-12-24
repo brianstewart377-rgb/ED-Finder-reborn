@@ -269,6 +269,24 @@ describe('the two looks', () => {
       expect(rule, file).toMatch(/calc\([^;]*\d(?:px|em|rem|%)[^;]*\)/u);
   });
 
+  it('have their widths in rem, so that a page goes along with larger letters', () => {
+    const files = import.meta.glob<string>(
+      ['/src/**/*.{svelte,css,ts}', '!/src/**/*.test.ts'],
+      { query: '?raw', import: 'default', eager: true },
+    );
+    const inPixels = Object.entries(files).flatMap(([file, text]) =>
+      text
+        .split('\n')
+        // Which picture to fetch goes by the pixels it is shown on.
+        .filter((line) => !line.trim().startsWith('media='))
+        .filter((line) =>
+          /\(\s*(min-|max-)?width\s*[:<>=]+\s*[\d.]+px/u.test(line),
+        )
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(inPixels).toEqual([]);
+  });
+
   it('use a colour in one place only: no name but a token is written in a rule', () => {
     for (const map of [steel, hud])
       for (const [, raw] of map)

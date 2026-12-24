@@ -109,7 +109,7 @@
   /* A phone has no pointer to find a dotted line with: a small "?" says the
      word can be tapped, and the tap may land a little beside it. The empty
      text after the slash keeps the "?" out of what a screen reader says. */
-  @media (hover: none), (max-width: 640px) {
+  @media (hover: none), (max-width: 40rem) {
     .term-word::after {
       content: '?';
       content: '?' / '';

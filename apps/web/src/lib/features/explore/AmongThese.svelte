@@ -79,7 +79,7 @@
   button:active strong {
     color: inherit;
   }
-  @media (max-width: 900px) {
+  @media (max-width: 56.25rem) {
     .among {
       display: none;
     }

@@ -1781,7 +1781,7 @@
      list and the goods at the foot of a long table were never on the screen
      at once. The padding is room for a card's focus ring, which a scrolling
      box would cut off. */
-  @media (min-width: 901px) {
+  @media (width > 56.25rem) {
     .haul-builds {
       position: sticky;
       top: 12px;
@@ -2048,7 +2048,7 @@
     cursor: pointer;
   }
 
-  @media (max-width: 1400px) {
+  @media (max-width: 87.5rem) {
     .haul-now {
       --gauge-size: 7.5rem;
       --big-number-size: 2.5rem;
@@ -2069,7 +2069,7 @@
   .haul-list-line {
     display: none;
   }
-  @media (max-width: 900px) {
+  @media (max-width: 56.25rem) {
     .haul-layout {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: none;
@@ -2105,7 +2105,7 @@
       grid-auto-columns: minmax(0, 1fr);
     }
   }
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     .haul-bar {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -2127,6 +2127,12 @@
     }
     .haul-about {
       flex-basis: 9rem;
+    }
+  }
+  /* The narrowest phones, or larger letters. */
+  @media (max-width: 22rem) {
+    .haul-numbers {
+      grid-auto-flow: row;
     }
   }
   @media (prefers-reduced-motion: reduce) {

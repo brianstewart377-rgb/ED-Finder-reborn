@@ -150,7 +150,7 @@ function blockedPrimary(): PlanEvaluationV1 {
 function mockWidth(wide: boolean) {
   const media = Object.assign(new EventTarget(), {
     matches: wide,
-    media: '(min-width: 1400px)',
+    media: '(min-width: 87.5rem)',
   });
   const matchMedia = vi.fn().mockReturnValue(media);
   vi.stubGlobal('matchMedia', matchMedia);

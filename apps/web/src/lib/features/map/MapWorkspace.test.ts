@@ -239,7 +239,7 @@ beforeEach(() => {
     },
   );
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: phone && query === '(max-width: 900px)',
+    matches: phone && query === '(max-width: 56.25rem)',
   }));
   vi.stubGlobal('scrollTo', vi.fn());
   vi.mocked(api.findByEconomy).mockResolvedValue(ANSWER);

@@ -18,6 +18,7 @@ import { resolve } from 'node:path';
 import { parseCss } from 'svelte/compiler';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fits } from '$lib/look/__fixtures__/a-window';
 import {
   TWO_SITE_MARKETS,
   realSites,
@@ -78,8 +79,6 @@ const HEAVY = 20_000;
  */
 function windowWidth(px: number) {
   const queries: (EventTarget & { matches: boolean; media: string })[] = [];
-  const fits = (query: string, width: number) =>
-    width >= Number(/min-width:\s*(\d+)px/u.exec(query)?.[1] ?? 0);
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => {

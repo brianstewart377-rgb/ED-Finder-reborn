@@ -350,7 +350,7 @@
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
-  @media (max-width: 480px) {
+  @media (max-width: 30rem) {
     .look {
       grid-template-columns: minmax(0, 1fr);
     }

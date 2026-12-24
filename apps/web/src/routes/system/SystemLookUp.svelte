@@ -108,7 +108,7 @@
   let search: ReferenceSystemCombobox;
   onMount(() => {
     // Not on a phone, where it would bring up the keyboard over the lists.
-    if (window.matchMedia?.('(min-width: 901px)').matches) search.focus();
+    if (window.matchMedia?.('(width > 56.25rem)').matches) search.focus();
   });
 </script>
 

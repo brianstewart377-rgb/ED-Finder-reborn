@@ -1,6 +1,7 @@
 import {
   AN_HOUR_AFTER,
   aMembersNotes,
+  aMembersTrips,
   aSignedOutVisitor,
   canSetText,
   LP_634_1,
@@ -34,7 +35,8 @@ function misplaced(page: Document): string[] {
     const own = [...element.childNodes].filter(
       (node) => node.nodeType === 3 && node.textContent?.trim(),
     );
-    if (!own.length || !element.checkVisibility()) return [];
+    if (!own.length || !element.checkVisibility({ visibilityProperty: true }))
+      return [];
     // Said to a screen reader only, or drawn.
     if (element.closest('svg') || element.clientWidth === 1) return [];
     const frame = element.closest('.kit-panel, .kit-tile, .kit-big-number');
@@ -173,8 +175,8 @@ describe('What a member sees in a window between a phone and a desk', () => {
     },
   );
 
-  it('has every word in its frame and clear of the others', () => {
-    cy.viewport(929, 900);
+  /** The answers for a member's pages, and the way to them. */
+  function aMembersPages(): (path: string) => void {
     aSignedOutVisitor();
     cy.intercept('GET', '/api/v1/auth/session', {
       fixture: 'journeys/haul/session-member.json',
@@ -216,8 +218,12 @@ describe('What a member sees in a window between a phone and a desk', () => {
       fixture: 'journeys/haul/haul.json',
     });
     cy.clock(AN_HOUR_AFTER, ['Date']);
-    const open = (path: string) =>
-      cy.visit(path, { onBeforeLoad: withoutGraphics });
+    return (path) => cy.visit(path, { onBeforeLoad: withoutGraphics });
+  }
+
+  it('has every word in its frame and clear of the others', () => {
+    cy.viewport(929, 900);
+    const open = aMembersPages();
 
     open('/system/factions');
     cy.get('[data-faction-row]').should('have.length.above', 3);
@@ -238,4 +244,39 @@ describe('What a member sees in a window between a phone and a desk', () => {
     cy.viewport(1150, 900);
     everythingHasItsPlace('Home, wider');
   });
+
+  // Chrome's "Very large". A window has the page of a narrower one then.
+  (canSetText ? it : it.skip)(
+    'has every word in its frame with larger text too',
+    () => {
+      const open = aMembersPages();
+      cy.intercept('GET', '/api/v1/exobiology/targets*', {
+        fixture: 'journeys/exobiology-near-eta-carinae.json',
+      });
+      cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+      cy.intercept('GET', '/api/v1/haul/carrier-link', {
+        fixture: 'journeys/haul/carrier-link.json',
+      });
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: [],
+        claims: [],
+        my_commanders: [],
+      });
+      aMembersTrips();
+      setText(150);
+      for (const [path, there] of [
+        ['/', '[data-testid=now-goods] li'],
+        ['/build/haul', '[data-testid=haul-table]'],
+        ['/exobiology', '[data-testid=exo-row]'],
+        ['/exobiology?view=mine', '[data-testid=exo-sample]'],
+      ]) {
+        open(path);
+        cy.get(there).should('exist');
+        for (const width of [1477, 930, 390]) {
+          cy.viewport(width, 900);
+          everythingHasItsPlace(`${path} at 150%, ${width} wide`);
+        }
+      }
+    },
+  );
 });

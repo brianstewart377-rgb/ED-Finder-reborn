@@ -476,7 +476,7 @@
   .propose-want .under {
     margin-top: 0.5rem;
   }
-  @media (max-width: 480px) {
+  @media (max-width: 30rem) {
     .tiles {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

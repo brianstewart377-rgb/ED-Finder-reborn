@@ -317,6 +317,26 @@
       flex: 1 1 auto;
     }
   }
+  /* No room for the name beside the gauge: the gauge stands under it. */
+  @container found (max-width: 17rem) {
+    .best {
+      grid-template-rows: auto auto auto auto;
+    }
+    .best .about,
+    .best .dial {
+      grid-column: 1 / -1;
+    }
+    .best .dial {
+      grid-row: 2;
+      justify-self: center;
+    }
+    .best .facts {
+      grid-row: 3;
+    }
+    .best .acts {
+      grid-row: 4;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .system-tile {
       transition: none;

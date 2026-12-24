@@ -193,7 +193,7 @@ describe('the drawing of a real system', () => {
   function wideOrPhone(wide: boolean) {
     const media = Object.assign(new EventTarget(), {
       matches: wide,
-      media: '(min-width: 641px)',
+      media: '(width > 40rem)',
     });
     const matchMedia = vi.fn().mockReturnValue(media);
     vi.stubGlobal('matchMedia', matchMedia);
@@ -227,7 +227,7 @@ describe('the drawing of a real system', () => {
   it('starts folded on a phone, where it would push the bodies down, until this browser chooses', async () => {
     const matchMedia = wideOrPhone(false);
     render(SystemSchematic, props());
-    expect(matchMedia).toHaveBeenCalledWith('(min-width: 641px)');
+    expect(matchMedia).toHaveBeenCalledWith('(width > 40rem)');
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('toolbar')).toBeNull();
     expect(localStorage.getItem(STORED)).toBeNull();

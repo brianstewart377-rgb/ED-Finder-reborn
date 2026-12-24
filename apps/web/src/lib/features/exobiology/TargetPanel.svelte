@@ -280,7 +280,7 @@
     margin: 0;
     color: var(--text-muted);
   }
-  @media (max-width: 600px) {
+  @media (max-width: 37.5rem) {
     .head {
       --ball: 2.4rem;
       --gauge-size: 5.4rem;

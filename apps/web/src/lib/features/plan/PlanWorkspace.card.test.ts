@@ -77,7 +77,7 @@ function kept(): PlannerModel {
 function mockWidth(wide: boolean) {
   const media = Object.assign(new EventTarget(), {
     matches: wide,
-    media: '(min-width: 1100px)',
+    media: '(min-width: 68.75rem)',
   });
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(media));
 }

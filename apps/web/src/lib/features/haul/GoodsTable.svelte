@@ -5,6 +5,7 @@
   import { Check, Split } from '@lucide/svelte';
   import type { HaulCarrier, HaulTable } from '$lib/api/client';
   import Term from '$lib/features/explore/Term.svelte';
+  import { windowRem } from '$lib/look/window-width';
   import { carrierHeading, carrierRoom } from './carrier-fit';
   import {
     carrierColumns,
@@ -19,7 +20,7 @@
   import OnTheWay from './OnTheWay.svelte';
   import { onceAFrame } from './once-a-frame';
   import type { onTheWay } from './sharing';
-  import { PHONE_PX, tableShape, type TableShape } from './table-shape';
+  import { PHONE_REM, tableShape, type TableShape } from './table-shape';
 
   let {
     table,
@@ -72,8 +73,7 @@
       const rem = parseFloat(
         getComputedStyle(document.documentElement).fontSize,
       );
-      tableRem =
-        window.innerWidth <= PHONE_PX ? 0 : node.clientWidth / (rem || 16);
+      tableRem = windowRem() <= PHONE_REM ? 0 : node.clientWidth / (rem || 16);
     };
     read();
     const { ask, stop } = onceAFrame(read);
@@ -265,7 +265,7 @@
   }
   /* Headings of two lines and more stand beside the panel's own name, where
      there is width for both. */
-  @media (min-width: 901px) {
+  @media (width > 56.25rem) {
     .haul-table-lifted {
       margin-top: -1.9rem;
     }
@@ -446,7 +446,7 @@
      A carrier with none of the good is left out of its card, so most cards are
      two lines. The table's own headings are put away, except the carriers',
      which say whose each is and its room. */
-  @media (max-width: 640px) {
+  @media (max-width: 40rem) {
     .haul-table,
     .haul-table thead,
     .haul-table tbody,

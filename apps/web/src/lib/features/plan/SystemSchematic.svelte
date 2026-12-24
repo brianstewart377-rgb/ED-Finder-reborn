@@ -49,7 +49,7 @@
   planSchematic.hydrate();
   let wide = $state(true);
   $effect(() => {
-    const query = window.matchMedia?.('(min-width: 641px)');
+    const query = window.matchMedia?.('(width > 40rem)');
     if (!query) return;
     const update = () => (wide = query.matches);
     update();
@@ -505,7 +505,7 @@
     border-color: var(--alarm);
     background: var(--alarm);
   }
-  @media (max-width: 700px) {
+  @media (max-width: 43.75rem) {
     .schematic-legend,
     figcaption small {
       display: none;

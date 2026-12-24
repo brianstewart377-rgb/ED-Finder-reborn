@@ -621,7 +621,7 @@
     gap: 0.5rem;
     margin-left: auto;
   }
-  @media (max-width: 639px) {
+  @media (width < 40rem) {
     .endpoint {
       grid-template-columns: minmax(0, 1fr);
     }

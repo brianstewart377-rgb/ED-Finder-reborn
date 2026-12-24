@@ -290,7 +290,7 @@
       font-size: 1.45rem;
     }
   }
-  @media (max-width: 760px) {
+  @media (max-width: 47.5rem) {
     .build-now {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-rows: none;
@@ -323,6 +323,20 @@
     }
     .acts > :global(*) {
       flex: 1 1 auto;
+    }
+  }
+  /* The narrowest phones, or larger letters: everything under one another. */
+  @media (max-width: 22rem) {
+    .about,
+    .dial {
+      grid-column: 1 / -1;
+    }
+    .dial {
+      grid-row: auto;
+      justify-self: start;
+    }
+    .numbers {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (prefers-reduced-motion: reduce) {

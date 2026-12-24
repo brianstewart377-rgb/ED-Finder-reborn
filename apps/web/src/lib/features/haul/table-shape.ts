@@ -7,9 +7,9 @@
 
 export type TableShape = 'whole' | 'snug' | 'merged';
 
-/** The widest window in which each good is a card, by the page's stylesheet:
+/** The widest window, in rem, in which each good is a card, by the page's stylesheet:
  * there every carrier has room. */
-export const PHONE_PX = 640;
+export const PHONE_REM = 40;
 
 // What the columns need, in rem, at figures of five digits: the name with its
 // bar, or a name on two lines; Still to deliver and Still to buy; and one
