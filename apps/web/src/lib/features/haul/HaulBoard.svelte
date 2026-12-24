@@ -47,6 +47,7 @@
   import { commanderShown } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
+  import NotAnswered from '$lib/components/NotAnswered.svelte';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import { thisMinute } from '$lib/words/this-minute';
   import { tellAgain } from '$lib/marks/news-marks';
@@ -165,6 +166,10 @@
   let adding = $state(false);
   let notReady = $state(false);
   let problem = $state<string | null>(null);
+  // What the page's own asking came back with when it failed, and when the
+  // site answered last.
+  let trouble = $state.raw<unknown>(null);
+  let answeredAt = $state(0);
   // What is being looked at: one build by its market number (a planned one's
   // is below zero), all that are planned in the system, or the ticked ones.
   let chosen = $state<number | 'all' | 'planned'>('all');
@@ -597,9 +602,16 @@
     return cause instanceof Error ? cause.message : String(cause);
   }
 
+  /** The site has answered: no trouble from before is so any longer. */
+  function answered(): void {
+    answeredAt = Date.now();
+    trouble = null;
+    problem = null;
+  }
+
   /** Asks the site again. A quiet one (the page doing it by itself) shows
-   * nothing while it waits and says nothing when it fails: what is on screen
-   * stays. */
+   * nothing while it waits, and what is on screen stays when it fails. That is
+   * only said once it goes on (NotAnswered). */
   async function refresh(quiet = false): Promise<void> {
     const mine = ++generation;
     if (!quiet) {
@@ -643,6 +655,7 @@
       }
       now = when;
       given = next;
+      answered();
       // One put back is finished no longer by what the site says now, or gone.
       const still = putBack.filter((id) =>
         next.finished?.some((build) => build.market_id === id),
@@ -661,8 +674,10 @@
       )
         chosen = 'all';
     } catch (cause) {
-      if (mine !== generation || quiet) return;
-      if (cause instanceof ApiError && cause.status === 503) notReady = true;
+      if (mine !== generation) return;
+      if (quiet) trouble = cause;
+      else if (cause instanceof ApiError && cause.status === 503)
+        notReady = true;
       else problem = explain(cause);
     } finally {
       if (mine === generation) {
@@ -744,7 +759,7 @@
       const next = await getHaul(undefined, counted);
       if (mine !== generation) return;
       given = next;
-      problem = null;
+      answered();
     } catch (cause) {
       if (mine !== generation) return;
       problem = explain(cause);
@@ -1025,6 +1040,7 @@
   {#if problem}
     <p role="alert" data-testid="haul-problem">{problem}</p>
   {/if}
+  <NotAnswered {trouble} since={answeredAt} />
   <MarksUnreachable marks={buildMarks} what="Your ticks" />
   {#if builds.length + shared.length === 0}
     <section class="identity-panel" data-testid="haul-empty">
