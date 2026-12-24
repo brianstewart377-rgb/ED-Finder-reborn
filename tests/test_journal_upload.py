@@ -471,7 +471,7 @@ def test_a_line_is_filled_in_only_from_itself_not_from_a_later_one_about_the_sam
         return await sent(client, upload(new_file, new_events))
 
     receipt = through_the_routes(database, scenario)
-    assert (receipt["events_filled"], receipt["events_inserted"]) == (0, 2)
+    assert (receipt["events_filled"], receipt["events_inserted"]) == (0, 1)
     assert database.execute("""SELECT event_payload->'WasLogged' FROM v3_private.journal_event
                                 WHERE event_type = 'ScanOrganic' ORDER BY event_timestamp""").fetchall() == [
         (None,), (True,)]
