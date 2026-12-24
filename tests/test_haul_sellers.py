@@ -44,6 +44,7 @@ import asyncio
 import copy
 import csv
 import dataclasses
+import functools
 import json
 import math
 import os
@@ -63,6 +64,7 @@ MADE = datetime(2026, 11, 29, 2, 10, tzinfo=timezone.utc)
 NOW = datetime.now(timezone.utc)
 
 
+@functools.cache  # read once: it takes an eighth of a second, and it was asked for 260 times
 def records() -> list[dict]:
     with zipfile.ZipFile(SPANSH) as archive:
         return [json.loads(archive.read(name))["system"] for name in archive.namelist() if name.endswith(".json")]

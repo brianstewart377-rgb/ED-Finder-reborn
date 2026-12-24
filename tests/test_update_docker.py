@@ -54,8 +54,9 @@ def pi(tmp_path, database, store):
 
 def missing(pi) -> list[str]:
     """The numbers of the migrations that are not in the database."""
-    release = update.Release(NEW, "", pi.release_files(), {}, 0)
-    return [one.number for one in update.migrations_of(release) if pi.database.sql("SELECT (%s)" % one.seen_by) != "t"]
+    known = update.migrations_of(update.Release(NEW, "", pi.release_files(), {}, 0))
+    there = pi.database.sql("".join("SELECT (%s);\n" % one.seen_by for one in known)).splitlines()
+    return [one.number for one, answer in zip(known, there, strict=True) if answer != "t"]
 
 
 def everything_is_there(pi, commit: str = NEW, fingerprint: str = "") -> None:

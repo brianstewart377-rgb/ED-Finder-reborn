@@ -350,7 +350,7 @@ def test_a_real_fetch_arrives_as_one_post_with_what_was_said(monkeypatch):
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
     try:
         base = "http://127.0.0.1:%d" % server.server_address[1]
         assert module.send(base + "/a-check/fail", "state-refresh: FAILED (it ended with code 1)") == (True, "")
