@@ -18,6 +18,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { everySeen, whereNow } from '$lib/features/last-seen/last-seen';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
+import { whosePlace } from '$lib/features/last-seen/whose-place';
 import { commanderShown } from '$lib/persistence/stores';
 import rules from '../../../../../api/src/edfinder_api/exobiology/rules.json';
 import recordedElsewhere from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
@@ -89,11 +90,19 @@ const names = () =>
     .getAllByTestId('exo-row')
     .map((row) => within(row).getByRole('heading').textContent);
 
+const choice = () => screen.getByTestId('whose-place');
+const said = () =>
+  within(choice())
+    .getAllByRole('button')
+    .map((one) => [one.textContent, one.getAttribute('aria-pressed')]);
+const press = (name: RegExp) =>
+  fireEvent.click(within(choice()).getByRole('button', { name }));
+
 /** The page is looked at again, so many minutes later. */
 async function lookAgain(minutes = 1): Promise<void> {
   const before = lastSeen.mock.calls.length;
   vi.setSystemTime(Date.now() + minutes * MINUTE);
-  window.dispatchEvent(new Event('visibilitychange'));
+  document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
   await waitFor(() =>
     expect(lastSeen.mock.calls.length).toBeGreaterThan(before),
   );
@@ -109,6 +118,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOON, toFake: ['Date'] });
   localStorage.clear();
   commanderShown.hydrate();
+  whosePlace.pick(null);
   theAccount.clear();
   forgetSearch();
   session.set({
@@ -288,11 +298,6 @@ it('goes by the commander seen last, says whose place it is, and lets them choos
     ),
   );
   await open();
-  const pick = () => screen.getByTestId('commander-switch');
-  const said = () =>
-    within(pick())
-      .getAllByRole('button')
-      .map((one) => [one.textContent, one.getAttribute('aria-pressed')]);
   expect(said()).toEqual([
     ['Whoever flew last', 'true'],
     ['Test Commander One, here 9 minutes ago', 'false'],
@@ -306,9 +311,7 @@ it('goes by the commander seen last, says whose place it is, and lets them choos
   expect((await axe.run(document.body)).violations).toEqual([]);
   // Even with the list in use: they asked for the other one's place.
   await fireEvent.click(screen.getByTestId('exo-go'));
-  await fireEvent.click(
-    within(pick()).getByRole('button', { name: /Commander Two/u }),
-  );
+  await press(/Commander Two/u);
   await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
   expect(asked.mock.calls[1][0].jumpRangeLy).toBe(14.2);
   expect(box()).toHaveValue('Between Stars');
@@ -316,8 +319,8 @@ it('goes by the commander seen last, says whose place it is, and lets them choos
     'Test Commander Two, here 17 minutes ago',
     'true',
   ]);
-  // It is the one choice of the whole site, and holds while the other flies.
-  expect(commanderShown.read().value).toBe('F2');
+  // Whose samples and builds are looked at is another question.
+  expect(commanderShown.read().value).toBe('all');
   lastSeen.mockResolvedValue(
     both(
       { who: 'One', at: seen(FIRST.system, 0) },
@@ -330,6 +333,91 @@ it('goes by the commander seen last, says whose place it is, and lets them choos
   );
   expect(box()).toHaveValue('Between Stars');
   expect(targets()).toHaveLength(2);
+});
+
+it('is not moved by whose samples or builds are looked at', async () => {
+  commanderShown.set('F2');
+  lastSeen.mockResolvedValue(
+    both(
+      { who: 'One', at: seen(real.start, 9) },
+      { who: 'Two', at: seen(BETWEEN, 17) },
+    ),
+  );
+  await open();
+  expect(targets()).toEqual([real.start.id64]);
+  expect(box()).toHaveValue(real.start.name);
+  expect(said()[0]).toEqual(['Whoever flew last', 'true']);
+  const way = card().textContent;
+  commanderShown.set('F1');
+  commanderShown.set('F2');
+  await lookAgain(5);
+  expect(card().textContent).toBe(way);
+  expect(targets()).toHaveLength(1);
+});
+
+it('keeps to the one who was picked while two fly at once, also after a reload of the tab', async () => {
+  const flying = (last: 'One' | 'Two', two: Where) => {
+    const one = {
+      who: 'One' as const,
+      at: seen(BETWEEN, last === 'One' ? 0 : 1),
+    };
+    const other = {
+      who: 'Two' as const,
+      at: seen(two, last === 'Two' ? 0 : 1),
+    };
+    return last === 'One' ? both(one, other) : both(other, one);
+  };
+  lastSeen.mockResolvedValue(flying('One', real.start));
+  await open();
+  await press(/Commander Two/u);
+  await waitFor(() => expect(box()).toHaveValue(real.start.name));
+  // One jump after the other, for two hours.
+  for (const last of ['One', 'Two', 'One', 'Two', 'One'] as const) {
+    vi.setSystemTime(Date.now() + 24 * MINUTE);
+    lastSeen.mockResolvedValue(flying(last, real.start));
+    await lookAgain(0.5);
+    expect(box()).toHaveValue(real.start.name);
+    const [picked] = said().find(([, on]) => on === 'true')!;
+    expect(picked).toContain('Test Commander Two, here');
+  }
+  cleanup();
+  await open();
+  await screen.findByTestId('whose-place');
+  expect(box()).toHaveValue(real.start.name);
+  expect(said()[0][1]).toBe('false');
+});
+
+it('lets go of a pick once that one has stopped and the other one flies', async () => {
+  const stopped = (minutesAgo: number) => ({
+    who: 'Two' as const,
+    at: seen(BETWEEN, minutesAgo),
+  });
+  // Pressed though they were last seen days ago: that holds for an hour too.
+  lastSeen.mockResolvedValue(
+    both({ who: 'One', at: seen(real.start, 9) }, stopped(4000)),
+  );
+  await open();
+  await press(/Commander Two/u);
+  await waitFor(() => expect(box()).toHaveValue('Between Stars'));
+  const pickedAt = () => said().findIndex(([, on]) => on === 'true');
+  const One = (minutesAgo: number) => ({
+    who: 'One' as const,
+    at: seen(FIRST.system, minutesAgo),
+  });
+  vi.setSystemTime(Date.now() + 50 * MINUTE);
+  lastSeen.mockResolvedValue(both(One(0), stopped(4050)));
+  await lookAgain(0.5);
+  expect(pickedAt()).toBe(2);
+  expect(box()).toHaveValue('Between Stars');
+  vi.setSystemTime(Date.now() + 15 * MINUTE);
+  lastSeen.mockResolvedValue(both(One(0), stopped(4065)));
+  await lookAgain(0.5);
+  await waitFor(() => expect(pickedAt()).toBe(0));
+  await waitFor(() => expect(box()).toHaveValue(FIRST.system.name));
+  // For good: it does not come back when that one flies again.
+  lastSeen.mockResolvedValue(both(One(0), stopped(3)));
+  await lookAgain(5);
+  expect(pickedAt()).toBe(0);
 });
 
 it('goes over to the other commander once that one flies', async () => {

@@ -21,6 +21,7 @@ import { queryClient } from '$lib/api/query';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { plannerToRecord } from '$lib/features/plan/model';
+import { whosePlace } from '$lib/features/last-seen/whose-place';
 import { recentSystems } from '$lib/persistence/recent-systems';
 import { colonyProjects, commanderShown } from '$lib/persistence/stores';
 import { groupsOf, MOST_OF_A_KIND } from './my-systems.svelte';
@@ -203,8 +204,12 @@ describe.each(['reference', 'search'] as const)('the %s box', (which) => {
       'LP 634-1 Test Commander Two, seen 17 minutes ago',
     ];
     expect(await here()).toEqual(['Where you are', first, second]);
+    // Whose builds are looked at is no matter.
     commanderShown.set('F2');
+    expect(await here()).toEqual(['Where you are', first, second]);
+    whosePlace.pick('F2');
     expect(await here()).toEqual(['Where you are', second, first]);
+    whosePlace.pick(null);
   });
 
   it('works by the keyboard alone: down, up, Enter and Escape', async () => {

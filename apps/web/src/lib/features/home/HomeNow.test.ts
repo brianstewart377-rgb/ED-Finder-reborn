@@ -38,7 +38,13 @@ import {
 } from '$lib/features/route/__fixtures__/the-routes';
 import { stopsOf } from '$lib/features/route/my-route.svelte';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
-import { colonyProjects, exobiology } from '$lib/persistence/stores';
+import { tick } from 'svelte';
+import { whosePlace } from '$lib/features/last-seen/whose-place';
+import {
+  colonyProjects,
+  commanderShown,
+  exobiology,
+} from '$lib/persistence/stores';
 import HomeNow from './HomeNowTestHost.svelte';
 import { leftOff, mostNeeded, tripsLeft } from './now';
 import haulAnswer from '../../../../cypress/fixtures/journeys/haul/haul.json';
@@ -610,6 +616,19 @@ describe('the front page of a member', () => {
     expect(await screen.findByTestId('now-sell')).toHaveTextContent(
       `The Pipework, 3,118.5 ly from ${holds.commander}`,
     );
+    // Whose samples are looked at moves nothing here; the pick of a place does.
+    const from = () => screen.getByTestId('now-target-from');
+    commanderShown.set(holds.journal_fid!);
+    await tick();
+    expect(from()).toHaveTextContent(`From ${first.system.name}.`);
+    commanderShown.set('all');
+    whosePlace.pick(holds.journal_fid!);
+    await waitFor(() =>
+      expect(from()).toHaveTextContent(
+        `From ${system.name}. ${holds.commander} was seen there 17 minutes ago.`,
+      ),
+    );
+    whosePlace.pick(null);
   });
 
   it('asks again where to sell once they are somewhere else, and not before', async () => {
@@ -624,7 +643,7 @@ describe('the front page of a member', () => {
     const lookAgain = async () => {
       const before = vi.mocked(api.getExobiologyLastSeen).mock.calls.length;
       vi.setSystemTime(Date.now() + 60_000);
-      window.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
       await waitFor(() =>
         expect(
           vi.mocked(api.getExobiologyLastSeen).mock.calls.length,

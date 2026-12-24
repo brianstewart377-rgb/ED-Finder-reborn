@@ -16,6 +16,7 @@
   import { createCarried } from './carried.svelte';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
   import FlownPast from './FlownPast.svelte';
+  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import MySamples from './MySamples.svelte';
   import { carriedBy } from './selling';
   import UpToDatePanel from './UpToDatePanel.svelte';
@@ -56,6 +57,17 @@
       ? asOf(carried.answer, everybody, carried.now, pcs.keys)
       : null,
   );
+  // From where each of them is now: the nearest place to sell goes along.
+  const where = createLastSeen(() => view !== 'flown');
+  const places = $derived(
+    where.each.map(({ fid, system }) => `${fid} ${system.id64}`).sort(),
+  );
+  let from = '';
+  $effect(() => {
+    const now = places.join();
+    if (from && now !== from) untrack(carried.lookAgain);
+    from = now;
+  });
   const upTo = $derived(
     carried.answer && sampledUpTo(carried.answer, carried.now, pcs.keys),
   );

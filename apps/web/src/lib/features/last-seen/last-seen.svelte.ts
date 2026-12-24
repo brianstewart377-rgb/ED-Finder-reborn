@@ -2,8 +2,8 @@
 // from it. One answer for all of them, kept in step here: it is asked for again
 // when the page is looked at again, and every minute while it is in view, since
 // the plugin tells the site of each jump. That is a small question. With two
-// commanders it goes by the one who is picked for the whole site
-// (commanderShown), or else by the one seen last.
+// commanders it goes by the one seen last, or by the one who is picked for this
+// (whose-place.ts).
 //
 // Keyed by the account, so a sign-out or a switch of account never shows
 // another's.
@@ -12,17 +12,16 @@ import { fromStore } from 'svelte/store';
 import { getExobiologyLastSeen } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
-import { commanderShown } from '$lib/persistence/stores';
-import { chosenOf, everySeen, type Seen } from './last-seen';
+import { everySeen, holds, type Seen } from './last-seen';
+import { whosePlace } from './whose-place';
 
 export const AGAIN_EVERY_MS = 60_000;
 
 export type LastSeen = ReturnType<typeof createLastSeen>;
 
 export function createLastSeen(open: () => boolean = () => true) {
-  commanderShown.hydrate();
   const session = fromStore(auth);
-  const choice = fromStore(commanderShown);
+  const choice = fromStore(whosePlace);
   const account = $derived(
     session.current.loading || !session.current.authenticated
       ? null
@@ -39,10 +38,18 @@ export function createLastSeen(open: () => boolean = () => true) {
     retry: 0,
   }));
   const each = $derived(account === null ? [] : everySeen(answer.data));
-  const chosen = $derived(chosenOf(each, choice.current.value));
-  let now = $state(Date.now());
+  let clock = $state(Date.now());
+  const now = $derived(Math.max(clock, answer.dataUpdatedAt));
+  // As of the last look: a tab in the background knows of no jump since.
+  const picked = $derived(holds(each, choice.current, answer.dataUpdatedAt));
+  // It has lapsed, and does not come back when that one flies again.
   $effect(() => {
-    const timer = setInterval(() => (now = Date.now()), AGAIN_EVERY_MS / 2);
+    const fid = choice.current?.fid;
+    if (fid && !picked && each.some((one) => one.fid === fid))
+      whosePlace.pick(null);
+  });
+  $effect(() => {
+    const timer = setInterval(() => (clock = Date.now()), AGAIN_EVERY_MS / 2);
     return () => clearInterval(timer);
   });
 
@@ -62,14 +69,19 @@ export function createLastSeen(open: () => boolean = () => true) {
     },
     /** Whose place is gone by. */
     get chosen(): Seen | null {
-      return chosen;
+      return picked ?? each[0] ?? null;
     },
+    /** The one who was picked, by their Frontier ID; null for whoever flew last. */
+    get picked(): string | null {
+      return picked?.fid ?? null;
+    },
+    pick: whosePlace.pick,
     /** One of them by their Frontier ID; with none, whoever was seen last. */
     of: (fid: string | null): Seen | null =>
       (fid === null ? each[0] : each.find((one) => one.fid === fid)) ?? null,
     /** The time, for how long ago that was. */
     get now(): number {
-      return Math.max(now, answer.dataUpdatedAt);
+      return now;
     },
   };
 }

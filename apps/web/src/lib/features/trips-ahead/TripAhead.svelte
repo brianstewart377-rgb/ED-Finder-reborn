@@ -140,9 +140,11 @@
   /** The lists in EDMC that are this trip. */
   const sent = $derived(route.routes.filter((one) => isTrip(one, stops)));
   /** The list it is in EDMC as. With two commanders both can have it: then the
-   *  one who is picked counts, or whom it was sent to last. */
+   *  one whose place is gone by counts, or the one who is picked for the whole
+   *  site, or whom it was sent to last. */
   const running = $derived(
-    sent.find((one) => one.commander === route.chosen?.journal_fid) ??
+    sent.find((one) => one.commander && one.commander === where.chosen?.fid) ??
+      sent.find((one) => one.commander === route.chosen?.journal_fid) ??
       sent[0] ??
       null,
   );
