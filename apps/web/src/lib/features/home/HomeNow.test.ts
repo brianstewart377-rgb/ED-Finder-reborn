@@ -184,6 +184,38 @@ describe('the front page of a member', () => {
     expect(api.getHaul).toHaveBeenCalledTimes(1);
   });
 
+  it('no longer says what is not sold once it has been sold in the game, on a page left open', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    });
+    render(HomeNow);
+    const tile = await screen.findByTestId('now-unsold');
+    expect(tile).toHaveTextContent('120 M');
+    const asked = () => vi.mocked(api.getExobiologyMySamples).mock.calls.length;
+    // The site is away for a while: what is known stays.
+    vi.mocked(api.getExobiologyMySamples).mockRejectedValue(new Error('away'));
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(screen.getByTestId('now-unsold')).toHaveTextContent('120 M');
+    expect(screen.queryByTestId('now-failed')).toBeNull();
+    // All of the member's scans are read for it.
+    expect(asked()).toBeLessThanOrEqual(7);
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+      holdings: SAMPLES.holdings.map((one) => ({
+        ...one,
+        samples: [],
+        samples_total: 0,
+        samples_cr: 0,
+        older: [],
+        scans: null,
+        total_cr: 0,
+      })),
+    });
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    expect(screen.queryByTestId('now-unsold')).toBeNull();
+  });
+
   it('says where the carrier is and when it jumps, and what is not sold', async () => {
     render(HomeNow);
     const carrier = await screen.findByTestId('now-carriers');

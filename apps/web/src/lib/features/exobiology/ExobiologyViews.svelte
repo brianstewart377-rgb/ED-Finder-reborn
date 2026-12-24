@@ -37,8 +37,7 @@
   let view = $state<View>(asked);
   let opened = $state<readonly View[]>([asked]);
   const member = $derived(!$auth.loading && $auth.authenticated);
-  // Read once, when the page opens: what is not sold is said above the targets
-  // too.
+  // What is not sold is said above the targets too.
   const carried = createCarried();
   const pcs = createYourPcs(() => Boolean(carried.answer?.plugin_heard_at));
   /** The planned trip that "Add to trip" adds to: the one changed last. */
@@ -57,8 +56,9 @@
       ? asOf(carried.answer, everybody, carried.now, pcs.keys)
       : null,
   );
-  // From where each of them is now: the nearest place to sell goes along.
-  const where = createLastSeen(() => view !== 'flown');
+  // From where each of them is now: the nearest place to sell goes along, and
+  // Flown past says when they have moved.
+  const where = createLastSeen();
   const places = $derived(
     where.each.map(({ fid, system }) => `${fid} ${system.id64}`).sort(),
   );
@@ -211,6 +211,10 @@
     hidden={view !== 'flown'}
   >
     {#if opened.includes('flown')}<FlownPast
+        {where}
+        upTo={upTo &&
+          atTime(upTo.at, carried.now) +
+            (upTo.whose ? ` for ${upTo.whose}` : '')}
         onbring={upTo ? () => bring(null) : null}
       />{/if}
   </div>

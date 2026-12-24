@@ -1,12 +1,21 @@
-// What the member carries unsold and where to sell it: asked for once, and
-// read by both of the Exobiology page's first views.
+// What the member carries unsold and where to sell it: one answer, read by both
+// of the Exobiology page's first views. "If you die now you lose 108 M" is only
+// true until the next sale, so a page that is left open asks again by itself.
 import {
   getExobiologyMySamples,
   getExobiologyWhereToSell,
   type ExobiologyMySamples,
   type ExobiologyWhereToSell,
 } from '$lib/api/client';
+import { onComingBack, signInEnded } from '$lib/api/while-open';
 import { carriedBy } from './selling';
+
+const MINUTE = 60_000;
+/** While the page is in view. All of the member's scans are read for it: no
+ * oftener than this. */
+const AGAIN_EVERY_MS = 10 * MINUTE;
+/** Read longer ago than this, it is asked again as they come back to the page. */
+const OLD_MS = 5 * MINUTE;
 
 /** Always made anew, and never changed. */
 const atThisMoment = (): Date => new Date(Date.now());
@@ -23,7 +32,7 @@ export interface Carried {
   ) => ExobiologyWhereToSell | 'not read' | null;
   /** Reads those, once. */
   look: (commander: string | null) => Promise<void>;
-  /** Reads the same again: they are somewhere else now. */
+  /** Reads again what `look` has read: they are somewhere else now. */
   lookAgain: () => void;
   /** The time, for what is only true for some hours. */
   readonly now: Date;
@@ -44,27 +53,88 @@ export function createCarried(): Carried {
   let asking: AbortController | null = null;
   /** Whose places were asked for since what they carry was. */
   let looked: readonly string[] = [];
+  /** The newest question for each: an older one that comes later is dropped. */
+  const newest: Record<string, symbol> = {};
   let now = $state.raw(atThisMoment());
+  /** When it was asked last, answered or not. */
+  let askedAt = 0;
+  /** It is being asked by itself, and they were seen elsewhere meanwhile. */
+  let quietly = false;
+  let jumped = false;
   $effect(() => {
-    const timer = setInterval(() => (now = atThisMoment()), 60_000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      now = atThisMoment();
+      if (document.visibilityState === 'visible') again(AGAIN_EVERY_MS);
+    }, MINUTE);
+    const stop = onComingBack(() => {
+      now = atThisMoment();
+      again(OLD_MS);
+    });
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
   });
+
+  /** Asks by itself: what they carry, and then where to sell it. What is on the
+   * page stays until there is something to take its place, and when the site
+   * does not answer. */
+  function again(after: number): void {
+    const mine = asking;
+    if (!mine || answer === null || quietly) return;
+    if (Date.now() - askedAt < after) return;
+    quietly = true;
+    jumped = false;
+    askedAt = Date.now();
+    void getExobiologyMySamples(mine.signal)
+      .then((found) => {
+        // Unless they have asked themselves meanwhile, or said something.
+        if (mine.signal.aborted) return;
+        quietly = false;
+        looked = [];
+        void show(found);
+      })
+      .catch((cause) => {
+        if (mine.signal.aborted) return;
+        quietly = false;
+        if (signInEnded(cause)) {
+          answer = null;
+          failed = true;
+        } else if (jumped) lookAgain();
+      })
+      .finally(() => (quietly = false));
+  }
+
+  function lookAgain(): void {
+    // Where to sell comes after what they carry, once.
+    if (quietly) {
+      jumped = true;
+      return;
+    }
+    const before = looked;
+    looked = [];
+    for (const whose of before) void look(whose || null);
+  }
 
   async function look(commander: string | null): Promise<void> {
     const mine = asking;
     const whose = commander ?? '';
     if (!mine || looked.includes(whose)) return;
     looked = [...looked, whose];
+    const question = Symbol(whose);
+    newest[whose] = question;
     const found = await getExobiologyWhereToSell(commander, mine.signal).catch(
       () => places[whose] ?? ('not read' as const),
     );
-    if (!mine.signal.aborted) places = { ...places, [whose]: found };
+    if (!mine.signal.aborted && newest[whose] === question)
+      places = { ...places, [whose]: found };
   }
 
   /** What is asked from now on. An answer to what was asked before is dropped. */
   function begin(): AbortSignal {
     asking?.abort();
     asking = new AbortController();
+    askedAt = Date.now();
     looked = [];
     failed = false;
     return asking.signal;
@@ -100,11 +170,7 @@ export function createCarried(): Carried {
     },
     places: (commander) => places[commander ?? ''] ?? null,
     look,
-    lookAgain() {
-      const before = looked;
-      looked = [];
-      for (const whose of before) void look(whose || null);
-    },
+    lookAgain,
     get now() {
       return now;
     },

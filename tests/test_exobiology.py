@@ -29,7 +29,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import cells, jump_range, ranking, regions, rules, sightings, targets, to_sell  # noqa: E402
+from edfinder_api.exobiology import cells, flown_past, jump_range, ranking, regions, rules, sightings, targets, to_sell  # noqa: E402
 from edfinder_api.haul import claims  # noqa: E402
 from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
@@ -1063,6 +1063,40 @@ def test_where_to_sell_is_looked_for_from_where_the_one_who_carries_it_is(site, 
     for one in ({"commander": "F3"}, {}):
         assert site(address, **one).status_code == 200 and places.whose is None
     assert asked == [MEMBER, MEMBER]
+    assert site(address, commander="Jameson").status_code == 422
+
+
+def test_life_flown_past_is_measured_from_the_commander_who_is_named(site, places, monkeypatch):
+    """One is out exploring; the other hauls at home and was seen last."""
+    asked, one = [], targets.Whose(uuid.uuid4(), "F1")
+
+    async def commanders(_, account_id):
+        asked.append(account_id)
+        return [one._asdict(), {"commander_id": uuid.uuid4(), "journal_fid": "F2"}]
+
+    async def last_seen(_, schema, account_id, whose=None):
+        asked.append(account_id)
+        return targets.LastSeen(5, "Far Out", SEEN_AT, "plugin") if whose == one else (
+            targets.LastSeen(SOL, "Sol", SEEN_AT, "plugin"))
+
+    measured = []
+
+    async def read(_, schema, account_id, here):
+        asked.append(account_id)
+        measured.append(here)
+        return flown_past.FlownPast(read_to=SEEN_AT)
+
+    monkeypatch.setattr(route, "verified_commanders", commanders)
+    monkeypatch.setattr(targets, "last_seen", last_seen)
+    monkeypatch.setattr(flown_past, "read", read)
+    address = "/api/v1/exobiology/flown-past"
+    for asks, name in (({"commander": "F1"}, "Far Out"), ({"commander": "F2"}, "Sol"), ({}, "Sol"),
+                       # Another member's is as if nobody had been named.
+                       ({"commander": "F3"}, "Sol")):
+        reply = site(address, **asks)
+        assert reply.status_code == 200 and reply.json()["last_seen"]["system"]["name"] == name
+    assert measured[0] != measured[1] and measured[1:] == [measured[1]] * 3
+    assert set(asked) == {MEMBER}
     assert site(address, commander="Jameson").status_code == 422
 
 

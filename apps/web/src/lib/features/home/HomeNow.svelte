@@ -15,6 +15,7 @@
     getHaulCarriers,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
@@ -53,8 +54,9 @@
 
   /** While the page is in view, what the plugin sends shows by itself. */
   const AGAIN_EVERY_MS = 60_000;
-  /** Journals come in now and then, and are the slowest to read. */
-  const JOURNALS_KEPT_MS = 5 * 60_000;
+  /** Journals come in now and then, and are the slowest to read. But what they
+   * have on board is only true until they sell it. */
+  const JOURNALS_AGAIN_MIN = 10;
 
   const account = $derived($auth.user?.account_id ?? '');
   const builds = createQuery(() => ({
@@ -79,7 +81,7 @@
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getExobiologyMySamples(signal),
     enabled: account !== '',
-    staleTime: JOURNALS_KEPT_MS,
+    ...whileOpen(JOURNALS_AGAIN_MIN),
     retry: false,
   }));
 

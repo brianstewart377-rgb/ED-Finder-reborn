@@ -145,8 +145,17 @@ export const getWhereToSellFrom = async (
     })
   ).data;
 
-/** Planets in the member's own journals with life they never sampled. */
+/** Planets in the member's own journals with life they never sampled. How far
+ * they are is from the commander named by their Frontier ID, or else from
+ * whoever was seen last. */
 export const getExobiologyFlownPast = async (
+  commander: string | null = null,
   signal?: AbortSignal,
 ): Promise<ExobiologyFlownPast> =>
-  (await getExobiologyFlownPastCall({ throwOnError: true, signal })).data;
+  (
+    await getExobiologyFlownPastCall({
+      query: commander ? { commander } : {},
+      throwOnError: true,
+      signal,
+    })
+  ).data;

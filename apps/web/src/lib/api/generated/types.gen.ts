@@ -11598,9 +11598,25 @@ export type SayNothingOnBoardResponse = SayNothingOnBoardResponses[keyof SayNoth
 export type GetExobiologyFlownPastData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Commander
+         *
+         * How far they are is from where this one of the member's commanders was last seen, by the Frontier ID
+         */
+        commander?: string | null;
+    };
     url: '/api/v1/exobiology/flown-past';
 };
+
+export type GetExobiologyFlownPastErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExobiologyFlownPastError = GetExobiologyFlownPastErrors[keyof GetExobiologyFlownPastErrors];
 
 export type GetExobiologyFlownPastResponses = {
     /**

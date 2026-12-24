@@ -10,12 +10,13 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { ExobiologyFlownPast } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
-import { exobiology } from '$lib/persistence/stores';
+import { whosePlace } from '$lib/features/last-seen/whose-place';
+import { commanderShown, exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-flown-past.json';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import {
@@ -99,7 +100,7 @@ it('is a third view, read when it is opened, the nearest first', async () => {
     }),
   ).toHaveAttribute('href', `/map?system=${near.system.id64}`);
   expect(text('exo-flown-near')).toBe(
-    '4 within 100 ly of where you were last seen.',
+    '4 within 100 ly of Eta Carinae, where you were last seen.',
   );
   expect(list).toBeVisible();
   const found = await axe.run(document.body, {
@@ -145,12 +146,17 @@ it('says how many are near, and lists the first of them all by either order', ()
   const near = (close: number, further: number) =>
     nearLine({ ...real, within_100_ly: close, within_1000_ly: further });
   expect(near(3, 1200)).toBe(
-    '3 within 100 ly of where you were last seen, 1,200 within 1,000 ly.',
+    '3 within 100 ly of Eta Carinae, where you were last seen, and 1,200 within 1,000 ly.',
   );
   expect(near(0, 7)).toBe(
-    'None within 100 ly of where you were last seen, 7 within 1,000 ly.',
+    'None within 100 ly of Eta Carinae, where you were last seen, and 7 within 1,000 ly.',
   );
-  expect(near(0, 0)).toBe('None within 1,000 ly of where you were last seen.');
+  expect(near(0, 0)).toBe(
+    'None within 1,000 ly of Eta Carinae, where you were last seen.',
+  );
+  expect(nearLine(real, 'Test Commander One')).toBe(
+    '4 within 100 ly of Eta Carinae, where Test Commander One was last seen.',
+  );
   const two = { ...real, listed: 2 };
   expect(inOrder(two, 'best')).toEqual(real.planets.slice(0, 2));
   const ways = inOrder(two, 'near').map((one) => one.distance_ly);
@@ -160,6 +166,141 @@ it('says how many are near, and lists the first of them all by either order', ()
       .toSorted((one, other) => one - other)
       .slice(0, 2),
   );
+});
+
+describe('with two commanders, on a page left open', () => {
+  const MINUTE = 60_000;
+  const NOW = Date.parse('2026-12-24T14:00:00Z');
+  const ETA = { id64: '11304103', name: 'Eta Carinae' };
+  const SOL = { id64: '10477373803', name: 'Sol' };
+  /** One is out exploring, Two hauls and was seen last. */
+  const seen = (one: typeof ETA, two: typeof ETA) =>
+    vi.mocked(api.getExobiologyLastSeen).mockImplementation(async () => {
+      const at = (minutes: number) =>
+        new Date(Date.now() - minutes * MINUTE).toISOString();
+      const [ONE, TWO] = [
+        { system: one, seen_at: at(9), source: 'plugin' as const },
+        { system: two, seen_at: at(1), source: 'plugin' as const },
+      ];
+      return {
+        ...TWO,
+        commanders: [
+          { ...TWO, commander: 'Test Commander Two', journal_fid: 'F2' },
+          { ...ONE, commander: 'Test Commander One', journal_fid: 'F1' },
+        ],
+      };
+    });
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    });
+    whosePlace.pick('F1');
+    seen(ETA, SOL);
+  });
+  afterEach(() => {
+    cleanup();
+    commanderShown.set('all');
+    whosePlace.pick(null);
+    vi.useRealTimers();
+  });
+
+  it('measures from the one who is picked, and says from where and whose place it is', async () => {
+    await open();
+    await screen.findByTestId('exo-flown');
+    expect(asked).toHaveBeenCalledExactlyOnceWith('F1', expect.anything());
+    expect(text('exo-flown-near')).toBe(
+      '4 within 100 ly of Eta Carinae, where Test Commander One was last seen.',
+    );
+    expect(screen.queryByTestId('exo-flown-moved')).toBeNull();
+  });
+
+  it('goes by whoever flew last until a name is pressed, whosever samples are looked at', async () => {
+    whosePlace.pick(null);
+    commanderShown.set('F1');
+    await open();
+    await screen.findByTestId('exo-flown');
+    expect(asked).toHaveBeenCalledExactlyOnceWith('F2', expect.anything());
+  });
+
+  it('says that they are elsewhere, keeps the list, and looks from there when asked to', async () => {
+    await open();
+    await screen.findByTestId('exo-flown');
+    await fireEvent.click(screen.getByRole('button', { name: 'Best paid' }));
+    const rows = () =>
+      screen
+        .getAllByTestId('exo-flown-row')
+        .map((row) => within(row).getByRole('heading').textContent);
+    const before = rows();
+    seen(SOL, SOL);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(text('exo-flown-moved')).toBe(
+      'Test Commander One is in Sol now. Look from there',
+    );
+    // Nothing is asked by itself: it is a long question.
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(rows()).toEqual(before);
+    asked.mockRejectedValueOnce(new Error('away'));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Look from there' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('could not be read'),
+    );
+    expect(rows()).toEqual(before);
+    asked.mockResolvedValueOnce({
+      ...real,
+      last_seen: { ...real.last_seen, system: SOL },
+      within_100_ly: 1,
+    });
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Look from there' }),
+    );
+    await waitFor(() =>
+      expect(text('exo-flown-near')).toBe(
+        '1 within 100 ly of Sol, where Test Commander One was last seen, and 4 within 1,000 ly.',
+      ),
+    );
+    expect(screen.queryByTestId('exo-flown-moved')).toBeNull();
+    // The order they chose is still theirs.
+    expect(rows()).toEqual(before);
+  });
+
+  it('says of whom it is not known what they sampled, and not only the newest line of all', async () => {
+    const holding = (commander: string, journal_fid: string, read_to: string) =>
+      ({
+        commander,
+        journal_fid,
+        read_to,
+        samples: [],
+        samples_total: 1,
+        samples_cr: 1,
+        total_cr: 1,
+        unfinished: [],
+        income: [],
+      }) as unknown as api.ExobiologyHolding;
+    const [one, two] = [
+      holding('Test Commander One', 'F1', '2026-12-20T15:03:00Z'),
+      holding('Test Commander Two', 'F2', '2026-12-24T13:59:00Z'),
+    ];
+    vi.mocked(api.getExobiologyWhereToSell).mockReturnValue(
+      new Promise(() => {}),
+    );
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+      holdings: [
+        { ...two, commander: null, journal_fid: null, total_cr: 2 },
+        one,
+        two,
+      ],
+    });
+    await open();
+    await screen.findByTestId('exo-flown');
+    await waitFor(() =>
+      expect(text('exo-flown-total')).toMatch(
+        /up to 20 December, \d\d:03 for Test Commander One\./u,
+      ),
+    );
+  });
 });
 
 it('leaves out what the member marked under Targets, and says so', async () => {
