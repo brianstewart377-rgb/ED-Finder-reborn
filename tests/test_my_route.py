@@ -73,6 +73,10 @@ def real_stops(count: int = 3, only=None) -> list[dict]:
 STOPS = real_stops()
 
 
+# What else the plugin is told, where there is nothing else to tell.
+NO_MORE = {"commander_name": None, "sold_out": []}
+
+
 def said(there: dict) -> list[dict]:
     """The stops, without what is empty."""
     return [{name: value for name, value in stop.items() if value not in (None, [])} for stop in there["stops"]]
@@ -273,9 +277,9 @@ def test_the_page_sends_them_and_the_page_and_the_plugin_see_the_same(database):
     assert sent == page and page["commanders"] == before["commanders"]
     route, = page["routes"]
     assert (route["done"], route["kind"], route["commander"], said(route)) == (0, "buying", ONE, STOPS)
-    assert plugin == {"moved": False, "route": route}
+    assert plugin == {"moved": False, "route": route, **NO_MORE}
     # Nobody else's, whoever they say they are.
-    assert theirs is None and their_plugin == {"moved": False, "route": None}
+    assert theirs is None and their_plugin == {"moved": False, "route": None, **NO_MORE}
 
 
 def test_each_commander_has_a_list_of_their_own(database):
@@ -305,7 +309,7 @@ def test_the_plugin_moves_the_list_of_another_commander_and_is_told_its_own(data
         return second, late, await me.there(ONE)
 
     second, late, first = through(database, scenario)
-    assert late == {"moved": True, "route": second} and first["done"] == 2
+    assert late == {"moved": True, "route": second, **NO_MORE} and first["done"] == 2
 
 
 def test_a_plugin_that_does_not_say_who_is_flying_has_the_list_sent_last(database):
@@ -317,7 +321,24 @@ def test_a_plugin_that_does_not_say_who_is_flying_has_the_list_sent_last(databas
         return last, shown, moved
 
     last, shown, moved = through(database, scenario)
-    assert shown == last and moved == {"moved": True, "route": {**last, "done": 1}}
+    assert shown == last and moved == {
+        "moved": True, "route": {**last, "done": 1}, "commander_name": "Test Commander One", "sold_out": []}
+
+
+def test_whose_list_it_is_is_said_only_when_it_was_not_said_who_is_flying(database):
+    async def scenario(me, them):
+        nothing = (await me.plugin()).json()
+        await me.sent(commander=ONE)
+        await me.sent(commander=TWO)
+        # The other member has one commander: there is nothing to tell apart.
+        await them.sent(commander=OTHER)
+        return nothing, [(await one.plugin(body)).json() for one, body in (
+            (me, {}), (me, {"fid": ONE}), (me, {"fid": TWO}), (me, {"fid": STRANGER}), (them, {}))]
+
+    nothing, answers = through(database, scenario)
+    assert nothing == {"moved": False, "route": None, **NO_MORE}
+    assert [((one["route"] or {}).get("commander"), one["commander_name"]) for one in answers] == [
+        (TWO, "Test Commander Two"), (ONE, None), (TWO, None), (None, None), (OTHER, None)]
 
 
 def test_only_a_commander_of_their_own_can_be_sent_to(database):
@@ -540,7 +561,7 @@ def test_either_moves_it_on_and_one_that_was_behind_moves_nothing(database):
 
     on, places, late, back, there = through(database, scenario)
     assert (on["moved"], on["route"]["done"]) == (True, 1) and places == [1, 3, 3, 2]
-    assert late == {"moved": False, "route": back} and there == back
+    assert late == {"moved": False, "route": back, **NO_MORE} and there == back
 
 
 def test_new_stops_take_the_place_of_the_old_and_the_old_cannot_move_them(database):
@@ -558,8 +579,8 @@ def test_new_stops_take_the_place_of_the_old_and_the_old_cannot_move_them(databa
 
     old, new, late, still, off, gone, theirs = through(database, scenario)
     assert new["route_id"] != old["route_id"] and (new["done"], len(new["stops"])) == (0, 2)
-    assert late == {"moved": False, "route": new} and still == [new]
-    assert off == [] and gone == {"moved": False, "route": None}
+    assert late == {"moved": False, "route": new, **NO_MORE} and still == [new]
+    assert off == [] and gone == {"moved": False, "route": None, **NO_MORE}
     assert said(theirs) == STOPS
 
 
@@ -663,13 +684,19 @@ def test_a_good_that_sold_out_is_said_of_the_stops_still_ahead_and_only_to_their
     async def scenario(me, them):
         told = (await me.send(stops, commander=ONE)).json()
         others = (await them.ask("GET")).json()["sold_out"]
-        moved = (await me.ask("POST", "/move", {"route_id": told["routes"][0]["route_id"], "was": 0, "done": 1})).json()
+        # The plugin is told of the stop that is next and no other; the other member's, nothing.
+        now = {"route_id": told["routes"][0]["route_id"], "was": 0, "done": 1}
+        in_edmc = [(await me.plugin({"fid": ONE})).json()["sold_out"], (await me.plugin({"fid": TWO})).json()["sold_out"],
+                   (await them.plugin({"fid": OTHER})).json()["sold_out"], (await them.plugin({"move": now})).json()["sold_out"]]
+        moved = (await me.ask("POST", "/move", now)).json()
+        in_edmc.append((await me.plugin({"fid": ONE, "move": {**now, "was": 1, "done": 2}})).json()["sold_out"])
         # The file knows of a delivery since: the newer reading counts here too.
         the_file_has(stops[2], seen + timedelta(minutes=5))
-        return told["sold_out"], others, moved["sold_out"], (await me.ask("GET")).json()["sold_out"]
+        return told["sold_out"], others, moved["sold_out"], (await me.ask("GET")).json()["sold_out"], in_edmc
 
     def gone(stop, goods):
         return [{"market_id": stop["market_id"], "symbol": good["symbol"], "seen_at": "2026-12-23T20:40:00Z"} for good in goods]
     first, last = gone(stops[0], stops[0]["goods"][:1]), gone(stops[2], stops[2]["goods"])
     in_order = sorted(first + last, key=lambda one: (one["market_id"], one["symbol"]))
-    assert through(database, scenario) == (in_order, [], sorted(last, key=lambda one: one["symbol"]), [])
+    last.sort(key=lambda one: one["symbol"])
+    assert through(database, scenario) == (in_order, [], last, [], [first, [], [], [], last])

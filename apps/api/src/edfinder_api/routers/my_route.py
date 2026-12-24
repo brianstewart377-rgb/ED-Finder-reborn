@@ -10,11 +10,13 @@ the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 
 Each answers what is there then. The plugin signs in with the member's key and
 has one address: it says who is flying, asks for their stops, or moves on and is
-told what is there now. Only the member's own, always. Nothing is here unless
-they pressed "Send to EDMC".
+told what is there now, with what has sold out at the next stop. When it does not
+say who is flying it is given the list sent last, and whose that is. Only the
+member's own, always. Nothing is here unless they pressed "Send to EDMC".
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any, Optional
 import uuid
@@ -30,7 +32,7 @@ from edfinder_api.deps import get_pool
 from edfinder_api.haul import keys, markets
 from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
-from edfinder_api.my_route import Fid, Kept, MyRoute, RouteMove, RouteToSend
+from edfinder_api.my_route import Fid, Kept, MyRoute, RouteMove, RouteStop, RouteToSend
 from edfinder_api.routers.haul import HaulCommander
 from edfinder_api.routers.plugin_events import key_from
 
@@ -74,6 +76,10 @@ class RouteMoved(BaseModel):
     moved: bool
     # What is there now for the commander who is flying.
     route: Optional[MyRoute] = None
+    # Whose that is, by name: only when it was not said who is flying, and the member has more than one.
+    commander_name: Optional[str] = None
+    # At the stop of it that is next. Empty until migration 061.
+    sold_out: list[RouteSoldOut] = Field(default_factory=list)
 
 
 class PluginRouteAsked(BaseModel):
@@ -101,12 +107,15 @@ async def _place(conn: Any) -> Kept:
     return where
 
 
+async def _sold_out(conn: Any, stops: Iterable[RouteStop]) -> list[RouteSoldOut]:
+    asked = {(stop.market_id, good.symbol) for stop in stops if stop.market_id is not None for good in stop.goods}
+    return [RouteSoldOut(market_id=one.market_id, symbol=one.symbol, seen_at=one.at)
+            for one in await markets.sold_out(conn, sorted(asked))]
+
+
 async def _now(conn: Any, where: Kept, account_id: uuid.UUID) -> RouteAnswer:
     routes = await my_route.load(conn, where, account_id)
-    ahead = {(stop.market_id, good.symbol) for route in routes for stop in route.stops[route.done:]
-             if stop.market_id is not None for good in stop.goods}
-    sold_out = [RouteSoldOut(market_id=one.market_id, symbol=one.symbol, seen_at=one.at)
-                for one in await markets.sold_out(conn, sorted(ahead))]
+    sold_out = await _sold_out(conn, (stop for route in routes for stop in route.stops[route.done:]))
     if not where.each:
         return RouteAnswer(ready=True, routes=routes, sold_out=sold_out)
     linked, seen = await verified_commanders(conn, account_id), await my_route.seen(conn, account_id)
@@ -183,4 +192,13 @@ async def ask_plugin_route(
         async def theirs() -> list[str]:
             return [one["journal_fid"] for one in await verified_commanders(conn, account)]
         moved = body.move is not None and await my_route.move(conn, where, account, body.move)
-        return RouteMoved(moved=moved, route=await my_route.of_commander(conn, where, account, body.fid, theirs))
+        shown = await my_route.of_commander(conn, where, account, body.fid, theirs)
+        if shown is None:
+            return RouteMoved(moved=moved)
+        name = None
+        if body.fid is None and shown.commander is not None:
+            linked = await verified_commanders(conn, account)
+            name = next((one["commander_name"] for one in linked if one["journal_fid"] == shown.commander), None) \
+                if len(linked) > 1 else None
+        return RouteMoved(moved=moved, route=shown, commander_name=name,
+                          sold_out=await _sold_out(conn, shown.stops[shown.done:shown.done + 1]))

@@ -7644,6 +7644,14 @@ export type RouteMoved = {
      */
     moved: boolean;
     route?: MyRoute | null;
+    /**
+     * Commander Name
+     */
+    commander_name?: string | null;
+    /**
+     * Sold Out
+     */
+    sold_out?: Array<RouteSoldOut>;
 };
 
 /**

@@ -105,6 +105,10 @@ clipboard, to paste into the game's galaxy map.
 - **It moves on by itself** when you have docked at the stop and left. If you
   bought some of it and not all, it stays, with what is left to buy, since you may
   be coming back for the rest.
+- **Sold out:** when something you still have to buy there was gone the last time a
+  player looked at that market, a line says so: "Steel sold out 20 minutes ago". That
+  is ED-Finder's to know, the same as on its pages. It is off the shelf then, but may
+  be back when you arrive.
 - **A trip** goes the same way. On the Map page, under **Flight log**, **Planned**, you
   make a list of systems and put it in a good order. **Send to EDMC** there shows them
   one after another, with your note for the stop if it has one, and it moves on when
@@ -112,7 +116,9 @@ clipboard, to paste into the game's galaxy map.
   There is one list at a time: a trip takes the place of the stops to buy at, and the
   other way round.
 - **With two commanders** each has a list of their own. ED-Finder's page asks whom
-  you send the stops to, and EDMC shows those of the commander who is flying.
+  you send the stops to, and EDMC shows those of the commander who is flying. While
+  you have not started the game since EDMC, it shows the stops you sent last, and says
+  whose they are.
 - **Next** and **Back** move it by hand. ED-Finder's page shows the same place, and
   **Take it off** there takes it away.
 - **What is sent:** the Frontier ID of the commander who is flying, to ask for their

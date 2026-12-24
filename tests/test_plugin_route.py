@@ -14,6 +14,7 @@ what the windows look like, and what the game really writes, is not tested.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import sys
 import uuid
@@ -36,6 +37,8 @@ class Site:
     def __init__(self):
         self.now, self.asked, self.answers = None, [], []
 
+        self.sold_out, self.name = [], None
+
     def send(self, stops=STOPS, done=0):
         self.now = {"route_id": str(uuid.uuid4()), "kind": "buying", "stops": stops, "done": done,
                     "sent_at": "2026-12-23T14:00:00Z"}
@@ -53,15 +56,18 @@ class Site:
         move, moved = body.get("move"), False
         if move and self.now and (move["route_id"], move["was"]) == (self.now["route_id"], self.now["done"]):
             self.now, moved = {**self.now, "done": move["done"]}, True
-        return 200, {"moved": moved, "route": json.loads(json.dumps(self.now))}
+        return 200, {"moved": moved, "route": json.loads(json.dumps(self.now)), "commander_name": self.name,
+                     "sold_out": json.loads(json.dumps(self.sold_out))}
 
 
 class Pilot:
     def __init__(self, config=None):
         self.site, self.clock, self.config, self.game = Site(), Clock(1000.0), config or FakeConfig(), True
         self.key = "edfp_key"
+        # The PC's time of day, which goes with the clock.
+        self.started = datetime(2026, 12, 23, 14, 30, tzinfo=timezone.utc).timestamp() - self.clock.now
         self.route = route.Route(self.site.post, lambda: (self.key, "https://ed-finder.test/"), plugin.safe_address,
-                                 lambda: self.config, lambda: self.game, self.clock)
+                                 lambda: self.config, lambda: self.game, self.clock, lambda: self.started + self.clock.now)
 
     def later(self, seconds=61.0):
         self.clock.now += seconds
@@ -113,6 +119,62 @@ def test_a_long_flight_in_is_said_and_a_short_one_is_not():
     assert pilot.lines()[1] == STOPS[0]["system"] + " · 124,809 ls from its star"
     pilot.route.next()
     assert pilot.lines()[1] == STOPS[1]["system"]
+
+
+def gone(stop, *goods, at="2026-12-23T14:10:00Z"):
+    """What the site says of these goods of a stop, by their place in the list."""
+    return [{"market_id": stop["market_id"], "symbol": stop["goods"][good]["symbol"], "seen_at": at} for good in goods]
+
+
+def test_what_has_sold_out_at_the_next_stop_is_said_in_the_words_of_the_page(pilot):
+    one, two = (good["name"] for good in STOPS[0]["goods"][:2])
+    before = pilot.lines()
+    pilot.site.sold_out = gone(STOPS[0], 0) + gone(STOPS[1], 0)
+    assert pilot.later(60) == 60
+    assert pilot.lines() == [*before, "%s sold out 21 minutes ago" % one]
+    pilot.site.sold_out = gone(STOPS[0], 0, 1)
+    pilot.later(60)
+    assert pilot.lines()[-1] == "%s and %s sold out 22 minutes ago" % (one, two)
+    # What is bought already is nobody's worry, and least of all when they emptied the shelf.
+    pilot.dock(FIRST)
+    pilot.buy(0)
+    assert pilot.lines()[-1] == "%s sold out 22 minutes ago" % two
+    # The next stop's is asked for with the move.
+    pilot.site.sold_out = gone(STOPS[1], 0, at="2026-12-23T14:32:30.5+00:00")
+    pilot.route.next()
+    assert "sold out" not in " ".join(pilot.lines())
+    pilot.later(0)
+    assert pilot.lines()[-1] == "%s sold out less than a minute ago" % STOPS[1]["goods"][0]["name"]
+    # Back on the shelf.
+    pilot.site.sold_out = []
+    pilot.later()
+    assert "sold out" not in " ".join(pilot.lines())
+
+
+def test_with_many_sold_out_it_names_two_and_counts_the_rest():
+    names = [{"symbol": "good%d" % one, "name": "Good %d" % one, "tonnes": 5} for one in range(5)]
+    stop = {**STOPS[0], "goods": names}
+    for count, said in ((3, "Good 0, Good 1 and Good 2"), (4, "Good 0, Good 1 and 2 more"), (5, "Good 0, Good 1 and 3 more")):
+        pilot = Pilot()
+        pilot.site.send([stop])
+        pilot.site.sold_out = gone(stop, *range(count))
+        pilot.later(0)
+        assert pilot.lines()[-1] == said + " sold out 20 minutes ago"
+
+
+@pytest.mark.parametrize("seconds,said", [
+    (-90, "less than a minute ago"), (59, "less than a minute ago"), (60, "1 minute ago"), (59 * 60, "59 minutes ago"),
+    (3600, "1 hour ago"), (47 * 3600, "47 hours ago"), (48 * 3600, "2 days ago")])
+def test_how_long_ago_is_said_as_the_page_says_it(seconds, said):
+    """apps/web/src/lib/features/haul/carrier-link.ts, ``ago``."""
+    assert route.ago(seconds) == said
+
+
+@pytest.mark.parametrize("told", [None, "all of it", [5], [{}], [{"market_id": 5, "symbol": "steel", "seen_at": "yesterday"}],
+                                  [{"market_id": None, "symbol": "steel", "seen_at": None}]])
+def test_what_it_cannot_read_of_that_leaves_the_stops_as_they_are(pilot, told):
+    pilot.site.sold_out = told
+    assert pilot.later() == 60 and pilot.lines()[2] == buys(STOPS[0]) and len(pilot.lines()) == 3
 
 
 def test_with_nothing_sent_nothing_is_shown():
@@ -556,6 +618,28 @@ def test_it_says_who_is_flying_and_shows_theirs(both):
     assert len(both.site.asked) == asked
 
 
+def test_while_nobody_flies_it_says_whose_stops_they_are():
+    pilot = Pilot()
+    pilot.game = False
+    pilot.site = EachTheirOwn()
+    pilot.route.ask = pilot.site.post
+    pilot.site.send_to(ONE)
+    pilot.site.send_to(TWO, STOPS[1:])
+    # The site gives a name only to who does not say, and only with more than one commander.
+    pilot.site.name = "Test Commander Two"
+    pilot.later(0)
+    assert pilot.site.asked == [{}]
+    assert pilot.lines()[:2] == ["Next stop 1 of 2: " + STOPS[1]["station"], "For Test Commander Two"]
+    pilot.site.name = None
+    pilot.line("LoadGame", FID=TWO)
+    # Theirs, and no longer to be said.
+    assert pilot.lines()[1] == STOPS[1]["system"]
+    pilot.later(0)
+    pilot.line("LoadGame", FID=ONE)
+    pilot.later(0)
+    assert pilot.lines()[:2] == ["Next stop 1 of 3: " + STOPS[0]["station"], STOPS[0]["system"]]
+
+
 def test_what_the_first_one_did_is_told_and_kept_when_the_second_enters_the_game(both):
     main, other = {"FID": ONE}, {"FID": TWO}
     both.line("Docked", main, MarketID=FIRST)
@@ -825,6 +909,24 @@ def test_edmcs_window_shows_it_with_its_keys(on_screen, pilot, monkeypatch):
     assert panel.shown is False
 
 
+def test_the_windows_say_how_long_ago_as_time_goes_by(on_screen, pilot):
+    panel, window, drawn = pilot.route.panel, on_screen.window, []
+    pilot.route.on_change = lambda: drawn.append(pilot.lines())
+    pilot.site.sold_out = gone(STOPS[0], 0)
+    pilot.later(0)
+    pilot.route.next()
+    pilot.route.back()
+    pilot.later(0)
+    for minutes in (20, 21, 95):
+        pilot.clock.now = 1000.0 + 60 * (minutes - 20)
+        panel.waiting.pop()()
+        window.top.waiting.pop()()
+        said = "%s sold out %s" % (STOPS[0]["goods"][0]["name"], "1 hour ago" if minutes == 95 else "%d minutes ago" % minutes)
+        assert pilot.route.text["text"].splitlines()[-1] == said and window.stop_text["text"].splitlines()[-1] == said
+    # The stops did not change with that: nobody is called for it.
+    assert len(drawn) == 1
+
+
 def test_the_trackers_window_shows_it_too_and_moves_it(on_screen, pilot):
     window = on_screen.window
     assert window.stop.shown and window.stop_name["text"] == pilot.lines()[0]
@@ -845,6 +947,13 @@ def test_over_the_game_it_takes_the_place_of_the_goods(game, hauler, overlay, pi
     rows = overlay.rows()
     assert rows[0] == "Womack Landing 24%" and rows[1].startswith("Next stop 1 of 3")
     assert rows[2] == STOPS[0]["system"] and rows[3].startswith("Buy ") and len(rows) <= 6
+    assert all(8 * len(text) <= plugin.over_game.BLOCK_WIDE for text, *_ in overlay.shown.values())
+    pilot.site.sold_out = gone(STOPS[0], 0, 1)
+    pilot.later()
+    hauler.clock.now += 1
+    game.one_round()
+    assert " ".join(overlay.rows()).endswith("%s and %s sold out 21 minutes ago" % tuple(
+        good["name"] for good in STOPS[0]["goods"][:2])) and len(overlay.rows()) <= 8
     assert all(8 * len(text) <= plugin.over_game.BLOCK_WIDE for text, *_ in overlay.shown.values())
     # At a market what fits in the ship is said too, and still no list of goods.
     hauler.dock()
@@ -887,5 +996,6 @@ def test_the_settings_and_the_guide_say_what_is_sent():
     assert route.ADDRESS == PLUGIN and MIGRATION.exists()
     for said in ("stops from the Haul page, or a trip, it says which of them is next", "Once a minute it asks"):
         assert said in plugin.ALWAYS_SENT, said
-    for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", route.COPY, "Take it off"):
+    for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", route.COPY, "Take it off",
+                 "sold out 20 minutes ago", "says whose they are"):
         assert said in guide, said
