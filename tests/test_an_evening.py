@@ -168,6 +168,11 @@ def the_evening(e: Evening) -> None:
     e.wait(5)
     e.upload("laptop")
     e.stop("One")
+    # The other member tries what is not theirs. Then it is morning, and the front page is opened.
+    e.nothing_on_board("One")
+    e.they_try("gaming PC")
+    e.wait(7 * 60)
+    e.play("Two", "gaming PC")
 
 
 # -- the same steps in any order ------------------------------------------------------------------------
@@ -195,7 +200,8 @@ def what_can_be_done(e: Evening, who: str, draw: random.Random) -> list[tuple]:
     pc = draw.choice(both)
     free = [name for name in both if e.pcs[name].plays is None]
     found: list[tuple] = [("wait", draw.choice((3, 12, 45))), ("restart_edmc", pc), ("restart_site",), ("send_past", pc),
-                          ("tick_box", pc, not e.pcs[pc].explores)]
+                          ("tick_box", pc, not e.pcs[pc].explores), ("nothing_on_board", who),
+                          ("send_stops", who, ["other market"])]
     if pilot.pc is None:
         # In the other one's place, on another PC, or where they were.
         return [*found, *[("play", who, name) for name in both] * 3]
@@ -228,9 +234,11 @@ def what_can_be_done(e: Evening, who: str, draw: random.Random) -> list[tuple]:
 
 def hold(e: Evening, everybody: bool = True) -> list[Fault]:
     step = "%d, %s: %s" % (len(e.steps), e.clock.now.strftime("%H:%M:%S"), e.steps[-1])
-    found = [("not taken", why) for why in e.refused]
+    found = [("not taken", why) for why in e.refused] + [("another member could", what) for what in e.let_in]
     e.refused.clear()
+    e.let_in.clear()
     found += waits_too_long(e)
+    found += what_the_window_says(e)
     if e.site.has_pages:
         found += where_they_are(e)
         found += what_is_on_board(e)
@@ -239,6 +247,7 @@ def hold(e: Evening, everybody: bool = True) -> list[Fault]:
         found += the_stops(e)
         found += the_pcs(e)
         found += the_marks(e)
+        found += the_last_visit(e)
         if everybody:
             found += the_other_member(e)
     return [Fault(name, step, words) for name, words in found]
@@ -274,6 +283,17 @@ def waits_too_long(e: Evening) -> list[tuple[str, str]]:
             if late:
                 found.append(("waits too long, " + door, "%d lines on the %s, the oldest from %s: %s; it says %s" % (
                     len(late), pc.name, ago(e, late[0].at), kinds(late), pc.said[-1:])))
+    return found
+
+
+def what_the_window_says(e: Evening) -> list[tuple[str, str]]:
+    """The line in EDMC never speaks of an error, and of a refusal only once the key is cancelled."""
+    found = []
+    for pc in e.pcs.values():
+        new, pc.said = pc.said, pc.said[-1:]
+        found += [("the plugin's window", "the %s: %s" % (pc.name, said)) for said in new[pc.read:]
+                  if "error" in said or pc.live and ("refused" in said or "not accepted" in said or "not linked" in said)]
+        pc.read = len(pc.said)
     return found
 
 
@@ -493,6 +513,17 @@ def the_pcs(e: Evening) -> list[tuple[str, str]]:
 def the_marks(e: Evening) -> list[tuple[str, str]]:
     marks = asked(e, "/api/v1/marks?kinds=planet")["marks"].get("planet", {})
     return [] if marks == e.marks[e.me] else [("marks", "%s, and it is %s" % (marks, e.marks[e.me]))]
+
+
+def the_last_visit(e: Evening) -> list[tuple[str, str]]:
+    """The front page, open all evening: nothing is new until they have been away for six hours."""
+    since, answer = e.comes_home()
+    found = []
+    if when(answer["since"]) != since:
+        found.append(("the last visit", "since %s, and it is %s" % (ago(e, when(answer["since"])), ago(e, since))))
+    if any(answer[what] for what in ("lived_in", "fights", "claimed", "shared")):
+        found.append(("the last visit, news of nobody's", str(answer)))
+    return found
 
 
 THEIR_PAGES = ("/api/v1/exobiology/last-seen", "/api/v1/exobiology/my-samples", "/api/v1/haul", "/api/v1/haul/carriers",

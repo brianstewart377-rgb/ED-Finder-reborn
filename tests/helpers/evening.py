@@ -319,6 +319,10 @@ class PC:
         # When something was last in the way of sending, and what the window has said.
         self.trouble: Optional[dt.datetime] = None
         self.said: list[str] = []
+        # How many of these the test has looked at.
+        self.read = 0
+        # What it sent last to each address.
+        self.sent: dict[str, dict] = {}
         self.open = False
         self.start_edmc()
 
@@ -382,6 +386,7 @@ class PC:
 
     def post(self, url: str, body: dict, key: str) -> Any:
         body = json.loads(json.dumps(body))
+        self.sent[url.removeprefix(ADDRESS)] = body
         try:
             answer = self.e.site.post(url.removeprefix(ADDRESS), body, key)
         except ConnectionError:
@@ -493,8 +498,10 @@ class Evening:
         self.said_nothing: dict[str, list[dt.datetime]] = {}
         # Why the site did not take a line.
         self.refused: list[str] = []
-        # What the other member's pages said after the step before.
+        # What the other member's pages said after the step before, and what they could do.
         self.theirs: dict[str, Any] = {}
+        self.let_in: list[str] = []
+        self.visit = Visit()
 
     def pc(self, name: str, account: Optional[str] = None, **boxes: bool) -> PC:
         self.pcs[name] = PC(self, name, account or self.me, self.folder / name.replace(" ", "-"), **boxes)
@@ -847,23 +854,8 @@ class Evening:
 
     def upload(self, pc: str) -> None:
         """The journals of a PC, uploaded by hand on the Account page."""
-        files, events, kept = [], [], []
-        for path in sorted(self.pcs[pc].folder.iterdir()):
-            data, offset, inside = path.read_bytes(), 0, []
-            for raw in data.split(b"\r\n")[:-1]:
-                line = json.loads(raw)
-                if line["event"] in JOURNAL_EVENT_ALLOWLIST:
-                    print_of = hashlib.sha256(raw).hexdigest()
-                    kept.append(print_of)
-                    inside.append({"event_type": line["event"], "event_timestamp": line["timestamp"],
-                                   "source_record_hash": print_of, "source_file": path.name, "source_offset": offset,
-                                   "payload": {key: plugin.as_the_page_writes(value, key) for key, value in line.items()
-                                               if key not in ("timestamp", "event")}})
-                offset += len(raw) + 2
-            files.append({"name": path.name, "content_sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data),
-                          "line_count": data.count(b"\r\n"), "event_count": len(inside),
-                          "first_event_at": inside[0]["event_timestamp"], "last_event_at": inside[-1]["event_timestamp"]})
-            events += inside
+        files, events = journals_of(self.pcs[pc].folder)
+        kept = {one["source_record_hash"] for one in events}
         status, told = self.site.page(self.pcs[pc].account, "POST", "/api/v1/journal/verified-imports", {
             "parser_version": JOURNAL_READER, "files": files, "events": events})
         if self.site.has_pages:
@@ -916,6 +908,56 @@ class Evening:
         self.on(5)
         self.look("the member says that %s has nothing on board" % who)
 
+    def comes_home(self) -> tuple[Optional[dt.datetime], Any]:
+        """The front page is opened: since when it is to say what is new, and what it says."""
+        self.visit.comes(self.clock.now)
+        status, answer = self.site.page(self.me, "POST", "/api/v1/last-visit")
+        assert status in (0, 200), status
+        return self.visit.before, answer
+
+    # -- another member, who tries what is not theirs
+
+    def they_try(self, pc: str) -> None:
+        """Every address that changes something, with the first member's own numbers."""
+        machine = self.pcs[pc]
+        routes = (self.site.page(self.me, "GET", "/api/v1/route")[1] or {"routes": []})["routes"]
+        tries: list[tuple[str, str, Any, tuple[int, ...]]] = [
+            ("DELETE", "/api/v1/plugin/keys/" + machine.key_id, None, (404,))]
+        for one in routes:
+            # No fault, and nothing done: the answer is their own list, which is empty.
+            tries += [("POST", "/api/v1/route/move", {"route_id": one["route_id"], "was": one["done"], "done": one["done"] + 1}, (200,)),
+                      ("DELETE", "/api/v1/route/" + one["route_id"], None, (200,))]
+        for who in self.pilots.values():
+            if who.account == self.me:
+                tries += [("POST", "/api/v1/exobiology/nothing-on-board", {"journal_fid": who.fid, "nothing": True}, (404,)),
+                          ("PUT", "/api/v1/route", {"kind": "buying", "commander": who.fid, "stops": [
+                              {"system_id64": str(SYSTEMS["market"]), "system": RECORDS["market"]["name"],
+                               "market_id": STATIONS["market"][1], "station": STATIONS["market"][0],
+                               "goods": [{"symbol": "steel", "name": "Steel", "tonnes": 1}]}]}, (422,))]
+        for method, path, body, expected in tries:
+            status, _ = self.site.page(self.them, method, path, body)
+            if self.site.has_pages and status not in expected:
+                self.let_in.append("%s %s: %d" % (method, path, status))
+        # The first member's journals, uploaded by the other one: every file is held back.
+        files, events = journals_of(machine.folder)
+        status, told = self.site.page(self.them, "POST", "/api/v1/journal/verified-imports", {
+            "parser_version": JOURNAL_READER, "files": files, "events": events})
+        if self.site.has_pages and (status != 200 or told["files_admitted"] or len(told["held_files"]) != len(files)):
+            self.let_in.append("the journals of another: %s %s" % (status, told))
+        # And all that this PC sent last, once more with the key of the other member's own PC.
+        key = next(one for one in self.pcs.values() if one.account == self.them).config.get_str(plugin.KEY_SETTING) or ""
+        for address, sent in machine.sent.items():
+            answer = self.site.post(address, sent, key)
+            if address in (plugin.ADDRESS, plugin.JOURNAL_ADDRESS, plugin.PLACE_ADDRESS):
+                let_in = answer != 403
+            else:
+                # The stops and the builds: 404 where there are none, or none of these.
+                let_in = answer != 404 and (answer[0] != 200 or bool(answer[1].get("route") or answer[1].get("builds")))
+            if self.site.has_pages and let_in:
+                self.let_in.append("%s: %s" % (address, answer))
+        self.on(5)
+        self.look("another member tries what is not theirs")
+
     # -- the truth, asked
 
     def of(self, *who: str) -> list[Line]:
@@ -938,6 +980,40 @@ class Evening:
                 begun = None
         if begun:
             yield (*begun, None)
+
+
+def journals_of(folder: Path) -> tuple[list[dict], list[dict]]:
+    """What the Account page makes of a folder of journals: its files, and the lines it sends."""
+    files, events = [], []
+    for path in sorted(folder.iterdir()):
+        data, offset, inside = path.read_bytes(), 0, []
+        for raw in data.split(b"\r\n")[:-1]:
+            line = json.loads(raw)
+            if line["event"] in JOURNAL_EVENT_ALLOWLIST:
+                inside.append({"event_type": line["event"], "event_timestamp": line["timestamp"],
+                               "source_record_hash": hashlib.sha256(raw).hexdigest(), "source_file": path.name,
+                               "source_offset": offset,
+                               "payload": {key: plugin.as_the_page_writes(value, key) for key, value in line.items()
+                                           if key not in ("timestamp", "event")}})
+            offset += len(raw) + 2
+        files.append({"name": path.name, "content_sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data),
+                      "line_count": data.count(b"\r\n"), "event_count": len(inside),
+                      "first_event_at": inside[0]["event_timestamp"], "last_event_at": inside[-1]["event_timestamp"]})
+        events += inside
+    return files, events
+
+
+@dataclass
+class Visit:
+    """When the member was on the front page: away for six hours is a visit of its own."""
+    last: Optional[dt.datetime] = None
+    started: Optional[dt.datetime] = None
+    before: Optional[dt.datetime] = None
+
+    def comes(self, now: dt.datetime) -> None:
+        if self.last is None or now - self.last >= dt.timedelta(hours=6):
+            self.before, self.started = self.started, now
+        self.last = now
 
 
 def _newest_of(lines: Iterable[Line], what: str, when: Optional[dt.datetime] = None) -> Any:
