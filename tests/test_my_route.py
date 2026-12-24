@@ -367,9 +367,14 @@ def test_the_commander_who_flew_last_is_offered_first(database):
                      "VALUES (%s, %s, 10477373803, %s)", (MINE, ONE, datetime(2026, 12, 23, tzinfo=timezone.utc)))
     assert order() == [ONE, TWO]
     # Whoever is playing now comes before that.
-    for fid, runs, first in ((TWO, True, [TWO, ONE]), (TWO, False, [ONE, TWO])):
-        through(database, lambda me, _: me.plugin({"fid": fid, "playing": runs}))
-        assert order() == first
+    async def plays_and_stops(me, _):
+        found = []
+        for runs in (True, False):
+            await me.plugin({"fid": TWO, "playing": runs})
+            found.append([one["journal_fid"] for one in (await me.ask("GET")).json()["commanders"]])
+        return found
+
+    assert through(database, plays_and_stops) == [[TWO, ONE], [ONE, TWO]]
 
 
 # -- the flight log --------------------------------------------------------------------------
