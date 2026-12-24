@@ -7,12 +7,6 @@
   // fortnight start unticked, and the member ticks what counts.
   import { tick, untrack, type Snippet } from 'svelte';
   import { resolve } from '$app/paths';
-  import {
-    CircleAlert,
-    Container,
-    PackageCheck,
-    ShoppingCart,
-  } from '@lucide/svelte';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import { inAdvance, late } from '$lib/components/late-part.svelte';
@@ -36,7 +30,6 @@
   import Term from '$lib/features/explore/Term.svelte';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
-  import { thisMinute } from '$lib/words/this-minute';
   import BringForm from './BringForm.svelte';
   import { buildMarks } from './build-marks';
   import BuildPace from './BuildPace.svelte';
@@ -46,7 +39,11 @@
   import { createHaulAsking } from './haul-asking.svelte';
   import { createHaulCarriers } from './haul-carriers.svelte';
   import { createHaulLooking } from './haul-looking.svelte';
+  import HaulKeys from './HaulKeys.svelte';
+  import type { HaulPanel } from './haul-panel';
   import HaulSetUp from './HaulSetUp.svelte';
+  import HaulStatus from './HaulStatus.svelte';
+  import './haul-words.css';
   import { lateParts } from './late-parts';
   import type { LoadToBuy } from './load-to-buy';
   import { fitToWindow } from './pane-height';
@@ -60,11 +57,11 @@
   import { canBring, readText, sharedWithText } from './sharing';
   import {
     buildNames,
+    buildTitle,
     groupTick,
     commanderHolds,
     isForgotten,
     percentDone,
-    pluginLine,
     rememberSearch,
     shareDelivered,
     siteType,
@@ -76,13 +73,6 @@
     type SearchMemory,
   } from './haul';
   import type { HaulBuild } from '$lib/api/client';
-
-  /** "Site, System" once both are known; otherwise whichever is. */
-  function buildTitle(build: HaulBuild): string {
-    if (build.site_name && build.system_name)
-      return `${build.site_name}, ${build.system_name}`;
-    return build.site_name ?? build.system_name ?? 'A construction site';
-  }
 
   let {
     system = null,
@@ -126,10 +116,8 @@
     onpick: (key) => onpick?.(key),
   });
   let wasAuthenticated = false;
-  // The side panel that is open, if any. Where to buy is about the build being
-  // looked at, or the builds being counted when none is chosen. The other two
-  // stay open as builds are ticked or another is chosen.
-  let panel = $state<'where' | 'fit' | 'carrier' | null>(null);
+  // The side panel that is open, if any.
+  let panel = $state<HaulPanel | null>(null);
   let setup = $state<HaulSetUp>();
   let setupOpen = $state(false);
   // The sites of a carrier load, by market number, when Where to buy was
@@ -237,13 +225,6 @@
   const carrierWord = $derived(
     (answer?.carriers?.length ?? 0) > 1 ? 'carriers' : 'carrier',
   );
-  const whereTitle = $derived(
-    chosenBuild
-      ? buildTitle(chosenBuild)
-      : allPlanned.length > 0
-        ? `what is planned in ${active?.name}`
-        : 'the builds you are counting',
-  );
   /** The one shared build Where to buy is about, looked at or the only one
    * that counts. */
   const tellOf = $derived.by((): HaulBuild | null => {
@@ -286,8 +267,6 @@
       (all.find((build) => build.system_id64) ?? null)?.system_id64 ?? null
     );
   }
-  // When the plugin last reached the site, amber once it has been quiet a while.
-  const plugin = $derived(pluginLine(answer?.plugin_seen_at, thisMinute()));
   const trips = $derived(
     table &&
       tripsLeft(
@@ -418,82 +397,24 @@
 
 {#snippet status()}
   {#if $auth.authenticated && answer}
-    <div class="haul-status">
-      <span
-        class="haul-plugin"
-        class:haul-plugin-quiet={plugin.quiet}
-        data-testid="haul-plugin-line"
-        ><Term
-          label="Plugin"
-          help="When ED-Finder's plugin for EDMC last sent something. Haul only learns what happens while the game and EDMC are running."
-        />: {plugin.text}</span
-      >
-      <button
-        type="button"
-        class="haul-text-button"
-        onclick={() => void asking.refresh()}
-        disabled={asking.loading}
-        data-testid="haul-refresh"
-        >{asking.loading ? 'Refreshing…' : 'Refresh'}</button
-      >
-      {#if somethingListed}
-        <button
-          type="button"
-          class="haul-text-button"
-          onclick={() => void setup?.show()}
-          data-testid="haul-your-pcs">Your PCs</button
-        >
-      {/if}
-    </div>
+    <HaulStatus
+      {asking}
+      onpcs={somethingListed ? () => void setup?.show() : undefined}
+    />
   {/if}
 {/snippet}
 
 {#snippet actions()}
-  <div class="haul-bar">
-    <Key
-      class={carriers.state.needsYou ? 'haul-carrier-needs-you' : undefined}
-      aria-expanded={panel === 'carrier'}
-      title={carriers.state.each}
-      onclick={() => (panel = 'carrier')}
-      data-testid="haul-carrier-open"
-    >
-      {#snippet icon()}<Container size={17} aria-hidden="true" />{/snippet}
-      Carrier: {carriers.state.text}{#if carriers.state.late}<span
-          class="haul-carrier-late"
-          data-testid="haul-carrier-late"
-          ><CircleAlert size={15} aria-hidden="true" /><span class="sr-only"
-            >{carriers.state.late}</span
-          ></span
-        >{/if}
-    </Key>
-    <Key
-      aria-expanded={panel === 'fit'}
-      title="Which whole sites one load of a carrier could finish"
-      onclick={() => (panel = 'fit')}
-      data-testid="haul-fit-open"
-    >
-      {#snippet icon()}<PackageCheck size={17} aria-hidden="true" />{/snippet}
-      Fill a carrier
-    </Key>
-    <Key
-      kind="main"
-      aria-expanded={panel === 'where'}
-      aria-label={`Where to buy for ${whereTitle}`}
-      title={somethingToBuy
-        ? `Where to buy what ${chosenBuild ? 'this build' : 'the builds you are counting'} still need${chosenBuild ? 's' : ''}`
-        : 'Nothing is left to buy'}
-      disabled={!somethingToBuy}
-      onclick={() => {
-        loadMarkets = null;
-        oneLoad = null;
-        panel = 'where';
-      }}
-      data-testid="haul-where-open"
-    >
-      {#snippet icon()}<ShoppingCart size={19} aria-hidden="true" />{/snippet}
-      Where to buy
-    </Key>
-  </div>
+  <HaulKeys
+    {at}
+    {carriers}
+    bind:panel
+    onwhere={() => {
+      loadMarkets = null;
+      oneLoad = null;
+      panel = 'where';
+    }}
+  />
 {/snippet}
 
 <PageHeader
@@ -1168,56 +1089,8 @@
   />{/if}
 
 <style>
-  .haul-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .haul-status {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 1.25rem;
-  }
-  .haul-plugin-quiet,
-  .haul-stale {
-    color: var(--warn);
-  }
-  .haul-bar :global(.kit-key svg) {
-    flex: none;
-  }
-  /* More than the edge: it says "needs you" too. */
-  .haul-bar :global(.haul-carrier-needs-you) {
-    border-color: var(--warn);
-    color: var(--warn);
-  }
-  .haul-text-button {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--neon);
-    font: inherit;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    cursor: pointer;
-  }
-  .haul-text-button:hover,
-  .haul-text-button:focus-visible {
-    color: var(--neon-hi);
-  }
   [data-testid='haul-empty'] {
     margin-bottom: 1rem;
-  }
-  .haul-notice {
-    margin: 0.9rem 0 0;
-    padding: 0.6rem 0.9rem;
-    border: 1px solid var(--badge-line);
-    border-radius: var(--radius);
-    background: var(--badge-face);
-    color: var(--badge-text);
-    font-size: 0.8rem;
-    line-height: 1.5;
   }
 
   .haul-none-here {
@@ -1227,13 +1100,6 @@
     gap: 0.35rem 1rem;
     margin: 0 0 1rem;
     font-size: 0.88rem;
-  }
-
-  .haul-carrier-late {
-    display: inline-flex;
-    margin-left: 0.4rem;
-    color: var(--warn);
-    vertical-align: -0.15em;
   }
 
   /* The builds at the left; the figures, then the goods, beside them. The
@@ -1575,20 +1441,6 @@
     }
   }
   @media (max-width: 40rem) {
-    .haul-bar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      width: 100%;
-    }
-    .haul-bar :global(.kit-key:not(.main)) {
-      padding: 0.3rem 0.6rem;
-      font-size: 0.78rem;
-      white-space: normal;
-    }
-    .haul-bar :global(.kit-key.main) {
-      grid-row: 1;
-      grid-column: 1 / -1;
-    }
     .haul-now {
       --gauge-size: 6.5rem;
       --big-number-size: 1.95rem;

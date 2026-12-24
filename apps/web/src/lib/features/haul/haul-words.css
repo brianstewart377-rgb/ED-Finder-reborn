@@ -1,0 +1,27 @@
+/* Two things that several parts of the Haul page have: a press inside a
+   sentence, and a notice. The name stands twice so that these weigh as much as
+   the parts' own rules. */
+.haul-text-button.haul-text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--neon);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.haul-text-button.haul-text-button:hover,
+.haul-text-button.haul-text-button:focus-visible {
+  color: var(--neon-hi);
+}
+.haul-notice.haul-notice {
+  margin: 0.9rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--badge-line);
+  border-radius: var(--radius);
+  background: var(--badge-face);
+  color: var(--badge-text);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
