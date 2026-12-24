@@ -17,6 +17,7 @@
   import { queryKeys } from '$lib/api/query';
   import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
+  import NotAnswered from '$lib/components/NotAnswered.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import { claimMarks } from '$lib/features/build/claim-marks';
@@ -176,6 +177,10 @@
       ? [{ what: 'your journals', again: journals.refetch }]
       : []),
   ]);
+  /** What was read is still shown, and is asked for in vain by now. */
+  const unanswered = $derived(
+    [builds, carriers].find((one) => one.isError && one.data),
+  );
   const anything = $derived(
     build !== null ||
       clocks.length > 0 ||
@@ -203,6 +208,10 @@
 </script>
 
 <PageHeader title="Now" facts={heard} />
+<NotAnswered
+  trouble={unanswered?.error ?? null}
+  since={unanswered?.dataUpdatedAt ?? 0}
+/>
 {#if lists.length > 0}
   <div class="stops">
     {#each lists as of (of.route_id)}<NextStop

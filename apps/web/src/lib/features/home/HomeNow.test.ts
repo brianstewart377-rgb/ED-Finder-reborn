@@ -8,6 +8,7 @@ import {
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axe from 'axe-core';
+import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type {
   ExobiologyMySamples,
@@ -712,6 +713,31 @@ describe('the front page of a member', () => {
         SHIP.site_name!,
       );
     });
+  });
+
+  it('says since when the site has not answered, or that the sign-in has ended, on a page left open', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    });
+    render(HomeNow);
+    const build = await screen.findByTestId('now-build');
+    const line = () => screen.queryByTestId('not-answered');
+    vi.mocked(api.getHaul).mockRejectedValue(new Error('away'));
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(line()).toBeNull();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(line()).toHaveTextContent('ED-Finder has not answered since');
+    vi.mocked(api.getHaul).mockRejectedValue(
+      new ApiError(401, '/api/v1/haul', { detail: 'Sign-in required' }),
+    );
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(line()).toHaveTextContent('Your sign-in has ended');
+    expect(
+      screen.getByRole('button', { name: 'Sign in again' }),
+    ).toBeInTheDocument();
+    expect(build).toBeInTheDocument();
   });
 
   it('waits for nothing slow, and says what could not be read', async () => {

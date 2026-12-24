@@ -8,6 +8,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
+import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
@@ -3304,6 +3305,67 @@ describe('the Haul page', () => {
     expect(await screen.findByTestId('haul-problem')).toHaveTextContent(
       'The site could not be reached. Try again in a minute.',
     );
+  });
+
+  describe('on a page left open, once the site answers no more', () => {
+    const MINUTE = 60_000;
+    const line = () => screen.queryByTestId('not-answered');
+    beforeEach(() => {
+      vi.useFakeTimers({
+        now: new Date(2026, 11, 24, 14, 2),
+        toFake: ['Date', 'setInterval', 'clearInterval'],
+      });
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+    });
+    afterEach(() => {
+      cleanup();
+      vi.useRealTimers();
+    });
+
+    it('says since when after five minutes, keeps the figures, and takes it back', async () => {
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
+      // A new build of the site is away for less than that.
+      await vi.advanceTimersByTimeAsync(3 * MINUTE);
+      expect(line()).toBeNull();
+      await vi.advanceTimersByTimeAsync(3 * 60 * MINUTE);
+      expect(line()).toHaveTextContent(
+        'ED-Finder has not answered since 14:02 today. What you see here is from then.',
+      );
+      expect(screen.getByTestId('haul-table')).toBeInTheDocument();
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(line()).toBeNull();
+    });
+
+    it('says at once that the sign-in has ended, with the way back in', async () => {
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      vi.mocked(api.getHaul).mockRejectedValue(
+        new ApiError(401, '/api/v1/haul', { detail: 'Sign-in required' }),
+      );
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(line()).toHaveTextContent(
+        'Your sign-in has ended, so nothing here changes any more.',
+      );
+      expect(screen.getByTestId('haul-table')).toBeInTheDocument();
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Sign in again' }),
+      );
+      expect(auth.signIn).toHaveBeenCalledOnce();
+    });
+
+    it('does not go on saying that it could not be reached once it answers', async () => {
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      vi.mocked(api.getHaul).mockRejectedValueOnce(new Error('network down'));
+      await fireEvent.click(screen.getByTestId('haul-refresh'));
+      await screen.findByTestId('haul-problem');
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(screen.queryByTestId('haul-problem')).toBeNull();
+    });
   });
 
   it('asks a visitor to sign in, and asks the site nothing', async () => {
