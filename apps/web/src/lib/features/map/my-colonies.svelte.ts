@@ -13,6 +13,7 @@ import {
   type HaulColoniesAnswer,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
+import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import { claimMarks, isGone } from '$lib/features/build/claim-marks';
 import {
@@ -59,7 +60,7 @@ export function createMyColonies(
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getHaulColonies(planned, signal),
       enabled: accountId !== null && (shown().colonies || shown().planned),
-      staleTime: 60_000,
+      ...whileOpen(5),
       retry: 0,
       // Switching the plans on leaves the same member's colonies in place.
       placeholderData: (
@@ -71,10 +72,8 @@ export function createMyColonies(
           : undefined,
     };
   });
-  // Never what was read before, once the query is failing: the sign-in may
-  // have ended.
   const data = $derived(
-    accountId === null || answer.isError ? undefined : answer.data,
+    accountId === null || signInEnded(answer.error) ? undefined : answer.data,
   );
   const commanders = $derived(data?.my_commanders ?? []);
   const picked = $derived(pickedCommander(kept.current.value, commanders));
@@ -135,7 +134,8 @@ export function createMyColonies(
 
   return {
     get state(): 'loading' | 'error' | 'ready' {
-      return answer.isError ? 'error' : colonies ? 'ready' : 'loading';
+      if (colonies) return 'ready';
+      return answer.isError ? 'error' : 'loading';
     },
     /** The site is a build ahead of its tables: trying again will not help. */
     get notReady() {

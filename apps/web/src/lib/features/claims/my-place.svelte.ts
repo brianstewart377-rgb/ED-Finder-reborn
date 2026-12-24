@@ -10,6 +10,7 @@ import {
   type HaulClaim,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
+import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import type { Id64 } from '$lib/domain/id64';
 import { ago } from '$lib/features/haul/carrier-link';
@@ -26,6 +27,7 @@ import {
 } from '$lib/features/plan/overview';
 import { createSiteLinks } from '$lib/features/plan/site-links.svelte';
 import { colonyProjects } from '$lib/persistence/stores';
+import { thisMinute } from '$lib/words/this-minute';
 import { createMyColoniesAnswer } from './can-claim.svelte';
 
 type Seen = Pick<HaulCarrierPlace, 'seen_at'>;
@@ -105,7 +107,7 @@ export type MyPlace = ReturnType<typeof createMyPlace>;
 
 export function createMyPlace(
   system: () => Id64 | null,
-  now: () => number = Date.now,
+  now: () => number = () => thisMinute().valueOf(),
 ) {
   const session = fromStore(auth);
   const accountId = $derived(
@@ -117,7 +119,7 @@ export function createMyPlace(
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getHaulCarriers(null, signal),
     enabled: accountId !== null && system() !== null,
-    staleTime: 60_000,
+    ...whileOpen(2),
     retry: 0,
   }));
   colonyProjects.hydrate();
@@ -133,7 +135,7 @@ export function createMyPlace(
     colony !== null && colonies.data?.claims_known === true,
   );
   const here = $derived(
-    accountId === null || carriers.isError
+    accountId === null || signInEnded(carriers.error)
       ? []
       : (carriers.data?.carriers.filter(
           (one) => one.system_id64 && one.system_id64 === system(),
@@ -145,11 +147,11 @@ export function createMyPlace(
     queryKey: HAUL_SITES_KEY,
     queryFn: ({ signal }: { signal: AbortSignal }) => getHaulSites(signal),
     enabled: accountId !== null && colony !== null,
-    staleTime: 60_000,
+    ...whileOpen(2),
     retry: false,
   }));
   const known = $derived(
-    accountId === null || colony === null || sites.isError
+    accountId === null || colony === null || signInEnded(sites.error)
       ? undefined
       : sites.data,
   );

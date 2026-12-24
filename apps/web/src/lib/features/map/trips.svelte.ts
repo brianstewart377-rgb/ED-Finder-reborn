@@ -18,6 +18,7 @@ import {
   type JournalTripDays,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
+import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import { isOnTrip } from '$lib/galaxy-map/trip';
 
@@ -44,7 +45,7 @@ export function createTrips(
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getTrips(commander, signal),
       enabled: shown().open && account !== '',
-      staleTime: 60_000,
+      ...whileOpen(5),
       retry: 0,
     };
   });
@@ -59,20 +60,20 @@ export function createTrips(
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getTrip(trip, zone, signal),
       enabled: shown().open && account !== '' && trip !== '',
-      staleTime: 60_000,
+      // A long one is much to add up: only when they come back to it.
+      staleTime: 5 * 60_000,
+      refetchOnWindowFocus: true,
       retry: 0,
     };
   });
-  // Never what was read before, once a query is failing: the sign-in may have
-  // ended.
   const known = $derived(
-    accountId === null || list.isError ? undefined : list.data,
+    accountId === null || signInEnded(list.error) ? undefined : list.data,
   );
   const flown = $derived(
     !shown().open ||
       shown().trip === null ||
       accountId === null ||
-      answer.isError
+      signInEnded(answer.error)
       ? null
       : (answer.data ?? null),
   );
@@ -91,8 +92,7 @@ export function createTrips(
 
   return {
     get state(): 'loading' | 'error' | 'not-ready' | 'ready' {
-      if (list.isError) return 'error';
-      if (!known) return 'loading';
+      if (!known) return list.isError ? 'error' : 'loading';
       return known.ready ? 'ready' : 'not-ready';
     },
     /** The newest first. */
@@ -108,7 +108,7 @@ export function createTrips(
     },
     /** Why the one that is open cannot be shown. */
     get problem(): 'gone' | 'too-long' | 'failed' | null {
-      if (!answer.isError) return null;
+      if (!answer.isError || flown) return null;
       const status =
         answer.error instanceof ApiError ? answer.error.status : null;
       return status === 404 ? 'gone' : status === 422 ? 'too-long' : 'failed';

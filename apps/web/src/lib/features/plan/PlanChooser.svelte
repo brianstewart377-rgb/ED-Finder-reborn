@@ -7,6 +7,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { getHaulSites, type AutocompleteSystem } from '$lib/api/client';
+  import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import { findHome } from '$lib/features/explore/find-home';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
@@ -33,6 +34,7 @@
     planFavourites,
     planLinks,
   } from '$lib/persistence/stores';
+  import { thisMinute } from '$lib/words/this-minute';
   import { HAUL_SITES_KEY, followsTheGame } from './haul-sites';
   import {
     favouritesFirst,
@@ -53,7 +55,7 @@
     queryKey: HAUL_SITES_KEY,
     queryFn: ({ signal }) => getHaulSites(signal),
     enabled: $auth.authenticated,
-    staleTime: 60_000,
+    ...whileOpen(2),
     retry: false,
   }));
   /** Haul has answered, or will not be asked. */
@@ -74,7 +76,7 @@
   const marks = $derived($claimMarks.value);
   const given = $derived(claims.filter((claim) => isGone(marks, claim)));
   const due = $derived(
-    clocksOf(claims, marks, new Date()).map(({ claim }) => claim),
+    clocksOf(claims, marks, thisMinute()).map(({ claim }) => claim),
   );
   const sites = $derived(
     (haul?.sites ?? []).filter(
@@ -219,7 +221,7 @@
       </p>
     {:else if all.isPending}
       <p role="status">Loading your systems…</p>
-    {:else if all.isError}
+    {:else if !all.data}
       <div class="plan-choose-failed" data-testid="plan-choose-no-haul">
         <p class="state-copy">
           Your construction sites could not be read just now.

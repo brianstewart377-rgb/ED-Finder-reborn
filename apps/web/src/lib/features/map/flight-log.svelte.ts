@@ -9,6 +9,7 @@ import { createQuery } from '@tanstack/svelte-query';
 import { fromStore } from 'svelte/store';
 import { ApiError, getFlightDay, getFlightDays } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
+import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import { pickedCommander } from '$lib/features/build/commanders';
 import { nearestDay } from '$lib/galaxy-map/flight-log';
@@ -37,13 +38,11 @@ export function createFlightLog(
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getFlightDays(timeZone(), signal),
     enabled: shown().open && accountId !== null,
-    staleTime: 60_000,
+    ...whileOpen(5),
     retry: 0,
   }));
-  // Never what was read before, once a query is failing: the sign-in may have
-  // ended.
   const known = $derived(
-    accountId === null || list.isError ? undefined : list.data,
+    accountId === null || signInEnded(list.error) ? undefined : list.data,
   );
   const commanders = $derived(
     (known?.commanders ?? []).map(({ name, ...one }) => ({
@@ -76,12 +75,13 @@ export function createFlightLog(
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getFlightDay(day, whose, zone, signal),
       enabled: shown().open && !shown().trips && open !== null,
-      staleTime: 60_000,
+      // The newest day may still be flown.
+      ...(day === days[0] ? whileOpen(5) : { staleTime: 60_000 }),
       retry: 0,
     };
   });
   const flown = $derived(
-    !shown().open || shown().trips || open === null || answer.isError
+    !shown().open || shown().trips || open === null || signInEnded(answer.error)
       ? null
       : answer.data,
   );
@@ -98,7 +98,7 @@ export function createFlightLog(
       if (session.current.loading) return 'checking';
       if (accountId === null)
         return session.current.error ? 'auth-error' : 'signed-out';
-      if (list.isError)
+      if (!known && list.isError)
         return list.error instanceof ApiError && list.error.status === 401
           ? 'signed-out'
           : 'error';
@@ -139,7 +139,7 @@ export function createFlightLog(
       return flown ?? null;
     },
     get failed() {
-      return answer.isError;
+      return answer.isError && !flown;
     },
     retry: () => (list.isError ? list.refetch() : answer.refetch()),
   };

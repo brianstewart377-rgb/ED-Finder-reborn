@@ -5,6 +5,7 @@ import { createQuery } from '@tanstack/svelte-query';
 import { fromStore } from 'svelte/store';
 import { getHaulCarriers } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
+import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import {
   carrierName,
@@ -14,10 +15,11 @@ import {
 } from '$lib/features/haul/carrier-where';
 import { chosenFromFind } from '$lib/galaxy-map/map-content';
 import type { Carrier } from '$lib/galaxy-map/my-systems';
+import { thisMinute } from '$lib/words/this-minute';
 
 export function createMyCarriers(
   shown: () => boolean,
-  now: () => number = Date.now,
+  now: () => number = () => thisMinute().valueOf(),
 ) {
   const session = fromStore(auth);
   const accountId = $derived(
@@ -28,17 +30,14 @@ export function createMyCarriers(
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getHaulCarriers(null, signal),
     enabled: shown() && accountId !== null,
-    staleTime: 60_000,
+    ...whileOpen(2),
     retry: 0,
   }));
-  // Never what was read before, once the query is failing: the sign-in may
-  // have ended.
   const data = $derived(
-    accountId === null || answer.isError ? undefined : answer.data,
+    accountId === null || signInEnded(answer.error) ? undefined : answer.data,
   );
   const carriers = $derived.by((): Carrier[] | null => {
     if (!data) return null;
-    const at = now();
     return data.carriers.map((one) => {
       const system = carrierSystem(one);
       return {
@@ -52,16 +51,20 @@ export function createMyCarriers(
               coords: one.place,
             })
           : null,
-        seen: seenWhen(one, at),
-        jump: jumpLine(one, at),
+        // Said anew each time: the map is not drawn again for them.
+        get seen() {
+          return seenWhen(one, now());
+        },
+        get jump() {
+          return jumpLine(one, now());
+        },
       };
     });
   });
 
   return {
     get state(): 'loading' | 'error' | 'not-ready' | 'ready' {
-      if (answer.isError) return 'error';
-      if (!data) return 'loading';
+      if (!data) return answer.isError ? 'error' : 'loading';
       return data.ready ? 'ready' : 'not-ready';
     },
     /** To draw, or null when none may be drawn. */

@@ -133,6 +133,31 @@ describe('choosing the system to plan', () => {
     ).toHaveLength(1);
   });
 
+  it('goes along with the game while it is left open, and keeps its cards when the site does not answer', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      render(PlanChooser);
+      await cardOf(TWO_SITE_SYSTEM);
+      // A member is looking at their favourites, with the keyboard on a star.
+      const star = (await cardOf(TWO_SITE_SYSTEM)).querySelector<HTMLElement>(
+        '[data-card-star]',
+      )!;
+      star.focus();
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites: realSites().map((site) => ({ ...site, progress: 0.97 })),
+      });
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect(await cardOf(TWO_SITE_SYSTEM)).toHaveTextContent('97%');
+      expect(document.activeElement).toBe(star);
+      vi.mocked(api.getHaulSites).mockRejectedValue(new Error('away'));
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(await cardOf(TWO_SITE_SYSTEM)).toHaveTextContent('97%');
+      expect(screen.queryByTestId('plan-choose-no-haul')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows a card for each system the member is building in, with a link to its plan', async () => {
     render(PlanChooser);
     const list = await screen.findByTestId('plan-choose-systems');

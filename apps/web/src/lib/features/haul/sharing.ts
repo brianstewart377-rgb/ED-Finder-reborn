@@ -8,6 +8,7 @@ import type {
   HaulSharing,
   HaulStop,
 } from '$lib/api/client';
+import { thisMinute } from '$lib/words/this-minute';
 import { asOf, buildNames } from './haul';
 
 /** Who a build of the member's is shared with, in a few words; null when with
@@ -27,7 +28,7 @@ export function sharedWithText(
  * member's own. */
 export function readText(
   build: Pick<HaulBuild, 'read_at' | 'read_by'>,
-  now: Date = new Date(),
+  now: Date = thisMinute(),
 ): string {
   const when = asOf(build.read_at, now);
   return build.read_by ? `${when}, by ${build.read_by}` : when;
