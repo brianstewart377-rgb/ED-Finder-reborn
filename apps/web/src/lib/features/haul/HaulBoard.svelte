@@ -13,7 +13,6 @@
     PackageCheck,
     ShoppingCart,
   } from '@lucide/svelte';
-  import { type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import { inAdvance, late } from '$lib/components/late-part.svelte';
@@ -28,10 +27,7 @@
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import {
     commandersOf,
-    isShown,
     notKnownText,
-    pickedCommander,
-    whoseSystems,
     whoseText,
   } from '$lib/features/build/commanders';
   import { clockOf } from '$lib/features/build/first-port';
@@ -41,55 +37,37 @@
   import NotAnswered from '$lib/components/NotAnswered.svelte';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import { thisMinute } from '$lib/words/this-minute';
-  import { tellAgain } from '$lib/marks/news-marks';
   import BringForm from './BringForm.svelte';
-  import { buildMarks, putBuildsBack } from './build-marks';
+  import { buildMarks } from './build-marks';
   import BuildPace from './BuildPace.svelte';
   import { carriersNote } from './carriers-note';
   import FinishedBuilds from './FinishedBuilds.svelte';
   import GoodsTable from './GoodsTable.svelte';
   import { createHaulAsking } from './haul-asking.svelte';
   import { createHaulCarriers } from './haul-carriers.svelte';
+  import { createHaulLooking } from './haul-looking.svelte';
   import { lateParts } from './late-parts';
   import type { LoadToBuy } from './load-to-buy';
   import { fitToWindow } from './pane-height';
   import PlannedBuilds from './PlannedBuilds.svelte';
-  import {
-    firstGroup,
-    isPlanned,
-    withPlanned,
-    withPlans,
-    type HaulGroup,
-    type PlannedBuild,
-  } from './planned';
-  import { createPlannedBuilds } from './planned-builds.svelte';
+  import { isPlanned } from './planned';
   import RemoveBuild from './RemoveBuild.svelte';
   import ShareBuild from './ShareBuild.svelte';
   import SharedWithMe from './SharedWithMe.svelte';
   import SiteNews from './SiteNews.svelte';
   import RouteBox from '$lib/features/route/RouteBox.svelte';
-  import {
-    canBring,
-    isSharedWithMe,
-    onTheWay,
-    readText,
-    sharedWithText,
-  } from './sharing';
+  import { canBring, readText, sharedWithText } from './sharing';
   import {
     buildNames,
     groupTick,
     commanderHolds,
     isForgotten,
-    loadSystemKey,
     percentDone,
     pluginLine,
     rememberSearch,
-    saveSystemKey,
     shareDelivered,
-    showsCarrier,
     siteType,
     STALE_AFTER_DAYS,
-    systemGroups,
     togetherTable,
     tonnes,
     tripsLeft,
@@ -135,23 +113,17 @@
 
   // What a press opens, once its code is here (late-parts.ts).
   const parts = $derived(lateParts.here);
-  const storage = typeof localStorage === 'undefined' ? null : localStorage;
   const asking = createHaulAsking({
-    onread: () => {
-      if (
-        typeof chosen === 'number' &&
-        chosen > 0 &&
-        ![...builds, ...shared].some((build) => build.market_id === chosen)
-      )
-        chosen = 'all';
-    },
+    onread: () => at.read(),
     onagain: () => void carriers.again(),
   });
   const answer = $derived(asking.answer);
   const now = $derived(asking.now);
-  // What is being looked at: one build by its market number (a planned one's
-  // is below zero), all that are planned in the system, or the ticked ones.
-  let chosen = $state<number | 'all' | 'planned'>('all');
+  const at = createHaulLooking({
+    asking,
+    first: untrack(() => system),
+    onpick: (key) => onpick?.(key),
+  });
   let wasAuthenticated = false;
   // The side panel that is open, if any. Where to buy is about the build being
   // looked at, or the builds being counted when none is chosen. The other two
@@ -163,207 +135,44 @@
   let loadMarkets = $state<number[] | null>(null);
   // One load of many, when Where to buy was opened for that.
   let oneLoad = $state.raw<LoadToBuy | null>(null);
-  // The system being looked at: the one chosen last time, kept in this
-  // browser, otherwise the one docked at most recently.
-  // A system named in the address (Plan's "Open Haul" link) comes first.
-  let systemKey = $state<string | null>(
-    untrack(() => system) || loadSystemKey(storage),
-  );
-
-  const builds = $derived(asking.builds);
-  const shared = $derived(asking.shared);
-  const ticked = $derived(asking.ticked);
-  const sharedGroups = $derived(systemGroups(shared));
-  const counted = $derived(asking.counted);
-  // Whose systems the list shows: everyone's, or one commander's. It changes
-  // the list alone. What is counted, and so every figure and what is to buy,
-  // stays as it was ticked, and the page says when some of it is not listed.
-  const commanders = $derived(answer?.my_commanders ?? []);
-  const picked = $derived(pickedCommander($commanderShown.value, commanders));
-  // The system the address asks for is shown whoever's it is, and with no
-  // build in it, until another commander or system is picked here: a link to
-  // it must not open a different one.
-  let asked = $state<string | null>(untrack(() => system));
-  const planned = createPlannedBuilds({
-    get answer() {
-      return answer;
-    },
-    get asked() {
-      return asked;
-    },
-  });
-  const everyGroup = $derived(
-    withPlans(
-      systemGroups(builds),
-      planned.systems,
-      asked && /^[1-9][0-9]{0,19}$/u.test(asked)
-        ? { key: asked, name: planned.askedName ?? 'this system' }
-        : null,
-    ),
-  );
-  /** Whose a system is: by its builds, or with only a plan by who claimed it. */
-  const claimedBy = $derived(
-    whoseSystems(planned.sites?.sites ?? [], planned.sites?.claims ?? []),
-  );
-  const groups = $derived(
-    everyGroup.filter(
-      (group) =>
-        group.key === asked ||
-        isShown(
-          group.builds.length > 0
-            ? commandersOf(group.builds)
-            : (claimedBy.get(group.key)?.fids ?? []),
-          picked,
-        ),
-    ),
-  );
-  const listed = $derived(
-    new Set(
-      groups.flatMap((group) =>
-        [...group.builds, ...group.planned].map((build) => build.market_id),
-      ),
-    ),
-  );
-  const countedElsewhere = $derived(
-    [
-      ...counted.filter((market) => !ticked.includes(market)),
-      ...planned.counted.map((build) => build.market_id),
-    ].filter((market) => !listed.has(market)).length,
-  );
-  const notKnown = $derived(
-    picked
-      ? everyGroup.filter(
-          (group) =>
-            group.builds.length > 0 && commandersOf(group.builds).length === 0,
-        ).length
-      : 0,
-  );
-  const somethingListed = $derived(
-    builds.length + shared.length > 0 || planned.builds.length > 0,
-  );
-  const active = $derived(
-    groups.find((group) => group.key === systemKey) ?? firstGroup(groups),
-  );
-  // Its planned builds say which body each is on.
-  $effect(() =>
-    planned.lookAt(active && planned.hasPlan(active.key) ? active.key : null),
-  );
-  // Real builds in some other system, for the way back from one with none.
-  const elsewhere = $derived(
-    firstGroup(
-      groups.filter(
-        (group) => group.key !== active?.key && group.builds.length > 0,
-      ),
-    ),
-  );
-  // The system's number, for the link to its plan: a site whose system the
-  // game has not told us is grouped by name, and has no plan to open.
-  const planKey = $derived(
-    active && /^[0-9]{1,20}$/.test(active.key) ? active.key : null,
-  );
+  const { builds, shared, counted } = $derived(asking);
+  const { planned, claimOf, noneIn, pickSystem, commanderPicked, bringBack } =
+    at;
+  const {
+    chosen,
+    chosenBuild,
+    allPlanned,
+    estimated,
+    together,
+    chosenShared,
+    oneBuild,
+    oneClaim,
+    table,
+    carrierColumn,
+    somethingToBuy,
+    fitGroup,
+    fitBuilds,
+    haulingKey,
+    coming,
+    countedAll,
+    countedText,
+    commanders,
+    picked,
+    groups,
+    countedElsewhere,
+    notKnown,
+    somethingListed,
+    active,
+    elsewhere,
+    planKey,
+  } = $derived(at);
   const note = $derived(answer ? carriersNote(answer, now) : null);
-  const chosenBuild = $derived(
-    typeof chosen !== 'number'
-      ? null
-      : ([
-          ...(active?.builds ?? []),
-          ...(active?.planned ?? []),
-          ...shared,
-        ].find((build) => build.market_id === chosen) ?? null),
-  );
-  // Everything planned in the system being looked at, together.
-  const allPlanned = $derived<PlannedBuild[]>(
-    chosen === 'planned' ? (active?.planned ?? []) : [],
-  );
-  // The planned builds among what is being looked at: the ticked ones, or the
-  // one or the ones chosen. Their goods are an estimate, and the site has no
-  // build of theirs to look up.
-  const estimated = $derived<readonly PlannedBuild[]>(
-    chosenBuild
-      ? isPlanned(chosenBuild)
-        ? [chosenBuild]
-        : []
-      : allPlanned.length > 0
-        ? allPlanned
-        : planned.counted,
-  );
-  const together = $derived(
-    answer && withPlanned(answer.together, planned.counted, answer.hold_size_t),
-  );
-  const chosenShared = $derived(
-    chosenBuild && isSharedWithMe(chosenBuild) ? chosenBuild : null,
-  );
-  // The one build of the member's own the figures at the top are about, for its
-  // pace: a friend's is not told, as only the friend's own list has it.
-  const oneBuild = $derived(
-    chosenBuild
-      ? isPlanned(chosenBuild) || chosenShared
-        ? null
-        : chosenBuild
-      : counted.length === 1 && estimated.length === 0
-        ? (builds.find((build) => build.market_id === counted[0]) ?? null)
-        : null,
-  );
-  /** The claim of a system whose first port is still due. */
-  const claimOf = (system: string | null | undefined) =>
-    answer?.first_ports?.find((claim) => claim.system_id64 === system) ?? null;
-  const oneClaim = $derived(oneBuild && claimOf(oneBuild.system_id64));
-  const table = $derived<HaulTable | null>(
-    chosenBuild
-      ? chosenBuild.needs
-      : allPlanned.length > 0
-        ? togetherTable(allPlanned)
-        : together,
-  );
-  const carrierColumn = $derived(table ? showsCarrier(table) : false);
   // Two or more commanders with a hold size of their own: trips are counted
   // at each one's hold instead of at the one the account has.
   const ownHolds = $derived(commanderHolds(answer?.commanders));
   // Until a carrier is known, still to buy is still needed: one column says
   // it.
   const buyColumn = $derived(carrierColumn);
-  // Whether anything is left to buy of what is being looked at.
-  const somethingToBuy = $derived(
-    table ? table.goods.some((good) => good.to_buy > 0) : false,
-  );
-  // The builds Fill a carrier offers: the ones being counted in the system
-  // being looked at, because a carrier is in one system. A shared build's
-  // system is looked at when it is chosen, or when there is no other.
-  const fitGroup = $derived.by((): { key: string; name: string } | null => {
-    const holds = (market: number | undefined) =>
-      sharedGroups.find((group) =>
-        group.builds.some((build) => build.market_id === market),
-      ) ?? null;
-    return chosenShared
-      ? holds(chosenShared.market_id)
-      : (active ?? holds(ticked[0]));
-  });
-  const fitBuilds = $derived.by(() => {
-    const own = everyGroup.find((group) => group.key === fitGroup?.key);
-    const theirs = sharedGroups.find((group) => group.key === fitGroup?.key);
-    return [
-      ...[...(own?.builds ?? []), ...(theirs?.builds ?? [])].filter((build) =>
-        counted.includes(build.market_id),
-      ),
-      ...(own?.planned ?? []).filter((build) =>
-        planned.counted.includes(build),
-      ),
-    ];
-  });
-  // Where what is being looked at is, for how far each carrier is from it.
-  const haulingKey = $derived(chosenShared?.system_id64 ?? planKey);
-  // What is on its way, under each good: of the build being looked at, or of
-  // all that are being counted.
-  const coming = $derived(
-    chosenBuild
-      ? onTheWay([chosenBuild], false)
-      : onTheWay(
-          [...builds, ...shared].filter((build) =>
-            counted.includes(build.market_id),
-          ),
-          true,
-        ),
-  );
   // The load's sites that are still listed, and what they need together.
   const loadBuilds = $derived(
     loadMarkets
@@ -384,19 +193,6 @@
       : table
         ? shareDelivered(table)
         : null,
-  );
-  const countedAll = $derived(
-    allPlanned.length > 0
-      ? allPlanned.length
-      : counted.length + planned.counted.length,
-  );
-  /** "2 of 3 builds and 1 planned", of which each is counted. */
-  const countedText = $derived(
-    `${counted.length} of ${
-      builds.length + ticked.length === 1
-        ? '1 build'
-        : `${builds.length + ticked.length} builds`
-    }${planned.counted.length > 0 ? ` and ${planned.counted.length} planned` : ''}`,
   );
   // Narrow, the list of builds folds into one line, as the search does on Find.
   // A press on a build shuts it, and nothing else does: the page chooses one by
@@ -424,7 +220,7 @@
   }
   /** The member has pressed a build, or all of them. */
   function choose(which: typeof chosen): void {
-    chosen = which;
+    at.chosen = which;
     void foldList();
   }
   const goodsTitle = $derived(
@@ -541,18 +337,6 @@
     if (panel === which) panel = null;
   }
 
-  /** Lists builds again that were taken for finished, and opens the first. */
-  function bringBack(marketIds: number[]): void {
-    void putBuildsBack(marketIds, true);
-    void tellAgain(marketIds);
-    void asking.count(marketIds, true);
-    const group = everyGroup.find((one) =>
-      one.builds.some((build) => build.market_id === marketIds[0]),
-    );
-    if (group && group.key !== active?.key) pickSystem(group.key);
-    chosen = marketIds[0] ?? chosen;
-  }
-
   // The panel belongs to what was being looked at: choosing another build, or
   // all of them, shuts it.
   $effect(() => {
@@ -561,33 +345,6 @@
     loadMarkets = null;
     oneLoad = null;
   });
-
-  /** Another commander's builds, or everyone's, have been picked: when the
-   * system being looked at is not in the list now, the newest one that is. */
-  function commanderPicked(): void {
-    asked = null;
-    if (active && active.key !== systemKey) pickSystem(active.key);
-  }
-
-  /** Shows one system's builds, and remembers which. */
-  function pickSystem(key: string): void {
-    systemKey = key;
-    saveSystemKey(storage, key);
-    onpick?.(key);
-    chosen = startOn(groups.find((group) => group.key === key));
-  }
-
-  /** What a system with nothing being built says of itself. */
-  const noneIn = (key: string): string =>
-    planned.finishedIn(key) ? 'Nothing being built now' : 'No builds yet';
-
-  /** What a system opens on: the builds being counted, or where there is none
-   * yet, the next one planned there. */
-  function startOn(group: HaulGroup | undefined | null): number | 'all' {
-    return group?.builds.length === 0 && group.planned.length > 0
-      ? group.planned[0].market_id
-      : 'all';
-  }
 
   // What the address asks for among the planned builds: "Shop for this" in
   // Plan, or a search the map was sent from. It is opened as soon as the
@@ -606,48 +363,26 @@
     const group = active;
     untrack(() => {
       seeking = null;
-      if (chosen !== 'all') return;
-      if (wanted === 'all' && group.planned.length > 0) chosen = 'planned';
+      if (at.chosen !== 'all') return;
+      if (wanted === 'all' && group.planned.length > 0) at.chosen = 'planned';
       else
-        chosen =
+        at.chosen =
           group.planned.find((build) => build.planned.id === wanted)
             ?.market_id ??
           planned.siteOf(wanted, group.builds) ??
-          (buy ? 'all' : startOn(group));
+          (buy ? 'all' : at.startOn(group));
       // Choosing shuts the panel; it opens once that is done.
-      if (where && chosen !== 'all') void tick().then(() => (panel = 'where'));
+      if (where && at.chosen !== 'all')
+        void tick().then(() => (panel = 'where'));
     });
   });
-
-  // The planned build being looked at has been started: the game's own list
-  // has come for it, and takes its place.
-  let lookedAt: string | null = null;
-  $effect(() => {
-    if (chosenBuild && isPlanned(chosenBuild))
-      lookedAt = chosenBuild.planned.id;
-    else if (typeof chosen === 'number' && chosen < 0 && active) {
-      const site = planned.siteOf(lookedAt, active.builds);
-      untrack(() => (chosen = site ?? 'all'));
-    }
-  });
-
-  /** Looks at a real build that is listed; false when it is not. */
-  function lookAt(market: number): boolean {
-    const group = everyGroup.find((one) =>
-      one.builds.some((build) => build.market_id === market),
-    );
-    if (group) asked = systemKey = group.key;
-    else if (!shared.some((build) => build.market_id === market)) return false;
-    chosen = market;
-    return true;
-  }
 
   /** Back from the map: Where to buy opens on the search it was sent from, a
    * build's own or the ticked builds'. A carrier load is made anew, so there
    * the panel it is made in opens. */
   async function openAsked(): Promise<void> {
     if (answer && open === 'carrier') panel = 'carrier';
-    if (build && answer) lookAt(Number(build));
+    if (build && answer) at.lookAt(Number(build));
     if (!buy || !answer) return;
     if (buy === 'load') {
       panel = 'fit';
@@ -656,11 +391,11 @@
     // A planned build's search opens once the plans are here.
     if (/^plan(ned)?:/u.test(buy)) return;
     if (buy !== 'together') {
-      if (!lookAt(Number(buy))) return;
+      if (!at.lookAt(Number(buy))) return;
       // Choosing a build shuts the panel; it opens once that is done.
       await tick();
     }
-    if (somethingToBuy) panel = 'where';
+    if (at.somethingToBuy) panel = 'where';
   }
 
   $effect(() => {
