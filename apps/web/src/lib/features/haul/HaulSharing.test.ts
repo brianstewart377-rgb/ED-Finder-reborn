@@ -273,7 +273,7 @@ describe('sharing a build of your own', () => {
     );
 
     const remove = screen.getByRole('button', {
-      name: `Stop sharing with ${FRIEND}`,
+      name: `Remove ${FRIEND}`,
     });
     // Not until the page has asked again.
     await waitFor(() => expect(remove).toBeEnabled());

@@ -713,7 +713,7 @@
                     <Badge tone="quiet">{offTheList(stop, marks)}</Badge>
                     {#if unsampled(stop).length > 0}
                       <Key
-                        aria-label={`Put ${stop.system.name} back on the list`}
+                        aria-label={`Put back ${stop.system.name}`}
                         onclick={() => markPlanets(stop.targets, null)}
                         >Put back</Key
                       >

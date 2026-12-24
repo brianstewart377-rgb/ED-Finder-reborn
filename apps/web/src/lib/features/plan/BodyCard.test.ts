@@ -310,10 +310,10 @@ describe('its slots and builds', () => {
   it('has the body row’s slot editors, which change the plan the same way', async () => {
     const { changes } = show(place('10 b'));
     const orbital = within(card()).getByRole('button', {
-      name: `Orbital slots on ${systemName} 10 b: 1 used, 2 total`,
+      name: `1/2 orbital slots used on ${systemName} 10 b`,
     });
     within(card()).getByRole('button', {
-      name: `Surface slots on ${systemName} 10 b: 2 used, 2 total`,
+      name: `2/2 surface slots used on ${systemName} 10 b`,
     });
     await fireEvent.click(orbital);
     const editor = screen.getByRole('dialog', {
@@ -327,7 +327,7 @@ describe('its slots and builds', () => {
       surface_slots: 2,
     });
     expect(orbital).toHaveAccessibleName(
-      `Orbital slots on ${systemName} 10 b: 1 used, 3 total`,
+      `1/3 orbital slots used on ${systemName} 10 b`,
     );
   });
 
@@ -335,9 +335,7 @@ describe('its slots and builds', () => {
     show(place('7'));
     const surface = card().querySelector('[data-slot-kind="surface"]');
     expect(surface).toBeDisabled();
-    expect(surface).toHaveAccessibleName(
-      `Surface slots on ${systemName} 7: not available`,
-    );
+    expect(surface).toHaveAccessibleName(`0 surface slots on ${systemName} 7`);
   });
 
   it('leaves one slot empty, or all of the body, and says so on the figures', async () => {
@@ -348,7 +346,7 @@ describe('its slots and builds', () => {
       Object.entries(changes.at(-1)!.slots).find(([ref]) =>
         ref.startsWith('keep:'),
       )?.[1];
-    const figures = `Orbital slots on ${systemName} 11 c: 0 used, 2 total`;
+    const figures = `0/2 orbital slots used on ${systemName} 11 c`;
     expect(box()).not.toBeChecked();
     await fireEvent.click(screen.getByRole('button', { name: figures }));
     const more = screen.getByRole('button', {

@@ -267,25 +267,40 @@ describe('a build’s line, in the page’s own words', () => {
       const seen = new Set<string>();
       for (const site of sites) {
         const line = tile(site.site_id);
-        const said = line.getAttribute('aria-label')!.split(', ');
-        // The pop-up text says it the same way.
-        expect(line.getAttribute('title')).toBe(
-          line.getAttribute('aria-label'),
+        const spoken = line.getAttribute('aria-label')!;
+        // Its words, in the order they stand on it, begin its spoken name.
+        const shown = [
+          '.site-name',
+          '.tile-number',
+          '.tile-state',
+          '.site-type',
+          '.tile-tier',
+        ].flatMap(
+          (part) =>
+            line.querySelector(part)?.textContent?.replace('★', '').trim() ??
+            [],
         );
-        expect(said).toContain(STATUS_LABELS[site.status]);
-        expect(said).toContain(
-          site.slot_kind === 'surface' ? 'Surface' : 'Orbital',
-        );
-        // Not the plan's own codes.
-        for (const code of [
-          'planned',
-          'building',
-          'complete',
-          'demolished',
-          'orbital',
-          'surface',
-        ])
-          expect(said).not.toContain(code);
+        expect(spoken.startsWith(`${shown.join(', ')}, `), spoken).toBe(true);
+        // The pop-up text says the rest the same way.
+        for (const said of [
+          spoken.split(', '),
+          line.getAttribute('title')!.split(', '),
+        ]) {
+          expect(said).toContain(STATUS_LABELS[site.status]);
+          expect(said).toContain(
+            site.slot_kind === 'surface' ? 'Surface' : 'Orbital',
+          );
+          // Not the plan's own codes.
+          for (const code of [
+            'planned',
+            'building',
+            'complete',
+            'demolished',
+            'orbital',
+            'surface',
+          ])
+            expect(said).not.toContain(code);
+        }
         seen.add(STATUS_LABELS[site.status]);
       }
       expect([...seen].sort()).toEqual([
@@ -294,8 +309,8 @@ describe('a build’s line, in the page’s own words', () => {
         'Finished',
         'Planned',
       ]);
-      // Step 13 is being built, on a moon: "Step 13, Being built, …".
-      expect(tile('site-13')).toHaveAccessibleName(/^Step 13, Being built, /);
+      // Step 13 is being built, on a moon.
+      expect(tile('site-13')).toHaveAccessibleName(/, 13, Being built, /);
     },
     HEAVY,
   );
@@ -515,8 +530,12 @@ describe('each body in the colour of its type', () => {
         );
         const button = within(item).getByRole('button');
         expect(button).toHaveAttribute('title', `${location.name}, ${words}`);
+        // "Star" is said once of the only star, which is called that here.
+        const under = item.querySelector('.schematic-name')!.textContent;
         expect(button.getAttribute('aria-label')).toMatch(
-          new RegExp(`^${location.name}, ${words}[,:]`),
+          new RegExp(
+            under === words ? `^${under}[,:]` : `^${under}, ${words}[,:]`,
+          ),
         );
       }
       // The drawing's key says the circles are in the colour of their type.

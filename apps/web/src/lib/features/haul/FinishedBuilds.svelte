@@ -36,7 +36,7 @@
             >
           </span>
           <Key
-            aria-label={`Put ${site} back in the list`}
+            aria-label={`Put back ${site}`}
             title="Still being built? Put it back in the list"
             onclick={() => onputback([build.market_id])}
             data-testid={`haul-put-back-${build.market_id}`}>Put back</Key

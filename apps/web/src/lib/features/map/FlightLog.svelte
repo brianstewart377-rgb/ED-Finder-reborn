@@ -344,7 +344,7 @@
                 <button
                   type="button"
                   class="quiet-button"
-                  aria-label={`End ${one.name} here`}
+                  aria-label={`End here: ${one.name}`}
                   data-flight-end={one.trip_id}
                   onclick={() => void endHere(one, day)}>End here</button
                 >

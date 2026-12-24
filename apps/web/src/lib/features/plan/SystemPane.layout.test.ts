@@ -108,7 +108,7 @@ describe('names on the tiles', () => {
           new RegExp(`^${name}$`),
         );
         expect(tile(id)).toHaveAccessibleName(
-          expect.stringContaining(`, ${name}, `),
+          expect.stringMatching(new RegExp(`^${name}, `)),
         );
       }
       expect(tile('site-03').querySelector('.site-name')).toHaveTextContent(
@@ -143,7 +143,7 @@ describe('a site’s layout on its tile', () => {
         expect.stringContaining(', Coriolis (Quad truss), '),
       );
       expect(tile('site-04')).toHaveAccessibleName(
-        expect.stringContaining(', Coriolis (Quad truss), '),
+        expect.stringMatching(/^Coriolis, 4, .+, Quad truss layout, /),
       );
       expect(tile('site-04').querySelector('.site-name')).toHaveTextContent(
         /^Coriolis$/,
@@ -294,7 +294,7 @@ describe('one mark for one meaning', () => {
       // Step 7 is demolished; step 48 is planned and blocked.
       const demolished = tile('site-07');
       const blocked = tile('site-48');
-      expect(demolished).toHaveAccessibleName(/^Step 7, Demolished, /);
+      expect(demolished).toHaveAccessibleName(/, 7, Demolished, /);
       expect(blocked).toHaveAccessibleName(/, Blocked$/);
       const statusMark = drawing(demolished.querySelector(':scope > svg'));
       const blockedMark = drawing(
@@ -443,7 +443,7 @@ describe('the drawing of the system', () => {
       // giant), and its moons.
       expect(planet.name).toBe(`${real.system_name} 10`);
       const button = within(toolbar).getByRole('button', {
-        name: new RegExp(`^${planet.name}, Gas giant, \\+\\d+ moons?: `),
+        name: /^10, Gas giant, \+\d+ moons?: /,
       });
       await fireEvent.click(button);
       expect(given.onopenbody).toHaveBeenCalledExactlyOnceWith(planet.body_ref);
@@ -477,7 +477,7 @@ describe('the drawing of the system', () => {
       await fireEvent.click(
         within(screen.getByRole('toolbar')).getByRole('button', {
           // Body 1, a high metal content world.
-          name: `${empty.name}, High metal content world: no builds`,
+          name: '1, High metal content world: no builds',
         }),
       );
       expect(bodyRow(empty.body_ref)).not.toBeNull();

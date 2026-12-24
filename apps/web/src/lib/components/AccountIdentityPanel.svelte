@@ -168,6 +168,10 @@
     {:else}
       <ul class="identity-list">
         {#each identities as identity (identity.external_identity_id)}
+          {@const unlink =
+            actionId === identity.external_identity_id
+              ? 'Unlinking…'
+              : 'Unlink'}
           <li>
             <div>
               <strong>{identityLabel(identity)}</strong>
@@ -178,11 +182,9 @@
               class="quiet-button"
               onclick={() => void unlinkIdentity(identity)}
               disabled={identities.length <= 1 || actionId !== null}
-              aria-label={`Unlink ${identityLabel(identity)}`}
+              aria-label={`${unlink} ${identityLabel(identity)}`}
               data-testid={`unlink-frontier-identity-${identity.external_identity_id}`}
-              >{actionId === identity.external_identity_id
-                ? 'Unlinking…'
-                : 'Unlink'}</button
+              >{unlink}</button
             >
           </li>
         {/each}

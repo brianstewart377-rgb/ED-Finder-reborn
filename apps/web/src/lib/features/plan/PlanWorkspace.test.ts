@@ -236,7 +236,9 @@ async function openMore(): Promise<HTMLDetailsElement> {
 
 async function editOrbitalSlots() {
   await fireEvent.click(
-    screen.getByRole('button', { name: /Orbital slots on Test System A:/ }),
+    screen.getByRole('button', {
+      name: /orbital slots used on Test System A$/,
+    }),
   );
   await fireEvent.click(
     screen.getByRole('button', { name: 'Increase orbital slots' }),
@@ -888,7 +890,7 @@ describe('Build order’s side panel', () => {
     const layout = screen.getByRole('region', { name: 'System layout' });
     const body = layout.querySelector<HTMLElement>('[data-plan-body="1"]')!;
     await fireEvent.click(body.querySelector('.body-name')!);
-    const chip = within(body).getByRole('button', { name: /^Step 1,/ });
+    const chip = within(body).getByRole('button', { name: /, 1, / });
     expect(chip).toHaveAccessibleName(/Primary Port/);
     expect(within(chip).getByText('★')).toHaveAttribute('aria-hidden', 'true');
     expect(chip.querySelector('.tile-number')).toHaveTextContent(/^★\s*1$/);
@@ -1678,10 +1680,10 @@ describe('planner workspace evaluation and browser state', () => {
       screen.getByRole('region', { name: 'System layout' }),
     );
     const orbital = systemPane.getByRole('button', {
-      name: 'Orbital slots on Test System A 1: 1 used, 0 total, over capacity',
+      name: '1/0 orbital slots used on Test System A 1, over capacity',
     });
     const surface = systemPane.getByRole('button', {
-      name: 'Surface slots on Test System A 1: 0 used, 0 total',
+      name: '0/0 surface slots used on Test System A 1',
     });
     expect(orbital).toHaveTextContent('1/0');
     expect(orbital).toHaveClass('over-capacity');
@@ -1713,12 +1715,12 @@ describe('planner workspace evaluation and browser state', () => {
       body_ref: '2',
     });
     expect(orbital).toHaveAccessibleName(
-      'Orbital slots on Test System A 1: 0 used, 0 total',
+      '0/0 orbital slots used on Test System A 1',
     );
     expect(orbital).toHaveTextContent('0/0');
     expect(orbital).not.toHaveClass('over-capacity');
     expect(surface).toHaveAccessibleName(
-      'Surface slots on Test System A 1: 1 used, 0 total, over capacity',
+      '1/0 surface slots used on Test System A 1, over capacity',
     );
     expect(surface).toHaveTextContent('1/0');
     expect(surface).toHaveClass('over-capacity');
@@ -1726,12 +1728,12 @@ describe('planner workspace evaluation and browser state', () => {
     await fireEvent.change(facility, { target: { value: nonPort.id } });
     expect(facility).toHaveValue(nonPort.id);
     expect(orbital).toHaveAccessibleName(
-      'Orbital slots on Test System A 1: 1 used, 0 total, over capacity',
+      '1/0 orbital slots used on Test System A 1, over capacity',
     );
     expect(orbital).toHaveTextContent('1/0');
     expect(orbital).toHaveClass('over-capacity');
     expect(surface).toHaveAccessibleName(
-      'Surface slots on Test System A 1: 0 used, 0 total',
+      '0/0 surface slots used on Test System A 1',
     );
     expect(surface).toHaveTextContent('0/0');
     expect(surface).not.toHaveClass('over-capacity');
@@ -2351,7 +2353,7 @@ describe('planner workspace evaluation and browser state', () => {
     render(PlanWorkspaceTestHost);
     expect(
       screen.getByRole('button', {
-        name: 'Orbital slots on Test System A: 0 used, 1 total',
+        name: '0/1 orbital slots used on Test System A',
       }),
     ).toBeInTheDocument();
     await editOrbitalSlots();

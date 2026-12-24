@@ -7,7 +7,7 @@
   // its economies (or market links) side by side.
   import type { PlanFacilityV1, PlanStepV1 } from '$lib/api';
   import { economyColour, type ChartSegment } from './economy-presentation';
-  import { withLayout } from './layouts';
+  import { layoutWords, withLayout } from './layouts';
   import type { PlannerSite } from './model';
   import PlanIcon from './PlanIcon.svelte';
   import { pointsShort, resultLabel } from './presentation';
@@ -80,6 +80,28 @@
         : []),
     ].join(', '),
   );
+  /** Its spoken name: the words on the tile, in the order they stand there,
+   * so that it can be asked for by what it shows (WCAG 2.5.3); then what the
+   * tile says by its colour and its marks. */
+  const spoken = $derived(
+    [
+      name || facilityName,
+      index + 1,
+      ...(elsewhere ? [elsewhere.name, elsewhere.state] : []),
+      ...(state ? [state] : []),
+      ...(name ? [facilityName] : []),
+      ...(facility ? [`Tier ${facility.tier}`] : []),
+      ...(site.layout ? [`${layoutWords(site.layout)} layout`] : []),
+      ...(index === 0 ? ['Primary Port'] : []),
+      ...(state === STATUS_LABELS[site.status]
+        ? []
+        : [STATUS_LABELS[site.status]]),
+      ...(economy ? [economy.label] : []),
+      site.slot_kind === 'surface' ? 'Surface' : 'Orbital',
+      ...(checked ? [resultLabel[checked.result]] : []),
+      ...(elsewhere ? ['location no longer current'] : []),
+    ].join(', '),
+  );
 </script>
 
 <li
@@ -92,7 +114,8 @@
     class:blocked={checked?.result === 'BLOCKED'}
     class:stale
     title={label}
-    aria-label={label}
+    aria-label={spoken}
+    aria-description={`Step ${index + 1}`}
     aria-pressed={selected}
     data-plan-tile={site.site_id}
     data-status={site.status}

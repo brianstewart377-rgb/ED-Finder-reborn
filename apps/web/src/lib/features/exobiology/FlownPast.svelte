@@ -149,11 +149,11 @@
             {#snippet actions()}
               <Key
                 href={mapHref(system.id64)}
-                aria-label={`Show ${system.name} on the map`}>Show on map</Key
+                aria-label={`Show on map: ${system.name}`}>Show on map</Key
               >
               <Key
                 href={resolve(`/system?system=${system.id64}`)}
-                aria-label={`Open the page of ${system.name}`}>System page</Key
+                aria-label={`System page: ${system.name}`}>System page</Key
               >
             {/snippet}
           </SystemTile>

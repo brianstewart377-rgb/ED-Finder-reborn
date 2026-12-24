@@ -95,7 +95,7 @@ it('is a third view, read when it is opened, the nearest first', async () => {
   expect(rows[0]).toHaveTextContent('Stratum Tectonicas');
   expect(
     within(rows[0]).getByRole('link', {
-      name: `Show ${near.system.name} on the map`,
+      name: `Show on map: ${near.system.name}`,
     }),
   ).toHaveAttribute('href', `/map?system=${near.system.id64}`);
   expect(text('exo-flown-near')).toBe(

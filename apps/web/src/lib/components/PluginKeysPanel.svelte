@@ -263,7 +263,7 @@
                 class="quiet-button"
                 onclick={() => void cancel(key)}
                 disabled={busy !== null}
-                aria-label={`Cancel the key ${key.label}`}
+                aria-label={`${busy === key.plugin_key_id ? 'Cancelling…' : 'Cancel'} the key ${key.label}`}
                 data-testid={`cancel-plugin-key-${key.plugin_key_id}`}
                 >{busy === key.plugin_key_id ? 'Cancelling…' : 'Cancel'}</button
               >

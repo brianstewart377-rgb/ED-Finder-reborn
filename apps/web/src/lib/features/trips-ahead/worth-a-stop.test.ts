@@ -286,7 +286,7 @@ describe('the panel', () => {
       }),
     );
     expect(panel()).not.toHaveTextContent('The way has changed');
-    await press(`Take ${name} off`);
+    await press(`Take off ${name}`);
     expect(onstops).toHaveBeenLastCalledWith(
       [first, last],
       `${name} is off the trip.`,

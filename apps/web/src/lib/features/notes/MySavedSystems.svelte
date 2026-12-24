@@ -229,7 +229,7 @@
               aria-label={`Plan in ${name}`}>Plan</Key
             >
             <Key
-              aria-label={`Compare ${name}`}
+              aria-label={`${compared.has(one.system_id64) ? 'Comparing' : 'Compare'} ${name}`}
               aria-pressed={compared.has(one.system_id64)}
               disabled={!$compare.hydrated ||
                 (!compared.has(one.system_id64) &&

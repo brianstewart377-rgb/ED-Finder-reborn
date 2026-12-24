@@ -581,7 +581,7 @@ describe('named trips', () => {
     expect(button('Carina, the long way')).toBeInTheDocument();
     // Only the one that is still going can be ended.
     expect(within(log()).queryAllByText('End here')).toHaveLength(1);
-    await fireEvent.click(button('End To the nebula here'));
+    await fireEvent.click(button('End here: To the nebula'));
     expect(api.changeTrip).toHaveBeenCalledExactlyOnceWith(GOING.trip.trip_id, {
       name: 'To the nebula',
       first_day: '2026-12-20',

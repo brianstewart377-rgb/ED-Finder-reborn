@@ -114,7 +114,7 @@ describe('the nearest place to sell', () => {
       expect(said).toContain(part);
     expect(
       within(block).getByRole('link', {
-        name: 'Show NGC 5315 Sector PD-S b4-1 on the map',
+        name: 'Show on map: NGC 5315 Sector PD-S b4-1',
       }),
     ).toHaveAttribute('href', '/map?system=2957217181161');
     expect(

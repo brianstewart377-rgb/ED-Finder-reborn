@@ -471,7 +471,7 @@ describe('the list', () => {
     expect(rowsShown()[2]).toHaveTextContent('Skipped');
     await fireEvent.click(
       screen.getByRole('button', {
-        name: `Put ${FIRST.system.name} back on the list`,
+        name: `Put back ${FIRST.system.name}`,
       }),
     );
     expect(kept().marks).toEqual({ [THIRD.targets[0].body_id]: 'skip' });

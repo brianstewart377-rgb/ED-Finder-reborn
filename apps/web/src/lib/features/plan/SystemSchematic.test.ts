@@ -81,7 +81,7 @@ describe('SystemSchematic', () => {
     ).toEqual(['0', '-1', '-1', '-1']);
   });
 
-  it('leaves the system name off each body on screen, as the body list does, and keeps the full name for the tooltip and the spoken summary', () => {
+  it('leaves the system name off each body on screen, as the body list does, and out of its spoken name, and keeps the full name for the tooltip', () => {
     const { container } = render(SystemSchematic, {
       items,
       systemName: 'Tavgi',
@@ -108,7 +108,7 @@ describe('SystemSchematic', () => {
         .map((button) =>
           button.getAttribute('aria-label')!.replace(/[,:].*$/, ''),
         ),
-    ).toEqual(['Tavgi', 'Tavgi 1', 'Tavgi 2', 'Tavgi A Belt']);
+    ).toEqual(['Star', '1', '2', 'A Belt']);
   });
 
   it('draws every body in order, with a square for each build only where there are some', () => {
@@ -285,7 +285,7 @@ describe('the drawing of a real system', () => {
     });
     expect(
       screen.getByRole('button', {
-        name: `${real.system_name}: Military outpost`,
+        name: 'Star: Military outpost',
       }),
     ).toBeVisible();
   });
@@ -334,8 +334,10 @@ describe('SystemSchematic, each body in the colour of its type', () => {
       expect(disc.classList.contains('dark')).toBe(look.dark);
       const button = within(cell).getByRole('button');
       expect(button).toHaveAttribute('title', `${item.name}, ${look.words}`);
+      // Its spoken name begins with the one under it: "Star A".
+      const under = cell.querySelector('.schematic-name')!.textContent;
       expect(button.getAttribute('aria-label')).toMatch(
-        new RegExp(`^${item.name}, ${look.words}[,:]`),
+        new RegExp(`^${under}, ${look.words}[,:]`),
       );
       seen.add(look.words);
     }

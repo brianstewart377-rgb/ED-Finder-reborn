@@ -89,6 +89,10 @@ describe('the top of a system’s Overview', () => {
     expect(
       planets.map((one) => one.textContent?.replace(/\s+/gu, ' ').trim()),
     ).toEqual(['1 1 moon', '2', '3']);
+    // What is under each begins what is said of it.
+    expect(planets[0]).toHaveAccessibleName(/^1, 1 moon, [A-Z]/u);
+    expect(planets[1]).toHaveAccessibleName(/^2, [A-Z]/u);
+    expect(planets[1]).toHaveAccessibleDescription('Show it on the Bodies tab');
     await fireEvent.click(planets[1]);
     expect(screen.getByRole('tab', { name: 'Bodies' })).toHaveAttribute(
       'aria-selected',
