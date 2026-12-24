@@ -686,7 +686,7 @@ describe('the routes the player travelled, as lines', () => {
       journeyLines(journeys).map(({ name, points }) => ({ name, points })),
     ).toEqual([
       {
-        name: 'Test Commander One: route from Sol to Blu Thua AI-A d8-0',
+        name: `Test Commander One: route from Sol to ${BLU_THUA_D8.name}`,
         points: [at(HOME), at(PRAEA_EUQ), at(BLU_THUA_D8)],
       },
     ]);
