@@ -441,6 +441,37 @@ def test_on_arriving_it_moves_on_and_says_what_to_do_here_until_it_is_done(site)
     assert len(pilot.asked) == 2 and FIRST in pilot.target.passed
 
 
+def signals(number: int, event: str = "FSSBodySignals", life: int = 0, *kinds: str) -> dict:
+    """What the game says of a planet's signals, in the shape of its own lines."""
+    found = [{"Type": "$SAA_SignalType_Geological;", "Count": 3}]
+    if life:
+        found.append({"Type": "$SAA_SignalType_Biological;", "Count": life})
+    line = {"timestamp": "2026-12-22T12:00:00Z", "event": event, "SystemAddress": FIRST, "BodyID": number,
+            "Signals": found}
+    if event == "SAASignalsFound":
+        line["Genuses"] = [{"Genus": "$Codex_Ent_%s_Genus_Name;" % kind} for kind in kinds]
+    return line
+
+
+def test_what_the_game_says_does_not_grow_there_is_not_named_whatever_the_list_says(site):
+    pilot = at_the_first(site)
+    pilot.jump(FIRST)
+    pilot.later()
+    both = "Here: Stratum Tectonicas on D 4 and D 6"
+    assert pilot.shows()[0] == both
+    # Signals are there, and which kinds is not known before the surface is mapped.
+    pilot.line(signals(35, life=2))
+    assert pilot.shows()[0] == both
+    # Signals, and none of them biological.
+    pilot.line(signals(39))
+    assert pilot.shows()[0] == "Here: Stratum Tectonicas on D 4"
+    # Mapped: it is among what grows there; and then it is not.
+    pilot.line(signals(35, "SAASignalsFound", 2, "Bacterial", "Stratum"))
+    assert pilot.shows()[0] == "Here: Stratum Tectonicas on D 4"
+    pilot.line(signals(35, "SAASignalsFound", 1, "Bacterial"))
+    assert not [line for line in pilot.shows() if line.startswith("Here")]
+
+
 def test_a_death_brings_back_what_was_sampled_and_not_sold(site):
     pilot = Pilot(site)
     pilot.jump(HOME)
