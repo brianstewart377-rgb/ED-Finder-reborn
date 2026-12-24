@@ -23,6 +23,7 @@ import pytest
 
 from edfinder_api.haul import builds, carrier
 from tests.test_carrier_place import stats
+from tests.test_haul_carrier import docked_at_a_carrier, the_games_list, transfer
 from tests.test_haul_page import (  # noqa: F401  (database, events_database are fixtures)
     HAUL, database, depot_lists, events_database, haul, left_of, on_the_site, send, session)
 from tests.test_plugin_events import MINE, MY_FID, SECOND_FID, THEIRS, docked_at, the_site, two_commanders  # noqa: F401
@@ -98,6 +99,23 @@ def told(answer: dict, good: str) -> tuple:
 async def where(client) -> list[int]:
     found = (await client.get(HAUL + "/carriers", headers=MINE_HEADERS)).json()["carriers"]
     return sorted(int(one["carrier_id"]) for one in found)
+
+
+@pytest.mark.db
+def test_a_carrier_whose_list_was_empty_counts_all_the_while_it_is_loaded(garage):
+    async def scenario(client, key):
+        good = await the_build(client, key)
+        know(garage, NOW, MY_FID, callsign="AAA-000")
+        await send(client, key, [the_games_list("2026-12-20T18:00:00Z", {})])
+        found = [told(await page(client), good)]
+        await send(client, key, [docked_at_a_carrier(NOW, "2026-12-20T18:05:00Z"),
+                                 transfer("2026-12-20T18:06:00Z", good, 700)])
+        answer = await page(client)
+        (mine,) = answer["carriers"]
+        return [*found, told(answer, good)], mine["goods"] == {good: 700}, mine["aboard_t"]
+    found, only_that, aboard = session(garage, scenario)
+    assert found == [([NOW], 0, 0, 0, [NOW]), ([NOW], 700, 700, 0, [NOW])]
+    assert only_that and aboard == 700
 
 
 @pytest.mark.db
