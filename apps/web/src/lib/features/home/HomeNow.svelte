@@ -23,7 +23,6 @@
   import { claimMarks } from '$lib/features/build/claim-marks';
   import { clocksOf } from '$lib/features/build/first-port';
   import {
-    begunOf,
     nextTarget,
     nextTargets,
   } from '$lib/features/exobiology/next-targets';
@@ -211,6 +210,7 @@
 <PageHeader title="Now" facts={heard} />
 <NotAnswered
   trouble={unanswered?.error ?? null}
+  at={unanswered?.errorUpdatedAt ?? 0}
   since={unanswered?.dataUpdatedAt ?? 0}
 />
 {#if lists.length > 0}
@@ -277,7 +277,7 @@
           start={kept.start}
           foundAt={kept.found_at}
           rangeLy={kept.range_ly ?? null}
-          begun={begunOf(kept)}
+          whose={kept.whose ?? null}
           {now}
         />
       {/if}

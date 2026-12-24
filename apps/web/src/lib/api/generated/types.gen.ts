@@ -1836,6 +1836,10 @@ export type ExobiologyCommanderSeen = {
      * Journal Fid
      */
     journal_fid: string;
+    /**
+     * Changed Over
+     */
+    changed_over?: boolean;
 };
 
 /**

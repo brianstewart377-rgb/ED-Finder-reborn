@@ -170,6 +170,7 @@
   // What the page's own asking came back with when it failed, and when the
   // site answered last.
   let trouble = $state.raw<unknown>(null);
+  let troubleAt = $state(0);
   let answeredAt = $state(0);
   // What is being looked at: one build by its market number (a planned one's
   // is below zero), all that are planned in the system, or the ticked ones.
@@ -677,8 +678,10 @@
         chosen = 'all';
     } catch (cause) {
       if (mine !== generation) return;
-      if (quiet) trouble = cause;
-      else if (cause instanceof ApiError && cause.status === 503)
+      if (quiet) {
+        trouble = cause;
+        troubleAt = Date.now();
+      } else if (cause instanceof ApiError && cause.status === 503)
         notReady = true;
       else problem = explain(cause);
     } finally {
@@ -1049,7 +1052,7 @@
   {#if problem}
     <p role="alert" data-testid="haul-problem">{problem}</p>
   {/if}
-  <NotAnswered {trouble} since={answeredAt} />
+  <NotAnswered {trouble} at={troubleAt} since={answeredAt} />
   <MarksUnreachable marks={buildMarks} what="Your ticks" />
   {#if builds.length + shared.length === 0}
     <section class="identity-panel" data-testid="haul-empty">

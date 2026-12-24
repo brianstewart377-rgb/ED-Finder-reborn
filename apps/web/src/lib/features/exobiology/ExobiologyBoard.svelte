@@ -33,13 +33,13 @@
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
+  import type { Begun } from '$lib/features/last-seen/whose-place';
   import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import {
+    anotherOne,
     isLately,
-    isNow,
     seenThere,
     whereNow,
-    type Begun,
     type Seen,
   } from '$lib/features/last-seen/last-seen';
   import {
@@ -99,8 +99,9 @@
     lookedFrom,
     mayLookFrom,
     rememberSearch,
+    type LastSearch,
   } from './last-search';
-  import { keepNextTargets, usedNextTargets } from './next-targets';
+  import { keepNextTargets } from './next-targets';
   import NextStop from './NextStop.svelte';
   import { markedPlanets, markPlanets, planetMarks } from './planet-marks';
   import TargetPanel from './TargetPanel.svelte';
@@ -147,6 +148,9 @@
   let answer = $state.raw<ExobiologyTargets | null>(null);
   /** It was looked for from where they were, and not from a start they typed. */
   let follows = $state(false);
+  /** The list of another one of theirs, which they were flying along when the
+   * page went over to this one. */
+  let aside = $state.raw<LastSearch | null>(null);
   // When it came: how long ago things were seen is said from then.
   let now = $state.raw(new Date());
   let loading = $state(false);
@@ -181,12 +185,7 @@
   /** Another one of theirs who has been seen since it was found, and lately. */
   const other = $derived(
     answer && follows
-      ? (where.each.find(
-          (one) =>
-            one.fid !== own?.fid &&
-            Date.parse(one.seen_at) > now.valueOf() &&
-            isNow(one, where.now),
-        ) ?? null)
+      ? anotherOne(where.each, own, now.valueOf(), where.now)
       : null,
   );
   /** The list, with the distances from where they are. */
@@ -291,23 +290,45 @@
     remember();
   }
 
+  /** The list as it is on the page. */
+  const theList = (): LastSearch | null =>
+    account && answer
+      ? {
+          account,
+          answer,
+          now,
+          start,
+          filled,
+          follows,
+          begun: begun ?? NOBODYS,
+          species,
+          order,
+        }
+      : null;
   /** So that it is all there again after a look at the map. */
   function remember(): void {
-    rememberSearch(
-      account && answer
-        ? {
-            account,
-            answer,
-            now,
-            start,
-            filled,
-            follows,
-            begun: begun ?? NOBODYS,
-            species,
-            order,
-          }
-        : null,
-    );
+    const list = theList();
+    rememberSearch(list && { ...list, aside });
+  }
+
+  /** The list that was laid aside, as it was. The one it takes the place of is
+   * laid aside for it, where they were flying along that. */
+  function takeBack(list: LastSearch): void {
+    generation += 1;
+    asking?.abort();
+    asks = loading = false;
+    failed = null;
+    aside = inUse ? theList() : null;
+    ({ answer, now, start, filled, follows, species, order } = list);
+    const whose = list.begun.fid;
+    begun = where.press(where.choose(whose));
+    if (where.picked && where.picked !== whose) where.pick(whose);
+    everyRow = false;
+    opened = null;
+    keepNextTargets(list.answer, now, whose);
+    // It is this place that the page has looked from now.
+    lookedFrom(account, list.answer.start.id64);
+    remember();
   }
 
   /** Hands the map the targets as they are listed. */
@@ -355,6 +376,7 @@
       longestJump = null;
       order = null;
       begun = null;
+      aside = null;
       lastFill = '';
       asks = follows = false;
       forgetSearch();
@@ -364,9 +386,15 @@
     welcomed = true;
     const before = lastSearch($auth.user?.account_id);
     if (before) {
-      ({ answer, now, start, filled, follows, begun, species, order } = before);
+      ({ answer, now, start, filled, follows, begun, species, order, aside } =
+        before);
       ready = true;
     }
+  });
+
+  // The other pages stay with the same one.
+  $effect(() => {
+    if (begun) untrack(() => where.stay(begun!));
   });
 
   // Where they were last seen, each time that has been looked up: the box goes
@@ -388,7 +416,9 @@
       )
         use();
       /** The one whose list it is has stopped, and the other one flies. */
-      const over = seen !== null && seen.fid !== begun?.fid;
+      const over = () => seen !== null && seen.fid !== begun?.fid;
+      // Back to one whose list was laid aside: it goes on from there.
+      if (over() && aside?.begun.fid === seen?.fid) takeBack(aside!);
       if (seen && !writesIn('exo-range')) fillRange(seen.longest_jump);
       if (seen && !typedStart && !writesIn('exo-start')) startFrom(seen);
       ready = true;
@@ -396,12 +426,12 @@
         fresh &&
         !typedStart &&
         !asks &&
-        (!inUse || over) &&
+        (!inUse || over()) &&
         seen &&
         isLately(seen, Date.now()) &&
         jumpRange(typedRange) !== null &&
         !writesIn('exo-range') &&
-        mayLookFrom(account, seen.system.id64)
+        mayLookFrom(account, seen.system.id64, over())
       ) {
         // On a phone the first one gives its search as one line from the start,
         // so that nothing moves, and the focus least of all, when the answer
@@ -452,7 +482,7 @@
     )
       return;
     if (answer || failed || isLately(to, Date.now())) void findTargets(to.fid);
-    else begun = { fid: to.fid, at: Date.now(), pressed: false };
+    else begun = where.choose(to.fid);
   }
   /** A pick of one of them gives way to the other one's key. */
   function lookFromOther(to: Seen): void {
@@ -492,12 +522,14 @@
     asking?.abort();
     asking = new AbortController();
     const quietly = byItself && answer !== null;
+    // They are flying along the other one's list: it is not thrown away.
+    const theirs = inUse && begun?.fid !== whose ? theList() : null;
     const fromTheirPlace = !typedStart;
     asks = true;
     loading = !quietly;
     if (!quietly) {
       failed = null;
-      begun = { fid: whose, at: byItself ? 0 : Date.now(), pressed: false };
+      begun = byItself ? { ...NOBODYS, fid: whose } : where.choose(whose);
     }
     const before = begun;
     lookedFrom(account, start.id64);
@@ -518,6 +550,8 @@
       if (quietly && (begun !== before || (here?.fid ?? null) !== whose))
         return;
       begun = quietly ? { ...NOBODYS, fid: whose } : begun;
+      if (theirs) aside = theirs;
+      else if (aside?.begun.fid === whose) aside = null;
       answer = found;
       follows = fromTheirPlace;
       if (!quietly) searchFolded = found.stops.length > 0;
@@ -541,8 +575,7 @@
 
   /** Any press on the list, or a name copied by hand: they are flying along it. */
   function use(): void {
-    begun = { fid: begun?.fid ?? null, at: Date.now(), pressed: true };
-    usedNextTargets(begun.at);
+    begun = where.press(begun ?? NOBODYS);
   }
   function noticeUse(box: HTMLElement): () => void {
     const kinds = ['click', 'copy'] as const;
@@ -743,6 +776,17 @@
               >
             </p>
           {/if}
+        {/if}
+        {#if aside && where.of(aside.begun.fid)?.commander}
+          {@const list = aside}
+          <p class="whose" data-testid="exo-aside">
+            {#if own?.commander}<span role="status"
+                >This list is for {own.commander}.</span
+              >{/if}
+            <Key onclick={() => takeBack(list)}
+              >Back to {where.of(list.begun.fid)?.commander}'s list</Key
+            >
+          </p>
         {/if}
         <p>
           {oneSpecies

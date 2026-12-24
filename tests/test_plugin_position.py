@@ -5,7 +5,8 @@ edfinder_api/exobiology/position.py and migration 043.
 What must hold: one row for each commander, the latest system and its time and
 nothing older; only a linked commander's, with a live key; the Exobiology page
 starts from it when it is the newest thing known, and says it is from the
-plugin; nobody else can read it; it is deleted when the member stops, with
+plugin, and which of two commanders has changed over to the other on the same PC;
+nobody else can read it; it is deleted when the member stops, with
 their last plugin key and with their account; and without the table, or with an
 older build, the site works as it did.
 
@@ -41,6 +42,7 @@ from tests.test_edmc_plugin import plugin  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
 
 MIGRATION = Path(__file__).resolve().parents[1] / "sql/v3/migrations/043_v3_commander_position.sql"
+HEARD = MIGRATION.with_name("063_v3_plugin_heard.sql")
 ADDRESS, FORGET = plugin.PLACE_ADDRESS, plugin.FORGET_ADDRESS
 LAST_SEEN = "/api/v1/exobiology/last-seen"
 THE_SITE = settings.cors_origins.split(",")[0].strip().rstrip("/")
@@ -277,6 +279,45 @@ def test_the_page_starts_from_it_when_it_is_the_newest_and_only_for_its_own_memb
     assert [(one["journal_fid"], one["system"]["id64"], datetime.fromisoformat(one["seen_at"]))
             for one in mine["commanders"]] == [
         (SECOND_FID, str(THERE), NOON + timedelta(hours=1)), (MY_FID, str(HERE), NOON)]
+
+
+@pg
+def test_it_says_who_has_changed_over_on_one_pc_and_nobody_on_two(database):
+    def over(page: dict) -> list[str]:
+        return [one["journal_fid"] for one in page["commanders"] if one["changed_over"]]
+
+    async def scenario(ask):
+        laptop_id, laptop = await ask.another_key()
+        their_id, _ = await ask.another_key(THEIRS)
+
+        async def then(minutes: int, fid: str, key=None) -> list[str]:
+            assert (await ask.send(HERE, NOON + timedelta(minutes=minutes), fid=fid, key=key)).status_code == 200
+            return over(await ask.page())
+
+        one_pc = [await then(0, MY_FID), await then(10, SECOND_FID), await then(20, MY_FID)]
+        two_pcs = [await then(25, SECOND_FID, laptop), await then(30, MY_FID), await then(31, SECOND_FID, laptop)]
+        # Lines of the past, from the PC where the other one is flying.
+        past = [await then(3, MY_FID, laptop), await then(4, SECOND_FID)]
+        changed = await then(40, SECOND_FID)
+        # Another member's PC has no say in it, whatever is written of it.
+        for minutes, fid in ((50, SECOND_FID), (60, MY_FID)):
+            database.execute("INSERT INTO v3_private.plugin_heard (plugin_key_id, journal_fid, game_at) VALUES (%s, %s, %s)",
+                             (their_id, fid, NOON + timedelta(minutes=minutes)))
+        same = over(await ask.page())
+        # Nothing is known of a PC whose key is cancelled, nor without the table.
+        await ask.cancel(ask.key_id)
+        cancelled = over(await ask.page())
+        database.execute("DROP TABLE v3_private.plugin_heard")
+        return one_pc, two_pcs, past, changed, same, cancelled, over(await ask.page()), (await ask.page("theirs"))["commanders"]
+
+    try:
+        one_pc, two_pcs, past, changed, same, cancelled, without, theirs = through(database, scenario)
+    finally:
+        database.execute(HEARD.read_text(encoding="utf-8"))
+    assert one_pc == [[], [MY_FID], [SECOND_FID]]
+    assert two_pcs == [[], [], []] and past == [[], []]
+    assert changed == same == [MY_FID]
+    assert (cancelled, without, theirs) == ([], [], [])
 
 
 @pg

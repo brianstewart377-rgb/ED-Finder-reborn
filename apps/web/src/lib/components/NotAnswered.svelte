@@ -1,29 +1,52 @@
 <script lang="ts">
   // One line over what a page read earlier, once the site does not answer any
   // more: a page left open would go on showing it as if it were now. Nothing is
-  // said of a few minutes, which is what a new version of the site takes.
+  // said of a few minutes, which is what a new version of the site takes; nor of
+  // the first question after the computer slept or the tab was hidden, when the
+  // last answer is hours old and the network is only coming back.
+  import { untrack } from 'svelte';
   import { signInEnded } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import Key from '$lib/components/kit/Key.svelte';
   import { clockAndDay } from '$lib/features/haul/haul';
-  import { thisMinute } from '$lib/words/this-minute';
 
   let {
     trouble,
+    at,
     since,
   }: {
     /** What the last question came back with; null when it was answered. */
     trouble: unknown;
-    /** When the site answered last, in milliseconds; 0 for never. */
+    /** When that was, in milliseconds. */
+    at: number;
+    /** When the site answered last; 0 for never. */
     since: number;
   } = $props();
 
-  const QUIET_FOR_MS = 5 * 60_000;
+  const MINUTE = 60_000;
+  const QUIET_FOR_MS = 5 * MINUTE;
+  /** It was asked in vain for as long as this, time after time. */
+  const IN_VAIN_FOR_MS = 1.5 * MINUTE;
+  /** The pages ask every minute at least. After a longer pause (the computer
+   * slept, the tab was hidden) it is counted anew. */
+  const PAUSE_MS = 5 * MINUTE;
+  /** The first of those times, and the last. */
+  let inVain = $state.raw<{ from: number; to: number } | null>(null);
+  $effect(() => {
+    const to = trouble ? at : null;
+    untrack(() => {
+      const from =
+        to !== null && inVain && to - inVain.to <= PAUSE_MS ? inVain.from : to;
+      inVain = to === null || from === null ? null : { from, to };
+    });
+  });
   const ended = $derived(signInEnded(trouble));
   const long = $derived(
-    Boolean(trouble) &&
+    trouble &&
       since > 0 &&
-      thisMinute().valueOf() - since >= QUIET_FOR_MS,
+      inVain &&
+      inVain.to - inVain.from >= IN_VAIN_FOR_MS &&
+      inVain.to - since >= QUIET_FOR_MS,
   );
 </script>
 

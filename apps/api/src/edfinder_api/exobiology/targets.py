@@ -601,14 +601,19 @@ def listed(stops: Sequence[Stop]) -> list[Stop]:
 
 # -- where the pilot was last seen ----------------------------------------------------
 
-# The member's own journals, uploaded on the Account page: each jump, and where
-# each session began.
+# The member's own journals, uploaded on the Account page or sent by the plugin:
+# the newest line that names a system. A scan, a sample or a landing says that they
+# are there still; and where the jump before it is not known, that they are there at
+# all. (A target or a route is of another system, and does not name it in its key.)
+# At the same second a jump goes before what was still said of the system they left.
+# By journal_event_owner_time_idx, or journal_event_commander_time_idx, from the
+# newest line back to the first of those: a few lines.
 _TRAVELLED = ("FSDJump", "CarrierJump", "Location")
 JOURNAL_SQL = """
 SELECT event_key->>'SystemAddress' AS system_id64, event_timestamp AS seen_at
   FROM v3_private.journal_event
- WHERE owner_account_id = $1 AND event_type = ANY($2::text[])
- ORDER BY event_timestamp DESC
+ WHERE owner_account_id = $1 AND event_key->>'SystemAddress' IS NOT NULL
+ ORDER BY event_timestamp DESC, event_type = ANY($2::text[]) DESC
  LIMIT 1
 """
 # What the plugin sends keeps a system only for a construction site docked at.
