@@ -140,10 +140,14 @@ clipboard, to paste into the game's galaxy map.
 - **Next** and **Back** move it by hand. ED-Finder's page shows the same place, and
   **Take it off** there takes it away.
 - **What is sent:** the Frontier ID of the commander who is flying, to ask for their
-  stops, and once there are some, which stop is next. What you buy is counted on your
-  PC and stays there.
+  stops, whether the game is running, and once there are stops, which one is next. What
+  you buy is counted on your PC and stays there.
 - **When it asks:** once a minute while the game runs, and every five minutes
-  otherwise, with your key.
+  otherwise, with your key; and at once when the game starts or ends, or another
+  commander enters it.
+
+ED-Finder's pages go by that too: with two commanders they start from the place of the
+one you are playing, and say so. It is known while you play and not written down.
 
 ## Has anyone walked here?
 
@@ -330,7 +334,8 @@ account, and show whose each colony is if you play two. Every line has its time.
 | You buy at a market | That you did, and nothing else |
 | You buy a fleet carrier | That you did, and nothing else |
 
-And once a minute: the Frontier ID of the commander who is flying, to ask for their stops.
+And once a minute, and when the game starts or ends: the Frontier ID of the commander who
+is flying, to ask for their stops, and whether the game is running.
 If you have sent stops from the Haul page, or a trip: which stop is next, when you leave
 one or press **Next** or **Back**.
 

@@ -23,6 +23,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from edfinder_api import playing
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.haul import frontier_link, heard, keys, readings, tracker
@@ -101,7 +102,9 @@ async def send_plugin_events(
         if outcome.kept:
             tracker.changed(account)
         await _carrier_activity(conn, account, batch)
-        await heard.note_events(conn, key.plugin_key_id, batch.fid, batch.plugin_version, batch.events, batch.docked)
+        newest = await heard.note_events(conn, key.plugin_key_id, batch.fid, batch.plugin_version, batch.events,
+                                         batch.docked)
+    playing.told(key.plugin_key_id, account, batch.fid, newest)
     return PluginReceipt(
         received=outcome.received, kept=outcome.kept, repeated=outcome.repeated,
         left_for_later=outcome.left_for_later, refused=outcome.refused, reasons=outcome.reasons)

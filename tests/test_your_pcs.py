@@ -127,31 +127,6 @@ def test_a_missing_jump_is_kept_from_its_first_and_cleared_by_what_comes():
         assert heard.after(Heard(ago(40), None, explored), Heard(ago(20), unexplored_since=ago(30))).unexplored_since is None
 
 
-def test_who_has_changed_over_is_known_by_the_pc_they_were_last_heard_from():
-    pc, laptop = uuid.uuid4(), uuid.uuid4()
-    one, two = ONE_FID, TWO_FID
-
-    def over(*rows, **seen):
-        return set(heard.changed_over([heard.Newest(*row) for row in rows], {one: seen.get("one"), two: seen.get("two")}))
-
-    # On one PC: the one before has stopped, and so has the other once they are back.
-    assert over((pc, one, ago(20)), (pc, two, ago(5))) == {one}
-    assert over((pc, one, ago(1)), (pc, two, ago(5))) == {two}
-    # On two PCs neither has, whoever was heard last and whoever played there before.
-    for last, other in ((1, 9), (9, 1), (1, 1)):
-        assert over((pc, one, ago(last)), (laptop, two, ago(other)), (laptop, one, ago(90)), (pc, two, ago(80))) == set()
-    # Past journals of One, sent from the PC where Two flies, have the time they had.
-    assert over((pc, one, ago(3)), (laptop, two, ago(2)), (laptop, one, ago(9000))) == set()
-    # Seen since in a journal uploaded by hand: One flies somewhere else.
-    for later in (4, 5, 12, 19):
-        assert over((pc, one, ago(20)), (pc, two, ago(5)), one=ago(later)) == set()
-    # The row is up to a minute behind what they were seen by.
-    for as_good_as_then in (20, 19.5, 25):
-        assert over((pc, one, ago(20)), (pc, two, ago(5)), one=ago(as_good_as_then)) == {one}
-    # Somebody who is linked no more is nobody's other commander.
-    assert over((pc, one, ago(20)), (pc, THEIR_FID, ago(5))) == set() == over()
-
-
 def test_who_is_on_foot_for_half_an_hour_is_there_still():
     pc, laptop = uuid.uuid4(), uuid.uuid4()
 

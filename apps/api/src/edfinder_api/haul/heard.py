@@ -19,11 +19,9 @@ first line of exploration from that time on clears it. The API is one process
 (haul/tracker.py), and one that has just started only takes a docking longer to
 know.
 
-WHO HAS CHANGED OVER. A commander whose PC has since sent lines of another one of
-the member's has stopped: the member changed commander there. Two who fly at once
-are on two PCs, with a key each, and neither has. The Exobiology page goes by it,
-and by how long a commander has stayed where they are (routers/exobiology.py,
-last-seen): a system is told once, and they may be on foot there for an hour.
+STILL THERE. A system is told once, and they may be on foot in it for an hour. The
+rows say up to when a commander is known to have stayed (routers/exobiology.py,
+last-seen). Who plays now is edfinder_api/playing.py's to know.
 
 Until migration 063 has been applied the table is missing; ``ready`` says so.
 All SQL is parameterised.
@@ -150,18 +148,20 @@ async def _keep(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, new: Hear
         """, plugin_key_id, journal_fid, then.game_at, then.plugin_version, then.explored_at, then.unexplored_since)
 
 
-async def _note(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, new: Heard) -> None:
+async def _note(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, new: Heard) -> datetime:
     """Outside the transaction that kept what was sent, and whatever goes wrong
-    here is no trouble of the plugin's. The log says what kind of thing it was."""
+    here is no trouble of the plugin's. The log says what kind of thing it was. It
+    gives the time of the newest line, for playing.py."""
     try:
         if await ready(conn):
             await _keep(conn, plugin_key_id, journal_fid, new)
     except Exception as error:
         log.warning("Your PCs: could not note what a plugin sent (%s)", type(error).__name__)
+    return new.game_at
 
 
 async def note_events(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, version: str,
-                      events: Iterable[Any], docked: Optional[Mapping[str, Any]] = None) -> None:
+                      events: Iterable[Any], docked: Optional[Mapping[str, Any]] = None) -> Optional[datetime]:
     """A batch for Haul has come from this PC."""
     now = datetime.now(timezone.utc)
     # Frontier's list of the carrier's goods is asked for by EDMC, and is no line of the game.
@@ -174,27 +174,28 @@ async def note_events(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, ver
         except readings.Refused:
             continue
     if not times:
-        return
+        return None
     mine = (plugin_key_id, journal_fid)
     berth, since = flown(_berths.get(mine), [*([docked] if docked else []), *lines], now)
     if berth is not None:
         _berths[mine] = berth
-    await _note(conn, plugin_key_id, journal_fid,
-                Heard(min(max(times), now), version_of(version), unexplored_since=since))
+    return await _note(conn, plugin_key_id, journal_fid,
+                       Heard(min(max(times), now), version_of(version), unexplored_since=since))
 
 
 async def note_exploration(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, version: str,
-                           times: Iterable[datetime]) -> None:
+                           times: Iterable[datetime]) -> Optional[datetime]:
     """Lines of exploration have come from this PC, of these times."""
     newest = max(times, default=None)
-    if newest is not None:
-        newest = min(newest, datetime.now(timezone.utc))
-        await _note(conn, plugin_key_id, journal_fid, Heard(newest, version_of(version), explored_at=newest))
+    if newest is None:
+        return None
+    newest = min(newest, datetime.now(timezone.utc))
+    return await _note(conn, plugin_key_id, journal_fid, Heard(newest, version_of(version), explored_at=newest))
 
 
-async def note_place(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, at: datetime) -> None:
+async def note_place(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, at: datetime) -> datetime:
     """Which system a commander is in has come from this PC. Not where: only when."""
-    await _note(conn, plugin_key_id, journal_fid, Heard(min(at, datetime.now(timezone.utc))))
+    return await _note(conn, plugin_key_id, journal_fid, Heard(min(at, datetime.now(timezone.utc))))
 
 
 async def forget(conn: Any, plugin_key_id: uuid.UUID) -> None:
@@ -227,22 +228,6 @@ async def newest(conn: Any, account_id: uuid.UUID) -> list[Newest]:
           FROM v3_identity.plugin_key JOIN v3_private.plugin_heard USING (plugin_key_id)
          WHERE account_id = $1 AND revoked_at IS NULL
         """, account_id)]
-
-
-def changed_over(lines: Iterable[Newest], seen: Mapping[str, Optional[datetime]]) -> frozenset[str]:
-    """Who has stopped, of the commanders in ``seen`` (by their FIDs, with when each
-    was last seen anywhere). Of one who has been seen since by another way, in a
-    journal uploaded by hand or from a PC whose key is gone, it is not known."""
-    lines = [one for one in lines if one.journal_fid in seen]
-    found = set()
-    for fid, seen_at in seen.items():
-        last = max((one for one in lines if one.journal_fid == fid), key=lambda one: one.game_at, default=None)
-        if last is None or (seen_at is not None and seen_at - last.game_at >= EVERY):
-            continue
-        since = max(last.game_at, seen_at or last.game_at)
-        if any(one.pc == last.pc and one.journal_fid != fid and one.game_at > since for one in lines):
-            found.add(fid)
-    return frozenset(found)
 
 
 def still_there(lines: Iterable[Newest], journal_fid: str, seen_at: datetime, told_by_plugin: bool) -> Optional[datetime]:

@@ -379,6 +379,23 @@ def test_half_an_hour_on_foot_is_half_an_hour_there(galaxy):
     galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
 
 
+def test_who_explores_is_not_who_jumps(galaxy):
+    galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
+    far_out, hauler = targets.Whose(j.FIRST, "F1"), targets.Whose(j.SECOND, "F2")
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    def explored(whose):
+        async def work(connection):
+            return await targets.explored(connection, MINE, whose)
+        return on_the_database(galaxy, work)
+
+    for hours, kind, whose in ((40, "SAAScanComplete", hauler), (3, "ScanOrganic", far_out), (2, "SAAScanComplete", far_out),
+                               (1, "FSDJump", far_out), (1, "FSDJump", hauler), (1, "Scan", hauler)):
+        jumped(galaxy, kind, str(LOGGED), now - timedelta(hours=hours), commander=whose.commander_id)
+    assert explored(far_out) == now - timedelta(hours=2) and explored(hauler) is None
+    galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
+
+
 def test_each_commander_was_last_seen_somewhere_of_their_own(galaxy):
     def clear():
         for table in ("journal_event", "haul_site_reading", "commander_position"):

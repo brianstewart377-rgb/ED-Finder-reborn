@@ -7,7 +7,8 @@ another identity does, because a key lets a program send to the member's
 account. Every write needs the site's own origin. Making and cancelling are
 written to the security record.
 
-With each key goes what comes from the PC it is on (haul/heard.py): the
+With each key goes who is playing on the PC it is on (playing.py), and what comes
+from there (haul/heard.py): the
 plugin's version, and for each commander played there when something of the game
 last came and when exploration did. That goes with the key when it is cancelled.
 
@@ -23,11 +24,13 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from edfinder_api import playing
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin, write_security_audit_event
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.exobiology import position
 from edfinder_api.haul import heard, keys
+from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.routers.plugin_download import given_out
 
 router = APIRouter(prefix="/api/v1/plugin/keys", tags=["plugin-keys"])
@@ -61,6 +64,8 @@ class PluginKey(BaseModel):
     plugin_version: Optional[str] = None
     # The one this site gives out, when that is newer.
     newer_version: Optional[str] = None
+    # Who is playing there now, by name: two where two games run on it.
+    playing: list[str] = Field(default_factory=list)
     # Who is played there, the one who played last first. Empty until something
     # of the game has come, and until migration 063.
     commanders: list[PluginCommander] = Field(default_factory=list)
@@ -92,12 +97,17 @@ async def _ready(conn) -> None:
         raise HTTPException(503, NOT_READY)
 
 
-def _shown(row: dict, pc: Optional[heard.PC]) -> PluginKey:
+async def _names(conn: asyncpg.Connection, account_id: uuid.UUID) -> dict[str, str]:
+    return {one["journal_fid"]: one["commander_name"] for one in await verified_commanders(conn, account_id)}
+
+
+def _shown(row: dict, pc: Optional[heard.PC], names: dict[str, str]) -> PluginKey:
+    there = [names[fid] for fid in playing.on(row["plugin_key_id"]) if fid in names]
     if pc is None:
-        return PluginKey(**row)
+        return PluginKey(**row, playing=there)
     newest = given_out()
     return PluginKey(
-        **row, plugin_version=pc.plugin_version,
+        **row, playing=there, plugin_version=pc.plugin_version,
         newer_version=newest if heard.is_older(pc.plugin_version, newest) else None,
         commanders=[PluginCommander(
             name=one.name, game_at=one.game_at, explored_at=one.explored_at,
@@ -110,7 +120,8 @@ async def list_plugin_keys(request: Request, pool: asyncpg.Pool = Depends(get_po
     async with pool.acquire() as conn:
         await _ready(conn)
         pcs = await heard.of_member(conn, user.account_id)
-        return [_shown(row, pcs.get(row["plugin_key_id"])) for row in await keys.list_keys(conn, user.account_id)]
+        names = await _names(conn, user.account_id)
+        return [_shown(row, pcs.get(row["plugin_key_id"]), names) for row in await keys.list_keys(conn, user.account_id)]
 
 
 @router.post("", response_model=NewPluginKey, status_code=201, operation_id="createPluginKey")
@@ -155,7 +166,8 @@ async def rename_plugin_key(
             raise HTTPException(422, str(refused)) from None
         if row is None:
             raise HTTPException(404, "No such key")
-        return _shown(row, (await heard.of_member(conn, user.account_id)).get(plugin_key_id))
+        return _shown(row, (await heard.of_member(conn, user.account_id)).get(plugin_key_id),
+                      await _names(conn, user.account_id))
 
 
 @router.delete("/{plugin_key_id}", status_code=204, operation_id="revokePluginKey")
@@ -173,6 +185,7 @@ async def revoke_plugin_key(
                 conn, event_type="plugin_key.revoked", succeeded=True, account_id=user.account_id,
                 metadata={"plugin_key_id": str(plugin_key_id)})
             await heard.forget(conn, plugin_key_id)
+            playing.forget(plugin_key_id)
             # With the last key goes where the plugin said the member is: a
             # plugin without a key can no longer ask for that to be forgotten.
             live = any(row["revoked_at"] is None for row in await keys.list_keys(conn, user.account_id))

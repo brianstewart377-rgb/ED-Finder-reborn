@@ -289,6 +289,8 @@ def test_only_the_lines_wanted_are_looked_at(long_records, mode):
         # Where they were last seen: an open Exobiology page asks it every minute.
         (targets.JOURNAL_SQL, [me, list(targets._TRAVELLED)], BY_TIME, 20),
         (targets.JOURNAL_OF_ONE_SQL, [me, list(targets._TRAVELLED), me], BY_TIME, 20),
+        # Twelve hours of lines.
+        (targets.EXPLORED_SQL, [me, me, datetime(2026, 12, 20, 12, tzinfo=timezone.utc)], BY_TIME, 12 * 60 // MINUTES_APART + 5),
         (flight_log.SCANNED_BEFORE_SQL, [me, me, *bodies, started], BY_BODY, 2 * 200),
     ]
     for statement, values, suits, most in statements:

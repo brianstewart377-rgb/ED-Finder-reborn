@@ -9,10 +9,12 @@ the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 - ``DELETE``: take a list off.
 
 Each answers what is there then. The plugin signs in with the member's key and
-has one address: it says who is flying, asks for their stops, or moves on and is
-told what is there now, with what has sold out at the next stop, and which plugin
-the site gives out and which targets were marked on the page. When it does not say who is flying it is given the list sent last, and whose that is. Only the
-member's own, always. Nothing is here unless they pressed "Send to EDMC".
+has one address: it says who is flying and whether the game runs (playing.py), asks
+for their stops, or moves on and is told what is there now, with what has sold out at
+the next stop, and which plugin the site gives out and which targets were marked on
+the page. When it does not say who is flying it is given the list sent last, and
+whose that is. Only the member's own, always. Nothing is here unless they pressed
+"Send to EDMC".
 """
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import my_route
+from edfinder_api import my_route, playing
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -64,7 +66,7 @@ class RouteAnswer(BaseModel):
     ready: bool
     # One at most for each commander, the one sent last first.
     routes: list[MyRoute] = Field(default_factory=list)
-    # Whom stops can be sent to, the one who flew last first. None before the
+    # Whom stops can be sent to: who is playing now first, then the one who flew last. None before the
     # site keeps a list for each.
     commanders: list[HaulCommander] = Field(default_factory=list)
     # Of the stops still ahead, in any of the lists. Empty until migration 061.
@@ -96,6 +98,9 @@ class PluginRouteAsked(BaseModel):
 
     # The commander who is flying. A plugin before 0.11.0 does not say it.
     fid: Optional[Fid] = None
+    # Whether the game runs there. A plugin before 0.14.0 does not say it, nor one that
+    # cannot tell; edfinder_api/playing.py makes of it who is playing.
+    playing: Optional[bool] = None
     # Empty: only say what is there.
     move: Optional[RouteMove] = None
 
@@ -130,6 +135,7 @@ async def _now(conn: Any, where: Kept, account_id: uuid.UUID) -> RouteAnswer:
     linked, seen = await verified_commanders(conn, account_id), await my_route.seen(conn, account_id)
     linked.sort(key=lambda one: one["commander_name"].casefold())
     linked.sort(key=lambda one: seen.get(one["journal_fid"], LONG_AGO), reverse=True)
+    linked.sort(key=lambda one: playing.is_on(account_id, one["journal_fid"]), reverse=True)
     return RouteAnswer(ready=True, routes=routes, sold_out=sold_out, commanders=[
         HaulCommander(journal_fid=one["journal_fid"], commander_name=one["commander_name"]) for one in linked])
 
@@ -194,9 +200,11 @@ async def ask_plugin_route(
         if not await keys.ready(conn):
             raise HTTPException(503, NOT_READY, headers=LATER)
         where = await _place(conn)
-        account = await keys.account_for_key(conn, secret)
-        if account is None:
+        key = await keys.live_key(conn, secret)
+        if key is None:
             raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
+        account = key.account_id
+        playing.asked(key.plugin_key_id, account, body.fid, body.playing, by_itself=body.move is None)
 
         async def theirs() -> list[str]:
             return [one["journal_fid"] for one in await verified_commanders(conn, account)]

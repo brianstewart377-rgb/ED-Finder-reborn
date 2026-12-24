@@ -45,11 +45,17 @@ export const SENT_FOR_HAUL: readonly Sent[] = [
   },
 ];
 
+/** Always, for every page that starts from where you are. */
+export const SENT_EACH_MINUTE: Sent = {
+  when: 'Once a minute, and when the game starts or ends',
+  what: 'The Frontier ID of the commander who is flying, to ask whether there are stops for them, and whether the game is running. So the pages here go by the commander you are playing. It is known while you play and not written down',
+};
+
 /** Only for a member who uses these. */
 export const SENT_IF_USED: readonly Sent[] = [
   {
     when: 'You sent stops or a trip to EDMC from here',
-    what: 'Which stop is next. Whether there are any is asked once a minute, with the Frontier ID of the commander who is flying: each has their own',
+    what: 'Which stop is next',
   },
   {
     when: 'You press Skip on a target in EDMC',
