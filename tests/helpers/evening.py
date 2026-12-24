@@ -451,6 +451,8 @@ class Pilot:
     # The market they are docked at: a station's, "site" or "carrier". None in space.
     dock: Optional[str] = "market"
     pc: Optional[str] = None
+    # Where they played last.
+    last_pc: Optional[str] = None
     on_foot: bool = False
     hold: dict[str, int] = field(default_factory=dict)
     # The stops sent to them that are ahead.
@@ -621,11 +623,13 @@ class Evening:
     def _kind(pilot: Pilot) -> str:
         return {"site": "".join(THE_SITE["type"].split()), "carrier": "FleetCarrier"}.get(pilot.dock or "", "Orbis")
 
-    def stop(self, who: str, look: bool = True) -> None:
+    def stop(self, who: str, look: bool = True, a_word: bool = True) -> None:
+        """The game writes that it ends, unless it has crashed."""
         pilot = self.pilots[who]
-        self.writes(who, {"event": "Shutdown"}, ("stops",))
+        if a_word:
+            self.writes(who, {"event": "Shutdown"})
         machine = self.pcs[pilot.pc or ""]
-        machine.plays, pilot.pc = None, None
+        machine.plays, pilot.last_pc, pilot.pc = None, pilot.pc, None
         self.changed[who] = self.clock.now
         self.on(20)
         if look:
@@ -779,7 +783,6 @@ class Evening:
             self.look("%s takes a sample, %s" % (who, stage))
             if stage != "Analyse":
                 self.on(minutes * 60)
-                self.look("%s walks on" % who)
 
     def sell_samples(self, who: str) -> None:
         """All that is on board, in one press."""

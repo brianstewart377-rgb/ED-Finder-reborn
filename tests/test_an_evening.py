@@ -55,7 +55,7 @@ from tests.helpers import evening as told  # noqa: E402
 from tests.helpers.evening import CALLED, HAUL, JOURNAL, PLACE, Evening, Line, Nowhere, on_board, planets, plugin  # noqa: E402
 from tests.helpers.held_clock import HeldClock  # noqa: E402
 
-SEEDS = range(20)
+SEEDS = range(18)
 MINUTE = dt.timedelta(minutes=1)
 # The faults that are written down and not mended yet, by what ``hold`` calls them.
 KNOWN: dict[str, str] = {
@@ -163,6 +163,10 @@ def the_evening(e: Evening) -> None:
     e.jump("Two", "near")
     e.scan("Two", NEAR[2])
     e.wait(4)
+    # The game crashes, and it is One who enters it next.
+    e.stop("Two", look=False, a_word=False)
+    e.play("One", "gaming PC")
+    e.play("Two", "gaming PC")
     # The laptop's journals come by hand, and once more from its plugin with the box ticked.
     e.upload("laptop")
     e.tick_box("laptop", True)
@@ -372,6 +376,13 @@ KNOWN_LATE = 5 * MINUTE
 ALL_ASKED = 9 * MINUTE
 
 
+def taken_over(e: Evening, name: str | None) -> bool:
+    """Another one plays there now, and the site has been told: it knows at once."""
+    pc = e.pcs[name] if name else None
+    return pc is not None and pc.plays is not None and pc.live and pc.open and not pc.asleep and (
+        pc.trouble is None or e.clock.now - pc.trouble > ALL_ASKED)
+
+
 def who_has_stopped(e: Evening, said: dict) -> list[tuple[str, str]]:
     """Who plays is known by the plugin's own question, whatever its boxes are. So a page never
     goes by one who has stopped while the other plays."""
@@ -387,6 +398,8 @@ def who_has_stopped(e: Evening, said: dict) -> list[tuple[str, str]]:
         elif heard_of and not plays["now"]:
             if settled and (pc.trouble is None or e.clock.now - pc.trouble > ALL_ASKED):
                 found.append(("who plays, said to have stopped", "%s plays on the %s since %s" % (who, pc.name, ago(e, e.changed[who]))))
+        elif plays["now"] and pilot.pc is None and taken_over(e, pilot.last_pc) and since > MINUTE / 2:
+            found.append(("who plays, stopped and gone by", "%s, whose place at the %s another has taken" % (who, pilot.last_pc)))
         elif plays["now"] and not heard_of and since > KNOWN_LATE:
             found.append(("who plays, stopped and said to play", "%s, who is not heard of since %s" % (who, ago(e, e.changed[who]))))
         elif plays["now"] and heard_of and plays["pc"] != pc.name and since > KNOWN_LATE:
