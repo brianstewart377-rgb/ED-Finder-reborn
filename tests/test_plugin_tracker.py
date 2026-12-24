@@ -3,8 +3,8 @@
 (routers/plugin_tracker.py, edfinder_api/haul/tracker.py).
 
 What must hold: the figures are the Haul page's own, for the member whose key
-asks and nobody else; nothing is asked while the window is closed or while
-nothing has changed, and at most every ten seconds; what is in the ship is never
+asks and nobody else; nothing is asked while the window is closed, once a minute
+while the game runs and nothing has changed, and at most every ten seconds; what is in the ship is never
 sent; a good this market sells, and that is still to be bought, is marked; what
 to load fits the ship; the member's choices are kept, and a window they closed
 stays closed; and nothing that fails here is seen by EDMC.
@@ -561,13 +561,28 @@ def test_nothing_is_asked_while_the_window_is_closed(site, tmp_path):
     assert len(hauler.asked) == 1
 
 
-def test_nothing_is_asked_while_nothing_has_changed(hauler):
-    for _ in range(50):
+def test_while_nothing_has_changed_it_is_asked_once_a_minute_and_not_without_the_game(hauler):
+    for _ in range(60):
         hauler.line("ReceiveText", Message="o7")
         hauler.line("Music")
-        assert hauler.later(60) is None or len(hauler.asked) == 2
-    # Once at the start, and once more when EDMC said who is flying.
-    assert len(hauler.asked) == 2
+        hauler.later(10)
+    # Once at the start, once more when EDMC said who is flying, and in ten minutes.
+    assert 10 <= len(hauler.asked) <= 12
+    hauler.playing = False
+    hauler.later(tracker.AGAIN_EVERY_SECONDS)
+    asked = len(hauler.asked)
+    assert [hauler.later(600) for _ in range(5)] == [None] * 5 and len(hauler.asked) == asked
+
+
+def test_the_figures_are_new_when_the_game_is_started_again(hauler):
+    hauler.line("Undocked")
+    hauler.playing = False
+    hauler.later(tracker.AGAIN_EVERY_SECONDS)
+    asked = len(hauler.asked)
+    hauler.later(8 * 3600)
+    hauler.playing = True
+    hauler.line("LoadGame")
+    assert hauler.later(0) == tracker.AGAIN_EVERY_SECONDS and len(hauler.asked) == asked + 1
 
 
 def sent(hauler, status=200, **receipt):
@@ -580,7 +595,7 @@ def test_what_the_site_has_kept_is_asked_for_at_once_and_what_it_had_already_is_
     # The game writes the same list again every few seconds; the site keeps it once.
     assert sent(hauler, kept=0, refused=0) == (200, {"kept": 0, "refused": 0})
     assert sent(hauler, status=503) == 503
-    hauler.later(60)
+    hauler.later(tracker.AGAIN_EVERY_SECONDS - 1)
     assert len(hauler.asked) == asked
     assert sent(hauler, kept=1) == (200, {"kept": 1})
     hauler.later(0)
@@ -673,7 +688,7 @@ def test_nothing_of_the_beta_and_nothing_odd_is_followed(hauler):
     hauler.tracker.entry(None, None)
     hauler.tracker.entry({"event": "Docked", "MarketID": "?"}, {"Cargo": {"steel": "x", "gold": -3, 5: 2.5}, "FID": 7})
     hauler.tracker.entry({"event": "Market"}, None)
-    hauler.later(60)
+    hauler.later(tracker.AGAIN_EVERY_SECONDS - 1)
     assert len(hauler.asked) == asked and hauler.shows().title == "Womack Landing"
 
 
@@ -726,19 +741,19 @@ def test_somebody_who_never_chose_sees_the_ones_ticked_in_haul(site, tmp_path):
 
 def test_a_tick_on_the_page_is_seen_within_a_minute_while_the_game_runs(site, tmp_path):
     hauler = Hauler(site, tmp_path, chose=None)
-    assert hauler.later() == tracker.TICKS_EVERY_SECONDS
+    assert hauler.later() == tracker.AGAIN_EVERY_SECONDS
     site.ticks[str(WOMACK)] = "off"
     sums.changed(MEMBER)
-    hauler.later(tracker.TICKS_EVERY_SECONDS - 1)
+    hauler.later(tracker.AGAIN_EVERY_SECONDS - 1)
     assert len(hauler.asked) == 1
     hauler.later(1)
     assert len(hauler.asked) == 2 and hauler.shows().title == "Alcock Reach"
     # Something new is asked for at once all the same, and the minute starts again.
     sent(hauler, kept=1)
-    assert hauler.later() == tracker.TICKS_EVERY_SECONDS and len(hauler.asked) == 3
+    assert hauler.later() == tracker.AGAIN_EVERY_SECONDS and len(hauler.asked) == 3
     # Without the game nobody is hauling.
     hauler.playing = False
-    assert hauler.later(tracker.TICKS_EVERY_SECONDS) is None and len(hauler.asked) == 4
+    assert hauler.later(tracker.AGAIN_EVERY_SECONDS) is None and len(hauler.asked) == 4
 
 
 @pytest.mark.parametrize("chosen", [tracker.LAST, tracker.ALL, (WOMACK,)])
@@ -753,11 +768,11 @@ def test_what_the_members_other_pc_delivers_is_seen_within_a_minute(site, tmp_pa
     good["ProvidedAmount"] += 100
     site.haul = {"listed": (less, SECOND)}
     sums.changed(MEMBER)
-    hauler.later(60)
+    hauler.later(tracker.AGAIN_EVERY_SECONDS)
     assert hauler.shows().summary != before
     # Not while nobody plays here.
     hauler.playing = False
-    hauler.later(60)
+    hauler.later(tracker.AGAIN_EVERY_SECONDS)
     asked = len(hauler.asked)
     assert hauler.later(3600) is None and len(hauler.asked) == asked
 

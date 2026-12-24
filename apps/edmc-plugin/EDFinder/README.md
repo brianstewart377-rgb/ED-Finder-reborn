@@ -71,8 +71,9 @@ The game must not be in full screen, or it covers the window. In Elite's
 What is needed and what is on your carrier are ED-Finder's figures, the same as
 on the Haul page. If the carrier's column is missing or wrong, put it right
 there. While the window is open, the plugin asks ED-Finder for them when something
-has changed, and once a minute for what you ticked in Haul, with the builds you
-chose and your commander's Frontier ID. What is in your ship is not sent: EDMC knows it, and it stays on your PC.
+has changed, and once a minute while the game runs, with the builds you chose and
+your commander's Frontier ID. So what your other commander delivers from another PC
+is here within a minute. What is in your ship is not sent: EDMC knows it, and it stays on your PC.
 
 ### The same, drawn over the game
 

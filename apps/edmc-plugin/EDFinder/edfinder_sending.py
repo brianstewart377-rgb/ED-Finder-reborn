@@ -24,7 +24,7 @@ from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, DEATHS, EXPLORATION_RE
 if TYPE_CHECKING:
     from edfinder_target import NextTarget
 
-VERSION = "0.13.1"
+VERSION = "0.13.2"
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
 FORGET_ADDRESS = PLACE_ADDRESS + "/forget"
