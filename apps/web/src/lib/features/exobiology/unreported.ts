@@ -17,7 +17,7 @@ export const HOW_KNOWN =
   'The game numbers the systems of each part of space, from 0. Where number 15 has been reported and number 3 has not, number 3 is almost surely there. Somebody may still have been there without sending it in.';
 /** Counted for this; the figures are in unreported.py too. */
 export const WHY_THESE =
-  'Of 242 systems with a c like these, far from Sol and with planets on record, 36 had one. With a d it was 23 of 201, with a b 24 of 333, and with an a none of 192.';
+  '119 of 1,446 systems with a c like these had one that Targets would list: 7 to 10 in 100. They were counted in six places, 5,000 to 16,000 ly from Sol, among systems that have been reported. With a K star it was 96 of 1,072. In a system with a d in its name, F and K stars are the ones to scan: 67 of 602.';
 
 /** Each box with what is still to do there; one with nothing left is gone, but
  * where the marked ones are asked for. */

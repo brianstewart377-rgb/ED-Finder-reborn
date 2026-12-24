@@ -153,6 +153,13 @@ it('lists them from where they are, a part of space at a time, when it is opened
     }),
   );
   expect(boxes()).toHaveLength(real.boxes.length);
+  // What it is for, and what it is not.
+  expect(text('exo-unreported-for')).toBe(
+    'Go there to be first somewhere, or when one lies on your way. The list on Targets earns more.',
+  );
+  expect(text('exo-unreported-total')).toContain(
+    'About 1 in 12 like them has a planet where Stratum can grow. After the honk, those with a K star are worth the full scan.',
+  );
   // Nobody can know that nobody was there.
   expect(document.body.textContent).not.toMatch(/nobody has been/iu);
   const found = await axe.run(document.body, {
