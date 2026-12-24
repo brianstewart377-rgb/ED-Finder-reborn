@@ -25,7 +25,7 @@ import {
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import flownTrips from '../../../../cypress/fixtures/journeys/trips.json';
 import { cameOfInWords, dayToday } from './flown';
-import { exobiology } from '$lib/persistence/stores';
+import { commanderShown, exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import selling from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 import { toRoute, tripPart } from './trip-ahead';
@@ -339,6 +339,57 @@ describe('one trip', () => {
     // From the first stop there is no way to it.
     await fireEvent.change(from, { target: { value: 'first' } });
     expect(rows()[0]).not.toHaveTextContent('ly');
+  });
+
+  it('begins where the one of two commanders is who flies it, with how far that one jumps', async () => {
+    const seen = (at: number, minutesAgo: number, ly: number) => ({
+      system: { id64: STOPS[at].system_id64, name: STOPS[at].system },
+      place: PLACES[STOPS[at].system_id64],
+      seen_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+      source: 'plugin' as const,
+      longest_jump: { ly, at: '2026-12-23T11:00:00Z' },
+    });
+    const one = {
+      ...seen(4, 9, 30),
+      commander: 'Test Commander One',
+      journal_fid: 'F1',
+    };
+    const two = {
+      ...seen(5, 17, 14.2),
+      commander: 'Test Commander Two',
+      journal_fid: 'F2',
+    };
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      ...one,
+      commanders: [one, two],
+    });
+    await theTrip();
+    const line = () =>
+      log().querySelector('[data-planned-setting] summary')!.textContent;
+    await waitFor(() =>
+      expect(line()).toContain(
+        `from ${STOPS[4].system} (Test Commander One, 9 minutes ago), 30 ly a jump`,
+      ),
+    );
+    const from = screen.getByLabelText('From');
+    expect(
+      within(from)
+        .getAllByRole('option', { hidden: true })
+        .map((option) => option.textContent),
+    ).toEqual([
+      `${STOPS[4].system} (Test Commander One, 9 minutes ago)`,
+      `${STOPS[5].system} (Test Commander Two, 17 minutes ago)`,
+      `${STOPS[5].system} (carrier AAA-000)`,
+      'The first stop',
+    ]);
+    await fireEvent.change(from, { target: { value: 'hereF2' } });
+    expect(line()).toContain('(Test Commander Two, 17 minutes ago), 14.2 ly');
+    // Unless it is said, it is whoever is picked for the whole site.
+    cleanup();
+    commanderShown.set('F2');
+    await theTrip();
+    await waitFor(() => expect(line()).toContain('Test Commander Two'));
+    commanderShown.set('all');
   });
 
   it('looks along the way only once it knows where they set out from', async () => {

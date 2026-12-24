@@ -3,12 +3,14 @@ import {
   aMembersMarks,
   AN_HOUR_AFTER,
   aSignedOutVisitor,
+  lastSeenIn,
   LP_634_1,
   noPaceYet,
   noStopsSent,
   nothingScrollsSideways,
   aMembersStops,
   placesToSell,
+  SOL,
   plansStayInTheBrowser,
   theCargoFigures,
   unanswered,
@@ -51,6 +53,15 @@ describe('What a member meets first', () => {
       const kept = aMembersStops();
       aMembersMarks({ faction: { 'Kumo Council': 'follow' } });
       placesToSell();
+      cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+        request.reply(
+          lastSeenIn(
+            AN_HOUR_AFTER,
+            { ...SOL, who: 'One', ago: 9, ly: 30 },
+            { ...SOL, who: 'Two', ago: 17, ly: 30 },
+          ),
+        ),
+      );
       // Haul's page asks these three as well.
       cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
       cy.intercept('GET', '/api/v1/haul/carrier-link', {
@@ -124,7 +135,7 @@ describe('What a member meets first', () => {
         // stays on the page.
         cy.contains(
           '[data-testid=now-sell] summary',
-          'Nearest place to sell: The Pipework, 3,118.5 ly',
+          'Nearest place to sell: The Pipework, 3,118.5 ly from Test Commander One',
         ).click();
         cy.get('[data-testid=now-sell] [data-sell=own]').within(() => {
           cy.contains('button', 'Your own port');

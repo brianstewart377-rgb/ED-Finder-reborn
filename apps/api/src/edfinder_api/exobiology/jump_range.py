@@ -5,6 +5,9 @@ The game's own figure (``Loadout``, MaxJumpRange) is not kept by the site: it
 keeps the hold size and nothing else of that line. The longest jump lately is
 close to it, and the box says that this is what it is.
 
+With two commanders each has a ship of their own, one in a hauler and one in an
+explorer, so it is worked out for one of them (``commander_id``).
+
 A jump from a neutron star or a white dwarf can go up to four times as far, so
 one that began where the member scanned such a star is left out. One made longer
 with materials cannot be told apart. Bounded: the newest ``JUMPS_MAX`` jumps of
@@ -35,6 +38,9 @@ SELECT e.owner_commander_id AS commander_id, e.event_timestamp AS jumped_at,
  ORDER BY e.event_timestamp DESC
  LIMIT $2
 """
+# The same of one of the member's commanders, by journal_event_commander_time_idx.
+JUMPS_OF_ONE_SQL = JUMPS_SQL.replace("e.owner_account_id = $1",
+                                     "e.owner_account_id = $1 AND e.owner_commander_id = $3")
 # By journal_event_system_idx.
 BOOSTING_SQL = """
 SELECT DISTINCT e.event_key->>'SystemAddress' AS system_id64
@@ -79,9 +85,14 @@ def longest(jumps: Sequence[tuple[Mapping[str, Any], str]], boosting: Collection
     return best
 
 
-async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> LongestJump | None:
-    """The member's own, inside the caller's transaction."""
-    rows = await connection.fetch(JUMPS_SQL, account_id, JUMPS_MAX + 1)
+async def read(connection: asyncpg.Connection, account_id: uuid.UUID,
+               commander_id: uuid.UUID | None = None) -> LongestJump | None:
+    """The member's own, inside the caller's transaction: that of the commander
+    who jumped last, or of the one that is named."""
+    if commander_id is None:
+        rows = await connection.fetch(JUMPS_SQL, account_id, JUMPS_MAX + 1)
+    else:
+        rows = await connection.fetch(JUMPS_OF_ONE_SQL, account_id, JUMPS_MAX + 1, commander_id)
     jumps = lately(rows) if rows else []
     if not jumps:
         return None

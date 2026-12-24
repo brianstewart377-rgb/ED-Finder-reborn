@@ -1498,6 +1498,8 @@ export interface NextTargets {
   /** When it was searched, and around which system. */
   found_at: string;
   start: string;
+  /** The jump range it was searched with. */
+  range_ly?: number;
   stops: NextTargetStop[];
 }
 export interface NextTargetStop {
@@ -1505,11 +1507,21 @@ export interface NextTargetStop {
   name: string;
   jumps: number;
   distance_ly: number;
+  /** Where it is, to say how far it is from wherever they are by then. */
+  place?: { x: number; y: number; z: number } | null;
   star: string | null;
   /** Whether what it is worth is known to be there, or only can be. */
   known: boolean;
   planets: { id: string; name: string; check: string; worth_cr: number }[];
 }
+
+const placeOrNone = (value: unknown): NextTargetStop['place'] =>
+  isRecord(value) &&
+  typeof value.x === 'number' &&
+  typeof value.y === 'number' &&
+  typeof value.z === 'number'
+    ? { x: value.x, y: value.y, z: value.z }
+    : null;
 
 export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
   if (
@@ -1532,6 +1544,7 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
             name: stop.name,
             jumps: stop.jumps,
             distance_ly: stop.distance_ly,
+            place: placeOrNone(stop.place),
             star: typeof stop.star === 'string' ? stop.star : null,
             known: stop.known === true,
             planets: stop.planets.flatMap((planet) =>
@@ -1554,7 +1567,12 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
         ]
       : [],
   );
-  return { found_at: value.found_at, start: value.start, stops };
+  return {
+    found_at: value.found_at,
+    start: value.start,
+    ...(typeof value.range_ly === 'number' ? { range_ly: value.range_ly } : {}),
+    stops,
+  };
 });
 
 export const id64StringCodec: Codec<Id64> = {

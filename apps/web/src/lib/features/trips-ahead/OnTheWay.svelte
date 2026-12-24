@@ -97,9 +97,11 @@
       string
     >,
   );
+  /** Where it begins is let go: the member is on their way along it. */
+  const ahead = (systems: readonly string[]) => systems.slice(1).join();
   const moved = $derived(
     along.length > 0 &&
-      way.filter((one) => !added.has(one)).join() !== along.join(),
+      ahead(way.filter((one) => !added.has(one))) !== ahead(along),
   );
   const full = $derived(stops.length >= TRIP_STOPS_MAX);
   /** Where each system is, also of one the trip does not have yet. */

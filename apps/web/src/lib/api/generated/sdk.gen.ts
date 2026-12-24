@@ -805,7 +805,8 @@ export const getExobiologyOnTheWay = <ThrowOnError extends boolean = false>(opti
 /**
  * Exobiology Last Seen
  *
- * The newest system the member's own journals or plugin put them in.
+ * The newest system the member's own journals or plugin put them in, and
+ * the same of each of their commanders where they have more than one.
  */
 export const getExobiologyLastSeen = <ThrowOnError extends boolean = false>(options?: Options<GetExobiologyLastSeenData, ThrowOnError>): RequestResult<GetExobiologyLastSeenResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetExobiologyLastSeenResponses, unknown, ThrowOnError>({ url: '/api/v1/exobiology/last-seen', ...options });
 

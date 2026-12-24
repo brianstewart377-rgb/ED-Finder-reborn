@@ -22,7 +22,8 @@ import { ago } from '$lib/features/haul/carrier-link';
 import { carrierSystem } from '$lib/features/haul/carrier-where';
 import { systemOverviews } from '$lib/features/plan/overview';
 import { recentSystems } from '$lib/persistence/recent-systems';
-import { colonyProjects } from '$lib/persistence/stores';
+import { chosenFirst, everySeen } from '$lib/features/last-seen/last-seen';
+import { colonyProjects, commanderShown } from '$lib/persistence/stores';
 
 export interface MySystem {
   readonly system: AutocompleteSystem;
@@ -67,6 +68,8 @@ export function createMySystems(now: () => number = Date.now) {
   const projects = fromStore(colonyProjects);
   const recent = fromStore(recentSystems);
   const marks = fromStore(claimMarks);
+  const picked = fromStore(commanderShown);
+  commanderShown.hydrate();
   recentSystems.hydrate();
   const accountId = $derived(
     session.current.loading ? null : (session.current.user?.account_id ?? null),
@@ -106,17 +109,19 @@ export function createMySystems(now: () => number = Date.now) {
   const groups = $derived.by((): MySystemsGroup[] => {
     if (waiting) return [];
     const at = now();
-    const seen = said(here);
     return groupsOf([
       {
         title: 'Where you are',
-        systems: [
-          {
-            id64: seen?.system?.id64,
-            name: seen?.system?.name,
-            note: seen?.seen_at ? `seen ${ago(seen.seen_at, at)}` : null,
-          },
-        ],
+        // With two commanders each is somewhere, and it says who.
+        systems: chosenFirst(everySeen(said(here)), picked.current.value).map(
+          ({ system, seen_at, commander }) => ({
+            ...system,
+            note:
+              [commander, seen_at && `seen ${ago(seen_at, at)}`]
+                .filter(Boolean)
+                .join(', ') || null,
+          }),
+        ),
       },
       {
         title: 'Your carriers',

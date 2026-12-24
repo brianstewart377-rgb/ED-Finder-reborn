@@ -8,7 +8,6 @@ import type {
   ExobiologyHolding,
   ExobiologyIncome,
   ExobiologyLastSeen,
-  ExobiologyLastSeenThere,
   ExobiologyMySamples,
   ExobiologyOlder,
   ExobiologyOnTheWay,
@@ -19,6 +18,7 @@ import type {
   ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
+  ExobiologyWhereSeen,
   ExobiologyWhereToSell,
 } from './generated/types.gen';
 import {
@@ -47,6 +47,7 @@ export type {
   ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
+  ExobiologyWhereSeen,
   ExobiologyWhereToSell,
 };
 
@@ -91,10 +92,11 @@ export const getExobiologyOnTheWay = async (
     })
   ).data;
 
-/** The newest system the member's own journals or plugin put them in. */
+/** The newest system the member's own journals or plugin put them in, and the
+ * same of each of their commanders where they have more than one. */
 export const getExobiologyLastSeen = async (
   signal?: AbortSignal,
-): Promise<ExobiologyLastSeenThere> =>
+): Promise<ExobiologyWhereSeen> =>
   (await getExobiologyLastSeenCall({ throwOnError: true, signal })).data;
 
 /** What the member has not sold yet, and what they have sold month by month,

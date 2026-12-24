@@ -11,7 +11,8 @@ of a planned trip, best paid first, one piece of the way at a time
 
 ``GET /api/v1/exobiology/last-seen``: the newest system the member's own
 journals or plugin put them in, to start the search from, and how far they
-jumped lately (``edfinder_api.exobiology.jump_range``).
+jumped lately (``edfinder_api.exobiology.jump_range``). With more than one
+commander, the same of each. A page that is open asks it every minute.
 
 ``GET /api/v1/exobiology/my-samples``: what the member has not sold yet, and
 what they have sold, month by month, from the journals they uploaded
@@ -271,6 +272,21 @@ class ExobiologyLastSeen(_Model):
 class ExobiologyLastSeenThere(ExobiologyLastSeen):
     # Where the system is; none where the galaxy data does not have it.
     place: Optional[ExobiologyCoords] = None
+
+
+class ExobiologyCommanderSeen(ExobiologyLastSeenThere):
+    """Where one of the member's commanders was last seen, and how far that one
+    jumped lately."""
+
+    commander: str
+    # Their Frontier ID, as the choice of a commander is kept by.
+    journal_fid: str
+
+
+class ExobiologyWhereSeen(ExobiologyLastSeenThere):
+    # For a member with more than one: each of them, the one seen last first.
+    # What stands beside this list is of whoever was seen last.
+    commanders: list[ExobiologyCommanderSeen] = []
 
 
 class ExobiologySellingStation(_Model):
@@ -671,18 +687,44 @@ async def exobiology_on_the_way(
     return result
 
 
-@router.get("/last-seen", response_model=ExobiologyLastSeenThere, operation_id="getExobiologyLastSeen")
-async def exobiology_last_seen(request: Request, pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyLastSeenThere:
-    """The newest system the member's own journals or plugin put them in."""
+@router.get("/last-seen", response_model=ExobiologyWhereSeen, operation_id="getExobiologyLastSeen")
+async def exobiology_last_seen(request: Request, response: Response,
+                               pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyWhereSeen:
+    """The newest system the member's own journals or plugin put them in, and
+    the same of each of their commanders where they have more than one."""
     user = await _member(request)
+    response.headers.update({"Cache-Control": "private, no-store"})
     schema = await _galaxy(pool)
     async with pool.acquire() as connection:
-        seen = await targets.last_seen(connection, schema, user.account_id)
-        jump = await _longest_jump(connection, user.account_id)
-        where = await _place(connection, schema, seen.id64) if seen else None
-    return ExobiologyLastSeenThere(
-        **dict(last_seen_answer(seen, jump)),
-        place=None if where is None else ExobiologyCoords(x=where[0], y=where[1], z=where[2]))
+        theirs = await verified_commanders(connection, user.account_id)
+        newest = await targets.last_seen(connection, schema, user.account_id)
+        if len(theirs) < 2:
+            return ExobiologyWhereSeen(**await _there(connection, schema, user.account_id, newest))
+        found = []
+        for one in theirs:
+            whose = targets.Whose(one["commander_id"], one["journal_fid"])
+            seen = await targets.last_seen(connection, schema, user.account_id, whose)
+            found.append((seen, ExobiologyCommanderSeen(
+                commander=one["commander_name"], journal_fid=whose.journal_fid,
+                **await _there(connection, schema, user.account_id, seen, whose))))
+        found.sort(key=lambda one: one[0].seen_at.timestamp() if one[0] else 0, reverse=True)
+        # Whoever was seen last: the jump beside it is theirs too. Where it is not
+        # said which of them it was, that of the one who jumped last.
+        last = next((each for seen, each in found if newest and seen == newest), None)
+        there = dict(last) if last else await _there(connection, schema, user.account_id, newest)
+    return ExobiologyWhereSeen(
+        **{name: there[name] for name in ExobiologyLastSeenThere.model_fields},
+        commanders=[each for _, each in found])
+
+
+async def _there(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID, seen: targets.LastSeen | None,
+                 whose: targets.Whose | None = None) -> dict:
+    """What ``ExobiologyLastSeenThere`` says: the system, where it is, and the
+    longest jump lately."""
+    jump = await _longest_jump(connection, account_id, whose and whose.commander_id)
+    where = await _place(connection, schema, seen.id64) if seen else None
+    return {**dict(last_seen_answer(seen, jump)),
+            "place": where and ExobiologyCoords(x=where[0], y=where[1], z=where[2])}
 
 
 def last_seen_answer(seen: targets.LastSeen | None,
@@ -694,13 +736,14 @@ def last_seen_answer(seen: targets.LastSeen | None,
                               seen_at=seen.seen_at, source=seen.source, longest_jump=longest)
 
 
-async def _longest_jump(connection: asyncpg.Connection, account_id: uuid.UUID) -> jump_range.LongestJump | None:
+async def _longest_jump(connection: asyncpg.Connection, account_id: uuid.UUID,
+                        commander_id: uuid.UUID | None = None) -> jump_range.LongestJump | None:
     """None too where it could not be read in time: the member types it."""
     try:
         async with connection.transaction(readonly=True):
             await connection.execute("SELECT set_config('statement_timeout', $1, true)",
                                      str(targets.STATEMENT_TIMEOUT_MS))
-            return await jump_range.read(connection, account_id)
+            return await jump_range.read(connection, account_id, commander_id)
     except asyncpg.exceptions.QueryCanceledError:
         return None
 

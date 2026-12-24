@@ -5,7 +5,9 @@ import {
   LP_634_1,
   noPaceYet,
   noStopsSent,
+  lastSeenIn,
   placesToSell,
+  SOL,
   plansStayInTheBrowser,
   theSystemsPageAnswers,
   unanswered,
@@ -103,6 +105,15 @@ describe('What a member sees in a window between a phone and a desk', () => {
     noPaceYet();
     noStopsSent();
     placesToSell();
+    cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+      request.reply(
+        lastSeenIn(
+          AN_HOUR_AFTER,
+          { ...SOL, who: 'One', ago: 9, ly: 30 },
+          { ...SOL, who: 'Two', ago: 17, ly: 30 },
+        ),
+      ),
+    );
     aMembersNotes();
     theSystemsPageAnswers();
     cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {

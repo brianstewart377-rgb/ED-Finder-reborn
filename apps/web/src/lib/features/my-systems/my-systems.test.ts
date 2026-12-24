@@ -22,7 +22,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { plannerToRecord } from '$lib/features/plan/model';
 import { recentSystems } from '$lib/persistence/recent-systems';
-import { colonyProjects } from '$lib/persistence/stores';
+import { colonyProjects, commanderShown } from '$lib/persistence/stores';
 import { groupsOf, MOST_OF_A_KIND } from './my-systems.svelte';
 import NameBoxesTestHost from './NameBoxesTestHost.svelte';
 
@@ -170,6 +170,41 @@ describe.each(['reference', 'search'] as const)('the %s box', (which) => {
     });
     expect(box()).toHaveValue('Achenar');
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('names both of two commanders, the one who is picked first', async () => {
+    const one = {
+      system: { id64: SOL, name: 'Sol' },
+      seen_at: new Date(Date.now() - 9 * 60_000).toISOString(),
+      source: 'plugin' as const,
+      commander: 'Test Commander One',
+      journal_fid: 'F1',
+    };
+    const two = {
+      ...one,
+      system: { id64: LP, name: 'LP 634-1' },
+      seen_at: new Date(Date.now() - 17 * 60_000).toISOString(),
+      commander: 'Test Commander Two',
+      journal_fid: 'F2',
+    };
+    vi.mocked(getExobiologyLastSeen).mockResolvedValue({
+      ...one,
+      commanders: [one, two],
+    } as Awaited<ReturnType<typeof getExobiologyLastSeen>>);
+    const here = async () => {
+      render(NameBoxesTestHost, { which, onchoose: vi.fn() });
+      await fireEvent.click(box());
+      const [found] = shown(await list());
+      cleanup();
+      return found;
+    };
+    const [first, second] = [
+      'Sol Test Commander One, seen 9 minutes ago',
+      'LP 634-1 Test Commander Two, seen 17 minutes ago',
+    ];
+    expect(await here()).toEqual(['Where you are', first, second]);
+    commanderShown.set('F2');
+    expect(await here()).toEqual(['Where you are', second, first]);
   });
 
   it('works by the keyboard alone: down, up, Enter and Escape', async () => {

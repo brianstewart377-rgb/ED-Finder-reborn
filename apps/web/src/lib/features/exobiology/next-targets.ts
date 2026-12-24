@@ -30,6 +30,7 @@ export function keepNextTargets(found: ExobiologyTargets, now: Date): void {
   nextTargets.set({
     found_at: now.toISOString(),
     start: found.start.name,
+    range_ly: found.jump_range_ly,
     stops: found.stops
       .filter((stop) => unsampled(stop).length > 0)
       .slice(0, KEPT_STOPS)
@@ -40,6 +41,7 @@ export function keepNextTargets(found: ExobiologyTargets, now: Date): void {
           name: stop.system.name,
           jumps: stop.jumps,
           distance_ly: stop.distance_ly,
+          place: found.places?.[stop.system.id64] ?? null,
           star: planets[0].star?.star_class ?? null,
           known: stop.evidence === 'known',
           planets: planets.map((planet) => ({

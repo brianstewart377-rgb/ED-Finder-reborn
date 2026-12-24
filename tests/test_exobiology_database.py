@@ -408,6 +408,27 @@ def test_the_longest_jump_lately_is_the_members_own_and_no_stars(galaxy):
     galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
 
 
+def test_with_two_commanders_the_longest_jump_is_of_the_one_who_is_asked_about(galaxy):
+    """One hauls today, the other explored in the spring."""
+    galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
+    spring, today = datetime(2026, 4, 3, tzinfo=timezone.utc), datetime(2026, 12, 20, tzinfo=timezone.utc)
+    for commander, day, ly in ((j.FIRST, spring, 71.52), (j.SECOND, today, 14.27)):
+        for minutes, system in enumerate((LOGGED, MAPPED)):
+            jumped(galaxy, "FSDJump", str(system), day + timedelta(minutes=minutes), {"JumpDist": ly}, commander)
+
+    def longest(commander=None, account=MINE):
+        async def work(connection):
+            return await jump_range.read(connection, account, commander)
+        found = on_the_database(galaxy, work)
+        return found and found.ly
+
+    assert (longest(j.FIRST), longest(j.SECOND)) == (71.5, 14.2)
+    # Of nobody in particular: whoever jumped last. And never another member's.
+    assert longest() == 14.2
+    assert longest(uuid.uuid4()) is None and longest(j.FIRST, THEIRS) is None
+    galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
+
+
 # -- life they flew past ---------------------------------------------------------------
 
 

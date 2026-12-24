@@ -3,12 +3,16 @@
   // likely, best credits an hour first, each with its planets. The list says
   // only what is needed to choose; the rest is one press away, in the panel
   // (TargetPanel).
+  //
+  // It starts from where the member was last seen, and goes along with them.
+  // Until something on the list has been pressed the page looks again by itself
+  // from where they are now. From then on they are flying along it: the list
+  // and its order stay, only the distances go along, and a line with a key
+  // offers to look from there. A start that they typed never changes by itself.
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import {
-    getExobiologyLastSeen,
     getExobiologyTargets,
     type AutocompleteSystem,
-    type ExobiologyLastSeen,
     type ExobiologyStop,
     type ExobiologyTarget,
     type ExobiologyTargets,
@@ -18,6 +22,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import { parseId64 } from '$lib/domain/id64';
+  import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import AmongThese from '$lib/features/explore/AmongThese.svelte';
   import FoundList from '$lib/features/explore/FoundList.svelte';
   import { searchedFor } from '$lib/features/explore/searched-for';
@@ -26,6 +31,17 @@
   import Term from '$lib/features/explore/Term.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
   import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
+  import { ago } from '$lib/features/haul/carrier-link';
+  import {
+    isLately,
+    seenThere,
+    whereNow,
+    type Seen,
+  } from '$lib/features/last-seen/last-seen';
+  import {
+    AGAIN_EVERY_MS,
+    createLastSeen,
+  } from '$lib/features/last-seen/last-seen.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
@@ -40,7 +56,6 @@
     countedNames,
     DISTANCES,
     FIRST_ROWS,
-    isFresh,
     JUMP_RANGE_MAX,
     JUMP_RANGE_MIN,
     jumpRange,
@@ -64,6 +79,7 @@
     whyNoAnswer,
     worthTogether,
   } from './exobiology';
+  import { fromHere } from './from-here';
   import {
     IN_ORDER,
     inGoodOrder,
@@ -73,9 +89,10 @@
   } from './good-order';
   import { keepTargets, TARGETS_ON_MAP } from './kept-targets';
   import {
-    firstAsk,
     forgetSearch,
     lastSearch,
+    lookedFrom,
+    mayLookFrom,
     rememberSearch,
   } from './last-search';
   import { keepNextTargets } from './next-targets';
@@ -99,24 +116,30 @@
   const myNotes = createMyNotes();
   // For a key on each row; nothing is asked before one is pressed.
   const trips = createTripChanges();
+  /** Where they are is known, or that it is not. */
+  let ready = $state(false);
+  const where = createLastSeen(() => shown || !ready);
+  /** Where they were last seen: the commander who is picked, or else the one
+   * seen last. */
+  const here = $derived(where.chosen);
 
   // The search, as the member has it.
   let start = $state<AutocompleteSystem | null>(null);
-  let startNote = $state('');
-  // The system that is said of: another one chosen since has no such line.
-  let startNoteOf = $state<string | null>(null);
-  let ready = $state(false);
-  /** Where they are and how far they jump is known, so there is nothing to wait
-   * for. */
-  let canAsk = $state(false);
+  /** The system that the page has put there itself. */
+  let filled = $state<string | null>(null);
+  const typedStart = $derived((start?.id64 ?? null) !== filled);
   let typedRange = $state('');
-  /** How far the member jumped lately, by their own journals. */
-  let longestJump = $state.raw<ExobiologyLastSeen['longest_jump']>(null);
+  /** How far that commander jumped lately, by their own journals. */
+  let longestJump = $state.raw<Seen['longest_jump']>(null);
   let distance = $state<number>(50);
   let species = $state<string>(SPECIES[0].id);
   let problems = $state<{ start?: string; range?: string }>({});
 
-  let answer = $state<ExobiologyTargets | null>(null);
+  let answer = $state.raw<ExobiologyTargets | null>(null);
+  /** It was looked for from where they were, and not from a start they typed. */
+  let follows = $state(false);
+  /** Something on the list has been pressed, or they have flown to one of it. */
+  let used = $state(false);
   // When it came: how long ago things were seen is said from then.
   let now = $state.raw(new Date());
   let loading = $state(false);
@@ -133,10 +156,20 @@
 
   let generation = 0;
   let asking: AbortController | null = null;
+  /** A search is on its way, also one that shows nothing of it. */
+  let asks = false;
   let welcomed = false;
 
   lookWhileOpen(planetMarks);
   const marks = $derived($markedPlanets);
+  /** Somewhere else than the list was looked for from. */
+  const moved = $derived(
+    here && answer && follows && here.system.id64 !== answer.start.id64
+      ? here
+      : null,
+  );
+  /** The list, with the distances from where they are. */
+  const measured = $derived(answer && moved ? fromHere(answer, moved) : answer);
   /** Its place in the good order, or after all of that. */
   const placeInOrder = (stop: ExobiologyStop): number => {
     const at = order?.systems.indexOf(stop.system.id64) ?? -1;
@@ -144,28 +177,32 @@
   };
   // Each system with its planets that are neither marked nor sampled.
   const stops = $derived(
-    (answer?.stops ?? [])
+    (measured?.stops ?? [])
       .map((stop) => ({ stop, open: openPlanets(stop, marks) }))
       .toSorted(
         (one, other) => placeInOrder(one.stop) - placeInOrder(other.stop),
       ),
   );
   /** In a good order, the way to each from the one before. What was skipped is
-   * not on the way. */
+   * not on the way; nor, from where they are now, what is done. */
   const legs = $derived(
-    answer && order
+    measured && order
       ? legsOf(
-          answer,
-          order.systems.filter(
-            (id64) =>
-              !stops
-                .find(({ stop }) => stop.system.id64 === id64)
-                ?.stop.targets.every((one) => marks[one.body_id] === 'skip'),
-          ),
+          measured,
+          order.systems.filter((id64) => {
+            const one = stops.find(({ stop }) => stop.system.id64 === id64);
+            return moved
+              ? one?.open.length
+              : !one?.stop.targets.every(
+                  ({ body_id }) => marks[body_id] === 'skip',
+                );
+          }),
         )
       : null,
   );
   const waiting = $derived(stops.filter(({ open }) => open.length > 0));
+  /** They are flying along the list: it is not taken from under them. */
+  const inUse = $derived(used && waiting.length > 0);
   /** The number of each on the list, and on the map: the next stop is 1. */
   const places = $derived(
     new Map(waiting.map(({ stop }, at) => [stop.system.id64, at + 1])),
@@ -206,7 +243,21 @@
       ? 'Off the list for all your commanders, until you put it back'
       : 'Off the list until you put it back',
   );
+  /** For the choice of whose place, with two of them. */
+  const commanders = $derived(
+    where.each.flatMap(({ commander, fid }) =>
+      commander && fid ? [{ commander_name: commander, journal_fid: fid }] : [],
+    ),
+  );
+  /** ", here 9 minutes ago" of the one whose place is in the box. */
+  function whenThere({ journal_fid }: { journal_fid: string }): string {
+    const seen = where.of(journal_fid);
+    return seen
+      ? `, ${seen.system.id64 === start?.id64 ? 'here ' : ''}${ago(seen.seen_at, where.now)}`
+      : '';
+  }
   const suggested = $derived(longestJump ? String(longestJump.ly) : null);
+  const whoseJump = $derived(here?.commander ? `${here.commander}'s` : 'Your');
   const canOrder = $derived(
     waiting.length >= LEAST_IN_ORDER &&
       Object.keys(answer?.places ?? {}).length > 0,
@@ -216,17 +267,17 @@
   function wayTo(stop: ExobiologyStop): string {
     const leg = legs?.get(stop.system.id64);
     if (!leg)
-      return `${jumpsText(stop.jumps)} · ${stop.distance_ly} ly${order ? ` from ${answer!.start.name}` : ''}`;
+      return `${jumpsText(stop.jumps)} · ${stop.distance_ly} ly${order ? ` from ${measured!.start.name}` : ''}`;
     const first = legs!.keys().next().value === stop.system.id64;
-    return `${jumpsText(leg.jumps)} · ${leg.ly.toFixed(1)} ly from ${first ? answer!.start.name : 'the stop before'}`;
+    return `${jumpsText(leg.jumps)} · ${leg.ly.toFixed(1)} ly from ${first ? measured!.start.name : 'the stop before'}`;
   }
 
   function putInOrder(): void {
-    if (!answer) return;
+    if (!measured) return;
     order = order
       ? null
       : inGoodOrder(
-          answer,
+          measured,
           waiting.map(({ stop }) => stop.system.id64),
         );
     remember();
@@ -236,19 +287,29 @@
   function remember(): void {
     rememberSearch(
       account && answer
-        ? { account, answer, now, start, startNote, species, order }
+        ? {
+            account,
+            answer,
+            now,
+            start,
+            filled,
+            follows,
+            used,
+            species,
+            order,
+          }
         : null,
     );
   }
 
   /** Hands the map the targets as they are listed. */
   function handToMap(): void {
-    if (!answer || !account) return;
+    if (!answer || !measured || !account) return;
     keepTargets({
       account,
       shown: {
         lookingFor: answer.looking_for.name,
-        start: answer.start,
+        start: measured.start,
         ordered: order !== null,
         targets: waiting.map(({ stop, open }) => ({
           id64: stop.system.id64,
@@ -256,7 +317,7 @@
           way: wayTo(stop),
           what: whatIsThere(stop, open),
         })),
-        places: answer.places,
+        places: measured.places,
       },
     });
   }
@@ -269,7 +330,7 @@
       distance = kept.distance!;
   });
 
-  // Once it is known who is asking: where they were last seen, to start from.
+  // Once it is known who is asking: what was found before.
   $effect(() => {
     if ($auth.loading) return;
     if (!$auth.authenticated) {
@@ -279,13 +340,13 @@
       answer = null;
       opened = null;
       start = null;
-      startNote = '';
+      filled = null;
       ready = false;
       loading = false;
       failed = null;
       longestJump = null;
       order = null;
-      canAsk = false;
+      asks = used = follows = false;
       forgetSearch();
       return;
     }
@@ -293,54 +354,86 @@
     welcomed = true;
     const before = lastSearch($auth.user?.account_id);
     if (before) {
-      ({ answer, now, start, startNote, species, order } = before);
+      ({ answer, now, start, filled, follows, used, species, order } = before);
       ready = true;
     }
-    void findStart();
   });
 
-  // Once for each visit, the first time the targets are looked at.
+  // Where they were last seen, each time that has been looked up: the box goes
+  // along, and the page looks again by itself while the list is not in use.
   $effect(() => {
-    if (!shown || !ready || !canAsk) return;
-    canAsk = false;
+    if (!where.settled) return;
+    void where.lookedAt;
+    const seen = here;
+    // Not from what was known the last time this was looked at.
+    const fresh = shown && Date.now() - where.lookedAt < AGAIN_EVERY_MS;
     untrack(() => {
-      if (!firstAsk(account)) return;
-      // On a phone it gives its search as one line from the start, so that
-      // nothing moves, and the focus least of all, when the answer comes.
-      searchFolded = true;
-      void findTargets();
+      if (seen && !writesIn('exo-range')) fillRange(seen.longest_jump);
+      if (seen && !typedStart && !writesIn('exo-start')) {
+        // To one of the targets: that is what the list was for.
+        if (
+          seen.system.id64 !== filled &&
+          answer?.stops.some(({ system }) => system.id64 === seen.system.id64)
+        )
+          used = true;
+        startFrom(seen);
+      }
+      ready = true;
+      if (
+        fresh &&
+        !typedStart &&
+        !asks &&
+        !inUse &&
+        seen &&
+        isLately(seen, Date.now()) &&
+        jumpRange(typedRange) !== null &&
+        !writesIn('exo-range') &&
+        mayLookFrom(account, seen.system.id64)
+      ) {
+        // On a phone the first one gives its search as one line from the start,
+        // so that nothing moves, and the focus least of all, when the answer
+        // comes.
+        if (!answer) searchFolded = true;
+        void findTargets(true);
+      }
     });
   });
 
   onDestroy(() => {
+    remember();
     generation += 1;
     asking?.abort();
   });
 
-  async function findStart(): Promise<void> {
-    const mine = generation;
-    try {
-      const seen = await getExobiologyLastSeen();
-      if (mine !== generation) return;
-      longestJump = seen.longest_jump ?? null;
-      if (suggested && !typedRange.trim()) typedRange = suggested;
-      if (seen.system && !answer) {
-        start = {
-          id64: parseId64(seen.system.id64),
-          name: seen.system.name,
-        };
-        startNote = lastSeenLine(seen, new Date());
-        startNoteOf = start.id64;
-        canAsk =
-          isFresh(seen.seen_at, new Date()) && jumpRange(typedRange) !== null;
-      }
-    } catch {
-      // Not worth a word: the member types where they are instead.
-    }
-    if (mine === generation) ready = true;
+  /** They are writing in that box at this moment. */
+  const writesIn = (id: string): boolean =>
+    document.hasFocus() && document.activeElement?.id === id;
+
+  /** The range goes along too, where it is not one they typed. */
+  function fillRange(jump: Seen['longest_jump']): void {
+    const before = suggested ?? '';
+    longestJump = jump;
+    if (typedRange.trim() === before) typedRange = suggested ?? '';
   }
 
-  async function findTargets(): Promise<void> {
+  function startFrom({ system }: Seen): void {
+    if (start?.id64 !== system.id64)
+      start = { id64: parseId64(system.id64), name: system.name };
+    filled = system.id64;
+  }
+
+  /** What the key of the line above the list does, and picking a commander. */
+  function lookFromHere(): void {
+    if (!here) return;
+    startFrom(here);
+    fillRange(here.longest_jump);
+    if (answer && follows && !moved) return;
+    if (answer || failed || isLately(here, Date.now())) void findTargets();
+  }
+
+  /** `byItself`: nobody has pressed anything, so what is on the page stays there
+   * until there is something to take its place. */
+  async function findTargets(byItself = false): Promise<void> {
     const range = jumpRange(typedRange);
     problems = {
       ...(start ? {} : { start: 'Choose a system from the list.' }),
@@ -350,7 +443,11 @@
           }
         : {}),
     };
-    if (!start || range === null) return;
+    if (!start || range === null) {
+      // What is missing is asked for in the search.
+      searchFolded = false;
+      return;
+    }
     exobiology.set({
       ...exobiology.read().value,
       // What was filled in is not kept as typed: next time it is the range of
@@ -361,8 +458,12 @@
     const mine = ++generation;
     asking?.abort();
     asking = new AbortController();
-    loading = true;
-    failed = null;
+    const quietly = byItself && answer !== null;
+    const fromTheirPlace = !typedStart;
+    asks = true;
+    loading = !quietly;
+    if (!quietly) failed = null;
+    lookedFrom(account, start.id64);
     try {
       const found = await getExobiologyTargets(
         {
@@ -374,8 +475,13 @@
         asking.signal,
       );
       if (mine !== generation) return;
+      asks = false;
+      // They have begun to use the list while the new one was on its way.
+      if (quietly && inUse) return;
       answer = found;
-      searchFolded = found.stops.length > 0;
+      follows = fromTheirPlace;
+      used = false;
+      if (!quietly) searchFolded = found.stops.length > 0;
       now = new Date();
       keepNextTargets(found, now);
       everyRow = false;
@@ -384,6 +490,8 @@
       remember();
     } catch (cause) {
       if (mine !== generation) return;
+      asks = false;
+      if (quietly) return;
       answer = null;
       searchFolded = false;
       opened = null;
@@ -392,10 +500,21 @@
     loading = false;
   }
 
+  /** Any press on the list, or a name copied by hand: they are flying along it. */
+  function noticeUse(box: HTMLElement): () => void {
+    const use = () => (used = true);
+    const kinds = ['click', 'copy'] as const;
+    for (const kind of kinds) box.addEventListener(kind, use, true);
+    return () => {
+      for (const kind of kinds) box.removeEventListener(kind, use, true);
+    };
+  }
+
   /** One of those to look at first: its card, and the panel about it. */
   function lookAt(id64: string): void {
     const one = waiting.find(({ stop }) => stop.system.id64 === id64);
     if (!one) return;
+    used = true;
     opened = { stop: one.stop, target: one.open[0] };
     if (!rows.includes(one)) everyRow = true;
     void tick().then(() =>
@@ -448,8 +567,18 @@
               describedBy="exo-start-note"
             />
             <p id="exo-start-note" class="note" class:wrong={problems.start}>
-              {problems.start ?? (start?.id64 === startNoteOf ? startNote : '')}
+              {problems.start ??
+                (here && !here.commander && start?.id64 === here.system.id64
+                  ? lastSeenLine(here, where.now)
+                  : '')}
             </p>
+            <CommanderSwitch
+              {commanders}
+              label="Whose place to start from"
+              all="Whoever flew last"
+              about={whenThere}
+              onpick={lookFromHere}
+            />
           </div>
           <div>
             <label for="exo-range">Jump range, ly</label>
@@ -479,9 +608,9 @@
           >
             {#if problems.range}{problems.range}{:else if longestJump}
               {#if typedRange.trim() === suggested}
-                Your longest jump lately, on {onDay(longestJump.at)}
+                {whoseJump} longest jump lately, on {onDay(longestJump.at)}
               {:else}
-                Your longest jump lately was {suggested} ly.
+                {whoseJump} longest jump lately was {suggested} ly.
                 <button
                   type="button"
                   class="exo-open"
@@ -551,6 +680,20 @@
             ? `You have sampled every likely planet within ${answer.radius_ly} ly of ${answer.start.name}`
             : totalLine(answer)}
         </h2>
+        {#if here && follows}
+          <p class="whose" data-testid="exo-last-place">
+            {#if moved}
+              {@const [who, place, when] = whereNow(moved, where.now)}
+              <span role="status"
+                >{who} <strong>{place}</strong>
+                {when}.{moved.place ? ' Distances are from there.' : ''}</span
+              >
+              <Key onclick={lookFromHere}>Look from there</Key>
+            {:else}
+              <span>{seenThere(here, where.now)}.</span>
+            {/if}
+          </p>
+        {/if}
         <p>
           {oneSpecies
             ? `${answer.looking_for.name} pays`
@@ -574,197 +717,203 @@
         {/if}
       </div>
 
-      {#key answer}
-        {#if answer.total > 0}<NextStop
-            stop={waiting[0]?.stop ?? null}
-            way={waiting[0] ? wayTo(waiting[0].stop) : ''}
-            planets={waiting[0]?.open ?? []}
-            after={waiting[1]?.stop ?? null}
-            note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
-            onmark={markPlanets}
-            onundo={(planets) => markPlanets(planets, null)}
-            {skipMeans}
-            onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
-          />{/if}
-      {/key}
+      <div class="list" {@attach noticeUse}>
+        {#key answer}
+          {#if answer.total > 0}<NextStop
+              stop={waiting[0]?.stop ?? null}
+              way={waiting[0] ? wayTo(waiting[0].stop) : ''}
+              planets={waiting[0]?.open ?? []}
+              after={waiting[1]?.stop ?? null}
+              note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
+              onmark={markPlanets}
+              onundo={(planets) => markPlanets(planets, null)}
+              {skipMeans}
+              onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
+            />{/if}
+        {/key}
 
-      {#if rows.length > 0}
-        <div class="legend">
-          <h2>{order ? 'In a good order' : 'Best first'}</h2>
-          <Term
-            label="Chance"
-            help={oneSpecies
-              ? 'How often planets like this one have the species.'
-              : 'A percentage is how often planets like this one have the species. That is measured for Stratum Tectonicas, and for Stratum Cucumisis where a map shows a Stratum. "Can grow" means players have found the species on planets of this kind, and no more.'}
-          />
-          <Term
-            label="Worth about"
-            help={`The pay to expect, with the odds of the species and of the bonus counted. Planets of one system are one trip, and the list goes by the trip's pay for each hour. That is a rough guide and on the high side. ${
-              oneSpecies
-                ? 'A long shot can rank high: you scan first, and land only if there is life.'
-                : 'First come systems where a species is known to be there or its chance is measured; then those where one can grow and there is life; then those where nobody has counted the life. Of several species that can grow on a planet only the best paid counts, unless they are known to be there.'
-            }`}
-          />
-          <Term
-            label="Bonus"
-            help={answer.walks_recorded
-              ? 'Whether the first-time bonus is probably still there. "Walked on" and "Seen free" come from what players reported. The others are odds: nobody has said who has walked there.'
-              : 'Whether the first-time bonus is probably still there. These are odds: ED-Finder has no record yet of who has walked where.'}
-          />
-        </div>
-        {#if waiting.length > 0 && (canOrder || account)}
-          <div class="route">
-            {#if canOrder}
-              <Key onclick={putInOrder} data-testid="exo-order"
-                >{order
-                  ? 'Best first again'
-                  : `First ${Math.min(IN_ORDER, waiting.length)} in a good order`}</Key
-              >
-            {/if}
-            {#if account}
-              <Key
-                href={mapHref(null, null, TARGETS_ON_MAP)}
-                onclick={handToMap}
-                data-testid="exo-on-map">Show on map</Key
-              >
-            {/if}
-            {#if these.length > 1}
-              <AddToTrip
-                stops={these.map(asStop)}
-                words={`Add these ${these.length} to trip`}
-                {trips}
-              />
-            {/if}
-            <span role="status" data-testid="exo-order-said"
-              >{#if order}{order.systems.length} stops, {order.after} jumps{order.after <
-                order.before
-                  ? `. Best first it is ${order.before}`
-                  : ', as many as best first'}.{/if}</span
-            >
+        {#if rows.length > 0}
+          <div class="legend">
+            <h2>{order ? 'In a good order' : 'Best first'}</h2>
+            <Term
+              label="Chance"
+              help={oneSpecies
+                ? 'How often planets like this one have the species.'
+                : 'A percentage is how often planets like this one have the species. That is measured for Stratum Tectonicas, and for Stratum Cucumisis where a map shows a Stratum. "Can grow" means players have found the species on planets of this kind, and no more.'}
+            />
+            <Term
+              label="Worth about"
+              help={`The pay to expect, with the odds of the species and of the bonus counted. Planets of one system are one trip, and the list goes by the trip's pay for each hour. That is a rough guide and on the high side. ${
+                oneSpecies
+                  ? 'A long shot can rank high: you scan first, and land only if there is life.'
+                  : 'First come systems where a species is known to be there or its chance is measured; then those where one can grow and there is life; then those where nobody has counted the life. Of several species that can grow on a planet only the best paid counts, unless they are known to be there.'
+              }`}
+            />
+            <Term
+              label="Bonus"
+              help={answer.walks_recorded
+                ? 'Whether the first-time bonus is probably still there. "Walked on" and "Seen free" come from what players reported. The others are odds: nobody has said who has walked there.'
+                : 'Whether the first-time bonus is probably still there. These are odds: ED-Finder has no record yet of who has walked where.'}
+            />
           </div>
-        {/if}
-        <FoundList
-          bind:element={list}
-          aria-label={`${totalLine(answer)}, ${order ? 'in a good order' : 'best first'}`}
-          data-testid="exo-table"
-        >
-          {#each rows as { stop, open } (stop.system.id64)}
-            {@const planets = showMarked ? stop.targets : open}
-            {@const alone = stop.targets.length === 1 ? stop.targets[0] : null}
-            {@const left = open.length ? open : stop.targets}
-            <li data-testid="exo-stop" data-stop={stop.system.id64}>
-              <SystemTile
-                name={stop.system.name}
-                star={stop.targets[0].star?.star_class}
-                number={places.get(stop.system.id64)}
-                picked={opened?.stop.system.id64 === stop.system.id64}
-                faded={open.length === 0}
-                data-testid="exo-row"
+          {#if waiting.length > 0 && (canOrder || account)}
+            <div class="route">
+              {#if canOrder}
+                <Key onclick={putInOrder} data-testid="exo-order"
+                  >{order
+                    ? 'Best first again'
+                    : `First ${Math.min(IN_ORDER, waiting.length)} in a good order`}</Key
+                >
+              {/if}
+              {#if account}
+                <Key
+                  href={mapHref(null, null, TARGETS_ON_MAP)}
+                  onclick={handToMap}
+                  data-testid="exo-on-map">Show on map</Key
+                >
+              {/if}
+              {#if these.length > 1}
+                <AddToTrip
+                  stops={these.map(asStop)}
+                  words={`Add these ${these.length} to trip`}
+                  {trips}
+                />
+              {/if}
+              <span role="status" data-testid="exo-order-said"
+                >{#if order}{order.systems.length} stops, {order.after} jumps{order.after <
+                  order.before
+                    ? `. Best first it is ${order.before}`
+                    : ', as many as best first'}.{/if}</span
               >
-                {#snippet under()}<span data-testid="exo-trip"
-                    >{wayTo(stop)}</span
-                  >
-                  <NoteMark note={myNotes.of(stop.system.id64)} />{/snippet}
-                {#snippet dial()}<ChanceDial planets={open} />{/snippet}
-                <div class="planets">
-                  {#if alone}
-                    <div class="planet">
-                      {@render planetName(stop, alone)}
-                      {@render bonus(alone)}
-                    </div>
-                  {:else}
-                    <p class="trip">
-                      {planets.length === 1
-                        ? '1 planet left'
-                        : `${planets.length} planets on one trip`}
-                    </p>
-                    {#each planets as target (target.body_id)}
-                      <div
-                        class="planet"
-                        class:marked={marks[target.body_id] !== undefined ||
-                          target.sampled_at}
-                        data-testid="exo-planet"
-                      >
-                        {@render planetName(stop, target)}
-                        {@render chance(target)}
-                        <span class="pay"
-                          >{millions(target.pay_cr, 0)}{stop.evidence ===
-                            'known' && target.evidence !== 'known'
-                            ? ' if it is there'
-                            : ''}</span
-                        >
-                        {@render bonus(target)}
-                      </div>
-                    {/each}
-                  {/if}
-                </div>
-                <p class="worth">
-                  <strong>{millions(worthTogether(stop, left), 0)}</strong>
-                  <span
-                    >{stop.evidence !== 'known'
-                      ? 'if it is there'
-                      : perHour(stop, open)
-                        ? `${millions(stop.cr_per_hour, 0)} an hour`
-                        : ''}</span
-                  >
-                </p>
-                {#snippet actions()}
-                  {#if open.length === 0}
-                    <Badge tone="quiet">{offTheList(stop, marks)}</Badge>
-                    {#if unsampled(stop).length > 0}
-                      <Key
-                        aria-label={`Put back ${stop.system.name}`}
-                        onclick={() => markPlanets(stop.targets, null)}
-                        >Put back</Key
-                      >
-                    {/if}
-                  {:else}
-                    <Key
-                      aria-label={`Done with ${stop.system.name}`}
-                      onclick={() => markPlanets(open, 'done')}>Done</Key
-                    >
-                    <Key
-                      aria-label={`Skip ${stop.system.name}`}
-                      title={skipMeans}
-                      onclick={() => markPlanets(open, 'skip')}>Skip</Key
-                    >
-                    <AddToTrip
-                      stops={[asStop({ stop, open })]}
-                      about={stop.system.name}
-                      {trips}
-                    />
-                  {/if}
-                {/snippet}
-              </SystemTile>
-            </li>
-          {/each}
-        </FoundList>
-      {/if}
-      <div class="more">
-        {#if rows.length < listed.length}
-          <Key onclick={() => (everyRow = true)} data-testid="exo-every-row"
-            >Show all {listed.length}</Key
+            </div>
+          {/if}
+          <FoundList
+            bind:element={list}
+            aria-label={`${totalLine(answer)}, ${order ? 'in a good order' : 'best first'}`}
+            data-testid="exo-table"
           >
+            {#each rows as { stop, open } (stop.system.id64)}
+              {@const planets = showMarked ? stop.targets : open}
+              {@const alone =
+                stop.targets.length === 1 ? stop.targets[0] : null}
+              {@const left = open.length ? open : stop.targets}
+              <li data-testid="exo-stop" data-stop={stop.system.id64}>
+                <SystemTile
+                  name={stop.system.name}
+                  star={stop.targets[0].star?.star_class}
+                  number={places.get(stop.system.id64)}
+                  picked={opened?.stop.system.id64 === stop.system.id64}
+                  faded={open.length === 0}
+                  data-testid="exo-row"
+                >
+                  {#snippet under()}<span data-testid="exo-trip"
+                      >{wayTo(stop)}</span
+                    >
+                    <NoteMark note={myNotes.of(stop.system.id64)} />{/snippet}
+                  {#snippet dial()}<ChanceDial planets={open} />{/snippet}
+                  <div class="planets">
+                    {#if alone}
+                      <div class="planet">
+                        {@render planetName(stop, alone)}
+                        {@render bonus(alone)}
+                      </div>
+                    {:else}
+                      <p class="trip">
+                        {planets.length === 1
+                          ? '1 planet left'
+                          : `${planets.length} planets on one trip`}
+                      </p>
+                      {#each planets as target (target.body_id)}
+                        <div
+                          class="planet"
+                          class:marked={marks[target.body_id] !== undefined ||
+                            target.sampled_at}
+                          data-testid="exo-planet"
+                        >
+                          {@render planetName(stop, target)}
+                          {@render chance(target)}
+                          <span class="pay"
+                            >{millions(target.pay_cr, 0)}{stop.evidence ===
+                              'known' && target.evidence !== 'known'
+                              ? ' if it is there'
+                              : ''}</span
+                          >
+                          {@render bonus(target)}
+                        </div>
+                      {/each}
+                    {/if}
+                  </div>
+                  <p class="worth">
+                    <strong>{millions(worthTogether(stop, left), 0)}</strong>
+                    <span
+                      >{stop.evidence !== 'known'
+                        ? 'if it is there'
+                        : perHour(stop, open)
+                          ? `${millions(stop.cr_per_hour, 0)} an hour`
+                          : ''}</span
+                    >
+                  </p>
+                  {#snippet actions()}
+                    {#if open.length === 0}
+                      <Badge tone="quiet">{offTheList(stop, marks)}</Badge>
+                      {#if unsampled(stop).length > 0}
+                        <Key
+                          aria-label={`Put back ${stop.system.name}`}
+                          onclick={() => markPlanets(stop.targets, null)}
+                          >Put back</Key
+                        >
+                      {/if}
+                    {:else}
+                      <Key
+                        aria-label={`Done with ${stop.system.name}`}
+                        onclick={() => markPlanets(open, 'done')}>Done</Key
+                      >
+                      <Key
+                        aria-label={`Skip ${stop.system.name}`}
+                        title={skipMeans}
+                        onclick={() => markPlanets(open, 'skip')}>Skip</Key
+                      >
+                      <AddToTrip
+                        stops={[asStop({ stop, open })]}
+                        about={stop.system.name}
+                        {trips}
+                      />
+                    {/if}
+                  {/snippet}
+                </SystemTile>
+              </li>
+            {/each}
+          </FoundList>
         {/if}
-        {#if markedHere + sampledHere > 0}
-          <label>
-            <input type="checkbox" bind:checked={showMarked} />
-            {showLeftOut(markedHere, sampledHere)}
-          </label>
-        {/if}
+        <div class="more">
+          {#if rows.length < listed.length}
+            <Key onclick={() => (everyRow = true)} data-testid="exo-every-row"
+              >Show all {listed.length}</Key
+            >
+          {/if}
+          {#if markedHere + sampledHere > 0}
+            <label>
+              <input type="checkbox" bind:checked={showMarked} />
+              {showLeftOut(markedHere, sampledHere)}
+            </label>
+          {/if}
+        </div>
       </div>
     {/if}
   </SearchStage>
 {/if}
 
-{#if opened && answer}
-  {@const { stop, target } = opened}
+{#if opened && measured}
+  {@const { target } = opened}
+  {@const id64 = opened.stop.system.id64}
+  {@const stop =
+    measured.stops.find((one) => one.system.id64 === id64) ?? opened.stop}
   {#key target.body_id}
     <TargetPanel
       {target}
       {stop}
       {now}
-      start={answer.start.name}
+      start={measured.start.name}
       mark={marks[target.body_id] ?? null}
       {skipMeans}
       onmark={(as) => {
@@ -879,6 +1028,32 @@
     color: var(--text);
     font-size: 0.88rem;
     line-height: 1.6;
+  }
+  /* Its parts stand under one another as if it were not there. */
+  .list {
+    display: contents;
+  }
+  /* Whose place, one under the other: a name and a time are long for a
+     switch. */
+  form :global(.commander-switch) {
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+  }
+  form :global(.commander-switch button) {
+    padding: 0.3rem 0.5rem;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  /* As high with its key as without, so that nothing moves when that comes. */
+  .summary .whose {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.75rem;
+    min-height: 2.25rem;
+  }
+  .whose span {
+    color: var(--text);
   }
   .legend {
     display: flex;

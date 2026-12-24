@@ -5,11 +5,12 @@ import { ApiError } from '@ed-finder/api-client/core';
 import { figure, LANGUAGE, millions } from '$lib/words/figures';
 import type {
   ExobiologyFind,
-  ExobiologyLastSeen,
   ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
 } from '$lib/api/client';
+import { ago as agoToTheMinute } from '$lib/features/haul/carrier-link';
+import type { Seen } from '$lib/features/last-seen/last-seen';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 
 export { millions };
@@ -213,19 +214,15 @@ export function starReason(target: ExobiologyTarget): string {
     : 'Not known. Under a class G, A, B or O star it would not be there.';
 }
 
-/** Whether a place the member was seen in is no older than a day: then the
- * page looks around it without being asked. */
-export function isFresh(seenAt: string | null | undefined, now: Date): boolean {
-  const age = now.getTime() - Date.parse(seenAt ?? '');
-  return age <= 86_400_000;
-}
-
-/** Where the member was last seen, and how ED-Finder knows. */
-export function lastSeenLine(seen: ExobiologyLastSeen, now: Date): string {
-  if (!seen.seen_at) return '';
-  const when = ago(seen.seen_at, now);
-  if (seen.source === 'plugin') return `From the plugin, ${when}.`;
-  return seen.source === 'construction_site'
+/** How ED-Finder knows where the member was last seen. */
+export function lastSeenLine(
+  { seen_at, source }: Pick<Seen, 'seen_at' | 'source'>,
+  nowMs: number,
+): string {
+  if (!seen_at) return '';
+  const when = agoToTheMinute(seen_at, nowMs);
+  if (source === 'plugin') return `From the plugin, ${when}.`;
+  return source === 'construction_site'
     ? `The last construction site you docked at, ${when}.`
     : `From your journals, ${when}.`;
 }

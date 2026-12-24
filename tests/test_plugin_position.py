@@ -268,10 +268,15 @@ def test_the_page_starts_from_it_when_it_is_the_newest_and_only_for_its_own_memb
         return nothing, await ask.page(), await ask.page("theirs")
 
     nothing, mine, theirs = through(database, scenario)
-    assert nothing["system"] is None and theirs == nothing
+    assert nothing["system"] is None and theirs == {**nothing, "commanders": []}
+    assert [one["system"] for one in nothing["commanders"]] == [None, None]
     # Of two commanders, the one who moved last.
     assert (mine["system"]["id64"], mine["source"]) == (str(THERE), "plugin")
     assert datetime.fromisoformat(mine["seen_at"]) == NOON + timedelta(hours=1)
+    # Each of them has a place of their own, the one who moved last first.
+    assert [(one["journal_fid"], one["system"]["id64"], datetime.fromisoformat(one["seen_at"]))
+            for one in mine["commanders"]] == [
+        (SECOND_FID, str(THERE), NOON + timedelta(hours=1)), (MY_FID, str(HERE), NOON)]
 
 
 @pg

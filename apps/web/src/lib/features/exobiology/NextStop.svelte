@@ -175,6 +175,12 @@
 </section>
 
 <style>
+  /* The tile is as high as its own row, so that what is said has a place under
+     it. */
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
   .next {
     margin: 0 0 0.1rem;
     color: var(--heading);
@@ -205,7 +211,7 @@
   }
   .exo-said {
     min-height: 1.4rem;
-    margin: 0.5rem 0.35rem 0;
+    margin: 0.35rem 0.35rem 0;
     color: var(--text-muted);
     font-size: 0.85rem;
   }

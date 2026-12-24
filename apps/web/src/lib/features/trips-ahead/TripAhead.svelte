@@ -14,7 +14,6 @@
     X,
   } from '@lucide/svelte';
   import {
-    getExobiologyLastSeen,
     getHaulCarriers,
     getWhereToSellFrom,
     type JournalTrip,
@@ -42,7 +41,10 @@
   } from '$lib/features/exobiology/selling';
   import RunByYours from '$lib/features/exobiology/RunByYours.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import { ago } from '$lib/features/haul/carrier-link';
   import { lightYears } from '$lib/features/haul/haul';
+  import type { Seen } from '$lib/features/last-seen/last-seen';
+  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import TripForm from '$lib/features/map/TripForm.svelte';
   import type { Trips } from '$lib/features/map/trips.svelte';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
@@ -124,13 +126,7 @@
   let keep = $state<HTMLElement>();
   let list = $state<HTMLOListElement>();
 
-  const seen = createQuery(() => ({
-    queryKey: queryKeys.lastSeen(account),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getExobiologyLastSeen(signal),
-    staleTime: 60_000,
-    retry: 0,
-  }));
+  const where = createLastSeen();
   const carriers = createQuery(() => ({
     queryKey: queryKeys.carriers(account),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -178,18 +174,36 @@
         null)
       : null;
 
-  type Start = { value: string; text: string; at: Point; id64: string };
+  /** Who flies it: the one who has it in EDMC, or whose place is gone by. */
+  const flying = $derived(
+    (running?.commander ? where.of(running.commander) : null) ?? where.chosen,
+  );
+  type Start = {
+    value: string;
+    text: string;
+    at: Point;
+    id64: string;
+    seen?: Seen;
+  };
   const starts = $derived.by((): Start[] => [
-    ...(seen.data?.system && seen.data.place
-      ? [
-          {
-            value: 'here',
-            text: `${seen.data.system.name} (where you are)`,
-            at: seen.data.place,
-            id64: seen.data.system.id64,
-          },
-        ]
-      : []),
+    // Each of two commanders is somewhere else.
+    ...where.each.flatMap((seen) =>
+      seen.place
+        ? [
+            {
+              value: `here${seen.fid ?? ''}`,
+              text: `${seen.system.name} (${
+                seen.commander
+                  ? `${seen.commander}, ${ago(seen.seen_at, where.now)}`
+                  : 'where you are'
+              })`,
+              at: seen.place,
+              id64: seen.system.id64,
+              seen,
+            },
+          ]
+        : [],
+    ),
     ...(carriers.data?.carriers ?? []).flatMap((one) =>
       one.place && one.system_id64
         ? [
@@ -208,14 +222,15 @@
     from === FIRST
       ? null
       : (starts.find((one) => one.value === from) ??
-          (starts[0]?.value === 'here' ? starts[0] : null)),
+          starts.find((one) => one.seen && one.seen === flying) ??
+          null),
   );
   /** Where the way that is left begins. */
   const startAt = $derived(
     start?.at ?? (done ? (places[stops[done - 1].system_id64] ?? null) : null),
   );
 
-  const longest = $derived(seen.data?.longest_jump?.ly ?? null);
+  const longest = $derived((start?.seen ?? flying)?.longest_jump?.ly ?? null);
   const range = $derived(jumpRange(typedRange) ?? longest);
   /** "from Sol (where you are), 30 ly a jump". */
   const settingInWords = $derived(
@@ -541,7 +556,7 @@
         {places}
         start={start?.id64 ?? null}
         {startAt}
-        waiting={seen.isLoading || carriers.isLoading}
+        waiting={!where.settled || carriers.isLoading}
         rangeLy={range}
         endsThere={trip.ends_there}
         noted={planned.noted}
