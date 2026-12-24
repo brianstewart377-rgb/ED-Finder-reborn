@@ -613,9 +613,11 @@ describe('the Haul page', () => {
       links: [],
     });
     render(HaulBoard);
-    expect(await screen.findByTestId('haul-carrier-link-button')).toBeTruthy();
+    await screen.findByTestId('haul-setup');
     // It waits in the panel: nothing opens by itself.
     expect(screen.getByTestId('haul-carrier-panel')).not.toBeVisible();
+    await fireEvent.click(screen.getByTestId('haul-carrier-open'));
+    expect(await screen.findByTestId('haul-carrier-link-button')).toBeVisible();
   });
 
   describe('the one place to set up a carrier', () => {
@@ -699,8 +701,8 @@ describe('the Haul page', () => {
       });
       vi.mocked(api.getCarrierLink).mockResolvedValue(links());
       render(HaulBoard);
+      await fireEvent.click(await screen.findByTestId('haul-carrier-open'));
       await screen.findByTestId('haul-carrier-link-button');
-      await fireEvent.click(screen.getByTestId('haul-carrier-open'));
       const panel = screen.getByTestId('haul-carrier-panel');
       expect(
         within(panel)

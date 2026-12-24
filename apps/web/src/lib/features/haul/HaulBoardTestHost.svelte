@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  // The page as it is once it has settled: the parts that a press opens are
+  // here. How they come is HaulBoard.late.test.ts.
+  import { lateParts } from './late-parts';
+  await lateParts.fetch();
+</script>
+
 <script lang="ts">
   // The Haul page's board as the app renders it: inside the app's query
   // client, which the system picker in Where to buy needs.

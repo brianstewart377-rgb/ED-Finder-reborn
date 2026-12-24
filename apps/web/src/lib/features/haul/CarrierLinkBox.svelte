@@ -7,18 +7,15 @@
   // who has nothing agreed and is not offered the button: the button appears
   // only while the site has its lock key and the member signed in recently.
   // The site enforces both; this only hides.
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import { frontierLoginUrl } from '$lib/api/auth';
-  import { onComingBack } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import {
     agreeToCarrierFuel,
-    getCarrierLink,
     removeCarrierLink,
     startCarrierLink,
     type CarrierLink,
-    type CarrierLinkAnswer,
   } from '$lib/api/client';
   import {
     BUTTON_TEXT,
@@ -37,14 +34,17 @@
     statusLine,
     type Counted,
   } from './carrier-link';
+  import {
+    createCarrierLinkAsking,
+    type CarrierLinkAsking,
+  } from './carrier-link-asking.svelte';
 
   let {
     returnTo = '/build/haul',
     search = typeof location === 'undefined' ? '' : location.search,
     now = () => Date.now(),
     go = (url: string) => location.assign(url),
-    answer = $bindable(null),
-    failed = $bindable(false),
+    asking: given,
     counted = null,
     onreturned,
   }: {
@@ -55,10 +55,8 @@
     now?: () => number;
     /** Sends the browser to Frontier. */
     go?: (url: string) => void;
-    /** What the site says about the links, for the page's Carrier button. */
-    answer?: CarrierLinkAnswer | null;
-    /** True when the site could not be asked. */
-    failed?: boolean;
+    /** The page's own asking about the links; without one the box asks. */
+    asking?: CarrierLinkAsking;
     /** What Haul counts on the carriers now. */
     counted?: Counted | null;
     /** Called once the member is seen to be back from a sign-in this box sent
@@ -66,15 +64,13 @@
     onreturned?: () => void;
   } = $props();
 
-  let busy = $state(false);
+  const asking = untrack(() => given ?? createCarrierLinkAsking(now));
+  const answer = $derived(asking.answer);
   let problem = $state<string | null>(null);
   let dismissed = $state(false);
-  // The site accepts the button only for a short while after a sign-in. It
-  // says how long is left when it answers; the page counts down from there
-  // with its own clock, so a clock that is out cannot make it wrong.
-  let loadedAt = $state(now());
-  /** When it was asked last, answered or not. */
-  let askedAt = 0;
+  const trouble = $derived(
+    asking.failed ? 'The carrier link could not be checked just now.' : problem,
+  );
   let clock = $state(now());
 
   const note = $derived(
@@ -88,14 +84,18 @@
   const leftMs = $derived(
     answer === null
       ? 0
-      : answer.recent_seconds_left * 1000 - Math.max(0, clock - loadedAt),
+      : answer.recent_seconds_left * 1000 -
+          Math.max(0, clock - asking.loadedAt),
   );
   const fresh = $derived(answer !== null && leftMs > 0);
   const pressBefore = $derived(
-    new Date(clock + leftMs).toLocaleTimeString(LANGUAGE, {
-      hour: '2-digit',
-      minute: '2-digit',
-    }),
+    new Date(Math.max(clock, asking.loadedAt) + leftMs).toLocaleTimeString(
+      LANGUAGE,
+      {
+        hour: '2-digit',
+        minute: '2-digit',
+      },
+    ),
   );
   const attention = $derived(
     answer !== null && answer.links.some((link) => needsYou(link)),
@@ -140,28 +140,6 @@
     return cause instanceof Error ? cause.message : String(cause);
   }
 
-  /** `quietly`: the page does it by itself, and what it says stays when the
-   * site does not answer. */
-  async function load(quietly = false): Promise<void> {
-    askedAt = now();
-    try {
-      const next = await getCarrierLink();
-      answer =
-        next && typeof next === 'object' && Array.isArray(next.links)
-          ? next
-          : null;
-      failed = false;
-      loadedAt = now();
-      clock = loadedAt;
-    } catch (cause) {
-      // Not signed in is not a problem to report here; the page says so.
-      if (!quietly && !(cause instanceof ApiError && cause.status === 401)) {
-        failed = true;
-        problem = 'The carrier link could not be checked just now.';
-      }
-    }
-  }
-
   /** Signs the member in again, without signing them out first: Frontier
    * sends them back to this panel with a fresh sign-in, and the button
    * appears. */
@@ -171,16 +149,17 @@
 
   async function press(): Promise<void> {
     if (!answer) return;
-    busy = true;
+    asking.busy = true;
     problem = null;
     try {
       go(await startCarrierLink(returnTo, CONSENT_VERSION));
     } catch (cause) {
       problem = explain(cause);
-      busy = false;
+      asking.busy = false;
       // A refused sign-in means the time ran out: ask again, so the page
       // stops offering the button.
-      if (cause instanceof ApiError && cause.status === 403) await load();
+      if (cause instanceof ApiError && cause.status === 403)
+        await asking.load();
     }
   }
 
@@ -188,53 +167,39 @@
   let withoutFuel = $state.raw(saidNoToFuel(storage));
 
   async function readFuelToo(link: CarrierLink): Promise<void> {
-    busy = true;
+    asking.busy = true;
     problem = null;
     try {
       await agreeToCarrierFuel(link.journal_fid, CONSENT_VERSION);
-      await load();
+      await asking.load();
     } catch (cause) {
       problem = explain(cause);
     } finally {
-      busy = false;
+      asking.busy = false;
     }
   }
 
   async function remove(link: CarrierLink): Promise<void> {
-    busy = true;
+    asking.busy = true;
     problem = null;
     try {
       await removeCarrierLink(link.journal_fid);
       dismissed = true;
-      await load();
+      await asking.load();
     } catch (cause) {
       problem = explain(cause);
     } finally {
-      busy = false;
+      asking.busy = false;
     }
   }
 
-  /** The page is left open for hours, and its Carrier button says when the last
-   * list came. A few rows of the member's own. */
-  const AGAIN_EVERY_MS = 5 * 60_000;
-  function again(): void {
-    if (busy || !answer || now() - askedAt < AGAIN_EVERY_MS) return;
-    void load(true);
-  }
-
   onMount(() => {
-    void load().then(() => {
-      if (cameBack(search, answer?.links.length ?? 0)) onreturned?.();
-    });
-    const timer = setInterval(() => {
-      clock = now();
-      if (document.visibilityState === 'visible') again();
-    }, 15_000);
-    const stop = onComingBack(again);
-    return () => {
-      clearInterval(timer);
-      stop();
-    };
+    if (!given)
+      void asking.load().then(() => {
+        if (cameBack(search, asking.answer?.links.length ?? 0)) onreturned?.();
+      });
+    const timer = setInterval(() => (clock = now()), 15_000);
+    return () => clearInterval(timer);
   });
 </script>
 
@@ -266,7 +231,7 @@
               <button
                 type="button"
                 class="secondary-button"
-                disabled={busy}
+                disabled={asking.busy}
                 onclick={() => void remove(link)}
                 data-testid="haul-carrier-link-remove">Remove</button
               >
@@ -276,7 +241,7 @@
                   <button
                     type="button"
                     class="secondary-button"
-                    disabled={busy}
+                    disabled={asking.busy}
                     onclick={() => void readFuelToo(link)}>{FUEL_YES}</button
                   >
                   <button
@@ -307,7 +272,7 @@
         <button
           type="button"
           class="primary-button"
-          disabled={busy}
+          disabled={asking.busy}
           onclick={() => void press()}
           data-testid="haul-carrier-link-button">{BUTTON_TEXT}</button
         >
@@ -327,13 +292,13 @@
           data-testid="haul-carrier-link-signin">Sign in again</button
         >
       {/if}
-      {#if problem}<p role="alert" data-testid="haul-carrier-link-problem">
-          {problem}
+      {#if trouble}<p role="alert" data-testid="haul-carrier-link-problem">
+          {trouble}
         </p>{/if}
     </div>
   </section>
-{:else if problem}
-  <p role="alert" data-testid="haul-carrier-link-problem">{problem}</p>
+{:else if trouble}
+  <p role="alert" data-testid="haul-carrier-link-problem">{trouble}</p>
 {/if}
 
 <style>
