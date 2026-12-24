@@ -16,10 +16,10 @@ from edfinder_choices import (
     SEND_EXPLORATION_MEANS, SHOW_TARGET, SHOW_TARGET_MEANS, SITE_SETTING, TELL_CARRIER, TELL_CARRIER_MEANS, TELL_PLACE,
     TELL_PLACE_MEANS)
 from edfinder_sending import ADDRESS, VERSION, safe_address
-from edfinder_window import _answered_not_sent, _open_account_page, _queue_past_journals, _show_deaths_line
+from edfinder_window import _answered_not_sent, _open_account_page, _queue_past_journals, _show_deaths_line, _show_unread
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _explore_choice, _last_fid, _post, _settings, _target_choice, _tell,
-    _ui)
+    _ui, _unread)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
@@ -119,6 +119,9 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
         _explore_choice().choose(bool(_ui["explore_var"].get()), seen=bool(_ui.get("tab_seen")))
         _show_deaths_line()
         _answered_not_sent()
+        if _explore_choice().on():
+            _unread().take_back("past")
+            _show_unread()
     if _ui.get("target_var") is not None:
         _target_choice().choose(bool(_ui["target_var"].get()), _ui["range_var"].get(), _ui["distance_var"].get())
     _save_settings()

@@ -275,7 +275,8 @@ you switch it on:
    years of journals can take half an hour, the newest first. EDMC's main window
    counts the lines, and says **Done** at the end.
    ED-Finder takes 200,000 new lines a day: with more than that, press it again
-   the next day.
+   the next day. If the box was empty, the window says that your exploration was
+   **not** sent, until you press **OK, read**.
 
 - **What is sent:** your jumps (and your fleet carrier's, with you aboard), your
   scans, mapping, samples, your sales of scans and samples, and your deaths. Each

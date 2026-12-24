@@ -12,7 +12,7 @@ import edfinder_wiring as wiring
 from edfinder_choices import DEATHS_LINE, NEWER_LINE, NOT_SENT_LINE
 from edfinder_past import queue_past_journals
 from edfinder_watcher import changes_what_is_on_board
-from edfinder_wiring import DEFAULT_SITE, _explore_choice, _journal_folder, _settings, _status, _tell, _ui
+from edfinder_wiring import DEFAULT_SITE, _explore_choice, _journal_folder, _settings, _status, _tell, _ui, _unread
 
 COPY, COPIED = "Copy name", "Copied"
 # EDMC's window is as wide as the widest line in it: a longer one goes on below, so that
@@ -26,6 +26,20 @@ def _show_status(_event: Any = None) -> None:
         text = _status.get_nowait()
     if text is not None and _ui.get("status") is not None:
         _ui["status"]["text"] = text
+        _show_unread()
+
+
+def _show_unread() -> None:
+    if _ui.get("unread") is None:
+        return
+    text = _unread().text()
+    _ui["unread_text"]["text"] = text
+    _show_or_hide("unread", bool(text))
+
+
+def _put_unread_away() -> None:
+    _unread().read()
+    _show_unread()
 
 
 def _show_site() -> None:
@@ -207,6 +221,12 @@ def plugin_app(parent: Any) -> Any:
     _ui["newer_text"].grid(row=0, column=0, columnspan=2, sticky=tk.W)
     tk.Button(_ui["newer"], text="Open Account page", command=_get_newer).grid(row=1, column=0, sticky=tk.W)
     tk.Button(_ui["newer"], text="Not now", command=_put_newer_away).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
+    # Below the button whose end it can be about.
+    _ui["unread"] = tk.Frame(frame)
+    _ui["unread"].grid(row=9, column=0, columnspan=2, sticky=tk.EW)
+    _ui["unread_text"] = tk.Label(_ui["unread"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
+    _ui["unread_text"].grid(row=0, column=0, sticky=tk.W)
+    tk.Button(_ui["unread"], text="OK, read", command=_put_unread_away).grid(row=1, column=0, sticky=tk.W)
     _ui["frame"] = frame
     frame.bind("<<EDFinderStatus>>", _show_status)
     frame.bind("<<EDFinderTarget>>", _show_target)
@@ -216,6 +236,7 @@ def plugin_app(parent: Any) -> Any:
     _show_target()
     _show_newer()
     _show_deaths_line()
+    _show_unread()
     return frame
 
 

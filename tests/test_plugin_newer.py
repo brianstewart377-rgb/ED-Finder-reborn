@@ -161,8 +161,27 @@ def test_what_was_said_before_that_is_there_too_and_no_line_makes_the_window_wid
     assert edmc.ui["status"]["text"] == "Waiting for the game"
     edmc.ui["frame"].bound["<Map>"](None)
     assert edmc.ui["status"]["text"] == "Connected to ED-Finder"
-    for line in ("status", "site", "goods", "planets", "target_text", "not_sent", "newer_text"):
+    for line in ("status", "site", "goods", "planets", "target_text", "not_sent", "newer_text", "unread_text"):
         assert 0 < int(edmc.ui[line]["wraplength"]) <= 420, line
+
+
+def test_what_must_be_read_stays_under_the_buttons_until_ok_and_goes_when_the_box_is_ticked(edmc, monkeypatch):
+    ui = edmc.ui
+    assert not ui["unread"].shown
+    plugin._unread().say("past", plugin.PAST_NOT_SENT)
+    plugin._tell("Done: 3 new lines sent. Your exploration was not sent")
+    plugin._tell("Sent 4 events · 12:01")
+    assert ui["unread"].shown and "NOT sent" in ui["unread_text"]["text"]
+    # EDMC started again.
+    edmc.start()
+    assert ui["unread"].shown
+    Button.made["OK, read"]()
+    assert not ui["unread"].shown and not plugin._unread().text()
+    plugin._unread().say("past", plugin.PAST_NOT_SENT)
+    plugin._show_status()
+    monkeypatch.setitem(ui, "explore_var", types.SimpleNamespace(get=lambda: 1))
+    plugin.prefs_changed("Test Pilot", False)
+    assert not ui["unread"].shown
 
 
 def test_a_site_that_takes_it_back_takes_the_line_away(edmc):

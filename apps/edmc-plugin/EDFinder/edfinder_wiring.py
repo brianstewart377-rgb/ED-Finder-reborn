@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from edfinder_choices import (
-    KEY_SETTING, SITE_SETTING, CarrierChoice, ExploreChoice, PlaceChoice, TargetChoice)
+    KEY_SETTING, SITE_SETTING, CarrierChoice, ExploreChoice, PlaceChoice, TargetChoice, Unread)
 from edfinder_follow import Follower
 from edfinder_sending import Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
@@ -67,6 +67,10 @@ def _explore_choice() -> ExploreChoice:
 
 def _carrier_choice() -> CarrierChoice:
     return CarrierChoice(_config)
+
+
+def _unread() -> Unread:
+    return Unread(_config)
 
 
 def _target_choice() -> TargetChoice:
