@@ -5,6 +5,7 @@ import { findHome, findOptions } from './find-home';
 describe('where the app opens Find', () => {
   it('opens Find by economy with nothing chosen', () => {
     expect(findHome()).toBe('/find?by=economy');
+    expect(findHome()).toBe(`/find?${findOptions(new URLSearchParams())}`);
     expect(
       parseEconomySearchParams(new URL(findHome(), 'http://l').searchParams),
     ).toEqual({

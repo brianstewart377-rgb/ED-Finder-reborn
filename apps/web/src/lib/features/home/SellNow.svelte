@@ -10,7 +10,7 @@
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
   import { auth } from '$lib/auth/auth';
-  import { onDay } from '$lib/features/exobiology/exobiology';
+  import { onDay } from '$lib/words/on-day';
   import {
     OWN_HELP,
     ownElsewhere,

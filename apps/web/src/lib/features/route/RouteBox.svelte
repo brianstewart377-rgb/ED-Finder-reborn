@@ -9,7 +9,7 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
-  import { onDay } from '$lib/features/exobiology/exobiology';
+  import { onDay } from '$lib/words/on-day';
   import { fromArrival, isStale } from '$lib/features/haul/haul';
   import { thisMinute } from '$lib/words/this-minute';
   import RouteKeys from './RouteKeys.svelte';

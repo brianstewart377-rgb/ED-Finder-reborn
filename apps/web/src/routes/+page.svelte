@@ -4,7 +4,7 @@
   import { asset, resolve } from '$app/paths';
   import { auth } from '$lib/auth/auth';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
-  import { findHome } from '$lib/features/explore/find-home';
+  import { findHome } from '$lib/features/explore/find-link';
   import HomeFind from '$lib/features/home/HomeFind.svelte';
   import HomeNow from '$lib/features/home/HomeNow.svelte';
   import { rememberedPlansOf } from '$lib/persistence/stores';

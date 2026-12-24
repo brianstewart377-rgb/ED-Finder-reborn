@@ -8,7 +8,7 @@
   import { getSystemSummary, type AutocompleteSystem } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
   import type { Id64 } from '$lib/domain/id64';
-  import { findHome } from '$lib/features/explore/find-home';
+  import { findHome } from '$lib/features/explore/find-link';
   import SystemSwitch from '$lib/features/factions/SystemSwitch.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
