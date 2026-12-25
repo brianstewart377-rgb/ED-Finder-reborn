@@ -26,7 +26,7 @@ from tests.test_journal_upload import database, journal_database  # noqa: E402, 
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import before_them, flown_past, my_samples, own_visits, targets  # noqa: E402
+from edfinder_api.exobiology import before_them, codex, flown_past, my_samples, own_visits, targets  # noqa: E402
 from edfinder_api.exobiology import position  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import flight_log, holes, store  # noqa: E402
@@ -703,6 +703,9 @@ def test_only_the_members_own_rows_are_looked_into(many_members, mode):
         # By the system, or by the system and the body: there is an index for each.
         (my_samples.NAMES_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (my_samples.SAMPLED_SQL, [account, systems], "SystemAddress"),
+        (codex.FINDS_SQL, [account, commanders, codex.LINES_MAX + 1], ""),
+        (codex.SCANNED_SQL, [account, commanders, ["M", "K"], ["High metal content body"], codex.SCANNED_MAX + 1], ""),
+        (codex.STAR_POS_SQL, [account, systems], "SystemAddress"),
         (before_them.WALKED_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (own_visits.OWN_SQL, [account, list(own_visits._EVENTS), systems], "SystemAddress"),
     ]
