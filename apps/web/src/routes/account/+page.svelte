@@ -5,6 +5,7 @@
   import AccountIdentityPanel from '$lib/components/AccountIdentityPanel.svelte';
   import JournalAccountPanel from '$lib/components/JournalAccountPanel.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import MyData from '$lib/components/MyData.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
 </script>
@@ -31,7 +32,7 @@
     {#key $auth.user?.account_id}
       <JournalAccountPanel>
         {#snippet first()}<PluginKeysPanel />{/snippet}
-        {#snippet beside()}<AccountIdentityPanel />{/snippet}
+        {#snippet beside()}<AccountIdentityPanel /><MyData />{/snippet}
       </JournalAccountPanel>
     {/key}
   {:else if $auth.error}
