@@ -810,6 +810,33 @@ Not built yet: an encrypted copy off-site, and a restore test that runs by
 itself. So the backups cover the loss of the database's drive, and not the
 loss of everything in the house.
 
+## Pictures for My codex
+
+Players' own pictures of what the game's codex can log, from the Canonn Research
+Group, which said they may be used with credit. None of them is in this repository:
+each installation fetches its own. `deploy/edfinder-codex-pictures.service` runs
+`deploy/codex_pictures.py run` whenever the galaxy update has ended, well or badly, and
+fetches up to 150 a night until all are there, about a week. After that it looks at
+Canonn's list once a week and fetches only what is new.
+
+They are strangers' files, so the work is done in three containers, one after the
+other: one that fetches and never opens a picture; one that opens them, and has no
+network, no database, no settings and no rights; and one that looks at the small copies
+that were drawn, and keeps them (`v3_state.codex_picture`, migration `064`). The site
+serves the copies to signed-in members, and the page never loads anything from Canonn.
+The credit stands beside each picture.
+
+Members' finds are fetched first. The job asks the database for the names of
+the entries alone, all members together, and its log does not say which they are.
+
+It is a job of its own, so it cannot hold up the galaxy update or make it fail. When it goes wrong it says so
+in one line and carries on the next night. The table is about 20 MB and in no
+small backup, because all of it can be fetched again. On the Pi, this says how many there are:
+
+```bash
+sudo python3 /opt/edfinder/codex_pictures.py status
+```
+
 ## Hearing when a nightly job fails
 
 A nightly job that fails, or does not run at all, would otherwise tell nobody.

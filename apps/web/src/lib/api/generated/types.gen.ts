@@ -881,6 +881,7 @@ export type CodexColour = {
      * Because
      */
     because?: string | null;
+    picture?: CodexPicture | null;
 };
 
 /**
@@ -939,6 +940,26 @@ export type CodexFind = {
      * Times
      */
     times: number;
+};
+
+/**
+ * CodexPicture
+ *
+ * A picture of a species or a colour, for the codex's answer.
+ */
+export type CodexPicture = {
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Thumb
+     */
+    thumb: string;
+    /**
+     * Credit
+     */
+    credit: string;
 };
 
 /**
@@ -1011,6 +1032,7 @@ export type CodexSpecies = {
      * Colours
      */
     colours: Array<CodexColour>;
+    picture?: CodexPicture | null;
 };
 
 /**

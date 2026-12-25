@@ -1,0 +1,26 @@
+# New for the Pi: 25 December 2026.
+#
+# Fetch the next pictures for My codex (deploy/codex_pictures.py): about 150 a
+# night until they are all there, and after that only what is new.
+#
+# Started whenever the galaxy update has ended, well or badly (the OnSuccess= and
+# OnFailure= lines in its unit). It has no timer. As it is a job of its own, it can
+# neither hold up the galaxy update nor make it fail, and it reports to nobody:
+# when it goes wrong, a picture is missing, and it says so in one line in the log.
+#
+# By hand, which does no harm at any time:
+#     sudo systemctl start --no-block edfinder-codex-pictures.service
+[Unit]
+Description=ED-Finder: fetch pictures for My codex
+# After whatever else is running by then.
+After=docker.service network-online.target edfinder-state-refresh.service edfinder-galaxy-update.service edfinder-find-warmup.service edfinder-backup-full.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/edfinder/codex_pictures.py run
+# Be gentle with the machine: this is background work.
+Nice=15
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# It ends by itself after half an hour.
+TimeoutStartSec=45min

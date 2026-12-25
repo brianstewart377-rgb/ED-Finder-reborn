@@ -8,6 +8,7 @@ tests/test_codex_database.py reads the same from PostgreSQL.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime, timezone
 import json
 import os
@@ -24,7 +25,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://codex-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import codex, regions  # noqa: E402
+from edfinder_api.exobiology import codex, codex_pictures, regions  # noqa: E402
 from edfinder_api.routers import exobiology_codex as route  # noqa: E402
 from tests.helpers import my_codex as c, my_journal as j  # noqa: E402
 
@@ -33,8 +34,18 @@ STRATUM, ACUS = "Stratum Tectonicas", "Frutexa Acus"
 DAY = "2026-12-{:02}T12:00:00Z".format
 
 
+# Made up, as the photographers' names are. One of them is what a stranger might
+# have chosen to do harm with: it is text, on the page too.
+PICTURES = {code: codex_pictures.Picture(code, who, digest) for code, who, digest in (
+    ("stratum_07_k", "Test Commander One", "0123456789abcdef"), ("cone", "<b>Two</b>", "fedcba9876543210"))}
+
+
+def the_story() -> codex.Codex:
+    return replace(c.read_from(c.STORY, here=18), pictures=PICTURES)
+
+
 def recorded() -> dict:
-    return route.answer(c.read_from(c.STORY, here=18)).model_dump(mode="json")
+    return route.answer(the_story()).model_dump(mode="json")
 
 
 def test_the_browser_journeys_answer_is_this_codes_own():
@@ -340,13 +351,32 @@ def test_the_address_is_for_the_member_alone(get):
 
     async def reads(_, schema, account_id):
         asked.append((schema, account_id))
-        return c.read_from(c.STORY, here=18)
+        return the_story()
 
     assert get(reads, signed_in=False).status_code == 401 and asked == []
     response = get(reads)
     # Before there is a galaxy too: their journals say the most of it.
     assert response.json() == recorded() and asked == [(None, uuid.UUID(int=7))]
     assert response.headers["cache-control"] == "private, no-store"
+
+
+def test_a_picture_is_with_what_it_is_of():
+    species = {one.code: one for one in route.answer(the_story()).species}
+    stratum, cone = species["stratum_07"], species["cone"]
+    of_k = {
+        "url": "/api/v1/exobiology/codex/pictures/stratum_07_k/0123456789abcdef.webp",
+        "thumb": "/api/v1/exobiology/codex/pictures/stratum_07_k/0123456789abcdef-small.webp",
+        "credit": "Picture: CMDR Test Commander One, Canonn Research Group"}
+    assert {one.code for one in stratum.colours if one.picture} == {"k"}
+    # The species has none of its own, so it shows that of a colour.
+    assert [one.picture and one.picture.model_dump() for one in (stratum, *(one for one in stratum.colours if one.code == "k"))] == [
+        of_k, of_k]
+    assert cone.picture is not None and cone.picture.credit == "Picture: CMDR <b>Two</b>, Canonn Research Group"
+    assert {code for code, one in species.items() if one.picture} == {"stratum_07", "cone"}
+    of_its_own = codex_pictures.Picture("stratum_07", "Test Commander One", "0" * 16)
+    (one,) = [one for one in route.answer(replace(the_story(), pictures={**PICTURES, "stratum_07": of_its_own})).species
+              if one.code == "stratum_07"]
+    assert one.picture and one.picture.url == of_its_own.url
 
 
 @pytest.mark.parametrize("trouble", [asyncpg.exceptions.QueryCanceledError("canceled"), codex.TooManyFinds()])

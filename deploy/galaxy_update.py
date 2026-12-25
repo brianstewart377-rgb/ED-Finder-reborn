@@ -698,6 +698,18 @@ def job_name(command_name: str) -> str:
     return MARKETS_JOB_NAME if command_name == "markets" else JOB_NAME
 
 
+def to_the_database(settings: Settings, route: str) -> List[str]:
+    """How a job's container gets to the database."""
+    if route == "local":
+        # Share the database container's network and connect as a local client.
+        return ["--network", "container:" + settings.db_container,
+                "--env", "PGHOST=127.0.0.1", "--env", "PGPORT=5432",
+                "--env", "PGUSER=" + settings.db_user, "--env", "PGDATABASE=" + settings.db_name]
+    # Join the app's network and use the API's own connection settings.
+    return ["--network", settings.network, "--env-file", settings.api_env_file,
+            "--env", "EDFINDER_GALAXY_USE_DATABASE_URL=1"]
+
+
 def job_command(settings: Settings, route: str, image: str, command_name: str,
                 version: Dict[str, Any], limit: Optional[int], name: Optional[str],
                 extra: Tuple[str, ...] = ()) -> List[str]:
@@ -706,20 +718,7 @@ def job_command(settings: Settings, route: str, image: str, command_name: str,
     # Python as the container's first process ignores the polite stop signal,
     # so when systemd stopped this job (its time limit, or by hand) the job's
     # container went on working on its own, holding the name and the lock.
-    command = ["docker", "run", "--rm", "--init", "--name", job_name(command_name)]
-    if route == "local":
-        # Share the database container's network and connect as a local client.
-        command += [
-            "--network", "container:" + settings.db_container,
-            "--env", "PGHOST=127.0.0.1", "--env", "PGPORT=5432",
-            "--env", "PGUSER=" + settings.db_user, "--env", "PGDATABASE=" + settings.db_name,
-        ]
-    else:
-        # Join the app's network and use the API's own connection settings.
-        command += [
-            "--network", settings.network, "--env-file", settings.api_env_file,
-            "--env", "EDFINDER_GALAXY_USE_DATABASE_URL=1",
-        ]
+    command = ["docker", "run", "--rm", "--init", "--name", job_name(command_name), *to_the_database(settings, route)]
     if command_name in KEEPS_NOTES:
         command += ["--env", "EDFINDER_GALAXY_NOTES=/data"]
     command += [

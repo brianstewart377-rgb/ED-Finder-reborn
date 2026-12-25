@@ -31,6 +31,9 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   the game's within the distance, about 500 for 50 ly and never more than 5,184.
   How near people live to each system of these lists is one look into the
   inhabited systems (`exobiology/people.py`), for at most 600 of them.
+- **Strangers' files** are opened in one place only: the pictures for My codex, by the
+  nightly work, in a container that has no network, no database and no rights
+  (`deploy/codex_pictures.py`). The API and the page never open or fetch one.
 - `tests/test_exobiology.py` checks those numbers against `CLAUDE.md`, so a
   limit that changes is changed in the code, in `CLAUDE.md` and here.
 

@@ -6,9 +6,10 @@ Signed-in members only, their own finds only, and limited as Find's searches are
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 import time
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -17,8 +18,9 @@ from pydantic import BaseModel, ConfigDict
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import codex, regions
+from edfinder_api.exobiology import codex, codex_pictures, regions
 from edfinder_api.routers.exobiology import NOT_READ, PRIVATE
+from edfinder_api.routers.exobiology_codex_pictures import CodexPicture, said
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
@@ -54,6 +56,8 @@ class CodexColour(_Model):
     # catalogue does not say.
     hue: Optional[Hue] = None
     because: Optional[str] = None
+    # A player's, of this colour. None where there is none, or not yet.
+    picture: Optional[CodexPicture] = None
 
 
 class CodexSpecies(_Model):
@@ -72,6 +76,8 @@ class CodexSpecies(_Model):
     hue: Optional[Hue] = None
     # Empty where it has one look only.
     colours: list[CodexColour]
+    # Of the species itself, or else that of the first of its colours that has one.
+    picture: Optional[CodexPicture] = None
 
 
 class CodexFind(_Model):
@@ -122,6 +128,16 @@ def _region(number: int) -> CodexRegion:
     return CodexRegion(id=number, name=regions.NAMES[number] or "")
 
 
+def _species(one: dict[str, Any], pictures: Mapping[str, codex_pictures.Picture]) -> CodexSpecies:
+    code, colours = one["code"], one["colours"]
+    return CodexSpecies(
+        **{name: one[name] for name in ("code", "kind", "genus", "name", "value_cr")},
+        in_space=one.get("in_space", False), hue=one.get("hue"),
+        picture=said(codex_pictures.of_species(pictures, code, [colour["code"] for colour in colours])),
+        colours=[CodexColour(**{name: colour.get(name) for name in ("code", "name", "hue", "because")},
+                             picture=said(pictures.get(f"{code}_{colour['code']}"))) for colour in colours])
+
+
 def answer(read: codex.Codex) -> ExobiologyCodex:
     """The answer, from what was read."""
     fids = {number: fid for number, fid, _ in read.commanders}
@@ -129,10 +145,7 @@ def answer(read: codex.Codex) -> ExobiologyCodex:
         commanders=[CodexCommander(fid=fid, name=name) for _, fid, name in read.commanders],
         read_to=read.read_to, here=_region(read.here) if read.here else None,
         regions=[_region(number) for number in range(1, len(regions.NAMES))],
-        species=[CodexSpecies(**{name: one[name] for name in ("code", "kind", "genus", "name", "value_cr")},
-                              in_space=one.get("in_space", False), hue=one.get("hue"), colours=[
-            CodexColour(**{name: colour.get(name) for name in CodexColour.model_fields}) for colour in one["colours"]])
-            for one in codex.catalogue(read)],
+        species=[_species(one, read.pictures) for one in codex.catalogue(read)],
         finds=[CodexFind(
             species=one.first.species, colour=one.first.colour, region_id=one.region,
             commander_fid=fids[one.first.commander_id], first_at=one.first.first_at, system_id64=one.first.system_id64,

@@ -889,9 +889,9 @@ def test_the_warm_up_follows_the_jobs_that_read_the_most():
     assert warm["ExecStart"] == ["/usr/bin/python3 /opt/edfinder/edfinder_deploy.py warm"]
     # Started when the galaxy update or the full backup has ended well...
     for job in ("edfinder-galaxy-update.service", "edfinder-backup-full.service"):
-        assert unit_lines(job)["OnSuccess"] == ["edfinder-find-warmup.service"]
+        assert unit_lines(job)["OnSuccess"][0].split()[0] == "edfinder-find-warmup.service"
     # ...and when one part of the galaxy update went wrong: it has read as much...
-    assert unit_lines("edfinder-galaxy-update.service")["OnFailure"] == ["edfinder-find-warmup.service"]
+    assert unit_lines("edfinder-galaxy-update.service")["OnFailure"][0].split()[0] == "edfinder-find-warmup.service"
     # ...but not by the state refresh: the galaxy update follows it each night.
     assert "OnSuccess" not in unit_lines("edfinder-state-refresh.service")
     # It waits for any nightly job still running.

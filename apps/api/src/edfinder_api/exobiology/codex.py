@@ -50,7 +50,7 @@ import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import my_samples, regions, targets
+from edfinder_api.exobiology import codex_pictures, my_samples, regions, targets
 from edfinder_api.exobiology.my_samples import species_code
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
@@ -422,6 +422,8 @@ class Codex:
     # Whether all their scans could be read for stars and planets.
     scans_read: bool = True
     reported: frozenset[tuple[str, str | None, int]] | None = None
+    # By the code of an entry, with its colour where the picture is of one.
+    pictures: Mapping[str, codex_pictures.Picture] = field(default_factory=dict)
 
 
 def _named(code: str) -> str:
@@ -535,8 +537,18 @@ async def _reported(connection: asyncpg.Connection) -> frozenset[tuple[str, str 
         return await REPORTED.read(connection)
 
 
+async def _pictures(connection: asyncpg.Connection) -> dict[str, codex_pictures.Picture]:
+    """None where they cannot be read: the finds are what was asked for."""
+    try:
+        async with connection.transaction(readonly=True):
+            await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(targets.STATEMENT_TIMEOUT_MS))
+            return await codex_pictures.listed(connection)
+    except asyncpg.PostgresError:
+        return {}
+
+
 async def read(connection: asyncpg.Connection, schema: str | None, account_id: uuid.UUID) -> Codex:
     """The member's own rows and those of nobody else, and what is reported."""
     mine = await _own(connection, schema, account_id)
     return Codex(mine.commanders, mine.read_to, await _here(connection, schema, account_id), mine.finds, mine.systems,
-                 mine.bodies, mine.scans_read, await _reported(connection))
+                 mine.bodies, mine.scans_read, await _reported(connection), await _pictures(connection))

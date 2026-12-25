@@ -51,6 +51,16 @@ The site's logos, its two tab icons and the brushed-metal picture are
 ED-Finder's own work. The letters of the logos were drawn for the site and are
 not set in any font.
 
+## Pictures in My codex
+
+No picture of the codex is bundled with ED-Finder or in this repository. An
+installation fetches players' screenshots from the reference of the Canonn Research
+Group (<https://canonn.science>) by itself and keeps small copies for its members
+(`deploy/codex_pictures.py`). The Canonn Research Group said in December 2026 that they
+may be used with credit. Beside each stands: "Picture: CMDR <name>, Canonn Research Group".
+What they show is from Elite Dangerous, and is used under Frontier Developments'
+rules for non-commercial use.
+
 ## EDAssets
 
 No EDAssets media file is currently bundled or copied into ED-Finder. EDAssets
