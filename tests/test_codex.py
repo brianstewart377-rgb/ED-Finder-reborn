@@ -148,6 +148,12 @@ AT_A_BORDER = ("36143311", 5, "Cl Pismis 16", "5")
 ITS_PLACE = (965.1875, 142.28125, 8094.40625)
 
 
+def test_a_systems_own_number_says_how_near_it_is():
+    for number, one in c.GALAXY.items():
+        middle, edge = codex.box(int(number))
+        assert all(abs(mine - its) <= edge / 2 for mine, its in zip(middle, one.at, strict=True)), one.name
+
+
 def test_a_systems_own_number_says_the_region_its_place_is_in():
     for number, one in c.GALAXY.items():
         assert codex.region_of_box(int(number)) == codex.region_number(regions.at(one.at)), one.name
@@ -240,12 +246,15 @@ class Table:
     async def fetchval(self, statement):
         return True if statement == codex.READY_SQL else len(self.pages)
 
-    async def fetch(self, _, start, end):
+    async def fetch(self, _, start, end, most):
+        assert most == codex.PLACES
         if self.trouble:
             raise self.trouble
         first, last = (int(one.strip("()").split(",")[0]) for one in (start, end))
         self.asked.append((first, last))
-        return [{"species_code": code, "region": region} for page in self.pages[first:last] for code, region in page]
+        return [{"species_code": code, "region": region, "system_id64": system, "seen_at": at}
+                for page in self.pages[first:last] for code, region, system, at in (
+                    (*one, 1, 1)[:4] if len(one) == 2 else one for one in page)]
 
 
 @pytest.fixture
@@ -290,6 +299,22 @@ def test_a_table_too_long_for_one_look_is_read_on_from_there_the_next_time(clock
     monkeypatch.setattr(table, "fetch", slow)
     assert len(ask(reported, table)) == 4 and len(ask(reported, table)) == 8
     assert table.asked == [(0, 2), (2, 4), (4, 6), (6, 8)]
+
+
+def test_the_systems_of_the_newest_reports_are_kept_each_once_and_no_more_than_so_many(clock, monkeypatch):
+    monkeypatch.setattr(codex, "PLACES", 3)
+    table = Table([("Stratum_07_K", 18, 5, 100), ("stratum_07_k", 18, 6, 400), ("Stratum_07_K", 5, 9, 250)],
+                  [("Stratum_07_K", 18, 5, 300), ("Stratum_07_M", 18, 8, 900)], [("Stratum_07_K", 18, 7, 200)])
+    reported = codex.Reported()
+    assert not reported.read_through and reported.places("stratum_07", "k", 18) == []
+    ask(reported, table)
+    assert reported.read_through and reported.places("stratum_07", "k", 18) == [(18, 6), (18, 5), (18, 7)]
+    assert reported.places("stratum_07", "k", None) == [(18, 6), (18, 5), (5, 9), (18, 7)]
+    # The oldest goes when there is a newer one.
+    table.pages += [[("Stratum_07_K", 18, codex.BIGGEST_ID, 500)]]
+    clock.now += codex.KEPT_SECONDS
+    ask(reported, table)
+    assert reported.places("stratum_07", "k", 18) == [(18, codex.BIGGEST_ID), (18, 6), (18, 5)]
 
 
 def test_one_that_cannot_be_read_leaves_what_was_known_or_says_so(clock):
@@ -343,7 +368,7 @@ def get(monkeypatch):
     monkeypatch.setattr(route, "get_request_user", who_is_asking)
     monkeypatch.setattr(route, "current_generation_schema", no_galaxy)
 
-    def answers(reads, signed_in=True):
+    def answers(reads, signed_in=True, more="", query=None):
         monkeypatch.setattr(codex, "read", reads)
         app = FastAPI()
         app.state.limiter = limiter
@@ -352,7 +377,8 @@ def get(monkeypatch):
 
         async def run():
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://exo.test") as client:
-                return await client.get("/api/v1/exobiology/codex", headers={"X-Test-Member": "1"} if signed_in else {})
+                return await client.get(f"/api/v1/exobiology/codex{more}", params=query,
+                                        headers={"X-Test-Member": "1"} if signed_in else {})
         return asyncio.run(run())
     yield answers
     limiter.reset()

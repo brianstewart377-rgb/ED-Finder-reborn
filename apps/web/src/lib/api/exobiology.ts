@@ -4,12 +4,15 @@
 // Offered to the app through ./client, like everything in this folder.
 import type {
   CodexColour,
+  CodexCommander,
   CodexFind,
   CodexPicture,
+  CodexPlace,
   CodexRegion,
   CodexReported,
   CodexSpecies,
   ExobiologyCodex,
+  ExobiologyCodexPlaces,
   ExobiologyFind,
   ExobiologyFlownPast,
   ExobiologyHolding,
@@ -36,6 +39,7 @@ import type {
 } from './generated/types.gen';
 import {
   getExobiologyCodex as getExobiologyCodexCall,
+  getExobiologyCodexPlaces as getExobiologyCodexPlacesCall,
   getExobiologyFlownPast as getExobiologyFlownPastCall,
   getExobiologyLastSeen as getExobiologyLastSeenCall,
   getExobiologyMySamples as getExobiologyMySamplesCall,
@@ -48,12 +52,15 @@ import {
 
 export type {
   CodexColour,
+  CodexCommander,
   CodexFind,
   CodexPicture,
+  CodexPlace,
   CodexRegion,
   CodexReported,
   CodexSpecies,
   ExobiologyCodex,
+  ExobiologyCodexPlaces,
   ExobiologyFind,
   ExobiologyFlownPast,
   ExobiologyHolding,
@@ -194,6 +201,22 @@ export const getExobiologyCodex = async (
   signal?: AbortSignal,
 ): Promise<ExobiologyCodex> =>
   (await getExobiologyCodexCall({ throwOnError: true, signal })).data;
+
+/** A few systems where players have reported this entry, the nearest to the
+ * member first. */
+export const getExobiologyCodexPlaces = async (
+  query: {
+    species: string;
+    colour?: string;
+    /** Where to look first. */
+    region?: number;
+    /** Whose place it goes by, by their Frontier ID. */
+    commander?: string;
+  },
+  signal?: AbortSignal,
+): Promise<ExobiologyCodexPlaces> =>
+  (await getExobiologyCodexPlacesCall({ query, throwOnError: true, signal }))
+    .data;
 
 /** Systems near this one that nobody has reported, box by box, the best to go
  * to first. */

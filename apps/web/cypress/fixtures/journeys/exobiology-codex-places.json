@@ -1,0 +1,45 @@
+{
+  "near": "Eta Carinae",
+  "places": [
+    {
+      "system_id64": "1195645015202",
+      "system_name": "NGC 3324 Sector UU-F c11-4",
+      "body_name": "NGC 3324 Sector UU-F c11-4 4",
+      "region_id": 35,
+      "seen_at": "2026-12-24T21:05:00Z",
+      "distance_ly": 13.677829060655057
+    },
+    {
+      "system_id64": "1745467937962",
+      "system_name": "Bleia Eork XR-U c19-6",
+      "body_name": "Bleia Eork XR-U c19-6 A 1",
+      "region_id": 35,
+      "seen_at": "2026-12-22T21:05:00Z",
+      "distance_ly": 40.33751646265546
+    },
+    {
+      "system_id64": "286915545683",
+      "system_name": "Bleia Eork XF-L d9-8",
+      "body_name": "Bleia Eork XF-L d9-8 B 1",
+      "region_id": 35,
+      "seen_at": "2026-12-21T21:05:00Z",
+      "distance_ly": 45.57086900161659
+    },
+    {
+      "system_id64": "371011294370",
+      "system_name": "NGC 3324 Sector UU-F c11-1",
+      "body_name": "NGC 3324 Sector UU-F c11-1 2",
+      "region_id": 35,
+      "seen_at": "2026-12-19T21:05:00Z",
+      "distance_ly": 49.091551908144034
+    },
+    {
+      "system_id64": "96200463530",
+      "system_name": "Bleia Eork ZM-U c19-0",
+      "body_name": null,
+      "region_id": 35,
+      "seen_at": "2026-12-20T21:05:00Z",
+      "distance_ly": 50.55743948718131
+    }
+  ]
+}

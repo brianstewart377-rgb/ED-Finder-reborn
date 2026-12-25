@@ -34,7 +34,7 @@
   <button
     type="button"
     aria-haspopup="dialog"
-    aria-label={`Larger picture: ${alt}`}
+    aria-label={`Larger picture: ${alt}${note ? `. ${note}` : ''}`}
     onclick={() => (large = true)}
   >
     <img

@@ -15,10 +15,11 @@
   import { mapHref } from '$lib/features/map/map-href';
   import { millions } from '$lib/words/figures';
   import { onDay } from '$lib/words/on-day';
-  import { paintOfEntry, pictureOf, type Known } from './codex';
+  import { LIFE, paintOfEntry, pictureOf, type Known } from './codex';
   import EntryPicture from './EntryPicture.svelte';
   import GalaxyRegions from './GalaxyRegions.svelte';
   import Glyph from './Glyph.svelte';
+  import ReportedLately from './ReportedLately.svelte';
 
   let {
     open,
@@ -69,6 +70,14 @@
           .filter((id) => !inRegions.some(([mine]) => mine === id))
           .toSorted((one, other) => nameOf(one).localeCompare(nameOf(other)))
       : [],
+  );
+  /** Not found yet, or not in the region that is chosen. The feed that says
+   * where is of life alone. */
+  const toFind = $derived(
+    entry?.species.kind === LIFE &&
+      (region === null
+        ? finds.length === 0
+        : !inRegions.some(([mine]) => mine === region)),
   );
   const depth = $derived(
     new Map([
@@ -178,6 +187,15 @@
           >System page</Key
         >
       </div>
+    {/if}
+    {#if open && toFind}
+      <ReportedLately
+        species={entry.species}
+        colour={entry.colour}
+        regions={codex.regions}
+        {region}
+        commanders={codex.commanders}
+      />
     {/if}
     <div class="map">
       <GalaxyRegions label={`Where ${entry.species.name} is found`} {depth} />

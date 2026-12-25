@@ -963,6 +963,36 @@ export type CodexPicture = {
 };
 
 /**
+ * CodexPlace
+ */
+export type CodexPlace = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name: string;
+    /**
+     * Body Name
+     */
+    body_name?: string | null;
+    /**
+     * Region Id
+     */
+    region_id: number;
+    /**
+     * Seen At
+     */
+    seen_at: string;
+    /**
+     * Distance Ly
+     */
+    distance_ly?: number | null;
+};
+
+/**
  * CodexRegion
  */
 export type CodexRegion = {
@@ -2050,6 +2080,20 @@ export type ExobiologyCodex = {
      * Reported Kinds
      */
     reported_kinds: Array<'life' | 'geology' | 'stars' | 'planets' | 'guardian' | 'thargoid'>;
+};
+
+/**
+ * ExobiologyCodexPlaces
+ */
+export type ExobiologyCodexPlaces = {
+    /**
+     * Near
+     */
+    near?: string | null;
+    /**
+     * Places
+     */
+    places: Array<CodexPlace>;
 };
 
 /**
@@ -12300,6 +12344,54 @@ export type GetExobiologyCodexResponses = {
 };
 
 export type GetExobiologyCodexResponse = GetExobiologyCodexResponses[keyof GetExobiologyCodexResponses];
+
+export type GetExobiologyCodexPlacesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Species
+         *
+         * The entry, as the codex has it
+         */
+        species: string;
+        /**
+         * Colour
+         */
+        colour?: string | null;
+        /**
+         * Region
+         *
+         * Where to look first
+         */
+        region?: number | null;
+        /**
+         * Commander
+         *
+         * How far they are is from where this one of the member's commanders was last seen, by the Frontier ID
+         */
+        commander?: string | null;
+    };
+    url: '/api/v1/exobiology/codex/places';
+};
+
+export type GetExobiologyCodexPlacesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExobiologyCodexPlacesError = GetExobiologyCodexPlacesErrors[keyof GetExobiologyCodexPlacesErrors];
+
+export type GetExobiologyCodexPlacesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyCodexPlaces;
+};
+
+export type GetExobiologyCodexPlacesResponse = GetExobiologyCodexPlacesResponses[keyof GetExobiologyCodexPlacesResponses];
 
 export type GetExobiologyUnreportedData = {
     body?: never;

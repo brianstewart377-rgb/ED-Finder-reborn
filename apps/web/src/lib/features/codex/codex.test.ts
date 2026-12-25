@@ -12,11 +12,12 @@ import {
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
-import type { ExobiologyCodex } from '$lib/api/client';
+import type { ExobiologyCodex, ExobiologyCodexPlaces } from '$lib/api/client';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { commanderShown } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-codex.json';
+import recordedPlaces from '../../../../cypress/fixtures/journeys/exobiology-codex-places.json';
 import ExobiologyViews from '../exobiology/ExobiologyViewsTestHost.svelte';
 import {
   counts,
@@ -37,6 +38,7 @@ import { placed } from './map-words';
 
 vi.mock('$lib/api/client', () => ({
   getExobiologyCodex: vi.fn(),
+  getExobiologyCodexPlaces: vi.fn(),
   getExobiologyTargets: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   getExobiologyMySamples: vi.fn(),
@@ -55,6 +57,8 @@ const NONE: ExobiologyCodex = { ...real, finds: [], read_to: null };
 const [INNER, OUTER] = [18, 35];
 const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
 const asked = vi.mocked(api.getExobiologyCodex);
+const nearby = recordedPlaces as ExobiologyCodexPlaces;
+const askedWhere = vi.mocked(api.getExobiologyCodexPlaces);
 
 const life = ofKind(everySpecies(real), LIFE);
 const both = whatIsKnown(real, life, null);
@@ -241,6 +245,7 @@ describe('the page', () => {
       user: { account_id: 'member' } as AuthState['user'],
     });
     asked.mockReset().mockResolvedValue(real);
+    askedWhere.mockReset().mockResolvedValue(nearby);
     vi.mocked(api.getExobiologyLastSeen).mockReset().mockResolvedValue({});
     vi.mocked(api.getExobiologyMySamples)
       .mockReset()
@@ -431,6 +436,90 @@ describe('the page', () => {
     });
     await open();
     expect(screen.getByTestId('codex-newest').querySelector('img')).toBeNull();
+  });
+
+  /** Opens Stratum Tectonicas in green, which nobody has found. */
+  async function openGreen(): Promise<void> {
+    if (!screen.queryByRole('button', { name: /^Green, .*Tectonicas$/u }))
+      await fireEvent.click(within(group('Stratum')).getAllByRole('button')[0]);
+    await fireEvent.click(
+      screen.getByRole('button', { name: /^Green, .*Stratum Tectonicas$/u }),
+    );
+  }
+
+  it('says where players reported one that is not found yet, the nearest first', async () => {
+    await open();
+    await fireEvent.click(shows('All'));
+    await openGreen();
+    const where = await screen.findByTestId('codex-places');
+    const rows = await within(where).findAllByRole('listitem');
+    expect(rows).toHaveLength(nearby.places.length);
+    expect(text(rows[0])).toContain('NGC 3324 Sector UU-F c11-4');
+    expect(text(rows[0])).toContain(
+      '13.7 ly Planet 4, Outer Orion Spur, 24 December 2026',
+    );
+    // A report that did not name the planet.
+    expect(text(rows[4])).not.toContain('Planet');
+    expect(text(where)).toContain(
+      'Nearest to Eta Carinae first. The first-time bonus is probably gone there.',
+    );
+    within(rows[0]).getByRole('button', {
+      name: 'Add to trip: NGC 3324 Sector UU-F c11-4',
+    });
+    within(rows[0]).getByRole('button', {
+      name: 'Copy NGC 3324 Sector UU-F c11-4',
+    });
+    const green = real.species
+      .find(({ code }) => code === 'stratum_07')!
+      .colours.find(({ name }) => name === 'Green')!;
+    expect(askedWhere).toHaveBeenCalledOnce();
+    expect(askedWhere.mock.calls[0][0]).toEqual({
+      species: 'stratum_07',
+      colour: green.code,
+    });
+  });
+
+  it('asks nothing of one that is found, but does in a region where it is not', async () => {
+    await open();
+    await fireEvent.click(shows('All'));
+    await fireEvent.click(within(group('Stratum')).getAllByRole('button')[0]);
+    const lime = { name: /^Lime, .*: Stratum Tectonicas$/u };
+    await fireEvent.click(screen.getByRole('button', lime));
+    expect(screen.queryByTestId('codex-places')).toBeNull();
+    expect(askedWhere).not.toHaveBeenCalled();
+    // Reported there by nobody lately, and the answer is of another region.
+    await fireEvent.click(region('Norma Arm'));
+    const where = await screen.findByTestId('codex-places');
+    await waitFor(() =>
+      expect(text(where)).toContain(
+        'Nobody lately in Norma Arm. These are in other regions.',
+      ),
+    );
+    expect(askedWhere.mock.calls[0][0].region).toBe(
+      real.regions.find(({ name }) => name === 'Norma Arm')!.id,
+    );
+  });
+
+  it('says when nobody has, and when it could not be read', async () => {
+    askedWhere.mockResolvedValue({ near: 'Eta Carinae', places: [] });
+    await open();
+    await fireEvent.click(shows('All'));
+    await openGreen();
+    const where = await screen.findByTestId('codex-places');
+    await waitFor(() =>
+      expect(text(where)).toContain(
+        'Nobody lately. ED-Finder has listened since December 2026.',
+      ),
+    );
+    askedWhere.mockRejectedValueOnce(new Error('503'));
+    commanderShown.set('F1000003');
+    const again = await within(where).findByRole('button', {
+      name: 'Try again',
+    });
+    expect(askedWhere.mock.calls[1][0].commander).toBe('F1000003');
+    askedWhere.mockResolvedValue(nearby);
+    await fireEvent.click(again);
+    expect(await within(where).findAllByRole('listitem')).toHaveLength(5);
   });
 
   it("has Frontier's words and the thanks where they are easy to find", async () => {

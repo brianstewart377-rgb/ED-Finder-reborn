@@ -2,6 +2,9 @@
 and region, and what other players have reported
 (``edfinder_api.exobiology.codex``). The page counts by itself.
 
+``GET /api/v1/exobiology/codex/places``: a few systems where players have reported
+one entry, the nearest to the member first (``edfinder_api.exobiology.codex_places``).
+
 Signed-in members only, their own finds only, and limited as Find's searches are.
 """
 from __future__ import annotations
@@ -12,16 +15,20 @@ import time
 from typing import Any, Literal, Optional
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import codex, codex_pictures, regions
-from edfinder_api.routers.exobiology import NOT_READ, PRIVATE
+from edfinder_api.exobiology import codex, codex_pictures, codex_places, regions
+from edfinder_api.my_route import Fid
+from edfinder_api.routers.exobiology import NOT_READ, NOT_READY, PRIVATE, _whose
 from edfinder_api.routers.exobiology_codex_pictures import CodexPicture, said
 from edfinder_api.v3_schema import current_generation_schema
+
+CODE = "^[a-z0-9_]{1,128}$"
+PLACES_NOT_READ = "The reports could not be read right now. Please try again."
 
 router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
 
@@ -125,6 +132,24 @@ class ExobiologyCodex(_Model):
     reported_kinds: list[Kind]
 
 
+class CodexPlace(_Model):
+    system_id64: str
+    system_name: str
+    # The planet, where the report named it.
+    body_name: Optional[str] = None
+    region_id: int
+    # The newest report of it there.
+    seen_at: datetime
+    distance_ly: Optional[float] = None
+
+
+class ExobiologyCodexPlaces(_Model):
+    # Where the member was last seen, which the distances are from.
+    near: Optional[str] = None
+    # Those in the region that was asked for, or in others where it has none.
+    places: list[CodexPlace]
+
+
 def _region(number: int) -> CodexRegion:
     return CodexRegion(id=number, name=regions.NAMES[number] or "")
 
@@ -161,6 +186,12 @@ def answer(read: codex.Codex) -> ExobiologyCodex:
                   for (species, colour), where in sorted(reported.items(), key=lambda one: (one[0][0], one[0][1] or ""))])
 
 
+def places_answer(found: codex_places.Places) -> ExobiologyCodexPlaces:
+    return ExobiologyCodexPlaces(near=found.near, places=[CodexPlace(
+        system_id64=str(one.id64), system_name=one.name, body_name=one.body_name, region_id=one.region,
+        seen_at=one.seen_at, distance_ly=one.distance_ly) for one in found.places])
+
+
 @router.get("/codex", response_model=ExobiologyCodex, operation_id="getExobiologyCodex")
 @limiter.limit(settings.rate_limit_search)
 async def exobiology_codex(request: Request, response: Response,
@@ -180,3 +211,33 @@ async def exobiology_codex(request: Request, response: Response,
         raise HTTPException(503, NOT_READ, headers=PRIVATE) from error
     log_slow("exobiology_codex", (time.monotonic() - started) * 1000)
     return answer(found)
+
+
+@router.get("/codex/places", response_model=ExobiologyCodexPlaces, operation_id="getExobiologyCodexPlaces")
+@limiter.limit(settings.rate_limit_search)
+async def exobiology_codex_places(
+        request: Request, response: Response,
+        species: str = Query(pattern=CODE, description="The entry, as the codex has it"),
+        colour: Optional[str] = Query(None, pattern=CODE),
+        region: Optional[int] = Query(None, ge=1, le=42, description="Where to look first"),
+        commander: Optional[Fid] = Query(None, description="How far they are is from where this one of the member's "
+                                                           "commanders was last seen, by the Frontier ID"),
+        pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyCodexPlaces:
+    """A few systems where other players have reported it since December 2026."""
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, "Sign-in required")
+    response.headers.update(PRIVATE)
+    schema = await current_generation_schema(pool)
+    if schema is None:
+        raise HTTPException(503, NOT_READY, headers=PRIVATE)
+    started = time.monotonic()
+    try:
+        async with pool.acquire() as connection:
+            found = await codex_places.read(connection, schema, user.account_id, species, colour, region,
+                                            await _whose(connection, user.account_id, commander))
+    except (asyncpg.exceptions.QueryCanceledError, codex_places.NotReadYet) as error:
+        log.warning("exobiology: where a codex entry was reported could not be read: %s", type(error).__name__)
+        raise HTTPException(503, PLACES_NOT_READ, headers=PRIVATE) from error
+    log_slow("exobiology_codex_places", (time.monotonic() - started) * 1000)
+    return places_answer(found)

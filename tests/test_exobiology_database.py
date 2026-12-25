@@ -31,7 +31,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, codex, codex_marks, flown_past, jump_range, own_visits, people, ranking, rules, sightings, targets, to_sell, unreported)
+    along, codex, codex_marks, codex_places, flown_past, jump_range, own_visits, people, ranking, rules, sightings, targets, to_sell, unreported)
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -993,6 +993,8 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
         (unreported.HEARD_SQL, listening, "system_id64", [homes[:unreported.BOXES_NAMED * unreported.NAMED]]),
         (sightings.FLAGS_SQL, ("v3_observe.body_flag_sighting", "v3_observe.codex_sighting"), "system_id64", [homes]),
         (sightings.LIFE_SQL, ("v3_observe.body_signal_sighting",), "system_id64", [homes]),
+        (codex_places.REPORTS_SQL, ("v3_observe.codex_sighting",), "system_id64", [
+            systems[:codex_places.LOOKED_AT], "stratum_07"]),
         (sightings.SEEN_SQL, ("v3_observe.codex_sighting",), "system_id64", [homes]),
     ]
 
@@ -1015,7 +1017,7 @@ def test_at_the_pis_sizes_no_big_table_is_read_whole(pi_sized, mode):
 @pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
 def test_what_was_reported_is_read_a_piece_of_the_table_at_a_time(pi_sized, mode):
     """My codex goes through the listener's table once, by where the rows lie."""
-    found = list(plan_nodes(plan(pi_sized, codex.PIECE_SQL, ["(4000,0)", "(6000,0)"], mode)))
+    found = list(plan_nodes(plan(pi_sized, codex.PIECE_SQL, ["(4000,0)", "(6000,0)", codex.PLACES], mode)))
     assert [node["Node Type"] for node in found if node.get("Relation Name") == "codex_sighting"] == ["Tid Range Scan"]
 
 
@@ -1054,6 +1056,41 @@ def test_my_codex_takes_a_systems_name_and_place_from_the_galaxy(galaxy):
     assert set(found) == {str(real.ETA_CARINAE)}
     at = real.records()[real.ETA_CARINAE]["coords"]
     assert found[str(real.ETA_CARINAE)] == codex.System("Eta Carinae", pytest.approx((at["x"], at["y"], at["z"])))
+
+
+def test_where_a_codex_entry_was_reported_the_nearest_first(no_lines, monkeypatch):
+    names = {system: real.records()[system]["name"] for system in (LOGGED, MAPPED, real.ETA_CARINAE)}
+    day = datetime(2026, 12, 20, tzinfo=timezone.utc)
+
+    def report(system: int, days: int, code: str = "Stratum_07_M", **more) -> dict:
+        when = day + timedelta(days=days)
+        return {"system_id64": system, "source_record_ts": when, "observed_at": when, "species_code": code,
+                "origin": "codex", "region": 35, **more}
+
+    def places(region: int | None = None, account: uuid.UUID = MINE) -> codex_places.Places:
+        async def work(connection):
+            return await codex_places.read(connection, no_lines.schema, account, "stratum_07", "m", region, None)
+        return on_the_database(no_lines, work)
+
+    monkeypatch.setattr(codex, "REPORTED", codex.Reported())
+    assert places().places == []
+    jumped(no_lines, "FSDJump", str(real.ETA_CARINAE), day)
+    monkeypatch.setattr(codex, "REPORTED", codex.Reported())
+    with heard(no_lines, codex_sighting=[
+            report(LOGGED, 1, body_id=4, body_name=f"{names[LOGGED]} B 1"), report(MAPPED, 2),
+            # Somebody took a sample there later, which names the planet and not the region.
+            report(MAPPED, 3, body_id=3, body_name=f"{names[MAPPED]} A 1", origin="sampled", region=None),
+            # Another colour, and a system that the galaxy does not have.
+            report(real.ETA_CARINAE, 4, "Stratum_07_K"), report(1, 5)]):
+        found = places(35)
+        assert found.near == "Eta Carinae" and found == places(2)
+        assert [(one.name, one.body_name, one.seen_at, one.region) for one in found.places] == [
+            (names[MAPPED], f"{names[MAPPED]} A 1", day + timedelta(days=3), 35),
+            (names[LOGGED], f"{names[LOGGED]} B 1", day + timedelta(days=1), 35)]
+        assert found.places[0].distance_ly < found.places[1].distance_ly < 50
+        # Another member has the same systems, and nothing of where this one is.
+        theirs = places(35, THEIRS)
+        assert theirs.near is None and [(one.id64, one.distance_ly) for one in theirs.places] == [(MAPPED, None), (LOGGED, None)]
 
 
 @pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
