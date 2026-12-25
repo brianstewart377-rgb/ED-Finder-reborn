@@ -740,11 +740,39 @@ starts at once:
 sudo systemctl start edfinder-galaxy-update.timer edfinder-state-refresh.timer edfinder-backup-small.timer edfinder-backup-full.timer edfinder-backup-again.timer
 ```
 
+#### When it says "Apply the newest migrations first"
+
+The full backup is from before a migration and the small one from after it, so the
+database lacks a table that the small one has. The line names the table. Nothing was
+changed, and nothing is lost: put the table in, then bring the small backup back again.
+
+If it names `v3_state.population_reading` and no other, that is migration `065`. A
+command to run on the Raspberry Pi. It fetches the file, checks its fingerprint and
+applies it. It prints `/tmp/065.sql: OK` first and `COMMIT` last; if it says `FAILED`
+or `ERROR`, nothing was changed:
+
+```bash
+curl -fsSL -o /tmp/065.sql https://raw.githubusercontent.com/brianstewart377-rgb/ed-finder-reborn/fe4e94975f7bc44845342184d29aea2037fe4f57/sql/v3/migrations/065_v3_population_history.sql && echo "7d63599850446ff3982db64c962e4cf631f62648ccf8aff505480bc19f19aa9b  /tmp/065.sql" | sha256sum -c - && docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres psql -X -v ON_ERROR_STOP=1 -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 < /tmp/065.sql
+```
+
+If it names any other table, run nothing. Send the line to the agent, who gives a
+command like this one for each migration that is missing, the lowest number first.
+
+Then a command to run on the Raspberry Pi, with the date of the same small backup as
+before in place of `<date>`. It takes a few minutes and says at its end how many rows
+came back:
+
+```bash
+sudo python3 /opt/edfinder/restore.py members edfinder-small-<date> --replace
+```
+
+Then go on above, with the command that comes after it there.
+
 #### Only what members have written
 
 Into a database that has every table: a galaxy built again from all the migrations
 and Spansh's files, say. (Without `052` the first port with an economy over 100% is
-refused, and without `055`, `061` and `062` the tables of when each was last seen, what it had in stock and who runs members' systems; nothing is changed then.) Look first. This prints every table with its rows in the
+refused, and without `055`, `061`, `062` and `065` the tables of when each was last seen, what it had in stock, who runs members' systems and how many people live in them; nothing is changed then.) Look first. This prints every table with its rows in the
 backup and in the database, and changes nothing:
 
 ```bash

@@ -40,8 +40,8 @@ SELECT system_id64, species_code, body_name, source_record_ts AS seen_at
 Position = Sequence[float]
 
 
-class NotReadYet(Exception):
-    """The listener's table has not been read to its end, so none found says nothing."""
+class NotRead(Exception):
+    """Nothing of the listener's table could be read."""
 
 
 @dataclass(frozen=True)
@@ -61,6 +61,9 @@ class Places:
     # The system the distances are from.
     near: str | None
     places: Sequence[Place]
+    # None there so far, and the listener's table has not been read to its end since
+    # the site was started. Each time it is asked for reads on a little.
+    still_reading: bool = False
 
 
 def _placed(id64: int, at: Position | None) -> Position | None:
@@ -81,11 +84,13 @@ async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUI
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(targets.STATEMENT_TIMEOUT_MS))
         here = seen and _placed(seen.id64, (await targets.places(connection, schema, [seen.id64])).get(seen.id64))
         near = seen.name if seen and here else None
-        await codex.REPORTED.read(connection)
-        kept = codex.REPORTED.places(species, colour, region) or codex.REPORTED.places(species, colour, None)
+        if await codex.REPORTED.read(connection) is None:
+            raise NotRead
+        kept = codex.REPORTED.places(species, colour, region)
+        if not kept and not codex.REPORTED.read_through:
+            return Places(near, [], still_reading=True)
+        kept = kept or codex.REPORTED.places(species, colour, None)
         if not kept:
-            if not codex.REPORTED.read_through:
-                raise NotReadYet
             return Places(near, [])
         chosen = {id64: where for where, id64 in nearest(kept, here)}
         systems = await connection.fetch(codex.SYSTEMS_SQL.format(schema=schema), list(chosen))

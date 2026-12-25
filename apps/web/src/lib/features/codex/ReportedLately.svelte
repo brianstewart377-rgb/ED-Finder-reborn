@@ -40,6 +40,8 @@
   let answer = $state.raw<ExobiologyCodexPlaces | null>(null);
   let trouble = $state.raw<unknown>(null);
   let again = $state(0);
+  /** Right after the site was started it takes some looks to read them all. */
+  const AGAIN_MS = 4_000;
 
   const code = $derived(species.code);
   const paint = $derived(colour?.code);
@@ -56,25 +58,31 @@
   $effect(() => {
     void again;
     const asking = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     answer = null;
     trouble = null;
-    getExobiologyCodexPlaces(
-      {
-        species: code,
-        ...(paint ? { colour: paint } : {}),
-        ...(region === null ? {} : { region }),
-        ...(whose ? { commander: whose } : {}),
-      },
-      asking.signal,
-    ).then(
-      (found) => {
-        if (!asking.signal.aborted) answer = found;
-      },
-      (cause: unknown) => {
-        if (!asking.signal.aborted) trouble = cause;
-      },
-    );
-    return () => asking.abort();
+    const query = {
+      species: code,
+      ...(paint ? { colour: paint } : {}),
+      ...(region === null ? {} : { region }),
+      ...(whose ? { commander: whose } : {}),
+    };
+    const ask = () =>
+      void getExobiologyCodexPlaces(query, asking.signal).then(
+        (found) => {
+          if (asking.signal.aborted) return;
+          answer = found;
+          if (found.still_reading) timer = setTimeout(ask, AGAIN_MS);
+        },
+        (cause: unknown) => {
+          if (!asking.signal.aborted) trouble = cause;
+        },
+      );
+    ask();
+    return () => {
+      asking.abort();
+      clearTimeout(timer);
+    };
   });
 
   const nameOf = (id: number | null) =>
@@ -120,6 +128,8 @@
     </p>
   {:else if answer === null}
     <p role="status">Looking for the nearest…</p>
+  {:else if answer.still_reading}
+    <p role="status">Still reading what players reported…</p>
   {:else if answer.places.length === 0}
     <p>Nobody lately. ED-Finder has listened since December 2026.</p>
   {:else}

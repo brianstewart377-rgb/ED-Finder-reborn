@@ -148,6 +148,9 @@ class ExobiologyCodexPlaces(_Model):
     near: Optional[str] = None
     # Those in the region that was asked for, or in others where it has none.
     places: list[CodexPlace]
+    # None found so far, and not all has been read since the site was started: ask
+    # again in a few seconds.
+    still_reading: bool
 
 
 def _region(number: int) -> CodexRegion:
@@ -187,7 +190,7 @@ def answer(read: codex.Codex) -> ExobiologyCodex:
 
 
 def places_answer(found: codex_places.Places) -> ExobiologyCodexPlaces:
-    return ExobiologyCodexPlaces(near=found.near, places=[CodexPlace(
+    return ExobiologyCodexPlaces(near=found.near, still_reading=found.still_reading, places=[CodexPlace(
         system_id64=str(one.id64), system_name=one.name, body_name=one.body_name, region_id=one.region,
         seen_at=one.seen_at, distance_ly=one.distance_ly) for one in found.places])
 
@@ -236,7 +239,7 @@ async def exobiology_codex_places(
         async with pool.acquire() as connection:
             found = await codex_places.read(connection, schema, user.account_id, species, colour, region,
                                             await _whose(connection, user.account_id, commander))
-    except (asyncpg.exceptions.QueryCanceledError, codex_places.NotReadYet) as error:
+    except (asyncpg.exceptions.QueryCanceledError, codex_places.NotRead) as error:
         log.warning("exobiology: where a codex entry was reported could not be read: %s", type(error).__name__)
         raise HTTPException(503, PLACES_NOT_READ, headers=PRIVATE) from error
     log_slow("exobiology_codex_places", (time.monotonic() - started) * 1000)

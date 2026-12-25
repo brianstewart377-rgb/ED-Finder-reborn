@@ -143,13 +143,30 @@ def test_where_nobody_knows_where_they_are_the_newest_come_first(at_eta):
     assert [one.seen_at for one in found.places] == [DAY + timedelta(days=days) for days in (6, 5, 4, 3, 2)]
 
 
-def test_none_is_said_only_when_the_whole_table_was_read(at_eta):
+def test_none_is_said_of_a_region_only_when_the_whole_table_was_read(at_eta):
+    """Read in two looks, as after a start: the first has reports of another region."""
+    site = Site()
+    every, pieces, look = site.rows, [site.rows[1:], site.rows[:1]], codex.Reported._look
+
+    async def a_piece(self, connection, began):
+        site.rows = pieces.pop(0)
+        await look(self, connection, began)
+        site.rows = every
+        return not pieces
+    at_eta.setattr(codex.Reported, "_look", a_piece)
+    assert ask(site, region=INNER) == codex_places.Places("Eta Carinae", [], still_reading=True)
+    # What is there already is shown at once, and the rest once it is read.
+    found = ask(site, region=INNER)
+    assert [one.name for one in found.places] == ["LP 634-1"] and not found.still_reading
+
+
+def test_a_table_that_cannot_be_read_says_so_and_one_with_nothing_says_that(at_eta):
     site = Site([])
 
     async def too_slow(*_):
         raise asyncpg.QueryCanceledError("canceling statement due to statement timeout")
     at_eta.setattr(site, "fetch", too_slow)
-    with pytest.raises(codex_places.NotReadYet):
+    with pytest.raises(codex_places.NotRead):
         ask(site)
     assert ask(Site([])) == codex_places.Places("Eta Carinae", [])
 
@@ -184,14 +201,14 @@ def test_the_address_is_for_members_and_goes_by_their_own_place(address):
         return codex_places.Places("Eta Carinae", [])
     assert address(reads, signed_in=False, species="stratum_07").status_code == 401 and asked == []
     response = address(reads, species="stratum_07", colour="m", region=35)
-    assert response.json() == {"near": "Eta Carinae", "places": []}
+    assert response.json() == {"near": "Eta Carinae", "places": [], "still_reading": False}
     assert asked == [("galaxy", ACCOUNT, "stratum_07", "m", 35, None)]
     assert response.headers["cache-control"] == "private, no-store"
     for wrong in ({"species": "Stratum%"}, {"species": "stratum_07", "region": 43}, {}):
         assert address(reads, **wrong).status_code == 422
 
 
-@pytest.mark.parametrize("trouble", [asyncpg.exceptions.QueryCanceledError("canceled"), codex_places.NotReadYet()])
+@pytest.mark.parametrize("trouble", [asyncpg.exceptions.QueryCanceledError("canceled"), codex_places.NotRead()])
 def test_reports_that_cannot_be_read_say_so(address, trouble):
     async def reads(*_):
         raise trouble
