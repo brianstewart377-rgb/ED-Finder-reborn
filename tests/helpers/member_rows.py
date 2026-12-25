@@ -187,8 +187,10 @@ ROWS: list[tuple[str, str, tuple]] = [
      "INSERT INTO v3_private.route_aside (owner_account_id, journal_fid, why, route_id, kind, stops, stops_done, aside_at) "
      "VALUES (%s, %s, 'waits', %s, 'trip', %s, 1, %s), (%s, %s, 'ended', %s, 'buying', %s, 0, %s)",
      (ONE, FIDS[ONE], UUID(int=0xCF), json.dumps([
-         {"system_id64": str(SOL), "system": "Sol", "words": "Buy the claim at Abraham Lincoln. The 24 hours start then."},
-         {"system_id64": str(ACHENAR), "system": "Achenar", "words": "Place the beacon within 24 hours of buying the claim."}]), WHEN,
+         {"system_id64": str(SOL), "system": "Sol", "put_in": True,
+          "words": "Buy the claim at Abraham Lincoln. The 24 hours start then."},
+         {"system_id64": str(ACHENAR), "system": "Achenar", "put_in": True,
+          "words": "Place the beacon within 24 hours of buying the claim."}]), WHEN,
       TWO, FIDS[TWO], UUID(int=0xD0), json.dumps([{"system_id64": str(SOL), "system": "Sol", "market_id": MARKET, "station": AWKWARD,
                                                    "goods": [{"symbol": "steel", "name": "Steel", "tonnes": 784}]}]), WHEN)),
     ("v3_private.trip_ahead",

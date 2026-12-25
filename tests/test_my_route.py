@@ -84,7 +84,7 @@ NO_MORE = {"commander_name": None, "sold_out": [], "newest_plugin": given_out(),
 
 def said(there: dict) -> list[dict]:
     """The stops, without what is empty."""
-    return [{name: value for name, value in stop.items() if value not in (None, [])} for stop in there["stops"]]
+    return [{name: value for name, value in stop.items() if value not in (None, [], False)} for stop in there["stops"]]
 
 
 def an_app(pool) -> FastAPI:
@@ -190,7 +190,7 @@ TRIP = [{"system_id64": "164098653", "system": "Achenar", "words": "Planet 3, wo
 
 @pytest.mark.parametrize("sent", [
     {"kind": "exobiology"}, {"kind": "trip"}, {"stops": TRIP}, {"kind": "trip", "stops": [{**TRIP[0], "market_id": 5}]},
-    {"stops": [{**STOPS[0], "words": "Hello"}]}, {"kind": "trip", "stops": TRIP, "done": 3}, {"done": -1},
+    {"stops": [{**STOPS[0], "words": "Hello"}]}, {"stops": [{**STOPS[0], "put_in": True}]}, {"kind": "trip", "stops": TRIP, "done": 3}, {"done": -1},
     {"commander": "Test Commander One"}, {"commander": ""},
     {"starts": {"planned": str(uuid.UUID(int=1)), "first_day": "2026-12-23"}},
     {"kind": "trip", "stops": TRIP, "starts": {"planned": str(uuid.UUID(int=1))}}], ids=str)
@@ -217,8 +217,9 @@ def test_where_it_is_brought_to_comes_after_what_is_bought_and_never_alone():
 
 STOPS_AS_SYSTEMS = [{"system_id64": "2106354862443", "system": "LP 634-1"}]
 ERRAND = [{"system_id64": "3932277478106", "system": "Shinrarta Dezhra",
-           "words": "Buy the claim at Jameson Memorial. The 24 hours start then."},
-          {"system_id64": "2793616165211", "system": "HIP 15304", "words": "Place the beacon within 24 hours of buying the claim."}]
+           "words": "Buy the claim at Jameson Memorial. The 24 hours start then.", "put_in": True},
+          {"system_id64": "2793616165211", "system": "HIP 15304", "put_in": True,
+           "words": "Place the beacon within 24 hours of buying the claim."}]
 # More than the trip has itself.
 OTHER_STOPS = [{"system_id64": str(number), "system": "Test System %d" % number} for number in range(201, 212)]
 NINE = [{"system_id64": str(number), "system": "Test System %d" % number} for number in range(101, 110)]
@@ -241,7 +242,7 @@ def test_which_planned_trip_a_list_is():
         assert which(stops, [other, trip]) == 1
     # An errand that touches one of its systems is not it.
     assert which([TRIP[0], NINE[3]], [other, trip]) is None and which([TRIP[0]], [other, trip]) is None
-    short, claim = a_trip(TRIP[:1]), a_trip(ERRAND[:1], 2)
+    short, claim = a_trip(TRIP[:1]), a_trip([{name: ERRAND[0][name] for name in ("system_id64", "system")}], 2)
     # The one that ends last is what the others were put into.
     assert which([*ERRAND, *TRIP[:1]], [short, claim]) == which([*ERRAND, *TRIP[:1]], [claim, short]) == 1
 
@@ -703,10 +704,15 @@ def test_a_trip_waits_while_its_commander_shops_and_is_back_just_as_it_was(datab
     before, = first["routes"]
     assert first["can_wait"] == [before["route_id"]] and shopping["can_wait"] == []
     assert shopping["waiting"] == [{"commander": ONE, "trip_id": trip if in_plans else None, "name": "A week out" if in_plans else None,
-                                    "done": done, "stops": len(stops)}]
+                                    "done": done, "stops": len(stops),
+                                    "behind": [one["system_id64"] for one in stops[:done]]}]
     assert kept == [(ONE, done, len(stops))] and still["kind"] == "buying"
     assert back["moved"] is True and again["moved"] is False and back["route"] == again["route"]
     assert as_sent(back["route"]) == as_sent(before) and said(back["route"]) == stops
+    # What is put in is said with the stop, and kept only where it is.
+    assert [one["put_in"] for one in before["stops"]] == [one in ERRAND for one in stops]
+    kept_stops, = database.execute("SELECT stops FROM v3_private.commander_route WHERE journal_fid = %s", (ONE,)).fetchone()
+    assert kept_stops == stops
     assert after["waiting"] == [] == asides(database) and theirs["routes"] == [] == theirs["waiting"]
 
 

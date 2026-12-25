@@ -35,7 +35,7 @@ from datetime import timedelta
 from typing import Any, Final, Optional
 import uuid
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api import my_route, trips_ahead
 from edfinder_api.my_route import ASIDE_TABLE, NOBODY, TRIP, Kept, MyRoute, RouteMove, RouteStop, RouteToSend
@@ -59,6 +59,8 @@ class TripWaiting(BaseModel):
     # How many stops are behind them, and how many there are.
     done: int
     stops: int
+    # The systems of those that are behind.
+    behind: list[str] = Field(default_factory=list)
 
 
 def _on_its_way(route: MyRoute) -> bool:
@@ -190,5 +192,6 @@ async def waiting(conn: Any, where: Kept, account_id: uuid.UUID, routes: Iterabl
     for one in kept:
         trip = planned(one.stops, trips)
         found.append(TripWaiting(commander=one.commander, trip_id=trip and trip.trip_id, name=trip and trip.name,
-                                 done=one.done, stops=len(one.stops)))
+                                 done=one.done, stops=len(one.stops),
+                                 behind=[stop.system_id64 for stop in one.stops[:one.done]]))
     return found, [one.route_id for one in routes if _on_its_way(one)]

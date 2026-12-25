@@ -76,10 +76,14 @@ class RouteStop(BaseModel):
     goods: list[RouteGood] = Field(default_factory=list, max_length=GOODS_MAX)
     # "Planet D 4 and D 6, worth about 174 M".
     words: Optional[Words] = None
+    # Of a trip: the page has put it among the others, a claim or a place to sell, and it is no
+    # stop of the trip itself. Said by whoever puts it in, so that nobody has to guess it.
+    put_in: bool = False
 
     def is_for(self, kind: str) -> bool:
         if kind == BUYING:
-            return self.market_id is not None and self.station is not None and self.words is None
+            return self.market_id is not None and self.station is not None and self.words is None \
+                and not self.put_in
         return self.market_id is None and self.station is None and self.arrival_ls is None and not self.goods
 
 
