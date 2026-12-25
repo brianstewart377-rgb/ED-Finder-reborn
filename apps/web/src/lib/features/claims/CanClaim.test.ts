@@ -306,6 +306,7 @@ describe('going to claim it', () => {
     system: `System ${id}`,
     words,
   });
+  const put = (one: RouteStop) => ({ ...one, put_in: true });
   const trip = (stops: RouteStop[], more: Partial<MyRoute> = {}): MyRoute => ({
     route_id: '1',
     sent_at: '2026-12-22T10:00:00Z',
@@ -357,7 +358,12 @@ describe('going to claim it', () => {
     expect(pressed).toEqual([]);
     expect(vi.mocked(api.sendMyRoute).mock.lastCall).toEqual([
       '1',
-      { kind: 'trip', done: 0, commander: 'F1', stops: [buy, beacon] },
+      {
+        kind: 'trip',
+        done: 0,
+        commander: 'F1',
+        stops: [put(buy), put(beacon)],
+      },
     ]);
     expect(buy.words).toBe(
       'Buy the claim at Soundproof Hidden Basement Dungeon. The 24 hours start then.',
@@ -393,14 +399,14 @@ describe('going to claim it', () => {
   it('goes before what is left of a trip, and never has a system twice', () => {
     const flown = trip([stop('1'), stop('2'), stop('3')], { done: 1 });
     expect(asNextStops(flown, { buy, beacon })).toEqual({
-      stops: [stop('1'), buy, beacon, stop('2'), stop('3')],
+      stops: [stop('1'), put(buy), put(beacon), stop('2'), stop('3')],
       done: 1,
       replaces: false,
     });
     const planned = trip([stop('1'), stop(beacon.system_id64), stop('3')]);
     expect(asNextStops(planned, { buy, beacon }).stops).toEqual([
-      buy,
-      beacon,
+      put(buy),
+      put(beacon),
       stop('1'),
       stop('3'),
     ]);

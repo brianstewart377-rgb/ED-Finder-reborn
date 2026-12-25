@@ -13,8 +13,8 @@
 {#if of && trip}
   <div class="waits" data-testid="trip-waits">
     <p>
-      Your trip “{trip.name}” waits at stop {trip.done + 1} of {trip.stops}. It
-      is back once these are done.
+      Your trip{trip.name ? ` “${trip.name}”` : ''} waits at stop {trip.done +
+        1} of {trip.stops}. It is back once these are done.
     </p>
     <Key
       disabled={route.busy}

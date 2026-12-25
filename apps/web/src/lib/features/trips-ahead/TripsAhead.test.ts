@@ -30,7 +30,7 @@ import { cameOfInWords, dayToday } from './flown';
 import { commanderShown, exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import selling from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
-import { doneOf, isTrip, toRoute, tripPart } from './trip-ahead';
+import { doneOf, isTrip, sentAgain, toRoute, tripPart } from './trip-ahead';
 
 // Planned trips on the real Map page. The network and the map's graphics are
 // stood in for: the site here keeps what it is sent, as the real one does.
@@ -209,7 +209,6 @@ beforeEach(async () => {
         stops: [...stops],
         ends_there,
         version: was + 1,
-        changed_at: '2026-12-23T15:00:00Z',
       };
       kept = [now, ...kept.filter((one) => one.trip_id !== id)];
       return { saved: true, now, places: PLACES };
@@ -1033,55 +1032,66 @@ describe('stops put before its next one, from another page', () => {
   const PLAN = trip();
   const [one, two, three, ...rest] = toRoute(STOPS);
   const at = (stops: api.RouteStop[], done: number) =>
-    ({
-      kind: 'trip',
-      stops,
-      done,
-      sent_at: '2026-12-23T14:00:00Z',
-    }) as api.MyRoute;
+    ({ kind: 'trip', stops, done }) as api.MyRoute;
   const SOLD = { system_id64: '9', system: 'Sol', words: 'Sell samples at A' };
   const LIFE = {
     system_id64: '7',
     system: 'Achenar',
     words: 'Stratum Tectonicas on A 5, 47 M on average',
   };
-  const BUY = 'Buy the claim at A. The 24 hours start then.';
-  const BEACON = 'Place the beacon within 24 hours of buying the claim.';
+  const put = (...stops: api.RouteStop[]) =>
+    stops.map((stop) => ({ ...stop, put_in: true }));
   const claim = (seller: api.RouteStop, system: api.RouteStop) => [
-    { ...seller, words: BUY },
-    { ...system, words: BEACON },
+    { ...seller, words: 'Buy the claim at A. The 24 hours start then.' },
+    {
+      ...system,
+      words: 'Place the beacon within 24 hours of buying the claim.',
+    },
   ];
   /** How many of it are done, by the page: null where it is no longer the trip
    *  as it was sent. */
   const doneBy = (stops: api.RouteStop[], done: number, plan = PLAN) => {
     const list = at(stops, done);
     expect(isTrip(list, plan, [plan])).toBe(true);
-    return sameStops(tripPart(list, plan), toRoute(plan.stops))
+    return sameStops(tripPart(list, plan.stops), toRoute(plan.stops))
       ? doneOf(list, plan.stops)
       : null;
   };
 
-  it('are no change of the trip, whatever they say, and none of its stops', () => {
+  it('are no change of the trip, and none of its stops', () => {
     const all = [three, ...rest];
-    for (const put of [[SOLD], [LIFE], claim(SOLD, LIFE)]) {
-      const stops = [one, ...put, two, ...all];
-      expect(tripPart(at(stops, 1), PLAN)).toEqual(at([one, two, ...all], 1));
+    for (const more of [
+      put(SOLD),
+      put(LIFE),
+      put(...claim(SOLD, LIFE)),
+      // Sent before the site kept that they were put in.
+      [SOLD],
+      claim(SOLD, LIFE),
+    ]) {
+      const stops = [one, ...more, two, ...all];
+      expect(tripPart(at(stops, 1), STOPS)).toEqual(at([one, two, ...all], 1));
       // Behind the member, they are not some of the trip's own that are done.
-      expect(doneBy(stops, 1 + put.length)).toBe(1);
-      expect(doneBy(stops, 2 + put.length)).toBe(2);
+      expect(doneBy(stops, 1 + more.length)).toBe(1);
+      expect(doneBy(stops, 2 + more.length)).toBe(2);
       expect(doneBy(stops, stops.length)).toBe(STOPS.length);
+      // Back, to before them.
+      expect(doneBy(stops, 0)).toBe(0);
     }
     // The trip's own end is one of its stops.
     const end = { ...SOLD, system_id64: '10' };
     const ends = at([one, end], 0);
-    expect(tripPart(ends, trip({ stops: [STOPS[0], end] }))).toBe(ends);
-    expect(tripPart(null, PLAN)).toBeNull();
+    expect(tripPart(ends, [STOPS[0], end])).toBe(ends);
+    expect(tripPart(at([one, ...put(LIFE), end], 1), [one, end])).toEqual(
+      at([one, end], 1),
+    );
+    expect(tripPart(null, STOPS)).toBeNull();
   });
 
   it('may be a later stop of the trip itself', () => {
     // The station of a claim is its last stop, and the system its third.
     const last = rest.at(-1)!;
-    const stops = [one, ...claim(last, three), two, ...rest.slice(0, -1)];
+    const mid = rest.slice(0, -1);
+    const stops = [one, ...put(...claim(last, three)), two, ...mid];
     // With the second behind them, so is the third.
     expect([1, 2, 3, 4, 5].map((done) => doneBy(stops, done))).toEqual([
       1, 1, 1, 3, 4,
@@ -1089,12 +1099,12 @@ describe('stops put before its next one, from another page', () => {
     expect(doneBy(stops, stops.length)).toBe(STOPS.length);
     // Pressed under Flown past, for a system that is in the trip with the same words.
     const plan = trip({ stops: [one, two, LIFE, three] });
-    expect(doneBy([one, LIFE, two, three], 1, plan)).toBe(1);
-    expect(doneBy([one, LIFE, two, three], 3, plan)).toBe(3);
+    const early = [one, ...put(LIFE), two, three];
+    expect(doneBy(early, 1, plan)).toBe(1);
+    expect(doneBy(early, 3, plan)).toBe(3);
   });
 
   it('are told from a stop that was taken off, moved or added since', () => {
-    const later = { changed_at: '2026-12-23T15:00:00Z' };
     const sent = at(toRoute(STOPS), 1);
     for (const stops of [
       STOPS.toSpliced(1, 1),
@@ -1103,19 +1113,52 @@ describe('stops put before its next one, from another page', () => {
       [STOPS[0], LIFE, ...STOPS.slice(1)],
       [...STOPS, LIFE],
     ]) {
-      const plan = trip({ stops, ...later });
-      expect(tripPart(sent, plan)).toBe(sent);
-      expect(isTrip(sent, plan, [plan])).toBe(true);
+      expect(tripPart(sent, stops)).toBe(sent);
+      expect(isTrip(sent, trip({ stops }), [trip({ stops })])).toBe(true);
+      expect(sentAgain(sent, stops)).toEqual({
+        stops: toRoute(stops),
+        done: 1,
+      });
     }
-    // Taken off, and then another page put one in: EDMC still has the old one.
-    const old = at([one, LIFE, two, ...toRoute(STOPS).slice(2)], 1);
-    expect(tripPart(old, trip({ stops: STOPS.toSpliced(3, 1) }))).toBe(old);
-    // On this screen, and the site has not heard of it yet.
-    const now = trip({ stops: STOPS.toSpliced(1, 1) });
-    expect(tripPart(sent, now, true)).toBe(sent);
-    // Given a new name since: a claim is still known.
-    const claimed = at([one, ...claim(SOLD, LIFE), two, three, ...rest], 1);
-    expect(tripPart(claimed, trip(later)).stops).toHaveLength(STOPS.length);
+  });
+
+  it('stay next when the trip has changed and is sent again', () => {
+    const less = [one, two, ...rest];
+    for (const more of [put(LIFE), put(...claim(SOLD, LIFE)), [SOLD]]) {
+      const list = at([one, ...more, two, three, ...rest], 1);
+      const again = sentAgain(list, less);
+      expect(again).toEqual({ stops: [one, ...more, two, ...rest], done: 1 });
+      expect(doneBy(again.stops, again.done, trip({ stops: less }))).toBe(1);
+      // Behind them, they have been.
+      expect(sentAgain({ ...list, done: 1 + more.length }, less)).toEqual({
+        stops: less,
+        done: 1,
+      });
+    }
+    // One that is a later stop of the trip is not flown to twice: it is behind
+    // them now, before the second.
+    const claimed = put(...claim(SOLD, three));
+    const list = at([one, ...claimed, two, ...rest], 3);
+    const again = sentAgain(list, [...STOPS, LIFE]);
+    expect(again).toEqual({ stops: [one, three, two, ...rest, LIFE], done: 2 });
+    expect(doneBy(again.stops, 2, trip({ stops: [...STOPS, LIFE] }))).toBe(1);
+  });
+
+  it('are no more than the site keeps', () => {
+    const many = Array.from({ length: api.TRIP_STOPS_MAX }, (_, id) => ({
+      system_id64: String(id + 100),
+      system: `System ${id}`,
+    }));
+    const list = at([...many.slice(0, 3), ...put(LIFE), ...many.slice(3)], 3);
+    const { stops, done } = sentAgain(list, many);
+    expect([stops.length, done]).toEqual([many.length, 2]);
+    expect(stops.slice(0, 4)).toEqual([
+      many[1],
+      many[2],
+      ...put(LIFE),
+      many[3],
+    ]);
+    expect(stops.at(-1)).toEqual(many.at(-1));
   });
 
   it('do not make it another trip that shares a system with them', () => {
@@ -1129,7 +1172,7 @@ describe('stops put before its next one, from another page', () => {
   });
 
   it('leave its page as it was, and in EDMC they are next', async () => {
-    const stops = [one, two, LIFE, three, ...rest];
+    const stops = [one, two, ...put(LIFE), three, ...rest];
     theRoutes.has({ kind: 'trip', done: 2, stops });
     await theTrip();
     await waitFor(() => expect(rows()[1]).toHaveTextContent('Done'));
@@ -1142,6 +1185,27 @@ describe('stops put before its next one, from another page', () => {
     expect(rows()[1]).toHaveTextContent('Done');
     expect(rows()[2]).not.toHaveTextContent('Done');
   });
+
+  it('are kept by Send the changes to EDMC', async () => {
+    const stops = [...put(...claim(SOLD, LIFE)), one, two, three, ...rest];
+    theRoutes.has({ kind: 'trip', done: 0, stops });
+    await theTrip();
+    await waitFor(() =>
+      expect(log()).toHaveTextContent('Sol is next, then stop 1 of 6.'),
+    );
+    await press(`Take ${two.system} off`);
+    await waitFor(() => button('Send the changes to EDMC'));
+    await press('Send the changes to EDMC');
+    await waitFor(() =>
+      expect(log()).toHaveTextContent('Sol is next, then stop 1 of 5.'),
+    );
+    expect(theRoutes.routes[0].stops).toEqual([
+      ...put(...claim(SOLD, LIFE)),
+      one,
+      three,
+      ...rest,
+    ]);
+  });
 });
 
 describe('while it waits for other stops', () => {
@@ -1152,34 +1216,38 @@ describe('while it waits for other stops', () => {
     commander,
     trip_id: ID,
     name: 'Carina, twice',
-    done: 2,
-    stops: STOPS.length,
+    // Another page had put one in, and that is behind them too.
+    done: 3,
+    stops: STOPS.length + 1,
+    behind: [kept[0].stops[0], { system_id64: '7' }, kept[0].stops[1]].map(
+      (one) => one.system_id64,
+    ),
   });
   const inOrder = () => kept[0].stops.map((one) => one.system);
 
   it('leaves what is behind them where it is when it is put in a good order', async () => {
     theRoutes.has({ stops: SHOP });
-    theRoutes.waiting = [waits()];
     kept = [trip({ stops: STOPS.toReversed() })];
+    theRoutes.waiting = [waits()];
     const before = inOrder();
     await theTrip();
     await waitFor(() => expect(rows()[1]).toHaveTextContent('Done'));
     expect(rows()[2]).not.toHaveTextContent('Done');
-    expect(log()).toHaveTextContent('waits at stop 3 of 6');
+    expect(log()).toHaveTextContent('waits at stop 4 of 7');
     await press('Put in a good order');
     await waitFor(() => expect(inOrder()).not.toEqual(before));
     expect(inOrder().slice(0, 2)).toEqual(before.slice(0, 2));
   });
 
-  it('asks the site again how far it is once its stops have changed', async () => {
+  it('still knows what is behind them when a stop of it is taken off', async () => {
     theRoutes.has({ stops: SHOP });
     theRoutes.waiting = [waits()];
     await theTrip();
     await waitFor(() => expect(rows()[1]).toHaveTextContent('Done'));
-    theRoutes.waiting = [{ ...waits(), done: 1, stops: STOPS.length - 1 }];
     await press(`Take ${STOPS[0].system} off`);
-    await waitFor(() => expect(rows()[1]).not.toHaveTextContent('Done'));
+    await waitFor(() => expect(rows()).toHaveLength(5));
     expect(rows()[0]).toHaveTextContent('Done');
+    expect(rows()[1]).not.toHaveTextContent('Done');
   });
 
   it('is still there for the other commander who is on it', async () => {

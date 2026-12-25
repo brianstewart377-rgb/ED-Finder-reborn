@@ -20,7 +20,7 @@
     only,
     without = [],
     part = (one) => one,
-    behind = () => 0,
+    again = () => null,
     also,
     more,
     onsent,
@@ -40,9 +40,9 @@
     /** What of a list are these stops, where another page has put one of its
      *  own among them. */
     part?: (route: MyRoute) => MyRoute;
-    /** How many of these are behind a commander, by such a part of a list that
-     *  was sent before these were changed. */
-    behind?: (route: MyRoute) => number;
+    /** What a list that has them as they were before a change is sent as now;
+     *  null for any other list. */
+    again?: (route: MyRoute) => { stops: RouteStop[]; done: number } | null;
     /** Under the key, while there is somebody who does not have them: with
      *  those they would go to, or more than one while it is not known whom. */
     also?: Snippet<[whom: readonly HaulCommander[]]>;
@@ -63,7 +63,7 @@
   );
   const sent = $derived(lists.filter((one) => sameStops(part(one), stops)));
   const changed = $derived(
-    lists.filter((one) => !sent.includes(one) && behind(part(one)) > 0),
+    lists.filter((one) => !sent.includes(one) && again(one) !== null),
   );
   const two = $derived(!only && route.commanders.length > 1);
   /** Those who do not have them, where there are two to choose from. */
@@ -92,14 +92,15 @@
     return list.length === 1 ? 'the stop is done.' : 'all done.';
   }
 
-  /** `done`: they have been sent before, and this many are behind them. */
-  async function send(commander?: string, done?: number): Promise<void> {
+  /** `of`: the list that has them as they were. */
+  async function send(commander?: string, of?: MyRoute): Promise<void> {
     asking = false;
-    await route.send(stops, {
+    const now = of ? again(of) : null;
+    await route.send(now?.stops ?? stops, {
       kind,
-      done: done ?? 0,
+      done: now?.done ?? 0,
       commander,
-      ...(done === undefined ? more?.() : {}),
+      ...(of ? {} : more?.()),
     });
     onsent?.();
   }
@@ -158,8 +159,7 @@
         <Key
           kind="main"
           disabled={route.busy}
-          onclick={() =>
-            void send(one.commander ?? undefined, behind(part(one)))}
+          onclick={() => void send(one.commander ?? undefined, one)}
           data-testid="edmc-send">Send the changes to EDMC</Key
         >
         <small

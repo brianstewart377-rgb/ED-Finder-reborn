@@ -146,7 +146,7 @@ export function createMyRoute() {
     try {
       const now = await work(account);
       if (waited && !waitingFor(now.waiting, waited.commander))
-        cameBack = `Your trip “${waited.name}” is back in EDMC, at stop ${waited.done + 1} of ${waited.stops}.`;
+        cameBack = `Your trip${waited.name ? ` “${waited.name}”` : ''} is back in EDMC, at stop ${waited.done + 1} of ${waited.stops}.`;
       // An answer already on its way was asked for before this change.
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, { there: now });

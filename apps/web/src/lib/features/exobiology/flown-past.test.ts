@@ -177,7 +177,7 @@ describe('a way back to one of them', () => {
       kind: 'trip',
       done: 0,
       commander: 'F1',
-      stops: [passedStop(near)],
+      stops: [{ ...passedStop(near), put_in: true }],
     });
     expect(
       within(row).getByRole('button', { name: `Add to trip: ${near.name}` }),

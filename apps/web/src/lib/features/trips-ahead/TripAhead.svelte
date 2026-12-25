@@ -55,11 +55,13 @@
   import { exobiology } from '$lib/persistence/stores';
   import { figure } from '$lib/words/figures';
   import {
+    begun,
     doneOf,
     inGoodOrder,
     isTrip,
     moved,
     orderInWords,
+    sentAgain,
     toRoute,
     tripPart,
     WORDS_MAX,
@@ -160,7 +162,7 @@
     })),
     ...inItsPlace.map((one) => ({
       commander: one.commander,
-      done: route.waitsBehind(one)!.done,
+      done: begun(stops, new Set(route.waitsBehind(one)!.behind)),
       waits: true,
     })),
   ]);
@@ -174,8 +176,6 @@
       null,
   );
   const done = $derived(running?.done ?? 0);
-  /** Changed on this screen, and not with the site yet. */
-  const changing = $derived(planned.keeping(trip.trip_id) || planned.unsaved);
 
   /** Sending it starts it in the flight log, unless they say no. */
   let starting = $state(true);
@@ -619,8 +619,8 @@
           stops={toRoute(stops)}
           kind="trip"
           without={inItsPlace.map((one) => one.commander ?? null)}
-          part={(one) => (isIt(one) ? tripPart(one, trip, changing) : one)}
-          behind={(one) => (isIt(one) ? doneOf(one, stops) : 0)}
+          part={(one) => (isIt(one) ? tripPart(one, stops) : one)}
+          again={(one) => (isIt(one) ? sentAgain(one, stops) : null)}
           note="One system at a time, with a key to copy its name."
           more={() =>
             starting && flown.state === 'ready'
