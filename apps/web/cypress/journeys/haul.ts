@@ -1090,15 +1090,16 @@ describe('What a member does on the Haul page', () => {
           .and('not.contain.text', 'Steel');
         // Each load's stops go to the commander whose carrier it is, with no
         // question asked, and one leaves the other's alone.
-        for (const [carrier, name] of [
-          ['3700000011', 'Test Commander One'],
-          ['3700000012', 'Test Commander Two'],
-        ]) {
+        // After the shop comes the carrier, where the site knows its system.
+        for (const [carrier, name, stops] of [
+          ['3700000011', 'Test Commander One', 2],
+          ['3700000012', 'Test Commander Two', 1],
+        ] as const) {
           cy.get(`[data-testid=haul-load-${carrier}]`).within(() => {
             cy.get('[data-testid=edmc-send]').click();
             cy.get('[data-testid=edmc-sent]').should(
               'contain.text',
-              `${name}: stop 1 of 2 is next`,
+              `${name}: stop 1 of ${stops} is next`,
             );
           });
         }
