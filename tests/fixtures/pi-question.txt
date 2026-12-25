@@ -14,7 +14,7 @@ for line in sys.stdin:
     sums[key] = [a + b for a, b in zip(sums.get(key, [0] * 6), counts)]
 print("TABLE A: walked on already, when somebody came")
 print("record | life | up_to_g | lightest | off_plane | to_people | planets | walked_on | systems | with_walked | mapped | mapped_walked")
-for key in sorted(sums, key=lambda k: (not k[1], not k[0], not k[3], k[0], k[1], k[2], k[4], k[3], k[5])):
+for key in sorted(sums, key=lambda k: (not any(k), not k[1], not k[0], not k[3], k[0], k[1], k[2], k[4], k[3], k[5])):
     print(" | ".join([*key, *map(str, sums[key])]))
 print("END:", done, "of", parts, "parts")
 '
