@@ -41,7 +41,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://plugin-targets-test.invalid")
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import ranking, rules, targets  # noqa: E402
+from edfinder_api.exobiology import codex_marks, ranking, rules, targets  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import my_route, plugin_targets as route  # noqa: E402
@@ -136,6 +136,11 @@ def site(monkeypatch):
     monkeypatch.setattr(keys, "ready", ready)
     monkeypatch.setattr(keys, "account_for_key", account_for_key)
     monkeypatch.setattr(route, "current_generation_schema", the_galaxy)
+    async def what_is_new(_, schema, account_id, species, found):
+        assert account_id == MEMBER
+        return ask.codex
+
+    monkeypatch.setattr(codex_marks, "read", what_is_new)
     for name, stand_in in (("start_system", start_system), ("read", read), ("places", places)):
         monkeypatch.setattr(targets, name, stand_in)
 
@@ -153,7 +158,7 @@ def site(monkeypatch):
         answers = asyncio.run(run())
         return answers[0] if times == 1 else answers
     ask.read, ask.sampled, ask.marked = looked_up, {}, set()
-    ask.told, ask.has_marks = [], True
+    ask.told, ask.has_marks, ask.codex = [], True, codex_marks.Marks()
     yield ask
     limiter.reset()
 
@@ -182,7 +187,7 @@ def test_the_best_few_of_the_pages_own_list_in_its_order(site):
     assert first["pay_cr"] == round(best[0].pay_cr)
     assert first["planets"] == [
         {"name": name, "number": number, "species": ["Stratum Tectonicas"], "genera": ["Stratum"],
-         "kinds": [{"genus": "Stratum", "name": "Stratum Tectonicas"}], "chance": 0.97, "seen": False, "distance_ls": distance}
+         "kinds": [{"genus": "Stratum", "name": "Stratum Tectonicas", "new": None, "colour": None}], "chance": 0.97, "seen": False, "distance_ls": distance}
         for name, number, distance in (("D 4", 35, 37885.453125), ("D 6", 39, 36433.910156))]
     assert first["pay_if_there_cr"] == round(best[0].pay_if_there_cr) and answer["searched_ly"] == 50
 
@@ -194,7 +199,7 @@ def test_a_planet_of_many_kinds_names_each_as_the_page_does(site):
     assert [one["id64"] for one in answer["stops"]] == [str(one.system.id64) for one in best[:route.STOPS_MAX]]
     [planet], [wanted] = answer["stops"][0]["planets"], best[0].targets
     assert answer["stops"][0]["id64"] == str(MANY)
-    assert planet["kinds"] == [
+    assert [{"genus": one["genus"], "name": one["name"]} for one in planet["kinds"]] == [
         {"genus": "Tussocks", "name": "Tussock Virgam"}, {"genus": "Clypeus", "name": "Clypeus Margaritus"},
         {"genus": "Cactoid", "name": "Cactoida Vermis"}, {"genus": "Stratum", "name": "Stratum Tectonicas"},
         {"genus": "Osseus", "name": "Osseus Discus"}]
@@ -202,8 +207,9 @@ def test_a_planet_of_many_kinds_names_each_as_the_page_does(site):
     # What cannot be told apart from afar is a kind, and its chance is that of all of them.
     several = next(one for one in best if any(len(kind.species) > 1 for kind in one.targets[0].kinds))
     [kind] = several.targets[0].kinds
-    told = route._planet(several.targets[0], several.system.name)
-    assert [one.model_dump() for one in told.kinds] == [{"genus": "Recepta", "name": "a Recepta"}]
+    told = route._planet(several.targets[0], several.system, codex_marks.Marks(), {})
+    assert [one.model_dump() for one in told.kinds] == [
+        {"genus": "Recepta", "name": "a Recepta", "new": None, "colour": None}]
     assert told.chance == kind.chance > several.targets[0].finds[0].likely.weight and len(told.species) > 1
 
 
@@ -881,6 +887,52 @@ def test_what_the_games_map_does_not_list_is_not_named(site):
     number = next(iter(planets_of(MANY, rules.HIGH_VALUE)))
     pilot.line({**signals(number, "SAASignalsFound", 3, "Bacterial", "Osseus", "Stratum"), "SystemAddress": MANY})
     assert pilot.shows()[0] == "Here: Stratum Tectonicas and Osseus Discus on B 3"
+
+
+def in_their_codex(*found: tuple) -> codex_marks.Marks:
+    """A member with these: a species and a colour of it, in the region of all the systems here."""
+    have: dict = {}
+    for species, colour in found:
+        have.setdefault((species, 35), {}).setdefault("F1", set()).add(colour)
+    return codex_marks.Marks(["F1"], have)
+
+
+def test_the_next_target_says_what_would_be_new_in_their_codex_until_they_scan_it(site):
+    pilot = Pilot(site)
+    site.codex = in_their_codex()
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.shows()[-1].endswith("chance 97% · codex: new species")
+    pilot.jump(FIRST)
+    pilot.later()
+    system, new = pilot.target.new_here()
+    assert (system, new) == (FIRST, {35: "codex: new species", 39: "codex: new species"})
+    # One scan of the plant puts it in the codex, and the lines say so at once.
+    changes = pilot.changes
+    pilot.line(my_journal.sampled("Stratum Tectonicas", my_journal.YU_P_D4, "2026-12-22T12:00:00Z", stage="Log"))
+    assert pilot.target.new_here() == (FIRST, {}) and pilot.changes == changes + 1
+    assert "codex" not in " ".join(pilot.shows())
+    # The next answer goes by the site again.
+    pilot.jump(HOME)
+    pilot.target.arrived = True
+    pilot.later()
+    assert "codex: new species" in " ".join(pilot.shows())
+
+
+def test_a_new_colour_and_nothing_new(site):
+    for found, words in (((("stratum_07", "ae"),), " · codex: new colour"), ((("stratum_07", None),), "")):
+        site.codex = in_their_codex(*found)
+        pilot = Pilot(site)
+        pilot.jump(HOME)
+        pilot.later()
+        assert pilot.shows()[-1].endswith("chance 97%" + words)
+
+
+@pytest.mark.parametrize("said", [{}, {"new": None}, {"new": "nonsense"}, {"new": 5, "colour": 7}])
+def test_a_site_that_says_nothing_of_the_codex_or_nonsense_changes_nothing(said):
+    kind = {"genus": "Stratum", "name": "Stratum Tectonicas", **said}
+    assert plugin.kinds_of({"kinds": [kind]}) == [{"genus": "Stratum", "name": "Stratum Tectonicas", "new": None}]
+    assert plugin.new_words([{"kinds": plugin.kinds_of({"kinds": [kind]})}]) == ""
 
 
 def a_stop(*planets: tuple, **changes) -> "plugin.Stop":

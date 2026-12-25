@@ -42,19 +42,13 @@ class CodexRegion(_Model):
     name: str
 
 
-# The colours that the page paints, by the game's words for them.
-Hue = Literal["lime", "green", "emerald", "teal", "turquoise", "aquamarine", "cyan", "blue", "cobalt", "indigo", "amethyst",
-              "mauve", "mulberry", "magenta", "rose", "red", "maroon", "peach", "orange", "gold", "ocher", "yellow", "sage",
-              "white", "grey", "brown"]
-
-
 class CodexColour(_Model):
     # The last part of the variant's name: "k", "tellurium".
     code: str
     name: str
     # The colour to paint it in, and what decides it ("K star"). None where the
     # catalogue does not say.
-    hue: Optional[Hue] = None
+    hue: Optional[codex.Hue] = None
     because: Optional[str] = None
     # A player's, of this colour. None where there is none, or not yet.
     picture: Optional[CodexPicture] = None
@@ -73,7 +67,7 @@ class CodexSpecies(_Model):
     # It floats in space, and is on no planet.
     in_space: bool = False
     # Of a species that has one colour only, what to paint it in.
-    hue: Optional[Hue] = None
+    hue: Optional[codex.Hue] = None
     # Empty where it has one look only.
     colours: list[CodexColour]
     # Of the species itself, or else that of the first of its colours that has one.

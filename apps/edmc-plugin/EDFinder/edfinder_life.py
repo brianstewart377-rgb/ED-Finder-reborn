@@ -4,7 +4,9 @@ pay, and what is left to sample. For exobiology.
 
 It is all from the game's own lines on this PC, as edfinder_follow.py reads them, so
 it does not matter whether the game or EDMC was started first. Nothing here is sent,
-and no site is asked.
+and no site is asked. One word is not the game's: where the system is one of ED-Finder's
+targets, the answer about those (edfinder_target.py) also says what on a planet would be
+new for the member's codex, and that stands at the end of its line.
 
 Which planet comes first is a plain rule and not a chance (``Planet.rank``): nobody
 has walked there; then the most life signals left; of two alike a light one before a
@@ -163,8 +165,9 @@ class Planet:
     def clearly_before(self, other: "Planet") -> bool:
         return self.group() < other.group() or (self.left() or 0) >= (other.left() or 0) + CLEARLY_MORE
 
-    def line(self, place: str = "") -> str:
-        """``place``: "first", "so far" or "next", where there is a choice."""
+    def line(self, place: str = "", new: str = "") -> str:
+        """``place``: "first", "so far" or "next", where there is a choice. ``new``: what
+        would be new for their codex."""
         name = "%s %s" % (self.name, place) if place else self.name
         done, left = self.done(), self.left()
         if left == 0 and done:
@@ -183,6 +186,8 @@ class Planet:
             words.append("%s ls" % "{:,.0f}".format(self.distance_ls))
         if self.gravity_g is not None:
             words.append("%s%.2f g" % ("heavy, " if self.heavy() else "", self.gravity_g))
+        if new and left != 0:
+            words.append(new)
         return "%s: %s" % (name, " · ".join(words))
 
     def kinds_line(self) -> str:
@@ -418,9 +423,10 @@ class Planets:
         """It is sure that there is nothing left to sample: every body was scanned here."""
         return self.all_found and not self._worth_it() and bool(self._nothing())
 
-    def lines(self, most: int = PLANETS_SHOWN) -> "list[str]":
+    def lines(self, most: int = PLANETS_SHOWN, new: "Optional[dict[Any, str]]" = None) -> "list[str]":
         """The planet they are at and the one after it, or else the best few; and how many
-        more there are."""
+        more there are. ``new``: by the number of a planet, what is new there."""
+        words = {id(self.bodies[number]): told for number, told in (new or {}).items() if number in self.bodies}
         here = self.bodies.get(self.at) if self.at is not None else None
         here = here if here is not None and here.known() and not (self._none(here) and not here.kinds) else None
         others = [planet for planet in self._worth_it() if planet is not here]
@@ -436,7 +442,7 @@ class Planets:
             "first" if self._final() else "" if self.all_found else "so far")
         out = []
         for planet in [*([here] if here is not None else []), *shown]:
-            out.append(planet.line(place if others and planet is others[0] else ""))
+            out.append(planet.line(place if others and planet is others[0] else "", words.get(id(planet), "")))
             if planet is told and planet.kinds and planet.left() != 0:
                 out.append(planet.kinds_line())
         if len(others) > len(shown):
@@ -461,8 +467,11 @@ class Life:
     """The planets for each commander played on this PC, and those of the one EDMC follows
     shown. Told by the thread that reads the journals, asked by EDMC's main thread."""
 
-    def __init__(self, changed: Callable[[], None] = lambda: None):
+    def __init__(self, changed: Callable[[], None] = lambda: None,
+                 new_here: "Callable[[], tuple[Any, dict[Any, str]]]" = lambda: (None, {})):
         self.changed = changed
+        # The system that ED-Finder has told of, and what is new for the codex on its planets.
+        self.new_here = new_here
         # Held for a moment at a time.
         self.lock = threading.Lock()
         self.fid: Optional[str] = None
@@ -505,9 +514,13 @@ class Life:
         return self.lines_now(most)
 
     def lines_now(self, most: int = PLANETS_SHOWN) -> "list[str]":
+        # Asked before the lock is taken: it has one of its own.
+        system, new = self.new_here()
         with self.lock:
             planets = self._shown()
-            return planets.lines(most) if planets is not None else []
+            if planets is None:
+                return []
+            return planets.lines(most, new if system == planets.system else None)
 
     def done_in(self) -> Any:
         """The number of the system they are in, once it is sure that nothing is left to

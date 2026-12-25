@@ -31,7 +31,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, codex, flown_past, jump_range, own_visits, people, ranking, rules, sightings, targets, to_sell, unreported)
+    along, codex, codex_marks, flown_past, jump_range, own_visits, people, ranking, rules, sightings, targets, to_sell, unreported)
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -984,6 +984,7 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
         (targets.SIGNALS_SQL, (f"{SIZED}.body_signal_current",), "body_pk", [planets]),
         (targets.GENERA_SQL, (f"{SIZED}.body_genus_current",), "body_pk", [planets]),
         (targets.AIR_SQL, (f"{SIZED}.body_composition",), "body_pk", [planets]),
+        (codex_marks.METALS_SQL, (f"{SIZED}.body_composition",), "body_pk", [planets]),
         (targets.NEIGHBOURS_SQL, (f"{SIZED}.bodies",), "system_id64", [homes]),
         (targets.START_SQL, (f"{SIZED}.systems",), "id64", [42]),
         (targets.PLACES_SQL, (f"{SIZED}.systems",), "id64", [[42, 43, 44, 45, 46, 47]]),
@@ -1016,6 +1017,34 @@ def test_what_was_reported_is_read_a_piece_of_the_table_at_a_time(pi_sized, mode
     """My codex goes through the listener's table once, by where the rows lie."""
     found = list(plan_nodes(plan(pi_sized, codex.PIECE_SQL, ["(4000,0)", "(6000,0)"], mode)))
     assert [node["Node Type"] for node in found if node.get("Relation Name") == "codex_sighting"] == ["Tid Range Scan"]
+
+
+def test_what_is_new_for_the_members_codex_is_read_for_them_alone_or_not_at_all(no_lines, monkeypatch):
+    """Their finds as the upload keeps them, and the metals of the planets that were found."""
+    async def commanders(_, account):
+        return [{"commander_id": j.FIRST, "journal_fid": j.FIDS[j.FIRST], "commander_name": "Test Pilot"}] if account == MINE else []
+    monkeypatch.setattr(codex, "verified_commanders", commanders)
+    found = read(no_lines, species=EVERYTHING)
+    uploaded(no_lines, j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-12-18T19:45:00Z", "Log"), MINE, j.FIRST)
+
+    def marks(account: uuid.UUID = MINE) -> codex_marks.Marks:
+        async def work(connection):
+            await as_the_sites_own(connection)
+            return await codex_marks.read(connection, no_lines.schema, account, EVERYTHING, found)
+        return on_the_database(no_lines, work)
+    mine = marks()
+    assert mine.commanders == [j.FIDS[j.FIRST]] and mine.found == {("stratum_07", 35): {j.FIDS[j.FIRST]: {"k"}}}
+    # As the record of each planet has them.
+    recorded = {(record["id64"], body["bodyId"]): {name.casefold() for name in body.get("materials") or {}} & codex_marks.METALS
+                for record in real.records().values() for body in record["bodies"]}
+    planets = {one.body_pk: (one.system_id64, one.frontier_body_id) for one in found.planets}
+    assert len(mine.metals) > 10 and all(mine.metals[pk] == recorded[planets[pk]] for pk in mine.metals)
+    assert {len(one) for one in mine.metals.values()} == {3}
+    # Another member has no commander here, and nothing of this one's.
+    assert marks(THEIRS) == codex_marks.Marks()
+    monkeypatch.setattr(codex_marks, "STATEMENT_TIMEOUT_MS", 500)
+    monkeypatch.setattr(codex, "FINDS_SQL", "SELECT pg_sleep(20), $1::uuid, $2::uuid[], $3::bigint")
+    assert marks() == codex_marks.Marks()
 
 
 def test_my_codex_takes_a_systems_name_and_place_from_the_galaxy(galaxy):

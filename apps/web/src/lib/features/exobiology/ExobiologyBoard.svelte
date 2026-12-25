@@ -54,6 +54,8 @@
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import ChanceDial from './ChanceDial.svelte';
+  import CodexMark from './CodexMark.svelte';
+  import { pickedOne } from './codex-mark';
   import {
     betterFurtherOut,
     bonusChip,
@@ -140,6 +142,8 @@
   const used = $derived(begun?.pressed ?? false);
   /** Where the one was last seen whose place is gone by now. */
   const here = $derived(where.goneBy(begun));
+  /** Whose codex the marks go by. */
+  const whose = $derived(pickedOne(where));
 
   // The search, as the member has it.
   let start = $state<AutocompleteSystem | null>(null);
@@ -1081,6 +1085,7 @@
       start={measured.start.name}
       mark={marks[target.body_id] ?? null}
       {skipMeans}
+      {whose}
       onmark={(as) => {
         markPlanets([target], as);
         opened = null;
@@ -1132,6 +1137,7 @@
     <span class="bonus"
       ><Badge tone={TONES[badge.tone]}>{badge.text}</Badge></span
     >
+    <CodexMark {target} {whose} />
   {/if}
 {/snippet}
 

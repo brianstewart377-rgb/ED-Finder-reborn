@@ -4,6 +4,8 @@
   import type { ExobiologyTarget } from '$lib/api/client';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import CodexMark from './CodexMark.svelte';
+  import type { Whose } from './codex-mark';
   import {
     bonusChip,
     bonusReason,
@@ -24,6 +26,7 @@
     now,
     why = false,
     passed = {},
+    whose = null,
   }: {
     planets: readonly ExobiologyTarget[];
     /** The system's name, which the planets' names begin with. */
@@ -33,6 +36,8 @@
     why?: boolean;
     /** When the member flew past those they never sampled, by number. */
     passed?: Readonly<Record<string, string>>;
+    /** Whose codex the marks go by: the one who is picked, or all of theirs. */
+    whose?: Whose | null;
   } = $props();
 
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
@@ -70,6 +75,7 @@
             help={bonusReason(planet)}
           />{:else}{badge.text}{/if}</Badge
       >
+      <CodexMark target={planet} {whose} />
     </li>
   {/each}
 </ul>

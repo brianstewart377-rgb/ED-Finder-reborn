@@ -37,6 +37,7 @@
     totalPassed,
     type PassedOrder,
   } from './flown-past';
+  import { pickedOne } from './codex-mark';
   import PlanetLines from './PlanetLines.svelte';
   import { markedPlanets, planetMarks } from './planet-marks';
 
@@ -199,7 +200,12 @@
                 ? `${system.away} away, passed`
                 : 'Passed'} on {system.passedOn}{/snippet}
             {#snippet dial()}<ChanceDial planets={system.planets} />{/snippet}
-            <PlanetLines planets={system.planets} system={system.name} {now} />
+            <PlanetLines
+              planets={system.planets}
+              system={system.name}
+              {now}
+              whose={pickedOne(where)}
+            />
             <p class="figure">
               {#if order === 'near'}
                 <strong>{system.away}</strong>

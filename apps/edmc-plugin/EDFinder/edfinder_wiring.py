@@ -204,8 +204,10 @@ def _tell(text: str) -> None:
 
 
 def _target_changed() -> None:
-    """From any thread: what is shown about the next target has changed."""
+    """From any thread: what is shown about the next target has changed, and with it what
+    is new for the codex on the planets here."""
     _wake_window("<<EDFinderTarget>>")
+    _wake_window("<<EDFinderPlanets>>")
 
 
 def _life_changed() -> None:

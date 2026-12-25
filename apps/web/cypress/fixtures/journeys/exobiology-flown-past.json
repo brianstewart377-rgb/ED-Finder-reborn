@@ -41,14 +41,16 @@
             "measured_on": null,
             "seen_at": null,
             "counted": true,
-            "sampled_at": null
+            "sampled_at": null,
+            "new_for_codex": []
           }
         ],
         "kinds": [
           {
             "genus": "Stratum",
             "species": ["Stratum Tectonicas"],
-            "chance": 0.98
+            "chance": 0.98,
+            "new_for_codex": []
           }
         ],
         "biological_signals": 3,
@@ -111,14 +113,16 @@
             "measured_on": null,
             "seen_at": null,
             "counted": true,
-            "sampled_at": null
+            "sampled_at": null,
+            "new_for_codex": []
           }
         ],
         "kinds": [
           {
             "genus": "Stratum",
             "species": ["Stratum Tectonicas"],
-            "chance": 0.98
+            "chance": 0.98,
+            "new_for_codex": []
           }
         ],
         "biological_signals": 3,
@@ -181,14 +185,16 @@
             "measured_on": null,
             "seen_at": null,
             "counted": true,
-            "sampled_at": null
+            "sampled_at": null,
+            "new_for_codex": []
           }
         ],
         "kinds": [
           {
             "genus": "Stratum",
             "species": ["Stratum Tectonicas"],
-            "chance": 0.98
+            "chance": 0.98,
+            "new_for_codex": []
           }
         ],
         "biological_signals": 3,
@@ -251,14 +257,16 @@
             "measured_on": null,
             "seen_at": null,
             "counted": true,
-            "sampled_at": null
+            "sampled_at": null,
+            "new_for_codex": []
           }
         ],
         "kinds": [
           {
             "genus": "Stratum",
             "species": ["Stratum Tectonicas"],
-            "chance": 1.0
+            "chance": 1.0,
+            "new_for_codex": []
           }
         ],
         "biological_signals": 2,

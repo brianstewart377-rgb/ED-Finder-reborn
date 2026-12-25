@@ -125,7 +125,8 @@
               "measured_on": 34,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             },
             {
               "species_id": "osseus-pellebantus",
@@ -141,7 +142,8 @@
               "measured_on": 157,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             },
             {
               "species_id": "stratum-cucumisis",
@@ -157,7 +159,8 @@
               "measured_on": 119,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             },
             {
               "species_id": "tussock-triticum",
@@ -173,29 +176,34 @@
               "measured_on": 149,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             }
           ],
           "kinds": [
             {
               "genus": "Clypeus",
               "species": ["Clypeus Speculumi"],
-              "chance": 1.0
+              "chance": 1.0,
+              "new_for_codex": []
             },
             {
               "genus": "Osseus",
               "species": ["Osseus Pellebantus"],
-              "chance": 1.0
+              "chance": 1.0,
+              "new_for_codex": []
             },
             {
               "genus": "Stratum",
               "species": ["Stratum Cucumisis"],
-              "chance": 0.5294
+              "chance": 0.5294,
+              "new_for_codex": []
             },
             {
               "genus": "Tussock",
               "species": ["Tussock Triticum"],
-              "chance": 1.0
+              "chance": 1.0,
+              "new_for_codex": []
             }
           ],
           "biological_signals": 8,

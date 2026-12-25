@@ -34,10 +34,11 @@ Signed-in members only. All but ``last-seen`` are limited as Find's searches are
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timezone
 import time
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 import uuid
 
 import asyncpg
@@ -49,7 +50,7 @@ from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import along, cells, flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
+from edfinder_api.exobiology import along, cells, codex, codex_marks, flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
 from edfinder_api.haul import claims, heard, keys
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
@@ -66,6 +67,8 @@ WAY_TOO_SLOW = "That took too long. Try again: a second time is often quicker."
 NO_WAY = "ED-Finder does not know where two of these systems are, so there is no way to look along."
 PAST_THE_END = "The way ends before that."
 PRIVATE = {"Cache-Control": "private, no-store"}
+NO_MARKS = codex_marks.Marks()
+Marked = Callable[[Sequence[Mapping[str, Any]], targets.System, rules.Planet], "list[ExobiologyNew]"]
 
 
 class _Model(BaseModel):
@@ -127,6 +130,23 @@ class ExobiologyStar(_Model):
     star_class: Optional[str] = None
 
 
+class ExobiologyNewColour(_Model):
+    name: str
+    hue: Optional[codex.Hue] = None
+
+
+class ExobiologyNew(_Model):
+    """What would be new in the member's own codex, in the region of the system."""
+
+    # Whose, by their number in the game's journals; None for all of the
+    # member's commanders together.
+    commander: Optional[str] = None
+    # The species, or only its colour.
+    what: Literal["species", "colour"]
+    # The one it probably has there; None where that cannot be told.
+    colour: Optional[ExobiologyNewColour] = None
+
+
 class ExobiologyFind(_Model):
     """One species on one planet."""
 
@@ -155,6 +175,7 @@ class ExobiologyFind(_Model):
     counted: bool
     # When the member sampled it there, by the journals they uploaded.
     sampled_at: Optional[datetime] = None
+    new_for_codex: list[ExobiologyNew] = []
 
 
 class ExobiologyKind(_Model):
@@ -167,6 +188,8 @@ class ExobiologyKind(_Model):
     # From 0 to 1, how likely one of them is there: 1 where it is known to be, or where
     # it has not been measured and is counted as if it were.
     chance: float
+    # Where that holds whichever of them it is.
+    new_for_codex: list[ExobiologyNew] = []
 
 
 class ExobiologyTarget(_Model):
@@ -602,10 +625,10 @@ def _sample(one: my_samples.Unsold) -> ExobiologySample:
 
 
 def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_range_ly: float,
-           found: targets.Found, now: datetime) -> ExobiologyTargets:
+           found: targets.Found, now: datetime, marks: codex_marks.Marks = NO_MARKS) -> ExobiologyTargets:
     """The answer, from what was read."""
     stops = targets.ranked(choice.species, found, jump_range_ly, now)
-    kept = targets.listed(stops)
+    kept, marked = targets.listed(stops), _marked(marks, found)
     return ExobiologyTargets(
         looking_for=ExobiologyLookingFor(id=choice.id, name=choice.name, species=[
             ExobiologySpecies(id=one["id"], name=one["name"], value_cr=one["value_cr"],
@@ -616,36 +639,47 @@ def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_ra
         walks_recorded=found.walks_recorded,
         total=sum(target.sampled_at is None for one in stops for target in one.targets),
         total_stops=sum(not one.sampled for one in stops),
-        stops=[_stop(place, one) for place, one in enumerate(kept, start=1)],
+        stops=[_stop(place, one, marked) for place, one in enumerate(kept, start=1)],
         places={id64: ExobiologyCoords(x=x, y=y, z=z) for id64, (x, y, z) in (
             (start.id64, found.centre), *((str(one.system.id64), one.system.at) for one in kept))})
 
 
-def on_the_way_answer(read: along.Along, now: datetime) -> ExobiologyOnTheWay:
+def on_the_way_answer(read: along.Along, now: datetime, marks: codex_marks.Marks = NO_MARKS) -> ExobiologyOnTheWay:
     """The answer, from what was read."""
     stops = targets.best_paid(flown_past.SPECIES, read.found, now)
-    kept = targets.listed(stops)
+    kept, marked = targets.listed(stops), _marked(marks, read.found)
     planets = {target.planet.body_pk for one in kept for target in one.targets}
     return ExobiologyOnTheWay(
         way_ly=read.piece.way_ly, from_ly=read.piece.from_ly, to_ly=read.to_ly, complete=read.complete,
         systems_looked_at=read.found.systems_looked_at, walks_recorded=read.found.walks_recorded,
         total=sum(target.sampled_at is None for one in stops for target in one.targets), total_stops=len(stops),
-        stops=[_stop(place, one) for place, one in enumerate(kept, start=1)],
+        stops=[_stop(place, one, marked) for place, one in enumerate(kept, start=1)],
         places={str(one.system.id64): ExobiologyCoords(x=one.system.at[0], y=one.system.at[1], z=one.system.at[2])
                 for one in kept},
         passed_at={str(body): when for body, when in read.passed_at.items() if body in planets})
 
 
-def _stop(rank: int, one: targets.Stop) -> ExobiologyStop:
+def _stop(rank: int, one: targets.Stop, marked: Marked) -> ExobiologyStop:
     return ExobiologyStop(
         rank=rank, system=ExobiologyPlace(id64=str(one.system.id64), name=one.system.name),
         distance_ly=round(one.system.distance_ly, 1), jumps=one.jumps, planets_known=one.planets_known,
         evidence=one.evidence, pay_cr=round(one.pay_cr), pay_if_there_cr=round(one.pay_if_there_cr),
         minutes=round(one.minutes, 1), minutes_if_nothing=round(ranking.minutes_if_nothing(one.planets_known), 2),
-        cr_per_hour=round(one.cr_per_hour), targets=[_target(target) for target in one.targets])
+        cr_per_hour=round(one.cr_per_hour), targets=[_target(target, one.system, marked) for target in one.targets])
 
 
-def _target(one: targets.Target) -> ExobiologyTarget:
+def _marked(marks: codex_marks.Marks, found: targets.Found | None) -> Marked:
+    """What is new of these species on a planet, as the page gets it."""
+    around = found.neighbours if found else {}
+
+    def new(species: Sequence[Mapping[str, Any]], system: targets.System, planet: rules.Planet) -> list[ExobiologyNew]:
+        return [ExobiologyNew(commander=one.commander, what=one.what, colour=one.colour and ExobiologyNewColour(
+            name=one.colour["name"], hue=one.colour["hue"])) for one in marks.of(
+                species, system, planet, around.get(system.id64, {}))]
+    return new
+
+
+def _target(one: targets.Target, system: targets.System, marked: Marked) -> ExobiologyTarget:
     planet, first = one.planet, one.finds[0].likely
     star = next((find.likely.star for find in one.finds if find.likely.star is not None), None)
     return ExobiologyTarget(
@@ -657,9 +691,11 @@ def _target(one: targets.Target) -> ExobiologyTarget:
             sample_spacing_m=find.species["sample_spacing_m"], grows_on=find.species.get("grows_on"),
             chance=find.likely.chance, basis=find.likely.basis, sightings=find.likely.sightings,
             measured_on=find.likely.measured_on,
-            seen_at=find.likely.seen_at, counted=find.counted, sampled_at=find.sampled_at) for find in one.finds],
+            seen_at=find.likely.seen_at, counted=find.counted, sampled_at=find.sampled_at,
+            new_for_codex=marked([find.species], system, planet)) for find in one.finds],
         kinds=[ExobiologyKind(genus=kind.genus, species=[species["name"] for species in kind.species],
-                              chance=round(kind.chance, 4)) for kind in one.kinds],
+                              chance=round(kind.chance, 4),
+                              new_for_codex=marked(kind.species, system, planet)) for kind in one.kinds],
         biological_signals=first.biological_signals, geological_signals=planet.geological_signals,
         walked=ExobiologyWalked(state=one.walked.state, seen_at=one.walked.seen_at,
                                 visited_since=one.walked.visited_since),
@@ -727,11 +763,12 @@ async def exobiology_targets(
                 raise HTTPException(404, "ED-Finder does not have that system.")
             found = await targets.read(connection, schema, chosen.species,
                                        (start["x_ly"], start["y_ly"], start["z_ly"]), radius_ly, user.account_id)
+            marks = await codex_marks.read(connection, schema, user.account_id, chosen.species, found)
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: a search of %s ly was ended after %s ms", radius_ly, targets.STATEMENT_TIMEOUT_MS)
         raise HTTPException(503, TOO_SLOW, headers={"Retry-After": "30"}) from error
     result = answer(chosen, ExobiologyPlace(id64=str(start["id64"]), name=start["name"]),
-                    radius_ly, jump_range_ly, found, datetime.now(timezone.utc))
+                    radius_ly, jump_range_ly, found, datetime.now(timezone.utc), marks)
     log_slow("exobiology_targets", (time.monotonic() - started) * 1000)
     return result
 
@@ -773,10 +810,11 @@ async def exobiology_on_the_way(
             if not asked.legs:
                 raise HTTPException(422, PAST_THE_END)
             read = await along.read(connection, schema, flown_past.SPECIES, asked, user.account_id)
+            marks = await codex_marks.read(connection, schema, user.account_id, flown_past.SPECIES, read.found)
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: a search along a trip was ended after %s ms", targets.STATEMENT_TIMEOUT_MS)
         raise HTTPException(503, WAY_TOO_SLOW, headers={**private, "Retry-After": "30"}) from error
-    result = on_the_way_answer(read, datetime.now(timezone.utc))
+    result = on_the_way_answer(read, datetime.now(timezone.utc), marks)
     log_slow("exobiology_on_the_way", (time.monotonic() - started) * 1000)
     return result
 
@@ -961,24 +999,26 @@ async def exobiology_nothing_on_board(request: Request, response: Response, body
     return await _my_samples(pool, user.account_id)
 
 
-def flown_past_answer(seen: targets.LastSeen | None, read: flown_past.FlownPast, now: datetime) -> ExobiologyFlownPast:
+def flown_past_answer(seen: targets.LastSeen | None, read: flown_past.FlownPast, now: datetime,
+                      marks: codex_marks.Marks = NO_MARKS) -> ExobiologyFlownPast:
     """The answer, from what was read."""
-    best = flown_past.best_first(read, now)
+    best, marked = flown_past.best_first(read, now), _marked(marks, read.found)
     near = [sum(flown_past.distance(one, read) <= reach for one in best) if seen else None
             for reach in flown_past.NEAR_LY]
     return ExobiologyFlownPast(
         read_to=read.read_to, last_seen=last_seen_answer(seen), with_life=read.with_life, total=len(best),
         within_100_ly=near[0], within_1000_ly=near[1],
-        planets=[_passed(one, seen, read) for one in flown_past.either_order(best, read)],
+        planets=[_passed(one, seen, read, marked) for one in flown_past.either_order(best, read)],
         listed=flown_past.LISTED_MAX, complete=read.complete)
 
 
-def _passed(one: targets.Target, seen: targets.LastSeen | None, read: flown_past.FlownPast) -> ExobiologyPassed:
+def _passed(one: targets.Target, seen: targets.LastSeen | None, read: flown_past.FlownPast,
+            marked: Marked) -> ExobiologyPassed:
     system = read.found.systems[one.planet.system_id64]
     return ExobiologyPassed(
         system=ExobiologyPlace(id64=str(system.id64), name=system.name),
         distance_ly=round(system.distance_ly, 1) if seen else None,
-        passed_at=read.seen_at[(system.id64, one.planet.frontier_body_id)], target=_target(one))
+        passed_at=read.seen_at[(system.id64, one.planet.frontier_body_id)], target=_target(one, system, marked))
 
 
 @router.get("/flown-past", response_model=ExobiologyFlownPast, operation_id="getExobiologyFlownPast")
@@ -1001,9 +1041,10 @@ async def exobiology_flown_past(request: Request, response: Response,
                                            await _whose(connection, user.account_id, commander))
             here = seen and (await targets.places(connection, schema, [seen.id64])).get(seen.id64)
             found = await flown_past.read(connection, schema, user.account_id, here)
+            marks = await codex_marks.read(connection, schema, user.account_id, flown_past.SPECIES, found.found)
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: a member's own planets could not be read in time")
         raise HTTPException(503, NOT_READ, headers=private) from error
-    result = flown_past_answer(seen, found, datetime.now(timezone.utc))
+    result = flown_past_answer(seen, found, datetime.now(timezone.utc), marks)
     log_slow("exobiology_flown_past", (time.monotonic() - started) * 1000)
     return result

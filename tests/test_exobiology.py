@@ -31,7 +31,8 @@ from edfinder_api import playing  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import cells, flown_past, jump_range, ranking, regions, rules, sightings, targets, to_sell  # noqa: E402
+from edfinder_api.exobiology import (  # noqa: E402
+    cells, codex_marks, flown_past, jump_range, ranking, regions, rules, sightings, targets, to_sell)
 from edfinder_api.haul import claims, heard, keys  # noqa: E402
 from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
@@ -1242,6 +1243,10 @@ def site(monkeypatch, found):
     monkeypatch.setattr(route, "current_generation_schema", the_galaxy)
     monkeypatch.setattr(targets, "start_system", start_system)
     monkeypatch.setattr(targets, "read", read)
+
+    async def nothing_new(*_):
+        return codex_marks.Marks()
+    monkeypatch.setattr(codex_marks, "read", nothing_new)
 
     def ask(address=ADDRESS, times=1, signed_in=True, pool=None, **params):
         app = FastAPI()

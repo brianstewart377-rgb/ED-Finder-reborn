@@ -2175,6 +2175,10 @@ export type ExobiologyFind = {
      * Sampled At
      */
     sampled_at?: string | null;
+    /**
+     * New For Codex
+     */
+    new_for_codex?: Array<ExobiologyNew>;
 };
 
 /**
@@ -2331,6 +2335,10 @@ export type ExobiologyKind = {
      * Chance
      */
     chance: number;
+    /**
+     * New For Codex
+     */
+    new_for_codex?: Array<ExobiologyNew>;
 };
 
 /**
@@ -2399,6 +2407,37 @@ export type ExobiologyMySamples = {
      * Plugin Sends
      */
     plugin_sends?: boolean;
+};
+
+/**
+ * ExobiologyNew
+ *
+ * What would be new in the member's own codex, in the region of the system.
+ */
+export type ExobiologyNew = {
+    /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
+     * What
+     */
+    what: 'species' | 'colour';
+    colour?: ExobiologyNewColour | null;
+};
+
+/**
+ * ExobiologyNewColour
+ */
+export type ExobiologyNewColour = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Hue
+     */
+    hue?: 'lime' | 'green' | 'emerald' | 'teal' | 'turquoise' | 'aquamarine' | 'cyan' | 'blue' | 'cobalt' | 'indigo' | 'amethyst' | 'mauve' | 'mulberry' | 'magenta' | 'rose' | 'red' | 'maroon' | 'peach' | 'orange' | 'gold' | 'ocher' | 'yellow' | 'sage' | 'white' | 'grey' | 'brown' | null;
 };
 
 /**
@@ -7777,6 +7816,14 @@ export type PluginTargetKind = {
      * Name
      */
     name: string;
+    /**
+     * New
+     */
+    new?: 'species' | 'colour' | null;
+    /**
+     * Colour
+     */
+    colour?: string | null;
 };
 
 /**

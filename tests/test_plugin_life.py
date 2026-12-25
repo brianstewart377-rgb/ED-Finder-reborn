@@ -312,6 +312,21 @@ def test_the_window_shows_the_lines_and_no_empty_ones(monkeypatch):
     assert ui["planets"]["text"].count(" ") == 3
 
 
+def test_at_a_target_a_planet_says_what_would_be_new_in_their_codex():
+    told = {"new": (None, {})}
+    life = plugin.Life(new_here=lambda: told["new"])
+    for line in [*planet(), *planet("A 5", 14, life=1)]:
+        life.line(MY_FID, line)
+    [first, second] = life.lines()
+    assert "codex" not in first + second
+    here = life.each[MY_FID].system
+    told["new"] = here, {13: "codex: new species", 99: "codex: new colour"}
+    assert life.lines() == [first + " · codex: new species", second]
+    # Of another system: they have jumped, and the answer is of the last one.
+    told["new"] = "another", {13: "codex: new species"}
+    assert life.lines() == [first, second]
+
+
 def test_a_line_it_cannot_read_stops_nothing(caplog):
     life = plugin.Life()
     life.line(MY_FID, {"event": "Scan", "SystemAddress": {}, "BodyID": 3, "Landable": True, "BodyName": "X", "StarSystem": 4})
