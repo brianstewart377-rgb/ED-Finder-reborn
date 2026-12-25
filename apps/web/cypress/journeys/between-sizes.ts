@@ -3,6 +3,7 @@ import {
   aMembersNotes,
   aMembersTrips,
   aSignedOutVisitor,
+  codexPictures,
   canSetText,
   LP_634_1,
   noPaceYet,
@@ -265,6 +266,7 @@ describe('What a member sees in a window between a phone and a desk', () => {
       cy.intercept('GET', '/api/v1/exobiology/unreported*', {
         fixture: 'journeys/exobiology-unreported.json',
       });
+      codexPictures();
       cy.intercept('GET', '/api/v1/exobiology/codex', {
         fixture: 'journeys/exobiology-codex.json',
       });

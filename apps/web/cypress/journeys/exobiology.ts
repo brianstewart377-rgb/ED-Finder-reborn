@@ -4,6 +4,7 @@ import {
   aMembersNotes,
   aMembersTrips,
   aSignedOutVisitor,
+  codexPictures,
   lastSeenIn,
   noStopsSent,
   nothingScrollsSideways,
@@ -399,6 +400,7 @@ describe('What a member does on the Exobiology page', () => {
   it('looks through their codex, by region and by colour, at a desk and on a phone', () => {
     cy.viewport(1440, 900);
     aMemberOnExobiology({}, undefined, () => {
+      codexPictures();
       cy.intercept('GET', '/api/v1/exobiology/codex', {
         fixture: 'journeys/exobiology-codex.json',
       }).as('codex');
@@ -434,6 +436,19 @@ describe('What a member does on the Exobiology page', () => {
       .should('be.visible')
       .and('contain.text', 'Found 3 times')
       .and('contain.text', 'First found here');
+    // Its picture, as large as there is; Escape shuts that and not the panel.
+    cy.get('[data-testid=codex-picture]')
+      .should('contain.text', 'CMDR Test Commander One, Canonn Research Group')
+      .find('img')
+      .should(($image) =>
+        expect(($image[0] as HTMLImageElement).naturalWidth).to.be.above(0),
+      );
+    cy.get('[data-testid=codex-picture] button').click();
+    cy.get('[data-testid=codex-picture-large]').should('be.visible');
+    cy.checkA11y();
+    cy.focused().type('{esc}');
+    cy.get('[data-testid=codex-picture-large]').should('not.exist');
+    cy.get('[data-testid=codex-entry]').should('be.visible');
     cy.checkA11y();
     cy.get('[data-testid=codex-entry-close]').click();
     cy.get('[data-testid=codex-entry]').should('not.be.visible');

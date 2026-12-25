@@ -15,7 +15,8 @@
   import { mapHref } from '$lib/features/map/map-href';
   import { millions } from '$lib/words/figures';
   import { onDay } from '$lib/words/on-day';
-  import { paintOfEntry, type Known } from './codex';
+  import { paintOfEntry, pictureOf, type Known } from './codex';
+  import EntryPicture from './EntryPicture.svelte';
   import GalaxyRegions from './GalaxyRegions.svelte';
   import Glyph from './Glyph.svelte';
 
@@ -75,6 +76,12 @@
       ...inRegions.map(([id]) => [id, 4] as const),
     ]),
   );
+  const shown = $derived(entry && pictureOf(entry));
+  /** The one that did not load: the mark stands there as without it. */
+  let missing = $state<string | null>(null);
+  const picture = $derived(
+    shown && shown.picture.url !== missing ? shown : null,
+  );
   const times = $derived(finds.reduce((sum, one) => sum + one.times, 0));
   const whose = $derived(
     everybodys && first
@@ -91,7 +98,22 @@
   {onclose}
 >
   {#if entry}
-    <div class="hero" style:--paint={paintOfEntry(entry)}>
+    {#if picture}
+      {#key picture.picture.url}
+        <EntryPicture
+          picture={picture.picture}
+          alt={[entry.species.name, picture.shows?.name]
+            .filter(Boolean)
+            .join(', ')}
+          note={picture.own ? undefined : `Shown in ${picture.shows?.name}`}
+          onmissing={() => (missing = picture.picture.url)}
+        />
+      {/key}
+    {/if}
+    <div
+      class={['hero', { small: picture }]}
+      style:--paint={paintOfEntry(entry)}
+    >
       <Glyph group={entry.species.genus} kind={entry.species.kind} />
       <p>
         {#if first}
@@ -209,6 +231,10 @@
       transparent 70%
     );
     color: color-mix(in srgb, var(--paint) 80%, var(--text));
+  }
+  .hero.small {
+    --glyph: 2.6rem;
+    padding: 0.6rem 1rem;
   }
   .hero p {
     margin: 0;

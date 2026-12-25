@@ -27,6 +27,7 @@ import {
   nearlyDone,
   newest,
   ofKind,
+  pictureOf,
   stateOf,
   whatIsKnown,
 } from './codex';
@@ -200,6 +201,35 @@ describe('the picture', () => {
   );
 });
 
+describe('what there is to show of an entry', () => {
+  const stratum = real.species.find(({ code }) => code === 'stratum_07')!;
+  const colour = (code: string) =>
+    stratum.colours.find((one) => one.code === code)!;
+
+  it('is its own picture, or says which other colour is on it', () => {
+    expect(pictureOf({ species: stratum, colour: colour('k') })).toMatchObject({
+      own: true,
+      shows: { name: 'Lime' },
+    });
+    expect(pictureOf({ species: stratum, colour: colour('m') })).toMatchObject({
+      own: false,
+      shows: { name: 'Lime' },
+    });
+  });
+
+  it('is nothing where there is none, or nobody can say what colour it is', () => {
+    const plain = real.species.find(({ code }) => code === 'aleoids_01')!;
+    expect(pictureOf({ species: plain, colour: plain.colours[0] })).toBeNull();
+    const unsaid = {
+      ...stratum,
+      colours: stratum.colours.map((one) => ({ ...one, picture: null })),
+    };
+    expect(
+      pictureOf({ species: unsaid, colour: unsaid.colours[0] }),
+    ).toBeNull();
+  });
+});
+
 describe('the page', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -318,6 +348,97 @@ describe('the page', () => {
     expect(text(panel)).toContain(
       'First found here 30 November 2026, by Second Pilot',
     );
+  });
+
+  it('shows a picture with its credit as written, larger when pressed', async () => {
+    // jsdom has no dialogs of its own.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLElement) {
+      this.setAttribute('open', '');
+    };
+    await open();
+    await fireEvent.click(within(group('Bark Mounds')).getByRole('button'));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Bark Mounds, found' }),
+    );
+    const picture = screen.getByTestId('codex-picture');
+    // A stranger chose the name in it: it is text, whatever is in it.
+    expect(picture).toHaveTextContent(
+      'Picture: CMDR <b>Two</b>, Canonn Research Group',
+    );
+    expect(picture.querySelector('b')).toBeNull();
+    const image = within(picture).getByRole('img', { name: 'Bark Mounds' });
+    expect(image).toHaveAttribute(
+      'src',
+      real.species.find(({ code }) => code === 'cone')!.picture!.url,
+    );
+    expect(image).toHaveAttribute('loading', 'lazy');
+    await fireEvent.click(within(picture).getByRole('button'));
+    const large = screen.getByTestId('codex-picture-large');
+    expect(large).toHaveTextContent('CMDR <b>Two</b>');
+    expect(large.querySelector('b')).toBeNull();
+  });
+
+  it('says so where the picture is of another colour, and does without one that does not come', async () => {
+    await open();
+    await fireEvent.click(
+      within(screen.getByRole('group', { name: 'What to show' })).getByRole(
+        'button',
+        { name: 'All' },
+      ),
+    );
+    await fireEvent.click(within(group('Stratum')).getAllByRole('button')[0]);
+    const press = async (colour: string) => {
+      await fireEvent.click(
+        screen.getByRole('button', {
+          name: new RegExp(`^${colour}, .*: Stratum Tectonicas$`, 'u'),
+        }),
+      );
+      return screen.queryByTestId('codex-picture');
+    };
+    expect(await press('Green')).toHaveTextContent('Shown in Lime');
+    const own = (await press('Lime'))!;
+    expect(own).not.toHaveTextContent('Shown in');
+    await fireEvent.error(
+      within(own).getByRole('img', { name: 'Stratum Tectonicas, Lime' }),
+    );
+    expect(screen.queryByTestId('codex-picture')).toBeNull();
+    expect(screen.getByTestId('codex-entry')).toHaveTextContent(
+      'Found 3 times',
+    );
+  });
+
+  it('has a small picture beside the newest, of the very colour', async () => {
+    const [stratum] = real.finds.filter(
+      ({ species }) => species === 'stratum_07',
+    );
+    asked.mockResolvedValue({ ...real, finds: [stratum] });
+    await open();
+    const newest = screen.getByTestId('codex-newest');
+    const image = newest.querySelector('img')!;
+    expect(image.src).toContain('-small.webp');
+    await fireEvent.error(image);
+    expect(newest.querySelector('img')).toBeNull();
+    cleanup();
+    asked.mockClear();
+    asked.mockResolvedValue({
+      ...real,
+      finds: [{ ...stratum, colour: 'm' }],
+    });
+    await open();
+    expect(screen.getByTestId('codex-newest').querySelector('img')).toBeNull();
+  });
+
+  it("has Frontier's words and the thanks where they are easy to find", async () => {
+    await open();
+    expect(
+      screen.getByText(/pictures from Canonn, with thanks/u),
+    ).toBeVisible();
+    await fireEvent.click(screen.getByText('About the pictures'));
+    expect(
+      screen.getByText(
+        /not endorsed by nor reflects the views or opinions of Frontier Developments/u,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows what there is besides only when asked, and by one commander', async () => {

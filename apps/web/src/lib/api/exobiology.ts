@@ -5,6 +5,7 @@
 import type {
   CodexColour,
   CodexFind,
+  CodexPicture,
   CodexRegion,
   CodexReported,
   CodexSpecies,
@@ -47,6 +48,7 @@ import {
 export type {
   CodexColour,
   CodexFind,
+  CodexPicture,
   CodexRegion,
   CodexReported,
   CodexSpecies,
