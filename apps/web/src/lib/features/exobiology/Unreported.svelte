@@ -31,6 +31,7 @@
     howMany,
     HOW_KNOWN,
     nothingNear,
+    peopleLive,
     stillToDo,
     WHY_THESE,
   } from './unreported';
@@ -189,7 +190,11 @@
         <li>
           <div class="box kit-tile" data-testid="exo-unreported-box">
             <h3>{box.name}</h3>
-            <p>{aboutHowFar(box, answer.give_or_take_ly)}. {howMany(box)}.</p>
+            <p>
+              {aboutHowFar(box, answer.give_or_take_ly)}. {howMany(box)}. {peopleLive(
+                box,
+              )}
+            </p>
             <ul aria-label={`Not reported in ${box.name}`}>
               {#each every ? systems : systems.slice(0, FIRST_NAMES) as { id64, name } (id64)}
                 <li class:faded={marks[id64]}>

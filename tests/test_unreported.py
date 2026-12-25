@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import datetime, timezone
 import json
 import math
@@ -28,7 +29,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import sightings, targets, unreported  # noqa: E402
+from edfinder_api.exobiology import people, sightings, targets, unreported  # noqa: E402
 from edfinder_api.routers import exobiology_unreported as route  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 
@@ -183,6 +184,11 @@ def test_a_search_never_looks_for_more_than_this():
 # -- the address ------------------------------------------------------------------------
 
 
+def from_people(place) -> float:
+    """Where people live in the two systems with stations."""
+    return min(math.dist(place, [record["coords"][axis] for axis in "xyz"]) for record in real.stations().values())
+
+
 class Galaxy:
     """The table of systems, what the listener saw and what the member's
     journals name; and what was asked of them."""
@@ -190,6 +196,7 @@ class Galaxy:
     def __init__(self, systems: dict[int, str], heard=(), been=(), slow: bool = False):
         self.systems, self.heard, self.been, self.slow = systems, set(heard), set(been), slow
         self.asked: dict[str, list] = {}
+        self.inhabited = True
         self.settings: list[tuple] = []
 
     @asynccontextmanager
@@ -198,13 +205,15 @@ class Galaxy:
 
     @asynccontextmanager
     async def transaction(self, **how):
-        assert how == {"readonly": True}
+        assert how in ({"readonly": True}, {})
         yield
 
     async def execute(self, _, *values):
         self.settings.append(values)
 
     async def fetchval(self, statement, *_):
+        if statement == people.READY_SQL:
+            return self.inhabited
         assert statement == sightings.READY_SQL
         return self.heard is not None
 
@@ -218,6 +227,10 @@ class Galaxy:
             assert account == MEMBER and "FSDJump" in kinds
             self.asked["been"] = ids
             return [{"id": one} for one in ids if int(one) in self.been]
+        if statement == people.NEAREST_SQL:
+            self.asked["people"], *places = values
+            return [{"id": one, "ly": from_people(place)}
+                    for one, place in zip(values[0], zip(*places, strict=True), strict=True)]
         (ids,) = values
         if statement == unreported.HEARD_SQL:
             self.asked["heard"] = ids
@@ -306,6 +319,20 @@ def test_without_the_listeners_tables_the_rest_is_there(site, monkeypatch):
     assert site(galaxy).json()["boxes"] and "heard" not in galaxy.asked
 
 
+def test_how_near_people_live_is_said_of_each_box_where_it_is_known(site):
+    galaxy = Galaxy(names("near"))
+    boxes = site(galaxy).json()["boxes"]
+    assert galaxy.asked["people"] == list(range(len(boxes)))
+    at = {one.box.suffix(0): one.box.middle for one in unreported.unreported(
+        unreported.boxes_near(START["at"], targets.RADIUS_DEFAULT_LY), names("near"))}
+    for box in boxes:
+        (middle,) = [place for suffix, place in at.items() if f"{box['name']}-0".endswith(suffix) or
+                     f"{box['name']}0".endswith(suffix)]
+        assert box["people_ly"] == round(from_people(middle))
+    galaxy.inhabited = False
+    assert [one["people_ly"] for one in site(galaxy).json()["boxes"]] == [None] * len(boxes)
+
+
 def test_nothing_near_is_an_answer(site):
     galaxy = Galaxy({})
     assert site(galaxy).json()["boxes"] == [] and set(galaxy.asked) == {"systems"}
@@ -328,7 +355,8 @@ def test_it_is_limited_as_a_search_is(site):
 
 if __name__ == "__main__":
     systems = names("near")
-    boxes = unreported.unreported(unreported.boxes_near(START["at"], targets.RADIUS_DEFAULT_LY), systems)
+    boxes = [replace(one, people_ly=from_people(one.box.middle)) for one in unreported.unreported(
+        unreported.boxes_near(START["at"], targets.RADIUS_DEFAULT_LY), systems)]
     FIXTURE.write_text(json.dumps(route.answer(
         route.ExobiologyPlace(id64=str(START["id64"]), name=START["name"]), targets.RADIUS_DEFAULT_LY, boxes,
     ).model_dump(mode="json"), indent=2) + "\n", encoding="utf-8")

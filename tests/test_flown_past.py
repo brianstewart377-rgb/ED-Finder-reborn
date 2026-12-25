@@ -205,7 +205,8 @@ def test_the_near_ones_are_read_first_where_the_member_is_known():
 
 
 def recorded() -> dict[str, Any]:
-    return route.flown_past_answer(SEEN, read(STORY), NOW).model_dump(mode="json")
+    story = read(STORY)
+    return route.flown_past_answer(SEEN, replace(story, found=real.with_people(story.found)), NOW).model_dump(mode="json")
 
 
 def test_the_browser_journeys_answer_is_this_codes_own():

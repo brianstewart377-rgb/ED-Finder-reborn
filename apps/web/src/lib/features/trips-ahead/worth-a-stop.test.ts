@@ -46,8 +46,11 @@ const places = {
   [CORNER]: PLACES[CORNER],
   [SELLING]: { x: 6497.40625, y: -638.625, z: 5278.8125 },
 };
-/** 160 M, 16 ly from the line; the member flew past one of its planets. */
-const [BEST] = FIRST.stops;
+const [TOP] = FIRST.stops;
+/** 186 M, 16 ly from the line; the member flew past one of its planets. */
+const BEST = FIRST.stops.find(
+  ({ system }) => system.name === 'Bleia Eork XR-U c19-6',
+)!;
 const asked = vi.mocked(api.getExobiologyOnTheWay);
 
 describe('where a new stop goes', () => {
@@ -129,19 +132,19 @@ describe('where a new stop goes', () => {
 
 describe('what was found', () => {
   it('is put together from the pieces, each system once and the best paid first', () => {
-    const cut = { ...FIRST, stops: [{ ...BEST, targets: [BEST.targets[0]] }] };
+    const cut = { ...FIRST, stops: [{ ...TOP, targets: [TOP.targets[0]] }] };
     const more = {
       ...FIRST,
       stops: [
         { ...FIRST.stops[2], evidence: 'possible' as const, pay_cr: 1e9 },
         FIRST.stops[1],
-        BEST,
+        TOP,
       ],
     };
     const found = allOf([cut, more], {});
     expect(found.map(({ stop }) => stop.rank)).toEqual([1, 2, 3]);
-    expect(found[0].open).toHaveLength(BEST.targets.length);
-    expect(found[0].place).toEqual(FIRST.places[BEST.system.id64]);
+    expect(found[0].open).toHaveLength(TOP.targets.length);
+    expect(found[0].place).toEqual(FIRST.places[TOP.system.id64]);
   });
 
   it('is without what they marked, and what they sampled', () => {
@@ -208,6 +211,8 @@ describe('the panel', () => {
   const rows = () => [
     ...panel().querySelectorAll<HTMLElement>('[data-way-stop]'),
   ];
+  const rowOfBest = () =>
+    rows().find((row) => row.textContent?.includes(BEST.system.name))!;
   const press = (name: string) =>
     fireEvent.click(screen.getByRole('button', { name }));
   async function open(change: object = {}) {
@@ -242,10 +247,10 @@ describe('the panel', () => {
       'Your own stops have some too: NGC 3324 Sector WU-F c11-1.',
     );
     expect(rows()).toHaveLength(10);
-    const [best] = rows();
-    expect(best).toHaveTextContent(BEST.system.name);
+    expect(rows()[0]).toHaveTextContent(FIRST.stops[0].system.name);
+    const best = rowOfBest();
     expect(best).toHaveTextContent('Stratum Tectonicas');
-    expect(best).toHaveTextContent('160 M on average');
+    expect(best).toHaveTextContent('186 M on average');
     expect(best).toHaveTextContent(/About 1 jump more, 1.9\sly/u);
     expect(best).toHaveTextContent(
       'You flew past on 19 December 2026 and never sampled it',
@@ -279,7 +284,7 @@ describe('the panel', () => {
       system_id64: id64,
       system: name,
       words:
-        'Stratum Tectonicas on A 5, B 6, B 7 and B 8, 160 M on average. Mine',
+        'Stratum Tectonicas on A 5, B 6, B 7 and B 8, 186 M on average. Mine',
     };
     const [first, last] = STOPS;
     expect(onstops).toHaveBeenLastCalledWith(
@@ -287,7 +292,7 @@ describe('the panel', () => {
       `${name} is stop 2.`,
     );
     await rerender(props({ stops: [first, added, last] }));
-    expect(rows()[0]).toHaveTextContent('Stop 2 of your trip');
+    expect(rowOfBest()).toHaveTextContent('Stop 2 of your trip');
     // It is the same way as before, once the site has said where it is too.
     await rerender(
       props({
@@ -359,11 +364,11 @@ describe('the panel', () => {
     exobiology.hydrate();
     await open();
     await waitFor(() =>
-      expect(rows()[0]).not.toHaveTextContent(BEST.system.name),
+      expect(panel()).toHaveTextContent(
+        'Left out: 4 planets you marked in Exobiology.',
+      ),
     );
-    expect(panel()).toHaveTextContent(
-      'Left out: 4 planets you marked in Exobiology.',
-    );
+    expect(rowOfBest()).toBeUndefined();
   });
 
   it('begins at the last stop behind them, or the first, and needs a way', async () => {

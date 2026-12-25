@@ -99,11 +99,11 @@
       "jumps": 0,
       "planets_known": 7,
       "evidence": "known",
-      "pay_cr": 149386760,
-      "pay_if_there_cr": 199107617,
+      "pay_cr": 171591970,
+      "pay_if_there_cr": 228703457,
       "minutes": 90.1,
       "minutes_if_nothing": 3.39,
-      "cr_per_hour": 99523605,
+      "cr_per_hour": 114317035,
       "targets": [
         {
           "body_id": "396316861798520114",
@@ -164,13 +164,15 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.604,
+            "chance": 0.731,
             "basis": "signals",
             "measured_walked": 18,
-            "measured": 34
+            "measured": 34,
+            "people_ly": 2312.1,
+            "walked_share": 0.358
           },
-          "pay_cr": 74693380,
-          "pay_if_there_cr": 99553808,
+          "pay_cr": 85795985,
+          "pay_if_there_cr": 114351728,
           "minutes": 44.33,
           "far_minutes": null,
           "gravity_g": 0.0668233914550831,
@@ -242,13 +244,15 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.604,
+            "chance": 0.731,
             "basis": "signals",
             "measured_walked": 18,
-            "measured": 34
+            "measured": 34,
+            "people_ly": 2312.1,
+            "walked_share": 0.358
           },
-          "pay_cr": 74693380,
-          "pay_if_there_cr": 99553808,
+          "pay_cr": 85795985,
+          "pay_if_there_cr": 114351728,
           "minutes": 44.33,
           "far_minutes": null,
           "gravity_g": 0.059724380544509,
@@ -266,6 +270,86 @@
     {
       "rank": 2,
       "system": {
+        "id64": "2955340163681",
+        "name": "Stock 14 Sector RJ-P b6-1"
+      },
+      "distance_ly": 46.2,
+      "jumps": 2,
+      "planets_known": 9,
+      "evidence": "known",
+      "pay_cr": 76385394,
+      "pay_if_there_cr": 77944280,
+      "minutes": 40.8,
+      "minutes_if_nothing": 3.22,
+      "cr_per_hour": 112354980,
+      "targets": [
+        {
+          "body_id": "612492504662551137",
+          "body_name": "Stock 14 Sector RJ-P b6-1 A 4",
+          "distance_to_arrival_ls": 122.796029,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "stratum-tectonicas",
+              "name": "Stratum Tectonicas",
+              "genus": "Stratum",
+              "value_cr": 19010800,
+              "value_with_bonus_cr": 95054000,
+              "sample_spacing_m": 500,
+              "grows_on": null,
+              "chance": 0.98,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": null,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Tectonicas"],
+              "chance": 0.98
+            }
+          ],
+          "biological_signals": 5,
+          "geological_signals": 0,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.775,
+            "basis": "signals",
+            "measured_walked": null,
+            "measured": null,
+            "people_ly": 2343.4,
+            "walked_share": 0.3
+          },
+          "pay_cr": 76385394,
+          "pay_if_there_cr": 77944280,
+          "minutes": 36.75,
+          "far_minutes": null,
+          "gravity_g": 0.170165188130927,
+          "temperature_k": 170.292099,
+          "atmosphere": "Thin Ammonia",
+          "pressure_atm": 0.00130863757216876,
+          "star": {
+            "state": "fits",
+            "star_class": "M"
+          },
+          "landing": "yes",
+          "record_at": "2024-11-25T06:52:03Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        }
+      ]
+    },
+    {
+      "rank": 3,
+      "system": {
         "id64": "492855872155",
         "name": "Stock 14 Sector GW-W d1-14"
       },
@@ -273,11 +357,11 @@
       "jumps": 1,
       "planets_known": 24,
       "evidence": "known",
-      "pay_cr": 129152776,
-      "pay_if_there_cr": 129152776,
+      "pay_cr": 150431225,
+      "pay_if_there_cr": 150431225,
       "minutes": 89.5,
       "minutes_if_nothing": 1.98,
-      "cr_per_hour": 86561589,
+      "cr_per_hour": 100822965,
       "targets": [
         {
           "body_id": "396317260064475803",
@@ -380,13 +464,15 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.276,
+            "chance": 0.363,
             "basis": "genus_list",
-            "measured_walked": 27,
-            "measured": 27
+            "measured_walked": null,
+            "measured": null,
+            "people_ly": 2308.5,
+            "walked_share": 0.85
           },
-          "pay_cr": 129152776,
-          "pay_if_there_cr": 129152776,
+          "pay_cr": 150431225,
+          "pay_if_there_cr": 150431225,
           "minutes": 85.5,
           "far_minutes": null,
           "gravity_g": 0.0536831854797594,
@@ -405,84 +491,6 @@
       ]
     },
     {
-      "rank": 3,
-      "system": {
-        "id64": "2955340163681",
-        "name": "Stock 14 Sector RJ-P b6-1"
-      },
-      "distance_ly": 46.2,
-      "jumps": 2,
-      "planets_known": 9,
-      "evidence": "known",
-      "pay_cr": 49027853,
-      "pay_if_there_cr": 50028421,
-      "minutes": 40.8,
-      "minutes_if_nothing": 3.22,
-      "cr_per_hour": 72114878,
-      "targets": [
-        {
-          "body_id": "612492504662551137",
-          "body_name": "Stock 14 Sector RJ-P b6-1 A 4",
-          "distance_to_arrival_ls": 122.796029,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "stratum-tectonicas",
-              "name": "Stratum Tectonicas",
-              "genus": "Stratum",
-              "value_cr": 19010800,
-              "value_with_bonus_cr": 95054000,
-              "sample_spacing_m": 500,
-              "grows_on": null,
-              "chance": 0.98,
-              "basis": "signals",
-              "sightings": null,
-              "measured_on": null,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "kinds": [
-            {
-              "genus": "Stratum",
-              "species": ["Stratum Tectonicas"],
-              "chance": 0.98
-            }
-          ],
-          "biological_signals": 5,
-          "geological_signals": 0,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.408,
-            "basis": "signals",
-            "measured_walked": 29,
-            "measured": 36
-          },
-          "pay_cr": 49027853,
-          "pay_if_there_cr": 50028421,
-          "minutes": 36.75,
-          "far_minutes": null,
-          "gravity_g": 0.170165188130927,
-          "temperature_k": 170.292099,
-          "atmosphere": "Thin Ammonia",
-          "pressure_atm": 0.00130863757216876,
-          "star": {
-            "state": "fits",
-            "star_class": "M"
-          },
-          "landing": "yes",
-          "record_at": "2024-11-25T06:52:03Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        }
-      ]
-    },
-    {
       "rank": 4,
       "system": {
         "id64": "1248770116251",
@@ -492,11 +500,11 @@
       "jumps": 1,
       "planets_known": 7,
       "evidence": "known",
-      "pay_cr": 49027853,
-      "pay_if_there_cr": 50028421,
+      "pay_cr": 59617869,
+      "pay_if_there_cr": 60834560,
       "minutes": 44.3,
       "minutes_if_nothing": 3.39,
-      "cr_per_hour": 66360300,
+      "cr_per_hour": 80694125,
       "targets": [
         {
           "body_id": "468375610016647835",
@@ -536,13 +544,15 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.408,
+            "chance": 0.55,
             "basis": "signals",
-            "measured_walked": 29,
-            "measured": 36
+            "measured_walked": null,
+            "measured": null,
+            "people_ly": 2286.6,
+            "walked_share": 0.6
           },
-          "pay_cr": 49027853,
-          "pay_if_there_cr": 50028421,
+          "pay_cr": 59617869,
+          "pay_if_there_cr": 60834560,
           "minutes": 36.75,
           "far_minutes": 5.0,
           "gravity_g": 0.196763332313654,
@@ -570,11 +580,11 @@
       "jumps": 2,
       "planets_known": 4,
       "evidence": "known",
-      "pay_cr": 45150650,
-      "pay_if_there_cr": 45150650,
+      "pay_cr": 40873220,
+      "pay_if_there_cr": 40873220,
       "minutes": 41.1,
       "minutes_if_nothing": 3.64,
-      "cr_per_hour": 65974356,
+      "cr_per_hour": 59724154,
       "targets": [
         {
           "body_id": "36031090565059890",
@@ -614,13 +624,15 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.344,
+            "chance": 0.288,
             "basis": "genus_list",
-            "measured_walked": 13,
-            "measured": 14
+            "measured_walked": null,
+            "measured": null,
+            "people_ly": 2319.6,
+            "walked_share": 0.95
           },
-          "pay_cr": 45150650,
-          "pay_if_there_cr": 45150650,
+          "pay_cr": 40873220,
+          "pay_if_there_cr": 40873220,
           "minutes": 37.5,
           "far_minutes": null,
           "gravity_g": 0.320443968593861,
@@ -648,11 +660,11 @@
       "jumps": 2,
       "planets_known": 3,
       "evidence": "known",
-      "pay_cr": 7014985,
-      "pay_if_there_cr": 77944280,
+      "pay_cr": 7784923,
+      "pay_if_there_cr": 86499140,
       "minutes": 10.2,
       "minutes_if_nothing": 3.72,
-      "cr_per_hour": 41102987,
+      "cr_per_hour": 45614291,
       "targets": [
         {
           "body_id": "540432413797370523",
@@ -692,13 +704,15 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.775,
+            "chance": 0.887,
             "basis": "signals",
-            "measured_walked": 14,
-            "measured": 48
+            "measured_walked": null,
+            "measured": null,
+            "people_ly": 2301.0,
+            "walked_share": 0.15
           },
-          "pay_cr": 7014985,
-          "pay_if_there_cr": 77944280,
+          "pay_cr": 7784923,
+          "pay_if_there_cr": 86499140,
           "minutes": 3.38,
           "far_minutes": null,
           "gravity_g": 0.540720403793209,
@@ -723,15 +737,15 @@
       "y": -51.59375,
       "z": 3045.5
     },
-    "492855872155": {
-      "x": 6393.625,
-      "y": -59.90625,
-      "z": 3046.40625
-    },
     "2955340163681": {
       "x": 6355.21875,
       "y": -20.8125,
       "z": 3022.78125
+    },
+    "492855872155": {
+      "x": 6393.625,
+      "y": -59.90625,
+      "z": 3046.40625
     },
     "1248770116251": {
       "x": 6375.125,

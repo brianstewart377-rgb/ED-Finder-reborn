@@ -73,16 +73,7 @@ vi.mock('$lib/auth/auth', async () => {
   return { auth: { ...writable({}), signIn: vi.fn() } };
 });
 
-const whole = recorded as ExobiologyTargets;
-/** Less two of its systems, so that it begins with one of three planets, one of two
- * and one of a single planet. */
-const LESS = ['Bleia Eork XF-L d9-8', 'Bleia Eork YR-U c19-2'];
-const real: ExobiologyTargets = {
-  ...whole,
-  total: whole.total - 3,
-  total_stops: whole.total_stops - 2,
-  stops: whole.stops.filter(({ system }) => !LESS.includes(system.name)),
-};
+const real = recorded as ExobiologyTargets;
 /** Every high-value species, around another real system. */
 const all = recordedAll as ExobiologyTargets;
 /** The system of it whose planets have Fumerola Extremus, as if nobody had measured
@@ -121,7 +112,7 @@ const NOW = new Date('2026-12-22T12:00:00Z');
 const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
 const asked = vi.mocked(api.getExobiologyTargets);
 const lastSeen = vi.mocked(api.getExobiologyLastSeen);
-/** Two planets, then one with three, then one with one. */
+/** Three planets, then one with two, then one with one. */
 const [FIRST, SECOND, THIRD] = real.stops;
 const PLANETS = real.stops.flatMap((stop) => stop.targets);
 const FAR_STOP = real.stops.find(
@@ -432,7 +423,7 @@ describe('the list', () => {
   it('has one entry for each system, with its planets under it', async () => {
     await openAndSearch();
     expect(screen.getByTestId('exo-total')).toHaveTextContent(
-      '20 planets in 12 systems within 50 ly of Eta Carinae',
+      '23 planets in 14 systems within 50 ly of Eta Carinae',
     );
     expect(rowsShown()).toHaveLength(real.stops.length);
     const first = screen.getAllByTestId('exo-stop')[0];
@@ -444,26 +435,24 @@ describe('the list', () => {
     ).toBeVisible();
     // The trip's worth together, and each planet's own.
     expect(rowsShown()[0]).toHaveTextContent('3 planets on one trip');
-    expect(rowsShown()[0]).toHaveTextContent('89 M on average');
-    expect(rowsShown()[0]).toHaveTextContent('112 M an hour');
+    expect(rowsShown()[0]).toHaveTextContent('103 M on average');
+    expect(rowsShown()[0]).toHaveTextContent('128 M an hour');
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
     const planets = within(first).getAllByTestId('exo-planet');
     expect(planets).toHaveLength(3);
     expect(planets[0]).toHaveTextContent('Planet A 4');
     expect(planets[0]).toHaveTextContent('69%');
     // The word is about the bonus, and it says so.
-    expect(planets[0]).toHaveTextContent('Bonus: maybe');
-    expect(planets[0]).toHaveTextContent('78 M if it is there');
+    expect(planets[0]).toHaveTextContent('Bonus: likely');
+    expect(planets[0]).toHaveTextContent('89 M if it is there');
     // An old record cannot say whether the planet can be landed on.
     expect(FIRST.targets[0].landing).toBe('old_record');
     expect(planets[0]).toHaveTextContent('check you can land');
     // One planet alone stays on one line.
     const alone = screen.getAllByTestId('exo-stop')[2];
     expect(within(alone).queryAllByTestId('exo-planet')).toHaveLength(0);
-    expect(alone).toHaveTextContent('Planet 2');
-    expect(alone).toHaveTextContent(
-      '38 M on average, 78 M if it is there, 96 M an hour',
-    );
+    expect(alone).toHaveTextContent('Planet B 6');
+    expect(alone).toHaveTextContent('80 M on average, 117 M an hour');
     cleanup();
     asked.mockResolvedValue(many);
     await openAndSearch();
@@ -579,7 +568,7 @@ describe('the list', () => {
     await openAndSearch();
     const row = rowOf(FIRST);
     expect(row).toHaveTextContent('2 planets');
-    expect(row).toHaveTextContent('36 M on average');
+    expect(row).toHaveTextContent('41 M on average');
     // The hour is that of the trip to those that are left.
     const { cr_per_hour } = withOnly(FIRST, FIRST.targets.slice(1));
     const anHour = Math.round(cr_per_hour / 1e6);
@@ -668,7 +657,7 @@ describe('all the high-value species', () => {
     await searchForAll(withOneThatCanGrow);
     const row = rowsShown().at(-1)!;
     expect(row).toHaveTextContent('2 planets on one trip');
-    expect(row).toHaveTextContent('111 M if all of it is there');
+    expect(row).toHaveTextContent('127 M if all of it is there');
     expect(row).not.toHaveTextContent('an hour');
     const [planet] = planetsOf(CAN_GROW).getAllByTestId('exo-planet');
     expect(planet).toHaveTextContent('Fumerola Extremus');
@@ -869,7 +858,9 @@ describe('one target', () => {
     expect(panel).toHaveTextContent('It pays 19.0 M, or 95.1 M with the bonus');
     expect(panel).toHaveTextContent('Class K, which suits it.');
     expect(panel).toHaveTextContent('no record of who has walked here');
-    expect(panel).toHaveTextContent('Of 41 planets like this one, 12');
+    expect(panel).toHaveTextContent(
+      'The nearest people live 3,155 ly away. Of planets like this one that far from people, about 1 in 10 had been walked on.',
+    );
     expect(panel).toHaveTextContent('2 more planets in this system');
     expect(panel).toHaveTextContent('About 48 minutes on average');
     expect(within(panel).getByTestId('exo-checklist')).toHaveTextContent(
@@ -988,13 +979,42 @@ describe('the words', () => {
       expect(odds(one)).not.toContain('mapped');
   });
 
-  /** No planet with no record has such odds: the best of them is 4 in 5. */
+  it('says how near people live, and how many like it had been walked on', () => {
+    const said = (more: Partial<ExobiologyTarget['bonus']>) =>
+      bonusReason(
+        as({ bonus: { chance: 0.5, basis: 'nothing_recent', ...more } }),
+      ).replace(/^.* in two years\. /u, '');
+    // Reckoned from all that was counted.
+    expect(said({ walked_share: 0.6 })).toBe(
+      'Of planets like this one, about 6 in 10 had been walked on.',
+    );
+    expect(said({ people_ly: 12.4, walked_share: 0.65 })).toBe(
+      'The nearest people live 12 ly away. Of planets like this one that far from people, about 7 in 10 had been walked on.',
+    );
+    expect(said({ people_ly: 3118.4, walked_share: 0.1 })).toBe(
+      'The nearest people live 3,118 ly away. Of planets like this one that far from people, about 1 in 10 had been walked on.',
+    );
+    expect(said({ walked_share: 0.95 })).toContain('more than 9 in 10');
+    expect(said({ walked_share: 0.9 })).toContain('about 9 in 10');
+    expect(said({ walked_share: 0.02 })).toContain('about 1 in 10');
+    // Counted by its sign alone, with the distance reckoned in where it is known.
+    const counted = { measured_walked: 18, measured: 34 };
+    expect(said(counted)).toBe(
+      'Of 34 planets like this one, 18 had been walked on.',
+    );
+    expect(said({ ...counted, people_ly: 12.4, walked_share: 0.71 })).toBe(
+      'Of 34 planets like this one, 18 had been walked on. The nearest people live 12 ly away. That makes it about 7 in 10 here.',
+    );
+  });
+
   const withOdds = (chance: number) =>
     as({ bonus: { ...MAPPED.bonus, chance } });
 
   it('says on a planet’s line that the word is about the bonus', () => {
     const chip = (one: ExobiologyTarget) => bonusChip(one, NOW).text;
-    expect(new Set(PLANETS.map(chip))).toEqual(new Set(['Bonus: maybe']));
+    expect(new Set(PLANETS.map(chip))).toEqual(
+      new Set(['Bonus: maybe', 'Bonus: likely']),
+    );
     expect(chip(withOdds(0.93))).toBe('Bonus: likely');
     expect(chip(free(seen_at, 0.999))).toBe('Bonus: seen free 2 days ago');
     // Only a planet is walked on.
@@ -1056,10 +1076,11 @@ describe('the words', () => {
   });
 
   it('calls the odds of the bonus likely only when they are', () => {
-    for (const one of PLANETS) {
-      expect(one.bonus.chance).toBeLessThan(0.9);
-      expect(bonusBadge(one, NOW).text).toBe('Maybe');
-    }
+    // With no record of a walk: a heavier planet far from people, with no life told.
+    for (const one of PLANETS)
+      expect(bonusBadge(one, NOW).text).toBe(
+        one.bonus.walked_share! <= 0.1 ? 'Likely' : 'Maybe',
+      );
     const [first] = PLANETS;
     const likely = { ...first, bonus: { ...first.bonus, chance: 0.9 } };
     expect(bonusBadge(likely, NOW).text).toBe('Likely');
@@ -1079,7 +1100,7 @@ describe('the words', () => {
 
   it('gives each kind of evidence its own reason and its own check', () => {
     const said = new Map(
-      [...whole.stops, ...all.stops]
+      [...real.stops, ...all.stops]
         .flatMap((stop) => stop.targets)
         .map((one) => [
           `${one.finds[0].name} ${one.finds[0].basis} ${one.biological_signals}`,
@@ -1155,7 +1176,7 @@ describe('the words', () => {
     expect(jumpRange('30ly')).toBeNull();
     expect(searchedLine(real)).toBeNull();
     expect(totalLine({ ...real, total: 200, total_stops: 90 })).toBe(
-      '200 planets in 90 systems within 50 ly of Eta Carinae, the best 12 listed',
+      '200 planets in 90 systems within 50 ly of Eta Carinae, the best 14 listed',
     );
     const now = NOW;
     expect(
@@ -1195,14 +1216,14 @@ describe('the figures', () => {
         targets.length === 2 &&
         targets.every(({ finds }) => finds[0].chance === 0.97),
     )!;
-    expect(payInWords(sure, sure.targets)).toBe('98 M on average');
-    expect(planetPay(sure.targets[0])).toBe('49 M');
+    expect(payInWords(sure, sure.targets)).toBe('151 M on average');
+    expect(planetPay(sure.targets[0])).toBe('76 M');
     const several = real.stops.find(({ targets }) => targets.length === 3)!;
     expect(payInWords(several, several.targets)).toMatch(
       /on average, \d+ M if all of it is there$/u,
     );
     expect(payInWords(CAN_GROW, CAN_GROW.targets)).toBe(
-      '111 M if all of it is there',
+      '127 M if all of it is there',
     );
   });
 
@@ -1248,7 +1269,7 @@ describe('the figures', () => {
     expect(
       leadingStops(everything(all)).map(({ what, figure }) => [what, figure]),
     ).toEqual([
-      ['Pays most', '149 M'],
+      ['Pays most', '172 M'],
       ['Best chance', '99%'],
       ['Nearest', '15.1 ly'],
     ]);

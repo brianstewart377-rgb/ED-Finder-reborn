@@ -90,6 +90,14 @@ def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, r
     return _found_in(species, systems, possible, name, only, centre=tuple(centre), searched_ly=float(radius_ly))
 
 
+def with_people(found: targets.Found) -> targets.Found:
+    """The same where people live in the two systems with stations, as people.py
+    reads it."""
+    homes = [[record["coords"][axis] for axis in "xyz"] for record in stations().values()]
+    return replace(found, people_ly={planet.system_id64: min(math.dist(found.systems[planet.system_id64].at, home)
+                                                             for home in homes) for planet in found.planets})
+
+
 def found_along(species: Sequence[Mapping[str, Any]], piece: along.Piece,
                 name: str = "spansh-system-dumps") -> tuple[targets.Found, dict[int, float]]:
     """What ``exobiology.along.read`` gives for a piece of a way where no limit

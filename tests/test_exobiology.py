@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+import itertools
 import json
 import math
 import os
@@ -382,49 +383,97 @@ def test_seen_free_is_worth_less_the_older_it_is(group, days, visited, chance):
     assert ranking.bonus(walked, group, NOW).chance >= ranking.bonus(ranking.Walked(), group, NOW).chance - 1e-9
 
 
-@pytest.mark.parametrize("name, group, walked, of", [
-    # By weight: 0.19, 0.40, 0.36 and 0.15 g.
-    ("Bleia Eork XR-U c19-6 A 5", "genus_list", 27, 27), ("Bleia Eork XF-L d9-8 B 6", "signals", 13, 28),
-    ("NGC 3324 Sector ZA-E c12-0 2", "recent_upload", 14, 48), ("Bleia Eork ZM-U c19-0 B 6", "nothing_recent", 24, 30),
+@pytest.mark.parametrize("name, group, share", [
+    # 0.19 g; 0.40 g with 2 signals; 0.36 g and 0.15 g, and nobody has told of life. Only
+    # the third is reported lately, and how near people live is not known here.
+    ("Bleia Eork XR-U c19-6 A 5", "genus_list", 0.95), ("Bleia Eork XF-L d9-8 B 6", "signals", 0.5),
+    ("NGC 3324 Sector ZA-E c12-0 2", "recent_upload", 0.5), ("Bleia Eork ZM-U c19-0 B 6", "nothing_recent", 0.6),
 ])
-def test_the_chance_of_the_bonus_comes_from_what_the_records_say(listed, name, group, walked, of):
+def test_the_chance_of_the_bonus_comes_from_what_the_records_say(listed, name, group, share):
     bonus = listed[name].bonus
-    been = (walked + 1) / (of + 2)
-    assert (bonus.basis, bonus.walked, bonus.of) == (group, walked, of)
+    assert (bonus.basis, bonus.walked_share, bonus.walked, bonus.of, bonus.people_ly) == (group, share, None, None, None)
     # Of those walked on, 1 in 4 still pays it.
-    assert bonus.chance == pytest.approx(1 - been + been * 0.25)
+    assert bonus.chance == pytest.approx(1 - share + share * 0.25)
 
 
-@pytest.mark.parametrize("group, gravity, signals, counted", [
-    ("nothing_recent", 0.28, None, (24, 30)), ("nothing_recent", 0.281, None, (12, 41)),
-    ("nothing_recent", 0.60, None, (12, 41)), ("recent_upload", 0.28, None, (29, 36)),
-    ("recent_upload", 0.30, None, (14, 48)),
-    # Where they are known, 2 signals of life or more count for the heavier ones as well.
-    # Those with 1 have the figure of all heavier ones: too few were counted.
-    ("signals", 0.28, 1, (29, 36)), ("signals", 0.30, 1, (14, 48)), ("signals", 0.30, 2, (13, 28)),
-    ("signals", 0.45, 3, (13, 28)), ("mapped", 0.28, None, (27, 27)), ("mapped", 0.30, 2, (13, 14)),
-    ("genus_list", 0.30, 1, (14, 19)), ("genus_list", 0.30, None, (14, 19)),
+def shares(found, group, gravity, signals, younger, planet_=None):
+    """With people 12, 40, 320 and 3,000 ly away, and where that is not known."""
+    one = replace(planet_ or planet(found, UNTOLD), gravity_g=gravity,
+                  signals={} if signals is None else {"Biological": signals})
+    return [ranking.bonus(ranking.Walked(), group, NOW, one, people_ly, younger).walked_share
+            for people_ly in (12.0, 40.0, 320.0, 3000.0, None)]
+
+
+@pytest.mark.parametrize("gravity, signals, younger, said", [
+    # The lighter ones, whatever is told of life.
+    (0.28, None, False, [0.95, 0.85, 0.65, 0.3, 0.6]), (0.28, 1, False, [0.95, 0.85, 0.65, 0.3, 0.6]),
+    (0.05, 5, True, [0.95, 0.95, 0.9, 0.6, 0.8]),
+    # The heavier ones go by their signals as well.
+    (0.281, 2, False, [0.9, 0.65, 0.45, 0.25, 0.5]), (0.45, 3, True, [0.95, 0.9, 0.75, 0.6, 0.75]),
+    (0.40, 1, False, [0.8, 0.5, 0.3, 0.15, 0.35]), (0.40, 1, True, [0.95, 0.8, 0.6, 0.4, 0.6]),
+    (0.40, None, False, [0.7, 0.4, 0.2, 0.1, 0.25]), (0.40, None, True, [0.9, 0.7, 0.5, 0.3, 0.5]),
 ])
-def test_a_high_metal_content_world_goes_by_its_weight(found, group, gravity, signals, counted):
-    one = replace(planet(found, UNTOLD), gravity_g=gravity, signals={} if signals is None else {"Biological": signals})
-    told_ = ranking.bonus(ranking.Walked(), group, NOW, one)
-    assert (told_.walked, told_.of, told_.basis) == (*counted, group)
-    # Of any other kind of planet it was not counted, nor of one whose weight nobody knows.
-    alike = ranking.bonus(ranking.Walked(), group, NOW)
+def test_a_high_metal_content_world_goes_by_all_that_was_counted(found, gravity, signals, younger, said):
+    for group in ("signals", "recent_upload", "nothing_recent"):
+        assert shares(found, group, gravity, signals, younger) == said
+    # Mapped, it has more often been walked on, or as often.
+    for group in ("mapped", "genus_list"):
+        assert all(one >= other for one, other in zip(shares(found, group, gravity, signals, younger), said, strict=True))
+    # Walked on or seen free today, none of that says any more.
+    one = replace(planet(found, UNTOLD), gravity_g=gravity)
+    for state, chance in (("yes", 0.25), ("no", 1)):
+        assert ranking.bonus(ranking.Walked(state, NOW), "signals", NOW, one, 12.0, younger).chance == chance
+    # Seen free a year ago: half of the way to one that somebody told of lately.
+    free = ranking.bonus(ranking.Walked("no", NOW - timedelta(days=365.25)), "nothing_recent", NOW, one, 320.0)
+    assert free.chance == pytest.approx(1 - 0.5 * free.walked_share * 0.75)
+    assert free.walked_share == ranking.bonus(ranking.Walked(), "signals", NOW, one, 320.0, True).walked_share
+
+
+@pytest.mark.parametrize("people_ly, at", [
+    (0.0, 0), (25.0, 0), (25.1, 1), (50.0, 1), (50.1, 2), (1000.0, 2), (1000.1, 3), (30_000.0, 3)])
+def test_the_steps_of_the_distance_to_people(found, people_ly, at):
+    one = replace(planet(found, UNTOLD), gravity_g=0.40)
+    told_ = ranking.bonus(ranking.Walked(), "nothing_recent", NOW, one, people_ly)
+    assert (told_.walked_share, told_.people_ly) == ([0.7, 0.4, 0.2, 0.1][at], people_ly)
+    # Of the other kinds of planet only the sign was counted: its odds, times something for the distance.
     for other in (replace(one, body_class="Rocky body"), replace(one, gravity_g=None)):
-        assert ranking.bonus(ranking.Walked(), group, NOW, other) == alike
-    # Walked on or seen free today, the weight says nothing more.
-    assert ranking.bonus(ranking.Walked("yes", NOW), group, NOW, one).chance == 0.25
-    assert ranking.bonus(ranking.Walked("no", NOW), group, NOW, one).chance == 1
+        for group, (walked, of) in {"signals": (18, 34), "nothing_recent": (13, 47)}.items():
+            alone = ranking.bonus(ranking.Walked(), group, NOW, other)
+            assert (alone.walked, alone.of, alone.walked_share, alone.people_ly) == (walked, of, None, None)
+            before = (walked + 1) / (of + 2)
+            assert alone.chance == pytest.approx(1 - before * 0.75)
+            near = ranking.bonus(ranking.Walked(), group, NOW, other, people_ly)
+            odds = [2.3, 1.2, 0.8, 0.5][at] * before / (1 - before)
+            assert (near.walked, near.of, near.people_ly) == (walked, of, people_ly)
+            assert near.walked_share == pytest.approx(odds / (1 + odds))
+            assert near.chance == pytest.approx(1 - near.walked_share * 0.75)
 
 
-def test_the_lines_by_weight_are_whole():
-    by_weight = rules.RULES["bonus"]["walked_by_weight"]
-    assert set(by_weight) == {"body_classes", *rules.RULES["bonus"]["walked"]}
-    for group in rules.RULES["bonus"]["walked"]:
-        # The last line counts for every planet that no other is about.
-        assert not set(by_weight[group][-1]) - {"walked", "of"}
-        assert all(0 <= line["walked"] <= line["of"] for line in by_weight[group])
+def test_the_age_of_the_record_is_that_of_the_planets_own(found):
+    """And what the member told of it themself makes it no younger."""
+    name = "Bleia Eork XF-L d9-8 B 6"
+    pk, system = planet(found, name).body_pk, planet(found, name).system_id64
+    fresh = replace(found, planets=[replace(one, updated_at=NOW - timedelta(days=700)) if one.name == name else one
+                                    for one in found.planets])
+
+    def share(what):
+        return next(one for one in targets.judged(ALONE, what, NOW) if one.planet.body_pk == pk).bonus.walked_share
+    assert (share(found), share(fresh), share(replace(fresh, own_reports=[pk]))) == (0.5, 0.75, 0.5)
+    # Nor do signals that only they have told of count as somebody else's.
+    assert share(replace(found, others={pk: replace(planet(found, name), signals={})})) == 0.25
+    # And how near people live is that of its own system.
+    assert (share(replace(fresh, people_ly={system: 3000.0})), share(replace(fresh, people_ly={1: 3000.0}))) == (0.6, 0.75)
+
+
+def test_the_lines_of_shares_are_whole():
+    """There is one for every planet of the kind, and none says it is sure."""
+    lines = rules.RULES["bonus"]["walked_shares"]["lines"]
+    for mapped, younger in itertools.product((False, True), repeat=2):
+        *_, last = of_these = [one for one in lines if (one["mapped"], one["younger"]) == (mapped, younger)]
+        assert set(last) == {"mapped", "younger", "shares", "any"} and len(of_these) >= 3
+    for one in lines:
+        assert len(one["shares"]) == 4 and one["shares"] == sorted(one["shares"], reverse=True)
+        assert 0.05 <= one["shares"][-1] <= one["any"] <= one["shares"][0] <= 0.95
 
 
 def test_an_old_record_is_shown_but_not_ranked_by(found, listed):
@@ -1003,15 +1052,13 @@ def test_walked_on_or_free_as_the_listener_says(found, listed):
 
 
 def test_mapped_by_somebody_is_a_group_of_its_own(found, listed):
-    """Whatever else is known of the planet, and by its weight and its signals: all 27 up
-    to 0.28 g that the game called mapped had been walked on, 13 of 14 heavier ones with
-    2 signals, and 14 of 19 of all the heavier ones. "Not mapped" was true on that day
-    only, and adds nothing."""
-    for name, walked, of in ((MAPPED, 27, 27), (LONG_AGO, 27, 27), ("Bleia Eork XF-L d9-8 B 6", 13, 14),
-                             ("NGC 3324 Sector ZA-E c12-0 2", 14, 19)):
+    """Whatever else is known of the planet, and by its weight and its signals. "Not
+    mapped" was true on that day only, and adds nothing."""
+    for name, share in ((MAPPED, 0.95), (LONG_AGO, 0.95), ("Bleia Eork XF-L d9-8 B 6", 0.8),
+                        ("NGC 3324 Sector ZA-E c12-0 2", 0.85)):
         bonus = told(found, name, flags=[flag(None, mapped=True)]).bonus
-        assert (bonus.basis, bonus.walked, bonus.of) == ("mapped", walked, of)
-        assert bonus.chance == pytest.approx(1 - (walked + 1) / (of + 2) * 0.75)
+        assert (bonus.basis, bonus.walked_share) == ("mapped", share)
+        assert bonus.chance == pytest.approx(1 - share * 0.75)
         for said in (False, None):
             assert told(found, name, flags=[flag(None, mapped=said)]).bonus == listed[name].bonus
     # It was worth more when all that was known was that nobody had been near.
@@ -1022,7 +1069,7 @@ def test_mapped_but_seen_free_fades_to_what_a_mapped_planet_is_worth(found):
     def chance(days, mapped):
         return told(found, LONG_AGO, flags=[flag(False, free=NOW - timedelta(days=days), mapped=mapped)]).bonus.chance
     assert chance(0, True) == chance(0, False) == 1
-    assert chance(365.25, True) == pytest.approx(1 - 0.5 * 28 / 29 * 0.75)
+    assert chance(365.25, True) == pytest.approx(1 - 0.5 * 0.95 * 0.75)
     assert chance(365.25, True) < chance(365.25, False)
     # Known to be walked on is the last word.
     walked = told(found, LONG_AGO, flags=[flag(True, first=NOW, mapped=True)]).bonus
@@ -1575,7 +1622,7 @@ def recorded(file: str) -> dict:
     the listener's there."""
     choice, dumps, start = RECORDED_ANSWERS[file]
     chosen = rules.CHOICES[choice]
-    found = real.found_near(chosen.species, start=start, radius_ly=50, name=dumps)
+    found = real.with_people(real.found_near(chosen.species, start=start, radius_ly=50, name=dumps))
     return route.answer(chosen, route.ExobiologyPlace(id64=str(start), name=real.records(dumps)[start]["name"]),
                         50, 30, found, NOW).model_dump(mode="json")
 

@@ -7,6 +7,7 @@ Signed-in members only, and limited as Find's searches are.
 from __future__ import annotations
 
 import time
+from typing import Optional
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -37,6 +38,8 @@ class ExobiologyUnreportedBox(_Model):
     highest: int
     known: int
     missing: int
+    # From the middle of the box to the nearest inhabited system, where that is known.
+    people_ly: Optional[float] = None
     # The first of those that are not: every one has a number below the highest.
     systems: list[ExobiologyPlace]
 
@@ -54,7 +57,7 @@ def answer(start: ExobiologyPlace, radius_ly: int, found: list[unreported.Unrepo
         start=start, radius_ly=radius_ly, give_or_take_ly=unreported.GIVE_OR_TAKE_LY,
         boxes=[ExobiologyUnreportedBox(
             name=one.name, distance_ly=round(one.box.distance_ly, 1), highest=one.highest, known=one.known,
-            missing=one.missing,
+            missing=one.missing, people_ly=None if one.people_ly is None else round(one.people_ly),
             systems=[ExobiologyPlace(id64=str(id64), name=name) for id64, name in one.systems.items()],
         ) for one in found])
 

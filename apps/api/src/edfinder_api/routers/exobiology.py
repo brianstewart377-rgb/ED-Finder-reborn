@@ -107,10 +107,17 @@ class ExobiologyBonus(_Model):
     chance: float
     basis: Literal["walked_on", "not_walked_on", "mapped", "genus_list", "signals", "recent_upload",
                    "nothing_recent"]
-    # Of ``measured`` planets with the same signs, ``measured_walked`` had been
-    # walked on. None where a record says it was walked on.
+    # Of ``measured`` planets with the same sign, ``measured_walked`` had been
+    # walked on. None where a record says it was walked on, or where there is only
+    # ``walked_share``.
     measured_walked: Optional[int] = None
     measured: Optional[int] = None
+    # How far away the nearest people live, where that is known.
+    people_ly: Optional[float] = None
+    # From 0 to 1, how many planets like it had been walked on, where that is an
+    # estimate: by its weight, its signals of life, the age of its record and how
+    # near people live, as far as each is known and counts for its kind.
+    walked_share: Optional[float] = None
 
 
 class ExobiologyStar(_Model):
@@ -657,7 +664,10 @@ def _target(one: targets.Target) -> ExobiologyTarget:
         walked=ExobiologyWalked(state=one.walked.state, seen_at=one.walked.seen_at,
                                 visited_since=one.walked.visited_since),
         bonus=ExobiologyBonus(chance=round(one.bonus.chance, 3), basis=one.bonus.basis,
-                              measured_walked=one.bonus.walked, measured=one.bonus.of),
+                              measured_walked=one.bonus.walked, measured=one.bonus.of,
+                              people_ly=None if one.bonus.people_ly is None else round(one.bonus.people_ly, 1),
+                              walked_share=None if one.bonus.walked_share is None
+                              else round(one.bonus.walked_share, 3)),
         pay_cr=round(one.pay_cr), pay_if_there_cr=round(one.pay_if_there_cr),
         minutes=round(one.landing_minutes, 2), far_minutes=ranking.FAR_MINUTES if one.far else None,
         gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,

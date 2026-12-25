@@ -12,6 +12,7 @@
       "highest": 15,
       "known": 1,
       "missing": 14,
+      "people_ly": 14696.0,
       "systems": [
         {
           "id64": "78014090890",
@@ -77,6 +78,7 @@
       "highest": 11,
       "known": 0,
       "missing": 11,
+      "people_ly": 14698.0,
       "systems": [
         {
           "id64": "78014123658",
@@ -130,6 +132,7 @@
       "highest": 19,
       "known": 3,
       "missing": 16,
+      "people_ly": 14725.0,
       "systems": [
         {
           "id64": "78014090882",
@@ -203,6 +206,7 @@
       "highest": 14,
       "known": 3,
       "missing": 11,
+      "people_ly": 14668.0,
       "systems": [
         {
           "id64": "352959106698",
@@ -256,6 +260,7 @@
       "highest": 17,
       "known": 0,
       "missing": 17,
+      "people_ly": 14727.0,
       "systems": [
         {
           "id64": "78014123650",
@@ -333,6 +338,7 @@
       "highest": 16,
       "known": 1,
       "missing": 15,
+      "people_ly": 14694.0,
       "systems": [
         {
           "id64": "78014058122",
@@ -402,6 +408,7 @@
       "highest": 19,
       "known": 2,
       "missing": 17,
+      "people_ly": 14723.0,
       "systems": [
         {
           "id64": "77946982026",
@@ -479,6 +486,7 @@
       "highest": 19,
       "known": 2,
       "missing": 17,
+      "people_ly": 14666.0,
       "systems": [
         {
           "id64": "78014090898",
@@ -556,6 +564,7 @@
       "highest": 21,
       "known": 5,
       "missing": 16,
+      "people_ly": 14698.0,
       "systems": [
         {
           "id64": "352959106690",

@@ -7,7 +7,7 @@ import type {
   ExobiologyUnreportedBox,
 } from '$lib/api/client';
 import { figure } from '$lib/words/figures';
-import type { Marks } from './exobiology';
+import { howFar, type Marks } from './exobiology';
 
 /** How many boxes the list opens with, and how many names in each. */
 export const FIRST_BOXES = 6;
@@ -43,6 +43,12 @@ export function aboutHowFar(
     ? `About ${about} ly away, give or take ${giveOrTake}`
     : `Within ${about + giveOrTake} ly or so`;
 }
+
+/** Where people live near, somebody has more often been there already. */
+export const peopleLive = ({ people_ly: ly }: ExobiologyUnreportedBox) =>
+  typeof ly === 'number'
+    ? `The nearest people live about ${howFar(ly)} away.`
+    : '';
 
 /** "14 of its first 15 are not reported": the number is the highest known one. */
 export const howMany = ({ missing, highest }: ExobiologyUnreportedBox) =>

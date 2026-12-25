@@ -1829,6 +1829,14 @@ export type ExobiologyBonus = {
      * Measured
      */
     measured?: number | null;
+    /**
+     * People Ly
+     */
+    people_ly?: number | null;
+    /**
+     * Walked Share
+     */
+    walked_share?: number | null;
 };
 
 /**
@@ -2717,6 +2725,10 @@ export type ExobiologyUnreportedBox = {
      * Missing
      */
     missing: number;
+    /**
+     * People Ly
+     */
+    people_ly?: number | null;
     /**
      * Systems
      */
