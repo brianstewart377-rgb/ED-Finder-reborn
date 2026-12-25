@@ -9,7 +9,8 @@ close" to. By their own lines the two can be told apart:
 
   * their first ``Scan`` says whether anybody had walked there, and whether
     anybody had mapped it, before them. One made after they had been down, or
-    had mapped it, says nothing: that may have been them (as journal/firsts.py);
+    had mapped it, says nothing: that may have been them (before_them.py, as
+    journal/firsts.py);
   * a walk that is first seen when they had been down is taken as theirs, unless
     somebody sampled a species there that they never touched;
   * so is a count of life from the day of their own or later, a map where nobody
@@ -30,6 +31,7 @@ import uuid
 
 import asyncpg
 
+from edfinder_api.exobiology.before_them import BEEN_DOWN, first_word, stood
 from edfinder_api.exobiology.my_samples import species_code
 from edfinder_api.exobiology.rules import Neighbour
 
@@ -37,22 +39,12 @@ _EVENTS: Final = ("Scan", "FSSBodySignals", "SAASignalsFound", "SAAScanComplete"
                   "Disembark")
 
 
-def _first_word(field: str) -> str:
-    """Of a planet's scans, the first that says true or false of ``field``."""
-    says = f"e.event_type = 'Scan' AND e.event_payload->>'{field}' IN ('true', 'false')"
-    return f"""(array_agg(e.event_payload->>'{field}' = 'true' ORDER BY e.event_timestamp)
-            FILTER (WHERE {says}))[1] AS {{name}},
-       min(e.event_timestamp) FILTER (WHERE {says}) AS {{name}}_at"""
-
-
 OWN_SQL = f"""
 SELECT e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS body_id,
-       {_first_word("WasFootfalled").format(name="was_walked")},
-       {_first_word("WasMapped").format(name="was_mapped")},
+       {first_word("WasFootfalled", "was_walked")},
+       {first_word("WasMapped", "was_mapped")},
        min(e.event_timestamp) AS first_at,
-       min(e.event_timestamp) FILTER (WHERE e.event_type IN ('ScanOrganic', 'Touchdown')
-                                         OR e.event_type = 'Disembark' AND e.event_payload->>'OnPlanet' = 'true'
-                                      ) AS been_down_at,
+       {BEEN_DOWN},
        min(e.event_timestamp) FILTER (WHERE e.event_type IN ('SAAScanComplete', 'SAASignalsFound')) AS mapped_at,
        min(e.event_timestamp) FILTER (WHERE e.event_type IN ('FSSBodySignals', 'SAASignalsFound')) AS counted_at,
        array_agg(DISTINCT e.event_key->>'Species') FILTER (WHERE e.event_type = 'ScanOrganic') AS species,
@@ -105,11 +97,6 @@ class Own:
 NOTHING: Final = Own()
 
 
-def _before(said: bool | None, at: datetime | None, theirs: datetime | None) -> bool | None:
-    """What the scan at ``at`` says of the time before them."""
-    return None if said and theirs is not None and at is not None and theirs < at else said
-
-
 def own_from(rows: Sequence[Mapping[str, Any]]) -> dict[tuple[int, int], Own]:
     """The planets, by the game's own numbers."""
     found = {}
@@ -117,10 +104,10 @@ def own_from(rows: Sequence[Mapping[str, Any]]) -> dict[tuple[int, int], Own]:
         system, body = row["system_id64"], row["body_id"]
         if not (system.isascii() and system.isdigit() and body.isascii() and body.isdigit()):
             continue
-        walked = _before(row["was_walked"], row["was_walked_at"], row["been_down_at"])
+        walked = stood(row["was_walked"], row["was_walked_at"], row["been_down_at"])
         found[int(system), int(body)] = Own(
             walked, None if walked is None else row["was_walked_at"],
-            _before(row["was_mapped"], row["was_mapped_at"], row["mapped_at"]), row["first_at"],
+            stood(row["was_mapped"], row["was_mapped_at"], row["mapped_at"]), row["first_at"],
             row["been_down_at"], row["mapped_at"], row["counted_at"],
             frozenset(code for one in row["species"] or () if (code := species_code(one))),
             bool(row["landable"]) or row["been_down_at"] is not None)

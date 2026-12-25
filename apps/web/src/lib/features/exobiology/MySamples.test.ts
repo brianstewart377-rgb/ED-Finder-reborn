@@ -232,7 +232,9 @@ describe('what the member would lose', () => {
         name: 'If you die now you lose about 108 M',
       }),
     ).toBeVisible();
-    expect(said('exo-lose')).toContain('105 M 3 samples, 1 with the bonus');
+    expect(said('exo-lose')).toContain(
+      '105 M 3 samples, 1 with the bonus, 1 that may pay it',
+    );
     expect(said('exo-lose')).toContain('3.0 M 5 bodies in 3 systems, 1 mapped');
     expect(screen.queryByTestId('sold-since')).toBeNull();
     expect(said('exo-fresh')).toContain(
@@ -1018,6 +1020,22 @@ it('has no accessibility fault', async () => {
     [],
   );
 });
+
+it.each([
+  [2, 3, '105 M 3 samples, 2 with the bonus, 3 that may pay it'],
+  [0, 3, '105 M 3 samples, 3 that may pay the bonus'],
+  [3, 0, '105 M 3 samples, 3 with the bonus'],
+  [0, 0, '105 M 3 samples'],
+])(
+  'says how many are counted with the bonus and how many may pay it: %i and %i',
+  async (sure, open, words) => {
+    asked.mockResolvedValue(
+      only({ samples_with_bonus: sure, samples_bonus_unknown: open }),
+    );
+    await openAndRead();
+    expect(said('exo-lose')).toMatch(new RegExp(`${words}(?!,)`, 'u'));
+  },
+);
 
 describe('samples that were sold and never seen here', () => {
   const UNSEEN = {

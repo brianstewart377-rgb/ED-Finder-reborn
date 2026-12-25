@@ -118,6 +118,18 @@ export function worthOf(sample: ExobiologySample): {
   };
 }
 
+/** ", 2 with the bonus, 3 that may pay it": of the samples in the sum, those
+ * counted with the bonus and those counted without it that may still have it. */
+export function bonusWords(holding: ExobiologyHolding): string {
+  const { samples_with_bonus: sure, samples_bonus_unknown: open } = holding;
+  return [
+    ...(sure > 0 ? [`, ${figure(sure, 0)} with the bonus`] : []),
+    ...(open > 0
+      ? [`, ${figure(open, 0)} that may pay ${sure > 0 ? 'it' : 'the bonus'}`]
+      : []),
+  ].join('');
+}
+
 export type Month = Readonly<{
   /** "2026-01" */
   key: string;

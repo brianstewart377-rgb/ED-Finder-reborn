@@ -391,8 +391,10 @@ class ExobiologySample(_Model):
     # known.
     value_cr: Optional[int] = None
     value_with_bonus_cr: Optional[int] = None
-    # "yes": the game said nobody had logged the species there; "no": somebody
-    # had, or people live in the system; "unknown": the line does not say.
+    # "yes": the game said nobody had logged the species there, and not that
+    # somebody had walked there before the member; "no": somebody had logged it,
+    # or people live in the system; "unknown": somebody had walked there before
+    # them, or the line does not say.
     bonus: Literal["yes", "no", "unknown"]
     # What it adds to the sum: with the bonus only where that is "yes".
     worth_cr: int
