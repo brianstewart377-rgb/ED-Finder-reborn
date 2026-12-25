@@ -156,7 +156,7 @@ PARTS: Final[tuple[Part, ...]] = (
          ("t.carrier_id", "t.symbol")),
     Part("marks", "What you marked done, skipped, off your list or put away, by the number the site knows the thing by.",
          "v3_private.member_mark", ("t.kind", "t.thing", "t.mark", "t.changed_at"), ("t.kind", "t.thing")),
-    Part("factions_watched", "The systems whose factions are followed for you. The history itself is the game's, and in no member's name.",
+    Part("factions_watched", "The systems whose factions and people are kept count of for you. The counts are the game's, in no member's name.",
          "v3_private.faction_watch", (SYSTEM, ID64, "t.since"), ("t.system_id64",)),
     Part("journal_files", "The journal files you sent, or your plugin did.", "v3_private.journal_import_file",
          ("t.file_name", "t.size_bytes", "t.line_count", "t.event_count", "t.first_event_at", "t.last_event_at", "t.file_state",
