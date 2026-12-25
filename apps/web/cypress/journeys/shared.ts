@@ -53,6 +53,15 @@ export function aSignedOutVisitor(): void {
   cy.intercept('GET', '/api/v1/systems/*/factions', {
     fixture: 'journeys/factions/32-lyncis.json',
   });
+  // Nor is a system the member's own, so how it has grown is not told.
+  cy.intercept('GET', '/api/v1/my-factions/*/population', {
+    ready: true,
+    mine: false,
+    population: null,
+    read_at: null,
+    since: null,
+    population_then: null,
+  });
 }
 
 /** What the site has written of the member's since the page was opened, by its

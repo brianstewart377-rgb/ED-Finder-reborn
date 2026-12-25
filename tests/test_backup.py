@@ -259,8 +259,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 140
-    assert "DONE:" in said and "140 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 141
+    assert "DONE:" in said and "141 tables" in said
     # It was read back from the drive to its end, and its fingerprint kept.
     assert "Reading the file back from the drive, to its end ..." in said and "to read it back." in said
     assert about["sha256"] == hashlib.sha256(backup.read_bytes()).hexdigest() and about["read_back_seconds"] >= 0
@@ -288,7 +288,7 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # until 060 added a list of stops for each commander, 136 until 061 added what
     # players saw in stock, 137 until 062 added who ran members' systems, 138 until
     # 063 added what each of a member's PCs sends.
-    assert len(live) == 140
+    assert len(live) == 141
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -403,8 +403,8 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     # what it had in stock, and since 062 who runs members' systems. One table more there is filled by migration 030.
     assert about["sightings_tables"] == 7 and about["sightings_schemas"] == ["v3_observe"]
     assert "7 of sightings" in said
-    # And the history of factions, which Spansh's files do not have.
-    assert about["single_tables"] == ["v3_state.faction_reading"] and "1 of history" in said
+    # And the histories of factions and of populations, which Spansh's files do not have.
+    assert about["single_tables"] == ["v3_state.faction_reading", "v3_state.population_reading"] and "2 of history" in said
 
     # The settings come back byte for byte, in a file only its owner can read.
     for item in folder.iterdir():
@@ -412,7 +412,8 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
         assert item.name == "about.json" or about["sha256"][item.name] == hashlib.sha256(item.read_bytes()).hexdigest()
     # How many rows each table has in it, and the records of journals: none yet.
     held = {name: rows for name, rows in row_counts(kit.galaxy.conninfo).items()
-            if name.startswith(("v3_identity.", "v3_private.", "v3_observe.", "v3_state.faction_reading"))
+            if name.startswith(("v3_identity.", "v3_private.", "v3_observe.", "v3_state.faction_reading",
+                                "v3_state.population_reading"))
             and name not in tool.FILLED_BY_MIGRATIONS}
     assert about["rows"] == held and about["rows"]["v3_identity.role"] == 4
     assert about["records"] == 0 and gzip.decompress((folder / "records.gz").read_bytes()) == b""

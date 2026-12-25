@@ -22,6 +22,12 @@ has the system, and only from ``v3_private.faction_watch.since`` on: the
 reading that was the newest one on the first night they had it. Whoever else
 has it, and since when, changes nothing in any answer.
 
+``v3_state.population_reading`` (migration 065) holds earlier populations of the
+same systems, and is told in the same way: to whoever has the system, and from
+their own ``since`` on (``people_then``). It has a row for each change only. So
+the figure of their first day can stand in an older row; they are told the
+figure with their own day, never that row's.
+
 A member's own systems are the ones they have claimed (Haul), planned or
 starred (Build), or bookmarked. Beside them stand the systems that a faction the
 member follows is in (``member_marks``, two factions at most): these are listed
@@ -46,6 +52,7 @@ import uuid
 from edfinder_api import member_marks
 
 READINGS = "v3_state.faction_reading"
+PEOPLE = "v3_state.population_reading"
 WATCH = "v3_private.faction_watch"
 SEEN = "v3_observe.system_seen"
 CLAIMS = "v3_private.haul_system_claim"
@@ -363,3 +370,36 @@ async def readings(conn: Any, account_id: uuid.UUID, system_id64: int) -> list[R
          LIMIT $4
         """,
         account_id, system_id64, CHART_DAYS, MAX_READING_ROWS))]
+
+
+class People(NamedTuple):
+    since: datetime
+    population: int
+
+
+async def people_ready(conn: Any) -> bool:
+    """Whether migration 065 has made its table."""
+    return bool(await conn.fetchval(
+        "SELECT to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL", PEOPLE, WATCH))
+
+
+async def people_then(conn: Any, account_id: uuid.UUID, system_id64: int) -> Optional[People]:
+    """How many lived in the system on the first day that is counted for this
+    member. None before the first night. Two looks by the key."""
+    row = await conn.fetchrow(
+        f"""
+        SELECT greatest(watch.since, first.read_at) AS since, first.population
+          FROM {WATCH} AS watch
+         CROSS JOIN LATERAL (
+               SELECT * FROM (
+                    (SELECT 1 AS turn, one.read_at, one.population FROM {PEOPLE} AS one
+                      WHERE one.system_id64 = watch.system_id64 AND one.read_at <= watch.since
+                      ORDER BY one.read_at DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT 2, one.read_at, one.population FROM {PEOPLE} AS one
+                      WHERE one.system_id64 = watch.system_id64 AND one.read_at > watch.since
+                      ORDER BY one.read_at LIMIT 1)) AS either
+                ORDER BY either.turn LIMIT 1) AS first
+         WHERE watch.owner_account_id = $1 AND watch.system_id64 = $2
+        """, account_id, system_id64)
+    return People(**row) if row else None

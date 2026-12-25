@@ -56,6 +56,9 @@ describe('What a member sees of the factions of their systems', () => {
       cy.intercept('GET', `/api/v1/my-factions/${LYNCIS}/history`, {
         fixture: 'journeys/factions/32-lyncis-history.json',
       }).as('history');
+      cy.intercept('GET', `/api/v1/my-factions/${LYNCIS}/population`, {
+        fixture: 'journeys/factions/32-lyncis-population.json',
+      });
       // Of the system itself only its name and place are here: this is about
       // its factions.
       cy.intercept('GET', '/api/v1/generation', {
@@ -154,6 +157,12 @@ describe('What a member sees of the factions of their systems', () => {
 
       // From the Overview it is one press away; and back to all of them.
       cy.contains('[role=tab]', 'Overview').click();
+      cy.get('[data-population-since]').should(
+        'contain.text',
+        '65,975,162 people, counted since 21 December',
+      );
+      cy.checkA11y();
+      nothingScrollsSideways();
       cy.contains('button', 'The Armory Coalition, 48.2%').click();
       cy.contains('a', 'All your systems').click();
       cy.location('pathname').should('eq', '/system/factions');

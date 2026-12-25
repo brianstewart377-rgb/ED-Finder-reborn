@@ -52,8 +52,8 @@ _spec.loader.exec_module(restore)
 
 AFTER_A_LOSS = "#### After losing the database: the full backup, then the newest small one"
 ONLY_MEMBERS = "#### Only what members have written"
-# The last is one table of a part of the database that is otherwise made again every night.
-OF_MEMBERS = ("v3_identity.", "v3_private.", "v3_observe.", "v3_state.faction_reading")
+# The last are two tables of a part of the database that is otherwise made again every night.
+OF_MEMBERS = ("v3_identity.", "v3_private.", "v3_observe.", "v3_state.faction_reading", "v3_state.population_reading")
 A_WEDNESDAY = datetime(2026, 12, 23, 19, 0, tzinfo=timezone.utc)
 
 

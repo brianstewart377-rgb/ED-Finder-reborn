@@ -5,17 +5,20 @@ import type {
   FactionHistory,
   MyFactions as MyFactionsAnswer,
   MySystemFactions as MySystemFactionsAnswer,
+  PopulationSince,
   SystemFactions,
 } from './generated/types.gen';
 import {
   getFactionHistory as getHistory,
   getMyFactions as getMine,
+  getPopulationSince as getPopulation,
   getSystemFactions as getFactions,
 } from './generated/sdk.gen';
 
 export type {
   FactionHistory,
   FactionReading,
+  PopulationSince,
   SystemFaction,
   SystemFactions,
 } from './generated/types.gen';
@@ -63,6 +66,20 @@ export const getFactionHistory = async (
   signal?: AbortSignal,
 ): Promise<FactionHistory> => {
   const { data } = await getHistory({
+    path: at(id64),
+    throwOnError: true,
+    signal,
+  });
+  return data;
+};
+
+/** How many people live in one of the member's own systems, and how many did
+ * when it was first counted for them. */
+export const getPopulationSince = async (
+  id64: Id64,
+  signal?: AbortSignal,
+): Promise<PopulationSince> => {
+  const { data } = await getPopulation({
     path: at(id64),
     throwOnError: true,
     signal,

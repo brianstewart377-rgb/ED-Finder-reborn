@@ -127,6 +127,7 @@ def test_the_markets_say_when_the_list_of_goods_failed(monkeypatch, capsys, tmp_
     monkeypatch.setattr(haul_markets.galaxy, "connect", APretendConnection)
     monkeypatch.setattr(haul_markets, "_keep_faction_history", lambda _connection: (
         ["The factions' history is not up to date: x."] if history else []))
+    monkeypatch.setattr(haul_markets, "_keep_population_history", lambda _connection: [])
     monkeypatch.setattr(haul_markets, "keep", lambda *_args, **_options: haul_markets.MarketsReport(
         whole_file=True, commodities=commodities.CommoditiesReport(failed=WHY)))
     assert haul_markets.main(["apply", str(stations)]) == 1
