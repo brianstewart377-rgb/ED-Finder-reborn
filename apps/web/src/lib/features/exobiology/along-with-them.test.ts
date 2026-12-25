@@ -445,7 +445,7 @@ it('says of one who plays that their place is an old one, the same in the switch
     'Test Commander One, playing now, here 20 hours ago',
   );
   expect(line()).toHaveTextContent(
-    `Test Commander One is playing on the gaming PC, and was in ${real.start.name} 20 hours ago.`,
+    `Test Commander One is playing on the gaming PC, and was in ${real.start.name} 20 hours ago. Why so old?`,
   );
   const why = within(line()!).getByRole('button', { name: 'Why so old?' });
   await fireEvent.click(why);

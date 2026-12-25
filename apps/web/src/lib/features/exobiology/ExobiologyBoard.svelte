@@ -829,8 +829,13 @@
               <Key onclick={() => lookFrom(moved)}>Look from there</Key>
             {:else}
               <span
-                >{seenThere(own, where.now)}.{#if placeIsOld(own, where.now)}
-                  <Term label="Why so old?" help={whyOld(own)} />{/if}</span
+                >{seenThere(
+                  own,
+                  where.now,
+                )}.{#if placeIsOld(own, where.now)}{' '}<Term
+                    label="Why so old?"
+                    help={whyOld(own)}
+                  />{/if}</span
               >
             {/if}
           </p>
