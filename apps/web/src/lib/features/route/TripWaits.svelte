@@ -23,7 +23,9 @@
     >
   </div>
 {:else if !of && route.cameBack}
-  <p role="status" data-testid="trip-came-back">{route.cameBack}</p>
+  <p role="status" class="back" data-testid="trip-came-back">
+    {route.cameBack}
+  </p>
 {/if}
 
 <style>
@@ -39,5 +41,10 @@
     color: var(--text-muted);
     font-size: 0.9rem;
     line-height: 1.5;
+  }
+  .back {
+    margin-block: 0.2rem 0.8rem;
+    color: var(--text);
+    font-weight: 600;
   }
 </style>

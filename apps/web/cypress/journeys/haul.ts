@@ -1136,10 +1136,9 @@ describe('What a member does on the Haul page', () => {
             const [{ commander, stops }] = kept;
             expect(commander).to.equal('F1000061');
             // The shop, and then the carrier the load is for.
-            expect(stops.map(({ market_id }) => market_id)).to.deep.equal([
-              stop.station.market_id,
-              3700000011,
-            ]);
+            expect(stops).to.have.length(2);
+            expect(stops[0]).to.include({ market_id: stop.station.market_id });
+            expect(stops[1]).to.include({ market_id: 3700000011 });
           });
 
         // Where to buy opens on what the load has found already.
