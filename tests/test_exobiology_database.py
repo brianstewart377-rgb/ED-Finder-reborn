@@ -1039,7 +1039,7 @@ def test_what_is_new_for_the_members_codex_is_read_for_them_alone_or_not_at_all(
                 for record in real.records().values() for body in record["bodies"]}
     planets = {one.body_pk: (one.system_id64, one.frontier_body_id) for one in found.planets}
     assert len(mine.metals) > 10 and all(mine.metals[pk] == recorded[planets[pk]] for pk in mine.metals)
-    assert any(len(one) == 2 for one in mine.metals.values())
+    assert {len(one) for one in mine.metals.values()} == {3}
     # Another member has no commander here, and nothing of this one's.
     assert marks(THEIRS) == codex_marks.Marks()
     monkeypatch.setattr(codex_marks, "STATEMENT_TIMEOUT_MS", 500)
