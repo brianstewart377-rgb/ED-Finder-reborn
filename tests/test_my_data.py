@@ -97,6 +97,22 @@ def test_what_somebody_else_wrote_about_the_member_is_not_given():
         assert column in part.without and not any(column in one for one in part.columns)
 
 
+def without_an_entry(tables: set[str]) -> str:
+    missing = sorted(tables - {one["relation_fq"] for one in REGISTRY["entries"]})
+    return f"without an entry in sql/v3/governance/personal_data_registry.json: {missing}" if missing else ""
+
+
+def test_every_table_a_migration_makes_for_members_has_one_whole_entry_in_the_registry():
+    made = {name for file in (ROOT / "sql/v3/migrations").glob("*.sql") for name in re.findall(
+        r"^\s*CREATE TABLE (?:IF NOT EXISTS )?(v3_(?:identity|private)\.\w+)", file.read_text(encoding="utf-8"), re.MULTILINE)}
+    assert len(made) > 45 and not without_an_entry(made), without_an_entry(made)
+    names = [one["relation_fq"] for one in REGISTRY["entries"]]
+    assert len(names) == len(set(names)) and set(names) <= made
+    for one in REGISTRY["entries"]:
+        assert one["relation_fq"] == f"{one['schema']}.{one['relation']}"
+        assert set(one) == set(REGISTRY["entries"][0]) and all(one.values()), one["relation_fq"]
+
+
 class Rows:
     """A database of one part that has so many rows, and may break off after some pieces."""
 
@@ -179,6 +195,7 @@ def test_every_table_and_column_of_the_database_has_its_place(members):
             "SELECT DISTINCT conrelid::regclass::text FROM pg_constraint WHERE confrelid = 'v3_identity.account'::regclass "
             "AND conrelid::regclass::text !~ '^v3_(identity|private)[.]'").fetchall()
     assert not elsewhere, f"a table with members in it, outside the two parts of the database this looks at: {elsewhere}"
+    assert not without_an_entry(set(there)), without_an_entry(set(there))
     assert set(there) == set(IN_THE_FILE) | set(my_data.LEFT_OUT), "a table without a place. See the top of this file."
     wrong = {}
     for table, part in IN_THE_FILE.items():
