@@ -53,6 +53,8 @@ export function aSignedOutVisitor(): void {
   cy.intercept('GET', '/api/v1/systems/*/factions', {
     fixture: 'journeys/factions/32-lyncis.json',
   });
+  // Nobody lives in a member's systems, wherever a journey is not about it.
+  cy.intercept('GET', '/api/v1/my-factions/population', { systems: [] });
   // Nor is a system the member's own, so how it has grown is not told.
   cy.intercept('GET', '/api/v1/my-factions/*/population', {
     ready: true,

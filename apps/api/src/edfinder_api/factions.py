@@ -383,12 +383,23 @@ async def people_ready(conn: Any) -> bool:
         "SELECT to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL", PEOPLE, WATCH))
 
 
-async def people_then(conn: Any, account_id: uuid.UUID, system_id64: int) -> Optional[People]:
-    """How many lived in the system on the first day that is counted for this
-    member. None before the first night. Two looks by the key."""
-    row = await conn.fetchrow(
+async def people_now(conn: Any, account_id: uuid.UUID, systems: Sequence[int]) -> dict[int, tuple[int, Optional[datetime]]]:
+    """How many live in each of these systems, as last read and when: the night's
+    figure, or what a player saw since of those on the member's own list."""
+    found = {row["system_id64"]: (row["population"], row["read_at"]) for row in await conn.fetch(
+        f"SELECT state.system_id64, state.population, {READ_AT} AS read_at "
+        "FROM v3_state.system_state AS state WHERE state.system_id64 = ANY($1::bigint[])", list(systems))}
+    for system, newer in (await seen_since(conn, account_id, found)).items():
+        found[system] = (newer.population, newer.read_at)
+    return found
+
+
+async def people_then(conn: Any, account_id: uuid.UUID, systems: Sequence[int]) -> dict[int, People]:
+    """How many lived in each of these systems on the first day that is counted for
+    this member. None before the first night. Two looks by the key for each."""
+    return {row["system_id64"]: People(row["since"], row["population"]) for row in await conn.fetch(
         f"""
-        SELECT greatest(watch.since, first.read_at) AS since, first.population
+        SELECT watch.system_id64, greatest(watch.since, first.read_at) AS since, first.population
           FROM {WATCH} AS watch
          CROSS JOIN LATERAL (
                SELECT * FROM (
@@ -400,6 +411,5 @@ async def people_then(conn: Any, account_id: uuid.UUID, system_id64: int) -> Opt
                       WHERE one.system_id64 = watch.system_id64 AND one.read_at > watch.since
                       ORDER BY one.read_at LIMIT 1)) AS either
                 ORDER BY either.turn LIMIT 1) AS first
-         WHERE watch.owner_account_id = $1 AND watch.system_id64 = $2
-        """, account_id, system_id64)
-    return People(**row) if row else None
+         WHERE watch.owner_account_id = $1 AND watch.system_id64 = ANY($2::bigint[])
+        """, account_id, list(systems))}

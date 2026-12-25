@@ -221,6 +221,16 @@ describe('What a member does on the Haul page', () => {
       cy.get('[data-testid=haul-counted-elsewhere]').should('be.visible');
       nothingScrollsSideways();
 
+      cy.intercept('GET', '/api/v1/my-factions/population', {
+        systems: [
+          {
+            system_id64: second.system_id64,
+            population: 12400,
+            population_then: 9300,
+            since: '2020-12-03T18:00:00Z',
+          },
+        ],
+      });
       cy.visit('/build', { onBeforeLoad: withoutGraphics });
       cy.contains(`${whose} button`, 'Test Commander Two').should(
         'have.attr',
@@ -229,7 +239,8 @@ describe('What a member does on the Haul page', () => {
       );
       cy.get('[data-system-card]')
         .should('have.length', 1)
-        .and('contain.text', second.system_name);
+        .and('contain.text', second.system_name)
+        .and('contain.text', '12,400 people, up 3,100 since 3 December 2020');
       nothingScrollsSideways();
 
       cy.visit('/map', { onBeforeLoad: withoutGraphics });

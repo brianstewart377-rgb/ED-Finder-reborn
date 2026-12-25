@@ -39,6 +39,7 @@
     favourite,
     onfavourite,
     whose = null,
+    people = null,
     ready = true,
   }: {
     system: SystemOverview;
@@ -46,6 +47,8 @@
     onfavourite: () => void;
     /** Whose system it is, where the member has more than one commander. */
     whose?: string | null;
+    /** How many people live there, and how that has changed. */
+    people?: string | null;
     /** False while Haul may still move the plan's steps on: the figures are
      * asked for after that, once. */
     ready?: boolean;
@@ -278,6 +281,9 @@
     </button>
   </div>
 
+  {#if people}<p class="card-muted card-people" data-card-people>
+      {people}
+    </p>{/if}
   <FirstPortClock claim={system.claim} canLeave />
   {#if plan}
     <div class="card-top">
@@ -447,6 +453,12 @@
   }
   .card-name > :global(.copy-text) {
     margin: -0.3rem 0 -0.3rem -1.5rem;
+  }
+  /* Close under the name: it is about the system, not about its builds. */
+  .card-people {
+    margin: -0.35rem 0 0;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
   }
   .card-star {
     display: inline-grid;

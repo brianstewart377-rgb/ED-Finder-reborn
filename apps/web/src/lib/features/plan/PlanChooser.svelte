@@ -6,7 +6,12 @@
   import { tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { getHaulSites, type AutocompleteSystem } from '$lib/api/client';
+  import {
+    getHaulSites,
+    getMyPopulation,
+    type AutocompleteSystem,
+  } from '$lib/api/client';
+  import { queryKeys } from '$lib/api/query';
   import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import { findHome } from '$lib/features/explore/find-link';
@@ -26,6 +31,7 @@
     whoseText,
   } from '$lib/features/build/commanders';
   import { claimName, clocksOf } from '$lib/features/build/first-port';
+  import { peopleOnCard } from '$lib/features/factions/people';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import {
@@ -58,6 +64,26 @@
     ...whileOpen({ haul: 30 }),
     retry: false,
   }));
+  // How many people live in each of them: one question for the whole list. Until
+  // it is answered, and if it is not, the cards are there without it.
+  const accountId = $derived(
+    $auth.authenticated ? ($auth.user?.account_id ?? null) : null,
+  );
+  const counted = createQuery(() => ({
+    queryKey: queryKeys.myPopulation(accountId ?? ''),
+    queryFn: ({ signal }) => getMyPopulation(signal),
+    enabled: accountId !== null,
+    ...whileOpen({}),
+    retry: false,
+  }));
+  const people = $derived(
+    new Map(
+      (accountId ? (counted.data?.systems ?? []) : []).map((one) => [
+        one.system_id64,
+        peopleOnCard(one, thisMinute()),
+      ]),
+    ),
+  );
   /** Haul has answered, or will not be asked. */
   const settled = $derived(
     !$auth.loading && (!$auth.authenticated || !all.isPending),
@@ -265,6 +291,7 @@
                   whose.get(system.id64) ?? { fids: [], claimed: false },
                   commanders,
                 )}
+                people={people.get(system.id64)}
                 ready={settled}
               />
             </li>

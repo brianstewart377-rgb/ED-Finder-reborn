@@ -5314,6 +5314,18 @@ export type MyFactions = {
 };
 
 /**
+ * MyPopulation
+ *
+ * The member's own systems that somebody lives in.
+ */
+export type MyPopulation = {
+    /**
+     * Systems
+     */
+    systems: Array<SystemPeople>;
+};
+
+/**
  * MyRoute
  */
 export type MyRoute = {
@@ -8908,6 +8920,28 @@ export type SystemNotes = {
      * Notes
      */
     notes: Array<SystemNote>;
+};
+
+/**
+ * SystemPeople
+ */
+export type SystemPeople = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Population
+     */
+    population: number;
+    /**
+     * Since
+     */
+    since?: string | null;
+    /**
+     * Population Then
+     */
+    population_then?: number | null;
 };
 
 /**
@@ -13045,6 +13079,22 @@ export type GetFactionHistoryResponses = {
 };
 
 export type GetFactionHistoryResponse = GetFactionHistoryResponses[keyof GetFactionHistoryResponses];
+
+export type GetMyPopulationData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/my-factions/population';
+};
+
+export type GetMyPopulationResponses = {
+    /**
+     * Successful Response
+     */
+    200: MyPopulation;
+};
+
+export type GetMyPopulationResponse = GetMyPopulationResponses[keyof GetMyPopulationResponses];
 
 export type GetPopulationSinceData = {
     body?: never;

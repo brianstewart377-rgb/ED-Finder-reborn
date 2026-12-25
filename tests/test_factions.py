@@ -119,8 +119,9 @@ def test_only_a_signed_in_member_has_systems_and_history(monkeypatch):
                                      base_url="http://factions.test") as client:
             return [(await client.get(address)).status_code for address in (
                 "/api/v1/my-factions", f"/api/v1/my-factions/{SOL}/history", f"/api/v1/my-factions/{SOL}/population",
+                "/api/v1/my-factions/population",
                 "/api/v1/systems/0/factions", "/api/v1/systems/sol/factions")]
-    assert asyncio.run(run()) == [401, 401, 401, 422, 422]
+    assert asyncio.run(run()) == [401, 401, 401, 401, 422, 422]
 
 
 def test_a_state_that_has_only_just_gone_is_not_a_state():
@@ -885,6 +886,37 @@ def test_who_has_a_system_later_is_told_no_more_than_if_nobody_had_had_it(databa
 
 
 @pg
+def test_builds_list_has_the_members_own_systems_with_people_in_one_answer(database, monkeypatch):
+    claimed(database, LYNCIS)
+    claimed(database, NOBODY_THERE)
+    bookmarked(database, HOMAM)
+    bookmarked(database, ACHENAR, THEIRS)
+    # Only a faction they follow is in this one, so it is not theirs.
+    follows(database, RECORDS["HR 5295"]["factions"][0]["name"])
+    the_refresh(database, first := lived("32 Lyncis", 9, 9_300), lived("Achenar", 9, 5), lived("Homam", 9, 70),
+                read("HR 5295", 9))
+    alone = {"since": None, "population_then": None}
+    assert ask(database, ("mine", "/my-factions/population"))[0] == {"systems": [
+        {"system_id64": str(LYNCIS), "population": 9_300, **alone}, {"system_id64": str(HOMAM), "population": 70, **alone}]}
+    a_count(database)
+    a_count(database, lived("32 Lyncis", 2, 12_400))
+    days_pass(database)
+    seen(database, "Homam", 0.1, population=71)
+    mine, theirs = ask(database, ("mine", "/my-factions/population"), ("theirs", "/my-factions/population"))
+    assert [(one["system_id64"], one["population"], one["population_then"]) for one in mine["systems"]] == [
+        (str(LYNCIS), 12_400, 9_300), (str(HOMAM), 71, 70)]
+    assert mine["systems"][0]["since"] == the_day(first)
+    assert [one["system_id64"] for one in theirs["systems"]] == [str(ACHENAR)]
+    # Each as the system's own page has it.
+    page = people(database)
+    assert {name: page[name] for name in ("population", "since", "population_then")} == {
+        name: mine["systems"][0][name] for name in ("population", "since", "population_then")}
+    # No more of them than are ever listed.
+    monkeypatch.setattr(factions, "MAX_SYSTEMS", 1)
+    assert len(ask(database, ("mine", "/my-factions/population"))[0]["systems"]) == 1
+
+
+@pg
 def test_what_is_on_nobodys_list_goes_the_same_night(database, monkeypatch):
     monkeypatch.setattr(population_history, "DROP_ROWS", 1)
     claimed(database, LYNCIS)
@@ -921,6 +953,9 @@ def test_the_night_and_the_page_do_without_the_table(database, gone):
     try:
         assert population_history.keep(database).lines() == ["Population history: " + population_history.NOT_KEPT]
         assert people(database)["ready"] is False and people(database)["population"] is None
+        # Build's cards have today's figure all the same.
+        (one,) = ask(database, ("mine", "/my-factions/population"))[0]["systems"]
+        assert one["population"] == RECORDS["32 Lyncis"]["population"] and one["since"] is None
     finally:
         database.execute(f"ALTER TABLE {schema}.{name}_away RENAME TO {name}")
 
@@ -945,13 +980,12 @@ def test_the_population_is_found_by_the_primary_key(database):
     for table in (factions.PEOPLE, factions.WATCH):
         database.execute(f"ANALYZE {table}")
 
-    class OneRow(Written):
-        async def fetchrow(self, statement, *values):
-            await self.fetch(statement, *values)
-    asked = OneRow()
-    asyncio.run(factions.people_then(asked, MINE, 7))
-    ((statement, values),) = asked.statements
-    plans = [_prepared(database, statement, values, "EXPLAIN (FORMAT JSON) ")[0][0],
+    # One system, and as many as a member can have.
+    asked = Written()
+    for systems in ([7], list(range(1, factions.MAX_SYSTEMS + 1))):
+        asyncio.run(factions.people_then(asked, MINE, systems))
+    plans = [*(_prepared(database, statement, values, "EXPLAIN (FORMAT JSON) ")[0][0]
+               for statement, values in asked.statements),
              psycopg.ClientCursor(database).execute("EXPLAIN (FORMAT JSON) " + population_history.NEW_FIGURES,
                                                     {"systems": [LYNCIS, 5, 6]}).fetchone()[0]]
     for plan in plans:
