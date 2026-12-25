@@ -9273,11 +9273,11 @@ export type TripWaiting = {
     /**
      * Trip Id
      */
-    trip_id: string;
+    trip_id?: string | null;
     /**
      * Name
      */
-    name: string;
+    name?: string | null;
     /**
      * Done
      */

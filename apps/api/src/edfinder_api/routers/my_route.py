@@ -8,9 +8,9 @@ the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 - ``POST /move``: on to the next, or back.
 - ``DELETE``: take a list off.
 
-A planned trip whose place other stops take waits, and is there again after a move past
-the last of them, by the page or the plugin, and after the list is taken off. The first
-move back from there has the other stops back (trip_aside.py).
+A trip whose place stops to buy at take waits, and is there again, as it was, after a move
+past the last of them, by the page or the plugin, and after the list is taken off. The first
+move back from there has those stops back (trip_aside.py).
 
 Each answers what is there then. The plugin signs in with the member's key and
 has one address: it says who is flying, whether the game runs (playing.py) and whether
@@ -76,9 +76,9 @@ class RouteAnswer(BaseModel):
     commanders: list[HaulCommander] = Field(default_factory=list)
     # Of the stops still ahead, in any of the lists. Empty until migration 061.
     sold_out: list[RouteSoldOut] = Field(default_factory=list)
-    # The planned trips that are back once the stops in their place are done or taken off.
+    # The trips that are back once the stops in their place are done or taken off.
     waiting: list[TripWaiting] = Field(default_factory=list)
-    # The lists, by number, that would wait like that if others took their place.
+    # The lists, by number, that would wait like that if stops to buy at took their place.
     can_wait: list[uuid.UUID] = Field(default_factory=list)
 
 
