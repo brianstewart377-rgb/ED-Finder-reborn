@@ -634,7 +634,7 @@ def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) ->
             walked = found.walked.get(planet.body_pk, ranking.Walked())
             sign = ranking.sign(found.others.get(planet.body_pk, planet),
                                 [one for pk, one in bodies.items() if pk not in found.own_reports], now)
-            still_there = ranking.bonus(walked, sign, now)
+            still_there = ranking.bonus(walked, sign, now, planet)
             targets.append(_target(planet, finds, walked, still_there, sampled_at))
     return targets
 

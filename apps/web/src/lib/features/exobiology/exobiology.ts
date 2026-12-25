@@ -258,7 +258,7 @@ export function bonusReason(target: ExobiologyTarget): string {
       'Someone reported another planet here in the last two years.',
     nothing_recent: 'Nobody has reported from this system in two years.',
   }[basis];
-  return `An estimate: ED-Finder has no record of who has walked here. ${sign} Of ${measured} planets like that, ${walked} had been walked on.`;
+  return `An estimate: ED-Finder has no record of who has walked here. ${sign} Of ${measured} planets like this one, ${walked} had been walked on.`;
 }
 
 export function starReason(target: ExobiologyTarget): string {
@@ -553,6 +553,12 @@ export function waterInTheAir(target: ExobiologyTarget): boolean {
   return /\bwater\b/i.test(target.atmosphere);
 }
 
+/** From how many signals of life on Stratum is nearly sure: a planet light enough
+ * for the other well paid kinds has them too, and with 2 it is mostly those. */
+export function goodSignals(target: ExobiologyTarget): 2 | 3 {
+  return target.gravity_g <= 0.2753 ? 3 : 2;
+}
+
 /** What to look at before landing on a planet, short enough to read beside
  * the game. */
 export function whatToCheck(target: ExobiologyTarget): string {
@@ -576,7 +582,7 @@ export function whatToCheck(target: ExobiologyTarget): string {
   if (typeof first.chance === 'number') {
     const stratum = first.species_id === STRATUM;
     if (signals === null && stratum && !waterInTheAir(target))
-      return `${land}land if it has 2 or more life signals.`;
+      return `${land}land if it has ${goodSignals(target)} or more life signals.`;
     if (!stratum && first.chance >= NEAR_CERTAIN)
       return signals === null
         ? `${land}land if it has life.`

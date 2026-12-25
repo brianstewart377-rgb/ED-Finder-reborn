@@ -186,12 +186,17 @@ def with_(found, signals=None, gravity=0.37, kelvin=260.0, air="Sulphur dioxide"
 
 
 @pytest.mark.parametrize("signals, gravity, kelvin, air, chance", [
-    (1, 0.20, 199.9, "Ammonia", 0.49), (1, 0.50, 200.0, "Sulphur dioxide", 0.15),
+    (1, 0.31, 199.9, "Ammonia", 0.77), (1, 0.32, 199.9, "Ammonia", 0.49), (1, 0.31, 200.0, "Sulphur dioxide", 0.15),
+    (1, 0.50, 200.0, "Sulphur dioxide", 0.15),
     (1, 0.50, 299.9, "Carbon dioxide", 0.15), (1, 0.50, 300.0, "Sulphur dioxide", 0.09),
     (1, 0.40, 199.9, "Oxygen", 0.66), (1, 0.40, 200.0, "Oxygen", 0.29), (2, 0.40, 200.0, "Oxygen", 0.99),
     (1, 0.50, 250.0, "Carbon dioxide-rich", 0.99), (1, 0.50, 250.0, "Argon-rich", 0.99), (1, 0.50, 250.0, "Argon", 0.15),
-    (2, 0.20, 180.0, "Ammonia", 0.99), (2, 0.62, 449.0, "Sulphur dioxide", 0.99),
+    (2, 0.28, 180.0, "Ammonia", 0.99), (2, 0.62, 449.0, "Sulphur dioxide", 0.99),
     (3, 0.45, 300.0, "Sulphur dioxide", 0.98), (3, 0.46, 300.0, "Sulphur dioxide", 0.94), (5, 0.62, 300.0, "Oxygen", 0.94),
+    # Light planets have three signals or more, and the few with less seldom have it.
+    (3, 0.27, 180.0, "Ammonia", 0.25), (3, 0.2753, 180.0, "Ammonia", 0.86), (4, 0.20, 180.0, "Ammonia", 0.98),
+    (1, 0.2753, 180.0, "Carbon dioxide", 0.07), (2, 0.25, 180.0, "Carbon dioxide", 0.81),
+    (2, 0.2753, 180.0, "Carbon dioxide", 0.45), (3, 0.20, 180.0, "Carbon dioxide", 0.98),
     (6, 0.05, 420.0, "Water", 0.18), (7, 0.05, 420.0, "Water", 0.80), (8, 0.05, 420.0, "Water", 0.97),
 ])
 def test_the_chances_by_signals(found, signals, gravity, kelvin, air, chance):
@@ -201,13 +206,15 @@ def test_the_chances_by_signals(found, signals, gravity, kelvin, air, chance):
 
 
 @pytest.mark.parametrize("gravity, kelvin, air, year, chance", [
-    (0.10, 180.0, "Ammonia", 2021, 0.97), (0.27, 180.0, "Ammonia", 2021, 0.97), (0.28, 180.0, "Ammonia", 2021, 0.95),
+    (0.10, 180.0, "Ammonia", 2021, 0.97), (0.2753, 180.0, "Ammonia", 2026, 0.97), (0.28, 180.0, "Ammonia", 2021, 0.95),
+    (0.31, 180.0, "Ammonia", 2021, 0.95), (0.32, 199.9, "Ammonia", 2021, 0.88), (0.32, 200.0, "Sulphur dioxide", 2021, 0.44),
     (0.05, 420.0, "Water", 2021, 0.45), (0.05, 420.0, "Water", 2026, 0.45),
     (0.36, 199.9, "Sulphur dioxide", 2021, 0.69), (0.36, 200.0, "Sulphur dioxide", 2021, 0.28),
     (0.41, 199.9, "Sulphur dioxide", 2022, 0.58), (0.41, 200.0, "Sulphur dioxide", 2022, 0.18),
     (0.50, 260.0, "Sulphur dioxide", 2021, 0.15), (0.55, 260.0, "Sulphur dioxide", 2021, 0.08),
-    # A newer record would have told of life; one of a light planet need not.
-    (0.35, 180.0, "Ammonia", 2026, 0.95), (0.36, 199.9, "Sulphur dioxide", 2023, 0.53),
+    # A newer record would have told of life. Of a light planet it says nothing: there is always some.
+    (0.31, 180.0, "Ammonia", 2023, 0.90), (0.31, 180.0, "Ammonia", 2026, 0.61), (0.35, 180.0, "Ammonia", 2025, 0.74),
+    (0.35, 180.0, "Ammonia", 2026, 0.57), (0.35, 200.0, "Sulphur dioxide", 2026, 0.28), (0.36, 199.9, "Sulphur dioxide", 2023, 0.53),
     (0.36, 199.9, "Sulphur dioxide", 2024, 0.53), (0.36, 199.9, "Sulphur dioxide", 2025, 0.29),
     (0.36, 199.9, "Sulphur dioxide", 2026, 0.14),
     (0.36, 199.9, "Sulphur dioxide", 2027, 0.14), (0.41, 200.0, "Sulphur dioxide", 2024, 0.12),
@@ -219,6 +226,7 @@ def test_the_chances_where_no_life_was_told(found, gravity, kelvin, air, year, c
 
 def test_less_than_5_in_100_is_not_listed(found, listed):
     assert with_(found, None, 0.62) is None and with_(found, 5, 0.05, 420.0, "Water") is None
+    assert with_(found, 1, 0.20, 180.0, "Ammonia") is None and with_(found, 2, 0.2753, 180.0, "Ammonia") is None
     assert with_(found, None, 0.37, year=2026) is None and with_(found, None, 0.37, year=2025) is not None
     assert planet(found, UNTOLD).updated_at.year == 2026 and UNTOLD not in listed
 
@@ -342,7 +350,7 @@ def test_damaged_parents_do_not_go_round_for_ever():
 
 def test_walked_on_is_unknown_until_there_is_a_record_and_changes_only_its_planet(found, listed):
     assert {(one.walked.state, one.walked.seen_at) for one in listed.values()} == {("unknown", None)}
-    name = "Bleia Eork XR-U c19-6 A 5"
+    name = "Bleia Eork ZM-U c19-0 B 6"
     pk, seen = listed[name].planet.body_pk, NOW - timedelta(days=2)
     after = {}
     for state in ("yes", "no"):
@@ -375,8 +383,9 @@ def test_seen_free_is_worth_less_the_older_it_is(group, days, visited, chance):
 
 
 @pytest.mark.parametrize("name, group, walked, of", [
-    ("Bleia Eork XR-U c19-6 A 5", "genus_list", 7, 11), ("Bleia Eork XF-L d9-8 B 6", "signals", 18, 34),
-    ("NGC 3324 Sector ZA-E c12-0 2", "recent_upload", 20, 58), ("Bleia Eork ZM-U c19-0 B 6", "nothing_recent", 13, 47),
+    # By weight: 0.19, 0.40, 0.36 and 0.15 g.
+    ("Bleia Eork XR-U c19-6 A 5", "genus_list", 27, 27), ("Bleia Eork XF-L d9-8 B 6", "signals", 13, 28),
+    ("NGC 3324 Sector ZA-E c12-0 2", "recent_upload", 14, 48), ("Bleia Eork ZM-U c19-0 B 6", "nothing_recent", 24, 30),
 ])
 def test_the_chance_of_the_bonus_comes_from_what_the_records_say(listed, name, group, walked, of):
     bonus = listed[name].bonus
@@ -384,6 +393,38 @@ def test_the_chance_of_the_bonus_comes_from_what_the_records_say(listed, name, g
     assert (bonus.basis, bonus.walked, bonus.of) == (group, walked, of)
     # Of those walked on, 1 in 4 still pays it.
     assert bonus.chance == pytest.approx(1 - been + been * 0.25)
+
+
+@pytest.mark.parametrize("group, gravity, signals, counted", [
+    ("nothing_recent", 0.28, None, (24, 30)), ("nothing_recent", 0.281, None, (12, 41)),
+    ("nothing_recent", 0.60, None, (12, 41)), ("recent_upload", 0.28, None, (29, 36)),
+    ("recent_upload", 0.30, None, (14, 48)),
+    # Where they are known, 2 signals of life or more count for the heavier ones as well.
+    # Those with 1 have the figure of all heavier ones: too few were counted.
+    ("signals", 0.28, 1, (29, 36)), ("signals", 0.30, 1, (14, 48)), ("signals", 0.30, 2, (13, 28)),
+    ("signals", 0.45, 3, (13, 28)), ("mapped", 0.28, None, (27, 27)), ("mapped", 0.30, 2, (13, 14)),
+    ("genus_list", 0.30, 1, (14, 19)), ("genus_list", 0.30, None, (14, 19)),
+])
+def test_a_high_metal_content_world_goes_by_its_weight(found, group, gravity, signals, counted):
+    one = replace(planet(found, UNTOLD), gravity_g=gravity, signals={} if signals is None else {"Biological": signals})
+    told_ = ranking.bonus(ranking.Walked(), group, NOW, one)
+    assert (told_.walked, told_.of, told_.basis) == (*counted, group)
+    # Of any other kind of planet it was not counted, nor of one whose weight nobody knows.
+    alike = ranking.bonus(ranking.Walked(), group, NOW)
+    for other in (replace(one, body_class="Rocky body"), replace(one, gravity_g=None)):
+        assert ranking.bonus(ranking.Walked(), group, NOW, other) == alike
+    # Walked on or seen free today, the weight says nothing more.
+    assert ranking.bonus(ranking.Walked("yes", NOW), group, NOW, one).chance == 0.25
+    assert ranking.bonus(ranking.Walked("no", NOW), group, NOW, one).chance == 1
+
+
+def test_the_lines_by_weight_are_whole():
+    by_weight = rules.RULES["bonus"]["walked_by_weight"]
+    assert set(by_weight) == {"body_classes", *rules.RULES["bonus"]["walked"]}
+    for group in rules.RULES["bonus"]["walked"]:
+        # The last line counts for every planet that no other is about.
+        assert not set(by_weight[group][-1]) - {"walked", "of"}
+        assert all(0 <= line["walked"] <= line["of"] for line in by_weight[group])
 
 
 def test_an_old_record_is_shown_but_not_ranked_by(found, listed):
@@ -403,8 +444,8 @@ def test_the_pay_and_the_minutes_by_hand():
     assert ranking.trip_minutes(2, 9) + ranking.landing_minutes([0.99]) == pytest.approx(
         1.2 * 2 + 0.83 + 0.083 * 9 + 0.99 * 37.5) == pytest.approx(41.102)
     assert ranking.with_bonus(19_010_800) == 95_054_000
-    # A second species adds 23 minutes; the likelier one is what they land for.
-    assert ranking.landing_minutes([0.4, 1.0]) == pytest.approx(37.5 + 0.4 * 23)
+    # A second species adds 16 minutes; the likelier one is what they land for.
+    assert ranking.landing_minutes([0.4, 1.0]) == pytest.approx(37.5 + 0.4 * 16)
     # Six minutes for a system looked at and left, with one jump and the scan of nine planets in them.
     assert ranking.minutes_if_nothing(9) == pytest.approx(6 - 1.2 - 0.83 - 0.083 * 9)
     assert ranking.minutes_if_nothing(60) == 0
@@ -812,10 +853,10 @@ def test_a_planet_where_several_can_grow(everywhere):
     target, counted = finds(two, signals={}, signals_at=None, seen={"Tussocks_14_F": NOW})
     assert set(counted.values()) == {True}
     assert {find.species["name"]: find.likely.basis for find in target.finds}["Tussock Virgam"] == "seen"
-    # The time and the pay go by kinds of life: a whole landing for the likeliest, 23
+    # The time and the pay go by kinds of life: a whole landing for the likeliest, 16
     # minutes for each more, by how likely each is.
     first, *more = sorted((1.0 if find.likely.chance is None else find.likely.chance for find in target.finds), reverse=True)
-    assert first == 1.0 and target.landing_minutes == pytest.approx(37.5 + 23 * sum(more))
+    assert first == 1.0 and target.landing_minutes == pytest.approx(37.5 + 16 * sum(more))
     assert target.pay_if_there_cr == pytest.approx(sum(
         ranking.pay(find.species["value_cr"], target.bonus) for find in target.finds))
     # A map that lists Recepta means one of the three, each for its share, on this real
@@ -937,13 +978,15 @@ def test_walked_on_or_free_as_the_listener_says(found, listed):
 
 
 def test_mapped_by_somebody_is_a_group_of_its_own(found, listed):
-    """Whatever else is known of the planet: 31 of 48 the game called mapped
-    had been walked on. "Not mapped" was true on that day only, and adds
-    nothing."""
-    for name in (MAPPED, LONG_AGO, "Bleia Eork XF-L d9-8 B 6", "NGC 3324 Sector ZA-E c12-0 2"):
+    """Whatever else is known of the planet, and by its weight and its signals: all 27 up
+    to 0.28 g that the game called mapped had been walked on, 13 of 14 heavier ones with
+    2 signals, and 14 of 19 of all the heavier ones. "Not mapped" was true on that day
+    only, and adds nothing."""
+    for name, walked, of in ((MAPPED, 27, 27), (LONG_AGO, 27, 27), ("Bleia Eork XF-L d9-8 B 6", 13, 14),
+                             ("NGC 3324 Sector ZA-E c12-0 2", 14, 19)):
         bonus = told(found, name, flags=[flag(None, mapped=True)]).bonus
-        assert (bonus.basis, bonus.walked, bonus.of) == ("mapped", 31, 48)
-        assert bonus.chance == pytest.approx(1 - 32 / 50 * 0.75)
+        assert (bonus.basis, bonus.walked, bonus.of) == ("mapped", walked, of)
+        assert bonus.chance == pytest.approx(1 - (walked + 1) / (of + 2) * 0.75)
         for said in (False, None):
             assert told(found, name, flags=[flag(None, mapped=said)]).bonus == listed[name].bonus
     # It was worth more when all that was known was that nobody had been near.
@@ -954,7 +997,7 @@ def test_mapped_but_seen_free_fades_to_what_a_mapped_planet_is_worth(found):
     def chance(days, mapped):
         return told(found, LONG_AGO, flags=[flag(False, free=NOW - timedelta(days=days), mapped=mapped)]).bonus.chance
     assert chance(0, True) == chance(0, False) == 1
-    assert chance(365.25, True) == pytest.approx(1 - 0.5 * 32 / 50 * 0.75)
+    assert chance(365.25, True) == pytest.approx(1 - 0.5 * 28 / 29 * 0.75)
     assert chance(365.25, True) < chance(365.25, False)
     # Known to be walked on is the last word.
     walked = told(found, LONG_AGO, flags=[flag(True, first=NOW, mapped=True)]).bonus
@@ -981,8 +1024,8 @@ def test_a_planet_the_listener_kept_can_be_landed_on(found, listed):
 
 def test_the_newest_count_and_the_newest_map_are_used(found, listed):
     assert stratum(listed[LONG_AGO]).basis == "gravity"
-    two = stratum(told(found, LONG_AGO, life=[life(1, NOW - timedelta(days=3)), life(2, NOW)]))
-    assert (two.chance, two.basis, two.biological_signals) == (0.99, "signals", 2)
+    four = stratum(told(found, LONG_AGO, life=[life(1, NOW - timedelta(days=3)), life(4, NOW)]))
+    assert (four.chance, four.basis, four.biological_signals) == (0.98, "signals", 4)
     # The game's own names for the genera; a map without Stratum ends it.
     names = ["Bacterial", "Stratum"]
     assert stratum(told(found, LONG_AGO, life=[life(2, NOW, "surface_map", names)])).basis == "genus_list"

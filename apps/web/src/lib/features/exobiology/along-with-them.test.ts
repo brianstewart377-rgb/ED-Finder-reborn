@@ -27,6 +27,7 @@ import recordedElsewhere from '../../../../cypress/fixtures/journeys/exobiology-
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import { fromHere, MINUTES_PER_JUMP } from './from-here';
+import { jumpsText } from './exobiology';
 import { leg } from './good-order';
 import { BY_ITSELF_EVERY_MS, forgetSearch } from './last-search';
 import { nextTargets } from './next-targets';
@@ -206,7 +207,7 @@ it('looks again by itself while nothing on the list has been pressed, but not al
   expect(box()).toHaveValue('Between Stars');
   const near = leg(places[BETWEEN.id64], places[FIRST.system.id64], 30);
   expect(card()).toHaveTextContent(
-    `${near.jumps} jumps · ${Math.round(near.ly * 10) / 10} ly`,
+    `${jumpsText(near.jumps)} · ${Math.round(near.ly * 10) / 10} ly`,
   );
   // The old list stays until the new one is there.
   let reply: (found: ExobiologyTargets) => void = () => {};
