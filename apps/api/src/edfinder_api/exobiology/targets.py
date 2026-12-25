@@ -242,6 +242,10 @@ class Target:
         return [one.chance for one in self.kinds]
 
     @property
+    def far(self) -> bool:
+        return ranking.is_far(self.planet.distance_from_arrival_ls)
+
+    @property
     def pressure_atm(self) -> float | None:
         return true_atmospheres(self.planet.stored_pressure)
 
@@ -669,6 +673,7 @@ def _stop(system: System, jumps: int, planets_known: int, targets: Sequence[Targ
         pay_cr=sum(one.pay_cr for one in counting),
         pay_if_there_cr=sum(one.pay_if_there_cr for one in counting),
         minutes=ranking.trip_minutes(jumps, planets_known) + sum(one.landing_minutes for one in counting)
+        + ranking.flight_minutes(chance for one in counting if one.far for chance in one.chances)
         + ranking.minutes_if_nothing(planets_known) * ranking.none_there(
             chance for one in counting for chance in one.chances))
 

@@ -186,6 +186,10 @@ class ExobiologyTarget(_Model):
     pay_if_there_cr: int
     # Its part of the stop's minutes, by how likely it is that they land.
     minutes: float
+    # What the flight to a planet this far from the star adds to the stop's
+    # minutes: once for all its far planets, as often as something is there.
+    # None where it is not far.
+    far_minutes: Optional[float] = None
     gravity_g: float
     temperature_k: float
     atmosphere: str
@@ -655,7 +659,8 @@ def _target(one: targets.Target) -> ExobiologyTarget:
         bonus=ExobiologyBonus(chance=round(one.bonus.chance, 3), basis=one.bonus.basis,
                               measured_walked=one.bonus.walked, measured=one.bonus.of),
         pay_cr=round(one.pay_cr), pay_if_there_cr=round(one.pay_if_there_cr),
-        minutes=round(one.landing_minutes, 2), gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,
+        minutes=round(one.landing_minutes, 2), far_minutes=ranking.FAR_MINUTES if one.far else None,
+        gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,
         atmosphere=planet.atmosphere, pressure_atm=one.pressure_atm,
         star=star and ExobiologyStar(state=star.state, star_class=star.star_class),
         landing=first.landing, record_at=planet.updated_at,

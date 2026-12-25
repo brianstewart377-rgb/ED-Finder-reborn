@@ -18,6 +18,7 @@ from edfinder_api.exobiology.rules import RULES, Neighbour, Planet, signals_fit
 
 _BONUS: Final = RULES["bonus"]
 _TIME: Final = RULES["time"]
+FAR_MINUTES: Final[float] = _TIME["far"]["minutes"]
 RECENT: Final = timedelta(days=365.25 * _BONUS["recent_years"])
 
 YES, NO, UNKNOWN = "yes", "no", "unknown"
@@ -111,6 +112,19 @@ def landing_minutes(chances: Iterable[float]) -> float:
     whole landing for the likeliest, and for each more what it adds."""
     first, *more = sorted(chances, reverse=True)
     return _TIME["minutes_per_landing"] * first + _TIME["minutes_per_species_more"] * sum(more)
+
+
+def is_far(distance_ls: float | None) -> bool:
+    """Whether a planet is so far from its system's star that the flight to it
+    is longer than what a landing has in it. Not where that is not known."""
+    return distance_ls is not None and distance_ls >= _TIME["far"]["from_ls"]
+
+
+def flight_minutes(chances: Iterable[float]) -> float:
+    """What the flight to the far planets of a system adds, by how likely each
+    species there is: once, as such planets mostly lie together, and as often as
+    there is anything to fly out for."""
+    return FAR_MINUTES * (1 - none_there(chances))
 
 
 def trip_minutes(jump_count: int, planets: int) -> float:

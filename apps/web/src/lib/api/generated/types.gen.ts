@@ -2590,6 +2590,10 @@ export type ExobiologyTarget = {
      */
     minutes: number;
     /**
+     * Far Minutes
+     */
+    far_minutes?: number | null;
+    /**
      * Gravity G
      */
     gravity_g: number;

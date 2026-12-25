@@ -16,14 +16,20 @@ export function withOnly(
 ): ExobiologyStop {
   const before = stop.targets.filter(notSampled);
   if (open.length === 0 || open.length === before.length) return stop;
-  // Landing, by the chance of it; and what a system with nothing costs, by the
-  // chance of that (ranking.py, `none_there`).
-  const minutesOf = (planets: readonly ExobiologyTarget[]) =>
-    planets.reduce((sum, { minutes }) => sum + minutes, 0) +
-    stop.minutes_if_nothing *
-      planets
-        .flatMap(({ kinds }) => kinds)
-        .reduce((none, { chance }) => none * (1 - chance), 1);
+  // Landing, by the chance of it; the flight to the far ones, once; and what a
+  // system with nothing costs, by the chance of that (ranking.py, `none_there`).
+  const noneThere = (planets: readonly ExobiologyTarget[]) =>
+    planets
+      .flatMap(({ kinds }) => kinds)
+      .reduce((none, { chance }) => none * (1 - chance), 1);
+  const minutesOf = (planets: readonly ExobiologyTarget[]) => {
+    const far = planets.filter(({ far_minutes }) => far_minutes);
+    return (
+      planets.reduce((sum, { minutes }) => sum + minutes, 0) +
+      (far[0]?.far_minutes ?? 0) * (1 - noneThere(far)) +
+      stop.minutes_if_nothing * noneThere(planets)
+    );
+  };
   const evidence = SURE.find((sure) =>
     open.some((planet) => planet.evidence === sure),
   )!;

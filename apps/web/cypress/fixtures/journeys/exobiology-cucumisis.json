@@ -214,6 +214,7 @@
           "pay_cr": 133388013,
           "pay_if_there_cr": 157437792,
           "minutes": 77.97,
+          "far_minutes": null,
           "gravity_g": 0.202514530437443,
           "temperature_k": 193.912018,
           "atmosphere": "Thin Carbon dioxide",

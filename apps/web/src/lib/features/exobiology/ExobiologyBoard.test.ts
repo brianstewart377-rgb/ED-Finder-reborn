@@ -725,6 +725,28 @@ describe('all the high-value species', () => {
     );
   });
 
+  it('says what the flight to a far planet adds, and nothing of it for a near one', async () => {
+    const far = real.stops.find((one) => one.targets[0].far_minutes)!;
+    await openAndSearch();
+    for (const [stop, said] of [
+      [far, true],
+      [FIRST, false],
+    ] as const) {
+      await fireEvent.click(
+        screen.getAllByRole('button', {
+          name: new RegExp(`${stop.system.name}: why this one`, 'u'),
+        })[0],
+      );
+      const panel = await screen.findByTestId('exo-panel');
+      expect(panel).toHaveTextContent(stop.targets[0].body_name);
+      const words =
+        'included, with 5 more for a planet this far from the star:';
+      expect(panel.textContent!.replace(/\s+/gu, ' ').includes(words)).toBe(
+        said,
+      );
+    }
+  });
+
   it('says in the panel what is known of each species on a planet', async () => {
     await searchForAll();
     const stop = all.stops.find((one) => one.targets[0].finds.length === 4)!;
@@ -1168,8 +1190,10 @@ describe('the figures', () => {
     expect(average / there).toBeCloseTo(planet.finds[0].chance!, 1);
     expect(planetPay(planet)).toBe(`${there} M if it is there`);
     // At 97% the two are the same to anybody.
-    const sure = real.stops.find(({ targets }) =>
-      targets.every(({ finds }) => finds[0].chance === 0.97),
+    const sure = real.stops.find(
+      ({ targets }) =>
+        targets.length === 2 &&
+        targets.every(({ finds }) => finds[0].chance === 0.97),
     )!;
     expect(payInWords(sure, sure.targets)).toBe('98 M on average');
     expect(planetPay(sure.targets[0])).toBe('49 M');
@@ -1188,6 +1212,8 @@ describe('the figures', () => {
     )!;
     expect(farOut(FAR)).toBe('37,885 ls from the star');
     expect(farOut({ ...FAR, distance_to_arrival_ls: 9_000 })).toBe(null);
+    // What it says there, and what the site adds for the flight, begin at the same distance.
+    for (const one of PLANETS) expect(!!one.far_minutes).toBe(!!farOut(one));
     expect(farOut({ ...FAR, distance_to_arrival_ls: null })).toBeNull();
   });
 

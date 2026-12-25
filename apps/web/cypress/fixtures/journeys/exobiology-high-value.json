@@ -172,6 +172,7 @@
           "pay_cr": 74693380,
           "pay_if_there_cr": 99553808,
           "minutes": 44.33,
+          "far_minutes": null,
           "gravity_g": 0.0668233914550831,
           "temperature_k": 95.391708,
           "atmosphere": "Thin Methane",
@@ -249,6 +250,7 @@
           "pay_cr": 74693380,
           "pay_if_there_cr": 99553808,
           "minutes": 44.33,
+          "far_minutes": null,
           "gravity_g": 0.059724380544509,
           "temperature_k": 93.611313,
           "atmosphere": "Thin Methane",
@@ -386,6 +388,7 @@
           "pay_cr": 129152776,
           "pay_if_there_cr": 129152776,
           "minutes": 85.5,
+          "far_minutes": null,
           "gravity_g": 0.0536831854797594,
           "temperature_k": 411.526184,
           "atmosphere": "Thin Water",
@@ -403,83 +406,6 @@
     },
     {
       "rank": 3,
-      "system": {
-        "id64": "1248770116251",
-        "name": "Stock 14 Sector GW-W d1-36"
-      },
-      "distance_ly": 26.8,
-      "jumps": 1,
-      "planets_known": 7,
-      "evidence": "known",
-      "pay_cr": 49027853,
-      "pay_if_there_cr": 50028421,
-      "minutes": 39.4,
-      "minutes_if_nothing": 3.39,
-      "cr_per_hour": 74607207,
-      "targets": [
-        {
-          "body_id": "468375610016647835",
-          "body_name": "Stock 14 Sector GW-W d1-36 B 6",
-          "distance_to_arrival_ls": 30075.300789,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "stratum-tectonicas",
-              "name": "Stratum Tectonicas",
-              "genus": "Stratum",
-              "value_cr": 19010800,
-              "value_with_bonus_cr": 95054000,
-              "sample_spacing_m": 500,
-              "grows_on": null,
-              "chance": 0.98,
-              "basis": "signals",
-              "sightings": null,
-              "measured_on": null,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null
-            }
-          ],
-          "kinds": [
-            {
-              "genus": "Stratum",
-              "species": ["Stratum Tectonicas"],
-              "chance": 0.98
-            }
-          ],
-          "biological_signals": 4,
-          "geological_signals": 0,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.408,
-            "basis": "signals",
-            "measured_walked": 29,
-            "measured": 36
-          },
-          "pay_cr": 49027853,
-          "pay_if_there_cr": 50028421,
-          "minutes": 36.75,
-          "gravity_g": 0.196763332313654,
-          "temperature_k": 184.934387,
-          "atmosphere": "Thin Carbon dioxide",
-          "pressure_atm": 0.0528136131754256,
-          "star": {
-            "state": "fits",
-            "star_class": "K"
-          },
-          "landing": "yes",
-          "record_at": "2025-10-18T22:08:48Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        }
-      ]
-    },
-    {
-      "rank": 4,
       "system": {
         "id64": "2955340163681",
         "name": "Stock 14 Sector RJ-P b6-1"
@@ -540,6 +466,7 @@
           "pay_cr": 49027853,
           "pay_if_there_cr": 50028421,
           "minutes": 36.75,
+          "far_minutes": null,
           "gravity_g": 0.170165188130927,
           "temperature_k": 170.292099,
           "atmosphere": "Thin Ammonia",
@@ -550,6 +477,84 @@
           },
           "landing": "yes",
           "record_at": "2024-11-25T06:52:03Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        }
+      ]
+    },
+    {
+      "rank": 4,
+      "system": {
+        "id64": "1248770116251",
+        "name": "Stock 14 Sector GW-W d1-36"
+      },
+      "distance_ly": 26.8,
+      "jumps": 1,
+      "planets_known": 7,
+      "evidence": "known",
+      "pay_cr": 49027853,
+      "pay_if_there_cr": 50028421,
+      "minutes": 44.3,
+      "minutes_if_nothing": 3.39,
+      "cr_per_hour": 66360300,
+      "targets": [
+        {
+          "body_id": "468375610016647835",
+          "body_name": "Stock 14 Sector GW-W d1-36 B 6",
+          "distance_to_arrival_ls": 30075.300789,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "stratum-tectonicas",
+              "name": "Stratum Tectonicas",
+              "genus": "Stratum",
+              "value_cr": 19010800,
+              "value_with_bonus_cr": 95054000,
+              "sample_spacing_m": 500,
+              "grows_on": null,
+              "chance": 0.98,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": null,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Tectonicas"],
+              "chance": 0.98
+            }
+          ],
+          "biological_signals": 4,
+          "geological_signals": 0,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.408,
+            "basis": "signals",
+            "measured_walked": 29,
+            "measured": 36
+          },
+          "pay_cr": 49027853,
+          "pay_if_there_cr": 50028421,
+          "minutes": 36.75,
+          "far_minutes": 5.0,
+          "gravity_g": 0.196763332313654,
+          "temperature_k": 184.934387,
+          "atmosphere": "Thin Carbon dioxide",
+          "pressure_atm": 0.0528136131754256,
+          "star": {
+            "state": "fits",
+            "star_class": "K"
+          },
+          "landing": "yes",
+          "record_at": "2025-10-18T22:08:48Z",
           "record_before_odyssey": false,
           "sampled_at": null
         }
@@ -617,6 +622,7 @@
           "pay_cr": 45150650,
           "pay_if_there_cr": 45150650,
           "minutes": 37.5,
+          "far_minutes": null,
           "gravity_g": 0.320443968593861,
           "temperature_k": 173.748672,
           "atmosphere": "Thin Ammonia",
@@ -694,6 +700,7 @@
           "pay_cr": 7014985,
           "pay_if_there_cr": 77944280,
           "minutes": 3.38,
+          "far_minutes": null,
           "gravity_g": 0.540720403793209,
           "temperature_k": 323.42807,
           "atmosphere": "Thin Sulphur dioxide",
@@ -721,15 +728,15 @@
       "y": -59.90625,
       "z": 3046.40625
     },
-    "1248770116251": {
-      "x": 6375.125,
-      "y": -61.5625,
-      "z": 3069.65625
-    },
     "2955340163681": {
       "x": 6355.21875,
       "y": -20.8125,
       "z": 3022.78125
+    },
+    "1248770116251": {
+      "x": 6375.125,
+      "y": -61.5625,
+      "z": 3069.65625
     },
     "2293546095922": {
       "x": 6367.78125,

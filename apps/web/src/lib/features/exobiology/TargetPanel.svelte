@@ -162,7 +162,9 @@
         {/if}
         About {Math.round(stop.minutes)} minutes{stop.evidence === 'known'
           ? ' on average'
-          : ', if you land'}, the way there included{#if stop.evidence === 'known'}:
+          : ', if you land'}, the way there included{#if target.far_minutes},
+          with
+          {target.far_minutes} more for a planet this far from the star{/if}{#if stop.evidence === 'known'}:
           roughly
           {millions(stop.cr_per_hour, 0)} an hour. That is a rough guide and on the
           high side, as pauses and the way to sell are not in it; use it to compare{/if}.

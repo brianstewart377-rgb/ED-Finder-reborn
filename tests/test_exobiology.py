@@ -458,10 +458,35 @@ def test_what_a_miss_costs_is_in_the_minutes_as_often_as_it_happens(found):
         chances = [chance for one in stop.targets for chance in one.chances]
         nothing = math.prod(1 - chance for chance in chances)
         way = 1.2 * stop.jumps + 0.83 + 0.083 * stop.planets_known
-        there = way + 37.5 * sum(chances)
+        far = [chance for one in stop.targets if one.planet.distance_from_arrival_ls >= 10_000 for chance in one.chances]
+        there = way + 37.5 * sum(chances) + 5 * (1 - math.prod(1 - chance for chance in far))
         assert stop.minutes == pytest.approx(there + nothing * max(0, 6 - 1.2 - 0.83 - 0.083 * stop.planets_known))
         assert stop.pay_if_there_cr == pytest.approx(sum(
             one.pay_cr / chance for one in stop.targets for chance in one.chances))
+
+
+def test_the_flight_to_far_planets_adds_five_minutes_once(found):
+    """Two planets of one system, both sure: how far they are is all that differs."""
+    both = [one for one in found.planets if one.name in ("Bleia Eork XR-U c19-6 A 5", "Bleia Eork XR-U c19-6 B 6")]
+    assert all(one.distance_from_arrival_ls < 10_000 for one in both)
+
+    def stop(*distances):
+        planets = [replace(one, distance_from_arrival_ls=ls) for one, ls in zip(both, distances, strict=True)]
+        return targets.ranked(ALONE, replace(found, planets=planets), 30, NOW)[0]
+
+    near = stop(500, 9_999.9)
+    assert stop(None, None).minutes == near.minutes
+    for distances in ((500, 10_000), (12_000, 12_400), (12_000, 400_000)):
+        far = stop(*distances)
+        assert far.minutes == pytest.approx(near.minutes + 5)
+        assert far.pay_cr == near.pay_cr and far.cr_per_hour < near.cr_per_hour
+        # Once the far ones are marked, nobody flies out there.
+        left = [one for one in far.targets if not one.far]
+        if left:
+            assert targets.with_only(far, left).minutes == pytest.approx(
+                targets.with_only(near, [one for one in near.targets if one.planet.body_pk == left[0].planet.body_pk]).minutes)
+    # As often as something is there: neither, one or both.
+    assert ranking.flight_minutes([0.4, 0.5]) == pytest.approx(5 * 0.7) and ranking.flight_minutes([]) == 0
 
 
 @pytest.mark.parametrize("distance, reach, count", [(0, 30, 0), (0.1, 30, 1), (30, 30, 1), (30.1, 30, 2), (90, 30, 3)])
