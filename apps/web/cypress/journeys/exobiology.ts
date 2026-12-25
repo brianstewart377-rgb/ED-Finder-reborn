@@ -2,6 +2,7 @@ import {
   AN_HOUR_AFTER,
   aMembersMarks,
   aMembersNotes,
+  aMembersStops,
   aMembersTrips,
   aSignedOutVisitor,
   codexPictures,
@@ -373,6 +374,7 @@ describe('What a member does on the Exobiology page', () => {
   it('sees the life they flew past, at a desk and on a phone', () => {
     cy.viewport(1568, 900);
     aMemberFindsTargets();
+    aMembersStops();
     cy.intercept('GET', '/api/v1/exobiology/flown-past', {
       fixture: 'journeys/exobiology-flown-past.json',
     });
@@ -386,6 +388,15 @@ describe('What a member does on the Exobiology page', () => {
     cy.injectAxe();
     cy.checkA11y();
     nothingScrollsSideways();
+    // The nearest of them is where they fly next.
+    cy.get('[data-testid=exo-flown-row]').first().as('nearest');
+    cy.get('@nearest').contains('button', 'Next stop in EDMC').click();
+    cy.wait('@send')
+      .its('request.body.stops.0.words')
+      .should('match', /^Stratum Tectonicas on .+ on average$/u);
+    cy.get('@nearest').should('contain.text', 'Next in EDMC');
+    cy.get('@nearest').contains('button', 'Add to trip');
+    cy.checkA11y();
     cy.contains('button', 'Best paid').click();
     cy.get('[data-testid=exo-flown-row]')
       .first()

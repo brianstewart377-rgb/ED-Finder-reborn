@@ -28,6 +28,7 @@
   import { floatBy } from '$lib/features/explore/term-place';
   import { sellerWords, type ClaimLine } from './can-claim';
   import ClaimPlaces from './ClaimPlaces.svelte';
+  import GoAndClaim from './GoAndClaim.svelte';
 
   let {
     line,
@@ -134,6 +135,9 @@
             >
             <span class="quiet">{said.seen}</span>
             {#if line.inReach}
+              {#if line.tone === 'yes'}
+                <GoAndClaim system={line.inReach} {name} {seller} />
+              {/if}
               <ClaimPlaces system={line.inReach} {seller} {now} />
             {/if}
           {/if}

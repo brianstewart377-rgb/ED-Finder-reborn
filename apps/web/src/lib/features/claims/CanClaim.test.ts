@@ -8,25 +8,40 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
+import type { MyRoute, RouteStop } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
+import { auth } from '$lib/auth/auth';
 import { followedFactions } from '$lib/features/factions/followed';
 import { claimLine, runBy, WHOSE_HELP } from './can-claim';
 import CanClaim from './CanClaimTestHost.svelte';
 import { CLAIM_PLACES, CLAIM_STATES } from './fixtures';
+import { asNextStops, claimStops, onTheWay } from './go-and-claim';
 
 vi.mock('$lib/features/factions/followed', async () => {
   const { writable } = await import('svelte/store');
   return {
     followedFactions: writable<readonly string[]>([]),
-    followMarks: { show: () => {}, look: async () => {}, waits: () => false },
+    followMarks: {
+      ...writable({ unreachable: false }),
+      show: () => {},
+      look: async () => {},
+      waits: () => false,
+    },
   };
 });
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getClaimPlaces: vi.fn(),
+  getMyRoute: vi.fn(),
+  sendMyRoute: vi.fn(),
 }));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: writable({}) };
+});
 
 const NOW = Date.parse('2026-12-23T00:00:00Z');
 const [NEAR, RUINS, FAR, SOL] = CLAIM_STATES;
@@ -42,8 +57,12 @@ const box = () => document.querySelector('[data-can-claim-more]');
 const follow = (...names: string[]) =>
   (followedFactions as unknown as { set(to: string[]): void }).set(names);
 
+const session = (user: object | null) =>
+  (auth as unknown as { set(to: object): void }).set({ loading: false, user });
+
 beforeEach(() => {
   queryClient.clear();
+  session(null);
   follow();
   vi.mocked(api.getClaimPlaces).mockReset().mockResolvedValue(CLAIM_PLACES);
 });
@@ -272,5 +291,143 @@ describe('whose colony it will be', () => {
     expect(box()).toHaveTextContent('The nearest place that sells claims');
     expect(whose()).toBeNull();
     expect(api.getClaimPlaces).not.toHaveBeenCalled();
+  });
+});
+
+describe('going to claim it', () => {
+  const NAME = 'Wregoe ZN-X c28-29';
+  const { buy, beacon } = claimStops(
+    claimLine(NEAR, NOW).seller!,
+    NEAR.system_id64,
+    NAME,
+  );
+  const stop = (id: string, words = 'A look'): RouteStop => ({
+    system_id64: id,
+    system: `System ${id}`,
+    words,
+  });
+  const trip = (stops: RouteStop[], more: Partial<MyRoute> = {}): MyRoute => ({
+    route_id: '1',
+    sent_at: '2026-12-22T10:00:00Z',
+    kind: 'trip',
+    commander: 'F1',
+    done: 0,
+    stops,
+    ...more,
+  });
+  const ONE = { journal_fid: 'F1', commander_name: 'Test Commander One' };
+  const TWO = { journal_fid: 'F2', commander_name: 'Test Commander Two' };
+  const there = (routes: MyRoute[] = [], commanders = [ONE]) => ({
+    ready: true,
+    routes,
+    commanders,
+    soldOut: [],
+  });
+  const open = async (
+    now: object | undefined,
+    state: (typeof CLAIM_STATES)[number] = NEAR,
+  ) => {
+    session({ account_id: '1' });
+    vi.mocked(api.getMyRoute)
+      .mockReset()
+      .mockResolvedValue(now as never);
+    vi.mocked(api.sendMyRoute)
+      .mockReset()
+      .mockImplementation(
+        async (_account, { stops, done, kind }) =>
+          there([trip(stops, { done, kind })]) as never,
+      );
+    show(state);
+    await fireEvent.click(screen.getByRole('button'));
+  };
+  const key = () => screen.findByRole('button', { name: /^Go and claim it/u });
+
+  it('puts the station and then the system next in EDMC, and says so', async () => {
+    const pressed: string[] = [];
+    const card = () => pressed.push('card');
+    document.body.addEventListener('click', card);
+    await open(there());
+    pressed.length = 0;
+    expect(await key()).toHaveAccessibleName(`Go and claim it: ${NAME}`);
+    expect(box()).toHaveTextContent(
+      'Two stops in EDMC: the station, then this system.',
+    );
+    await fireEvent.click(await key());
+    document.body.removeEventListener('click', card);
+    expect(pressed).toEqual([]);
+    expect(vi.mocked(api.sendMyRoute).mock.lastCall).toEqual([
+      '1',
+      { kind: 'trip', done: 0, commander: 'F1', stops: [buy, beacon] },
+    ]);
+    expect(buy.words).toBe(
+      'Buy the claim at Soundproof Hidden Basement Dungeon. The 24 hours start then.',
+    );
+    expect(beacon.words).toBe(
+      'Place the beacon within 24 hours of buying the claim.',
+    );
+    expect(await screen.findByText('Next in EDMC')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Go and/u })).toBeNull();
+  });
+
+  it('says what becomes of what they sent before, and for whom it is', async () => {
+    await open(there([trip([stop('1'), stop('2')], { done: 1 })], [ONE, TWO]));
+    expect(await key()).toHaveAccessibleName(
+      `Go and claim it for Test Commander One: ${NAME}`,
+    );
+    expect(box()).toHaveTextContent('Your trip goes on after them.');
+    cleanup();
+    queryClient.clear();
+    await open(there([trip([stop('1')], { kind: 'buying' })]));
+    await key();
+    expect(box()).toHaveTextContent(
+      'They take the place of the stops you sent before.',
+    );
+    cleanup();
+    queryClient.clear();
+    await open(there([trip([stop('1')], { done: 1 })]));
+    await key();
+    expect(box()).not.toHaveTextContent('before.');
+    expect(box()).not.toHaveTextContent('Your trip');
+  });
+
+  it('goes before what is left of a trip, and never has a system twice', () => {
+    const flown = trip([stop('1'), stop('2'), stop('3')], { done: 1 });
+    expect(asNextStops(flown, { buy, beacon })).toEqual({
+      stops: [stop('1'), buy, beacon, stop('2'), stop('3')],
+      done: 1,
+      replaces: false,
+    });
+    const planned = trip([stop('1'), stop(beacon.system_id64), stop('3')]);
+    expect(asNextStops(planned, { buy, beacon }).stops).toEqual([
+      buy,
+      beacon,
+      stop('1'),
+      stop('3'),
+    ]);
+  });
+
+  it('is on its way until the system is behind them', () => {
+    const at = (done: number) =>
+      onTheWay(trip([buy, beacon, stop('1')], { done }), { buy, beacon });
+    expect([0, 1, 2].map(at)).toEqual([true, true, false]);
+    // Another system, with its claim from the same station.
+    expect(onTheWay(trip([buy, stop('1')]), { buy, beacon })).toBe(false);
+    expect(onTheWay(null, { buy, beacon })).toBe(false);
+  });
+
+  it('is there only where it can be claimed now and stops can be sent', async () => {
+    for (const [now, state] of [
+      [there(), FAR],
+      [there(), RUINS],
+      [undefined, NEAR],
+    ] as const) {
+      await open(now, state);
+      if (!now) await waitFor(() => expect(api.getMyRoute).toHaveBeenCalled());
+      await tick();
+      expect(box()).not.toBeNull();
+      expect(document.querySelector('[data-go-and-claim]')).toBeNull();
+      cleanup();
+      queryClient.clear();
+    }
   });
 });

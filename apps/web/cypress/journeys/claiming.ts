@@ -1,6 +1,7 @@
 import {
   aMembersMarks,
   aMembersNotes,
+  aMembersStops,
   aSignedOutVisitor,
   findByEconomyAnswers,
   LP_634_1,
@@ -41,6 +42,7 @@ describe('What a member is told about claiming a system', () => {
       });
       plansStayInTheBrowser();
       aMembersNotes();
+      aMembersStops();
       aMembersMarks({ faction: { 'Chukchu Future': 'follow' } });
       cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {
         system_id64: LP_634_1,
@@ -104,6 +106,21 @@ describe('What a member is told about claiming a system', () => {
         expect(right).to.be.at.most(width);
       });
       cy.injectAxe();
+      cy.checkA11y();
+      nothingScrollsSideways();
+      // The station and then the system, next in EDMC.
+      cy.contains('[data-can-claim-more] button', 'Go and claim it').click();
+      cy.wait('@send')
+        .its('request.body.stops')
+        .should((stops) => {
+          expect(stops.map((one: { system: string }) => one.system)).to.eql([
+            'Furbaide',
+            'LP 634-1',
+          ]);
+          expect(stops[0].words).to.contain('Buy the claim at Cook Terminal');
+          expect(stops[1].words).to.contain('within 24 hours');
+        });
+      cy.get('[data-can-claim-more]').should('contain.text', 'Next in EDMC');
       cy.checkA11y();
       nothingScrollsSideways();
       cy.get('body').type('{esc}');
