@@ -14,6 +14,7 @@ import {
   getTripsAhead,
   removeTripAhead,
   TRIP_STOPS_MAX,
+  type MyRoutes,
   type SystemNote,
   type TripAhead,
   type TripAheadPlan,
@@ -197,6 +198,11 @@ export function createTripChanges() {
       unsaved = true;
     } finally {
       waiting = waiting.filter((one) => one !== id);
+      // How far a trip is that waits in EDMC goes by its stops.
+      const queryKey = queryKeys.myRoute(account);
+      const routes = client.getQueryData<{ there?: MyRoutes }>(queryKey);
+      if (routes?.there?.waiting?.some((one) => one.trip_id === id))
+        void client.invalidateQueries({ queryKey });
     }
   }
 

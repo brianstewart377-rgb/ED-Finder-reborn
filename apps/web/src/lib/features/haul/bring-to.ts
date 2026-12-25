@@ -6,8 +6,10 @@ import type {
   HaulBuild,
   HaulCarrierPlace,
   HaulSellersAnswer,
+  MyRoute,
   RouteStop,
 } from '$lib/api/client';
+import { isBringTo } from '$lib/features/route/my-route.svelte';
 import { carrierSystem } from './carrier-where';
 import { isPlanned } from './planned';
 
@@ -60,4 +62,24 @@ export function carrierToBringTo(
         },
       ]
     : [];
+}
+
+/** What EDMC has, without the building sites that need nothing more: a site that
+ *  is full makes no other list of the one that was sent. */
+export function stillNeeded(
+  route: MyRoute,
+  bringTo: readonly RouteStop[],
+): MyRoute {
+  const full = (one: RouteStop) =>
+    isBringTo(one) &&
+    !bringTo.some(({ market_id }) => market_id === one.market_id);
+  const stops = route.stops.filter((one) => !full(one));
+  return stops.length === route.stops.length
+    ? route
+    : {
+        ...route,
+        stops,
+        done: route.stops.slice(0, route.done).filter((one) => !full(one))
+          .length,
+      };
 }

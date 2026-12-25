@@ -18,6 +18,7 @@
     kind = 'buying',
     note,
     only,
+    without = [],
     part = (one) => one,
     behind = () => 0,
     also,
@@ -33,6 +34,9 @@
     /** The commander these are for, by their Frontier ID: nobody is asked for,
      *  and the other one's list is none of these stops' business. */
     only?: string;
+    /** The commanders who have them already in another way: a trip that waits.
+     *  Null for a list of which it is not said whose it is. */
+    without?: readonly (string | null)[];
     /** What of a list are these stops, where another page has put one of its
      *  own among them. */
     part?: (route: MyRoute) => MyRoute;
@@ -52,7 +56,9 @@
 
   const lists = $derived(
     route.routes.filter(
-      (one) => !only || !one.commander || one.commander === only,
+      (one) =>
+        !without.includes(one.commander ?? null) &&
+        (!only || !one.commander || one.commander === only),
     ),
   );
   const sent = $derived(lists.filter((one) => sameStops(part(one), stops)));
@@ -62,9 +68,10 @@
   const two = $derived(!only && route.commanders.length > 1);
   /** Those who do not have them, where there are two to choose from. */
   const others = $derived(
-    two && !sent.some((one) => !one.commander)
+    two && !without.includes(null) && !sent.some((one) => !one.commander)
       ? route.commanders.filter(
           ({ journal_fid }) =>
+            !without.includes(journal_fid) &&
             ![...sent, ...changed].some((one) => one.commander === journal_fid),
         )
       : [],
@@ -160,7 +167,7 @@
         >
       </div>
     {/each}
-    {#if sent.length + changed.length > 0}
+    {#if sent.length + changed.length + without.length > 0}
       {#each others as one (one.journal_fid)}
         <div class="line">
           <Key

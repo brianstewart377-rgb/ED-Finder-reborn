@@ -4,6 +4,7 @@
   import type {
     HaulBuild,
     HaulSellersAnswer,
+    MyRoute,
     RouteStop,
   } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
@@ -15,6 +16,7 @@
     sameStops,
     stopsOf,
   } from '$lib/features/route/my-route.svelte';
+  import { stillNeeded } from './bring-to';
   import GoodsToBuy from './GoodsToBuy.svelte';
   import LongFlight from './LongFlight.svelte';
   import OwnPort from './OwnPort.svelte';
@@ -44,6 +46,7 @@
   // that were.
   const route = createMyRoute();
   const toSend = $derived(stopsOf(answer, bringTo));
+  const part = (one: MyRoute) => stillNeeded(one, bringTo);
   const whom = $derived(
     route.commanders.find((one) => one.commander_name === commander)
       ?.journal_fid,
@@ -52,11 +55,13 @@
   // are for or who is picked, or else of whom they were sent to last.
   const sent = $derived.by(() => {
     const fid = whom ?? route.chosen?.journal_fid;
-    const same = route.routes.filter(
-      (one) =>
-        sameStops(one, toSend) &&
-        (!whom || !one.commander || one.commander === whom),
-    );
+    const same = route.routes
+      .map(part)
+      .filter(
+        (one) =>
+          sameStops(one, toSend) &&
+          (!whom || !one.commander || one.commander === whom),
+      );
     return same.find((one) => one.commander === fid) ?? same[0] ?? null;
   });
 </script>
@@ -66,6 +71,7 @@
     <ToEdmc
       {route}
       stops={toSend}
+      {part}
       only={stale ? (sent?.commander ?? whom) : whom}
       note="One stop at a time, in EDMC and at the top of this page."
     />

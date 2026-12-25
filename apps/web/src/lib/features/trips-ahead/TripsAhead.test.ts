@@ -22,6 +22,7 @@ import {
   theRoutes,
   TWO,
 } from '$lib/features/route/__fixtures__/the-routes';
+import { sameStops } from '$lib/features/route/my-route.svelte';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import flownTrips from '../../../../cypress/fixtures/journeys/trips.json';
 import { whosePlace } from '$lib/features/last-seen/whose-place';
@@ -29,7 +30,7 @@ import { cameOfInWords, dayToday } from './flown';
 import { commanderShown, exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import selling from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
-import { toRoute, tripPart } from './trip-ahead';
+import { doneOf, isTrip, toRoute, tripPart } from './trip-ahead';
 
 // Planned trips on the real Map page. The network and the map's graphics are
 // stood in for: the site here keeps what it is sent, as the real one does.
@@ -208,6 +209,7 @@ beforeEach(async () => {
         stops: [...stops],
         ends_there,
         version: was + 1,
+        changed_at: '2026-12-23T15:00:00Z',
       };
       kept = [now, ...kept.filter((one) => one.trip_id !== id)];
       return { saved: true, now, places: PLACES };
@@ -1027,37 +1029,206 @@ describe('one trip, planned and flown', () => {
   });
 });
 
-describe('a place to sell put before its next stop, from another page', () => {
+describe('stops put before its next one, from another page', () => {
+  const PLAN = trip();
+  const [one, two, three, ...rest] = toRoute(STOPS);
   const at = (stops: api.RouteStop[], done: number) =>
-    ({ kind: 'trip', stops, done }) as api.MyRoute;
+    ({
+      kind: 'trip',
+      stops,
+      done,
+      sent_at: '2026-12-23T14:00:00Z',
+    }) as api.MyRoute;
   const SOLD = { system_id64: '9', system: 'Sol', words: 'Sell samples at A' };
+  const LIFE = {
+    system_id64: '7',
+    system: 'Achenar',
+    words: 'Stratum Tectonicas on A 5, 47 M on average',
+  };
+  const BUY = 'Buy the claim at A. The 24 hours start then.';
+  const BEACON = 'Place the beacon within 24 hours of buying the claim.';
+  const claim = (seller: api.RouteStop, system: api.RouteStop) => [
+    { ...seller, words: BUY },
+    { ...system, words: BEACON },
+  ];
+  /** How many of it are done, by the page: null where it is no longer the trip
+   *  as it was sent. */
+  const doneBy = (stops: api.RouteStop[], done: number, plan = PLAN) => {
+    const list = at(stops, done);
+    expect(isTrip(list, plan, [plan])).toBe(true);
+    return sameStops(tripPart(list, plan), toRoute(plan.stops))
+      ? doneOf(list, plan.stops)
+      : null;
+  };
 
-  it('is no change of the trip, and none of its stops', () => {
-    const [one, two, ...rest] = toRoute(STOPS);
-    const sent = at([one, SOLD, two, ...rest], 1);
-    expect(tripPart(sent, STOPS)).toEqual(at([one, two, ...rest], 1));
-    // Behind the member, it is not one of the trip's own that are done.
-    expect(tripPart(at([one, SOLD, two, ...rest], 2), STOPS)!.done).toBe(1);
+  it('are no change of the trip, whatever they say, and none of its stops', () => {
+    const all = [three, ...rest];
+    for (const put of [[SOLD], [LIFE], claim(SOLD, LIFE)]) {
+      const stops = [one, ...put, two, ...all];
+      expect(tripPart(at(stops, 1), PLAN)).toEqual(at([one, two, ...all], 1));
+      // Behind the member, they are not some of the trip's own that are done.
+      expect(doneBy(stops, 1 + put.length)).toBe(1);
+      expect(doneBy(stops, 2 + put.length)).toBe(2);
+      expect(doneBy(stops, stops.length)).toBe(STOPS.length);
+    }
     // The trip's own end is one of its stops.
     const end = { ...SOLD, system_id64: '10' };
     const ends = at([one, end], 0);
-    expect(tripPart(ends, [STOPS[0], end])).toBe(ends);
-    expect(tripPart(null, STOPS)).toBeNull();
+    expect(tripPart(ends, trip({ stops: [STOPS[0], end] }))).toBe(ends);
+    expect(tripPart(null, PLAN)).toBeNull();
   });
 
-  it('nor are the two of a claim (claims/go-and-claim.ts)', () => {
-    const [one, two, ...rest] = toRoute(STOPS);
-    const buy = {
-      system_id64: '8',
-      system: 'Achenar',
-      words: 'Buy the claim at A. The 24 hours start then.',
-    };
-    const beacon = {
-      ...SOLD,
-      words: 'Place the beacon within 24 hours of buying the claim.',
-    };
-    const sent = at([one, buy, beacon, two, ...rest], 2);
-    expect(tripPart(sent, STOPS)).toEqual(at([one, two, ...rest], 1));
+  it('may be a later stop of the trip itself', () => {
+    // The station of a claim is its last stop, and the system its third.
+    const last = rest.at(-1)!;
+    const stops = [one, ...claim(last, three), two, ...rest.slice(0, -1)];
+    // With the second behind them, so is the third.
+    expect([1, 2, 3, 4, 5].map((done) => doneBy(stops, done))).toEqual([
+      1, 1, 1, 3, 4,
+    ]);
+    expect(doneBy(stops, stops.length)).toBe(STOPS.length);
+    // Pressed under Flown past, for a system that is in the trip with the same words.
+    const plan = trip({ stops: [one, two, LIFE, three] });
+    expect(doneBy([one, LIFE, two, three], 1, plan)).toBe(1);
+    expect(doneBy([one, LIFE, two, three], 3, plan)).toBe(3);
+  });
+
+  it('are told from a stop that was taken off, moved or added since', () => {
+    const later = { changed_at: '2026-12-23T15:00:00Z' };
+    const sent = at(toRoute(STOPS), 1);
+    for (const stops of [
+      STOPS.toSpliced(1, 1),
+      STOPS.toSpliced(3, 1),
+      [STOPS[0], STOPS[2], STOPS[1], ...STOPS.slice(3)],
+      [STOPS[0], LIFE, ...STOPS.slice(1)],
+      [...STOPS, LIFE],
+    ]) {
+      const plan = trip({ stops, ...later });
+      expect(tripPart(sent, plan)).toBe(sent);
+      expect(isTrip(sent, plan, [plan])).toBe(true);
+    }
+    // Taken off, and then another page put one in: EDMC still has the old one.
+    const old = at([one, LIFE, two, ...toRoute(STOPS).slice(2)], 1);
+    expect(tripPart(old, trip({ stops: STOPS.toSpliced(3, 1) }))).toBe(old);
+    // On this screen, and the site has not heard of it yet.
+    const now = trip({ stops: STOPS.toSpliced(1, 1) });
+    expect(tripPart(sent, now, true)).toBe(sent);
+    // Given a new name since: a claim is still known.
+    const claimed = at([one, ...claim(SOLD, LIFE), two, three, ...rest], 1);
+    expect(tripPart(claimed, trip(later)).stops).toHaveLength(STOPS.length);
+  });
+
+  it('do not make it another trip that shares a system with them', () => {
+    const other = trip({
+      trip_id: '00000000-0000-4000-8000-000000000060',
+      stops: [one, LIFE],
+    });
+    const sent = at([one, two, three, ...rest], 1);
+    expect(isTrip(sent, PLAN, [other, PLAN])).toBe(true);
+    expect(isTrip(sent, other, [other, PLAN])).toBe(false);
+  });
+
+  it('leave its page as it was, and in EDMC they are next', async () => {
+    const stops = [one, two, LIFE, three, ...rest];
+    theRoutes.has({ kind: 'trip', done: 2, stops });
+    await theTrip();
+    await waitFor(() => expect(rows()[1]).toHaveTextContent('Done'));
+    expect(log()).toHaveTextContent('Achenar is next, then stop 3 of 6.');
+    expect(log()).not.toHaveTextContent('You changed it since you sent it.');
+    await press('Next stop');
+    await waitFor(() =>
+      expect(log()).toHaveTextContent('In EDMC: stop 3 of 6 is next.'),
+    );
+    expect(rows()[1]).toHaveTextContent('Done');
+    expect(rows()[2]).not.toHaveTextContent('Done');
+  });
+});
+
+describe('while it waits for other stops', () => {
+  const SHOP = [
+    { system_id64: '1', system: 'Sol', market_id: 1, station: 'A', goods: [] },
+  ];
+  const waits = (commander: string | null = null) => ({
+    commander,
+    trip_id: ID,
+    name: 'Carina, twice',
+    done: 2,
+    stops: STOPS.length,
+  });
+  const inOrder = () => kept[0].stops.map((one) => one.system);
+
+  it('leaves what is behind them where it is when it is put in a good order', async () => {
+    theRoutes.has({ stops: SHOP });
+    theRoutes.waiting = [waits()];
+    kept = [trip({ stops: STOPS.toReversed() })];
+    const before = inOrder();
+    await theTrip();
+    await waitFor(() => expect(rows()[1]).toHaveTextContent('Done'));
+    expect(rows()[2]).not.toHaveTextContent('Done');
+    expect(log()).toHaveTextContent('waits at stop 3 of 6');
+    await press('Put in a good order');
+    await waitFor(() => expect(inOrder()).not.toEqual(before));
+    expect(inOrder().slice(0, 2)).toEqual(before.slice(0, 2));
+  });
+
+  it('asks the site again how far it is once its stops have changed', async () => {
+    theRoutes.has({ stops: SHOP });
+    theRoutes.waiting = [waits()];
+    await theTrip();
+    await waitFor(() => expect(rows()[1]).toHaveTextContent('Done'));
+    theRoutes.waiting = [{ ...waits(), done: 1, stops: STOPS.length - 1 }];
+    await press(`Take ${STOPS[0].system} off`);
+    await waitFor(() => expect(rows()[1]).not.toHaveTextContent('Done'));
+    expect(rows()[0]).toHaveTextContent('Done');
+  });
+
+  it('is still there for the other commander who is on it', async () => {
+    theRoutes.commanders = [ONE, TWO];
+    theRoutes.has({ stops: SHOP, commander: ONE.journal_fid });
+    theRoutes.waiting = [waits(ONE.journal_fid)];
+    const other = theRoutes.has({
+      kind: 'trip',
+      done: 3,
+      stops: STOPS,
+      commander: TWO.journal_fid,
+    });
+    await theTrip();
+    const edmc = () => log().querySelector('[data-planned-edmc]')!;
+    await waitFor(() =>
+      expect(edmc()).toHaveTextContent('Your trip “Carina, twice” waits'),
+    );
+    expect(edmc()).toHaveTextContent(ONE.commander_name);
+    expect(edmc()).toHaveTextContent(
+      `${TWO.commander_name}: stop 4 of 6 is next.`,
+    );
+    expect(edmc()).not.toHaveTextContent('Send');
+    await press(`Next stop: ${TWO.commander_name}`);
+    await waitFor(() =>
+      expect(edmc()).toHaveTextContent(
+        `${TWO.commander_name}: stop 5 of 6 is next.`,
+      ),
+    );
+    expect(
+      theRoutes.routes.find((one) => one.route_id === other.route_id)?.done,
+    ).toBe(4);
+  });
+
+  it('can be sent to the other commander, and not over the stops in its place', async () => {
+    theRoutes.commanders = [ONE, TWO];
+    theRoutes.has({ stops: SHOP, commander: ONE.journal_fid });
+    theRoutes.waiting = [waits(ONE.journal_fid)];
+    await theTrip();
+    await waitFor(() => button(`Send to ${TWO.commander_name} too`));
+    expect(
+      within(log()).queryByRole('button', { name: 'Send to EDMC' }),
+    ).toBeNull();
+    await press(`Send to ${TWO.commander_name} too`);
+    await waitFor(() =>
+      expect(log()).toHaveTextContent(
+        `${TWO.commander_name}: stop 1 of 6 is next.`,
+      ),
+    );
+    expect(theRoutes.routes).toHaveLength(2);
   });
 });
 

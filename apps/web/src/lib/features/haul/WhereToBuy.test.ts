@@ -319,6 +319,38 @@ describe('where to buy', () => {
     ).toHaveTextContent('Next');
   });
 
+  it('keeps its place in the list once the first of two building sites is full', async () => {
+    const [full, left] = [1, 2].map((market_id) => ({
+      system_id64: '10477373803',
+      system: 'Sol',
+      market_id,
+      station: `Test Site ${market_id}`,
+      goods: [],
+    }));
+    vi.mocked(api.getMyRoute).mockResolvedValue({
+      routes: [
+        {
+          route_id: '00000000-0000-4000-8000-000000000056',
+          kind: 'buying',
+          stops: stopsOf(answer, [full, left]),
+          done: 1,
+          sent_at: '2026-12-23T14:00:00Z',
+        },
+      ],
+      commanders: [],
+    });
+    render(WhereToBuy, { marketId: SITE, needs, bringTo: [left] });
+    await findStations();
+    expect(await screen.findByTestId('edmc-sent')).toHaveTextContent(
+      // EDMC still has the full one next: it is said, and does not count.
+      'In EDMC: Sol is next, then stop 2 of 2.',
+    );
+    expect(screen.queryByTestId('edmc-send')).toBeNull();
+    const [first, second] = screen.getByTestId('haul-stops').children;
+    expect(first).toHaveTextContent('Done');
+    expect(second).toHaveTextContent('Next');
+  });
+
   it('says at a stop that was sent what has sold out there since the market it goes by', async () => {
     const found = told.within_150 as unknown as HaulSellersAnswer;
     vi.mocked(api.getHaulSellers).mockResolvedValue(found);

@@ -17,6 +17,7 @@
     getHaulCarriers,
     getWhereToSellFrom,
     type JournalTrip,
+    type MyRoute,
     TRIP_NAME_MAX,
     TRIP_STOPS_MAX,
     type AutocompleteSystem,
@@ -139,25 +140,42 @@
   const stops = $derived(trip.stops);
   const places = $derived(planned.places);
   /** The lists in EDMC that are this trip. */
-  const sent = $derived(route.routes.filter((one) => isTrip(one, stops)));
-  /** The list it is in EDMC as. With two commanders both can have it: then the
+  const sent = $derived(
+    route.routes.filter((one) => isTrip(one, trip, planned.trips)),
+  );
+  const isIt = (one: MyRoute) =>
+    sent.some(({ route_id }) => route_id === one.route_id);
+  /** The lists that are in its place: it is back once those are done. */
+  const inItsPlace = $derived(
+    route.routes.filter(
+      (one) => route.waitsBehind(one)?.trip_id === trip.trip_id,
+    ),
+  );
+  /** Who is on it, and how far: in EDMC, or while it waits. */
+  const under = $derived([
+    ...sent.map((one) => ({
+      commander: one.commander,
+      done: doneOf(one, stops),
+      waits: false,
+    })),
+    ...inItsPlace.map((one) => ({
+      commander: one.commander,
+      done: route.waitsBehind(one)!.done,
+      waits: true,
+    })),
+  ]);
+  /** The one it is shown for. With two commanders both can be on it: then the
    *  one whose place is gone by counts, or the one who is picked for the whole
    *  site, or whom it was sent to last. */
   const running = $derived(
-    sent.find((one) => one.commander && one.commander === where.chosen?.fid) ??
-      sent.find((one) => one.commander === route.chosen?.journal_fid) ??
-      sent[0] ??
+    under.find((one) => one.commander && one.commander === where.chosen?.fid) ??
+      under.find((one) => one.commander === route.chosen?.journal_fid) ??
+      under[0] ??
       null,
   );
-  const done = $derived(doneOf(tripPart(running, stops), stops));
-
-  /** Other stops are in its place, and it is back once those are done. */
-  const aside = $derived(route.waits(trip.trip_id));
-  const inItsPlace = $derived(
-    route.routes.find(
-      (one) => (one.commander ?? null) === (aside?.commander ?? null),
-    ),
-  );
+  const done = $derived(running?.done ?? 0);
+  /** Changed on this screen, and not with the site yet. */
+  const changing = $derived(planned.keeping(trip.trip_id) || planned.unsaved);
 
   /** Sending it starts it in the flight log, unless they say no. */
   let starting = $state(true);
@@ -588,40 +606,48 @@
   {#if stops.length}
     {#if route.ready}
       <div class="edmc" data-planned-edmc>
-        {#if aside && inItsPlace}<TripWaits {route} of={inItsPlace} />
-        {:else}<ToEdmc
-            {route}
-            stops={toRoute(stops)}
-            kind="trip"
-            part={(one) => tripPart(one, stops)}
-            behind={(one) => doneOf(one, stops)}
-            note="One system at a time, with a key to copy its name."
-            more={() =>
-              starting && flown.state === 'ready'
-                ? {
-                    starts: { planned: trip.trip_id, first_day: dayToday() },
-                  }
-                : {}}
-            onsent={() => void flown.look()}
-          >
-            {#snippet also(whom)}
-              {#if flown.state === 'ready'}
-                {#if !whom.length || whom.some((one) => !tripOf(one.journal_fid))}
-                  <label class="tick">
-                    <input
-                      type="checkbox"
-                      bind:checked={starting}
-                      data-planned-start
-                    />
-                    <span>Start it in the flight log too</span>
-                  </label>
-                {/if}
-                {#each whom as one (one.journal_fid)}
-                  {@render waits(one.journal_fid)}
-                {/each}
+        {#each inItsPlace as one (one.route_id)}
+          <div>
+            {#if route.whose(one)}<p>
+                <strong>{route.whose(one)}</strong>
+              </p>{/if}
+            <TripWaits {route} of={one} />
+          </div>
+        {/each}
+        <ToEdmc
+          {route}
+          stops={toRoute(stops)}
+          kind="trip"
+          without={inItsPlace.map((one) => one.commander ?? null)}
+          part={(one) => (isIt(one) ? tripPart(one, trip, changing) : one)}
+          behind={(one) => (isIt(one) ? doneOf(one, stops) : 0)}
+          note="One system at a time, with a key to copy its name."
+          more={() =>
+            starting && flown.state === 'ready'
+              ? {
+                  starts: { planned: trip.trip_id, first_day: dayToday() },
+                }
+              : {}}
+          onsent={() => void flown.look()}
+        >
+          {#snippet also(whom)}
+            {#if flown.state === 'ready'}
+              {#if !whom.length || whom.some((one) => !tripOf(one.journal_fid))}
+                <label class="tick">
+                  <input
+                    type="checkbox"
+                    bind:checked={starting}
+                    data-planned-start
+                  />
+                  <span>Start it in the flight log too</span>
+                </label>
               {/if}
-            {/snippet}
-          </ToEdmc>{/if}
+              {#each whom as one (one.journal_fid)}
+                {@render waits(one.journal_fid)}
+              {/each}
+            {/if}
+          {/snippet}
+        </ToEdmc>
         {#each sent as one (one.route_id)}
           {#if one.done < one.stops.length}{@render waits(one.commander)}{/if}
           <EndTrip of={one} trips={flown} />
@@ -676,7 +702,8 @@
             <p>
               {#if at < done}<Badge tone="good">Done</Badge>
               {:else}
-                {#if at === done && running}<Badge>Next</Badge>{/if}
+                {#if at === done && running && !running.waits}<Badge>Next</Badge
+                  >{/if}
                 {#if !known}{planned.keeping(trip.trip_id)
                     ? ''
                     : 'No known place'}

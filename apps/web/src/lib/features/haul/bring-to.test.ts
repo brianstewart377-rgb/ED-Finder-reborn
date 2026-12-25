@@ -6,11 +6,12 @@ import type {
   HaulBuild,
   HaulCarrierPlace,
   HaulSellersAnswer,
+  MyRoute,
 } from '$lib/api/client';
 import { sameStops, stopsOf } from '$lib/features/route/my-route.svelte';
 import haul from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import sellers from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
-import { carrierToBringTo, sitesToBringTo } from './bring-to';
+import { carrierToBringTo, sitesToBringTo, stillNeeded } from './bring-to';
 
 const answer = sellers.within_150 as unknown as HaulSellersAnswer;
 const { builds } = haul as unknown as HaulAnswer;
@@ -83,5 +84,31 @@ describe('where the goods go', () => {
     expect(sameStops({ stops: stopsOf(answer) }, stops)).toBe(true);
     const elsewhere = sitesToBringTo([site(builds[0], 2)], answer);
     expect(sameStops({ stops: stopsOf(answer, elsewhere) }, stops)).toBe(false);
+  });
+
+  it('is not another list once the first of two sites is full', () => {
+    const to = sitesToBringTo([site(builds[0], 1), site(builds[0], 2)], answer);
+    expect(to).toHaveLength(2);
+    const shops = answer.stops.length;
+    const sent = (done: number) =>
+      ({ kind: 'buying', stops: stopsOf(answer, to), done }) as MyRoute;
+    const left = to.slice(1);
+    const now = stopsOf(answer, left);
+    expect(sameStops(sent(1), now)).toBe(false);
+    expect(sameStops(stillNeeded(sent(1), left), now)).toBe(true);
+    expect(
+      [1, shops, shops + 1, shops + 2].map(
+        (done) => stillNeeded(sent(done), left).done,
+      ),
+    ).toEqual([1, shops, shops, shops + 1]);
+    // Both are full; and nothing has changed.
+    expect(sameStops(stillNeeded(sent(1), []), stopsOf(answer))).toBe(true);
+    const same = sent(1);
+    expect(stillNeeded(same, to)).toBe(same);
+    // One that needs something since is another list.
+    const more = [...to, ...sitesToBringTo([site(builds[0], 3)], answer)];
+    expect(sameStops(stillNeeded(same, more), stopsOf(answer, more))).toBe(
+      false,
+    );
   });
 });

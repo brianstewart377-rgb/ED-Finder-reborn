@@ -204,9 +204,6 @@ export function createMyRoute() {
     /** The planned trip that is back once this list is done. */
     waitsBehind: (route: MyRoute): TripWaiting | null =>
       waitingFor(there?.waiting, route.commander),
-    /** Whose place this planned trip waits for. */
-    waits: (trip: string): TripWaiting | null =>
-      there?.waiting?.find((one) => one.trip_id === trip) ?? null,
     /** Whether a list would wait while others are in its place. */
     canWait: (route: MyRoute | null): boolean =>
       route !== null && !!there?.canWait?.includes(route.route_id),
