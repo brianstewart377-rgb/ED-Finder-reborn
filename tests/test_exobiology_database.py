@@ -31,7 +31,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, flown_past, jump_range, own_visits, people, ranking, rules, sightings, targets, to_sell, unreported)
+    along, codex, flown_past, jump_range, own_visits, people, ranking, rules, sightings, targets, to_sell, unreported)
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -988,6 +988,7 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
         (targets.START_SQL, (f"{SIZED}.systems",), "id64", [42]),
         (targets.PLACES_SQL, (f"{SIZED}.systems",), "id64", [[42, 43, 44, 45, 46, 47]]),
         (unreported.NAMES_SQL, (f"{SIZED}.systems",), "id64", [systems[:unreported.LOOKS_MAX]]),
+        (codex.SYSTEMS_SQL, (f"{SIZED}.systems",), "id64", [systems]),
         (unreported.HEARD_SQL, listening, "system_id64", [homes[:unreported.BOXES_NAMED * unreported.NAMED]]),
         (sightings.FLAGS_SQL, ("v3_observe.body_flag_sighting", "v3_observe.codex_sighting"), "system_id64", [homes]),
         (sightings.LIFE_SQL, ("v3_observe.body_signal_sighting",), "system_id64", [homes]),
@@ -1008,6 +1009,22 @@ def test_at_the_pis_sizes_no_big_table_is_read_whole(pi_sized, mode):
             used = {node["Index Name"] for node in found if node.get("Index Name") in ordered_by}
             assert used, (table, [node["Node Type"] for node in found])
             assert {ordered_by[index] for index in used} == {column}, table
+
+
+@pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
+def test_what_was_reported_is_read_a_piece_of_the_table_at_a_time(pi_sized, mode):
+    """My codex goes through the listener's table once, by where the rows lie."""
+    found = list(plan_nodes(plan(pi_sized, codex.PIECE_SQL, ["(4000,0)", "(6000,0)"], mode)))
+    assert [node["Node Type"] for node in found if node.get("Relation Name") == "codex_sighting"] == ["Tid Range Scan"]
+
+
+def test_my_codex_takes_a_systems_name_and_place_from_the_galaxy(galaxy):
+    async def work(connection):
+        return await codex._systems(connection, galaxy.schema, MINE, {str(real.ETA_CARINAE), "not a number", "7"})
+    found = on_the_database(galaxy, work)
+    assert set(found) == {str(real.ETA_CARINAE)}
+    at = real.records()[real.ETA_CARINAE]["coords"]
+    assert found[str(real.ETA_CARINAE)] == codex.System("Eta Carinae", pytest.approx((at["x"], at["y"], at["z"])))
 
 
 @pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
