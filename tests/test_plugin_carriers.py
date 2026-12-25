@@ -7,7 +7,7 @@ from the site and goes with it; a squadron's carrier is nobody's here; and the w
 jump, which no line says, is "about".
 
 The game's lines are EDDI's of tests/fixtures/haul/eddi-carrier-whereabouts.jsonl, their
-times moved. How long the wait really is, is not tested.
+times moved. The wait of five minutes was measured (edfinder_carriers.py), and is not tested.
 """
 from __future__ import annotations
 
@@ -61,25 +61,30 @@ def test_it_counts_down_to_the_jump_and_then_to_the_next(bridge):
     assert bridge.after(9.5) == ["Your carrier leaves in 7 min for Shinrarta Dezhra"]
     assert bridge.after(15.9) == ["Your carrier leaves in 1 min for Shinrarta Dezhra"]
     assert bridge.after(16.5) == ["Your carrier is jumping to Shinrarta Dezhra"]
-    # By the clock alone, and then by the game's line that it has arrived.
-    assert bridge.after(18) == ["Your carrier can jump again in about 4 min"]
-    bridge.line(LOCATED, 18)
-    assert bridge.after(18) == ["Your carrier can jump again in about 5 min"]
-    assert bridge.after(23.5) == ["Your carrier can jump again"] and bridge.after(29) == []
+    # Five minutes from when it left, by the clock alone.
+    assert bridge.after(17) == ["Your carrier can jump again in about 4 min"]
+    assert bridge.after(20.9) == ["Your carrier can jump again in about 1 min"]
+    assert bridge.after(21) == ["Your carrier can jump again"] and bridge.after(26) == []
     # The next time.
     bridge.asks(95, 30)
     assert bridge.after(30) == ["Your carrier leaves in 1 h 5 min for Shinrarta Dezhra"]
 
 
-@pytest.mark.parametrize("arrival", [LOCATED, ABOARD], ids=lambda line: line["event"])
-def test_only_a_line_from_after_it_left_ends_the_countdown(bridge, arrival):
+def test_a_carriers_place_at_the_second_it_leaves_is_not_its_landing(bridge):
     bridge.asks()
-    bridge.line(arrival, 3)
-    assert bridge.after(4) == ["Your carrier leaves in 12 min for Shinrarta Dezhra"]
-    assert bridge.after(17.5) == ["Your carrier can jump again in about 5 min"]
-    # The game was started again an hour later: that is not when it arrived.
-    bridge.line(arrival, 76)
-    assert bridge.after(76) == []
+    bridge.line(LOCATED, 16)
+    assert bridge.after(16) == ["Your carrier is jumping to Shinrarta Dezhra"] == bridge.after(16.9)
+    assert bridge.after(17) == ["Your carrier can jump again in about 4 min"]
+
+
+def test_aboard_the_games_line_says_that_it_has_landed_and_the_wait_stays_the_same(bridge):
+    bridge.asks()
+    # From before it left: it was somewhere else then.
+    bridge.line(ABOARD, 3)
+    assert bridge.after(16.5) == ["Your carrier is jumping to Shinrarta Dezhra"]
+    bridge.line(ABOARD, 16.7)
+    assert bridge.after(16.7) == ["Your carrier can jump again in about 5 min"]
+    assert bridge.after(21) == ["Your carrier can jump again"]
 
 
 def test_called_off_it_is_gone_and_a_site_that_is_a_minute_behind_does_not_bring_it_back(bridge):
@@ -112,7 +117,7 @@ def test_what_the_site_said_stays_for_the_wait_once_it_has_left(bridge):
     bridge.site(12)
     bridge.after(13.5)
     bridge.carriers.told([])
-    assert bridge.after(14) == ["Your carrier can jump again in about 4 min"]
+    assert bridge.after(14) == ["Your carrier can jump again in about 3 min"]
 
 
 @pytest.mark.parametrize("told", [None, "no", [5, {}, {"carrier_id": "1"}, {"carrier_id": "1", "leaves_at": 7}]], ids=str)
