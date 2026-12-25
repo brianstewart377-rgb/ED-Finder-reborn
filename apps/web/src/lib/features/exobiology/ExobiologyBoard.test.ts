@@ -33,6 +33,7 @@ import { forgetTargets, keptTargets } from './kept-targets';
 import { forgetSearch } from './last-search';
 import { withOnly } from './what-is-left';
 import {
+  betterFurtherOut,
   bonusBadge,
   bonusChip,
   bestChance,
@@ -416,6 +417,73 @@ describe('the search', () => {
     asked.mockResolvedValue({ ...real, searched_ly: 38.2 });
     await openAndSearch();
     expect(screen.getByTestId('exo-cut')).toHaveTextContent('stopped at 38.2');
+  });
+
+  describe('with people close by', () => {
+    /** The list as it would be with people so far from each of its systems. */
+    const withPeople = (
+      ly: (at: number) => number | null,
+      more: Partial<ExobiologyTargets> = {},
+    ): ExobiologyTargets => ({
+      ...real,
+      ...more,
+      stops: real.stops.map((stop, at) => ({
+        ...stop,
+        targets: stop.targets.map((one) => ({
+          ...one,
+          bonus: { ...one.bonus, people_ly: ly(at) },
+        })),
+      })),
+    });
+    const half = real.stops.length / 2;
+
+    it('offers to look further out, and does so in one press', async () => {
+      asked.mockResolvedValue(withPeople((at) => (at < half ? 50 : 51)));
+      await openAndSearch();
+      const offer = screen.getByTestId('exo-further');
+      expect(offer).toHaveTextContent(
+        'Many of these are close to where people live, and such planets have often been walked on. Looking 100 ly out may find better ones.',
+      );
+      expect(await axe.run(document.body)).toHaveProperty('violations', []);
+      asked.mockResolvedValue(withPeople(() => 12, { radius_ly: 100 }));
+      await fireEvent.click(
+        within(offer).getByRole('button', { name: 'Look 100 ly out' }),
+      );
+      await screen.findByTestId('exo-table');
+      expect(asked).toHaveBeenCalledTimes(2);
+      const [first, second] = asked.mock.calls.map(([search]) => search);
+      expect(first.radiusLy).toBe(50);
+      expect(second).toEqual({ ...first, radiusLy: 100 });
+      expect(screen.getByLabelText('Within')).toHaveValue('100');
+      expect(kept().distance).toBe(100);
+      expect(screen.queryByTestId('exo-further')).toBeNull();
+    }, 20_000);
+
+    it('does not where it would not help, or nobody can say', () => {
+      expect(betterFurtherOut(withPeople(() => 12))).toBe(true);
+      expect(
+        betterFurtherOut(
+          withPeople(() => 12, { radius_ly: 25, searched_ly: 25 }),
+        ),
+      ).toBe(true);
+      // Fewer than half.
+      expect(
+        betterFurtherOut(withPeople((at) => (at < half - 1 ? 12 : 51))),
+      ).toBe(false);
+      // Not known, or as recorded: thousands of light years away.
+      expect(betterFurtherOut(withPeople(() => null))).toBe(false);
+      expect(betterFurtherOut(real)).toBe(false);
+      // As far out as it goes already, or more than could be looked at.
+      expect(
+        betterFurtherOut(
+          withPeople(() => 12, { radius_ly: 100, searched_ly: 100 }),
+        ),
+      ).toBe(false);
+      expect(
+        betterFurtherOut(withPeople(() => 12, { searched_ly: 38.2 })),
+      ).toBe(false);
+      expect(betterFurtherOut({ ...real, stops: [] })).toBe(false);
+    });
   });
 });
 

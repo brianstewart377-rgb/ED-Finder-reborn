@@ -26,6 +26,8 @@ export const SPECIES = [
   { id: STRATUM, name: 'Stratum Tectonicas' },
 ] as const;
 export const DISTANCES = [25, 50, 100] as const;
+/** The furthest that can be looked. */
+export const WIDEST = DISTANCES[2];
 export const JUMP_RANGE_MIN = 5;
 export const JUMP_RANGE_MAX = 500;
 /** How many systems the list opens with. */
@@ -362,6 +364,28 @@ export function noneLine(answer: ExobiologyTargets): string {
 export function searchedLine(answer: ExobiologyTargets): string | null {
   if (answer.searched_ly >= answer.radius_ly) return null;
   return `There is so much here that the search stopped at ${answer.searched_ly} ly.`;
+}
+
+/** Up to here from people, planets have often been walked on (walked_shares in
+ * rules.json). */
+const CLOSE_TO_PEOPLE_LY = 50;
+
+/** Whether the search is a short one and at least half of what it found lies
+ * close to people: a wider one may find better. Not where that is not known, nor
+ * where there was too much to look any further. */
+export function betterFurtherOut(answer: ExobiologyTargets): boolean {
+  const close = answer.stops.filter(({ targets }) =>
+    targets.some(
+      ({ bonus: { people_ly: ly } }) =>
+        typeof ly === 'number' && ly <= CLOSE_TO_PEOPLE_LY,
+    ),
+  );
+  return (
+    answer.radius_ly < WIDEST &&
+    searchedLine(answer) === null &&
+    close.length > 0 &&
+    close.length * 2 >= answer.stops.length
+  );
 }
 
 function count(number: number, word: string): string {

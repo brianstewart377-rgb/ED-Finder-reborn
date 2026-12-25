@@ -55,6 +55,7 @@
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import ChanceDial from './ChanceDial.svelte';
   import {
+    betterFurtherOut,
     bonusChip,
     chanceText,
     eachWithItsChance,
@@ -87,6 +88,7 @@
     unsampled,
     whatIsThere,
     whyNoAnswer,
+    WIDEST,
   } from './exobiology';
   import { fromHere } from './from-here';
   import {
@@ -627,6 +629,12 @@
     loading = false;
   }
 
+  /** The same search, as far out as it goes. */
+  function lookFurther(): void {
+    distance = WIDEST;
+    void findTargets(here?.fid ?? null);
+  }
+
   /** Any press on the list, or a name copied by hand: they are flying along it. */
   function use(): void {
     begun = { ...(begun ?? NOBODYS), pressed: true };
@@ -859,6 +867,15 @@
         {/if}
         {#if searchedLine(answer)}
           <p data-testid="exo-cut">{searchedLine(answer)}</p>
+        {/if}
+        {#if betterFurtherOut(answer)}
+          <p class="whose" data-testid="exo-further">
+            <span
+              >Many of these are close to where people live, and such planets
+              have often been walked on. Looking {WIDEST} ly out may find better ones.</span
+            >
+            <Key onclick={lookFurther}>Look {WIDEST} ly out</Key>
+          </p>
         {/if}
       </div>
 
