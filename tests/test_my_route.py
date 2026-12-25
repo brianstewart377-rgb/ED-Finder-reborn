@@ -664,7 +664,7 @@ def test_a_trip_takes_the_place_of_the_stops_to_buy_at_and_can_be_sent_part_way(
     assert (page["kind"], page["done"], said(page)) == ("trip", 1, TRIP) and plugin == page
 
 
-def planned(database, stops=NINE, account=MINE, name="A week out") -> str:
+def a_plan(database, stops=NINE, account=MINE, name="A week out") -> str:
     number = uuid.uuid4()
     database.execute("INSERT INTO v3_private.trip_ahead (trip_id, owner_account_id, name, stops) VALUES (%s, %s, %s, %s)",
                      (number, account, name, json.dumps(stops)))
@@ -676,8 +676,8 @@ def asides(database) -> list[tuple]:
 
 
 def test_a_planned_trip_waits_while_its_commander_shops_and_is_back_after_the_last_stop(database):
-    trip = planned(database)
-    planned(database, NINE, THEIRS)
+    trip = a_plan(database)
+    a_plan(database, NINE, THEIRS)
 
     async def scenario(me, them):
         first = await me.sent(NINE, kind="trip", commander=ONE, done=5)
@@ -704,7 +704,7 @@ def test_a_planned_trip_waits_while_its_commander_shops_and_is_back_after_the_la
 
 
 def test_taken_off_by_hand_the_trip_is_back_once_and_then_nothing(database):
-    planned(database)
+    a_plan(database)
 
     async def scenario(me, _):
         await me.sent(NINE, kind="trip", commander=ONE, done=2)
@@ -718,8 +718,8 @@ def test_taken_off_by_hand_the_trip_is_back_once_and_then_nothing(database):
 
 
 def test_an_errand_sets_a_trip_aside_and_another_planned_one_takes_its_place(database):
-    planned(database)
-    planned(database, TRIP + STOPS_AS_SYSTEMS, name="Another")
+    a_plan(database)
+    a_plan(database, TRIP + STOPS_AS_SYSTEMS, name="Another")
 
     async def scenario(me, _):
         await me.sent(NINE, kind="trip", commander=ONE, done=2)
@@ -739,7 +739,7 @@ def test_an_errand_sets_a_trip_aside_and_another_planned_one_takes_its_place(dat
 
 @pytest.mark.parametrize("what", ["deleted", "emptied", "too long ago", "sent again"])
 def test_a_trip_that_is_gone_or_waited_too_long_does_not_come_back(database, what):
-    trip = planned(database)
+    trip = a_plan(database)
 
     async def scenario(me, _):
         await me.sent(NINE, kind="trip", commander=ONE, done=2)
@@ -836,7 +836,7 @@ def test_without_a_table_the_site_says_not_yet_and_takes_it_up_without_a_restart
         database.execute(MIGRATION.read_text(encoding="utf-8"))
         return before, refused, plugin.headers["Retry-After"], (await me.send()).status_code
 
-    assert through(database, scenario) == ({"ready": False, "routes": [], "commanders": [], "sold_out": []}, [503] * 4, "3600", 200)
+    assert through(database, scenario) == ({"ready": False, "routes": [], "commanders": [], "sold_out": [], "waiting": [], "can_wait": []}, [503] * 4, "3600", 200)
 
 
 # -- what has sold out since (migration 061) -----------------------------------------------------

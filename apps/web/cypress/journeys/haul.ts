@@ -553,7 +553,7 @@ describe('What a member does on the Haul page', () => {
         cy.wait('@sellers');
 
         // The one stop that is a long flight from its star says so.
-        cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
+        cy.get('[data-testid=haul-stops] > li').should('have.length', 5);
         cy.get('[data-testid=haul-stops] [data-long-flight]').should(
           'have.length',
           1,
@@ -640,7 +640,7 @@ describe('What a member does on the Haul page', () => {
         // Asked for once, and Haul has it open again on the way back.
         cy.contains('a', 'Back to Where to buy').click();
         cy.get('[data-testid=haul-where-panel]').should('be.visible');
-        cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
+        cy.get('[data-testid=haul-stops] > li').should('have.length', 5);
         cy.get('@sellers.all').should('have.length', 1);
       });
     });
@@ -683,8 +683,13 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=edmc-send]').click();
         cy.wait('@send')
           .its('request.body.stops')
-          .should('have.length', names.length);
-        cy.get('[data-testid=edmc-sent]').should('contain.text', 'stop 1 of 4');
+          .should('have.length', names.length + 1);
+        cy.get('[data-testid=edmc-sent]').should('contain.text', 'stop 1 of 5');
+        // After the last shop comes the site that it is all for.
+        cy.get('[data-testid=haul-bring-to]').should(
+          'contain.text',
+          'Bring what you bought here',
+        );
         cy.contains('[data-testid=haul-stops] > li', names[0]).should(
           'contain.text',
           'Next',
@@ -697,7 +702,7 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=route-box]')
           .scrollIntoView()
           .should('contain.text', names[0])
-          .and('contain.text', 'Stop 1 of 4');
+          .and('contain.text', 'Stop 1 of 5');
         nothingScrollsSideways();
         cy.checkA11y('[data-testid=route-box]');
         cy.get('[data-testid=route-sold-out]').should('not.exist');
@@ -711,7 +716,7 @@ describe('What a member does on the Haul page', () => {
           });
         });
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();
-        cy.get('[data-testid=route-place]').should('have.text', 'Stop 2 of 4');
+        cy.get('[data-testid=route-place]').should('have.text', 'Stop 2 of 5');
         cy.get('[data-testid=route-sold-out]')
           .should('be.visible')
           .and('contain.text', 'sold out 20 minutes ago');
@@ -720,11 +725,11 @@ describe('What a member does on the Haul page', () => {
         // EDMC moved it on meanwhile: the page does not take that back.
         cy.then(() => (kept[0].done = 3));
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();
-        cy.get('[data-testid=route-place]').should('have.text', 'Stop 4 of 4');
+        cy.get('[data-testid=route-place]').should('have.text', 'Stop 4 of 5');
         cy.get('[data-testid=route-box]')
           .should('contain.text', names[3])
           .and('contain.text', 'A long flight in');
-        cy.contains('[data-testid=route-box] summary', 'All 4 stops').click();
+        cy.contains('[data-testid=route-box] summary', 'All 5 stops').click();
         cy.get('[data-testid=route-box] ol > li').should(
           ([first, , , last]) => {
             expect(first.textContent).to.contain('Done');
@@ -734,9 +739,17 @@ describe('What a member does on the Haul page', () => {
         nothingScrollsSideways();
         cy.checkA11y('[data-testid=route-box]');
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();
-        cy.get('[data-testid=route-place]').should('have.text', 'All 4 done');
+        cy.get('[data-testid=route-place]').should('have.text', 'Stop 5 of 5');
+        cy.get('[data-testid=route-box]').should(
+          'contain.text',
+          'Bring what you bought here',
+        );
+        nothingScrollsSideways();
+        cy.checkA11y('[data-testid=route-box]');
+        cy.get('[data-testid=route-box] [data-testid=route-next]').click();
+        cy.get('[data-testid=route-place]').should('have.text', 'All 5 done');
         cy.get('[data-testid=route-box] [data-testid=route-back]').click();
-        cy.get('[data-testid=route-place]').should('have.text', 'Stop 4 of 4');
+        cy.get('[data-testid=route-place]').should('have.text', 'Stop 5 of 5');
         cy.get('[data-testid=route-box] [data-testid=route-off]').click();
         cy.get('[data-testid=route-box]').should('not.exist');
       });
@@ -782,7 +795,7 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=edmc-for]').first().click();
         cy.get('[data-testid=edmc-sent]').should(
           'contain.text',
-          'Test Commander Two: stop 1 of 4 is next.',
+          'Test Commander Two: stop 1 of 5 is next.',
         );
         cy.contains('button', 'Send to Test Commander One too').click();
         cy.get('[data-testid=edmc-sent]').should('have.length', 2);
@@ -800,11 +813,11 @@ describe('What a member does on the Haul page', () => {
           .click();
         cy.contains('[data-testid=route-box]', 'Test Commander Two').should(
           'contain.text',
-          'Stop 2 of 4',
+          'Stop 2 of 5',
         );
         cy.contains('[data-testid=route-box]', 'Test Commander One').should(
           'contain.text',
-          'Stop 1 of 4',
+          'Stop 1 of 5',
         );
         cy.checkA11y('[data-testid=route-box]');
         nothingScrollsSideways();
@@ -1085,7 +1098,7 @@ describe('What a member does on the Haul page', () => {
             cy.get('[data-testid=edmc-send]').click();
             cy.get('[data-testid=edmc-sent]').should(
               'contain.text',
-              `${name}: stop 1 of 1 is next`,
+              `${name}: stop 1 of 2 is next`,
             );
           });
         }
@@ -1118,12 +1131,15 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=haul-fit-panel] [data-testid=edmc-send]').click();
         const [stop] = told.loads.one.answer.stops;
         cy.get('[data-testid=haul-fit-panel] [data-testid=edmc-sent]')
-          .should('contain.text', 'Test Commander One: stop 1 of 1 is next')
+          .should('contain.text', 'Test Commander One: stop 1 of 2 is next')
           .then(() => {
             const [{ commander, stops }] = kept;
             expect(commander).to.equal('F1000061');
-            expect(stops).to.have.length(1);
-            expect(stops[0]).to.include({ market_id: stop.station.market_id });
+            // The shop, and then the carrier the load is for.
+            expect(stops.map(({ market_id }) => market_id)).to.deep.equal([
+              stop.station.market_id,
+              3700000011,
+            ]);
           });
 
         // Where to buy opens on what the load has found already.
@@ -1133,7 +1149,7 @@ describe('What a member does on the Haul page', () => {
             .should('be.visible')
             .and('contain.text', 'Load 1 for Test Commander One')
             .find('[data-testid=haul-stops] > li')
-            .should('have.length', 1)
+            .should('have.length', 2)
             .and('contain.text', stop.station.station_name);
           cy.checkA11y('#haul-where-panel');
           cy.get('[data-testid=haul-back-to-loads]').click();

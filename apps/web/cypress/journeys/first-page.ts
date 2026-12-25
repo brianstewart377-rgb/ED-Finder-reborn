@@ -399,7 +399,7 @@ describe('What a member meets first', () => {
         );
         cy.get('[data-testid=haul-where-open]').click();
         cy.get('[data-testid=haul-find]').click();
-        cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
+        cy.get('[data-testid=haul-stops] > li').should('have.length', 5);
         cy.get('[data-testid=haul-tell-others]').should('not.exist');
         cy.contains('button', 'Send to EDMC').click();
         cy.get('[data-testid=haul-tell-others]')
