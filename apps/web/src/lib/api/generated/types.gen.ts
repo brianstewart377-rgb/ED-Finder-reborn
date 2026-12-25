@@ -989,9 +989,9 @@ export type CodexReported = {
      */
     colour?: string | null;
     /**
-     * Region Id
+     * Region Ids
      */
-    region_id: number;
+    region_ids: Array<number>;
 };
 
 /**
@@ -2045,7 +2045,11 @@ export type ExobiologyCodex = {
     /**
      * Reported
      */
-    reported?: Array<CodexReported> | null;
+    reported: Array<CodexReported>;
+    /**
+     * Reported Kinds
+     */
+    reported_kinds: Array<'life' | 'geology' | 'stars' | 'planets' | 'guardian' | 'thargoid'>;
 };
 
 /**

@@ -75,7 +75,8 @@
 
   let kind = $state<Kind>(LIFE);
   let region = $state<number | null>(null);
-  let wanted = $state<Shown>('reported');
+  /** What they pressed themself, and keep; nothing yet. */
+  let wanted = $state<Shown | null>(null);
   let way = $state<'map' | 'list'>('map');
   let pressed = $state<string | null>(null);
   let panelOpen = $state(false);
@@ -119,11 +120,14 @@
       ]),
     ),
   );
-  /** What others reported is known, and that of life alone. */
-  const others = $derived(kind === LIFE && codex?.reported != null);
+  /** Whether it is known what others reported: of stars and planets it is not. */
+  const others = $derived(codex?.reported_kinds.includes(kind) ?? false);
   const choices = $derived(shownOf(others));
+  /** In the whole galaxy others have reported nearly all there is. In a region
+   * it tells what to look for. */
+  const wish = $derived(wanted ?? (region === null ? 'found' : 'reported'));
   const shown = $derived(
-    choices.some(({ value }) => value === wanted) ? wanted : 'found',
+    choices.some(({ value }) => value === wish) ? wish : 'found',
   );
   const here = $derived(codex?.here?.id ?? null);
   const count = $derived(counts(species, known, region));
@@ -426,7 +430,8 @@
   </div>
   <div class="thanks">
     <p>
-      Names and colours from EDDI and Canonn, pictures from Canonn, with thanks.
+      Names, colours and regions from EDDI and Canonn, pictures from Canonn,
+      with thanks.
     </p>
     <details>
       <summary>About the pictures</summary>

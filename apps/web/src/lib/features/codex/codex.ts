@@ -184,14 +184,14 @@ export function whatIsKnown(
     region.entries.add(key);
     region.species.add(find.species);
   }
-  for (const { species: code, colour, region_id } of codex.reported ?? []) {
+  for (const { species: code, colour, region_ids } of codex.reported) {
     if (!these.has(code)) continue;
     const key = keyOf(code, colour);
-    const already = reported.get(key);
-    if (already) already.add(region_id);
-    else reported.set(key, new Set([region_id]));
-    const region = regionOf(region_id);
-    if (!region.entries.has(key)) region.reported.add(key);
+    reported.set(key, new Set(region_ids));
+    for (const id of region_ids) {
+      const region = regionOf(id);
+      if (!region.entries.has(key)) region.reported.add(key);
+    }
   }
   for (const list of finds.values())
     list.sort((one, other) => one.first_at.localeCompare(other.first_at));

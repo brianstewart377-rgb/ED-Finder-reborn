@@ -308,6 +308,11 @@ as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.
 (<https://us-central1-canonn-api-236217.cloudfunctions.net/query/codex/ref>, read on
 25 December 2026). EDDI's lists do not have them. Their codes and names are taken.
 
+`apps/api/src/edfinder_api/exobiology/codex_regions.json` says in which of the galaxy's 42
+regions each entry of the codex was ever reported. It was made from Canonn's own files of
+codex entries (<https://github.com/canonn-science/Dumpr>) by
+`scripts/dev/codex_regions.py`. Only the regions are taken: no system, no place, no count.
+
 Used with Canonn's permission, given to ED-Finder's owner in December 2026 on condition
 that they are credited. The permission is for ED-Finder: ask Canonn before you use them
 elsewhere. With thanks to Canonn and to everybody who reports to them.

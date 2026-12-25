@@ -10869,217 +10869,148 @@
     {
       "species": "aleoids_04",
       "colour": "k",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "bacterial_01",
       "colour": "f",
-      "region_id": 5
-    },
-    {
-      "species": "bacterial_01",
-      "colour": "f",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "bacterial_05",
       "colour": "ruthenium",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "bacterial_06",
       "colour": "f",
-      "region_id": 5
-    },
-    {
-      "species": "bacterial_06",
-      "colour": "f",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "bacterial_06",
       "colour": "k",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "bacterial_07",
       "colour": "niobium",
-      "region_id": 5
-    },
-    {
-      "species": "bacterial_07",
-      "colour": "niobium",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "bacterial_10",
       "colour": "antimony",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "bacterial_10",
       "colour": "ruthenium",
-      "region_id": 5
-    },
-    {
-      "species": "bacterial_10",
-      "colour": "ruthenium",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "bacterial_10",
       "colour": "tellurium",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "bacterial_12",
       "colour": "a",
-      "region_id": 5
-    },
-    {
-      "species": "bacterial_12",
-      "colour": "a",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "conchas_02",
       "colour": "k",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "conchas_03",
       "colour": "f",
-      "region_id": 5
-    },
-    {
-      "species": "conchas_03",
-      "colour": "f",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "cone",
       "colour": null,
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "fonticulus_06",
       "colour": "g",
-      "region_id": 5
-    },
-    {
-      "species": "fonticulus_06",
-      "colour": "g",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "fungoids_01",
       "colour": "antimony",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "fungoids_01",
       "colour": "ruthenium",
-      "region_id": 5
-    },
-    {
-      "species": "fungoids_01",
-      "colour": "ruthenium",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "osseus_03",
       "colour": "k",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "shrubs_02",
       "colour": "f",
-      "region_id": 5
-    },
-    {
-      "species": "shrubs_02",
-      "colour": "f",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "sphere",
       "colour": null,
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "sphereefgh",
       "colour": null,
-      "region_id": 5
-    },
-    {
-      "species": "sphereefgh",
-      "colour": null,
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "stratum_01",
       "colour": "f",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "stratum_03",
       "colour": "f",
-      "region_id": 5
-    },
-    {
-      "species": "stratum_03",
-      "colour": "f",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "stratum_04",
       "colour": "f",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "stratum_07",
       "colour": "k",
-      "region_id": 5
-    },
-    {
-      "species": "stratum_07",
-      "colour": "k",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "tubus_05",
       "colour": "f",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "tussocks_02",
       "colour": "f",
-      "region_id": 5
-    },
-    {
-      "species": "tussocks_02",
-      "colour": "f",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "tussocks_03",
       "colour": "f",
-      "region_id": 18
+      "region_ids": [18]
     },
     {
       "species": "tussocks_04",
       "colour": "k",
-      "region_id": 5
-    },
-    {
-      "species": "tussocks_04",
-      "colour": "k",
-      "region_id": 18
+      "region_ids": [5, 18]
     },
     {
       "species": "tussocks_08",
       "colour": "f",
-      "region_id": 18
+      "region_ids": [18]
     }
-  ]
+  ],
+  "reported_kinds": ["life", "geology", "guardian", "thargoid"]
 }
