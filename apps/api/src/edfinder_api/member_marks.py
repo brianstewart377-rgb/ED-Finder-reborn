@@ -22,7 +22,9 @@ when they were last on the front page and what it had told them by then
 (last_visit.py). Nor ``listed``: the night a system came on their own list
 (spansh_delta.faction_history), so that nothing seen there before is shown to
 them (factions.py). Nor ``on_board``: each time they said that a commander of
-theirs had nothing on board any more (exobiology/my_samples.py).
+theirs had nothing on board any more (exobiology/my_samples.py). Nor ``trip_aside``:
+how far a commander is on a planned trip that waits in EDMC while they shop
+(trip_aside.py).
 
 A thing without a row is not marked. Every statement here names the member
 whose rows they are, so nobody can read or change another member's.
@@ -56,6 +58,7 @@ SEEN: Final = "seen"
 VISIT: Final = "visit"
 LISTED: Final = "listed"
 ON_BOARD: Final = "on_board"
+TRIP_ASIDE: Final = "trip_aside"
 NOTHING: Final = "nothing"
 # What can be said of each kind of thing.
 MARKS: Final[dict[str, frozenset[str]]] = {

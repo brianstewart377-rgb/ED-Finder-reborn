@@ -4,7 +4,11 @@
 An ordered list of stops with a kind, and how many of them are behind the
 commander. Two kinds: "buying", the stations of Haul's "Where to buy", and "trip",
 the systems of a trip that was planned (edfinder_api/trips_ahead.py). Sending one
-takes the place of the other: a commander has one next stop at a time.
+takes the place of the other: a commander has one next stop at a time. A planned
+trip then waits, and is back when the other list ends (edfinder_api/trip_aside.py).
+
+After the stations to buy at can come those that what was bought is for: a building
+site or the member's own carrier, a stop with no goods.
 
 Whose a list is: the commander's the page sent it to. A list can be nobody's in
 particular, from a build that kept one for an account (``v3_private.route``,
@@ -55,8 +59,8 @@ class RouteGood(BaseModel):
 
 
 class RouteStop(BaseModel):
-    """For buying: a station, and what to buy there. For a trip: a system, and
-    what to do in it."""
+    """For buying: a station, and what to buy there, or nothing where it is brought to.
+    For a trip: a system, and what to do in it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -73,7 +77,7 @@ class RouteStop(BaseModel):
 
     def is_for(self, kind: str) -> bool:
         if kind == BUYING:
-            return self.market_id is not None and self.station is not None and bool(self.goods) and self.words is None
+            return self.market_id is not None and self.station is not None and self.words is None
         return self.market_id is None and self.station is None and self.arrival_ls is None and not self.goods
 
 
@@ -108,6 +112,10 @@ class RouteToSend(BaseModel):
     def _of_its_kind(self) -> RouteToSend:
         if not all(stop.is_for(self.kind) for stop in self.stops):
             raise ValueError("a stop is not one for " + self.kind)
+        if self.kind == BUYING:
+            to_buy = [bool(stop.goods) for stop in self.stops]
+            if not to_buy[0] or to_buy != sorted(to_buy, reverse=True):
+                raise ValueError("where it is brought to comes after what is bought")
         if self.done > len(self.stops):
             raise ValueError("more stops are done than there are")
         if self.starts is not None and self.kind != TRIP:
