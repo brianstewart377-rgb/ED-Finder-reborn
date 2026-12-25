@@ -528,6 +528,8 @@ async def _here(connection: asyncpg.Connection, schema: str | None, account_id: 
 
 
 async def _reported(connection: asyncpg.Connection) -> frozenset[tuple[str, str | None, int]] | None:
+    """All that others have reported, from wherever it is known. This is the one
+    place where another source would join the listener's."""
     async with connection.transaction(readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(targets.STATEMENT_TIMEOUT_MS))
         return await REPORTED.read(connection)
