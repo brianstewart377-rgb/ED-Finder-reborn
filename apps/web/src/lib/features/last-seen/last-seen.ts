@@ -131,9 +131,23 @@ export const anotherOne = (
         (Date.parse(one.seen_at) > foundAt && isThere(one, nowMs))),
   ) ?? null;
 
-/** "playing now", or "9 minutes ago". */
-export const lastHeard = ({ plays, seen_at }: Seen, nowMs: number): string =>
-  plays?.now ? 'playing now' : ago(seen_at, nowMs);
+/** They play, and no place of theirs has come for a while: it may be an old one. */
+export const placeIsOld = (seen: Seen, nowMs: number): boolean =>
+  seen.plays?.now === true && !isThere(seen, nowMs);
+
+/** "playing now", "9 minutes ago", or "playing now, seen 20 hours ago". `here`: their
+ * system is the one that is spoken of, "here 9 minutes ago". */
+export function lastHeard(seen: Seen, nowMs: number, here = false): string {
+  const when = ago(seen.seen_at, nowMs);
+  if (!seen.plays?.now) return here ? `here ${when}` : when;
+  return placeIsOld(seen, nowMs)
+    ? `playing now, ${here ? 'here' : 'seen'} ${when}`
+    : `${here ? 'here ' : ''}playing now`;
+}
+
+/** What to do where `placeIsOld`. */
+export const whyOld = ({ plays, commander }: Seen): string =>
+  `No newer place has come from EDMC${plays?.pc ? ` on ${called(plays.pc, commander ? [commander] : [])}` : ''}. If you have jumped since, tick "Tell ED-Finder which system I'm in" there: in EDMC's Settings, on the ED-Finder tab.`;
 
 /** "Test Commander One is playing on the gaming PC". */
 function isPlaying({ commander, plays }: Seen): string {
@@ -162,8 +176,12 @@ export function whereNow(seen: Seen, nowMs: number): [string, string, string] {
     : [was, system.name, ` ${ago(seen_at, nowMs)}`];
 }
 
-/** Of the system that was just named: "You were seen there 9 minutes ago". */
-export const seenThere = (seen: Seen, nowMs: number): string =>
-  seen.plays?.now && seen.commander && isThere(seen, nowMs)
-    ? `${isPlaying(seen)}, and is there now`
-    : `${seen.commander ? `${seen.commander} was` : 'You were'} seen there ${ago(seen.seen_at, nowMs)}`;
+/** Of the system that was just named: "You were seen there 9 minutes ago". It is named
+ * again where they play and may be somewhere else by now. */
+export const seenThere = (seen: Seen, nowMs: number): string => {
+  if (!seen.plays?.now || !seen.commander)
+    return `${seen.commander ? `${seen.commander} was` : 'You were'} seen there ${ago(seen.seen_at, nowMs)}`;
+  if (!placeIsOld(seen, nowMs)) return `${isPlaying(seen)}, and is there now`;
+  const [who, place, when] = whereNow(seen, nowMs);
+  return `${who} ${place}${when}`;
+};

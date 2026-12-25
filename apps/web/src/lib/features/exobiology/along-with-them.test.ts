@@ -424,6 +424,45 @@ const bothFly = (last: 'One' | 'Two', one: Where, two: Where) => {
 };
 const otherLine = () => screen.queryByTestId('exo-other-place');
 
+it('says of one who plays that their place is an old one, the same in the switch and under the heading', async () => {
+  // The PC they play on sends no place: the last one is of the night before.
+  const oldPlace = (minutesAgo: number) =>
+    both(
+      {
+        who: 'One',
+        at: seen(real.start, minutesAgo),
+        plays: plays('gaming PC'),
+      },
+      {
+        who: 'Two',
+        at: seen(BETWEEN, 36 * 60),
+        plays: { now: false, since: '2026-12-24T11:00:00Z' },
+      },
+    );
+  lastSeen.mockResolvedValue(oldPlace(20 * 60));
+  await open();
+  expect(said()[1][0]).toBe(
+    'Test Commander One, playing now, here 20 hours ago',
+  );
+  expect(line()).toHaveTextContent(
+    `Test Commander One is playing on the gaming PC, and was in ${real.start.name} 20 hours ago.`,
+  );
+  const why = within(line()!).getByRole('button', { name: 'Why so old?' });
+  await fireEvent.click(why);
+  expect(document.body).toHaveTextContent(
+    'No newer place has come from EDMC on the gaming PC.',
+  );
+  expect((await axe.run(document.body)).violations).toEqual([]);
+  // One has come: they are there, and there is nothing to ask about.
+  lastSeen.mockResolvedValue(oldPlace(0));
+  await lookAgain(1);
+  await waitFor(() =>
+    expect(said()[1][0]).toBe('Test Commander One, here playing now'),
+  );
+  expect(line()).toHaveTextContent('and is there now.');
+  expect(screen.queryByText('Why so old?')).toBeNull();
+});
+
 it.each([true, false])(
   'leaves the list with its commander while both fly for half an hour (pressed: %s)',
   async (pressed) => {

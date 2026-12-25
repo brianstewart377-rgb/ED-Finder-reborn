@@ -6,9 +6,11 @@ import {
   chooses,
   goneBy,
   lastHeard,
+  placeIsOld,
   seenThere,
   staysWith,
   whereNow,
+  whyOld,
   type Seen,
 } from './last-seen';
 import type { Chosen } from './whose-place';
@@ -238,6 +240,32 @@ describe('what the pages say of it', () => {
     expect(words(seen('One', 'plays', 60 * 24 * 3, on('gaming PC')))).toBe(
       'Test Commander One is playing on the gaming PC, and was in Sol 3 days ago',
     );
+  });
+
+  it('never says that who plays is still where they were hours ago', () => {
+    const old = seen('One', 'plays', 20 * 60, on('gaming PC'));
+    expect(placeIsOld(old, NOW)).toBe(true);
+    expect(lastHeard(old, NOW)).toBe('playing now, seen 20 hours ago');
+    expect(lastHeard(old, NOW, true)).toBe('playing now, here 20 hours ago');
+    // The line under the heading says the same of it.
+    expect(seenThere(old, NOW)).toBe(
+      'Test Commander One is playing on the gaming PC, and was in Sol 20 hours ago',
+    );
+    expect(whyOld(old)).toContain('from EDMC on the gaming PC. If you have');
+    expect(whyOld(seen('One', 'plays', 90))).toContain('from EDMC. If you');
+    // A place of an hour ago at the most is where they are.
+    const fresh = seen('One', 'plays', 60, on('gaming PC'));
+    expect(placeIsOld(fresh, NOW)).toBe(false);
+    expect(lastHeard(fresh, NOW, true)).toBe('here playing now');
+    // Nothing of it for somebody who does not play, or of whom it is not known.
+    for (const play of ['stopped', 'not known'] as const) {
+      const one = seen('Two', play, 20 * 60);
+      expect(placeIsOld(one, NOW)).toBe(false);
+      expect(lastHeard(one, NOW, true)).toBe('here 20 hours ago');
+      expect(seenThere(one, NOW)).toBe(
+        'Test Commander Two was seen there 20 hours ago',
+      );
+    }
   });
 
   it('says "now" of nobody who has stopped, nor of what was heard of an hour ago', () => {
