@@ -265,6 +265,9 @@ describe('What a member sees in a window between a phone and a desk', () => {
       cy.intercept('GET', '/api/v1/exobiology/unreported*', {
         fixture: 'journeys/exobiology-unreported.json',
       });
+      cy.intercept('GET', '/api/v1/exobiology/codex', {
+        fixture: 'journeys/exobiology-codex.json',
+      });
       cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
       cy.intercept('GET', '/api/v1/haul/carrier-link', {
         fixture: 'journeys/haul/carrier-link.json',
@@ -282,6 +285,7 @@ describe('What a member sees in a window between a phone and a desk', () => {
         ['/exobiology', '[data-testid=exo-row]'],
         ['/exobiology?view=mine', '[data-testid=exo-sample]'],
         ['/exobiology?view=unreported', '[data-testid=exo-unreported]'],
+        ['/exobiology?view=codex', '[data-testid=codex-groups]'],
       ]) {
         open(path);
         cy.get(there).should('exist');

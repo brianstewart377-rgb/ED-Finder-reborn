@@ -67,14 +67,17 @@ async function open(): Promise<void> {
 const text = (testId: string) =>
   screen.getByTestId(testId).textContent!.replace(/\s+/gu, ' ').trim();
 
-it('is a third view, read when it is opened, the nearest first', async () => {
+it('is a view of its own, read when it is opened, the nearest first', async () => {
   render(ExobiologyViews);
   await screen.findByLabelText('Where you are');
   expect(asked).not.toHaveBeenCalled();
-  for (const name of ['Targets', 'My samples'])
-    await fireEvent.keyDown(screen.getByRole('tab', { name }), {
-      key: 'ArrowRight',
-    });
+  // To the last one, and one back.
+  await fireEvent.keyDown(screen.getByRole('tab', { name: 'Targets' }), {
+    key: 'End',
+  });
+  await fireEvent.keyDown(screen.getByRole('tab', { name: 'Not reported' }), {
+    key: 'ArrowLeft',
+  });
   const list = await screen.findByTestId('exo-flown');
   await waitFor(() =>
     expect(screen.getByRole('tab', { name: 'Flown past' })).toHaveFocus(),

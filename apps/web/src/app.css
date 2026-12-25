@@ -316,6 +316,40 @@
   --badge-bad-face: #4a1208;
   --hazard: repeating-linear-gradient(135deg, #5e1408 0 7px, #3a0c05 7px 14px);
 
+  /* The colours that life comes in, as the game calls them (My codex). The same
+     in both looks: they say what a thing looks like, not what a page does. */
+  --life-lime: #b4ea3c;
+  --life-green: #46c95a;
+  --life-emerald: #18b57a;
+  --life-teal: #1a9f9c;
+  --life-turquoise: #36dac8;
+  --life-aquamarine: #84f0cf;
+  --life-cyan: #3fd8f5;
+  --life-blue: #4a90f0;
+  --life-cobalt: #3a5be0;
+  --life-indigo: #6350dc;
+  --life-amethyst: #a06be8;
+  --life-mauve: #c79af0;
+  --life-mulberry: #b0437f;
+  --life-magenta: #ee4fc4;
+  --life-rose: #f58aa8;
+  --life-red: #e8453a;
+  --life-maroon: #96323c;
+  --life-peach: #ffb894;
+  --life-orange: #ff8f2e;
+  --life-gold: #e8b430;
+  --life-ocher: #c4862e;
+  --life-yellow: #f7e04a;
+  --life-sage: #9db88a;
+  --life-white: #f2f4ee;
+  --life-grey: #97a0a8;
+  --life-brown: #8d6146;
+  /* The galaxy that My codex lays its regions over: its core, its arms and the
+     stars in them. */
+  --galaxy-core: #ffce96;
+  --galaxy-arm: #7094cd;
+  --galaxy-star: #e2ecff;
+
   /* A build, in its economy's colour (--economy-colour, set on the tile): how
      much of that colour is laid on the ground, and on the edge of one that is
      only planned; how one being built is part filled (a stripe's turn, where
@@ -420,6 +454,10 @@
   --danger: #ff7a66;
   --alarm: #ff3d2e;
   --focus: #ffe08a;
+
+  --galaxy-core: #ffd696;
+  --galaxy-arm: #e26c1c;
+  --galaxy-star: #ffe0b8;
 
   --font-hud: 'Chakra Petch', 'Inter', sans-serif;
 

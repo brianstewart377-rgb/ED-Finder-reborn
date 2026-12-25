@@ -394,6 +394,64 @@ describe('What a member does on the Exobiology page', () => {
     cy.checkA11y();
   });
 
+  // The site's own answer for real journal lines (tests/test_codex.py holds the
+  // file to the code).
+  it('looks through their codex, by region and by colour, at a desk and on a phone', () => {
+    cy.viewport(1440, 900);
+    aMemberOnExobiology({}, undefined, () => {
+      cy.intercept('GET', '/api/v1/exobiology/codex', {
+        fixture: 'journeys/exobiology-codex.json',
+      }).as('codex');
+    });
+    cy.contains('[role=tab]', 'My codex').click();
+    cy.wait('@codex');
+    cy.get('[data-testid=codex-groups]').should('be.visible');
+    cy.get('[data-testid=codex-counts]').should(
+      'contain.text',
+      'of 42 regions',
+    );
+    // The galaxy is drawn: it is not one colour all over.
+    cy.get('.galaxy canvas').should(($canvas) => {
+      const canvas = $canvas[0] as HTMLCanvasElement;
+      const at = (x: number, y: number) =>
+        canvas
+          .getContext('2d')!
+          .getImageData(canvas.width * x, canvas.height * y, 1, 1).data[3];
+      expect(at(0.495, 0.505)).to.be.greaterThan(at(0.02, 0.02) + 60);
+    });
+    cy.injectAxe();
+    cy.checkA11y();
+    nothingScrollsSideways();
+
+    // A region on the map: only what is known there.
+    cy.get('[data-region="35"]').click();
+    cy.contains('h2', 'Outer Orion Spur').should('be.visible');
+    cy.contains('[data-testid=codex-group]', 'Stratum').within(() => {
+      cy.get('button').first().click();
+      cy.contains('button', 'Lime').click();
+    });
+    cy.get('[data-testid=codex-entry]')
+      .should('be.visible')
+      .and('contain.text', 'Found 3 times')
+      .and('contain.text', 'First found here');
+    cy.checkA11y();
+    cy.get('[data-testid=codex-entry-close]').click();
+    cy.get('[data-testid=codex-entry]').should('not.be.visible');
+
+    cy.viewport(390, 844);
+    nothingScrollsSideways();
+    cy.contains('button', 'List').click();
+    cy.contains('[data-testid=codex-region-list] button', 'Inner Orion Spur')
+      .should('contain.text', 'You are here.')
+      .click();
+    cy.contains('h2', 'Inner Orion Spur').should('be.visible');
+    cy.get('[data-testid=codex-kind-planets]').click();
+    cy.contains('button', 'High metal content world').click();
+    cy.get('[data-testid=codex-entry]').should('contain.text', 'LP 634-1 3');
+    nothingScrollsSideways();
+    cy.checkA11y();
+  });
+
   // The site's own answer for the real systems near a place far out
   // (tests/test_unreported.py holds the file to the code).
   it('copies the name of a system nobody has reported, and is done with it', () => {

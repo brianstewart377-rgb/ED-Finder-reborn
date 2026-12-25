@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The Exobiology page's four views: where to go, what the member has, what
-  // they left behind, and the systems near them that nobody has reported.
+  // The Exobiology page's five views: where to go, what the member has, all they
+  // ever found, what they left behind, and the systems near them that nobody has
+  // reported.
   import { onDestroy, tick, untrack } from 'svelte';
   import { Route } from '@lucide/svelte';
   import { auth } from '$lib/auth/auth';
@@ -18,6 +19,7 @@
   import { createCarried } from './carried.svelte';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
   import FlownPast from './FlownPast.svelte';
+  import MyCodex from '$lib/features/codex/MyCodex.svelte';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import MySamples from './MySamples.svelte';
   import { carriedBy } from './selling';
@@ -27,12 +29,13 @@
   const VIEWS = [
     { id: 'targets', label: 'Targets' },
     { id: 'mine', label: 'My samples' },
+    { id: 'codex', label: 'My codex' },
     { id: 'flown', label: 'Flown past' },
     { id: 'unreported', label: 'Not reported' },
   ] as const;
   type View = (typeof VIEWS)[number]['id'];
 
-  /** The view the address asks for (?view=mine, ?view=flown, ?view=unreported). */
+  /** The view the address asks for (?view=mine, ?view=codex and so on). */
   let { first = 'targets' }: { first?: string | null } = $props();
   const asked = untrack(
     () => VIEWS.find((one) => one.id === first)?.id ?? 'targets',
@@ -213,6 +216,14 @@
         pcs={pcs.keys}
         onbring={bring}
       />{/if}
+  </div>
+  <div
+    id="exo-view-codex"
+    role="tabpanel"
+    aria-labelledby="exo-tab-codex"
+    hidden={view !== 'codex'}
+  >
+    {#if opened.includes('codex')}<MyCodex {where} />{/if}
   </div>
   <div
     id="exo-view-flown"
