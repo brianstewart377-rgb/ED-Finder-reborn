@@ -33,6 +33,7 @@
     newest,
     ofKind,
     paintOfEntry,
+    pictureOf,
     shownOf,
     whatIsKnown,
     type Kind,
@@ -44,6 +45,7 @@
   import GroupRow from './GroupRow.svelte';
   import KindKeys from './KindKeys.svelte';
   import RegionList from './RegionList.svelte';
+  import Swatch from './Swatch.svelte';
 
   let { where }: { where: LastSeen } = $props();
 
@@ -200,6 +202,12 @@
     ]
       .filter(Boolean)
       .join(', ');
+  /** The small picture of the very thing, never of another colour. */
+  function thumbOf(one: ReturnType<typeof entryOf>): string | null {
+    const shown = one && pictureOf(one);
+    return shown?.own ? shown.picture.thumb : null;
+  }
+  const pictured = $derived(latest.some(({ key }) => thumbOf(entryOf(key))));
   const entry = $derived(entryOf(pressed));
   function press(key: string): void {
     pressed = key;
@@ -342,10 +350,11 @@
                 {@const one = entryOf(key)}
                 <li>
                   <button type="button" onclick={() => press(key)}>
-                    <i
-                      aria-hidden="true"
-                      style:--paint={one ? paintOfEntry(one) : undefined}
-                    ></i>
+                    <Swatch
+                      paint={one ? paintOfEntry(one) : undefined}
+                      picture={thumbOf(one)}
+                      wide={pictured}
+                    />
                     <span
                       ><strong>{one?.species.name}</strong><small
                         >{newestLine(one?.colour?.name, find)}</small
@@ -415,7 +424,25 @@
       {/if}
     </section>
   </div>
-  <p class="thanks">Names and colours from EDDI and Canonn, with thanks.</p>
+  <div class="thanks">
+    <p>
+      Names and colours from EDDI and Canonn, pictures from Canonn, with thanks.
+    </p>
+    <details>
+      <summary>About the pictures</summary>
+      <p>
+        Players took them in the game. They are shown with the Canonn Research
+        Group's permission, each with its photographer's name.
+      </p>
+      <p>
+        ED-Finder was created using assets and imagery from Elite Dangerous,
+        with the permission of Frontier Developments plc, for non-commercial
+        purposes. It is not endorsed by nor reflects the views or opinions of
+        Frontier Developments and no employee of Frontier Developments was
+        involved in the making of it.
+      </p>
+    </details>
+  </div>
   <EntryPanel
     open={panelOpen && entry !== null}
     {entry}
@@ -592,19 +619,6 @@
     font-weight: 450;
     line-height: 1.3;
   }
-  .note button > i {
-    flex: none;
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle at 34% 28%,
-      color-mix(in srgb, var(--paint) 35%, var(--text)),
-      var(--paint) 48%,
-      color-mix(in srgb, var(--paint) 62%, var(--bg-void))
-    );
-    box-shadow: 0 0 9px color-mix(in srgb, var(--paint) 55%, transparent);
-  }
   .grow {
     flex: 1;
     min-width: 0;
@@ -633,9 +647,24 @@
     padding: 1rem 0.35rem;
   }
   .thanks {
-    margin: 1.2rem 0.35rem 0;
+    margin: 1.4rem 0.35rem 0;
     color: var(--text-muted);
-    font-size: 0.78rem;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  summary {
+    width: fit-content;
+    padding-block: 0.25rem;
+    color: var(--neon-hi);
+    cursor: pointer;
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  details p {
+    max-width: 48rem;
+    margin-top: 0.3rem;
   }
   .groups {
     display: grid;

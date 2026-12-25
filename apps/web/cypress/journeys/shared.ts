@@ -633,3 +633,16 @@ export function nothingScrollsSideways(): void {
     ).to.be.at.most(page.innerWidth);
   });
 }
+
+/** The pictures of My codex: a drawing, whichever is asked for. */
+export function codexPictures(): void {
+  cy.intercept('GET', '/api/v1/exobiology/codex/pictures/**', {
+    headers: { 'content-type': 'image/svg+xml' },
+    body: `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360">
+      <rect width="640" height="360" fill="#16202e"/>
+      <path d="M0 250Q160 200 320 245T640 230V360H0Z" fill="#7d5a38"/>
+      <path d="M180 270Q230 180 320 200T470 265Q330 310 180 270Z" fill="#b4ea3c"/>
+      <circle cx="520" cy="80" r="34" fill="#ffd9a0"/>
+    </svg>`,
+  }).as('picture');
+}

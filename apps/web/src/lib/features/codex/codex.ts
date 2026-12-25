@@ -8,6 +8,7 @@
 import type {
   CodexColour,
   CodexFind,
+  CodexPicture,
   CodexSpecies,
   ExobiologyCodex,
 } from '$lib/api/client';
@@ -34,6 +35,28 @@ export const paintOfEntry = ({
   colour,
 }: Pick<Entry, 'species' | 'colour'>): string =>
   paintOf(colour ? colour.hue : species.hue);
+
+/** What there is to show of an entry: its own picture, or its species' in the
+ * colour that one is in. `shows` is the colour on it, null where the species has
+ * one look, and `own` whether that is the one that was asked for: a picture of
+ * another colour never goes without saying so. */
+export function pictureOf({
+  species,
+  colour,
+}: Pick<Entry, 'species' | 'colour'>): {
+  picture: CodexPicture;
+  shows: CodexColour | null;
+  own: boolean;
+} | null {
+  if (colour?.picture)
+    return { picture: colour.picture, shows: colour, own: true };
+  const { picture, colours } = species;
+  if (!picture) return null;
+  const shows = colours.find((one) => one.picture?.url === picture.url) ?? null;
+  // Which colour is on it is not known: it would pass for this one.
+  if (colours.length > 0 && !shows) return null;
+  return { picture, shows, own: colours.length === 0 };
+}
 
 export type State = 'found' | 'reported' | 'neither';
 export type Shown = 'found' | 'reported' | 'all';
