@@ -453,7 +453,28 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=codex-entry-close]').click();
     cy.get('[data-testid=codex-entry]').should('not.be.visible');
 
+    // One that is not found yet: where players reported it lately.
+    cy.intercept('GET', '/api/v1/exobiology/codex/places?*', {
+      fixture: 'journeys/exobiology-codex-places.json',
+    }).as('places');
+    cy.contains('[aria-label="What to show"] button', 'All').click();
+    cy.get('[data-species=stratum_07]').contains('button', 'Green').click();
+    cy.wait('@places')
+      .its('request.query')
+      .should('deep.include', { species: 'stratum_07', region: '35' });
+    cy.get('[data-testid=codex-places] li').should('have.length', 5);
+    cy.contains('[data-testid=codex-places] li', 'Bleia Eork XF-L d9-8')
+      .should('contain.text', '45.6 ly')
+      .contains('button', 'Add to trip')
+      .should('be.visible');
+    nothingScrollsSideways();
+    cy.checkA11y();
     cy.viewport(390, 844);
+    cy.get('[data-testid=codex-places]').scrollIntoView();
+    nothingScrollsSideways();
+    cy.checkA11y();
+    cy.get('[data-testid=codex-entry-close]').click();
+    cy.get('[data-testid=codex-entry]').should('not.be.visible');
     nothingScrollsSideways();
     cy.contains('button', 'List').click();
     cy.contains('[data-testid=codex-region-list] button', 'Inner Orion Spur')

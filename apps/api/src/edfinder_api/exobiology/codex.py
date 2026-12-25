@@ -36,6 +36,8 @@ of others, which is not the same as nothing reported. It is two things in one:
     are not counted. The table only grows, and has no index for this. So it is read
     once from its start to its end in small pieces (``PIECE_PAGES``), as far as
     ``LOOK_SECONDS`` allow at a time, and after that only what has been added since.
+    With it come the systems of the newest reports (``PLACES``), for
+    codex_places.py.
 
 It is nobody's own, so it is kept in the process and is one for all.
 
@@ -130,7 +132,7 @@ def kind_of(code: str, sub_category: str | None) -> str | None:
 
 # A system's number says which box of space it is in: from the corner, along z, y
 # and x, the box within its sector and the sector.
-_CORNER_X, _CORNER_Z, _SECTOR_LY = -49_985, -24_105, 1280
+_CORNER_X, _CORNER_Y, _CORNER_Z, _SECTOR_LY = -49_985, -40_985, -24_105, 1280
 
 
 def region_number(name: str | None) -> int | None:
@@ -138,15 +140,21 @@ def region_number(name: str | None) -> int | None:
     return regions.NAMES.index(name) if name else None
 
 
-def region_of_box(id64: int) -> int | None:
-    """The region of a system's box, where all of the box is in one; None at a
-    border, and outside them all."""
+def box(id64: int) -> tuple[tuple[float, float, float], int]:
+    """The middle of a system's box, and how long its sides are."""
     bits, rest = 7 - (id64 & 7), id64 >> 3
     edge = _SECTOR_LY >> bits
     z = rest & ((1 << (bits + 7)) - 1)
-    # Above z lies y, with one bit less, which says nothing of the region.
+    # y has one bit less.
+    y = (rest >> (bits + 7)) & ((1 << (bits + 6)) - 1)
     x = (rest >> (bits + 7 + bits + 6)) & ((1 << (bits + 7)) - 1)
-    middle = (_CORNER_X + (x + 0.5) * edge, 0.0, _CORNER_Z + (z + 0.5) * edge)
+    return (_CORNER_X + (x + 0.5) * edge, _CORNER_Y + (y + 0.5) * edge, _CORNER_Z + (z + 0.5) * edge), edge
+
+
+def region_of_box(id64: int) -> int | None:
+    """The region of a system's box, where all of the box is in one; None at a
+    border, and outside them all."""
+    middle, edge = box(id64)
     found = regions.within(middle, edge / 2)
     return region_number(next(iter(found))) if len(found) == 1 and regions.at(middle) else None
 
@@ -353,13 +361,20 @@ READY_SQL = "SELECT to_regclass('v3_observe.codex_sighting') IS NOT NULL"
 PAGES_SQL = """
 SELECT pg_relation_size('v3_observe.codex_sighting') / current_setting('block_size')::bigint
 """
-# The rows between two places in the table itself ("(0,0)").
+# The rows between two places in the table itself ("(0,0)"): of each entry in each
+# region the newest.
 PIECE_SQL = """
-SELECT DISTINCT species_code, region
-  FROM v3_observe.codex_sighting
- WHERE ctid >= $1::text::tid AND ctid < $2::text::tid
-   AND region BETWEEN 1 AND 42
+SELECT species_code, region, system_id64, seen_at
+  FROM (SELECT species_code, region, system_id64, extract(epoch FROM source_record_ts)::bigint AS seen_at,
+               row_number() OVER (PARTITION BY species_code, region ORDER BY source_record_ts DESC) AS place
+          FROM v3_observe.codex_sighting
+         WHERE ctid >= $1::text::tid AND ctid < $2::text::tid
+           AND region BETWEEN 1 AND 42) AS newest
+ WHERE place <= $3
 """
+# So many systems are kept of an entry in a region. An entry has 20 reports in a
+# region only where it is common, and then any of them will do.
+PLACES: Final = 20
 PIECE_PAGES: Final = 2_000
 LOOK_SECONDS: Final = 1.0
 KEPT_SECONDS: Final = 600.0
@@ -385,10 +400,35 @@ class Reported:
     """What the listener's table has, as far as it has been read."""
 
     def __init__(self) -> None:
-        self._found: set[tuple[str, str | None, int]] = set()
+        # The systems of the newest reports of each, the newest first. Each is one
+        # number, the time before the system: there may be some hundred thousand.
+        self._found: dict[tuple[str, str | None, int], tuple[int, ...]] = {}
         self._next = 0
         self._begun_at = self._looked_at = float("-inf")
         self._one_at_a_time = asyncio.Lock()
+
+    @property
+    def read_through(self) -> bool:
+        """Whether all the table has been read since the site was started."""
+        return self._looked_at != float("-inf")
+
+    def places(self, species: str, colour: str | None, region: int | None) -> list[tuple[int, int]]:
+        """The systems it was reported in, there or anywhere, those of the newest
+        reports first: the region of each, and its number."""
+        kept = [(one, where) for where in ([region] if region else range(1, len(regions.NAMES)))
+                for one in self._found.get((species, colour, where), ())]
+        return [(where, one & BIGGEST_ID) for one, where in sorted(kept, reverse=True)]
+
+    def _keep(self, rows: Rows) -> None:
+        added: dict[tuple[str, str | None, int], list[int]] = {}
+        for row in rows:
+            added.setdefault((*told_apart(row["species_code"].casefold()), row["region"]), []).append(
+                row["seen_at"] << 63 | row["system_id64"])
+        for key, places in added.items():
+            newest: dict[int, int] = {}
+            for one in sorted((*places, *self._found.get(key, ())), reverse=True):
+                newest.setdefault(one & BIGGEST_ID, one)
+            self._found[key] = tuple(newest.values())[:PLACES]
 
     async def read(self, connection: asyncpg.Connection) -> frozenset[tuple[str, str | None, int]] | None:
         """Each species, colour and region that was reported. None where nothing
@@ -414,8 +454,7 @@ class Reported:
             if time.monotonic() - began > LOOK_SECONDS:
                 return False
             end = self._next + PIECE_PAGES
-            for row in await connection.fetch(PIECE_SQL, f"({self._next},0)", f"({end},0)"):
-                self._found.add((*told_apart(row["species_code"].casefold()), row["region"]))
+            self._keep(await connection.fetch(PIECE_SQL, f"({self._next},0)", f"({end},0)", PLACES))
             # The last page may not be full yet.
             self._next = min(end, max(pages - 1, 0))
             if end >= pages:
