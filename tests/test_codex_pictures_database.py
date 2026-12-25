@@ -115,7 +115,7 @@ def test_members_finds_are_fetched_first_and_nobody_is_named(pictures, monkeypat
 def test_members_lines_are_looked_up_by_their_kind(many_members):  # noqa: F811
     """At the size of the Pi's table, which must never be read as a whole."""
     plan = many_members.execute("EXPLAIN (FORMAT JSON) " + job.FOUND_SQL).fetchone()[0][0]["Plan"]
-    nodes = plan_nodes(plan)
+    nodes = list(plan_nodes(plan))
     assert not [node for node in nodes if node["Node Type"] == "Seq Scan" and node["Relation Name"] == "journal_event"]
     looks = [node["Index Cond"] for node in nodes if node.get("Index Name", "").startswith("journal_event")]
     assert looks and all("owner_account_id" in look and "event_type" in look for look in looks), looks
