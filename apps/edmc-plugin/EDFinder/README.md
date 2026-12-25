@@ -123,6 +123,10 @@ clipboard, to paste into the game's galaxy map.
 - **It moves on by itself** when you have docked at the stop and left. If you
   bought some of it and not all, it stays, with what is left to buy, since you may
   be coming back for the rest.
+- **The last stop is where the goods go:** the building site that needs them, or your own
+  carrier when the list is a load for it. EDMC says "bring it to", with the system to copy.
+  When you leave a shop with only a part of what is to buy there, it names the site first,
+  and then the shop you are coming back to.
 - **Sold out:** when something you still have to buy there was gone the last time a
   player looked at that market, a line says so: "Steel sold out 20 minutes ago". That
   is ED-Finder's to know, the same as on its pages. It is off the shelf then, but may
@@ -131,8 +135,9 @@ clipboard, to paste into the game's galaxy map.
   make a list of systems and put it in a good order. **Send to EDMC** there shows them
   one after another, with your note for the stop if it has one, and it moves on when
   you have been in a system and jumped out.
-  There is one list at a time: a trip takes the place of the stops to buy at, and the
-  other way round.
+  There is one list at a time. A trip you planned waits while you shop, and is back when
+  you have left the last of those stops, or taken them off: "Back to your trip". It waits
+  for two weeks at most.
 - **With two commanders** each has a list of their own. ED-Finder's page asks whom
   you send the stops to, and EDMC shows those of the commander who is flying. While
   you have not started the game since EDMC, it shows the stops you sent last, and says
@@ -207,13 +212,29 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   next stop, goes on the clipboard by itself: open the galaxy map and paste. It says so in
   EDMC's window. It takes the place of what you had copied, and does it once for each
   system. Where the game does not write every scan, in a system scanned long ago, it is
-  not sure and copies nothing: use **Copy name**.
+  not sure and copies nothing: use **Copy name**. While you shop for a build: when all is
+  bought at a stop the next one's system is copied, when you leave with a part of it that of
+  the site, and at the site that of the shop you are going back to.
 - **Draw what to do here over the game.** The planet to go to first (or the one you are at,
   with its kinds of life) and the next, and the next system. It needs an overlay
   plugin, as the tracker does. It starts low on the right, where SrvSurvey draws nothing by
   default; **Where on the screen** beside the box moves it. While there is something to do in
   the system these lines have the screen, and the tracker's wait: there is only ever one of
   the two. They are not there while you are docked.
+
+### When your carrier jumps
+
+Once you have asked for a jump, EDMC's main window counts down: "Your carrier leaves in 6
+min for Achenar". After it: "can jump again in about 4 min", and then that it can. The lines
+over the game say it too. With two carriers it says which. There is nothing to switch on, and
+nothing is sent for it.
+
+- It goes by the lines the game writes on this PC, for every commander you play on it.
+- **A jump asked for on your other PC** is there within a minute, if **Tell ED-Finder where
+  my fleet carrier is** is ticked on that one: ED-Finder says it with its answer about your
+  stops.
+- The game does not write how long the wait after a jump is. About five minutes is what
+  players report.
 
 What it looks like in a VR headset has not been tried.
 

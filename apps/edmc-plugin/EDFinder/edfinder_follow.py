@@ -70,6 +70,8 @@ class Reader:
         if wanted and self.wants(str(kind)) and self.fid and FID.fullmatch(self.fid):
             self.sender.add(self.fid, slim(entry), self.docked)
             queued = True
+        if self.live and self.sender.carriers is not None:
+            self.sender.carriers.line(entry)
         if self.live and self.fid and FID.fullmatch(self.fid):
             place = place_of(entry)
             if place is not None:

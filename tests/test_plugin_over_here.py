@@ -42,6 +42,9 @@ class Trip:
     def trips_next(self):
         return self.after
 
+    def copy_next(self):
+        return None
+
     def said(self):
         return types.SimpleNamespace(lines=lambda: ["At stop 1 of 2: Achenar", "Here: Stratum Tectonicas on A 2"])
 
@@ -285,5 +288,6 @@ def test_on_a_trip_it_is_the_trips_next_stop(clipboard, monkeypatch):
 
 def test_the_words_beside_the_boxes_and_the_guide_say_the_same():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    assert "While you shop for a build" in plugin.COPY_NEXT_MEANS and "While you shop for a build" in guide
     for said in (plugin.COPY_NEXT, plugin.DRAW_HERE, "Where on the screen", "EDMCModernOverlay"):
         assert said in guide, said

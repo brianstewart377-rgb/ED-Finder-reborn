@@ -807,6 +807,88 @@ def test_what_an_older_plugin_kept_is_read_and_no_more_than_some_lists_are_kept(
     assert before not in pilot.route._all_bought()
 
 
+# -- where the goods go -------------------------------------------------------------------------
+
+SITE = {"system_id64": "164098653", "system": "Achenar", "market_id": 3963439106, "station": "Test Site"}
+# Each shop in a system of its own.
+SHOPS = [{**STOPS[0], "system_id64": "5", "system": "LP 634-1"}, STOPS[1]]
+
+
+@pytest.fixture
+def builder():
+    one = Pilot()
+    one.site.send([*SHOPS, SITE])
+    one.later(0)
+    return one
+
+
+def all_of(pilot, stop):
+    for good in range(len(STOPS[stop]["goods"])):
+        pilot.buy(good, stop=stop)
+
+
+def to_copy(pilot):
+    found = pilot.route.copy_next()
+    return found and found[1]
+
+
+def test_after_the_last_shop_it_is_brought_to_the_site(builder):
+    assert to_copy(builder) is None
+    for number, shop in enumerate(SHOPS):
+        builder.dock(shop["market_id"])
+        assert to_copy(builder) is None
+        all_of(builder, number)
+        # All is bought: the next name, before they leave.
+        assert to_copy(builder) == ("Sol", "Achenar")[number]
+        builder.line("Undocked")
+    assert builder.lines() == ["Stop 3 of 3: bring it to Test Site", "Achenar"]
+    assert builder.route.said().system == "Achenar" and to_copy(builder) is None
+    builder.dock(SITE["market_id"])
+    assert builder.lines()[-1] == "It moves on when you leave"
+    builder.line("Undocked")
+    assert builder.lines() == ["All 3 stops done"]
+
+
+def test_between_two_loads_it_names_the_site_and_then_the_shop_again(builder):
+    good, more = STOPS[0]["goods"][0], STOPS[0]["goods"][0]["tonnes"] - 5
+
+    def fetches():
+        builder.dock(FIRST)
+        builder.buy(0, tonnes=5)
+        builder.line("Undocked")
+    fetches()
+    assert builder.place() == 0
+    assert builder.lines() == ["Bring it to Test Site", "Achenar", "Then back to %s in LP 634-1 for the rest" % STOPS[0]["station"]]
+    first = builder.route.copy_next()
+    assert first[1] == "Achenar" == builder.route.said().system
+    # Somewhere else on the way changes nothing.
+    builder.dock(ELSEWHERE)
+    builder.line("Undocked")
+    assert builder.lines()[0] == "Bring it to Test Site"
+    builder.dock(SITE["market_id"])
+    assert to_copy(builder) == "LP 634-1" and "%s %d t" % (good["name"], more) in builder.lines()[-1]
+    builder.line("Undocked")
+    fetches()
+    # The next load is copied again.
+    assert builder.route.copy_next()[1] == "Achenar" and builder.route.copy_next() != first
+    builder.route.next()
+    assert builder.lines()[0].startswith("Next stop 2 of 3") and to_copy(builder) is None
+
+
+def test_nothing_is_copied_for_the_system_they_are_in(builder):
+    builder.line("FSDJump", SystemAddress=int(STOPS[1]["system_id64"]))
+    builder.dock(FIRST)
+    all_of(builder, 0)
+    assert to_copy(builder) is None
+
+
+def test_a_list_from_before_ends_with_the_last_shop(pilot):
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    pilot.line("Undocked")
+    assert pilot.lines()[0].startswith("Next stop 1 of 3") and to_copy(pilot) is None
+
+
 # -- a trip -------------------------------------------------------------------------------------
 
 SOL, ACHENAR, FAR = 10477373803, 164098653, 5
@@ -918,6 +1000,22 @@ def test_edmc_started_in_the_system_of_a_trip():
     assert one.lines()[0] == "At stop 1 of 2: Achenar"
     one.line("FSDJump", SystemAddress=None)
     assert one.place() == 1
+
+
+def test_a_trip_that_waited_is_back_with_the_answer_to_the_last_move(pilot):
+    """The site puts it back (tests/test_my_route.py): here it is another list in its answer."""
+    def back():
+        pilot.site.now = {**pilot.site.now, "route_id": str(uuid.uuid4()), "kind": "trip", "stops": [*TRIP, *TRIP], "done": 1}
+        return 200, {"moved": True, "route": pilot.site.now}
+    for _ in STOPS:
+        pilot.route.next()
+    pilot.site.answers = [back]
+    pilot.later(0)
+    assert pilot.lines() == ["Back to your trip. Next stop 2 of 4: Sol"]
+    pilot.line("FSDJump", SystemAddress=SOL)
+    assert pilot.lines()[0] == "At stop 2 of 4: Sol"
+    pilot.line("FSDJump", SystemAddress=FAR)
+    assert pilot.lines()[0] == "Next stop 3 of 4: Achenar"
 
 
 def test_only_a_system_of_a_trip_still_to_go_to_is_being_on_a_trip(tripper, pilot):

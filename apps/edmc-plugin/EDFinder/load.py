@@ -100,6 +100,7 @@ it uses:
 - edfinder_watcher.py: what the window shows of the site you are at;
 - edfinder_life.py: which planet of the system to go to first, and what is left there.
   It reads species_prices.json (made from EDDI's figures: LICENSE-APACHE);
+- edfinder_carriers.py: when a carrier of yours leaves, and when it can jump again;
 - edfinder_choices.py: the settings kept, the boxes and their words;
 - edfinder_sending.py: the queue and the sending of it, and the plugin's version;
 - edfinder_follow.py: reading the journals as the game writes them;
@@ -156,7 +157,7 @@ def _own_file(name: str) -> Any:
 
 
 # The files nothing works without, each after those it uses: it finds them loaded.
-NEEDED = ("edfinder_journal", "edfinder_watcher", "edfinder_life", "edfinder_choices", "edfinder_sending",
+NEEDED = ("edfinder_journal", "edfinder_watcher", "edfinder_life", "edfinder_carriers", "edfinder_choices", "edfinder_sending",
           "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
 # After the first that is not there, no other is tried.
@@ -165,6 +166,7 @@ if WHOLE:
     import edfinder_settings_page as settings_page
     import edfinder_window as window
     import edfinder_wiring as wiring
+    from edfinder_carriers import Carriers
     from edfinder_choices import tell_of_the_new
     from edfinder_follow import FOLLOW_RECENT_SECONDS, Follower
     from edfinder_journal import _capi_time, fleet_carrier_event
@@ -193,10 +195,12 @@ def _game_running() -> bool:
 
 def plugin_start3(plugin_dir: str) -> str:
     wiring._game_runs = _game_running
+    wiring._carriers = Carriers()
     if route is not None:
         wiring._route = route.Route(_ask_route, _settings, safe_address, _config, _game_running,
                                     explores=lambda: _explore_choice().on())
         wiring._route.on_change = _stops_changed
+        wiring._route.on_carriers = wiring._carriers.told
     if tracker is not None:
         wiring._tracker = tracker.Tracker(_ask_tracker, _settings, safe_address, _journal_folder,
                                           tracker.Choices(_config), running=_game_running)
@@ -204,9 +208,11 @@ def plugin_start3(plugin_dir: str) -> str:
             wiring._tracker.over = over_game.OverGame(wiring._tracker)
             wiring._over = over_game.HereOverGame(wiring._tracker.over, wiring._over_here)
         wiring._tracker.route = wiring._route
+        wiring._tracker.carriers = wiring._carriers.lines
     wiring._sender = Sender(wiring._tracker.listening(_post) if wiring._tracker is not None else _post,
                             _settings, _tell, _choice(), explore=_explore_choice(), carrier=_carrier_choice(),
                             unread=_unread(), kept=Taken(_config))
+    wiring._sender.carriers = wiring._carriers
     if _explore_choice().on():
         wiring._sender.kept.begin(time.time())
     tell_of_the_new(_config(), _unread())

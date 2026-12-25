@@ -19,6 +19,7 @@ COPY, COPIED = "Copy name", "Copied"
 # EDMC's window is as wide as the widest line in it: a longer one goes on below, so that
 # the window does not grow and shrink with what is said. The first stands beside a name.
 WIDEST, WIDEST_STATUS = 420, 350
+CARRIERS_EVERY_MS = 2_000
 
 
 def _show_status(_event: Any = None) -> None:
@@ -83,6 +84,12 @@ def _show_planets(_event: Any = None) -> None:
     if wiring._life is not None and _ui.get("planets") is not None:
         _show_lines("planets", "\n".join(whole_parts(line) for line in wiring._life.lines()))
         _copy_when_done()
+
+
+def _look_at_the_carriers() -> None:
+    """A minute less, now and then."""
+    _show_lines("carriers", "\n".join(wiring._carriers.lines()) if wiring._carriers is not None else "")
+    _ui["frame"].after(CARRIERS_EVERY_MS, _look_at_the_carriers)
 
 
 def _show_or_hide(name: str, shown: bool) -> None:
@@ -215,6 +222,8 @@ def plugin_app(parent: Any) -> Any:
     _ui["goods"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
     if wiring._route is not None:
         wiring._route.attach(frame, 3)
+    _ui["carriers"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
+    _ui["carriers"].grid(row=10, column=0, columnspan=2, sticky=tk.EW)
     _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["planets"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
     _ui["target"] = tk.Frame(frame)
@@ -264,6 +273,7 @@ def plugin_app(parent: Any) -> Any:
     frame.bind("<Map>", _on_the_screen)
     for name in ("site", "goods", "planets"):
         _show_lines(name, "")
+    _look_at_the_carriers()
     _on_the_screen()
     _show_deaths_line()
     _show_unread()

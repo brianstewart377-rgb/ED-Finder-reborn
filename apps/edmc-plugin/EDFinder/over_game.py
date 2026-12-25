@@ -127,12 +127,12 @@ class HerePlace(Place):
 
 
 def lines_of(view: Any, place: Place, dark: bool) -> "dict[str, Any]":
-    """The lines to draw, by their ids; none when there is nothing to fetch.
-    ``dark``: whether there is a dark ground behind them."""
+    """The lines to draw, by their ids; none when there is nothing to fetch and no
+    carrier about to jump. ``dark``: whether there is a dark ground behind them."""
     normal, marked, quiet = ON_DARK if dark else ON_NOTHING
     stop = view.stop
     done = view.other or view.progress is None or not view.rows
-    if done and stop is None:
+    if done and stop is None and not view.carriers:
         return {}
     left, top = place.corner()
     out: "dict[str, Any]" = {}
@@ -155,6 +155,10 @@ def lines_of(view: Any, place: Place, dark: bool) -> "dict[str, Any]":
             for number, text in enumerate(textwrap.wrap(words, LETTERS, max_lines=most, placeholder="…")):
                 top += LINE_HIGH
                 line("%s%d" % (name, number), text, colour)
+    # Before the goods, which can be many or none.
+    for number, text in enumerate(part for one in view.carriers for part in textwrap.wrap(one, LETTERS)):
+        top += LINE_HIGH
+        line("carrier%d" % number, text, normal)
     if done or (stop is not None and not view.mark):
         return out
     for number, text in enumerate(textwrap.wrap(view.load, LETTERS, max_lines=LOAD_LINES, placeholder="…")):
