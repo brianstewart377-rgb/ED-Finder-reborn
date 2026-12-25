@@ -22,7 +22,7 @@ from tests.test_codex_pictures import canonn, picture_file  # noqa: E402, F401
 from tests.test_my_samples_database import DAY, many_members, on_a_pool, send, site  # noqa: E402, F401
 from tests.helpers import my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import plan_nodes  # noqa: E402
-from edfinder_api.exobiology import codex_pictures as kept  # noqa: E402
+from edfinder_api.exobiology import codex, codex_pictures as kept  # noqa: E402
 from edfinder_api.exobiology.my_samples import species_code  # noqa: E402
 from spansh_delta import codex_picture_maker as maker  # noqa: E402
 from spansh_delta import codex_pictures as job  # noqa: E402
@@ -196,6 +196,7 @@ def test_what_the_api_reads_is_what_was_kept(pictures):
     async def work(pool):
         async with pool.acquire() as connection:
             every = await kept.listed(connection)
+            assert (await codex.read(connection, None, upload.MINE)).pictures == every
             one = every[CODES[1]]
             return every, one, [await kept.copy(connection, one.code, digest, which)
                                 for digest in (one.digest, "0" * 16) for which in ("picture", "thumb")]
@@ -212,6 +213,7 @@ def test_before_the_migration_there_are_none_and_nothing_goes_wrong(pictures, tm
 
     async def work(pool):
         async with pool.acquire() as connection:
+            assert (await codex.read(connection, None, upload.MINE)).pictures == {}
             return await kept.listed(connection), await kept.copy(connection, "a", "0" * 16, "thumb")
     assert on_a_pool(pictures.connection, work) == ({}, None)
     # And it may go on twice.
