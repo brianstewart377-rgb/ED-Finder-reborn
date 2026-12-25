@@ -12,6 +12,12 @@ What the lines say, and what they do not:
   * ``SellOrganicData`` names each sample sold by species and variant, not by
     the planet it is from. With several alike on board and fewer sold, one
     whose bonus agrees with the sale goes first, then the oldest.
+  * ``WasLogged`` false on a sample does not say that the first-time bonus is
+    there. In 2026 the game wrote it on samples from planets that somebody had
+    walked on before too, and most of those paid none. So where the member's own
+    first scan of the planet says that somebody had (before_them.py), the bonus is
+    not known, and no sum counts it. Never walked on before and not logged: it is
+    counted. Where no scan said, ``WasLogged`` is all there is to go by.
   * A cartographic sale names systems. It takes every scan made there before.
   * After ``Died``, the game's next ``Resurrect`` says how the member came
     back: "recover" and "rejoin" are for a member who was on foot or in an SRV.
@@ -81,9 +87,11 @@ import uuid
 import asyncpg
 
 from edfinder_api import member_marks
+from edfinder_api.exobiology.before_them import walked_on
 from edfinder_api.exobiology.rules import RULES
 from edfinder_api.haul import keys
 from edfinder_api.journal.commanders import verified_commanders
+from edfinder_api.journal.firsts import QUERY_TIMEOUT_SECONDS
 from edfinder_api.journal.holes import Hole, last_hole, only_hole
 
 PRICES: Final[dict[str, dict[str, Any]]] = {
@@ -396,6 +404,10 @@ def _sample(row: Mapping[str, Any], scans: int, before: Sample | None) -> Sample
                   logged if isinstance(logged, bool) else None, scans)
 
 
+def _planet(sample: Sample) -> tuple[str, str]:
+    return sample.system_id64, sample.body_id
+
+
 def _place(sample: Sample) -> tuple[str, str, str]:
     return sample.system_id64, sample.body_id, sample.species
 
@@ -589,8 +601,8 @@ class Unsold:
 
     @property
     def worth_cr(self) -> int:
-        """What it adds to the sum: the bonus only where the game itself said
-        that nobody had logged the species there."""
+        """What it adds to the sum: with the bonus only where it is probably there
+        (``bonus``)."""
         if self.value_cr is None or self.sample.scans < 3:
             return 0
         return self.value_cr * (MULTIPLIER if self.bonus == BONUS_YES else 1)
@@ -664,10 +676,12 @@ class View:
         return self.samples_cr + (self.scans.worth_cr if self.scans else 0)
 
 
-def bonus(sample: Sample, lived_in: bool) -> str:
+def bonus(sample: Sample, lived_in: bool, walked_on_before: bool = False) -> str:
+    """Whether the first-time bonus is there. On a planet that somebody had walked
+    on before the member, "not logged" proves nothing."""
     if lived_in or sample.was_logged is True:
         return BONUS_NO
-    return BONUS_YES if sample.was_logged is False else BONUS_UNKNOWN
+    return BONUS_YES if sample.was_logged is False and not walked_on_before else BONUS_UNKNOWN
 
 
 @dataclass(frozen=True)
@@ -690,13 +704,16 @@ class Read:
     plugin_sends: bool = False
     # Of each commander who has one, the sale to tell of.
     unseen: Mapping[uuid.UUID, Unseen] = field(default_factory=dict)
+    # The planets that somebody had walked on before the member, by system and body.
+    walked: frozenset[tuple[str, str]] = frozenset()
 
 
 def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
     price = PRICES.get(sample.species, {})
     body_name, system_name = read.names.get((sample.system_id64, sample.body_id), (None, None))
     return Unsold(sample, price.get("name") or sample.called or sample.species or "Not known", system_name, body_name,
-                  price.get("value_cr"), bonus(sample, sample.system_id64 in read.lived_in), commander)
+                  price.get("value_cr"), 
+                  bonus(sample, sample.system_id64 in read.lived_in, _planet(sample) in read.walked), commander)
 
 
 def _scans(rows: Rows, mine: Carried, complete: bool) -> Scans:
@@ -946,12 +963,13 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
         places = sorted({(one.system_id64, one.body_id) for mine in found.values()
                          for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))})
         names = await connection.fetch(NAMES_SQL, account_id, [one[0] for one in places], [one[1] for one in places])
+        walked = await walked_on(connection, account_id, places)
         lived_in = await _lived_in(connection, (
             one for mine in found.values()
             for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))))
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                lived_in, fids, seen, heard_at, sends, unseen)
+                lived_in, fids, seen, heard_at, sends, unseen, walked)
 
 
 # -- what a death took, for the flight log --------------------------------------------
@@ -974,19 +992,26 @@ def worth_of(samples: Iterable[Sample], read: Read) -> int:
     return sum(_unsold(one, read).worth_cr for one in samples)
 
 
-async def finished_in(connection: asyncpg.Connection, rows: Rows) -> tuple[int, int]:
+async def finished_in(connection: asyncpg.Connection, account_id: uuid.UUID, rows: Rows) -> tuple[int, int]:
     """How many samples were finished in some of one commander's ``ScanOrganic``
     lines, and what they pay, by the rules of what they carry; sold or lost since
     makes no difference. A species taken twice on one planet is one: only one of
     the two can have been sold. One with no price here adds nothing to the sum."""
     samples = carried(rows).samples
-    return len(samples), worth_of(samples, Read({}, {}, {}, (), lived_in=await _lived_in(connection, samples)))
+    return len(samples), worth_of(samples, Read(
+        {}, {}, {}, (), lived_in=await _lived_in(connection, samples),
+        walked=await walked_on(connection, account_id, _planets(samples), QUERY_TIMEOUT_SECONDS)))
 
 
-def lost(mine: Carried, scans: Rows | None, lived_in: Collection[str]) -> Lost | None:
+def _planets(samples: Iterable[Sample]) -> list[tuple[str, str]]:
+    return sorted({_planet(one) for one in samples})
+
+
+def lost(mine: Carried, scans: Rows | None, lived_in: Collection[str],
+         walked: Collection[tuple[str, str]] = ()) -> Lost | None:
     """What ``mine``, as it was when the member died, came to. None where the
     scans are not known: a sum without them would be too little."""
-    read = Read({}, {}, {}, (), lived_in=frozenset(lived_in))
+    read = Read({}, {}, {}, (), lived_in=frozenset(lived_in), walked=frozenset(walked))
     samples = worth_of(mine.samples, read)
     if mine.last_death is None or not mine.last_death.ship_lost:
         return Lost(len(mine.samples), 0, samples, len(mine.older))
@@ -1015,10 +1040,12 @@ async def lost_in(connection: asyncpg.Connection, account_id: uuid.UUID, command
                 before = at - timedelta(microseconds=1)
                 if hole := await _hole(connection, account_id, commander_id, mine, scans.get(at) or (), before):
                     until[at] = carried(rows, [at], hole, said).until[at]
-            lived_in = await _lived_in(connection, (one for mine in until.values() for one in mine.samples))
+            samples = [one for mine in until.values() for one in mine.samples]
+            lived_in = await _lived_in(connection, samples)
+            walked = await walked_on(connection, account_id, _planets(samples))
     except asyncpg.QueryCanceledError:
         return dict.fromkeys(deaths)
-    return {at: lost(until[at], scans.get(at), lived_in) if at in until else None for at in deaths}
+    return {at: lost(until[at], scans.get(at), lived_in, walked) if at in until else None for at in deaths}
 
 
 async def _lived_in(connection: asyncpg.Connection, samples: Iterable[Sample]) -> frozenset[str]:

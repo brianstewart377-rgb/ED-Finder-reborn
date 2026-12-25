@@ -376,7 +376,7 @@ async def one_trip(pool: asyncpg.Pool, account_id: uuid.UUID, trip_id: uuid.UUID
         before = await conn.fetchrow(
             flight_log.BEFORE_SQL, account_id, trip.commander_id, list(JUMPS), jumps[0]['event_timestamp'],
             timeout=flight_log.QUERY_TIMEOUT_SECONDS) if jumps else None
-        finished, sampled_cr = await finished_in(conn, samples)
+        finished, sampled_cr = await finished_in(conn, account_id, samples)
         planned = await _stops_planned(conn, account_id, trip, zone)
     # A long trip takes the processor a while: not on the thread that answers
     # everybody else.

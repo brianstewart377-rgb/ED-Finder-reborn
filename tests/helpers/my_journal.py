@@ -20,7 +20,7 @@ from pathlib import Path
 import uuid
 from typing import Any
 
-from edfinder_api.exobiology import my_samples
+from edfinder_api.exobiology import before_them, my_samples
 from edfinder_api.journal import holes
 from edfinder_api.journal.event_contract import strip_payload
 from edfinder_api.journal.identity import event_identity
@@ -229,6 +229,25 @@ def carried_by(lines: list[dict[str, Any]], commander: uuid.UUID = FIRST, upload
     return my_samples.carried(rows(lines, commander), hole=hole, said=said) if hole else mine
 
 
+def walked_on(lines: list[dict[str, Any]]) -> frozenset[tuple[str, str]]:
+    """The planets that somebody had walked on before the member, by the lines of
+    all of their commanders: the choosing of ``before_them.WALKED_SQL`` a second time."""
+    planets: dict[tuple[str, str], dict[str, Any]] = {}
+    for one in sorted((one for one in lines if one["event"] in ("Scan", "ScanOrganic", "Touchdown", "Disembark")),
+                      key=written_at):
+        line = row(one)
+        said, down = line["payload"].get("WasFootfalled"), line["event_type"] != "Scan" and (
+            line["event_type"] != "Disembark" or line["payload"].get("OnPlanet") is True)
+        found = planets.setdefault((line["system_id64"], line["body_id"]), {
+            "system_id64": line["system_id64"], "body_id": line["body_id"], "was_walked": None, "was_walked_at": None,
+            "been_down_at": None})
+        if isinstance(said, bool) and found["was_walked"] is None:
+            found.update(was_walked=said, was_walked_at=line["event_timestamp"])
+        if down and found["been_down_at"] is None:
+            found["been_down_at"] = line["event_timestamp"]
+    return before_them.walked_from(list(planets.values()))
+
+
 def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[str] = frozenset(),
               uploaded: bool = True, said: dict[uuid.UUID, tuple[datetime, ...]] | None = None) -> my_samples.Read:
     """What ``my_samples.read`` gives for these journals."""
@@ -244,4 +263,4 @@ def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[
         scans += unsold_scans(lines, carried[commander], commander)
     return my_samples.Read(
         {one: NAMES[one] for one in story}, read_to, carried, scans, names, lived_in,
-        {one: FIDS[one] for one in story}, unseen=unseen)
+        {one: FIDS[one] for one in story}, unseen=unseen, walked=walked_on([one for lines in story.values() for one in lines]))

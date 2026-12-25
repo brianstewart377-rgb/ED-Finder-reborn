@@ -26,7 +26,7 @@ from tests.test_journal_upload import database, journal_database  # noqa: E402, 
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import flown_past, my_samples, own_visits, targets  # noqa: E402
+from edfinder_api.exobiology import before_them, flown_past, my_samples, own_visits, targets  # noqa: E402
 from edfinder_api.exobiology import position  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import flight_log, holes, store  # noqa: E402
@@ -37,6 +37,7 @@ from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import plan_nodes  # noqa: E402
 from tests.test_exobiology_database import leading_columns, plan  # noqa: E402
 from tests.test_journal_holes import AFTER, AWAY, BEFORE, SOLD as SOLD_AWAY, located  # noqa: E402
+from tests.test_my_samples import WALKED_BEFORE  # noqa: E402
 
 pytestmark = pytest.mark.db
 
@@ -166,6 +167,30 @@ def test_what_was_on_board_before_a_hole_is_told_apart(site):
     uploaded = of("Test Pilot", holdings(site))
     assert uploaded == of("Test Pilot", expected({j.FIRST: lines, j.SECOND: []}))
     assert [(one["samples_total"], one["bodies"]) for one in uploaded["older"]] == [(1, 1)]
+
+
+@pytest.mark.parametrize("by_another", [False, True], ids=["by the same one", "by their other commander"])
+@pytest.mark.parametrize("before, logged, bonus", WALKED_BEFORE.values(), ids=WALKED_BEFORE)
+def test_whether_somebody_had_walked_there_before_them(site, before, logged, bonus, by_another):
+    """tests/test_my_samples.py says what is right: on board, in a trip and in what a death took."""
+    lines = [*([] if by_another else before), j.sampled("Frutexa Acus", j.WU_F_A2, DAY(5), logged=logged)]
+    story = {j.FIRST: lines, j.SECOND: before if by_another else []}
+    send(site, story)
+    found = of("Test Pilot", holdings(site))
+    assert found["samples"] == of("Test Pilot", expected(story))["samples"]
+    assert [one["bonus"] for one in found["samples"]] == [bonus]
+    send(site, {j.FIRST: [*lines, j.changed(j.DIED, DAY(10)), j.changed(j.RECOVER, DAY(11))]})
+    died = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+
+    async def sums(pool):
+        async with pool.acquire() as one:
+            (mine,) = [row["commander_id"] for row in await verified_commanders(one, upload.MINE)
+                       if row["journal_fid"] == upload.MY_FID]
+            rows = await one.fetch(my_samples.EVENTS_SQL, upload.MINE, [mine], ["ScanOrganic"], 100)
+            return ((await my_samples.finished_in(one, upload.MINE, rows))[1],
+                    (await my_samples.lost_in(one, upload.MINE, mine, [died]))[died].worth_cr)
+    worth = (5 if bonus == "yes" else 1) * 7_774_700
+    assert on_a_pool(site, sums) == (worth, worth)
 
 
 async def sent(pool, lines: list[dict]) -> my_samples.Read:
@@ -678,6 +703,7 @@ def test_only_the_members_own_rows_are_looked_into(many_members, mode):
         # By the system, or by the system and the body: there is an index for each.
         (my_samples.NAMES_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (my_samples.SAMPLED_SQL, [account, systems], "SystemAddress"),
+        (before_them.WALKED_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (own_visits.OWN_SQL, [account, list(own_visits._EVENTS), systems], "SystemAddress"),
     ]
     indexes = leading_columns(many_members, "v3_private.journal_event")
