@@ -122,7 +122,7 @@ it('puts the best paid first when that is chosen', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Best paid' }));
   expect(names()).toEqual(real.planets.map((one) => one.system.name));
   const [best] = screen.getAllByTestId('exo-flown-row');
-  expect(within(best).getByText('88 M').tagName).toBe('STRONG');
+  expect(within(best).getByText('76 M').tagName).toBe('STRONG');
   expect(best).toHaveTextContent(`${FIRST.distance_ly} ly away, passed on`);
   await fireEvent.click(screen.getByRole('button', { name: 'Nearest' }));
   expect(names()).toEqual(nearest);

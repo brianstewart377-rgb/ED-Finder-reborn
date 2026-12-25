@@ -101,9 +101,9 @@
       "evidence": "known",
       "pay_cr": 133388013,
       "pay_if_there_cr": 157437792,
-      "minutes": 97.0,
+      "minutes": 79.3,
       "minutes_if_nothing": 3.47,
-      "cr_per_hour": 82505083,
+      "cr_per_hour": 100926763,
       "targets": [
         {
           "body_id": "684547772010989795",
@@ -213,7 +213,8 @@
           },
           "pay_cr": 133388013,
           "pay_if_there_cr": 157437792,
-          "minutes": 95.68,
+          "minutes": 77.97,
+          "far_minutes": null,
           "gravity_g": 0.202514530437443,
           "temperature_k": 193.912018,
           "atmosphere": "Thin Carbon dioxide",

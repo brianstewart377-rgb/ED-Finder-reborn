@@ -59,14 +59,15 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.93,
+          "chance": 0.773,
           "basis": "nothing_recent",
-          "measured_walked": 17,
-          "measured": 192
+          "measured_walked": 12,
+          "measured": 41
         },
-        "pay_cr": 87967087,
-        "pay_if_there_cr": 89762334,
+        "pay_cr": 76255414,
+        "pay_if_there_cr": 77811647,
         "minutes": 36.75,
+        "far_minutes": null,
         "gravity_g": 0.38972988681554,
         "temperature_k": 205.98822,
         "atmosphere": "Thin Sulphur dioxide",
@@ -126,14 +127,15 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.93,
+          "chance": 0.414,
           "basis": "nothing_recent",
-          "measured_walked": 17,
-          "measured": 192
+          "measured_walked": 24,
+          "measured": 30
         },
-        "pay_cr": 87967087,
-        "pay_if_there_cr": 89762334,
+        "pay_cr": 49487489,
+        "pay_if_there_cr": 50497438,
         "minutes": 36.75,
+        "far_minutes": null,
         "gravity_g": 0.152534210257979,
         "temperature_k": 179.025482,
         "atmosphere": "Thin Carbon dioxide",
@@ -193,14 +195,15 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.93,
+          "chance": 0.414,
           "basis": "nothing_recent",
-          "measured_walked": 17,
-          "measured": 192
+          "measured_walked": 24,
+          "measured": 30
         },
-        "pay_cr": 87967087,
-        "pay_if_there_cr": 89762334,
+        "pay_cr": 49487489,
+        "pay_if_there_cr": 50497438,
         "minutes": 36.75,
+        "far_minutes": 5.0,
         "gravity_g": 0.197940246762517,
         "temperature_k": 177.205444,
         "atmosphere": "Thin Carbon dioxide",
@@ -260,14 +263,15 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.538,
+          "chance": 0.276,
           "basis": "genus_list",
-          "measured_walked": 7,
-          "measured": 11
+          "measured_walked": 27,
+          "measured": 27
         },
-        "pay_cr": 59957138,
-        "pay_if_there_cr": 59957138,
+        "pay_cr": 39988234,
+        "pay_if_there_cr": 39988234,
         "minutes": 37.5,
+        "far_minutes": null,
         "gravity_g": 0.193616090547568,
         "temperature_k": 169.18985,
         "atmosphere": "Thin Ammonia",

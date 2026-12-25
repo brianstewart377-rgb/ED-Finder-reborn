@@ -8,18 +8,23 @@ so the name and the id64 of any number can be worked out, and whether the
 galaxy has it is one look by the key of its systems. Where 131 is known and 130
 is not, 130 is almost surely there in the game: of the numbers below the highest
 known one in three boxes beside Sol, where players have been everywhere, 1 in
-200 is not used.
+200 is not used. Of names worked out so, five were looked up in the game's
+galaxy map on 24 December 2026, and all five were there.
 
 "Not reported" is all that this says. Somebody may have been there without
 sending it. And the place is known only to the box.
 
 What is offered:
 
-  * boxes of size c only. Of the systems with planets on record within 100 ly of
-    five places far from Sol (Spansh, 24 December 2026), a planet the page would
-    list for Stratum Tectonicas was in 36 of 242 with a c in the name, 23 of 201
-    with a d, 24 of 333 with a b and none of 192 with an a. A d box is 80 ly to
-    a side, so nobody could say where in it a system is;
+  * boxes of size c only. Of the reported systems with planets on record, a planet
+    the page would list for Stratum Tectonicas was in 119 of 1,446 with a c in the
+    name: about 1 in 12 (7 to 10 %). With a d it was 106 of 1,389, with a b 95 of
+    1,958, with an a 1 of 165 and with an e 1 of 61. By the star they arrive at: 96
+    of 1,072 in a c system with a K star, 67 of 602 in a d system with an F or K
+    star, and about 1 in 20 in the others. Counted on Spansh, 24 December 2026, in
+    60 blocks of space: six places 5,000 to 16,000 ly from Sol, ten heights in each
+    up to 1,000 ly above and below. A d box is 80 ly to a side, so nobody could say
+    where in it a system is;
   * not a box where somebody gave the sector a name of its own ("Col 285
     Sector ..."): its systems count otherwise, and their names cannot be worked
     out;

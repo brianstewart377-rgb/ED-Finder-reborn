@@ -166,7 +166,7 @@ def losses(lines: list[dict[str, Any]], deaths: list[dt.datetime], commander: uu
         hole = j.hole_of(lines, mine, scans, at - dt.timedelta(microseconds=1))
         if hole:
             mine = my_samples.carried(j.rows(lines, commander), [at], hole, said).until[at]
-        found[at] = my_samples.lost(mine, scans, lived_in)
+        found[at] = my_samples.lost(mine, scans, lived_in, j.walked_on(lines))
     return found
 
 
@@ -233,7 +233,7 @@ def read_trip(lines: list[dict[str, Any]], first_day: str, last_day: str | None 
         "first_discoveries": len(new - known),
         "samples": len({(*body(one), one["payload"]["Species"]) for one in on_it
                         if one["event_type"] == "ScanOrganic" and one["payload"]["ScanType"] == "Analyse"}),
-        "sampled_cr": my_samples.worth_of(finished, my_samples.Read({}, {}, {}, ())),
+        "sampled_cr": my_samples.worth_of(finished, my_samples.Read({}, {}, {}, (), walked=j.walked_on(lines))),
         "stops_planned": None if planned is None else len(planned),
         "stops_visited": trips.visited(planned, jumps, sums["route"]),
         "earned_cr": sum(sale_income(one["event_type"], one["payload"]) for one in on_it if one["event_type"] in SALES),

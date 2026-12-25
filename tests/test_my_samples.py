@@ -294,6 +294,57 @@ def test_what_the_first_of_the_three_scans_said_counts():
     assert view(log, last).samples[0].bonus == "yes"
 
 
+def walked(place: tuple, day: int, said: bool | None = True) -> dict:
+    """Their scan of the planet, and whether somebody had walked there."""
+    return j.scanned(place, DAY(day), WasFootfalled=said)
+
+
+ACUS, A2 = "Frutexa Acus", j.WU_F_A2
+STEPPED_OUT = j.changed(j.real("Disembark", "2021"), DAY(1), SystemAddress=int(A2[0]), StarSystem=A2[2], BodyID=A2[1],
+                        Body=f"{A2[2]} {A2[3]}")
+# What their own lines say of the planet before the sample of the fifth, and the bonus.
+WALKED_BEFORE = {
+    "somebody had walked there": ([walked(A2, 2)], False, "unknown"),
+    "nobody had": ([walked(A2, 2, False)], False, "yes"),
+    "no scan says": ([walked(A2, 2, None)], False, "yes"),
+    "no scan": ([], False, "yes"),
+    "walked there, and logged": ([walked(A2, 2)], True, "no"),
+    "walked there, and the sample does not say": ([walked(A2, 2)], None, "unknown"),
+    "the first word counts": ([walked(A2, 2, False), walked(A2, 3)], False, "yes"),
+    "the first that says anything": ([walked(A2, 2, None), walked(A2, 3)], False, "unknown"),
+    "they had been down themself": ([STEPPED_OUT, walked(A2, 2)], False, "yes"),
+    "said after their own sample": ([walked(A2, 9)], False, "yes"),
+    "another planet of the system": ([walked(j.WU_F_A3, 2)], False, "yes"),
+}
+
+
+@pytest.mark.parametrize("before, logged, bonus", WALKED_BEFORE.values(), ids=WALKED_BEFORE)
+def test_not_logged_proves_nothing_where_somebody_had_walked_before_them(before, logged, bonus):
+    sample = j.sampled(ACUS, A2, DAY(5), logged=logged)
+    found = view(*before, sample)
+    worth = (5 if bonus == "yes" else 1) * 7_774_700
+    assert [(one.bonus, one.worth_cr) for one in found.samples] == [(bonus, worth)]
+    # What a death took and what a trip came to are the same sum.
+    died = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+    lines = [*before, sample, j.changed(j.DIED, DAY(10)), j.changed(j.RECOVER, DAY(10))]
+    assert f.losses(lines, [died])[died].worth_cr == worth
+    assert f.read_trip([*before, sample], "2026-12-01")["sampled_cr"] == worth
+
+
+def test_the_first_word_of_any_of_their_commanders_counts_and_a_walk_by_one_is_theirs():
+    sample = j.sampled(ACUS, A2, DAY(5), logged=False)
+
+    def of_the_first(other: list[dict]) -> str:
+        found = my_samples.views(j.read_from({j.FIRST: [walked(A2, 4), sample], j.SECOND: other}))
+        return next(one for one in found if one.commander == "Test Pilot").samples[0].bonus
+
+    assert of_the_first([]) == "unknown"
+    assert of_the_first([walked(A2, 2, False)]) == "yes"
+    assert of_the_first([STEPPED_OUT]) == "yes"
+    holding = route.my_samples_answer(j.read_from({j.FIRST: [walked(A2, 4), sample]})).holdings[0]
+    assert (holding.samples_with_bonus, holding.samples_bonus_unknown, holding.samples_cr) == (0, 1, 7_774_700)
+
+
 # -- nothing on board any more --------------------------------------------------------
 
 
@@ -620,7 +671,8 @@ def planet_on(stops, name: str) -> targets.Target:
 def test_a_sampled_planet_adds_nothing_to_its_trip_and_a_finished_system_comes_last():
     found = real.found_near(STRATUM)
     before = ranked(STRATUM, found)
-    first, alone = before[0], before[2]
+    first = next(one for one in before if len(one.targets) == 2)
+    alone = next(one for one in before if len(one.targets) == 1)
     assert (len(first.targets), len(alone.targets)) == (2, 1)
     names = [first.targets[0].planet.name, alone.targets[0].planet.name]
     after = ranked(STRATUM, with_sampled(found, **{name: "stratum_07" for name in names}))

@@ -14,10 +14,11 @@ from datetime import datetime, timedelta
 import math
 from typing import Any, Final
 
-from edfinder_api.exobiology.rules import RULES, Neighbour, Planet
+from edfinder_api.exobiology.rules import RULES, Neighbour, Planet, signals_fit
 
 _BONUS: Final = RULES["bonus"]
 _TIME: Final = RULES["time"]
+FAR_MINUTES: Final[float] = _TIME["far"]["minutes"]
 RECENT: Final = timedelta(days=365.25 * _BONUS["recent_years"])
 
 YES, NO, UNKNOWN = "yes", "no", "unknown"
@@ -62,7 +63,21 @@ def sign(planet: Planet, neighbours: Iterable[Neighbour], now: datetime) -> str:
     return "nothing_recent"
 
 
-def bonus(walked: Walked, group: str, now: datetime) -> Bonus:
+def _counted(group: str, planet: Planet | None) -> Mapping[str, Any]:
+    """How many planets of the group had been walked on: by weight, and by signals
+    of life where they are known, for a kind of planet where that was counted,
+    and otherwise all together."""
+    by_weight = _BONUS["walked_by_weight"]
+    if planet is not None and planet.gravity_g is not None and planet.body_class in by_weight["body_classes"]:
+        signals = planet.signals.get("Biological") or 0
+        for line in by_weight.get(group, ()):
+            if planet.gravity_g <= line.get("max_gravity_g", math.inf) and (
+                    "signals" not in line or signals_fit(line, signals)):
+                return line
+    return _BONUS["walked"][group]
+
+
+def bonus(walked: Walked, group: str, now: datetime, planet: Planet | None = None) -> Bonus:
     """The chance the bonus is still there. A walk before yours lowers it but
     does not end it: the bonus goes to the first to sell the species from the
     planet. "Nobody had walked there" is worth less the older it is
@@ -76,7 +91,7 @@ def bonus(walked: Walked, group: str, now: datetime) -> Bonus:
         basis = BASIS_NOT_WALKED
         if walked.seen_at is not None and not walked.visited_since:
             share = min(1.0, max(0.0, (now - walked.seen_at) / RECENT))
-    counts: Mapping[str, Any] = _BONUS["walked"][group]
+    counts = _counted(group, planet)
     been = share * (counts["walked"] + 1) / (counts["of"] + 2)
     return Bonus((1 - been) + been * if_walked, basis, counts["walked"], counts["of"])
 
@@ -97,6 +112,19 @@ def landing_minutes(chances: Iterable[float]) -> float:
     whole landing for the likeliest, and for each more what it adds."""
     first, *more = sorted(chances, reverse=True)
     return _TIME["minutes_per_landing"] * first + _TIME["minutes_per_species_more"] * sum(more)
+
+
+def is_far(distance_ls: float | None) -> bool:
+    """Whether a planet is so far from its system's star that the flight to it
+    is longer than what a landing has in it. Not where that is not known."""
+    return distance_ls is not None and distance_ls >= _TIME["far"]["from_ls"]
+
+
+def flight_minutes(chances: Iterable[float]) -> float:
+    """What the flight to the far planets of a system adds, by how likely each
+    species there is: once, as such planets mostly lie together, and as often as
+    there is anything to fly out for."""
+    return FAR_MINUTES * (1 - none_there(chances))
 
 
 def trip_minutes(jump_count: int, planets: int) -> float:

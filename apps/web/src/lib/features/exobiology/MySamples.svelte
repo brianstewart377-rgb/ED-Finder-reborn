@@ -20,6 +20,7 @@
   import { onDay, whyNotRead } from './exobiology';
   import IncomeChart from './IncomeChart.svelte';
   import {
+    bonusWords,
     counted,
     credits,
     FIRST_SAMPLES,
@@ -209,17 +210,15 @@
               <span class="key" aria-hidden="true"></span>
               <Term
                 label="Samples"
-                help="Finished samples you have not sold. The first-time bonus is in the sum only where the game said nobody had logged the species there. It goes to the first to sell, so it can be gone before you do."
+                help="Finished samples you have not sold. The first-time bonus is in the sum only where the game said that nobody had logged the species there, and not that somebody had walked there before you. It goes to the first to sell, so it can be gone before you do."
               />
             </dt>
             <dd>
               {credits(holding.samples_cr)}
               <small
-                >{counted(
-                  holding.samples_total,
-                  'sample',
-                )}{#if holding.samples_with_bonus > 0}, {holding.samples_with_bonus}
-                  with the bonus{/if}{#if older.length === 1 && !everybodys && holding.samples_total > 0},
+                >{counted(holding.samples_total, 'sample')}{bonusWords(
+                  holding,
+                )}{#if older.length === 1 && !everybodys && holding.samples_total > 0},
                   since {onDay(older[0].hole_to)}{/if}</small
               >
             </dd>

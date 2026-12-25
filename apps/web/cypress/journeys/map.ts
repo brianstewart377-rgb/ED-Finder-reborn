@@ -660,7 +660,7 @@ describe('What a member does on the Map page', () => {
         .should('have.length', 3)
         .eq(1)
         .should('contain.text', 'Bleia Eork XR-U c19-6')
-        .and('contain.text', '240 M on average');
+        .and('contain.text', '160 M on average');
     });
   }
 });

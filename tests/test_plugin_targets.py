@@ -80,11 +80,20 @@ def planets_of(system: int, look_for: str = rules.STRATUM) -> dict[int, int]:
             for stop in the_pages_list(look_for=look_for) if stop.system.id64 == system for one in stop.targets}
 
 
+def hold_the_order(monkeypatch) -> None:
+    """What is tested here is the window and its answer, whichever system comes first.
+    So the order is held to one that the figures for a planet's weight and for the
+    flight to a far one do not change."""
+    monkeypatch.setitem(rules.RULES["bonus"]["walked_by_weight"], "body_classes", [])
+    monkeypatch.setattr(ranking, "FAR_MINUTES", 0.0)
+
+
 @pytest.fixture(autouse=True)
 def site(monkeypatch):
     """The address with the real systems behind it and one live key.
     ``site(body)`` gives the answer; ``site.read`` is what was looked up."""
     limiter.reset()
+    hold_the_order(monkeypatch)
     looked_up = []
 
     async def ready(_):
@@ -434,7 +443,7 @@ def test_the_first_target_from_where_they_are(site):
     assert pilot.asked == [{**ASKED, "leave_out": []}]
     assert pilot.shows() == [
         "Next target: NGC 3324 Sector YU-P d5-18",
-        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 174 M on average · chance 97%"]
+        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 153 M on average · chance 97%"]
     seen = pilot.target.view()
     assert (seen.system, seen.name) == (FIRST, "NGC 3324 Sector YU-P d5-18")
     # The jumps are counted as the page counts them.
@@ -635,7 +644,7 @@ def test_a_target_marked_on_the_page_goes_and_nothing_is_asked_or_told_for_it(si
 
 def test_of_a_system_with_a_planet_left_only_that_one_is_named(site):
     pilot = at_the_first(site)
-    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 174 M on average · chance 97%"]
+    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 153 M on average · chance 97%"]
     pilot.target.hear_marked(marked(FIRST, 35))
     # What the one alone is worth the site has not said.
     assert pilot.shows()[1:] == ["Stratum Tectonicas on D 6, 36,434 ls from the star", "2 jumps · chance 97%"]
@@ -850,7 +859,7 @@ def test_a_planet_of_many_kinds_takes_one_line_and_loses_each_as_it_is_sampled(s
     assert pilot.asked == [{**ASKED, "leave_out": [], "look_for": "high-value"}]
     assert pilot.shows() == [
         "Next target: Bleia Eork VJ-P b39-1", "Tussock Virgam, Clypeus Margaritus and 3 more on B 3",
-        "2 jumps · 240 M on average, 351 M if all of it is there · chance of Tussock Virgam 98%"]
+        "2 jumps · 210 M on average, 308 M if all of it is there · chance of Tussock Virgam 98%"]
     pilot.jump(MANY)
     pilot.later()
     number = next(iter(planets_of(MANY, rules.HIGH_VALUE)))
@@ -927,7 +936,7 @@ def test_an_older_site_is_asked_again_at_once_without_the_word_and_an_hour_later
     # What it knows is shown as ever.
     assert pilot.shows() == [
         "Next target: NGC 3324 Sector YU-P d5-18",
-        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 174 M on average · chance 97%"]
+        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 153 M on average · chance 97%"]
     pilot.jump(FIRST)
     pilot.later()
     assert ["look_for" in one for one in pilot.asked] == [True, False, False]
@@ -1241,6 +1250,7 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
 
     # The real ones, in place of this file's stand-ins.
     monkeypatch.undo()
+    hold_the_order(monkeypatch)
     with migrated_galaxy(tmp_path) as (database, schema, records):
         conninfo = make_conninfo(os.environ["RATINGS_V4_VALIDATION_DATABASE_URL"], dbname=database)
         with psycopg.connect(conninfo, autocommit=True) as connection:
