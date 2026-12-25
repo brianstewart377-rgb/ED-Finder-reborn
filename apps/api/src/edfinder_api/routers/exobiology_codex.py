@@ -1,5 +1,5 @@
 """``GET /api/v1/exobiology/codex``: what the member has found, in which colour
-and region, and which life other players have reported
+and region, and what other players have reported
 (``edfinder_api.exobiology.codex``). The page counts by itself.
 
 Signed-in members only, their own finds only, and limited as Find's searches are.
@@ -54,11 +54,14 @@ class CodexColour(_Model):
     picture: Optional[CodexPicture] = None
 
 
+Kind = Literal["life", "geology", "stars", "planets", "guardian", "thargoid"]
+
+
 class CodexSpecies(_Model):
     """One entry: a species, or a kind of star, planet, vent or ruin."""
 
     code: str
-    kind: Literal["life", "geology", "stars", "planets", "guardian", "thargoid"]
+    kind: Kind
     # What the page puts it under.
     genus: str
     name: str
@@ -97,7 +100,8 @@ class CodexFind(_Model):
 class CodexReported(_Model):
     species: str
     colour: Optional[str] = None
-    region_id: int
+    # All that it was reported in, by their numbers.
+    region_ids: list[int]
 
 
 class ExobiologyCodex(_Model):
@@ -113,9 +117,12 @@ class ExobiologyCodex(_Model):
     # False: their scans were too many to read in time, so stars and planets are
     # those of their codex entries alone.
     scans_read: bool
-    # Life only. By players since December 2026, the member among them; never all there is.
-    # None where it could not be read.
-    reported: Optional[list[CodexReported]] = None
+    # By players, the member among them; never all there is. From Canonn's files of
+    # codex entries, and from the public feed since December 2026.
+    reported: list[CodexReported]
+    # The kinds of which that is known at all. Of the others nothing is known, which
+    # does not mean that nobody has reported any.
+    reported_kinds: list[Kind]
 
 
 def _region(number: int) -> CodexRegion:
@@ -135,6 +142,9 @@ def _species(one: dict[str, Any], pictures: Mapping[str, codex_pictures.Picture]
 def answer(read: codex.Codex) -> ExobiologyCodex:
     """The answer, from what was read."""
     fids = {number: fid for number, fid, _ in read.commanders}
+    reported: dict[tuple[str, str | None], list[int]] = {}
+    for species, colour, region in read.reported:
+        reported.setdefault((species, colour), []).append(region)
     return ExobiologyCodex(
         commanders=[CodexCommander(fid=fid, name=name) for _, fid, name in read.commanders],
         read_to=read.read_to, here=_region(read.here) if read.here else None,
@@ -146,9 +156,9 @@ def answer(read: codex.Codex) -> ExobiologyCodex:
             system_name=read.systems.get(one.first.system_id64, codex.System()).name,
             body_name=read.bodies.get((one.first.system_id64, one.first.body_id)), times=one.bodies,
         ) for one in read.finds],
-        scans_read=read.scans_read, reported=None if read.reported is None else [
-            CodexReported(species=species, colour=colour, region_id=region) for species, colour, region in sorted(
-                read.reported, key=lambda one: (one[0], one[1] or "", one[2]))])
+        scans_read=read.scans_read, reported_kinds=list(codex.REPORTED_KINDS),
+        reported=[CodexReported(species=species, colour=colour, region_ids=sorted(where))
+                  for (species, colour), where in sorted(reported.items(), key=lambda one: (one[0][0], one[0][1] or ""))])
 
 
 @router.get("/codex", response_model=ExobiologyCodex, operation_id="getExobiologyCodex")

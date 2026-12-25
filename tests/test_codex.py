@@ -50,7 +50,8 @@ def recorded() -> dict:
 
 def test_the_browser_journeys_answer_is_this_codes_own():
     """To record it again:
-    PYTHONPATH=apps/api/src:apps/importer/src python -m tests.test_codex"""
+    PYTHONPATH=apps/api/src:apps/importer/src python -m tests.test_codex
+    and in apps/web: pnpm exec prettier --write cypress/fixtures/journeys/exobiology-codex.json"""
     assert json.loads(FIXTURE.read_text(encoding="utf-8")) == recorded()
 
 
@@ -132,7 +133,7 @@ def test_an_entry_that_is_not_in_the_catalogue_goes_by_the_games_own_kind(says, 
 def test_every_entry_of_the_catalogue_can_be_answered():
     answer = route.answer(codex.Codex())
     assert len(answer.species) == len(codex.SPECIES) >= 150 and [one.id for one in answer.regions] == list(range(1, 43))
-    assert answer.finds == [] and answer.reported is None
+    assert answer.finds == [] and answer.reported == []
     assert {one.kind for one in answer.species} == set(codex.KINDS)
     listed = {one.name: one for one in answer.species}
     # What has one colour only has it itself.
@@ -301,6 +302,17 @@ def test_one_that_cannot_be_read_leaves_what_was_known_or_says_so(clock):
     table.trouble = asyncpg.QueryCanceledError("canceling statement due to statement timeout")
     clock.now += codex.KEPT_SECONDS
     assert ask(reported, table) == {("cone", None, 18)}
+
+
+def test_what_canonn_has_and_what_our_listener_heard_are_one_answer(monkeypatch):
+    monkeypatch.setattr(codex, "FROM_CANONN", frozenset({("stratum_07", "k", 18), ("guardian_sentinel", None, 18)}))
+    read = c.read_from({j.FIRST: []}, reported=codex.FROM_CANONN | {("stratum_07", "k", 5), ("stratum_07", "k", 18)})
+    answer = route.answer(read)
+    assert [one.model_dump() for one in answer.reported] == [
+        {"species": "guardian_sentinel", "colour": None, "region_ids": [18]},
+        {"species": "stratum_07", "colour": "k", "region_ids": [5, 18]}]
+    # Of stars and planets nothing is known, and it says so.
+    assert answer.reported_kinds == ["life", "geology", "guardian", "thargoid"]
 
 
 # -- the address --------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 <script lang="ts">
   // One entry of the codex, in the panel beside the page: when and where it was
-  // found first, and in which regions it is found or, for life, was reported by
+  // found first, and in which regions it is found or was reported by
   // others.
   import { resolve } from '$app/paths';
   import type {
@@ -199,7 +199,7 @@
       <h3>
         <Term
           label="Reported by others in"
-          help="By players whose tools tell everybody, since December 2026. It grows in more places than these."
+          help="By players, from Canonn and ED-Finder's own ear. It can be in more regions than these."
         />
       </h3>
       <ul>

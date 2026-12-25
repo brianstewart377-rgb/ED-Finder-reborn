@@ -6,7 +6,6 @@ gets anything of another member's, and that what is too slow is left out.
 """
 from __future__ import annotations
 
-from dataclasses import replace
 from datetime import datetime, timezone
 import uuid
 
@@ -24,11 +23,15 @@ from tests.test_codex import AT_A_BORDER, ITS_PLACE  # noqa: E402
 pytestmark = pytest.mark.db
 
 
+THEIRS = ("guardian_sentinel", None, 18)
+
+
 @pytest.fixture(autouse=True)
 def reported(monkeypatch):
-    """Nothing kept from another test."""
+    """Nothing kept from another test, and one entry from Canonn."""
     kept = codex.Reported()
     monkeypatch.setattr(codex, "REPORTED", kept)
+    monkeypatch.setattr(codex, "FROM_CANONN", frozenset({THEIRS}))
     return kept
 
 
@@ -107,13 +110,13 @@ def listener(site):  # noqa: F811
 
 
 def test_what_others_reported_is_told_once_and_a_new_one_after_a_while(listener, reported, monkeypatch):
-    assert read(listener).reported == frozenset()
+    assert read(listener).reported == {THEIRS}
     report(listener, (1, "Stratum_07_K", 18, "codex"), (2, "Stratum_07_K", 18, "codex"), (2, "Bacterial_10_Tellurium", 5, "codex"),
            # A sample does not say the region.
            (3, "Shrubs_05_F", None, "sampled"))
-    assert read(listener).reported == frozenset()
+    assert read(listener).reported == {THEIRS}
     reported._looked_at = float("-inf")
-    first = {("stratum_07", "k", 18), ("bacterial_10", "tellurium", 5)}
+    first = {THEIRS, ("stratum_07", "k", 18), ("bacterial_10", "tellurium", 5)}
     assert read(listener).reported == first
     # Over more than one page, a few at a time.
     monkeypatch.setattr(codex, "PIECE_PAGES", 2)
@@ -125,16 +128,16 @@ def test_what_others_reported_is_told_once_and_a_new_one_after_a_while(listener,
     assert reported._next > 4
 
 
-def test_without_the_listeners_table_or_in_its_own_time_the_members_own_come_alone(listener, monkeypatch):
+def test_without_the_listeners_table_or_in_its_own_time_the_members_own_and_canonns_come_alone(listener, monkeypatch):
     send(listener, {j.FIRST: c.STORY[j.FIRST]})
     monkeypatch.setattr(codex, "READY_SQL", "SELECT false")
     found = read(listener)
-    assert found.reported is None and found.finds
+    assert found.reported == {THEIRS} and found.finds
     monkeypatch.setattr(codex, "READY_SQL", "SELECT true")
     monkeypatch.setattr(codex.targets, "STATEMENT_TIMEOUT_MS", 1_000)
     monkeypatch.setattr(codex, "PAGES_SQL", "SELECT pg_sleep(20)")
     slow = read(listener)
-    assert slow == replace(found, reported=None)
+    assert slow == found
 
 
 def test_more_than_one_answer_may_read_is_refused(site, monkeypatch):  # noqa: F811

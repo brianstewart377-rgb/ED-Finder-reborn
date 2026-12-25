@@ -117,7 +117,7 @@ def scanned_rows(story: Mapping[uuid.UUID, Iterable[dict[str, Any]]]) -> list[di
 
 
 def read_from(story: Mapping[uuid.UUID, list[dict[str, Any]]], here: int | None = None,
-              reported: frozenset | None = REPORTED) -> codex.Codex:
+              reported: frozenset = REPORTED) -> codex.Codex:
     """What ``codex.read`` gives for these journals."""
     rows, scans = find_rows(story), scanned_rows(story)
     known = codex.by_number(rows, {row["system_id64"] for row in (*rows, *scans)})

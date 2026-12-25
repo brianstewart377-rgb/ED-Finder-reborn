@@ -1,5 +1,5 @@
 """A member's own codex: what they have found, in which colour, in which of the
-galaxy's 42 regions, and which life other players have reported there. Life,
+galaxy's 42 regions, and what other players have reported there. Life,
 geology, stars, planets, Guardian and Thargoid things (``KINDS``).
 
 A find is one of these, in the member's own lines and in nobody else's:
@@ -25,13 +25,19 @@ A find is one of these, in the member's own lines and in nobody else's:
     known, and the find is there all the same.
   * ``bodies`` is on, or of, how many different bodies.
 
-**Reported** is for life only. It is what the listener has kept of the public feed since December
-2026 (``v3_observe.codex_sighting``): each species, colour and region that some
-player's codex entry named. Samples in it do not say the region, and are not
-counted. It is nobody's own, so it is kept in the process and is one for all. The
-table only grows, and has no index for this. So it is read once from its start
-to its end in small pieces (``PIECE_PAGES``), as far as ``LOOK_SECONDS`` allow at
-a time, and after that only what has been added since.
+**Reported** is of ``REPORTED_KINDS`` only: of stars and planets nothing is known
+of others, which is not the same as nothing reported. It is two things in one:
+
+  * ``codex_regions.json``: the regions in which Canonn's players had ever reported
+    each species and colour (scripts/dev/codex_regions.py makes it anew);
+  * what the listener has kept of the public feed since December 2026
+    (``v3_observe.codex_sighting``), of life alone: each species, colour and region
+    that some player's codex entry named. Samples in it do not say the region, and
+    are not counted. The table only grows, and has no index for this. So it is read
+    once from its start to its end in small pieces (``PIECE_PAGES``), as far as
+    ``LOOK_SECONDS`` allow at a time, and after that only what has been added since.
+
+It is nobody's own, so it is kept in the process and is one for all.
 
 Every statement is ended after ``targets.STATEMENT_TIMEOUT_MS``.
 """
@@ -362,6 +368,19 @@ KEPT_SECONDS: Final = 600.0
 AGAIN_SECONDS: Final = 86_400.0
 
 
+def _from_canonn(file: Mapping[str, Any]) -> frozenset[tuple[str, str | None, int]]:
+    """Each species, colour and region in the file. A colour's regions are one
+    number, whose lowest bit is region 1."""
+    return frozenset((species, colour or None, region) for species, colours in file["species"].items()
+                     for colour, number in colours.items() for region in range(1, len(regions.NAMES))
+                     if int(number, 16) >> region - 1 & 1)
+
+
+_REGIONS_FILE: Final = json.loads(Path(__file__).with_name("codex_regions.json").read_text(encoding="utf-8"))
+FROM_CANONN: Final = _from_canonn(_REGIONS_FILE)
+REPORTED_KINDS: Final[tuple[str, ...]] = tuple(_REGIONS_FILE["kinds"])
+
+
 class Reported:
     """What the listener's table has, as far as it has been read."""
 
@@ -425,7 +444,7 @@ class Codex:
     bodies: Mapping[tuple[str, str | None], str] = field(default_factory=dict)
     # Whether all their scans could be read for stars and planets.
     scans_read: bool = True
-    reported: frozenset[tuple[str, str | None, int]] | None = None
+    reported: frozenset[tuple[str, str | None, int]] = frozenset()
     # By the code of an entry, with its colour where the picture is of one.
     pictures: Mapping[str, codex_pictures.Picture] = field(default_factory=dict)
 
@@ -456,7 +475,7 @@ def catalogue(read: Codex) -> list[dict[str, Any]]:
             one["colours"].append(unlisted(one["genus"], colour, by and by.colour_called))
     for find in read.finds:
         add(find.first.species, find.first.colour, find.first)
-    for species, colour, _ in sorted(read.reported or (), key=lambda one: (one[0], one[1] or "", one[2])):
+    for species, colour in sorted({one[:2] for one in read.reported}, key=lambda one: (one[0], one[1] or "")):
         add(species, colour, None)
     return sorted(listed.values(), key=lambda one: (KINDS.index(one["kind"]), one["genus"], one["name"]))
 
@@ -549,12 +568,13 @@ async def _here(connection: asyncpg.Connection, schema: str | None, account_id: 
     return region_number(regions.at(where)) if where and (any(where) or seen.id64 == SOL_ID64) else None
 
 
-async def _reported(connection: asyncpg.Connection) -> frozenset[tuple[str, str | None, int]] | None:
+async def _reported(connection: asyncpg.Connection) -> frozenset[tuple[str, str | None, int]]:
     """All that others have reported, from wherever it is known. This is the one
-    place where another source would join the listener's."""
+    place that knows the sources: what Canonn's players had reported by a certain
+    day, and what our own listener has heard since."""
     async with connection.transaction(readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(targets.STATEMENT_TIMEOUT_MS))
-        return await REPORTED.read(connection)
+        return FROM_CANONN | (await REPORTED.read(connection) or frozenset())
 
 
 async def _pictures(connection: asyncpg.Connection) -> dict[str, codex_pictures.Picture]:

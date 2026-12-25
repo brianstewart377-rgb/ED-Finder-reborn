@@ -132,8 +132,8 @@ describe('what is counted', () => {
     expect(near.found).toBeLessThan(near.of);
     expect(near.of).toBe(near.species.colours.length);
     const reported = [
-      { species: 'stratum_07', colour: 'm', region_id: OUTER },
-      { species: 'stratum_07', colour: 'y', region_id: INNER },
+      { species: 'stratum_07', colour: 'm', region_ids: [OUTER] },
+      { species: 'stratum_07', colour: 'y', region_ids: [INNER] },
     ];
     const known = whatIsKnown({ ...real, reported }, life, null);
     expect(
@@ -266,6 +266,11 @@ describe('the page', () => {
     )!;
   const region = (name: string) =>
     screen.getByRole('button', { name: new RegExp(`^${name}:`, 'u') });
+  const shows = (name: string) =>
+    within(screen.getByRole('group', { name: 'What to show' })).getByRole(
+      'button',
+      { name },
+    );
 
   it('opens on life in the whole galaxy, and draws only what is open', async () => {
     await open();
@@ -475,8 +480,43 @@ describe('the page', () => {
     expect(groups().length).toBeGreaterThan(0);
   });
 
-  it('says nothing of others where that could not be read', async () => {
-    asked.mockResolvedValue({ ...real, reported: null });
+  it('says of any kind what others report, where that is known', async () => {
+    const sentinel = {
+      species: 'guardian_sentinel',
+      colour: null,
+      region_ids: [INNER, OUTER],
+    };
+    asked.mockResolvedValue({ ...real, reported: [sentinel] });
+    await open();
+    await fireEvent.click(screen.getByTestId('codex-kind-guardian'));
+    expect(text(screen.getByTestId('codex-counts'))).toContain(
+      '1 more reported',
+    );
+    await fireEvent.click(shows('Reported too'));
+    expect(groups()).toHaveLength(1);
+  });
+
+  it('opens with what was found, and in a region adds what others report', async () => {
+    await open();
+    expect(shows('Found')).toHaveAttribute('aria-pressed', 'true');
+    await fireEvent.click(region('Inner Orion Spur'));
+    expect(shows('Reported too')).toHaveAttribute('aria-pressed', 'true');
+    await fireEvent.click(screen.getByRole('button', { name: 'Whole galaxy' }));
+    expect(shows('Found')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps what they pressed themself, in a region and out of it', async () => {
+    await open();
+    await fireEvent.click(shows('All'));
+    await fireEvent.click(region('Inner Orion Spur'));
+    expect(shows('All')).toHaveAttribute('aria-pressed', 'true');
+    await fireEvent.click(shows('Found'));
+    await fireEvent.click(region('Outer Orion Spur'));
+    expect(shows('Found')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says nothing of others where nothing is known of them', async () => {
+    asked.mockResolvedValue({ ...real, reported_kinds: [] });
     await open();
     expect(screen.queryByRole('button', { name: 'Reported too' })).toBeNull();
     expect(document.getElementById('exo-view-codex')!).not.toHaveTextContent(
@@ -486,7 +526,9 @@ describe('the page', () => {
 
   it('says how finds come in where there are none', async () => {
     asked.mockResolvedValue(NONE);
-    await open();
+    render(ExobiologyViews);
+    await fireEvent.click(screen.getByRole('tab', { name: 'My codex' }));
+    await screen.findByTestId('codex-none');
     const how = screen.getByTestId('codex-first');
     expect(how).toHaveTextContent('tick "Send my exploration to ED-Finder"');
     expect(
