@@ -52,8 +52,9 @@ the box in version 0.6.0, whose words left deaths out, no death is sent until yo
 press OK beside the line about it in EDMC's window. What you fly while EDMC is closed
 is sent when you next start it, from when you ticked the box and at most 60 days back:
 the plugin keeps, in EDMC's settings on this PC, how much of each file the site has
-taken. Codex entries are sent since version 0.17.0, and those of flights it had sent by then
-are looked for once, at its first start. While the box is empty the window
+taken. If you ticked the box before version 0.17.0, whose words are the first to name codex
+entries, none is sent until you press OK in the settings with this tab before you; those of
+flights sent by then are looked for once, after that. While the box is empty the window
 says so, once each time EDMC runs, when you finish a sample, sell or die. Nothing is
 sent by that, and it is not said again once you have pressed OK with the box empty.
 

@@ -30,6 +30,9 @@ EXPLORE_SETTING = "edfinder_plugin_send_exploration"
 # Whether the member knows that the same box sends their deaths: YES once they
 # have ticked it beside words that say so, or pressed OK on the line about it.
 DEATHS_SETTING = "edfinder_plugin_send_deaths"
+# The same for their codex entries: YES once they have ticked the box beside words that name
+# them, or pressed OK in the settings with those words before them.
+CODEX_SETTING = "edfinder_plugin_send_codex"
 # Whether the member knows that the same box is empty: TOLD once EDMC's window has
 # said so, and LEFT_EMPTY once they have seen the box after that and pressed OK with
 # it empty, or have taken the tick out. Then it is not said again.
@@ -99,9 +102,8 @@ NEW_LINE_TICKED = (
     "press \"Send past journals\" once.")
 # For who had "Send my exploration" ticked before it covered these, once.
 NEW_LINE_CODEX = (
-    "New: \"%s\" now sends your codex entries too: what you found, when, and where. Only you can see them. The newest go by "
-    "themselves. For all the older ones, press \"Send past journals\" once. To send nothing at all, untick the box in "
-    "Settings." % SEND_EXPLORATION)
+    "ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press OK to send them. Until then none "
+    "is sent. For the older ones, press \"Send past journals\" after that.")
 # For who had "Show my next exobiology target" ticked before it had a choice, once.
 NEW_LINE_LOOK_FOR = (
     "New: your next exobiology target is now the best for all high-value species, not only Stratum Tectonicas, and the plugin "
@@ -137,8 +139,8 @@ def utc(seconds: float) -> str:
 
 
 def taken_from(now: float) -> str:
-    """Nothing has been taken yet of what is flown from now on. And no codex entry from
-    before is to be looked for (edfinder_missed.py)."""
+    """The box is ticked: nothing has been taken yet of what is flown from now on. And no
+    codex entry was held back that is to be looked for (edfinder_missed.py)."""
     return json.dumps({"since": utc(now), "codex": True})
 
 
@@ -218,7 +220,8 @@ class ExploreChoice:
 
     The box covers deaths since version 0.7.0. A member who ticked it before
     that agreed to words that left them out, so theirs are kept back, and the
-    window says so, until they press OK there."""
+    window says so, until they press OK there. It covers codex entries since 0.17.0, and
+    theirs are kept back in the same way until they press OK in the settings."""
 
     def __init__(self, config: Callable[[], Any]):
         self.config = config
@@ -229,12 +232,16 @@ class ExploreChoice:
     def deaths(self) -> bool:
         return self.on() and self.config().get_str(DEATHS_SETTING) == YES
 
+    def codex(self) -> bool:
+        return self.on() and self.config().get_str(CODEX_SETTING) == YES
+
     def choose(self, on: bool, seen: bool = True) -> None:
         """Keep the choice. Called when the settings are saved. A box that was
         ticked already says nothing new about deaths: OK may have been pressed
         for something else in the settings. Nor does one left empty say that they
         want it so, unless they had been told and have ``seen`` it since: a member
-        who has just put their key in may not have read on."""
+        who has just put their key in may not have read on. To codex entries they say yes
+        with OK alone, if they have ``seen`` the box and its words."""
         config = self.config()
         if on:
             config.set(NOT_SENT_SETTING, "")
@@ -244,6 +251,8 @@ class ExploreChoice:
             config.set(DEATHS_SETTING, "")
         elif not self.on():
             config.set(DEATHS_SETTING, YES)
+        if not on or seen or not self.on():
+            config.set(CODEX_SETTING, YES if on else "")
         if on and not self.on():
             config.set(TAKEN_SETTING, taken_from(time.time()))
         elif not on:
@@ -307,7 +316,7 @@ def tell_of_the_new(config: Any, unread: Unread) -> None:
             unread.say("new", NEW_LINE + (NEW_LINE_TICKED if config.get_str(EXPLORE_SETTING) == YES else ""))
         if told != "2" and config.get_str(TARGET_SETTING) == YES:
             unread.say("look for", NEW_LINE_LOOK_FOR)
-        if config.get_str(EXPLORE_SETTING) == YES:
+        if config.get_str(EXPLORE_SETTING) == YES and config.get_str(CODEX_SETTING) != YES:
             unread.say("codex", NEW_LINE_CODEX)
     config.set(WORDS_SETTING, WORDS)
 

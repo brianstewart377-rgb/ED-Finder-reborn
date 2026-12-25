@@ -360,10 +360,12 @@ If you ticked the box in version 0.6.0, its words left deaths out. So none is
 sent until you press **OK, send deaths too** in EDMC's main window. Then press
 **Send past journals** once for those before that.
 
-Codex entries came with version 0.17.0. If the box was ticked before, those of the flights the
-plugin has sent by itself, up to 60 days back, go when you first start EDMC with it. For
-all the older ones press **Send past journals** once: that sends everything again, and what
-ED-Finder has already is not counted twice. Entries in journals you uploaded are there already.
+If you ticked it before version 0.17.0, its words left codex entries out. So none is sent until
+you open **File → Settings**, look at the **ED-Finder** tab and press **OK** with the box ticked. EDMC's main
+window says so once. Those of the flights the plugin has sent by itself, up to 60 days back,
+then go at once. For all the older ones press **Send past journals** once after that: it sends
+everything again, and what ED-Finder has already is not counted twice. Entries in journals you
+uploaded are there already.
 
 **While the box is empty**, ED-Finder does not know what you sell or lose, and its
 Exobiology page goes on showing what your last journals said. So EDMC's main window

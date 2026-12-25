@@ -75,7 +75,8 @@ and exobiology, so that the site is a one-stop shop. In this order:
   upload too counts once. No table changed: the row of a file the plugin is
   following is brought up to date as the game writes more of it. Plugin 0.7.0
   also sends deaths, once the member has said yes to that. Plugin 0.17.0 also
-  sends codex entries (the owner agreed on 25 December). Not sent, as the
+  sends codex entries (the owner agreed on 25 December), once the member has said
+  yes to that too. Not sent, as the
   owner has not agreed to them: landings. The log itself
   (#361) is beside the map, a day at a time, with the route drawn. It needed
   no table.

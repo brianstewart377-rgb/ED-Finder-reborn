@@ -5,8 +5,9 @@ Only exploration, and only for a member who has chosen to send it: from the mome
 they ticked the box, and at most ``DAYS`` back. What is older goes by "Send past
 journals" alone. Nothing of another kind is sent than as you play.
 
-Plugins before 0.17.0 sent no codex entries. Those of files that ED-Finder has taken since
-the box was ticked are looked for once, and counted as missed (``look_for_codex``).
+Plugins before 0.17.0 sent no codex entries, and this one holds them back until the member
+has said yes to them. Once they have, those of files that ED-Finder has taken since the box was
+ticked are looked for, and counted as missed until they are there (``look_for_codex``).
 
 ED-Finder's own code. MIT licence: see LICENSE.
 """
@@ -20,7 +21,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional
 
-from edfinder_choices import LEFT_OUT, TAKEN_SETTING, Unread, taken_from, utc
+from edfinder_choices import LEFT_OUT, TAKEN_SETTING, Unread, utc
 from edfinder_journal import CODEX, Exploration, ExplorationFile
 
 if TYPE_CHECKING:
@@ -36,6 +37,7 @@ TRIES = 3
 # Files that were taken whole and not written to for so long are one line in the settings.
 SETTLED_SECONDS = 2 * 24 * 60 * 60
 EVERY_SECONDS = 5.0
+CODEX_OF_BEFORE = "the codex entries of flights sent before"
 # After each file, so that EDMC's window does not wait for this.
 PAUSE_SECONDS = 0.2
 
@@ -71,7 +73,7 @@ class Taken:
         ticked is not known, and its words sent nothing older by themselves."""
         with self.lock:
             if not self._held():
-                self.config().set(TAKEN_SETTING, taken_from(now))
+                self._keep({"since": utc(now)})
 
     def another_place(self) -> None:
         """Another key or address: what the last one took says nothing of this one."""
@@ -146,13 +148,14 @@ class Taken:
 
     # -- at a start of EDMC
 
-    def look_for_codex(self, folder: Path, now: float) -> None:
-        """Once on each PC: the codex entries in what was taken before the plugin sent them are
-        written down as missed, and go as anything that was missed does."""
+    def look_for_codex(self, folder: Path, now: float) -> "list[Exploration]":
+        """Once on each PC, when the member has said yes to them: the codex entries in what was
+        taken without them. Written down as missed, so that they go at a later start of EDMC
+        if they do not get there now."""
         from edfinder_follow import journal_files
         held = self._held()
         if not held or held.get("codex"):
-            return
+            return []
         oldest, found = max(utc(now - DAYS * 24 * 60 * 60), held["since"]), {}
         for path in journal_files(folder):
             try:
@@ -170,19 +173,21 @@ class Taken:
         with self.lock:
             held = self._held()
             if not held:
-                return  # the box is empty by now
-            files, through = held.setdefault("files", {}), held.get("through", "")
+                return []  # the box is empty by now
+            files, through, missed = held.setdefault("files", {}), held.get("through", ""), []
             for name, (lines, size) in found.items():
                 if name not in files:
                     if name > through:
                         continue  # nothing of it was taken: all of it goes
                     files[name] = {"to": size}
                 entry = files[name]
-                parts = [[one.start, one.end] for one in lines if one.end <= entry["to"]]
+                parts = [one for one in lines if one.end <= entry["to"]]
                 if parts:
-                    entry["missed"] = sorted([*entry.get("missed", ()), *parts])
+                    entry["missed"] = sorted([*entry.get("missed", ()), *([one.start, one.end] for one in parts)])
+                    missed += parts
             held["codex"] = True
             self._keep(held)
+            return missed
 
     def to_read(self, files: "list[tuple[str, int, float]]", now: float) -> "list[str]":
         """Which of these files (name, size, when written to last) hold something that may
@@ -262,7 +267,7 @@ def send_the_missed(folder: Path, sender: "Sender", taken: Taken, started: float
         except OSError as failure:
             logger.info("ED-Finder: could not read %s: %s", name, failure)
             continue
-        lines, given_up = taken.left_in(name, ExplorationFile(name).read_all(data), len(data))
+        lines, given_up = taken.left_in(name, sender.agreed(ExplorationFile(name).read_all(data)), len(data))
         if given_up and unread is not None:
             unread.say("left out", LEFT_OUT % (given_up, name))
             tell("Some of your exploration is left out: see below")
@@ -273,8 +278,7 @@ def send_the_missed(folder: Path, sender: "Sender", taken: Taken, started: float
         sender.stopping.wait(PAUSE_SECONDS)
     if count:
         tell("Sending %s: %s line%s" % (
-            "what you flew while EDMC was closed" if others else "your codex entries of flights sent before",
-            "{:,}".format(count), "" if count == 1 else "s"))
+            "what you flew while EDMC was closed" if others else CODEX_OF_BEFORE, "{:,}".format(count), "" if count == 1 else "s"))
     return count
 
 

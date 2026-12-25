@@ -456,7 +456,7 @@ def test_a_member_from_before_is_asked_first_and_no_death_goes_until_then(tmp_pa
     for _ in range(3):
         out.one_round()
         clock.now += 1000
-    assert sum(len(body["events"]) for body in bodies(site)) == 2 * (ALL - 3) and deaths_sent(site) == []
+    assert sum(len(body["events"]) for body in bodies(site)) == 2 * (ALL - 7) and deaths_sent(site) == []
     # OK in the settings, pressed for something else with the box as it was, does not answer it.
     choice.choose(True)
     assert choice.must_say()
@@ -506,6 +506,38 @@ def test_after_a_death_from_the_plugin_nothing_is_left_to_lose(tmp_path):
                 for one in read]
         found = my_samples.carried(rows)
         assert found.last_death.ship_lost is ship_lost and (found.ship_lost_at is not None) is ship_lost
+
+
+# -- codex entries, which it did not cover before 0.17.0 -----------------------------------------
+
+
+def test_ok_in_the_settings_with_the_tab_seen_says_yes_to_codex_entries_and_puts_the_line_away(window, monkeypatch):
+    config = window.config
+    config.set(plugin.EXPLORE_SETTING, plugin.YES)
+    unread, choice = plugin.Unread(lambda: config), plugin.ExploreChoice(lambda: config)
+    plugin.tell_of_the_new(config, unread)
+    assert plugin.NEW_LINE_CODEX in unread.text() and not choice.codex()
+    # EDMC's OK is for all its tabs: one pressed for another says nothing of this.
+    press_ok(monkeypatch, True, seen=False)
+    assert plugin.NEW_LINE_CODEX in unread.text() and not choice.codex()
+    press_ok(monkeypatch, True)
+    assert plugin.NEW_LINE_CODEX not in unread.text() and choice.codex()
+    # Whoever takes the tick out has answered too, and nothing is left of the yes.
+    unread.say("codex", plugin.NEW_LINE_CODEX)
+    press_ok(monkeypatch, False)
+    assert plugin.NEW_LINE_CODEX not in unread.text() and not choice.codex()
+
+
+def test_past_journals_leave_codex_entries_out_until_the_yes(tmp_path):
+    site, config = Site(), Settings(True)
+    config.set(plugin.CODEX_SETTING, "")
+    out, _, _, clock = pc(tmp_path, site, config)
+    plugin.queue_past_exploration([tmp_path / NAME], out, lambda text: None)
+    for _ in range(3):
+        out.one_round()
+        clock.now += 1000
+    sent = [event["event_type"] for body in bodies(site) for event in body["events"]]
+    assert len(sent) == 2 * (ALL - 4) and plugin.CODEX not in sent
 
 
 # -- how it goes ------------------------------------------------------------------------------

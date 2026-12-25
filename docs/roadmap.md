@@ -84,7 +84,7 @@ Stratum Tectonicas, and My samples and the flight log saying which journals neve
 - **Does the solver stay on the Pi?** Advice: yes, until it is too slow there.
 - **More of BGS** (the daily tick, what each member did, a report to Discord)?
   Advice: not until the first part has been used for some weeks.
-- **May the plugin send codex entries?** Advice: yes. Landings: no.
+- **May the plugin send codex entries?** Yes, with plugin 0.17.0 (25 December). Landings: no.
 - **May members see each other's slot counts?** Advice: yes, without names.
 - **May the old density map's tables (14 GB) be dropped?** Advice: yes.
 - **To ask others:** Spansh, whether its finds may be used for the species table;
