@@ -52,6 +52,7 @@ _spec.loader.exec_module(restore)
 
 AFTER_A_LOSS = "#### After losing the database: the full backup, then the newest small one"
 ONLY_MEMBERS = "#### Only what members have written"
+MIGRATION_FIRST = '#### When it says "Apply the newest migrations first"'
 # The last are two tables of a part of the database that is otherwise made again every night.
 OF_MEMBERS = ("v3_identity.", "v3_private.", "v3_observe.", "v3_state.faction_reading", "v3_state.population_reading")
 A_WEDNESDAY = datetime(2026, 12, 23, 19, 0, tzinfo=timezone.utc)
@@ -184,6 +185,31 @@ def test_the_small_backup_comes_back_on_its_own_into_a_database_made_from_the_mi
     follow_the_readme(pi, lost, ONLY_MEMBERS)
     members_are_back(pi, lost)
     assert pi.counts()["v3_source.source_run"] == runs
+
+
+def test_a_full_backup_from_before_a_migration_takes_the_readmes_two_commands(pi, lost):
+    """065 is not in the database yet, and the small backup has its table. The file is
+    this checkout's: CI does not fetch it."""
+    apply, again = readme_commands(MIGRATION_FIRST)
+    again = again.replace("edfinder-small-<date>", lost.small)
+    fetch, rest = apply.split(" && ", 1)
+    address = fetch.split(" ")[-1]
+    file = ROOT / "sql" / address.split("/sql/", 1)[1]
+    pi.empty()
+    pi.migrate()
+    pi.sql("DROP TABLE v3_state.population_reading")
+    pi.run(readme_commands(ONLY_MEMBERS)[1], lost.directory)
+    stopped = pi.run(again, lost.directory)
+    assert stopped.returncode != 0
+    assert "has no v3_state.population_reading, which the backup has. Apply the newest migrations first" in (
+        stopped.stdout + stopped.stderr)
+    done = pi.run("cp '%s' /tmp/065.sql && %s" % (file, rest), lost.directory)
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.strip().splitlines()
+    assert lines[0] == "/tmp/065.sql: OK" and lines[-1] == "COMMIT"
+    done = pi.run(again, lost.directory)
+    assert done.returncode == 0, done.stdout + done.stderr
+    members_are_back(pi, lost)
 
 
 # -- backups made before this ------------------------------------------------------

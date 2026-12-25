@@ -2094,6 +2094,10 @@ export type ExobiologyCodexPlaces = {
      * Places
      */
     places: Array<CodexPlace>;
+    /**
+     * Still Reading
+     */
+    still_reading: boolean;
 };
 
 /**

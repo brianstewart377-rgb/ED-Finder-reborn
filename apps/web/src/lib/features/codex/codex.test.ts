@@ -500,8 +500,35 @@ describe('the page', () => {
     );
   });
 
+  it('says that it is still reading, and asks again by itself', async () => {
+    const none = { near: 'Eta Carinae', places: [] };
+    askedWhere.mockResolvedValueOnce({ ...none, still_reading: true });
+    await open();
+    await fireEvent.click(shows('All'));
+    await fireEvent.click(region('Norma Arm'));
+    vi.useFakeTimers();
+    try {
+      await openGreen();
+      const where = screen.getByTestId('codex-places');
+      await vi.advanceTimersByTimeAsync(100);
+      expect(text(where)).toContain('Still reading what players reported');
+      expect(text(where)).not.toContain('Nobody lately');
+      expect(askedWhere).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(within(where).getAllByRole('listitem')).toHaveLength(5);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(askedWhere).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says when nobody has, and when it could not be read', async () => {
-    askedWhere.mockResolvedValue({ near: 'Eta Carinae', places: [] });
+    askedWhere.mockResolvedValue({
+      near: 'Eta Carinae',
+      places: [],
+      still_reading: false,
+    });
     await open();
     await fireEvent.click(shows('All'));
     await openGreen();
