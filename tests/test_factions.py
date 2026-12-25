@@ -867,7 +867,8 @@ def test_a_figure_is_kept_only_when_it_is_another_one(database):
 
 @pg
 def test_who_has_a_system_later_is_told_no_more_than_if_nobody_had_had_it(database):
-    before, today = lived("32 Lyncis", 9, 9_300), lived("32 Lyncis", 2, 12_400)
+    # Made once: made again a second later, they would have another time.
+    before, between, today = (lived("32 Lyncis", *one) for one in ((9, 9_300), (5, 12_400), (2, 12_400)))
     # Once with another member who had it all along, and nothing changed on the last visit; once without.
     told = []
     for somebody_had_it in (True, False):
@@ -876,7 +877,7 @@ def test_who_has_a_system_later_is_told_no_more_than_if_nobody_had_had_it(databa
         if somebody_had_it:
             claimed(database, LYNCIS)
         a_count(database, before)
-        a_count(database, lived("32 Lyncis", 5, 12_400))
+        a_count(database, between)
         bookmarked(database, LYNCIS, THEIRS)
         # The day they put it on their list, and the night after it.
         told.append([people(database, "theirs"), a_count(database, today) and people(database, "theirs")])
