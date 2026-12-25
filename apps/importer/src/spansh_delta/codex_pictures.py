@@ -139,7 +139,7 @@ def listed(text: bytes) -> dict[str, tuple[str, str]]:
 
 
 class _NoFurther(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *_: Any) -> None:
+    def redirect_request(self, *_: Any, **__: Any) -> None:
         return None
 
 
