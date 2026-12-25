@@ -797,14 +797,15 @@ def test_what_an_older_plugin_kept_is_read_and_no_more_than_some_lists_are_kept(
         again.route._keep("list %d" % number, [[0, {good: 1}, 1]])
     kept = json.loads(pilot.config.get_str(route.BOUGHT_SETTING))
     assert len(kept) == route.LISTS_KEPT and list(kept)[-1] == "list %d" % (route.LISTS_KEPT + 2)
-    # One that is taken off, or that new stops take the place of, is forgotten.
+    # One that is taken off, or that new stops take the place of, can come back: it goes only
+    # when there are too many.
     pilot.dock(FIRST)
     pilot.buy(0, tonnes=5)
     before = pilot.route.route.id
     assert before in pilot.route._all_bought()
     pilot.site.send()
     pilot.later()
-    assert before not in pilot.route._all_bought()
+    assert before in pilot.route._all_bought() and buys(STOPS[0]) in pilot.lines()
 
 
 # -- where the goods go -------------------------------------------------------------------------
@@ -887,6 +888,74 @@ def test_a_list_from_before_ends_with_the_last_shop(pilot):
     pilot.buy(0, tonnes=5)
     pilot.line("Undocked")
     assert pilot.lines()[0].startswith("Next stop 1 of 3") and to_copy(pilot) is None
+
+
+# -- a list that comes back (what the site gives back: tests/test_my_route.py) --------------------
+
+
+def shows(pilot, route_id, stops, done, kind="buying"):
+    """This list is what the site has now, under this number."""
+    pilot.site.now = {"route_id": route_id, "kind": kind, "stops": stops, "done": done, "sent_at": "2026-12-25T20:00:00Z"}
+
+
+def a_part_bought(pilot, stops=STOPS[:1]):
+    """At the last shop, five tonnes of the first good bought; and what is said of the rest."""
+    pilot.site.send(stops)
+    pilot.later()
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    rest = pilot.lines()[-1]
+    assert rest != buys(STOPS[0]) and rest.startswith("Buy ")
+    return pilot.site.now["route_id"], rest
+
+
+@pytest.mark.parametrize("closed", [False, True], ids=["", "EDMC closed between"])
+def test_back_after_next_by_mistake_at_the_last_shop_has_what_was_bought(pilot, closed):
+    """The trip that waited is there by then, and Back on it brings the list back."""
+    number, rest = a_part_bought(pilot)
+    pilot.route.next()
+    shows(pilot, "the trip", [*TRIP, *TRIP], 1, "trip")
+    pilot.later()
+    assert pilot.lines() == ["Back to your trip. Next stop 2 of 4: Sol"]
+    if closed:
+        again = Pilot(pilot.config)
+        again.site, again.route.ask = pilot.site, pilot.site.post
+        again.later(0)
+        again.dock(FIRST)
+        pilot = again
+    pilot.route.back()
+    shows(pilot, number, STOPS[:1], 0)
+    pilot.later()
+    assert pilot.lines()[0].startswith("At stop 1 of 1") and pilot.lines()[-1] == rest
+    # All of it is counted on from there.
+    pilot.buy(0, tonnes=STOPS[0]["goods"][0]["tonnes"] - 5)
+    assert STOPS[0]["goods"][0]["name"] not in pilot.lines()[-1]
+
+
+def test_a_list_that_waited_comes_back_as_it_was(pilot):
+    shop = [STOPS[0], SITE]
+    number, rest = a_part_bought(pilot, shop)
+    shows(pilot, "another", STOPS[1:], 0)
+    pilot.later()
+    # They leave that shop while the other list is there.
+    pilot.line("Undocked")
+    assert pilot.lines()[-1] == buys(STOPS[1])
+    # What is bought for the other one is its own.
+    pilot.dock(SECOND)
+    pilot.buy(0, tonnes=7, stop=1)
+    shows(pilot, number, shop, 0)
+    pilot.later()
+    assert pilot.lines()[-1] == rest
+    # That was another visit: leaving somewhere else is not leaving this shop.
+    pilot.line("Undocked")
+    assert pilot.place() == 0 and pilot.lines()[-1] == rest
+    # Taken off, and there once more.
+    pilot.site.now = None
+    pilot.later()
+    assert pilot.lines() == []
+    shows(pilot, number, shop, 0)
+    pilot.later()
+    assert pilot.lines()[-1] == rest
 
 
 # -- a trip -------------------------------------------------------------------------------------

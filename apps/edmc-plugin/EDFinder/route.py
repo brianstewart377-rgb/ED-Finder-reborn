@@ -551,7 +551,7 @@ class Route:
                                        if one is not None and one[1]])
 
     def _keep(self, route_id: str, stops: list) -> None:
-        """The newest last. Without stops it is forgotten."""
+        """The newest last, and no more than some. Without stops it is forgotten."""
         kept = {one: held for one, held in self._all_bought().items() if one != route_id}
         if stops:
             kept[route_id] = stops
@@ -658,7 +658,6 @@ class Route:
                     self.route, self.known, self.finished = None, 0, False
                     self.bought, self.visit, self.left = {}, 0, None
                     self.carrying = self.back_on_trip = False
-                    self._keep(before.id, [])
                     self._see_where()
                     self._changed()
                 return
@@ -672,10 +671,13 @@ class Route:
             if before is not None and before.id == found.id:
                 self._turn_to(before, found.done)
             else:
-                if before is not None:
-                    self._keep(before.id, [])
+                # What was bought for the one before stays kept: ED-Finder can give a list back
+                # under its own number, after a Next by mistake or when a trip has waited.
                 self.route = found
                 self._read_bought()
+                stop = self._stop()
+                if before is not None and (stop is None or self.dock != stop.market):
+                    self.visit = 0  # they have left that market meanwhile
             self._see_where()
             self._changed()
 
