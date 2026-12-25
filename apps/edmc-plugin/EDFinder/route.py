@@ -6,6 +6,9 @@ ED-Finder keeps the list and the place in it, so that the page shows the same.
 Nothing is there unless the member has pressed "Send to EDMC", and with nothing
 there this shows nothing.
 
+The last of them is where it is for: the building site, or the member's own carrier.
+There nothing is to buy, and it is the place to go to between two loads as well.
+
 It moves on by itself when the member has docked at the stop and left. One case
 is held back: they bought some of what was to be bought there, and not all of
 it. Then they are coming back for the rest, as a ship carries less than a stop
@@ -147,6 +150,8 @@ class Stop:
         self.system = str(told["system"])
         self.id64 = int(told["system_id64"])
         self.trip = kind == TRIP
+        # What was bought is for there: the last of the stops to buy at.
+        self.brings = not self.trip and not told.get("goods")
         self.station = "" if self.trip else str(told["station"])
         self.market = None if self.trip else int(told["market_id"])
         arrival = told.get("arrival_ls")
@@ -226,6 +231,8 @@ class Route:
         self.changes = 0
         # Called on EDMC's main thread when something else may be shown now.
         self.on_change: Callable[[], None] = lambda: None
+        # Told what ED-Finder says of the jumps of the member's carriers.
+        self.on_carriers: Callable[[Any], None] = lambda jumps: None
         # Its part of EDMC's main window: what was drawn last, and for which of the changes.
         self.panel: Any = None
         self.drawn: Any = None
@@ -258,6 +265,12 @@ class Route:
         # The stop that was next before this one: its place in the list, what was bought
         # there and ``visit``. For whoever presses Next by mistake, and then Back.
         self.left: "Optional[tuple[int, dict[str, int], int]]" = None
+        # They have left the stop with some of it bought, and are taking it to where it is
+        # for before they come back for the rest; and how often they have, to tell each apart.
+        self.carrying = False
+        self.loads = 0
+        # A trip is back that had waited while they shopped: said until they are at its next stop.
+        self.back_on_trip = False
         # The last stop was left since EDMC was started: said once, until the next docking.
         self.finished = False
         self.not_before = 0.0
@@ -341,6 +354,7 @@ class Route:
                 self.owed.append(self._moving(route))
             self.route, self.known, self.finished, self.here = None, 0, False, False
             self.bought, self.visit, self.left = {}, 0, None
+            self.carrying = self.back_on_trip = False
             self._changed()
         # Theirs are asked for at once.
         self._ask_now()
@@ -371,6 +385,9 @@ class Route:
             # The game was closed at the stop and it is somewhere else now.
             self._left()
         self.dock = market
+        if self.carrying and self._where_it_is_for() is not None:
+            self.carrying = False
+            self._changed()
         if self.finished and not self._trip():
             self.finished = False
             self._changed()
@@ -380,6 +397,8 @@ class Route:
         """Whether they are at the stop that is next: docked there, or for a trip in that system."""
         stop = self._stop()
         here = stop is not None and (self.system == stop.id64 if stop.trip else self.dock == stop.market)
+        if here:
+            self.back_on_trip = False
         if here != self.here:
             self.here = here
             self._changed()
@@ -399,6 +418,8 @@ class Route:
             self._move(self.route.done + 1)
         elif bought_some:
             self._keep_bought()
+            self.carrying = any(stop.brings for stop in self.route.stops)
+            self.loads += 1
         if was_here:
             self._changed()
 
@@ -408,6 +429,7 @@ class Route:
         if stop is None or stop.trip or count == 0 or symbol not in {good.symbol for good in stop.goods}:
             return
         self.visit = max(0, self.visit + count)
+        self.carrying = False
         self._hold(symbol, self.bought.get(symbol, 0) + count)
 
     def _lost(self, cargo: Any) -> None:
@@ -419,6 +441,7 @@ class Route:
             return {symbol: tonnes - lost.get(symbol, 0) for symbol, tonnes in goods.items()
                     if tonnes > lost.get(symbol, 0)}
         self.bought = rest(self.bought)
+        self.carrying = False
         if self.left is not None:
             self.left = (self.left[0], rest(self.left[1]), 0)
         self._keep_bought()
@@ -468,6 +491,11 @@ class Route:
         left = [(good.name, good.tonnes - self.bought.get(good.symbol, 0)) for good in stop.goods] if stop else []
         return [(name, tonnes) for name, tonnes in left if tonnes > 0]
 
+    def _where_it_is_for(self) -> Optional[Stop]:
+        """The one they are docked at of those that what was bought is for."""
+        return next((stop for stop in self.route.stops if stop.brings and stop.market == self.dock), None) \
+            if self.route is not None and self.dock is not None else None
+
     def _gone(self) -> str:
         """What is still to buy at the next stop and has sold out: "Steel and Titanium sold out
         20 minutes ago", in the words of ED-Finder's pages."""
@@ -488,6 +516,7 @@ class Route:
         if route is None or not 0 <= done <= len(route.stops) or done == route.done:
             return
         self._turn_to(route, done)
+        self.carrying = self.back_on_trip = False
         self.finished = done == len(route.stops)
         self.here = False
         self._see_where()
@@ -618,6 +647,7 @@ class Route:
             if pilot != self.pilot:
                 return  # somebody else is by now, and theirs is asked for next
             self.sold_out = sold_out_in(more.get("sold_out"))
+            self.on_carriers(more.get("carrier_jumps"))
             whose = str(more.get("commander_name") or "") if pilot is None else ""
             if whose != self.whose:
                 self.whose = whose
@@ -627,6 +657,7 @@ class Route:
                 if before is not None:
                     self.route, self.known, self.finished = None, 0, False
                     self.bought, self.visit, self.left = {}, 0, None
+                    self.carrying = self.back_on_trip = False
                     self._keep(before.id, [])
                     self._see_where()
                     self._changed()
@@ -635,7 +666,9 @@ class Route:
             if before is not None and before.id == found.id and (before.done == found.done or before.done != asked):
                 # Nothing new; or it moved on here while ED-Finder was answering, which goes with the next round.
                 return
-            self.finished = self.here = False
+            self.finished = self.here = self.carrying = False
+            self.back_on_trip = (before is not None and not before.stops[0].trip and found.stops[0].trip
+                                 and 0 < found.done < len(found.stops))
             if before is not None and before.id == found.id:
                 self._turn_to(before, found.done)
             else:
@@ -684,6 +717,15 @@ class Route:
                 return Said("All %d stops done" % total if total > 1 else "Stop done", back=True) if self.finished else None
             title = "%s %d of %d: %s" % ("At stop" if self.here else "Next stop", route.done + 1, total, stop.name())
             whose = "For %s" % self.whose if self.whose else ""
+            if self.back_on_trip:
+                title = "Back to your trip. %s" % title
+            if self.carrying and not self.here:
+                to = next(one for one in route.stops if one.brings)
+                return Said("Bring it to %s" % to.station, to.where(), "Then back to %s in %s for the rest" % (
+                    stop.station, stop.system), to.system, back=route.done > 0, whose=whose)
+            if stop.brings:
+                return Said("Stop %d of %d: bring it to %s" % (route.done + 1, total, stop.station), stop.where(),
+                            "It moves on when you leave" if self.here else "", stop.system, back=route.done > 0, whose=whose)
             if stop.trip:
                 words = "Here: %s" % stop.words if self.here and stop.words else stop.words
                 return Said(title, "", words, stop.system, back=route.done > 0, whose=whose)
@@ -701,6 +743,27 @@ class Route:
                 return None
             place = self.route.done + bool(self.here)
             return self.route.stops[place].system if place < len(self.route.stops) else None
+
+    def copy_next(self) -> "Optional[tuple[Any, str]]":
+        """While they shop: the system to go to now, for the clipboard, with something that
+        is another for each time. When all is bought at a stop, the next one's; when they
+        leave with a part of it, that of the place it is for; and there, that of the stop
+        they are coming back to. None where it is the system they are in."""
+        with self.lock:
+            route, stop = self.route, self._stop()
+            if route is None or stop is None or stop.trip or stop.brings:
+                return None
+            place, to = route.done, None
+            if self.carrying:
+                to = next(one for one in route.stops if one.brings)
+            elif self.here:
+                if self.bought and not self._to_buy():
+                    to = route.stops[place + 1] if place + 1 < len(route.stops) else None
+            elif self.bought and self._where_it_is_for() is not None:
+                to = stop
+            if to is None or to.id64 == self.system:
+                return None
+            return (route.id, place, self.loads, to.market), to.system
 
     def on_trip(self) -> bool:
         """Whether a system of a trip is next."""

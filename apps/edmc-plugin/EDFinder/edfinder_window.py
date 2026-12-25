@@ -19,6 +19,7 @@ COPY, COPIED = "Copy name", "Copied"
 # EDMC's window is as wide as the widest line in it: a longer one goes on below, so that
 # the window does not grow and shrink with what is said. The first stands beside a name.
 WIDEST, WIDEST_STATUS = 420, 350
+CARRIERS_EVERY_MS = 2_000
 
 
 def _show_status(_event: Any = None) -> None:
@@ -83,6 +84,12 @@ def _show_planets(_event: Any = None) -> None:
     if wiring._life is not None and _ui.get("planets") is not None:
         _show_lines("planets", "\n".join(whole_parts(line) for line in wiring._life.lines()))
         _copy_when_done()
+
+
+def _look_at_the_carriers() -> None:
+    """A minute less, now and then."""
+    _show_lines("carriers", "\n".join(wiring._carriers.lines()) if wiring._carriers is not None else "")
+    _ui["frame"].after(CARRIERS_EVERY_MS, _look_at_the_carriers)
 
 
 def _show_or_hide(name: str, shown: bool) -> None:
@@ -215,10 +222,12 @@ def plugin_app(parent: Any) -> Any:
     _ui["goods"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
     if wiring._route is not None:
         wiring._route.attach(frame, 3)
+    _ui["carriers"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
+    _ui["carriers"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
     _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
-    _ui["planets"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
+    _ui["planets"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
     _ui["target"] = tk.Frame(frame)
-    _ui["target"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
+    _ui["target"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
     _ui["target_text"] = tk.Label(_ui["target"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["target_text"].grid(row=0, column=0, sticky=tk.W)
     _ui["target_buttons"] = tk.Frame(_ui["target"])
@@ -227,16 +236,16 @@ def plugin_app(parent: Any) -> Any:
     _ui["target_copy"].grid(row=0, column=0, sticky=tk.W)
     tk.Button(_ui["target_buttons"], text="Skip", command=_skip_target).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["deaths"] = tk.Frame(frame)
-    _ui["deaths"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
+    _ui["deaths"].grid(row=7, column=0, columnspan=2, sticky=tk.EW)
     tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST).grid(
         row=0, column=0, sticky=tk.W)
     tk.Button(_ui["deaths"], text="OK, send deaths too", command=_agree_to_deaths).grid(row=1, column=0, sticky=tk.W)
     # In the same place: that one is for a ticked box, and this one for an empty one.
     _ui["not_sent"] = tk.Label(frame, text=NOT_SENT_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
-    _ui["not_sent"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
+    _ui["not_sent"].grid(row=7, column=0, columnspan=2, sticky=tk.EW)
     _ui["not_sent"].grid_remove()
     buttons = tk.Frame(frame)
-    buttons.grid(row=7, column=0, columnspan=2, sticky=tk.W)
+    buttons.grid(row=8, column=0, columnspan=2, sticky=tk.W)
     tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)
     tk.Button(buttons, text="Open Haul page", command=_open_haul_page).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     if wiring._tracker is not None:
@@ -244,14 +253,14 @@ def plugin_app(parent: Any) -> Any:
         show.grid(row=0, column=2, sticky=tk.W, padx=(6, 0))
         wiring._tracker.attach(show, _ui["status"])
     _ui["newer"] = tk.Frame(frame)
-    _ui["newer"].grid(row=8, column=0, columnspan=2, sticky=tk.EW)
+    _ui["newer"].grid(row=9, column=0, columnspan=2, sticky=tk.EW)
     _ui["newer_text"] = tk.Label(_ui["newer"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["newer_text"].grid(row=0, column=0, columnspan=2, sticky=tk.W)
     tk.Button(_ui["newer"], text="Open Account page", command=_get_newer).grid(row=1, column=0, sticky=tk.W)
     tk.Button(_ui["newer"], text="Not now", command=_put_newer_away).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
     # Below the button whose end it can be about.
     _ui["unread"] = tk.Frame(frame)
-    _ui["unread"].grid(row=9, column=0, columnspan=2, sticky=tk.EW)
+    _ui["unread"].grid(row=10, column=0, columnspan=2, sticky=tk.EW)
     _ui["unread_text"] = tk.Label(_ui["unread"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["unread_text"].grid(row=0, column=0, sticky=tk.W)
     tk.Button(_ui["unread"], text="OK, read", command=_put_unread_away).grid(row=1, column=0, sticky=tk.W)
@@ -264,6 +273,7 @@ def plugin_app(parent: Any) -> Any:
     frame.bind("<Map>", _on_the_screen)
     for name in ("site", "goods", "planets"):
         _show_lines(name, "")
+    _look_at_the_carriers()
     _on_the_screen()
     _show_deaths_line()
     _show_unread()

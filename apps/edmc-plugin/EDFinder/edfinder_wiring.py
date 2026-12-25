@@ -15,6 +15,7 @@ import queue
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from edfinder_carriers import Carriers
 from edfinder_choices import (
     KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, PlaceChoice, TargetChoice, Unread)
 from edfinder_follow import Follower
@@ -34,6 +35,7 @@ _watcher: Optional[Watcher] = None
 _follower: Optional[Follower] = None
 _target: Optional[NextTarget] = None
 _life: Optional[Life] = None
+_carriers: Optional[Carriers] = None
 _status: "queue.Queue[str]" = queue.Queue()
 _ui: dict = {}
 _session: Any = None
@@ -96,9 +98,10 @@ def _copy_choice() -> CopyChoice:
 
 def _over_here() -> "tuple[list[str], bool]":
     """What to do in this system in a few lines, for over_game.py, and whether there is
-    anything to do. Nothing while they are docked."""
+    anything to do. While they are docked only when a carrier jumps."""
+    clock = _carriers.lines() if _carriers is not None else []
     if _watcher is None or _life is None or _watcher.in_dock:
-        return [], False
+        return clock, False
     lines = _life.lines_now(2)
     much = bool(lines)
     if _route is not None and _route.on_trip():
@@ -111,12 +114,15 @@ def _over_here() -> "tuple[list[str], bool]":
     copied = _ui.get("copied_by_itself")
     if copied and any(copied in line for line in lines):
         lines.append("Copied: %s" % copied)
-    return lines, much
+    return [*lines, *clock], much
 
 
 def _next_when_done() -> "Optional[tuple[Any, str]]":
     """The system they are in and the name of the next, once nothing is left here: only
-    when that is sure."""
+    when that is sure. While they shop: where to go with what was bought."""
+    shopping = _route.copy_next() if _route is not None else None
+    if shopping is not None:
+        return shopping
     system = _life.done_in() if _life is not None else None
     if system is None:
         return None

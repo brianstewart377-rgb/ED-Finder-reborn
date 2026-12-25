@@ -147,7 +147,7 @@ def taken_from(now: float) -> str:
 COPY_NEXT = "Copy the next system's name when I am done here"
 COPY_NEXT_MEANS = (
     "When every body was scanned and no life is left to sample, your next target or your trip's next stop goes on the "
-    "clipboard, in the place of what was there. Paste it in the galaxy map.")
+    "clipboard. While you shop for a build: the next shop, or the site. Paste it in the galaxy map.")
 DRAW_HERE = "Draw what to do here over the game"
 DRAW_HERE_MEANS = (
     "The planets to go to and the next system. The tracker's lines wait meanwhile: only one of the two is there.")

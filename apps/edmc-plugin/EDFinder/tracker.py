@@ -320,6 +320,8 @@ class View:
         self.other = False
         # route.py's words for the stop that is next, when the member has sent some.
         self.stop: Any = None
+        # The clock of the member's carriers, for the lines over the game.
+        self.carriers: "list[str]" = []
 
 
 def planned_line(counted: "list[Build]") -> str:
@@ -414,6 +416,8 @@ class Tracker:
         self.over: Any = None
         # route.py's Route: the stops sent from the Haul page.
         self.route: Any = None
+        # The lines of edfinder_carriers.py's clock.
+        self.carriers: "Callable[[], list[str]]" = list
         # Held for a moment at a time, never while ED-Finder is asked or a file is read.
         self.lock = threading.Lock()
         # Goes up with everything that may change what is shown.
@@ -731,11 +735,12 @@ class Tracker:
 
     def seen(self) -> "tuple[int, Any]":
         """Different whenever there may be something new to show."""
-        return self.changes, self.route.seen() if self.route is not None else None
+        return self.changes, (self.route.seen() if self.route is not None else None, *self.carriers())
 
     def view(self) -> View:
         view = self._view()
         view.stop = self.route.said() if self.route is not None else None
+        view.carriers = self.carriers()
         return view
 
     def _view(self) -> View:
