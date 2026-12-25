@@ -2,14 +2,16 @@
 again. In EDMC's main window and over the game.
 
 What it goes by: the game's own lines on this PC, of every commander played here (a jump
-asked for says when the carrier leaves; one called off, or where the carrier is, ends
-that); and for a jump that was asked for on another PC what ED-Finder says with its
+asked for says when the carrier leaves; one called off ends that); and for a jump that was asked for on another PC what ED-Finder says with its
 answer about the stops. Nothing is asked or sent for it. ED-Finder knows of that jump only
 if "Tell ED-Finder where my fleet carrier is" is ticked on the other PC.
 
-The game writes no line for the wait after a jump. That it is about five minutes, from
-the moment the carrier has arrived, is what players write (elite-dangerous.fandom.com,
-"Drake-Class Carrier", read in December 2026): so it says "about".
+The game writes no line for the wait after a jump. Measured in December 2026, over 273
+jumps and the request after each: the next was asked for 4 minutes 58 seconds after the
+time to leave at the earliest. So it is five minutes from then, whatever line comes, and
+said with "about". The carrier lands about a minute after it left: a commander aboard has
+the game's CarrierJump line then. CarrierLocation is mostly written at the second that it
+leaves, and says nothing of the landing.
 
 ED-Finder's own code. MIT licence: see LICENSE.
 """
@@ -23,7 +25,8 @@ from typing import Any, Callable, Optional
 
 from edfinder_journal import JOURNAL_TIME, about_my_carrier
 
-# The jump itself, where no line says that it has arrived.
+# From the time to leave: the jump itself, where no line says that it has landed, and
+# until the next can be asked for.
 JUMP_SECONDS = 60
 AGAIN_SECONDS = 5 * 60
 # "It can jump again" is said for so long.
@@ -53,7 +56,7 @@ class Jump:
         self.system = system
         # Whether it was asked for on this PC.
         self.here = here
-        self.arrived: Optional[float] = None
+        self.landed = False
 
 
 class Carriers:
@@ -91,9 +94,8 @@ class Carriers:
             elif kind == "CarrierJumpCancelled":
                 self.off[number] = jump.leaves
                 del self.jumps[number]
-            elif at >= jump.leaves and jump.arrived is None:
-                # Written when it arrives, and also at the next start of the game.
-                jump.arrived = min(at, jump.leaves + 2 * JUMP_SECONDS)
+            elif kind == "CarrierJump" and at >= jump.leaves:
+                jump.landed = True
 
     def told(self, jumps: Any) -> None:
         """What ED-Finder says of the jumps the member's carriers are about to make. Nothing
@@ -128,12 +130,11 @@ class Carriers:
     def _said(self, number: str, jump: Jump, now: float, several: bool) -> str:
         name = self.names.get(number, "")
         who = "Carrier %s" % name if several and name else "Your carrier"
-        arrived = jump.arrived if jump.arrived is not None else jump.leaves + JUMP_SECONDS
         if now < jump.leaves:
             return "%s leaves in %s%s" % (who, _wait(jump.leaves - now), " for %s" % jump.system if jump.system else "")
-        if now < arrived:
+        if not jump.landed and now < jump.leaves + JUMP_SECONDS:
             return "%s is jumping%s" % (who, " to %s" % jump.system if jump.system else "")
-        again = arrived + AGAIN_SECONDS
+        again = jump.leaves + AGAIN_SECONDS
         if now < again:
             return "%s can jump again in about %s" % (who, _wait(again - now))
         return "%s can jump again" % who if now < again + SAID_SECONDS else ""
