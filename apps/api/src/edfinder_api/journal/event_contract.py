@@ -23,12 +23,14 @@ JOURNAL_READER = 'journal-import-worker-v4'
 # because it reads fewer kinds: only EXPLORATION_KINDS, which is what the owner
 # agreed the plugin may send, and only for members who tick the box. A file read
 # by the plugin alone still gains from an upload.
-EXPLORATION_READER = 'edmc-plugin-exploration-v5'
-# The plugin's readers that keep today's fields. v4 (plugin 0.6.0) kept the same
-# ones and only left deaths out, which "Send past journals" adds: its files are
-# no reason to ask a member to upload (journal/send_again.py). When a field is
-# added, only the new reader belongs here.
-EXPLORATION_READERS_TODAY: frozenset[str] = frozenset({'edmc-plugin-exploration-v4', EXPLORATION_READER})
+EXPLORATION_READER = 'edmc-plugin-exploration-v6'
+# The plugin's readers that keep today's fields. v4 (plugin 0.6.0) and v5 (0.7.0)
+# kept the same ones and only left kinds out, deaths and codex entries, which the
+# plugin adds by itself or with "Send past journals": their files are no reason to
+# ask a member to upload (journal/send_again.py). When a field is added, only the
+# new reader belongs here.
+EXPLORATION_READERS_TODAY: frozenset[str] = frozenset({
+    'edmc-plugin-exploration-v4', 'edmc-plugin-exploration-v5', EXPLORATION_READER})
 EXPLORATION_KINDS: frozenset[str] = frozenset({
     # Jumps.
     'FSDJump', 'CarrierJump',
@@ -36,6 +38,8 @@ EXPLORATION_KINDS: frozenset[str] = frozenset({
     'FSSDiscoveryScan', 'FSSAllBodiesFound', 'FSSBodySignals', 'Scan',
     # Mapping.
     'SAAScanComplete', 'SAASignalsFound',
+    # Entries in the game's codex: what was found and where. Not what they paid.
+    'CodexEntry',
     # Samples, and the sales of scans and samples.
     'ScanOrganic', 'SellOrganicData', 'SellExplorationData', 'MultiSellExplorationData',
     # Deaths, and how the commander came back: what is not sold is lost with

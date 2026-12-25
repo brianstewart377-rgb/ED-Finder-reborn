@@ -103,10 +103,11 @@ def bodies(site) -> list[dict]:
 
 def as_kept(event: dict) -> dict:
     """The line as the plugin sends it and the site keeps it. From the page the
-    same, but for a death, of which the plugin sends less."""
+    same, but for a death and a codex entry, of which the plugin sends less."""
     payload = event_contract.strip_payload(event["event_type"], event["payload"])[0]
-    if event["event_type"] in plugin.DEATHS:
-        payload = {key: payload[key] for key in plugin.EXPLORED[event["event_type"]] if key in payload}
+    if event["event_type"] in plugin.SENT_IN_PART:
+        fields = (*plugin.EXPLORED[event["event_type"]], "GameVersion", "GameBuild")
+        payload = {key: payload[key] for key in fields if key in payload}
     return {**event, "payload": payload}
 
 
@@ -123,21 +124,27 @@ def test_the_plugin_and_the_site_agree_on_the_kinds_and_the_fields():
     assert set(plugin.EXPLORED) == KINDS
     assert plugin.EXPLORATION_READER == event_contract.EXPLORATION_READER
     assert plugin.EXPLORATION_READER in event_contract.EXPLORATION_READERS_TODAY
-    # The plugin sends two more kinds since v4. The fields are those of v4, so nobody
-    # is asked to upload everything again: the page's reader keeps its number.
+    # The plugin sends deaths since v5 and codex entries since v6. The fields of the others are
+    # those of v4, so nobody is asked to upload everything again: the page's reader keeps its number.
+    assert {"edmc-plugin-exploration-v4", "edmc-plugin-exploration-v5"} < event_contract.EXPLORATION_READERS_TODAY
     assert (event_contract.EXPLORATION_READER, event_contract.JOURNAL_READER) == (
-        "edmc-plugin-exploration-v5", "journal-import-worker-v4")
+        "edmc-plugin-exploration-v6", "journal-import-worker-v4")
     for kind, fields in plugin.EXPLORED.items():
-        if kind not in plugin.DEATHS:
+        if kind not in plugin.SENT_IN_PART:
             assert {*fields, "GameVersion", "GameBuild"} == event_contract.EVENT_PAYLOAD_ALLOWLIST[kind], kind
     # Of a death: that it happened and how they came back. Not who did it, nor the cost.
     assert {kind: plugin.EXPLORED[kind] for kind in plugin.DEATHS} == {"Died": (), "Resurrect": ("Option",)}
+    # Of a codex entry: what was found and where, with all that makes it the same find as the
+    # page's (journal/identity.py). Not the traits, nor what is not in the site's list, as the pay.
+    codex = {*plugin.EXPLORED[plugin.CODEX]}
+    assert {"EntryID", "SystemAddress", "BodyID", "Latitude", "Longitude"} < codex
+    assert codex < event_contract.EVENT_PAYLOAD_ALLOWLIST[plugin.CODEX] and "Traits" not in codex
     assert not KINDS & plugin.KINDS
 
 
 def test_every_line_is_sent_as_the_page_sends_it(tmp_path):
     """The same fingerprint, time, place in the file and fields, line by line."""
-    assert {event["event_type"] for event in SHARED} == KINDS and len(SHARED) == ALL == 26
+    assert {event["event_type"] for event in SHARED} == KINDS and len(SHARED) == ALL == 30
     page = [as_kept(event) for event in SHARED]
     live, whole = Site(), Site()
     out, _, _, clock = pc(tmp_path, live, Settings(True))
@@ -257,7 +264,7 @@ def test_ok_alone_keeps_the_choice(monkeypatch):
 def test_the_settings_and_the_guide_say_what_is_sent_and_how_to_stop():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     assert plugin.SEND_EXPLORATION in guide
-    for said in ("jumps", "scans, mapping", "samples", "sales of scans and samples", "your deaths",
+    for said in ("jumps", "scans, mapping", "samples", "codex entries", "sales of scans and samples", "your deaths",
                  "that it happened", "whether you kept your ship", "ot who did it", "every couple of minutes",
                  "every commander you play on this PC", "Only you can see them", "with the journals you upload",
                  "ntick", "already sent stays"):
@@ -265,8 +272,10 @@ def test_the_settings_and_the_guide_say_what_is_sent_and_how_to_stop():
     # Which boxes there are is said wherever the plugin says what it sends.
     page = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/components/plugin-sent.ts").read_text(
         encoding="utf-8")
-    assert plugin.SEND_EXPLORATION in " ".join(page.split())
-    assert plugin.SEND_EXPLORATION in " ".join(plugin.__doc__.split())
+    head = " ".join(plugin.__doc__.split())
+    assert plugin.SEND_EXPLORATION in " ".join(page.split()) and plugin.SEND_EXPLORATION in head
+    for words in (page, head, plugin.SEND_EXPLORATION_MEANS):
+        assert "samples, codex entries," in words and "not codex" not in words
 
 
 # -- the box is empty, and it matters --------------------------------------------------
@@ -879,16 +888,21 @@ def test_the_same_line_from_the_plugin_and_the_page_is_one_row(database):
     first, again, alone, page = through_the_addresses(database, plugin_first)
     assert (first["kept"], again["kept"], again["repeated"]) == (ALL, 0, ALL)
     # What the plugin alone gives is, row for row, what the page gives of those kinds.
-    assert [row for row in alone if row[0] not in plugin.DEATHS] == [
-        row for row in from_the_page if row[0] in KINDS - plugin.DEATHS]
-    # Of a death it is the same row with less in it: the line's place and fingerprint are the page's.
-    deaths = [row for row in from_the_page if row[0] in plugin.DEATHS]
-    assert [(*row[:3], *row[4:]) for row in alone if row[0] in plugin.DEATHS] == [(*row[:3], *row[4:]) for row in deaths]
+    assert [row for row in alone if row[0] not in plugin.SENT_IN_PART] == [
+        row for row in from_the_page if row[0] in KINDS - plugin.SENT_IN_PART]
+    # Of a death and a codex entry it is the same row with less in it: the line's place and
+    # fingerprint are the page's, and so is what tells it from others.
+    in_part = [row for row in from_the_page if row[0] in plugin.SENT_IN_PART]
+    assert [(*row[:3], *row[4:]) for row in alone if row[0] in plugin.SENT_IN_PART] == [
+        (*row[:3], *row[4:]) for row in in_part]
+    entries = [json.loads(row[3]) for row in alone if row[0] == plugin.CODEX]
+    assert len(entries) == 4 and all({"EntryID", "Name", "Region", "System"} < set(one) for one in entries)
+    assert not any({"Traits", "VoucherAmount"} & set(one) for one in entries)
     assert [json.loads(row[3]) for row in alone if row[0] in plugin.DEATHS] == [
         {}, {"Option": "rebuy"}, {"Option": "recover"}]
-    # And the page then adds the kinds the plugin leaves out, and the rest of each death.
+    # And the page then adds the kinds the plugin leaves out, and the rest of these.
     assert (page["events_inserted"], page["duplicates_skipped"], page["events_filled"], page["held_files"]) == (
-        len(FROM_THE_PAGE["events"]) - ALL, ALL, len(deaths), [])
+        len(FROM_THE_PAGE["events"]) - ALL, ALL, len(in_part), [])
     assert kept(database) == from_the_page and the_files(database) == [PAGE_FILE]
 
 
@@ -975,7 +989,8 @@ def test_an_odd_line_is_refused_and_the_rest_kept_and_the_days_limit_holds(datab
 
 def test_an_older_upload_is_still_asked_for_and_the_plugins_file_is_not(database):
     """The plugin leaves kinds out, so it does not stand in for sending an old file again.
-    Nor is a file from plugin 0.6.0, without its deaths, a reason to ask: the plugin adds them."""
+    Nor is a file from plugin 0.6.0, without its deaths, or from 0.16.0, without its codex
+    entries, a reason to ask: the plugin adds them."""
     async def scenario(client, key):
         await sent(client, {**FROM_THE_PAGE, "parser_version": "journal-import-worker-v3"})
         before = await to_send_again(client)
@@ -985,6 +1000,9 @@ def test_an_older_upload_is_still_asked_for_and_the_plugins_file_is_not(database
         earlier = {**asked()["files"][0], "name": "Journal.2026-11-16T180000.01.log", "content_sha256": "ef" * 32}
         await taken(client, key, asked(files=[earlier], reader="edmc-plugin-exploration-v4", events=[
             {**asked()["events"][0], "source_file": earlier["name"]}]))
+        between = {**earlier, "name": "Journal.2026-11-17T180000.01.log", "content_sha256": "fe" * 32}
+        await taken(client, key, asked(files=[between], reader="edmc-plugin-exploration-v5", events=[
+            {**asked()["events"][0], "source_file": between["name"]}]))
         after = await to_send_again(client)
         await sent(client, FROM_THE_PAGE)
         return before, after, await to_send_again(client)

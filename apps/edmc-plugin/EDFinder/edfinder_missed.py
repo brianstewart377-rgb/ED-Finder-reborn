@@ -5,6 +5,9 @@ Only exploration, and only for a member who has chosen to send it: from the mome
 they ticked the box, and at most ``DAYS`` back. What is older goes by "Send past
 journals" alone. Nothing of another kind is sent than as you play.
 
+Plugins before 0.17.0 sent no codex entries. Those of files that ED-Finder has taken since
+the box was ticked are looked for once, and counted as missed (``look_for_codex``).
+
 ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
@@ -18,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional
 
 from edfinder_choices import LEFT_OUT, TAKEN_SETTING, Unread, taken_from, utc
-from edfinder_journal import Exploration, ExplorationFile
+from edfinder_journal import CODEX, Exploration, ExplorationFile
 
 if TYPE_CHECKING:
     from edfinder_sending import Sender
@@ -75,7 +78,7 @@ class Taken:
         with self.lock:
             held = self._held()
             if held:
-                self._keep({"since": held["since"]})
+                self._keep({name: held[name] for name in ("since", "codex") if name in held})
 
     def since(self) -> Optional[str]:
         return self._held().get("since")
@@ -143,6 +146,44 @@ class Taken:
 
     # -- at a start of EDMC
 
+    def look_for_codex(self, folder: Path, now: float) -> None:
+        """Once on each PC: the codex entries in what was taken before the plugin sent them are
+        written down as missed, and go as anything that was missed does."""
+        from edfinder_follow import journal_files
+        held = self._held()
+        if not held or held.get("codex"):
+            return
+        oldest, found = max(utc(now - DAYS * 24 * 60 * 60), held["since"]), {}
+        for path in journal_files(folder):
+            try:
+                if utc(path.stat().st_mtime) < oldest:
+                    continue
+                data = path.read_bytes()
+            except OSError as failure:
+                logger.info("ED-Finder: could not read %s: %s", path.name, failure)
+                continue
+            if b'"%s"' % CODEX.encode() in data:
+                lines = [one for one in ExplorationFile(path.name).read_all(data) if one.event["event_type"] == CODEX
+                         and one.event["event_timestamp"] >= held["since"]]
+                if lines:
+                    found[path.name] = (lines, len(data))
+        with self.lock:
+            held = self._held()
+            if not held:
+                return  # the box is empty by now
+            files, through = held.setdefault("files", {}), held.get("through", "")
+            for name, (lines, size) in found.items():
+                if name not in files:
+                    if name > through:
+                        continue  # nothing of it was taken: all of it goes
+                    files[name] = {"to": size}
+                entry = files[name]
+                parts = [[one.start, one.end] for one in lines if one.end <= entry["to"]]
+                if parts:
+                    entry["missed"] = sorted([*entry.get("missed", ()), *parts])
+            held["codex"] = True
+            self._keep(held)
+
     def to_read(self, files: "list[tuple[str, int, float]]", now: float) -> "list[str]":
         """Which of these files (name, size, when written to last) hold something that may
         not be there. Those done with are forgotten, but for the name of the last."""
@@ -209,7 +250,7 @@ def send_the_missed(folder: Path, sender: "Sender", taken: Taken, started: float
                 size, at = one.stat().st_size, one.stat().st_mtime
                 if at < started - recent:
                     files.append((one.name, size, at))
-    count = 0
+    count, others = 0, 0
     for name in taken.to_read(files, started):
         while len(sender.explored) > ROOM and sender.exploring():
             if sender.stopping.wait(EVERY_SECONDS):
@@ -228,9 +269,11 @@ def send_the_missed(folder: Path, sender: "Sender", taken: Taken, started: float
         if lines:
             sender.add_exploration(lines, hurry=True)
             count += len(lines)
+            others += sum(one.event["event_type"] != CODEX for one in lines)
         sender.stopping.wait(PAUSE_SECONDS)
     if count:
-        tell("Sending what you flew while EDMC was closed: %s line%s" % (
+        tell("Sending %s: %s line%s" % (
+            "what you flew while EDMC was closed" if others else "your codex entries of flights sent before",
             "{:,}".format(count), "" if count == 1 else "s"))
     return count
 

@@ -40,7 +40,7 @@ UNREAD_SETTING = "edfinder_plugin_unread"
 # How much of the journals ED-Finder has taken since the box was ticked (edfinder_missed.py).
 TAKEN_SETTING = "edfinder_plugin_taken"
 # The newest change of what is sent that this PC has been told of (tell_of_the_new).
-WORDS_SETTING, WORDS = "edfinder_plugin_words", "2"
+WORDS_SETTING, WORDS = "edfinder_plugin_words", "3"
 # Whether the member has ticked "Show my next exobiology target": YES, or
 # anything else (nothing, to start with) for no. Then how far they jump and how
 # far away to look, as they typed them; nothing for the plugin's own choice. And what
@@ -77,8 +77,8 @@ TELL_CARRIER_MEANS = (
     "only where the carrier was when you last docked at it.")
 SEND_EXPLORATION = "Send my exploration to ED-Finder"
 SEND_EXPLORATION_MEANS = (
-    "Sends your jumps, scans, mapping, samples, your sales of scans and samples, and your deaths, every couple of "
-    "minutes, for every commander you play on this PC. What you fly while EDMC is closed is sent when you next start "
+    "Sends your jumps, scans, mapping, samples, codex entries, your sales of scans and samples, and your deaths, every "
+    "couple of minutes, for every commander you play on this PC. What you fly while EDMC is closed is sent when you next start "
     "EDMC, up to 60 days later. Of a death it sends that it happened and whether you kept your "
     "ship, not who did it. ED-Finder keeps them with the journals you upload. Only you can see "
     "them. To send what is from before you ticked this, press OK and then \"Send past journals\". To stop, untick this and press OK: what "
@@ -97,6 +97,11 @@ NEW_LINE = (
 NEW_LINE_TICKED = (
     " And what you fly while EDMC is closed is sent when you next start it, from today on. For what is missing from before, "
     "press \"Send past journals\" once.")
+# For who had "Send my exploration" ticked before it covered these, once.
+NEW_LINE_CODEX = (
+    "New: \"%s\" now sends your codex entries too: what you found, when, and where. Only you can see them. The newest go by "
+    "themselves. For all the older ones, press \"Send past journals\" once. To send nothing at all, untick the box in "
+    "Settings." % SEND_EXPLORATION)
 # For who had "Show my next exobiology target" ticked before it had a choice, once.
 NEW_LINE_LOOK_FOR = (
     "New: your next exobiology target is now the best for all high-value species, not only Stratum Tectonicas, and the plugin "
@@ -132,8 +137,9 @@ def utc(seconds: float) -> str:
 
 
 def taken_from(now: float) -> str:
-    """Nothing has been taken yet of what is flown from now on."""
-    return json.dumps({"since": utc(now)})
+    """Nothing has been taken yet of what is flown from now on. And no codex entry from
+    before is to be looked for (edfinder_missed.py)."""
+    return json.dumps({"since": utc(now), "codex": True})
 
 
 COPY_NEXT = "Copy the next system's name when I am done here"
@@ -297,10 +303,12 @@ def tell_of_the_new(config: Any, unread: Unread) -> None:
     if told == WORDS:
         return
     if config.get_str(KEY_SETTING):
-        if told != "1":
+        if told not in ("1", "2"):
             unread.say("new", NEW_LINE + (NEW_LINE_TICKED if config.get_str(EXPLORE_SETTING) == YES else ""))
-        if config.get_str(TARGET_SETTING) == YES:
+        if told != "2" and config.get_str(TARGET_SETTING) == YES:
             unread.say("look for", NEW_LINE_LOOK_FOR)
+        if config.get_str(EXPLORE_SETTING) == YES:
+            unread.say("codex", NEW_LINE_CODEX)
     config.set(WORDS_SETTING, WORDS)
 
 

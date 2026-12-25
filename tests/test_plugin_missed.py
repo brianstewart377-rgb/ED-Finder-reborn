@@ -3,7 +3,8 @@
 What must hold: at its next start, days later too, the plugin sends the exploration that
 ED-Finder has not taken, and no line that it has; nothing from before the box was ticked, or
 flown while it was empty, or older than 60 days; nothing at all with the box empty. What was
-refused is tried at two more starts and then left out, and said. A folder of thousands of
+refused is tried at two more starts and then left out, and said. The codex entries of files
+that a plugin before 0.17.0 had sent without them go once, and nothing else of those files. A folder of thousands of
 files is listed once and only those that can hold something are opened. And who had the
 plugin before is told once what is new in what is sent.
 
@@ -249,11 +250,85 @@ def test_with_the_box_empty_no_file_is_looked_at(tmp_path, monkeypatch):
     assert pc.start(1) == [] and not pc.config.get_str(plugin.TAKEN_SETTING)
 
 
+# -- codex entries, which plugins before 0.17.0 left out ----------------------------------
+
+
+CODEX = [one.event["source_offset"] for one in plugin.ExplorationFile("x").read_all(JOURNAL)
+         if one.event["event_type"] == plugin.CODEX]
+
+
+def by_an_older_plugin(pc: Pc, monkeypatch, day: float) -> None:
+    """A start of 0.16.0, which knew no codex entries, and what it left in EDMC's settings."""
+    with monkeypatch.context() as before:
+        before.delitem(plugin.EXPLORED, plugin.CODEX)
+        assert plugin.CODEX not in {one["event_type"] for one in pc.start(day)}
+    held = json.loads(pc.config.get_str(plugin.TAKEN_SETTING))
+    held.pop("codex", None)
+    pc.config.set(plugin.TAKEN_SETTING, json.dumps(held))
+
+
+def first_start(pc: Pc, day: float, *answers) -> list[dict]:
+    """The first start of this plugin: its follower looks for them before anything else."""
+    plugin.Taken(lambda: pc.config).look_for_codex(pc.folder, TICKED + day * DAY)
+    return pc.start(day, *answers)
+
+
+def test_the_codex_entries_of_flights_sent_without_them_go_once_and_nothing_else_does(pc, monkeypatch):
+    # The first is behind what the plugin remembers file by file, the second is not.
+    before, names = pc.flies(-1), [pc.flies(0), pc.flies(4)]
+    by_an_older_plugin(pc, monkeypatch, 5)
+    by_an_older_plugin(pc, monkeypatch, 5)
+    kept = json.loads(pc.config.get_str(plugin.TAKEN_SETTING))
+    assert (kept["through"], list(kept["files"])) == (names[0], [names[1]]) and len(CODEX) == 4
+    new = pc.flies(5)
+    went = first_start(pc, 6)
+    assert [(one["source_file"], one["source_offset"]) for one in went if one["source_file"] != new] == [
+        (name, at) for name in names for at in CODEX]
+    # What was flown since goes whole, as ever, and nothing from before the box was ticked.
+    assert len([one for one in went if one["source_file"] == new]) == ALL and before not in str(went)
+    assert first_start(pc, 7) == [] and first_start(pc, 8) == []
+
+
+def test_they_are_called_what_they_are_and_are_tried_again_until_they_are_there(pc, monkeypatch):
+    pc.flies(0)
+    by_an_older_plugin(pc, monkeypatch, 1)
+    first_start(pc, 2, 503, 503, 503, 503, 503, 503)
+    assert "Sending your codex entries of flights sent before: 4 lines" in pc.told
+    # EDMC was closed before they were there: the next start sends them, and looks for no others.
+    before = pc.config.get_str(plugin.TAKEN_SETTING)
+    plugin.Taken(lambda: pc.config).look_for_codex(pc.folder, TICKED + 3 * DAY)
+    assert pc.config.get_str(plugin.TAKEN_SETTING) == before
+    assert [one["source_offset"] for one in pc.start(3)] == CODEX and pc.start(4) == []
+
+
+def test_those_of_the_flight_of_the_last_two_hours_go_with_the_files_first_reading(pc, monkeypatch):
+    name = pc.flies(0)
+    by_an_older_plugin(pc, monkeypatch, 1)
+    pc.taken = plugin.Taken(lambda: pc.config)
+    pc.sender.kept = pc.taken
+    pc.sender.explored.clear()
+    follower = plugin.Follower(lambda: pc.folder, pc.sender, clock=lambda: TICKED + 21 * 3600)
+    waits = iter([False, True])
+    monkeypatch.setattr(follower.stopping, "wait", lambda seconds: next(waits))
+    follower.run()
+    assert [(one.file.name, one.event["source_offset"]) for one in pc.sender.explored] == [(name, at) for at in CODEX]
+
+
+def test_a_box_ticked_today_or_empty_has_none_to_look_for(tmp_path, monkeypatch):
+    opened = []
+    monkeypatch.setattr(plugin.Path, "read_bytes", lambda path: opened.append(path))
+    for ticked in (True, False):
+        pc = Pc(tmp_path, ticked)
+        pc.flies(1)
+        plugin.Taken(lambda pc=pc: pc.config).look_for_codex(pc.folder, TICKED + 2 * DAY)
+    assert opened == []
+
+
 # -- the words -----------------------------------------------------------------------------
 
 
 def test_who_had_the_plugin_before_is_told_once_what_is_new():
-    for ticked, key, said in ((True, True, plugin.NEW_LINE + plugin.NEW_LINE_TICKED), (False, True, plugin.NEW_LINE), (True, False, "")):
+    for ticked, key, said in ((True, True, plugin.NEW_LINE + plugin.NEW_LINE_TICKED + "\n" + plugin.NEW_LINE_CODEX), (False, True, plugin.NEW_LINE), (True, False, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key" if key else "", plugin.EXPLORE_SETTING: "yes" if ticked else ""})
         unread = plugin.Unread(lambda config=config: config)
         plugin.tell_of_the_new(config, unread)
@@ -265,11 +340,26 @@ def test_who_had_the_plugin_before_is_told_once_what_is_new():
 
 def test_who_is_shown_a_next_target_is_told_once_that_it_has_a_choice_now():
     line = plugin.NEW_LINE_LOOK_FOR
+    assert plugin.WORDS == "3"
     # Told of the ones before it already, or not; and the box ticked or not.
     for told, ticked, said in (("1", True, line), ("1", False, ""), ("", True, plugin.NEW_LINE + "\n" + line),
-                               (plugin.WORDS, True, "")):
+                               ("2", True, ""), (plugin.WORDS, True, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key", plugin.WORDS_SETTING: told,
                                plugin.TARGET_SETTING: plugin.YES if ticked else ""})
+        unread = plugin.Unread(lambda config=config: config)
+        plugin.tell_of_the_new(config, unread)
+        assert unread.text() == said
+        unread.read()
+        plugin.tell_of_the_new(config, unread)
+        assert unread.text() == ""
+
+
+def test_who_ticked_the_box_before_it_covered_codex_entries_is_told_once():
+    line = plugin.NEW_LINE_CODEX
+    for told, ticked, key, said in (("2", True, True, line), ("2", False, True, ""), ("2", True, False, ""),
+                                    ("1", True, True, line), (plugin.WORDS, True, True, "")):
+        config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key" if key else "", plugin.WORDS_SETTING: told,
+                               plugin.EXPLORE_SETTING: plugin.YES if ticked else ""})
         unread = plugin.Unread(lambda config=config: config)
         plugin.tell_of_the_new(config, unread)
         assert unread.text() == said

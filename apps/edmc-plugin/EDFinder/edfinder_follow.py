@@ -230,6 +230,13 @@ class Follower:
         self.stopping.set()
 
     def run(self) -> None:
+        try:
+            folder = self.folder()
+            # Before the first look, which leaves out what ED-Finder has taken.
+            if folder is not None and self.sender.kept is not None and self.sender.exploring():
+                self.sender.kept.look_for_codex(folder, self.started)
+        except Exception:  # noqa: BLE001 - the journals are followed without it
+            logger.exception("ED-Finder: could not look for codex entries of before")
         while not self.stopping.wait(FOLLOW_EVERY_SECONDS):
             try:
                 self.look()
