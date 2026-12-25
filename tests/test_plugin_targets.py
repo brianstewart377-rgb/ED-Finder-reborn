@@ -82,8 +82,10 @@ def planets_of(system: int, look_for: str = rules.STRATUM) -> dict[int, int]:
 
 def hold_the_order(monkeypatch) -> None:
     """What is tested here is the window and its answer, whichever system comes first.
-    So the order is held to one the figures for a planet's weight do not change."""
+    So the order is held to one that the figures for a planet's weight and for the
+    flight to a far one do not change."""
     monkeypatch.setitem(rules.RULES["bonus"]["walked_by_weight"], "body_classes", [])
+    monkeypatch.setattr(ranking, "FAR_MINUTES", 0.0)
 
 
 @pytest.fixture(autouse=True)

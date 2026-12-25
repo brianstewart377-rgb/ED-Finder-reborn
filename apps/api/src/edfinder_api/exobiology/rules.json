@@ -1,5 +1,5 @@
 {
-  "version": "exobiology-7",
+  "version": "exobiology-8",
   "about": "What the Exobiology page's figures are made from. Every rule and number says where it is from. The species rules are measured from sightings and body records: none is taken from another tool's rules. Only species with measured chances are here; the others are in species_cells.json.",
   "odyssey_released": {
     "at": "2021-05-19T11:30:00+00:00",
@@ -46,8 +46,10 @@
     "minutes_per_landing": 37.5,
     "minutes_per_species_more": 16,
     "minutes_looked_at_and_left": 6,
-    "source": "Medians from game journals, December 2026. A landing is the whole visit (measured averages 30 to 38 minutes), and the flight in from the star is covered by it: whole stops, from one arrival to the next, came to 36 minutes for each planet with Stratum (13 stops), and planets over 10,000 ls out took no longer than near ones (5 and 13 times, from the jump in to the first whole sample). So nothing is added for the distance.",
+    "far": {"from_ls": 10000, "minutes": 5},
+    "source": "Medians from game journals, December 2026. A landing is the whole visit (measured averages 30 to 38 minutes), and the flight in from the star is covered by it: whole stops, from one arrival to the next, came to 36 minutes for each planet with Stratum (13 stops). Planets sampled are mostly less than 10,000 ls from the star (59 of 63), so it is the flight to such a planet that is in it. What a longer one adds is in far.",
     "minutes_per_species_more_source": "From one species done to the next done on the same landing, 22 times, from game journals, 24 December 2026: 12 minutes in the middle, 16 on average without two that took over an hour. Those two were pauses, and pauses are in the figure for a landing already. A visit for two species took 12 minutes more on average than one for one (12 and 38 visits).",
+    "far_source": "What the flight to a planet 10,000 ls or more from the star takes longer than one to a nearer planet, once for a system, from game journals, 25 December 2026. From the last line of the scanner to the first planet reached, so that scanning and choosing are not in it, in one ship: 3.6 minutes in the middle for nearer planets (54 times), 9.2 for far ones (7 times), so 5.6 more (range 2 to 19). Without those of over 20 minutes, which are pauses, 4.1 more (50 and 5 times, range 2 to 7). From the jump in to the first map or landing, with the scanner and pauses in it and over more flights, planets from 10,000 to 100,000 ls were 1 to 7 minutes later than nearer ones (19 times), and those further out between 3 sooner and 14 later (12 times). Another ship took 18 more (6 times). Only the difference counts, as the flight to a near planet is in a landing already. From 1,000 to 10,000 ls it was 2 minutes, which can hardly be told from none, and that is in a landing too; and those over 100,000 ls could not be told from those over 10,000. Once for a system, because the next planet took 4 minutes in the middle (29 times) where both are as far from the star to within 1,000 ls, and of 19 systems with several far planets on our lists 16 had them that close together. A planet whose distance is not known gets nothing.",
     "minutes_looked_at_and_left_source": "From one arrival to the next where the system was scanned and left, 6 bodies or more: 6 to 7 minutes, 10 systems, 24 December 2026. It has one jump and the scan in it. It is counted as often as none of the species is there.",
     "still_high": "The credits an hour that come out are still on the high side: pauses, deaths and the way to sell are not in them. Use them to compare targets."
   },

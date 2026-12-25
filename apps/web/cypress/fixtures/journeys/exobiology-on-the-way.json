@@ -51,7 +51,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 1.0
               }
             ],
@@ -71,6 +73,7 @@
             "pay_cr": 39988234,
             "pay_if_there_cr": 39988234,
             "minutes": 37.5,
+            "far_minutes": null,
             "gravity_g": 0.193616090547568,
             "temperature_k": 169.18985,
             "atmosphere": "Thin Ammonia",
@@ -110,7 +113,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 1.0
               }
             ],
@@ -130,6 +135,7 @@
             "pay_cr": 39988234,
             "pay_if_there_cr": 39988234,
             "minutes": 37.5,
+            "far_minutes": null,
             "gravity_g": 0.257559804221474,
             "temperature_k": 170.565201,
             "atmosphere": "Thin Ammonia",
@@ -169,7 +175,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 1.0
               }
             ],
@@ -189,6 +197,7 @@
             "pay_cr": 39988234,
             "pay_if_there_cr": 39988234,
             "minutes": 37.5,
+            "far_minutes": null,
             "gravity_g": 0.200601916998063,
             "temperature_k": 183.415161,
             "atmosphere": "Thin Carbon dioxide",
@@ -228,7 +237,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 1.0
               }
             ],
@@ -248,6 +259,7 @@
             "pay_cr": 39988234,
             "pay_if_there_cr": 39988234,
             "minutes": 37.5,
+            "far_minutes": null,
             "gravity_g": 0.199930661772204,
             "temperature_k": 183.319962,
             "atmosphere": "Thin Carbon dioxide",
@@ -369,27 +381,37 @@
             "kinds": [
               {
                 "genus": "Tussock",
-                "species": ["Tussock Virgam"],
+                "species": [
+                  "Tussock Virgam"
+                ],
                 "chance": 0.98
               },
               {
                 "genus": "Clypeus",
-                "species": ["Clypeus Margaritus"],
+                "species": [
+                  "Clypeus Margaritus"
+                ],
                 "chance": 0.99
               },
               {
                 "genus": "Cactoida",
-                "species": ["Cactoida Vermis"],
+                "species": [
+                  "Cactoida Vermis"
+                ],
                 "chance": 0.68
               },
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.45
               },
               {
                 "genus": "Osseus",
-                "species": ["Osseus Discus"],
+                "species": [
+                  "Osseus Discus"
+                ],
                 "chance": 0.42
               }
             ],
@@ -409,6 +431,7 @@
             "pay_cr": 134903808,
             "pay_if_there_cr": 197453406,
             "minutes": 77.61,
+            "far_minutes": null,
             "gravity_g": 0.0534317324360151,
             "temperature_k": 410.915588,
             "atmosphere": "Thin Water",
@@ -466,7 +489,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.98
               }
             ],
@@ -486,6 +511,7 @@
             "pay_cr": 76255414,
             "pay_if_there_cr": 77811647,
             "minutes": 36.75,
+            "far_minutes": null,
             "gravity_g": 0.38972988681554,
             "temperature_k": 205.98822,
             "atmosphere": "Thin Sulphur dioxide",
@@ -525,7 +551,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.69
               }
             ],
@@ -545,6 +573,7 @@
             "pay_cr": 53690036,
             "pay_if_there_cr": 77811647,
             "minutes": 25.87,
+            "far_minutes": null,
             "gravity_g": 0.377065361476496,
             "temperature_k": 189.939987,
             "atmosphere": "Thin Carbon dioxide",
@@ -602,7 +631,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.69
               }
             ],
@@ -622,6 +653,7 @@
             "pay_cr": 53690036,
             "pay_if_there_cr": 77811647,
             "minutes": 25.87,
+            "far_minutes": null,
             "gravity_g": 0.393588008672414,
             "temperature_k": 175.0,
             "atmosphere": "Thin Sulphur dioxide",
@@ -661,7 +693,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.28
               }
             ],
@@ -681,6 +715,7 @@
             "pay_cr": 21787261,
             "pay_if_there_cr": 77811647,
             "minutes": 10.5,
+            "far_minutes": null,
             "gravity_g": 0.387092436728173,
             "temperature_k": 227.0,
             "atmosphere": "Thin Sulphur dioxide",
@@ -720,7 +755,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.18
               }
             ],
@@ -740,6 +777,7 @@
             "pay_cr": 14006096,
             "pay_if_there_cr": 77811647,
             "minutes": 6.75,
+            "far_minutes": null,
             "gravity_g": 0.412056937511953,
             "temperature_k": 210.0,
             "atmosphere": "Thin Sulphur dioxide",
@@ -797,7 +835,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.99
               }
             ],
@@ -817,6 +857,7 @@
             "pay_cr": 67754491,
             "pay_if_there_cr": 68438880,
             "minutes": 37.12,
+            "far_minutes": null,
             "gravity_g": 0.399834098093199,
             "temperature_k": 205.416458,
             "atmosphere": "Thin Sulphur dioxide",
@@ -874,7 +915,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.49
               }
             ],
@@ -894,6 +937,7 @@
             "pay_cr": 38192697,
             "pay_if_there_cr": 77944280,
             "minutes": 18.38,
+            "far_minutes": null,
             "gravity_g": 0.399445600081574,
             "temperature_k": 180.545197,
             "atmosphere": "Thin Carbon dioxide",
@@ -933,7 +977,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.29
               }
             ],
@@ -953,6 +999,7 @@
             "pay_cr": 22603841,
             "pay_if_there_cr": 77944280,
             "minutes": 10.88,
+            "far_minutes": null,
             "gravity_g": 0.356227082696033,
             "temperature_k": 195.147018,
             "atmosphere": "Thin Sulphur dioxide",
@@ -1010,7 +1057,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.97
               }
             ],
@@ -1030,6 +1079,7 @@
             "pay_cr": 48982514,
             "pay_if_there_cr": 50497438,
             "minutes": 36.38,
+            "far_minutes": null,
             "gravity_g": 0.200309982665443,
             "temperature_k": 188.114014,
             "atmosphere": "Thin Carbon dioxide",
@@ -1103,7 +1153,10 @@
             "kinds": [
               {
                 "genus": "Recepta",
-                "species": ["Recepta Umbrux", "Recepta Conditivus"],
+                "species": [
+                  "Recepta Umbrux",
+                  "Recepta Conditivus"
+                ],
                 "chance": 0.9739
               }
             ],
@@ -1123,6 +1176,7 @@
             "pay_cr": 40858663,
             "pay_if_there_cr": 45143208,
             "minutes": 36.52,
+            "far_minutes": null,
             "gravity_g": 0.270116141531559,
             "temperature_k": 198.645401,
             "atmosphere": "Thin Sulphur dioxide",
@@ -1177,7 +1231,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.18
               }
             ],
@@ -1197,6 +1253,7 @@
             "pay_cr": 14006096,
             "pay_if_there_cr": 77811647,
             "minutes": 6.75,
+            "far_minutes": null,
             "gravity_g": 0.418505863158968,
             "temperature_k": 280.364807,
             "atmosphere": "Thin Sulphur dioxide",
@@ -1236,7 +1293,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.18
               }
             ],
@@ -1256,6 +1315,7 @@
             "pay_cr": 14006096,
             "pay_if_there_cr": 77811647,
             "minutes": 6.75,
+            "far_minutes": null,
             "gravity_g": 0.437601611094116,
             "temperature_k": 245.816635,
             "atmosphere": "Thin Sulphur dioxide",
@@ -1313,7 +1373,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.12
               }
             ],
@@ -1333,6 +1395,7 @@
             "pay_cr": 9337398,
             "pay_if_there_cr": 77811647,
             "minutes": 4.5,
+            "far_minutes": null,
             "gravity_g": 0.441980320179464,
             "temperature_k": 229.19162,
             "atmosphere": "Thin Carbon dioxide",
@@ -1390,7 +1453,9 @@
             "kinds": [
               {
                 "genus": "Stratum",
-                "species": ["Stratum Tectonicas"],
+                "species": [
+                  "Stratum Tectonicas"
+                ],
                 "chance": 0.09
               }
             ],
@@ -1410,6 +1475,7 @@
             "pay_cr": 7014985,
             "pay_if_there_cr": 77944280,
             "minutes": 3.38,
+            "far_minutes": null,
             "gravity_g": 0.569558682573672,
             "temperature_k": 305.873383,
             "atmosphere": "Thin Sulphur dioxide",

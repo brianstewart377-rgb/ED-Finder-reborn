@@ -87,6 +87,33 @@ describe('what is left of a system', () => {
     );
   });
 
+  it('flies out to the far planets once, and not where they are marked', () => {
+    const far = real.stops.find(
+      ({ targets }) => targets.filter((one) => one.far_minutes).length === 2,
+    )!;
+    const [first, second] = far.targets;
+    const none = (one: typeof first) => 1 - one.kinds[0].chance;
+    // The site's own minutes of both, less the first by hand.
+    expect(withOnly(far, [second]).minutes).toBeCloseTo(
+      far.minutes -
+        first.minutes +
+        5 * (none(first) * none(second) - none(second)) +
+        far.minutes_if_nothing * (none(second) - none(first) * none(second)),
+      5,
+    );
+    const near = { ...second, far_minutes: null };
+    const mixed = { ...far, targets: [first, near] };
+    expect(
+      withOnly(mixed, [first]).minutes - withOnly(mixed, [near]).minutes,
+    ).toBeCloseTo(
+      first.minutes -
+        near.minutes +
+        5 * (1 - none(first)) +
+        far.minutes_if_nothing * (none(first) - none(near)),
+      5,
+    );
+  });
+
   it('goes by the planets that are left, where the sure one is marked', () => {
     const sure = { ...good, evidence: 'known' as const };
     const other = {
