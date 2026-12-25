@@ -25,7 +25,7 @@
         ? [
             {
               value: one.fid,
-              text: `${one.commander}, ${one.system.id64 === here ? 'here ' : ''}${lastHeard(one, where.now)}`,
+              text: `${one.commander}, ${lastHeard(one, where.now, one.system.id64 === here)}`,
             },
           ]
         : [],

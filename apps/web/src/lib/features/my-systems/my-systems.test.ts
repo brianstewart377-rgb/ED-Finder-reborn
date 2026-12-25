@@ -227,6 +227,18 @@ describe.each(['reference', 'search'] as const)('the %s box', (which) => {
       'LP 634-1 Test Commander Two, playing now',
       first,
     ]);
+    // They play, and the place is of the night before.
+    queryClient.clear();
+    const seen_at = new Date(Date.now() - 20 * 60 * 60_000).toISOString();
+    vi.mocked(getExobiologyLastSeen).mockResolvedValue({
+      ...one,
+      commanders: [commanders[0], { ...commanders[1], seen_at }],
+    } as Awaited<ReturnType<typeof getExobiologyLastSeen>>);
+    expect(await here()).toEqual([
+      'Where you are',
+      'LP 634-1 Test Commander Two, playing now, seen 20 hours ago',
+      first,
+    ]);
   });
 
   it('works by the keyboard alone: down, up, Enter and Escape', async () => {

@@ -37,8 +37,10 @@
   import {
     anotherOne,
     isLately,
+    placeIsOld,
     seenThere,
     whereNow,
+    whyOld,
     type Seen,
   } from '$lib/features/last-seen/last-seen';
   import {
@@ -826,7 +828,13 @@
               >
               <Key onclick={() => lookFrom(moved)}>Look from there</Key>
             {:else}
-              <span>{seenThere(own, where.now)}.</span>
+              {@const old = placeIsOld(own, where.now)}
+              <span
+                >{`${seenThere(own, where.now)}.${old ? ' ' : ''}`}{#if old}<Term
+                    label="Why so old?"
+                    help={whyOld(own)}
+                  />{/if}</span
+              >
             {/if}
           </p>
           {#if other}

@@ -21,6 +21,7 @@ import { ago } from '$lib/features/haul/carrier-link';
 import { carrierSystem } from '$lib/features/haul/carrier-where';
 import { systemOverviews } from '$lib/features/plan/overview';
 import { recentSystems } from '$lib/persistence/recent-systems';
+import { lastHeard } from '$lib/features/last-seen/last-seen';
 import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import { colonyProjects } from '$lib/persistence/stores';
 
@@ -115,14 +116,14 @@ export function createMySystems(now: () => number = Date.now) {
             (one, other) =>
               Number(other === where.chosen) - Number(one === where.chosen),
           )
-          .map(({ system, seen_at, commander, plays }) => ({
-            ...system,
+          .map((one) => ({
+            ...one.system,
             note:
               [
-                commander,
-                plays?.now
-                  ? 'playing now'
-                  : seen_at && `seen ${ago(seen_at, at)}`,
+                one.commander,
+                one.plays?.now
+                  ? lastHeard(one, at)
+                  : one.seen_at && `seen ${ago(one.seen_at, at)}`,
               ]
                 .filter(Boolean)
                 .join(', ') || null,
