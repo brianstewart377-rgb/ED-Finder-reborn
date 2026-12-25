@@ -19,7 +19,7 @@ import pytest
 from tests import test_journal_upload as upload  # noqa: E402 (sets the API's settings first)
 from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
 from tests.test_codex_pictures import canonn, picture_file  # noqa: E402, F401
-from tests.test_my_samples_database import DAY, on_a_pool, send, site  # noqa: E402, F401
+from tests.test_my_samples_database import DAY, many_members, on_a_pool, send, site  # noqa: E402, F401
 from tests.helpers import my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import plan_nodes  # noqa: E402
 from edfinder_api.exobiology import codex_pictures as kept  # noqa: E402
@@ -35,7 +35,7 @@ CODES = [f"{FOUND}_k", "wide_01_k", "narrow_01_k", *(f"other_{at:02}_k" for at i
 
 @pytest.fixture
 def pictures(site, canonn, tmp_path, monkeypatch):  # noqa: F811
-    """The table, and Canonn's list with a picture for each of CODES."""
+    """The table, empty before and after, and Canonn's list with a picture for each of CODES."""
     monkeypatch.setattr(job, "LIST", canonn.origin + "/list")
     monkeypatch.setattr(job, "PICTURES", canonn.origin + "/pictures/")
     monkeypatch.setattr(job, "LIST_LEAST", 5)
@@ -81,9 +81,16 @@ def pictures(site, canonn, tmp_path, monkeypatch):  # noqa: F811
             self.connection.execute("UPDATE v3_state.codex_picture SET tried_at = tried_at - make_interval(days => %s), "
                                     "listed_at = listed_at - make_interval(days => %s)", (days, days))
 
+    # The database is the same for the whole file.
+    site.execute("TRUNCATE v3_state.codex_picture")
     ours = Pictures()
     ours.list_says()
-    return ours
+    yield ours
+    site.execute("TRUNCATE v3_state.codex_picture")
+    # The listener's rows are never changed, so the lock on that is taken off for the clearing.
+    site.execute("ALTER TABLE v3_observe.codex_sighting DISABLE TRIGGER USER")
+    site.execute("TRUNCATE v3_observe.codex_sighting")
+    site.execute("ALTER TABLE v3_observe.codex_sighting ENABLE TRIGGER USER")
 
 
 def test_members_finds_are_fetched_first_and_nobody_is_named(pictures, monkeypatch, capsys):
@@ -105,14 +112,13 @@ def test_members_finds_are_fetched_first_and_nobody_is_named(pictures, monkeypat
     assert set(asked.fetchall()) == {("$Codex_Ent_Shrubs_02_Name;",), ("$Codex_Ent_Shrubs_02_F_Name;",)}
 
 
-def test_members_lines_are_looked_up_by_their_kind(pictures):
-    connection = pictures.connection
-    with connection.transaction(force_rollback=True):
-        connection.execute("SET LOCAL enable_seqscan = off")
-        connection.execute("SET LOCAL enable_bitmapscan = off")
-        plan = connection.execute("EXPLAIN (FORMAT JSON) " + job.FOUND_SQL).fetchone()[0][0]["Plan"]
-    (lines,) = [node for node in plan_nodes(plan) if node.get("Relation Name") == "journal_event"]
-    assert "owner_account_id" in lines["Index Cond"] and "event_type" in lines["Index Cond"]
+def test_members_lines_are_looked_up_by_their_kind(many_members):  # noqa: F811
+    """At the size of the Pi's table, which must never be read as a whole."""
+    plan = many_members.execute("EXPLAIN (FORMAT JSON) " + job.FOUND_SQL).fetchone()[0][0]["Plan"]
+    nodes = plan_nodes(plan)
+    assert not [node for node in nodes if node["Node Type"] == "Seq Scan" and node["Relation Name"] == "journal_event"]
+    looks = [node["Index Cond"] for node in nodes if node.get("Index Name", "").startswith("journal_event")]
+    assert looks and all("owner_account_id" in look and "event_type" in look for look in looks), looks
 
 
 def test_a_night_has_its_measure_and_the_next_one_carries_on(pictures, monkeypatch, canonn):  # noqa: F811
