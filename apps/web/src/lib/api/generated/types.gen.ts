@@ -12404,6 +12404,22 @@ export type AddSystemBookmarksResponses = {
 
 export type AddSystemBookmarksResponse = AddSystemBookmarksResponses[keyof AddSystemBookmarksResponses];
 
+export type DownloadMyDataData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/my-data';
+};
+
+export type DownloadMyDataResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type DownloadMyDataResponse = DownloadMyDataResponses[keyof DownloadMyDataResponses];
+
 export type GetMyRouteData = {
     body?: never;
     path?: never;

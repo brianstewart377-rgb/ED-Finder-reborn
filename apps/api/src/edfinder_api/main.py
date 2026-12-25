@@ -85,6 +85,7 @@ from edfinder_api.routers.exobiology_codex import router as exobiology_codex_rou
 from edfinder_api.routers.exobiology_codex_pictures import router as exobiology_codex_pictures_router
 from edfinder_api.routers.exobiology_unreported import router as exobiology_unreported_router
 from edfinder_api.routers.system_notes import router as system_notes_router
+from edfinder_api.routers.my_data import router as my_data_router
 from edfinder_api.routers.my_route import router as my_route_router
 from edfinder_api.routers.last_visit import router as last_visit_router
 from edfinder_api.routers.member_marks import router as member_marks_router
@@ -387,6 +388,7 @@ app.include_router(exobiology_codex_router)
 app.include_router(exobiology_unreported_router)
 app.include_router(exobiology_codex_pictures_router)
 app.include_router(system_notes_router)
+app.include_router(my_data_router)
 app.include_router(my_route_router)
 app.include_router(changes_router)
 app.include_router(member_marks_router)
