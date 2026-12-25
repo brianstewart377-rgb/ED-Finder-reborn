@@ -3,6 +3,12 @@
 // what they carry unsold and have sold, and where to sell it.
 // Offered to the app through ./client, like everything in this folder.
 import type {
+  CodexColour,
+  CodexFind,
+  CodexRegion,
+  CodexReported,
+  CodexSpecies,
+  ExobiologyCodex,
   ExobiologyFind,
   ExobiologyFlownPast,
   ExobiologyHolding,
@@ -27,6 +33,7 @@ import type {
   ExobiologyWhereToSell,
 } from './generated/types.gen';
 import {
+  getExobiologyCodex as getExobiologyCodexCall,
   getExobiologyFlownPast as getExobiologyFlownPastCall,
   getExobiologyLastSeen as getExobiologyLastSeenCall,
   getExobiologyMySamples as getExobiologyMySamplesCall,
@@ -38,6 +45,12 @@ import {
 } from './generated/sdk.gen';
 
 export type {
+  CodexColour,
+  CodexFind,
+  CodexRegion,
+  CodexReported,
+  CodexSpecies,
+  ExobiologyCodex,
   ExobiologyFind,
   ExobiologyFlownPast,
   ExobiologyHolding,
@@ -170,6 +183,13 @@ export const getExobiologyFlownPast = async (
       signal,
     })
   ).data;
+
+/** What the member's own commanders have found, in which colour and region, and
+ * which life other players have reported. */
+export const getExobiologyCodex = async (
+  signal?: AbortSignal,
+): Promise<ExobiologyCodex> =>
+  (await getExobiologyCodexCall({ throwOnError: true, signal })).data;
 
 /** Systems near this one that nobody has reported, box by box, the best to go
  * to first. */

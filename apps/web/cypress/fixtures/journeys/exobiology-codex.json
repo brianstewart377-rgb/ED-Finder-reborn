@@ -1,0 +1,1994 @@
+{
+  "commanders": [
+    {
+      "fid": "F1000001",
+      "name": "Test Pilot"
+    },
+    {
+      "fid": "F1000003",
+      "name": "Second Pilot"
+    }
+  ],
+  "read_to": "2026-12-22T10:20:00Z",
+  "here": {
+    "id": 18,
+    "name": "Inner Orion Spur"
+  },
+  "regions": [
+    {
+      "id": 1,
+      "name": "Galactic Centre"
+    },
+    {
+      "id": 2,
+      "name": "Empyrean Straits"
+    },
+    {
+      "id": 3,
+      "name": "Ryker's Hope"
+    },
+    {
+      "id": 4,
+      "name": "Odin's Hold"
+    },
+    {
+      "id": 5,
+      "name": "Norma Arm"
+    },
+    {
+      "id": 6,
+      "name": "Arcadian Stream"
+    },
+    {
+      "id": 7,
+      "name": "Izanami"
+    },
+    {
+      "id": 8,
+      "name": "Inner Orion-Perseus Conflux"
+    },
+    {
+      "id": 9,
+      "name": "Inner Scutum-Centaurus Arm"
+    },
+    {
+      "id": 10,
+      "name": "Norma Expanse"
+    },
+    {
+      "id": 11,
+      "name": "Trojan Belt"
+    },
+    {
+      "id": 12,
+      "name": "The Veils"
+    },
+    {
+      "id": 13,
+      "name": "Newton's Vault"
+    },
+    {
+      "id": 14,
+      "name": "The Conduit"
+    },
+    {
+      "id": 15,
+      "name": "Outer Orion-Perseus Conflux"
+    },
+    {
+      "id": 16,
+      "name": "Orion-Cygnus Arm"
+    },
+    {
+      "id": 17,
+      "name": "Temple"
+    },
+    {
+      "id": 18,
+      "name": "Inner Orion Spur"
+    },
+    {
+      "id": 19,
+      "name": "Hawking's Gap"
+    },
+    {
+      "id": 20,
+      "name": "Dryman's Point"
+    },
+    {
+      "id": 21,
+      "name": "Sagittarius-Carina Arm"
+    },
+    {
+      "id": 22,
+      "name": "Mare Somnia"
+    },
+    {
+      "id": 23,
+      "name": "Acheron"
+    },
+    {
+      "id": 24,
+      "name": "Formorian Frontier"
+    },
+    {
+      "id": 25,
+      "name": "Hieronymus Delta"
+    },
+    {
+      "id": 26,
+      "name": "Outer Scutum-Centaurus Arm"
+    },
+    {
+      "id": 27,
+      "name": "Outer Arm"
+    },
+    {
+      "id": 28,
+      "name": "Aquila's Halo"
+    },
+    {
+      "id": 29,
+      "name": "Errant Marches"
+    },
+    {
+      "id": 30,
+      "name": "Perseus Arm"
+    },
+    {
+      "id": 31,
+      "name": "Formidine Rift"
+    },
+    {
+      "id": 32,
+      "name": "Vulcan Gate"
+    },
+    {
+      "id": 33,
+      "name": "Elysian Shore"
+    },
+    {
+      "id": 34,
+      "name": "Sanguineous Rim"
+    },
+    {
+      "id": 35,
+      "name": "Outer Orion Spur"
+    },
+    {
+      "id": 36,
+      "name": "Achilles's Altar"
+    },
+    {
+      "id": 37,
+      "name": "Xibalba"
+    },
+    {
+      "id": 38,
+      "name": "Lyra's Song"
+    },
+    {
+      "id": 39,
+      "name": "Tenebrae"
+    },
+    {
+      "id": 40,
+      "name": "The Abyss"
+    },
+    {
+      "id": 41,
+      "name": "Kepler's Crest"
+    },
+    {
+      "id": 42,
+      "name": "The Void"
+    }
+  ],
+  "species": [
+    {
+      "code": "aleoids_01",
+      "kind": "life",
+      "genus": "Aleoida",
+      "name": "Aleoida Arcus",
+      "value_cr": 7252500,
+      "colours": []
+    },
+    {
+      "code": "aleoids_02",
+      "kind": "life",
+      "genus": "Aleoida",
+      "name": "Aleoida Coronamus",
+      "value_cr": 6284600,
+      "colours": []
+    },
+    {
+      "code": "aleoids_05",
+      "kind": "life",
+      "genus": "Aleoida",
+      "name": "Aleoida Gravis",
+      "value_cr": 12934900,
+      "colours": []
+    },
+    {
+      "code": "aleoids_04",
+      "kind": "life",
+      "genus": "Aleoida",
+      "name": "Aleoida Laminiae",
+      "value_cr": 3385200,
+      "colours": [
+        {
+          "code": "k",
+          "name": "K",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "aleoids_03",
+      "kind": "life",
+      "genus": "Aleoida",
+      "name": "Aleoida Spica",
+      "value_cr": 3385200,
+      "colours": []
+    },
+    {
+      "code": "vents",
+      "kind": "life",
+      "genus": "Amphora Plant",
+      "name": "Amphora Plant",
+      "value_cr": 1628800,
+      "colours": []
+    },
+    {
+      "code": "sphereefgh",
+      "kind": "life",
+      "genus": "Anemone",
+      "name": "Blatteum Bioluminescent Anemone",
+      "value_cr": 1499900,
+      "colours": []
+    },
+    {
+      "code": "sphereabcd_01",
+      "kind": "life",
+      "genus": "Anemone",
+      "name": "Croceum Anemone",
+      "value_cr": 1499900,
+      "colours": []
+    },
+    {
+      "code": "sphere",
+      "kind": "life",
+      "genus": "Anemone",
+      "name": "Luteolum Anemone",
+      "value_cr": 1499900,
+      "colours": []
+    },
+    {
+      "code": "sphereefgh_02",
+      "kind": "life",
+      "genus": "Anemone",
+      "name": "Prasinum Bioluminescent Anemone",
+      "value_cr": 1499900,
+      "colours": []
+    },
+    {
+      "code": "sphereabcd_02",
+      "kind": "life",
+      "genus": "Anemone",
+      "name": "Puniceum Anemone",
+      "value_cr": 1499900,
+      "colours": []
+    },
+    {
+      "code": "sphereabcd_03",
+      "kind": "life",
+      "genus": "Anemone",
+      "name": "Roseum Anemone",
+      "value_cr": 1499900,
+      "colours": []
+    },
+    {
+      "code": "sphereefgh_03",
+      "kind": "life",
+      "genus": "Anemone",
+      "name": "Roseum Bioluminescent Anemone",
+      "value_cr": 1499900,
+      "colours": []
+    },
+    {
+      "code": "sphereefgh_01",
+      "kind": "life",
+      "genus": "Anemone",
+      "name": "Rubeum Bioluminescent Anemone",
+      "value_cr": 1499900,
+      "colours": []
+    },
+    {
+      "code": "bacterial_04",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Acies",
+      "value_cr": 1000000,
+      "colours": []
+    },
+    {
+      "code": "bacterial_06",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Alcyoneum",
+      "value_cr": 1658500,
+      "colours": [
+        {
+          "code": "f",
+          "name": "F",
+          "hue": null,
+          "because": null
+        },
+        {
+          "code": "k",
+          "name": "K",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "bacterial_01",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Aurasus",
+      "value_cr": 1000000,
+      "colours": [
+        {
+          "code": "f",
+          "name": "Lime",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "bacterial_10",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Bullaris",
+      "value_cr": 1152500,
+      "colours": [
+        {
+          "code": "antimony",
+          "name": "Antimony",
+          "hue": null,
+          "because": null
+        },
+        {
+          "code": "ruthenium",
+          "name": "Ruthenium",
+          "hue": null,
+          "because": null
+        },
+        {
+          "code": "tellurium",
+          "name": "Tellurium",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "bacterial_12",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Cerbrus",
+      "value_cr": 1689800,
+      "colours": [
+        {
+          "code": "a",
+          "name": "A",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "bacterial_08",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Informem",
+      "value_cr": 8418000,
+      "colours": []
+    },
+    {
+      "code": "bacterial_02",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Nebulus",
+      "value_cr": 5289900,
+      "colours": []
+    },
+    {
+      "code": "bacterial_11",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Omentum",
+      "value_cr": 4638900,
+      "colours": []
+    },
+    {
+      "code": "bacterial_03",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Scopulum",
+      "value_cr": 4934500,
+      "colours": []
+    },
+    {
+      "code": "bacterial_07",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Tela",
+      "value_cr": 1949000,
+      "colours": [
+        {
+          "code": "niobium",
+          "name": "Niobium",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "bacterial_13",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Verrata",
+      "value_cr": 3897000,
+      "colours": []
+    },
+    {
+      "code": "bacterial_05",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Vesicula",
+      "value_cr": 1000000,
+      "colours": [
+        {
+          "code": "ruthenium",
+          "name": "Ruthenium",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "bacterial_09",
+      "kind": "life",
+      "genus": "Bacterium",
+      "name": "Bacterium Volu",
+      "value_cr": 7774700,
+      "colours": []
+    },
+    {
+      "code": "cone",
+      "kind": "life",
+      "genus": "Bark Mounds",
+      "name": "Bark Mounds",
+      "value_cr": 1471900,
+      "colours": []
+    },
+    {
+      "code": "seedefgh_01",
+      "kind": "life",
+      "genus": "Brain Tree",
+      "name": "Aureum Brain Tree",
+      "value_cr": 1593700,
+      "colours": []
+    },
+    {
+      "code": "seedabcd_01",
+      "kind": "life",
+      "genus": "Brain Tree",
+      "name": "Gypseeum Brain Tree",
+      "value_cr": 1593700,
+      "colours": []
+    },
+    {
+      "code": "seedefgh_03",
+      "kind": "life",
+      "genus": "Brain Tree",
+      "name": "Lindigoticum Brain Tree",
+      "value_cr": 1593700,
+      "colours": []
+    },
+    {
+      "code": "seedefgh",
+      "kind": "life",
+      "genus": "Brain Tree",
+      "name": "Lividum Brain Tree",
+      "value_cr": 1593700,
+      "colours": []
+    },
+    {
+      "code": "seedabcd_02",
+      "kind": "life",
+      "genus": "Brain Tree",
+      "name": "Ostrinum Brain Tree",
+      "value_cr": 1593700,
+      "colours": []
+    },
+    {
+      "code": "seedefgh_02",
+      "kind": "life",
+      "genus": "Brain Tree",
+      "name": "Puniceum Brain Tree",
+      "value_cr": 1593700,
+      "colours": []
+    },
+    {
+      "code": "seed",
+      "kind": "life",
+      "genus": "Brain Tree",
+      "name": "Roseum Brain Tree",
+      "value_cr": 1593700,
+      "colours": []
+    },
+    {
+      "code": "seedabcd_03",
+      "kind": "life",
+      "genus": "Brain Tree",
+      "name": "Viride Brain Tree",
+      "value_cr": 1593700,
+      "colours": []
+    },
+    {
+      "code": "cactoid_01",
+      "kind": "life",
+      "genus": "Cactoida",
+      "name": "Cactoida Cortexum",
+      "value_cr": 3667600,
+      "colours": []
+    },
+    {
+      "code": "cactoid_02",
+      "kind": "life",
+      "genus": "Cactoida",
+      "name": "Cactoida Lapis",
+      "value_cr": 2483600,
+      "colours": []
+    },
+    {
+      "code": "cactoid_05",
+      "kind": "life",
+      "genus": "Cactoida",
+      "name": "Cactoida Peperatis",
+      "value_cr": 2483600,
+      "colours": []
+    },
+    {
+      "code": "cactoid_04",
+      "kind": "life",
+      "genus": "Cactoida",
+      "name": "Cactoida Pullulanta",
+      "value_cr": 3667600,
+      "colours": []
+    },
+    {
+      "code": "cactoid_03",
+      "kind": "life",
+      "genus": "Cactoida",
+      "name": "Cactoida Vermis",
+      "value_cr": 16202800,
+      "colours": []
+    },
+    {
+      "code": "l_org_pltfun_v1",
+      "kind": "life",
+      "genus": "Calcite Plates",
+      "name": "Calcite Plates",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "spoi_seedweed01",
+      "kind": "life",
+      "genus": "Chryseum Void Heart",
+      "name": "Chryseum Void Heart",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "clypeus_01",
+      "kind": "life",
+      "genus": "Clypeus",
+      "name": "Clypeus Lacrimam",
+      "value_cr": 8418000,
+      "colours": []
+    },
+    {
+      "code": "clypeus_02",
+      "kind": "life",
+      "genus": "Clypeus",
+      "name": "Clypeus Margaritus",
+      "value_cr": 11873200,
+      "colours": []
+    },
+    {
+      "code": "clypeus_03",
+      "kind": "life",
+      "genus": "Clypeus",
+      "name": "Clypeus Speculumi",
+      "value_cr": 16202800,
+      "colours": []
+    },
+    {
+      "code": "conchas_02",
+      "kind": "life",
+      "genus": "Concha",
+      "name": "Concha Aureolas",
+      "value_cr": 7774700,
+      "colours": [
+        {
+          "code": "k",
+          "name": "K",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "conchas_04",
+      "kind": "life",
+      "genus": "Concha",
+      "name": "Concha Biconcavis",
+      "value_cr": 19010800,
+      "colours": []
+    },
+    {
+      "code": "conchas_03",
+      "kind": "life",
+      "genus": "Concha",
+      "name": "Concha Labiata",
+      "value_cr": 2352400,
+      "colours": [
+        {
+          "code": "f",
+          "name": "Grey",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "conchas_01",
+      "kind": "life",
+      "genus": "Concha",
+      "name": "Concha Renibus",
+      "value_cr": 4572400,
+      "colours": []
+    },
+    {
+      "code": "ground_struct_ice",
+      "kind": "life",
+      "genus": "Crystalline Shards",
+      "name": "Crystalline Shards",
+      "value_cr": 1628800,
+      "colours": []
+    },
+    {
+      "code": "l_cry_iccry",
+      "kind": "life",
+      "genus": "Crystals",
+      "name": "Ice Crystals",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "l_cry_metcry",
+      "kind": "life",
+      "genus": "Crystals",
+      "name": "Metallic Crystals",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "l_cry_qtzcry",
+      "kind": "life",
+      "genus": "Crystals",
+      "name": "Silicate Crystals",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "electricae_01",
+      "kind": "life",
+      "genus": "Electricae",
+      "name": "Electricae Pluma",
+      "value_cr": 6284600,
+      "colours": []
+    },
+    {
+      "code": "electricae_02",
+      "kind": "life",
+      "genus": "Electricae",
+      "name": "Electricae Radialem",
+      "value_cr": 6284600,
+      "colours": []
+    },
+    {
+      "code": "fonticulus_02",
+      "kind": "life",
+      "genus": "Fonticulua",
+      "name": "Fonticulua Campestris",
+      "value_cr": 1000000,
+      "colours": []
+    },
+    {
+      "code": "fonticulus_06",
+      "kind": "life",
+      "genus": "Fonticulua",
+      "name": "Fonticulua Digitos",
+      "value_cr": 1804100,
+      "colours": [
+        {
+          "code": "g",
+          "name": "G",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "fonticulus_05",
+      "kind": "life",
+      "genus": "Fonticulua",
+      "name": "Fonticulua Fluctus",
+      "value_cr": 20000000,
+      "colours": []
+    },
+    {
+      "code": "fonticulus_04",
+      "kind": "life",
+      "genus": "Fonticulua",
+      "name": "Fonticulua Lapida",
+      "value_cr": 3111000,
+      "colours": []
+    },
+    {
+      "code": "fonticulus_01",
+      "kind": "life",
+      "genus": "Fonticulua",
+      "name": "Fonticulua Segmentatus",
+      "value_cr": 19010800,
+      "colours": []
+    },
+    {
+      "code": "fonticulus_03",
+      "kind": "life",
+      "genus": "Fonticulua",
+      "name": "Fonticulua Upupam",
+      "value_cr": 5727600,
+      "colours": []
+    },
+    {
+      "code": "shrubs_02",
+      "kind": "life",
+      "genus": "Frutexa",
+      "name": "Frutexa Acus",
+      "value_cr": 7774700,
+      "colours": [
+        {
+          "code": "f",
+          "name": "Green",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "shrubs_07",
+      "kind": "life",
+      "genus": "Frutexa",
+      "name": "Frutexa Collum",
+      "value_cr": 1639800,
+      "colours": []
+    },
+    {
+      "code": "shrubs_05",
+      "kind": "life",
+      "genus": "Frutexa",
+      "name": "Frutexa Fera",
+      "value_cr": 1632500,
+      "colours": [
+        {
+          "code": "f",
+          "name": "Green",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "shrubs_01",
+      "kind": "life",
+      "genus": "Frutexa",
+      "name": "Frutexa Flabellum",
+      "value_cr": 1808900,
+      "colours": []
+    },
+    {
+      "code": "shrubs_04",
+      "kind": "life",
+      "genus": "Frutexa",
+      "name": "Frutexa Flammasis",
+      "value_cr": 10326000,
+      "colours": []
+    },
+    {
+      "code": "shrubs_03",
+      "kind": "life",
+      "genus": "Frutexa",
+      "name": "Frutexa Metallicum",
+      "value_cr": 1632500,
+      "colours": []
+    },
+    {
+      "code": "shrubs_06",
+      "kind": "life",
+      "genus": "Frutexa",
+      "name": "Frutexa Sponsae",
+      "value_cr": 5988000,
+      "colours": []
+    },
+    {
+      "code": "fumerolas_04",
+      "kind": "life",
+      "genus": "Fumerola",
+      "name": "Fumerola Aquatis",
+      "value_cr": 6284600,
+      "colours": []
+    },
+    {
+      "code": "fumerolas_01",
+      "kind": "life",
+      "genus": "Fumerola",
+      "name": "Fumerola Carbosis",
+      "value_cr": 6284600,
+      "colours": []
+    },
+    {
+      "code": "fumerolas_02",
+      "kind": "life",
+      "genus": "Fumerola",
+      "name": "Fumerola Extremus",
+      "value_cr": 16202800,
+      "colours": []
+    },
+    {
+      "code": "fumerolas_03",
+      "kind": "life",
+      "genus": "Fumerola",
+      "name": "Fumerola Nitris",
+      "value_cr": 7500900,
+      "colours": []
+    },
+    {
+      "code": "fungoids_03",
+      "kind": "life",
+      "genus": "Fungoida",
+      "name": "Fungoida Bullarum",
+      "value_cr": 3703200,
+      "colours": []
+    },
+    {
+      "code": "fungoids_04",
+      "kind": "life",
+      "genus": "Fungoida",
+      "name": "Fungoida Gelata",
+      "value_cr": 3330300,
+      "colours": []
+    },
+    {
+      "code": "fungoids_01",
+      "kind": "life",
+      "genus": "Fungoida",
+      "name": "Fungoida Setisis",
+      "value_cr": 1670100,
+      "colours": [
+        {
+          "code": "antimony",
+          "name": "Antimony",
+          "hue": null,
+          "because": null
+        },
+        {
+          "code": "ruthenium",
+          "name": "Ruthenium",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "fungoids_02",
+      "kind": "life",
+      "genus": "Fungoida",
+      "name": "Fungoida Stabitis",
+      "value_cr": 2680300,
+      "colours": []
+    },
+    {
+      "code": "spoi_ball",
+      "kind": "life",
+      "genus": "Mineral Spheres",
+      "name": "Lattice Mineral Spheres",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "spoi",
+      "kind": "life",
+      "genus": "Mineral Spheres",
+      "name": "Solid Mineral Spheres",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "small_org_moll01_v6",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Bell Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "l_org_moll03_v2",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Bulb Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "small_org_moll01_v4",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Bullet Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "l_org_moll03_v4",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Capsule Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "small_org_moll01_v5",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Globe Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "small_org_moll01_v1",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Gourd Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "l_org_moll03_v1",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Parasol Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "l_org_moll03_v6",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Reel Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "small_org_moll01_v3",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Squid Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "small_org_moll01_v2",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Torus Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "l_org_moll03_v3",
+      "kind": "life",
+      "genus": "Mollusc",
+      "name": "Umbrella Mollusc",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "osseus_05",
+      "kind": "life",
+      "genus": "Osseus",
+      "name": "Osseus Cornibus",
+      "value_cr": 1483000,
+      "colours": []
+    },
+    {
+      "code": "osseus_02",
+      "kind": "life",
+      "genus": "Osseus",
+      "name": "Osseus Discus",
+      "value_cr": 12934900,
+      "colours": []
+    },
+    {
+      "code": "osseus_01",
+      "kind": "life",
+      "genus": "Osseus",
+      "name": "Osseus Fractus",
+      "value_cr": 4027800,
+      "colours": []
+    },
+    {
+      "code": "osseus_06",
+      "kind": "life",
+      "genus": "Osseus",
+      "name": "Osseus Pellebantus",
+      "value_cr": 9739000,
+      "colours": []
+    },
+    {
+      "code": "osseus_04",
+      "kind": "life",
+      "genus": "Osseus",
+      "name": "Osseus Pumice",
+      "value_cr": 3156300,
+      "colours": []
+    },
+    {
+      "code": "osseus_03",
+      "kind": "life",
+      "genus": "Osseus",
+      "name": "Osseus Spiralis",
+      "value_cr": 2404700,
+      "colours": [
+        {
+          "code": "k",
+          "name": "Indigo",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "s_seed_sdtp02",
+      "kind": "life",
+      "genus": "Pod",
+      "name": "Aster Pod",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "s_seed_sdtp05",
+      "kind": "life",
+      "genus": "Pod",
+      "name": "Chalice Pod",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "s_seed_sdtp04",
+      "kind": "life",
+      "genus": "Pod",
+      "name": "Collared Pod",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "s_seed_sdtp06",
+      "kind": "life",
+      "genus": "Pod",
+      "name": "Gyre Pod",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "s_seed_sdtp03",
+      "kind": "life",
+      "genus": "Pod",
+      "name": "Octahedral Pod",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "s_seed_sdtp01",
+      "kind": "life",
+      "genus": "Pod",
+      "name": "Peduncle Pod",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "s_seed_sdtp08",
+      "kind": "life",
+      "genus": "Pod",
+      "name": "Quadripartite Pod",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "s_seed_sdtp07",
+      "kind": "life",
+      "genus": "Pod",
+      "name": "Rhizome Pod",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "spoi_root",
+      "kind": "life",
+      "genus": "Pod",
+      "name": "Stolon Pod",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "ingensradices_unicus",
+      "kind": "life",
+      "genus": "Radicoida",
+      "name": "Radicoida Unica",
+      "value_cr": 952296,
+      "colours": []
+    },
+    {
+      "code": "recepta_03",
+      "kind": "life",
+      "genus": "Recepta",
+      "name": "Recepta Conditivus",
+      "value_cr": 14313700,
+      "colours": []
+    },
+    {
+      "code": "recepta_02",
+      "kind": "life",
+      "genus": "Recepta",
+      "name": "Recepta Deltahedronix",
+      "value_cr": 16202800,
+      "colours": []
+    },
+    {
+      "code": "recepta_01",
+      "kind": "life",
+      "genus": "Recepta",
+      "name": "Recepta Umbrux",
+      "value_cr": 12934900,
+      "colours": []
+    },
+    {
+      "code": "tubeabcd_02",
+      "kind": "life",
+      "genus": "Sinuous Tubers",
+      "name": "Albidum Sinuous Tubers",
+      "value_cr": 1514500,
+      "colours": []
+    },
+    {
+      "code": "tubeefgh",
+      "kind": "life",
+      "genus": "Sinuous Tubers",
+      "name": "Blatteum Sinuous Tubers",
+      "value_cr": 1514500,
+      "colours": []
+    },
+    {
+      "code": "tubeabcd_03",
+      "kind": "life",
+      "genus": "Sinuous Tubers",
+      "name": "Caeruleum Sinuous Tubers",
+      "value_cr": 1514500,
+      "colours": []
+    },
+    {
+      "code": "tubeefgh_01",
+      "kind": "life",
+      "genus": "Sinuous Tubers",
+      "name": "Lindigoticum Sinuous Tubers",
+      "value_cr": 1514500,
+      "colours": []
+    },
+    {
+      "code": "tubeabcd_01",
+      "kind": "life",
+      "genus": "Sinuous Tubers",
+      "name": "Prasinum Sinuous Tubers",
+      "value_cr": 1514500,
+      "colours": []
+    },
+    {
+      "code": "tube",
+      "kind": "life",
+      "genus": "Sinuous Tubers",
+      "name": "Roseum Sinuous Tubers",
+      "value_cr": 1514500,
+      "colours": []
+    },
+    {
+      "code": "tubeefgh_02",
+      "kind": "life",
+      "genus": "Sinuous Tubers",
+      "name": "Violaceum Sinuous Tubers",
+      "value_cr": 1514500,
+      "colours": []
+    },
+    {
+      "code": "tubeefgh_03",
+      "kind": "life",
+      "genus": "Sinuous Tubers",
+      "name": "Viride Sinuous Tubers",
+      "value_cr": 1514500,
+      "colours": []
+    },
+    {
+      "code": "stratum_04",
+      "kind": "life",
+      "genus": "Stratum",
+      "name": "Stratum Araneamus",
+      "value_cr": 2448900,
+      "colours": [
+        {
+          "code": "f",
+          "name": "F",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "stratum_06",
+      "kind": "life",
+      "genus": "Stratum",
+      "name": "Stratum Cucumisis",
+      "value_cr": 16202800,
+      "colours": []
+    },
+    {
+      "code": "stratum_01",
+      "kind": "life",
+      "genus": "Stratum",
+      "name": "Stratum Excutitus",
+      "value_cr": 2448900,
+      "colours": [
+        {
+          "code": "f",
+          "name": "F",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "stratum_08",
+      "kind": "life",
+      "genus": "Stratum",
+      "name": "Stratum Frigus",
+      "value_cr": 2637500,
+      "colours": []
+    },
+    {
+      "code": "stratum_03",
+      "kind": "life",
+      "genus": "Stratum",
+      "name": "Stratum Laminamus",
+      "value_cr": 2788300,
+      "colours": [
+        {
+          "code": "f",
+          "name": "F",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "stratum_05",
+      "kind": "life",
+      "genus": "Stratum",
+      "name": "Stratum Limaxus",
+      "value_cr": 1362000,
+      "colours": []
+    },
+    {
+      "code": "stratum_02",
+      "kind": "life",
+      "genus": "Stratum",
+      "name": "Stratum Paleas",
+      "value_cr": 1362000,
+      "colours": []
+    },
+    {
+      "code": "stratum_07",
+      "kind": "life",
+      "genus": "Stratum",
+      "name": "Stratum Tectonicas",
+      "value_cr": 19010800,
+      "colours": [
+        {
+          "code": "k",
+          "name": "Lime",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "l_seed_pln02_v3",
+      "kind": "life",
+      "genus": "Tree",
+      "name": "Aster Tree",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "spoi_seedpolyp01_v1",
+      "kind": "life",
+      "genus": "Tree",
+      "name": "Aurarium Gyre Tree",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "l_seed_pln01_v1",
+      "kind": "life",
+      "genus": "Tree",
+      "name": "Peduncle Tree",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "l_seed_sdrt02",
+      "kind": "life",
+      "genus": "Tree",
+      "name": "Stolon Tree",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "spoi_seedpolyp01",
+      "kind": "life",
+      "genus": "Tree",
+      "name": "Viride Gyre Tree",
+      "value_cr": 50000,
+      "colours": []
+    },
+    {
+      "code": "tubus_03",
+      "kind": "life",
+      "genus": "Tubus",
+      "name": "Tubus Cavas",
+      "value_cr": 11873200,
+      "colours": []
+    },
+    {
+      "code": "tubus_05",
+      "kind": "life",
+      "genus": "Tubus",
+      "name": "Tubus Compagibus",
+      "value_cr": 7774700,
+      "colours": [
+        {
+          "code": "f",
+          "name": "F",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "tubus_01",
+      "kind": "life",
+      "genus": "Tubus",
+      "name": "Tubus Conifer",
+      "value_cr": 2415500,
+      "colours": []
+    },
+    {
+      "code": "tubus_04",
+      "kind": "life",
+      "genus": "Tubus",
+      "name": "Tubus Rosarium",
+      "value_cr": 2637500,
+      "colours": []
+    },
+    {
+      "code": "tubus_02",
+      "kind": "life",
+      "genus": "Tubus",
+      "name": "Tubus Sororibus",
+      "value_cr": 5727600,
+      "colours": []
+    },
+    {
+      "code": "tussocks_08",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Albata",
+      "value_cr": 3252500,
+      "colours": [
+        {
+          "code": "f",
+          "name": "F",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "tussocks_15",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Capillum",
+      "value_cr": 7025800,
+      "colours": []
+    },
+    {
+      "code": "tussocks_11",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Caputus",
+      "value_cr": 3472400,
+      "colours": []
+    },
+    {
+      "code": "tussocks_05",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Catena",
+      "value_cr": 1766600,
+      "colours": []
+    },
+    {
+      "code": "tussocks_04",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Cultro",
+      "value_cr": 1766600,
+      "colours": [
+        {
+          "code": "k",
+          "name": "Green",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "tussocks_10",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Divisa",
+      "value_cr": 1766600,
+      "colours": []
+    },
+    {
+      "code": "tussocks_03",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Ignis",
+      "value_cr": 1849000,
+      "colours": [
+        {
+          "code": "f",
+          "name": "F",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "tussocks_01",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Pennata",
+      "value_cr": 5853800,
+      "colours": []
+    },
+    {
+      "code": "tussocks_06",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Pennatis",
+      "value_cr": 1000000,
+      "colours": []
+    },
+    {
+      "code": "tussocks_09",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Propagito",
+      "value_cr": 1000000,
+      "colours": []
+    },
+    {
+      "code": "tussocks_07",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Serrati",
+      "value_cr": 4447100,
+      "colours": []
+    },
+    {
+      "code": "tussocks_13",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Stigmasis",
+      "value_cr": 19010800,
+      "colours": []
+    },
+    {
+      "code": "tussocks_12",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Triticum",
+      "value_cr": 7774700,
+      "colours": []
+    },
+    {
+      "code": "tussocks_02",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Ventusa",
+      "value_cr": 3227700,
+      "colours": [
+        {
+          "code": "f",
+          "name": "F",
+          "hue": null,
+          "because": null
+        }
+      ]
+    },
+    {
+      "code": "tussocks_14",
+      "kind": "life",
+      "genus": "Tussock",
+      "name": "Tussock Virgam",
+      "value_cr": 14313700,
+      "colours": []
+    },
+    {
+      "code": "lava_spouts_silicatemagma",
+      "kind": "geology",
+      "genus": "Geology and anomalies",
+      "name": "Silicate Magma Lava Spout",
+      "value_cr": null,
+      "colours": []
+    },
+    {
+      "code": "standard_sudarsky_class_ii",
+      "kind": "planets",
+      "genus": "Gas giant planets",
+      "name": "Standard gas giant",
+      "value_cr": null,
+      "colours": []
+    },
+    {
+      "code": "thargoid_barnacle",
+      "kind": "thargoid",
+      "genus": "Thargoid Barnacle",
+      "name": "Thargoid Barnacle",
+      "value_cr": 50000,
+      "colours": []
+    }
+  ],
+  "finds": [
+    {
+      "species": "bacterial_01",
+      "colour": "f",
+      "region_id": 18,
+      "commander_fid": "F1000001",
+      "first_at": "2026-12-22T10:20:00Z",
+      "system_id64": "6131166483162",
+      "system_name": "LP 634-1",
+      "body_name": "LP 634-1 3",
+      "times": 1
+    },
+    {
+      "species": "conchas_03",
+      "colour": "f",
+      "region_id": 35,
+      "commander_fid": "F1000001",
+      "first_at": "2026-12-21T19:30:00Z",
+      "system_id64": "371145512098",
+      "system_name": "NGC 3324 Sector WU-F c11-1",
+      "body_name": null,
+      "times": 1
+    },
+    {
+      "species": "shrubs_02",
+      "colour": "f",
+      "region_id": 35,
+      "commander_fid": "F1000001",
+      "first_at": "2026-12-19T19:30:00Z",
+      "system_id64": "371145512098",
+      "system_name": "NGC 3324 Sector WU-F c11-1",
+      "body_name": null,
+      "times": 1
+    },
+    {
+      "species": "stratum_07",
+      "colour": "k",
+      "region_id": 35,
+      "commander_fid": "F1000001",
+      "first_at": "2026-12-18T19:45:00Z",
+      "system_id64": "630496135763",
+      "system_name": "NGC 3324 Sector YU-P d5-18",
+      "body_name": "NGC 3324 Sector YU-P d5-18 D 4",
+      "times": 1
+    },
+    {
+      "species": "tussocks_04",
+      "colour": "k",
+      "region_id": 35,
+      "commander_fid": "F1000003",
+      "first_at": "2026-11-30T13:10:00Z",
+      "system_id64": "371145512106",
+      "system_name": "Bleia Eork YR-U c19-1",
+      "body_name": "Bleia Eork YR-U c19-1 3",
+      "times": 1
+    },
+    {
+      "species": "stratum_07",
+      "colour": "k",
+      "region_id": 35,
+      "commander_fid": "F1000003",
+      "first_at": "2026-11-30T12:50:00Z",
+      "system_id64": "371145512106",
+      "system_name": "Bleia Eork YR-U c19-1",
+      "body_name": "Bleia Eork YR-U c19-1 3",
+      "times": 1
+    },
+    {
+      "species": "osseus_03",
+      "colour": "k",
+      "region_id": 35,
+      "commander_fid": "F1000003",
+      "first_at": "2026-11-30T12:30:00Z",
+      "system_id64": "371145512106",
+      "system_name": "Bleia Eork YR-U c19-1",
+      "body_name": "Bleia Eork YR-U c19-1 3",
+      "times": 1
+    },
+    {
+      "species": "osseus_03",
+      "colour": "k",
+      "region_id": 9,
+      "commander_fid": "F1000001",
+      "first_at": "2026-11-02T18:50:00Z",
+      "system_id64": "2825979220275",
+      "system_name": "Eol Prou BA-Q d5-82",
+      "body_name": "Eol Prou BA-Q d5-82 BCDE 6 a",
+      "times": 1
+    },
+    {
+      "species": "stratum_07",
+      "colour": "k",
+      "region_id": 9,
+      "commander_fid": "F1000001",
+      "first_at": "2026-11-02T18:20:00Z",
+      "system_id64": "2825979220275",
+      "system_name": "Eol Prou BA-Q d5-82",
+      "body_name": "Eol Prou BA-Q d5-82 BCDE 6 a",
+      "times": 1
+    },
+    {
+      "species": "ingensradices_unicus",
+      "colour": null,
+      "region_id": 18,
+      "commander_fid": "F1000001",
+      "first_at": "2026-01-17T09:10:43Z",
+      "system_id64": "147882789259",
+      "system_name": null,
+      "body_name": null,
+      "times": 1
+    },
+    {
+      "species": "lava_spouts_silicatemagma",
+      "colour": null,
+      "region_id": 18,
+      "commander_fid": "F1000001",
+      "first_at": "2025-07-07T01:58:57Z",
+      "system_id64": "2793616165211",
+      "system_name": "HIP 15304",
+      "body_name": null,
+      "times": 1
+    },
+    {
+      "species": "cone",
+      "colour": null,
+      "region_id": 17,
+      "commander_fid": "F1000001",
+      "first_at": "2025-04-04T21:05:27Z",
+      "system_id64": "7142932230673",
+      "system_name": null,
+      "body_name": null,
+      "times": 1
+    },
+    {
+      "species": "seedabcd_02",
+      "colour": null,
+      "region_id": 18,
+      "commander_fid": "F1000001",
+      "first_at": "2025-03-08T21:38:23Z",
+      "system_id64": "4483241153218",
+      "system_name": null,
+      "body_name": null,
+      "times": 1
+    },
+    {
+      "species": "standard_sudarsky_class_ii",
+      "colour": null,
+      "region_id": 34,
+      "commander_fid": "F1000001",
+      "first_at": "2024-03-17T07:39:39Z",
+      "system_id64": "359267438922",
+      "system_name": "Outotz LX-K c8-1",
+      "body_name": null,
+      "times": 1
+    },
+    {
+      "species": "shrubs_05",
+      "colour": "f",
+      "region_id": 5,
+      "commander_fid": "F1000001",
+      "first_at": "2023-07-22T04:01:18Z",
+      "system_id64": "34542299533283",
+      "system_name": "Greae Phio FO-G d11-1005",
+      "body_name": null,
+      "times": 1
+    },
+    {
+      "species": "l_org_moll03_v3",
+      "colour": null,
+      "region_id": 9,
+      "commander_fid": "F1000001",
+      "first_at": "2019-07-02T03:02:31Z",
+      "system_id64": "13603220441236",
+      "system_name": "Canonnia",
+      "body_name": null,
+      "times": 1
+    }
+  ],
+  "scans_read": true,
+  "reported": [
+    {
+      "species": "aleoids_04",
+      "colour": "k",
+      "region_id": 18
+    },
+    {
+      "species": "bacterial_01",
+      "colour": "f",
+      "region_id": 5
+    },
+    {
+      "species": "bacterial_01",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "bacterial_05",
+      "colour": "ruthenium",
+      "region_id": 18
+    },
+    {
+      "species": "bacterial_06",
+      "colour": "f",
+      "region_id": 5
+    },
+    {
+      "species": "bacterial_06",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "bacterial_06",
+      "colour": "k",
+      "region_id": 18
+    },
+    {
+      "species": "bacterial_07",
+      "colour": "niobium",
+      "region_id": 5
+    },
+    {
+      "species": "bacterial_07",
+      "colour": "niobium",
+      "region_id": 18
+    },
+    {
+      "species": "bacterial_10",
+      "colour": "antimony",
+      "region_id": 18
+    },
+    {
+      "species": "bacterial_10",
+      "colour": "ruthenium",
+      "region_id": 5
+    },
+    {
+      "species": "bacterial_10",
+      "colour": "ruthenium",
+      "region_id": 18
+    },
+    {
+      "species": "bacterial_10",
+      "colour": "tellurium",
+      "region_id": 18
+    },
+    {
+      "species": "bacterial_12",
+      "colour": "a",
+      "region_id": 5
+    },
+    {
+      "species": "bacterial_12",
+      "colour": "a",
+      "region_id": 18
+    },
+    {
+      "species": "conchas_02",
+      "colour": "k",
+      "region_id": 18
+    },
+    {
+      "species": "conchas_03",
+      "colour": "f",
+      "region_id": 5
+    },
+    {
+      "species": "conchas_03",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "cone",
+      "colour": null,
+      "region_id": 18
+    },
+    {
+      "species": "fonticulus_06",
+      "colour": "g",
+      "region_id": 5
+    },
+    {
+      "species": "fonticulus_06",
+      "colour": "g",
+      "region_id": 18
+    },
+    {
+      "species": "fungoids_01",
+      "colour": "antimony",
+      "region_id": 18
+    },
+    {
+      "species": "fungoids_01",
+      "colour": "ruthenium",
+      "region_id": 5
+    },
+    {
+      "species": "fungoids_01",
+      "colour": "ruthenium",
+      "region_id": 18
+    },
+    {
+      "species": "osseus_03",
+      "colour": "k",
+      "region_id": 18
+    },
+    {
+      "species": "shrubs_02",
+      "colour": "f",
+      "region_id": 5
+    },
+    {
+      "species": "shrubs_02",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "sphere",
+      "colour": null,
+      "region_id": 18
+    },
+    {
+      "species": "sphereefgh",
+      "colour": null,
+      "region_id": 5
+    },
+    {
+      "species": "sphereefgh",
+      "colour": null,
+      "region_id": 18
+    },
+    {
+      "species": "stratum_01",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "stratum_03",
+      "colour": "f",
+      "region_id": 5
+    },
+    {
+      "species": "stratum_03",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "stratum_04",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "stratum_07",
+      "colour": "k",
+      "region_id": 5
+    },
+    {
+      "species": "stratum_07",
+      "colour": "k",
+      "region_id": 18
+    },
+    {
+      "species": "tubus_05",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "tussocks_02",
+      "colour": "f",
+      "region_id": 5
+    },
+    {
+      "species": "tussocks_02",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "tussocks_03",
+      "colour": "f",
+      "region_id": 18
+    },
+    {
+      "species": "tussocks_04",
+      "colour": "k",
+      "region_id": 5
+    },
+    {
+      "species": "tussocks_04",
+      "colour": "k",
+      "region_id": 18
+    },
+    {
+      "species": "tussocks_08",
+      "colour": "f",
+      "region_id": 18
+    }
+  ]
+}

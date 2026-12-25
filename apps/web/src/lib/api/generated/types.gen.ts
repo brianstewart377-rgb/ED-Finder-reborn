@@ -862,6 +862,150 @@ export type ClaimSeller = {
 };
 
 /**
+ * CodexColour
+ */
+export type CodexColour = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Hue
+     */
+    hue?: 'lime' | 'green' | 'emerald' | 'teal' | 'turquoise' | 'aquamarine' | 'cyan' | 'blue' | 'cobalt' | 'indigo' | 'amethyst' | 'mauve' | 'mulberry' | 'magenta' | 'rose' | 'red' | 'maroon' | 'peach' | 'orange' | 'gold' | 'ocher' | 'yellow' | 'sage' | 'white' | 'grey' | 'brown' | null;
+    /**
+     * Because
+     */
+    because?: string | null;
+};
+
+/**
+ * CodexCommander
+ */
+export type CodexCommander = {
+    /**
+     * Fid
+     */
+    fid: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * CodexFind
+ *
+ * One entry in one colour in one region, found by one commander.
+ */
+export type CodexFind = {
+    /**
+     * Species
+     */
+    species: string;
+    /**
+     * Colour
+     */
+    colour?: string | null;
+    /**
+     * Region Id
+     */
+    region_id?: number | null;
+    /**
+     * Commander Fid
+     */
+    commander_fid: string;
+    /**
+     * First At
+     */
+    first_at: string;
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Body Name
+     */
+    body_name?: string | null;
+    /**
+     * Times
+     */
+    times: number;
+};
+
+/**
+ * CodexRegion
+ */
+export type CodexRegion = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * CodexReported
+ */
+export type CodexReported = {
+    /**
+     * Species
+     */
+    species: string;
+    /**
+     * Colour
+     */
+    colour?: string | null;
+    /**
+     * Region Id
+     */
+    region_id: number;
+};
+
+/**
+ * CodexSpecies
+ *
+ * One entry: a species, or a kind of star, planet, vent or ruin.
+ */
+export type CodexSpecies = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Kind
+     */
+    kind: 'life' | 'geology' | 'stars' | 'planets' | 'guardian' | 'thargoid';
+    /**
+     * Genus
+     */
+    genus: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Value Cr
+     */
+    value_cr?: number | null;
+    /**
+     * Colours
+     */
+    colours: Array<CodexColour>;
+};
+
+/**
  * ColonyPlanBuild
  */
 export type ColonyPlanBuildInput = {
@@ -1837,6 +1981,41 @@ export type ExobiologyBonus = {
      * Walked Share
      */
     walked_share?: number | null;
+};
+
+/**
+ * ExobiologyCodex
+ */
+export type ExobiologyCodex = {
+    /**
+     * Commanders
+     */
+    commanders: Array<CodexCommander>;
+    /**
+     * Read To
+     */
+    read_to?: string | null;
+    here?: CodexRegion | null;
+    /**
+     * Regions
+     */
+    regions: Array<CodexRegion>;
+    /**
+     * Species
+     */
+    species: Array<CodexSpecies>;
+    /**
+     * Finds
+     */
+    finds: Array<CodexFind>;
+    /**
+     * Scans Read
+     */
+    scans_read: boolean;
+    /**
+     * Reported
+     */
+    reported?: Array<CodexReported> | null;
 };
 
 /**
@@ -11960,6 +12139,22 @@ export type GetExobiologyFlownPastResponses = {
 };
 
 export type GetExobiologyFlownPastResponse = GetExobiologyFlownPastResponses[keyof GetExobiologyFlownPastResponses];
+
+export type GetExobiologyCodexData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/exobiology/codex';
+};
+
+export type GetExobiologyCodexResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyCodex;
+};
+
+export type GetExobiologyCodexResponse = GetExobiologyCodexResponses[keyof GetExobiologyCodexResponses];
 
 export type GetExobiologyUnreportedData = {
     body?: never;
