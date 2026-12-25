@@ -289,6 +289,19 @@ and regions for where a species grows are not taken.
 License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
 as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.
 
+## Canonn's codex reference
+
+23 colours of life and four Thargoid entries in
+`apps/api/src/edfinder_api/exobiology/codex_species.json`, listed there under
+`from_canonn`, are from the codex reference of
+[Canonn](https://canonn.science), the players' group that studies the codex
+(<https://us-central1-canonn-api-236217.cloudfunctions.net/query/codex/ref>, read on
+25 December 2026). EDDI's lists do not have them. Their codes and names are taken.
+
+Used with Canonn's permission, given to ED-Finder's owner in December 2026 on condition
+that they are credited. The permission is for ED-Finder: ask Canonn before you use them
+elsewhere. With thanks to Canonn and to everybody who reports to them.
+
 ## EDDI's prices of species, and its sum for scans
 
 `apps/api/src/edfinder_api/exobiology/species_prices.json`, what each species pays, was made from

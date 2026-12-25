@@ -125,5 +125,27 @@ def test_a_scan_is_of_one_entry_for_certain():
 
 
 def test_it_says_where_it_is_from():
+    notices = " ".join((ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8").split())
     assert "github.com/EDCD/EDDI" in CODEX["source"] and "Apache License 2.0" in CODEX["source"]
-    assert "codex_species.json" in (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    assert "codex_species.json" in notices
+    # What is Canonn's is told apart, with their permission.
+    theirs = CODEX["from_canonn"]
+    assert len(set(theirs)) == len(theirs) == 27 and set(theirs) <= {code for code, _ in entries()}
+    assert "Canonn's permission" in CODEX["source_canonn"] and "with Canonn's permission" in notices
+    assert not CODEX["source"].startswith("EDDI") and "from_canonn" in CODEX["source"]
+
+
+def test_the_colours_from_canonn_follow_the_same_pattern():
+    """By the star, as EDDI's: one that did not would be a mistake in one of the two."""
+    theirs, by_star = set(CODEX["from_canonn"]), {}
+    for one in SPECIES:
+        for colour in one["colours"]:
+            if one["kind"] == "life" and "in_space" not in one and colour["code"] in STARS and (
+                    f"{one['code']}_{colour['code']}" not in theirs):
+                by_star[one["genus"], colour["code"]] = colour["name"]
+    added = {(one["genus"], colour["code"], colour["name"]) for one in SPECIES for colour in one["colours"]
+             if f"{one['code']}_{colour['code']}" in theirs}
+    # EDDI has no species of these two genera under such a star; no other star gives the colour there.
+    new = {("Recepta", "o", "Indigo"), ("Tussock", "ae", "Amethyst")}
+    assert {(genus, star, name) for genus, star, name in added if by_star.get((genus, star)) != name} == new
+    assert all(name not in {told for (of, _), told in by_star.items() if of == genus} for genus, _, name in new)

@@ -95,15 +95,15 @@ def test_what_the_catalogue_does_not_have_is_shown_by_the_games_own_name(monkeyp
 
 
 def test_a_colour_the_catalogue_does_not_list_is_named_by_its_star():
-    """No Stratum Tectonicas under a Herbig star is on the list, and a player may find one."""
+    """No Stratum Araneamus under a K star is on the list, and a player may find one."""
     def colour(code: str, called: str | None) -> dict:
-        assert code not in {one["code"] for one in codex.SPECIES["stratum_07"]["colours"]}
-        entry = c.seen(c.FRUTEXA, DAY(1), Name=f"$Codex_Ent_Stratum_07_{code}_Name;", Name_Localised=called)
-        read = c.read_from({j.FIRST: [entry]} if called else {j.FIRST: []}, reported=frozenset({("stratum_07", code, 18)}))
-        return next(one for one in codex.catalogue(read) if one["code"] == "stratum_07")["colours"][-1]
-    assert colour("ae", None) == {"code": "ae", "name": "Teal", "hue": "teal", "because": "Herbig Ae/Be star"}
+        assert code not in {one["code"] for one in codex.SPECIES["stratum_04"]["colours"]}
+        entry = c.seen(c.FRUTEXA, DAY(1), Name=f"$Codex_Ent_Stratum_04_{code}_Name;", Name_Localised=called)
+        read = c.read_from({j.FIRST: [entry]} if called else {j.FIRST: []}, reported=frozenset({("stratum_04", code, 18)}))
+        return next(one for one in codex.catalogue(read) if one["code"] == "stratum_04")["colours"][-1]
+    assert colour("k", None) == {"code": "k", "name": "Lime", "hue": "lime", "because": "K star"}
     # The game's own word goes before it, and one that nobody knows is named by its code.
-    assert colour("ae", "Stratum Tectonicas - Red")["name"] == "Red"
+    assert colour("k", "Stratum Araneamus - Red")["name"] == "Red"
     assert colour("tellurium", None) == {"code": "tellurium", "name": "Tellurium", "hue": None, "because": "tellurium"}
     assert colour("unheard", None) == {"code": "unheard", "name": "Unheard", "hue": None, "because": None}
 
