@@ -150,6 +150,8 @@ def canonn():
 def test_what_is_fetched_is_whole_and_no_larger_than_it_may_be(canonn, monkeypatch):
     # A setting that names a proxy is not looked at.
     monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    for name in ("no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
     canonn.answers.update({
         "/good": (200, {}, b"x" * 5000), "/big": (200, {}, b"x" * 5001),
         # It does not say how big it is.
