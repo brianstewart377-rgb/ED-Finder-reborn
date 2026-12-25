@@ -24,6 +24,10 @@
     type Seen,
   } from '$lib/features/last-seen/last-seen';
   import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
+  import { createMyRoute } from '$lib/features/route/my-route.svelte';
+  import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
+  import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
+  import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import BringButton from './BringButton.svelte';
   import ChanceDial from './ChanceDial.svelte';
@@ -33,6 +37,8 @@
     inOrder,
     leftOut,
     nearLine,
+    passedStop,
+    payMeans,
     placeKnown,
     totalPassed,
     type PassedOrder,
@@ -60,6 +66,8 @@
   let everyRow = $state(false);
   let now = $state.raw(new Date());
   const asking = new AbortController();
+  const route = createMyRoute();
+  const trips = createTripChanges();
 
   lookWhileOpen(planetMarks);
   const marks = $derived($markedPlanets);
@@ -209,16 +217,16 @@
             <p class="figure">
               {#if order === 'near'}
                 <strong>{system.away}</strong>
-                <span
-                  >{millions(system.worthCr, 0)}
-                  {system.known ? 'on average' : 'if it is there'}</span
-                >
+                <span>{millions(system.worthCr, 0)} {payMeans(system)}</span>
               {:else}
                 <strong>{millions(system.worthCr, 0)}</strong>
-                <span>{system.known ? 'on average' : 'if it is there'}</span>
+                <span>{payMeans(system)}</span>
               {/if}
             </p>
             {#snippet actions()}
+              {@const stop = passedStop(system)}
+              <NextInEdmc {route} {stop} commander={whose?.fid} />
+              <AddToTrip stops={[stop]} about={system.name} {trips} />
               <Key
                 href={mapHref(system.id64)}
                 aria-label={`Show on map: ${system.name}`}>Show on map</Key
@@ -239,6 +247,7 @@
         >
       </div>
     {/if}
+    {#if route.problem}<p role="alert" class="problem">{route.problem}</p>{/if}
   {/if}
 {/if}
 
@@ -293,6 +302,18 @@
   .order {
     display: flex;
     margin-bottom: 0.9rem;
+  }
+  /* In sight wherever in the list the key was pressed. */
+  .problem {
+    position: sticky;
+    bottom: 0.75rem;
+    width: fit-content;
+    margin: 0.9rem 0.35rem 0;
+    padding: 0.5rem 0.8rem;
+    border: 1.5px solid var(--float-line);
+    border-radius: var(--radius);
+    background: var(--float-face);
+    color: var(--text);
   }
   .more {
     margin-top: 0.9rem;

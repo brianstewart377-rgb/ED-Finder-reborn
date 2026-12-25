@@ -25,6 +25,7 @@ import {
   inOrder,
   leftOut,
   nearLine,
+  passedStop,
   totalPassed,
 } from './flown-past';
 
@@ -37,6 +38,8 @@ vi.mock('$lib/api/client', () => ({
   sendMyRoute: vi.fn(),
   getExobiologyFlownPast: vi.fn(),
   autocompleteSystems: vi.fn(),
+  saveTripAhead: vi.fn(),
+  getTripsAhead: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -147,6 +150,64 @@ it('is best paid first, with no choice, where nobody knows where they are', asyn
   expect(screen.queryByTestId('exo-flown-near')).toBeNull();
 });
 
+describe('a way back to one of them', () => {
+  const ONE = { journal_fid: 'F1', commander_name: 'Test Commander One' };
+  const routes = () =>
+    ({ ready: true, routes: [], commanders: [ONE], soldOut: [] }) as never;
+  beforeEach(() => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: '1' } as never,
+    });
+    vi.mocked(api.sendMyRoute).mockReset().mockResolvedValue(routes());
+    vi.mocked(api.getMyRoute).mockReset().mockResolvedValue(routes());
+  });
+
+  it('is their next stop in EDMC, with what to land for', async () => {
+    await open();
+    const [near] = bySystem(inOrder(real, 'near'), {});
+    const [row] = await screen.findAllByTestId('exo-flown-row');
+    await fireEvent.click(
+      await within(row).findByRole('button', {
+        name: `Next stop in EDMC: ${near.name}`,
+      }),
+    );
+    expect(vi.mocked(api.sendMyRoute).mock.lastCall?.[1]).toEqual({
+      kind: 'trip',
+      done: 0,
+      commander: 'F1',
+      stops: [passedStop(near)],
+    });
+    expect(
+      within(row).getByRole('button', { name: `Add to trip: ${near.name}` }),
+    ).toBeEnabled();
+  });
+
+  it('says so in sight when it could not be sent', async () => {
+    vi.mocked(api.sendMyRoute).mockRejectedValue(new Error('offline'));
+    await open();
+    const [key] = await screen.findAllByRole('button', {
+      name: /^Next stop in EDMC/u,
+    });
+    await fireEvent.click(key);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The site did not answer. Try again.',
+    );
+  });
+
+  it('says the planets and their pay as the tile does, in one short line', () => {
+    const all = bySystem(real.planets, {});
+    expect(passedStop(all[0]).words).toBe(
+      'Stratum Tectonicas on 1, 88 M on average',
+    );
+    for (const one of all)
+      expect([...passedStop(one).words].length).toBeLessThanOrEqual(200);
+    const unsure = { ...all[0], known: false };
+    expect(passedStop(unsure).words).toMatch(/88 M if it is there$/u);
+  });
+});
+
 it('says how many are near, and lists the first of them all by either order', () => {
   const near = (close: number, further: number) =>
     nearLine({ ...real, within_100_ly: close, within_1000_ly: further });
@@ -219,6 +280,31 @@ describe('with two commanders, on a page left open', () => {
       '4 within 100 ly of Eta Carinae, where Test Commander One was last seen.',
     );
     expect(screen.queryByTestId('exo-flown-moved')).toBeNull();
+  });
+
+  it('sends a stop to the one the list was read for, not to whoever flew last', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: '1' } as never,
+    });
+    const there = {
+      ready: true,
+      routes: [],
+      commanders: [
+        { journal_fid: 'F2', commander_name: 'Test Commander Two' },
+        { journal_fid: 'F1', commander_name: 'Test Commander One' },
+      ],
+      soldOut: [],
+    } as never;
+    vi.mocked(api.getMyRoute).mockReset().mockResolvedValue(there);
+    vi.mocked(api.sendMyRoute).mockReset().mockResolvedValue(there);
+    await open();
+    const [key] = await screen.findAllByRole('button', {
+      name: /^Next stop in EDMC for Test Commander One: /u,
+    });
+    await fireEvent.click(key);
+    expect(vi.mocked(api.sendMyRoute).mock.lastCall?.[1].commander).toBe('F1');
   });
 
   it('goes by whoever flew last until a name is pressed, whosever samples are looked at', async () => {

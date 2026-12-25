@@ -104,23 +104,28 @@ export function ago(when: string, now: Date): string {
   return days < 60 ? `${days} days ago` : `in ${month.format(new Date(when))}`;
 }
 
-/** What there is at a stop, for the map, a trip and EDMC: "Stratum Tectonicas on
- * D 4 and D 6, 174 M on average". */
-export function whatIsThere(
-  stop: ExobiologyStop,
+/** "Stratum Tectonicas on D 4 and D 6" */
+export function lifeOn(
   planets: readonly ExobiologyTarget[],
+  system: string,
 ): string {
   const where = new Map<string, string[]>();
   for (const planet of planets) {
     const life = countedNames(planet);
-    where.set(life, [
-      ...(where.get(life) ?? []),
-      shortBody(planet, stop.system.name),
-    ]);
+    where.set(life, [...(where.get(life) ?? []), shortBody(planet, system)]);
   }
-  const pay = payInWords(stop, planets);
-  return `${[...where].map(([life, names]) => `${life} on ${listed(names, 'and')}`).join('; ')}, ${pay}`;
+  return [...where]
+    .map(([life, names]) => `${life} on ${listed(names, 'and')}`)
+    .join('; ');
 }
+
+/** What there is at a stop, for the map, a trip and EDMC: "Stratum Tectonicas on
+ * D 4 and D 6, 174 M on average". */
+export const whatIsThere = (
+  stop: ExobiologyStop,
+  planets: readonly ExobiologyTarget[],
+): string =>
+  `${lifeOn(planets, stop.system.name)}, ${payInWords(stop, planets)}`;
 
 export function listed(words: readonly string[], joiner: string): string {
   return words.length < 2

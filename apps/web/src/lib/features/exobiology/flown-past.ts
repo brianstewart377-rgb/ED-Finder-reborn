@@ -9,7 +9,8 @@ import type {
 } from '$lib/api/client';
 import { lightYears } from '$lib/features/haul/haul';
 import type { ExobiologyMark } from '$lib/persistence/storage';
-import { onDay } from './exobiology';
+import { wordsForAStop } from '$lib/features/trips-ahead/trip-ahead';
+import { lifeOn, millions, onDay } from './exobiology';
 import { counted } from './my-samples';
 
 /** The nearest first, or the best paid. */
@@ -80,6 +81,20 @@ export function bySystem(
     };
   });
 }
+
+/** What the figure beside a system is: its best paid with their chance in it. */
+export const payMeans = ({ known }: PassedSystem): string =>
+  known ? 'on average' : 'if it is there';
+
+/** One as a stop, of a planned trip or in EDMC: the planets to land on are its
+ * words. */
+export const passedStop = (system: PassedSystem) => ({
+  system_id64: system.id64,
+  system: system.name,
+  words: wordsForAStop(
+    `${lifeOn(system.planets, system.name)}, ${millions(system.worthCr, 0)} ${payMeans(system)}`,
+  ),
+});
 
 /** How many there are, and what is listed of them. */
 export function totalPassed(answer: ExobiologyFlownPast): string {
