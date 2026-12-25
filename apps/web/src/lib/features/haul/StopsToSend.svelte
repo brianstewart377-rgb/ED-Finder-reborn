@@ -1,7 +1,11 @@
 <script lang="ts">
   // The stops of an answer: what to buy at each, and the button that sends
   // them to EDMC. In Where to buy, and for each load of a carrier.
-  import type { HaulBuild, HaulSellersAnswer } from '$lib/api/client';
+  import type {
+    HaulBuild,
+    HaulSellersAnswer,
+    RouteStop,
+  } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import SoldOut from '$lib/features/route/SoldOut.svelte';
@@ -22,6 +26,7 @@
     commander = null,
     stale = false,
     tell = null,
+    bringTo = [],
   }: {
     answer: HaulSellersAnswer;
     /** By name, whose carrier they are for: they go to nobody else. */
@@ -31,12 +36,14 @@
     /** The one shared build they are for: once they are sent, the others can
      * be told that the member is bringing it. */
     tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
+    /** Where it all goes: the stops after these (bring-to.ts). */
+    bringTo?: readonly RouteStop[];
   } = $props();
 
   // The stops as they would be sent to EDMC, and whether they are the ones
   // that were.
   const route = createMyRoute();
-  const toSend = $derived(stopsOf(answer));
+  const toSend = $derived(stopsOf(answer, bringTo));
   const whom = $derived(
     route.commanders.find((one) => one.commander_name === commander)
       ?.journal_fid,
@@ -102,6 +109,20 @@
         }))}
         label={`Buy at ${stop.station.station_name}`}
       />
+    </li>
+  {/each}
+  {#each bringTo as one, index (one.market_id)}
+    {@const at = answer.stops.length + index}
+    <li data-testid="haul-bring-to">
+      <div class="stop-head">
+        <strong>{one.station}</strong>
+        {#if sent && sent.stops.length > at}
+          {#if at < sent.done}<Badge tone="good">Done</Badge>
+          {:else if at === sent.done}<Badge>Next</Badge>{/if}
+        {/if}
+        <span>{one.system}<CopyText text={one.system} /></span>
+      </div>
+      Bring what you bought here
     </li>
   {/each}
 </ol>

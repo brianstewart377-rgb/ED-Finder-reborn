@@ -63,6 +63,22 @@ describe('with one commander', () => {
     expect(lists()).toEqual({ [ONE.journal_fid]: 'Achenar' });
   });
 
+  it('says before stops are sent that a trip waits for them, and at which stop', async () => {
+    theRoutes.commanders = [ONE];
+    const trip = theRoutes.has({
+      kind: 'trip',
+      stops: [...OTHERS, ...STOPS],
+      done: 1,
+      commander: ONE.journal_fid,
+    });
+    theRoutes.canWait = [trip.route_id];
+    render(ToEdmcTestHost, { stops: STOPS, kind: 'buying' });
+    await button('Send to EDMC');
+    expect(whole()).toContain(
+      'Your trip waits at stop 2 of 3, and is back when these are done.',
+    );
+  });
+
   it('does the same on a site with one list for all of them', async () => {
     theRoutes.has({ stops: OTHERS });
     render(ToEdmcTestHost, { stops: STOPS });

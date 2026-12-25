@@ -18,6 +18,7 @@ import {
   type MyRoutes,
   type RouteStop,
   type RouteToSend,
+  type TripWaiting,
 } from '$lib/api/client';
 import { AT_LEAST_EVERY_MS } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
@@ -30,9 +31,13 @@ import { commanderShown } from '$lib/persistence/stores';
  * than the site, which cannot say so. */
 export const SOLD_OUT_EVERY_MS = 2 * 60_000;
 
-/** The stops of a Where to buy answer, as they are sent. */
-export function stopsOf(answer: Pick<HaulSellersAnswer, 'stops'>): RouteStop[] {
-  return answer.stops.map(({ station, goods }) => ({
+/** The stops of a Where to buy answer, as they are sent, and after them where
+ *  what was bought is brought to (haul/bring-to.ts). */
+export function stopsOf(
+  answer: Pick<HaulSellersAnswer, 'stops'>,
+  bringTo: readonly RouteStop[] = [],
+): RouteStop[] {
+  const shops = answer.stops.map(({ station, goods }) => ({
     system_id64: station.system_id64,
     system: station.system_name ?? `System ${station.system_id64}`,
     market_id: station.market_id,
@@ -47,9 +52,15 @@ export function stopsOf(answer: Pick<HaulSellersAnswer, 'stops'>): RouteStop[] {
       tonnes: good.tonnes,
     })),
   }));
+  return shops.length ? [...shops, ...bringTo] : [];
 }
 
-/** Whether these are the stops that were sent. */
+/** A stop where nothing is bought: what was bought is for there. */
+export const isBringTo = ({ station, goods }: RouteStop): boolean =>
+  !!station && !goods?.length;
+
+/** Whether these are the stops that were sent. Those sent before the list ended
+ *  where the goods go are the same without that. */
 export function sameStops(
   route: Pick<MyRoute, 'stops'> | null | undefined,
   stops: readonly RouteStop[],
@@ -63,7 +74,11 @@ export function sameStops(
         (stop.goods ?? []).map((good) => [good.symbol, good.tonnes]),
       ]),
     );
-  return !!route && key(route.stops) === key(stops);
+  if (!route) return false;
+  const now = route.stops.some(isBringTo)
+    ? stops
+    : stops.filter((one) => !isBringTo(one));
+  return key(route.stops) === key(now);
 }
 
 export function createMyRoute() {
@@ -107,18 +122,31 @@ export function createMyRoute() {
   );
   let busy = $state(false);
   let problem = $state<string | null>(null);
+  let cameBack = $state<string | null>(null);
+  const waitingFor = (
+    list: readonly TripWaiting[] | undefined,
+    commander: string | null | undefined,
+  ) =>
+    list?.find((one) => (one.commander ?? null) === (commander ?? null)) ??
+    null;
 
   /** One thing at a time, and what is there after it. */
   async function change(
     work: (account: string) => Promise<MyRoutes>,
+    /** The list that may end by it. */
+    of?: MyRoute,
   ): Promise<void> {
     if (busy || accountId === null) return;
     const account = accountId;
     const queryKey = queryKeys.myRoute(account);
+    const waited = of ? waitingFor(there?.waiting, of.commander) : null;
     busy = true;
     problem = null;
+    cameBack = null;
     try {
       const now = await work(account);
+      if (waited && !waitingFor(now.waiting, waited.commander))
+        cameBack = `Your trip “${waited.name}” is back in EDMC, at stop ${waited.done + 1} of ${waited.stops}.`;
       // An answer already on its way was asked for before this change.
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, { there: now });
@@ -173,6 +201,19 @@ export function createMyRoute() {
       there?.routes.find((one) => one.commander === commander) ??
       there?.routes.find((one) => !one.commander) ??
       null,
+    /** The planned trip that is back once this list is done. */
+    waitsBehind: (route: MyRoute): TripWaiting | null =>
+      waitingFor(there?.waiting, route.commander),
+    /** Whose place this planned trip waits for. */
+    waits: (trip: string): TripWaiting | null =>
+      there?.waiting?.find((one) => one.trip_id === trip) ?? null,
+    /** Whether a list would wait while others are in its place. */
+    canWait: (route: MyRoute | null): boolean =>
+      route !== null && !!there?.canWait?.includes(route.route_id),
+    /** Said once a trip is back by what was pressed here. */
+    get cameBack() {
+      return cameBack;
+    },
     get busy() {
       return busy;
     },
@@ -185,19 +226,22 @@ export function createMyRoute() {
       ),
     /** To this many stops behind them. */
     moveTo: (route: MyRoute, done: number) =>
-      change((account) => moveMyRoute(account, route, done)),
+      change((account) => moveMyRoute(account, route, done), route),
     takeOff: (route: MyRoute) =>
-      change((account) => takeOffMyRoute(account, route)),
+      change((account) => takeOffMyRoute(account, route), route),
   };
 }
 
 /** What a new list takes the place of, said before it is sent; null for
- *  nothing, or for one that is done. */
-export const placeOf = (route: MyRoute | null): string | null =>
+ *  nothing, or for one that is done. `waits`: it is a trip that is back when the
+ *  new ones are done. */
+export const placeOf = (route: MyRoute | null, waits = false): string | null =>
   !route || route.done >= route.stops.length
     ? null
-    : route.kind === 'trip'
-      ? 'In the place of the trip you sent before.'
-      : 'In the place of the stops you sent before.';
+    : waits
+      ? `Your trip waits at stop ${route.done + 1} of ${route.stops.length}, and is back when these are done.`
+      : route.kind === 'trip'
+        ? 'In the place of the trip you sent before.'
+        : 'In the place of the stops you sent before.';
 
 export type MyRouteState = ReturnType<typeof createMyRoute>;

@@ -8,6 +8,7 @@ import type {
   RouteSoldOut,
   RouteStop,
   TripStarted,
+  TripWaiting,
 } from './generated/types.gen';
 import {
   getMyRoute as getCall,
@@ -17,7 +18,7 @@ import {
 } from './generated/sdk.gen';
 import { SHOWN_FOR } from './shown-for';
 
-export type { MyRoute, RouteSoldOut, RouteStop };
+export type { MyRoute, RouteSoldOut, RouteStop, TripWaiting };
 
 export interface MyRoutes {
   /** One at most for each commander, the one sent last first. */
@@ -27,12 +28,24 @@ export interface MyRoutes {
   commanders: readonly HaulCommander[];
   /** Of the stops still ahead: what was gone when a player last looked. */
   soldOut?: readonly RouteSoldOut[];
+  /** The planned trips that are back once the stops in their place are done. */
+  waiting?: readonly TripWaiting[];
+  /** The lists, by number, that would wait like that. */
+  canWait?: readonly string[];
 }
 
-const answered = ({ routes, commanders, sold_out }: RouteAnswer): MyRoutes => ({
+const answered = ({
+  routes,
+  commanders,
+  sold_out,
+  waiting,
+  can_wait,
+}: RouteAnswer): MyRoutes => ({
   routes: routes ?? [],
   commanders: commanders ?? [],
   soldOut: sold_out ?? [],
+  waiting: waiting ?? [],
+  canWait: can_wait ?? [],
 });
 
 /** What is there: undefined when the site has no place for it yet. */

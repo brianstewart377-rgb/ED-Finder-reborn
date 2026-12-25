@@ -5,14 +5,16 @@
 
   let {
     stops,
+    kind = 'trip',
     behind,
     part,
   }: {
     stops: RouteStop[];
+    kind?: MyRoute['kind'];
     behind?: (route: MyRoute) => number;
     part?: (route: MyRoute) => MyRoute;
   } = $props();
   const route = createMyRoute();
 </script>
 
-<ToEdmc {route} {stops} {behind} {part} kind="trip" note="One at a time." />
+<ToEdmc {route} {stops} {behind} {part} {kind} note="One at a time." />

@@ -10,9 +10,13 @@
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import { fromArrival, isStale } from '$lib/features/haul/haul';
   import { onDay } from '$lib/words/on-day';
-  import type { MyRouteState } from '$lib/features/route/my-route.svelte';
+  import {
+    isBringTo,
+    type MyRouteState,
+  } from '$lib/features/route/my-route.svelte';
   import RouteKeys from '$lib/features/route/RouteKeys.svelte';
   import SoldOut from '$lib/features/route/SoldOut.svelte';
+  import TripWaits from '$lib/features/route/TripWaits.svelte';
   import type { Trips } from '$lib/features/map/trips.svelte';
   import EndTrip from '$lib/features/trips-ahead/EndTrip.svelte';
   import { PLANNED } from '$lib/galaxy-map/trip-ahead';
@@ -78,6 +82,7 @@
         </p>
       {/if}
       {#if stop.words}<p class="about">{stop.words}</p>{/if}
+      {#if isBringTo(stop)}<p class="about">Bring what you bought here</p>{/if}
     {/if}
     {#if !stop && trip}
       <div class="end"><EndTrip {of} {trips} told /></div>
@@ -94,6 +99,7 @@
     </div>
   {/if}
   <div class="keys"><RouteKeys {route} {of} off={old} /></div>
+  <TripWaits {route} {of} />
 </section>
 
 <style>

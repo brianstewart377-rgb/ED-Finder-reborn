@@ -5,6 +5,7 @@
 
   let props: {
     stops: RouteStop[];
+    kind?: MyRoute['kind'];
     behind?: (route: MyRoute) => number;
     part?: (route: MyRoute) => MyRoute;
   } = $props();

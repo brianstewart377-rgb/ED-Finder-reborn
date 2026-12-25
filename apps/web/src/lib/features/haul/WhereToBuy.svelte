@@ -21,6 +21,7 @@
     type HaulPad,
     type HaulSellersAnswer,
     type HaulTable,
+    type RouteStop,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
@@ -70,6 +71,7 @@
     listed = null,
     carriers = [],
     tell = null,
+    bringTo = () => [],
   }: {
     marketId: number | null;
     needs: HaulTable;
@@ -82,6 +84,8 @@
     carriers?: readonly HaulCarrierPlace[];
     /** The one shared build this is about: see StopsToSend. */
     tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
+    /** Where what is bought at the stops of an answer goes. */
+    bringTo?: (answer: HaulSellersAnswer) => readonly RouteStop[];
   } = $props();
 
   const together = $derived(
@@ -515,7 +519,7 @@
             >
           </div>
         {/if}
-        <StopsToSend {answer} {stale} {tell} />
+        <StopsToSend {answer} {stale} {tell} bringTo={bringTo(answer)} />
         {#if answer.not_covered.length > 0 && !answer.elsewhere?.length}
           <!-- An answer kept on this browser from before each good said
                where the rest of it can be had. -->

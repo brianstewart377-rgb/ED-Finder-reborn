@@ -1,5 +1,10 @@
 // One load of a carrier, as Where to buy takes it.
-import type { HaulGood, HaulSellersAnswer, HaulTable } from '$lib/api/client';
+import type {
+  HaulGood,
+  HaulSellersAnswer,
+  HaulTable,
+  RouteStop,
+} from '$lib/api/client';
 import type { FoundSearch } from './haul';
 import type { LoadGood } from './loads';
 
@@ -9,6 +14,8 @@ export interface LoadToBuy {
   needs: HaulTable;
   /** The system it is for, by its number. */
   system: string | null;
+  /** The carrier it is for, as the last stop. */
+  bringTo?: readonly RouteStop[];
   /** What the panel has looked up already, so that nothing is asked twice. */
   found: FoundSearch<HaulSellersAnswer> | null;
 }

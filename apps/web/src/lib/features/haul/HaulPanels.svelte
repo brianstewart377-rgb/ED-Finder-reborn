@@ -2,8 +2,9 @@
   // The page's three side panels: Where to buy, Fill a carrier, and the carrier.
   // What is in them is fetched after the page (late-parts.ts).
   import { untrack } from 'svelte';
-  import type { HaulBuild } from '$lib/api/client';
+  import type { HaulBuild, HaulSellersAnswer } from '$lib/api/client';
   import SidePanel from '$lib/components/SidePanel.svelte';
+  import { carrierToBringTo, sitesToBringTo } from './bring-to';
   import {
     buildNames,
     buildTitle,
@@ -112,6 +113,23 @@
     );
   }
 
+  /** Where it goes: the sites that are being looked at, or that count. */
+  const toTheSites = (found: HaulSellersAnswer) =>
+    sitesToBringTo(
+      chosenBuild
+        ? [chosenBuild]
+        : [...builds, ...shared].filter((build) =>
+            counted.includes(build.market_id),
+          ),
+      found,
+    );
+  /** A load for a carrier goes there first. With more than one it is not known
+   *  here which it is. */
+  const toTheCarrier = () => {
+    const mine = carriers.places?.carriers ?? [];
+    return mine.length === 1 ? carrierToBringTo(mine[0]) : [];
+  };
+
   function shut(which: HaulPanel): void {
     if (panel === which) panel = null;
   }
@@ -164,6 +182,7 @@
           {needs}
           memory="load"
           listed={{ system: forSystem }}
+          bringTo={() => oneLoad?.bringTo ?? []}
         />
       {/key}
     {:else if loadTable}
@@ -190,6 +209,7 @@
             needs={loadTable}
             counted={loadBuilds.map((build) => build.market_id)}
             memory="load"
+            bringTo={toTheCarrier}
             listed={loadBuilds.some(isPlanned)
               ? { system: estimatedFor(loadBuilds) }
               : null}
@@ -206,6 +226,7 @@
           needs={table}
           {counted}
           memory={whereMemory}
+          bringTo={toTheSites}
           tell={tellOf && {
             build: tellOf,
             ontold: () => asking.refresh(true),
