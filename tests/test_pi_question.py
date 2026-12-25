@@ -37,7 +37,7 @@ def asked(galaxy, tmp_path) -> tuple[str, list[list[str]]]:  # noqa: F811
 
 
 def test_with_nothing_heard_it_prints_an_empty_table(no_lines, tmp_path):  # noqa: F811
-    assert asked(no_lines, tmp_path)[1] == [[""] * 6 + ["0"] * 6]
+    assert asked(no_lines, tmp_path)[1] == [[""] * 4 + ["0"] * 6]
 
 
 def expected_of_players(planets, first, places, anchors):
@@ -45,9 +45,7 @@ def expected_of_players(planets, first, places, anchors):
     planet's first report, when and what it said."""
     main = {id64: next(body["subType"] for body in record["bodies"] if body.get("mainStar"))
             for id64, record in real.records().items()}
-    sets: list[dict] = [defaultdict(list) for _ in range(5)]
-    band = lambda g: next(top for top in ("0.10", "0.28", "0.35", "0.45", "0.62") if g <= float(top))  # noqa: E731
-    kept = [one for one in planets if one.gravity_g <= 0.62 and one.temperature_k <= 450 and one.body_pk in first]
+    sets: list[dict] = [defaultdict(list) for _ in range(3)]
     for one in planets:
         if main[one.system_id64][0] in "OBAG" and not main[one.system_id64][1].isalpha():
             continue
@@ -57,21 +55,17 @@ def expected_of_players(planets, first, places, anchors):
         renewed = one.updated_at >= came - timedelta(days=1)
         age = "3 renewed since" if renewed else "1 over 2 years" if one.updated_at < came - timedelta(days=731) else "2 younger"
         signals = one.signals.get("Biological") or 0
-        life = "3 or more" if signals > 2 else str(signals) if signals else "not known"
-        top = band(one.gravity_g)
-        lightest = band(min(other.gravity_g for other in kept if other.system_id64 == one.system_id64))
-        x, y, z = places[one.system_id64]
-        off = "1 to 100" if abs(y) <= 100 else "2 to 300" if abs(y) <= 300 else "3 over"
-        ly = min(math.dist((x, y, z), anchor) for anchor in anchors)
-        people = "1 to 50" if ly <= 50 else "2 to 200" if ly <= 200 else "3 to 1000" if ly <= 1000 else "4 over"
+        life = "2 or more" if signals > 1 else "1" if signals else "not known"
+        top = next(top for top in ("0.28", "0.35", "0.62") if one.gravity_g <= float(top))
+        ly = min(math.dist(places[one.system_id64], anchor) for anchor in anchors)
+        people = next((f"{at} to {top}" for at, top in enumerate((10, 25, 50, 100, 200, 500, 1000), 1) if ly < top), "8 over")
         row = (one.system_id64, *said)
-        for at, key in enumerate(((age, life, top, "", "", ""), (age, "", "", lightest, "", ""),
-                                  ("", "", "", lightest, off, ""), ("", "", "", "", off, people), ("",) * 6)):
+        for at, key in enumerate(((age, "", top, people), ("", life, top, people), ("",) * 4)):
             sets[at][key].append(row)
     # In the order the question asks for.
     return [[*key, str(len(rows)), str(sum(w for _, w, _ in rows)), str(len({s for s, _, _ in rows})),
              str(len({s for s, w, _ in rows if w})), str(sum(m for _, _, m in rows)), str(sum(w and m for _, w, m in rows))]
-            for groups in sets for key, rows in sorted(groups.items(), key=lambda one: (*one[0][:3], one[0][4], one[0][3], one[0][5]))]
+            for groups in sets for key, rows in sorted(groups.items(), key=lambda one: one[0])]
 
 
 def test_every_table_has_the_right_counts(no_lines, tmp_path):  # noqa: F811
@@ -117,6 +111,5 @@ def test_every_table_has_the_right_counts(no_lines, tmp_path):  # noqa: F811
     wanted = expected_of_players(planets, first, places, anchors)
     print(*wanted, sep="\n")
     assert table == wanted
-    assert {row[4] for row in wanted} == {"", "1 to 100", "2 to 300", "3 over"} and len({row[5] for row in wanted}) >= 4
-    assert len({row[3] for row in wanted}) >= 4
+    assert len({row[3] for row in wanted}) >= 5 and len({row[2] for row in wanted}) == 4
     assert "3 renewed since" in {row[0] for row in wanted}

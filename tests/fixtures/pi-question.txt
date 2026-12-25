@@ -7,14 +7,14 @@ for line in sys.stdin:
         parts = int(cells[1])
         print("Counting in", parts, "parts. New systems heard of:", cells[2], " Others:", cells[3], flush=True)
         continue
-    key, counts = tuple(cells[:6]), [int(cell) for cell in cells[6:]]
+    key, counts = tuple(cells[:4]), [int(cell) for cell in cells[4:]]
     if not any(key):
         done += 1
         print("part", done, "done", flush=True)
     sums[key] = [a + b for a, b in zip(sums.get(key, [0] * 6), counts)]
-print("TABLE A: walked on already, when somebody came")
-print("record | life | up_to_g | lightest | off_plane | to_people | planets | walked_on | systems | with_walked | mapped | mapped_walked")
-for key in sorted(sums, key=lambda k: (not any(k), not k[1], not k[0], not k[3], k[0], k[1], k[2], k[4], k[3], k[5])):
+print("TABLE E: walked on already, by how near people live")
+print("record | life | up_to_g | to_people | planets | walked_on | systems | with_walked | mapped | mapped_walked")
+for key in sorted(sums, key=lambda k: (not any(k), not k[0], not k[1], k)):
     print(" | ".join([*key, *map(str, sums[key])]))
 print("END:", done, "of", parts, "parts")
 '
@@ -44,18 +44,17 @@ WITH first AS MATERIALIZED (
              FROM v3_vocab.atmosphere_classification WHERE display_name ~* '^(hot )?thin '))
     OFFSET 0) p
 ), planet AS MATERIALIZED (
-  SELECT *, min(g) OVER (PARTITION BY s) AS least FROM body
+  SELECT * FROM body
    WHERE NOT EXISTS (SELECT 1 FROM v3_state.system_state x WHERE x.system_id64 = s OFFSET 0)
      AND NOT EXISTS (SELECT 1 FROM %1$I.bodies x WHERE x.system_id64 = s AND is_main_star
                         AND coalesce(spectral_class, body_class) ~ '^[OBAG]([^A-Za-z]|$)' OFFSET 0)
 ), told AS (
   SELECT s, walked, mapped,
          CASE WHEN renewed THEN '3 renewed since' WHEN told < came - interval '2 years' THEN '1 over 2 years' ELSE '2 younger' END AS record,
-         CASE WHEN n > 2 THEN '3 or more' WHEN n > 0 THEN n::text ELSE 'not known' END AS life,
-         (ARRAY[0.10, 0.28, 0.35, 0.45, 0.62])[1 + width_bucket(g, ARRAY[0.100001, 0.280001, 0.350001, 0.450001])] AS up_to_g,
-         (ARRAY[0.10, 0.28, 0.35, 0.45, 0.62])[1 + width_bucket(least, ARRAY[0.100001, 0.280001, 0.350001, 0.450001])] AS lightest,
-         CASE WHEN abs(y_ly) <= 100 THEN '1 to 100' WHEN abs(y_ly) <= 300 THEN '2 to 300' ELSE '3 over' END AS off_plane,
-         CASE WHEN ly <= 50 THEN '1 to 50' WHEN ly <= 200 THEN '2 to 200' WHEN ly <= 1000 THEN '3 to 1000' ELSE '4 over' END AS to_people
+         CASE WHEN n > 1 THEN '2 or more' WHEN n > 0 THEN '1' ELSE 'not known' END AS life,
+         CASE WHEN g <= 0.28 THEN '0.28' WHEN g <= 0.35 THEN '0.35' ELSE '0.62' END AS up_to_g,
+         (ARRAY['1 to 10', '2 to 25', '3 to 50', '4 to 100', '5 to 200', '6 to 500', '7 to 1000', '8 over'])[
+           1 + width_bucket(ly, ARRAY[10.0, 25, 50, 100, 200, 500, 1000]::float8[])] AS to_people
     FROM planet
     LEFT JOIN LATERAL (SELECT signal_count AS n FROM %1$I.body_signal_current
          WHERE body_pk = planet.body_pk AND (renewed OR observed_at < came)
@@ -65,9 +64,9 @@ WITH first AS MATERIALIZED (
     LEFT JOIN LATERAL (SELECT position <-> cube(ARRAY[x_ly, y_ly, z_ly]) AS ly FROM v3_state.reach_anchor
          ORDER BY position <-> cube(ARRAY[x_ly, y_ly, z_ly]) LIMIT 1) home ON true
 )
-SELECT record, life, up_to_g, lightest, off_plane, to_people, count(*), count(*) FILTER (WHERE walked),
+SELECT record, life, up_to_g, to_people, count(*), count(*) FILTER (WHERE walked),
        count(DISTINCT s), count(DISTINCT s) FILTER (WHERE walked), count(*) FILTER (WHERE mapped), count(*) FILTER (WHERE mapped AND walked)
-  FROM told GROUP BY GROUPING SETS ((record, life, up_to_g), (record, lightest), (off_plane, lightest), (off_plane, to_people), ())
+  FROM told GROUP BY GROUPING SETS ((record, up_to_g, to_people), (life, up_to_g, to_people), ())
 $part$, :'galaxy', CASE WHEN new THEN :new_parts ELSE :old_parts END, part, :'cut', new)
   FROM (VALUES (true), (false)) x (new), generate_series(0, 9) part ORDER BY part, new DESC \gexec
 SQL
