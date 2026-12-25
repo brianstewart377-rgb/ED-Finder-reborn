@@ -98,6 +98,8 @@ export function claimsAnswer(): void {
   cy.intercept('GET', `/api/v1/can-claim/${LP_634_1}/sellers`, {
     fixture: 'journeys/claim-places.json',
   });
+  // Nobody lives in a member's systems, wherever a journey is not about it.
+  cy.intercept('GET', '/api/v1/my-factions/population', { systems: [] });
   // A member with no colony and no carrier. A visitor's page asks neither.
   cy.intercept('GET', '/api/v1/haul/colonies*', {
     claims_known: true,

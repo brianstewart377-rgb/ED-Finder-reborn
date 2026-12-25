@@ -40,6 +40,7 @@ vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$lib/api/client', async (original) => ({
   ...(await original<typeof import('$lib/api/client')>()),
   getHaulSites: vi.fn(),
+  getMyPopulation: vi.fn(),
   autocompleteSystems: vi.fn(),
   evaluateV3Plan: vi.fn(),
   listV3PlanBodies: vi.fn(),
@@ -93,6 +94,7 @@ describe('choosing the system to plan', () => {
     planStatsWeighting.hydrate();
     claimMarks.hydrate();
     vi.mocked(api.getHaulSites).mockResolvedValue({ sites });
+    vi.mocked(api.getMyPopulation).mockResolvedValue({ systems: [] });
     vi.mocked(api.listV3PlanBodies).mockResolvedValue(bodies);
     vi.mocked(api.evaluateV3Plan).mockResolvedValue(
       stats.evaluation as unknown as PlanEvaluationV1,
@@ -102,6 +104,51 @@ describe('choosing the system to plan', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it('says on each card how many people live there, from one question', async () => {
+    vi.mocked(api.getMyPopulation).mockResolvedValue({
+      systems: [
+        {
+          system_id64: TWO_SITE_SYSTEM,
+          population: 12_400,
+          population_then: 9_300,
+          since: '2020-12-03T18:00:00Z',
+        },
+      ],
+    });
+    render(PlanChooser);
+    const card = await cardOf(TWO_SITE_SYSTEM);
+    await vi.waitFor(() =>
+      expect(card.querySelector('[data-card-people]')).toHaveTextContent(
+        '12,400 people, up 3,100 since 3 December 2020',
+      ),
+    );
+    // The others have no such line, and there are others.
+    expect(document.querySelectorAll('[data-card-people]')).toHaveLength(1);
+    expect(
+      document.querySelectorAll('[data-system-card]').length,
+    ).toBeGreaterThan(1);
+    expect(api.getMyPopulation).toHaveBeenCalledTimes(1);
+    // They go with the sign-in.
+    sign(false);
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-card-people]')).toBeNull(),
+    );
+  });
+
+  it('has its cards without the people when those could not be read, and asks nothing for a visitor', async () => {
+    vi.mocked(api.getMyPopulation).mockRejectedValue(new Error('offline'));
+    render(PlanChooser);
+    await cardOf(TWO_SITE_SYSTEM);
+    await vi.waitFor(() => expect(api.getMyPopulation).toHaveBeenCalled());
+    expect(document.querySelector('[data-card-people]')).toBeNull();
+    cleanup();
+    vi.mocked(api.getMyPopulation).mockClear();
+    sign(false);
+    render(PlanChooser);
+    await screen.findByTestId('plan-choose-sign-in');
+    expect(api.getMyPopulation).not.toHaveBeenCalled();
   });
 
   it('says of a build another player docked at finished that it is, and from when', async () => {

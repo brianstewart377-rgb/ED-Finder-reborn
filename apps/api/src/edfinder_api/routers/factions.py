@@ -10,6 +10,8 @@
 - ``GET /api/v1/my-factions/{system}/history``: the last weeks of one of them.
 - ``GET /api/v1/my-factions/{system}/population``: how many people live in one of
   them, and how many did on the first day that was counted for the member.
+- ``GET /api/v1/my-factions/population``: the same of all their own systems in one
+  answer, for the list on Build.
 
 The first says only what the game shows everybody. History is given only to a
 member who has the system as their own, or follows a faction that is in it, and
@@ -138,6 +140,22 @@ class PopulationSince(BaseModel):
     population_then: Optional[int] = None
 
 
+class SystemPeople(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    system_id64: str
+    population: int
+    since: Optional[datetime] = None
+    population_then: Optional[int] = None
+
+
+class MyPopulation(BaseModel):
+    """The member's own systems that somebody lives in."""
+    model_config = ConfigDict(extra="forbid")
+
+    systems: list[SystemPeople]
+
+
 async def _member(request: Request) -> AuthenticatedUser:
     user = await get_request_user(request)
     if user is None:
@@ -223,6 +241,27 @@ async def get_faction_history(
     return FactionHistory(ready=ready, mine=mine, readings=list(found.values()))
 
 
+@router.get("/my-factions/population", response_model=MyPopulation, operation_id="getMyPopulation")
+@limiter.limit("60/minute")
+async def get_my_population(
+    request: Request, response: Response, pool: asyncpg.Pool = Depends(get_pool),
+) -> MyPopulation:
+    """How the member's own systems have grown: ``MAX_SYSTEMS`` at most, and not
+    those that only a faction they follow is in."""
+    user = await _member(request)
+    response.headers.update(PRIVATE)
+    async with pool.acquire() as conn:
+        listed, _, _ = await kept.own_systems(conn, user.account_id)
+        mine = [one.system_id64 for one in listed if one.claimed or one.planned or one.bookmarked]
+        now = await kept.people_now(conn, user.account_id, mine) if mine else {}
+        then = await kept.people_then(conn, user.account_id, mine) if mine and await kept.people_ready(conn) else {}
+    return MyPopulation(systems=[SystemPeople(
+        system_id64=str(system), population=now[system][0],
+        since=then[system].since if system in then else None,
+        population_then=then[system].population if system in then else None,
+    ) for system in mine if system in now and now[system][0] > 0])
+
+
 @router.get("/my-factions/{system_id64}/population", response_model=PopulationSince, operation_id="getPopulationSince")
 @limiter.limit("120/minute")
 async def get_population_since(
@@ -236,10 +275,10 @@ async def get_population_since(
         mine = await kept.is_own(conn, user.account_id, system_id64)
         if not (ready and mine):
             return PopulationSince(ready=ready, mine=mine)
-        now = (await kept.pictures(conn, [system_id64], user.account_id)).get(system_id64)
-        then = await kept.people_then(conn, user.account_id, system_id64)
+        population, read_at = (await kept.people_now(conn, user.account_id, [system_id64])).get(system_id64, (None, None))
+        then = (await kept.people_then(conn, user.account_id, [system_id64])).get(system_id64)
     return PopulationSince(
-        ready=True, mine=True, population=now.population if now else None, read_at=now.read_at if now else None,
+        ready=True, mine=True, population=population, read_at=read_at,
         since=then.since if then else None, population_then=then.population if then else None)
 
 

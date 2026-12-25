@@ -8,7 +8,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import lyncis from '../../../../cypress/fixtures/journeys/factions/32-lyncis-population.json';
 import Host from './FactionsTestHost.svelte';
-import { peopleSince } from './people';
+import { peopleOnCard, peopleSince } from './people';
 
 vi.mock('$lib/api/client', async () => ({
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
@@ -68,6 +68,18 @@ describe('in words', () => {
       '12,400 people, counted since 19 January',
     );
     expect(words(same)).toBe('12,400 people, the same since 3 January');
+  });
+
+  it('has the people alone on a card while there is nothing to compare', () => {
+    expect(peopleOnCard(told, now)).toBe(
+      '12,400 people, up 3,100 since 3 January',
+    );
+    for (const change of [
+      { since: null, population_then: null },
+      { population_then: 12_400 },
+    ])
+      expect(peopleOnCard({ ...told, ...change }, now)).toBe('12,400 people');
+    expect(peopleOnCard({ ...told, population: 0 }, now)).toBeNull();
   });
 
   it('says nothing where there is nothing to say', () => {
