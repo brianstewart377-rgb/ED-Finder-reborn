@@ -1,8 +1,10 @@
 {
   "about": "Everything the game's codex can log: life with each colour of it, geology, stars, planets, Guardian and Thargoid things. Read by the My codex view. \"code\" is the game's own name for it in lower case without its wrapping, as my_samples.species_code makes it: $Codex_Ent_Stratum_07_Name; is stratum_07. A colour's \"code\" is what follows: $Codex_Ent_Stratum_07_K_Name; is stratum_07 and k. No colours: it has one look, and where that is a colour \"hue\" says which. \"hue\" is what the page paints, one of its own list; \"name\" is what the game calls it. \"because\": the class of star or the material that gives the colour; null where nobody has worked it out. \"genus\" is the group it stands under. \"in_space\": it floats in space and is not on a planet.",
-  "source": "EDDI, https://github.com/EDCD/EDDI, at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0): the codes, names and groups in DataDefinitions/OrganicVariant.cs, OrganicSpecies.cs, CodexGeologyOrAnomoly.cs, CodexStellarBody.cs, CodexCivilizationGuardian.cs and CodexCivilizationThargoid.cs and their .resx files. Nothing else of those files is taken, above all none of their rules and regions, which come from other tools. The prices are those of species_prices.json. Left out: seven stars and planets that EDDI has no number for, so nobody is known to have logged them (plain CJ, CN, DBZ and MS stars, helium gas giants, terraformable ammonia worlds, terraformable metal-rich bodies). Names of planets are put in our own words where the game only says \"Standard gas giant\" or \"Non Terraformable\".",
+  "source": "All but what is in from_canonn: EDDI, https://github.com/EDCD/EDDI, at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0): the codes, names and groups in DataDefinitions/OrganicVariant.cs, OrganicSpecies.cs, CodexGeologyOrAnomoly.cs, CodexStellarBody.cs, CodexCivilizationGuardian.cs and CodexCivilizationThargoid.cs and their .resx files. Nothing else of EDDI's files is taken, above all none of their rules and regions, which come from other tools. The prices are those of species_prices.json. Left out: seven stars and planets that EDDI has no number for, so nobody is known to have logged them (plain CJ, CN, DBZ and MS stars, helium gas giants, terraformable ammonia worlds, terraformable metal-rich bodies). Names of planets are put in our own words where the game only says \"Standard gas giant\" or \"Non Terraformable\".",
+  "source_canonn": "Canonn's codex reference, https://us-central1-canonn-api-236217.cloudfunctions.net/query/codex/ref, read on 25 December 2026, with Canonn's permission, given to ED-Finder's owner in December 2026, and with thanks. The codes and names of what is in from_canonn, which EDDI's lists lack: 23 colours and four Thargoid things.",
+  "from_canonn": ["aleoids_01_y", "aleoids_03_y", "aleoids_04_d", "aleoids_05_d", "bacterial_06_ae", "cactoid_03_o", "cactoid_03_y", "cactoid_03_d", "cactoid_04_y", "clypeus_02_d", "recepta_01_o", "stratum_03_d", "stratum_06_w", "stratum_07_ae", "stratum_08_d", "tubus_02_d", "tubus_04_d", "shrubs_06_d", "shrubs_07_o", "tussocks_01_d", "tussocks_13_ae", "tussocks_14_y", "tussocks_14_d", "revenant", "banshee", "thargoid_large_spike", "thargoid_tower"],
   "about_scans": "scans: what a Scan line of the journal says of a body when it is this entry for certain: its StarType, or its PlanetClass with terraformable (TerraformState) and air (AtmosphereType is not \"None\") where the entry is for the one or the other. luminosity: what its Luminosity begins with. Giants have the plain StarType of O, B, A, F, G and K stars too, and V, Va, Vab, Vb, Vz and VI are no giants. Left out where that is not certain: carbon and S stars, and gas giants that glow green, which say the same as others. Held against 62 entries of real journals: each was written in the same second as the scan of its body. The BodyID of such an entry is the body the ship was at, not the star or planet it is about.",
-  "about_colour_by_star": "Within a genus a star gives every species the same colour, in all that EDDI lists. So this names a colour for a species and star that are not listed together above.",
+  "about_colour_by_star": "Within a genus a star gives every species the same colour, in all that is known. So this names a colour for a species and star that are not listed together above.",
   "colour_by_star": {
     "Aleoida": {"b": "Yellow", "a": "Green", "f": "Teal", "k": "Turquoise", "m": "Emerald", "l": "Lime", "t": "Sage", "y": "Amethyst", "tts": "Mauve", "w": "Grey", "d": "Indigo", "n": "Ocher"},
     "Bacterium": {"o": "Turquoise", "b": "Grey", "a": "Yellow", "f": "Lime", "g": "Emerald", "k": "Green", "m": "Teal", "l": "Sage", "t": "Red", "y": "Mauve", "tts": "Maroon", "ae": "Orange", "w": "Amethyst", "d": "Ocher", "n": "Indigo"},
@@ -12,10 +14,10 @@
     "Fonticulua": {"o": "Grey", "b": "Lime", "a": "Green", "f": "Yellow", "g": "Teal", "k": "Emerald", "m": "Amethyst", "l": "Mauve", "t": "Orange", "y": "Ocher", "tts": "Red", "ae": "Maroon", "w": "Indigo", "d": "Turquoise", "n": "Sage"},
     "Frutexa": {"o": "Yellow", "b": "Lime", "f": "Green", "g": "Emerald", "m": "Grey", "l": "Teal", "tts": "Mauve", "w": "Orange", "d": "Indigo", "n": "Red"},
     "Osseus": {"o": "Yellow", "a": "Lime", "f": "Turquoise", "g": "Grey", "k": "Indigo", "t": "Emerald", "y": "Maroon", "tts": "Green"},
-    "Recepta": {"b": "Turquoise", "a": "Amethyst", "f": "Mauve", "g": "Orange", "k": "Red", "m": "Maroon", "l": "Ocher", "t": "Teal", "y": "Lime", "tts": "Sage", "ae": "Grey", "d": "Yellow", "n": "Emerald"},
+    "Recepta": {"o": "Indigo", "b": "Turquoise", "a": "Amethyst", "f": "Mauve", "g": "Orange", "k": "Red", "m": "Maroon", "l": "Ocher", "t": "Teal", "y": "Lime", "tts": "Sage", "ae": "Grey", "d": "Yellow", "n": "Emerald"},
     "Stratum": {"f": "Emerald", "k": "Lime", "m": "Green", "l": "Turquoise", "t": "Grey", "y": "Indigo", "tts": "Amethyst", "ae": "Teal", "w": "Red", "d": "Mauve"},
     "Tubus": {"o": "Green", "b": "Emerald", "a": "Indigo", "f": "Grey", "g": "Red", "k": "Maroon", "m": "Teal", "l": "Turquoise", "t": "Mauve", "tts": "Ocher", "w": "Lime", "d": "Yellow", "n": "Amethyst"},
-    "Tussock": {"f": "Yellow", "g": "Lime", "k": "Green", "m": "Emerald", "l": "Sage", "t": "Teal", "y": "Red", "w": "Orange", "d": "Maroon"}
+    "Tussock": {"f": "Yellow", "g": "Lime", "k": "Green", "m": "Emerald", "l": "Sage", "t": "Teal", "y": "Red", "ae": "Amethyst", "w": "Orange", "d": "Maroon"}
   },
   "species": [
     {"code": "aleoids_01", "kind": "life", "genus": "Aleoida", "name": "Aleoida Arcus", "value_cr": 7252500, "colours": [
@@ -26,6 +28,7 @@
       {"code": "m", "name": "Emerald", "hue": "emerald", "because": "M star"},
       {"code": "l", "name": "Lime", "hue": "lime", "because": "L brown dwarf"},
       {"code": "t", "name": "Sage", "hue": "sage", "because": "T brown dwarf"},
+      {"code": "y", "name": "Amethyst", "hue": "amethyst", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Mauve", "hue": "mauve", "because": "T Tauri star"},
       {"code": "w", "name": "Grey", "hue": "grey", "because": "Wolf-Rayet star"},
       {"code": "d", "name": "Indigo", "hue": "indigo", "because": "white dwarf"},
@@ -54,6 +57,7 @@
       {"code": "t", "name": "Sage", "hue": "sage", "because": "T brown dwarf"},
       {"code": "y", "name": "Amethyst", "hue": "amethyst", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Mauve", "hue": "mauve", "because": "T Tauri star"},
+      {"code": "d", "name": "Indigo", "hue": "indigo", "because": "white dwarf"},
       {"code": "n", "name": "Ocher", "hue": "ocher", "because": "neutron star"}
     ]},
     {"code": "aleoids_04", "kind": "life", "genus": "Aleoida", "name": "Aleoida Laminiae", "value_cr": 3385200, "colours": [
@@ -67,6 +71,7 @@
       {"code": "y", "name": "Amethyst", "hue": "amethyst", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Mauve", "hue": "mauve", "because": "T Tauri star"},
       {"code": "w", "name": "Grey", "hue": "grey", "because": "Wolf-Rayet star"},
+      {"code": "d", "name": "Indigo", "hue": "indigo", "because": "white dwarf"},
       {"code": "n", "name": "Ocher", "hue": "ocher", "because": "neutron star"}
     ]},
     {"code": "aleoids_03", "kind": "life", "genus": "Aleoida", "name": "Aleoida Spica", "value_cr": 3385200, "colours": [
@@ -77,6 +82,7 @@
       {"code": "m", "name": "Emerald", "hue": "emerald", "because": "M star"},
       {"code": "l", "name": "Lime", "hue": "lime", "because": "L brown dwarf"},
       {"code": "t", "name": "Sage", "hue": "sage", "because": "T brown dwarf"},
+      {"code": "y", "name": "Amethyst", "hue": "amethyst", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Mauve", "hue": "mauve", "because": "T Tauri star"},
       {"code": "d", "name": "Indigo", "hue": "indigo", "because": "white dwarf"},
       {"code": "n", "name": "Ocher", "hue": "ocher", "because": "neutron star"}
@@ -110,6 +116,7 @@
       {"code": "t", "name": "Red", "hue": "red", "because": "T brown dwarf"},
       {"code": "y", "name": "Mauve", "hue": "mauve", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Maroon", "hue": "maroon", "because": "T Tauri star"},
+      {"code": "ae", "name": "Orange", "hue": "orange", "because": "Herbig Ae/Be star"},
       {"code": "w", "name": "Amethyst", "hue": "amethyst", "because": "Wolf-Rayet star"},
       {"code": "d", "name": "Ocher", "hue": "ocher", "because": "white dwarf"},
       {"code": "n", "name": "Indigo", "hue": "indigo", "because": "neutron star"}
@@ -274,18 +281,22 @@
       {"code": "m", "name": "Amethyst", "hue": "amethyst", "because": "M star"},
       {"code": "l", "name": "Mauve", "hue": "mauve", "because": "L brown dwarf"},
       {"code": "t", "name": "Orange", "hue": "orange", "because": "T brown dwarf"},
+      {"code": "y", "name": "Ocher", "hue": "ocher", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Red", "hue": "red", "because": "T Tauri star"},
       {"code": "d", "name": "Turquoise", "hue": "turquoise", "because": "white dwarf"},
       {"code": "n", "name": "Sage", "hue": "sage", "because": "neutron star"}
     ]},
     {"code": "cactoid_03", "kind": "life", "genus": "Cactoida", "name": "Cactoida Vermis", "value_cr": 16202800, "colours": [
+      {"code": "o", "name": "Grey", "hue": "grey", "because": "O star"},
       {"code": "a", "name": "Green", "hue": "green", "because": "A star"},
       {"code": "f", "name": "Yellow", "hue": "yellow", "because": "F star"},
       {"code": "g", "name": "Teal", "hue": "teal", "because": "G star"},
       {"code": "m", "name": "Amethyst", "hue": "amethyst", "because": "M star"},
       {"code": "l", "name": "Mauve", "hue": "mauve", "because": "L brown dwarf"},
       {"code": "t", "name": "Orange", "hue": "orange", "because": "T brown dwarf"},
+      {"code": "y", "name": "Ocher", "hue": "ocher", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Red", "hue": "red", "because": "T Tauri star"},
+      {"code": "d", "name": "Turquoise", "hue": "turquoise", "because": "white dwarf"},
       {"code": "n", "name": "Sage", "hue": "sage", "because": "neutron star"}
     ]},
     {"code": "clypeus_01", "kind": "life", "genus": "Clypeus", "name": "Clypeus Lacrimam", "value_cr": 8418000, "colours": [
@@ -309,6 +320,7 @@
       {"code": "m", "name": "Turquoise", "hue": "turquoise", "because": "M star"},
       {"code": "l", "name": "Teal", "hue": "teal", "because": "L brown dwarf"},
       {"code": "y", "name": "Green", "hue": "green", "because": "Y brown dwarf"},
+      {"code": "d", "name": "Lime", "hue": "lime", "because": "white dwarf"},
       {"code": "n", "name": "Yellow", "hue": "yellow", "because": "neutron star"}
     ]},
     {"code": "clypeus_03", "kind": "life", "genus": "Clypeus", "name": "Clypeus Speculumi", "value_cr": 16202800, "colours": [
@@ -477,6 +489,7 @@
       {"code": "n", "name": "Red", "hue": "red", "because": "neutron star"}
     ]},
     {"code": "shrubs_07", "kind": "life", "genus": "Frutexa", "name": "Frutexa Collum", "value_cr": 1639800, "colours": [
+      {"code": "o", "name": "Yellow", "hue": "yellow", "because": "O star"},
       {"code": "b", "name": "Lime", "hue": "lime", "because": "B star"},
       {"code": "f", "name": "Green", "hue": "green", "because": "F star"},
       {"code": "g", "name": "Emerald", "hue": "emerald", "because": "G star"},
@@ -535,6 +548,7 @@
       {"code": "m", "name": "Grey", "hue": "grey", "because": "M star"},
       {"code": "l", "name": "Teal", "hue": "teal", "because": "L brown dwarf"},
       {"code": "tts", "name": "Mauve", "hue": "mauve", "because": "T Tauri star"},
+      {"code": "d", "name": "Indigo", "hue": "indigo", "because": "white dwarf"},
       {"code": "n", "name": "Red", "hue": "red", "because": "neutron star"}
     ]},
     {"code": "fumerolas_04", "kind": "life", "genus": "Fumerola", "name": "Fumerola Aquatis", "value_cr": 6284600, "colours": [
@@ -672,6 +686,7 @@
       {"code": "tungsten", "name": "Red", "hue": "red", "because": "tungsten"}
     ]},
     {"code": "recepta_01", "kind": "life", "genus": "Recepta", "name": "Recepta Umbrux", "value_cr": 12934900, "colours": [
+      {"code": "o", "name": "Indigo", "hue": "indigo", "because": "O star"},
       {"code": "b", "name": "Turquoise", "hue": "turquoise", "because": "B star"},
       {"code": "a", "name": "Amethyst", "hue": "amethyst", "because": "A star"},
       {"code": "f", "name": "Mauve", "hue": "mauve", "because": "F star"},
@@ -706,6 +721,7 @@
       {"code": "y", "name": "Indigo", "hue": "indigo", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Amethyst", "hue": "amethyst", "because": "T Tauri star"},
       {"code": "ae", "name": "Teal", "hue": "teal", "because": "Herbig Ae/Be star"},
+      {"code": "w", "name": "Red", "hue": "red", "because": "Wolf-Rayet star"},
       {"code": "d", "name": "Mauve", "hue": "mauve", "because": "white dwarf"}
     ]},
     {"code": "stratum_01", "kind": "life", "genus": "Stratum", "name": "Stratum Excutitus", "value_cr": 2448900, "colours": [
@@ -728,7 +744,8 @@
       {"code": "t", "name": "Grey", "hue": "grey", "because": "T brown dwarf"},
       {"code": "y", "name": "Indigo", "hue": "indigo", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Amethyst", "hue": "amethyst", "because": "T Tauri star"},
-      {"code": "ae", "name": "Teal", "hue": "teal", "because": "Herbig Ae/Be star"}
+      {"code": "ae", "name": "Teal", "hue": "teal", "because": "Herbig Ae/Be star"},
+      {"code": "d", "name": "Mauve", "hue": "mauve", "because": "white dwarf"}
     ]},
     {"code": "stratum_03", "kind": "life", "genus": "Stratum", "name": "Stratum Laminamus", "value_cr": 2788300, "colours": [
       {"code": "f", "name": "Emerald", "hue": "emerald", "because": "F star"},
@@ -738,7 +755,8 @@
       {"code": "t", "name": "Grey", "hue": "grey", "because": "T brown dwarf"},
       {"code": "y", "name": "Indigo", "hue": "indigo", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Amethyst", "hue": "amethyst", "because": "T Tauri star"},
-      {"code": "w", "name": "Red", "hue": "red", "because": "Wolf-Rayet star"}
+      {"code": "w", "name": "Red", "hue": "red", "because": "Wolf-Rayet star"},
+      {"code": "d", "name": "Mauve", "hue": "mauve", "because": "white dwarf"}
     ]},
     {"code": "stratum_05", "kind": "life", "genus": "Stratum", "name": "Stratum Limaxus", "value_cr": 1362000, "colours": [
       {"code": "f", "name": "Emerald", "hue": "emerald", "because": "F star"},
@@ -771,6 +789,7 @@
       {"code": "t", "name": "Grey", "hue": "grey", "because": "T brown dwarf"},
       {"code": "y", "name": "Indigo", "hue": "indigo", "because": "Y brown dwarf"},
       {"code": "tts", "name": "Amethyst", "hue": "amethyst", "because": "T Tauri star"},
+      {"code": "ae", "name": "Teal", "hue": "teal", "because": "Herbig Ae/Be star"},
       {"code": "w", "name": "Red", "hue": "red", "because": "Wolf-Rayet star"},
       {"code": "d", "name": "Mauve", "hue": "mauve", "because": "white dwarf"}
     ]},
@@ -825,6 +844,7 @@
       {"code": "l", "name": "Turquoise", "hue": "turquoise", "because": "L brown dwarf"},
       {"code": "t", "name": "Mauve", "hue": "mauve", "because": "T brown dwarf"},
       {"code": "tts", "name": "Ocher", "hue": "ocher", "because": "T Tauri star"},
+      {"code": "d", "name": "Yellow", "hue": "yellow", "because": "white dwarf"},
       {"code": "n", "name": "Amethyst", "hue": "amethyst", "because": "neutron star"}
     ]},
     {"code": "tubus_02", "kind": "life", "genus": "Tubus", "name": "Tubus Sororibus", "value_cr": 5727600, "colours": [
@@ -837,6 +857,7 @@
       {"code": "l", "name": "Turquoise", "hue": "turquoise", "because": "L brown dwarf"},
       {"code": "t", "name": "Mauve", "hue": "mauve", "because": "T brown dwarf"},
       {"code": "tts", "name": "Ocher", "hue": "ocher", "because": "T Tauri star"},
+      {"code": "d", "name": "Yellow", "hue": "yellow", "because": "white dwarf"},
       {"code": "n", "name": "Amethyst", "hue": "amethyst", "because": "neutron star"}
     ]},
     {"code": "tussocks_08", "kind": "life", "genus": "Tussock", "name": "Tussock Albata", "value_cr": 3252500, "colours": [
@@ -920,7 +941,8 @@
       {"code": "l", "name": "Sage", "hue": "sage", "because": "L brown dwarf"},
       {"code": "t", "name": "Teal", "hue": "teal", "because": "T brown dwarf"},
       {"code": "y", "name": "Red", "hue": "red", "because": "Y brown dwarf"},
-      {"code": "w", "name": "Orange", "hue": "orange", "because": "Wolf-Rayet star"}
+      {"code": "w", "name": "Orange", "hue": "orange", "because": "Wolf-Rayet star"},
+      {"code": "d", "name": "Maroon", "hue": "maroon", "because": "white dwarf"}
     ]},
     {"code": "tussocks_06", "kind": "life", "genus": "Tussock", "name": "Tussock Pennatis", "value_cr": 1000000, "colours": [
       {"code": "f", "name": "Yellow", "hue": "yellow", "because": "F star"},
@@ -960,6 +982,7 @@
       {"code": "l", "name": "Sage", "hue": "sage", "because": "L brown dwarf"},
       {"code": "t", "name": "Teal", "hue": "teal", "because": "T brown dwarf"},
       {"code": "y", "name": "Red", "hue": "red", "because": "Y brown dwarf"},
+      {"code": "ae", "name": "Amethyst", "hue": "amethyst", "because": "Herbig Ae/Be star"},
       {"code": "d", "name": "Maroon", "hue": "maroon", "because": "white dwarf"}
     ]},
     {"code": "tussocks_12", "kind": "life", "genus": "Tussock", "name": "Tussock Triticum", "value_cr": 7774700, "colours": [
@@ -989,7 +1012,9 @@
       {"code": "k", "name": "Green", "hue": "green", "because": "K star"},
       {"code": "m", "name": "Emerald", "hue": "emerald", "because": "M star"},
       {"code": "l", "name": "Sage", "hue": "sage", "because": "L brown dwarf"},
-      {"code": "t", "name": "Teal", "hue": "teal", "because": "T brown dwarf"}
+      {"code": "t", "name": "Teal", "hue": "teal", "because": "T brown dwarf"},
+      {"code": "y", "name": "Red", "hue": "red", "because": "Y brown dwarf"},
+      {"code": "d", "name": "Maroon", "hue": "maroon", "because": "white dwarf"}
     ]},
     {"code": "l_org_pltfun_v1", "kind": "life", "genus": "Calcite Plates", "name": "Calcite Plates", "value_cr": 50000, "in_space": true, "colours": [
       {"code": "bl", "name": "Lindigoticum", "hue": "indigo", "because": null},
@@ -1368,6 +1393,10 @@
     {"code": "thargoid_tower_med", "kind": "thargoid", "genus": "Spire sites", "name": "Thargoid Spire", "value_cr": null, "colours": []},
     {"code": "thargoid_tower_high", "kind": "thargoid", "genus": "Spire sites", "name": "Major Thargoid Spire", "value_cr": null, "colours": []},
     {"code": "thargoid_tower_extrahigh", "kind": "thargoid", "genus": "Spire sites", "name": "Primary Thargoid Spire", "value_cr": null, "colours": []},
+    {"code": "revenant", "kind": "thargoid", "genus": "Spire sites", "name": "Thargoid Revenants", "value_cr": null, "colours": []},
+    {"code": "banshee", "kind": "thargoid", "genus": "Spire sites", "name": "Thargoid Banshees", "value_cr": null, "colours": []},
+    {"code": "thargoid_large_spike", "kind": "thargoid", "genus": "Spire sites", "name": "Toughened Spear Roots", "value_cr": null, "colours": []},
+    {"code": "thargoid_tower", "kind": "thargoid", "genus": "Spire sites", "name": "Thargoid Spires", "value_cr": null, "colours": []},
     {"code": "tg_datascan", "kind": "thargoid", "genus": "Devices and growths", "name": "Thargoid Uplink Device", "value_cr": null, "colours": []},
     {"code": "tg_pod", "kind": "thargoid", "genus": "Devices and growths", "name": "Thargoid Pod", "value_cr": null, "colours": []},
     {"code": "tg_transmitter", "kind": "thargoid", "genus": "Devices and growths", "name": "Thargoid Device", "value_cr": null, "colours": []},

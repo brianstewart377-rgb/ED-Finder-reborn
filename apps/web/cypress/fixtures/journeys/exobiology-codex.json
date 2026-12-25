@@ -237,6 +237,12 @@
           "because": "T brown dwarf"
         },
         {
+          "code": "y",
+          "name": "Amethyst",
+          "hue": "amethyst",
+          "because": "Y brown dwarf"
+        },
+        {
           "code": "tts",
           "name": "Mauve",
           "hue": "mauve",
@@ -403,6 +409,12 @@
           "because": "T Tauri star"
         },
         {
+          "code": "d",
+          "name": "Indigo",
+          "hue": "indigo",
+          "because": "white dwarf"
+        },
+        {
           "code": "n",
           "name": "Ocher",
           "hue": "ocher",
@@ -480,6 +492,12 @@
           "because": "Wolf-Rayet star"
         },
         {
+          "code": "d",
+          "name": "Indigo",
+          "hue": "indigo",
+          "because": "white dwarf"
+        },
+        {
           "code": "n",
           "name": "Ocher",
           "hue": "ocher",
@@ -537,6 +555,12 @@
           "name": "Sage",
           "hue": "sage",
           "because": "T brown dwarf"
+        },
+        {
+          "code": "y",
+          "name": "Amethyst",
+          "hue": "amethyst",
+          "because": "Y brown dwarf"
         },
         {
           "code": "tts",
@@ -769,6 +793,12 @@
           "name": "Maroon",
           "hue": "maroon",
           "because": "T Tauri star"
+        },
+        {
+          "code": "ae",
+          "name": "Orange",
+          "hue": "orange",
+          "because": "Herbig Ae/Be star"
         },
         {
           "code": "w",
@@ -1776,6 +1806,12 @@
           "because": "T brown dwarf"
         },
         {
+          "code": "y",
+          "name": "Ocher",
+          "hue": "ocher",
+          "because": "Y brown dwarf"
+        },
+        {
           "code": "tts",
           "name": "Red",
           "hue": "red",
@@ -1804,6 +1840,12 @@
       "in_space": false,
       "hue": null,
       "colours": [
+        {
+          "code": "o",
+          "name": "Grey",
+          "hue": "grey",
+          "because": "O star"
+        },
         {
           "code": "a",
           "name": "Green",
@@ -1841,10 +1883,22 @@
           "because": "T brown dwarf"
         },
         {
+          "code": "y",
+          "name": "Ocher",
+          "hue": "ocher",
+          "because": "Y brown dwarf"
+        },
+        {
           "code": "tts",
           "name": "Red",
           "hue": "red",
           "because": "T Tauri star"
+        },
+        {
+          "code": "d",
+          "name": "Turquoise",
+          "hue": "turquoise",
+          "because": "white dwarf"
         },
         {
           "code": "n",
@@ -2016,6 +2070,12 @@
           "name": "Green",
           "hue": "green",
           "because": "Y brown dwarf"
+        },
+        {
+          "code": "d",
+          "name": "Lime",
+          "hue": "lime",
+          "because": "white dwarf"
         },
         {
           "code": "n",
@@ -3156,6 +3216,12 @@
       "hue": null,
       "colours": [
         {
+          "code": "o",
+          "name": "Yellow",
+          "hue": "yellow",
+          "because": "O star"
+        },
+        {
           "code": "b",
           "name": "Lime",
           "hue": "lime",
@@ -3497,6 +3563,12 @@
           "name": "Mauve",
           "hue": "mauve",
           "because": "T Tauri star"
+        },
+        {
+          "code": "d",
+          "name": "Indigo",
+          "hue": "indigo",
+          "because": "white dwarf"
         },
         {
           "code": "n",
@@ -5051,6 +5123,12 @@
       "hue": null,
       "colours": [
         {
+          "code": "o",
+          "name": "Indigo",
+          "hue": "indigo",
+          "because": "O star"
+        },
+        {
           "code": "b",
           "name": "Turquoise",
           "hue": "turquoise",
@@ -5285,6 +5363,12 @@
           "because": "Herbig Ae/Be star"
         },
         {
+          "code": "w",
+          "name": "Red",
+          "hue": "red",
+          "because": "Wolf-Rayet star"
+        },
+        {
           "code": "d",
           "name": "Mauve",
           "hue": "mauve",
@@ -5419,6 +5503,12 @@
           "name": "Teal",
           "hue": "teal",
           "because": "Herbig Ae/Be star"
+        },
+        {
+          "code": "d",
+          "name": "Mauve",
+          "hue": "mauve",
+          "because": "white dwarf"
         }
       ]
     },
@@ -5478,6 +5568,12 @@
           "name": "Red",
           "hue": "red",
           "because": "Wolf-Rayet star"
+        },
+        {
+          "code": "d",
+          "name": "Mauve",
+          "hue": "mauve",
+          "because": "white dwarf"
         }
       ]
     },
@@ -5667,6 +5763,12 @@
           "name": "Amethyst",
           "hue": "amethyst",
           "because": "T Tauri star"
+        },
+        {
+          "code": "ae",
+          "name": "Teal",
+          "hue": "teal",
+          "because": "Herbig Ae/Be star"
         },
         {
           "code": "w",
@@ -6089,6 +6191,12 @@
           "because": "T Tauri star"
         },
         {
+          "code": "d",
+          "name": "Yellow",
+          "hue": "yellow",
+          "because": "white dwarf"
+        },
+        {
           "code": "n",
           "name": "Amethyst",
           "hue": "amethyst",
@@ -6158,6 +6266,12 @@
           "name": "Ocher",
           "hue": "ocher",
           "because": "T Tauri star"
+        },
+        {
+          "code": "d",
+          "name": "Yellow",
+          "hue": "yellow",
+          "because": "white dwarf"
         },
         {
           "code": "n",
@@ -6654,6 +6768,12 @@
           "name": "Orange",
           "hue": "orange",
           "because": "Wolf-Rayet star"
+        },
+        {
+          "code": "d",
+          "name": "Maroon",
+          "hue": "maroon",
+          "because": "white dwarf"
         }
       ]
     },
@@ -6886,6 +7006,12 @@
           "because": "Y brown dwarf"
         },
         {
+          "code": "ae",
+          "name": "Amethyst",
+          "hue": "amethyst",
+          "because": "Herbig Ae/Be star"
+        },
+        {
           "code": "d",
           "name": "Maroon",
           "hue": "maroon",
@@ -7061,6 +7187,18 @@
           "name": "Teal",
           "hue": "teal",
           "because": "T brown dwarf"
+        },
+        {
+          "code": "y",
+          "name": "Red",
+          "hue": "red",
+          "because": "Y brown dwarf"
+        },
+        {
+          "code": "d",
+          "name": "Maroon",
+          "hue": "maroon",
+          "because": "white dwarf"
         }
       ]
     },
@@ -9165,10 +9303,50 @@
       "colours": []
     },
     {
+      "code": "banshee",
+      "kind": "thargoid",
+      "genus": "Spire sites",
+      "name": "Thargoid Banshees",
+      "value_cr": null,
+      "in_space": false,
+      "hue": null,
+      "colours": []
+    },
+    {
+      "code": "revenant",
+      "kind": "thargoid",
+      "genus": "Spire sites",
+      "name": "Thargoid Revenants",
+      "value_cr": null,
+      "in_space": false,
+      "hue": null,
+      "colours": []
+    },
+    {
       "code": "thargoid_tower_med",
       "kind": "thargoid",
       "genus": "Spire sites",
       "name": "Thargoid Spire",
+      "value_cr": null,
+      "in_space": false,
+      "hue": null,
+      "colours": []
+    },
+    {
+      "code": "thargoid_tower",
+      "kind": "thargoid",
+      "genus": "Spire sites",
+      "name": "Thargoid Spires",
+      "value_cr": null,
+      "in_space": false,
+      "hue": null,
+      "colours": []
+    },
+    {
+      "code": "thargoid_large_spike",
+      "kind": "thargoid",
+      "genus": "Spire sites",
+      "name": "Toughened Spear Roots",
       "value_cr": null,
       "in_space": false,
       "hue": null,
