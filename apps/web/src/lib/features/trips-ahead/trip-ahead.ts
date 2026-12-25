@@ -133,16 +133,21 @@ export const toRoute = (stops: readonly TripAheadStop[]): RouteStop[] =>
     ...(words ? { words } : {}),
   }));
 
-/** What EDMC has, as far as it is this trip: without a place to sell that was
- *  put before the next stop from another page. That is still in EDMC, and it
- *  neither changes the trip nor counts as one of its stops. */
+/** How the words begin of what another page puts before the next stop: a place to
+ *  sell at (exobiology/selling.ts), and a claim to buy and its system
+ *  (claims/go-and-claim.ts). */
+const PUT_IN = ['Sell ', 'Buy the claim at ', 'Place the beacon within '];
+
+/** What EDMC has, as far as it is this trip: without the stops that were put
+ *  before the next one from another page. Those are still in EDMC, and they
+ *  neither change the trip nor count as stops of it. */
 export function tripPart<Route extends MyRoute | null>(
   route: Route,
   stops: readonly TripAheadStop[],
 ): Route {
   if (route?.kind !== 'trip') return route;
   const own = (one: RouteStop) =>
-    !one.words?.startsWith('Sell ') ||
+    !PUT_IN.some((words) => one.words?.startsWith(words)) ||
     stops.some((stop) => stop.system_id64 === one.system_id64);
   const kept = route.stops.filter(own);
   return kept.length === route.stops.length || !kept.length

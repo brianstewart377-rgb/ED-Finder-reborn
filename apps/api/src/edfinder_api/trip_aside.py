@@ -8,6 +8,8 @@ back at the stop it was at.
   there, and not again here. So a trip that is changed meanwhile comes back as it
   is then, at the system that was next; where that is no longer in it, at the count
   it had. One that was deleted does not come back.
+- A stop or two put among those that are left (a place to sell at, a claim to buy) are
+  no other list: the trip goes along in it, and nothing waits.
 - Another planned trip takes its place for good, as it always has.
 - It waits for ``WAITS`` at most. After that the shopping simply ends.
 - It comes back once: taken off then, nothing is left.
@@ -74,15 +76,22 @@ def _unfinished(route: Optional[MyRoute]) -> bool:
 
 
 def planned(stops: Sequence[RouteStop], trips: Iterable[TripAhead]) -> Optional[TripAhead]:
-    """Which planned trip these stops are, also when one was put among them or the trip
-    was changed since: the one with the most in common, and more than half of either."""
-    ids = {stop.system_id64 for stop in stops}
-    best, most = None, 0
+    """Which planned trip these stops are: the one with the most in common, if all of it is
+    among them, whatever else is; or, where it was changed since, more than half of either.
+    Of two with as much, the one that ends last: what is put in goes before the rest."""
+    place = {stop.system_id64: at for at, stop in enumerate(stops)}
+    best, most = None, (0, -1)
     for trip in trips:
-        both = len(ids & {stop.system_id64 for stop in trip.stops})
-        if both > most and 2 * both > max(len(ids), len(trip.stops)):
-            best, most = trip, both
+        shared = [place[stop.system_id64] for stop in trip.stops if stop.system_id64 in place]
+        much = (len(shared), max(shared, default=-1))
+        if much > most and (len(shared) == len(trip.stops) or 2 * len(shared) > max(len(place), len(trip.stops))):
+            best, most = trip, much
     return best
+
+
+def goes_along(now: MyRoute, new: Sequence[RouteStop]) -> bool:
+    """Whether every stop that is still ahead in a list is in the new one too."""
+    return {stop.system_id64 for stop in now.stops[now.done:]} <= {stop.system_id64 for stop in new}
 
 
 def to_keep(route: MyRoute, trips: Iterable[TripAhead], fid: str) -> Optional[Aside]:
@@ -127,7 +136,9 @@ async def before_sending(conn: Any, where: Kept, account_id: uuid.UUID, route: R
         return
     lists = await my_route.load(conn, where, account_id)
     now = next((one for whose in (fid or None, None) for one in lists if one.commander == whose), None)
-    kept = to_keep(now, trips, fid) if now is not None and _unfinished(now) else None
+    if now is None or not _unfinished(now) or (route.kind == TRIP and goes_along(now, route.stops)):
+        return
+    kept = to_keep(now, trips, fid)
     if kept is not None:
         await _forget(conn, account_id, fid)
         await conn.execute(

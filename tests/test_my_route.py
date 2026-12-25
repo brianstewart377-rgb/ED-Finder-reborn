@@ -215,6 +215,8 @@ def test_where_it_is_brought_to_comes_after_what_is_bought_and_never_alone():
 STOPS_AS_SYSTEMS = [{"system_id64": "2106354862443", "system": "LP 634-1"}]
 ERRAND = [{"system_id64": "3932277478106", "system": "Shinrarta Dezhra", "words": "Buy the claim here"},
           {"system_id64": "2793616165211", "system": "HIP 15304"}]
+# More than the trip has itself.
+OTHER_STOPS = [{"system_id64": str(number), "system": "Test System %d" % number} for number in range(201, 212)]
 NINE = [{"system_id64": str(number), "system": "Test System %d" % number} for number in range(101, 110)]
 
 
@@ -237,9 +239,21 @@ def test_which_planned_trip_a_list_is_and_how_far():
     assert kept(NINE, 5) == (1, "106", 5)
     # With a place to sell put among them it is the trip still, and the next of its own.
     assert kept([*NINE[:5], TRIP[0], *NINE[5:]], 5) == (1, "106", 5) == kept([*NINE[:5], TRIP[0], *NINE[5:]], 6)
+    # However many are put among them, and however short it is.
+    assert kept([*NINE[:5], *OTHER_STOPS, *NINE[5:]], 7) == (1, "106", 5)
     # An errand that touches one of its systems is not it, nor are stops to buy at, nor one with nothing left.
     assert kept([TRIP[0], NINE[3]]) is None and kept([TRIP[0]]) is None
     assert kept(STOPS, kind="buying") is None and kept([*NINE, TRIP[0]], 9) is None
+
+
+def test_a_short_trip_with_stops_put_in_is_that_trip_still():
+    short, claim = a_trip(TRIP[:1]), a_trip(ERRAND[:1], 2)
+    for plans in ([short, claim], [claim, short]):
+        # The one that ends last is what the others were put into.
+        found = trip_aside.to_keep(in_edmc([*ERRAND, *TRIP[:1]], 1), plans, ONE)
+        assert (found.trip_id.int, found.next_system, found.done) == (1, "164098653", 0)
+    two = trip_aside.to_keep(in_edmc([TRIP[0], *ERRAND, TRIP[1]], 1), [a_trip(TRIP)], ONE)
+    assert (two.next_system, two.done) == ("10477373803", 1)
 
 
 def test_it_comes_back_at_the_system_that_was_next_and_never_past_the_end():
@@ -735,6 +749,33 @@ def test_an_errand_sets_a_trip_aside_and_another_planned_one_takes_its_place(dat
     assert [(one["name"], one["done"]) for one in errand["waiting"]] == [("A week out", 2)]
     assert other["waiting"] == []
     assert [(one["name"], one["done"]) for one in shopping["waiting"]] == [("Another", 0)]
+
+
+@pytest.mark.parametrize("stops, done", [(TRIP[:1], 0), (TRIP, 0), (TRIP, 1), (NINE, 6)], ids=["one", "two", "two, one done", "nine"])
+def test_with_stops_put_among_it_the_trip_goes_along_and_nothing_waits(database, stops, done):
+    a_plan(database, stops)
+
+    async def scenario(me, _):
+        await me.sent(stops, kind="trip", commander=ONE, done=done)
+        # As the page puts them in: before what is left (route/next-stop.ts).
+        longer = [*stops[:done], *ERRAND, *stops[done:]]
+        sent = (await me.send(longer, kind="trip", commander=ONE, done=done)).json()
+        # Past what was put in, shopping sets the trip aside at the stop it is at.
+        now = await me.move(sent["routes"][0], done + 2)
+        shopping = (await me.send(STOPS[:1], commander=ONE)).json()
+        back = (await me.off(shopping["routes"][0]))["routes"][0]
+        # And flown to its end with other stops in it, it is over.
+        again = await me.sent(longer, kind="trip", commander=ONE, done=done)
+        await me.move(again, len(longer))
+        return sent, now, shopping, back, (await me.ask("GET")).json()
+
+    sent, now, shopping, back, over = through(database, scenario)
+    assert sent["waiting"] == [] and sent["can_wait"] == [sent["routes"][0]["route_id"]]
+    assert now["done"] == done + 2
+    assert [(one["done"], one["stops"]) for one in shopping["waiting"]] == [(done, len(stops))]
+    assert (back["kind"], back["done"], said(back)) == ("trip", done, stops)
+    assert over["waiting"] == [] == asides(database)
+    assert [(one["done"], len(one["stops"])) for one in over["routes"]] == [(len(stops) + 2, len(stops) + 2)]
 
 
 @pytest.mark.parametrize("what", ["deleted", "emptied", "too long ago", "sent again"])

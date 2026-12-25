@@ -1044,6 +1044,21 @@ describe('a place to sell put before its next stop, from another page', () => {
     expect(tripPart(ends, [STOPS[0], end])).toBe(ends);
     expect(tripPart(null, STOPS)).toBeNull();
   });
+
+  it('nor are the two of a claim (claims/go-and-claim.ts)', () => {
+    const [one, two, ...rest] = toRoute(STOPS);
+    const buy = {
+      system_id64: '8',
+      system: 'Achenar',
+      words: 'Buy the claim at A. The 24 hours start then.',
+    };
+    const beacon = {
+      ...SOLD,
+      words: 'Place the beacon within 24 hours of buying the claim.',
+    };
+    const sent = at([one, buy, beacon, two, ...rest], 2);
+    expect(tripPart(sent, STOPS)).toEqual(at([one, two, ...rest], 1));
+  });
 });
 
 describe('on the map', () => {
