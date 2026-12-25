@@ -49,6 +49,7 @@
   import type { Trips } from '$lib/features/map/trips.svelte';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
   import ToEdmc from '$lib/features/route/ToEdmc.svelte';
+  import TripWaits from '$lib/features/route/TripWaits.svelte';
   import { PLANNED } from '$lib/galaxy-map/trip-ahead';
   import { exobiology } from '$lib/persistence/stores';
   import { figure } from '$lib/words/figures';
@@ -149,6 +150,14 @@
       null,
   );
   const done = $derived(doneOf(tripPart(running, stops), stops));
+
+  /** Other stops are in its place, and it is back once those are done. */
+  const aside = $derived(route.waits(trip.trip_id));
+  const inItsPlace = $derived(
+    route.routes.find(
+      (one) => (one.commander ?? null) === (aside?.commander ?? null),
+    ),
+  );
 
   /** Sending it starts it in the flight log, unless they say no. */
   let starting = $state(true);
@@ -579,39 +588,40 @@
   {#if stops.length}
     {#if route.ready}
       <div class="edmc" data-planned-edmc>
-        <ToEdmc
-          {route}
-          stops={toRoute(stops)}
-          kind="trip"
-          part={(one) => tripPart(one, stops)}
-          behind={(one) => doneOf(one, stops)}
-          note="One system at a time, with a key to copy its name."
-          more={() =>
-            starting && flown.state === 'ready'
-              ? {
-                  starts: { planned: trip.trip_id, first_day: dayToday() },
-                }
-              : {}}
-          onsent={() => void flown.look()}
-        >
-          {#snippet also(whom)}
-            {#if flown.state === 'ready'}
-              {#if !whom.length || whom.some((one) => !tripOf(one.journal_fid))}
-                <label class="tick">
-                  <input
-                    type="checkbox"
-                    bind:checked={starting}
-                    data-planned-start
-                  />
-                  <span>Start it in the flight log too</span>
-                </label>
+        {#if aside && inItsPlace}<TripWaits {route} of={inItsPlace} />
+        {:else}<ToEdmc
+            {route}
+            stops={toRoute(stops)}
+            kind="trip"
+            part={(one) => tripPart(one, stops)}
+            behind={(one) => doneOf(one, stops)}
+            note="One system at a time, with a key to copy its name."
+            more={() =>
+              starting && flown.state === 'ready'
+                ? {
+                    starts: { planned: trip.trip_id, first_day: dayToday() },
+                  }
+                : {}}
+            onsent={() => void flown.look()}
+          >
+            {#snippet also(whom)}
+              {#if flown.state === 'ready'}
+                {#if !whom.length || whom.some((one) => !tripOf(one.journal_fid))}
+                  <label class="tick">
+                    <input
+                      type="checkbox"
+                      bind:checked={starting}
+                      data-planned-start
+                    />
+                    <span>Start it in the flight log too</span>
+                  </label>
+                {/if}
+                {#each whom as one (one.journal_fid)}
+                  {@render waits(one.journal_fid)}
+                {/each}
               {/if}
-              {#each whom as one (one.journal_fid)}
-                {@render waits(one.journal_fid)}
-              {/each}
-            {/if}
-          {/snippet}
-        </ToEdmc>
+            {/snippet}
+          </ToEdmc>{/if}
         {#each sent as one (one.route_id)}
           {#if one.done < one.stops.length}{@render waits(one.commander)}{/if}
           <EndTrip of={one} trips={flown} />

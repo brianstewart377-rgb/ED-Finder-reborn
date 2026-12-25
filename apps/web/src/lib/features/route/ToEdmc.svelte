@@ -10,6 +10,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import { placeOf, sameStops, type MyRouteState } from './my-route.svelte';
   import RouteKeys from './RouteKeys.svelte';
+  import TripWaits from './TripWaits.svelte';
 
   let {
     route,
@@ -96,6 +97,11 @@
     onsent?.();
   }
 
+  const place = (commander: string | null) => {
+    const before = route.before(commander);
+    return placeOf(before, kind === 'buying' && route.canWait(before));
+  };
+
   async function ask(): Promise<void> {
     asking = !asking;
     await tick();
@@ -116,7 +122,7 @@
     <p id="edmc-whom">For whom?</p>
     <ul aria-labelledby="edmc-whom">
       {#each others as one (one.journal_fid)}
-        {@const instead = placeOf(route.before(one.journal_fid))}
+        {@const instead = place(one.journal_fid)}
         <li>
           <Key
             disabled={route.busy}
@@ -136,6 +142,7 @@
       <div class="line" data-testid="edmc-sent">
         <p role="status">{route.whose(one) ?? 'In EDMC'}: {next(one)}</p>
         <RouteKeys {route} of={one} />
+        <TripWaits {route} of={one} />
       </div>
     {/each}
     {#each changed as one (one.route_id)}
@@ -161,7 +168,7 @@
             onclick={() => void send(one.journal_fid)}
             data-testid="edmc-too">Send to {one.commander_name} too</Key
           >
-          <small>{placeOf(route.before(one.journal_fid)) ?? ''}</small>
+          <small>{place(one.journal_fid) ?? ''}</small>
         </div>
       {/each}
       {#if others.length}{@render also?.(others)}{/if}
@@ -183,9 +190,7 @@
               <button type="button" onclick={() => void ask()}
                 >For another commander</button
               >{/if}
-            {two && !chosen
-              ? note
-              : (placeOf(route.before(chosen ?? null)) ?? note)}</small
+            {two && !chosen ? note : (place(chosen ?? null) ?? note)}</small
           >
         {/if}
       </div>
@@ -196,6 +201,7 @@
       )}
       {#if asking}{@render choose()}{/if}
     {/if}
+    <TripWaits {route} />
     {#if route.problem && !sent.length}<p role="alert">{route.problem}</p>{/if}
   </div>
 {/if}

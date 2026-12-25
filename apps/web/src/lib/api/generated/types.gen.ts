@@ -8295,6 +8295,38 @@ export type RouteAnswer = {
      * Sold Out
      */
     sold_out?: Array<RouteSoldOut>;
+    /**
+     * Waiting
+     */
+    waiting?: Array<TripWaiting>;
+    /**
+     * Can Wait
+     */
+    can_wait?: Array<string>;
+};
+
+/**
+ * RouteCarrierJump
+ *
+ * A jump that one of the member's own carriers was asked to make.
+ */
+export type RouteCarrierJump = {
+    /**
+     * Carrier Id
+     */
+    carrier_id: string;
+    /**
+     * Callsign
+     */
+    callsign: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Leaves At
+     */
+    leaves_at: string;
 };
 
 /**
@@ -8360,6 +8392,10 @@ export type RouteMoved = {
      * Targets Marked
      */
     targets_marked?: Array<PluginMarked>;
+    /**
+     * Carrier Jumps
+     */
+    carrier_jumps?: Array<RouteCarrierJump>;
 };
 
 /**
@@ -8385,8 +8421,8 @@ export type RouteSoldOut = {
 /**
  * RouteStop
  *
- * For buying: a station, and what to buy there. For a trip: a system, and
- * what to do in it.
+ * For buying: a station, and what to buy there, or nothing where it is brought to.
+ * For a trip: a system, and what to do in it.
  */
 export type RouteStop = {
     /**
@@ -9218,6 +9254,34 @@ export type TripStarted = {
      * First Day
      */
     first_day: string;
+};
+
+/**
+ * TripWaiting
+ *
+ * What the page says of it.
+ */
+export type TripWaiting = {
+    /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Done
+     */
+    done: number;
+    /**
+     * Stops
+     */
+    stops: number;
 };
 
 /**

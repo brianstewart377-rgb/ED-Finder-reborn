@@ -34,7 +34,7 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://my-route-test.invalid")
 
-from edfinder_api import my_route, playing  # noqa: E402
+from edfinder_api import my_route, playing, trip_aside, trips_ahead  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
@@ -75,7 +75,8 @@ STOPS = real_stops()
 
 
 # What else the plugin is told, where there is nothing else to tell.
-NO_MORE = {"commander_name": None, "sold_out": [], "newest_plugin": given_out(), "targets_marked": []}
+NO_MORE = {"commander_name": None, "sold_out": [], "newest_plugin": given_out(), "targets_marked": [],
+           "carrier_jumps": []}
 
 
 def said(there: dict) -> list[dict]:
@@ -194,6 +195,76 @@ def test_a_stop_is_of_the_kind_that_is_sent(asking, sent):
     assert without_a_database(lambda client: Member(client).send(**{"stops": STOPS, **sent})).status_code == 422
 
 
+SITE = {**{name: STOPS[0][name] for name in ("system_id64", "system")}, "market_id": 3963439106, "station": "Test Site"}
+
+
+def test_where_it_is_brought_to_comes_after_what_is_bought_and_never_alone():
+    def taken(*stops):
+        try:
+            return my_route.RouteToSend(stops=list(stops)) is not None
+        except ValueError:
+            return False
+
+    assert taken(*STOPS, SITE) and taken(STOPS[0], SITE, SITE)
+    assert not taken(SITE) and not taken(SITE, STOPS[0]) and not taken(STOPS[0], SITE, STOPS[1])
+
+
+# -- a planned trip that waits (trip_aside.py), without a database
+
+
+STOPS_AS_SYSTEMS = [{"system_id64": "2106354862443", "system": "LP 634-1"}]
+ERRAND = [{"system_id64": "3932277478106", "system": "Shinrarta Dezhra", "words": "Buy the claim here"},
+          {"system_id64": "2793616165211", "system": "HIP 15304"}]
+# More than the trip has itself.
+OTHER_STOPS = [{"system_id64": str(number), "system": "Test System %d" % number} for number in range(201, 212)]
+NINE = [{"system_id64": str(number), "system": "Test System %d" % number} for number in range(101, 110)]
+
+
+def a_trip(stops, number=1):
+    return trips_ahead.TripAhead(trip_id=uuid.UUID(int=number), name="Trip %d" % number, version=1, stops=stops,
+                                 changed_at=datetime.now(timezone.utc))
+
+
+def in_edmc(stops, done=0, kind="trip"):
+    return my_route.MyRoute(route_id=uuid.UUID(int=99), kind=kind, stops=stops, done=done, sent_at=datetime.now(timezone.utc))
+
+
+def test_which_planned_trip_a_list_is_and_how_far():
+    trip, other = a_trip(NINE), a_trip(NINE[:2] + TRIP, 2)
+
+    def kept(stops, done=0, kind="trip"):
+        found = trip_aside.to_keep(in_edmc(stops, done, kind), [other, trip], ONE)
+        return found and (found.trip_id.int, found.next_system, found.done)
+
+    assert kept(NINE, 5) == (1, "106", 5)
+    # With a place to sell put among them it is the trip still, and the next of its own.
+    assert kept([*NINE[:5], TRIP[0], *NINE[5:]], 5) == (1, "106", 5) == kept([*NINE[:5], TRIP[0], *NINE[5:]], 6)
+    # However many are put among them, and however short it is.
+    assert kept([*NINE[:5], *OTHER_STOPS, *NINE[5:]], 7) == (1, "106", 5)
+    # An errand that touches one of its systems is not it, nor are stops to buy at, nor one with nothing left.
+    assert kept([TRIP[0], NINE[3]]) is None and kept([TRIP[0]]) is None
+    assert kept(STOPS, kind="buying") is None and kept([*NINE, TRIP[0]], 9) is None
+
+
+def test_a_short_trip_with_stops_put_in_is_that_trip_still():
+    short, claim = a_trip(TRIP[:1]), a_trip(ERRAND[:1], 2)
+    for plans in ([short, claim], [claim, short]):
+        # The one that ends last is what the others were put into.
+        found = trip_aside.to_keep(in_edmc([*ERRAND, *TRIP[:1]], 1), plans, ONE)
+        assert (found.trip_id.int, found.next_system, found.done) == (1, "164098653", 0)
+    two = trip_aside.to_keep(in_edmc([TRIP[0], *ERRAND, TRIP[1]], 1), [a_trip(TRIP)], ONE)
+    assert (two.next_system, two.done) == ("10477373803", 1)
+
+
+def test_it_comes_back_at_the_system_that_was_next_and_never_past_the_end():
+    aside = trip_aside.Aside(ONE, uuid.UUID(int=1), "106", 5)
+    assert aside.place_in(a_trip(NINE)) == 5
+    # Two were taken off before it, or it was: then the count, and at most the last.
+    assert aside.place_in(a_trip(NINE[2:])) == 3
+    assert aside.place_in(a_trip([one for one in NINE if one["system_id64"] != "106"])) == 5
+    assert aside.place_in(a_trip(NINE[:3])) == 2
+
+
 @pytest.mark.parametrize("migration, table", [(MIGRATION, "route"), (EACH, "commander_route")], ids=lambda one: str(one)[-12:])
 def test_the_migration_makes_one_empty_table_that_goes_with_the_account(migration, table):
     text = migration.read_text(encoding="utf-8")
@@ -276,7 +347,7 @@ def test_the_page_sends_them_and_the_page_and_the_plugin_see_the_same(database):
                 await them.there(), (await them.plugin({"fid": ONE})).json())
 
     before, sent, page, plugin, theirs, their_plugin = through(database, scenario)
-    assert before == {"ready": True, "routes": [], "sold_out": [], "commanders": [
+    assert before == {"ready": True, "routes": [], "sold_out": [], "waiting": [], "can_wait": [], "commanders": [
         {"journal_fid": ONE, "commander_name": "Test Commander One"}, {"journal_fid": TWO, "commander_name": "Test Commander Two"}]}
     assert sent == page and page["commanders"] == before["commanders"]
     route, = page["routes"]
@@ -607,6 +678,156 @@ def test_a_trip_takes_the_place_of_the_stops_to_buy_at_and_can_be_sent_part_way(
     assert (page["kind"], page["done"], said(page)) == ("trip", 1, TRIP) and plugin == page
 
 
+def a_plan(database, stops=NINE, account=MINE, name="A week out") -> str:
+    number = uuid.uuid4()
+    database.execute("INSERT INTO v3_private.trip_ahead (trip_id, owner_account_id, name, stops) VALUES (%s, %s, %s, %s)",
+                     (number, account, name, json.dumps(stops)))
+    return str(number)
+
+
+def asides(database) -> list[tuple]:
+    return database.execute("SELECT thing, mark FROM v3_private.member_mark WHERE kind = 'trip_aside' ORDER BY thing").fetchall()
+
+
+def test_a_planned_trip_waits_while_its_commander_shops_and_is_back_after_the_last_stop(database):
+    trip = a_plan(database)
+    a_plan(database, NINE, THEIRS)
+
+    async def scenario(me, them):
+        first = await me.sent(NINE, kind="trip", commander=ONE, done=5)
+        could = (await me.ask("GET")).json()["can_wait"]
+        shopping = (await me.send([*STOPS, SITE], commander=ONE)).json()
+        # Other stops to buy at take the place of these, and not that of the trip.
+        shopping = (await me.send([STOPS[0], SITE], commander=ONE)).json()
+        kept = asides(database)
+        now, body = shopping["routes"][0], {"fid": ONE}
+        await me.plugin({**body, "move": {"route_id": now["route_id"], "was": 0, "done": 1}})
+        still = await me.there(ONE)
+        back = (await me.plugin({**body, "move": {"route_id": now["route_id"], "was": 1, "done": 2}})).json()
+        # The answer was lost: told again, it is the same.
+        again = (await me.plugin({**body, "move": {"route_id": now["route_id"], "was": 1, "done": 2}})).json()
+        return first, could, shopping, kept, still, back, again, (await me.ask("GET")).json(), (await them.ask("GET")).json()
+
+    first, could, shopping, kept, still, back, again, after, theirs = through(database, scenario)
+    assert could == [first["route_id"]] and shopping["can_wait"] == []
+    assert shopping["waiting"] == [{"commander": ONE, "trip_id": trip, "name": "A week out", "done": 5, "stops": 9}]
+    assert kept == [("%s:%s:106" % (ONE, trip), "5")] and still["kind"] == "buying"
+    assert back["moved"] is True and again["moved"] is False and back["route"] == again["route"]
+    assert (back["route"]["kind"], back["route"]["done"], said(back["route"])) == ("trip", 5, NINE)
+    assert after["waiting"] == [] == asides(database) and theirs["routes"] == [] == theirs["waiting"]
+
+
+def test_taken_off_by_hand_the_trip_is_back_once_and_then_nothing(database):
+    a_plan(database)
+
+    async def scenario(me, _):
+        await me.sent(NINE, kind="trip", commander=ONE, done=2)
+        shopping = await me.sent(commander=ONE)
+        back = await me.off(shopping)
+        return back, await me.off(back["routes"][0])
+
+    back, gone = through(database, scenario)
+    assert [(one["kind"], one["done"]) for one in back["routes"]] == [("trip", 2)] and back["waiting"] == []
+    assert gone["routes"] == [] == gone["waiting"] == asides(database)
+
+
+def test_an_errand_sets_a_trip_aside_and_another_planned_one_takes_its_place(database):
+    a_plan(database)
+    a_plan(database, TRIP + STOPS_AS_SYSTEMS, name="Another")
+
+    async def scenario(me, _):
+        await me.sent(NINE, kind="trip", commander=ONE, done=2)
+        errand = (await me.send(ERRAND, kind="trip", commander=ONE)).json()
+        # The other commander's stops have nothing to do with it.
+        theirs = await me.sent(commander=TWO)
+        await me.off(theirs)
+        other = (await me.send(TRIP + STOPS_AS_SYSTEMS, kind="trip", commander=ONE)).json()
+        shopping = (await me.send(commander=ONE)).json()
+        return errand, other, shopping
+
+    errand, other, shopping = through(database, scenario)
+    assert [(one["name"], one["done"]) for one in errand["waiting"]] == [("A week out", 2)]
+    assert other["waiting"] == []
+    assert [(one["name"], one["done"]) for one in shopping["waiting"]] == [("Another", 0)]
+
+
+@pytest.mark.parametrize("stops, done", [(TRIP[:1], 0), (TRIP, 0), (TRIP, 1), (NINE, 6)], ids=["one", "two", "two, one done", "nine"])
+def test_with_stops_put_among_it_the_trip_goes_along_and_nothing_waits(database, stops, done):
+    a_plan(database, stops)
+
+    async def scenario(me, _):
+        await me.sent(stops, kind="trip", commander=ONE, done=done)
+        # As the page puts them in: before what is left (route/next-stop.ts).
+        longer = [*stops[:done], *ERRAND, *stops[done:]]
+        sent = (await me.send(longer, kind="trip", commander=ONE, done=done)).json()
+        # Past what was put in, shopping sets the trip aside at the stop it is at.
+        now = await me.move(sent["routes"][0], done + 2)
+        shopping = (await me.send(STOPS[:1], commander=ONE)).json()
+        back = (await me.off(shopping["routes"][0]))["routes"][0]
+        # And flown to its end with other stops in it, it is over.
+        again = await me.sent(longer, kind="trip", commander=ONE, done=done)
+        await me.move(again, len(longer))
+        return sent, now, shopping, back, (await me.ask("GET")).json()
+
+    sent, now, shopping, back, over = through(database, scenario)
+    assert sent["waiting"] == [] and sent["can_wait"] == [sent["routes"][0]["route_id"]]
+    assert now["done"] == done + 2
+    assert [(one["done"], one["stops"]) for one in shopping["waiting"]] == [(done, len(stops))]
+    assert (back["kind"], back["done"], said(back)) == ("trip", done, stops)
+    assert over["waiting"] == [] == asides(database)
+    assert [(one["done"], len(one["stops"])) for one in over["routes"]] == [(len(stops) + 2, len(stops) + 2)]
+
+
+@pytest.mark.parametrize("what", ["deleted", "emptied", "too long ago", "sent again"])
+def test_a_trip_that_is_gone_or_waited_too_long_does_not_come_back(database, what):
+    trip = a_plan(database)
+
+    async def scenario(me, _):
+        await me.sent(NINE, kind="trip", commander=ONE, done=2)
+        shopping = await me.sent(STOPS[:1], commander=ONE)
+        if what == "deleted":
+            database.execute("DELETE FROM v3_private.trip_ahead WHERE trip_id = %s", (trip,))
+        elif what == "emptied":
+            database.execute("UPDATE v3_private.trip_ahead SET stops = '[]' WHERE trip_id = %s", (trip,))
+        elif what == "too long ago":
+            database.execute("UPDATE v3_private.member_mark SET changed_at = now() - interval '14 days 1 minute'")
+        else:
+            await me.send(NINE, kind="trip", commander=ONE, done=7)
+            shopping = await me.sent(STOPS[:1], commander=TWO)
+        said_waiting = (await me.ask("GET")).json()["waiting"]
+        await me.move(shopping, 1)
+        return said_waiting, (await me.ask("GET")).json()
+
+    waiting, after = through(database, scenario)
+    assert waiting == [] == after["waiting"]
+    kinds = {one["commander"]: (one["kind"], one["done"]) for one in after["routes"]}
+    assert kinds == ({ONE: ("buying", 1)} if what != "sent again" else {ONE: ("trip", 7), TWO: ("buying", 1)})
+
+
+def test_the_plugin_is_told_of_the_jumps_of_the_members_own_carriers(database):
+    def carrier(account, number, fid, leaves, told="1 minute"):
+        database.execute(
+            """INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign, journal_fid, total_cargo_t, total_seen_at,
+                                                    jump_system_id64, jump_system_name, jump_leaves_at, jump_told_at)
+               VALUES (%s, %s, %s, %s, 0, now(), 164098653, 'Achenar', now() + %s::interval, now() - %s::interval)""",
+            (account, number, "AA%d-000" % (number % 10), fid, leaves, told))
+    database.execute("DELETE FROM v3_private.haul_carrier")
+    carrier(MINE, 3700000001, ONE, "12 minutes")
+    carrier(MINE, 3700000002, TWO, "-2 hours", "3 hours")
+    carrier(THEIRS, 3700000003, OTHER, "5 minutes")
+
+    async def scenario(me, them):
+        return [(await one.plugin({"fid": fid})).json()["carrier_jumps"] for one, fid in ((me, TWO), (them, OTHER))]
+
+    try:
+        mine, theirs = through(database, scenario)
+    finally:
+        database.execute("DELETE FROM v3_private.haul_carrier")
+    # Whoever of the two is flying; one that was to leave long ago is no news.
+    assert [(one["carrier_id"], one["callsign"], one["system_name"]) for one in mine] == [("3700000001", "AA1-000", "Achenar")]
+    assert [one["carrier_id"] for one in theirs] == ["3700000003"]
+
+
 def test_only_with_a_live_key(database):
     async def scenario(me, _):
         await me.send(commander=ONE)
@@ -656,7 +877,7 @@ def test_without_a_table_the_site_says_not_yet_and_takes_it_up_without_a_restart
         database.execute(MIGRATION.read_text(encoding="utf-8"))
         return before, refused, plugin.headers["Retry-After"], (await me.send()).status_code
 
-    assert through(database, scenario) == ({"ready": False, "routes": [], "commanders": [], "sold_out": []}, [503] * 4, "3600", 200)
+    assert through(database, scenario) == ({"ready": False, "routes": [], "commanders": [], "sold_out": [], "waiting": [], "can_wait": []}, [503] * 4, "3600", 200)
 
 
 # -- what has sold out since (migration 061) -----------------------------------------------------

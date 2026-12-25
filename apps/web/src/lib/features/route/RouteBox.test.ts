@@ -118,6 +118,59 @@ describe('the stops sent to EDMC', () => {
     expect(api.moveMyRoute).toHaveBeenCalledWith('account-a', one, 2);
   });
 
+  it('ends at the site, where nothing is to buy', async () => {
+    const site = {
+      system_id64: '10477373803',
+      system: 'Sol',
+      market_id: 3963439106,
+      station: 'Test Site',
+      goods: [],
+    };
+    vi.mocked(api.getMyRoute).mockResolvedValue(
+      only(at(stops.length, { stops: [...stops, site] })),
+    );
+    render(RouteTestHost);
+    const box = await screen.findByTestId('route-box');
+    expect(box).toHaveTextContent('Stop 5 of 5');
+    expect(box).toHaveTextContent('Test Site');
+    expect(box).toHaveTextContent('Bring what you bought here');
+    expect(within(box).queryByRole('list', { name: /^Buy at/u })).toBeNull();
+  });
+
+  it('says that a trip waits, and brings it back by one press', async () => {
+    const waiting = [
+      {
+        commander: null,
+        trip_id: '00000000-0000-4000-8000-000000000077',
+        name: 'A week out',
+        done: 5,
+        stops: 9,
+      },
+    ];
+    vi.mocked(api.getMyRoute).mockResolvedValue({ ...only(at(1)), waiting });
+    vi.mocked(api.takeOffMyRoute).mockResolvedValue(
+      only(at(5, { kind: 'trip', route_id: 'the-trip' })),
+    );
+    render(RouteTestHost);
+    expect(await screen.findByTestId('trip-waits')).toHaveTextContent(
+      'Your trip “A week out” waits at stop 6 of 9. It is back once these are done.',
+    );
+    await fireEvent.click(screen.getByTestId('trip-back'));
+    expect(await screen.findByTestId('trip-came-back')).toHaveTextContent(
+      'Your trip “A week out” is back in EDMC, at stop 6 of 9.',
+    );
+    expect(api.takeOffMyRoute).toHaveBeenCalledWith('account-a', at(1));
+    await waitFor(() => expect(screen.queryByTestId('route-box')).toBeNull());
+  });
+
+  it('says nothing of a trip where none waited', async () => {
+    vi.mocked(api.getMyRoute).mockResolvedValue(only(at(1)));
+    render(RouteTestHost);
+    await fireEvent.click(await screen.findByTestId('route-off'));
+    await waitFor(() => expect(screen.queryByTestId('route-box')).toBeNull());
+    expect(screen.queryByTestId('trip-came-back')).toBeNull();
+  });
+
   it('says beside a stop still ahead what has sold out since, and goes on counting', async () => {
     vi.useFakeTimers({
       toFake: ['Date', 'setInterval', 'clearInterval'],

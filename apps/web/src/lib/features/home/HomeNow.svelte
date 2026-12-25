@@ -34,6 +34,7 @@
   import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
   import { countedIds, isStale, pluginLine } from '$lib/features/haul/haul';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
+  import TripWaits from '$lib/features/route/TripWaits.svelte';
   import { timeZone } from '$lib/features/map/flight-log.svelte';
   import { createTrips } from '$lib/features/map/trips.svelte';
   import { lastStop, tripToEnd } from '$lib/features/trips-ahead/flown';
@@ -216,6 +217,7 @@
       />{/each}
   </div>
 {/if}
+<TripWaits {route} />
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
 <div
   class="now"

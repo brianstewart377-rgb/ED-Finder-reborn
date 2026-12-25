@@ -35,7 +35,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from . import carrier
@@ -205,6 +205,10 @@ async def take_arrivals(conn: Any, account_id: uuid.UUID, lines: Iterable[Mappin
 # -- reading it ---------------------------------------------------------------------------
 
 
+# So long after it was to leave a jump is still told to a plugin that has just started.
+JUST_LEFT = timedelta(minutes=10)
+
+
 @dataclass(frozen=True)
 class CarrierRow:
     carrier_id: int
@@ -252,3 +256,15 @@ async def load(conn: Any, account_id: uuid.UUID, mine: Collection[str]) -> list[
         """,
         account_id, list(mine))
     return [with_jump_still_to_come(row) for row in (CarrierRow(*row.values()) for row in rows) if row.carrier_id in now]
+
+
+async def leaving(conn: Any, account_id: uuid.UUID, mine: Collection[str]) -> list[CarrierRow]:
+    """Those of the member's carriers that have a jump to come, or were to leave just now,
+    for the plugin on another PC. It asks once a minute, and hardly ever is there one: so
+    their rows are looked at first, by the account."""
+    if not await ready(conn) or not await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM v3_private.haul_carrier "
+            "WHERE owner_account_id = $1 AND jump_leaves_at > now() - $2::interval)", account_id, JUST_LEFT):
+        return []
+    since = datetime.now(timezone.utc) - JUST_LEFT
+    return [row for row in await load(conn, account_id, mine) if row.jump_leaves_at is not None and row.jump_leaves_at > since]

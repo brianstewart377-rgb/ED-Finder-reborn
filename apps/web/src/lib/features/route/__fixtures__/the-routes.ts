@@ -6,6 +6,7 @@ import type {
   MyRoute,
   MyRoutes,
   RouteSoldOut,
+  TripWaiting,
 } from '$lib/api/client';
 import type { TripStarted } from '$lib/api/generated/types.gen';
 import type { RouteToSend } from '$lib/api/route';
@@ -26,6 +27,9 @@ export const theRoutes = {
   commanders: [] as HaulCommander[],
   /** What was gone from the shelf at a stop still ahead. */
   soldOut: [] as RouteSoldOut[],
+  /** The trips whose place other stops have taken, and the lists that can wait so. */
+  waiting: [] as TripWaiting[],
+  canWait: [] as string[],
   /** False: the site has no place for stops yet. */
   ready: true,
   sent: 0,
@@ -35,6 +39,8 @@ export const theRoutes = {
     this.routes = [];
     this.commanders = [];
     this.soldOut = [];
+    this.waiting = [];
+    this.canWait = [];
     this.ready = true;
     this.sent = 0;
     this.started = [];
@@ -65,6 +71,8 @@ export const theRoutes = {
       routes: this.routes,
       commanders: this.commanders,
       soldOut: this.soldOut,
+      waiting: this.waiting,
+      canWait: this.canWait,
     });
   },
 };

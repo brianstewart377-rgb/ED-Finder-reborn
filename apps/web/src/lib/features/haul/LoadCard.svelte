@@ -8,6 +8,7 @@
     type HaulSellersOptions,
   } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
+  import { carrierToBringTo } from './bring-to';
   import { aboardAll, carrierRoom } from './carrier-fit';
   import { jumpsTo } from './carrier-fuel';
   import CarrierFuelLine from './CarrierFuelLine.svelte';
@@ -67,6 +68,7 @@
   const old = $derived(carrierIsOld(carrier.read_at));
   const notKnown = $derived(aboardAll(carrier) - carrier.counted_t);
   const jumps = $derived(jumpsTo(place?.distance_ly));
+  const bringTo = $derived(carrierToBringTo(place));
 </script>
 
 <section
@@ -96,7 +98,7 @@
   </p>
   {#if load.tonnes > 0}
     {#if answer && stops > 0}
-      <StopsToSend {answer} commander={carrier.commander_name} />
+      <StopsToSend {answer} commander={carrier.commander_name} {bringTo} />
     {:else}
       {#if lookUp && search.isPending}
         <p role="status">Looking for the stops…</p>
@@ -128,6 +130,7 @@
               about: `Load ${number} for ${label}`,
               needs,
               system,
+              bringTo,
               found: answer && {
                 answer,
                 searchedAt: new Date(search.dataUpdatedAt).toISOString(),

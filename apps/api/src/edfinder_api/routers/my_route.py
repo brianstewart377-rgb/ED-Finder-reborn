@@ -8,11 +8,15 @@ the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 - ``POST /move``: on to the next, or back.
 - ``DELETE``: take a list off.
 
+A planned trip whose place other stops take waits, and is there again after a move past
+the last of them, by the page or the plugin, and after the list is taken off
+(trip_aside.py).
+
 Each answers what is there then. The plugin signs in with the member's key and
 has one address: it says who is flying, whether the game runs (playing.py) and whether
 its PC sends exploration (haul/heard.py), asks for their stops, or moves on and is told what is there now, with what has sold out at
 the next stop, and which plugin the site gives out and which targets were marked on
-the page. When it does not say who is flying it is given the list sent last, and
+the page, and which of the member's carriers is about to jump. When it does not say who is flying it is given the list sent last, and
 whose that is. Only the member's own, always. Nothing is here unless they pressed
 "Send to EDMC".
 """
@@ -27,11 +31,11 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import changes, my_route, playing
+from edfinder_api import changes, my_route, playing, trip_aside
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import heard, keys, markets
+from edfinder_api.haul import carrier_place, heard, keys, markets
 from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.my_route import Fid, Kept, MyRoute, RouteMove, RouteStop, RouteToSend
@@ -39,6 +43,7 @@ from edfinder_api.routers.haul import HaulCommander
 from edfinder_api.routers.plugin_download import given_out
 from edfinder_api.routers.plugin_events import key_from
 from edfinder_api.routers.plugin_targets import PluginMarked, marked_lately
+from edfinder_api.trip_aside import TripWaiting
 
 router = APIRouter(tags=["route"])
 
@@ -71,6 +76,20 @@ class RouteAnswer(BaseModel):
     commanders: list[HaulCommander] = Field(default_factory=list)
     # Of the stops still ahead, in any of the lists. Empty until migration 061.
     sold_out: list[RouteSoldOut] = Field(default_factory=list)
+    # The planned trips that are back once the stops in their place are done or taken off.
+    waiting: list[TripWaiting] = Field(default_factory=list)
+    # The lists, by number, that would wait like that if others took their place.
+    can_wait: list[uuid.UUID] = Field(default_factory=list)
+
+
+class RouteCarrierJump(BaseModel):
+    """A jump that one of the member's own carriers was asked to make."""
+    model_config = ConfigDict(extra="forbid")
+
+    carrier_id: str
+    callsign: str
+    system_name: Optional[str] = None
+    leaves_at: datetime
 
 
 class RouteMoved(BaseModel):
@@ -91,6 +110,10 @@ class RouteMoved(BaseModel):
     # What the member marked Done or Skip of late, so that EDMC does not go on naming it
     # as the next exobiology target. The plugin need not say what it shows.
     targets_marked: list[PluginMarked] = Field(default_factory=list)
+    # The jumps their carriers are about to make, for a clock in EDMC's window: the other PC
+    # does not hear of a jump that was asked for on this one. Known only where the member has
+    # the plugin tell where the carrier is.
+    carrier_jumps: list[RouteCarrierJump] = Field(default_factory=list)
 
 
 class PluginRouteAsked(BaseModel):
@@ -124,6 +147,14 @@ async def _place(conn: Any) -> Kept:
     return where
 
 
+async def _move(conn: Any, where: Kept, account_id: uuid.UUID, asked: RouteMove) -> bool:
+    async with conn.transaction():
+        moved = await my_route.move(conn, where, account_id, asked)
+        if moved:
+            await trip_aside.after_a_move(conn, where, account_id, asked.route_id)
+    return moved
+
+
 async def _sold_out(conn: Any, stops: Iterable[RouteStop]) -> list[RouteSoldOut]:
     asked = {(stop.market_id, good.symbol) for stop in stops if stop.market_id is not None for good in stop.goods}
     return [RouteSoldOut(market_id=one.market_id, symbol=one.symbol, seen_at=one.at)
@@ -133,13 +164,14 @@ async def _sold_out(conn: Any, stops: Iterable[RouteStop]) -> list[RouteSoldOut]
 async def _now(conn: Any, where: Kept, account_id: uuid.UUID) -> RouteAnswer:
     routes = await my_route.load(conn, where, account_id)
     sold_out = await _sold_out(conn, (stop for route in routes for stop in route.stops[route.done:]))
+    waiting, can_wait = await trip_aside.waiting(conn, where, account_id, routes)
     if not where.each:
         return RouteAnswer(ready=True, routes=routes, sold_out=sold_out)
     linked, seen = await verified_commanders(conn, account_id), await my_route.seen(conn, account_id)
     linked.sort(key=lambda one: one["commander_name"].casefold())
     linked.sort(key=lambda one: seen.get(one["journal_fid"], LONG_AGO), reverse=True)
     linked.sort(key=lambda one: playing.is_on(account_id, one["journal_fid"]), reverse=True)
-    return RouteAnswer(ready=True, routes=routes, sold_out=sold_out, commanders=[
+    return RouteAnswer(ready=True, routes=routes, sold_out=sold_out, waiting=waiting, can_wait=can_wait, commanders=[
         HaulCommander(journal_fid=one["journal_fid"], commander_name=one["commander_name"]) for one in linked])
 
 
@@ -165,6 +197,7 @@ async def send_my_route(request: Request, body: RouteToSend, pool: asyncpg.Pool 
             raise HTTPException(422, NOT_YOURS)
         whose = body.commander or (theirs[0] if len(theirs) == 1 else my_route.NOBODY)
         async with conn.transaction():
+            await trip_aside.before_sending(conn, where, user.account_id, body, whose)
             await my_route.send(conn, where, user.account_id, body, whose)
             if body.starts is not None and whose in linked:
                 await trips.start(conn, user.account_id, linked[whose], body.starts.planned, body.starts.first_day)
@@ -178,7 +211,7 @@ async def move_my_route(request: Request, body: RouteMove, pool: asyncpg.Pool = 
     user = await _member(request, changes=True)
     async with pool.acquire() as conn:
         where = await _place(conn)
-        await my_route.move(conn, where, user.account_id, body)
+        await _move(conn, where, user.account_id, body)
         return await _now(conn, where, user.account_id)
 
 
@@ -189,7 +222,8 @@ async def take_off_my_route(request: Request, route_id: uuid.UUID, pool: asyncpg
     user = await _member(request, changes=True)
     async with pool.acquire() as conn:
         where = await _place(conn)
-        await my_route.take_off(conn, where, user.account_id, route_id)
+        async with conn.transaction():
+            await trip_aside.take_off(conn, where, user.account_id, route_id)
         return await _now(conn, where, user.account_id)
 
 
@@ -216,17 +250,20 @@ async def ask_plugin_route(
 
         async def theirs() -> list[str]:
             return [one["journal_fid"] for one in await verified_commanders(conn, account)]
-        moved = body.move is not None and await my_route.move(conn, where, account, body.move)
+        jumps = [RouteCarrierJump(carrier_id=str(one.carrier_id), callsign=one.callsign, system_name=one.jump_system_name,
+                                  leaves_at=one.jump_leaves_at)
+                 for one in await carrier_place.leaving(conn, account, await theirs()) if one.jump_leaves_at is not None]
+        moved = body.move is not None and await _move(conn, where, account, body.move)
         if moved:
             changes.tell(account, changes.STOPS)
         shown = await my_route.of_commander(conn, where, account, body.fid, theirs)
         marked = await marked_lately(conn, account)
         if shown is None:
-            return RouteMoved(moved=moved, newest_plugin=given_out(), targets_marked=marked)
+            return RouteMoved(moved=moved, newest_plugin=given_out(), targets_marked=marked, carrier_jumps=jumps)
         name = None
         if body.fid is None and shown.commander is not None:
             linked = await verified_commanders(conn, account)
             name = next((one["commander_name"] for one in linked if one["journal_fid"] == shown.commander), None) \
                 if len(linked) > 1 else None
         return RouteMoved(moved=moved, route=shown, commander_name=name, newest_plugin=given_out(), targets_marked=marked,
-                          sold_out=await _sold_out(conn, shown.stops[shown.done:shown.done + 1]))
+                          carrier_jumps=jumps, sold_out=await _sold_out(conn, shown.stops[shown.done:shown.done + 1]))

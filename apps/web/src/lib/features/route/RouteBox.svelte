@@ -13,8 +13,9 @@
   import { fromArrival, isStale } from '$lib/features/haul/haul';
   import { thisMinute } from '$lib/words/this-minute';
   import RouteKeys from './RouteKeys.svelte';
-  import { createMyRoute } from './my-route.svelte';
+  import { createMyRoute, isBringTo } from './my-route.svelte';
   import SoldOut from './SoldOut.svelte';
+  import TripWaits from './TripWaits.svelte';
 
   const id = $props.id();
   const route = createMyRoute();
@@ -62,18 +63,23 @@
         </div>
         {#if stop}
           <div class="goods">
-            <SoldOut {stop} soldOut={route.soldOut} />
-            <GoodsToBuy
-              goods={(stop.goods ?? []).map((good) => ({
-                ...good,
-                short: false,
-              }))}
-              label={`Buy at ${stop.station ?? stop.system}`}
-              first={8}
-            />
+            {#if isBringTo(stop)}
+              Bring what you bought here
+            {:else}
+              <SoldOut {stop} soldOut={route.soldOut} />
+              <GoodsToBuy
+                goods={(stop.goods ?? []).map((good) => ({
+                  ...good,
+                  short: false,
+                }))}
+                label={`Buy at ${stop.station ?? stop.system}`}
+                first={8}
+              />
+            {/if}
           </div>
         {/if}
         <div class="keys"><RouteKeys {route} of={list} /></div>
+        <TripWaits {route} of={list} />
         {#if total > 1}
           <details>
             <summary>All {total} stops</summary>
@@ -96,6 +102,7 @@
     {/each}
   </div>
 {/if}
+<TripWaits {route} />
 
 <style>
   /* Two side by side where there is room. */
