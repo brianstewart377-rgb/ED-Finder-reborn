@@ -29,7 +29,7 @@ SELECT greatest(10, count(*) FILTER (WHERE came > :'cut') / 1000) AS new_parts, 
 SELECT 'PARTS', 20, :new_ones, :old_ones;
 SELECT format($part$
 WITH first AS MATERIALIZED (
-  SELECT DISTINCT ON (system_id64, body_id) system_id64 AS s, body_id AS b, source_record_ts AS came, walked, mapped
+  SELECT DISTINCT ON (system_id64, body_id) system_id64 AS s, body_id AS b, source_record_ts AS came, walked, mapped, discovered
     FROM v3_observe.body_flag_sighting WHERE mod(abs(hashint8(system_id64)::bigint), %2$s) = %3$s
    ORDER BY system_id64, body_id, source_record_ts
 ), seen AS MATERIALIZED (
@@ -50,9 +50,10 @@ WITH first AS MATERIALIZED (
                         AND coalesce(spectral_class, body_class) ~ '^[OBAG]([^A-Za-z]|$)' OFFSET 0)
 ), told AS (
   SELECT s, walked, mapped,
-         CASE WHEN renewed THEN '3 renewed since' WHEN told < came - interval '2 years' THEN '1 over 2 years' ELSE '2 younger' END AS record,
-         CASE WHEN n > 1 THEN '2 or more' WHEN n > 0 THEN '1' ELSE 'not known' END AS life,
-         CASE WHEN g <= 0.28 THEN '0.28' WHEN g <= 0.35 THEN '0.35' ELSE '0.62' END AS up_to_g,
+         CASE WHEN renewed AND discovered THEN '3 renewed since' WHEN renewed AND NOT discovered THEN '4 new to everybody'
+              WHEN renewed THEN '5 renewed, not said' WHEN told < came - interval '2 years' THEN '1 over 2 years' ELSE '2 younger' END AS record,
+         CASE WHEN renewed AND discovered IS NOT TRUE THEN '-' WHEN n > 1 THEN '2 or more' WHEN n > 0 THEN '1' ELSE 'not known' END AS life,
+         CASE WHEN renewed AND discovered IS NOT TRUE THEN '-' WHEN g <= 0.28 THEN '0.28' WHEN g <= 0.35 THEN '0.35' ELSE '0.62' END AS up_to_g,
          (ARRAY['1 to 10', '2 to 25', '3 to 50', '4 to 100', '5 to 200', '6 to 500', '7 to 1000', '8 over'])[
            1 + width_bucket(ly, ARRAY[10.0, 25, 50, 100, 200, 500, 1000]::float8[])] AS to_people
     FROM planet
@@ -66,7 +67,7 @@ WITH first AS MATERIALIZED (
 )
 SELECT record, life, up_to_g, to_people, count(*), count(*) FILTER (WHERE walked),
        count(DISTINCT s), count(DISTINCT s) FILTER (WHERE walked), count(*) FILTER (WHERE mapped), count(*) FILTER (WHERE mapped AND walked)
-  FROM told GROUP BY GROUPING SETS ((record, up_to_g, to_people), (life, up_to_g, to_people), ())
+  FROM told GROUP BY GROUPING SETS ((record, life, up_to_g, to_people), ())
 $part$, :'galaxy', CASE WHEN new THEN :new_parts ELSE :old_parts END, part, :'cut', new)
   FROM (VALUES (true), (false)) x (new), generate_series(0, 9) part ORDER BY part, new DESC \gexec
 SQL

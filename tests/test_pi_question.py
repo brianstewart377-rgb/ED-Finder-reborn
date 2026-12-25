@@ -45,22 +45,24 @@ def expected_of_players(planets, first, places, anchors):
     planet's first report, when and what it said."""
     main = {id64: next(body["subType"] for body in record["bodies"] if body.get("mainStar"))
             for id64, record in real.records().items()}
-    sets: list[dict] = [defaultdict(list) for _ in range(3)]
+    sets: list[dict] = [defaultdict(list) for _ in range(2)]
     for one in planets:
         if main[one.system_id64][0] in "OBAG" and not main[one.system_id64][1].isalpha():
             continue
         if not (one.gravity_g <= 0.62 and one.temperature_k <= 450) or one.body_pk not in first:
             continue
-        came, *said = first[one.body_pk]
+        came, found_before, *said = first[one.body_pk]
         renewed = one.updated_at >= came - timedelta(days=1)
-        age = "3 renewed since" if renewed else "1 over 2 years" if one.updated_at < came - timedelta(days=731) else "2 younger"
+        age = ({True: "3 renewed since", False: "4 new to everybody"}.get(found_before, "5 renewed, not said")) if renewed else "1 over 2 years" if one.updated_at < came - timedelta(days=731) else "2 younger"
         signals = one.signals.get("Biological") or 0
         life = "2 or more" if signals > 1 else "1" if signals else "not known"
         top = next(top for top in ("0.28", "0.35", "0.62") if one.gravity_g <= float(top))
         ly = min(math.dist(places[one.system_id64], anchor) for anchor in anchors)
         people = next((f"{at} to {top}" for at, top in enumerate((10, 25, 50, 100, 200, 500, 1000), 1) if ly < top), "8 over")
+        if age[0] in "45":
+            life = top = "-"
         row = (one.system_id64, *said)
-        for at, key in enumerate(((age, "", top, people), ("", life, top, people), ("",) * 4)):
+        for at, key in enumerate(((age, life, top, people), ("",) * 4)):
             sets[at][key].append(row)
     # In the order the question asks for.
     return [[*key, str(len(rows)), str(sum(w for _, w, _ in rows)), str(len({s for s, _, _ in rows})),
@@ -80,8 +82,9 @@ def test_every_table_has_the_right_counts(no_lines, tmp_path):  # noqa: F811
             flags.append(about(one, came, mapped=True))
             continue
         was, had = number % 3 == 0, number % 4 == 0
-        flags.append(about(one, came, walked=was, mapped=had))
-        first[one.body_pk] = (came, was, had)
+        found_before = (True, False, None)[number // 2 % 3]
+        flags.append(about(one, came, walked=was, mapped=had, discovered=found_before))
+        first[one.body_pk] = (came, found_before, was, had)
         if number % 5 == 0:  # What a later visitor finds is not what the first one found.
             flags.append(about(one, came + timedelta(hours=1), walked=True, mapped=True))
     places = {id64: [record["coords"][axis] for axis in "xyz"] for id64, record in real.records().items()}
@@ -111,5 +114,4 @@ def test_every_table_has_the_right_counts(no_lines, tmp_path):  # noqa: F811
     wanted = expected_of_players(planets, first, places, anchors)
     print(*wanted, sep="\n")
     assert table == wanted
-    assert len({row[3] for row in wanted}) >= 5 and len({row[2] for row in wanted}) == 4
-    assert "3 renewed since" in {row[0] for row in wanted}
+    assert len({row[3] for row in wanted}) >= 5 and len({row[0] for row in wanted}) >= 5
