@@ -1191,7 +1191,8 @@
     margin: 0.4rem 0 0;
     border: 0;
   }
-  .about-system .detail-grid > div {
+  /* Its population is a row from a part of its own. */
+  .about-system .detail-grid > :global(div) {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -1202,10 +1203,10 @@
     border: 0;
     border-bottom: 1px solid var(--line);
   }
-  .about-system .detail-grid > div:last-child {
+  .about-system .detail-grid > :global(div:last-child) {
     border-bottom: 0;
   }
-  .about-system dt {
+  .about-system .detail-grid > :global(div > dt) {
     margin: 0;
     font-size: 0.85rem;
   }
@@ -1225,7 +1226,7 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
-  .about-system dd {
+  .about-system .detail-grid > :global(div > dd) {
     font-size: 0.88rem;
     font-variant-numeric: tabular-nums;
     font-weight: 650;

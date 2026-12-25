@@ -33,6 +33,13 @@
 {#if said}
   <div data-population-since>
     <dt><Term label="Population" help={PEOPLE_HELP} /></dt>
-    <dd>{said.people}, {said.since}</dd>
+    <dd>{said.people}, <span>{said.since}</span></dd>
   </div>
 {/if}
+
+<style>
+  /* On a line of its own where both do not fit on one. */
+  span {
+    display: inline-block;
+  }
+</style>
