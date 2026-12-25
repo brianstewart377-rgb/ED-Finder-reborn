@@ -9,8 +9,8 @@ the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 - ``DELETE``: take a list off.
 
 A planned trip whose place other stops take waits, and is there again after a move past
-the last of them, by the page or the plugin, and after the list is taken off
-(trip_aside.py).
+the last of them, by the page or the plugin, and after the list is taken off. The first
+move back from there has the other stops back (trip_aside.py).
 
 Each answers what is there then. The plugin signs in with the member's key and
 has one address: it says who is flying, whether the game runs (playing.py) and whether
@@ -149,9 +149,11 @@ async def _place(conn: Any) -> Kept:
 
 async def _move(conn: Any, where: Kept, account_id: uuid.UUID, asked: RouteMove) -> bool:
     async with conn.transaction():
+        if await trip_aside.undo(conn, where, account_id, asked):
+            return True
         moved = await my_route.move(conn, where, account_id, asked)
         if moved:
-            await trip_aside.after_a_move(conn, where, account_id, asked.route_id)
+            await trip_aside.after_a_move(conn, where, account_id, asked)
     return moved
 
 

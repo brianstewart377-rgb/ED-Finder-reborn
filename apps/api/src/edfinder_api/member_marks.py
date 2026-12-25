@@ -23,8 +23,8 @@ when they were last on the front page and what it had told them by then
 (spansh_delta.faction_history), so that nothing seen there before is shown to
 them (factions.py). Nor ``on_board``: each time they said that a commander of
 theirs had nothing on board any more (exobiology/my_samples.py). Nor ``trip_aside``:
-how far a commander is on a planned trip that waits in EDMC while they shop
-(trip_aside.py).
+how far a commander is on a planned trip that waits in EDMC while they shop, until
+migration 066 has made a table for that (trip_aside.py).
 
 A thing without a row is not marked. Every statement here names the member
 whose rows they are, so nobody can read or change another member's.
