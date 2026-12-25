@@ -45,7 +45,7 @@ import json
 from pathlib import Path
 import re
 import time
-from typing import Any, Final
+from typing import Any, Final, Literal
 import uuid
 
 import asyncpg
@@ -56,6 +56,10 @@ from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.journal.holes import position_of
 
+# The colours that the page paints, by the game's words for them.
+Hue = Literal["lime", "green", "emerald", "teal", "turquoise", "aquamarine", "cyan", "blue", "cobalt", "indigo", "amethyst",
+              "mauve", "mulberry", "magenta", "rose", "red", "maroon", "peach", "orange", "gold", "ocher", "yellow", "sage",
+              "white", "grey", "brown"]
 KINDS: Final = ("life", "geology", "stars", "planets", "guardian", "thargoid")
 # Far more planets with a species than one member has; past them it is refused.
 LINES_MAX: Final = 100_000
@@ -431,7 +435,7 @@ def _named(code: str) -> str:
     return code.replace("_", " ").title()
 
 
-def _unlisted(genus: str, colour: str, called: str | None) -> dict[str, Any]:
+def unlisted(genus: str, colour: str, called: str | None) -> dict[str, Any]:
     """A colour that the catalogue does not list with its species."""
     known = COLOUR_BY_STAR.get(genus, {}).get(colour)
     return {"code": colour, "name": called or known or _named(colour), "because": _BECAUSE.get(colour),
@@ -449,7 +453,7 @@ def catalogue(read: Codex) -> list[dict[str, Any]]:
             "genus": (by and (by.genus_called or (by.species_called or "").split(" ")[0])) or _named(species),
             "name": (by and by.species_called) or _named(species)})
         if colour is not None and all(known["code"] != colour for known in one["colours"]):
-            one["colours"].append(_unlisted(one["genus"], colour, by and by.colour_called))
+            one["colours"].append(unlisted(one["genus"], colour, by and by.colour_called))
     for find in read.finds:
         add(find.first.species, find.first.colour, find.first)
     for species, colour, _ in sorted(read.reported or (), key=lambda one: (one[0], one[1] or "", one[2])):
@@ -502,6 +506,22 @@ async def _own(connection: asyncpg.Connection, schema: str | None, account_id: u
     return Codex(mine, read_to, None, found, systems,
                  {(row["system_id64"], row["body_id"]): row["body_name"] for row in names if row["body_name"]},
                  scans is not None)
+
+
+async def life_found(connection: asyncpg.Connection, schema: str | None, account_id: uuid.UUID,
+                     ) -> tuple[dict[uuid.UUID, str], list[Find], dict[str, int]] | None:
+    """The member's samples and codex entries as finds, for the marks on a list
+    (codex_marks.py): their commanders' numbers in the journals, the finds, and
+    the regions that their codex entries name. None for a member with none."""
+    fids = {row["commander_id"]: row["journal_fid"] for row in await verified_commanders(connection, account_id)}
+    if not fids:
+        return None
+    rows = await connection.fetch(FINDS_SQL, account_id, list(fids), LINES_MAX + 1)
+    if len(rows) > LINES_MAX:
+        raise TooManyFinds
+    ids = {row["system_id64"] for row in rows if row["system_id64"]}
+    known = by_number(rows, ids)
+    return fids, finds(rows, (), known, await _systems(connection, schema, account_id, ids - set(known))), _said_regions(rows)
 
 
 async def _scans(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID]) -> Rows | None:

@@ -43,7 +43,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from edfinder_api import changes, member_marks
 from edfinder_api.config import limiter, log
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import rules, targets
+from edfinder_api.exobiology import codex_marks, rules, targets
 from edfinder_api.haul import keys
 from edfinder_api.routers.plugin_events import key_from
 from edfinder_api.v3_schema import current_generation_schema
@@ -116,6 +116,11 @@ class PluginTargetKind(BaseModel):
     # "a Recepta" where it can be one of several.
     genus: str
     name: str
+    # New in the member's own codex there, all their commanders together: the species, or its
+    # colour. A plugin before 0.17.0 does not look at these.
+    new: Optional[Literal["species", "colour"]] = None
+    # The colour it probably has, where it can be told.
+    colour: Optional[str] = None
 
 
 class PluginTargetPlanet(BaseModel):
@@ -191,23 +196,33 @@ def chosen(stops: Sequence[targets.Stop], system: int, leave_out: Collection[int
     return here + others[:STOPS_MAX]
 
 
-def _stop(one: targets.Stop, places: Mapping[int, tuple[float, float, float]]) -> PluginTargetStop:
+def _stop(one: targets.Stop, places: Mapping[int, tuple[float, float, float]], marks: codex_marks.Marks,
+          around: Mapping[int, rules.Neighbour]) -> PluginTargetStop:
     name = one.system.name
     x, y, z = places[one.system.id64]
     return PluginTargetStop(
         id64=str(one.system.id64), name=name, x_ly=x, y_ly=y, z_ly=z, pay_cr=round(one.pay_cr),
-        pay_if_there_cr=round(one.pay_if_there_cr), planets=[_planet(target, name) for target in one.targets])
+        pay_if_there_cr=round(one.pay_if_there_cr), planets=[
+            _planet(target, one.system, marks, around) for target in one.targets])
 
 
-def _planet(target: targets.Target, system: str) -> PluginTargetPlanet:
+def _kind(one: targets.Kind, system: targets.System, planet: rules.Planet, marks: codex_marks.Marks,
+          around: Mapping[int, rules.Neighbour]) -> PluginTargetKind:
+    new = next((new for new in marks.of(one.species, system, planet, around) if new.commander is None), None)
+    return PluginTargetKind(genus=one.species[0]["genus_code"], name=one.name, new=new and new.what,
+                            colour=new.colour["name"] if new and new.colour else None)
+
+
+def _planet(target: targets.Target, home: targets.System, marks: codex_marks.Marks,
+            around: Mapping[int, rules.Neighbour]) -> PluginTargetPlanet:
     counted = [find for find in target.finds if find.counted]
-    kinds, name = target.kinds, target.planet.name
+    kinds, name, system = target.kinds, target.planet.name, home.name
     return PluginTargetPlanet(
         name=name[len(system) + 1:] if name.startswith(system + " ") else name,
         number=target.planet.frontier_body_id,
         species=[find.species["name"] for find in counted],
         genera=sorted({find.species["genus_code"] for find in counted}),
-        kinds=[PluginTargetKind(genus=one.species[0]["genus_code"], name=one.name) for one in kinds],
+        kinds=[_kind(one, home, target.planet, marks, around) for one in kinds],
         chance=kinds[0].chance, seen=counted[0].likely.basis == rules.BASIS_SEEN,
         distance_ls=target.planet.distance_from_arrival_ls)
 
@@ -243,12 +258,13 @@ async def ask_plugin_targets(
                 best = chosen(targets.ranked(species, found, body.jump_range_ly, datetime.now(timezone.utc)),
                               body.system, frozenset(body.leave_out), marked)
                 places = await targets.places(conn, schema, [one.system.id64 for one in best])
+                marks = await codex_marks.read(conn, schema, account, species, found)
         except asyncpg.exceptions.QueryCanceledError as error:
             log.warning("exobiology: the plugin's search of %s ly was ended after %s ms",
                         body.radius_ly, targets.STATEMENT_TIMEOUT_MS)
             raise HTTPException(503, "That search took too long.", headers=LATER) from error
     log_slow("plugin_targets", (time.monotonic() - started) * 1000)
-    stops = [_stop(one, places) for one in best if one.system.id64 in places]
+    stops = [_stop(one, places, marks, found.neighbours.get(one.system.id64, {})) for one in best if one.system.id64 in places]
     here = next((one for one in stops if one.id64 == str(body.system)), None)
     return PluginTargets(known=True, here=here, stops=[one for one in stops if one is not here],
                          searched_ly=round(found.searched_ly, 1))

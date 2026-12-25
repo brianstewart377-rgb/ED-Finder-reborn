@@ -41,7 +41,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://plugin-targets-test.invalid")
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import ranking, rules, targets  # noqa: E402
+from edfinder_api.exobiology import codex_marks, ranking, rules, targets  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import my_route, plugin_targets as route  # noqa: E402
@@ -136,6 +136,10 @@ def site(monkeypatch):
     monkeypatch.setattr(keys, "ready", ready)
     monkeypatch.setattr(keys, "account_for_key", account_for_key)
     monkeypatch.setattr(route, "current_generation_schema", the_galaxy)
+    async def nothing_new(*_):
+        return codex_marks.Marks()
+
+    monkeypatch.setattr(codex_marks, "read", nothing_new)
     for name, stand_in in (("start_system", start_system), ("read", read), ("places", places)):
         monkeypatch.setattr(targets, name, stand_in)
 
@@ -182,7 +186,7 @@ def test_the_best_few_of_the_pages_own_list_in_its_order(site):
     assert first["pay_cr"] == round(best[0].pay_cr)
     assert first["planets"] == [
         {"name": name, "number": number, "species": ["Stratum Tectonicas"], "genera": ["Stratum"],
-         "kinds": [{"genus": "Stratum", "name": "Stratum Tectonicas"}], "chance": 0.97, "seen": False, "distance_ls": distance}
+         "kinds": [{"genus": "Stratum", "name": "Stratum Tectonicas", "new": None, "colour": None}], "chance": 0.97, "seen": False, "distance_ls": distance}
         for name, number, distance in (("D 4", 35, 37885.453125), ("D 6", 39, 36433.910156))]
     assert first["pay_if_there_cr"] == round(best[0].pay_if_there_cr) and answer["searched_ly"] == 50
 
@@ -194,7 +198,7 @@ def test_a_planet_of_many_kinds_names_each_as_the_page_does(site):
     assert [one["id64"] for one in answer["stops"]] == [str(one.system.id64) for one in best[:route.STOPS_MAX]]
     [planet], [wanted] = answer["stops"][0]["planets"], best[0].targets
     assert answer["stops"][0]["id64"] == str(MANY)
-    assert planet["kinds"] == [
+    assert [{"genus": one["genus"], "name": one["name"]} for one in planet["kinds"]] == [
         {"genus": "Tussocks", "name": "Tussock Virgam"}, {"genus": "Clypeus", "name": "Clypeus Margaritus"},
         {"genus": "Cactoid", "name": "Cactoida Vermis"}, {"genus": "Stratum", "name": "Stratum Tectonicas"},
         {"genus": "Osseus", "name": "Osseus Discus"}]
@@ -202,8 +206,9 @@ def test_a_planet_of_many_kinds_names_each_as_the_page_does(site):
     # What cannot be told apart from afar is a kind, and its chance is that of all of them.
     several = next(one for one in best if any(len(kind.species) > 1 for kind in one.targets[0].kinds))
     [kind] = several.targets[0].kinds
-    told = route._planet(several.targets[0], several.system.name)
-    assert [one.model_dump() for one in told.kinds] == [{"genus": "Recepta", "name": "a Recepta"}]
+    told = route._planet(several.targets[0], several.system, codex_marks.Marks(), {})
+    assert [one.model_dump() for one in told.kinds] == [
+        {"genus": "Recepta", "name": "a Recepta", "new": None, "colour": None}]
     assert told.chance == kind.chance > several.targets[0].finds[0].likely.weight and len(told.species) > 1
 
 

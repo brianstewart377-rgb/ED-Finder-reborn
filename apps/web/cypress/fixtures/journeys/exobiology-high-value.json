@@ -125,7 +125,8 @@
               "measured_on": 923,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             },
             {
               "species_id": "osseus-discus",
@@ -141,19 +142,22 @@
               "measured_on": 893,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             }
           ],
           "kinds": [
             {
               "genus": "Fumerola",
               "species": ["Fumerola Extremus"],
-              "chance": 0.99
+              "chance": 0.99,
+              "new_for_codex": []
             },
             {
               "genus": "Osseus",
               "species": ["Osseus Discus"],
-              "chance": 0.45
+              "chance": 0.45,
+              "new_for_codex": []
             }
           ],
           "biological_signals": 4,
@@ -205,7 +209,8 @@
               "measured_on": 923,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             },
             {
               "species_id": "osseus-discus",
@@ -221,19 +226,22 @@
               "measured_on": 893,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             }
           ],
           "kinds": [
             {
               "genus": "Fumerola",
               "species": ["Fumerola Extremus"],
-              "chance": 0.99
+              "chance": 0.99,
+              "new_for_codex": []
             },
             {
               "genus": "Osseus",
               "species": ["Osseus Discus"],
-              "chance": 0.45
+              "chance": 0.45,
+              "new_for_codex": []
             }
           ],
           "biological_signals": 4,
@@ -303,14 +311,16 @@
               "measured_on": null,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             }
           ],
           "kinds": [
             {
               "genus": "Stratum",
               "species": ["Stratum Tectonicas"],
-              "chance": 0.98
+              "chance": 0.98,
+              "new_for_codex": []
             }
           ],
           "biological_signals": 5,
@@ -383,7 +393,8 @@
               "measured_on": null,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             },
             {
               "species_id": "cactoida-vermis",
@@ -399,7 +410,8 @@
               "measured_on": 137,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             },
             {
               "species_id": "tussock-virgam",
@@ -415,7 +427,8 @@
               "measured_on": 3738,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             },
             {
               "species_id": "clypeus-margaritus",
@@ -431,29 +444,34 @@
               "measured_on": 1576,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             }
           ],
           "kinds": [
             {
               "genus": "Stratum",
               "species": ["Stratum Tectonicas"],
-              "chance": 1.0
+              "chance": 1.0,
+              "new_for_codex": []
             },
             {
               "genus": "Cactoida",
               "species": ["Cactoida Vermis"],
-              "chance": 1.0
+              "chance": 1.0,
+              "new_for_codex": []
             },
             {
               "genus": "Tussock",
               "species": ["Tussock Virgam"],
-              "chance": 1.0
+              "chance": 1.0,
+              "new_for_codex": []
             },
             {
               "genus": "Clypeus",
               "species": ["Clypeus Margaritus"],
-              "chance": 1.0
+              "chance": 1.0,
+              "new_for_codex": []
             }
           ],
           "biological_signals": 7,
@@ -526,14 +544,16 @@
               "measured_on": null,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             }
           ],
           "kinds": [
             {
               "genus": "Stratum",
               "species": ["Stratum Tectonicas"],
-              "chance": 0.98
+              "chance": 0.98,
+              "new_for_codex": []
             }
           ],
           "biological_signals": 4,
@@ -606,14 +626,16 @@
               "measured_on": null,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             }
           ],
           "kinds": [
             {
               "genus": "Stratum",
               "species": ["Stratum Tectonicas"],
-              "chance": 1.0
+              "chance": 1.0,
+              "new_for_codex": []
             }
           ],
           "biological_signals": 2,
@@ -686,14 +708,16 @@
               "measured_on": null,
               "seen_at": null,
               "counted": true,
-              "sampled_at": null
+              "sampled_at": null,
+              "new_for_codex": []
             }
           ],
           "kinds": [
             {
               "genus": "Stratum",
               "species": ["Stratum Tectonicas"],
-              "chance": 0.09
+              "chance": 0.09,
+              "new_for_codex": []
             }
           ],
           "biological_signals": 1,

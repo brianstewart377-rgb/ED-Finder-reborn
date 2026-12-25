@@ -122,7 +122,7 @@ export function whatIsThere(
   return `${[...where].map(([life, names]) => `${life} on ${listed(names, 'and')}`).join('; ')}, ${pay}`;
 }
 
-function listed(words: readonly string[], joiner: string): string {
+export function listed(words: readonly string[], joiner: string): string {
   return words.length < 2
     ? words.join('')
     : `${words.slice(0, -1).join(', ')} ${joiner} ${words.at(-1)}`;
@@ -132,7 +132,7 @@ function listed(words: readonly string[], joiner: string): string {
 const MOST_NAMED = 3;
 type Kind = ExobiologyTarget['kinds'][number];
 /** A planet has one species of a kind: where several could be it, "a Recepta". */
-const kindName = ({ genus, species }: Kind): string =>
+export const kindName = ({ genus, species }: Kind): string =>
   species.length > 1 ? `a ${genus}` : species[0];
 
 /** The life that counts towards a planet's worth, by name. */

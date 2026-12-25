@@ -11,6 +11,7 @@
   import SidePanel from '$lib/components/SidePanel.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
+  import { newInWords, type Whose } from './codex-mark';
   import {
     bonusBadge,
     bonusReason,
@@ -35,6 +36,7 @@
     mark,
     onmark,
     skipMeans,
+    whose = null,
     onclose,
   }: {
     target: ExobiologyTarget;
@@ -46,6 +48,8 @@
     onmark: (as: ExobiologyMark | null) => void;
     /** What Skip does, in a few words. */
     skipMeans: string;
+    /** Whose codex it goes by: the one who is picked, or all of theirs. */
+    whose?: Whose | null;
     onclose: () => void;
   } = $props();
 
@@ -116,6 +120,9 @@
           {#if find.sampled_at}You sampled it here on {onDay(
               find.sampled_at,
             )}.{/if}
+          {#if newInWords(find, whose)}<span data-testid="codex-new"
+              >{newInWords(find, whose)}.</span
+            >{/if}
         </dd>
       {/each}
       <dt>First-time bonus</dt>
