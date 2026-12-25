@@ -38,9 +38,10 @@ CARRIER_WHERE = frozenset({"CarrierLocation", "CarrierJumpRequest", "CarrierJump
 
 # The exploration lines, sent only when the member has chosen that, and the
 # fields sent of each. The same fields as the Account page's upload sends
-# (apps/api/src/edfinder_api/journal/event_contract.py), but for DEATHS; a test
+# (apps/api/src/edfinder_api/journal/event_contract.py), but for SENT_IN_PART; a test
 # checks it. The reader's number goes up with every field or kind added.
-EXPLORATION_READER = "edmc-plugin-exploration-v5"
+EXPLORATION_READER = "edmc-plugin-exploration-v6"
+CODEX = "CodexEntry"
 EXPLORED = {
     "FSDJump": ("StarSystem", "SystemAddress", "StarPos", "StarClass", "JumpDist", "FuelUsed", "FuelLevel"),
     "CarrierJump": ("StarSystem", "SystemAddress", "StarPos", "Body", "BodyID", "BodyType", "Docked",
@@ -61,6 +62,11 @@ EXPLORED = {
     "ScanOrganic": (
         "ScanType", "Genus", "Genus_Localised", "Species", "Species_Localised", "Variant", "Variant_Localised",
         "StarSystem", "SystemName", "SystemAddress", "Body", "BodyID", "BodyName", "WasLogged"),
+    # An entry in the game's codex: what was found and where. The place on the planet is part of
+    # what tells one find from another (journal/identity.py), so without it a line that the page
+    # sends too would count twice. What it paid and the plant's traits stay on this PC.
+    CODEX: ("EntryID", "Name", "Name_Localised", "SubCategory", "Category", "Region", "System", "SystemAddress",
+            "BodyID", "Latitude", "Longitude", "IsNewEntry"),
     "SellOrganicData": ("MarketID", "BioData"),
     "SellExplorationData": ("Systems", "Discovered", "BaseValue", "Bonus", "TotalEarnings"),
     "MultiSellExplorationData": ("Discovered", "BaseValue", "Bonus", "TotalEarnings"),
@@ -70,12 +76,14 @@ EXPLORED = {
     "Resurrect": ("Option",),
 }
 DEATHS = frozenset({"Died", "Resurrect"})
+# Of these the page's upload sends more than the plugin.
+SENT_IN_PART = DEATHS | {CODEX}
 # After these something is on board no longer, and what ED-Finder's pages say would be
 # lost by dying is wrong until they are sent: they do not wait for the next batch.
 OFF_THE_SHIP = frozenset({"SellOrganicData", "SellExplorationData", "MultiSellExplorationData", *DEATHS})
 # These carry the game's version too, from the lines that start a session.
 WITH_GAME_VERSION = frozenset({"FSSDiscoveryScan", "FSSAllBodiesFound", "FSSBodySignals", "Scan",
-                               "SAAScanComplete", "SAASignalsFound", "ScanOrganic", "SellOrganicData"})
+                               "SAAScanComplete", "SAASignalsFound", CODEX, "ScanOrganic", "SellOrganicData"})
 
 FID = re.compile(r"F[1-9][0-9]{0,19}\Z")
 JOURNAL_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")

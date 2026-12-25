@@ -87,9 +87,9 @@ export interface Box {
 export const SEND_EXPLORATION: Box = {
   name: 'Send my exploration to ED-Finder',
   sends:
-    'your jumps, scans, mapping, samples, sales of scans and samples, and deaths.',
+    'your jumps, scans, mapping, samples, codex entries, sales of scans and samples, and deaths.',
   gives: 'they come here as you play, and you need not upload them.',
-  sent: 'Those, each with its time, its place and the name of the journal file. Of a death: that it happened, and whether you kept your ship. Not where you land, and not codex entries. What you fly while EDMC is closed comes when you next start it, up to 60 days later. They are kept as an uploaded journal is.',
+  sent: 'Those, each with its time, its place and the name of the journal file. Of a death: that it happened, and whether you kept your ship. Of a codex entry: what you found and where, down to the spot on the planet if the game says, and not what it paid. Not where you land. What you fly while EDMC is closed comes when you next start it, up to 60 days later. They are kept as an uploaded journal is.',
 };
 
 /** The boxes in the plugin's settings. All are off until ticked. */

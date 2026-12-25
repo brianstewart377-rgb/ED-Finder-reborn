@@ -139,6 +139,7 @@ class Follower:
         self.clock = clock
         self.started = clock()
         self.files: dict[str, Followed] = {}
+        self.looked_back = False
         self.thread: Optional[threading.Thread] = None
         self.stopping = threading.Event()
 
@@ -222,6 +223,21 @@ class Follower:
         text = data[:end].decode("utf-8", errors="replace")
         return sum(1 for line in text.splitlines() if line.strip() and followed.reader.line(line))
 
+    def look_back(self) -> None:
+        """Once the member has said yes to codex entries: those of what was sent without them."""
+        kept, explore = self.sender.kept, self.sender.explore
+        if self.looked_back or kept is None or explore is None or not explore.codex():
+            return
+        from edfinder_missed import CODEX_OF_BEFORE
+        folder = self.folder()
+        if folder is None:
+            return
+        self.looked_back = True
+        lines = kept.look_for_codex(folder, self.clock())
+        if lines:
+            self.sender.add_exploration(lines, hurry=True)
+            self.sender.tell("Sending %s: %s line%s" % (CODEX_OF_BEFORE, "{:,}".format(len(lines)), "" if len(lines) == 1 else "s"))
+
     def start(self) -> None:
         self.thread = threading.Thread(target=self.run, name="ED-Finder journals", daemon=True)
         self.thread.start()
@@ -232,6 +248,7 @@ class Follower:
     def run(self) -> None:
         while not self.stopping.wait(FOLLOW_EVERY_SECONDS):
             try:
+                self.look_back()
                 self.look()
             except Exception as failure:  # noqa: BLE001 - keep following whatever one look meets
                 logger.warning("ED-Finder: reading the journals failed: %s", failure)

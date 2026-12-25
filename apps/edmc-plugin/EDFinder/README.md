@@ -326,7 +326,7 @@ upload. If you die before you sell a sample, its planet can come back.
 ## Send your exploration
 
 ED-Finder keeps the journals you upload on the Account page: where you have
-been, what you scanned and mapped, your samples and what you sold. The plugin
+been, what you scanned and mapped, your samples, your codex entries and what you sold. The plugin
 can send those as you play, and your deaths, so that you need not upload them. This is off until
 you switch it on:
 
@@ -340,14 +340,16 @@ you switch it on:
    **not** sent, until you press **OK, read**.
 
 - **What is sent:** your jumps (and your fleet carrier's, with you aboard), your
-  scans, mapping, samples, your sales of scans and samples, and your deaths. Each
+  scans, mapping, samples, codex entries, your sales of scans and samples, and your deaths. Each
   has its time and place, the name of the journal file, and your commander's
   Frontier ID. They go every couple of minutes; a sale or a death, and what
   waits before it, at once; and the rest when you close the game.
 - **Of a death:** that it happened, and whether you kept your ship. The
   Exobiology page then stops counting what you lost. Not who did it, and not
   what coming back cost.
-- **What is not:** where you land, and codex entries.
+- **Of a codex entry:** what you found, the region, the system and the planet, and where
+  on the planet if the game says. Not what it paid.
+- **What is not:** where you land.
 - **Who sees it:** Only you can see them, signed in to ED-Finder. They are kept
   with the journals you upload. A line that comes both ways counts once, so you
   can still upload.
@@ -357,6 +359,13 @@ you switch it on:
 If you ticked the box in version 0.6.0, its words left deaths out. So none is
 sent until you press **OK, send deaths too** in EDMC's main window. Then press
 **Send past journals** once for those before that.
+
+If you ticked it before version 0.17.0, its words left codex entries out. So none is sent until
+you open **File → Settings**, look at the **ED-Finder** tab and press **OK** with the box ticked. EDMC's main
+window says so once. Those of the flights the plugin has sent by itself, up to 60 days back,
+then go at once. For all the older ones press **Send past journals** once after that: it sends
+everything again, and what ED-Finder has already is not counted twice. Entries in journals you
+uploaded are there already.
 
 **While the box is empty**, ED-Finder does not know what you sell or lose, and its
 Exobiology page goes on showing what your last journals said. So EDMC's main window

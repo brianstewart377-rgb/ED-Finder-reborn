@@ -30,6 +30,9 @@ EXPLORE_SETTING = "edfinder_plugin_send_exploration"
 # Whether the member knows that the same box sends their deaths: YES once they
 # have ticked it beside words that say so, or pressed OK on the line about it.
 DEATHS_SETTING = "edfinder_plugin_send_deaths"
+# The same for their codex entries: YES once they have ticked the box beside words that name
+# them, or pressed OK in the settings with those words before them.
+CODEX_SETTING = "edfinder_plugin_send_codex"
 # Whether the member knows that the same box is empty: TOLD once EDMC's window has
 # said so, and LEFT_EMPTY once they have seen the box after that and pressed OK with
 # it empty, or have taken the tick out. Then it is not said again.
@@ -40,7 +43,7 @@ UNREAD_SETTING = "edfinder_plugin_unread"
 # How much of the journals ED-Finder has taken since the box was ticked (edfinder_missed.py).
 TAKEN_SETTING = "edfinder_plugin_taken"
 # The newest change of what is sent that this PC has been told of (tell_of_the_new).
-WORDS_SETTING, WORDS = "edfinder_plugin_words", "2"
+WORDS_SETTING, WORDS = "edfinder_plugin_words", "3"
 # Whether the member has ticked "Show my next exobiology target": YES, or
 # anything else (nothing, to start with) for no. Then how far they jump and how
 # far away to look, as they typed them; nothing for the plugin's own choice. And what
@@ -77,8 +80,8 @@ TELL_CARRIER_MEANS = (
     "only where the carrier was when you last docked at it.")
 SEND_EXPLORATION = "Send my exploration to ED-Finder"
 SEND_EXPLORATION_MEANS = (
-    "Sends your jumps, scans, mapping, samples, your sales of scans and samples, and your deaths, every couple of "
-    "minutes, for every commander you play on this PC. What you fly while EDMC is closed is sent when you next start "
+    "Sends your jumps, scans, mapping, samples, codex entries, your sales of scans and samples, and your deaths, every "
+    "couple of minutes, for every commander you play on this PC. What you fly while EDMC is closed is sent when you next start "
     "EDMC, up to 60 days later. Of a death it sends that it happened and whether you kept your "
     "ship, not who did it. ED-Finder keeps them with the journals you upload. Only you can see "
     "them. To send what is from before you ticked this, press OK and then \"Send past journals\". To stop, untick this and press OK: what "
@@ -97,6 +100,10 @@ NEW_LINE = (
 NEW_LINE_TICKED = (
     " And what you fly while EDMC is closed is sent when you next start it, from today on. For what is missing from before, "
     "press \"Send past journals\" once.")
+# For who had "Send my exploration" ticked before it covered these, once.
+NEW_LINE_CODEX = (
+    "ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press OK to send them. Until then none "
+    "is sent. For the older ones, press \"Send past journals\" after that.")
 # For who had "Show my next exobiology target" ticked before it had a choice, once.
 NEW_LINE_LOOK_FOR = (
     "New: your next exobiology target is now the best for all high-value species, not only Stratum Tectonicas, and the plugin "
@@ -132,8 +139,9 @@ def utc(seconds: float) -> str:
 
 
 def taken_from(now: float) -> str:
-    """Nothing has been taken yet of what is flown from now on."""
-    return json.dumps({"since": utc(now)})
+    """The box is ticked: nothing has been taken yet of what is flown from now on. And no
+    codex entry was held back that is to be looked for (edfinder_missed.py)."""
+    return json.dumps({"since": utc(now), "codex": True})
 
 
 COPY_NEXT = "Copy the next system's name when I am done here"
@@ -212,7 +220,8 @@ class ExploreChoice:
 
     The box covers deaths since version 0.7.0. A member who ticked it before
     that agreed to words that left them out, so theirs are kept back, and the
-    window says so, until they press OK there."""
+    window says so, until they press OK there. It covers codex entries since 0.17.0, and
+    theirs are kept back in the same way until they press OK in the settings."""
 
     def __init__(self, config: Callable[[], Any]):
         self.config = config
@@ -223,12 +232,16 @@ class ExploreChoice:
     def deaths(self) -> bool:
         return self.on() and self.config().get_str(DEATHS_SETTING) == YES
 
+    def codex(self) -> bool:
+        return self.on() and self.config().get_str(CODEX_SETTING) == YES
+
     def choose(self, on: bool, seen: bool = True) -> None:
         """Keep the choice. Called when the settings are saved. A box that was
         ticked already says nothing new about deaths: OK may have been pressed
         for something else in the settings. Nor does one left empty say that they
         want it so, unless they had been told and have ``seen`` it since: a member
-        who has just put their key in may not have read on."""
+        who has just put their key in may not have read on. To codex entries they say yes
+        with OK alone, if they have ``seen`` the box and its words."""
         config = self.config()
         if on:
             config.set(NOT_SENT_SETTING, "")
@@ -238,6 +251,8 @@ class ExploreChoice:
             config.set(DEATHS_SETTING, "")
         elif not self.on():
             config.set(DEATHS_SETTING, YES)
+        if not on or seen or not self.on():
+            config.set(CODEX_SETTING, YES if on else "")
         if on and not self.on():
             config.set(TAKEN_SETTING, taken_from(time.time()))
         elif not on:
@@ -297,10 +312,12 @@ def tell_of_the_new(config: Any, unread: Unread) -> None:
     if told == WORDS:
         return
     if config.get_str(KEY_SETTING):
-        if told != "1":
+        if told not in ("1", "2"):
             unread.say("new", NEW_LINE + (NEW_LINE_TICKED if config.get_str(EXPLORE_SETTING) == YES else ""))
-        if config.get_str(TARGET_SETTING) == YES:
+        if told != "2" and config.get_str(TARGET_SETTING) == YES:
             unread.say("look for", NEW_LINE_LOOK_FOR)
+        if config.get_str(EXPLORE_SETTING) == YES and config.get_str(CODEX_SETTING) != YES:
+            unread.say("codex", NEW_LINE_CODEX)
     config.set(WORDS_SETTING, WORDS)
 
 

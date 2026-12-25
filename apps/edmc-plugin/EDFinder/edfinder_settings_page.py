@@ -162,7 +162,9 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
         _answered_not_sent()
         if _explore_choice().on():
             _unread().take_back("past")
-            _show_unread()
+        if _explore_choice().codex() or not _explore_choice().on():
+            _unread().take_back("codex")
+        _show_unread()
     if _ui.get("target_var") is not None:
         look_for = next((word for word, name in LOOK_FOR.items() if name == _ui["look_var"].get()), "")
         _target_choice().choose(

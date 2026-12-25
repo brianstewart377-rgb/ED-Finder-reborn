@@ -74,8 +74,10 @@ and exobiology, so that the site is a one-stop shop. In this order:
   two minutes, to `POST /api/v1/plugin/journal`, and a line that comes from an
   upload too counts once. No table changed: the row of a file the plugin is
   following is brought up to date as the game writes more of it. Plugin 0.7.0
-  also sends deaths, once the member has said yes to that. Not sent, as the
-  owner has not agreed to them: landings and codex entries. The log itself
+  also sends deaths, once the member has said yes to that. Plugin 0.17.0 also
+  sends codex entries (the owner agreed on 25 December), once the member has said
+  yes to that too. Not sent, as the
+  owner has not agreed to them: landings. The log itself
   (#361) is beside the map, a day at a time, with the route drawn. It needed
   no table.
 - **6. Notes, where my carriers are, and named trips (22 December, built).**

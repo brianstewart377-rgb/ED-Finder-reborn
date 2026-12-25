@@ -43,7 +43,7 @@ you alone.
 
 And only if you tick "Send my exploration to ED-Finder" in the settings (it is
 not ticked to start with): the lines listed in ``EXPLORED``, which are your
-jumps, scans, mapping, samples, sales of scans and samples, and deaths. Of each
+jumps, scans, mapping, samples, codex entries, sales of scans and samples, and deaths. Of each
 line the fields named there are sent, with the time, the name of the journal
 file, the line's place in it and fingerprints of both. The site keeps them with
 the journals you upload, for you alone. The Account page's upload makes the same
@@ -52,7 +52,9 @@ the box in version 0.6.0, whose words left deaths out, no death is sent until yo
 press OK beside the line about it in EDMC's window. What you fly while EDMC is closed
 is sent when you next start it, from when you ticked the box and at most 60 days back:
 the plugin keeps, in EDMC's settings on this PC, how much of each file the site has
-taken. While the box is empty the window
+taken. If you ticked the box before version 0.17.0, whose words are the first to name codex
+entries, none is sent until you press OK in the settings with this tab before you; those of
+flights sent by then are looked for once, after that. While the box is empty the window
 says so, once each time EDMC runs, when you finish a sample, sell or die. Nothing is
 sent by that, and it is not said again once you have pressed OK with the box empty.
 

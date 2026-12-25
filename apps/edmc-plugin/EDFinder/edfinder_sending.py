@@ -22,14 +22,14 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from edfinder_choices import (
     AGAIN_AT_START, AGAIN_BY_BUTTON, PAST_NOT_SENT, REFUSED_BATCH, CarrierChoice, ExploreChoice, PlaceChoice, Unread)
-from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, Exploration, Place
+from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, CODEX, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, Exploration, Place
 
 if TYPE_CHECKING:
     from edfinder_life import Life
     from edfinder_missed import Taken
     from edfinder_target import NextTarget
 
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
@@ -347,6 +347,14 @@ class Sender:
             self.explore_hurry = False
         return False
 
+    def agreed(self, lines: "list[Exploration]") -> "list[Exploration]":
+        """Without the kinds that the member has not said yes to yet: those the box did not
+        cover when they ticked it."""
+        deaths = self.explore is not None and self.explore.deaths()
+        codex = self.explore is not None and self.explore.codex()
+        return [one for one in lines if (deaths or one.event["event_type"] not in DEATHS)
+                and (codex or one.event["event_type"] != CODEX)]
+
     # Called from the journals' thread, or from the past-journals thread.
     def add_exploration(self, lines: "list[Exploration]", hurry: bool = False, again: bool = False) -> None:
         """``again``: also those that ED-Finder has taken already."""
@@ -354,8 +362,7 @@ class Sender:
             return
         if self.kept is not None and not again:
             lines = self.kept.wanted(lines)
-        if self.explore is None or not self.explore.deaths():
-            lines = [one for one in lines if one.event["event_type"] not in DEATHS]
+        lines = self.agreed(lines)
         pushed_out = []
         with self.lock:
             self.explored.extend(lines)
