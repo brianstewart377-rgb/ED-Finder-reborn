@@ -14,7 +14,8 @@ held to these two lists by tests/test_my_data.py, so a table or a column that is
 added later has to be put in one of them.
 
 **Never in it:** keys, tokens, digests of them, what a sign-in is made of, and
-anything of another member. A build that is shared is its owner's; whoever helps
+anything of another member, nor what another member wrote about them (the note on
+their invite). A build that is shared is its owner's; whoever helps
 with it finds only what they said they would bring.
 
 **What is asked of the Pi.** One download at a time for the whole site. Each part
@@ -89,8 +90,9 @@ PARTS: Final[tuple[Part, ...]] = (
          "JOIN v3_identity.role r USING (role_id)",
          without={"role_id": "given by its name", "granted_by_account_id": "another member", "grant_source": _SITE}),
     Part("invite", "The invite you came in with.", "v3_identity.invite",
-         ("t.note", "t.made_at", "t.expires_at", "t.used_at"), ("t.invite_id",), "t.used_by_account_id",
-         without={"invite_id": _SITE, "secret_sha256": "a secret", "made_by_account_id": "another member",
+         ("t.made_at", "t.expires_at", "t.used_at"), ("t.invite_id",), "t.used_by_account_id",
+         without={"invite_id": _SITE, "note": "written by another member", "secret_sha256": "a secret",
+                  "made_by_account_id": "another member",
                   "cancelled_at": "an invite that was used is not cancelled"}),
     Part("pcs", "The PCs your plugin runs on, without their keys.", "v3_identity.plugin_key",
          ("t.label AS pc", "t.created_at", "t.last_used_at", "t.revoked_at"), ("t.plugin_key_id",), "t.account_id",
@@ -161,9 +163,10 @@ PARTS: Final[tuple[Part, ...]] = (
           "t.created_at"), ("t.content_sha256",),
          without={"journal_file_id": _SITE, "private_import_id": _SITE, "content_sha256": _SITE}),
     Part("journal_imports", "Each time journals came in.", "v3_private.private_import",
-         ("t.import_kind", "t.import_state", "t.imported_at", "t.withdrawn_at", "t.withdrawal_reason"),
+         ("t.import_kind", "t.import_state", "t.imported_at", "t.withdrawn_at"),
          ("t.imported_at", "t.private_import_id"),
-         without={"private_import_id": _SITE, "owner_commander_id": "each line says whose it is", "source_run_id": _SITE,
+         without={"private_import_id": _SITE, "owner_commander_id": "each line says whose it is",
+                  "withdrawal_reason": "need not be written by the member", "source_run_id": _SITE,
                   "artifact_id": _SITE}),
     Part("shared_facts", "Lines of your journals that were made ready to be shared.", "v3_private.private_fact",
          ("t.fact_kind", "t.fact_key", "t.fact_payload", "t.observed_at", "t.created_at", "t.withdrawn_at"),

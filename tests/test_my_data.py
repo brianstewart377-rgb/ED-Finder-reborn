@@ -90,6 +90,13 @@ def test_no_secret_is_asked_for_and_only_the_members_own_rows_are(part):
     assert part.name == "account" or "account_id" not in given.split("FROM (SELECT")[1]
 
 
+def test_what_somebody_else_wrote_about_the_member_is_not_given():
+    """The note on the invite they came in with, and why an import was taken back."""
+    for table, column in (("v3_identity.invite", "note"), ("v3_private.private_import", "withdrawal_reason")):
+        part = IN_THE_FILE[table]
+        assert column in part.without and not any(column in one for one in part.columns)
+
+
 class Rows:
     """A database of one part that has so many rows, and may break off after some pieces."""
 
@@ -218,12 +225,14 @@ def test_each_member_gets_all_of_theirs_and_nothing_of_anothers(members, monkeyp
         assert FIDS[other] not in files[who] and str(other) not in files[who]
         assert not [one for one in secrets if one in files[who]]
         assert found[who]["complete"] is True
+    # What the one who made the invite wrote about them was not written for them.
+    assert found[TWO]["invite"][0]["used_at"] and "from the squadron" not in files[TWO] and "from the squadron" not in files[ONE]
     # Whose they are is said by name, and long numbers are text.
     assert found[ONE]["notes"][0] | {"changed_at": ""} == {
         "system": "Sol", "system_id64": "10477373803", "bookmarked": True, "note": member_rows.AWKWARD, "changed_at": ""}
     assert found[ONE]["ships"][0]["commander"] == found[ONE]["commanders"][0]["commander"]
     assert found[TWO]["builds_helped"][0]["bringing"]["titanium"]["tonnes"] == 400
-    assert {one["shared_with"] for one in found[ONE]["builds_shared"]} == {"one commander"}
+    assert {one["shared_with"] for one in found[ONE]["builds_shared"]} == {"one commander", "all members"}
     assert "gaming PC, upstairs" not in files[ONE] and found[TWO]["pcs"][0]["pc"] == "gaming PC, upstairs"
     lines = [one["event_timestamp"] for one in found[ONE]["journal"]]
     assert lines == sorted(lines) and len(lines) > 5 and all(one.endswith("+00:00") for one in lines)

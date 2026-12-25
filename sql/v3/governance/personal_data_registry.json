@@ -415,7 +415,7 @@
       "logical_domain": "The owner's invite links: a digest of each link's secret, who it is for in the owner's words, its dates, and the account that came in with it",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "The note is about the person invited, who is used_by_account_id once they have come in; made_by_account_id is the owner who wrote it.",
-      "export_behavior": "Include the note and the dates of the invite the member came in with; never the digest of the secret.",
+      "export_behavior": "Include the dates of the invite the member came in with; never the note, which another member wrote, nor the digest of the secret.",
       "delete_withdraw_behavior": "Clear the note when the member it names asks for deletion; used_by_account_id is emptied when that account's row goes (ON DELETE SET NULL), and the rows go with the owner's account (ON DELETE CASCADE).",
       "retention_class": "AUTHORIZATION_HISTORY",
       "backup_deletion_ledger_behavior": "A link in a backup can let nobody in after its 14 days, and never holds the secret; backups expire under the nightly retention."
@@ -428,7 +428,7 @@
       "logical_domain": "The builds a member shares, each with the commanders they named or with all members",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id; with_commander_id names another member's commander.",
-      "export_behavior": "Include each shared build with the names of the commanders it is shared with, or that it is for all members, and since when.",
+      "export_behavior": "Include each shared build, whether it is shared with one commander or with all members, and since when; never which commander.",
       "delete_withdraw_behavior": "Deleted at once when the member stops sharing or removes the build; the rows go with the account and with the commander named (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Sharing that was stopped is not kept; backups expire under the nightly retention."
