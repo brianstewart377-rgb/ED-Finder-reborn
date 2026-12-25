@@ -248,6 +248,7 @@ def test_each_member_gets_all_of_theirs_and_nothing_of_anothers(members, monkeyp
     assert found[ONE]["notes"][0] | {"changed_at": ""} == {
         "system": "Sol", "system_id64": "10477373803", "bookmarked": True, "note": member_rows.AWKWARD, "changed_at": ""}
     assert found[ONE]["ships"][0]["commander"] == found[ONE]["commanders"][0]["commander"]
+    assert [one["put_in"] for one in found[ONE]["behind_edmc"][0]["stops"]] == [True, True]
     assert found[TWO]["builds_helped"][0]["bringing"]["titanium"]["tonnes"] == 400
     assert {one["shared_with"] for one in found[ONE]["builds_shared"]} == {"one commander", "all members"}
     assert "gaming PC, upstairs" not in files[ONE] and found[TWO]["pcs"][0]["pc"] == "gaming PC, upstairs"

@@ -8457,6 +8457,10 @@ export type RouteStop = {
      * Words
      */
     words?: string | null;
+    /**
+     * Put In
+     */
+    put_in?: boolean;
 };
 
 /**
@@ -9273,11 +9277,11 @@ export type TripWaiting = {
     /**
      * Trip Id
      */
-    trip_id: string;
+    trip_id?: string | null;
     /**
      * Name
      */
-    name: string;
+    name?: string | null;
     /**
      * Done
      */
@@ -9286,6 +9290,10 @@ export type TripWaiting = {
      * Stops
      */
     stops: number;
+    /**
+     * Behind
+     */
+    behind?: Array<string>;
 };
 
 /**

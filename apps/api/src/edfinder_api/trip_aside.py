@@ -1,44 +1,49 @@
-"""A planned trip that waits while its commander does something else: stops to
-buy at take the trip's place in EDMC (my_route.py: a commander has one next stop at
-a time), and so does an errand of a system or two. How far they were is kept here,
-and once the last of those stops is behind them, or they take them off, the trip is
-back at the stop it was at.
+"""The lists that stand behind what EDMC shows a commander, who has one next stop at a
+time (my_route.py).
 
-- Only a trip the member has planned (trips_ahead.py) can wait: its stops are kept
-  there, and not again here. So a trip that is changed meanwhile comes back as it
-  is then, at the system that was next; where that is no longer in it, at the count
-  it had. One that was deleted does not come back.
-- A stop or two put among those that are left (a place to sell at, a claim to buy) are
-  no other list: the trip goes along in it, and nothing waits.
-- Another planned trip takes its place for good, as it always has.
+**A trip that waits.** Stops to buy at take the place of a trip that is on its way in EDMC,
+whether it is one the member has planned or a claim to buy and its system alone. The trip
+is set aside as it is. Once the last of the shops is behind the commander, or they take the
+shopping off, it is back exactly as it was: its stops with their words, what was put among
+them, how many are behind, and its number. As everywhere on the site, EDMC has what was
+sent. A planned trip that is changed or deleted on its page meanwhile alters nothing in it;
+the page offers to send the changes.
+
+- Only stops to buy at set anything aside. Other systems take a trip's place for good, and
+  where a trip waits they take that of the shopping before it. One of the member's planned
+  trips sent takes the place of one that waits, too.
 - It waits for ``WAITS`` at most. After that the shopping simply ends.
-- It comes back once: taken off then, nothing is left.
 
-It is a mark of the member's (``v3_private.member_mark``, migration 057) of the
-kind ``trip_aside``, which no page is given: as its thing the commander's Frontier
-ID, the trip's number and the next system's, and marked with how many stops were
-behind them. One for each commander. Nothing of it is worked out by the plugin,
-which is told what is there after each move: an older one shows the trip too.
+**The list that has just ended.** When a trip comes back after a move, the list that ended
+is kept for ``CAN_UNDO``. The next move, if it is one back, has that list there again at the
+stop it was left at, and the trip waits as before: whoever pressed Next by mistake has not
+lost it. After any other move, new stops, or taking the trip off, it is gone. A trip that
+came back at its very first stop has nothing behind it to go back to, so there neither
+EDMC nor the page offers Back.
 
-What is read: while a trip is next in EDMC, or waits, the member's own marks of this
-kind by the table's key and their planned trips (``trips_ahead.TRIPS_MAX``, 20).
+Both are in ``v3_private.route_aside`` (migration 066), one row of each at most for a
+commander. Until it is applied nothing waits: what is sent takes the place of what was there.
+
+Nothing of it is worked out by the plugin, which is told what is there after each move: an
+older one shows the trip too. What is read are the member's own rows, by the table's key,
+and their planned trips (``trips_ahead.TRIPS_MAX``, 20) for the name of one that waits.
 """
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from datetime import timedelta
-import re
-from typing import Any, Final, NamedTuple, Optional
+from typing import Any, Final, Optional
 import uuid
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import member_marks, my_route, trips_ahead
-from edfinder_api.my_route import NOBODY, TRIP, Kept, MyRoute, RouteStop, RouteToSend
+from edfinder_api import my_route, trips_ahead
+from edfinder_api.my_route import ASIDE_TABLE, NOBODY, TRIP, Kept, MyRoute, RouteMove, RouteStop, RouteToSend
 from edfinder_api.trips_ahead import TripAhead
 
 WAITS: Final = timedelta(days=14)
-_THING: Final = re.compile(r"(F[1-9][0-9]{0,19})?:([0-9a-f-]{36}):([1-9][0-9]{0,18})\Z")
+CAN_UNDO: Final = timedelta(minutes=30)
+WAITING, ENDED = "waits", "ended"
 
 
 class TripWaiting(BaseModel):
@@ -48,31 +53,18 @@ class TripWaiting(BaseModel):
 
     # Whose it is; none where that was not said.
     commander: Optional[str] = None
-    trip_id: uuid.UUID
-    name: str
+    # Which of the member's planned trips it is, if it is one of them.
+    trip_id: Optional[uuid.UUID] = None
+    name: Optional[str] = None
     # How many stops are behind them, and how many there are.
     done: int
     stops: int
+    # The systems of those that are behind.
+    behind: list[str] = Field(default_factory=list)
 
 
-class Aside(NamedTuple):
-    fid: str
-    trip_id: uuid.UUID
-    next_system: str
-    done: int
-
-    @property
-    def thing(self) -> str:
-        return f"{self.fid}:{self.trip_id}:{self.next_system}"
-
-    def place_in(self, trip: TripAhead) -> int:
-        """The stop it comes back to: never past the end."""
-        place = next((at for at, stop in enumerate(trip.stops) if stop.system_id64 == self.next_system), self.done)
-        return min(place, len(trip.stops) - 1)
-
-
-def _unfinished(route: Optional[MyRoute]) -> bool:
-    return route is not None and route.done < len(route.stops)
+def _on_its_way(route: MyRoute) -> bool:
+    return route.kind == TRIP and route.done < len(route.stops)
 
 
 def planned(stops: Sequence[RouteStop], trips: Iterable[TripAhead]) -> Optional[TripAhead]:
@@ -89,111 +81,117 @@ def planned(stops: Sequence[RouteStop], trips: Iterable[TripAhead]) -> Optional[
     return best
 
 
-def goes_along(now: MyRoute, new: Sequence[RouteStop]) -> bool:
-    """Whether every stop that is still ahead in a list is in the new one too."""
-    return {stop.system_id64 for stop in now.stops[now.done:]} <= {stop.system_id64 for stop in new}
+async def _planned(conn: Any, account_id: uuid.UUID) -> list[TripAhead]:
+    return await trips_ahead.load(conn, account_id) if await trips_ahead.ready(conn) else []
 
 
-def to_keep(route: MyRoute, trips: Iterable[TripAhead], fid: str) -> Optional[Aside]:
-    """How far a list that is a planned trip is; None for any other, and for one that
-    has nothing of the trip left."""
-    if route.kind != TRIP or (trip := planned(route.stops, trips)) is None:
-        return None
-    place = {stop.system_id64: at for at, stop in enumerate(trip.stops)}
-    following = next((stop.system_id64 for stop in route.stops[route.done:] if stop.system_id64 in place), None)
-    return None if following is None else Aside(fid, trip.trip_id, following, place[following])
+async def _put(conn: Any, account_id: uuid.UUID, fid: str, why: str, route: MyRoute, done: int) -> None:
+    await conn.execute(
+        f"""
+        INSERT INTO {ASIDE_TABLE} (owner_account_id, journal_fid, why, route_id, kind, stops, stops_done, aside_at)
+        VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, now())
+        ON CONFLICT (owner_account_id, journal_fid, why) DO UPDATE
+           SET route_id = excluded.route_id, kind = excluded.kind, stops = excluded.stops,
+               stops_done = excluded.stops_done, aside_at = excluded.aside_at
+        """, account_id, fid, why, route.route_id, route.kind,
+        [stop.model_dump(exclude_defaults=True) for stop in route.stops], done)
 
 
-async def ready(conn: Any) -> bool:
-    return await member_marks.ready(conn) and await trips_ahead.ready(conn)
+async def _take(conn: Any, account_id: uuid.UUID, fid: Optional[str], why: str, lasts: timedelta) -> Optional[MyRoute]:
+    """What is kept for the commander, or else for nobody in particular; it is there no more.
+    None where there is nothing, or it was kept for too long."""
+    row = await conn.fetchrow(
+        f"""
+        DELETE FROM {ASIDE_TABLE}
+         WHERE owner_account_id = $1 AND why = $2 AND journal_fid = (
+               SELECT max(journal_fid) FROM {ASIDE_TABLE}
+                WHERE owner_account_id = $1 AND why = $2 AND journal_fid = ANY($3::text[]))
+        RETURNING journal_fid, route_id, kind, stops, stops_done, aside_at AS sent_at, aside_at > now() - $4::interval AS lasts
+        """, account_id, why, [fid or NOBODY, NOBODY], lasts)
+    return my_route.of_row(row) if row is not None and row["lasts"] else None
 
 
-async def _kept(conn: Any, account_id: uuid.UUID) -> list[Aside]:
-    found = []
-    for row in await conn.fetch(
-            f"SELECT thing, mark FROM {member_marks.TABLE} "
-            "WHERE owner_account_id = $1 AND kind = $2 AND changed_at > now() - $3::interval ORDER BY changed_at DESC",
-            account_id, member_marks.TRIP_ASIDE, WAITS):
-        read = _THING.match(row["thing"])
-        if read is not None and row["mark"].isdecimal():
-            found.append(Aside(read[1] or NOBODY, uuid.UUID(read[2]), read[3], int(row["mark"])))
-    return found
-
-
-async def _forget(conn: Any, account_id: uuid.UUID, fid: str) -> None:
-    await conn.execute(f"DELETE FROM {member_marks.TABLE} WHERE owner_account_id = $1 AND kind = $2 "
-                       "AND split_part(thing, ':', 1) = $3", account_id, member_marks.TRIP_ASIDE, fid)
+async def _show(conn: Any, where: Kept, account_id: uuid.UUID, fid: Optional[str], route: MyRoute) -> None:
+    """It is the commander's list again, as it was."""
+    await my_route.send(conn, where, account_id, RouteToSend(kind=route.kind, done=route.done, stops=route.stops),
+                        fid or NOBODY, route.route_id)
 
 
 async def before_sending(conn: Any, where: Kept, account_id: uuid.UUID, route: RouteToSend, fid: str) -> None:
     """These stops are about to take the place of what the commander has. Call it in the
     transaction that sends them, first."""
-    if not where.each or not await ready(conn):
+    if not where.aside:
         return
-    trips = await trips_ahead.load(conn, account_id)
-    if route.kind == TRIP and planned(route.stops, trips) is not None:
-        await _forget(conn, account_id, fid)
+    await _take(conn, account_id, fid, ENDED, CAN_UNDO)
+    if route.kind == TRIP:
+        if planned(route.stops, await _planned(conn, account_id)) is not None:
+            await _take(conn, account_id, fid, WAITING, WAITS)
         return
-    lists = await my_route.load(conn, where, account_id)
+    lists = [one for one in await my_route.load(conn, where, account_id) if _on_its_way(one)]
     now = next((one for whose in (fid or None, None) for one in lists if one.commander == whose), None)
-    if now is None or not _unfinished(now) or (route.kind == TRIP and goes_along(now, route.stops)):
+    if now is not None:
+        await _put(conn, account_id, fid, WAITING, now, now.done)
+
+
+async def _bring_back(conn: Any, where: Kept, account_id: uuid.UUID, fid: Optional[str]) -> bool:
+    trip = await _take(conn, account_id, fid, WAITING, WAITS)
+    if trip is not None:
+        await _show(conn, where, account_id, fid, trip)
+    return trip is not None
+
+
+async def _there(conn: Any, where: Kept, account_id: uuid.UUID, route_id: uuid.UUID) -> Optional[MyRoute]:
+    return next((one for one in await my_route.load(conn, where, account_id) if one.route_id == route_id), None)
+
+
+async def after_a_move(conn: Any, where: Kept, account_id: uuid.UUID, asked: RouteMove) -> None:
+    """A list has been moved: with its last stop behind them, the trip that waits is back.
+    Call it in the transaction that moved it."""
+    moved = await _there(conn, where, account_id, asked.route_id) if where.aside else None
+    if moved is None:
         return
-    kept = to_keep(now, trips, fid)
-    if kept is not None:
-        await _forget(conn, account_id, fid)
-        await conn.execute(
-            f"INSERT INTO {member_marks.TABLE} (owner_account_id, kind, thing, mark, changed_at) "
-            "VALUES ($1, $2, $3, $4, now())", account_id, member_marks.TRIP_ASIDE, kept.thing, str(kept.done))
+    await _take(conn, account_id, moved.commander, ENDED, CAN_UNDO)
+    if moved.done == len(moved.stops) and await _bring_back(conn, where, account_id, moved.commander):
+        await _put(conn, account_id, moved.commander or NOBODY, ENDED, moved, asked.was)
 
 
-async def bring_back(conn: Any, where: Kept, account_id: uuid.UUID, fid: Optional[str]) -> bool:
-    """The commander's trip that waits is their list again, if it is still there. Call it
-    in the transaction that ended the list before it."""
-    if not where.each or not await ready(conn):
+async def undo(conn: Any, where: Kept, account_id: uuid.UUID, asked: RouteMove) -> bool:
+    """One back, straight after a list has ended and the trip came back: that list is there
+    again where it was, and the trip waits. False for any other move, with the trip as it is."""
+    now = await _there(conn, where, account_id, asked.route_id) if where.aside and asked.done == asked.was - 1 else None
+    if now is None or now.done != asked.was or not _on_its_way(now):
         return False
-    aside = next((one for one in await _kept(conn, account_id) if one.fid in (fid or NOBODY, NOBODY)), None)
-    if aside is None:
+    ended = await _take(conn, account_id, now.commander, ENDED, CAN_UNDO)
+    if ended is None:
         return False
-    await _forget(conn, account_id, aside.fid)
-    trip = next((one for one in await trips_ahead.load(conn, account_id) if one.trip_id == aside.trip_id), None)
-    if trip is None or not trip.stops:
-        return False
-    await my_route.send(conn, where, account_id, RouteToSend(
-        kind=TRIP, done=aside.place_in(trip),
-        stops=[RouteStop(system_id64=stop.system_id64, system=stop.system, words=stop.words) for stop in trip.stops],
-    ), fid or NOBODY)
+    await _put(conn, account_id, now.commander or NOBODY, WAITING, now, now.done)
+    await _show(conn, where, account_id, now.commander, ended)
     return True
 
 
-async def after_a_move(conn: Any, where: Kept, account_id: uuid.UUID, route_id: uuid.UUID) -> bool:
-    """A list has been moved on: with its last stop behind them, the trip that waits is back."""
-    ended = next((one for one in await my_route.load(conn, where, account_id) if one.route_id == route_id), None)
-    if ended is None or _unfinished(ended):
-        return False
-    return await bring_back(conn, where, account_id, ended.commander)
-
-
-async def take_off(conn: Any, where: Kept, account_id: uuid.UUID, route_id: uuid.UUID) -> bool:
-    """Take a list off. True when the trip that waited behind it is there now."""
-    gone = next((one for one in await my_route.load(conn, where, account_id) if one.route_id == route_id), None)
-    if gone is None:
-        return False
+async def take_off(conn: Any, where: Kept, account_id: uuid.UUID, route_id: uuid.UUID) -> None:
+    """Take a list off. The trip that waited behind it is there then."""
+    gone = await _there(conn, where, account_id, route_id)
     await my_route.take_off(conn, where, account_id, route_id)
-    return await bring_back(conn, where, account_id, gone.commander)
+    if gone is not None and where.aside:
+        await _take(conn, account_id, gone.commander, ENDED, CAN_UNDO)
+        await _bring_back(conn, where, account_id, gone.commander)
 
 
 async def waiting(conn: Any, where: Kept, account_id: uuid.UUID, routes: Iterable[MyRoute],
                   ) -> tuple[list[TripWaiting], list[uuid.UUID]]:
-    """The trips that wait, and which of the lists would wait if others took their place."""
-    trips_next = [one for one in routes if one.kind == TRIP and _unfinished(one)]
-    if not where.each or not await ready(conn):
+    """The trips that wait, and which of the lists would wait if stops to buy at took their place."""
+    if not where.aside:
         return [], []
-    kept = await _kept(conn, account_id)
-    if not kept and not trips_next:
-        return [], []
-    trips = await trips_ahead.load(conn, account_id)
-    known = {trip.trip_id: trip for trip in trips if trip.stops}
-    return ([TripWaiting(commander=one.fid or None, trip_id=one.trip_id, name=known[one.trip_id].name,
-                         done=one.place_in(known[one.trip_id]), stops=len(known[one.trip_id].stops))
-             for one in kept if one.trip_id in known],
-            [one.route_id for one in trips_next if to_keep(one, trips, NOBODY) is not None])
+    kept = [one for row in await conn.fetch(
+        f"SELECT journal_fid, route_id, kind, stops, stops_done, aside_at AS sent_at FROM {ASIDE_TABLE} "
+        "WHERE owner_account_id = $1 AND why = $2 AND aside_at > now() - $3::interval ORDER BY journal_fid",
+        account_id, WAITING, WAITS) if (one := my_route.of_row(row)) is not None]
+    trips = await _planned(conn, account_id) if kept else []
+    found = []
+    for one in kept:
+        trip = planned(one.stops, trips)
+        found.append(TripWaiting(commander=one.commander, trip_id=trip and trip.trip_id, name=trip and trip.name,
+                                 done=one.done, stops=len(one.stops),
+                                 behind=[stop.system_id64 for stop in one.stops[:one.done]]))
+    return found, [one.route_id for one in routes if _on_its_way(one)]

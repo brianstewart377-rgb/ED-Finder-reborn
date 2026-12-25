@@ -5,7 +5,7 @@ An ordered list of stops with a kind, and how many of them are behind the
 commander. Two kinds: "buying", the stations of Haul's "Where to buy", and "trip",
 the systems of a trip that was planned (edfinder_api/trips_ahead.py). Sending one
 takes the place of the other: a commander has one next stop at a time. A planned
-trip then waits, and is back when the other list ends (edfinder_api/trip_aside.py).
+trip then waits, and is back when the shopping ends (edfinder_api/trip_aside.py).
 
 After the stations to buy at can come those that what was bought is for: a building
 site or the member's own carrier, a stop with no goods.
@@ -36,6 +36,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapte
 # One list for an account, before migration 060.
 TABLE = "v3_private.route"
 EACH_TABLE = "v3_private.commander_route"
+# The lists that stand behind them (trip_aside.py), migration 066.
+ASIDE_TABLE = "v3_private.route_aside"
 # A list of which it is not said whose it is.
 NOBODY = ""
 BUYING, TRIP = "buying", "trip"
@@ -74,10 +76,14 @@ class RouteStop(BaseModel):
     goods: list[RouteGood] = Field(default_factory=list, max_length=GOODS_MAX)
     # "Planet D 4 and D 6, worth about 174 M".
     words: Optional[Words] = None
+    # Of a trip: the page has put it among the others, a claim or a place to sell, and it is no
+    # stop of the trip itself. Said by whoever puts it in, so that nobody has to guess it.
+    put_in: bool = False
 
     def is_for(self, kind: str) -> bool:
         if kind == BUYING:
-            return self.market_id is not None and self.station is not None and self.words is None
+            return self.market_id is not None and self.station is not None and self.words is None \
+                and not self.put_in
         return self.market_id is None and self.station is None and self.arrival_ls is None and not self.goods
 
 
@@ -153,6 +159,8 @@ class Kept(NamedTuple):
     each: bool
     # Whether 056's table is there too, with what an earlier build has written.
     one: bool
+    # Whether a list can be kept whole behind them (066).
+    aside: bool = False
 
     @property
     def table(self) -> str:
@@ -161,12 +169,12 @@ class Kept(NamedTuple):
 
 async def kept(conn: Any) -> Optional[Kept]:
     """None where the site has no place for them yet."""
-    row = await conn.fetchrow("SELECT to_regclass($1) IS NOT NULL AS each, to_regclass($2) IS NOT NULL AS one",
-                              EACH_TABLE, TABLE)
-    return Kept(row["each"], row["one"]) if row["each"] or row["one"] else None
+    row = await conn.fetchrow("SELECT to_regclass($1) IS NOT NULL AS each, to_regclass($2) IS NOT NULL AS one, "
+                              "to_regclass($3) IS NOT NULL AS aside", EACH_TABLE, TABLE, ASIDE_TABLE)
+    return Kept(row["each"], row["one"], row["each"] and row["aside"]) if row["each"] or row["one"] else None
 
 
-def _route(row: Any) -> Optional[MyRoute]:
+def of_row(row: Any) -> Optional[MyRoute]:
     """The row as this build knows it; none for a kind that a later one made."""
     if row is None or row["kind"] not in (BUYING, TRIP):
         return None
@@ -201,7 +209,7 @@ async def load(conn: Any, where: Kept, account_id: uuid.UUID) -> list[MyRoute]:
     rows = await conn.fetch(
         f"SELECT {whose}, route_id, kind, stops, stops_done, sent_at FROM {where.table} "
         "WHERE owner_account_id = $1 ORDER BY sent_at DESC, route_id", account_id)
-    return [route for row in rows if (route := _route(row)) is not None]
+    return [route for row in rows if (route := of_row(row)) is not None]
 
 
 async def of_commander(conn: Any, where: Kept, account_id: uuid.UUID, fid: Optional[str],
@@ -221,7 +229,7 @@ async def of_commander(conn: Any, where: Kept, account_id: uuid.UUID, fid: Optio
         if own is not None:
             await conn.execute("DELETE FROM v3_private.commander_route WHERE owner_account_id = $1 AND route_id = $2",
                                account_id, own.route_id)
-        return _route(await conn.fetchrow(
+        return of_row(await conn.fetchrow(
             """
             UPDATE v3_private.commander_route SET journal_fid = $3
              WHERE owner_account_id = $1 AND journal_fid = $2
@@ -231,10 +239,12 @@ async def of_commander(conn: Any, where: Kept, account_id: uuid.UUID, fid: Optio
             """, account_id, NOBODY, fid))
 
 
-async def send(conn: Any, where: Kept, account_id: uuid.UUID, route: RouteToSend, fid: str = NOBODY) -> None:
+async def send(conn: Any, where: Kept, account_id: uuid.UUID, route: RouteToSend, fid: str = NOBODY,
+               number: Optional[uuid.UUID] = None) -> None:
     """Keep these stops for this commander, in the place of any sent to them
-    before, and of a list that is nobody's. Call it in a transaction."""
-    told = (uuid.uuid4(), route.kind, [stop.model_dump(exclude_defaults=True) for stop in route.stops], route.done)
+    before, and of a list that is nobody's. ``number``: of a list that is there
+    again, which keeps its own. Call it in a transaction."""
+    told = (number or uuid.uuid4(), route.kind, [stop.model_dump(exclude_defaults=True) for stop in route.stops], route.done)
     if not where.each:
         await conn.execute(
             """

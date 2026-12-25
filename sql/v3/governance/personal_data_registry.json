@@ -473,11 +473,24 @@
       "backup_deletion_ledger_behavior": "Stops that were taken off or replaced are not kept; backups expire under the nightly retention."
     },
     {
+      "data_class": "The lists that stand behind what EDMC shows a commander",
+      "schema": "v3_private",
+      "relation": "route_aside",
+      "relation_fq": "v3_private.route_aside",
+      "logical_domain": "At most two lists of stops a commander, by the Frontier ID: a trip that waits while they shop, and the list that has just ended, so that the last move can be taken back",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id; journal_fid names the commander.",
+      "export_behavior": "Include whose they are, why each is kept, the stops, how many were done and when it was put there.",
+      "delete_withdraw_behavior": "Deleted when the list is back in EDMC, when another takes its place or when the member moves on; not used after 14 days, or 30 minutes for one that has ended. The rows go with the account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Only the present ones are kept, so a backup holds two for each commander at most; backups expire under the nightly retention."
+    },
+    {
       "data_class": "What a member marked",
       "schema": "v3_private",
       "relation": "member_mark",
       "relation_fq": "v3_private.member_mark",
-      "logical_domain": "The planets a member marked done or skipped on Exobiology or skipped in EDMC's window, the systems nobody has reported that they marked done or skipped there, which builds they have Haul add up, the factions of the game they follow (two at most), the news they have put away, when they were last on the front page with what it had told them by then, the night a system came on their own list, and each time they said that a commander of theirs had nothing on board any more, with that commander's number in ED-Finder, and the trip that is set aside while a commander of theirs shops: that commander's Frontier ID, which trip, the next system and how many stops were behind them",
+      "logical_domain": "The planets a member marked done or skipped on Exobiology or skipped in EDMC's window, the systems nobody has reported that they marked done or skipped there, which builds they have Haul add up, the factions of the game they follow (two at most), the news they have put away, when they were last on the front page with what it had told them by then, the night a system came on their own list, and each time they said that a commander of theirs had nothing on board any more, with that commander's number in ED-Finder",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id.",
       "export_behavior": "Include what was marked, what it was marked as, and when.",
