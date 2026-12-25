@@ -15,8 +15,9 @@ Wants=network-online.target
 # When a run has ended, run Find's usual first searches once, so they are
 # quick again (edfinder-find-warmup.service). After a failed run too: it has
 # read just as much, and most often only one part of it went wrong.
-OnSuccess=edfinder-find-warmup.service
-OnFailure=edfinder-find-warmup.service
+# After it, the next pictures for My codex (edfinder-codex-pictures.service).
+OnSuccess=edfinder-find-warmup.service edfinder-codex-pictures.service
+OnFailure=edfinder-find-warmup.service edfinder-codex-pictures.service
 
 [Service]
 Type=oneshot
