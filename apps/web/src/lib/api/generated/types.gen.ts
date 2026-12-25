@@ -8088,6 +8088,36 @@ export type PluginTrackerGood = {
 };
 
 /**
+ * PopulationSince
+ */
+export type PopulationSince = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Mine
+     */
+    mine: boolean;
+    /**
+     * Population
+     */
+    population?: number | null;
+    /**
+     * Read At
+     */
+    read_at?: string | null;
+    /**
+     * Since
+     */
+    since?: string | null;
+    /**
+     * Population Then
+     */
+    population_then?: number | null;
+};
+
+/**
  * PortEconomyV1
  */
 export type PortEconomyV1 = {
@@ -12999,6 +13029,36 @@ export type GetFactionHistoryResponses = {
 };
 
 export type GetFactionHistoryResponse = GetFactionHistoryResponses[keyof GetFactionHistoryResponses];
+
+export type GetPopulationSinceData = {
+    body?: never;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/my-factions/{system_id64}/population';
+};
+
+export type GetPopulationSinceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPopulationSinceError = GetPopulationSinceErrors[keyof GetPopulationSinceErrors];
+
+export type GetPopulationSinceResponses = {
+    /**
+     * Successful Response
+     */
+    200: PopulationSince;
+};
+
+export type GetPopulationSinceResponse = GetPopulationSinceResponses[keyof GetPopulationSinceResponses];
 
 export type GetCanClaimData = {
     body: CanClaimAsked;

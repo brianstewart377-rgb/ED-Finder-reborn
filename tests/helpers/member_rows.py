@@ -212,6 +212,8 @@ ROWS: list[tuple[str, str, tuple]] = [
     ("v3_state.faction_reading",
      "INSERT INTO v3_state.faction_reading (system_id64, read_at, faction_name, influence, is_controlling) "
      "VALUES (%s, %s, 'Mother Gaia', 0.42, true), (%s, %s, 'Sol Workers'' Party', 0.17, false)", (SOL, WHEN, SOL, WHEN)),
+    ("v3_state.population_reading",
+     "INSERT INTO v3_state.population_reading (system_id64, read_at, population) VALUES (%s, %s, 22780919531)", (SOL, WHEN)),
     ("v3_observe.station_sighting",
      "INSERT INTO v3_observe.station_sighting (source, market_id, system_id64, station_name, economies, services, "
      "state_sha256, source_record_ts, observed_at) VALUES ('eddn', 128016640, %s, 'Abraham Lincoln', "

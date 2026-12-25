@@ -76,7 +76,7 @@ import psycopg
 
 from . import apply as galaxy
 from . import commodities
-from . import faction_history
+from . import faction_history, population_history
 from .stream import SpanshStream
 
 BATCH_STATIONS = 2_000
@@ -441,6 +441,18 @@ def _keep_faction_history(connection: psycopg.Connection[Any]) -> list[str]:
     return []
 
 
+def _keep_population_history(connection: psycopg.Connection[Any]) -> list[str]:
+    """And how many people lived in the same systems."""
+    try:
+        report = population_history.keep(connection)
+    except psycopg.Error as error:
+        galaxy.say(f"Population history: FAILED: {galaxy._reason(error)}")
+        return [f"The population history is not up to date: {galaxy._reason(error)}."]
+    for line in report.lines():
+        galaxy.say(line)
+    return []
+
+
 def _when(text: str) -> datetime:
     value = datetime.fromisoformat(text)
     if value.tzinfo is None:
@@ -470,7 +482,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if connection is None:
         return galaxy.EXIT_NO_CONNECTION
     with connection:
-        failures = _keep_faction_history(connection)
+        failures = _keep_faction_history(connection) + _keep_population_history(connection)
         galaxy.say(f"Keeping Haul's markets from {args.file.name} (made {made:%Y-%m-%d %H:%M} UTC)")
         try:
             report = keep(connection, args.file, made, minutes=args.minutes)

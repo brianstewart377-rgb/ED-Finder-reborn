@@ -8,6 +8,8 @@
   that a faction they follow is in. Which they follow is a mark
   (routers/member_marks.py).
 - ``GET /api/v1/my-factions/{system}/history``: the last weeks of one of them.
+- ``GET /api/v1/my-factions/{system}/population``: how many people live in one of
+  them, and how many did on the first day that was counted for the member.
 
 The first says only what the game shows everybody. History is given only to a
 member who has the system as their own, or follows a faction that is in it, and
@@ -121,6 +123,21 @@ class FactionHistory(BaseModel):
     readings: list[FactionReading]
 
 
+class PopulationSince(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ready: bool
+    # Whether the system is one of the member's own. If not, nothing is said.
+    mine: bool
+    # As last read in the game, and when.
+    population: Optional[int] = None
+    read_at: Optional[datetime] = None
+    # The first day that is counted for the member, and how many there were.
+    # Empty until the first night.
+    since: Optional[datetime] = None
+    population_then: Optional[int] = None
+
+
 async def _member(request: Request) -> AuthenticatedUser:
     user = await get_request_user(request)
     if user is None:
@@ -204,6 +221,26 @@ async def get_faction_history(
         if row.is_controlling:
             one.controlling = row.faction_name
     return FactionHistory(ready=ready, mine=mine, readings=list(found.values()))
+
+
+@router.get("/my-factions/{system_id64}/population", response_model=PopulationSince, operation_id="getPopulationSince")
+@limiter.limit("120/minute")
+async def get_population_since(
+    request: Request, response: Response, system_id64: SystemInPath, pool: asyncpg.Pool = Depends(get_pool),
+) -> PopulationSince:
+    """How a system the member has as their own has grown."""
+    user = await _member(request)
+    response.headers.update(PRIVATE)
+    async with pool.acquire() as conn:
+        ready = await kept.people_ready(conn)
+        mine = await kept.is_own(conn, user.account_id, system_id64)
+        if not (ready and mine):
+            return PopulationSince(ready=ready, mine=mine)
+        now = (await kept.pictures(conn, [system_id64], user.account_id)).get(system_id64)
+        then = await kept.people_then(conn, user.account_id, system_id64)
+    return PopulationSince(
+        ready=True, mine=True, population=now.population if now else None, read_at=now.read_at if now else None,
+        since=then.since if then else None, population_then=then.population if then else None)
 
 
 def _rounded(shares: dict[str, float]) -> dict[str, float]:

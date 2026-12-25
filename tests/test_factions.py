@@ -45,12 +45,13 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool, get_readonly_pool  # noqa: E402
 from edfinder_api.routers import factions as route  # noqa: E402
-from spansh_delta import faction_history, haul_markets  # noqa: E402
+from spansh_delta import faction_history, haul_markets, population_history  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "sql/v3/migrations/048_v3_faction_history.sql"
+POPULATION = ROOT / "sql/v3/migrations/065_v3_population_history.sql"
 FIXTURES = ROOT / "tests/fixtures/factions"
 FOR_THE_WEB = ROOT / "apps/web/cypress/fixtures/journeys"
 RECORDS = {one["name"]: one for one in json.loads((FIXTURES / "spansh-systems.json").read_text("utf-8"))}
@@ -117,9 +118,9 @@ def test_only_a_signed_in_member_has_systems_and_history(monkeypatch):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=an_app(NoDatabase())),
                                      base_url="http://factions.test") as client:
             return [(await client.get(address)).status_code for address in (
-                "/api/v1/my-factions", f"/api/v1/my-factions/{SOL}/history",
+                "/api/v1/my-factions", f"/api/v1/my-factions/{SOL}/history", f"/api/v1/my-factions/{SOL}/population",
                 "/api/v1/systems/0/factions", "/api/v1/systems/sol/factions")]
-    assert asyncio.run(run()) == [401, 401, 422, 422]
+    assert asyncio.run(run()) == [401, 401, 401, 422, 422]
 
 
 def test_a_state_that_has_only_just_gone_is_not_a_state():
@@ -157,6 +158,26 @@ def test_the_migration_creates_two_tables_and_nothing_else():
     assert "account" not in public and "v3_private" not in public
 
 
+def test_the_migration_for_the_population_creates_one_table_and_nothing_else():
+    text = POPULATION.read_text(encoding="utf-8")
+    code = "\n".join(line.split("--", 1)[0] for line in text.splitlines())
+    assert re.findall(r"CREATE TABLE IF NOT EXISTS (\S+)", code) == [factions.PEOPLE]
+    assert re.findall(r"\b(INSERT|UPDATE|DELETE|TRUNCATE|DROP|ALTER|COPY|SELECT)\b", code) == []
+    assert "SET LOCAL lock_timeout = '5s';" in text and "account" not in code
+    assert f"-- Seen by:\n--   to_regclass('{factions.PEOPLE}') IS NOT NULL\n" in text
+
+
+def test_a_failure_with_the_population_is_heard_of_and_takes_nothing_with_it(monkeypatch, capsys):
+    import psycopg
+
+    def broken(_connection):
+        raise psycopg.OperationalError("canceling statement due to lock timeout 1797859222")
+    monkeypatch.setattr(haul_markets.population_history, "keep", broken)
+    (told,) = haul_markets._keep_population_history(APretendConnection())
+    assert told.startswith("The population history is not up to date: canceling") and "1797859222" not in told
+    assert "Population history: FAILED: canceling" in capsys.readouterr().out
+
+
 class APretendConnection:
     def __enter__(self):
         return self
@@ -182,6 +203,9 @@ def test_the_markets_are_kept_whether_or_not_the_history_is_and_a_failure_is_hea
     monkeypatch.setattr(haul_markets.faction_history, "keep", history)
     monkeypatch.setattr(haul_markets, "keep", lambda *_args, **_options: (
         kept.append(True) or haul_markets.MarketsReport(whole_file=True)))
+    # The population beside it is kept whatever becomes of the factions, and the other way round.
+    monkeypatch.setattr(haul_markets.population_history, "keep", lambda _connection: (
+        population_history.PopulationReport(systems=9, written=2)))
     code = haul_markets.main(["apply", str(stations), "--minutes", "40"])
     said = capsys.readouterr().out
     assert kept == [True] and "The whole file was read." in said
@@ -190,6 +214,7 @@ def test_the_markets_are_kept_whether_or_not_the_history_is_and_a_failure_is_hea
         # Named last, where the email about a failed run has it.
         assert said.rstrip().splitlines()[-1].startswith("  The factions' history is not up to date: canceling")
         assert "1797859222" not in said
+        assert "Population history: 2 of 9 systems had a new figure; 0 old ones dropped." in said
     else:
         assert code == 0 and "9 systems on the lists of 2 members; 4 had a new reading (17 rows" in said
         assert said.rstrip().endswith("DONE")
@@ -218,8 +243,9 @@ def factions_database():
 @pytest.fixture
 def database(factions_database, monkeypatch):
     # Again, over tables that are there: the owner may press it twice.
-    factions_database.execute(MIGRATION.read_text(encoding="utf-8"))
-    for table in (factions.READINGS, factions.WATCH, factions.CLAIMS, factions.PLANS, factions.NOTES,
+    for migration in (MIGRATION, POPULATION):
+        factions_database.execute(migration.read_text(encoding="utf-8"))
+    for table in (factions.READINGS, factions.PEOPLE, factions.WATCH, factions.CLAIMS, factions.PLANS, factions.NOTES,
                   factions.MARKS, factions.SEEN, "v3_state.system_state"):
         factions_database.execute(f"DELETE FROM {table}")
     limiter.reset()
@@ -790,3 +816,146 @@ def test_before_062_every_answer_is_the_nights(database):
     finally:
         database.execute("ALTER TABLE v3_observe.system_seen_away RENAME TO system_seen")
     assert empty[0] == empty[1] == empty[2]
+
+
+# -- how many people live there (migration 065) ----------------------------------------------------
+
+
+def lived(name: str, days_ago: float, population: int) -> dict:
+    """A real record as if so many had lived there then."""
+    return {**read(name, days_ago), "population": population}
+
+
+def a_count(connection, *records: dict) -> population_history.PopulationReport:
+    """A night: the refresh, the lists and the factions, and then the population."""
+    a_night(connection, *records)
+    return population_history.keep(connection)
+
+
+def counted(connection) -> list[tuple]:
+    return connection.execute(f"SELECT system_id64, population FROM {factions.PEOPLE} ORDER BY 1, read_at").fetchall()
+
+
+def people(connection, who: str = "mine", system: int = LYNCIS) -> dict:
+    return ask(connection, (who, f"/my-factions/{system}/population"))[0]
+
+
+def the_day(record: dict) -> str:
+    return record["date"]
+
+
+@pg
+def test_a_figure_is_kept_only_when_it_is_another_one(database):
+    claimed(database, LYNCIS)
+    # Before the first night the figure is there, and nothing to compare it with.
+    the_refresh(database, first := lived("32 Lyncis", 9, 9_300), lived("Achenar", 9, 5))
+    assert people(database) == {"ready": True, "mine": True, "population": 9_300, "read_at": the_day(first),
+                                "since": None, "population_then": None}
+    assert (report := population_history.keep(database)).written == 0 and report.systems == 0
+    assert a_count(database).written == 1 and counted(database) == [(LYNCIS, 9_300)]
+    # Again, and somebody came by where as many live as before.
+    assert a_count(database).written == a_count(database, lived("32 Lyncis", 8, 9_300)).written == 0
+    assert a_count(database, lived("32 Lyncis", 5, 11_000)).written == 1
+    assert a_count(database, last := lived("32 Lyncis", 2, 12_400)).written == 1
+    assert counted(database) == [(LYNCIS, 9_300), (LYNCIS, 11_000), (LYNCIS, 12_400)]
+    assert people(database) == {"ready": True, "mine": True, "population": 12_400, "read_at": the_day(last),
+                                "since": the_day(first), "population_then": 9_300}
+    assert people(database, "theirs") == {"ready": True, "mine": False, "population": None, "read_at": None,
+                                          "since": None, "population_then": None}
+
+
+@pg
+def test_who_has_a_system_later_is_told_no_more_than_if_nobody_had_had_it(database):
+    before, today = lived("32 Lyncis", 9, 9_300), lived("32 Lyncis", 2, 12_400)
+    # Once with another member who had it all along, and nothing changed on the last visit; once without.
+    told = []
+    for somebody_had_it in (True, False):
+        for table in (factions.WATCH, factions.PEOPLE, factions.NOTES, factions.CLAIMS, "v3_state.system_state"):
+            database.execute(f"DELETE FROM {table}")
+        if somebody_had_it:
+            claimed(database, LYNCIS)
+        a_count(database, before)
+        a_count(database, lived("32 Lyncis", 5, 12_400))
+        bookmarked(database, LYNCIS, THEIRS)
+        # The day they put it on their list, and the night after it.
+        told.append([people(database, "theirs"), a_count(database, today) and people(database, "theirs")])
+    assert told[0] == told[1]
+    assert told[0][1] == {"ready": True, "mine": True, "population": 12_400, "read_at": the_day(today),
+                          "since": the_day(today), "population_then": 12_400}
+
+
+@pg
+def test_what_is_on_nobodys_list_goes_the_same_night(database, monkeypatch):
+    monkeypatch.setattr(population_history, "DROP_ROWS", 1)
+    claimed(database, LYNCIS)
+    bookmarked(database, ACHENAR)
+    bookmarked(database, ACHENAR, THEIRS)
+    a_count(database, lived("32 Lyncis", 9, 9_300), lived("Achenar", 9, 5))
+    a_count(database, lived("32 Lyncis", 5, 11_000), lived("Achenar", 5, 6))
+    for table in (factions.CLAIMS, factions.NOTES):
+        database.execute(f"DELETE FROM {table} WHERE owner_account_id = %s", (MINE,))
+    assert people(database)["mine"] is False
+    assert a_count(database).dropped == 2 and counted(database) == [(ACHENAR, 5), (ACHENAR, 6)]
+
+
+@pg
+def test_what_a_player_saw_since_the_night_is_the_newest_figure(database):
+    claimed(database, LYNCIS)
+    a_count(database, first := lived("32 Lyncis", 9, 9_300))
+    days_pass(database)
+    came_by = seen(database, "32 Lyncis", 0.1, population=12_400)
+    answer = people(database)
+    assert (answer["population"], answer["population_then"]) == (12_400, 9_300)
+    assert (at(answer["read_at"]), answer["since"]) == (came_by, the_day(first))
+    # The night's work keeps the night's figure, never this one.
+    assert population_history.keep(database).written == 0 and counted(database) == [(LYNCIS, 9_300)]
+
+
+@pg
+@pytest.mark.parametrize("gone", [factions.PEOPLE, factions.WATCH])
+def test_the_night_and_the_page_do_without_the_table(database, gone):
+    claimed(database, LYNCIS)
+    the_refresh(database, read("32 Lyncis", 1))
+    schema, name = gone.split(".")
+    database.execute(f"ALTER TABLE {gone} RENAME TO {name}_away")
+    try:
+        assert population_history.keep(database).lines() == ["Population history: " + population_history.NOT_KEPT]
+        assert people(database)["ready"] is False and people(database)["population"] is None
+    finally:
+        database.execute(f"ALTER TABLE {schema}.{name}_away RENAME TO {name}")
+
+
+@pg
+def test_the_web_apps_own_answer_is_the_sites(database):
+    claimed(database, LYNCIS)
+    a_count(database, RECORDS["32 Lyncis"])
+    assert people(database) == json.loads((FOR_THE_WEB / "factions/32-lyncis-population.json").read_text("utf-8"))
+
+
+@pg
+def test_the_population_is_found_by_the_primary_key(database):
+    import psycopg
+
+    the_refresh(database, read("32 Lyncis", 0.1))
+    # Made-up rows, only for their number.
+    database.execute(f"INSERT INTO {factions.PEOPLE} SELECT system, now() - night * interval '1 day', night "
+                     "FROM generate_series(1, 2000) AS system, generate_series(1, 50) AS night")
+    database.execute(f"INSERT INTO {factions.WATCH} SELECT %s, system, now() - interval '20 days' "
+                     "FROM generate_series(1, 400) AS system", (MINE,))
+    for table in (factions.PEOPLE, factions.WATCH):
+        database.execute(f"ANALYZE {table}")
+
+    class OneRow(Written):
+        async def fetchrow(self, statement, *values):
+            await self.fetch(statement, *values)
+    asked = OneRow()
+    asyncio.run(factions.people_then(asked, MINE, 7))
+    ((statement, values),) = asked.statements
+    plans = [_prepared(database, statement, values, "EXPLAIN (FORMAT JSON) ")[0][0],
+             psycopg.ClientCursor(database).execute("EXPLAIN (FORMAT JSON) " + population_history.NEW_FIGURES,
+                                                    {"systems": [LYNCIS, 5, 6]}).fetchone()[0]]
+    for plan in plans:
+        nodes = list(plan_nodes((json.loads(plan) if isinstance(plan, str) else plan)[0]["Plan"]))
+        assert any(node.get("Index Name") == "population_reading_pkey" for node in nodes), nodes
+        assert not [node for node in nodes
+                    if node["Node Type"] == "Seq Scan" and node["Relation Name"] == "population_reading"], nodes

@@ -131,10 +131,10 @@ DEFAULTS: Dict[str, str] = {
     # it is lost for good. Empty: leave it out.
     "EDFINDER_BACKUP_SIGHTINGS_SCHEMAS": "v3_observe",
     # And single tables, in a third file, from parts of the database that are
-    # otherwise made again every night. The readings of factions are kept from
-    # day to day, and Spansh's files only have the newest one. A table that is
-    # not there yet is said and left out. Empty: none.
-    "EDFINDER_BACKUP_TABLES": "v3_state.faction_reading",
+    # otherwise made again every night. The readings of factions and of
+    # populations are kept from day to day, and Spansh's files only have the
+    # newest one. A table that is not there yet is said and left out. Empty: none.
+    "EDFINDER_BACKUP_TABLES": "v3_state.faction_reading v3_state.population_reading",
     "EDFINDER_BACKUP_SETTINGS": "/opt/edfinder/deploy.conf",
     # The folder where this machine keeps its passwords and keys. Never
     # copied (the backup drive is not locked): only the names of what is in it

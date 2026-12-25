@@ -25,6 +25,7 @@
     percent as inPercent,
     standing,
   } from '$lib/features/factions/factions';
+  import PopulationSince from '$lib/features/factions/PopulationSince.svelte';
   import SystemFactions from '$lib/features/factions/SystemFactions.svelte';
   import NotesPanel from '$lib/features/notes/NotesPanel.svelte';
   import StationSeen from '$lib/features/ports/StationSeen.svelte';
@@ -664,6 +665,7 @@
               <dt>Stations</dt>
               <dd>{integer(detail.data.stations.length)}</dd>
             </div>
+            <PopulationSince {id64} active={tab === 'overview'} />
             {#if ruler}
               <div data-run-by>
                 <dt>Run by</dt>

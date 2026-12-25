@@ -52,12 +52,15 @@ python3 apps/importer/src/spansh_system_state.py --snapshot galaxy_stations.json
 A load is one transaction. If the file is cut off or anything fails, nothing
 changes. A newer record always wins over an older one.
 
-The one history kept is of the factions in members' own systems
+A history is kept of the factions in members' own systems
 (`v3_state.faction_reading`, migration `048`): one reading a night, for a year.
 It is written straight after the refresh, at the start of the run that keeps
 Haul's markets (`apps/importer/src/spansh_delta/faction_history.py`, inside the
 API image). Which systems those are is in `v3_private.faction_watch`, and no
-answer of the site says that another member has one.
+answer of the site says that another member has one. Right after it, how many
+people live in the same systems is kept too (`v3_state.population_reading`,
+migration `065`, `population_history.py`): a row only when the number has changed,
+for as long as some member has the system.
 
 ## Deploying
 
@@ -604,7 +607,7 @@ of thing:
 | Command | What it does |
 |---|---|
 | `check` | Says what a backup would do and whether there is room. Changes nothing. |
-| `small` | Backs up what cannot be made again: everything users have written (`v3_identity`, `v3_private`), what the EDDN listener has gathered (`v3_observe`, in a file of its own), the history of the factions in members' systems (`v3_state.faction_reading`, in another) and the machine's settings files that hold no password or key. It began as a few megabytes and a minute, and grows with what the listener gathers. |
+| `small` | Backs up what cannot be made again: everything users have written (`v3_identity`, `v3_private`), what the EDDN listener has gathered (`v3_observe`, in a file of its own), the history of the factions and the population in members' systems (`v3_state.faction_reading` and `v3_state.population_reading`, in another) and the machine's settings files that hold no password or key. It began as a few megabytes and a minute, and grows with what the listener gathers. |
 | `full` | Backs up the whole database in one file. The galaxy could be built again from Spansh's files, but that takes days; this brings it back in hours. Tens of gigabytes and a few hours. |
 | `status` | Lists the backups that are there, and says if the newest is older than it should be. |
 | `again` | Starts the full backup if none has come to its end since Sunday, 07:00 UTC. A timer runs it on the other mornings. |
@@ -724,9 +727,7 @@ sudo journalctl -u edfinder-restore-full.service -n 5 --no-pager
 
 Then bring the newest small backup back over it: everything members wrote since
 that Sunday, and what the listener gathered. A few minutes. The site must not run
-meanwhile; it says so if it does. (One history is in the full backup only, the
-nightly readings of factions in `v3_state.faction_reading`: a loss takes at most a
-week of it.)
+meanwhile; it says so if it does.
 
 ```bash
 sudo python3 /opt/edfinder/restore.py members edfinder-small-<date> --replace
