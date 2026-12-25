@@ -47,9 +47,7 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": [
-              "Stratum Tectonicas"
-            ],
+            "species": ["Stratum Tectonicas"],
             "chance": 0.98
           }
         ],
@@ -117,9 +115,7 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": [
-              "Stratum Tectonicas"
-            ],
+            "species": ["Stratum Tectonicas"],
             "chance": 0.98
           }
         ],
@@ -187,9 +183,7 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": [
-              "Stratum Tectonicas"
-            ],
+            "species": ["Stratum Tectonicas"],
             "chance": 0.98
           }
         ],
@@ -257,9 +251,7 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": [
-              "Stratum Tectonicas"
-            ],
+            "species": ["Stratum Tectonicas"],
             "chance": 1.0
           }
         ],

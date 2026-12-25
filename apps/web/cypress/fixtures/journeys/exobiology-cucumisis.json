@@ -179,30 +179,22 @@
           "kinds": [
             {
               "genus": "Clypeus",
-              "species": [
-                "Clypeus Speculumi"
-              ],
+              "species": ["Clypeus Speculumi"],
               "chance": 1.0
             },
             {
               "genus": "Osseus",
-              "species": [
-                "Osseus Pellebantus"
-              ],
+              "species": ["Osseus Pellebantus"],
               "chance": 1.0
             },
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Cucumisis"
-              ],
+              "species": ["Stratum Cucumisis"],
               "chance": 0.5294
             },
             {
               "genus": "Tussock",
-              "species": [
-                "Tussock Triticum"
-              ],
+              "species": ["Tussock Triticum"],
               "chance": 1.0
             }
           ],

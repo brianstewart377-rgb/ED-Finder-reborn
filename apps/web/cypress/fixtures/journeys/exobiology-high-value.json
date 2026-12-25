@@ -147,16 +147,12 @@
           "kinds": [
             {
               "genus": "Fumerola",
-              "species": [
-                "Fumerola Extremus"
-              ],
+              "species": ["Fumerola Extremus"],
               "chance": 0.99
             },
             {
               "genus": "Osseus",
-              "species": [
-                "Osseus Discus"
-              ],
+              "species": ["Osseus Discus"],
               "chance": 0.45
             }
           ],
@@ -229,16 +225,12 @@
           "kinds": [
             {
               "genus": "Fumerola",
-              "species": [
-                "Fumerola Extremus"
-              ],
+              "species": ["Fumerola Extremus"],
               "chance": 0.99
             },
             {
               "genus": "Osseus",
-              "species": [
-                "Osseus Discus"
-              ],
+              "species": ["Osseus Discus"],
               "chance": 0.45
             }
           ],
@@ -361,30 +353,22 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 1.0
             },
             {
               "genus": "Cactoida",
-              "species": [
-                "Cactoida Vermis"
-              ],
+              "species": ["Cactoida Vermis"],
               "chance": 1.0
             },
             {
               "genus": "Tussock",
-              "species": [
-                "Tussock Virgam"
-              ],
+              "species": ["Tussock Virgam"],
               "chance": 1.0
             },
             {
               "genus": "Clypeus",
-              "species": [
-                "Clypeus Margaritus"
-              ],
+              "species": ["Clypeus Margaritus"],
               "chance": 1.0
             }
           ],
@@ -462,9 +446,7 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 0.98
             }
           ],
@@ -542,9 +524,7 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 0.98
             }
           ],
@@ -622,9 +602,7 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 1.0
             }
           ],
@@ -702,9 +680,7 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 0.09
             }
           ],
