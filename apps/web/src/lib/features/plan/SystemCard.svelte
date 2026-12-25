@@ -459,6 +459,8 @@
     margin: -0.35rem 0 0;
     font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
+    /* On two lines, with a year in it, the year does not stand alone. */
+    text-wrap: balance;
   }
   .card-star {
     display: inline-grid;
