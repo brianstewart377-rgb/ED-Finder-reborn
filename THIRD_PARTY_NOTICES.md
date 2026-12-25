@@ -275,6 +275,20 @@ commit, also only as test data.
 License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
 as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.
 
+## EDDI's lists of what the codex can log
+
+`apps/api/src/edfinder_api/exobiology/codex_species.json`, every species with its
+colours, and every kind of geology, star, planet, Guardian and Thargoid thing, was made
+from [EDDI](https://github.com/EDCD/EDDI)'s `DataDefinitions/OrganicVariant.cs`,
+`OrganicSpecies.cs`, `CodexGeologyOrAnomoly.cs`, `CodexStellarBody.cs`,
+`CodexCivilizationGuardian.cs` and `CodexCivilizationThargoid.cs` and their `.resx` files,
+at commit `1b927c6d9e15120749ce0347483c5e3c74f480a5`. Only the codes, names and groups
+are taken, and lower case, order, hues and the names of planets are changed. EDDI's rules
+and regions for where a species grows are not taken.
+
+License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
+as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.
+
 ## EDDI's prices of species, and its sum for scans
 
 `apps/api/src/edfinder_api/exobiology/species_prices.json`, what each species pays, was made from
