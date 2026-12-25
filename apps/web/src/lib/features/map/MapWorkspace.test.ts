@@ -2040,7 +2040,7 @@ describe('Exobiology’s targets on the map', () => {
       '[data-map-list="targets"]',
     )!;
     expect(list).toBeVisible();
-    expect(list).toHaveTextContent('Stop 1 · 1 jump · Planet A 1');
+    expect(list).toHaveTextContent('Stop 1 · 2 jumps · Planet A 1');
     expect(
       screen.getByRole('link', { name: 'Back to Exobiology' }),
     ).toHaveAttribute('href', '/exobiology');

@@ -842,11 +842,11 @@
         "jumps": 0,
         "planets_known": 13,
         "evidence": "known",
-        "pay_cr": 66851478,
-        "pay_if_there_cr": 168245580,
+        "pay_cr": 60796538,
+        "pay_if_there_cr": 155888560,
         "minutes": 32.2,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 124545418,
+        "cr_per_hour": 113264964,
         "targets": [
           {
             "body_id": "108086487257388202",
@@ -886,13 +886,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.938,
+              "chance": 0.775,
               "basis": "signals",
-              "measured_walked": 0,
-              "measured": 10
+              "measured_walked": 14,
+              "measured": 48
             },
-            "pay_cr": 44247637,
-            "pay_if_there_cr": 90301300,
+            "pay_cr": 38192697,
+            "pay_if_there_cr": 77944280,
             "minutes": 18.38,
             "gravity_g": 0.399445600081574,
             "temperature_k": 180.545197,
@@ -1358,11 +1358,11 @@
         "jumps": 0,
         "planets_known": 13,
         "evidence": "known",
-        "pay_cr": 8127117,
-        "pay_if_there_cr": 90301300,
+        "pay_cr": 7014985,
+        "pay_if_there_cr": 77944280,
         "minutes": 7.9,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 61609441,
+        "cr_per_hour": 53178675,
         "targets": [
           {
             "body_id": "324259906746042963",
@@ -1402,13 +1402,13 @@
               "visited_since": false
             },
             "bonus": {
-              "chance": 0.938,
+              "chance": 0.775,
               "basis": "signals",
-              "measured_walked": 0,
-              "measured": 10
+              "measured_walked": 14,
+              "measured": 48
             },
-            "pay_cr": 8127117,
-            "pay_if_there_cr": 90301300,
+            "pay_cr": 7014985,
+            "pay_if_there_cr": 77944280,
             "minutes": 3.38,
             "gravity_g": 0.569558682573672,
             "temperature_k": 305.873383,

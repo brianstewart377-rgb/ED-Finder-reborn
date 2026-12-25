@@ -399,9 +399,9 @@ def test_the_chance_of_the_bonus_comes_from_what_the_records_say(listed, name, g
     ("nothing_recent", 0.28, None, (24, 30)), ("nothing_recent", 0.281, None, (12, 41)),
     ("nothing_recent", 0.60, None, (12, 41)), ("recent_upload", 0.28, None, (29, 36)),
     ("recent_upload", 0.30, None, (14, 48)),
-    # Where they are known, the heavier ones go by their signals of life as well: nobody
-    # walks on those with 1, and that says nothing of those with 2.
-    ("signals", 0.28, 1, (29, 36)), ("signals", 0.30, 1, (0, 10)), ("signals", 0.30, 2, (13, 28)),
+    # Where they are known, 2 signals of life or more count for the heavier ones as well.
+    # Those with 1 have the figure of all heavier ones: too few were counted.
+    ("signals", 0.28, 1, (29, 36)), ("signals", 0.30, 1, (14, 48)), ("signals", 0.30, 2, (13, 28)),
     ("signals", 0.45, 3, (13, 28)), ("mapped", 0.28, None, (27, 27)), ("mapped", 0.30, 2, (13, 14)),
     ("genus_list", 0.30, 1, (14, 19)), ("genus_list", 0.30, None, (14, 19)),
 ])

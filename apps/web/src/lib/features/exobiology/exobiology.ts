@@ -258,7 +258,7 @@ export function bonusReason(target: ExobiologyTarget): string {
       'Someone reported another planet here in the last two years.',
     nothing_recent: 'Nobody has reported from this system in two years.',
   }[basis];
-  return `An estimate: ED-Finder has no record of who has walked here. ${sign} Of ${measured} planets like this one, ${walked || 'none'} had been walked on.`;
+  return `An estimate: ED-Finder has no record of who has walked here. ${sign} Of ${measured} planets like this one, ${walked} had been walked on.`;
 }
 
 export function starReason(target: ExobiologyTarget): string {

@@ -328,7 +328,7 @@ describe('one trip', () => {
     expect(from).toBeVisible();
     expect(from).toHaveValue('here');
     expect(from).toHaveTextContent('Eta Carinae (where you are)');
-    expect(rows()[0]).toHaveTextContent('1 jump');
+    expect(rows()[0]).toHaveTextContent('2 jumps');
     // A longer range, kept with the one of the Exobiology page.
     const before = Number(/(\d+) jump/u.exec(whole())![1]);
     await fireEvent.input(screen.getByLabelText('Jump range, ly'), {

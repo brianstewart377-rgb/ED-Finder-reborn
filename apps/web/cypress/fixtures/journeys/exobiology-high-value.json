@@ -642,11 +642,11 @@
       "jumps": 2,
       "planets_known": 3,
       "evidence": "known",
-      "pay_cr": 8127117,
-      "pay_if_there_cr": 90301300,
+      "pay_cr": 7014985,
+      "pay_if_there_cr": 77944280,
       "minutes": 10.2,
       "minutes_if_nothing": 3.72,
-      "cr_per_hour": 47619315,
+      "cr_per_hour": 41102987,
       "targets": [
         {
           "body_id": "540432413797370523",
@@ -686,13 +686,13 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.938,
+            "chance": 0.775,
             "basis": "signals",
-            "measured_walked": 0,
-            "measured": 10
+            "measured_walked": 14,
+            "measured": 48
           },
-          "pay_cr": 8127117,
-          "pay_if_there_cr": 90301300,
+          "pay_cr": 7014985,
+          "pay_if_there_cr": 77944280,
           "minutes": 3.38,
           "gravity_g": 0.540720403793209,
           "temperature_k": 323.42807,
