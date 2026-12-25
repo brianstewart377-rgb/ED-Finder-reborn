@@ -1000,6 +1000,14 @@ export type CodexSpecies = {
      */
     value_cr?: number | null;
     /**
+     * In Space
+     */
+    in_space?: boolean;
+    /**
+     * Hue
+     */
+    hue?: 'lime' | 'green' | 'emerald' | 'teal' | 'turquoise' | 'aquamarine' | 'cyan' | 'blue' | 'cobalt' | 'indigo' | 'amethyst' | 'mauve' | 'mulberry' | 'magenta' | 'rose' | 'red' | 'maroon' | 'peach' | 'orange' | 'gold' | 'ocher' | 'yellow' | 'sage' | 'white' | 'grey' | 'brown' | null;
+    /**
      * Colours
      */
     colours: Array<CodexColour>;

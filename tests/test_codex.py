@@ -59,7 +59,7 @@ def found(*lines: dict, other: list[dict] | None = None) -> list[tuple]:
     ("seedabcd_02", "seedabcd_02", None), ("cone", "cone", None), ("sphereefgh", "sphereefgh", None),
     ("ingensradices_unicus", "ingensradices_unicus", None),
     # What a code ends in is not always a colour.
-    ("l_org_moll03_v3_def", "l_org_moll03_v3", None),
+    ("l_org_moll03_v3_def", "l_org_moll03_v3", "def"), ("l_org_moll03_v3_new", "l_org_moll03_v3", None),
     # Not in the catalogue.
     ("lava_spouts_silicatemagma", "lava_spouts_silicatemagma", None), ("newlife_03_m", "newlife_03", "m")])
 def test_a_codex_code_is_told_apart(code, species, colour):
@@ -86,12 +86,26 @@ def test_what_the_catalogue_does_not_have_is_shown_by_the_games_own_name(monkeyp
     listed = {one["code"]: one for one in codex.catalogue(read)}
     assert listed["stratum_07"] == {
         "code": "stratum_07", "kind": "life", "genus": "Stratum", "name": STRATUM, "value_cr": None,
-        "colours": [{"code": "k", "name": "Lime", "hue": None, "because": None}]}
+        "colours": [{"code": "k", "name": "Lime", "hue": "lime", "because": "K star"}]}
     assert [(listed[one]["kind"], listed[one]["name"]) for one in ("lava_spouts_silicatemagma", "standard_sudarsky_class_ii")
-            ] == [("geology", "Silicate Magma Lava Spout"), ("planets", "Standard gas giant")]
+            ] == [("geology", "Silicate Magma Lava Spout"), ("planets", "Class II gas giant")]
     assert listed["newlife_03"]["name"] == "Newlife 03" and listed["newlife_03"]["colours"][0]["name"] == "M"
     # The catalogue itself is never added to.
-    assert "newlife_03" not in codex.SPECIES and codex.SPECIES["bacterial_01"]["colours"] == codex._catalogue()["bacterial_01"]["colours"]
+    assert "newlife_03" not in codex.SPECIES and len(codex.SPECIES["bacterial_01"]["colours"]) == 15
+
+
+def test_a_colour_the_catalogue_does_not_list_is_named_by_its_star():
+    """No Stratum Tectonicas under a Herbig star is on the list, and a player may find one."""
+    def colour(code: str, called: str | None) -> dict:
+        assert code not in {one["code"] for one in codex.SPECIES["stratum_07"]["colours"]}
+        entry = c.seen(c.FRUTEXA, DAY(1), Name=f"$Codex_Ent_Stratum_07_{code}_Name;", Name_Localised=called)
+        read = c.read_from({j.FIRST: [entry]} if called else {j.FIRST: []}, reported=frozenset({("stratum_07", code, 18)}))
+        return next(one for one in codex.catalogue(read) if one["code"] == "stratum_07")["colours"][-1]
+    assert colour("ae", None) == {"code": "ae", "name": "Teal", "hue": "teal", "because": "Herbig Ae/Be star"}
+    # The game's own word goes before it, and one that nobody knows is named by its code.
+    assert colour("ae", "Stratum Tectonicas - Red")["name"] == "Red"
+    assert colour("tellurium", None) == {"code": "tellurium", "name": "Tellurium", "hue": None, "because": "tellurium"}
+    assert colour("unheard", None) == {"code": "unheard", "name": "Unheard", "hue": None, "because": None}
 
 
 @pytest.mark.parametrize("says, kind", [
@@ -108,7 +122,11 @@ def test_every_entry_of_the_catalogue_can_be_answered():
     answer = route.answer(codex.Codex())
     assert len(answer.species) == len(codex.SPECIES) >= 150 and [one.id for one in answer.regions] == list(range(1, 43))
     assert answer.finds == [] and answer.reported is None
-    assert {one.kind for one in answer.species} <= set(codex.KINDS)
+    assert {one.kind for one in answer.species} == set(codex.KINDS)
+    listed = {one.name: one for one in answer.species}
+    # What has one colour only has it itself.
+    assert listed["Ostrinum Brain Tree"].hue and not listed["Ostrinum Brain Tree"].colours
+    assert listed["Umbrella Mollusc"].in_space and not listed["Stratum Tectonicas"].in_space
 
 
 # -- the regions ------------------------------------------------------------------------
@@ -172,22 +190,30 @@ def test_an_old_line_without_the_colour_is_not_another_find_where_another_has_it
     assert len(found(old, j.sampled(ACUS, j.WU_F_A3, DAY(3)))) == 2
 
 
-def test_scans_of_stars_and_planets_count_where_the_catalogue_says_what_they_are(monkeypatch):
+def test_scans_of_stars_and_planets_are_finds_of_what_the_catalogue_says_they_are():
     star, planet = j.scanned(c.there(c.LP_634_1, 1, "A"), DAY(2), j.STAR), j.scanned(j.YU_P_D4, DAY(1))
-    assert found(star, planet) == []
+    # The real planet has a hot thick atmosphere.
+    assert found(star, planet) == [("m_type", None, 18, 1, 2), ("standard_ter_high_metal_content", None, 35, 1, 1)]
+    airless = j.changed(planet, DAY(1), AtmosphereType="None", TerraformState="Terraformable")
+    assert found(airless) == [("trf_high_metal_content_no_atmos", None, 35, 1, 1)]
+    # A giant has the plain class of a K star too, and is told by its luminosity. A subgiant is neither.
+    assert found(j.changed(star, DAY(2), StarType="K", Luminosity="Vab")) == [("k_type", None, 18, 1, 2)]
+    for giant in ("III", "IV", None):
+        assert found(j.changed(star, DAY(2), StarType="K", Luminosity=giant)) == []
 
-    def entry(code: str, kind: str, *scans: dict) -> None:
-        monkeypatch.setitem(codex.SPECIES, code, {"code": code, "kind": kind, "genus": "Test", "name": code,
-                                                  "value_cr": None, "colours": [], "scans": list(scans)})
-    entry("m_star", "stars", {"star_type": "M"})
-    entry("metal_with_air", "planets", {"planet_class": "High metal content body", "air": True})
-    entry("metal_without", "planets", {"planet_class": "High metal content body", "air": False})
-    assert found(star, planet) == [("m_star", None, 18, 1, 2), ("metal_with_air", None, 35, 1, 1)]
-    # Two of the system, and the game's own entry for one of them.
-    again = j.scanned(c.there(c.LP_634_1, 2, "B"), DAY(3), j.STAR)
-    entered = c.seen(c.GAS_GIANT, DAY(2), Name="$Codex_Ent_M_Star_Name;", SystemAddress=int(c.LP_634_1[0]), BodyID=2,
+
+def test_a_star_scanned_and_in_the_codex_is_one_and_has_the_body_of_the_scan():
+    """The entry has the number of the body the ship was at."""
+    star = j.scanned(c.there(c.LP_634_1, 1, "A"), DAY(2), j.STAR)
+    entered = c.seen(c.GAS_GIANT, DAY(2), Name="$Codex_Ent_M_Type_Name;", SystemAddress=int(c.LP_634_1[0]), BodyID=2,
                      Region="$Codex_RegionName_18;")
-    assert found(star, again, entered) == [("m_star", None, 18, 2, 2)]
+    for lines in ([star, entered], [entered, star]):
+        (one,) = route.answer(c.read_from({j.FIRST: lines})).finds
+        assert (one.species, one.body_name, one.times) == ("m_type", "LP 634-1 A", 1)
+    (one,) = route.answer(c.read_from({j.FIRST: [entered, j.scanned(c.there(c.LP_634_1, 2, "B"), DAY(3))]})).finds[-1:]
+    assert (one.species, one.body_name, one.times) == ("m_type", None, 1)
+    again = j.scanned(c.there(c.LP_634_1, 2, "B"), DAY(3), j.STAR)
+    assert found(star, again, entered) == [("m_type", None, 18, 2, 2)]
 
 
 # -- what others have reported ------------------------------------------------------------

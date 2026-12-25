@@ -53,6 +53,7 @@ STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
         j.scanned(j.YU_P_D4, "2026-12-18T19:02:00Z"),
         j.sampled("Frutexa Acus", j.WU_F_A2, "2026-12-19T19:30:00Z"),
         j.sampled("Concha Labiata", j.WU_F_A3, "2026-12-21T19:30:00Z", "Log"),
+        j.scanned(there(LP_634_1, 1, "A"), "2026-12-22T09:55:00Z", j.STAR),
         j.scanned(there(LP_634_1, 3, "3"), "2026-12-22T10:00:00Z"),
         j.sampled("Bacterium Aurasus", there(LP_634_1, 3, "3"), "2026-12-22T10:20:00Z"),
         j.scanned(there(EOL_PROU, 41, "BCDE 6 a"), "2026-11-02T18:00:00Z"),
@@ -108,7 +109,7 @@ def scanned_rows(story: Mapping[uuid.UUID, Iterable[dict[str, Any]]]) -> list[di
             one = {"commander_id": commander, "system_id64": row["system_id64"], "star_type": says("StarType"),
                    "planet_class": says("PlanetClass"),
                    "terraformable": None if state is None else state in ("Terraformable", "Terraforming", "Terraformed"),
-                   "air": (says("AtmosphereType") or "None") != "None"}
+                   "air": (says("AtmosphereType") or "None") != "None", "luminosity": (says("Luminosity") or "")[:1] or None}
             key = tuple(one.values())
             found.setdefault(key, {**one, "first_at": row["event_timestamp"], "body_id": row["body_id"]})
             bodies.setdefault(key, set()).add(row["body_id"])

@@ -72,32 +72,20 @@ _COLOURED = re.compile(r"([a-z]+_\d\d)_([^_]+)")
 # -- the catalogue --------------------------------------------------------------------
 
 
-def _genus(code: str, name: str) -> str:
-    """"Stratum" of "Stratum Tectonicas"; what Horizons' life ends in."""
-    if re.fullmatch(r"[a-z]+_\d\d", code) and not code.startswith(("seed", "tube", "sphere")):
-        return name.split()[0]
-    return next((kind for kind in ("Brain Tree", "Sinuous Tubers", "Anemone", "Mollusc", "Pod", "Tree", "Crystals",
-                                   "Mineral Spheres") if name.endswith(kind)), name.split()[0] if code.startswith(
-                                       "ingensradices") else name)
+def _catalogue(file: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    return {one["code"]: one for one in file["species"]}
 
 
-def _catalogue() -> dict[str, dict[str, Any]]:
-    """Each entry there is, by its code. Until the file with all of them and
-    their colours is there, the life in the list of prices.
-
-    In the file a star or a planet may have "scans": what a scan of it says,
-    "star_type" or "planet_class" by the game's own words, and "terraformable"
-    and "air" (true or false) where the entry is only for the one or the other."""
-    file = Path(__file__).with_name("codex_species.json")
-    if not file.is_file():
-        return {code: {"kind": "thargoid" if "thargoid" in code else "life", "code": code, "genus": _genus(code, one["name"]), "name": one["name"],
-                       "value_cr": one["value_cr"], "colours": []} for code, one in my_samples.PRICES.items()}
-    return {one["code"].casefold(): {**one, "code": one["code"].casefold(), "colours": [
-        {**colour, "code": colour["code"].casefold()} for colour in one["colours"]]}
-        for one in json.loads(file.read_text(encoding="utf-8"))["species"]}
-
-
-SPECIES: Final[dict[str, dict[str, Any]]] = _catalogue()
+_FILE: Final[dict[str, Any]] = json.loads(Path(__file__).with_name("codex_species.json").read_text(encoding="utf-8"))
+# Each entry there is, by its code: what the game's codex can log.
+SPECIES: Final[dict[str, dict[str, Any]]] = _catalogue(_FILE)
+# A star gives every species of a genus the same colour. So this names one that
+# is not listed with its species: {"Stratum": {"k": "Lime"}}.
+COLOUR_BY_STAR: Final[dict[str, dict[str, str]]] = _FILE["colour_by_star"]
+# The colours the page paints, and what each star or material is called.
+HUES: Final = frozenset(colour["hue"] for one in SPECIES.values() for colour in one["colours"])
+_BECAUSE: Final = {colour["code"]: colour["because"] for one in SPECIES.values() for colour in one["colours"]
+                   if colour["because"]}
 
 
 def told_apart(code: str) -> tuple[str, str | None]:
@@ -176,12 +164,14 @@ SELECT e.owner_commander_id AS commander_id,
  LIMIT $3
 """
 # The kinds of star and planet they scanned in each system, by the same index.
+# "V" is any star of the main sequence ("Vab", "VI"), and "I" any giant ("III").
 # What a scan from a navigation beacon says is a scan too: the game gives the entry.
 SCANNED_SQL = """
 SELECT e.owner_commander_id AS commander_id, e.event_key->>'SystemAddress' AS system_id64,
        e.event_payload->>'StarType' AS star_type, e.event_payload->>'PlanetClass' AS planet_class,
        e.event_payload->>'TerraformState' IN ('Terraformable', 'Terraforming', 'Terraformed') AS terraformable,
        coalesce(e.event_payload->>'AtmosphereType', 'None') NOT IN ('None', '') AS air,
+       left(e.event_payload->>'Luminosity', 1) AS luminosity,
        count(DISTINCT e.event_key->>'BodyID') AS bodies, min(e.event_timestamp) AS first_at,
        (array_agg(e.event_key->>'BodyID' ORDER BY e.event_timestamp))[1] AS body_id
   FROM v3_private.journal_event e
@@ -189,7 +179,7 @@ SELECT e.owner_commander_id AS commander_id, e.event_key->>'SystemAddress' AS sy
    AND e.owner_commander_id = ANY($2::uuid[])
    AND e.event_type = 'Scan'
    AND (e.event_payload->>'StarType' = ANY($3::text[]) OR e.event_payload->>'PlanetClass' = ANY($4::text[]))
- GROUP BY 1, 2, 3, 4, 5, 6
+ GROUP BY 1, 2, 3, 4, 5, 6, 7
  LIMIT $5
 """
 SYSTEMS_SQL = "SELECT id64, name, x_ly, y_ly, z_ly FROM {schema}.systems WHERE id64 = ANY($1::bigint[])"
@@ -262,7 +252,8 @@ def _seen(row: Mapping[str, Any]) -> Seen | None:
     if row["name"] is None:
         species, variant = species_code(row["species"]), species_code(row["variant"])
         colour = variant.removeprefix(f"{species}_") if variant != species and variant.startswith(f"{species}_") else None
-        kind, genus, called = "life", row["genus_called"], row["species_called"]
+        kind = kind_of(species, None) or "life"
+        genus, called = row["genus_called"], row["species_called"]
     else:
         species, colour = told_apart(species_code(row["name"]))
         kind = kind_of(species, row["sub_category"])
@@ -272,7 +263,10 @@ def _seen(row: Mapping[str, Any]) -> Seen | None:
         genus = row["genus_called"] if kind != "life" else None
     if not species or not row["system_id64"]:
         return None
-    return Seen(row["commander_id"], row["system_id64"], row["body_id"], kind, species, colour, row["first_at"], 1, False,
+    # An entry of a star or a planet has the body the ship was at, and not the
+    # one that it is about.
+    body = None if kind in ("stars", "planets") else row["body_id"]
+    return Seen(row["commander_id"], row["system_id64"], body, kind, species, colour, row["first_at"], 1, False,
                 genus, called, _colour_called(row["called"]) if colour else None)
 
 
@@ -294,7 +288,8 @@ def scanned(rows: Rows) -> list[Seen]:
                  row["first_at"], row["bodies"], True)
             for row in rows if row["system_id64"] for name in ("star_type", "planet_class")
             for code, says in by_name.get((name, row[name]), ())
-            if all(says[what] == bool(row[what]) for what in ("terraformable", "air") if what in says)]
+            if all(says[what] == bool(row[what]) for what in ("terraformable", "air") if what in says)
+            and says.get("luminosity") in (None, row["luminosity"])]
 
 
 def _said_regions(rows: Rows) -> dict[str, int]:
@@ -326,7 +321,8 @@ def finds(rows: Rows, scans: Rows, known: Mapping[str, int], systems: Mapping[st
     counted = set()
     by_scan = scanned(scans)
     of_scans = {(one.commander_id, one.system_id64, one.species) for one in by_scan}
-    for one in sorted([*seen, *by_scan], key=lambda one: one.first_at):
+    # The game writes the entry in the same second as the scan, which has the body.
+    for one in sorted([*seen, *by_scan], key=lambda one: (one.first_at, not one.by_scan)):
         if one.colour is None and (one.commander_id, one.system_id64, one.body_id, one.species) in coloured:
             continue
         where = systems.get(one.system_id64, System())
@@ -433,6 +429,13 @@ def _named(code: str) -> str:
     return code.replace("_", " ").title()
 
 
+def _unlisted(genus: str, colour: str, called: str | None) -> dict[str, Any]:
+    """A colour that the catalogue does not list with its species."""
+    known = COLOUR_BY_STAR.get(genus, {}).get(colour)
+    return {"code": colour, "name": called or known or _named(colour), "because": _BECAUSE.get(colour),
+            "hue": next((hue for name in (known, called) if name and (hue := name.casefold()) in HUES), None)}
+
+
 def catalogue(read: Codex) -> list[dict[str, Any]]:
     """Every entry there is with its colours, and those that were found or
     reported and are not in the catalogue, by the game's own name."""
@@ -444,8 +447,7 @@ def catalogue(read: Codex) -> list[dict[str, Any]]:
             "genus": (by and (by.genus_called or (by.species_called or "").split(" ")[0])) or _named(species),
             "name": (by and by.species_called) or _named(species)})
         if colour is not None and all(known["code"] != colour for known in one["colours"]):
-            one["colours"].append({"code": colour, "name": (by and by.colour_called) or _named(colour), "hue": None,
-                                   "because": None})
+            one["colours"].append(_unlisted(one["genus"], colour, by and by.colour_called))
     for find in read.finds:
         add(find.first.species, find.first.colour, find.first)
     for species, colour, _ in sorted(read.reported or (), key=lambda one: (one[0], one[1] or "", one[2])):

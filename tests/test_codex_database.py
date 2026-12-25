@@ -68,21 +68,18 @@ def test_a_system_at_a_border_is_placed_by_their_own_jump(site):  # noqa: F811
 
 
 def test_scans_are_read_as_the_lines_are_and_left_out_when_they_take_too_long(site, monkeypatch):  # noqa: F811
-    for code, says in (("m_star", {"star_type": "M"}), ("metal", {"planet_class": "High metal content body"}),
-                       ("metal_airless", {"planet_class": "High metal content body", "air": False}),
-                       ("metal_terraformable", {"planet_class": "High metal content body", "terraformable": True})):
-        monkeypatch.setitem(codex.SPECIES, code, {"code": code, "kind": "stars" if code == "m_star" else "planets", "genus": "",
-                                                  "name": code, "value_cr": None, "colours": [], "scans": [says]})
     lines = [j.scanned(c.there(c.LP_634_1, 1, "A"), "2026-12-01T12:00:00Z", j.STAR),
              j.scanned(c.there(c.LP_634_1, 2, "B"), "2026-12-01T12:01:00Z", j.STAR),
              j.scanned(j.WU_F_A2, "2026-12-02T12:00:00Z", AtmosphereType="None"),
              j.scanned(j.WU_F_A3, "2026-12-02T12:01:00Z", TerraformState="Terraformable"),
+             j.changed(j.scanned(j.YR_U_3, "2026-12-03T12:00:00Z", j.STAR), "2026-12-03T12:00:00Z", StarType="K", Luminosity="Va"),
              j.sampled("Frutexa Acus", j.WU_F_A2, "2026-12-02T12:30:00Z")]
     send(site, {j.FIRST: lines})
     found = read(site)
     assert found.scans_read and told(found) == told(c.read_from({j.FIRST: lines}))
     assert {(one.first.species, one.bodies) for one in found.finds} == {
-        ("m_star", 2), ("metal", 2), ("metal_airless", 1), ("metal_terraformable", 1), ("shrubs_02", 1)}
+        ("m_type", 2), ("standard_high_metal_content_no_atmos", 1), ("trf_ter_high_metal_content", 1), ("k_type", 1),
+        ("shrubs_02", 1)}
     monkeypatch.setattr(codex.targets, "STATEMENT_TIMEOUT_MS", 1_000)
     monkeypatch.setattr(codex, "SCANNED_SQL", "SELECT pg_sleep(20), $1::uuid, $2::uuid[], $3::text[], $4::text[], $5::bigint")
     found = read(site)
@@ -147,7 +144,5 @@ def test_more_than_one_answer_may_read_is_refused(site, monkeypatch):  # noqa: F
         read(site)
     # Too many scans are only left out.
     monkeypatch.setattr(codex, "LINES_MAX", 1_000)
-    monkeypatch.setitem(codex.SPECIES, "metal", {"code": "metal", "kind": "planets", "genus": "", "name": "", "value_cr": None,
-                                                 "colours": [], "scans": [{"planet_class": "High metal content body"}]})
     monkeypatch.setattr(codex, "SCANNED_MAX", 1)
     assert not read(site).scans_read

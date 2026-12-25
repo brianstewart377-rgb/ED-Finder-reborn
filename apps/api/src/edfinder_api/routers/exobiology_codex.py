@@ -66,7 +66,11 @@ class CodexSpecies(_Model):
     name: str
     # What a sample pays without the first-time bonus; None where nobody buys it.
     value_cr: Optional[int] = None
-    # Empty where the species has one look only, or its colours are not known.
+    # It floats in space, and is on no planet.
+    in_space: bool = False
+    # Of a species that has one colour only, what to paint it in.
+    hue: Optional[Hue] = None
+    # Empty where it has one look only.
     colours: list[CodexColour]
 
 
@@ -125,7 +129,8 @@ def answer(read: codex.Codex) -> ExobiologyCodex:
         commanders=[CodexCommander(fid=fid, name=name) for _, fid, name in read.commanders],
         read_to=read.read_to, here=_region(read.here) if read.here else None,
         regions=[_region(number) for number in range(1, len(regions.NAMES))],
-        species=[CodexSpecies(**{name: one[name] for name in ("code", "kind", "genus", "name", "value_cr")}, colours=[
+        species=[CodexSpecies(**{name: one[name] for name in ("code", "kind", "genus", "name", "value_cr")},
+                              in_space=one.get("in_space", False), hue=one.get("hue"), colours=[
             CodexColour(**{name: colour.get(name) for name in CodexColour.model_fields}) for colour in one["colours"]])
             for one in codex.catalogue(read)],
         finds=[CodexFind(

@@ -108,7 +108,7 @@ def test_a_scan_is_of_one_entry_for_certain():
     words = {one["code"]: one["scans"] for one in SPECIES if "scans" in one}
     assert {one["kind"] for one in SPECIES if "scans" in one} == {"stars", "planets"}
     said = [says for scans in words.values() for says in scans]
-    assert all(set(says) in ({"star_type"}, {"planet_class"}, {"planet_class", "terraformable"},
+    assert all(set(says) in ({"star_type"}, {"star_type", "luminosity"}, {"planet_class"}, {"planet_class", "terraformable"},
                              {"planet_class", "terraformable", "air"}) for says in said)
     assert max(Counter(json.dumps(says, sort_keys=True) for says in said).values()) == 1
     # Where air or terraforming tells two apart, every entry of that class says both.
@@ -118,8 +118,9 @@ def test_a_scan_is_of_one_entry_for_certain():
     assert all(len(keys) == 1 for keys in alike.values())
     assert words["k_typegiant"] == [{"star_type": "K_OrangeGiant"}] and words["m_type"] == [{"star_type": "M"}]
     assert words["standard_ter_ice"] == [{"planet_class": "Icy body", "terraformable": False, "air": True}]
-    # Not certain: a giant has the plain class of these too, and a green gas giant the words of any other.
-    assert not {f"{letter}_type" for letter in "obafgk"} & set(words)
+    # A giant has the plain class of these too, and says "III". A green gas giant has the words of any other.
+    assert [words[f"{letter}_type"] for letter in "obafgk"] == [
+        [{"star_type": letter, "luminosity": "V"}] for letter in "OBAFGK"]
     assert not [code for code in words if code.startswith("green_")]
 
 
