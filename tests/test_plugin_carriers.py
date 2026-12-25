@@ -76,6 +76,7 @@ def test_only_a_line_from_after_it_left_ends_the_countdown(bridge, arrival):
     bridge.asks()
     bridge.line(arrival, 3)
     assert bridge.after(4) == ["Your carrier leaves in 12 min for Shinrarta Dezhra"]
+    assert bridge.after(17.5) == ["Your carrier can jump again in about 5 min"]
     # The game was started again an hour later: that is not when it arrived.
     bridge.line(arrival, 76)
     assert bridge.after(76) == []
