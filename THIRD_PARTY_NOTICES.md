@@ -397,7 +397,9 @@ Which of the galaxy's 42 regions a system is in
 table of
 [klightspeed/EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap)
 at commit `6c1191a58e1e593966f44f16235ab39d1ad24d84` (`RegionMapData.json`),
-unchanged but for its layout.
+unchanged but for its layout. The outlines that My codex draws
+(`apps/web/src/lib/features/codex/galaxy-regions.json`) are made from it by
+`apps/web/scripts/galaxy_regions.py`.
 
 MIT License
 
