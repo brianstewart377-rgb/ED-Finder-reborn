@@ -137,31 +137,39 @@ describe('the stops sent to EDMC', () => {
     expect(within(box).queryByRole('list', { name: /^Buy at/u })).toBeNull();
   });
 
-  it('says that a trip waits, and brings it back by one press', async () => {
-    const waiting = [
-      {
-        commander: null,
-        trip_id: '00000000-0000-4000-8000-000000000077',
-        name: 'A week out',
-        done: 5,
-        stops: 9,
-      },
-    ];
-    vi.mocked(api.getMyRoute).mockResolvedValue({ ...only(at(1)), waiting });
-    vi.mocked(api.takeOffMyRoute).mockResolvedValue(
-      only(at(5, { kind: 'trip', route_id: 'the-trip' })),
-    );
-    render(RouteTestHost);
-    expect(await screen.findByTestId('trip-waits')).toHaveTextContent(
-      'Your trip “A week out” waits at stop 6 of 9. It is back once these are done.',
-    );
-    await fireEvent.click(screen.getByTestId('trip-back'));
-    expect(await screen.findByTestId('trip-came-back')).toHaveTextContent(
-      'Your trip “A week out” is back in EDMC, at stop 6 of 9.',
-    );
-    expect(api.takeOffMyRoute).toHaveBeenCalledWith('account-a', at(1));
-    await waitFor(() => expect(screen.queryByTestId('route-box')).toBeNull());
-  });
+  it.each([
+    ['A week out', 'Your trip “A week out”'],
+    // A claim sent by itself, say.
+    [null, 'Your trip'],
+  ])(
+    'says that a trip waits, and brings it back by one press: %s',
+    async (name, called) => {
+      const waiting = [
+        {
+          commander: null,
+          trip_id: name && '00000000-0000-4000-8000-000000000077',
+          name,
+          done: 5,
+          stops: 9,
+          behind: ['1', '2', '3', '4', '5'],
+        },
+      ];
+      vi.mocked(api.getMyRoute).mockResolvedValue({ ...only(at(1)), waiting });
+      vi.mocked(api.takeOffMyRoute).mockResolvedValue(
+        only(at(5, { kind: 'trip', route_id: 'the-trip' })),
+      );
+      render(RouteTestHost);
+      expect(await screen.findByTestId('trip-waits')).toHaveTextContent(
+        `${called} waits at stop 6 of 9. It is back once these are done.`,
+      );
+      await fireEvent.click(screen.getByTestId('trip-back'));
+      expect(await screen.findByTestId('trip-came-back')).toHaveTextContent(
+        `${called} is back in EDMC, at stop 6 of 9.`,
+      );
+      expect(api.takeOffMyRoute).toHaveBeenCalledWith('account-a', at(1));
+      await waitFor(() => expect(screen.queryByTestId('route-box')).toBeNull());
+    },
+  );
 
   it('says nothing of a trip where none waited', async () => {
     vi.mocked(api.getMyRoute).mockResolvedValue(only(at(1)));

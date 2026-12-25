@@ -1,6 +1,12 @@
 // A planned trip, in numbers and words: the systems of it that the galaxy data
 // places, put in a good order, and what is sent to EDMC. No page here.
-import type { MyRoute, RouteStop, TripAheadStop } from '$lib/api/client';
+import {
+  TRIP_STOPS_MAX,
+  type MyRoute,
+  type RouteStop,
+  type TripAhead,
+  type TripAheadStop,
+} from '$lib/api/client';
 import type { Point } from '$lib/features/exobiology/good-order';
 import { sameStops } from '$lib/features/route/my-route.svelte';
 import type { Places } from '$lib/galaxy-map/numbered-stops';
@@ -116,15 +122,6 @@ export function moved<T>(list: readonly T[], at: number, by: -1 | 1): T[] {
   return next;
 }
 
-/** Whether a list in EDMC is this trip, also when it was changed since. */
-export function isTrip(
-  route: MyRoute,
-  stops: readonly TripAheadStop[],
-): boolean {
-  const part = tripPart(route, stops);
-  return sameStops(part, toRoute(stops)) || doneOf(part, stops) > 0;
-}
-
 /** The trip's stops as they are sent to EDMC. */
 export const toRoute = (stops: readonly TripAheadStop[]): RouteStop[] =>
   stops.map(({ system_id64, system, words }) => ({
@@ -133,42 +130,124 @@ export const toRoute = (stops: readonly TripAheadStop[]): RouteStop[] =>
     ...(words ? { words } : {}),
   }));
 
-/** How the words begin of what another page puts before the next stop: a place to
- *  sell at (exobiology/selling.ts), and a claim to buy and its system
- *  (claims/go-and-claim.ts). */
+type Planned = Pick<TripAhead, 'trip_id' | 'stops'>;
+type Named = Pick<TripAheadStop, 'system_id64' | 'words'>;
+
+const idsOf = (stops: readonly Named[]) =>
+  new Set(stops.map((one) => one.system_id64));
+
+/** How many of a trip's stops from its first on are among these systems. */
+export function begun(
+  stops: readonly TripAheadStop[],
+  behind: ReadonlySet<string>,
+): number {
+  const next = stops.findIndex((one) => !behind.has(one.system_id64));
+  return next < 0 ? stops.length : next;
+}
+
+/** How many of this trip's stops are behind the member: those from its first on
+ *  that EDMC has behind it, also when the rest was changed since. */
+export const doneOf = (
+  route: MyRoute | null,
+  stops: readonly TripAheadStop[],
+): number =>
+  route?.kind === 'trip'
+    ? begun(stops, idsOf(route.stops.slice(0, route.done)))
+    : 0;
+
+/** Which planned trip a list in EDMC is, by the site's own rule
+ *  (trip_aside.planned): the one with the most in common, if all of it is in the
+ *  list, or more than half of either. Of two, the one that ends last. */
+function tripOf(route: MyRoute, trips: readonly Planned[]): Planned | null {
+  const place = new Map(route.stops.map((one, at) => [one.system_id64, at]));
+  let best: Planned | null = null;
+  let [most, ends] = [0, -1];
+  for (const trip of trips) {
+    const shared = trip.stops.flatMap(
+      (one) => place.get(one.system_id64) ?? [],
+    );
+    const last = Math.max(-1, ...shared);
+    if (shared.length < most || (shared.length === most && last <= ends))
+      continue;
+    if (
+      shared.length === trip.stops.length ||
+      2 * shared.length > Math.max(place.size, trip.stops.length)
+    )
+      [best, most, ends] = [trip, shared.length, last];
+  }
+  return best;
+}
+
+/** Whether a list in EDMC is this one of the member's trips, also when it was
+ *  changed since. */
+export function isTrip(
+  route: MyRoute,
+  trip: Planned,
+  trips: readonly Planned[],
+): boolean {
+  if (route.kind !== 'trip' || !trip.stops.length) return false;
+  const it = tripOf(route, trips);
+  if (it) return it.trip_id === trip.trip_id;
+  // Changed so much that nothing else tells: it begins with what is behind them.
+  const done = doneOf(route, trip.stops);
+  return done > 0 && 2 * done >= route.done;
+}
+
+/** How the words began of what was put before the next stop, in a list sent
+ *  before the site kept that with the stop (RouteStop.put_in). */
 const PUT_IN = ['Sell ', 'Buy the claim at ', 'Place the beacon within '];
 
-/** What EDMC has, as far as it is this trip: without the stops that were put
- *  before the next one from another page. Those are still in EDMC, and they
- *  neither change the trip nor count as stops of it. */
+/** What another page has put into the list (route/next-stop.ts). */
+const putInto = (stops: readonly TripAheadStop[]) => {
+  const trips = idsOf(stops);
+  return (one: RouteStop): boolean =>
+    one.put_in ||
+    (!trips.has(one.system_id64) &&
+      PUT_IN.some((begin) => one.words?.startsWith(begin)));
+};
+
+/** What EDMC has, as this trip: without the stops that were put in from another
+ *  page. Those are still in EDMC, and they neither change the trip nor count as
+ *  stops of it; they can also be stops of it that come later. A list that is not
+ *  the trip as it is now is given back as it is. */
 export function tripPart<Route extends MyRoute | null>(
   route: Route,
   stops: readonly TripAheadStop[],
 ): Route {
-  if (route?.kind !== 'trip') return route;
-  const own = (one: RouteStop) =>
-    !PUT_IN.some((words) => one.words?.startsWith(words)) ||
-    stops.some((stop) => stop.system_id64 === one.system_id64);
-  const kept = route.stops.filter(own);
-  return kept.length === route.stops.length || !kept.length
-    ? route
-    : {
-        ...route,
-        stops: kept,
-        done: route.stops.slice(0, route.done).filter(own).length,
-      };
+  const now = toRoute(stops);
+  if (route?.kind !== 'trip' || sameStops(route, now)) return route;
+  const isPutIn = putInto(stops);
+  const ahead = route.stops.slice(route.done).filter((one) => !isPutIn(one));
+  const others = idsOf(route.stops.filter((one) => !ahead.includes(one)));
+  const left = now.filter((one) => !others.has(one.system_id64));
+  if (!sameStops({ stops: ahead }, left)) return route;
+  const own = new Map(ahead.map((one) => [one.system_id64, one]));
+  return {
+    ...route,
+    stops: now.map((one) => own.get(one.system_id64) ?? one),
+    done: begun(stops, others),
+  };
 }
 
-/** How many of this trip's stops are behind the member: as many as EDMC has
- *  done of what was sent, while the trip still begins with the same ones. */
-export function doneOf(
-  route: MyRoute | null,
+/** The trip as it is now, for a list that has it as it was: what is behind the
+ *  member stays behind, and what was put in and is still ahead stays next. */
+export function sentAgain(
+  route: MyRoute,
   stops: readonly TripAheadStop[],
-): number {
-  if (route?.kind !== 'trip' || route.done > stops.length) return 0;
-  return route.stops
-    .slice(0, route.done)
-    .every((one, at) => one.system_id64 === stops[at].system_id64)
-    ? route.done
-    : 0;
+): { stops: RouteStop[]; done: number } {
+  const seen = idsOf(route.stops.slice(0, route.done));
+  const put = route.stops.slice(route.done).filter(putInto(stops));
+  const next = idsOf(put);
+  const now = toRoute(stops);
+  const behind = now.filter((one) => seen.has(one.system_id64));
+  const ahead = now.filter(
+    ({ system_id64: id }) => !seen.has(id) && !next.has(id),
+  );
+  // More than the site keeps: what is long behind them goes first.
+  const over = behind.length + put.length + ahead.length - TRIP_STOPS_MAX;
+  const kept = behind.slice(Math.min(Math.max(over, 0), behind.length));
+  return {
+    stops: [...kept, ...put, ...ahead].slice(0, TRIP_STOPS_MAX),
+    done: kept.length,
+  };
 }

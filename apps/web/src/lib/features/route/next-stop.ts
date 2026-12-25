@@ -13,13 +13,15 @@ export interface NextStop {
   replaces: boolean;
 }
 
-/** `stop` as the next one: put into a trip that is on its way, before what is
- *  left of it, and else a list of its own. */
-export function asNextStop(route: MyRoute | null, stop: RouteStop): NextStop {
+/** `one` as the next stop: put into a trip that is on its way, before what is
+ *  left of it, and else a list of its own. It is marked as put in, so that the
+ *  trip's page never takes it for a stop of the trip. */
+export function asNextStop(route: MyRoute | null, one: RouteStop): NextStop {
+  const stop = { ...one, put_in: true };
   const left = route ? route.stops.slice(route.done) : [];
   if (!route || !left.length || route.kind !== 'trip')
     return { stops: [stop], done: 0, replaces: left.length > 0 };
-  const rest = left.filter((one) => one.system_id64 !== stop.system_id64);
+  const rest = left.filter((other) => other.system_id64 !== stop.system_id64);
   const stops = [...route.stops.slice(0, route.done), stop, ...rest];
   return stops.length <= STOPS_MAX
     ? { stops, done: route.done, replaces: false }

@@ -6,7 +6,7 @@
   let props: {
     stops: RouteStop[];
     kind?: MyRoute['kind'];
-    behind?: (route: MyRoute) => number;
+    again?: (route: MyRoute) => { stops: RouteStop[]; done: number } | null;
     part?: (route: MyRoute) => MyRoute;
   } = $props();
   const client = new QueryClient({

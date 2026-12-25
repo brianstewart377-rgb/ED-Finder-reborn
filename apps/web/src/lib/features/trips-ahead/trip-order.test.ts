@@ -198,15 +198,18 @@ it('moves a stop by one, and not past the ends', () => {
   expect(moved(['a', 'b'], 1, 1)).toEqual(['a', 'b']);
 });
 
-it('knows how many of a trip are behind them, while it still begins with those', () => {
+it('knows how many of a trip are behind them, from its first stop on', () => {
   const route = {
     kind: 'trip',
     done: 2,
     stops: toRoute(stops.slice(0, 5)),
   } as MyRoute;
   expect(doneOf(route, stops)).toBe(2);
-  expect(doneOf(route, [stops[1], stops[0], ...stops.slice(2)])).toBe(0);
-  expect(doneOf(route, stops.slice(0, 1))).toBe(0);
+  expect(doneOf(route, [stops[1], stops[0], ...stops.slice(2)])).toBe(2);
+  // One was put before them since.
+  expect(doneOf(route, [stops[5], ...stops.slice(0, 5)])).toBe(0);
+  expect(doneOf(route, stops.slice(1))).toBe(1);
+  expect(doneOf(route, stops.slice(0, 1))).toBe(1);
   expect(doneOf({ ...route, kind: 'buying' }, stops)).toBe(0);
   expect(doneOf(null, stops)).toBe(0);
 });

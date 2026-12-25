@@ -196,7 +196,10 @@ describe('with two commanders', () => {
       done: 1,
       commander: ONE.journal_fid,
     });
-    render(ToEdmcTestHost, { stops: STOPS, behind: (route) => route.done });
+    render(ToEdmcTestHost, {
+      stops: STOPS,
+      again: ({ done }) => ({ stops: STOPS, done }),
+    });
     await button('Send the changes to EDMC');
     expect(whole()).toContain(
       'For Test Commander One. You changed it since you sent it.',

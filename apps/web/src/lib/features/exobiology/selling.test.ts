@@ -413,6 +413,8 @@ describe('the member’s own port', () => {
 
 describe('the next stop', () => {
   const stop = { system_id64: '9', system: 'Sol', words: 'Sell samples at A' };
+  /** Marked, so that no page takes it for a stop of the trip. */
+  const marked = { ...stop, put_in: true };
   const route = (kind: MyRoute['kind'], ids: string[], done: number) =>
     ({
       kind,
@@ -429,6 +431,7 @@ describe('the next stop', () => {
       1,
       false,
     ]);
+    expect(put.stops[1]).toEqual(marked);
     for (const [there, replaces] of [
       [null, false],
       [route('trip', ['1'], 1), false],
@@ -436,7 +439,7 @@ describe('the next stop', () => {
       [route('buying', ['1', '2'], 1), true],
     ] as const)
       expect(asNextStop(there, stop)).toEqual({
-        stops: [stop],
+        stops: [marked],
         done: 0,
         replaces,
       });
@@ -445,7 +448,7 @@ describe('the next stop', () => {
   it('never sends more than the site keeps', () => {
     const many = Array.from({ length: 100 }, (_, one) => String(one + 100));
     const put = asNextStop(route('trip', many, 40), stop);
-    expect([put.stops.length, put.stops[0], put.done]).toEqual([61, stop, 0]);
+    expect([put.stops.length, put.stops[0], put.done]).toEqual([61, marked, 0]);
     expect(asNextStop(route('trip', many, 0), stop).stops).toHaveLength(100);
   });
 });
