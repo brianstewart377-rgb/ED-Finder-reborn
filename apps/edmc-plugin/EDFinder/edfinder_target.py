@@ -40,6 +40,8 @@ LONG_FLIGHT_LS = 10_000
 NEAR_CERTAIN = 0.9
 # So many kinds of life are named, the best first, and the others counted: the window is small.
 MOST_NAMED = 2
+# What can be new for the member's codex on ED-Finder; the first goes before the other.
+NEW = ("species", "colour")
 SPECIES_LINE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
@@ -106,10 +108,18 @@ def kinds_of(planet: dict) -> "list[dict]":
         # An ED-Finder from before 0.16.0 looks for one species only.
         told = [{"genus": genus, "name": name} for genus, name in zip(
             planet["genera"], planet["species"], strict=False)]
-    kinds = [{"genus": str(kind["genus"]), "name": str(kind["name"])} for kind in told]
+    # What would be new in the member's codex. An ED-Finder from before 0.17.0 does not say.
+    kinds = [{"genus": str(kind["genus"]), "name": str(kind["name"]),
+              "new": kind.get("new") if kind.get("new") in NEW else None} for kind in told]
     if not kinds:
         raise ValueError("a planet with nothing to look for")
     return kinds
+
+
+def new_words(planets: "list[dict]") -> str:
+    """"codex: new species", where something on these planets would be new; "" where not."""
+    told = {kind.get("new") for planet in planets for kind in planet["kinds"]}
+    return next(("codex: new %s" % what for what in NEW if what in told), "")
 
 
 def few_words(names: "list[str]") -> str:
@@ -203,6 +213,8 @@ class NextTarget:
         self.grows: dict[tuple[int, int], set[str]] = {}
         # Systems been to or skipped, until EDMC is closed. A dict keeps their order.
         self.passed: dict[int, bool] = {}
+        # The species they have scanned a plant of since the site answered: no longer new.
+        self.scanned: set[str] = set()
         self.forget()
         self.not_before = 0.0
         self.failures = 0
@@ -259,14 +271,19 @@ class NextTarget:
                 if reach is None or reach <= 0:
                     return
                 self.ranges[fid] = min(max(reach, JUMP_RANGE_MIN), JUMP_RANGE_MAX)
-            elif kind == "ScanOrganic" and entry.get("ScanType") == "Analyse":
+            elif kind == "ScanOrganic":
                 system, body, species = entry.get("SystemAddress"), entry.get("Body"), entry.get("Species")
                 code = SPECIES_LINE.fullmatch(species) if isinstance(species, str) else None
                 if not isinstance(system, int) or not isinstance(body, int) or code is None:
                     return
-                sample = (system, body, code.group(1).casefold())
-                self.sampled.add(sample)
-                self.aboard.setdefault(fid, {})[sample] = True
+                sample, before = (system, body, code.group(1).casefold()), len(self.scanned)
+                # The first scan of a plant puts it in the codex; only the third makes a whole sample.
+                self.scanned.add(sample[2])
+                if entry.get("ScanType") == "Analyse":
+                    self.sampled.add(sample)
+                    self.aboard.setdefault(fid, {})[sample] = True
+                elif len(self.scanned) == before:
+                    return
             elif kind in COUNTED:
                 system, body, grows = entry.get("SystemAddress"), entry.get("BodyID"), grows_there(entry)
                 if not isinstance(system, int) or not isinstance(body, int) or grows is None:
@@ -405,6 +422,22 @@ class NextTarget:
                 for planet in self._open(stop)]
         return [planet for planet in left if planet["kinds"]]
 
+    def _new(self, planets: "list[dict]") -> str:
+        """What there would be new for their codex. A kind they have scanned a plant of since
+        ED-Finder answered is left out: that may be the one."""
+        return new_words([{**planet, "kinds": [
+            kind for kind in planet["kinds"]
+            if not any(code.startswith(kind["genus"].casefold() + "_") for code in self.scanned)]} for planet in planets])
+
+    def new_here(self) -> "tuple[Any, dict[Any, str]]":
+        """The system they are in, where it is a target, and by the game's number of a planet
+        what is new for their codex there: for the lines of the planets (edfinder_life.py)."""
+        with self.lock:
+            if not self.choice.on() or self.here is None:
+                return None, {}
+            told = {planet["number"]: self._new([planet]) for planet in self._left(self.here)}
+            return self.here.system, {number: words for number, words in told.items() if words}
+
     def view(self) -> TargetView:
         if not self.choice.on():
             return TargetView([])
@@ -431,6 +464,8 @@ class NextTarget:
                 # The site gives the pay of all of them together.
                 words.append(stop.worth())
             words.append(stop.chance(planets))
+            if self._new(planets):
+                words.append(self._new(planets))
             life = stop.life(planets)
             return TargetView([*lines, "Next target: %s" % stop.name, life[:1].upper() + life[1:] + stop.way_in(planets),
                                " · ".join(words)], stop)
@@ -566,6 +601,7 @@ class NextTarget:
                 # The other commander's game is the one shown now.
                 return
             self.stops = stops
+            self.scanned = set()
             # What the site offers is not marked, or not any more.
             self.marked -= {(stop.system, planet["number"]) for stop in [*stops, *([here] if here else [])]
                             for planet in stop.planets}

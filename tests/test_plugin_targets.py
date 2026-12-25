@@ -136,10 +136,11 @@ def site(monkeypatch):
     monkeypatch.setattr(keys, "ready", ready)
     monkeypatch.setattr(keys, "account_for_key", account_for_key)
     monkeypatch.setattr(route, "current_generation_schema", the_galaxy)
-    async def nothing_new(*_):
-        return codex_marks.Marks()
+    async def what_is_new(_, schema, account_id, species, found):
+        assert account_id == MEMBER
+        return ask.codex
 
-    monkeypatch.setattr(codex_marks, "read", nothing_new)
+    monkeypatch.setattr(codex_marks, "read", what_is_new)
     for name, stand_in in (("start_system", start_system), ("read", read), ("places", places)):
         monkeypatch.setattr(targets, name, stand_in)
 
@@ -157,7 +158,7 @@ def site(monkeypatch):
         answers = asyncio.run(run())
         return answers[0] if times == 1 else answers
     ask.read, ask.sampled, ask.marked = looked_up, {}, set()
-    ask.told, ask.has_marks = [], True
+    ask.told, ask.has_marks, ask.codex = [], True, codex_marks.Marks()
     yield ask
     limiter.reset()
 
@@ -886,6 +887,52 @@ def test_what_the_games_map_does_not_list_is_not_named(site):
     number = next(iter(planets_of(MANY, rules.HIGH_VALUE)))
     pilot.line({**signals(number, "SAASignalsFound", 3, "Bacterial", "Osseus", "Stratum"), "SystemAddress": MANY})
     assert pilot.shows()[0] == "Here: Stratum Tectonicas and Osseus Discus on B 3"
+
+
+def in_their_codex(*found: tuple) -> codex_marks.Marks:
+    """A member with these: a species and a colour of it, in the region of all the systems here."""
+    have: dict = {}
+    for species, colour in found:
+        have.setdefault((species, 35), {}).setdefault("F1", set()).add(colour)
+    return codex_marks.Marks(["F1"], have)
+
+
+def test_the_next_target_says_what_would_be_new_in_their_codex_until_they_scan_it(site):
+    pilot = Pilot(site)
+    site.codex = in_their_codex()
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.shows()[-1].endswith("chance 97% · codex: new species")
+    pilot.jump(FIRST)
+    pilot.later()
+    system, new = pilot.target.new_here()
+    assert (system, new) == (FIRST, {35: "codex: new species", 39: "codex: new species"})
+    # One scan of the plant puts it in the codex, and the lines say so at once.
+    changes = pilot.changes
+    pilot.line(my_journal.sampled("Stratum Tectonicas", my_journal.YU_P_D4, "2026-12-22T12:00:00Z", stage="Log"))
+    assert pilot.target.new_here() == (FIRST, {}) and pilot.changes == changes + 1
+    assert "codex" not in " ".join(pilot.shows())
+    # The next answer goes by the site again.
+    pilot.jump(HOME)
+    pilot.target.arrived = True
+    pilot.later()
+    assert "codex: new species" in " ".join(pilot.shows())
+
+
+def test_a_new_colour_and_nothing_new(site):
+    for found, words in (((("stratum_07", "ae"),), " · codex: new colour"), ((("stratum_07", None),), "")):
+        site.codex = in_their_codex(*found)
+        pilot = Pilot(site)
+        pilot.jump(HOME)
+        pilot.later()
+        assert pilot.shows()[-1].endswith("chance 97%" + words)
+
+
+@pytest.mark.parametrize("said", [{}, {"new": None}, {"new": "nonsense"}, {"new": 5, "colour": 7}])
+def test_a_site_that_says_nothing_of_the_codex_or_nonsense_changes_nothing(said):
+    kind = {"genus": "Stratum", "name": "Stratum Tectonicas", **said}
+    assert plugin.kinds_of({"kinds": [kind]}) == [{"genus": "Stratum", "name": "Stratum Tectonicas", "new": None}]
+    assert plugin.new_words([{"kinds": plugin.kinds_of({"kinds": [kind]})}]) == ""
 
 
 def a_stop(*planets: tuple, **changes) -> "plugin.Stop":

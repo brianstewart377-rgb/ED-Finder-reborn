@@ -215,7 +215,7 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice(),
                                 on_trip=wiring._route.on_trip if wiring._route is not None else lambda: False)
     wiring._sender.target = wiring._target
-    wiring._life = wiring._sender.life = Life(_life_changed)
+    wiring._life = wiring._sender.life = Life(_life_changed, wiring._target.new_here)
     wiring._sender.start()
     wiring._target.start()
     wiring._follower.start()

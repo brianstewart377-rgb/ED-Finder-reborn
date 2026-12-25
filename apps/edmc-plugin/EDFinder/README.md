@@ -190,7 +190,9 @@ When there is nothing more to do it says `No life signals reported in this syste
 `Nothing left to sample in this system`. At most four planets are shown. They are cleared by your next
 jump. If you die before you sell, what you had sampled there is to be done again.
 
-All of it comes from the lines the game writes on this PC. It needs no key and no
+All of it comes from the lines the game writes on this PC, but for one word: at one of
+ED-Finder's targets a planet can end in `codex: new species` (**Your next exobiology
+target**, below). The rest needs no key and no
 ED-Finder account, and nothing is sent for it. What you sampled on another PC, or before
 the last two hours when EDMC was started again, is not known to it.
 
@@ -286,6 +288,13 @@ switch it on:
 The window names the best two kinds of life on a planet and counts the others: `a Recepta,
 Tussock Stigmasis and 3 more on D 4`. **a Recepta** is one of several species of Recepta:
 a planet has one of them at most. The chance is that of the kind it names.
+
+**codex: new species** means that something the planet is listed for is not in your codex
+yet, in the region of the galaxy it is in: see **My codex** on ED-Finder's Exobiology page.
+**codex: new colour** means that you have the species there, and not in the colour it
+probably has. It stands beside the next target, and on the lines of the planets when you
+are there. ED-Finder says it with the target, by all your commanders' finds together, so
+nothing more is asked or sent.
 
 Then in EDMC's main window:
 
