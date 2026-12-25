@@ -26,6 +26,8 @@ export const SPECIES = [
   { id: STRATUM, name: 'Stratum Tectonicas' },
 ] as const;
 export const DISTANCES = [25, 50, 100] as const;
+/** The furthest that can be looked. */
+export const WIDEST = DISTANCES[2];
 export const JUMP_RANGE_MIN = 5;
 export const JUMP_RANGE_MAX = 500;
 /** How many systems the list opens with. */
@@ -241,7 +243,7 @@ export function chanceReasons(target: ExobiologyTarget): string[] {
 
 /** What is known of the first-time bonus, in one or two sentences. */
 export function bonusReason(target: ExobiologyTarget): string {
-  const { basis, chance, measured_walked: walked, measured } = target.bonus;
+  const { basis, chance } = target.bonus;
   if (basis === 'not_walked_on')
     return `Nobody had walked here${target.walked.seen_at ? ` on ${onDay(target.walked.seen_at)}` : ''}. ${
       target.walked.visited_since
@@ -258,8 +260,39 @@ export function bonusReason(target: ExobiologyTarget): string {
       'Someone reported another planet here in the last two years.',
     nothing_recent: 'Nobody has reported from this system in two years.',
   }[basis];
-  return `An estimate: ED-Finder has no record of who has walked here. ${sign} Of ${measured} planets like this one, ${walked} had been walked on.`;
+  return `An estimate: ED-Finder has no record of who has walked here. ${sign} ${peopleNear(target.bonus)}`;
 }
+
+/** How many of such planets had been walked on, and how near people live, which
+ * has a part in it. */
+function peopleNear({
+  measured_walked: walked,
+  measured,
+  people_ly: ly,
+  walked_share: share,
+}: ExobiologyTarget['bonus']): string {
+  const people =
+    typeof ly === 'number'
+      ? `The nearest people live ${howFar(ly)} away. `
+      : '';
+  const known = typeof share === 'number';
+  // Reckoned from all that was counted, and so no count of its own.
+  if (known && typeof measured !== 'number')
+    return `${people}Of planets like this one${people && ' that far from people'}, ${inTen(share)} had been walked on.`;
+  const counted = `Of ${measured} planets like this one, ${walked} had been walked on.`;
+  return known
+    ? `${counted} ${people}That makes it ${inTen(share)} here.`
+    : counted;
+}
+
+/** "12 ly", "3,120 ly". */
+export const howFar = (ly: number) => `${figure(Math.round(ly))} ly`;
+
+/** "about 7 in 10", and never none or all of them. */
+const inTen = (share: number) =>
+  share > 0.9
+    ? 'more than 9 in 10'
+    : `about ${Math.max(1, Math.round(share * 10))} in 10`;
 
 export function starReason(target: ExobiologyTarget): string {
   const { state, star_class: star } = target.star ?? {};
@@ -331,6 +364,28 @@ export function noneLine(answer: ExobiologyTargets): string {
 export function searchedLine(answer: ExobiologyTargets): string | null {
   if (answer.searched_ly >= answer.radius_ly) return null;
   return `There is so much here that the search stopped at ${answer.searched_ly} ly.`;
+}
+
+/** Up to here from people, planets have often been walked on (walked_shares in
+ * rules.json). */
+const CLOSE_TO_PEOPLE_LY = 50;
+
+/** Whether the search is a short one and at least half of what it found lies
+ * close to people: a wider one may find better. Not where that is not known, nor
+ * where there was too much to look any further. */
+export function betterFurtherOut(answer: ExobiologyTargets): boolean {
+  const close = answer.stops.filter(({ targets }) =>
+    targets.some(
+      ({ bonus: { people_ly: ly } }) =>
+        typeof ly === 'number' && ly <= CLOSE_TO_PEOPLE_LY,
+    ),
+  );
+  return (
+    answer.radius_ly < WIDEST &&
+    searchedLine(answer) === null &&
+    close.length > 0 &&
+    close.length * 2 >= answer.stops.length
+  );
 }
 
 function count(number: number, word: string): string {

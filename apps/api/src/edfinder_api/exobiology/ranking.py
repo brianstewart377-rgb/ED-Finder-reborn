@@ -4,11 +4,11 @@
 Whether anyone has walked on the planet is one input of its own (``Walked``):
 yes, no or unknown, and when that was seen. It comes from what the listener
 keeps (sightings.py); where that says nothing it is unknown, and the chance
-comes from what the public records say.
+comes from what the public records say and from how near people live (people.py).
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import math
@@ -17,6 +17,7 @@ from typing import Any, Final
 from edfinder_api.exobiology.rules import RULES, Neighbour, Planet, signals_fit
 
 _BONUS: Final = RULES["bonus"]
+_SHARES: Final = _BONUS["walked_shares"]
 _TIME: Final = RULES["time"]
 FAR_MINUTES: Final[float] = _TIME["far"]["minutes"]
 RECENT: Final = timedelta(days=365.25 * _BONUS["recent_years"])
@@ -38,13 +39,19 @@ class Walked:
 
 @dataclass(frozen=True)
 class Bonus:
-    """The chance that the first-time bonus is still there, and the measured
-    group it comes from (none where a record says it was walked on)."""
+    """The chance that the first-time bonus is still there, and the sign it goes
+    by. ``walked`` of ``of`` planets with that sign had been walked on, for a kind of
+    planet where only that was counted."""
 
     chance: float
     basis: str
     walked: int | None = None
     of: int | None = None
+    # How far away the nearest people live, where that is known.
+    people_ly: float | None = None
+    # The share of planets like it that had been walked on, where that is an estimate
+    # and not simply ``walked`` of ``of``.
+    walked_share: float | None = None
 
 
 def sign(planet: Planet, neighbours: Iterable[Neighbour], now: datetime) -> str:
@@ -63,37 +70,57 @@ def sign(planet: Planet, neighbours: Iterable[Neighbour], now: datetime) -> str:
     return "nothing_recent"
 
 
-def _counted(group: str, planet: Planet | None) -> Mapping[str, Any]:
-    """How many planets of the group had been walked on: by weight, and by signals
-    of life where they are known, for a kind of planet where that was counted,
-    and otherwise all together."""
-    by_weight = _BONUS["walked_by_weight"]
-    if planet is not None and planet.gravity_g is not None and planet.body_class in by_weight["body_classes"]:
-        signals = planet.signals.get("Biological") or 0
-        for line in by_weight.get(group, ()):
-            if planet.gravity_g <= line.get("max_gravity_g", math.inf) and (
-                    "signals" not in line or signals_fit(line, signals)):
-                return line
-    return _BONUS["walked"][group]
+def told_lately(planet: Planet, now: datetime) -> bool:
+    """Whether its own record is a recent one."""
+    return planet.updated_at is not None and planet.updated_at >= now - RECENT
 
 
-def bonus(walked: Walked, group: str, now: datetime, planet: Planet | None = None) -> Bonus:
+def _band(edges_ly: Sequence[float], people_ly: float) -> int:
+    return sum(people_ly > edge for edge in edges_ly)
+
+
+def _share(planet: Planet, mapped: bool, younger: bool, people_ly: float | None) -> float | None:
+    """How many planets like this one had been walked on, by its weight, its signals of
+    life, the age of its record and how near people live; None for a kind of planet
+    where that was not counted."""
+    if planet.gravity_g is None or planet.body_class not in _SHARES["body_classes"]:
+        return None
+    signals = planet.signals.get("Biological") or 0
+    line = next(one for one in _SHARES["lines"] if one["mapped"] == mapped and one["younger"] == younger
+                and planet.gravity_g <= one.get("max_gravity_g", math.inf)
+                and ("signals" not in one or signals_fit(one, signals)))
+    return line["any"] if people_ly is None else line["shares"][_band(_SHARES["people_ly"], people_ly)]
+
+
+def bonus(walked: Walked, group: str, now: datetime, planet: Planet | None = None,
+          people_ly: float | None = None, younger: bool = False) -> Bonus:
     """The chance the bonus is still there. A walk before yours lowers it but
     does not end it: the bonus goes to the first to sell the species from the
     planet. "Nobody had walked there" is worth less the older it is
-    ("free_fades" in rules.json)."""
+    ("free_fades" in rules.json). ``people_ly``: how far away the nearest people
+    live, where that is known. ``younger``: the planet's own record is a recent one."""
     if_walked = _BONUS["if_walked"]
     if walked.state == YES:
         return Bonus(if_walked, BASIS_WALKED)
-    share, basis = 1.0, group
+    fades, basis = 1.0, group
     if walked.state == NO:
-        group = "recent_upload" if group == "nothing_recent" else group
+        # Somebody was there to see it.
+        group, younger = "recent_upload" if group == "nothing_recent" else group, True
         basis = BASIS_NOT_WALKED
         if walked.seen_at is not None and not walked.visited_since:
-            share = min(1.0, max(0.0, (now - walked.seen_at) / RECENT))
-    counts = _counted(group, planet)
-    been = share * (counts["walked"] + 1) / (counts["of"] + 2)
-    return Bonus((1 - been) + been * if_walked, basis, counts["walked"], counts["of"])
+            fades = min(1.0, max(0.0, (now - walked.seen_at) / RECENT))
+    counts: Mapping[str, Any] = {}
+    share = None if planet is None else _share(planet, group in ("mapped", "genus_list"), younger, people_ly)
+    been = share
+    if been is None:
+        counts = _BONUS["walked"][group]
+        been = (counts["walked"] + 1) / (counts["of"] + 2)
+        if people_ly is not None:
+            near = _BONUS["near_people"]
+            odds = been / (1 - been) * near["odds"][_band(near["up_to_ly"], people_ly)]
+            been = share = odds / (1 + odds)
+    been *= fades
+    return Bonus((1 - been) + been * if_walked, basis, counts.get("walked"), counts.get("of"), people_ly, share)
 
 
 def jumps(distance_ly: float, jump_range_ly: float) -> int:

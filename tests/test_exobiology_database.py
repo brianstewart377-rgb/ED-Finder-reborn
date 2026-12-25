@@ -31,7 +31,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, flown_past, jump_range, own_visits, ranking, rules, sightings, targets, to_sell, unreported)
+    along, flown_past, jump_range, own_visits, people, ranking, rules, sightings, targets, to_sell, unreported)
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -100,6 +100,8 @@ def test_what_is_read_is_what_the_records_hold(galaxy, species, dumps, start, ra
     assert (stored.systems_looked_at, stored.searched_ly) == (len(expected.systems), radius_ly)
     # The listener's tables are there, and have nothing to say.
     assert (stored.walks_recorded, stored.walked) == (True, {})
+    # Nobody has worked out where people live yet.
+    assert stored.people_ly == {}
 
 
 def test_planets_that_only_a_species_of_other_regions_lives_on_are_not_read(galaxy, monkeypatch):
@@ -818,6 +820,21 @@ def test_far_from_everything_no_station_is_made_up(lived_in, monkeypatch):
     assert nearest(lived_in) == to_sell.Nearest()
 
 
+# -- how near people live --------------------------------------------------------------
+
+
+def test_how_near_people_live_is_what_the_records_hold(lived_in, monkeypatch):
+    for species, dumps, start in ((STRATUM, "spansh-system-dumps", real.ETA_CARINAE), (EVERYTHING, SPECIES_FILE, real.STOCK_14)):
+        expected = real.with_people(real.found_near(species, start=start, radius_ly=50, name=dumps)).people_ly
+        assert expected and read(lived_in, 50, species=species, start_at=start).people_ly == pytest.approx(expected)
+    # Without it, all else is read all the same.
+    whole = read(lived_in, 50)
+    monkeypatch.setattr(people, "NEAREST_SQL", people.NEAREST_SQL.replace("home.ly\n", "home.ly, pg_sleep(30)\n"))
+    monkeypatch.setattr(targets, "STATEMENT_TIMEOUT_MS", 2_000)
+    late = read(lived_in, 50)
+    assert late.people_ly == {} and list(late.planets) == list(whole.planets) and late.neighbours == whole.neighbours
+
+
 # -- how it is read, at the Pi's sizes -------------------------------------------------
 
 # The Pi's galaxy in November 2026 (routers/map.py, tests/helpers/finder_seed.py).
@@ -1007,6 +1024,16 @@ def test_a_place_to_sell_is_looked_for_from_the_nearest_system_outwards(pi_sized
     for table, column in (("stations", "system_id64"), ("station_service_current", "station_pk")):
         ordered_by = leading_columns(pi_sized, f"{SIZED}.{table}")
         assert {ordered_by[node["Index Name"]] for node in found if node.get("Index Name") in ordered_by} == {column}
+
+
+@pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
+def test_the_nearest_people_are_one_step_into_the_index_for_each_system(pi_sized, mode):
+    systems = list(range(1, targets.PLANETS_MAX + 1))
+    values = [systems, *([float(one) for one in systems] for _ in "xyz")]
+    found = list(plan_nodes(plan(pi_sized, people.NEAREST_SQL, values, mode)))
+    (outwards,) = [node for node in found if node.get("Relation Name") == "reach_anchor"]
+    assert outwards.get("Index Name") == "reach_anchor_position" and "<->" in outwards["Order By"]
+    assert not {node["Node Type"] for node in found} & {"Sort", "Seq Scan", "Materialize"}
 
 
 @pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])

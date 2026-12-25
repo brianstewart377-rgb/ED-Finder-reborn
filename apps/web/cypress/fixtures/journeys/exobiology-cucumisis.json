@@ -99,11 +99,11 @@
       "jumps": 0,
       "planets_known": 6,
       "evidence": "known",
-      "pay_cr": 133388013,
-      "pay_if_there_cr": 157437792,
+      "pay_cr": 155077120,
+      "pay_if_there_cr": 183037433,
       "minutes": 79.3,
       "minutes_if_nothing": 3.47,
-      "cr_per_hour": 100926763,
+      "cr_per_hour": 117337619,
       "targets": [
         {
           "body_id": "684547772010989795",
@@ -206,13 +206,15 @@
             "visited_since": false
           },
           "bonus": {
-            "chance": 0.538,
+            "chance": 0.667,
             "basis": "genus_list",
             "measured_walked": 7,
-            "measured": 11
+            "measured": 11,
+            "people_ly": 10343.1,
+            "walked_share": 0.444
           },
-          "pay_cr": 133388013,
-          "pay_if_there_cr": 157437792,
+          "pay_cr": 155077120,
+          "pay_if_there_cr": 183037433,
           "minutes": 77.97,
           "far_minutes": null,
           "gravity_g": 0.202514530437443,

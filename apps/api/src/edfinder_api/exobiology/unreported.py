@@ -36,7 +36,8 @@ scale"): ``NUMBERS`` looks by key into ``systems`` for each box whose middle is
 within the distance, about 500 in all for 50 ly and never more than
 ``LOOKS_MAX``; then, for the systems that would be named and no others (at most
 ``BOXES_NAMED`` times ``NAMED``), whether the listener or the member's own
-journals have come across them since. Each statement is ended after
+journals have come across them since, and for each box named how near people live
+(people.py). Each statement is ended after
 ``targets.STATEMENT_TIMEOUT_MS``.
 """
 from __future__ import annotations
@@ -51,7 +52,7 @@ import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import sightings, targets
+from edfinder_api.exobiology import people, sightings, targets
 from edfinder_api.journal.firsts import TRAVEL
 
 # The corner of the galaxy that the game counts from, and the side of a sector.
@@ -84,12 +85,21 @@ GIVE_OR_TAKE_LY: Final = EDGE_LY // 2
 _NUMBERED = re.compile(r" [A-Z]{2}-[A-Z] [a-h][0-9]+(-[0-9]+)?$")
 
 
+def _middle(at: tuple[int, int, int]) -> tuple[float, float, float]:
+    x, y, z = (corner + (one + 0.5) * EDGE_LY for one, corner in zip(at, CORNER, strict=True))
+    return x, y, z
+
+
 @dataclass(frozen=True)
 class Box:
     # Which one it is, counted from ``CORNER`` along x, y and z.
     at: tuple[int, int, int]
     # From the place that was asked about to its middle.
     distance_ly: float
+
+    @property
+    def middle(self) -> tuple[float, float, float]:
+        return _middle(self.at)
 
     @property
     def sector(self) -> tuple[int, ...]:
@@ -124,6 +134,8 @@ class Unreported:
     known: int
     # The first ``NAMED`` of those that are not, by number.
     systems: Mapping[int, str]
+    # From its middle to the nearest inhabited system, where that is known.
+    people_ly: float | None = None
 
     @property
     def missing(self) -> int:
@@ -137,8 +149,7 @@ def boxes_near(place: Sequence[float], radius_ly: float) -> list[Box]:
         middle = (value - corner) / EDGE_LY - 0.5
         reach = radius_ly / EDGE_LY
         spans.append(range(max(0, math.ceil(middle - reach)), min(sectors * ALONG, math.floor(middle + reach) + 1)))
-    found = [Box(at, math.dist(place, [corner + (one + 0.5) * EDGE_LY for one, corner in zip(at, CORNER, strict=True)]))
-             for at in product(*spans)]
+    found = [Box(at, math.dist(place, _middle(at))) for at in product(*spans)]
     return sorted((one for one in found if one.distance_ly <= radius_ly), key=lambda one: (one.distance_ly, one.at))
 
 
@@ -226,4 +237,6 @@ async def read(connection: asyncpg.Connection, schema: str, place: Sequence[floa
             return found
         been = await connection.fetch(BEEN_SQL, account_id, list(map(str, named)), list(BEEN_THERE))
         heard = await connection.fetch(HEARD_SQL, named) if await sightings.ready(connection) else []
+        near = await people.nearest(connection, {number: one.box.middle for number, one in enumerate(found)})
+    found = [replace(one, people_ly=near.get(number)) for number, one in enumerate(found)]
     return without(found, {int(row["id"]) for row in been} | {row["system_id64"] for row in heard})

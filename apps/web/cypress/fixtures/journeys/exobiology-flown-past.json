@@ -59,13 +59,15 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.773,
+          "chance": 0.925,
           "basis": "nothing_recent",
-          "measured_walked": 12,
-          "measured": 41
+          "measured_walked": null,
+          "measured": null,
+          "people_ly": 3112.1,
+          "walked_share": 0.1
         },
-        "pay_cr": 76255414,
-        "pay_if_there_cr": 77811647,
+        "pay_cr": 87563745,
+        "pay_if_there_cr": 89350760,
         "minutes": 36.75,
         "far_minutes": null,
         "gravity_g": 0.38972988681554,
@@ -127,13 +129,15 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.414,
+          "chance": 0.775,
           "basis": "nothing_recent",
-          "measured_walked": 24,
-          "measured": 30
+          "measured_walked": null,
+          "measured": null,
+          "people_ly": 3105.2,
+          "walked_share": 0.3
         },
-        "pay_cr": 49487489,
-        "pay_if_there_cr": 50497438,
+        "pay_cr": 76385394,
+        "pay_if_there_cr": 77944280,
         "minutes": 36.75,
         "far_minutes": null,
         "gravity_g": 0.152534210257979,
@@ -195,13 +199,15 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.414,
+          "chance": 0.775,
           "basis": "nothing_recent",
-          "measured_walked": 24,
-          "measured": 30
+          "measured_walked": null,
+          "measured": null,
+          "people_ly": 3108.5,
+          "walked_share": 0.3
         },
-        "pay_cr": 49487489,
-        "pay_if_there_cr": 50497438,
+        "pay_cr": 76385394,
+        "pay_if_there_cr": 77944280,
         "minutes": 36.75,
         "far_minutes": 5.0,
         "gravity_g": 0.197940246762517,
@@ -263,13 +269,15 @@
           "visited_since": false
         },
         "bonus": {
-          "chance": 0.276,
+          "chance": 0.363,
           "basis": "genus_list",
-          "measured_walked": 27,
-          "measured": 27
+          "measured_walked": null,
+          "measured": null,
+          "people_ly": 3081.3,
+          "walked_share": 0.85
         },
-        "pay_cr": 39988234,
-        "pay_if_there_cr": 39988234,
+        "pay_cr": 46576460,
+        "pay_if_there_cr": 46576460,
         "minutes": 37.5,
         "far_minutes": null,
         "gravity_g": 0.193616090547568,

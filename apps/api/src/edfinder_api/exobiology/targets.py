@@ -31,8 +31,9 @@ How it is read, by indexes the database already has:
   3. For the planets found only: their signals, the genera a surface map
      listed, what their atmosphere is made of where a rule asks, the other
      bodies of their systems, what the listener has seen there
-     (sightings.py), and what the member has sampled there (my_samples.py)
-     and what is there because of them (own_visits.py).
+     (sightings.py), what the member has sampled there (my_samples.py) and
+     what is there because of them (own_visits.py), and how near people live
+     (people.py).
 
 Planets of one system share the way there, so the list is one of systems: a
 ``Stop`` is a system with its targets, ranked as one trip.
@@ -49,7 +50,7 @@ import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import cells, my_samples, own_visits, position, ranking, regions, rules, sightings
+from edfinder_api.exobiology import cells, my_samples, own_visits, people, position, ranking, regions, rules, sightings
 from edfinder_api.fake_systems import not_fake_sql
 from shared_contracts.surface_pressure import true_atmospheres
 
@@ -120,6 +121,9 @@ class Found:
     others: Mapping[int, rules.Planet] = field(default_factory=dict)
     # Bodies whose last report may be the member's own.
     own_reports: Collection[int] = frozenset()
+    # How far it is to the nearest inhabited system, by system; one left out is
+    # not known.
+    people_ly: Mapping[int, float] = field(default_factory=dict)
 
 
 class Window(NamedTuple):
@@ -549,6 +553,7 @@ async def about(connection: asyncpg.Connection, schema: str, species: Sequence[M
     bodies_of = neighbours_from(neighbours)
     return {"planets": known, "neighbours": bodies_of, "walked": walked, "walks_recorded": recorded,
             "others": sightings.left_by_others(planets, seen, own),
+            "people_ly": await people.nearest(connection, {id64: systems[id64].at for id64 in homes}),
             "own_reports": frozenset[int]().union(*(own_visits.reported_by_them(system, around, own)
                                                     for system, around in bodies_of.items())),
             "sampled": {one.body_pk: mine[place] for one in known
@@ -636,9 +641,13 @@ def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) ->
         finds, sampled_at = _still_to_sample(likely, mine)
         if finds and any(cells.looked_for(one) for one, _ in likely):
             walked = found.walked.get(planet.body_pk, ranking.Walked())
-            sign = ranking.sign(found.others.get(planet.body_pk, planet),
+            # What the member told of it is no sign of anybody else.
+            theirs = found.others.get(planet.body_pk, planet)
+            sign = ranking.sign(theirs,
                                 [one for pk, one in bodies.items() if pk not in found.own_reports], now)
-            still_there = ranking.bonus(walked, sign, now, planet)
+            still_there = ranking.bonus(
+                walked, sign, now, theirs, found.people_ly.get(planet.system_id64),
+                younger=planet.body_pk not in found.own_reports and ranking.told_lately(theirs, now))
             targets.append(_target(planet, finds, walked, still_there, sampled_at))
     return targets
 

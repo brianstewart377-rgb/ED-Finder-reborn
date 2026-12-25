@@ -642,7 +642,7 @@ describe('What a member does on the Map page', () => {
 
       // The best paid goes between the two stops, and can be taken off again.
       cy.get('[data-way-stop]').first().as('best');
-      cy.get('@best').should('contain.text', 'About 1 jump more');
+      cy.get('@best').contains(/About 2\.7\sly more/u);
       cy.get('@best').find('[data-way-add]').click();
       cy.wait('@kept');
       cy.get('@best')
@@ -659,8 +659,8 @@ describe('What a member does on the Map page', () => {
       cy.get('[data-planned-stop]')
         .should('have.length', 3)
         .eq(1)
-        .should('contain.text', 'Bleia Eork XR-U c19-6')
-        .and('contain.text', '160 M on average');
+        .should('contain.text', 'Bleia Eork VJ-P b39-1')
+        .and('contain.text', '208 M on average');
     });
   }
 });

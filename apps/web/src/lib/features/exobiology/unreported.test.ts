@@ -23,11 +23,12 @@ import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { marksBookCodec } from '$lib/persistence/storage';
 import { exobiology } from '$lib/persistence/stores';
+import { figure } from '$lib/words/figures';
 import targets from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-unreported.json';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import { forgetSearch, rememberSearch } from './last-search';
-import { aboutHowFar, howMany, stillToDo } from './unreported';
+import { aboutHowFar, howMany, peopleLive, stillToDo } from './unreported';
 
 vi.mock('$lib/api/client', () => ({
   getExobiologyTargets: vi.fn(),
@@ -133,8 +134,9 @@ it('lists them from where they are, a part of space at a time, when it is opened
   expect(first).toHaveTextContent(FIRST.name);
   // The one they are in, and one farther out: never as if it were exact.
   expect(first).toHaveTextContent(
-    'Within 29 ly or so. 14 of its first 15 are not reported.',
+    `Within 29 ly or so. 14 of its first 15 are not reported. The nearest people live about ${figure(FIRST.people_ly!)} ly away.`,
   );
+  expect(peopleLive({ ...FIRST, people_ly: null })).toBe('');
   expect(second).toHaveTextContent(
     `About ${Math.round(SECOND.distance_ly)} ly away, give or take 20.`,
   );

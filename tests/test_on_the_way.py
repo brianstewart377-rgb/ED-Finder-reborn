@@ -256,7 +256,9 @@ def test_a_piece_that_takes_too_long_says_what_to_do(way, monkeypatch):
 
 def recorded() -> list[dict[str, Any]]:
     """The first two pieces of the trip."""
-    return [route.on_the_way_answer(read(from_ly), NOW).model_dump(mode="json") for from_ly in (0, 500)]
+    pieces = [read(from_ly) for from_ly in (0, 500)]
+    return [route.on_the_way_answer(replace(one, found=real.with_people(one.found)), NOW).model_dump(mode="json")
+            for one in pieces]
 
 
 def test_the_browser_journeys_answers_are_this_codes_own():
