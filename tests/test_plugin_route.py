@@ -589,6 +589,23 @@ def test_with_the_question_goes_whether_the_box_for_exploration_is_ticked_and_no
     assert pilot.site.asked[-1] == {"playing": False}
 
 
+def test_what_is_unsold_is_asked_for_only_where_it_is_drawn_and_goes_to_who_draws_it(pilot):
+    heard = []
+    pilot.route.on_unsold = lambda whose, told: heard.append((whose, told))
+    pilot.line("Music", {"FID": ONE})
+    pilot.later()
+    assert "unsold" not in pilot.site.asked[-1]
+    pilot.route.wants_unsold = lambda: True
+    pilot.later()
+    assert pilot.site.asked[-1]["unsold"] is True and heard[-1][0] == ONE
+    # An ED-Finder from before it refuses the question: it is asked again without, and the stops come.
+    pilot.site.answers = [422]
+    assert pilot.later() == 0
+    pilot.later(0)
+    pilot.later()
+    assert ["unsold" in one for one in pilot.site.asked[-2:]] == [False, False]
+
+
 def test_failing_again_and_again_waits_longer_and_a_refused_key_waits_for_the_settings(pilot):
     pilot.site.answers = [OSError("no way")] * 4 + [401]
     waits = [pilot.later()]

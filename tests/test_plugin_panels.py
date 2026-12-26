@@ -390,3 +390,53 @@ def test_the_guide_tells_of_it():
                  "what your unsold samples are worth", "called just `EDFinder`"):
         assert said in guide, said
     assert "asks what your unsold samples are worth" in plugin.ALWAYS_SENT
+
+
+# -- the settings tab ---------------------------------------------------------------------------
+
+
+def test_save_does_what_ok_does_and_says_what_is_ticked(monkeypatch):
+    from tests.test_edmc_plugin import FakeConfig
+    page, config = plugin.having("_save_all")[0], FakeConfig()
+    monkeypatch.setattr(plugin.wiring, "_config", lambda: config)
+    for name in ("_sender", "_target", "_tracker", "_route", "_over"):
+        monkeypatch.setattr(plugin.wiring, name, None)
+
+    class Box:
+        def __init__(self, value):
+            self.value = value
+
+        def get(self):
+            return self.value
+    label = {}
+    ui = {"key_var": Box(" edfp_key "), "site_var": Box(""), "place_var": Box(1), "carrier_var": Box(0), "explore_var": Box(1),
+          "copy_var": Box(0), "prefs_status": label}
+    for file in plugin.files:
+        if hasattr(file, "_ui"):
+            monkeypatch.setattr(file, "_ui", ui)
+    for file in plugin.files:
+        for name in ("_config",):
+            if hasattr(file, name):
+                monkeypatch.setattr(file, name, lambda: config)
+    page._save_all("Test Pilot", False)
+    assert ui["tab_seen"] and plugin.PlaceChoice(lambda: config).on() and plugin.ExploreChoice(lambda: config).on()
+    assert not plugin.CarrierChoice(lambda: config).on() and config.get_str(plugin.KEY_SETTING) == "edfp_key"
+    assert label["text"].startswith("Saved ") and plugin.TELL_PLACE in label["text"] and plugin.TELL_CARRIER not in label["text"]
+
+
+def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_press_away():
+    full = dict(plugin.in_full())
+    assert full["Always"] == plugin.ALWAYS_SENT and len(full) == 7
+    for kind in ("jumps", "scans", "mapping", "samples", "codex entries", "sales of scans and samples", "deaths"):
+        assert kind in plugin.SEND_EXPLORATION_SHORT and kind in full[plugin.SEND_EXPLORATION], kind
+    # As long as they are, OK went below the screen: a line or two for each box.
+    for name in ("TELL_PLACE", "TELL_CARRIER", "SEND_EXPLORATION", "SHOW_TARGET", "COPY_NEXT", "DRAW_HERE"):
+        assert len(getattr(plugin, name + "_SHORT")) <= 130, name
+
+
+def test_an_overlay_that_another_plugin_has_loaded_is_found(monkeypatch):
+    import sys
+    loaded = types.ModuleType("edmcoverlay")
+    loaded.__spec__ = None
+    monkeypatch.setitem(sys.modules, "edmcoverlay", loaded)
+    assert over.found()

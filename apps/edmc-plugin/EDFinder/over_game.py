@@ -34,6 +34,7 @@ import importlib.util
 import logging
 import os
 import re
+import sys
 import textwrap
 import threading
 import time
@@ -101,9 +102,10 @@ Line = "tuple[str, str, int, int]"
 
 
 def found() -> bool:
-    """Whether an overlay plugin is there, without loading it."""
+    """Whether an overlay plugin is there, without loading it. Another plugin may have it loaded
+    already, and then not every overlay can be looked for."""
     try:
-        return importlib.util.find_spec("edmcoverlay") is not None
+        return sys.modules.get("edmcoverlay") is not None or importlib.util.find_spec("edmcoverlay") is not None
     except Exception:  # noqa: BLE001 - a broken one is none
         return False
 

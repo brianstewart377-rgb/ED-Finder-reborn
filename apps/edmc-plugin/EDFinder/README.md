@@ -19,7 +19,8 @@ anyone has walked there and what is left to sample, and can show where to go nex
    folder round it: only the inner one goes there, the one that is called just `EDFinder`.
    With the outer one there, EDMC's main window says so, and what to do.
 4. Restart EDMC. In **File → Settings**, open the **ED-Finder** tab, paste
-   the key, and press **OK**. (**Test connection** and **Send past
+   the key, and press **Save** there, or EDMC's own **OK**: they do the same for this tab. If another
+   plugin's tab is so tall that **OK** is below your screen, use **Save**. (**Test connection** and **Send past
    journals** save the key too.)
 5. With the game running, press **Test connection** in that tab. EDMC's main
    window should say "Connected to ED-Finder".
