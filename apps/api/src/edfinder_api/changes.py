@@ -92,6 +92,11 @@ def tell_everybody(*kinds: str) -> None:
     _everybodys.update(kinds)
 
 
+def count(account_id: uuid.UUID, kind: str) -> int:
+    """One counter of the member's, for what the site itself keeps in memory of them."""
+    return _everybodys[kind] + _counts.get(account_id, Counter())[kind]
+
+
 def of(account_id: uuid.UUID) -> Changes:
     """The member's own counters, with what all members were told in them."""
     return Changes(start=START, counts=dict(_everybodys + _counts.get(account_id, Counter())),

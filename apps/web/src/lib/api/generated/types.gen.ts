@@ -7853,6 +7853,10 @@ export type PluginRouteAsked = {
      * Sends Exploration
      */
     sends_exploration?: boolean | null;
+    /**
+     * Unsold
+     */
+    unsold?: boolean | null;
     move?: RouteMove | null;
 };
 
@@ -8148,6 +8152,28 @@ export type PluginTrackerGood = {
 };
 
 /**
+ * PluginUnsold
+ *
+ * The samples that the commander who is flying has not sold, as the Exobiology page counts
+ * them: finished ones, with the bonus where it is known to be there. No scans, and none from
+ * before a hole in the journals.
+ */
+export type PluginUnsold = {
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
+    /**
+     * Samples
+     */
+    samples: number;
+    /**
+     * As Of
+     */
+    as_of?: string | null;
+};
+
+/**
  * PopulationSince
  */
 export type PopulationSince = {
@@ -8400,6 +8426,7 @@ export type RouteMoved = {
      * Carrier Jumps
      */
     carrier_jumps?: Array<RouteCarrierJump>;
+    unsold?: PluginUnsold | null;
 };
 
 /**

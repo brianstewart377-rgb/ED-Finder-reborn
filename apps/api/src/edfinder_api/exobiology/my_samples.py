@@ -972,6 +972,42 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
                 lived_in, fids, seen, heard_at, sends, unseen, walked)
 
 
+# -- one commander's samples alone, for the plugin ---------------------------------------
+
+
+@dataclass(frozen=True)
+class OnBoard:
+    """The finished samples one commander has not sold: ``View.samples``, and their sum."""
+
+    worth_cr: int
+    samples: int
+    # Their newest line here.
+    read_to: datetime | None
+
+
+async def on_board(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
+                   timeout_ms: int) -> OnBoard:
+    """The same samples and the same sum as ``read`` and ``views`` have for this
+    commander, without the scans, the names and all else that a page shows: of the
+    reading that is by far the most. A hole in the journals is looked for from the first of the
+    samples on, where the page may begin with an older scan. Where that search takes
+    too long nothing is said, as what was sold in a hole would be counted."""
+    async with connection.transaction(isolation="repeatable_read", readonly=True):
+        await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(timeout_ms))
+        rows = await connection.fetch(EVENTS_SQL, account_id, [commander_id], list(_SOLD_OR_LOST), EVENTS_MAX + 1)
+        if len(rows) > EVENTS_MAX:
+            raise TooManyLines
+        newest = await connection.fetchrow(READ_TO_SQL, account_id, [commander_id])
+        said = (await said_nothing(connection, account_id, [commander_id])).get(commander_id, ())
+        mine = carried(rows, said=said)
+        if mine.samples and mine.since is not None and (
+                hole := await last_hole(connection, account_id, commander_id, mine.since)):
+            mine = carried(rows, hole=hole, said=said)
+        read = Read({}, {}, {}, (), lived_in=await _lived_in(connection, mine.samples),
+                    walked=await walked_on(connection, account_id, _planets(mine.samples)))
+    return OnBoard(worth_of(mine.samples, read), len(mine.samples), newest["read_to"] if newest else None)
+
+
 # -- what a death took, for the flight log --------------------------------------------
 
 

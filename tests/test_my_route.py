@@ -79,7 +79,7 @@ STOPS = real_stops()
 
 # What else the plugin is told, where there is nothing else to tell.
 NO_MORE = {"commander_name": None, "sold_out": [], "newest_plugin": given_out(), "targets_marked": [],
-           "carrier_jumps": []}
+           "carrier_jumps": [], "unsold": None}
 
 
 def said(there: dict) -> list[dict]:
