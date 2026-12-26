@@ -7857,7 +7857,43 @@ export type PluginRouteAsked = {
      * Unsold
      */
     unsold?: boolean | null;
+    /**
+     * Sell
+     */
+    sell?: boolean | null;
+    /**
+     * Elsewhere
+     */
+    elsewhere?: boolean | null;
     move?: RouteMove | null;
+};
+
+/**
+ * PluginSellAt
+ *
+ * A station that buys samples, by last night's file.
+ */
+export type PluginSellAt = {
+    /**
+     * Station
+     */
+    station: string;
+    /**
+     * System
+     */
+    system: string;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Distance To Arrival Ls
+     */
+    distance_to_arrival_ls?: number | null;
+    /**
+     * Largest Pad
+     */
+    largest_pad?: string | null;
 };
 
 /**
@@ -8171,6 +8207,8 @@ export type PluginUnsold = {
      * As Of
      */
     as_of?: string | null;
+    sell_at?: PluginSellAt | null;
+    sell_at_large_pad?: PluginSellAt | null;
 };
 
 /**
@@ -8427,6 +8465,10 @@ export type RouteMoved = {
      */
     carrier_jumps?: Array<RouteCarrierJump>;
     unsold?: PluginUnsold | null;
+    /**
+     * Sent Elsewhere
+     */
+    sent_elsewhere?: Array<string> | null;
 };
 
 /**

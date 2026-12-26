@@ -17,10 +17,10 @@ from edfinder_choices import (
     NEWER_LINE, NO_OVERLAY, ONLY_YOU, RANGE_SETTING, SAVE, SEND_EXPLORATION, SEND_EXPLORATION_SHORT, SHOW_TARGET, SHOW_TARGET_SHORT,
     SITE_SETTING, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
 from edfinder_sending import ADDRESS, VERSION, safe_address
-from edfinder_window import _answered_not_sent, _open_account_page, _queue_past_journals, _show_deaths_line, _show_unread
+from edfinder_window import _open_account_page, _queue_past_journals, _show_this_pc, explore_chosen
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _copy_choice, _explore_choice, _last_fid, _post, _settings,
-    _target_choice, _taken, _tell, _ui, _unread)
+    _target_choice, _taken, _tell, _ui)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
@@ -173,6 +173,7 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
     """OK was pressed. Only this changes what is done by itself here, and whether ED-Finder is told which
     system you are in and where your carrier is, is sent your exploration and is
     asked for your next target; the tab's buttons leave all of them as they were."""
+    before = wiring._ticked()
     if _ui.get("copy_var") is not None:
         _copy_choice().choose(bool(_ui["copy_var"].get()))
     if _ui.get("over_var") is not None and bool(_ui["over_var"].get()) != wiring._over.on():
@@ -183,19 +184,15 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
     if _ui.get("carrier_var") is not None:
         _carrier_choice().choose(bool(_ui["carrier_var"].get()))
     if _ui.get("explore_var") is not None:
-        _explore_choice().choose(bool(_ui["explore_var"].get()), seen=bool(_ui.get("tab_seen")))
-        _show_deaths_line()
-        _answered_not_sent()
-        if _explore_choice().on():
-            _unread().take_back("past")
-        if _explore_choice().codex() or not _explore_choice().on():
-            _unread().take_back("codex")
-        _show_unread()
+        explore_chosen(bool(_ui["explore_var"].get()), seen=bool(_ui.get("tab_seen")))
     if _ui.get("target_var") is not None:
         look_for = next((word for word, name in LOOK_FOR.items() if name == _ui["look_var"].get()), "")
         _target_choice().choose(
             bool(_ui["target_var"].get()), _ui["range_var"].get(), _ui["distance_var"].get(), look_for)
+    if wiring._this_pc is not None:
+        wiring._this_pc.chosen(before)
     _save_settings()
+    _show_this_pc()
 
 
 def _say_in_prefs(text: str) -> None:

@@ -81,8 +81,9 @@ from the Map page (route.py). It is asked with your key, the Frontier ID of who 
 flying, since each commander has stops of their own, and whether the game is running,
 so that ED-Finder's pages go by the commander you are playing, and whether "Send my
 exploration to ED-Finder" is ticked on this PC, so that they can say when it is not;
-and, while what to do here is drawn over the game, the question what your unsold samples
-are worth; nothing else, and that is not written down there. When you leave a stop, or press Next or Back, the site is told
+and, while that box is ticked, the question what your unsold samples are worth and where to
+sell them; and, while a box is empty here, the question whether another PC of yours sends that;
+nothing else, and that is not written down there. When you leave a stop, or press Next or Back, the site is told
 which stop is next, so that the page shows the same; not what you bought there.
 With the answer comes the number of the plugin the site gives out. When that is
 newer than this one the window says so, once each time EDMC runs. It only says it:
@@ -104,13 +105,14 @@ it uses:
   species_where.json (which species grows where, by what players found);
 - edfinder_panels.py: what the panels over the game look like;
 - edfinder_carriers.py: when a carrier of yours leaves, and when it can jump again;
-- edfinder_unsold.py: what the samples on board would pay;
+- edfinder_unsold.py: what the samples on board would pay, and where to sell them;
 - edfinder_choices.py: the settings kept, the boxes and their words;
 - edfinder_sending.py: the queue and the sending of it, and the plugin's version;
 - edfinder_follow.py: reading the journals as the game writes them;
 - edfinder_past.py: "Send past journals";
 - edfinder_missed.py: the exploration flown while EDMC was closed;
 - edfinder_target.py: the next exobiology target;
+- edfinder_this_pc.py: what this PC sends, and what another of yours sends beside it;
 - edfinder_wiring.py: what is running, and the way to EDMC and to ED-Finder;
 - edfinder_window.py: the plugin's part of EDMC's main window;
 - edfinder_settings_page.py: the ED-Finder tab in EDMC's settings.
@@ -163,7 +165,7 @@ def _own_file(name: str) -> Any:
 # The files nothing works without, each after those it uses: it finds them loaded.
 NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_life", "edfinder_carriers", "edfinder_unsold",
           "edfinder_choices", "edfinder_sending",
-          "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_wiring", "edfinder_window",
+          "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
 # After the first that is not there, no other is tried.
 WHOLE = all(_own_file(name) is not None for name in NEEDED)
@@ -179,9 +181,10 @@ if WHOLE:
     from edfinder_missed import Missed, Taken
     from edfinder_sending import VERSION, Sender, safe_address  # noqa: F401 - EDMC shows a plugin's VERSION
     from edfinder_target import NextTarget
+    from edfinder_this_pc import ThisPC
     from edfinder_unsold import Unsold
     from edfinder_watcher import Watcher
-    from edfinder_window import _say_not_sent, _show_newer, _show_site, _stops_changed
+    from edfinder_window import _say_not_sent, _show_newer, _show_site, _stops_changed, _this_pc_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
         _life_changed, _post, _settings, _target_changed, _target_choice, _tell, _unread)
@@ -203,12 +206,15 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._game_runs = _game_running
     wiring._carriers = Carriers()
     wiring._unsold = Unsold()
+    wiring._this_pc = ThisPC(_config, wiring._ticked, _this_pc_changed)
     if route is not None:
         wiring._route = route.Route(_ask_route, _settings, safe_address, _config, _game_running,
-                                    explores=lambda: _explore_choice().on(), wants_unsold=wiring._wants_unsold)
+                                    explores=lambda: _explore_choice().on(), wants_unsold=wiring._wants_unsold,
+                                    wants_elsewhere=wiring._this_pc.asks)
         wiring._route.on_change = _stops_changed
         wiring._route.on_carriers = wiring._carriers.told
         wiring._route.on_unsold = wiring._unsold.told
+        wiring._route.on_elsewhere = wiring._this_pc.told
     if tracker is not None:
         wiring._tracker = tracker.Tracker(_ask_tracker, _settings, safe_address, _journal_folder,
                                           tracker.Choices(_config), running=_game_running)

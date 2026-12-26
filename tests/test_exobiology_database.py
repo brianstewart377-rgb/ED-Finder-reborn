@@ -31,7 +31,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, codex, codex_marks, codex_places, flown_past, jump_range, own_visits, people, ranking, rules, sightings, targets, to_sell, unreported)
+    along, codex, codex_marks, codex_places, flown_past, jump_range, own_visits, people, ranking, rules, sell_now, sightings, targets, to_sell, unreported)
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -807,6 +807,49 @@ def test_a_station_that_moves_or_is_gone_is_not_named(lived_in):
         assert nearest(lived_in).scans.nearest.name == "Zhuravleva Landing"
     finally:
         lived_in.connection.execute(kind, ("Dodec Starport", "The Pipework"))
+
+
+def test_the_plugin_is_told_the_same_and_the_galaxy_is_asked_once_for_each_system(lived_in, monkeypatch):
+    monkeypatch.setattr(sell_now, "_found", {})
+    monkeypatch.setattr(sell_now, "_not_before", 0.0)
+    looked, nearest_of = [], to_sell.nearest
+
+    async def counted(connection, schema, centre, own=(), services=()):
+        looked.append(tuple(services))
+        return await nearest_of(connection, schema, centre, own, services)
+    monkeypatch.setattr(to_sell, "nearest", counted)
+
+    async def schema_of(_):
+        return lived_in.schema
+    monkeypatch.setattr(sell_now, "current_generation_schema", schema_of)
+    whose = targets.Whose(j.FIRST, "F1")
+
+    def told(account=MINE):
+        return on_the_database(lived_in, lambda connection: sell_now.of(connection, account, whose))
+
+    # Nobody has seen them anywhere yet.
+    assert told() is None and looked == []
+    put = ("INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) VALUES (%s, 'F1', %s, %s) "
+           "ON CONFLICT (owner_account_id, journal_fid) DO UPDATE SET system_id64 = excluded.system_id64, seen_at = excluded.seen_at")
+    try:
+        lived_in.connection.execute(put, (MINE, real.ETA_CARINAE, datetime(2026, 12, 20, tzinfo=timezone.utc)))
+        page = nearest(lived_in).samples
+        looked.clear()
+        assert told() == told() == page and page.nearest.name == "The Pipework" and looked == [(to_sell.SAMPLES,)]
+        assert told(THEIRS) is None
+        # In the station's own system.
+        lived_in.connection.execute(put, (MINE, page.nearest.system_id64, datetime(2026, 12, 21, tzinfo=timezone.utc)))
+        assert told().nearest.distance_ly == 0 and len(looked) == 2
+        # Too slow: nothing is said, and it is left alone for a while.
+        monkeypatch.setattr(sell_now, "_found", {})
+        monkeypatch.setattr(sell_now, "LONGEST_SECONDS", 0.0)
+        assert told() is None
+        monkeypatch.setattr(sell_now, "LONGEST_SECONDS", 2.0)
+        assert told() is None
+        monkeypatch.setattr(sell_now, "_not_before", 0.0)
+        assert told().nearest == nearest(lived_in, page.nearest.system_id64).samples.nearest
+    finally:
+        lived_in.connection.execute("DELETE FROM v3_private.commander_position WHERE owner_account_id = %s", (MINE,))
 
 
 def test_far_from_everything_no_station_is_made_up(lived_in, monkeypatch):

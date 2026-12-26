@@ -27,7 +27,7 @@ from edfinder_api import changes, playing  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import my_samples, unsold_now  # noqa: E402
+from edfinder_api.exobiology import my_samples, sell_now, to_sell, unsold_now  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import holes  # noqa: E402
 from edfinder_api.journal.commanders import verified_commanders  # noqa: E402
@@ -194,7 +194,8 @@ class Plugin:
         answer = await self.client.post("/api/v1/plugin/route", headers=self.bearer, json={"fid": fid, **more})
         assert answer.status_code == 200, answer.text
         assert "unsold" in answer.json() and answer.json()["route"] is None and answer.json()["moved"] is False
-        return answer.json()["unsold"]
+        found = answer.json()["unsold"]
+        return found and {name: value for name, value in found.items() if value is not None or not name.startswith("sell_at")}
 
     async def sends(self, *lines, fid=upload.MY_FID) -> None:
         self.files += 1
@@ -290,6 +291,38 @@ def test_it_follows_what_comes_in_and_is_not_worked_out_for_anything_else(throug
     assert through_the_plugin(scenario) == [
         (5 * FRUTEXA, 1, 1), (5 * FRUTEXA + CONCHA, 2, 1), (5 * FRUTEXA + CONCHA, 2, 0), (CONCHA, 1, 1), (0, 0, 1),
         (CONCHA, 1, 1), (0, 0, 1)]
+
+
+@pytest.mark.db
+def test_where_to_sell_comes_with_it_only_where_it_is_asked_for_and_worth_a_word(through_the_plugin, monkeypatch):
+    seen_at = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    near = to_sell.Station("Test Outpost", "Outpost", 1, "Achenar", 3.2614, 25_940.2, "M", seen_at)
+    large = to_sell.Station("Abraham Lincoln", "Orbis Starport", 2, "Sol", 14.4, None, "L", seen_at)
+    asked, places = [], [to_sell.Places(near, large), None]
+
+    async def of(_, account_id, whose):
+        asked.append((account_id, whose.journal_fid))
+        return places.pop(0)
+    monkeypatch.setattr(sell_now, "of", of)
+
+    async def scenario(plugin, times):
+        await plugin.sends(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1), logged=False))
+        answers = [await plugin.asks(unsold=True)]
+        # Less than is worth a word, by one credit.
+        monkeypatch.setattr(sell_now, "WORTH_SAYING", 5 * FRUTEXA + 1)
+        answers.append(await plugin.asks(unsold=True, sell=True))
+        assert asked == []
+        monkeypatch.setattr(sell_now, "WORTH_SAYING", 5 * FRUTEXA)
+        return [*answers, await plugin.asks(unsold=True, sell=True), await plugin.asks(unsold=True, sell=True),
+                await plugin.asks(sell=True)]
+
+    plain, little, whole, unknown, alone = through_the_plugin(scenario)
+    assert plain == little == unknown == {"worth_cr": 5 * FRUTEXA, "samples": 1, "as_of": DAY(1)} and alone is None
+    assert whole == {**plain, "sell_at": {"station": "Test Outpost", "system": "Achenar", "distance_ly": 3.3,
+                                          "distance_to_arrival_ls": 25_940.2, "largest_pad": "M"},
+                     "sell_at_large_pad": {"station": "Abraham Lincoln", "system": "Sol", "distance_ly": 14.4,
+                                           "distance_to_arrival_ls": None, "largest_pad": "L"}}
+    assert asked == [(upload.MINE, upload.MY_FID)] * 2
 
 
 @pytest.mark.db

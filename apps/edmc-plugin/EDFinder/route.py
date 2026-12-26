@@ -214,12 +214,18 @@ class Route:
     def __init__(self, ask: Callable[[str, dict, str], Any], settings: Callable[[], "tuple[str, str]"],
                  safe: Callable[[str], bool], config: Callable[[], Any], running: Callable[[], bool],
                  clock: Callable[[], float] = time.monotonic, now: Callable[[], float] = time.time,
-                 explores: Optional[Callable[[], bool]] = None, wants_unsold: Callable[[], bool] = lambda: False):
+                 explores: Optional[Callable[[], bool]] = None, wants_unsold: Callable[[], bool] = lambda: False,
+                 wants_elsewhere: Callable[[], bool] = lambda: False):
         self.ask = ask
-        # Whether what is on board unsold is drawn over the game here, and who is told the answer.
+        # Whether to ask what is on board unsold and where to sell it, and who is told the answer.
         self.wants_unsold = wants_unsold
         self.on_unsold: Callable[[Any, Any], None] = lambda pilot, told: None
         self.asks_unsold = True
+        # And whether to ask what another PC of the member's sends. ``asks_more``: both the place to sell
+        # and that, which an ED-Finder from before plugin 0.21.0 refuses to be asked.
+        self.wants_elsewhere = wants_elsewhere
+        self.on_elsewhere: Callable[[Any], None] = lambda told: None
+        self.asks_more = True
         # Whether the box for exploration is ticked on this PC.
         self.explores = explores
         self.settings = settings
@@ -605,6 +611,10 @@ class Route:
             body["sends_exploration"] = self.explores()
         if self.asks_unsold and "fid" in body and self.wants_unsold():
             body["unsold"] = True
+            if self.asks_more:
+                body["sell"] = True
+        if self.asks_more and self.wants_elsewhere():
+            body["elsewhere"] = True
         try:
             answer = self.ask(site.rstrip("/") + ADDRESS, body, key)
             status, more = answer if isinstance(answer, tuple) else (answer, None)
@@ -616,6 +626,9 @@ class Route:
         if status == 401:
             self.refused = True
             return WAIT_MOST_SECONDS
+        if status == 422 and ("sell" in body or "elsewhere" in body):
+            self.asks_more = False
+            return 0.0
         if status == 422 and "unsold" in body:
             # An ED-Finder from before plugin 0.19.0.
             self.asks_unsold = False
@@ -659,6 +672,7 @@ class Route:
             self.sold_out = sold_out_in(more.get("sold_out"))
             self.on_carriers(more.get("carrier_jumps"))
             self.on_unsold(pilot, more.get("unsold"))
+            self.on_elsewhere(more.get("sent_elsewhere"))
             whose = str(more.get("commander_name") or "") if pilot is None else ""
             if whose != self.whose:
                 self.whose = whose

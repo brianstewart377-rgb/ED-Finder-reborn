@@ -17,7 +17,8 @@ has one address: it says who is flying, whether the game runs (playing.py) and w
 its PC sends exploration (haul/heard.py), asks for their stops, or moves on and is told what is there now, with what has sold out at
 the next stop, and which plugin the site gives out and which targets were marked on
 the page, and which of the member's carriers is about to jump. Where it asks, also what the samples that
-the commander who is flying has not sold are worth (exobiology/unsold_now.py). When it does not say who is flying it is given the list sent last, and
+the commander who is flying has not sold are worth (exobiology/unsold_now.py) and the nearest place to
+sell them (exobiology/sell_now.py), and what another PC of the member's sends (haul/sent_elsewhere.py). When it does not say who is flying it is given the list sent last, and
 whose that is. Only the member's own, always. Nothing is here unless they pressed
 "Send to EDMC".
 """
@@ -36,8 +37,8 @@ from edfinder_api import changes, my_route, playing, trip_aside
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.exobiology import unsold_now
-from edfinder_api.haul import carrier_place, heard, keys, markets
+from edfinder_api.exobiology import sell_now, targets, to_sell, unsold_now
+from edfinder_api.haul import carrier_place, heard, keys, markets, sent_elsewhere
 from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.my_route import Fid, Kept, MyRoute, RouteMove, RouteStop, RouteToSend
@@ -94,6 +95,19 @@ class RouteCarrierJump(BaseModel):
     leaves_at: datetime
 
 
+class PluginSellAt(BaseModel):
+    """A station that buys samples, by last night's file."""
+    model_config = ConfigDict(extra="forbid")
+
+    station: str
+    system: str
+    # From the system the commander was last seen in.
+    distance_ly: float
+    distance_to_arrival_ls: Optional[float] = None
+    # "S", "M" or "L"; None where it is not known.
+    largest_pad: Optional[str] = None
+
+
 class PluginUnsold(BaseModel):
     """The samples that the commander who is flying has not sold, as the Exobiology page counts
     them: finished ones, with the bonus where it is known to be there. No scans, and none from
@@ -105,6 +119,10 @@ class PluginUnsold(BaseModel):
     # Their newest line on the site, or an older time after which it has nothing that changes
     # this. The plugin adds what its own game wrote after it.
     as_of: Optional[datetime] = None
+    # Only where it was asked for and they are worth saying (``sell_now.WORTH_SAYING``): the nearest
+    # station that buys them, and the nearest known to have a large pad where that one is not.
+    sell_at: Optional[PluginSellAt] = None
+    sell_at_large_pad: Optional[PluginSellAt] = None
 
 
 class RouteMoved(BaseModel):
@@ -132,6 +150,9 @@ class RouteMoved(BaseModel):
     # Only where it was asked for, of one of the member's own commanders, and could be worked out
     # in a moment. Nothing on board is an answer too.
     unsold: Optional[PluginUnsold] = None
+    # Only where it was asked for: what another PC of the member's sends of "place", "carrier" and
+    # "exploration", so that this one can say where its box is empty.
+    sent_elsewhere: Optional[list[str]] = None
 
 
 class PluginRouteAsked(BaseModel):
@@ -145,8 +166,11 @@ class PluginRouteAsked(BaseModel):
     # Whether "Send my exploration to ED-Finder" is ticked there, and nothing else about
     # it. A plugin before 0.14.1 does not say it (haul/heard.py).
     sends_exploration: Optional[bool] = None
-    # Whether the plugin draws what is unsold. One before 0.19.0 does not say it.
+    # Whether the plugin shows what is unsold. One before 0.19.0 does not say it.
     unsold: Optional[bool] = None
+    # And where to sell it, and what another PC sends. One before 0.21.0 does not say either.
+    sell: Optional[bool] = None
+    elsewhere: Optional[bool] = None
     # Empty: only say what is there.
     move: Optional[RouteMove] = None
 
@@ -158,6 +182,11 @@ async def _member(request: Request, changes: bool = False) -> AuthenticatedUser:
     if user is None:
         raise HTTPException(401, "Sign-in required")
     return user
+
+
+def _sell_at(one: Optional[to_sell.Station]) -> Optional[PluginSellAt]:
+    return one and PluginSellAt(station=one.name, system=one.system_name, distance_ly=round(one.distance_ly, 1),
+                                distance_to_arrival_ls=one.distance_to_arrival_ls, largest_pad=one.largest_pad)
 
 
 async def _place(conn: Any) -> Kept:
@@ -287,11 +316,17 @@ async def ask_plugin_route(
         flying = next((one for one in linked if one["journal_fid"] == body.fid), None) if body.unsold else None
         if flying is not None and (found := await unsold_now.of(conn, account, flying["commander_id"])) is not None:
             unsold = PluginUnsold(worth_cr=found.worth_cr, samples=found.samples, as_of=found.read_to)
+            if body.sell and found.worth_cr >= sell_now.WORTH_SAYING:
+                places = await sell_now.of(conn, account, targets.Whose(flying["commander_id"], flying["journal_fid"]))
+                if places is not None:
+                    unsold.sell_at, unsold.sell_at_large_pad = _sell_at(places.nearest), _sell_at(places.large_pad)
+        elsewhere = await sent_elsewhere.of(conn, account, key.plugin_key_id) if body.elsewhere else None
         if shown is None:
-            return RouteMoved(moved=moved, newest_plugin=given_out(), targets_marked=marked, carrier_jumps=jumps, unsold=unsold)
+            return RouteMoved(moved=moved, newest_plugin=given_out(), targets_marked=marked, carrier_jumps=jumps, unsold=unsold,
+                              sent_elsewhere=elsewhere)
         name = None
         if body.fid is None and shown.commander is not None:
             name = next((one["commander_name"] for one in linked if one["journal_fid"] == shown.commander), None) \
                 if len(linked) > 1 else None
         return RouteMoved(moved=moved, route=shown, commander_name=name, newest_plugin=given_out(), targets_marked=marked,
-                          carrier_jumps=jumps, unsold=unsold, sold_out=await _sold_out(conn, shown.stops[shown.done:shown.done + 1]))
+                          carrier_jumps=jumps, unsold=unsold, sent_elsewhere=elsewhere, sold_out=await _sold_out(conn, shown.stops[shown.done:shown.done + 1]))

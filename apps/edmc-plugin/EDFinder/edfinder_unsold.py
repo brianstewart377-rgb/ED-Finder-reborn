@@ -1,4 +1,5 @@
-"""What the samples on board would pay, for a line over the game: what is lost with a death.
+"""What the samples on board would pay, and the nearest place to sell them: what is lost with a
+death, for EDMC's window and for the panel over the game.
 
 ED-Finder says it with its answer about the stops, from the journals it has of every PC, up
 to the newest line it knows (``as_of``). What this PC's game has written after that is put on
@@ -10,7 +11,7 @@ ED-Finder's own code. MIT licence: see LICENSE.
 from __future__ import annotations
 
 import threading
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 from edfinder_journal import seconds_of
 from edfinder_life import millions
@@ -21,6 +22,38 @@ WORTH_SAYING = 100_000_000
 KEPT = 200
 
 
+# A flight from the star that takes some minutes is worth a word.
+FAR_LS = 1_000
+PADS = {"S": "small pads only", "M": "no large pad"}
+
+
+class Buyer(NamedTuple):
+    """A station that buys samples, as ED-Finder knows it from last night."""
+    station: str
+    system: str
+    far: str
+    # What makes it no place for every ship, in words.
+    but: str
+
+    def words(self) -> str:
+        return " · ".join(one for one in ("%s, %s" % (self.station, self.system), self.far, self.but) if one)
+
+
+def buyer(told: Any) -> Optional[Buyer]:
+    """One that cannot be read is none."""
+    if not isinstance(told, dict):
+        return None
+    station, system, away, arrival = (told.get(name) for name in ("station", "system", "distance_ly", "distance_to_arrival_ls"))
+    if not all(isinstance(name, str) and name.strip() for name in (station, system)):
+        return None
+    if isinstance(away, bool) or not isinstance(away, (int, float)) or away < 0:
+        return None
+    far = "in this system" if away == 0 else "{:,.0f} ly".format(away) if away >= 10 else "%.1f ly" % away
+    if isinstance(arrival, (int, float)) and not isinstance(arrival, bool) and arrival >= FAR_LS:
+        far += ", {:,.0f} ls out".format(arrival)
+    return Buyer(station.strip(), system.strip(), far, PADS.get(told.get("largest_pad") or "", ""))
+
+
 class OnBoard:
     """Of one commander."""
 
@@ -29,11 +62,13 @@ class OnBoard:
         self.as_of = 0.0
         self.since: "list[tuple[float, int]]" = []
         self.gone_at = 0.0
+        # The nearest, and the nearest with a large pad where that one is not known to have one.
+        self.buyers: "tuple[Buyer, ...]" = ()
 
 
 class Unsold:
     """Told by the thread that reads the journals and by the one that asks for the stops;
-    asked by the one that draws."""
+    asked by the one that draws and by EDMC's window."""
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
@@ -60,6 +95,7 @@ class Unsold:
                 one.worth = None
                 return
             one.worth, one.as_of = worth, as_of
+            one.buyers = tuple(found for found in (buyer(told.get("sell_at")), buyer(told.get("sell_at_large_pad"))) if found)
             one.since = [(when, much) for when, much in one.since if when > as_of]
 
     def words(self, fid: Optional[str]) -> str:
@@ -70,3 +106,10 @@ class Unsold:
                 return ""
             total = one.worth + sum(much for when, much in one.since if when > one.as_of)
         return "%s M" % millions(total) if total >= WORTH_SAYING else ""
+
+    def where(self, fid: Optional[str]) -> "tuple[Buyer, ...]":
+        """Where to sell them, the nearest first. Nothing while ``words`` says nothing."""
+        if not self.words(fid):
+            return ()
+        with self.lock:
+            return self.each[fid or ""].buyers
