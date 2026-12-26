@@ -1,0 +1,58 @@
+# A trial, only on this branch: the browser journeys over and over until one freezes.
+name: Try to freeze the journeys
+on:
+  push:
+    branches: [try-journeys-freeze]
+permissions:
+  contents: read
+jobs:
+  again:
+    name: Journeys again and again (${{ matrix.machine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+      - run: |
+          corepack enable
+          corepack prepare pnpm@11.25.0 --activate
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: The journeys, up to 8 times
+        env:
+          # Half of the machines also write down what Cypress says to the browser.
+          DEBUG: ${{ matrix.machine > 10 && 'cypress:server:browsers:*,cypress:server:video*' || '' }}
+        run: |
+          pnpm preview --port 4174 --host 127.0.0.1 > preview.log 2>&1 &
+          sleep 5
+          (while sleep 10; do echo "$(date +%T) $(ps -eo rss,args --sort=-rss | grep -- '--type=renderer' | grep -v grep | head -1 | awk '{print int($1/1024)}') MB renderer, $(free -m | awk '/Mem/{print $7}') MB free, load $(cut -d' ' -f1 /proc/loadavg)"; done) > memory.log &
+          for n in 1 2 3 4 5 6 7 8; do
+            [ $SECONDS -gt 2220 ] && break
+            echo "== run $n, $(date +%T)"; echo "== run $n" >> memory.log
+            if ! pnpm exec node cypress/watched.mjs run --browser chrome --config specPattern=cypress/e2e/journeys.cy.ts > out.log 2> err.log; then
+              tail -c 3000000 err.log > err-end.log
+              tail -60 out.log; [ -f cypress/artifacts/frozen.txt ] && cat cypress/artifacts/frozen.txt
+              echo "RUN $n DID NOT END WELL"; exit 1
+            fi
+            echo "RUN $n WAS GOOD: $(grep -c '✓' out.log) journeys"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trial-${{ matrix.machine }}
+          path: |
+            apps/web/memory.log
+            apps/web/out.log
+            apps/web/err-end.log
+            apps/web/cypress/artifacts/frozen.txt
+          if-no-files-found: ignore
+          retention-days: 7
