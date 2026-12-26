@@ -462,7 +462,8 @@ journal file ED-Finder has taken, so a line is not sent again and again.
 EDMC's main window always says what goes to ED-Finder from this PC, what does not, and when
 ED-Finder last took something:
 
-- `This PC sends: builds, exploration, your system · not: your carrier · last 22:41`
+- `This PC sends: builds, exploration, system · last 22:41`
+- `Not sent from here: carrier`
 
 When something could not be sent it says how many lines wait: they go when ED-Finder can be reached.
 

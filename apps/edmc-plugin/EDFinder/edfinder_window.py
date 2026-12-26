@@ -39,8 +39,8 @@ def _show_this_pc(_event: Any = None) -> None:
     if here is None or _ui.get("sends") is None:
         return
     # Without a key nothing is sent at all, and the line above says that.
-    _show_lines("sends", whole_parts(here.line(
-        sender.taken_at if sender is not None else None, sender.stuck() if sender is not None else 0)) if _settings()[0] else "")
+    said = here.line(sender.taken_at, sender.stuck()) if sender is not None else here.line()
+    _show_lines("sends", said if _settings()[0] else "")
     offer = here.offer() if _settings()[0] else ""
     _ui["offer_text"]["text"] = offer
     _show_or_hide("offer", bool(offer))
@@ -309,9 +309,11 @@ def plugin_app(parent: Any) -> Any:
     _ui["offer"] = tk.Frame(frame)
     _ui["offer"].grid(row=10, column=0, columnspan=2, sticky=tk.EW)
     _ui["offer_text"] = tk.Label(_ui["offer"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
-    _ui["offer_text"].grid(row=0, column=0, columnspan=2, sticky=tk.W)
-    tk.Button(_ui["offer"], text=TICK_HERE, command=_tick_here_too).grid(row=1, column=0, sticky=tk.W)
-    tk.Button(_ui["offer"], text=LEAVE_IT, command=_leave_it).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
+    _ui["offer_text"].grid(row=0, column=0, sticky=tk.W)
+    answers = tk.Frame(_ui["offer"])
+    answers.grid(row=1, column=0, sticky=tk.W)
+    tk.Button(answers, text=TICK_HERE, command=_tick_here_too).grid(row=0, column=0, sticky=tk.W)
+    tk.Button(answers, text=LEAVE_IT, command=_leave_it).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["site"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["site"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
     _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
@@ -334,11 +336,13 @@ def plugin_app(parent: Any) -> Any:
     _ui["unsold"] = tk.Frame(frame)
     _ui["unsold"].grid(row=8, column=0, columnspan=2, sticky=tk.EW)
     _ui["unsold_text"] = tk.Label(_ui["unsold"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
-    _ui["unsold_text"].grid(row=0, column=0, columnspan=2, sticky=tk.W)
-    _ui["unsold_copy"] = tk.Button(_ui["unsold"], text=COPY, command=lambda: _copy_buyer(0, "unsold_copy"))
-    _ui["unsold_copy"].grid(row=1, column=0, sticky=tk.W)
-    _ui["unsold_copy_large"] = tk.Button(_ui["unsold"], text=COPY_LARGE, command=lambda: _copy_buyer(1, "unsold_copy_large"))
-    _ui["unsold_copy_large"].grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
+    _ui["unsold_text"].grid(row=0, column=0, sticky=tk.W)
+    copies = tk.Frame(_ui["unsold"])
+    copies.grid(row=1, column=0, sticky=tk.W)
+    _ui["unsold_copy"] = tk.Button(copies, text=COPY, command=lambda: _copy_buyer(0, "unsold_copy"))
+    _ui["unsold_copy"].grid(row=0, column=0, sticky=tk.W)
+    _ui["unsold_copy_large"] = tk.Button(copies, text=COPY_LARGE, command=lambda: _copy_buyer(1, "unsold_copy_large"))
+    _ui["unsold_copy_large"].grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["deaths"] = tk.Frame(frame)
     _ui["deaths"].grid(row=9, column=0, columnspan=2, sticky=tk.EW)
     tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST).grid(

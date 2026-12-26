@@ -35,10 +35,10 @@ def this_pc(ticked=(), **saved):
 
 
 @pytest.mark.parametrize("ticked, last, waiting, line", [
-    (KINDS, None, 0, "This PC sends: builds, exploration, your system, your carrier"),
-    (["place"], "22:41", 0, "This PC sends: builds, your system · not: exploration, your carrier · last 22:41"),
-    ([], "22:41", 1, "This PC sends: builds · not: exploration, your system, your carrier · 1 line waiting · last 22:41"),
-    (KINDS, None, 3120, "This PC sends: builds, exploration, your system, your carrier · 3,120 lines waiting")])
+    (KINDS, None, 0, "This PC sends: builds, exploration, system, carrier"),
+    (["place"], "22:41", 0, "This PC sends: builds, system · last 22:41\nNot sent from here: exploration, carrier"),
+    ([], "22:41", 1, "This PC sends: builds · 1 line waiting · last 22:41\nNot sent from here: exploration, system, carrier"),
+    (KINDS, None, 3120, "This PC sends: builds, exploration, system, carrier · 3,120 lines waiting")])
 def test_the_line_says_what_goes_and_what_does_not(ticked, last, waiting, line):
     assert this_pc(ticked).line(last, waiting) == line
 
@@ -103,7 +103,7 @@ def window(edmc, monkeypatch):  # noqa: F811
 
 
 def test_the_window_offers_it_and_the_button_ticks_that_and_nothing_else(window):
-    assert window.said("sends") == "This PC sends: builds · not: exploration, your system, your carrier"
+    assert window.said("sends") == "This PC sends: builds\nNot sent from here: exploration, system, carrier"
     assert window.said("offer") is None
     window.pc.told(["exploration", "carrier"])
     assert window.said("offer").startswith("Another PC of yours also sends your exploration (")
@@ -116,7 +116,7 @@ def test_the_window_offers_it_and_the_button_ticks_that_and_nothing_else(window)
     choice = plugin.ExploreChoice(lambda: window.config)
     assert choice.deaths() and choice.codex() and not choice.must_say()
     assert window.said("offer") is None
-    assert window.said("sends") == "This PC sends: builds, exploration, your carrier · not: your system"
+    assert window.said("sends") == "This PC sends: builds, exploration, carrier\nNot sent from here: system"
     assert "Send past journals" in window.ui["status"]["text"]
 
 

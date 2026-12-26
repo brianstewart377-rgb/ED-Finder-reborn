@@ -18,8 +18,8 @@ from edfinder_target import in_words
 # the line and what it is in full, for the button: it is what they say yes to.
 SENT_KINDS = {
     "exploration": ("exploration", "your exploration (jumps, scans, mapping, samples, codex entries, sales and deaths)"),
-    "place": ("your system", "which system you are in"),
-    "carrier": ("your carrier", "where your fleet carrier is"),
+    "place": ("system", "which system you are in"),
+    "carrier": ("carrier", "where your fleet carrier is"),
 }
 # Those that the member wants to leave as they are on this PC, by the same words.
 LEFT_SETTING = "edfinder_plugin_left_here"
@@ -78,10 +78,8 @@ class ThisPC:
         on = ["builds"] + [SENT_KINDS[kind][0] for kind in SENT_KINDS if ticked.get(kind)]
         off = [SENT_KINDS[kind][0] for kind in SENT_KINDS if not ticked.get(kind)]
         parts = ["This PC sends: %s" % ", ".join(on)]
-        if off:
-            parts.append("not: %s" % ", ".join(off))
         if waiting:
             parts.append("%s line%s waiting" % ("{:,}".format(waiting), "" if waiting == 1 else "s"))
         if last:
             parts.append("last %s" % last)
-        return " · ".join(parts)
+        return " · ".join(parts) + ("\nNot sent from here: %s" % ", ".join(off) if off else "")
