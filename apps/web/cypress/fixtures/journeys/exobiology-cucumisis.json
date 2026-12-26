@@ -99,11 +99,11 @@
       "jumps": 0,
       "planets_known": 6,
       "evidence": "known",
-      "pay_cr": 155077120,
-      "pay_if_there_cr": 183037433,
-      "minutes": 79.3,
+      "pay_cr": 183584354,
+      "pay_if_there_cr": 211544667,
+      "minutes": 95.3,
       "minutes_if_nothing": 3.47,
-      "cr_per_hour": 117337619,
+      "cr_per_hour": 115585556,
       "targets": [
         {
           "body_id": "684547772010989795",
@@ -139,7 +139,7 @@
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
-              "measured_on": 157,
+              "measured_on": 124,
               "seen_at": null,
               "counted": true,
               "sampled_at": null,
@@ -163,6 +163,23 @@
               "new_for_codex": []
             },
             {
+              "species_id": "frutexa-acus",
+              "name": "Frutexa Acus",
+              "genus": "Frutexa",
+              "value_cr": 7774700,
+              "value_with_bonus_cr": 38873500,
+              "sample_spacing_m": 150,
+              "grows_on": null,
+              "chance": 1.0,
+              "basis": "genus_list",
+              "sightings": null,
+              "measured_on": 1248,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null,
+              "new_for_codex": []
+            },
+            {
               "species_id": "tussock-triticum",
               "name": "Tussock Triticum",
               "genus": "Tussock",
@@ -173,7 +190,7 @@
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
-              "measured_on": 149,
+              "measured_on": 112,
               "seen_at": null,
               "counted": true,
               "sampled_at": null,
@@ -200,6 +217,12 @@
               "new_for_codex": []
             },
             {
+              "genus": "Frutexa",
+              "species": ["Frutexa Acus"],
+              "chance": 1.0,
+              "new_for_codex": []
+            },
+            {
               "genus": "Tussock",
               "species": ["Tussock Triticum"],
               "chance": 1.0,
@@ -221,9 +244,9 @@
             "people_ly": 10343.1,
             "walked_share": 0.444
           },
-          "pay_cr": 155077120,
-          "pay_if_there_cr": 183037433,
-          "minutes": 77.97,
+          "pay_cr": 183584354,
+          "pay_if_there_cr": 211544667,
+          "minutes": 93.97,
           "far_minutes": null,
           "gravity_g": 0.202514530437443,
           "temperature_k": 193.912018,

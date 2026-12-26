@@ -10,9 +10,9 @@
   "gravity_source": "These genera stop sharply at 0.2753 g, 2.7 metres a second squared: the heaviest of 62,000 mapped planets with one is just under it. Stratum goes on to 0.61 g.",
   "grows_source": "For lines that have not been measured. Built on 21 December 2026 from sightings that players logged and Spansh lists (https://spansh.co.uk, landmark records from its bodies search), one for each species on each planet. No other tool's rules are in it. Each range is the 0.1th to the 99.9th percentile of the sightings, widened by 2% of that width at both ends, so a planet outside it may still have the species. Kinds of planet and volcanism are those seen often enough not to be a slip. Kinds of atmosphere with fewer than 5 sightings are left out as mislogged.",
   "units": "Gravity in g, as the galaxy tables have it: metres a second squared divided by 9.807. Pressure in true atmospheres of 101,325 Pa: read the stored number through shared_contracts/surface_pressure.py. Temperature in kelvin, distance in light seconds from the arrival star, sulphur dioxide as a percentage of the atmosphere.",
-  "regions_source": "Stratum Cucumisis has been logged on 11,636 planets that Spansh lists (23 December 2026). By where the system is (regions.json) every one of them is in these ten of the 42 regions. Spansh itself puts 47 of them in eight others: it goes by a corner of the box a system's name is from, and none is further from the border than that. Stratum Frigus grows on the same kinds of planet and has been logged on 3,007, none of them in the ten. Tussock Triticum and Osseus Pellebantus: 1,500 finds of each, drawn at random (24 December 2026), are all in the regions here; and on mapped planets right for them in the other regions 0 of 94 and 0 of 42 had it. No other species here is bound to a region.",
+  "regions_source": "Stratum Cucumisis has been logged on 11,636 planets that Spansh lists (23 December 2026). By where the system is (regions.json) every one of them is in these ten of the 42 regions. Spansh itself puts 47 of them in eight others: it goes by a corner of the box a system's name is from, and none is further from the border than that. Stratum Frigus grows on the same kinds of planet and has been logged on 3,007, none of them in the ten. Tussock Triticum and Osseus Pellebantus: 1,500 finds of each, drawn at random (24 December 2026), are all in the regions here; and on mapped planets right for them in the other regions 0 of 94 and 0 of 42 had it. Frutexa Acus: 1,500 finds are in eight regions, of which seven are here. In the eighth, the Galactic Centre, another Frutexa grows on the same planets and Acus was the one on 19 of 42, so it is not named there. No other species here is bound to a region.",
   "of_genus_source": "Where another species of the genus grows on the same planets: how often it was this one, and how many were logged. For Stratum Cucumisis in its ten regions (Spansh, 23 December 2026), for the others on the mapped planets of 24 December. The others were Stratum Araneamus under sulphur dioxide and Stratum Paleas under the rest, Osseus Pumice under methane, and for Recepta its other two. It is what players logged, and they may land more readily for the better paid one.",
-  "min_temperature_source": "Stratum Cucumisis has a sharp edge, so its range is not widened downwards: of 11,566 none is colder than 191 K, and of 3,743 planets like it between 187.4 and 191 K where a Stratum was logged none had this one (Spansh, 23 December 2026).",
+  "min_temperature_source": "Stratum Cucumisis has a sharp edge, so its range is not widened downwards: of 11,566 none is colder than 191 K, and of 3,743 planets like it between 187.4 and 191 K where a Stratum was logged none had this one (Spansh, 23 December 2026). Osseus Pellebantus and Tussock Triticum start at 191 K too: of about 19,000 finds of the two, 2 are colder, at 164 and 174 K, and are taken for mislogged. Of the 9,000 mapped planets nearest to Sol of the 11,685 between 190 and 191 K, rocky or metal-rich and under carbon dioxide, none has either; of as many between 191 and 192 K, 1,670 have the one and 2,109 the other (Spansh, 26 December 2026). Their chances are measured from 191 K, on the planets of 24 December; the trial on 6,828 others was made before that, from 190 K.",
   "value_source": "EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0). Spansh gives the same prices beside players' sightings (read on 22 and 23 December 2026).",
   "code_source": "The game's own names: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
   "sample_spacing_source": "The game's own minimum distance between samples: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicGenus.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
@@ -124,6 +124,19 @@
       ]
     },
     {
+      "id": "frutexa-acus",
+      "name": "Frutexa Acus",
+      "genus": "Frutexa",
+      "genus_code": "Shrubs",
+      "species_code": "Shrubs_02",
+      "value_cr": 7774700,
+      "sample_spacing_m": 150,
+      "regions": ["Inner Orion Spur", "Odin's Hold", "Outer Orion Spur", "Temple", "Izanami", "Orion-Cygnus Arm", "Inner Orion-Perseus Conflux"],
+      "grows": [
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body"], "gravity_g": [0.0, 0.2753], "temperature_k": [146.0, 196.0], "blocked_star_classes": ["O", "A", "K"], "chance": 0.98, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.98}], "measured": [1229, 1248], "range": [0.97, 1.0]}
+      ]
+    },
+    {
       "id": "fumerola-extremus",
       "name": "Fumerola Extremus",
       "genus": "Fumerola",
@@ -161,7 +174,7 @@
       "sample_spacing_m": 800,
       "regions": ["Empyrean Straits", "Odin's Hold", "Norma Arm", "Arcadian Stream", "Inner Orion-Perseus Conflux", "Inner Scutum-Centaurus Arm", "Norma Expanse", "Trojan Belt", "The Veils", "Newton's Vault", "The Conduit", "Orion-Cygnus Arm", "Temple", "Inner Orion Spur", "Hawking's Gap", "Dryman's Point", "Sagittarius-Carina Arm", "Mare Somnia", "Acheron", "Formorian Frontier", "Hieronymus Delta", "Outer Scutum-Centaurus Arm", "Outer Arm", "Aquila's Halo", "Errant Marches", "Formidine Rift", "Outer Orion Spur", "Xibalba", "The Abyss", "Kepler's Crest", "The Void"],
       "grows": [
-        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [190.0, 195.5], "blocked_star_classes": ["M", "L"], "blocked_when_alone": ["N"], "chance": 0.71, "chance_by_signals": [{"signals": 7, "or_more": true, "chance": 0.8}, {"signals": 6, "or_more": true, "chance": 0.76}, {"signals": 1, "or_more": true, "chance": 0.49}], "measured": [111, 157], "range": [0.63, 0.78]}
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [191.0, 195.5], "blocked_star_classes": ["M", "L"], "blocked_when_alone": ["N"], "chance": 0.89, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.89}], "measured": [111, 124], "range": [0.82, 0.94]}
       ]
     },
     {
@@ -247,7 +260,7 @@
       "sample_spacing_m": 200,
       "regions": ["Inner Orion Spur", "Outer Orion Spur", "Hawking's Gap", "Elysian Shore", "Sanguineous Rim", "Temple", "Izanami", "Vulcan Gate", "Orion-Cygnus Arm", "Inner Orion-Perseus Conflux", "Acheron", "The Abyss", "Ryker's Hope", "Mare Somnia", "Achilles's Altar", "Lyra's Song", "Perseus Arm", "Sagittarius-Carina Arm", "Dryman's Point", "Outer Orion-Perseus Conflux", "Tenebrae"],
       "grows": [
-        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [190.0, 195.5], "blocked_star_classes": ["O", "B", "A"], "chance": 0.75, "chance_by_signals": [{"signals": 7, "or_more": true, "chance": 0.93}, {"signals": 1, "or_more": true, "chance": 0.61}], "measured": [112, 149], "range": [0.67, 0.82]}
+        {"atmosphere": ["carbon dioxide"], "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0, 0.2753], "temperature_k": [191.0, 195.5], "blocked_star_classes": ["O", "B", "A"], "chance": 0.99, "chance_by_signals": [{"signals": 1, "or_more": true, "chance": 0.99}], "measured": [112, 112], "range": [0.96, 1.0]}
       ]
     },
     {
