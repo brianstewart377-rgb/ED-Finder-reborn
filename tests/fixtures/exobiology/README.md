@@ -85,3 +85,13 @@ the eleven kinds those species belong to. Drawn at random from 2,204 in systems 
 no figure in `species_cells.json` is from; left out are those that go round a pair of
 stars, and those far out whose star is not the one they arrive at. The figures were
 made from about 59,000 others, drawn by the argument of periapsis.
+
+`worth-before-mapping.json`: 700 systems with two or more planets that somebody mapped, 1,949
+planets, from Spansh's bodies search on 26 December 2026: drawn at random from those nearest to
+14 places, themselves drawn at random over the galaxy. None of them was used for the plugin's
+`likely_worth.json`. CUT to one line a system and, for each planet, what the plugin looks at, with no
+name or place: kind of planet, atmosphere and volcanism in the journal's words, temperature in K,
+gravity in g, light seconds from the arrival star, the class of its nearest star ("pair": it goes
+round two; null: not known), biological signals; then what all its life pays and the best kind of
+it, in millions at list price: by the species players logged there, else by the one it nearly always
+is on such a planet, else by the average of those it can be.

@@ -21,6 +21,14 @@ from tests.helpers import eddn_bodies
 from tests.test_edmc_plugin import (
     HOME_ADDRESS, MY_FID, OTHER_FID, PLUGIN, Clock, counted, jumped, loaded, plugin, scanned, sender, write)
 
+
+@pytest.fixture(autouse=True)
+def nothing_known_of_planets_like_it(monkeypatch):
+    """What is here must hold where likely_worth.json has no answer: then more signals go first,
+    as they always did. With it: tests/test_plugin_worth.py."""
+    monkeypatch.setattr(plugin.having("worth_of")[0], "WORTH", {})
+
+
 HOME = "Flyae Drye HT-X b48-1"
 SITES_PRICES = Path(my_samples.__file__).with_name("species_prices.json")
 A_G = 9.80665
@@ -132,9 +140,9 @@ def test_first_goes_by_who_walked_then_life_then_weight_then_distance():
     assert first_of(planet()).startswith("A 4: ")
 
 
-def test_no_chance_and_no_pay_is_named_before_a_planet_is_mapped():
+def test_no_pay_is_named_where_nothing_is_known_of_planets_like_it():
     words = " ".join(shown(planet("A 1", 1), planet("A 2", 2)))
-    assert "%" not in words and " M" not in words and "chance" not in words
+    assert "%" not in words and " M" not in words and "likely" not in words
 
 
 def test_while_they_scan_the_first_changes_only_for_one_that_is_clearly_better():
@@ -366,14 +374,15 @@ def test_every_kind_that_came_with_odyssey_has_its_pay_and_an_older_one_only_its
     assert trees.words() == "Brain Trees 1.6 M"
 
 
-def test_the_plugin_has_only_the_counted_table_of_where_species_live_and_says_whose_finds():
+def test_the_plugin_has_only_tables_counted_from_what_players_mapped_and_says_whose_finds():
     """The owner's decision (26 December 2026): the counts from Spansh's public search may go
     out in the download, with the credit. The site's own table of chances stays on the site."""
-    told = json.loads((PLUGIN.parent / "species_where.json").read_text(encoding="utf-8"))
-    assert "https://spansh.co.uk" in told["source"]
+    for name in ("species_where.json", "likely_worth.json"):
+        told = json.loads((PLUGIN.parent / name).read_text(encoding="utf-8"))
+        assert "https://spansh.co.uk" in told["source"]
     assert "https://spansh.co.uk" in (PLUGIN.parent / "README.md").read_text(encoding="utf-8")
     folder = PLUGIN.parent
-    assert sorted(path.name for path in folder.glob("*.json")) == ["species_prices.json", "species_where.json"]
+    assert sorted(path.name for path in folder.glob("*.json")) == ["likely_worth.json", "species_prices.json", "species_where.json"]
     words = "".join(path.read_text(encoding="utf-8") for path in folder.glob("*.py"))
     assert "min_temperature_k" not in words and "species_cells" not in words
 

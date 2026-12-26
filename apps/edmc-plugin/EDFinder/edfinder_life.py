@@ -8,9 +8,11 @@ and no site is asked. One word is not the game's: where the system is one of ED-
 targets, the answer about those (edfinder_target.py) also says what on a planet would be
 new for the member's codex, and that stands at the end of its line.
 
-Which planet comes first is a plain rule and not a chance (``Planet.rank``): nobody
-has walked there; then the most life signals left; of two alike a light one before a
-heavy one; then the nearer.
+Which planet comes first (``in_order``): nobody has walked there; then what the life on it
+pays; of those within a million of each other a light one before a heavy one, then the
+nearer. Before a planet is mapped that is what the life on planets like it paid, by its own
+scan, its count of signals and its star (likely_worth.json, which says from what, and how
+well it does). One with no answer there stands where others with as many signals do.
 
 How the game writes these lines, from Frontier's journal manual as
 https://elite-journal.readthedocs.io has it (Travel, Exploration): ``ApproachBody`` when
@@ -40,7 +42,7 @@ import re
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, NamedTuple, Optional
 
 from edfinder_journal import ARRIVED, a_number, seconds_of
 from edfinder_panels import Note, Sampled, Spot
@@ -51,11 +53,15 @@ PLANETS_SHOWN = 4
 HEAVY_G = 1.0
 # The journal gives gravity in metres a second, each second.
 ONE_G = 9.80665
-# Until the last body is scanned, another planet takes the first place only with so
-# many more signals, or where the one before it was walked on: the line stays readable.
-CLEARLY_MORE = 2
 # What a species pays where nobody has walked before: so many times its price.
 FIRST_TIMES = 5
+# In millions. Two planets no further apart than this are taken for alike; and while they scan,
+# another one takes the first place only with so much more.
+ALIKE, CLEARLY_BETTER = 1.0, 3.0
+# The same for two planets of which only the count of signals is known.
+CLEARLY_MORE = 2
+# What one of the older kinds pays, about: those that grow without an atmosphere.
+OLDER = 1.6
 # The three samples of one species, and the game's word for each line of them.
 SAMPLES = 3
 # A line of the game's is news for so long: for a note at the top of the screen.
@@ -85,6 +91,16 @@ GROWS = _read("species_where.json", "grows")
 SURE_SHARE, SURE_FINDS = 0.95, 10
 # So much outside of what was found is still taken: kelvin, and g.
 WARMTH_ROOM, WEIGHT_ROOM = 1.5, 0.01
+# What the life on planets like it paid, and that by the count of signals alone.
+WORTH = _read("likely_worth.json", "worth")
+BY_SIGNALS = _read("likely_worth.json", "by_signals") or [0.0]
+# A kind of 7 million or more is said to be likely where so many of 1,000 planets like it had one; and
+# that there is little, where no more than so many had. Between them the odds are said, from
+# so many on: below that they were not right often enough.
+LIKELY, LITTLE, ODDS_FROM = 900, 5, 30
+GOOD = 7_000_000
+ODDS = ((1, 20), (1, 10), (1, 7), (1, 5), (1, 4), (1, 3), (1, 2), (2, 3), (3, 4), (4, 5))
+FAMILIES = {code.split("_")[0]: name.split(" ")[0] for code, name in NAMES.items() if code.split("_")[-1].isdigit()}
 VOLCANISMS = ("water", "nitrogen", "silicate", "metallic", "carbon dioxide", "methane", "ammonia", "rocky")
 
 
@@ -98,6 +114,76 @@ def could_be(family: str, planet_class: str, air: str, volcanism: str, kelvin: f
             if coldest - WARMTH_ROOM <= kelvin <= warmest + WARMTH_ROOM and weight <= heaviest + WEIGHT_ROOM}
     fits = fits or {code: one[0] for code, one in found.items()}
     return fits if sum(fits.values()) >= SURE_FINDS else {}
+
+
+def star_letter(star_type: Any) -> Optional[str]:
+    """"K" of "K_OrangeGiant", "D" of "DA", as likely_worth.json has them."""
+    if not isinstance(star_type, str) or not star_type:
+        return None
+    return "D" if star_type.startswith("D") else star_type.split("_")[0]
+
+
+class Worth(NamedTuple):
+    """An answer of likely_worth.json, which says what each is; the money in millions."""
+    planets: int
+    pays: float
+    least: float
+    most: float
+    good: int
+    kinds: str
+    best: str
+    other: str
+
+
+def worth_of(planet_class: str, air: str, volcanism: str, kelvin: float, weight: float, signals: int,
+             star: Optional[str]) -> Optional[Worth]:
+    """What was on planets like it. None where there is no answer, or where it hangs on
+    the star and that is not known."""
+    told = WORTH.get("%s|%s" % (planet_class, air))
+    eruption = next((one for one in VOLCANISMS if one in volcanism.casefold()), "")
+    amounts = {"kelvin": kelvin, "g": weight, "signals": signals}
+    while told is not None and isinstance(told[0], str):
+        what, limit, yes, no = told
+        if what in amounts:
+            told = yes if amounts[what] <= limit else no
+        elif what == "star" and star is None:
+            return None
+        else:
+            told = yes if limit == (star if what == "star" else eruption) else no
+    return None if told is None else Worth(*told)
+
+
+class Foretold(NamedTuple):
+    """What is said of the life on a planet before it is mapped. ``words``: what is likely there
+    ("likely Stratum Tectonicas and 2 more"); ``short``: "likely", "1 in 7:", for where there is
+    little room; ``least`` and ``most``: what it pays, in credits, all of it but with ``of_one``;
+    ``exact``: it can be no other sum; ``of_one``: that is for the kind in the words alone, and
+    ``other`` is there where that is not."""
+    words: str
+    short: str
+    least: int
+    most: int
+    exact: bool = False
+    of_one: bool = False
+    other: str = ""
+
+    def paid(self) -> str:
+        """"19 M", "28 to 32 M", "about 5 M"; without the first-time bonus."""
+        if self.exact:
+            return "%s M" % millions(self.most)
+        least, most = (max(1, round(one / 1e6)) for one in (self.least, self.most))
+        return "%d to %d M" % (least, most) if most > least * 1.15 else "about %d M" % most
+
+    def line(self) -> str:
+        """For EDMC's window."""
+        if self.of_one:
+            return "%s %s%s" % (self.words, self.paid(), ", else %s" % self.other if self.other else "")
+        if self.short == "about":
+            return "%s in all%s" % (self.paid(), ", %s" % self.words if self.words else "")
+        return "%s, %s" % (self.words, self.paid())
+
+    def in_short(self, times: int = 1) -> str:
+        return "%s %d M" % (self.short, max(1, round((self.least + self.most) * times / 2e6)))
 
 
 def code_of(name: Any) -> Optional[str]:
@@ -155,6 +241,14 @@ class Kind:
             return open_
         return sorted(value for code, value in PRICES.items() if self.family and code.startswith(self.family))
 
+    def about(self) -> float:
+        """In millions, what it is taken to pay for the order of the planets."""
+        pays = self.pays()
+        if len(set(pays)) > 1 and self.could:
+            finds = {code: times for code, times in self.could.items() if code in PRICES}
+            return sum(PRICES[code] * times for code, times in finds.items()) / sum(finds.values()) / 1e6
+        return sum(pays) / len(pays) / 1e6 if pays else OLDER
+
     def times(self, planets: int) -> int:
         """Of its price: as for the planet, but where the game says that it was logged before."""
         return 1 if self.logged else planets
@@ -205,6 +299,12 @@ class Planet:
         self.own = False
         # What decides which species grow there: its class, air, volcanism, warmth and weight.
         self.sort: "Optional[tuple[str, str, str, float]]" = None
+        # The number of the star it goes round, and that star's letter; "pair" where it goes round
+        # two together. None: not known.
+        self.sun: Optional[int] = None
+        self.star: Optional[str] = None
+        # What was on planets like it, while it is not mapped.
+        self.like: Optional[Worth] = None
 
     def done(self) -> int:
         return sum(kind.done for kind in self.kinds.values())
@@ -234,12 +334,71 @@ class Planet:
     def heavy(self) -> bool:
         return self.gravity_g is not None and self.gravity_g >= HEAVY_G
 
-    def rank(self) -> tuple:
-        far = float("inf") if self.distance_ls is None else self.distance_ls
-        return self.group(), -(self.left() or 0), self.heavy(), far, -self.scanned
+    def judge(self) -> None:
+        """What was on planets like it."""
+        known = self.sort is not None and self.gravity_g is not None and self.life
+        self.like = worth_of(*self.sort, self.gravity_g, self.life, self.star) if known and self.air else None  # type: ignore[misc, arg-type]
+
+    def judged(self) -> bool:
+        return self.like is not None or bool(self.kinds) and not self.unknown()
+
+    def pays(self) -> float:
+        """What is left on it is taken to pay, in millions and without the first-time bonus."""
+        if not self.air and not self.kinds:
+            return OLDER * (self.left() or 0)
+        left = sum(kind.about() for kind in self.kinds.values() if not kind.done)
+        if not self.unknown():
+            return left
+        done = sum(kind.about() for kind in self.kinds.values() if kind.done)
+        before = self.like.pays if self.like is not None else BY_SIGNALS[min(self.life or 1, len(BY_SIGNALS)) - 1]
+        return max(left, before - done)
+
+    def far(self) -> float:
+        return float("inf") if self.distance_ls is None else self.distance_ls
 
     def clearly_before(self, other: "Planet") -> bool:
-        return self.group() < other.group() or (self.left() or 0) >= (other.left() or 0) + CLEARLY_MORE
+        if self.group() != other.group():
+            return self.group() < other.group()
+        if not self.judged() and not other.judged():
+            return (self.left() or 0) >= (other.left() or 0) + CLEARLY_MORE
+        return self.pays() >= other.pays() + CLEARLY_BETTER
+
+    def foretold(self) -> Optional[Foretold]:
+        """What is said of its life before it is mapped; None where nothing is."""
+        like = self.like
+        if like is None or self.kinds or not self.life or self.sort is None:
+            return None
+        if like.good <= LITTLE:
+            return Foretold("little here", "little:", round(like.least * 1e6), round(like.most * 1e6))
+        if like.good >= LIKELY:
+            return self._likely(like)
+        least, most = round(like.least * 1e6), round(like.most * 1e6)
+        if like.good < ODDS_FROM:
+            return Foretold("", "about", least, most)
+        part, of = min(ODDS, key=lambda odds: abs(odds[0] / odds[1] - like.good / 1000))
+        name = NAMES.get(like.best) or FAMILIES.get(like.best) or "a kind of 7 M or more"
+        if self.life > 1 or like.best not in PRICES:
+            # What else is there pays too, so the sum comes first.
+            return Foretold("%d in %d for %s" % (part, of, name), "about", least, most)
+        price = PRICES[like.best]
+        return Foretold("%d in %d: %s" % (part, of, name), "%d in %d:" % (part, of), price, price, True, True, FAMILIES.get(like.other, ""))
+
+    def _likely(self, like: Worth) -> Foretold:
+        """The best kind that nearly every such planet had, by its species where that is nearly
+        sure too, and how many more there are."""
+        kinds = []
+        for family in like.kinds.split():
+            kind = Kind("$Codex_Ent_%s_Genus_Name;" % family, FAMILIES.get(family, family))
+            kind.could = could_be(family, *self.sort, self.gravity_g)  # type: ignore[misc, arg-type]
+            kinds.append(kind)
+        good = [kind for kind in kinds if min(kind.pays(), default=0) >= GOOD]
+        more = (self.life or 1) - 1
+        words = "likely good" if not good else "likely %s%s" % (
+            max(good, key=lambda kind: kind.about()).named(), " and %d more" % more if more else "")
+        if len(kinds) == self.life and all(len(set(kind.pays())) == 1 for kind in kinds):
+            total = sum(kind.pays()[0] for kind in kinds)
+            return Foretold(words, "likely", total, total, True)
+        return Foretold(words, "likely", round(like.least * 1e6), round(like.most * 1e6))
 
     def line(self, place: str = "", new: str = "") -> str:
         """``place``: "first", "so far" or "next", where there is a choice. ``new``: what
@@ -249,6 +408,9 @@ class Planet:
         if left == 0 and done:
             return "✓ %s: all done" % self.name
         words = []
+        said = self.foretold()
+        if said is not None:
+            words.append(said.line())
         if done:
             words.append("%d left here" % left)
         elif left is None:
@@ -296,16 +458,40 @@ class Planet:
 
     def spot(self, new: str = "", kinds: bool = False) -> Spot:
         """The same as ``line``, for a panel over the game."""
-        times = self.times()
+        times, said = self.times(), self.foretold()
         return Spot(
             self.name, self.walked, self.left(),
             "" if self.distance_ls is None else "%s ls" % "{:,.0f}".format(self.distance_ls),
             "" if self.gravity_g is None else "%.2f g" % self.gravity_g, self.heavy(), new if self.left() != 0 else "",
             tuple(Sampled(kind.named(), SAMPLES if kind.done else kind.taken, kind.paid(kind.times(times)), kind.done)
-                  for kind in self.sorted_kinds()) if kinds else (), self.worth() if kinds else "", self.unknown())
+                  for kind in self.sorted_kinds()) if kinds else (), self.worth() if kinds else "", self.unknown(),
+            *(("", "") if said is None else (said.words, said.in_short(times))))
 
     def kinds_line(self) -> str:
         return " · ".join(kind.words() for kind in self.sorted_kinds())
+
+
+def in_order(planets: "list[Planet]") -> "list[Planet]":
+    """The best first (see the top of this file). Of planets with no answer the one with more
+    signals goes first, whatever its weight and distance."""
+    waiting, out = sorted(planets, key=lambda one: (one.group(), -one.pays(), -one.scanned)), []
+    while waiting:
+        best = waiting[0]
+        alike = [one for one in waiting if one.group() == best.group() and one.pays() >= best.pays() - ALIKE]
+        most = max((one.left() or 0 for one in alike if not one.judged()), default=0)
+        alike = [one for one in alike if one.judged() or (one.left() or 0) == most]
+        out.append(min(alike, key=lambda one: (one.heavy(), one.far(), -one.scanned)))
+        waiting.remove(out[-1])
+    return out
+
+
+def sun_of(scan: dict) -> "tuple[Optional[int], bool]":
+    """The number of the nearest star that a planet goes round, and whether it goes round a
+    pair of stars and no star of its own."""
+    parents = [one for one in scan.get("Parents") or () if isinstance(one, dict)] if isinstance(scan.get("Parents"), list) else []
+    star = next((one["Star"] for one in parents if a_body(one.get("Star"))), None)
+    above = next((one for one in parents if "Planet" not in one), {})
+    return star, star is None and "Null" in above
 
 
 def can_be_landed_on(scan: dict) -> bool:
@@ -342,6 +528,8 @@ class Planets:
         # How many bodies the game says there are, and which of them have been scanned.
         self.count: Optional[int] = None
         self.heard: "set[int]" = set()
+        # The stars scanned here, by number: the letter of each.
+        self.stars: "dict[int, str]" = {}
         self.all_found = False
         # The body they are at, and the one mapped last.
         self.at: Optional[int] = None
@@ -442,6 +630,13 @@ class Planets:
     def _scanned(self, number: int, scan: dict) -> bool:
         if scan.get("StarType") or scan.get("PlanetClass"):
             self.heard.add(number)
+        letter = star_letter(scan.get("StarType"))
+        if letter is not None:
+            self.stars[number] = letter
+            theirs = [planet for planet in self.bodies.values() if planet.sun == number]
+            for planet in theirs:
+                planet.star = letter
+            return self.count is not None or bool(theirs)
         walked, name = scan.get("WasFootfalled"), scan.get("BodyName")
         if not isinstance(name, str) or not can_be_landed_on(scan):
             # Until the last one is found it is said how many there are to scan.
@@ -455,6 +650,9 @@ class Planets:
         far, pull = a_number(scan.get("DistanceFromArrivalLS")), a_number(scan.get("SurfaceGravity"))
         planet.distance_ls = planet.distance_ls if far is None else far
         planet.gravity_g = planet.gravity_g if pull is None else pull / ONE_G
+        sun, pair = sun_of(scan)
+        if sun is not None or pair:
+            planet.sun, planet.star = sun, "pair" if pair else self.stars.get(sun)  # type: ignore[arg-type]
         warmth = a_number(scan.get("SurfaceTemperature"))
         if warmth is not None and isinstance(scan.get("PlanetClass"), str):
             planet.sort = (scan["PlanetClass"], str(scan.get("AtmosphereType") or ""), str(scan.get("Volcanism") or ""), warmth)
@@ -607,12 +805,15 @@ class Planets:
         if any(planet.left() for planet in known) and not self._final():
             # Its life may be counted yet: next to a planet with life it is not worth a line.
             known = [planet for planet in known if planet.left()]
-        return sorted(known, key=Planet.rank)
+        return in_order(known)
 
     def _choose(self) -> None:
         """Which stands first. While they scan it does not change for a little."""
-        best = next(iter(self._worth_it()), None)
-        if (best is None or self._final() or self.top is None or self.top not in self._worth_it()
+        for planet in self.bodies.values():
+            planet.judge()
+        worth_it = self._worth_it()
+        best = next(iter(worth_it), None)
+        if (best is None or self._final() or self.top is None or self.top not in worth_it
                 or best.clearly_before(self.top)):
             self.top = best
 

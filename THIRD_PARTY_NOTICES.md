@@ -408,8 +408,11 @@ those ports, with no name of any.
 ## Spansh's finds of life
 
 `apps/edmc-plugin/EDFinder/species_where.json`, which species of a kind of life grows on which
-planets, is counted from the bodies search of [Spansh](https://spansh.co.uk), read on 24
-December 2026. Only the counts and the limits are kept, with no name of a system or a player.
+planets, and `apps/edmc-plugin/EDFinder/likely_worth.json`, what the life on a planet pays by what
+was on planets like it, are counted from the bodies search of [Spansh](https://spansh.co.uk), read
+on 24 December 2026. Only the counts and the limits are kept, with no name of a system or a player.
+`tests/fixtures/exobiology/worth-before-mapping.json` has 1,949 planets from the same search, read on
+26 December 2026, with no name or place of any.
 
 ## Elite Dangerous region map
 

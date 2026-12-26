@@ -112,13 +112,15 @@ def a_build(view, **more):
 def test_nothing_runs_out_of_its_panel():
     long = "An Extraordinarily Long Name For One Orbital Outpost WWWWWW"
     kinds = tuple(panels.Sampled(long, n % 4, "up to 95.5 M", n == 3) for n in range(9))
-    spot = panels.Spot(long, False, 9, "387,885 ls", "12.31 g", True, "codex: new species", kinds, "up to 1000 M")
+    spot = panels.Spot(long, False, 9, "387,885 ls", "12.31 g", True, "codex: new species", kinds, "up to 1000 M", 0,
+                       "likely %s and 8 more" % long, "likely 2000 M")
     stop = types.SimpleNamespace(title=long * 3, whose=long, where=long, buy=long * 5, gone=long * 2)
     clocks = (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", -1.0))
     view = plugin.tracker.View()
     a_build(view, title=long, planned=long * 2, loads=[(long, 100000)] * 6, rows=[row(long, 123456, 1234, 25000)] * 9)
     told = panels.Told(spot, (spot,) * 6, 12, long, stop, (long, "123 jumps"), True, clocks, "12345 M")
-    for panel in (panels.system_panel(told), panels.build_panel(view, clocks, "312 M"), panels.note_panel(panels.Note(long, long)),
+    unmapped = spot._replace(kinds=())
+    for panel in (panels.system_panel(told), panels.system_panel(told._replace(here=unmapped, spots=(unmapped,) * 6)), panels.build_panel(view, clocks, "312 M"), panels.note_panel(panels.Note(long, long)),
                   panels.system_panel(told._replace(here=None, stop=None))):
         drawn = panel.drawn("x-", 0, 0)
         high = drawn["x-b00"].high
@@ -188,11 +190,18 @@ def test_an_overlay_without_groups_still_gets_the_panel(flying, monkeypatch):
 def test_the_planets_and_then_the_one_they_are_at(flying):
     flying.look()
     said = words(flying.screen)
-    assert said[0] == "Planets with life" and said[1:3] == ["A 2", "5 signals"] and "×5" in said
-    flying.say(mapped(2, "Stratum", "Bacterium"), near(2))
+    # What it pays comes with the bonus where nobody has walked, and the panel says so.
+    assert said[:4] == ["Planets with life", "×5 counted in", "A 2", "likely 104 M"] and "×5" in said
+    assert "Likely Stratum Tectonicas and 4 more" in said and "5 signals" not in said
+    flying.say(near(2))
     flying.look()
     said = words(flying.screen)
-    assert said[0] == "A 2" and "Not walked on: ×5" in said and "Then A 1" in said
+    assert said[0] == "A 2" and {"likely 104 M", "Likely Stratum Tectonicas and 4 more", "5 signals of life", "map it to see which"} <= set(said)
+    # Its map takes the place of all that.
+    flying.say(mapped(2, "Stratum", "Bacterium"))
+    flying.look()
+    said = words(flying.screen)
+    assert said[0] == "A 2" and not any("4 more" in one or "map it" in one for one in said) and "Not walked on: ×5" in said and "Then A 1" in said
     assert said.index("Stratum Tectonicas") < said.index("Bacterium") and "likely 95 M" in said
 
 
