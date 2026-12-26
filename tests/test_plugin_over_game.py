@@ -32,7 +32,8 @@ class Overlay:
     MODERN = {"plugin": "EDMCModernOverlay", "version": "0.8.0"}
 
     def __init__(self, monkeypatch, modern=True):
-        self.shown, self.calls, self.made, self.groups, self.fails = {}, [], 0, [], None
+        self.shown, self.boxes, self.calls, self.made, self.groups, self.fails = {}, {}, [], 0, [], None
+        self.modern = modern
         module = types.ModuleType("edmcoverlay")
         module.Overlay = self.client
         if modern:
@@ -50,12 +51,21 @@ class Overlay:
     def send_message(self, msgid, text, color, x, y, ttl=4, size="normal"):
         if self.fails:
             raise self.fails
-        assert size == "normal" and 0 < ttl <= 60 and color.startswith("#")
+        assert (size == "normal" or self.modern and size == "large") and 0 < ttl <= 60 and color.startswith("#")
         self.calls.append(msgid)
         if text:
             self.shown[msgid] = (text, color, x, y)
         else:
             self.shown.pop(msgid, None)
+            self.boxes.pop(msgid, None)
+
+    def send_shape(self, shapeid, shape, color, fill, x, y, w, h, ttl):
+        if self.fails:
+            raise self.fails
+        assert self.modern and shape == "rect" and 0 < ttl <= 60 and w > 0 and h > 0
+        assert all(type(one) is int for one in (x, y, w, h))
+        self.calls.append(shapeid)
+        self.boxes[shapeid] = (color, fill, x, y, w, h)
 
     def rows(self):
         """What is on the screen, row by row, as it is read."""
@@ -67,7 +77,8 @@ class Overlay:
 
 @pytest.fixture
 def overlay(monkeypatch):
-    return Overlay(monkeypatch)
+    """The older one, which is given plain lines. The panels are in test_plugin_panels.py."""
+    return Overlay(monkeypatch, modern=False)
 
 
 @pytest.fixture
@@ -102,7 +113,7 @@ def test_a_few_lines_what_to_load_and_what_is_still_to_be_fetched(game, hauler, 
     assert rows[1] == "Buy here: Titanium 784 t" and rows[3:6] == [
         "> Titanium | 4,150", "> Copper | 234", "CMM Composite | 4,368"]
     # Marked by more than a colour, and with one that stands out.
-    assert {colour for text, colour, *_ in overlay.shown.values() if text.startswith(">")} == {over.ON_DARK[1]}
+    assert {colour for text, colour, *_ in overlay.shown.values() if text.startswith(">")} == {over.ON_NOTHING[1]}
 
 
 def test_off_to_start_with_and_then_nothing_is_loaded_or_asked(site, tmp_path, overlay):  # noqa: F811
@@ -267,29 +278,6 @@ def test_an_overlay_that_fails_is_left_alone_for_longer_each_time(game, hauler, 
     assert look(hauler, 100) == pytest.approx(200) and overlay.calls == []
     look(hauler, 200)
     assert overlay.made == 5 and set(overlay.calls) == set(overlay.shown)
-
-
-def test_the_newer_overlay_is_asked_for_a_dark_ground_and_the_older_is_not(hauler, monkeypatch, overlay):  # noqa: F811
-    hauler.tracker.over = lines = over.OverGame(hauler.tracker, lambda: True, lambda: True, hauler.clock)
-    lines.begun = True
-    look(hauler)
-    look(hauler)
-    lines.move_to(over.Place(over.RIGHT))
-    look(hauler)
-    assert [(told["id_prefix_group_anchor"], told["background_color"]) for told in overlay.groups] == [
-        ("nw", over.BEHIND), ("ne", over.BEHIND)]
-    assert all(name.startswith(overlay.groups[0]["id_prefixes"][0]) for name in overlay.shown)
-    # One that will not is drawn on all the same, and so is the older one.
-    sys.modules["overlay_plugin.overlay_api"].define_plugin_group = lambda: None
-    lines.grouped = lines.seen = None
-    look(hauler, over.AGAIN_SECONDS)
-    assert len(overlay.groups) == 2 and overlay.shown
-    # With nothing behind them they have colours for a bright planet too.
-    assert {colour for _, colour, *_ in overlay.shown.values()} <= set(over.ON_NOTHING)
-    older = Overlay(monkeypatch, modern=False)
-    lines = over.OverGame(hauler.tracker, lambda: True, lambda: True, hauler.clock)
-    lines.one_round()
-    assert older.shown == overlay.shown and older.groups == []
 
 
 def test_the_menu_offers_it_and_its_place_only_once_it_is_on(screen, overlay, monkeypatch):  # noqa: F811

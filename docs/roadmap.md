@@ -24,7 +24,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **Written so far:** plugin 0.18.0; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
+- **Written so far:** plugin 0.19.0 (panels over the game); rulebook `cre-knowledge-v0.5.0+edfinder.3`.
 
 ## What each page does today
 

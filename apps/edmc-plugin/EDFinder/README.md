@@ -16,7 +16,8 @@ anyone has walked there and what is left to sample, and can show where to go nex
    is in it.
 3. In EDMC open **File → Settings → Plugins**, press **Open Plugins Folder**, and
    drag the `EDFinder` folder there. If you unzipped it first, Windows has put a
-   folder round it: only the inner one goes there, the one with `load.py` in it.
+   folder round it: only the inner one goes there, the one that is called just `EDFinder`.
+   With the outer one there, EDMC's main window says so, and what to do.
 4. Restart EDMC. In **File → Settings**, open the **ED-Finder** tab, paste
    the key, and press **OK**. (**Test connection** and **Send past
    journals** save the key too.)
@@ -94,10 +95,10 @@ is here within a minute. What is in your ship is not sent: EDMC knows it, and it
 
 ### The same, drawn over the game
 
-If you have the plugin **EDMCModernOverlay** (or the older **EDMCOverlay**), a few
-of these lines can be drawn over the game itself: the build (and which of them are
-only planned), what to load now, and
-the five goods most needed that are still to be fetched. This is off until you
+If you have the plugin **EDMCModernOverlay**, this can be a panel over the game itself: the
+build and how far along it is (and which of them are only planned), what to load now with a bar
+for how much of it is on the way already, and the goods most needed that are still to be
+fetched. With the older **EDMCOverlay** the same is there in plain lines. This is off until you
 switch it on:
 
 1. Press **Show tracker**, then **Options**, and tick **Draw it over the game**. If
@@ -106,10 +107,14 @@ switch it on:
    it **Up a bit**, **Down a bit** or away from the edge. It never comes near the
    middle of the screen.
 
-You can close the tracker's window: the lines stay. They go when the build you
+You can close the tracker's window: it stays. It goes when the build you
 docked at last is done, when the game closes, or when you untick the box.
-EDMCModernOverlay puts a dark ground behind them. The older one cannot, so there
-they are harder to read over a bright planet.
+The older overlay has no dark ground for its lines, so there they are harder to read over a
+bright planet.
+
+The panel starts on the right, near the top, where Raven Colonial's plugin has its own too:
+switch one of the two off, or put this one **On the left**. It is as large on every screen, and
+the overlay's own settings make its text larger or smaller.
 
 ## The stops you send from ED-Finder
 
@@ -148,6 +153,8 @@ clipboard, to paste into the game's galaxy map.
   stops, whether the game is running, whether **Send my exploration to ED-Finder** is ticked
   on this PC, and once there are stops, which one is next. What
   you buy is counted on your PC and stays there.
+- **For the panel over the game**, while it is on and you send your exploration: it asks what your
+  unsold samples are worth. Nothing of yours is sent for that but the question.
 - **When it asks:** once a minute while the game runs, and every five minutes
   otherwise, with your key; and at once when the game starts or ends, or another
   commander enters it.
@@ -215,12 +222,25 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   not sure and copies nothing: use **Copy name**. While you shop for a build: when all is
   bought at a stop the next one's system is copied, when you leave with a part of it that of
   the site, and at the site that of the shop you are going back to.
-- **Draw what to do here over the game.** The planet to go to first (or the one you are at,
-  with its kinds of life) and the next, and the next system. It needs an overlay
-  plugin, as the tracker does. It starts low on the right, where SrvSurvey draws nothing by
-  default; **Where on the screen** beside the box moves it. While there is something to do in
-  the system these lines have the screen, and the tracker's wait: there is only ever one of
-  the two. They are not there while you are docked.
+- **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
+  EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
+  beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
+  While there is something to do in the system this has the screen, and the tracker's waits: there
+  is only ever one of the two. It is not there while you are docked. The older EDMCOverlay has
+  the first of these in plain lines, low on the right.
+  - **The planet you are at**, or have just mapped: whether anyone has walked there, each kind of
+    life with a box for each of its three samples, and what it pays. Where nobody has walked the
+    first-time bonus is counted in, and it says **×5**: the game's word that nobody has is no
+    promise that the bonus is paid, but it nearly always was. **Up to** is for the best paid
+    species of a kind, until your first sample says which one it is.
+  - **The other planets with life**, the best first, and **the next system**.
+  - **Your carrier's clock**, to the second.
+  - **Unsold samples on board**, once they are worth more than 100 million: what you would lose if
+    you died. ED-Finder works it out from the journals of all your PCs, so it needs **Send my
+    exploration to ED-Finder** ticked. After a sale or a death it is gone at once.
+  - **Short notes at the top**, for a few seconds: when your third sample is taken, when you come
+    near a planet with life that nobody has walked on, a minute before your carrier leaves, and
+    when it can jump again. Untick them under **Where on the screen**.
 
 ### When your carrier jumps
 
@@ -443,6 +463,7 @@ account, and show whose each colony is if you play two. Every line has its time.
 And once a minute, and when the game starts or ends: the Frontier ID of the commander who
 is flying, to ask for their stops, whether the game is running, and whether **Send my
 exploration to ED-Finder** is ticked on this PC, so that ED-Finder's pages can say when it is not.
+With the panel over the game on: the question what your unsold samples are worth.
 If you have sent stops from the Haul page, or a trip: which stop is next, when you leave
 one or press **Next** or **Back**.
 

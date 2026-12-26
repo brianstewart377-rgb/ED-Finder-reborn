@@ -1,0 +1,412 @@
+"""The panels drawn over the game by EDMCModernOverlay: what to do in the system you are
+in, what a build still needs, and a short note at the top of the screen. Here is only what
+they look like: it is told what to say, and gives the boxes and words to draw. over_game.py
+draws them.
+
+That overlay, as its version 0.9.2 was seen to do it (26 December 2026):
+
+- a place on the screen is given on a canvas of 1280 by 960, and grows with the game's
+  window. A size does not: a box 360 wide is 360 pixels wide on every screen. So is the
+  text, which the member can make larger in the overlay's own settings;
+- lines and boxes that belong together are moved as one, by a point that is named for them:
+  that point of theirs is put where their LEFT edge was given. So a panel that is to keep its
+  right edge is given its width as an offset (``over_game.py``, ``_group``);
+- what is drawn later is on top, and something drawn again keeps its turn.
+
+The older EDMCOverlay has none of that; it goes on with plain lines.
+
+ED-Finder's own code. MIT licence: see LICENSE.
+"""
+from __future__ import annotations
+
+from typing import Any, NamedTuple, Optional
+
+WIDTH, PAD = 360, 14
+NOTE_WIDTH = 470
+ROW, TITLE_ROW = 23, 34
+
+# Of the site's look: orange on gunmetal, white for what matters most now.
+ORANGE, WHITE, QUIET = "#ff8c1a", "#ffffff", "#c9a27a"
+GREEN, BLUE, RED = "#5fd38a", "#59c8ff", "#ff7a6b"
+GROUND, EDGE, TRACK = "#d90b0e13", "#5a3a1c", "#2b2f36"
+GREEN_GROUND, BLUE_GROUND = "#174a2c", "#103a52"
+NOTHING = "#00000000"
+
+NORMAL, LARGE = "normal", "large"
+PIXELS = {NORMAL: 16, LARGE: 21.5}
+# How wide each letter is, in hundredths of its height, from the space to "~": the wider of
+# the overlay's two fonts for each, so that words never run out of a panel; and by the
+# first of them, which is the usual one, for figures that end at an edge.
+_WIDER = (30, 29, 43, 53, 58, 89, 64, 25, 33, 33, 49, 53, 25, 31, 25, 59, 56, 56, 52, 54, 54, 54, 55, 52, 54, 55, 25, 25, 50,
+          53, 50, 48, 85, 56, 59, 57, 62, 53, 49, 62, 65, 26, 48, 58, 49, 78, 65, 66, 57, 66, 58, 54, 54, 64, 54, 88, 54, 52,
+          54, 33, 59, 33, 50, 50, 54, 56, 57, 56, 61, 51, 47, 58, 62, 25, 47, 57, 47, 83, 65, 60, 56, 60, 58, 54, 49, 61, 54,
+          88, 54, 52, 53, 33, 29, 32, 67)
+_USUAL = (20, 29, 43, 50, 50, 82, 61, 25, 30, 30, 42, 50, 25, 31, 25, 35, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 25, 25, 50,
+          50, 50, 42, 85, 54, 59, 57, 62, 53, 49, 62, 65, 26, 48, 58, 49, 73, 65, 66, 57, 66, 57, 53, 54, 64, 52, 79, 51, 48,
+          54, 30, 35, 30, 50, 50, 54, 50, 55, 46, 56, 50, 29, 50, 54, 25, 25, 50, 26, 83, 55, 54, 56, 56, 35, 42, 34, 54, 47,
+          72, 45, 47, 42, 30, 24, 30, 50)
+
+
+class Words(NamedTuple):
+    text: str
+    colour: str
+    x: int
+    y: int
+    size: str = NORMAL
+
+
+class Box(NamedTuple):
+    colour: str
+    fill: str
+    x: int
+    y: int
+    wide: int
+    high: int
+
+
+def wide(text: str, size: str = NORMAL, table: "tuple[int, ...]" = _WIDER) -> int:
+    """How many pixels it takes, at the most."""
+    return round(sum(table[ord(letter) - 32] if 32 <= ord(letter) < 127 else 60 for letter in text) * PIXELS[size] / 100)
+
+
+def fitted(text: str, most: int, size: str = NORMAL) -> str:
+    """Cut, with "…", to what fits in so many pixels."""
+    if wide(text, size) <= most:
+        return text
+    while text and wide(text + "…", size) > most:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
+def wrapped(text: str, most: int, rows: int) -> "list[str]":
+    """In rows of so many pixels, between words; what does not fit in the last is cut."""
+    out: "list[str]" = []
+    for word in text.split():
+        if out and wide("%s %s" % (out[-1], word)) <= most:
+            out[-1] += " " + word
+        else:
+            out.append(word)
+    if len(out) > rows:
+        out = [*out[:rows - 1], fitted(" ".join(out[rows - 1:]), most)]
+    return [fitted(row, most) for row in out]
+
+
+class Panel:
+    """Boxes and words from its own top left corner, downwards. ``y``: where the next row goes."""
+
+    def __init__(self, width: int = WIDTH):
+        self.width = width
+        self.inner = width - 2 * PAD
+        self.right = width - PAD
+        self.y = 8
+        self.items: "list[Any]" = []
+
+    def words(self, text: str, colour: str = ORANGE, x: int = PAD, size: str = NORMAL, down: int = 0) -> None:
+        if text:
+            self.items.append(Words(text, colour, x, self.y + down, size))
+
+    def at_right(self, text: str, colour: str = ORANGE, edge: Optional[int] = None, size: str = NORMAL, down: int = 0) -> None:
+        """Ends at ``edge``, the panel's own to start with."""
+        text = fitted(text, self.inner, size)
+        x = (self.right if edge is None else edge) - wide(text, size, _USUAL)
+        self.words(text, colour, min(x, self.width - 2 - wide(text, size)), size, down)
+
+    def box(self, x: int, down: int, across: int, high: int, fill: str, colour: str = "") -> None:
+        self.items.append(Box(colour or fill, fill, x, self.y + down, across, high))
+
+    def bar(self, share: float, x: int = PAD, across: Optional[int] = None, high: int = 6, colour: str = ORANGE,
+            down: int = 0) -> None:
+        across = self.right - x if across is None else across
+        self.box(x, down, across, high, TRACK)
+        full = round(across * max(0.0, min(1.0, share)))
+        if full > 0:
+            self.box(x, down, full, high, colour)
+
+    def rule(self) -> None:
+        """A thin line between two parts. None at the top."""
+        if self.items:
+            self.box(PAD, 5, self.inner, 1, EDGE)
+            self.y += 12
+
+    def pair(self, left: str, right: str, colour: str = ORANGE, at_right: str = QUIET) -> None:
+        """One row: words, cut to leave room, and what ends at the right edge."""
+        right = fitted(right, self.inner // 2)
+        room = self.inner - (wide(right) + 10 if right else 0)
+        self.words(fitted(left, room), colour)
+        self.at_right(right, at_right)
+        self.y += ROW
+
+    def lines(self, text: str, colour: str, rows: int = 1) -> None:
+        for row in wrapped(text, self.inner, rows):
+            self.words(row, colour)
+            self.y += ROW
+
+    def drawn(self, prefix: str, left: int, top: int) -> "dict[str, Any]":
+        """What to draw, by name, the ground first. A name says what sort of thing it is, as
+        a box cannot become words."""
+        if not self.items:
+            return {}
+        high = self.y + 8
+        ground = [Box(EDGE, GROUND, 0, 0, self.width, high), Box(ORANGE, ORANGE, 0, 0, 3, high)]
+        out: "dict[str, Any]" = {}
+        for number, item in enumerate([*ground, *self.items]):
+            name = "%s%s%02d" % (prefix, "w" if isinstance(item, Words) else "b", number)
+            out[name] = item._replace(x=item.x + left, y=item.y + top)
+        return out
+
+
+# -- what to do in the system they are in -------------------------------------------------
+
+
+class Sampled(NamedTuple):
+    """One kind of life on a planet: its name, how many of the three samples are taken, and
+    what it pays, in words."""
+    name: str
+    taken: int
+    pays: str
+    done: bool
+
+
+class Spot(NamedTuple):
+    """A planet. ``walked``: whether anyone has walked there; None: the game has not said."""
+    name: str
+    walked: Optional[bool]
+    left: Optional[int]
+    distance: str = ""
+    gravity: str = ""
+    heavy: bool = False
+    new: str = ""
+    kinds: "tuple[Sampled, ...]" = ()
+    worth: str = ""
+
+
+class Clock(NamedTuple):
+    """A carrier's: words, the time left in words, and how much of the wait is over."""
+    words: str
+    left: str
+    share: Optional[float]
+
+
+class Told(NamedTuple):
+    """All that the panel of the system can say. ``here``: the planet they are at, or have
+    just mapped; ``spots``: the others, the best first; ``nothing``: what is said where there
+    are none; ``stop``: route.py's words for the next stop of a trip; ``after``: the next system
+    and how far; ``copied``: whether that name is on the clipboard."""
+    here: Optional[Spot] = None
+    spots: "tuple[Spot, ...]" = ()
+    more: int = 0
+    nothing: str = ""
+    stop: Any = None
+    after: "Optional[tuple[str, str]]" = None
+    copied: bool = False
+    clocks: "tuple[Clock, ...]" = ()
+    unsold: str = ""
+
+
+KINDS_SHOWN = 7
+SPOTS_SHOWN, SPOTS_BESIDE = 4, 2
+
+
+def _signals(left: Optional[int]) -> str:
+    return "not counted" if left is None else "%d signal%s" % (left, "" if left == 1 else "s")
+
+
+def _pips(panel: Panel, taken: int, done: bool) -> None:
+    for number in range(3):
+        full = done or number < taken
+        colour = GREEN if done else ORANGE
+        panel.box(PAD + number * 13, 6, 8, 8, colour if full else NOTHING, colour)
+
+
+def _planet(panel: Panel, spot: Spot) -> None:
+    panel.words(fitted(spot.name, 130, LARGE), WHITE, size=LARGE)
+    x = PAD + min(130, wide(spot.name, LARGE)) + 12
+    if spot.gravity:
+        panel.words(spot.gravity, RED if spot.heavy else QUIET, x, down=5)
+        x += wide(spot.gravity) + 14
+    panel.words(spot.distance, QUIET, x, down=5)
+    panel.at_right(spot.worth, WHITE, down=5)
+    panel.y += TITLE_ROW
+    chips = []
+    if spot.walked is False:
+        chips.append(("Not walked on: ×5", GREEN, GREEN_GROUND))
+    elif spot.walked:
+        chips.append(("Already walked on", QUIET, NOTHING))
+    if spot.new:
+        chips.append((spot.new[:1].upper() + spot.new[1:], BLUE, BLUE_GROUND))
+    x = PAD
+    for words, colour, ground in chips:
+        across = wide(words) + 14
+        panel.box(x, 0, across, 21, ground, colour)
+        panel.words(words, colour, x + 7)
+        x += across + 8
+    panel.y += 29 if chips else 0
+    for kind in spot.kinds[:KINDS_SHOWN]:
+        colour = QUIET if kind.done else WHITE if kind.taken else ORANGE
+        _pips(panel, kind.taken, kind.done)
+        panel.words(fitted(kind.name, panel.inner - 48 - wide(kind.pays) - 10), colour, PAD + 48)
+        panel.at_right(kind.pays, colour)
+        panel.y += ROW
+    if not spot.kinds:
+        panel.pair("%s of life" % _signals(spot.left) if spot.left else "Life not counted", "map it to see which")
+
+
+def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: int, beside: bool) -> None:
+    shown = spots[:SPOTS_BESIDE if beside else SPOTS_SHOWN]
+    for number, spot in enumerate(shown):
+        first = number == 0
+        name = "Then %s" % spot.name if beside and first else spot.name
+        panel.words(fitted(name, 84), ORANGE if beside or not first else WHITE)
+        panel.words(_signals(spot.left), QUIET, PAD + 90)
+        if spot.walked is False:
+            panel.words("×5", GREEN, PAD + 172)
+        panel.at_right(spot.gravity, RED if spot.heavy else QUIET, PAD + 246)
+        panel.at_right(spot.distance, QUIET)
+        panel.y += ROW
+    rest = more + len(spots) - len(shown)
+    if rest > 0:
+        panel.lines("and %d more" % rest, QUIET)
+
+
+def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str) -> None:
+    for clock in clocks:
+        panel.rule()
+        panel.pair(clock.words, clock.left, ORANGE, WHITE)
+        if clock.share is not None:
+            panel.bar(clock.share, down=2)
+            panel.y += 12
+    if unsold:
+        panel.rule()
+        panel.pair("Unsold samples on board", unsold, QUIET, RED)
+
+
+def _stop(panel: Panel, stop: Any) -> None:
+    for words, colour, rows in ((stop.title, WHITE, 2), (stop.whose, QUIET, 1), (stop.where, QUIET, 1),
+                                (stop.buy, ORANGE, 3), (stop.gone, RED, 2)):
+        panel.lines(words, colour, rows)
+
+
+def system_panel(told: Told) -> Panel:
+    panel = Panel()
+    if told.stop is not None:
+        _stop(panel, told.stop)
+    if told.here is not None:
+        panel.rule()
+        _planet(panel, told.here)
+    if told.spots:
+        panel.rule()
+        if told.here is None:
+            panel.pair("Planets with life", told.nothing, QUIET)
+        _spots(panel, told.spots, told.more, told.here is not None)
+    elif told.nothing:
+        panel.rule()
+        panel.lines(told.nothing, QUIET, 2)
+    if told.after is not None:
+        panel.rule()
+        name, far = told.after
+        panel.pair("Next: %s" % name, "%s, copied" % far if told.copied and far else "copied" if told.copied else far)
+    _foot(panel, told.clocks, told.unsold)
+    return panel
+
+
+# -- what a build still needs --------------------------------------------------------------
+
+GOODS_SHOWN, LOADS_SHOWN = 5, 4
+
+
+def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "") -> Panel:
+    """``view`` is tracker.py's ``View``."""
+    panel, stop = Panel(), view.stop
+    done = view.other or view.progress is None or not view.rows
+    if not done:
+        share = "%d%%" % int(view.progress * 100)
+        # A long name is read to its end in the smaller letters.
+        room = panel.inner - 50
+        large = wide(view.title, LARGE) <= room
+        panel.words(view.title if large else fitted(view.title, room), WHITE, size=LARGE if large else NORMAL, down=0 if large else 5)
+        panel.at_right(share, ORANGE, down=5)
+        panel.y += TITLE_ROW - 2
+        panel.bar(view.progress, high=8)
+        panel.y += 13
+        panel.lines(view.summary, QUIET)
+        panel.lines(view.planned, QUIET, 2)
+    if stop is not None:
+        panel.rule()
+        _stop(panel, stop)
+    if not done and (stop is None or view.mark):
+        _loads(panel, view)
+    if not done and stop is None:
+        _needed(panel, view)
+    _foot(panel, clocks, unsold)
+    return panel
+
+
+def _loads(panel: Panel, view: Any) -> None:
+    """What to put in the ship now, each with how much of it is on the way already."""
+    if not view.loads:
+        if view.load:
+            panel.rule()
+            panel.lines(view.load, WHITE, 2)
+        return
+    panel.rule()
+    panel.words(view.load_head, BLUE)
+    panel.y += ROW
+    rows = {row.name: row for row in view.rows}
+    for name, tonnes in view.loads[:LOADS_SHOWN]:
+        panel.words(fitted(name, 140), WHITE)
+        panel.at_right("{:,} t".format(tonnes), WHITE, PAD + 206)
+        row = rows.get(name)
+        if row is not None and row.left:
+            panel.bar(((row.ship or 0) + (row.carrier or 0)) / row.left, PAD + 220, colour=BLUE, down=7)
+        panel.y += ROW
+    if len(view.loads) > LOADS_SHOWN:
+        panel.lines("and %d more" % (len(view.loads) - LOADS_SHOWN), QUIET)
+
+
+def _needed(panel: Panel, view: Any) -> None:
+    named = {name for name, _ in view.loads[:LOADS_SHOWN]}
+    rows = sorted((row for row in view.rows if not row.covered and row.name not in named),
+                  key=lambda row: not row.here)[:max(2, GOODS_SHOWN - len(named))]
+    if not rows:
+        return
+    panel.rule()
+    columns = ((PAD + 206, "Left", "left"), (PAD + 262, "Ship", "ship"),
+               *(((panel.right, "Carrier", "carrier"),) if view.has_carrier else ()))
+    panel.words("Still needed", QUIET)
+    for edge, head, _ in columns:
+        panel.at_right(head, QUIET, edge)
+    panel.y += ROW
+    for row in rows:
+        colour = WHITE if row.here else ORANGE
+        panel.words(fitted(row.name, 150), colour)
+        for edge, _, of in columns:
+            amount = getattr(row, of)
+            panel.at_right("{:,}".format(amount) if amount else "", colour, edge)
+        panel.y += ROW
+
+
+# -- a short note at the top ----------------------------------------------------------------
+
+
+class Note(NamedTuple):
+    title: str
+    words: str
+    colour: str = GREEN
+
+
+def note_panel(note: Note) -> Panel:
+    panel = Panel(NOTE_WIDTH)
+    panel.words(fitted(note.title, panel.inner, LARGE), WHITE, size=LARGE)
+    panel.y += 29
+    panel.lines(note.words, note.colour)
+    return panel
+
+
+# What the member is shown to see where it is and to move it. Nobody's: made up.
+EXAMPLE = Told(
+    here=Spot("C 2", False, 2, "812 ls", "0.24 g", new="codex: new species", worth="up to 147 M", kinds=(
+        Sampled("Stratum Tectonicas", 2, "95 M", False), Sampled("Frutexa", 0, "up to 52 M", False),
+        Sampled("Bacterium Vesicula", 3, "5 M", True))),
+    spots=(Spot("D 4", False, 3, "37,885 ls", "0.31 g"),), after=("Achenar", "3 jumps"), copied=True,
+    clocks=(Clock("Your carrier leaves for Sol", "6:12", 0.6),), unsold="312 M")
+EXAMPLE_NOTE = Note("An example, for 30 seconds", "To move it: \"Where on the screen\" in EDMC")

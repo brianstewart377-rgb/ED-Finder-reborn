@@ -13,6 +13,10 @@ stops sent from the Haul page, the next of them. It
 stays in the left or the right third of the screen, whatever is chosen, and it is
 gone when the build docked at last is done.
 
+EDMCModernOverlay is given panels to draw (edfinder_panels.py): boxes, bars and words,
+both of these in the one place on the screen, and a short note at the top of it for a
+few seconds. The older EDMCOverlay is given plain lines, as before the panels.
+
 The two are never there at once. While there is something to do in this system its lines
 have the screen; otherwise the tracker's have, where they are switched on.
 
@@ -35,12 +39,17 @@ import threading
 import time
 from typing import Any, Callable, Optional
 
+import edfinder_panels as panels
+
 ON_SETTING = "edfinder_tracker_over_game"
 SIDE_SETTING = "edfinder_tracker_over_side"
 # How far it is moved from where it starts, in steps: in from the edge, and down.
 MOVED_SETTING = "edfinder_tracker_over_moved"
 # The same three for what to do in the system you are in.
 HERE_SETTINGS = ("edfinder_here_over_game", "edfinder_here_over_side", "edfinder_here_over_moved")
+# The panels have one place, whichever is there; and the notes a choice of their own.
+PANEL_SETTINGS = ("edfinder_panel_side", "edfinder_panel_moved")
+NOTES_SETTING = "edfinder_notes_over_game"
 YES, NO = "yes", "no"
 LEFT, RIGHT = "left", "right"
 
@@ -56,6 +65,13 @@ UP_MOST, DOWN_MOST = -5, 11
 # the middle of the right side (its wiki, "Custom overlay positioning", December 2026).
 HERE_TOP, HERE_UP_MOST, HERE_DOWN_MOST = 660, -15, 2
 HERE_ROWS = 10
+# The panels start on the right, high enough to grow downwards. The note is in the middle, at the top.
+PANEL_TOP, PANEL_UP_MOST, PANEL_DOWN_MOST = 150, -3, 11
+NOTE_LEFT, NOTE_TOP = WIDE // 2, 100
+NOTE_SECONDS = 8.0
+# One that waited so long is not said any more.
+NOTE_OLD_SECONDS = 30.0
+EXAMPLE_SECONDS = 30.0
 GOODS_MAX = 5
 LOAD_LINES = 2
 BUY_LINES = 3
@@ -65,12 +81,10 @@ LETTERS, NAME_LETTERS = 40, 21
 # Where the columns begin in the block: name, left, ship, carrier.
 COLUMNS = (0, 182, 234, 280)
 
-# The colours of a line, of what stands out and of the headings: on a dark ground,
-# and on nothing, where they must be seen before a white planet and black space.
-ON_DARK = ("#ff8c1a", "#ffffff", "#c9a27a")
+# The colours of a plain line, of what stands out and of the headings. They stand on nothing,
+# and must be seen before a white planet and black space.
 ON_NOTHING = ("#f07000", "#0095ff", "#f07000")
-BEHIND = "#d0000000"
-GROUP, PREFIX, HERE_PREFIX = "ED-Finder", "edfinder-tracker-", "edfinder-here-"
+GROUP, PREFIX, HERE_PREFIX, NOTE_PREFIX = "ED-Finder", "edfinder-tracker-", "edfinder-here-", "edfinder-note-"
 
 LOOK_EVERY_SECONDS = 0.5
 LINE_SECONDS = 30
@@ -92,6 +106,16 @@ def found() -> bool:
         return importlib.util.find_spec("edmcoverlay") is not None
     except Exception:  # noqa: BLE001 - a broken one is none
         return False
+
+
+def is_modern() -> bool:
+    """Whether the overlay is EDMCModernOverlay, by the name it gives itself."""
+    try:
+        import edmcoverlay
+        told = getattr(edmcoverlay, "MODERN_OVERLAY_IDENTITY", None)
+    except Exception:  # noqa: BLE001 - then nothing is drawn anyway
+        return False
+    return isinstance(told, dict) and told.get("plugin") == "EDMCModernOverlay"
 
 
 def game_running() -> bool:
@@ -126,10 +150,46 @@ class HerePlace(Place):
     top, up_most, down_most = HERE_TOP, HERE_UP_MOST, HERE_DOWN_MOST
 
 
-def lines_of(view: Any, place: Place, dark: bool) -> "dict[str, Any]":
+class PanelPlace(Place):
+    top, up_most, down_most = PANEL_TOP, PANEL_UP_MOST, PANEL_DOWN_MOST
+
+    def corner(self) -> "tuple[int, int]":
+        x = EDGE + self.across * ACROSS_STEP
+        return (x if self.side == LEFT else WIDE - x - panels.WIDTH), self.top + self.down * DOWN_STEP
+
+
+class Notes:
+    """The short notes that wait for their turn at the top of the screen."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
+        self.clock = clock
+        self.lock = threading.Lock()
+        self.waiting: "list[tuple[float, panels.Note]]" = []
+        self.shown: Optional[panels.Note] = None
+        self.until = 0.0
+
+    def add(self, note: "panels.Note") -> None:
+        with self.lock:
+            self.waiting.append((self.clock(), note))
+
+    def now(self) -> "Optional[panels.Note]":
+        """The one to show, each for a few seconds, the oldest first."""
+        with self.lock:
+            now = self.clock()
+            if self.shown is not None and now < self.until:
+                return self.shown
+            self.shown = None
+            while self.waiting and self.shown is None:
+                came, note = self.waiting.pop(0)
+                if now - came < NOTE_OLD_SECONDS:
+                    self.shown, self.until = note, now + NOTE_SECONDS
+            return self.shown
+
+
+def lines_of(view: Any, place: Place) -> "dict[str, Any]":
     """The lines to draw, by their ids; none when there is nothing to fetch and no
-    carrier about to jump. ``dark``: whether there is a dark ground behind them."""
-    normal, marked, quiet = ON_DARK if dark else ON_NOTHING
+    carrier about to jump."""
+    normal, marked, quiet = ON_NOTHING
     stop = view.stop
     done = view.other or view.progress is None or not view.rows
     if done and stop is None and not view.carriers:
@@ -193,9 +253,9 @@ def rows_of(line: str) -> "list[str]":
     return out
 
 
-def lines_here(lines: "list[str]", place: Place, dark: bool) -> "dict[str, Any]":
+def lines_here(lines: "list[str]", place: Place) -> "dict[str, Any]":
     """What to do in this system, to draw: the first line stands out."""
-    normal, marked, _ = ON_DARK if dark else ON_NOTHING
+    normal, marked, _ = ON_NOTHING
     left, top = place.corner()
     rows = [(text, marked if number == 0 else normal) for number, line in enumerate(lines) for text in rows_of(line)]
     return {"%s%d" % (HERE_PREFIX, number): (text, colour, left, top + number * LINE_HIGH)
@@ -228,9 +288,10 @@ class OverGame:
         # What the lines were made of, to make them again only when that changed.
         self.seen: Any = None
         self.lines: "dict[str, Any]" = {}
-        # The side the overlay keeps them together for, and whether on a dark ground.
+        # The side the overlay was told to keep the panel on.
         self.grouped: Optional[str] = None
-        self.dark = False
+        # Whether it is the overlay that draws panels; None until it is known.
+        self.panels: Optional[bool] = None
         # What to do in this system, which takes turns with these.
         self.here: "Optional[HereOverGame]" = None
         # Whether there is something of its own to draw, although the other has the screen.
@@ -254,10 +315,23 @@ class OverGame:
     def on(self) -> bool:
         return self.choices.kept(self.on_setting) == YES and self.there()
 
+    def draws_panels(self) -> bool:
+        """Asked only once the member wants something drawn: it loads the overlay plugin."""
+        if self.panels is None:
+            self.panels = is_modern()
+        return self.panels
+
+    def _kept_place(self) -> "tuple[str, str]":
+        return PANEL_SETTINGS if self.draws_panels() else (self.side_setting, self.moved_setting)
+
+    def _placed(self, side: str, across: int, down: int) -> Place:
+        return (PanelPlace if self.draws_panels() else self.a_place)(side, across, down)
+
     def place(self) -> Place:
-        moved = MOVED.fullmatch(self.choices.kept(self.moved_setting))
+        side, moved_by = self._kept_place()
+        moved = MOVED.fullmatch(self.choices.kept(moved_by))
         across, down = (int(moved.group(1)), int(moved.group(2))) if moved else (0, 0)
-        return self.a_place(self.choices.kept(self.side_setting) or self.side_usual, across, down)
+        return self._placed(self.choices.kept(side) or (RIGHT if self.draws_panels() else self.side_usual), across, down)
 
     def choose(self, on: bool) -> None:
         self.choices.keep(self.on_setting, YES if on else "")
@@ -268,13 +342,14 @@ class OverGame:
         self.tracker.wanted()
 
     def move_to(self, place: Place) -> None:
-        self.choices.keep(self.side_setting, place.side)
-        self.choices.keep(self.moved_setting, "%d,%d" % (place.across, place.down))
+        side, moved_by = self._kept_place()
+        self.choices.keep(side, place.side)
+        self.choices.keep(moved_by, "%d,%d" % (place.across, place.down))
         self.wake.set()
 
     def nudge(self, across: int, down: int) -> None:
         now = self.place()
-        self.move_to(self.a_place(now.side, now.across + across, now.down + down))
+        self.move_to(self._placed(now.side, now.across + across, now.down + down))
 
     def menu(self, menu: Any, tk: Any, held: list, safely: Callable[[Callable], Callable]) -> None:
         """Its part of the tracker's Options. Nothing without an overlay plugin."""
@@ -296,7 +371,7 @@ class OverGame:
         held.append(side)
         for name, value in (("On the left", LEFT), ("On the right", RIGHT)):
             menu.add_radiobutton(label=name, value=value, variable=side,
-                                 command=safely(functools.partial(self.move_to, self.a_place(value, place.across, place.down))))
+                                 command=safely(functools.partial(self.move_to, self._placed(value, place.across, place.down))))
         for name, across, down in (("Up a bit", 0, -1), ("Down a bit", 0, 1), ("A bit to the %s" % inwards, 1, 0),
                                    ("Back to the edge", -ACROSS_MOST, 0)):
             menu.add_command(label=name, command=safely(functools.partial(self.nudge, across, down)))
@@ -352,64 +427,91 @@ class OverGame:
         return LOOK_EVERY_SECONDS
 
     def draw(self, now: float) -> None:
-        seen = (self._seen(), self.choices.kept(self.side_setting), self.choices.kept(self.moved_setting))
-        if seen != self.seen:
+        if self.draws_panels():
+            # Their clocks go by the second.
             place = self.place()
-            self.lines = self._lines(place)
+            self.lines = self._panel(place)
             if self.lines and self.grouped != place.side:
                 self._group(place.side)
-                self.lines = self._lines(place)
-            self.seen = seen
+            if list(self.lines) != list(self.drawn):
+                # What is drawn later is on top: with another box among them all are drawn again.
+                self.clear()
+        else:
+            self._changed_lines()
         again = now - self.drawn_at >= AGAIN_SECONDS
         if again or not self.drawn:
             self.drawn_at = now
         for name in [name for name in self.drawn if name not in self.lines]:
-            self._send(name, ("", *self.drawn[name][1:]))
+            self._take_away(name, self.drawn[name])
             del self.drawn[name]
         for name, line in self.lines.items():
             if again or self.drawn.get(name) != line:
                 self._send(name, line)
                 self.drawn[name] = line
 
+    def _changed_lines(self) -> None:
+        seen = (self._seen(), self.choices.kept(self.side_setting), self.choices.kept(self.moved_setting))
+        if seen != self.seen:
+            self.lines = self._lines(self.place())
+            self.seen = seen
+
     def _seen(self) -> Any:
         """Different whenever there may be something else to draw."""
         return self.tracker.seen(), self.here is not None and self.here.has_the_screen()
 
+    def _panel(self, place: Place) -> "dict[str, Any]":
+        view = self.tracker.view()
+        told = self.here.panel_told() if self.here is not None else panels.Told()
+        self.has = view.stop is not None or not (view.other or view.progress is None or not view.rows)
+        if self.here is not None and self.here.on() and (not self.has or self.here.has_the_screen()):
+            # Without a build or a stop the rest, the clocks, is the other's to say.
+            return {}
+        return panels.build_panel(view, told.clocks, told.unsold).drawn(self.prefix, *place.corner())
+
     def _lines(self, place: Place) -> "dict[str, Any]":
-        lines = lines_of(self.tracker.view(), place, self.dark)
+        lines = lines_of(self.tracker.view(), place)
         self.has = bool(lines)
         return {} if self.here is not None and self.here.has_the_screen() else lines
 
     def clear(self) -> None:
         """Both overlays take a line away when its text is empty."""
         while self.drawn and self.client is not None:
-            name, line = self.drawn.popitem()
-            self._send(name, ("", *line[1:]))
+            self._take_away(*self.drawn.popitem())
+
+    def _take_away(self, name: str, line: Any) -> None:
+        # Whatever it was: an empty line takes away what has its name.
+        self._send(name, ("", line.colour if isinstance(line, panels.Box) else line[1], line[2], line[3]))
 
     def _send(self, name: str, line: Any) -> None:
         if self.client is None:
             import edmcoverlay
             self.client = edmcoverlay.Overlay()
-        text, colour, x, y = line
-        self.client.send_message(name, text, colour, x, y, ttl=LINE_SECONDS, size="normal")
+        if isinstance(line, panels.Box):
+            self.client.send_shape(name, "rect", line.colour, line.fill, line.x, line.y, line.wide, line.high, ttl=LINE_SECONDS)
+            return
+        text, colour, x, y, *size = line
+        self.client.send_message(name, text, colour, x, y, ttl=LINE_SECONDS, size=size[0] if size else "normal")
 
     def _group(self, side: str) -> None:
-        """Ask the newer overlay to keep the lines together, with a dark ground
-        behind them, for a bright planet. The older one has no such call: there
-        the lines stand on nothing."""
-        self.grouped, self.dark = side, False
-        import edmcoverlay
-        told = getattr(edmcoverlay, "MODERN_OVERLAY_IDENTITY", None)
-        if not isinstance(told, dict) or told.get("plugin") != "EDMCModernOverlay":
-            return
+        """Ask the newer overlay to keep the panel together, and on which side."""
+        self.grouped = side
         try:
-            from overlay_plugin.overlay_api import define_plugin_group
-            define_plugin_group(plugin_group=GROUP, matching_prefixes=[self.prefix], id_prefix_group=self.together,
-                                id_prefixes=[self.prefix], id_prefix_group_anchor="nw" if side == LEFT else "ne",
-                                background_color=BEHIND, background_border_width=6)
-            self.dark = True
-        except Exception as failure:  # noqa: BLE001 - the lines are drawn without it
-            logger.info("ED-Finder: the overlay gave the tracker no dark ground: %s", failure)
+            self._define(side)
+        except Exception as failure:  # noqa: BLE001 - it is drawn without
+            logger.info("ED-Finder: the overlay did not take the place of the panel: %s", failure)
+
+    def _define(self, side: str) -> None:
+        """A panel on the right keeps its right edge on every screen: a size does not grow
+        with the screen, and a place does. The overlay puts the point it is told where the
+        left edge was given, so the width goes on top (edfinder_panels.py)."""
+        self._together(self.prefix, self.together, "nw" if side == LEFT else "ne", 0 if side == LEFT else panels.WIDTH)
+
+    def _together(self, prefix: str, name: str, anchor: str, offset: int) -> None:
+        from overlay_plugin.overlay_api import define_plugin_group
+        # The panels have a ground of their own; plugins before 0.19.0 asked for one.
+        define_plugin_group(plugin_group=GROUP, matching_prefixes=[prefix], id_prefix_group=name, id_prefixes=[prefix],
+                            id_prefix_group_anchor=anchor, id_prefix_offset_x=offset, id_prefix_offset_y=0,
+                            background_color=panels.NOTHING, background_border_width=0)
 
 
 class HereOverGame(OverGame):
@@ -422,10 +524,17 @@ class HereOverGame(OverGame):
     on_setting, side_setting, moved_setting = HERE_SETTINGS
     prefix, together, a_place, side_usual = HERE_PREFIX, "Here", HerePlace, RIGHT
 
-    def __init__(self, beside: OverGame, told: "Callable[[], tuple[list[str], bool]]"):
+    def __init__(self, beside: OverGame, told: "Callable[[], tuple[list[str], bool]]",
+                 panel_told: "Callable[[], panels.Told]" = panels.Told,
+                 new_notes: "Callable[[], list[panels.Note]]" = list):
         super().__init__(beside.tracker, beside.look_for, beside.running, beside.clock)
         self.beside = beside
         self.told = told
+        # The same for a panel; and the notes whose moment has come since it was last asked.
+        self.panel_told = panel_told
+        self.new_notes = new_notes
+        self.notes = Notes(self.clock)
+        self.example_until = 0.0
         beside.here = self
 
     def on(self) -> bool:
@@ -439,8 +548,58 @@ class HereOverGame(OverGame):
             self.begin()
         self.wake.set()
 
+    def says_notes(self) -> bool:
+        return self.choices.kept(NOTES_SETTING) != NO
+
+    def choose_notes(self, on: bool) -> None:
+        self.choices.keep(NOTES_SETTING, YES if on else NO)
+        self.wake.set()
+
+    def note(self, note: "panels.Note") -> None:
+        """From any thread."""
+        if self.says_notes() and self.on():
+            self.notes.add(note)
+            self.wake.set()
+
+    def show_example(self) -> None:
+        """So that the member sees where it is, and can move it, with nothing else to show."""
+        self.example_until = self.clock() + EXAMPLE_SECONDS
+        self.wake.set()
+
+    def example(self) -> bool:
+        return self.clock() < self.example_until
+
     def has_the_screen(self) -> bool:
-        return self.on() and self.told()[1]
+        return self.on() and (self.example() or self.told()[1])
+
+    def places(self, menu: Any, tk: Any, held: list, safely: Callable[[Callable], Callable]) -> None:
+        super().places(menu, tk, held, safely)
+        if not self.on() or not self.draws_panels():
+            return
+        notes = tk.BooleanVar(menu, self.says_notes())
+        held.append(notes)
+        menu.add_separator()
+        menu.add_checkbutton(label="Short notes at the top", variable=notes,
+                             command=safely(lambda: self.choose_notes(bool(notes.get()))))
+        menu.add_command(label="Show an example for 30 seconds", command=safely(self.show_example))
+
+    def _define(self, side: str) -> None:
+        super()._define(side)
+        self._together(NOTE_PREFIX, "Note", "top", 0)
+
+    def _panel(self, place: Place) -> "dict[str, Any]":
+        for one in self.new_notes():
+            self.note(one)
+        example, told = self.example(), self.panel_told()
+        note = panels.EXAMPLE_NOTE if example else self.notes.now() if self.says_notes() else None
+        out: "dict[str, Any]" = {}
+        if example:
+            told = panels.EXAMPLE
+        if self.has_the_screen() or not (self.beside.on() and self.beside.has):
+            out = panels.system_panel(told).drawn(self.prefix, *place.corner())
+        if note is not None:
+            out.update(panels.note_panel(note).drawn(NOTE_PREFIX, NOTE_LEFT, NOTE_TOP))
+        return out
 
     def _seen(self) -> Any:
         lines, much = self.told()
@@ -450,4 +609,4 @@ class HereOverGame(OverGame):
         lines, much = self.told()
         if not much and self.beside.on() and self.beside.has:
             return {}
-        return lines_here(lines, place, self.dark)
+        return lines_here(lines, place)

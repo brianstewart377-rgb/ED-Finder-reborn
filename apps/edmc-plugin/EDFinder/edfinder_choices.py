@@ -64,8 +64,8 @@ ALWAYS_SENT = (
     "something at a market or bought a carrier: only that, not what or for how much. Once a minute it asks whether there "
     "are stops for you, also with that ID, and says whether the game is running, so that ED-Finder's pages go by the "
     "commander you are playing, and whether \"Send my exploration to ED-Finder\" is ticked on this PC, so that they can "
-    "say when it is not; and if you have sent stops from the Haul page, or a trip, it says which of "
-    "them is next. Your credits and your carrier's bank balance are never sent.")
+    "say when it is not. With what to do here drawn over the game, it also asks what your unsold samples are worth. And "
+    "if you have sent stops from the Haul page, or a trip, it says which of them is next. Your credits and your carrier's bank balance are never sent.")
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (
     "After each jump, sends the system and the time, for every commander you play on this PC, so that "
@@ -133,6 +133,21 @@ SHOW_TARGET_MEANS = (
     "for all your commanders, until you put them back there.")
 
 
+# One line for each box, which names all that it sends. EDMC's settings do not scroll, and
+# their OK is at the foot of them: with the full words there it was below the screen, and
+# nothing could be saved (December 2026). Those are behind WHAT_IS_SENT.
+TELL_PLACE_SHORT = "Sends each system you jump to. ED-Finder keeps the latest, and forgets it when you untick this."
+TELL_CARRIER_SHORT = "Sends which system it is in, and its jumps. ED-Finder keeps the latest."
+SEND_EXPLORATION_SHORT = (
+    "Sends your jumps, scans, mapping, samples, codex entries, sales of scans and samples, and deaths. ED-Finder keeps them.")
+SHOW_TARGET_SHORT = "In EDMC's main window. Needs the first box ticked. Sends your system, jump range and what you look for."
+COPY_NEXT_SHORT = "It goes on the clipboard once nothing is left to sample or to buy where you are."
+DRAW_HERE_SHORT = "Planets, samples, your carrier's clock, the next system, and short notes at the top."
+WHAT_IS_SENT = "What is sent, in full"
+ONLY_YOU = "Only you can see what is sent, signed in to ED-Finder."
+SAVE = "Save"
+
+
 def utc(seconds: float) -> str:
     """As the game writes a time."""
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
@@ -150,7 +165,8 @@ COPY_NEXT_MEANS = (
     "clipboard. While you shop for a build: the next shop, or the site. Paste it in the galaxy map.")
 DRAW_HERE = "Draw what to do here over the game"
 DRAW_HERE_MEANS = (
-    "The planets to go to and the next system. The tracker's lines wait meanwhile: only one of the two is there.")
+    "The planets to go to, the samples you have, your carrier's clock and the next system, and a short note at the top "
+    "when something happens. What your build needs waits meanwhile: only one of the two is there.")
 NO_OVERLAY = (
     "What to do here can be drawn over the game too, once EDMC has an overlay plugin: EDMCModernOverlay or EDMCOverlay.")
 
@@ -376,3 +392,10 @@ class TargetChoice:
         for setting, text, least, most in ((RANGE_SETTING, jump_range, JUMP_RANGE_MIN, JUMP_RANGE_MAX),
                                            (DISTANCE_SETTING, distance, 1, DISTANCE_MAX)):
             config.set(setting, text.strip() if as_typed(text, least, most) is not None else "")
+
+
+def in_full() -> "list[tuple[str, str]]":
+    """All that is sent and shown, by the words of each box."""
+    return [("Always", ALWAYS_SENT), (TELL_PLACE, TELL_PLACE_MEANS), (TELL_CARRIER, TELL_CARRIER_MEANS),
+            (SEND_EXPLORATION, SEND_EXPLORATION_MEANS), (SHOW_TARGET, SHOW_TARGET_MEANS), (COPY_NEXT, COPY_NEXT_MEANS),
+            (DRAW_HERE, DRAW_HERE_MEANS)]

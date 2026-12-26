@@ -10,6 +10,7 @@ ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
+import calendar
 import hashlib
 import json
 import math
@@ -170,6 +171,17 @@ def place_of(entry: dict) -> Optional[Place]:
         return None
     return Place(system, at, name if isinstance(name, str) and name else "system %d" % system,
                  three_numbers(entry.get("StarPos")))
+
+
+def seconds_of(value: Any) -> Optional[float]:
+    """A time as the game writes it, or as ED-Finder does ("2026-12-25T20:00:00+00:00")."""
+    text = value.replace("+00:00", "Z") if isinstance(value, str) else ""
+    if not JOURNAL_TIME.fullmatch(text):
+        return None
+    try:
+        return float(calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ")))
+    except ValueError:
+        return None
 
 
 def a_number(value: Any) -> Optional[float]:

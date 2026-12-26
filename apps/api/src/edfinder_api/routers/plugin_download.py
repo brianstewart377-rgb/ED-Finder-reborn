@@ -22,12 +22,16 @@ router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
 
 FOLDER = "EDFinder"
 FILES = (
-    "load.py", "edfinder_journal.py", "edfinder_watcher.py", "edfinder_life.py", "edfinder_carriers.py", "edfinder_choices.py",
+    "load.py", "edfinder_journal.py", "edfinder_panels.py", "edfinder_watcher.py", "edfinder_life.py", "edfinder_carriers.py",
+    "edfinder_unsold.py", "edfinder_choices.py",
     "edfinder_sending.py", "edfinder_follow.py", "edfinder_past.py", "edfinder_missed.py", "edfinder_target.py",
     "edfinder_wiring.py", "edfinder_window.py", "edfinder_settings_page.py", "tracker.py", "over_game.py", "route.py",
-    "species_prices.json", "LICENSE", "LICENSE-APACHE", "README.md")
+    "edfinder_one_folder_too_many.py", "species_prices.json", "LICENSE", "LICENSE-APACHE", "README.md")
 # Which of them says the plugin's version.
 SAYS_VERSION = "edfinder_sending.py"
+# Beside the folder, for whoever puts the whole of what they unzipped in EDMC: then EDMC
+# finds this and says what to do.
+BESIDE, BESIDE_FROM = "load.py", "edfinder_one_folder_too_many.py"
 _HERE = Path(__file__).resolve()
 # In the API image the plugin is beside the API's code (/app/edmc_plugin); in
 # the repository it is in apps/edmc-plugin, five folders up from this file.
@@ -59,11 +63,11 @@ def plugin_zip() -> tuple[str, bytes]:
     made = (2026, 1, 1, major % 24, minor % 60, patch % 30 * 2)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for name in FILES:
-            info = zipfile.ZipInfo("%s/%s" % (FOLDER, name), date_time=made)
+        for name, kept in [*(("%s/%s" % (FOLDER, name), name) for name in FILES), (BESIDE, BESIDE_FROM)]:
+            info = zipfile.ZipInfo(name, date_time=made)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            archive.writestr(info, (folder / name).read_bytes())
+            archive.writestr(info, (folder / kept).read_bytes())
     return found.group(1), buffer.getvalue()
 
 

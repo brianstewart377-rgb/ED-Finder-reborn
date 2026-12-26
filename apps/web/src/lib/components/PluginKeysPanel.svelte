@@ -210,8 +210,8 @@
       <ol class="plugin-steps" data-testid="plugin-steps">
         <li>
           Open the zip: the <code>EDFinder</code> folder is in it. In EDMC open File,
-          Settings, Plugins, press Open Plugins Folder, and drag it there. Restart
-          EDMC.
+          Settings, Plugins, press Open Plugins Folder, and drag it there: the one
+          called just <code>EDFinder</code>, not the one round it. Restart EDMC.
         </li>
         <li>
           Make a key below, one for each PC. In EDMC's Settings, open the

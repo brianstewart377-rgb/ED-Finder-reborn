@@ -304,8 +304,10 @@ class View:
         self.summary = ""
         # "Planned, an estimate: Step 2: Refinery hub"
         self.planned = ""
-        # "Next load: Steel 784 t"
+        # "Next load: Steel 784 t"; and the same in parts, where there is something to load.
         self.load = ""
+        self.load_head = ""
+        self.loads: "list[tuple[str, int]]" = []
         self.rows: "list[Row]" = []
         # What the mark beside a row says, and whether the carrier's goods are known.
         self.mark = ""
@@ -356,34 +358,34 @@ def in_words(loads: "list[tuple[str, int]]") -> str:
     return text + (" and %d more" % more if more > 0 else "")
 
 
-def load_line(answer: Answer, aboard: "dict[str, int]", capacity: Optional[int], here: Optional[Here],
-              at_site: bool) -> str:
+def load_of(answer: Answer, aboard: "dict[str, int]", capacity: Optional[int], here: Optional[Here],
+            at_site: bool) -> "tuple[str, list[tuple[str, int]]]":
     """What to load now, by ED-Finder's figures less what is in the ship.
 
     At a market, or at the member's carrier, it is what can be had there. In
     between it is the next load: at the site, or with the ship full, the one
     after what is aboard has been delivered."""
     if not answer.goods:
-        return ""
+        return "", []
     for_builds = sum(min(aboard.get(good.symbol, 0), good.left) for good in answer.goods)
     room = None if capacity is None else max(0, capacity - sum(aboard.values()))
     if here is not None:
         wanted = [(good.name, can) for good in answer.goods
                   for can in [here.wanted(good, aboard.get(good.symbol, 0))] if can]
         if room == 0:
-            return "Ship full: %s to deliver" % tonnes(for_builds) if for_builds else "Ship full, with nothing needed"
+            return "Ship full: %s to deliver" % tonnes(for_builds) if for_builds else "Ship full, with nothing needed", []
         if wanted:
-            return "%s: %s" % ("Load here" if here.kind == CARRIER else "Buy here", in_words(fill(wanted, room)))
-        return "Nothing more to %s here" % ("load" if here.kind == CARRIER else "buy")
+            return "Load here" if here.kind == CARRIER else "Buy here", fill(wanted, room)
+        return "Nothing more to %s here" % ("load" if here.kind == CARRIER else "buy"), []
     wanted = [(good.name, still) for good in answer.goods
               for still in [good.left - aboard.get(good.symbol, 0)] if still > 0]
     if not wanted:
-        return "All of it is in the ship: deliver it"
+        return "All of it is in the ship: deliver it", []
     if room is not None and (at_site or room == 0):
         room += for_builds
     if room == 0:
-        return "No room: the ship is full of other things"
-    return "Next load: %s" % in_words(fill(wanted, room))
+        return "No room: the ship is full of other things", []
+    return "Next load", fill(wanted, room)
 
 
 # -- following the game and asking ED-Finder ---------------------------------------------
@@ -766,7 +768,9 @@ class Tracker:
             if told.trips:
                 view.summary += " · {:,} trip{}".format(told.trips, "" if told.trips == 1 else "s")
             view.planned = planned_line(counted)
-            view.load = load_line(told, self.aboard, self.capacity or told.hold, here, at_site)
+            head, view.loads = load_of(told, self.aboard, self.capacity or told.hold, here, at_site)
+            view.load_head = head if view.loads else ""
+            view.load = "%s: %s" % (head, in_words(view.loads)) if view.loads else head
             view.has_carrier = any(good.carrier is not None for good in told.goods)
             view.mark = MARKS[here.kind] if here is not None else ""
             goods = told.goods

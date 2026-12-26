@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from edfinder_missed import Taken
     from edfinder_target import NextTarget
 
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"

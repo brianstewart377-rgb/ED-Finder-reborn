@@ -17,13 +17,13 @@ ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
-import calendar
 import math
 import threading
 import time
 from typing import Any, Callable, Optional
 
-from edfinder_journal import JOURNAL_TIME, about_my_carrier
+from edfinder_journal import about_my_carrier, seconds_of
+from edfinder_panels import QUIET, Clock, Note
 
 # From the time to leave: the jump itself, where no line says that it has landed, and
 # until the next can be asked for.
@@ -31,17 +31,11 @@ JUMP_SECONDS = 60
 AGAIN_SECONDS = 5 * 60
 # "It can jump again" is said for so long.
 SAID_SECONDS = 5 * 60
-
-
-def _seconds(value: Any) -> Optional[float]:
-    """A time as the game writes it, or as ED-Finder does ("2026-12-25T20:00:00+00:00")."""
-    text = value.replace("+00:00", "Z") if isinstance(value, str) else ""
-    if not JOURNAL_TIME.fullmatch(text):
-        return None
-    try:
-        return float(calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ")))
-    except ValueError:
-        return None
+# A jump is asked for at least so long before, for how much of the wait is over where this
+# PC did not hear it asked for.
+ASKED_SECONDS = 15 * 60
+# The note at the top of the screen comes so long before it leaves.
+SOON_SECONDS = 60
 
 
 def _wait(seconds: float) -> str:
@@ -50,9 +44,19 @@ def _wait(seconds: float) -> str:
     return "%d min" % minutes if not hours else "%d h" % hours if not rest else "%d h %d min" % (hours, rest)
 
 
+def _counted(seconds: float) -> str:
+    """"6:12", or "1:06:12"."""
+    minutes, rest = divmod(max(0, math.ceil(seconds)), 60)
+    hours, minutes = divmod(minutes, 60)
+    return "%d:%02d:%02d" % (hours, minutes, rest) if hours else "%d:%02d" % (minutes, rest)
+
+
 class Jump:
-    def __init__(self, leaves: float, system: str, here: bool):
+    def __init__(self, leaves: float, system: str, here: bool, asked: Optional[float] = None):
         self.leaves = leaves
+        self.asked = leaves - ASKED_SECONDS if asked is None or asked >= leaves else asked
+        # Which of its two notes have been given.
+        self.noted: "set[str]" = set()
         self.system = system
         # Whether it was asked for on this PC.
         self.here = here
@@ -80,15 +84,15 @@ class Carriers:
             return
         if kind != "CarrierJump" and not about_my_carrier(entry):
             return
-        number, at = str(entry.get("MarketID" if kind == "CarrierJump" else "CarrierID")), _seconds(entry.get("timestamp"))
+        number, at = str(entry.get("MarketID" if kind == "CarrierJump" else "CarrierID")), seconds_of(entry.get("timestamp"))
         if at is None:
             return
         with self.lock:
             jump = self.jumps.get(number)
             if kind == "CarrierJumpRequest":
-                leaves = _seconds(entry.get("DepartureTime"))
+                leaves = seconds_of(entry.get("DepartureTime"))
                 if leaves is not None:
-                    self.jumps[number] = Jump(leaves, str(entry.get("SystemName") or ""), True)
+                    self.jumps[number] = Jump(leaves, str(entry.get("SystemName") or ""), True, at)
             elif jump is None:
                 return
             elif kind == "CarrierJumpCancelled":
@@ -105,7 +109,7 @@ class Carriers:
         with self.lock:
             named = set()
             for one in jumps:
-                number, leaves = (str(one.get("carrier_id")), _seconds(one.get("leaves_at"))) if isinstance(one, dict) else ("", None)
+                number, leaves = (str(one.get("carrier_id")), seconds_of(one.get("leaves_at"))) if isinstance(one, dict) else ("", None)
                 if leaves is None:
                     continue
                 named.add(number)
@@ -127,9 +131,52 @@ class Carriers:
             found = [(jump.leaves, self._said(number, jump, now, known > 1)) for number, jump in self.jumps.items()]
         return [said for _, said in sorted(found) if said]
 
-    def _said(self, number: str, jump: Jump, now: float, several: bool) -> str:
+    def _all(self) -> "list[tuple[str, Jump, str]]":
+        """The soonest first, each with how it is called."""
+        several = len({*self.names, *self.jumps}) > 1
+        return [(number, jump, self._who(number, several))
+                for number, jump in sorted(self.jumps.items(), key=lambda one: one[1].leaves)]
+
+    def _who(self, number: str, several: bool) -> str:
         name = self.names.get(number, "")
-        who = "Carrier %s" % name if several and name else "Your carrier"
+        return "Carrier %s" % name if several and name else "Your carrier"
+
+    def clocks(self) -> "list[Clock]":
+        """The same as ``lines`` for a panel over the game, to the second."""
+        out = []
+        with self.lock:
+            now = self.now()
+            for _, jump, who in self._all():
+                again = jump.leaves + AGAIN_SECONDS
+                if now < jump.leaves:
+                    out.append(Clock("%s leaves%s" % (who, " for %s" % jump.system if jump.system else ""), _counted(jump.leaves - now),
+                                     (now - jump.asked) / (jump.leaves - jump.asked)))
+                elif not jump.landed and now < jump.leaves + JUMP_SECONDS:
+                    out.append(Clock("%s is jumping" % who, "", None))
+                elif now < again:
+                    out.append(Clock("%s can jump again" % who, _counted(again - now), (now - jump.leaves) / AGAIN_SECONDS))
+                elif now < again + SAID_SECONDS:
+                    out.append(Clock("%s can jump again" % who, "now", None))
+        return out
+
+    def notes(self) -> "list[Note]":
+        """What has just come near: that it leaves in a minute, and that it can jump again. Each
+        is given once, and not when its moment was long ago."""
+        out = []
+        with self.lock:
+            now = self.now()
+            for _, jump, who in self._all():
+                again = jump.leaves + AGAIN_SECONDS
+                if jump.leaves - SOON_SECONDS <= now < jump.leaves and "soon" not in jump.noted:
+                    jump.noted.add("soon")
+                    out.append(Note("%s leaves in a minute" % who, "For %s" % jump.system if jump.system else "", QUIET))
+                if again <= now < again + SOON_SECONDS and "again" not in jump.noted:
+                    jump.noted.add("again")
+                    out.append(Note("%s can jump again" % who, "It is in %s" % jump.system if jump.system else "", QUIET))
+        return out
+
+    def _said(self, number: str, jump: Jump, now: float, several: bool) -> str:
+        who = self._who(number, several)
         if now < jump.leaves:
             return "%s leaves in %s%s" % (who, _wait(jump.leaves - now), " for %s" % jump.system if jump.system else "")
         if not jump.landed and now < jump.leaves + JUMP_SECONDS:

@@ -154,7 +154,7 @@ def test_over_the_game_it_stands_with_the_goods_and_alone(game, hauler, overlay,
     assert "leaves in 15 min" in " ".join(rows())
     view = plugin.tracker.View()
     view.carriers = bridge.carriers.lines()
-    drawn = plugin.over_game.lines_of(view, plugin.over_game.Place(), True)
+    drawn = plugin.over_game.lines_of(view, plugin.over_game.Place())
     assert " ".join(text for text, *_ in drawn.values()) == "Your carrier leaves in 15 min for Shinrarta Dezhra"
 
 

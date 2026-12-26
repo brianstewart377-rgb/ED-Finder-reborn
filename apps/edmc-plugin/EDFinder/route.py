@@ -214,8 +214,12 @@ class Route:
     def __init__(self, ask: Callable[[str, dict, str], Any], settings: Callable[[], "tuple[str, str]"],
                  safe: Callable[[str], bool], config: Callable[[], Any], running: Callable[[], bool],
                  clock: Callable[[], float] = time.monotonic, now: Callable[[], float] = time.time,
-                 explores: Optional[Callable[[], bool]] = None):
+                 explores: Optional[Callable[[], bool]] = None, wants_unsold: Callable[[], bool] = lambda: False):
         self.ask = ask
+        # Whether what is on board unsold is drawn over the game here, and who is told the answer.
+        self.wants_unsold = wants_unsold
+        self.on_unsold: Callable[[Any, Any], None] = lambda pilot, told: None
+        self.asks_unsold = True
         # Whether the box for exploration is ticked on this PC.
         self.explores = explores
         self.settings = settings
@@ -599,6 +603,8 @@ class Route:
             body["playing"] = runs
         if self.tells_box and self.explores is not None:
             body["sends_exploration"] = self.explores()
+        if self.asks_unsold and "fid" in body and self.wants_unsold():
+            body["unsold"] = True
         try:
             answer = self.ask(site.rstrip("/") + ADDRESS, body, key)
             status, more = answer if isinstance(answer, tuple) else (answer, None)
@@ -610,6 +616,10 @@ class Route:
         if status == 401:
             self.refused = True
             return WAIT_MOST_SECONDS
+        if status == 422 and "unsold" in body:
+            # An ED-Finder from before plugin 0.19.0.
+            self.asks_unsold = False
+            return 0.0
         if status == 422 and "sends_exploration" in body:
             self.tells_box = False
             return 0.0
@@ -648,6 +658,7 @@ class Route:
                 return  # somebody else is by now, and theirs is asked for next
             self.sold_out = sold_out_in(more.get("sold_out"))
             self.on_carriers(more.get("carrier_jumps"))
+            self.on_unsold(pilot, more.get("unsold"))
             whose = str(more.get("commander_name") or "") if pilot is None else ""
             if whose != self.whose:
                 self.whose = whose

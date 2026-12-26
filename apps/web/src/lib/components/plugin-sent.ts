@@ -48,7 +48,7 @@ export const SENT_FOR_HAUL: readonly Sent[] = [
 /** Always, for every page that starts from where you are. */
 export const SENT_EACH_MINUTE: Sent = {
   when: 'Once a minute, and when the game starts or ends',
-  what: 'The Frontier ID of the commander who is flying, to ask whether there are stops for them, and whether the game is running. So the pages here go by the commander you are playing. And whether “Send my exploration to ED-Finder” is ticked on that PC, so that they can say when it is not. Neither is written down',
+  what: 'The Frontier ID of the commander who is flying, to ask whether there are stops for them, and whether the game is running. So the pages here go by the commander you are playing. And whether “Send my exploration to ED-Finder” is ticked on that PC, so that they can say when it is not. With the panel over the game on, it also asks what your unsold samples are worth. None of this is written down',
 };
 
 /** Only for a member who uses these. */
