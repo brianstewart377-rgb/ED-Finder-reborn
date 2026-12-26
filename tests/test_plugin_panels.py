@@ -193,7 +193,7 @@ def test_the_planets_and_then_the_one_they_are_at(flying):
     flying.look()
     said = words(flying.screen)
     assert said[0] == "A 2" and "Not walked on: ×5" in said and "Then A 1" in said
-    assert said.index("Stratum") < said.index("Bacterium") and "up to 95 M" in said
+    assert said.index("Stratum Tectonicas") < said.index("Bacterium") and "likely 95 M" in said
 
 
 def test_the_samples_are_counted_as_the_games_tool_counts_them(flying):
@@ -218,7 +218,7 @@ def test_after_their_own_walk_nobody_else_had_walked_there(flying):
     """The game's next scan says that somebody has: it is them (seen eight times in one PC's journals)."""
     flying.say(mapped(2, "Stratum"), near(2), {"event": "Disembark", "OnPlanet": True, "SystemAddress": HOME_ADDRESS, "BodyID": 2})
     flying.say(*planet("A 2", 2, life=1, walked=True))
-    assert flying.life.spots_now(4)[0].walked is False and flying.life.spots_now(4)[0].worth == "up to 95 M"
+    assert flying.life.spots_now(4)[0].walked is False and flying.life.spots_now(4)[0].worth == "likely 95 M"
     # Also after they have been away.
     flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 2", 2, life=1, walked=True), mapped(2, "Stratum"), near(2))
     assert flying.life.spots_now(4)[0].walked is False

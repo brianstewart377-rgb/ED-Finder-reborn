@@ -24,7 +24,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **Written so far:** plugin 0.19.0 (panels over the game); rulebook `cre-knowledge-v0.5.0+edfinder.3`.
+- **Written so far:** plugin 0.20.0 (panels over the game, likely species); rulebook `cre-knowledge-v0.5.0+edfinder.3`.
 
 ## What each page does today
 
@@ -60,7 +60,7 @@ reported, and a member's own data as one file.
 
 ## Next, in this order
 
-1. **The next build on the Pi** (migrations `065` and `066`, plugin 0.19.0 on every PC), then in the game: the
+1. **The next build on the Pi** (migrations `065` and `066`, plugin 0.20.0 on every PC), then in the game: the
    next target for each choice, how often the life is where the page says, the stops and a
    trip in EDMC, the carrier's fuel, a planned build in the tracker's window, and both
    commanders on both PCs.

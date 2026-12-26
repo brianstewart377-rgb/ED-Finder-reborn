@@ -148,7 +148,7 @@ def test_a_full_planet_stays_within_its_rows(both, overlay, here):  # noqa: F811
     here.say(mapped("Bacterium", "Stratum", "Frutexa", name="A 2", number=2), near("ApproachBody", 2))
     both.look()
     rows = overlay.rows()
-    assert rows[0].startswith("A 2: 3 life signals") and rows[2] == "Stratum 1.4 to 19 M" and rows[-1].startswith("Next:")
+    assert rows[0].startswith("A 2: 3 life signals") and rows[2] == "likely Stratum Tectonicas 19 M" and rows[-1].startswith("Next:")
     assert len(rows) <= over.HERE_ROWS and all(len(row) <= over.LETTERS for row in rows)
 
 

@@ -25,8 +25,11 @@ passed is said to be not counted.
 
 What a kind pays comes from species_prices.json, a copy of ED-Finder's own list (a
 test holds the two together). It is made from EDDI's figures, Apache License 2.0: the
-file says from what, and LICENSE-APACHE is the licence. The rest is ED-Finder's own
-code. MIT licence: see LICENSE.
+file says from what, and LICENSE-APACHE is the licence. A map names only the kind of life;
+which species it is, the game says at the first sample, or when it is looked at with the
+composition scanner. Until then species_where.json says which it can be on such a planet, by
+what players found: the file says from what, and how well that does. The rest is
+ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
@@ -65,16 +68,36 @@ plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
 
-def _read_prices() -> "dict[str, int]":
+def _read(name: str, part: str) -> dict:
     try:
-        told = json.loads(Path(__file__).with_name("species_prices.json").read_text(encoding="utf-8"))
-        return {code.casefold(): int(one["value_cr"]) for code, one in told["species"].items()}
-    except Exception:  # noqa: BLE001 - without it the kinds are named and no pay is
-        logger.exception("ED-Finder: could not read species_prices.json")
+        return json.loads(Path(__file__).with_name(name).read_text(encoding="utf-8"))[part]
+    except Exception:  # noqa: BLE001 - without it the kinds are named, and no pay or no species is
+        logger.exception("ED-Finder: could not read %s", name)
         return {}
 
 
-PRICES = _read_prices()
+_SPECIES = {code.casefold(): one for code, one in _read("species_prices.json", "species").items()}
+PRICES = {code: int(one["value_cr"]) for code, one in _SPECIES.items()}
+NAMES = {code: str(one["name"]) for code, one in _SPECIES.items()}
+GROWS = _read("species_where.json", "grows")
+# A species is named before the game does it where so many of a hundred finds on such planets
+# were that one, of so many finds at least.
+SURE_SHARE, SURE_FINDS = 0.95, 10
+# So much outside of what was found is still taken: kelvin, and g.
+WARMTH_ROOM, WEIGHT_ROOM = 1.5, 0.01
+VOLCANISMS = ("water", "nitrogen", "silicate", "metallic", "carbon dioxide", "methane", "ammonia", "rocky")
+
+
+def could_be(family: str, planet_class: str, air: str, volcanism: str, kelvin: float, weight: float) -> "dict[str, int]":
+    """The species of a kind that were found on such planets, with how many finds. ``volcanism``
+    is the game's line ("minor water geysers volcanism"), or "". One warmer, colder or heavier
+    than all of them has the same to choose from. None known, or too few finds to go by: empty."""
+    eruption = next((one for one in VOLCANISMS if one in volcanism.casefold()), "") if volcanism else ""
+    found = GROWS.get(family, {}).get("%s|%s|%s" % (planet_class, air, eruption), {})
+    fits = {code: times for code, (times, coldest, warmest, heaviest) in found.items()
+            if coldest - WARMTH_ROOM <= kelvin <= warmest + WARMTH_ROOM and weight <= heaviest + WEIGHT_ROOM}
+    fits = fits or {code: one[0] for code, one in found.items()}
+    return fits if sum(fits.values()) >= SURE_FINDS else {}
 
 
 def code_of(name: Any) -> Optional[str]:
@@ -100,6 +123,8 @@ class Kind:
         # The species' own name, once a sample has told it.
         self.title = ""
         self.species: Optional[str] = None
+        # Which it can be on such a planet, with how often it was, until the game says it.
+        self.could: "dict[str, int]" = {}
         # How many of its three samples are in the tool.
         self.taken = 0
         self.done = False
@@ -108,9 +133,26 @@ class Kind:
         # Somebody had logged this species there before, by the game's word on a sample.
         self.logged = False
 
+    def likely(self) -> Optional[str]:
+        """The one species it nearly certainly is, before the game has said it."""
+        finds = sum(self.could.values())
+        if self.species is not None or finds < SURE_FINDS:
+            return None
+        best = max(self.could, key=lambda code: self.could[code])
+        return best if self.could[best] >= SURE_SHARE * finds and best in PRICES else None
+
+    def named(self) -> str:
+        return self.title or NAMES.get(self.likely() or "") or self.name
+
     def pays(self) -> "list[int]":
         if self.species in PRICES:
             return [PRICES[self.species]]
+        likely = self.likely()
+        if likely is not None:
+            return [PRICES[likely]]
+        open_ = sorted(PRICES[code] for code in self.could if code in PRICES)
+        if open_:
+            return open_
         return sorted(value for code, value in PRICES.items() if self.family and code.startswith(self.family))
 
     def times(self, planets: int) -> int:
@@ -121,9 +163,11 @@ class Kind:
         return max(self.pays(), default=0) * times
 
     def paid(self, times: int) -> str:
-        """"95 M", or "up to 52 M" until the game has said which species it is."""
+        """"95 M"; "likely 8.3 M" where the game has not said yet which species it is, but
+        it is nearly sure; and "up to 52 M" where it can be one of several."""
         pays = self.pays()
-        return "" if not pays else "%s%s M" % ("up to " if len(pays) > 1 else "", millions(pays[-1] * times))
+        return "" if not pays else "%s%s M" % (
+            "up to " if pays[0] != pays[-1] else "likely " if self.likely() else "", millions(pays[-1] * times))
 
     def words(self) -> str:
         if self.done:
@@ -132,6 +176,8 @@ class Kind:
         if not pays:
             return self.name
         least, most = millions(pays[0]), millions(pays[-1])
+        if self.likely():
+            return "likely %s %s M" % (self.named(), most)
         return "%s %s M" % (self.name, least if least == most else "%s to %s" % (least, most))
 
 
@@ -157,6 +203,8 @@ class Planet:
         self.scanned = 0
         # The member was the first to walk there: the game's later "yes" means them.
         self.own = False
+        # What decides which species grow there: its class, air, volcanism, warmth and weight.
+        self.sort: "Optional[tuple[str, str, str, float]]" = None
 
     def done(self) -> int:
         return sum(kind.done for kind in self.kinds.values())
@@ -218,6 +266,14 @@ class Planet:
             words.append(new)
         return "%s: %s" % (name, " · ".join(words))
 
+    def narrow(self) -> None:
+        """Which species its kinds of life can be."""
+        if self.sort is None or self.gravity_g is None:
+            return
+        for kind in self.kinds.values():
+            if kind.family:
+                kind.could = could_be(kind.family[:-1], *self.sort, self.gravity_g)
+
     def times(self) -> int:
         """Of its price: only where the game says that nobody has walked."""
         return FIRST_TIMES if self.walked is False else 1
@@ -234,7 +290,9 @@ class Planet:
         """What is left on it pays, all of it. Nothing where a part of it is not known."""
         left = [kind for kind in self.kinds.values() if not kind.done]
         total = 0 if self.unknown() else sum(kind.most(kind.times(self.times())) for kind in left)
-        return "" if not total else "%s%s M" % ("up to " if any(len(kind.pays()) != 1 for kind in left) else "", millions(total))
+        return "" if not total else "%s%s M" % (
+            "up to " if any(len(set(kind.pays())) != 1 for kind in left) else "likely " if any(kind.likely() for kind in left) else "",
+            millions(total))
 
     def spot(self, new: str = "", kinds: bool = False) -> Spot:
         """The same as ``line``, for a panel over the game."""
@@ -243,7 +301,7 @@ class Planet:
             self.name, self.walked, self.left(),
             "" if self.distance_ls is None else "%s ls" % "{:,.0f}".format(self.distance_ls),
             "" if self.gravity_g is None else "%.2f g" % self.gravity_g, self.heavy(), new if self.left() != 0 else "",
-            tuple(Sampled(kind.title or kind.name, SAMPLES if kind.done else kind.taken, kind.paid(kind.times(times)), kind.done)
+            tuple(Sampled(kind.named(), SAMPLES if kind.done else kind.taken, kind.paid(kind.times(times)), kind.done)
                   for kind in self.sorted_kinds()) if kinds else (), self.worth() if kinds else "", self.unknown())
 
     def kinds_line(self) -> str:
@@ -314,7 +372,7 @@ class Planets:
         if kind == "LeaveBody":
             return self._at(None)
         if entry.get("SystemAddress") is not None and kind in (
-                "Scan", "ScanOrganic", "FSSDiscoveryScan", "FSSAllBodiesFound", *COUNTED):
+                "Scan", "ScanOrganic", "CodexEntry", "FSSDiscoveryScan", "FSSAllBodiesFound", *COUNTED):
             self._now_in(entry["SystemAddress"], False, entry.get("StarSystem") or entry.get("SystemName"))
         if kind == "FSSDiscoveryScan":
             return self._counted(entry.get("BodyCount"), a_number(entry.get("Progress")) == 1)
@@ -329,6 +387,8 @@ class Planets:
             return self._signals(number, entry)
         if kind == "ScanOrganic":
             return self._sample(number, entry)
+        if kind == "CodexEntry":
+            return self._looked_at(number, entry)
         if kind == "Disembark" and entry.get("OnPlanet") is True:
             self._walked_here(number)
         if kind == "ApproachBody" or (kind in ("Touchdown", "Disembark") and entry.get("OnPlanet") is True):
@@ -395,6 +455,10 @@ class Planets:
         far, pull = a_number(scan.get("DistanceFromArrivalLS")), a_number(scan.get("SurfaceGravity"))
         planet.distance_ls = planet.distance_ls if far is None else far
         planet.gravity_g = planet.gravity_g if pull is None else pull / ONE_G
+        warmth = a_number(scan.get("SurfaceTemperature"))
+        if warmth is not None and isinstance(scan.get("PlanetClass"), str):
+            planet.sort = (scan["PlanetClass"], str(scan.get("AtmosphereType") or ""), str(scan.get("Volcanism") or ""), warmth)
+            planet.narrow()
         # A line that does not say whether anyone has walked there claims nothing. Walked on
         # is final: one kind of scan has been seen to say yes and another no.
         if isinstance(walked, bool) and not planet.own:
@@ -420,6 +484,7 @@ class Planets:
                     self._kind(planet, one)
             if planet.kinds:
                 self.mapped = number
+            planet.narrow()
         return True
 
     @staticmethod
@@ -443,6 +508,19 @@ class Planets:
         planet.name = planet.name or "This planet"
         self.at = number
         return True
+
+    def _looked_at(self, number: int, entry: dict) -> bool:
+        """The composition scanner, from the ship or an SRV, names the species and its colour:
+        "$Codex_Ent_Bacterial_06_K_Name;". Only of a kind that is known to be there."""
+        code = code_of(entry.get("Name")) or ""
+        planet = self.bodies.get(number)
+        for kind in planet.kinds.values() if planet is not None else ():
+            species = next((one for one in PRICES if kind.family and one.startswith(kind.family)
+                            and (code == one or code.startswith(one + "_"))), None)
+            if species is not None and kind.species is None:
+                kind.species, kind.title = species, NAMES[species]
+                return True
+        return False
 
     def _count(self, kind: Kind, scan: Any) -> None:
         """The tool holds one species at a time: what was begun of another is lost."""

@@ -191,7 +191,13 @@ asks for: zoom in on it there, and its signals are counted.
 Once you have mapped a planet, the kinds of life on it are below it with what each pays,
 the best first:
 
-- `Stratum 1.4 to 19 M · Frutexa 1.6 to 10 M · Bacterium 1 to 8.4 M`
+- `Frutexa 1.8 to 10 M · likely Bacterium Alcyoneum 1.7 M`
+
+The game's map names only the kind, "Bacterium", and not which one. The plugin says which it is
+where that is nearly sure, by the planet's own kind, air, volcanism, warmth and weight: on planets like
+it players found that species at least 95 times in 100. **likely** is there until the game has said it
+itself, at your first sample or when you look at it with the composition scanner. Tried on 48,000 finds it
+could name two of three, and 99.7 of 100 of those were right. Where it can be one of several, the figures are for those.
 
 That is without the first-time bonus, which makes it five times as much. After your first
 scan of a plant the game has said which species it is, and there is one figure. When you
@@ -500,4 +506,6 @@ close EDMC, start that commander's game, and open Carrier Management there.
 
 MIT licence: see `LICENSE`. What each species pays (`species_prices.json`) is made from the
 figures of [EDDI](https://github.com/EDCD/EDDI), copyright its contributors, Apache License 2.0:
-see `LICENSE-APACHE`. The file says which of EDDI's files, and that only those were taken.
+see `LICENSE-APACHE`. The file says which of EDDI's files, and that only those were taken. Which species
+grows where (`species_where.json`) is counted from the planets that players mapped and
+[Spansh](https://spansh.co.uk) lists.
