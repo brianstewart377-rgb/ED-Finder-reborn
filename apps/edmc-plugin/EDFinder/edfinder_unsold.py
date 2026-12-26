@@ -1,0 +1,72 @@
+"""What the samples on board would pay, for a line over the game: what is lost with a death.
+
+ED-Finder says it with its answer about the stops, from the journals it has of every PC, up
+to the newest line it knows (``as_of``). What this PC's game has written after that is put on
+top here: a sample adds to it, and after a sale or a death nothing is said until ED-Finder
+has heard of that too.
+
+ED-Finder's own code. MIT licence: see LICENSE.
+"""
+from __future__ import annotations
+
+import threading
+from typing import Any, Optional
+
+from edfinder_journal import seconds_of
+from edfinder_life import millions
+
+# Below it nothing is said.
+WORTH_SAYING = 100_000_000
+# A list that nobody asks for does not grow for ever.
+KEPT = 200
+
+
+class OnBoard:
+    """Of one commander."""
+
+    def __init__(self) -> None:
+        self.worth: Optional[int] = None
+        self.as_of = 0.0
+        self.since: "list[tuple[float, int]]" = []
+        self.gone_at = 0.0
+
+
+class Unsold:
+    """Told by the thread that reads the journals and by the one that asks for the stops;
+    asked by the one that draws."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.each: "dict[str, OnBoard]" = {}
+
+    def happened(self, fid: str, at: float, worth: Optional[int]) -> None:
+        """A sample was finished that pays so much; None: a sale or a death."""
+        with self.lock:
+            one = self.each.setdefault(fid, OnBoard())
+            if worth is None:
+                one.gone_at = max(one.gone_at, at)
+                one.since = [(when, much) for when, much in one.since if when > at]
+            elif (at, worth) not in one.since:
+                one.since = [*one.since, (at, worth)][-KEPT:]
+
+    def told(self, fid: Any, told: Any) -> None:
+        """ED-Finder's answer for that commander; None where it has none."""
+        if not isinstance(fid, str):
+            return
+        with self.lock:
+            one = self.each.setdefault(fid, OnBoard())
+            worth, as_of = (told.get("worth_cr"), seconds_of(told.get("as_of"))) if isinstance(told, dict) else (None, None)
+            if not isinstance(worth, int) or isinstance(worth, bool) or as_of is None:
+                one.worth = None
+                return
+            one.worth, one.as_of = worth, as_of
+            one.since = [(when, much) for when, much in one.since if when > as_of]
+
+    def words(self, fid: Optional[str]) -> str:
+        """"312 M", from a hundred million on."""
+        with self.lock:
+            one = self.each.get(fid or "")
+            if one is None or one.worth is None or one.gone_at > one.as_of:
+                return ""
+            total = one.worth + sum(much for when, much in one.since if when > one.as_of)
+        return "%s M" % millions(total) if total >= WORTH_SAYING else ""

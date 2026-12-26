@@ -44,6 +44,8 @@ from tests.helpers import eddn_bodies  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "apps" / "edmc-plugin" / "EDFinder" / "load.py"
 CODE = sorted(file.name for file in PLUGIN.parent.glob("*.py"))
+# Not of the running plugin: it is the load.py of the folder round it in the download.
+BESIDE = "edfinder_one_folder_too_many.py"
 SAMPLES = ROOT / "tests" / "fixtures" / "haul" / "eddi-colonisation-samples.jsonl"
 SHIP_DOCKED = ROOT / "tests" / "fixtures" / "haul" / "bgs-tally-colonisation-ship-docked.jsonl"
 LOADOUTS = ROOT / "tests" / "fixtures" / "haul" / "eddi-loadout-samples.jsonl"
@@ -1696,15 +1698,32 @@ def test_the_download_holds_the_plugin_its_licence_and_its_guide():
     assert answer.headers["content-disposition"] == 'attachment; filename="EDFinder-plugin-%s.zip"' % plugin.VERSION
     with zipfile.ZipFile(io.BytesIO(answer.body)) as archive:
         # Every file there is, so that none is left behind on the site.
-        assert sorted(archive.namelist()) == sorted("EDFinder/%s" % name for name in (
-            "LICENSE", "LICENSE-APACHE", "species_prices.json", "README.md", *CODE))
-        assert {"%s.py" % name for name in ("load", "tracker", "over_game", "route", *plugin.NEEDED)} == set(CODE)
+        assert sorted(archive.namelist()) == sorted(["load.py", *("EDFinder/%s" % name for name in (
+            "LICENSE", "LICENSE-APACHE", "species_prices.json", "README.md", *CODE))])
+        assert {"%s.py" % name for name in ("load", "tracker", "over_game", "route", *plugin.NEEDED)} == set(CODE) - {BESIDE}
         for name in archive.namelist():
-            assert archive.read(name) == (PLUGIN.parents[1] / name).read_bytes(), name
+            kept = "EDFinder/%s" % BESIDE if name == "load.py" else name
+            assert archive.read(name) == (PLUGIN.parents[1] / kept).read_bytes(), name
         assert archive.read("EDFinder/LICENSE").startswith(b"MIT License")
         # The files of a version have a time of their own: one of the same length as the old one's is still another file.
         assert {file.date_time for file in archive.infolist()} == {
             (2026, 1, 1, *(int(part) for part in plugin.VERSION.split(".")[:2]), 2 * int(plugin.VERSION.split(".")[2]))}
+
+
+def test_with_the_outer_folder_in_edmc_it_says_what_to_do(tmp_path, monkeypatch):
+    """Windows puts a folder round what it unzips, and EDMC looks for load.py in the outer one only."""
+    said = {}
+    monkeypatch.setitem(sys.modules, "tkinter", types.SimpleNamespace(
+        Label=lambda parent, **more: said.update(more) or "a label", W="w", LEFT="left"))
+    plugin_download.plugin_zip.cache_clear()
+    outer = tmp_path / ("EDFinder-plugin-%s" % plugin.VERSION)
+    with zipfile.ZipFile(io.BytesIO(plugin_download.plugin_zip()[1])) as archive:
+        archive.extractall(outer)
+    load = load_file(outer / "load.py", "plugin_outer")
+    assert load.plugin_start3(str(outer)) == "ED-Finder" and load.plugin_app(None) == "a label"
+    assert "one folder too many" in said["text"] and "begins with EDFinder-plugin" in said["text"]
+    assert not any(name.startswith("edfinder_") and getattr(sys.modules[name], "__file__", "").startswith(str(outer))
+                   for name in list(sys.modules)), "nothing else of it is loaded"
 
 
 # What EDMC calls of a plugin, by its name (its plug.py), of all that there is.
@@ -1748,7 +1767,7 @@ def edmc(tmp_path, monkeypatch):
 def test_the_download_put_over_an_older_version_is_loaded_whole_beside_other_plugins(edmc, how):
     load = edmc(how)
     whole = Whole(load)
-    assert load.WHOLE and {Path(file.__file__).name for file in [*whole.files, load.tracker, load.over_game, load.route]} == set(CODE)
+    assert load.WHOLE and {Path(file.__file__).name for file in [*whole.files, load.tracker, load.over_game, load.route]} == set(CODE) - {BESIDE}
     assert {Path(file.__file__).parent for file in [*whole.files, load.tracker, load.over_game, load.route]} == {edmc.folder}
     # EDMC shows the version, and calls these and no others.
     assert load.VERSION == plugin.VERSION and {name for name in HOOKS if hasattr(load, name)} == OURS

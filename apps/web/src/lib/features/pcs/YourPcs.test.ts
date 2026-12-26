@@ -329,7 +329,7 @@ describe('Your PCs', () => {
         .map((step) => step.textContent!.replace(/\s+/gu, ' ').trim()),
     ).toEqual([
       'On the laptop, in EDMC, open File, Settings, and the ED-Finder tab.',
-      `Tick ${SEND_EXPLORATION.name} and press OK.`,
+      `Tick ${SEND_EXPLORATION.name} and press Save or OK.`,
       'In EDMC’s main window press Send past journals.',
     ]);
     expect(panel).toHaveTextContent(

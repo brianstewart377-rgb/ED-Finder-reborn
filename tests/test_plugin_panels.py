@@ -1,0 +1,491 @@
+"""The panels drawn over the game by EDMCModernOverlay (the plugin's edfinder_panels.py,
+over_game.py, edfinder_life.py, edfinder_carriers.py and edfinder_unsold.py).
+
+What must hold: nothing runs out of its panel; what is drawn later is on top, also after a
+change; the right edge is kept by the width given as an offset; only one of the two panels is
+there; the samples taken are counted as the game's tool does; a note comes once, for news only;
+and what is unsold is said from 100 million on, and never from before a sale or a death.
+
+The overlay is a stand-in that takes the calls EDMCModernOverlay publishes. How the real one
+draws them was looked at by hand, with its version 0.9.2; the game was not there.
+"""
+from __future__ import annotations
+
+import types
+
+import pytest
+
+from tests.test_edmc_plugin import HOME_ADDRESS, MY_FID, plugin
+from tests import test_plugin_life as lines
+from tests.test_plugin_life import HOME, found, honk, jumped, planet
+from tests.test_plugin_over_game import Overlay
+from tests.test_plugin_tracker import Clock, hauler, site  # noqa: F401 - fixtures
+
+over, panels = plugin.over_game, plugin.having("Panel")[0]
+AT = "2026-12-26T12:16:45Z"
+NOW = plugin.having("seconds_of")[0].seconds_of(AT)
+THE_SYSTEM = [jumped(HOME_ADDRESS, name=HOME), honk(2), *planet("A 1", 1), *planet("A 2", 2, life=5), found(2)]
+
+
+def mapped(number, *kinds):
+    return lines.mapped(*kinds, name="A %d" % number, number=number)
+
+
+def sampled(number, kind, scan):
+    code, name = {"Stratum": ("Stratum_07", "Stratum Tectonicas"), "Bacterium": ("Bacterial_06", "Bacterium Alcyoneum")}[kind]
+    return {**lines.sampled(kind, code, scan, number), "Species_Localised": name}
+
+
+def near(number):
+    return lines.near("ApproachBody", number)
+
+
+class Kept(dict):
+    def kept(self, name):
+        return self.get(name, "")
+
+    def keep(self, name, value):
+        self[name] = value
+
+
+@pytest.fixture
+def modern(monkeypatch):
+    return Overlay(monkeypatch)
+
+
+@pytest.fixture
+def flying(modern, monkeypatch):
+    """Both panels on, a scanned system, no build. ``flying.look()`` is a round of each."""
+    clock, now = Clock(100.0), [NOW]
+    view = plugin.tracker.View()
+    tracker = types.SimpleNamespace(choices=Kept(), view=lambda: view, seen=lambda: 0, wanted=lambda: None)
+    wiring = plugin.wiring
+    life = plugin.Life(now=lambda: now[0])
+    carriers = plugin.Carriers(now=lambda: now[0])
+    unsold = plugin.Unsold()
+    for name, value in (("_life", life), ("_carriers", carriers), ("_unsold", unsold), ("_route", None), ("_target", None),
+                        ("_watcher", plugin.Watcher()), ("_explore_choice", lambda: types.SimpleNamespace(on=lambda: True, deaths=lambda: True))):
+        monkeypatch.setattr(wiring, name, value)
+    monkeypatch.setattr(wiring, "_ui", {})
+    build = over.OverGame(tracker, lambda: True, lambda: True, clock)
+    here = over.HereOverGame(build, wiring._over_here, wiring._over_panel, wiring._new_notes)
+    life.on_note, life.on_board = here.note, unsold.happened
+    monkeypatch.setattr(wiring, "_over", here)
+    for one in (build, here):
+        one.begun, one.thread = True, types.SimpleNamespace(is_alive=lambda: True)
+    tracker.choices.update({over.ON_SETTING: over.YES, over.HERE_SETTINGS[0]: over.YES})
+
+    def look(seconds=1.0):
+        clock.now += seconds
+        now[0] += seconds
+        for one in (build, here, build):
+            one.one_round()
+        assert not build.failures and not here.failures
+
+    def say(*said, at=AT):
+        for line in said:
+            life.line(MY_FID, {**line, "timestamp": at})
+    say(*THE_SYSTEM)
+    return types.SimpleNamespace(look=look, say=say, build=build, here=here, view=view, life=life, carriers=carriers,
+                                 unsold=unsold, now=now, clock=clock, choices=tracker.choices, screen=modern)
+
+
+def words(screen, prefix="edfinder-here-") -> "list[str]":
+    return [text for name, (text, *_) in screen.shown.items() if name.startswith(prefix)]
+
+
+def row(name, left, ship=0, carrier=0, here=False):
+    return plugin.tracker.Row(types.SimpleNamespace(name=name, left=left, carrier=carrier), ship, here)
+
+
+def a_build(view, **more):
+    view.title, view.progress, view.summary, view.has_carrier = "Womack Landing", 0.24, "10,201 t left · 14 trips", True
+    view.rows = [row("Steel", 4302, 340, 1200, True), row("Titanium", 4150), row("CMM Composite", 4368)]
+    view.load, view.load_head, view.loads, view.mark = "Buy here: Steel 784 t", "Buy here", [("Steel", 784)], "sold here"
+    for name, value in more.items():
+        setattr(view, name, value)
+
+
+# -- how it is drawn --------------------------------------------------------------------------
+
+
+def test_nothing_runs_out_of_its_panel():
+    long = "An Extraordinarily Long Name For One Orbital Outpost WWWWWW"
+    kinds = tuple(panels.Sampled(long, n % 4, "up to 95.5 M", n == 3) for n in range(9))
+    spot = panels.Spot(long, False, 9, "387,885 ls", "12.31 g", True, "codex: new species", kinds, "up to 1000 M")
+    stop = types.SimpleNamespace(title=long * 3, whose=long, where=long, buy=long * 5, gone=long * 2)
+    clocks = (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", -1.0))
+    view = plugin.tracker.View()
+    a_build(view, title=long, planned=long * 2, loads=[(long, 100000)] * 6, rows=[row(long, 123456, 1234, 25000)] * 9)
+    told = panels.Told(spot, (spot,) * 6, 12, long, stop, (long, "123 jumps"), True, clocks, "12345 M")
+    for panel in (panels.system_panel(told), panels.build_panel(view, clocks, "312 M"), panels.note_panel(panels.Note(long, long)),
+                  panels.system_panel(told._replace(here=None, stop=None))):
+        drawn = panel.drawn("x-", 0, 0)
+        high = drawn["x-b00"].high
+        for one in drawn.values():
+            if isinstance(one, panels.Words):
+                assert one.x >= 0 and one.x + panels.wide(one.text, one.size) <= panel.width, one
+                assert one.y >= 0 and one.y + panels.PIXELS[one.size] <= high, one
+            else:
+                assert one.x >= 0 and one.x + one.wide <= panel.width and one.y + one.high <= high, one
+
+
+def test_the_example_shows_every_part_and_fits_under_its_lowest_place():
+    drawn = panels.system_panel(panels.EXAMPLE).drawn("x-", 0, 0)
+    assert {"C 2", "Not walked on: ×5", "Codex: new species", "Stratum Tectonicas", "95 M", "Then D 4", "Next: Achenar",
+            "3 jumps, copied", "6:12", "312 M"} <= {one.text for one in drawn.values() if isinstance(one, panels.Words)}
+    lowest = over.PanelPlace(over.RIGHT, 0, 99).corner()[1]
+    assert lowest * 1080 / over.HIGH + drawn["x-b00"].high <= 1080
+
+
+def test_no_panel_without_anything_to_say():
+    assert panels.system_panel(panels.Told()).drawn("x-", 0, 0) == {}
+    assert panels.build_panel(plugin.tracker.View()).drawn("x-", 0, 0) == {}
+
+
+def test_the_right_edge_is_kept_by_the_width_as_an_offset(flying):
+    flying.look()
+    group = {told["id_prefix_group"]: told for told in flying.screen.groups}
+    assert group["Here"]["id_prefix_group_anchor"] == "ne" and group["Here"]["id_prefix_offset_x"] == panels.WIDTH
+    # A ground of ours: what 0.18.0 asked for behind its lines is taken back.
+    assert group["Here"]["background_color"] == panels.NOTHING and group["Note"]["id_prefix_group_anchor"] == "top"
+    left = flying.screen.boxes["edfinder-here-b00"][2]
+    assert left + panels.WIDTH == over.WIDE - over.EDGE
+    flying.here.move_to(over.PanelPlace(over.LEFT))
+    flying.look()
+    assert flying.screen.groups[-2]["id_prefix_group_anchor"] == "nw" and flying.screen.groups[-2]["id_prefix_offset_x"] == 0
+    assert flying.screen.boxes["edfinder-here-b00"][2] == over.EDGE
+    # One place for both: the build's is there too.
+    a_build(flying.view)
+    flying.say(jumped())
+    flying.look()
+    assert flying.screen.boxes["edfinder-tracker-b00"][2] == over.EDGE
+
+
+def test_after_a_change_every_part_is_drawn_again_in_its_order(flying):
+    flying.look()
+    flying.screen.calls.clear()
+    flying.look()
+    assert flying.screen.calls == []
+    flying.say(mapped(2, "Stratum", "Bacterium"))
+    flying.look()
+    # Each was taken away, and then all came, the ground first.
+    come = flying.screen.calls[-len(flying.here.drawn):]
+    assert come == list(flying.here.drawn) and come[0].endswith("b00")
+    assert set(flying.screen.shown) | set(flying.screen.boxes) == set(flying.here.drawn)
+
+
+def test_an_overlay_without_groups_still_gets_the_panel(flying, monkeypatch):
+    import sys
+    sys.modules["overlay_plugin.overlay_api"].define_plugin_group = lambda: None
+    flying.look()
+    assert "A 2" in words(flying.screen)
+
+
+# -- what it says of the system ---------------------------------------------------------------
+
+
+def test_the_planets_and_then_the_one_they_are_at(flying):
+    flying.look()
+    said = words(flying.screen)
+    assert said[0] == "Planets with life" and said[1:3] == ["A 2", "5 signals"] and "×5" in said
+    flying.say(mapped(2, "Stratum", "Bacterium"), near(2))
+    flying.look()
+    said = words(flying.screen)
+    assert said[0] == "A 2" and "Not walked on: ×5" in said and "Then A 1" in said
+    assert said.index("Stratum") < said.index("Bacterium") and "up to 95 M" in said
+
+
+def test_the_samples_are_counted_as_the_games_tool_counts_them(flying):
+    def boxes():
+        flying.life.told = False
+        here = flying.life.spots_now(4)[0]
+        return {kind.name: (kind.taken, kind.done) for kind in here.kinds}
+    flying.say(mapped(2, "Stratum", "Bacterium"), near(2))
+    steps = []
+    for scan in ("Log", "Sample", "Sample", "Analyse"):
+        flying.say(sampled(2, "Stratum", scan))
+        steps.append(next(value for name, value in boxes().items() if name.startswith("Stratum")))
+    assert steps == [(1, False), (2, False), (3, False), (3, True)]
+    # Another one begun: what was begun of the first is gone from the tool, what is done is not.
+    flying.say(sampled(2, "Bacterium", "Log"))
+    assert (3, True) in boxes().values() and (1, False) in boxes().values()
+    flying.say({"event": "Died"})
+    assert set(boxes().values()) == {(0, False)}
+
+
+def test_after_their_own_walk_nobody_else_had_walked_there(flying):
+    """The game's next scan says that somebody has: it is them (seen eight times in one PC's journals)."""
+    flying.say(mapped(2, "Stratum"), near(2), {"event": "Disembark", "OnPlanet": True, "SystemAddress": HOME_ADDRESS, "BodyID": 2})
+    flying.say(*planet("A 2", 2, life=1, walked=True))
+    assert flying.life.spots_now(4)[0].walked is False and flying.life.spots_now(4)[0].worth == "up to 95 M"
+    # Also after they have been away.
+    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 2", 2, life=1, walked=True), mapped(2, "Stratum"), near(2))
+    assert flying.life.spots_now(4)[0].walked is False
+    # Somebody else's stays: they walked where the game had said so before.
+    flying.say(*planet("A 1", 1, walked=True), near(1),
+               {"event": "Disembark", "OnPlanet": True, "SystemAddress": HOME_ADDRESS, "BodyID": 1}, *planet("A 1", 1, walked=True))
+    assert flying.life.spots_now(4)[0].walked is True
+    # And a species that was logged there before pays its price once.
+    flying.say(near(2), {**sampled(2, "Stratum", "Log"), "WasLogged": True})
+    assert [kind.pays for kind in flying.life.spots_now(4)[0].kinds] == ["19 M"]
+
+
+def test_a_planet_that_is_not_mapped_says_that_more_is_there(flying):
+    flying.say(near(2), sampled(2, "Stratum", "Analyse"))
+    flying.look()
+    said = words(flying.screen)
+    assert "and 4 more" in said and "map it to see which" in said
+    # No sum where a part of it is not known.
+    assert flying.life.spots_now(4)[0].worth == ""
+
+
+def test_counting_bodies_hides_no_build_and_a_side_chosen_before_is_kept(flying):
+    a_build(flying.view)
+    flying.say(jumped(HOME_ADDRESS, name=HOME), honk(12))
+    flying.look()
+    assert words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
+    flying.choices[over.SIDE_SETTING] = over.LEFT
+    assert flying.here.place().side == flying.build.place().side == over.LEFT
+    flying.here.move_to(over.PanelPlace(over.RIGHT))
+    assert flying.build.place().side == over.RIGHT
+
+
+def test_only_one_of_the_two_panels_is_there(flying):
+    a_build(flying.view)
+    flying.look()
+    assert words(flying.screen) and not words(flying.screen, "edfinder-tracker-")
+    flying.say(jumped())
+    flying.look()
+    said = words(flying.screen, "edfinder-tracker-")
+    assert not words(flying.screen) and said[:3] == ["Womack Landing", "24%", "10,201 t left · 14 trips"]
+    assert "Buy here" in said and "784 t" in said and "Still needed" in said and said.count("Steel") == 1
+
+
+def test_the_clock_is_there_with_a_build_and_alone(flying):
+    flying.say(jumped())
+    flying.carriers.line({"event": "CarrierJumpRequest", "timestamp": AT, "CarrierID": 1, "SystemName": "Sol",
+                          "DepartureTime": "2026-12-26T12:32:10Z"})
+    flying.look()
+    assert words(flying.screen) == ["Your carrier leaves for Sol", "15:24"]
+    a_build(flying.view)
+    flying.look()
+    assert "Your carrier leaves for Sol" in words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
+    # With the other box empty the hauling panel says it alone.
+    flying.here.choose(False)
+    flying.view.rows, flying.view.progress = [], None
+    flying.look()
+    assert words(flying.screen, "edfinder-tracker-")[0] == "Your carrier leaves for Sol"
+
+
+# -- the notes at the top ---------------------------------------------------------------------
+
+
+def notes(screen):
+    return words(screen, over.NOTE_PREFIX)
+
+
+def test_a_note_when_the_third_sample_is_taken_and_then_it_goes(flying):
+    flying.say(mapped(2, "Stratum", "Bacterium"), sampled(2, "Stratum", "Log"), sampled(2, "Stratum", "Sample"))
+    flying.look()
+    assert notes(flying.screen) == []
+    flying.say(sampled(2, "Stratum", "Analyse"))
+    flying.look()
+    title, said = notes(flying.screen)
+    assert title.startswith("Stratum") and title.endswith(": all three samples") and said.endswith("1 kind left here")
+    assert "with the ×5 bonus" in said
+    flying.look(over.NOTE_SECONDS)
+    assert notes(flying.screen) == [] and words(flying.screen)
+
+
+def test_a_note_near_a_planet_nobody_has_walked_on_once(flying):
+    flying.say(near(2))
+    flying.look()
+    assert notes(flying.screen) == ["A 2: nobody has walked here", "5 kinds of life · map it to see which"]
+    flying.look(over.NOTE_SECONDS)
+    flying.say(lines.near("LeaveBody", 2), near(2))
+    flying.look()
+    assert notes(flying.screen) == []
+
+
+def test_none_for_a_planet_somebody_walked_on_or_for_old_lines_or_when_unticked(flying):
+    flying.say(*planet("A 2", 2, life=5, walked=True), near(2))
+    flying.look()
+    assert notes(flying.screen) == []
+    # EDMC started later reads the journal from its start.
+    flying.say(sampled(1, "Stratum", "Analyse"), at="2026-12-26T12:10:00Z")
+    flying.look()
+    assert notes(flying.screen) == []
+    flying.here.choose_notes(False)
+    flying.say(sampled(1, "Bacterium", "Analyse"))
+    flying.look()
+    assert notes(flying.screen) == []
+
+
+def test_notes_a_minute_before_the_carrier_leaves_and_when_it_can_jump_again(flying):
+    flying.carriers.line({"event": "CarrierJumpRequest", "timestamp": AT, "CarrierID": 1, "SystemName": "Sol",
+                          "DepartureTime": "2026-12-26T12:32:10Z"})
+    leaves = NOW + 15 * 60 + 25
+    flying.look()
+    assert notes(flying.screen) == []
+    flying.look(leaves - flying.now[0] - 59)
+    assert notes(flying.screen) == ["Your carrier leaves in a minute", "For Sol"]
+    flying.look(20)
+    assert notes(flying.screen) == []
+    flying.look(leaves + 300 - flying.now[0])
+    assert notes(flying.screen) == ["Your carrier can jump again", "It is in Sol"]
+    flying.look(20)
+    assert notes(flying.screen) == []
+
+
+def test_two_notes_take_turns_and_one_that_waited_too_long_is_not_said():
+    clock = Clock(10.0)
+    waiting = over.Notes(clock)
+    first, second, third = (panels.Note(name, "") for name in "abc")
+    for note in (first, second):
+        waiting.add(note)
+    assert waiting.now() is first
+    clock.now += over.NOTE_SECONDS
+    assert waiting.now() is second
+    waiting.add(third)
+    clock.now += over.NOTE_OLD_SECONDS
+    assert waiting.now() is None
+
+
+# -- unsold ------------------------------------------------------------------------------------
+
+
+def told(worth, as_of="2026-12-26T12:00:00+00:00"):
+    return {"worth_cr": worth, "samples": 3, "as_of": as_of}
+
+
+def test_unsold_is_said_from_a_hundred_million_with_what_this_game_wrote_since(flying):
+    flying.unsold.told(MY_FID, told(99_000_000))
+    flying.look()
+    assert "Unsold samples on board" not in words(flying.screen)
+    flying.say(mapped(2, "Stratum"), sampled(2, "Stratum", "Analyse"))
+    flying.look()
+    said = words(flying.screen)
+    more = plugin.PRICES["stratum_07"] * 5
+    assert said[said.index("Unsold samples on board") + 1] == "%s M" % plugin.millions(99_000_000 + more)
+    # ED-Finder has heard of it by now: it does not count twice.
+    flying.unsold.told(MY_FID, told(99_000_000 + more, "2026-12-26T12:20:00+00:00"))
+    assert flying.unsold.words(MY_FID) == "%s M" % plugin.millions(99_000_000 + more)
+
+
+@pytest.mark.parametrize("event", ["SellOrganicData", "Died"])
+def test_after_a_sale_or_a_death_nothing_is_said_until_the_site_knows(flying, event):
+    flying.unsold.told(MY_FID, told(312_000_000))
+    assert flying.unsold.words(MY_FID) == "312 M"
+    flying.say({"event": event})
+    assert flying.unsold.words(MY_FID) == ""
+    flying.unsold.told(MY_FID, told(312_000_000))
+    assert flying.unsold.words(MY_FID) == ""
+    flying.unsold.told(MY_FID, told(150_000_000, AT.replace("Z", "+00:00")))
+    assert flying.unsold.words(MY_FID) == "150 M"
+
+
+@pytest.mark.parametrize("answer", [None, {}, {"worth_cr": "x", "as_of": None}, {"worth_cr": True}, 5, told(312_000_000, None)])
+def test_an_answer_that_does_not_say_it_is_nothing(answer):
+    unsold = plugin.Unsold()
+    unsold.told(MY_FID, told(312_000_000))
+    unsold.told(MY_FID, answer)
+    unsold.told(None, told(312_000_000))
+    assert unsold.words(MY_FID) == "" and unsold.words(None) == ""
+
+
+def test_it_is_asked_for_only_with_the_panel_on_and_the_exploration_sent(flying, monkeypatch):
+    wants = plugin.wiring._wants_unsold
+    assert wants()
+    flying.here.choose(False)
+    assert not wants()
+    flying.here.choose(True)
+    monkeypatch.setattr(plugin.wiring, "_explore_choice", lambda: types.SimpleNamespace(on=lambda: True, deaths=lambda: False))
+    assert not wants()
+    flying.unsold.told(MY_FID, told(312_000_000))
+    flying.look()
+    assert "Unsold samples on board" not in words(flying.screen)
+
+
+# -- the example, and the menu ------------------------------------------------------------------
+
+
+def test_the_example_has_the_screen_for_half_a_minute(flying):
+    a_build(flying.view)
+    flying.say(jumped())
+    flying.here.show_example()
+    flying.look()
+    assert "Stratum Tectonicas" in words(flying.screen) and notes(flying.screen)[0] == "An example, for 30 seconds"
+    assert not words(flying.screen, "edfinder-tracker-")
+    flying.look(over.EXAMPLE_SECONDS)
+    assert not words(flying.screen) and not notes(flying.screen) and words(flying.screen, "edfinder-tracker-")
+
+
+def test_the_guide_tells_of_it():
+    guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    for said in ("Show an example for 30 seconds", "Short notes at the top", "Unsold samples on board", "more than 100 million",
+                 "what your unsold samples are worth", "called just `EDFinder`"):
+        assert said in guide, said
+    assert "asks what your unsold samples are worth" in plugin.ALWAYS_SENT
+
+
+# -- the settings tab ---------------------------------------------------------------------------
+
+
+def test_save_does_what_ok_does_and_says_what_is_ticked(monkeypatch):
+    from tests.test_edmc_plugin import FakeConfig
+    page, config = plugin.having("_save_all")[0], FakeConfig()
+    monkeypatch.setattr(plugin.wiring, "_config", lambda: config)
+    for name in ("_sender", "_target", "_tracker", "_route", "_over"):
+        monkeypatch.setattr(plugin.wiring, name, None)
+
+    class Box:
+        def __init__(self, value):
+            self.value = value
+
+        def get(self):
+            return self.value
+    label = {}
+    ui = {"key_var": Box(" edfp_key "), "site_var": Box(""), "place_var": Box(1), "carrier_var": Box(0), "explore_var": Box(1),
+          "copy_var": Box(0), "prefs_status": label}
+    for file in plugin.files:
+        if hasattr(file, "_ui"):
+            monkeypatch.setattr(file, "_ui", ui)
+    for file in plugin.files:
+        for name in ("_config",):
+            if hasattr(file, name):
+                monkeypatch.setattr(file, name, lambda: config)
+    page._save_all("Test Pilot", False)
+    assert ui["tab_seen"] and plugin.PlaceChoice(lambda: config).on() and plugin.ExploreChoice(lambda: config).on()
+    assert not plugin.CarrierChoice(lambda: config).on() and config.get_str(plugin.KEY_SETTING) == "edfp_key"
+    assert label["text"].startswith("Saved ") and plugin.TELL_PLACE in label["text"] and plugin.TELL_CARRIER not in label["text"]
+
+
+def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_press_away():
+    full = dict(plugin.in_full())
+    assert full["Always"] == plugin.ALWAYS_SENT and len(full) == 7
+    for kind in ("jumps", "scans", "mapping", "samples", "codex entries", "sales of scans and samples", "deaths"):
+        assert kind in plugin.SEND_EXPLORATION_SHORT and kind in full[plugin.SEND_EXPLORATION], kind
+    # As long as they are, OK went below the screen: a line or two for each box.
+    for name in ("TELL_PLACE", "TELL_CARRIER", "SEND_EXPLORATION", "SHOW_TARGET", "COPY_NEXT", "DRAW_HERE"):
+        assert len(getattr(plugin, name + "_SHORT")) <= 130, name
+
+
+def test_an_overlay_that_another_plugin_has_loaded_is_found(monkeypatch):
+    import sys
+    loaded = types.ModuleType("edmcoverlay")
+    loaded.__spec__ = None
+    monkeypatch.setitem(sys.modules, "edmcoverlay", loaded)
+    assert over.found()
+
+
+def test_the_newer_overlay_is_known_by_its_name_wherever_that_stands(monkeypatch):
+    """As 0.9.2 has it, as its guide says it, and the older one."""
+    Overlay(monkeypatch)
+    import edmcoverlay
+    assert not hasattr(edmcoverlay, "MODERN_OVERLAY_IDENTITY") and over.is_modern()
+    Overlay(monkeypatch, modern=False)
+    assert not over.is_modern()
+    import sys
+    sys.modules["edmcoverlay"].MODERN_OVERLAY_IDENTITY = Overlay.MODERN
+    assert over.is_modern()

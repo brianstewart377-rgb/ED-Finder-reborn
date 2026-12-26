@@ -35,10 +35,12 @@ import logging
 import os
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from edfinder_journal import ARRIVED, a_number
+from edfinder_journal import ARRIVED, a_number, seconds_of
+from edfinder_panels import Note, Sampled, Spot
 from edfinder_watcher import BIOLOGICAL, COUNTED
 
 PLANETS_SHOWN = 4
@@ -49,6 +51,12 @@ ONE_G = 9.80665
 # Until the last body is scanned, another planet takes the first place only with so
 # many more signals, or where the one before it was walked on: the line stays readable.
 CLEARLY_MORE = 2
+# What a species pays where nobody has walked before: so many times its price.
+FIRST_TIMES = 5
+# The three samples of one species, and the game's word for each line of them.
+SAMPLES = 3
+# A line of the game's is news for so long: for a note at the top of the screen.
+NEWS_SECONDS = 60.0
 
 GENUS = re.compile(r"\$Codex_Ent_(\w+?)_Genus_Name;?", re.IGNORECASE)
 CODE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
@@ -89,15 +97,33 @@ class Kind:
         # What its species' codes begin with. The older kinds have codes of another make.
         self.family = found.group(1).casefold() + "_" if found else None
         self.name = name
+        # The species' own name, once a sample has told it.
+        self.title = ""
         self.species: Optional[str] = None
+        # How many of its three samples are in the tool.
+        self.taken = 0
         self.done = False
         # Sold: a death does not bring it back.
         self.sold = False
+        # Somebody had logged this species there before, by the game's word on a sample.
+        self.logged = False
 
     def pays(self) -> "list[int]":
         if self.species in PRICES:
             return [PRICES[self.species]]
         return sorted(value for code, value in PRICES.items() if self.family and code.startswith(self.family))
+
+    def times(self, planets: int) -> int:
+        """Of its price: as for the planet, but where the game says that it was logged before."""
+        return 1 if self.logged else planets
+
+    def most(self, times: int) -> int:
+        return max(self.pays(), default=0) * times
+
+    def paid(self, times: int) -> str:
+        """"95 M", or "up to 52 M" until the game has said which species it is."""
+        pays = self.pays()
+        return "" if not pays else "%s%s M" % ("up to " if len(pays) > 1 else "", millions(pays[-1] * times))
 
     def words(self) -> str:
         if self.done:
@@ -129,6 +155,8 @@ class Planet:
         self.kinds: "dict[str, Kind]" = {}
         # Its place among the scans: a later one is higher.
         self.scanned = 0
+        # The member was the first to walk there: the game's later "yes" means them.
+        self.own = False
 
     def done(self) -> int:
         return sum(kind.done for kind in self.kinds.values())
@@ -190,10 +218,36 @@ class Planet:
             words.append(new)
         return "%s: %s" % (name, " · ".join(words))
 
-    def kinds_line(self) -> str:
+    def times(self) -> int:
+        """Of its price: only where the game says that nobody has walked."""
+        return FIRST_TIMES if self.walked is False else 1
+
+    def sorted_kinds(self) -> "list[Kind]":
         """What is left first, the best paid first, and what is done behind it."""
-        kinds = sorted(self.kinds.values(), key=lambda kind: (kind.done, -max(kind.pays(), default=0), kind.name))
-        return " · ".join(kind.words() for kind in kinds)
+        return sorted(self.kinds.values(), key=lambda kind: (kind.done, -max(kind.pays(), default=0), kind.name))
+
+    def unknown(self) -> int:
+        """How many of its signals nobody can name yet: it is not mapped."""
+        return max(0, (self.life or 0) - len(self.kinds))
+
+    def worth(self) -> str:
+        """What is left on it pays, all of it. Nothing where a part of it is not known."""
+        left = [kind for kind in self.kinds.values() if not kind.done]
+        total = 0 if self.unknown() else sum(kind.most(kind.times(self.times())) for kind in left)
+        return "" if not total else "%s%s M" % ("up to " if any(len(kind.pays()) != 1 for kind in left) else "", millions(total))
+
+    def spot(self, new: str = "", kinds: bool = False) -> Spot:
+        """The same as ``line``, for a panel over the game."""
+        times = self.times()
+        return Spot(
+            self.name, self.walked, self.left(),
+            "" if self.distance_ls is None else "%s ls" % "{:,.0f}".format(self.distance_ls),
+            "" if self.gravity_g is None else "%.2f g" % self.gravity_g, self.heavy(), new if self.left() != 0 else "",
+            tuple(Sampled(kind.title or kind.name, SAMPLES if kind.done else kind.taken, kind.paid(kind.times(times)), kind.done)
+                  for kind in self.sorted_kinds()) if kinds else (), self.worth() if kinds else "", self.unknown())
+
+    def kinds_line(self) -> str:
+        return " · ".join(kind.words() for kind in self.sorted_kinds())
 
 
 def can_be_landed_on(scan: dict) -> bool:
@@ -220,6 +274,8 @@ class Planets:
         self.system_name = ""
         # What they sampled in systems they have left, while EDMC runs: the kinds by body.
         self.sampled: "dict[tuple[Any, int], dict[str, Kind]]" = {}
+        # Where they were the first to walk, while EDMC runs.
+        self.first_walked: "set[tuple[Any, int]]" = set()
         self._clear()
 
     def _clear(self) -> None:
@@ -234,6 +290,8 @@ class Planets:
         self.mapped: Optional[int] = None
         # The one that stands first.
         self.top: Optional[Planet] = None
+        # The bodies they were told of when they came near.
+        self.neared: "set[int]" = set()
 
     def entry(self, entry: dict) -> bool:
         """Take one journal line. True when it was about planets."""
@@ -271,9 +329,19 @@ class Planets:
             return self._signals(number, entry)
         if kind == "ScanOrganic":
             return self._sample(number, entry)
+        if kind == "Disembark" and entry.get("OnPlanet") is True:
+            self._walked_here(number)
         if kind == "ApproachBody" or (kind in ("Touchdown", "Disembark") and entry.get("OnPlanet") is True):
             return self._at(number)
         return False
+
+    def _walked_here(self, number: int) -> None:
+        """Every scan after this one says that somebody has walked there. It is them, where the
+        game had said before that nobody had."""
+        planet = self.bodies.get(number)
+        if planet is not None and planet.walked is False:
+            planet.own = True
+            self.first_walked.add((self.system, number))
 
     def _now_in(self, system: Any, jumped: bool, name: Any = None) -> bool:
         if isinstance(name, str) and name and (jumped or system != self.system or not self.system_name):
@@ -297,6 +365,8 @@ class Planets:
         if number not in self.bodies:
             planet = self.bodies[number] = Planet()
             planet.kinds = self.sampled.pop((self.system, number), {})
+            if (self.system, number) in self.first_walked:
+                planet.own, planet.walked = True, False
         return self.bodies[number]
 
     def _counted(self, count: Any, all_found: bool) -> bool:
@@ -327,7 +397,7 @@ class Planets:
         planet.gravity_g = planet.gravity_g if pull is None else pull / ONE_G
         # A line that does not say whether anyone has walked there claims nothing. Walked on
         # is final: one kind of scan has been seen to say yes and another no.
-        if isinstance(walked, bool):
+        if isinstance(walked, bool) and not planet.own:
             planet.walked = walked or bool(planet.walked)
         self.scans += 1
         planet.scanned = self.scans
@@ -365,11 +435,24 @@ class Planets:
         planet = self._planet(number)
         kind = self._kind(planet, entry)
         kind.species = code_of(entry.get("Species")) or kind.species
-        if entry.get("ScanType") == "Analyse":
-            kind.done, kind.sold = True, False
+        said = entry.get("Species_Localised")
+        kind.title = said if isinstance(said, str) and said else kind.title
+        kind.logged = entry.get("WasLogged") is True
+        self._count(kind, entry.get("ScanType"))
+        self._walked_here(number)
         planet.name = planet.name or "This planet"
         self.at = number
         return True
+
+    def _count(self, kind: Kind, scan: Any) -> None:
+        """The tool holds one species at a time: what was begun of another is lost."""
+        if scan == "Analyse":
+            kind.done, kind.sold, kind.taken = True, False, SAMPLES
+            return
+        for other in self._all_kinds():
+            if other is not kind and not other.done:
+                other.taken = 0
+        kind.taken = 1 if scan == "Log" else min(SAMPLES, max(kind.taken, 1) + 1)
 
     def _all_kinds(self) -> "list[Kind]":
         return [kind for kinds in [*(planet.kinds for planet in self.bodies.values()), *self.sampled.values()]
@@ -386,12 +469,48 @@ class Planets:
     def _lost(self) -> bool:
         """They died: what was not sold is there to be sampled again."""
         lost = [kind for kind in self._all_kinds() if kind.done and not kind.sold]
+        for kind in self._all_kinds():
+            kind.taken = kind.taken if kind.done and kind.sold else 0
         for kind in lost:
             kind.done = False
         self.at = None
         return bool(lost)
 
     # -- what is shown
+
+    def sampled_now(self, entry: dict) -> int:
+        """What the sample that this line finished pays; 0 for any other line."""
+        found = self._finished(entry)
+        return found[1].most(found[1].times(found[0].times())) if found is not None and len(found[1].pays()) == 1 else 0
+
+    def _finished(self, entry: dict) -> "Optional[tuple[Planet, Kind]]":
+        if entry.get("event") != "ScanOrganic" or entry.get("ScanType") != "Analyse" or not isinstance(entry.get("Genus"), str):
+            return None
+        planet = self.bodies.get(entry.get("Body"))
+        kind = planet.kinds.get(entry["Genus"].casefold()) if planet is not None else None
+        return (planet, kind) if planet is not None and kind is not None else None
+
+    def note(self, entry: dict, before: Optional[int]) -> Optional[Note]:
+        """What is worth a note at the top of the screen: a third sample, and coming near a
+        planet with life that nobody has walked on. ``before``: the body they were at."""
+        found = self._finished(entry)
+        if found is not None:
+            planet, kind = found
+            times = kind.times(planet.times())
+            words = ["%s with the ×%d bonus" % (kind.paid(times), times) if times > 1 and kind.pays() else kind.paid(times)]
+            left = planet.left()
+            words.append("nothing left here" if not left else "%d kind%s left here" % (left, "" if left == 1 else "s"))
+            return Note("%s: all three samples" % (kind.title or kind.name), " · ".join(word for word in words if word))
+        if entry.get("event") != "ApproachBody" or self.at is None or self.at == before or self.at in self.neared:
+            return None
+        planet = self.bodies.get(self.at)
+        if planet is None or planet.walked is not False or not planet.left():
+            return None
+        self.neared.add(self.at)
+        left, worth = planet.left(), planet.worth()
+        return Note("%s: nobody has walked here" % planet.name, " · ".join(word for word in (
+            "%d kind%s of life" % (left, "" if left == 1 else "s"),
+            "%s with the ×%d bonus" % (worth, FIRST_TIMES) if worth else "map it to see which") if word))
 
     def _final(self) -> bool:
         """Every body was found and its scan was seen here. In a system scanned before EDMC
@@ -423,10 +542,9 @@ class Planets:
         """It is sure that there is nothing left to sample: every body was scanned here."""
         return self.all_found and not self._worth_it() and bool(self._nothing())
 
-    def lines(self, most: int = PLANETS_SHOWN, new: "Optional[dict[Any, str]]" = None) -> "list[str]":
-        """The planet they are at and the one after it, or else the best few; and how many
-        more there are. ``new``: by the number of a planet, what is new there."""
-        words = {id(self.bodies[number]): told for number, told in (new or {}).items() if number in self.bodies}
+    def _chosen(self, most: int) -> "tuple[Optional[Planet], list[Planet], int, Optional[Planet], tuple[Optional[Planet], str]]":
+        """The planet they are at, the best of the others, how many more there are, the one
+        whose kinds are told, and which of the others is first with what is said of it."""
         here = self.bodies.get(self.at) if self.at is not None else None
         here = here if here is not None and here.known() and not (self._none(here) and not here.kinds) else None
         others = [planet for planet in self._worth_it() if planet is not here]
@@ -440,16 +558,35 @@ class Planets:
             shown[-1] = told
         place = "" if not others else "next" if here is not None else "" if len(others) == 1 else (
             "first" if self._final() else "" if self.all_found else "so far")
+        return here, shown, len(others) - len(shown), told, (others[0] if others else None, place)
+
+    def lines(self, most: int = PLANETS_SHOWN, new: "Optional[dict[Any, str]]" = None) -> "list[str]":
+        """The planet they are at and the one after it, or else the best few; and how many
+        more there are. ``new``: by the number of a planet, what is new there."""
+        words = {id(self.bodies[number]): told for number, told in (new or {}).items() if number in self.bodies}
+        here, shown, more, told, (first, place) = self._chosen(most)
         out = []
         for planet in [*([here] if here is not None else []), *shown]:
-            out.append(planet.line(place if others and planet is others[0] else "", words.get(id(planet), "")))
+            out.append(planet.line(place if planet is first else "", words.get(id(planet), "")))
             if planet is told and planet.kinds and planet.left() != 0:
                 out.append(planet.kinds_line())
-        if len(others) > len(shown):
-            out.append("and %d more" % (len(others) - len(shown)))
-        if out and others:
+        if more:
+            out.append("and %d more" % more)
+        if out and shown:
             return out
         return [*out, *self._nothing()]
+
+    def spots(self, most: int, new: "Optional[dict[Any, str]]" = None) -> "tuple[Optional[Spot], list[Spot], int, str]":
+        """The same for a panel over the game: the planet they are at or have just mapped,
+        the best of the others, how many more there are, and what is said beside them."""
+        words = {id(self.bodies[number]): told for number, told in (new or {}).items() if number in self.bodies}
+        here, shown, more, told, (_, place) = self._chosen(most)
+        if here is None and told is not None and told in shown and told.kinds:
+            here = told
+            shown.remove(told)
+        out = [planet.spot(words.get(id(planet), "")) for planet in shown]
+        said = "best so far" if place == "so far" else "" if shown else " ".join(self._nothing())
+        return here.spot(words.get(id(here), ""), kinds=True) if here is not None else None, out, more, said
 
     def _nothing(self) -> "list[str]":
         """What is said where there is no planet to choose."""
@@ -468,8 +605,13 @@ class Life:
     shown. Told by the thread that reads the journals, asked by EDMC's main thread."""
 
     def __init__(self, changed: Callable[[], None] = lambda: None,
-                 new_here: "Callable[[], tuple[Any, dict[Any, str]]]" = lambda: (None, {})):
+                 new_here: "Callable[[], tuple[Any, dict[Any, str]]]" = lambda: (None, {}),
+                 now: Callable[[], float] = time.time):
         self.changed = changed
+        self.now = now
+        # Told a note for the top of the screen, and a sample, sale or death of a commander.
+        self.on_note: Callable[[Note], None] = lambda note: None
+        self.on_board: "Callable[[str, float, Optional[int]], None]" = lambda fid, at, worth: None
         # The system that ED-Finder has told of, and what is new for the codex on its planets.
         self.new_here = new_here
         # Held for a moment at a time.
@@ -493,12 +635,27 @@ class Life:
         try:
             with self.lock:
                 self.newest = fid
-                changed = self.each.setdefault(fid, Planets()).entry(entry)
+                planets = self.each.setdefault(fid, Planets())
+                before = planets.at
+                changed = planets.entry(entry)
+                note, worth = planets.note(entry, before), planets.sampled_now(entry)
+                shown = self.fid in (None, fid)
+            self._pass_on(fid, entry, note if shown else None, worth)
         except Exception:  # noqa: BLE001 - it must never stop what is sent
             logger.exception("ED-Finder: a line about planets could not be read")
             return
         if changed:
             self._tell()
+
+    def _pass_on(self, fid: str, entry: dict, note: Optional[Note], worth: int) -> None:
+        at = seconds_of(entry.get("timestamp"))
+        if at is None:
+            return
+        if worth or entry.get("event") in ("SellOrganicData", "Died"):
+            self.on_board(fid, at, worth or None)
+        # A journal that is read from its start is no news.
+        if note is not None and self.now() - at < NEWS_SECONDS:
+            self.on_note(note)
 
     def _tell(self) -> None:
         if not self.told:
@@ -521,6 +678,19 @@ class Life:
             if planets is None:
                 return []
             return planets.lines(most, new if system == planets.system else None)
+
+    def spots_now(self, most: int) -> "tuple[Optional[Spot], list[Spot], int, str]":
+        """For the panel over the game."""
+        system, new = self.new_here()
+        with self.lock:
+            planets = self._shown()
+            if planets is None:
+                return None, [], 0, ""
+            return planets.spots(most, new if system == planets.system else None)
+
+    def shown_fid(self) -> Optional[str]:
+        with self.lock:
+            return self.fid or self.newest
 
     def done_in(self) -> Any:
         """The number of the system they are in, once it is sure that nothing is left to

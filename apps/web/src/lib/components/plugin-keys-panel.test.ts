@@ -120,7 +120,7 @@ describe('keys for the EDMC plugin on the Account page', () => {
       "Press Show tracker in EDMC's window. It needs plugin 0.9.0 or newer, and the game in Borderless.",
       "Your credits and your carrier's bank balance never leave your PC from version 0.8.1 on.",
       'whether anyone has walked on a planet you scan',
-      'To stop one, untick it and press OK.',
+      'To stop one, untick it and press Save or OK.',
     ])
       expect(panel).toHaveTextContent(words);
     for (const box of BOXES) expect(panel).toHaveTextContent(box.sent);

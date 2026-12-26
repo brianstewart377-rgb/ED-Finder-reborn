@@ -34,7 +34,8 @@
   <h3>Only with its box ticked</h3>
   {@render list(BOXES.map(({ name, sent }) => ({ when: name, what: sent })))}
   <p>
-    Only you can see what the boxes send. To stop one, untick it and press OK.
+    Only you can see what the boxes send. To stop one, untick it and press Save
+    or OK.
   </p>
   <h3>Never sent</h3>
   <p data-testid="plugin-never-sent">

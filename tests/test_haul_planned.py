@@ -249,10 +249,10 @@ def test_the_window_draws_it_and_offers_no_tick_for_it(ticked, screen):  # noqa:
 
 def test_it_is_there_over_the_game_too(ticked, hauler):  # noqa: F811
     def words(view):
-        return [one[0] for one in over_game.lines_of(view, over_game.Place(), dark=True).values()]
+        return [one[0] for one in over_game.lines_of(view, over_game.Place()).values()]
     lines = words(ticked(["step-2"], listed=0))
     assert lines[:2] == ["Step 2: Refinery hub 0%", "Planned, an estimate"] and lines[2].startswith("Next load: ")
-    both = over_game.lines_of(ticked(["step-2", "step-5"], real=[WOMACK]), over_game.Place(), dark=True)
+    both = over_game.lines_of(ticked(["step-2", "step-5"], real=[WOMACK]), over_game.Place())
     assert all(len(text) <= over_game.LETTERS for text, *_ in both.values())
     # Each line on a line of its own.
     heights = [y for name, (_, _, x, y) in both.items() if x == over_game.EDGE]

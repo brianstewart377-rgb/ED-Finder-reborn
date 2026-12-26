@@ -209,13 +209,14 @@
       <summary>How to install and update it</summary>
       <ol class="plugin-steps" data-testid="plugin-steps">
         <li>
-          Open the zip: the <code>EDFinder</code> folder is in it. In EDMC open File,
-          Settings, Plugins, press Open Plugins Folder, and drag it there. Restart
-          EDMC.
+          Open the zip: the <code>EDFinder</code> folder is in it. In EDMC open
+          File, Settings, Plugins, press Open Plugins Folder, and drag it there:
+          the one called just <code>EDFinder</code>, not the one round it.
+          Restart EDMC.
         </li>
         <li>
           Make a key below, one for each PC. In EDMC's Settings, open the
-          ED-Finder tab, paste it and press OK.
+          ED-Finder tab, paste it and press Save or OK.
         </li>
         <li>
           With the game running, press Test connection there, then Send past

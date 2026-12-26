@@ -64,19 +64,19 @@ ALWAYS_SENT = (
     "something at a market or bought a carrier: only that, not what or for how much. Once a minute it asks whether there "
     "are stops for you, also with that ID, and says whether the game is running, so that ED-Finder's pages go by the "
     "commander you are playing, and whether \"Send my exploration to ED-Finder\" is ticked on this PC, so that they can "
-    "say when it is not; and if you have sent stops from the Haul page, or a trip, it says which of "
-    "them is next. Your credits and your carrier's bank balance are never sent.")
+    "say when it is not. With what to do here drawn over the game, it also asks what your unsold samples are worth. And "
+    "if you have sent stops from the Haul page, or a trip, it says which of them is next. Your credits and your carrier's bank balance are never sent.")
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (
     "After each jump, sends the system and the time, for every commander you play on this PC, so that "
-    "ED-Finder's Exobiology page can start from there. Only you can see it. To stop, untick this and press OK: "
+    "ED-Finder's Exobiology page can start from there. Only you can see it. To stop, untick this and press Save: "
     "ED-Finder then forgets it.")
 TELL_CARRIER = "Tell ED-Finder where my fleet carrier is"
 TELL_CARRIER_MEANS = (
     "Sends which system your fleet carrier is in, when the game starts and when the carrier arrives somewhere, and the "
     "jumps you ask for or call off, for every commander you play on this PC. ED-Finder's Haul page and map show it. It "
-    "keeps the latest only, and only you can see it. For where it is now, press OK and then \"Send past journals\". To "
-    "stop, untick this and press OK: nothing more is sent, and the last place stays. Without this, ED-Finder knows "
+    "keeps the latest only, and only you can see it. For where it is now, press Save and then \"Send past journals\". To "
+    "stop, untick this and press Save: nothing more is sent, and the last place stays. Without this, ED-Finder knows "
     "only where the carrier was when you last docked at it.")
 SEND_EXPLORATION = "Send my exploration to ED-Finder"
 SEND_EXPLORATION_MEANS = (
@@ -84,7 +84,7 @@ SEND_EXPLORATION_MEANS = (
     "couple of minutes, for every commander you play on this PC. What you fly while EDMC is closed is sent when you next start "
     "EDMC, up to 60 days later. Of a death it sends that it happened and whether you kept your "
     "ship, not who did it. ED-Finder keeps them with the journals you upload. Only you can see "
-    "them. To send what is from before you ticked this, press OK and then \"Send past journals\". To stop, untick this and press OK: what "
+    "them. To send what is from before you ticked this, press Save and then \"Send past journals\". To stop, untick this and press Save: what "
     "was already sent stays.")
 # For those who ticked the box when its words left deaths out.
 DEATHS_LINE = (
@@ -102,7 +102,7 @@ NEW_LINE_TICKED = (
     "press \"Send past journals\" once.")
 # For who had "Send my exploration" ticked before it covered these, once.
 NEW_LINE_CODEX = (
-    "ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press OK to send them. Until then none "
+    "ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press Save to send them. Until then none "
     "is sent. For the older ones, press \"Send past journals\" after that.")
 # For who had "Show my next exobiology target" ticked before it had a choice, once.
 NEW_LINE_LOOK_FOR = (
@@ -111,7 +111,7 @@ NEW_LINE_LOOK_FOR = (
 # When "Send past journals" was pressed with the box empty.
 PAST_NOT_SENT = (
     "Your exploration was NOT sent: jumps, scans, samples and sales. To send it, open File, Settings and the ED-Finder tab, "
-    "tick \"%s\" and press OK. Then press \"Send past journals\" again." % SEND_EXPLORATION)
+    "tick \"%s\" and press Save. Then press \"Send past journals\" again." % SEND_EXPLORATION)
 # When the site would not take a batch: how many, of what, and its answer.
 REFUSED_BATCH = (
     "ED-Finder refused %s %s (%d): they are not there. %s If this comes back, tell whoever runs your ED-Finder.")
@@ -133,6 +133,21 @@ SHOW_TARGET_MEANS = (
     "for all your commanders, until you put them back there.")
 
 
+# One line for each box, which names all that it sends. EDMC's settings do not scroll, and
+# their OK is at the foot of them: with the full words there it was below the screen, and
+# nothing could be saved (December 2026). Those are behind WHAT_IS_SENT.
+TELL_PLACE_SHORT = "Sends each system you jump to. ED-Finder keeps the latest, and forgets it when you untick this."
+TELL_CARRIER_SHORT = "Sends which system it is in, and its jumps. ED-Finder keeps the latest."
+SEND_EXPLORATION_SHORT = (
+    "Sends your jumps, scans, mapping, samples, codex entries, sales of scans and samples, and deaths. ED-Finder keeps them.")
+SHOW_TARGET_SHORT = "In EDMC's main window. Needs the first box ticked. Sends your system, jump range and what you look for."
+COPY_NEXT_SHORT = "It goes on the clipboard once nothing is left to sample or to buy where you are."
+DRAW_HERE_SHORT = "Planets, samples, your carrier's clock, the next system, and short notes at the top."
+WHAT_IS_SENT = "What is sent, in full"
+ONLY_YOU = "Only you can see what is sent, signed in to ED-Finder."
+SAVE = "Save"
+
+
 def utc(seconds: float) -> str:
     """As the game writes a time."""
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
@@ -150,7 +165,8 @@ COPY_NEXT_MEANS = (
     "clipboard. While you shop for a build: the next shop, or the site. Paste it in the galaxy map.")
 DRAW_HERE = "Draw what to do here over the game"
 DRAW_HERE_MEANS = (
-    "The planets to go to and the next system. The tracker's lines wait meanwhile: only one of the two is there.")
+    "The planets to go to, the samples you have, your carrier's clock and the next system, and a short note at the top "
+    "when something happens. What your build needs waits meanwhile: only one of the two is there.")
 NO_OVERLAY = (
     "What to do here can be drawn over the game too, once EDMC has an overlay plugin: EDMCModernOverlay or EDMCOverlay.")
 
@@ -221,7 +237,7 @@ class ExploreChoice:
     The box covers deaths since version 0.7.0. A member who ticked it before
     that agreed to words that left them out, so theirs are kept back, and the
     window says so, until they press OK there. It covers codex entries since 0.17.0, and
-    theirs are kept back in the same way until they press OK in the settings."""
+    theirs are kept back in the same way until they press Save in the settings."""
 
     def __init__(self, config: Callable[[], Any]):
         self.config = config
@@ -276,7 +292,7 @@ class ExploreChoice:
 
 
 class Unread:
-    """What the member must not miss: it stays in EDMC's window until they press OK beside
+    """What the member must not miss: it stays in EDMC's window until they press Save beside
     it, also when EDMC is closed in between. The newest of each kind."""
 
     def __init__(self, config: Callable[[], Any]):
@@ -376,3 +392,10 @@ class TargetChoice:
         for setting, text, least, most in ((RANGE_SETTING, jump_range, JUMP_RANGE_MIN, JUMP_RANGE_MAX),
                                            (DISTANCE_SETTING, distance, 1, DISTANCE_MAX)):
             config.set(setting, text.strip() if as_typed(text, least, most) is not None else "")
+
+
+def in_full() -> "list[tuple[str, str]]":
+    """All that is sent and shown, by the words of each box."""
+    return [("Always", ALWAYS_SENT), (TELL_PLACE, TELL_PLACE_MEANS), (TELL_CARRIER, TELL_CARRIER_MEANS),
+            (SEND_EXPLORATION, SEND_EXPLORATION_MEANS), (SHOW_TARGET, SHOW_TARGET_MEANS), (COPY_NEXT, COPY_NEXT_MEANS),
+            (DRAW_HERE, DRAW_HERE_MEANS)]

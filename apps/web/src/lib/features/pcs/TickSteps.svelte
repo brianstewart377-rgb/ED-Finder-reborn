@@ -37,7 +37,7 @@
     {:else}
       <li>In EDMC open File, Settings, and the ED-Finder tab.</li>
     {/if}
-    <li>Tick <strong>{SEND_EXPLORATION.name}</strong> and press OK.</li>
+    <li>Tick <strong>{SEND_EXPLORATION.name}</strong> and press Save or OK.</li>
     <li>In EDMC’s main window press <strong>Send past journals</strong>.</li>
   </ol>
   <p>

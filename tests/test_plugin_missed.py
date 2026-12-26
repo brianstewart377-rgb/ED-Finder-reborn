@@ -391,7 +391,7 @@ def test_who_is_shown_a_next_target_is_told_once_that_it_has_a_choice_now():
 
 def test_who_ticked_the_box_before_it_covered_codex_entries_is_told_once():
     line = plugin.NEW_LINE_CODEX
-    assert line.startswith("ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press OK to send them.")
+    assert line.startswith("ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press Save to send them.")
     for told, ticked, key, said in (("2", True, True, line), ("2", False, True, ""), ("2", True, False, ""),
                                     ("1", True, True, line), (plugin.WORDS, True, True, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key" if key else "", plugin.WORDS_SETTING: told,
