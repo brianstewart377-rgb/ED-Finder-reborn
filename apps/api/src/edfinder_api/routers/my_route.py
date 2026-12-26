@@ -16,7 +16,8 @@ Each answers what is there then. The plugin signs in with the member's key and
 has one address: it says who is flying, whether the game runs (playing.py) and whether
 its PC sends exploration (haul/heard.py), asks for their stops, or moves on and is told what is there now, with what has sold out at
 the next stop, and which plugin the site gives out and which targets were marked on
-the page, and which of the member's carriers is about to jump. When it does not say who is flying it is given the list sent last, and
+the page, and which of the member's carriers is about to jump. Where it asks, also what the samples that
+the commander who is flying has not sold are worth (exobiology/unsold_now.py). When it does not say who is flying it is given the list sent last, and
 whose that is. Only the member's own, always. Nothing is here unless they pressed
 "Send to EDMC".
 """
@@ -35,6 +36,7 @@ from edfinder_api import changes, my_route, playing, trip_aside
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
+from edfinder_api.exobiology import unsold_now
 from edfinder_api.haul import carrier_place, heard, keys, markets
 from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
@@ -92,6 +94,19 @@ class RouteCarrierJump(BaseModel):
     leaves_at: datetime
 
 
+class PluginUnsold(BaseModel):
+    """The samples that the commander who is flying has not sold, as the Exobiology page counts
+    them: finished ones, with the bonus where it is known to be there. No scans, and none from
+    before a hole in the journals."""
+    model_config = ConfigDict(extra="forbid")
+
+    worth_cr: int
+    samples: int
+    # Their newest line on the site, or an older time after which it has nothing that changes
+    # this. The plugin adds what its own game wrote after it.
+    as_of: Optional[datetime] = None
+
+
 class RouteMoved(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -114,6 +129,9 @@ class RouteMoved(BaseModel):
     # does not hear of a jump that was asked for on this one. Known only where the member has
     # the plugin tell where the carrier is.
     carrier_jumps: list[RouteCarrierJump] = Field(default_factory=list)
+    # Only where it was asked for, of one of the member's own commanders, and could be worked out
+    # in a moment. Nothing on board is an answer too.
+    unsold: Optional[PluginUnsold] = None
 
 
 class PluginRouteAsked(BaseModel):
@@ -127,6 +145,8 @@ class PluginRouteAsked(BaseModel):
     # Whether "Send my exploration to ED-Finder" is ticked there, and nothing else about
     # it. A plugin before 0.14.1 does not say it (haul/heard.py).
     sends_exploration: Optional[bool] = None
+    # Whether the plugin draws what is unsold. One before 0.19.0 does not say it.
+    unsold: Optional[bool] = None
     # Empty: only say what is there.
     move: Optional[RouteMove] = None
 
@@ -250,8 +270,10 @@ async def ask_plugin_route(
         if heard.box_is(key.plugin_key_id, body.sends_exploration) or key.noted:
             changes.tell(account, changes.PCS)
 
+        linked = await verified_commanders(conn, account)
+
         async def theirs() -> list[str]:
-            return [one["journal_fid"] for one in await verified_commanders(conn, account)]
+            return [one["journal_fid"] for one in linked]
         jumps = [RouteCarrierJump(carrier_id=str(one.carrier_id), callsign=one.callsign, system_name=one.jump_system_name,
                                   leaves_at=one.jump_leaves_at)
                  for one in await carrier_place.leaving(conn, account, await theirs()) if one.jump_leaves_at is not None]
@@ -260,12 +282,16 @@ async def ask_plugin_route(
             changes.tell(account, changes.STOPS)
         shown = await my_route.of_commander(conn, where, account, body.fid, theirs)
         marked = await marked_lately(conn, account)
+        # Last, as nothing here may wait for it.
+        unsold = None
+        flying = next((one for one in linked if one["journal_fid"] == body.fid), None) if body.unsold else None
+        if flying is not None and (found := await unsold_now.of(conn, account, flying["commander_id"])) is not None:
+            unsold = PluginUnsold(worth_cr=found.worth_cr, samples=found.samples, as_of=found.read_to)
         if shown is None:
-            return RouteMoved(moved=moved, newest_plugin=given_out(), targets_marked=marked, carrier_jumps=jumps)
+            return RouteMoved(moved=moved, newest_plugin=given_out(), targets_marked=marked, carrier_jumps=jumps, unsold=unsold)
         name = None
         if body.fid is None and shown.commander is not None:
-            linked = await verified_commanders(conn, account)
             name = next((one["commander_name"] for one in linked if one["journal_fid"] == shown.commander), None) \
                 if len(linked) > 1 else None
         return RouteMoved(moved=moved, route=shown, commander_name=name, newest_plugin=given_out(), targets_marked=marked,
-                          carrier_jumps=jumps, sold_out=await _sold_out(conn, shown.stops[shown.done:shown.done + 1]))
+                          carrier_jumps=jumps, unsold=unsold, sold_out=await _sold_out(conn, shown.stops[shown.done:shown.done + 1]))
