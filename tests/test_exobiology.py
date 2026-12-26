@@ -620,7 +620,7 @@ def grows_on(one: rules.Planet) -> set[str]:
 
 def test_each_species_can_grow_where_players_logged_it(everywhere):
     looked_for = {name for name, species in cells.SPECIES.items() if cells.looked_for(species)}
-    assert set(LOGGED) == looked_for and len(EVERYTHING) == 19 and STRATUM in filter(cells.looked_for, EVERYTHING)
+    assert set(LOGGED) == looked_for and len(EVERYTHING) == 20 and STRATUM in filter(cells.looked_for, EVERYTHING)
     known = {one.name: one for name in ("spansh-system-dumps", "spansh-species-sightings", "spansh-cucumisis")
              for one in every_planet(name)}
     for species, name in LOGGED.items():
@@ -832,8 +832,9 @@ def test_the_chances_of_the_others_come_true_on_planets_they_were_not_made_from(
             said, had = sum(chance for chance, _ in planets), sum(was for _, was in planets)
             luck = math.sqrt(sum(chance * (1 - chance) for chance, _ in planets))
             assert abs(said - had) <= 3 * luck + 2, (name, len(planets), said, had)
-    # Finds where the rules say no: mostly the Recepta that is there 3 or 4 times in 100.
-    assert sum(impossible) <= 13 < len(impossible) / 1000
+    # Finds where the rules say no: mostly the Recepta that is there 3 or 4 times in 100, and
+    # one Frutexa Acus in the Galactic Centre, for which it is not given.
+    assert sum(impossible) <= 14 < len(impossible) / 1000
 
 
 def test_the_star_the_distance_from_it_and_the_region_decide(everywhere):
@@ -856,9 +857,17 @@ def test_the_star_the_distance_from_it_and_the_region_decide(everywhere):
                                       (8_000.0, "clypeus-lacrimam", "clypeus-speculumi"),
                                       (None, "clypeus-speculumi", "clypeus-lacrimam")):
         assert under("F", there, moon, star_at) >= 0.98 and under("F", not_there, moon, star_at) is None
-    assert under("F", "tussock-triticum", moon, region="Elysian Shore") == 0.75
+    assert under("F", "tussock-triticum", moon, region="Elysian Shore") == 0.99
     assert under("F", "tussock-triticum", moon, region="Empyrean Straits") is None
     assert under("F", "osseus-pellebantus", moon, region="Elysian Shore") is None
+    # Nearly 20,000 finds of the two, and none between 190 and 191 K.
+    for name, region, chance in (("tussock-triticum", "Elysian Shore", 0.99), ("osseus-pellebantus", "Empyrean Straits", 0.89)):
+        assert [under("F", name, moon, region=region, temperature_k=kelvin, body_class=kind)
+                for kelvin in (190.0, 190.99, 191.0) for kind in ("Rocky body", "High metal content world")] == [None] * 4 + [chance] * 2
+    # Clypeus does start at 190 K.
+    assert under("F", "clypeus-speculumi", moon, temperature_k=190.0) == 0.99
+    assert [under("F", "frutexa-acus", moon, region=region) for region in ("Temple", "Galactic Centre", "Elysian Shore")] == [0.98, None, None]
+    assert under("K", "frutexa-acus", moon, region="Temple") is None
 
 
 def test_a_silent_record_says_the_more_the_younger_it_is(everywhere):
@@ -875,8 +884,8 @@ def test_the_cheaper_ones_are_named_but_not_looked_for(everywhere):
     """The limit is the owner's. A planet only Clypeus Margaritus and Aleoida Gravis
     could be on is not read for them, and not listed; with Stratum it names them."""
     assert {one["name"] for one in EVERYTHING if not cells.looked_for(one)} == {
-        "Aleoida Gravis", "Clypeus Lacrimam", "Clypeus Margaritus", "Osseus Discus", "Osseus Pellebantus",
-        "Recepta Umbrux", "Tussock Triticum"}
+        "Aleoida Gravis", "Clypeus Lacrimam", "Clypeus Margaritus", "Frutexa Acus", "Osseus Discus",
+        "Osseus Pellebantus", "Recepta Umbrux", "Tussock Triticum"}
     air = {7: "Thin Carbon dioxide"}
     cheap = [one for one in EVERYTHING if not cells.looked_for(one)]
     assert targets.windows(cheap, air) == []
@@ -948,10 +957,13 @@ def test_a_planet_where_several_can_grow(everywhere):
         ranking.pay(find.species["value_cr"], target.bonus) for find in target.finds if find.counted))
     assert target.pay_cr < target.pay_if_there_cr
     # Where nothing was measured, the cheaper one, to be careful; and nothing known, only the best paid.
-    under = real.unmeasured(one, {"Biological": 2})
+    # In a region without Frutexa Acus, which has been measured there and would count instead.
+    under = replace(real.unmeasured(one, {"Biological": 2}), region="Elysian Shore")
     for genera, counts in ((one.genera, "Recepta Conditivus"), (frozenset(), "Recepta Deltahedronix")):
         target = targets.ranked(EVERYTHING, replace(everywhere, planets=[replace(under, genera=genera)]), 30, NOW)[0].targets[0]
         assert [find.species["name"] for find in target.finds if find.counted] == [counts]
+    [target] = targets.ranked(EVERYTHING, replace(everywhere, planets=[replace(under, region="Temple")]), 30, NOW)[0].targets
+    assert [find.species["name"] for find in target.finds if find.counted] == ["Frutexa Acus"]
 
 
 def test_with_as_many_kinds_logged_as_it_has_signals_there_is_no_other(everywhere):

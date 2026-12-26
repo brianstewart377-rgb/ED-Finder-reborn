@@ -81,7 +81,7 @@ what the rules look at, with no name or place: kind of planet, atmosphere, gravi
 in g, temperature in K, volcanism, distance from the arrival star in light seconds,
 region of the galaxy, the star it goes round, biological signals, the kinds of life
 the surface map lists, and the species players logged there; of the last two only
-the ten kinds those species belong to. Drawn at random from 2,204 in systems that
+the eleven kinds those species belong to. Drawn at random from 2,204 in systems that
 no figure in `species_cells.json` is from; left out are those that go round a pair of
 stars, and those far out whose star is not the one they arrive at. The figures were
 made from about 59,000 others, drawn by the argument of periapsis.
