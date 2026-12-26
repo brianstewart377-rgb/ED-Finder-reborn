@@ -10,7 +10,8 @@ Nothing is asked of a PC for it, and nothing is kept for it. It is read from wha
   unticked has them all forgotten, so what is here came from one where it is ticked;
 * where their carrier is: a jump was told of (``v3_private.haul_carrier``, 046), which no other box sends.
 
-Only of the last ``LATELY``: a PC that was given away says nothing of today.
+Only of the last ``LATELY``: a PC that was given away says nothing of today. And only where another
+key was used in that time: the place and the carrier are kept by account, and with one PC they are its own.
 """
 from __future__ import annotations
 
@@ -26,7 +27,11 @@ LATELY: Final = timedelta(days=30)
 
 
 async def of(conn: Any, account_id: uuid.UUID, plugin_key_id: uuid.UUID) -> list[str]:
-    """A handful of the member's own rows, by the keys of three small tables."""
+    """At most four look-ups: a handful of the member's own rows, by the keys of three small tables."""
+    if not await conn.fetchval(
+            "SELECT EXISTS (SELECT FROM v3_identity.plugin_key WHERE account_id = $1 AND revoked_at IS NULL "
+            "AND plugin_key_id <> $2 AND last_used_at > now() - $3::interval)", account_id, plugin_key_id, LATELY):
+        return []
     found = []
     if await position.ready(conn) and await conn.fetchval(
             "SELECT EXISTS (SELECT FROM v3_private.commander_position WHERE owner_account_id = $1 AND seen_at > now() - $2::interval)",

@@ -336,13 +336,14 @@ def test_a_pc_is_told_what_another_one_of_theirs_sends(database):
         found.append(await elsewhere("laptop", elsewhere=True))
         # Only where it is asked for, and never another member's.
         found += [await elsewhere("laptop"), await elsewhere("their PC", elsewhere=True)]
+        # The place and the carrier are by account: with one PC left they are its own.
         await pcs.cancel("gaming PC")
         found.append(await elsewhere("laptop", elsewhere=True))
         return found
 
     try:
         assert through(database, scenario) == [
-            [], [], ["exploration"], ["place", "carrier", "exploration"], None, [], ["place", "carrier"]]
+            [], [], ["exploration"], ["place", "carrier", "exploration"], None, [], []]
     finally:
         database.execute("DELETE FROM v3_private.haul_carrier")
 
