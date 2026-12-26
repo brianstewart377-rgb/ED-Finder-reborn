@@ -179,6 +179,9 @@ class Spot(NamedTuple):
     kinds: "tuple[Sampled, ...]" = ()
     worth: str = ""
     unknown: int = 0
+    # Before it is mapped: what is likely there, and in short what it pays ("likely 95 M").
+    likely: str = ""
+    in_short: str = ""
 
 
 class Clock(NamedTuple):
@@ -228,7 +231,7 @@ def _planet(panel: Panel, spot: Spot) -> None:
         panel.words(spot.gravity, RED if spot.heavy else QUIET, x, down=5)
         x += wide(spot.gravity) + 14
     panel.words(spot.distance, QUIET, x, down=5)
-    panel.at_right(spot.worth, WHITE, down=5)
+    panel.at_right(spot.worth or spot.in_short, WHITE, down=5)
     panel.y += TITLE_ROW
     chips = []
     if spot.walked is False:
@@ -252,6 +255,8 @@ def _planet(panel: Panel, spot: Spot) -> None:
         panel.y += ROW
     if spot.kinds and spot.unknown:
         panel.pair("and %d more" % spot.unknown, "map it to see which", QUIET)
+    if not spot.kinds and spot.likely:
+        panel.lines(spot.likely[:1].upper() + spot.likely[1:], WHITE)
     if not spot.kinds:
         panel.pair("%s of life" % _signals(spot.left) if spot.left else "Life not counted", "map it to see which")
 
@@ -262,12 +267,14 @@ def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: int, beside: bool) -> 
         first = number == 0
         name = "Then %s" % spot.name if beside and first else spot.name
         panel.words(fitted(name, 84), ORANGE if beside or not first else WHITE)
-        panel.words(_signals(spot.left), QUIET, PAD + 90)
+        panel.words(fitted(spot.in_short, 95) or _signals(spot.left), WHITE if spot.in_short and first else QUIET, PAD + 88)
         if spot.walked is False:
-            panel.words("×5", GREEN, PAD + 172)
-        panel.at_right(spot.gravity, RED if spot.heavy else QUIET, PAD + 246)
+            panel.words("×5", GREEN, PAD + 184)
+        panel.at_right(spot.gravity, RED if spot.heavy else QUIET, PAD + 250)
         panel.at_right(spot.distance, QUIET)
         panel.y += ROW
+        if first and spot.likely and not spot.likely.startswith("little"):
+            panel.lines(spot.likely[:1].upper() + spot.likely[1:], QUIET)
     rest = more + len(spots) - len(shown)
     if rest > 0:
         panel.lines("and %d more" % rest, QUIET)
@@ -303,7 +310,9 @@ def system_panel(told: Told) -> Panel:
     if told.spots:
         panel.rule()
         if told.here is None:
-            panel.pair("Planets with life", told.nothing, QUIET)
+            # Else "104 M ×5" could be taken for five times that.
+            counted_in = any(spot.walked is False and spot.in_short for spot in told.spots[:SPOTS_SHOWN])
+            panel.pair(told.nothing[:1].upper() + told.nothing[1:] or "Planets with life", "×5 counted in" if counted_in else "", QUIET, GREEN)
         _spots(panel, told.spots, told.more, told.here is not None)
     elif told.nothing:
         panel.rule()

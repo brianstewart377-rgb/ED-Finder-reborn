@@ -170,18 +170,40 @@ Once you have scanned it, EDMC's main window says which planet with life to go t
 first. There is nothing to switch on, and it does not matter whether you start the game
 or EDMC first:
 
-- `C 2 first: 5 life signals · not walked on · 812 ls · 0.24 g`
-- `D 4: 3 life signals · not walked on · 37,885 ls · 0.24 g`
-- `C 3: 2 life signals · already walked on · 640 ls · 0.18 g`
+- `C 2 first: likely Stratum Tectonicas and 1 more, 21 M · 2 life signals · not walked on · 812 ls · 0.36 g`
+- `D 4: about 10 M in all, 1 in 10 for Concha Aureolas · 5 life signals · not walked on · 37,885 ls · 0.21 g`
+- `A 2: 1 in 7: Stratum Tectonicas 19 M, else Bacterium · 1 life signal · not walked on · 642 ls · 0.43 g`
+- `B 7: little here, about 2 M · 2 life signals · already walked on · 640 ls · 0.18 g`
 
 **not walked on** means that nobody has walked there, by the game's own word: the
 first-time bonus should still be there. `ls` is how far it is from the star you arrive
 at, and `g` its gravity. From 1 g on it says **heavy**.
 
-**First** goes by a plain rule, and is not a chance: nobody has walked there; then the
-most life signals left; of two alike a light one before a heavy one; then the nearer.
+**First** goes by a plain rule: nobody has walked there; then what the life on it pays; of
+planets within 1 million of each other a light one before a heavy one; then the nearer.
 Planets without an atmosphere come after that, because what grows there pays little.
-While you are still scanning it says **so far**, and does not change for one signal more.
+
+What the life pays is not known until you map the planet. Until then the plugin goes by what was
+on 61,600 planets that players have mapped: it looks at yours as the full spectrum scan tells it (its
+kind, air, volcanism, warmth, weight, its count of signals and the star it goes round) and says
+what was on planets like it. The sums are what everything on the planet pays together, without the
+first-time bonus:
+
+- **likely**: at least 9 in 10 planets like it had a kind of life that pays 7 million or more. The
+  best one is named where it was on 95 in 100, and how many more kinds there are.
+- **1 in 7**: so many of the planets like it had the kind it names. With one signal it is that or
+  something small, and nothing in the scan tells which: only a map does. With more signals the sum for
+  all of them comes first.
+- **little here**: hardly any planet like it had a kind of 7 million or more: at most 5 in 1,000.
+- **Nothing** is said where too few planets like it have been mapped, or its star has not been
+  scanned. Such a planet stands where others with as many signals do on average.
+
+It is what is usual and not a promise. Tried on 6,931 other planets: **likely** was right on 98 in
+100, **little here** on all but one of 1,980, and the odds came true as often as they said. In 865
+systems with a clear best planet that one stood first in 89 of 100; by the number of signals alone,
+as it was before, in 77. Once you have mapped a planet, its map takes the place of all this.
+
+While you are still scanning it says **so far**, and changes only for one that pays at least 3 million more.
 In a system that was scanned before, the game does not write the scans again: then
 nothing is said to be first.
 
@@ -258,7 +280,9 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
     first-time bonus is counted in, and it says **×5**: the game's word that nobody has is no
     promise that the bonus is paid, but it nearly always was. **Up to** is for the best paid
     species of a kind, until your first sample says which one it is.
-  - **The other planets with life**, the best first, and **the next system**.
+  - **The other planets with life**, the best first, each with what its life pays (`likely 104 M`,
+    `1 in 7: 95 M`, `about 48 M`, `little: 8 M`) or, where that is not known, its signals; and **the
+    next system**. Here the bonus is counted in where nobody has walked: the panel says **×5 counted in**.
   - **Your carrier's clock**, to the second.
   - **Unsold samples on board**, once they are worth more than 100 million: what you would lose if
     you died, and the nearest system to sell them in. As above it needs **Send my exploration to
@@ -549,5 +573,6 @@ close EDMC, start that commander's game, and open Carrier Management there.
 MIT licence: see `LICENSE`. What each species pays (`species_prices.json`) is made from the
 figures of [EDDI](https://github.com/EDCD/EDDI), copyright its contributors, Apache License 2.0:
 see `LICENSE-APACHE`. The file says which of EDDI's files, and that only those were taken. Which species
-grows where (`species_where.json`) is counted from the planets that players mapped and
+grows where (`species_where.json`), and what the life on a planet pays before it is mapped
+(`likely_worth.json`), are counted from the planets that players mapped and
 [Spansh](https://spansh.co.uk) lists.
