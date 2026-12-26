@@ -366,8 +366,12 @@ def test_every_kind_that_came_with_odyssey_has_its_pay_and_an_older_one_only_its
     assert trees.words() == "Brain Trees 1.6 M"
 
 
-def test_no_rule_or_table_of_where_species_live_is_in_the_plugin():
-    """Whether that table may go out in a download is an open question."""
+def test_the_plugin_has_only_the_counted_table_of_where_species_live_and_says_whose_finds():
+    """The owner's decision (26 December 2026): the counts from Spansh's public search may go
+    out in the download, with the credit. The site's own table of chances stays on the site."""
+    told = json.loads((PLUGIN.parent / "species_where.json").read_text(encoding="utf-8"))
+    assert "https://spansh.co.uk" in told["source"]
+    assert "https://spansh.co.uk" in (PLUGIN.parent / "README.md").read_text(encoding="utf-8")
     folder = PLUGIN.parent
     assert sorted(path.name for path in folder.glob("*.json")) == ["species_prices.json", "species_where.json"]
     words = "".join(path.read_text(encoding="utf-8") for path in folder.glob("*.py"))
