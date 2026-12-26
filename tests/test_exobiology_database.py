@@ -811,12 +811,12 @@ def test_a_station_that_moves_or_is_gone_is_not_named(lived_in):
 
 def test_the_plugin_is_told_the_same_and_the_galaxy_is_asked_once_for_each_system(lived_in, monkeypatch):
     monkeypatch.setattr(sell_now, "_found", {})
-    monkeypatch.setattr(sell_now, "_not_before", 0.0)
+    monkeypatch.setattr(sell_now, "_not_before", {})
     looked, nearest_of = [], to_sell.nearest
 
-    async def counted(connection, schema, centre, own=(), services=()):
-        looked.append(tuple(services))
-        return await nearest_of(connection, schema, centre, own, services)
+    async def counted(*asked, **more):
+        looked.append(more.get("services"))
+        return await nearest_of(*asked, **more)
     monkeypatch.setattr(to_sell, "nearest", counted)
 
     async def schema_of(_):
@@ -846,7 +846,7 @@ def test_the_plugin_is_told_the_same_and_the_galaxy_is_asked_once_for_each_syste
         assert told() is None
         monkeypatch.setattr(sell_now, "LONGEST_SECONDS", 2.0)
         assert told() is None
-        monkeypatch.setattr(sell_now, "_not_before", 0.0)
+        monkeypatch.setattr(sell_now, "_not_before", {})
         assert told().nearest == nearest(lived_in, page.nearest.system_id64).samples.nearest
     finally:
         lived_in.connection.execute("DELETE FROM v3_private.commander_position WHERE owner_account_id = %s", (MINE,))

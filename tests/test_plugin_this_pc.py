@@ -25,9 +25,9 @@ BOX = {"exploration": plugin.EXPLORE_SETTING, "place": plugin.PLACE_SETTING, "ca
 
 
 def this_pc(ticked=(), **saved):
-    config, on, told = FakeConfig(**saved), set(ticked), []
-    pc = plugin.ThisPC(lambda: config, lambda: {kind: kind in on for kind in KINDS}, lambda: told.append(1))
-    pc.on, pc.changes = on, told
+    config, on = FakeConfig(**saved), set(ticked)
+    pc = plugin.ThisPC(lambda: config, lambda: {kind: kind in on for kind in KINDS})
+    pc.on = on
     return pc
 
 
@@ -35,10 +35,10 @@ def this_pc(ticked=(), **saved):
 
 
 @pytest.mark.parametrize("ticked, last, waiting, line", [
-    (KINDS, None, 0, "This PC sends: builds, exploration, system, carrier"),
-    (["place"], "22:41", 0, "This PC sends: builds, system · last 22:41\nNot sent from here: exploration, carrier"),
-    ([], "22:41", 1, "This PC sends: builds · 1 line waiting · last 22:41\nNot sent from here: exploration, system, carrier"),
-    (KINDS, None, 3120, "This PC sends: builds, exploration, system, carrier · 3,120 lines waiting")])
+    (KINDS, None, 0, "This PC sends: builds, exploration, your location, carrier location"),
+    (["place"], "22:41", 0, "This PC sends: builds, your location · last 22:41\nNot sent from here: exploration, carrier location"),
+    ([], "22:41", 1, "This PC sends: builds · 1 line waiting · last 22:41\nNot sent from here: exploration, your location, carrier location"),
+    (KINDS, None, 3120, "This PC sends: builds, exploration, your location, carrier location · 3,120 lines waiting")])
 def test_the_line_says_what_goes_and_what_does_not(ticked, last, waiting, line):
     assert this_pc(ticked).line(last, waiting) == line
 
@@ -48,18 +48,17 @@ def test_the_line_says_what_goes_and_what_does_not(ticked, last, waiting, line):
 
 def test_only_what_another_pc_sends_and_this_one_does_not_is_offered():
     pc = this_pc(["place"])
-    assert pc.asks() and pc.offer() == ""
+    assert pc.asks() and pc.offer(pc.missing()) == ""
     pc.told(["exploration", "place", "something new"])
-    assert pc.missing() == ["exploration"] and pc.changes == [1]
-    assert pc.offer() == ("Another PC of yours also sends your exploration (jumps, scans, mapping, samples, codex entries, "
-                          "sales and deaths). This one does not.")
-    pc.told(["exploration", "place"])
-    assert pc.changes == [1]
+    assert pc.missing() == ["exploration"]
+    assert pc.offer(pc.missing()) == (
+        "In the last 30 days ED-Finder was also sent your exploration (jumps, scans, mapping, samples, codex entries, "
+        "sales and deaths). This PC does not send that now.")
     pc.told(["exploration", "carrier"])
-    assert pc.offer().count(" and where your fleet carrier is. This one") == 1
+    assert pc.offer(pc.missing()).count(" and where your fleet carrier is. This PC") == 1
     for nothing in (None, "exploration", {}, []):
         pc.told(nothing)
-        assert pc.offer() == ""
+        assert pc.offer(pc.missing()) == ""
 
 
 def test_what_is_left_or_unticked_on_purpose_is_not_said_again_until_it_is_ticked():
@@ -90,23 +89,28 @@ def test_a_pc_that_sends_all_asks_nothing():
 @pytest.fixture
 def window(edmc, monkeypatch):  # noqa: F811
     config = wiring._config()
-    pc = plugin.ThisPC(lambda: config, wiring._ticked, plugin.having("_this_pc_changed")[0]._this_pc_changed)
+    pc = plugin.ThisPC(lambda: config, wiring._ticked)
     monkeypatch.setattr(wiring, "_this_pc", pc)
     monkeypatch.setattr(wiring, "_unsold", plugin.Unsold())
     monkeypatch.setattr(wiring, "_life", types.SimpleNamespace(shown_fid=lambda: MY_FID, lines=lambda: [], done_in=lambda: None))
     edmc.start()
 
+    def hears(*kinds):
+        """ED-Finder's answer; the window looks two seconds later."""
+        pc.told(list(kinds))
+        edmc.ui["frame"].waiting[-1]()
+
     def said(name):
         widget = edmc.ui[name]
         return edmc.ui.get(name + "_text", widget)["text"].replace("\u00a0", " ") if widget.shown else None
-    return types.SimpleNamespace(pc=pc, config=config, said=said, ui=edmc.ui, edmc=edmc)
+    return types.SimpleNamespace(pc=pc, config=config, said=said, ui=edmc.ui, edmc=edmc, hears=hears)
 
 
 def test_the_window_offers_it_and_the_button_ticks_that_and_nothing_else(window):
-    assert window.said("sends") == "This PC sends: builds\nNot sent from here: exploration, system, carrier"
+    assert window.said("sends") == "This PC sends: builds\nNot sent from here: exploration, your location, carrier location"
     assert window.said("offer") is None
-    window.pc.told(["exploration", "carrier"])
-    assert window.said("offer").startswith("Another PC of yours also sends your exploration (")
+    window.hears("exploration", "carrier")
+    assert window.said("offer").startswith("In the last 30 days ED-Finder was also sent your exploration (")
     # Until the button is pressed nothing is ticked.
     assert not any(window.config.get_str(name) == YES for name in BOX.values())
     Button.made[plugin.TICK_HERE]()
@@ -116,24 +120,44 @@ def test_the_window_offers_it_and_the_button_ticks_that_and_nothing_else(window)
     choice = plugin.ExploreChoice(lambda: window.config)
     assert choice.deaths() and choice.codex() and not choice.must_say()
     assert window.said("offer") is None
-    assert window.said("sends") == "This PC sends: builds, exploration, carrier\nNot sent from here: system"
+    assert window.said("sends") == "This PC sends: builds, exploration, carrier location\nNot sent from here: your location"
     assert "Send past journals" in window.ui["status"]["text"]
 
 
-def test_leaving_it_ticks_nothing_and_is_remembered(window):
+@pytest.mark.parametrize("button", [plugin.TICK_HERE, plugin.LEAVE_IT])
+def test_a_button_is_for_what_its_line_says_and_not_for_what_came_in_since(window, button):
+    window.hears("carrier")
+    window.pc.told(["carrier", "exploration"])
+    Button.made[button]()
+    assert not window.config.get_str(BOX["exploration"]) and "exploration" not in window.pc.left()
+    assert window.said("offer").startswith("In the last 30 days ED-Finder was also sent your exploration (")
+
+
+def test_the_thread_that_hears_of_it_never_wakes_the_window(window, monkeypatch):
+    """Tk's event_generate waits for the main thread, and that may wait for the stops' lock (seen
+    with a real Tk: EDMC hung)."""
+    def woken(*_, **__):
+        raise AssertionError("the window was woken")
+    monkeypatch.setattr(window.ui["frame"], "event_generate", woken, raising=False)
     window.pc.told(["exploration"])
+
+
+def test_leaving_it_ticks_nothing_and_is_remembered(window):
+    window.hears("exploration")
     Button.made[plugin.LEAVE_IT]()
     assert window.said("offer") is None and not window.config.get_str(BOX["exploration"])
+    # Nor by the line that comes with a finished sample.
+    assert not plugin.ExploreChoice(lambda: window.config).may_say_not_sent()
     window.edmc.start()
-    window.pc.told([])
-    window.pc.told(["exploration"])
+    window.hears()
+    window.hears("exploration")
     assert window.said("offer") is None
 
 
 def test_without_a_key_only_the_line_about_the_key_is_there(window):
     window.config.set(plugin.KEY_SETTING, "")
     window.edmc.start()
-    window.pc.told(["exploration"])
+    window.hears("exploration")
     assert window.said("sends") is None and window.said("offer") is None
     assert window.ui["status"]["text"] == "Add your key in Settings"
 

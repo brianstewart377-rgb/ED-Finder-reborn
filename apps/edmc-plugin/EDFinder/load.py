@@ -184,7 +184,7 @@ if WHOLE:
     from edfinder_this_pc import ThisPC
     from edfinder_unsold import Unsold
     from edfinder_watcher import Watcher
-    from edfinder_window import _say_not_sent, _show_newer, _show_site, _stops_changed, _this_pc_changed
+    from edfinder_window import _say_not_sent, _show_newer, _show_site, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
         _life_changed, _post, _settings, _target_changed, _target_choice, _tell, _unread)
@@ -206,7 +206,7 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._game_runs = _game_running
     wiring._carriers = Carriers()
     wiring._unsold = Unsold()
-    wiring._this_pc = ThisPC(_config, wiring._ticked, _this_pc_changed)
+    wiring._this_pc = ThisPC(_config, wiring._ticked)
     if route is not None:
         wiring._route = route.Route(_ask_route, _settings, safe_address, _config, _game_running,
                                     explores=lambda: _explore_choice().on(), wants_unsold=wiring._wants_unsold,

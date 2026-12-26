@@ -35,7 +35,8 @@ LONGEST_SECONDS: Final = 2.0
 KEPT_MAX: Final = 200
 
 _found: dict[int, tuple[float, to_sell.Places]] = {}
-_not_before = 0.0
+# By the account: one member's trouble is not another's.
+_not_before: dict[uuid.UUID, float] = {}
 
 
 async def _look(connection: Any, account_id: uuid.UUID, whose: targets.Whose) -> Optional[to_sell.Places]:
@@ -62,13 +63,12 @@ async def _look(connection: Any, account_id: uuid.UUID, whose: targets.Whose) ->
 async def of(connection: Any, account_id: uuid.UUID, whose: targets.Whose) -> Optional[to_sell.Places]:
     """For one of the member's own commanders; the caller knows that. None where it is not known
     where they are, or it could not be found in a moment. Call it outside a transaction."""
-    global _not_before
-    if time.monotonic() < _not_before:
+    if time.monotonic() < _not_before.get(account_id, 0.0):
         return None
     try:
         async with asyncio.timeout(LONGEST_SECONDS):
             return await _look(connection, account_id, whose)
     except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError) as error:
         log.warning("exobiology: where to sell could not be looked for, for the plugin: %s", type(error).__name__)
-        _not_before = time.monotonic() + AFTER_TROUBLE
+        _not_before[account_id] = time.monotonic() + AFTER_TROUBLE
         return None

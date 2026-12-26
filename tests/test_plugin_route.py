@@ -603,11 +603,20 @@ def test_what_is_unsold_and_what_another_pc_sends_are_asked_for_only_where_they_
     pilot.route.wants_elsewhere = lambda: True
     pilot.later()
     assert pilot.site.asked[-1]["elsewhere"] is True and len(others) == 3
-    # An ED-Finder from before 0.21.0 refuses the newer two: it is asked again without them.
+    # Told with no lock held: the window may be waiting for it.
+    free = []
+    pilot.route.on_elsewhere = lambda told: free.append(pilot.route.lock.acquire(blocking=False) and not pilot.route.lock.release())
+    pilot.later()
+    assert free == [True]
+    # An ED-Finder from before 0.21.0 refuses the newer two: it is asked again without them, for an hour.
     pilot.site.answers = [422]
     assert pilot.later() == 0
     pilot.later(0)
     assert pilot.site.asked[-1]["unsold"] is True and not {"sell", "elsewhere"} & set(pilot.site.asked[-1])
+    pilot.later(plugin.route.MORE_AGAIN_SECONDS)
+    assert {"sell", "elsewhere"} <= set(pilot.site.asked[-1])
+    pilot.site.answers = [422]
+    assert pilot.later() == 0
     # And one from before 0.19.0 the other too, and the stops come.
     pilot.site.answers = [422]
     assert pilot.later() == 0

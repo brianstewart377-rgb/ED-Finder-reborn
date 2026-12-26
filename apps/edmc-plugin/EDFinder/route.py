@@ -59,6 +59,7 @@ ADDRESS = "/api/v1/plugin/route"
 # What was bought at the stop being worked on, kept so that EDMC can be closed meanwhile.
 BOUGHT_SETTING = "edfinder_route_bought"
 
+MORE_AGAIN_SECONDS = 3600
 GAME_EVERY_SECONDS = 60.0
 IDLE_EVERY_SECONDS = 300.0
 AGAIN_SECONDS = (60, 300, 900)
@@ -221,11 +222,11 @@ class Route:
         self.wants_unsold = wants_unsold
         self.on_unsold: Callable[[Any, Any], None] = lambda pilot, told: None
         self.asks_unsold = True
-        # And whether to ask what another PC of the member's sends. ``asks_more``: both the place to sell
-        # and that, which an ED-Finder from before plugin 0.21.0 refuses to be asked.
+        # And whether to ask what another PC of the member's sends. ``more_not_before``: an ED-Finder
+        # from before plugin 0.21.0 refuses both the place to sell and that, and is asked again later.
         self.wants_elsewhere = wants_elsewhere
         self.on_elsewhere: Callable[[Any], None] = lambda told: None
-        self.asks_more = True
+        self.more_not_before = 0.0
         # Whether the box for exploration is ticked on this PC.
         self.explores = explores
         self.settings = settings
@@ -611,15 +612,17 @@ class Route:
             body["sends_exploration"] = self.explores()
         if self.asks_unsold and "fid" in body and self.wants_unsold():
             body["unsold"] = True
-            if self.asks_more:
+            if now >= self.more_not_before:
                 body["sell"] = True
-        if self.asks_more and self.wants_elsewhere():
+        if now >= self.more_not_before and self.wants_elsewhere():
             body["elsewhere"] = True
         try:
             answer = self.ask(site.rstrip("/") + ADDRESS, body, key)
             status, more = answer if isinstance(answer, tuple) else (answer, None)
             if status == 200:
                 self._take(more["route"], asked, pilot, more)
+                # Not with the lock held, whatever is done with it: the window waits for that lock.
+                self.on_elsewhere(more.get("sent_elsewhere"))
         except Exception as failure:  # noqa: BLE001 - any failure means "try later"
             logger.info("ED-Finder: asking for the stops failed: %s", failure)
             return self._failed()
@@ -627,7 +630,7 @@ class Route:
             self.refused = True
             return WAIT_MOST_SECONDS
         if status == 422 and ("sell" in body or "elsewhere" in body):
-            self.asks_more = False
+            self.more_not_before = now + MORE_AGAIN_SECONDS
             return 0.0
         if status == 422 and "unsold" in body:
             # An ED-Finder from before plugin 0.19.0.
@@ -672,7 +675,6 @@ class Route:
             self.sold_out = sold_out_in(more.get("sold_out"))
             self.on_carriers(more.get("carrier_jumps"))
             self.on_unsold(pilot, more.get("unsold"))
-            self.on_elsewhere(more.get("sent_elsewhere"))
             whose = str(more.get("commander_name") or "") if pilot is None else ""
             if whose != self.whose:
                 self.whose = whose

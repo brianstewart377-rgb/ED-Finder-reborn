@@ -41,14 +41,11 @@ def _show_this_pc(_event: Any = None) -> None:
     # Without a key nothing is sent at all, and the line above says that.
     said = here.line(sender.taken_at, sender.stuck()) if sender is not None else here.line()
     _show_lines("sends", said if _settings()[0] else "")
-    offer = here.offer() if _settings()[0] else ""
+    # What is said is kept: the buttons are for that, whatever has come in since.
+    _ui["offered"] = here.missing() if _settings()[0] else []
+    offer = here.offer(_ui["offered"])
     _ui["offer_text"]["text"] = offer
     _show_or_hide("offer", bool(offer))
-
-
-def _this_pc_changed() -> None:
-    """From any thread."""
-    wiring._wake_window("<<EDFinderStatus>>")
 
 
 def explore_chosen(on: bool, seen: bool) -> None:
@@ -65,9 +62,7 @@ def explore_chosen(on: bool, seen: bool) -> None:
 
 def _tick_here_too() -> None:
     """What the line above the button names is ticked on this PC, and nothing else."""
-    if wiring._this_pc is None:
-        return
-    missing = wiring._this_pc.missing()
+    missing = _ui.get("offered") or []
     for kind in missing:
         if kind == "exploration":
             explore_chosen(True, seen=True)
@@ -82,8 +77,12 @@ def _tick_here_too() -> None:
 
 
 def _leave_it() -> None:
+    left = _ui.get("offered") or []
     if wiring._this_pc is not None:
-        wiring._this_pc.leave(wiring._this_pc.missing())
+        wiring._this_pc.leave(left)
+    if "exploration" in left:
+        _explore_choice().leave_empty()
+        _answered_not_sent()
     _show_this_pc()
 
 
@@ -176,6 +175,7 @@ def _show_planets(_event: Any = None) -> None:
 def _look_at_the_carriers() -> None:
     """A minute less, now and then; and what is on board, which changes as rarely."""
     _show_unsold()
+    _show_this_pc()
     _show_lines("carriers", "\n".join(wiring._carriers.lines()) if wiring._carriers is not None else "")
     _ui["frame"].after(CARRIERS_EVERY_MS, _look_at_the_carriers)
 
@@ -373,7 +373,7 @@ def plugin_app(parent: Any) -> Any:
     _ui["unread_text"].grid(row=0, column=0, sticky=tk.W)
     tk.Button(_ui["unread"], text="OK, read", command=_put_unread_away).grid(row=1, column=0, sticky=tk.W)
     _ui["frame"] = frame
-    frame.bind("<<EDFinderStatus>>", lambda event: (_show_status(event), _show_this_pc(event)))
+    frame.bind("<<EDFinderStatus>>", _show_status)
     frame.bind("<<EDFinderTarget>>", _show_target)
     frame.bind("<<EDFinderNewer>>", _show_newer)
     frame.bind("<<EDFinderPlanets>>", _show_planets)

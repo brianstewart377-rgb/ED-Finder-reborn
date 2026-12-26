@@ -287,6 +287,11 @@ class ExploreChoice:
         """Whether to say that the box is empty: not to a member who left it so."""
         return not self.on() and self.config().get_str(NOT_SENT_SETTING) != LEFT_EMPTY
 
+    def leave_empty(self) -> None:
+        """They have said so with a button."""
+        if not self.on():
+            self.config().set(NOT_SENT_SETTING, LEFT_EMPTY)
+
     def said_not_sent(self) -> None:
         self.config().set(NOT_SENT_SETTING, TOLD)
 

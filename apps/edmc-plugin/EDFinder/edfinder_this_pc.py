@@ -18,8 +18,8 @@ from edfinder_target import in_words
 # the line and what it is in full, for the button: it is what they say yes to.
 SENT_KINDS = {
     "exploration": ("exploration", "your exploration (jumps, scans, mapping, samples, codex entries, sales and deaths)"),
-    "place": ("system", "which system you are in"),
-    "carrier": ("carrier", "where your fleet carrier is"),
+    "place": ("your location", "which system you are in"),
+    "carrier": ("carrier location", "where your fleet carrier is"),
 }
 # Those that the member wants to leave as they are on this PC, by the same words.
 LEFT_SETTING = "edfinder_plugin_left_here"
@@ -28,10 +28,10 @@ TICK_HERE, LEAVE_IT = "Send it from this PC too", "Leave it"
 
 class ThisPC:
     """``ticked()`` says of each kind whether its box is ticked. Told by the thread that asks for
-    the stops, asked by the window."""
+    the stops. The window looks here by itself, every two seconds: that thread never wakes it."""
 
-    def __init__(self, config: Callable[[], Any], ticked: "Callable[[], dict[str, bool]]", on_change: Callable[[], None]):
-        self.config, self.ticked, self.on_change = config, ticked, on_change
+    def __init__(self, config: Callable[[], Any], ticked: "Callable[[], dict[str, bool]]"):
+        self.config, self.ticked = config, ticked
         self.elsewhere: "frozenset[str]" = frozenset()
 
     def left(self) -> "set[str]":
@@ -55,20 +55,18 @@ class ThisPC:
         return any(not ticked.get(kind) and kind not in left for kind in SENT_KINDS)
 
     def told(self, said: Any) -> None:
-        found = frozenset(kind for kind in said if kind in SENT_KINDS) if isinstance(said, list) else frozenset()
-        if found != self.elsewhere:
-            self.elsewhere = found
-            self.on_change()
+        self.elsewhere = frozenset(kind for kind in said if kind in SENT_KINDS) if isinstance(said, list) else frozenset()
 
     def missing(self) -> "list[str]":
         """What another PC sends and this one does not, and is not meant to be so."""
         ticked, left = self.ticked(), self.left()
         return [kind for kind in SENT_KINDS if kind in self.elsewhere and not ticked.get(kind) and kind not in left]
 
-    def offer(self) -> str:
-        """The words above the button; nothing where there is nothing to say."""
-        missing = self.missing()
-        return "Another PC of yours also sends %s. This one does not." % in_words(
+    @staticmethod
+    def offer(missing: "list[str]") -> str:
+        """The words above the button; nothing where there is nothing to say. Not that another PC
+        sends it: a key that was replaced on this one looks the same to ED-Finder."""
+        return "In the last 30 days ED-Finder was also sent %s. This PC does not send that now." % in_words(
             [SENT_KINDS[kind][1] for kind in missing]) if missing else ""
 
     def line(self, last: Optional[str] = None, waiting: int = 0) -> str:

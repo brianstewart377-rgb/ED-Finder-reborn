@@ -11,22 +11,37 @@ Nothing is asked of a PC for it, and nothing is kept for it. It is read from wha
 * where their carrier is: a jump was told of (``v3_private.haul_carrier``, 046), which no other box sends.
 
 Only of the last ``LATELY``: a PC that was given away says nothing of today. And only where another
-key was used in that time: the place and the carrier are kept by account, and with one PC they are its own.
+key was used in that time: the place and the carrier are kept by account, and with one PC they are its own. A key
+that was replaced and not cancelled looks like another PC, so the plugin does not say that it is one.
 """
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Any, Final
+import logging
+from typing import Any, Final, Optional
 import uuid
+
+import asyncpg
 
 from edfinder_api.exobiology import position
 from edfinder_api.haul import carrier_place, heard
 
 PLACE, CARRIER, EXPLORATION = "place", "carrier", "exploration"
+log = logging.getLogger("ed_finder")
 LATELY: Final = timedelta(days=30)
 
 
-async def of(conn: Any, account_id: uuid.UUID, plugin_key_id: uuid.UUID) -> list[str]:
+async def of(conn: Any, account_id: uuid.UUID, plugin_key_id: uuid.UUID) -> Optional[list[str]]:
+    """None where the database refuses: the stops are what the plugin asks for. Call it outside a
+    transaction."""
+    try:
+        return await _look(conn, account_id, plugin_key_id)
+    except asyncpg.PostgresError as error:
+        log.warning("plugin: what another PC sends could not be read: %s", type(error).__name__)
+        return None
+
+
+async def _look(conn: Any, account_id: uuid.UUID, plugin_key_id: uuid.UUID) -> list[str]:
     """At most four look-ups: a handful of the member's own rows, by the keys of three small tables."""
     if not await conn.fetchval(
             "SELECT EXISTS (SELECT FROM v3_identity.plugin_key WHERE account_id = $1 AND revoked_at IS NULL "

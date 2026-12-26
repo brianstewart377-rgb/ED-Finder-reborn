@@ -462,20 +462,23 @@ journal file ED-Finder has taken, so a line is not sent again and again.
 EDMC's main window always says what goes to ED-Finder from this PC, what does not, and when
 ED-Finder last took something:
 
-- `This PC sends: builds, exploration, system · last 22:41`
-- `Not sent from here: carrier`
+- `This PC sends: builds, exploration, your location · last 22:41`
+- `Not sent from here: carrier location`
+
+**builds** is what always goes, with your carrier's cargo and fuel (**What it sends**, below); the others are the
+boxes in the **ED-Finder** tab. **your location** is each system you jump to.
 
 When something could not be sent it says how many lines wait: they go when ED-Finder can be reached.
 
 **With EDMC on two PCs** each has boxes of its own, and it is easily missed that one of them is
-silent. So when another PC of yours sends something that this one does not, a line says what, with
-two buttons:
+silent. So when ED-Finder was sent something in the last 30 days, with another key of yours in use, that this PC
+does not send, a line says what, with two buttons:
 
 - **Send it from this PC too** ticks those boxes here, and no others. It is the same as ticking them in
   the **ED-Finder** tab. For older flights press **Send past journals** after it.
 - **Leave it**: it is not said again. A box you untick yourself is left alone too.
 
-ED-Finder knows that from what came in the last 30 days, and is told nothing for it.
+It needs a key of its own on each PC. ED-Finder knows it from what has come, and is told nothing for it.
 
 ## Two commanders at once
 
