@@ -36,8 +36,8 @@ def this_pc(ticked=(), **saved):
 
 @pytest.mark.parametrize("ticked, last, waiting, line", [
     (KINDS, None, 0, "This PC sends: builds, exploration, your location, carrier location"),
-    (["place"], "22:41", 0, "This PC sends: builds, your location · last 22:41\nNot sent from here: exploration, carrier location"),
-    ([], "22:41", 1, "This PC sends: builds · 1 line waiting · last 22:41\nNot sent from here: exploration, your location, carrier location"),
+    (["place"], "22:41", 0, "This PC sends, last at 22:41: builds, your location\nNot sent from here: exploration, carrier location"),
+    ([], "22:41", 1, "This PC sends, last at 22:41: builds · 1 line waiting\nNot sent from here: exploration, your location, carrier location"),
     (KINDS, None, 3120, "This PC sends: builds, exploration, your location, carrier location · 3,120 lines waiting")])
 def test_the_line_says_what_goes_and_what_does_not(ticked, last, waiting, line):
     assert this_pc(ticked).line(last, waiting) == line

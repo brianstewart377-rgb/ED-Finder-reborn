@@ -462,7 +462,7 @@ journal file ED-Finder has taken, so a line is not sent again and again.
 EDMC's main window always says what goes to ED-Finder from this PC, what does not, and when
 ED-Finder last took something:
 
-- `This PC sends: builds, exploration, your location · last 22:41`
+- `This PC sends, last at 22:41: builds, exploration, your location`
 - `Not sent from here: carrier location`
 
 **builds** is what always goes, with your carrier's cargo and fuel (**What it sends**, below); the others are the

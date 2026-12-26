@@ -75,9 +75,7 @@ class ThisPC:
         ticked = self.ticked()
         on = ["builds"] + [SENT_KINDS[kind][0] for kind in SENT_KINDS if ticked.get(kind)]
         off = [SENT_KINDS[kind][0] for kind in SENT_KINDS if not ticked.get(kind)]
-        parts = ["This PC sends: %s" % ", ".join(on)]
+        parts = ["This PC sends%s: %s" % (", last at %s" % last if last else "", ", ".join(on))]
         if waiting:
             parts.append("%s line%s waiting" % ("{:,}".format(waiting), "" if waiting == 1 else "s"))
-        if last:
-            parts.append("last %s" % last)
         return " · ".join(parts) + ("\nNot sent from here: %s" % ", ".join(off) if off else "")
