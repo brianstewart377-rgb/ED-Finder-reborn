@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from edfinder_missed import Taken
     from edfinder_target import NextTarget
 
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
@@ -299,7 +299,15 @@ class Sender:
         self.lost = {"events": 0, "lines of your exploration": 0}
         # Why nothing is being sent, as last said in the window.
         self.held: Optional[str] = None
+        # When ED-Finder last took something from this PC, by the clock on the wall.
+        self.taken_at: Optional[str] = None
         self.thread: Optional[threading.Thread] = None
+
+    def stuck(self) -> int:
+        """How many lines wait because they could not be sent; 0 while all goes as it should."""
+        if self.held or self.key_refused or self.failures or self.explore_failures:
+            return len(self.items) + len(self.explored)
+        return 0
 
     # Called from EDMC's main thread, or from the past-journals thread.
     def add(self, fid: str, event: dict, docked: Optional[dict]) -> None:
@@ -554,6 +562,7 @@ class Sender:
             else:
                 self.kept.missed(batch.lines, refused=True)
         if status == 200:
+            self.taken_at = time.strftime("%H:%M")
             batch.taken()
             refused = self.refused_in(batch, receipt)
             self.explore_sent += self.answered(batch, receipt, refused)
@@ -600,6 +609,7 @@ class Sender:
                 return
             self.places_told[fid] = place.at
             if status == 200:
+                self.taken_at = time.strftime("%H:%M")
                 self.tell(self.with_refused("Sent: you are in %s · %s" % (
                     place.name, time.strftime("%H:%M"))))
             elif status == 403:
@@ -683,6 +693,7 @@ class Sender:
                 return False
             self.forget(batch.last)
             if status == 200:
+                self.taken_at = time.strftime("%H:%M")
                 refused = self.refused_in(batch, receipt)
                 self.sent += self.answered(batch, receipt, refused)
                 self.refused += refused

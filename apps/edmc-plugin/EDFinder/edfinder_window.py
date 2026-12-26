@@ -12,10 +12,11 @@ import edfinder_wiring as wiring
 from edfinder_choices import DEATHS_LINE, NEWER_LINE, NOT_SENT_LINE
 from edfinder_past import queue_past_journals
 from edfinder_watcher import changes_what_is_on_board
+from edfinder_this_pc import LEAVE_IT, TICK_HERE
 from edfinder_wiring import (
-    DEFAULT_SITE, _copy_choice, _explore_choice, _journal_folder, _settings, _status, _tell, _ui, _unread)
+    DEFAULT_SITE, _carrier_choice, _choice, _copy_choice, _explore_choice, _journal_folder, _settings, _status, _tell, _ui, _unread)
 
-COPY, COPIED = "Copy name", "Copied"
+COPY, COPIED, COPY_LARGE = "Copy name", "Copied", "Copy name (large pad)"
 # EDMC's window is as wide as the widest line in it: a longer one goes on below, so that
 # the window does not grow and shrink with what is said. The first stands beside a name.
 WIDEST, WIDEST_STATUS = 420, 350
@@ -29,6 +30,91 @@ def _show_status(_event: Any = None) -> None:
     if text is not None and _ui.get("status") is not None:
         _ui["status"]["text"] = text
         _show_unread()
+        _show_this_pc()
+
+
+def _show_this_pc(_event: Any = None) -> None:
+    """What this PC sends, always; and what only another PC does."""
+    here, sender = wiring._this_pc, wiring._sender
+    if here is None or _ui.get("sends") is None:
+        return
+    # Without a key nothing is sent at all, and the line above says that.
+    said = here.line(sender.taken_at, sender.stuck()) if sender is not None else here.line()
+    _show_lines("sends", said if _settings()[0] else "")
+    # What is said is kept: the buttons are for that, whatever has come in since.
+    _ui["offered"] = here.missing() if _settings()[0] else []
+    offer = here.offer(_ui["offered"])
+    _ui["offer_text"]["text"] = offer
+    _show_or_hide("offer", bool(offer))
+
+
+def explore_chosen(on: bool, seen: bool) -> None:
+    """The box of exploration, by the settings or by the button here, and what hangs on it."""
+    _explore_choice().choose(on, seen=seen)
+    _show_deaths_line()
+    _answered_not_sent()
+    if _explore_choice().on():
+        _unread().take_back("past")
+    if _explore_choice().codex() or not _explore_choice().on():
+        _unread().take_back("codex")
+    _show_unread()
+
+
+def _tick_here_too() -> None:
+    """What the line above the button names is ticked on this PC, and nothing else."""
+    missing = _ui.get("offered") or []
+    for kind in missing:
+        if kind == "exploration":
+            explore_chosen(True, seen=True)
+        else:
+            {"place": _choice, "carrier": _carrier_choice}[kind]().choose(True)
+    for one in (wiring._sender, wiring._target):
+        if one is not None:
+            one.settings_changed()
+    _tell("Sent from this PC too, from now on" + (
+        ". For older flights press Send past journals" if "exploration" in missing else ""))
+    _show_this_pc()
+
+
+def _leave_it() -> None:
+    left = _ui.get("offered") or []
+    if wiring._this_pc is not None:
+        wiring._this_pc.leave(left)
+    if "exploration" in left:
+        _explore_choice().leave_empty()
+        _answered_not_sent()
+    _show_this_pc()
+
+
+def _show_unsold() -> None:
+    """What is on board and where to sell it, with a button for each system's name."""
+    if _ui.get("unsold") is None:
+        return
+    worth, buyers = wiring._on_board()
+    _show_or_hide("unsold", bool(worth))
+    if not worth:
+        return
+    said = "Unsold samples on board: %s" % worth
+    if buyers:
+        said += "\nSell at %s" % whole_parts(buyers[0].words())
+        said += "\nLarge pad: %s" % whole_parts(buyers[1].words()) if len(buyers) > 1 else ""
+    _ui["unsold_text"]["text"] = said
+    for number, name in enumerate(("unsold_copy", "unsold_copy_large")):
+        _show_or_hide(name, number < len(buyers))
+    names = tuple(one.system for one in buyers)
+    if names != _ui.get("unsold_systems"):
+        _ui["unsold_systems"] = names
+        _ui["unsold_copy"]["text"] = COPY
+        _ui["unsold_copy_large"]["text"] = COPY_LARGE
+
+
+def _copy_buyer(number: int, button: str) -> None:
+    frame, names = _ui.get("frame"), _ui.get("unsold_systems") or ()
+    if frame is None or number >= len(names):
+        return
+    frame.clipboard_clear()
+    frame.clipboard_append(names[number])
+    _ui[button]["text"] = COPIED
 
 
 def _show_unread() -> None:
@@ -87,7 +173,9 @@ def _show_planets(_event: Any = None) -> None:
 
 
 def _look_at_the_carriers() -> None:
-    """A minute less, now and then."""
+    """A minute less, now and then; and what is on board, which changes as rarely."""
+    _show_unsold()
+    _show_this_pc()
     _show_lines("carriers", "\n".join(wiring._carriers.lines()) if wiring._carriers is not None else "")
     _ui["frame"].after(CARRIERS_EVERY_MS, _look_at_the_carriers)
 
@@ -216,18 +304,28 @@ def plugin_app(parent: Any) -> Any:
     _ui["status"] = tk.Label(frame, text="Waiting for the game" if _settings()[0] else "Add your key in Settings",
                              anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST_STATUS)
     _ui["status"].grid(row=0, column=1, sticky=tk.EW)
+    _ui["sends"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
+    _ui["sends"].grid(row=1, column=0, columnspan=2, sticky=tk.EW)
+    _ui["offer"] = tk.Frame(frame)
+    _ui["offer"].grid(row=10, column=0, columnspan=2, sticky=tk.EW)
+    _ui["offer_text"] = tk.Label(_ui["offer"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
+    _ui["offer_text"].grid(row=0, column=0, sticky=tk.W)
+    answers = tk.Frame(_ui["offer"])
+    answers.grid(row=1, column=0, sticky=tk.W)
+    tk.Button(answers, text=TICK_HERE, command=_tick_here_too).grid(row=0, column=0, sticky=tk.W)
+    tk.Button(answers, text=LEAVE_IT, command=_leave_it).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["site"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
-    _ui["site"].grid(row=1, column=0, columnspan=2, sticky=tk.EW)
+    _ui["site"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
     _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
-    _ui["goods"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
+    _ui["goods"].grid(row=3, column=0, columnspan=2, sticky=tk.EW)
     if wiring._route is not None:
-        wiring._route.attach(frame, 3)
+        wiring._route.attach(frame, 4)
     _ui["carriers"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
-    _ui["carriers"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
+    _ui["carriers"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
     _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
-    _ui["planets"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
+    _ui["planets"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
     _ui["target"] = tk.Frame(frame)
-    _ui["target"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
+    _ui["target"].grid(row=7, column=0, columnspan=2, sticky=tk.EW)
     _ui["target_text"] = tk.Label(_ui["target"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["target_text"].grid(row=0, column=0, sticky=tk.W)
     _ui["target_buttons"] = tk.Frame(_ui["target"])
@@ -235,17 +333,27 @@ def plugin_app(parent: Any) -> Any:
     _ui["target_copy"] = tk.Button(_ui["target_buttons"], text=COPY, command=_copy_target)
     _ui["target_copy"].grid(row=0, column=0, sticky=tk.W)
     tk.Button(_ui["target_buttons"], text="Skip", command=_skip_target).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+    _ui["unsold"] = tk.Frame(frame)
+    _ui["unsold"].grid(row=8, column=0, columnspan=2, sticky=tk.EW)
+    _ui["unsold_text"] = tk.Label(_ui["unsold"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
+    _ui["unsold_text"].grid(row=0, column=0, sticky=tk.W)
+    copies = tk.Frame(_ui["unsold"])
+    copies.grid(row=1, column=0, sticky=tk.W)
+    _ui["unsold_copy"] = tk.Button(copies, text=COPY, command=lambda: _copy_buyer(0, "unsold_copy"))
+    _ui["unsold_copy"].grid(row=0, column=0, sticky=tk.W)
+    _ui["unsold_copy_large"] = tk.Button(copies, text=COPY_LARGE, command=lambda: _copy_buyer(1, "unsold_copy_large"))
+    _ui["unsold_copy_large"].grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["deaths"] = tk.Frame(frame)
-    _ui["deaths"].grid(row=7, column=0, columnspan=2, sticky=tk.EW)
+    _ui["deaths"].grid(row=9, column=0, columnspan=2, sticky=tk.EW)
     tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST).grid(
         row=0, column=0, sticky=tk.W)
     tk.Button(_ui["deaths"], text="OK, send deaths too", command=_agree_to_deaths).grid(row=1, column=0, sticky=tk.W)
     # In the same place: that one is for a ticked box, and this one for an empty one.
     _ui["not_sent"] = tk.Label(frame, text=NOT_SENT_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
-    _ui["not_sent"].grid(row=7, column=0, columnspan=2, sticky=tk.EW)
+    _ui["not_sent"].grid(row=9, column=0, columnspan=2, sticky=tk.EW)
     _ui["not_sent"].grid_remove()
     buttons = tk.Frame(frame)
-    buttons.grid(row=8, column=0, columnspan=2, sticky=tk.W)
+    buttons.grid(row=11, column=0, columnspan=2, sticky=tk.W)
     tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)
     tk.Button(buttons, text="Open Haul page", command=_open_haul_page).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     if wiring._tracker is not None:
@@ -253,14 +361,14 @@ def plugin_app(parent: Any) -> Any:
         show.grid(row=0, column=2, sticky=tk.W, padx=(6, 0))
         wiring._tracker.attach(show, _ui["status"])
     _ui["newer"] = tk.Frame(frame)
-    _ui["newer"].grid(row=9, column=0, columnspan=2, sticky=tk.EW)
+    _ui["newer"].grid(row=12, column=0, columnspan=2, sticky=tk.EW)
     _ui["newer_text"] = tk.Label(_ui["newer"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["newer_text"].grid(row=0, column=0, columnspan=2, sticky=tk.W)
     tk.Button(_ui["newer"], text="Open Account page", command=_get_newer).grid(row=1, column=0, sticky=tk.W)
     tk.Button(_ui["newer"], text="Not now", command=_put_newer_away).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
     # Below the button whose end it can be about.
     _ui["unread"] = tk.Frame(frame)
-    _ui["unread"].grid(row=10, column=0, columnspan=2, sticky=tk.EW)
+    _ui["unread"].grid(row=13, column=0, columnspan=2, sticky=tk.EW)
     _ui["unread_text"] = tk.Label(_ui["unread"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=WIDEST)
     _ui["unread_text"].grid(row=0, column=0, sticky=tk.W)
     tk.Button(_ui["unread"], text="OK, read", command=_put_unread_away).grid(row=1, column=0, sticky=tk.W)
@@ -273,6 +381,7 @@ def plugin_app(parent: Any) -> Any:
     frame.bind("<Map>", _on_the_screen)
     for name in ("site", "goods", "planets"):
         _show_lines(name, "")
+    _show_this_pc()
     _look_at_the_carriers()
     _on_the_screen()
     _show_deaths_line()

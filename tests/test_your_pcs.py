@@ -315,6 +315,40 @@ def test_each_pc_says_who_is_played_there_and_which_sends_no_exploration(databas
 
 
 @pg
+def test_a_pc_is_told_what_another_one_of_theirs_sends(database):
+    async def scenario(pcs):
+        async def elsewhere(pc, **more):
+            answer = await pcs.client.post("/api/v1/plugin/route", json={"fid": ONE_FID, **more},
+                                           headers={"Authorization": "Bearer %s" % pcs.keys[pc][1]})
+            assert answer.status_code == 200, answer.text
+            return answer.json()["sent_elsewhere"]
+        found = [await elsewhere("laptop", elsewhere=True)]
+        # Of long ago, and of this PC's own: neither says anything of another today.
+        await pcs.explores("gaming PC", ago(60 * 24 * 40))
+        await pcs.explores("laptop", ago(20))
+        found.append(await elsewhere("laptop", elsewhere=True))
+        await pcs.explores("gaming PC", ago(10), fid=TWO_FID)
+        found.append(await elsewhere("laptop", elsewhere=True))
+        assert await pcs.post("gaming PC", plugin.PLACE_ADDRESS, {
+            "fid": ONE_FID, "system": SOL, "at": ago(5).strftime("%Y-%m-%dT%H:%M:%SZ")}) == 200
+        database.execute("INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign, jump_told_at) "
+                         "VALUES (%s, 3700000001, 'AAA-000', %s)", (MINE, ago(5)))
+        found.append(await elsewhere("laptop", elsewhere=True))
+        # Only where it is asked for, and never another member's.
+        found += [await elsewhere("laptop"), await elsewhere("their PC", elsewhere=True)]
+        # The place and the carrier are by account: with one PC left they are its own.
+        await pcs.cancel("gaming PC")
+        found.append(await elsewhere("laptop", elsewhere=True))
+        return found
+
+    try:
+        assert through(database, scenario) == [
+            [], [], ["exploration"], ["place", "carrier", "exploration"], None, [], []]
+    finally:
+        database.execute("DELETE FROM v3_private.haul_carrier")
+
+
+@pg
 def test_what_the_plugin_says_of_the_box_counts_before_what_is_worked_out(database):
     async def scenario(pcs):
         async def asks(pc, **says):

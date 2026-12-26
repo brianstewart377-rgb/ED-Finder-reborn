@@ -394,12 +394,18 @@ def test_an_answer_that_does_not_say_it_is_nothing(answer):
     assert unsold.words(MY_FID) == "" and unsold.words(None) == ""
 
 
-def test_it_is_asked_for_only_with_the_panel_on_and_the_exploration_sent(flying, monkeypatch):
+def test_it_is_asked_for_only_where_the_exploration_is_sent_and_the_panel_says_where_to_sell(flying, monkeypatch):
     wants = plugin.wiring._wants_unsold
     assert wants()
+    # EDMC's window has it too, so it does not hang on the panel.
     flying.here.choose(False)
-    assert not wants()
+    assert wants()
     flying.here.choose(True)
+    flying.unsold.told(MY_FID, {**told(312_000_000), "sell_at": {
+        "station": "Abraham Lincoln", "system": "Sol", "distance_ly": 14.4, "distance_to_arrival_ls": 26_000.0, "largest_pad": "L"}})
+    flying.look()
+    said = words(flying.screen)
+    assert said[said.index("Sell at Sol") + 1] == "14 ly"
     monkeypatch.setattr(plugin.wiring, "_explore_choice", lambda: types.SimpleNamespace(on=lambda: True, deaths=lambda: False))
     assert not wants()
     flying.unsold.told(MY_FID, told(312_000_000))

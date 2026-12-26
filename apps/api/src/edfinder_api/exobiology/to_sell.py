@@ -210,18 +210,20 @@ def with_who_runs_them(places: Places, rows: Sequence[Mapping[str, Any]]) -> Pla
 
 
 async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[float],
-                  own_systems: Sequence[int] = ()) -> Nearest:
+                  own_systems: Sequence[int] = (), services: Sequence[str] = (SAMPLES, SCANS)) -> Nearest:
     """The nearest places to sell from ``centre``, and the nearest in the
-    member's own systems, in one read-only picture of the database."""
+    member's own systems, in one read-only picture of the database. Of ``services``
+    alone; the other then has none."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
         ready = await connection.fetchrow(READY_SQL)
         looked = await connection.fetchrow(statement(LOOKED_SQL, schema), *centre) if ready["systems"] else None
         anywhere = looked is not None and looked["systems"] > 0
-        rows = {service: await connection.fetch(statement(STATIONS_SQL, schema), *centre, service) if anywhere else []
+        rows = {service: await connection.fetch(statement(STATIONS_SQL, schema), *centre, service)
+                if anywhere and service in services else []
                 for service in (SAMPLES, SCANS)}
         theirs = {service: await connection.fetch(statement(OWN_SQL, schema), *centre, service, list(own_systems))
-                  if own_systems else [] for service in (SAMPLES, SCANS)}
+                  if own_systems and service in services else [] for service in (SAMPLES, SCANS)}
         every = [row for found in (rows, theirs) for some in found.values() for row in some]
         if not every:
             return Nearest(looked_to_ly=float(looked["distance"]) if anywhere else None)

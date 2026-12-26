@@ -24,7 +24,8 @@ from edfinder_missed import Taken
 from edfinder_panels import Note, Told
 from edfinder_sending import Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
-from edfinder_unsold import Unsold
+from edfinder_this_pc import ThisPC
+from edfinder_unsold import Buyer, Unsold
 from edfinder_watcher import Watcher
 
 DEFAULT_SITE = "https://ed-finder.app"
@@ -41,6 +42,7 @@ _target: Optional[NextTarget] = None
 _life: Optional[Life] = None
 _carriers: Optional[Carriers] = None
 _unsold: Optional[Unsold] = None
+_this_pc: Optional[ThisPC] = None
 _status: "queue.Queue[str]" = queue.Queue()
 _ui: dict = {}
 _session: Any = None
@@ -101,6 +103,20 @@ def _copy_choice() -> CopyChoice:
     return CopyChoice(_config)
 
 
+def _ticked() -> "dict[str, bool]":
+    """The boxes without which nothing of that kind is sent, by ED-Finder's word for each."""
+    return {"exploration": _explore_choice().on(), "place": _choice().on(), "carrier": _carrier_choice().on()}
+
+
+def _on_board() -> "tuple[str, tuple[Buyer, ...]]":
+    """What the samples on board would pay, and where to sell them. Where deaths are not sent
+    ED-Finder may count what was lost with one, and nothing is said."""
+    if _unsold is None or _life is None or not _explore_choice().deaths():
+        return "", ()
+    fid = _life.shown_fid()
+    return _unsold.words(fid), _unsold.where(fid)
+
+
 def _over_here() -> "tuple[list[str], bool]":
     """What to do in this system in a few lines, for over_game.py, and whether there is
     anything to do. While they are docked only when a carrier jumps."""
@@ -132,11 +148,12 @@ def _over_panel() -> Told:
     stop = _route.said() if _route is not None and _route.on_trip() else None
     short = _target.in_short() if _target is not None else None
     after = (short[1], "%d jump%s" % (short[2], "" if short[2] == 1 else "s")) if short is not None else None
-    unsold = _unsold.words(_life.shown_fid()) if _unsold is not None and _explore_choice().deaths() else ""
+    unsold, buyers = _on_board()
     copied = _ui.get("copied_by_itself")
     if after is None and stop is not None and copied:
         after = (copied, "") if copied != stop.system else None
-    return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold)
+    return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
+                buyers[0] if buyers else None)
 
 
 def _new_notes() -> "list[Note]":
@@ -144,9 +161,9 @@ def _new_notes() -> "list[Note]":
 
 
 def _wants_unsold() -> bool:
-    """Whether to ask ED-Finder what is on board: only for the panel over the game, and
-    where it is sent the samples, the sales and the deaths."""
-    return _over is not None and _over.on() and _over.draws_panels() and _explore_choice().deaths()
+    """Whether to ask ED-Finder what is on board and where to sell it: only where it is sent the
+    samples, the sales and the deaths."""
+    return _explore_choice().deaths()
 
 
 def _next_when_done() -> "Optional[tuple[Any, str]]":

@@ -154,8 +154,9 @@ clipboard, to paste into the game's galaxy map.
   stops, whether the game is running, whether **Send my exploration to ED-Finder** is ticked
   on this PC, and once there are stops, which one is next. What
   you buy is counted on your PC and stays there.
-- **For the panel over the game**, while it is on and you send your exploration: it asks what your
-  unsold samples are worth. Nothing of yours is sent for that but the question.
+- **While you send your exploration** it also asks what your unsold samples are worth and where
+  to sell them, and while a box is empty on this PC, whether another PC of yours sends that.
+  Nothing of yours is sent for either but the question.
 - **When it asks:** once a minute while the game runs, and every five minutes
   otherwise, with your key; and at once when the game starts or ends, or another
   commander enters it.
@@ -215,6 +216,23 @@ target**, below). The rest needs no key and no
 ED-Finder account, and nothing is sent for it. What you sampled on another PC, or before
 the last two hours when EDMC was started again, is not known to it.
 
+### Unsold samples, and where to sell them
+
+Once the samples on board are worth more than 100 million, EDMC's main window says so, with the
+nearest station that has a Vista Genomics:
+
+- `Unsold samples on board: 190 M`
+- `Sell at Abraham Lincoln, Sol · 14 ly`
+
+**Copy name** puts that system's name on the clipboard, for the game's galaxy map. When that
+station has no large pad, or it is not known, the nearest that has one stands below it, with a button of
+its own. A flight of more than 1,000 ls from the star is said, and `in this system` when you are there
+already. The distance is from the system ED-Finder last heard you were in: a minute or two behind you.
+
+ED-Finder works it out as its Exobiology page does, from the journals of all your PCs and last
+night's list of stations. So it needs **Send my exploration to ED-Finder** ticked. Fleet carriers are left
+out, as they move. After a sale or a death it is gone at once.
+
 ### Without leaving the game
 
 Two boxes in **File → Settings → ED-Finder**. Once ticked they stay so, and there is nothing
@@ -243,8 +261,8 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   - **The other planets with life**, the best first, and **the next system**.
   - **Your carrier's clock**, to the second.
   - **Unsold samples on board**, once they are worth more than 100 million: what you would lose if
-    you died. ED-Finder works it out from the journals of all your PCs, so it needs **Send my
-    exploration to ED-Finder** ticked. After a sale or a death it is gone at once.
+    you died, and the nearest system to sell them in. As above it needs **Send my exploration to
+    ED-Finder** ticked. After a sale or a death it is gone at once.
   - **Short notes at the top**, for a few seconds: when your third sample is taken, when you come
     near a planet with life that nobody has walked on, a minute before your carrier leaves, and
     when it can jump again. Untick them under **Where on the screen**.
@@ -439,6 +457,29 @@ That goes from the moment you ticked the box; for what is from before that there
 **Send past journals**. The plugin keeps in EDMC's settings on this PC how much of each
 journal file ED-Finder has taken, so a line is not sent again and again.
 
+## What this PC sends, in a line
+
+EDMC's main window always says what goes to ED-Finder from this PC, what does not, and when
+ED-Finder last took something:
+
+- `This PC sends, last at 22:41: builds, exploration, your location`
+- `Not sent from here: carrier location`
+
+**builds** is what always goes, with your carrier's cargo and fuel (**What it sends**, below); the others are the
+boxes in the **ED-Finder** tab. **your location** is each system you jump to.
+
+When something could not be sent it says how many lines wait: they go when ED-Finder can be reached.
+
+**With EDMC on two PCs** each has boxes of its own, and it is easily missed that one of them is
+silent. So when ED-Finder was sent something in the last 30 days, with another key of yours in use, that this PC
+does not send, a line says what, with two buttons:
+
+- **Send it from this PC too** ticks those boxes here, and no others. It is the same as ticking them in
+  the **ED-Finder** tab. For older flights press **Send past journals** after it.
+- **Leave it**: it is not said again. A box you untick yourself is left alone too.
+
+It needs a key of its own on each PC. ED-Finder knows it from what has come, and is told nothing for it.
+
 ## Two commanders at once
 
 If you play two commanders at once on one PC, link both to the same
@@ -470,7 +511,8 @@ account, and show whose each colony is if you play two. Every line has its time.
 And once a minute, and when the game starts or ends: the Frontier ID of the commander who
 is flying, to ask for their stops, whether the game is running, and whether **Send my
 exploration to ED-Finder** is ticked on this PC, so that ED-Finder's pages can say when it is not.
-With the panel over the game on: the question what your unsold samples are worth.
+With **Send my exploration to ED-Finder** ticked: the question what your unsold samples are worth and where
+to sell them. With a box empty: the question whether another PC of yours sends that.
 If you have sent stops from the Haul page, or a trip: which stop is next, when you leave
 one or press **Next** or **Back**.
 

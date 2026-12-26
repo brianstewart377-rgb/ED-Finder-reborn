@@ -202,6 +202,8 @@ class Told(NamedTuple):
     copied: bool = False
     clocks: "tuple[Clock, ...]" = ()
     unsold: str = ""
+    # edfinder_unsold.py's ``Buyer``: the nearest that buys them.
+    buyer: Any = None
 
 
 KINDS_SHOWN = 7
@@ -271,7 +273,7 @@ def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: int, beside: bool) -> 
         panel.lines("and %d more" % rest, QUIET)
 
 
-def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str) -> None:
+def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = None) -> None:
     for clock in clocks:
         panel.rule()
         panel.pair(clock.words, clock.left, ORANGE, WHITE)
@@ -281,6 +283,8 @@ def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str) -> None:
     if unsold:
         panel.rule()
         panel.pair("Unsold samples on board", unsold, QUIET, RED)
+        if buyer is not None:
+            panel.pair("Sell at %s" % buyer.system, buyer.far.split(", ")[0], QUIET)
 
 
 def _stop(panel: Panel, stop: Any) -> None:
@@ -308,7 +312,7 @@ def system_panel(told: Told) -> Panel:
         panel.rule()
         name, far = told.after
         panel.pair("Next: %s" % name, "%s, copied" % far if told.copied and far else "copied" if told.copied else far)
-    _foot(panel, told.clocks, told.unsold)
+    _foot(panel, told.clocks, told.unsold, told.buyer)
     return panel
 
 

@@ -64,8 +64,8 @@ ALWAYS_SENT = (
     "something at a market or bought a carrier: only that, not what or for how much. Once a minute it asks whether there "
     "are stops for you, also with that ID, and says whether the game is running, so that ED-Finder's pages go by the "
     "commander you are playing, and whether \"Send my exploration to ED-Finder\" is ticked on this PC, so that they can "
-    "say when it is not. With what to do here drawn over the game, it also asks what your unsold samples are worth. And "
-    "if you have sent stops from the Haul page, or a trip, it says which of them is next. Your credits and your carrier's bank balance are never sent.")
+    "say when it is not. With that ticked, it also asks what your unsold samples are worth and where to sell them. While a box "
+    "is empty here, it asks whether another PC of yours sends that. And if you have sent stops from the Haul page, or a trip, it says which of them is next. Your credits and your carrier's bank balance are never sent.")
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (
     "After each jump, sends the system and the time, for every commander you play on this PC, so that "
@@ -286,6 +286,11 @@ class ExploreChoice:
     def may_say_not_sent(self) -> bool:
         """Whether to say that the box is empty: not to a member who left it so."""
         return not self.on() and self.config().get_str(NOT_SENT_SETTING) != LEFT_EMPTY
+
+    def leave_empty(self) -> None:
+        """They have said so with a button."""
+        if not self.on():
+            self.config().set(NOT_SENT_SETTING, LEFT_EMPTY)
 
     def said_not_sent(self) -> None:
         self.config().set(NOT_SENT_SETTING, TOLD)
