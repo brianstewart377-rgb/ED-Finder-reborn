@@ -520,7 +520,8 @@ class OverGame:
     def _together(self, prefix: str, name: str, anchor: str, offset: int) -> None:
         from overlay_plugin.overlay_api import define_plugin_group
         # The panels have a ground of their own; plugins before 0.19.0 asked for one.
-        define_plugin_group(plugin_group=GROUP, matching_prefixes=[prefix], id_prefix_group=name, id_prefixes=[prefix],
+        # All that are ours, each time: what is given takes the place of what was there.
+        define_plugin_group(plugin_group=GROUP, matching_prefixes=[PREFIX, HERE_PREFIX, NOTE_PREFIX], id_prefix_group=name, id_prefixes=[prefix],
                             id_prefix_group_anchor=anchor, id_prefix_offset_x=offset, id_prefix_offset_y=0,
                             background_color=panels.NOTHING, background_border_width=0)
 

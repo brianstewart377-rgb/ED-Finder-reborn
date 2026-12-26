@@ -405,6 +405,12 @@ on 22 December 2026 (`docs/development/what-ports-sell.md`). Only the counts are
 kept, and `tests/fixtures/ports_and_goods/ports.json` has the figures of fifty of
 those ports, with no name of any.
 
+## Spansh's finds of life
+
+`apps/edmc-plugin/EDFinder/species_where.json`, which species of a kind of life grows on which
+planets, is counted from the bodies search of [Spansh](https://spansh.co.uk), read on 24
+December 2026. Only the counts and the limits are kept, with no name of a system or a player.
+
 ## Elite Dangerous region map
 
 Which of the galaxy's 42 regions a system is in

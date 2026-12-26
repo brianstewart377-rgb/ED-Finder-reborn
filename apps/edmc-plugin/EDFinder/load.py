@@ -100,7 +100,8 @@ it uses:
 - edfinder_journal.py: what is sent of the game's lines, and nothing else;
 - edfinder_watcher.py: what the window shows of the site you are at;
 - edfinder_life.py: which planet of the system to go to first, and what is left there.
-  It reads species_prices.json (made from EDDI's figures: LICENSE-APACHE);
+  It reads species_prices.json (made from EDDI's figures: LICENSE-APACHE) and
+  species_where.json (which species grows where, by what players found);
 - edfinder_panels.py: what the panels over the game look like;
 - edfinder_carriers.py: when a carrier of yours leaves, and when it can jump again;
 - edfinder_unsold.py: what the samples on board would pay;

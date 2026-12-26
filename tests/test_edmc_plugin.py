@@ -1699,7 +1699,7 @@ def test_the_download_holds_the_plugin_its_licence_and_its_guide():
     with zipfile.ZipFile(io.BytesIO(answer.body)) as archive:
         # Every file there is, so that none is left behind on the site.
         assert sorted(archive.namelist()) == sorted(["load.py", *("EDFinder/%s" % name for name in (
-            "LICENSE", "LICENSE-APACHE", "species_prices.json", "README.md", *CODE))])
+            "LICENSE", "LICENSE-APACHE", "species_prices.json", "species_where.json", "README.md", *CODE))])
         assert {"%s.py" % name for name in ("load", "tracker", "over_game", "route", *plugin.NEEDED)} == set(CODE) - {BESIDE}
         for name in archive.namelist():
             kept = "EDFinder/%s" % BESIDE if name == "load.py" else name

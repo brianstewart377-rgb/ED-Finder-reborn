@@ -26,7 +26,7 @@ FILES = (
     "edfinder_unsold.py", "edfinder_choices.py",
     "edfinder_sending.py", "edfinder_follow.py", "edfinder_past.py", "edfinder_missed.py", "edfinder_target.py",
     "edfinder_wiring.py", "edfinder_window.py", "edfinder_settings_page.py", "tracker.py", "over_game.py", "route.py",
-    "edfinder_one_folder_too_many.py", "species_prices.json", "LICENSE", "LICENSE-APACHE", "README.md")
+    "edfinder_one_folder_too_many.py", "species_prices.json", "species_where.json", "LICENSE", "LICENSE-APACHE", "README.md")
 # Which of them says the plugin's version.
 SAYS_VERSION = "edfinder_sending.py"
 # Beside the folder, for whoever puts the whole of what they unzipped in EDMC: then EDMC
