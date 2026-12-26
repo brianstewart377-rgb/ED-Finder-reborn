@@ -216,7 +216,7 @@
         </li>
         <li>
           Make a key below, one for each PC. In EDMC's Settings, open the
-          ED-Finder tab, paste it and press OK.
+          ED-Finder tab, paste it and press Save or OK.
         </li>
         <li>
           With the game running, press Test connection there, then Send past

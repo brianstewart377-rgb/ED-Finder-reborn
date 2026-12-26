@@ -111,13 +111,16 @@ def found() -> bool:
 
 
 def is_modern() -> bool:
-    """Whether the overlay is EDMCModernOverlay, by the name it gives itself."""
+    """Whether the overlay is EDMCModernOverlay, by the name it gives itself. Its guide says that
+    ``edmcoverlay`` has that name. In its version 0.9.2 it has not: the name is only in the file
+    that its ``Overlay`` comes from (seen in the game, 26 December 2026)."""
     try:
         import edmcoverlay
-        told = getattr(edmcoverlay, "MODERN_OVERLAY_IDENTITY", None)
+        inner = sys.modules.get(str(getattr(edmcoverlay.Overlay, "__module__", "")))
+        told = [getattr(one, "MODERN_OVERLAY_IDENTITY", None) for one in (edmcoverlay, inner)]
     except Exception:  # noqa: BLE001 - then nothing is drawn anyway
         return False
-    return isinstance(told, dict) and told.get("plugin") == "EDMCModernOverlay"
+    return any(isinstance(one, dict) and one.get("plugin") == "EDMCModernOverlay" for one in told)
 
 
 def game_running() -> bool:
@@ -329,11 +332,17 @@ class OverGame:
     def _placed(self, side: str, across: int, down: int) -> Place:
         return (PanelPlace if self.draws_panels() else self.a_place)(side, across, down)
 
+    def _side_before(self) -> str:
+        """Where the plain lines stood, for a member who had chosen that before there were panels."""
+        if not self.draws_panels():
+            return self.side_usual
+        return self.choices.kept(HERE_SETTINGS[1]) or self.choices.kept(SIDE_SETTING) or RIGHT
+
     def place(self) -> Place:
         side, moved_by = self._kept_place()
         moved = MOVED.fullmatch(self.choices.kept(moved_by))
         across, down = (int(moved.group(1)), int(moved.group(2))) if moved else (0, 0)
-        return self._placed(self.choices.kept(side) or (RIGHT if self.draws_panels() else self.side_usual), across, down)
+        return self._placed(self.choices.kept(side) or self._side_before(), across, down)
 
     def choose(self, on: bool) -> None:
         self.choices.keep(self.on_setting, YES if on else "")
@@ -572,7 +581,13 @@ class HereOverGame(OverGame):
         return self.clock() < self.example_until
 
     def has_the_screen(self) -> bool:
-        return self.on() and (self.example() or self.told()[1])
+        if not self.on():
+            return False
+        if self.draws_panels():
+            # That bodies are still to be scanned, or that there is no life, hides no build.
+            told = self.panel_told()
+            return self.example() or told.here is not None or bool(told.spots)
+        return self.told()[1]
 
     def places(self, menu: Any, tk: Any, held: list, safely: Callable[[Callable], Callable]) -> None:
         super().places(menu, tk, held, safely)

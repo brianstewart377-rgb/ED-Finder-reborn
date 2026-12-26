@@ -37,7 +37,11 @@ class Overlay:
         module = types.ModuleType("edmcoverlay")
         module.Overlay = self.client
         if modern:
-            module.MODERN_OVERLAY_IDENTITY = self.MODERN
+            # As version 0.9.2 has it: ``edmcoverlay`` passes its Overlay on, and not its name.
+            inner = types.ModuleType("EDMCOverlay.edmcoverlay")
+            inner.MODERN_OVERLAY_IDENTITY = self.MODERN
+            module.Overlay = type("Overlay", (), {"__module__": "EDMCOverlay.edmcoverlay", "__new__": lambda cls: self.client()})
+            monkeypatch.setitem(sys.modules, "EDMCOverlay.edmcoverlay", inner)
             api = types.ModuleType("overlay_plugin.overlay_api")
             api.define_plugin_group = lambda **told: self.groups.append(told)
             monkeypatch.setitem(sys.modules, "overlay_plugin", types.ModuleType("overlay_plugin"))

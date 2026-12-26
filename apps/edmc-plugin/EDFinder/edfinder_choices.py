@@ -69,14 +69,14 @@ ALWAYS_SENT = (
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (
     "After each jump, sends the system and the time, for every commander you play on this PC, so that "
-    "ED-Finder's Exobiology page can start from there. Only you can see it. To stop, untick this and press OK: "
+    "ED-Finder's Exobiology page can start from there. Only you can see it. To stop, untick this and press Save: "
     "ED-Finder then forgets it.")
 TELL_CARRIER = "Tell ED-Finder where my fleet carrier is"
 TELL_CARRIER_MEANS = (
     "Sends which system your fleet carrier is in, when the game starts and when the carrier arrives somewhere, and the "
     "jumps you ask for or call off, for every commander you play on this PC. ED-Finder's Haul page and map show it. It "
-    "keeps the latest only, and only you can see it. For where it is now, press OK and then \"Send past journals\". To "
-    "stop, untick this and press OK: nothing more is sent, and the last place stays. Without this, ED-Finder knows "
+    "keeps the latest only, and only you can see it. For where it is now, press Save and then \"Send past journals\". To "
+    "stop, untick this and press Save: nothing more is sent, and the last place stays. Without this, ED-Finder knows "
     "only where the carrier was when you last docked at it.")
 SEND_EXPLORATION = "Send my exploration to ED-Finder"
 SEND_EXPLORATION_MEANS = (
@@ -84,7 +84,7 @@ SEND_EXPLORATION_MEANS = (
     "couple of minutes, for every commander you play on this PC. What you fly while EDMC is closed is sent when you next start "
     "EDMC, up to 60 days later. Of a death it sends that it happened and whether you kept your "
     "ship, not who did it. ED-Finder keeps them with the journals you upload. Only you can see "
-    "them. To send what is from before you ticked this, press OK and then \"Send past journals\". To stop, untick this and press OK: what "
+    "them. To send what is from before you ticked this, press Save and then \"Send past journals\". To stop, untick this and press Save: what "
     "was already sent stays.")
 # For those who ticked the box when its words left deaths out.
 DEATHS_LINE = (
@@ -102,7 +102,7 @@ NEW_LINE_TICKED = (
     "press \"Send past journals\" once.")
 # For who had "Send my exploration" ticked before it covered these, once.
 NEW_LINE_CODEX = (
-    "ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press OK to send them. Until then none "
+    "ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press Save to send them. Until then none "
     "is sent. For the older ones, press \"Send past journals\" after that.")
 # For who had "Show my next exobiology target" ticked before it had a choice, once.
 NEW_LINE_LOOK_FOR = (
@@ -111,7 +111,7 @@ NEW_LINE_LOOK_FOR = (
 # When "Send past journals" was pressed with the box empty.
 PAST_NOT_SENT = (
     "Your exploration was NOT sent: jumps, scans, samples and sales. To send it, open File, Settings and the ED-Finder tab, "
-    "tick \"%s\" and press OK. Then press \"Send past journals\" again." % SEND_EXPLORATION)
+    "tick \"%s\" and press Save. Then press \"Send past journals\" again." % SEND_EXPLORATION)
 # When the site would not take a batch: how many, of what, and its answer.
 REFUSED_BATCH = (
     "ED-Finder refused %s %s (%d): they are not there. %s If this comes back, tell whoever runs your ED-Finder.")
@@ -237,7 +237,7 @@ class ExploreChoice:
     The box covers deaths since version 0.7.0. A member who ticked it before
     that agreed to words that left them out, so theirs are kept back, and the
     window says so, until they press OK there. It covers codex entries since 0.17.0, and
-    theirs are kept back in the same way until they press OK in the settings."""
+    theirs are kept back in the same way until they press Save in the settings."""
 
     def __init__(self, config: Callable[[], Any]):
         self.config = config
@@ -292,7 +292,7 @@ class ExploreChoice:
 
 
 class Unread:
-    """What the member must not miss: it stays in EDMC's window until they press OK beside
+    """What the member must not miss: it stays in EDMC's window until they press Save beside
     it, also when EDMC is closed in between. The newest of each kind."""
 
     def __init__(self, config: Callable[[], Any]):

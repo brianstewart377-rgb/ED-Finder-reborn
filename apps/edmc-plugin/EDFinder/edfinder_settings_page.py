@@ -129,7 +129,13 @@ def _show_in_full(parent: Any) -> None:
         words.insert(tk.END, head + "\n", "head")
         words.insert(tk.END, means + "\n")
     words.config(state=tk.DISABLED)
-    # EDMC's settings hold every press for themselves until this asks for it.
+    # EDMC's settings hold every press for themselves: this asks for it, and gives it back.
+    settings = parent.winfo_toplevel()
+
+    def close() -> None:
+        window.destroy()
+        settings.grab_set()
+    window.protocol("WM_DELETE_WINDOW", close)
     window.grab_set()
 
 

@@ -64,10 +64,10 @@ RETRY_AFTER_MAX_SECONDS = 15 * 60
 # such address: it is asked again after this long.
 NO_SUCH_ADDRESS_SECONDS = 60 * 60
 # What the window says while events wait and none can be sent.
-NO_KEY = "Not sending: paste your key in Settings and press OK"
+NO_KEY = "Not sending: paste your key in Settings and press Save"
 NOT_HTTPS = ("Not sending: ED-Finder's address must start with https://. "
-             "Check it in Settings and press OK")
-KEY_REFUSED = "Not sending: ED-Finder did not accept the key. Check it in Settings and press OK"
+             "Check it in Settings and press Save")
+KEY_REFUSED = "Not sending: ED-Finder did not accept the key. Check it in Settings and press Save"
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)

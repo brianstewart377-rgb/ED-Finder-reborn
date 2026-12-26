@@ -265,15 +265,15 @@ ED-Finder's Exobiology page looks for planets near you. It can start from where
 you are now, if you let the plugin say. This is off until you switch it on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
-2. Tick **Tell ED-Finder which system I'm in** and press **OK**.
+2. Tick **Tell ED-Finder which system I'm in** and press **Save**.
 
 - **What is sent:** the system and the time, with the commander's Frontier ID.
   It is sent after each jump, after a fleet carrier's jump with you aboard, and
-  at the start of a session. The first is sent as soon as you press OK, if EDMC
+  at the start of a session. The first is sent as soon as you press Save, if EDMC
   has seen where you are.
 - **Who sees it:** Only you can see it, signed in to ED-Finder. The site keeps
   the latest system for each commander and nothing older.
-- **How to stop:** untick the box and press **OK**. Nothing more is sent, and
+- **How to stop:** untick the box and press **Save**. Nothing more is sent, and
   ED-Finder forgets it at once, or when it can next be reached; EDMC's main
   window says when it has. A copy may stay in the site's nightly backups until
   they are replaced. Do this before you remove the plugin. Cancelling your last
@@ -293,7 +293,7 @@ gets anyway. When the carrier jumps without you, it does not, unless you switch
 this on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
-2. Tick **Tell ED-Finder where my fleet carrier is** and press **OK**.
+2. Tick **Tell ED-Finder where my fleet carrier is** and press **Save**.
 3. For where it is now, press **Send past journals**, or start the game again.
 
 - **What is sent:** the carrier's number, the system it is in and the time, when
@@ -302,7 +302,7 @@ this on:
   ID. A squadron's carrier is never sent.
 - **Who sees it:** Only you can see it, signed in to ED-Finder. The site keeps
   the latest for each carrier and nothing older.
-- **How to stop:** untick the box and press **OK**. Nothing more is sent. The
+- **How to stop:** untick the box and press **Save**. Nothing more is sent. The
   last place stays, until you next dock at the carrier.
 
 The box is for every commander you play on this PC. ED-Finder knows a carrier as
@@ -325,7 +325,7 @@ switch it on:
 4. If you like, type your jump range and how far away to look. Left empty, the
    range is your ship's, as the game gives it (50 ly until the game has said),
    and it looks within 50 ly. The most is 100 ly.
-5. Press **OK**.
+5. Press **Save**.
 
 The window names the best two kinds of life on a planet and counts the others: `a Recepta,
 Tussock Stigmasis and 3 more on D 4`. **a Recepta** is one of several species of Recepta:
@@ -382,7 +382,7 @@ can send those as you play, and your deaths, so that you need not upload them. T
 you switch it on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
-2. Tick **Send my exploration to ED-Finder** and press **OK**.
+2. Tick **Send my exploration to ED-Finder** and press **Save**.
 3. To send what is from before you ticked it too, press **Send past journals**. A few
    years of journals can take half an hour, the newest first. EDMC's main window
    counts the lines, and says **Done** at the end.
@@ -404,7 +404,7 @@ you switch it on:
 - **Who sees it:** Only you can see them, signed in to ED-Finder. They are kept
   with the journals you upload. A line that comes both ways counts once, so you
   can still upload.
-- **How to stop:** untick the box and press **OK**. Nothing more is sent. What
+- **How to stop:** untick the box and press **Save**. Nothing more is sent. What
   was already sent stays, as an uploaded journal does.
 
 If you ticked the box in version 0.6.0, its words left deaths out. So none is
@@ -412,7 +412,7 @@ sent until you press **OK, send deaths too** in EDMC's main window. Then press
 **Send past journals** once for those before that.
 
 If you ticked it before version 0.17.0, its words left codex entries out. So none is sent until
-you open **File → Settings**, look at the **ED-Finder** tab and press **OK** with the box ticked. EDMC's main
+you open **File → Settings**, look at the **ED-Finder** tab and press **Save** with the box ticked. EDMC's main
 window says so once. Those of the flights the plugin has sent by itself, up to 60 days back,
 then go at once. For all the older ones press **Send past journals** once after that: it sends
 everything again, and what ED-Finder has already is not counted twice. Entries in journals you
@@ -422,7 +422,7 @@ uploaded are there already.
 Exobiology page goes on showing what your last journals said. So EDMC's main window
 says **Samples and sales are not sent to ED-Finder** when you finish a sample, sell
 samples or scans, or die: once each time you run EDMC. Nothing is sent by that. If you want
-it so, open the **ED-Finder** tab and press **OK** with the box empty: it is not said
+it so, open the **ED-Finder** tab and press **Save** with the box empty: it is not said
 again.
 
 The box is for every commander you play on this PC, and each is kept apart.

@@ -132,7 +132,7 @@ def _over_panel() -> Told:
     stop = _route.said() if _route is not None and _route.on_trip() else None
     short = _target.in_short() if _target is not None else None
     after = (short[1], "%d jump%s" % (short[2], "" if short[2] == 1 else "s")) if short is not None else None
-    unsold = _unsold.words(_life.shown_fid()) if _unsold is not None and _explore_choice().on() else ""
+    unsold = _unsold.words(_life.shown_fid()) if _unsold is not None and _explore_choice().deaths() else ""
     copied = _ui.get("copied_by_itself")
     if after is None and stop is not None and copied:
         after = (copied, "") if copied != stop.system else None
@@ -145,8 +145,8 @@ def _new_notes() -> "list[Note]":
 
 def _wants_unsold() -> bool:
     """Whether to ask ED-Finder what is on board: only for the panel over the game, and
-    where it is sent the samples and the sales."""
-    return _over is not None and _over.on() and _over.draws_panels() and _explore_choice().on()
+    where it is sent the samples, the sales and the deaths."""
+    return _over is not None and _over.on() and _over.draws_panels() and _explore_choice().deaths()
 
 
 def _next_when_done() -> "Optional[tuple[Any, str]]":

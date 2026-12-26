@@ -178,6 +178,7 @@ class Spot(NamedTuple):
     new: str = ""
     kinds: "tuple[Sampled, ...]" = ()
     worth: str = ""
+    unknown: int = 0
 
 
 class Clock(NamedTuple):
@@ -247,6 +248,8 @@ def _planet(panel: Panel, spot: Spot) -> None:
         panel.words(fitted(kind.name, panel.inner - 48 - wide(kind.pays) - 10), colour, PAD + 48)
         panel.at_right(kind.pays, colour)
         panel.y += ROW
+    if spot.kinds and spot.unknown:
+        panel.pair("and %d more" % spot.unknown, "map it to see which", QUIET)
     if not spot.kinds:
         panel.pair("%s of life" % _signals(spot.left) if spot.left else "Life not counted", "map it to see which")
 

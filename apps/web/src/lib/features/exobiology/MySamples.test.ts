@@ -422,7 +422,7 @@ describe('a figure that is not today’s', () => {
     const steps = within(panel() as HTMLElement).getAllByRole('listitem');
     expect(steps.map((one) => one.textContent?.trim())).toEqual([
       'In EDMC open File, Settings, and the ED-Finder tab.',
-      'Tick Send my exploration to ED-Finder and press OK.',
+      'Tick Send my exploration to ED-Finder and press Save or OK.',
       'In EDMC’s main window press Send past journals.',
     ]);
     expect(panel()).toHaveTextContent('Is there no such box?');
@@ -565,7 +565,7 @@ describe('a figure that is not today’s', () => {
     await bring();
     expect(panel()).not.toHaveTextContent('does not send');
     expect(panel()).toHaveTextContent(
-      'Tick Send my exploration to ED-Finder and press OK.',
+      'Tick Send my exploration to ED-Finder and press Save or OK.',
     );
   });
 

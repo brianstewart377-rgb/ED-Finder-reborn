@@ -64,7 +64,7 @@ def flying(modern, monkeypatch):
     carriers = plugin.Carriers(now=lambda: now[0])
     unsold = plugin.Unsold()
     for name, value in (("_life", life), ("_carriers", carriers), ("_unsold", unsold), ("_route", None), ("_target", None),
-                        ("_watcher", plugin.Watcher()), ("_explore_choice", lambda: types.SimpleNamespace(on=lambda: True))):
+                        ("_watcher", plugin.Watcher()), ("_explore_choice", lambda: types.SimpleNamespace(on=lambda: True, deaths=lambda: True))):
         monkeypatch.setattr(wiring, name, value)
     monkeypatch.setattr(wiring, "_ui", {})
     build = over.OverGame(tracker, lambda: True, lambda: True, clock)
@@ -212,6 +212,43 @@ def test_the_samples_are_counted_as_the_games_tool_counts_them(flying):
     assert (3, True) in boxes().values() and (1, False) in boxes().values()
     flying.say({"event": "Died"})
     assert set(boxes().values()) == {(0, False)}
+
+
+def test_after_their_own_walk_nobody_else_had_walked_there(flying):
+    """The game's next scan says that somebody has: it is them (seen eight times in one PC's journals)."""
+    flying.say(mapped(2, "Stratum"), near(2), {"event": "Disembark", "OnPlanet": True, "SystemAddress": HOME_ADDRESS, "BodyID": 2})
+    flying.say(*planet("A 2", 2, life=1, walked=True))
+    assert flying.life.spots_now(4)[0].walked is False and flying.life.spots_now(4)[0].worth == "up to 95 M"
+    # Also after they have been away.
+    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 2", 2, life=1, walked=True), mapped(2, "Stratum"), near(2))
+    assert flying.life.spots_now(4)[0].walked is False
+    # Somebody else's stays: they walked where the game had said so before.
+    flying.say(*planet("A 1", 1, walked=True), near(1),
+               {"event": "Disembark", "OnPlanet": True, "SystemAddress": HOME_ADDRESS, "BodyID": 1}, *planet("A 1", 1, walked=True))
+    assert flying.life.spots_now(4)[0].walked is True
+    # And a species that was logged there before pays its price once.
+    flying.say(near(2), {**sampled(2, "Stratum", "Log"), "WasLogged": True})
+    assert [kind.pays for kind in flying.life.spots_now(4)[0].kinds] == ["19 M"]
+
+
+def test_a_planet_that_is_not_mapped_says_that_more_is_there(flying):
+    flying.say(near(2), sampled(2, "Stratum", "Analyse"))
+    flying.look()
+    said = words(flying.screen)
+    assert "and 4 more" in said and "map it to see which" in said
+    # No sum where a part of it is not known.
+    assert flying.life.spots_now(4)[0].worth == ""
+
+
+def test_counting_bodies_hides_no_build_and_a_side_chosen_before_is_kept(flying):
+    a_build(flying.view)
+    flying.say(jumped(HOME_ADDRESS, name=HOME), honk(12))
+    flying.look()
+    assert words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
+    flying.choices[over.SIDE_SETTING] = over.LEFT
+    assert flying.here.place().side == flying.build.place().side == over.LEFT
+    flying.here.move_to(over.PanelPlace(over.RIGHT))
+    assert flying.build.place().side == over.RIGHT
 
 
 def test_only_one_of_the_two_panels_is_there(flying):
@@ -363,7 +400,7 @@ def test_it_is_asked_for_only_with_the_panel_on_and_the_exploration_sent(flying,
     flying.here.choose(False)
     assert not wants()
     flying.here.choose(True)
-    monkeypatch.setattr(plugin.wiring, "_explore_choice", lambda: types.SimpleNamespace(on=lambda: False))
+    monkeypatch.setattr(plugin.wiring, "_explore_choice", lambda: types.SimpleNamespace(on=lambda: True, deaths=lambda: False))
     assert not wants()
     flying.unsold.told(MY_FID, told(312_000_000))
     flying.look()
@@ -440,3 +477,15 @@ def test_an_overlay_that_another_plugin_has_loaded_is_found(monkeypatch):
     loaded.__spec__ = None
     monkeypatch.setitem(sys.modules, "edmcoverlay", loaded)
     assert over.found()
+
+
+def test_the_newer_overlay_is_known_by_its_name_wherever_that_stands(monkeypatch):
+    """As 0.9.2 has it, as its guide says it, and the older one."""
+    Overlay(monkeypatch)
+    import edmcoverlay
+    assert not hasattr(edmcoverlay, "MODERN_OVERLAY_IDENTITY") and over.is_modern()
+    Overlay(monkeypatch, modern=False)
+    assert not over.is_modern()
+    import sys
+    sys.modules["edmcoverlay"].MODERN_OVERLAY_IDENTITY = Overlay.MODERN
+    assert over.is_modern()
