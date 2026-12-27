@@ -36,10 +36,18 @@
   type View = (typeof VIEWS)[number]['id'];
 
   /** The view the address asks for (?view=mine, ?view=codex and so on). */
-  let { first = 'targets' }: { first?: string | null } = $props();
-  const asked = untrack(
-    () => VIEWS.find((one) => one.id === first)?.id ?? 'targets',
-  );
+  let {
+    first = 'targets',
+    at,
+  }: {
+    first?: string | null;
+    /** The address itself: another object each time somebody comes here, to
+     * the address the page has already too. */
+    at?: URL;
+  } = $props();
+  const named = (): View | undefined =>
+    VIEWS.find((one) => one.id === first)?.id;
+  const asked = untrack(() => named() ?? 'targets');
 
   let view = $state<View>(asked);
   let opened = $state<readonly View[]>([asked]);
@@ -112,6 +120,15 @@
     }
   });
   onDestroy(carried.forget);
+
+  // "Go to" names a view while the page is open.
+  $effect(() => {
+    void at;
+    untrack(() => {
+      const next = named();
+      if (next) show(next);
+    });
+  });
 
   function show(next: View): void {
     view = next;

@@ -95,10 +95,13 @@ function wrongWithTheHeader(page: Document): string[] {
     ...page.querySelectorAll<HTMLElement>(
       '.workspace-header :is(.brand, nav a, button, .commander-link)',
     ),
-  ].map((part) => ({
-    is: part.textContent?.trim() || part.className,
-    at: part.getBoundingClientRect(),
-  }));
+  ]
+    // Go to is not on a phone yet.
+    .filter((part) => !part.matches('.go-to-key') || part.checkVisibility())
+    .map((part) => ({
+      is: part.textContent?.trim() || part.className,
+      at: part.getBoundingClientRect(),
+    }));
   const wrong = parts.flatMap(({ is, at }, index) => [
     ...(at.left < 0 || at.right > width + 0.5 ? [`${is} is off the page`] : []),
     ...(at.width < 24 || at.height < 24 ? [`${is} is too small`] : []),

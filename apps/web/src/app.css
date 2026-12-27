@@ -979,6 +979,49 @@ h2 {
     min-width: 2.5rem;
   }
 }
+/* "Go to": its magnifier alone until there is room for its words. */
+.workspace-header .go-to-key {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+}
+.go-to-key kbd {
+  min-width: 1.5rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font: inherit;
+  line-height: 1.4;
+  text-align: center;
+}
+@media (max-width: 92rem) {
+  .workspace-header .go-to-key {
+    padding: 0 0.7rem;
+  }
+  .go-to-key kbd {
+    display: none;
+  }
+  .workspace-header .go-to-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* A phone's header has no room for it yet. */
+@media (max-width: 40rem) {
+  .workspace-header .go-to-key {
+    display: none;
+  }
+}
 /* One row still, with no room for this. */
 @media (62.5rem < width <= 77.5rem) {
   .workspace-header .sign-in-rest {
