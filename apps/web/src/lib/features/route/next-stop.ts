@@ -42,6 +42,23 @@ export function asNextStop(route: Before | null, one: RouteStop): NextStop {
     : { stops: [stop, ...rest].slice(0, STOPS_MAX), done: 0, replaces: false };
 }
 
+/** Several as the next ones, in their order. */
+export function asNextStops(
+  route: Before | null,
+  stops: readonly RouteStop[],
+): NextStop {
+  const { route_id, sent_at } = route ?? { route_id: '', sent_at: '' };
+  let now = route;
+  let next: NextStop = { stops: [], done: 0, replaces: false };
+  // The last one first: each goes before the others.
+  for (const stop of stops.toReversed()) {
+    const { replaces, ...then } = asNextStop(now, stop);
+    next = { ...then, replaces: next.replaces || replaces };
+    now = { route_id, sent_at, kind: 'trip', ...then };
+  }
+  return next;
+}
+
 /** Whether this is the one EDMC shows now. */
 export const isNextStop = (route: MyRoute | null, stop: RouteStop): boolean => {
   const next = route?.stops[route.done];
@@ -65,4 +82,26 @@ export function putNext(
     done,
     ...(commander ? { commander } : {}),
   });
+}
+
+/** Whether EDMC has them next: all of them, or what is left of them. */
+export const areNext = (
+  route: MyRoute | null,
+  stops: readonly RouteStop[],
+): boolean =>
+  stops.some((_, from) =>
+    stops
+      .slice(from)
+      .every((stop, at) =>
+        isNextStop(route && { ...route, done: route.done + at }, stop),
+      ),
+  );
+
+/** What becomes of what they sent before, said before it is pressed. */
+export function whatOfTheRest(route: Before | null): string | null {
+  if (!route || route.done >= route.stops.length) return null;
+  if (route.kind === 'trip') return 'Your trip goes on after them.';
+  return route.waits
+    ? 'Your shopping waits, and is back after them.'
+    : 'They take the place of the stops you sent before.';
 }
