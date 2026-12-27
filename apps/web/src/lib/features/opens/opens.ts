@@ -45,7 +45,7 @@ export function bestSystems(answer: ClaimOpens): {
 export function opensBehind(answer: ClaimOpens): string[] {
   const { nothing_known: unknown, systems: all, reach_ly: reach } = answer;
   return [
-    `Once a first port is finished here: a claim reaches ${reach} ly.`,
+    `Once a first port is finished here: a claim reaches ${reach}\u00a0ly.`,
     ...(unknown === 0
       ? []
       : [

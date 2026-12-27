@@ -315,7 +315,7 @@ describe('What a member is told about claiming a system', () => {
         'Opens 8 systems nobody can claim today',
       ).click();
       cy.get('[data-opens-more]')
-        .should('contain.text', 'The best of them for each economy')
+        .should('contain.text', 'The best for each economy')
         .and('contain.text', 'Extraction 8.6')
         .and('contain.text', 'others may build near here first')
         .and(($box) => {
@@ -346,7 +346,7 @@ describe('What a member is told about claiming a system', () => {
         .click();
       cy.get('[data-opens-more]').should(
         'contain.text',
-        'The best of them for each economy',
+        'The best for each economy',
       );
       cy.checkA11y('.compare-panel');
       nothingScrollsSideways();

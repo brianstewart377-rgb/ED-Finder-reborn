@@ -40,7 +40,12 @@
 </script>
 
 {#if answer !== null}
-  <span class="opens" bind:this={wrapper} data-opens={answer?.systems ?? ''}>
+  <span
+    class="opens"
+    class:row={inARow}
+    bind:this={wrapper}
+    data-opens={answer?.systems ?? ''}
+  >
     {#if !answer}
       <span class="line waiting" aria-hidden="true">&nbsp;</span>
     {:else if answer.systems === 0}
@@ -66,9 +71,7 @@
         >
           <span class="box cut-main">
             {#if answer.best.length > 0}
-              <span class="head"
-                >The best of them for each economy, and how far it can go</span
-              >
+              <span class="head">The best for each economy, up to</span>
               <span class="places" role="list">
                 {#each bestSystems(answer) as one (one.id64)}
                   <span class="one" role="listitem">
@@ -126,6 +129,10 @@
     font-size: 0.88rem;
     line-height: 1.3;
     text-align: left;
+  }
+  .row .line {
+    min-height: 0;
+    font-size: inherit;
   }
   .waiting {
     width: 15rem;
