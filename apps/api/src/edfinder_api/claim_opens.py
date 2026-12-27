@@ -12,7 +12,8 @@ others (``claim_rule``, ``can_claim``, ``fake_systems``, ``feed_news``):
 * that lies within a claim's reach of the one asked about;
 * that no place known to sell claims reaches now;
 * that nobody has taken, by the nightly file and by the live feed since;
-* that is real, and has no signals players report a claim is refused for.
+* that is real, and where nothing known stops a claim (``can_claim``: its
+  signals, and the systems where the game put a site of its own).
 
 What it cannot say: what nobody has reported, whether the game would refuse one,
 and who builds what near by in the meantime. It is a fact beside the others:

@@ -263,6 +263,61 @@ def test_near_a_system_what_has_signals_the_game_refuses_is_left_out(claimed):
     assert found(galaxy, {**near, "claimable": True}) == []
 
 
+@pytest.fixture
+def only_human(template, tmp_path):  # noqa: F811
+    """The same system with its Guardian ruins forgotten: what is left are its
+    three Human signals, the last of them seen on 22 December 2026."""
+    with copy_of(template) as galaxy:
+        the_nights_work(galaxy, tmp_path)
+        schema = galaxy.one("SELECT relation_schema FROM v3_meta.current_canonical_generation "
+                            "JOIN v3_meta.canonical_generation USING (generation_id)")[0]
+        galaxy.connection.execute(
+            f"DELETE FROM {schema}.body_signal_current WHERE body_pk IN "
+            f"(SELECT body_pk FROM {schema}.bodies WHERE system_id64 = %s) AND signal_type_id = "
+            "(SELECT signal_type_id FROM v3_vocab.signal_type WHERE display_name = 'Guardian')", (GUARDIANS,))
+        yield galaxy
+
+
+@pytest.mark.db
+def test_a_system_whose_only_signals_are_human_is_found_and_the_line_says_what_was_seen(only_human):
+    near = request((), centre=at(OUTPOST_NEAR_THEM), claimable=True)
+    assert found(only_human, near) == [GUARDIANS]
+    assert set(found(only_human, band((), claimable=True))) == {IN_REACH, GUARDIANS}
+    (line,) = ask_for_the_line(only_human, asked_for(GUARDIANS))
+    (one,) = line.json()["systems"]
+    assert (one["claims"], one["special_signals"], one["placed_site"]) == (1, [], None)
+    assert one["seen_signals"] == [{"signal": "Human", "seen_at": "2026-12-22T22:01:05Z"}]
+
+
+@pytest.mark.db
+def test_thargoid_signals_hide_a_system_only_if_seen_since_players_could_claim(only_human, monkeypatch):
+    """The Human signals that are there, taken for Thargoid ones: the newest is
+    of December 2026, so they hide it; with claims beginning in 2027 they are
+    all from before, and do not."""
+    monkeypatch.setattr(can_claim, "SPECIAL_SIGNALS", ("Guardian", "Human", "Other"))
+    monkeypatch.setattr(can_claim, "THARGOID", "Human")
+    near = request((), centre=at(OUTPOST_NEAR_THEM), claimable=True)
+    assert found(only_human, near) == []
+    monkeypatch.setattr(can_claim, "CLAIMS_BEGAN", datetime(2027, 1, 1, tzinfo=timezone.utc))
+    assert found(only_human, near) == [GUARDIANS]
+
+
+@pytest.mark.db
+def test_a_system_where_the_game_put_a_site_is_hidden_by_its_number(claimed, monkeypatch):
+    """None of the systems on the list is among the test's. With the one that
+    can be claimed here put on it, the search leaves it out and the line says why."""
+    galaxy, _ = claimed
+    searches = [band((), claimable=True), request((), centre=at(WREGOE), claimable=True)]
+    assert [found(galaxy, body) for body in searches] == [[IN_REACH], [IN_REACH]]
+    monkeypatch.setattr(can_claim, "PLACED_SITES", {**can_claim.PLACED_SITES, IN_REACH: "generation_ship"})
+    assert [found(galaxy, body) for body in searches] == [[], []]
+    (line,) = ask_for_the_line(galaxy, asked_for(IN_REACH))
+    (one,) = line.json()["systems"]
+    assert (one["claims"], one["special_signals"], one["placed_site"]) == (1, [], "generation_ship")
+    # With the switch off it is found as before.
+    assert IN_REACH in found(galaxy, {**searches[1], "claimable": False})
+
+
 @pytest.mark.db
 def test_a_system_claimed_since_the_lists_were_made_is_not_shown(tonight):
     record = records()[IN_REACH]
@@ -425,5 +480,8 @@ def test_at_the_pis_sizes_every_rule_is_a_look_up_for_one_system(sized, scope, m
 
 
 def test_the_line_and_the_switch_go_by_the_same_signals():
+    rule = can_claim.no_special_signals_sql("v3_gen_x", "s.system_id64")
     for one in can_claim.SPECIAL_SIGNALS:
-        assert f"'{one}'" in can_claim.no_special_signals_sql("v3_gen_x", "s.system_id64")
+        assert f"'{one}'" in rule
+    # A Human signal is said behind the line, and hides nothing.
+    assert "'Human'" not in rule and "Human" in can_claim.SEEN_SIGNALS
