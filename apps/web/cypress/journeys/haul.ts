@@ -58,6 +58,8 @@ function aMemberOpensHaul(keys: readonly object[] = []): void {
     fixture: 'journeys/haul/haul.json',
   }).as('haul');
   cy.intercept('GET', '/api/v1/plugin/keys', { body: keys });
+  // The map asks where the member was last seen.
+  cy.intercept('GET', '/api/v1/exobiology/last-seen', { system: null });
   cy.intercept('GET', '/api/v1/haul/carrier-link', {
     fixture: 'journeys/haul/carrier-link.json',
   });
@@ -243,7 +245,6 @@ describe('What a member does on the Haul page', () => {
         .and('contain.text', '12,400 people, up 3,100 since 3 December 2020');
       nothingScrollsSideways();
 
-      cy.intercept('GET', '/api/v1/exobiology/last-seen', { system: null });
       cy.visit('/map', { onBeforeLoad: withoutGraphics });
       cy.contains('button', 'Search and layers').click();
       cy.get('[data-layer-details=colonies]').click();
