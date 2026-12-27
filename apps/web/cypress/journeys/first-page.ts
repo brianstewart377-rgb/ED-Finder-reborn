@@ -233,6 +233,8 @@ describe('What a member meets first', () => {
           day: '2026-12-15',
           jumps: 12,
           light_years: 500,
+          carrier_jumps: 0,
+          carried_ly: 0,
           bodies_scanned: 20,
           earned_cr: 1_200_000_000,
           stops: [],

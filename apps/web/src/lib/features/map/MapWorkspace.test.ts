@@ -1144,9 +1144,7 @@ describe('My journeys on the map', () => {
     await waitFor(() =>
       expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
     );
-    expect(status.textContent).toMatch(
-      /1 visited\s+systems · your most recent/u,
-    );
+    expect(status.textContent).toMatch(/1 visited system · your most recent/u);
   });
 
   it('draws a long trip as a line, and says the lines are only the trips over 1,000 ly', async () => {

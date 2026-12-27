@@ -71,6 +71,17 @@ def arrival(name: str, when: str, star: str, first: bool = False) -> dict[str, A
 
 
 NEW = {"WasDiscovered": False, "WasMapped": False}
+# What the game writes of a system people have lived in since it began: of a planet,
+# however it was scanned, and of the star there in the list a navigation beacon gives.
+OLD_PLANET = {"WasDiscovered": False, "WasMapped": True}
+OLD_STAR = {**NEW, "ScanType": "NavBeaconDetail"}
+
+
+def an_old_system(on: str) -> list[dict[str, Any]]:
+    """One of those, looked at with a beacon and then by the member."""
+    return [jump(ETA, YU_P, f"{on}T10:00:00Z"), scan(YU_P, 2, f"{on}T10:05:00Z", **OLD_STAR),
+            scan(YU_P, 35, f"{on}T10:05:01Z", **OLD_PLANET, ScanType="NavBeaconDetail"),
+            scan(YU_P, 37, f"{on}T10:20:00Z", **OLD_PLANET, ScanType="Detailed")]
 
 # The first commander: a long evening, and shorter ones round it.
 STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
@@ -129,6 +140,12 @@ BOTH = {j.FIRST: STORY[j.FIRST], j.SECOND: [
     scan(UU_F, 1, "2026-12-20T19:03:00Z"),
     j.sale(["Bacterium Aurasus"], "2026-12-20T21:30:00Z"),
 ]}
+
+
+def found_by_nobody(kept: dict[str, Any]) -> bool:
+    """What ``firsts.NOBODY_HAD_FOUND_SQL`` asks of a scan."""
+    return (kept.get("WasDiscovered") is False and kept.get("WasMapped") is not True
+            and kept.get("ScanType") != "NavBeaconDetail")
 
 
 def rows(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -222,10 +239,10 @@ def read_trip(lines: list[dict[str, Any]], first_day: str, last_day: str | None 
 
     known = {body(one) for one in every if one["event_type"] == "Scan" and on_it
              and one["event_timestamp"] < on_it[0]["event_timestamp"]}
-    new = {body(one) for one in scans
-           if one["payload"].get("WasDiscovered") is False and one["payload"].get("WasMapped") is not True}
+    new = {body(one) for one in scans if found_by_nobody(one["payload"])}
     sums = trips.sums_from(jumps, before[-1] if before else None)
     finished = my_samples.carried([one for one in on_it if one["event_type"] == "ScanOrganic"]).samples
+    walked = my_samples.Read({}, {}, {}, (), walked=j.walked_on(lines))
     return {
         "time_zone": zone,
         **sums,
@@ -233,7 +250,8 @@ def read_trip(lines: list[dict[str, Any]], first_day: str, last_day: str | None 
         "first_discoveries": len(new - known),
         "samples": len({(*body(one), one["payload"]["Species"]) for one in on_it
                         if one["event_type"] == "ScanOrganic" and one["payload"]["ScanType"] == "Analyse"}),
-        "sampled_cr": my_samples.worth_of(finished, my_samples.Read({}, {}, {}, (), walked=j.walked_on(lines))),
+        "sampled_cr": my_samples.worth_of(finished, walked),
+        "sampled_is_least": my_samples.is_least(finished, walked),
         "stops_planned": None if planned is None else len(planned),
         "stops_visited": trips.visited(planned, jumps, sums["route"]),
         "earned_cr": sum(sale_income(one["event_type"], one["payload"]) for one in on_it if one["event_type"] in SALES),

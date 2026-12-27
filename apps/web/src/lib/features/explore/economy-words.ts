@@ -13,7 +13,7 @@
  * has words here.
  */
 import { facilityWords as namesOf } from '$lib/words/facilities';
-import { figure } from '$lib/words/figures';
+import { figure, peopleWords } from '$lib/words/figures';
 import type {
   EconomyCardBody,
   EconomyCardItem,
@@ -431,15 +431,6 @@ export function warningWords(
   // A warning this page has no words for yet is shown as the API names it,
   // never as one of the others.
   return `Take care: ${known.replaceAll('_', ' ')}.`;
-}
-
-/** "3.1 billion", "100 million". */
-export function peopleWords(people: number): string {
-  if (people >= 1_000_000_000)
-    return `${figure(Math.round(people / 100_000_000) / 10)} billion`;
-  if (people >= 1_000_000)
-    return `${figure(Math.round(people / 1_000_000))} million`;
-  return figure(people);
 }
 
 /** What the big ports in orbit hold here once they are full, at the two kinds

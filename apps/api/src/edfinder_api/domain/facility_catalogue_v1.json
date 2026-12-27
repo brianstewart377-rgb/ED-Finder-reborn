@@ -215,6 +215,10 @@
         "t2_cp_effect": 1.0,
         "unlocks": [
           {
+            "description": "Security Installations",
+            "type": "System Unlock"
+          },
+          {
             "description": "UC & VG, Commodities at Pirate, Scientific or Military Outposts",
             "type": "Strong Link Unlock"
           }
@@ -1375,7 +1379,13 @@
         "source_row": 31,
         "source_sheet": "Stats",
         "standard_of_living": 7.0,
-        "t2_cp_effect": 1.0
+        "t2_cp_effect": 1.0,
+        "unlocks": [
+          {
+            "description": "Civilian Hub",
+            "type": "System Unlock"
+          }
+        ]
       },
       "strong_link_value": 0.4,
       "tier": 1,
@@ -1423,7 +1433,13 @@
         "source_row": 30,
         "source_sheet": "Stats",
         "standard_of_living": 3.0,
-        "t2_cp_effect": 1.0
+        "t2_cp_effect": 1.0,
+        "unlocks": [
+          {
+            "description": "Civilian Hub",
+            "type": "System Unlock"
+          }
+        ]
       },
       "strong_link_value": 0.4,
       "tier": 1,
@@ -1472,7 +1488,13 @@
         "source_sheet": "Stats",
         "standard_of_living": 10.0,
         "t2_cp_effect": -1.0,
-        "t3_cp_effect": 2.0
+        "t3_cp_effect": 2.0,
+        "unlocks": [
+          {
+            "description": "Civilian Hub",
+            "type": "System Unlock"
+          }
+        ]
       },
       "strong_link_value": 0.8,
       "tier": 2,
@@ -1520,6 +1542,12 @@
         "source_row": 34,
         "source_sheet": "Stats",
         "t2_cp_effect": 1.0,
+        "unlocks": [
+          {
+            "description": "Extraction Hub",
+            "type": "System Unlock"
+          }
+        ],
         "wealth": 5.0
       },
       "strong_link_value": 0.4,
@@ -1568,6 +1596,12 @@
         "source_row": 33,
         "source_sheet": "Stats",
         "t2_cp_effect": 1.0,
+        "unlocks": [
+          {
+            "description": "Extraction Hub",
+            "type": "System Unlock"
+          }
+        ],
         "wealth": 3.0
       },
       "strong_link_value": 0.4,
@@ -1675,6 +1709,12 @@
         "t2_cp_effect": -1.0,
         "t3_cp_effect": 2.0,
         "tech_level": 2.0,
+        "unlocks": [
+          {
+            "description": "Extraction Hub",
+            "type": "System Unlock"
+          }
+        ],
         "wealth": 8.0
       },
       "strong_link_value": 0.8,

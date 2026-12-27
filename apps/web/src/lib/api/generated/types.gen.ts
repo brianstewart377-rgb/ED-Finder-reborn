@@ -4913,6 +4913,14 @@ export type JournalFlightDay = {
      */
     light_years: number;
     /**
+     * Carrier Jumps
+     */
+    carrier_jumps: number;
+    /**
+     * Carried Ly
+     */
+    carried_ly: number;
+    /**
      * Bodies Scanned
      */
     bodies_scanned: number;
@@ -5269,6 +5277,14 @@ export type JournalTripFlown = {
      */
     light_years: number;
     /**
+     * Carrier Jumps
+     */
+    carrier_jumps: number;
+    /**
+     * Carried Ly
+     */
+    carried_ly: number;
+    /**
      * Systems
      */
     systems: number;
@@ -5288,6 +5304,10 @@ export type JournalTripFlown = {
      * Sampled Cr
      */
     sampled_cr: number;
+    /**
+     * Sampled Is Least
+     */
+    sampled_is_least: boolean;
     /**
      * Earned Cr
      */
@@ -5422,6 +5442,14 @@ export type JournalYear = {
      */
     light_years: number;
     /**
+     * Carrier Jumps
+     */
+    carrier_jumps: number;
+    /**
+     * Carried Ly
+     */
+    carried_ly: number;
+    /**
      * Systems
      */
     systems: number;
@@ -5453,6 +5481,10 @@ export type JournalYear = {
      * Samples
      */
     samples: number;
+    /**
+     * Sampled On
+     */
+    sampled_on: number;
     /**
      * Sampled Cr
      */
@@ -6564,6 +6596,7 @@ export type PlanEvaluationV1 = {
     stats?: PlanSystemStatsV1 | null;
     stats_weighted?: PlanSystemStatsV1 | null;
     goods?: PlanGoodsV1 | null;
+    next_port_cost_now?: PlanTotalsV1 | null;
 };
 
 /**
@@ -10261,6 +10294,10 @@ export type YearBestDay = {
      * Worth Cr
      */
     worth_cr: number;
+    /**
+     * Worth Is Least
+     */
+    worth_is_least: boolean;
     /**
      * Light Years
      */

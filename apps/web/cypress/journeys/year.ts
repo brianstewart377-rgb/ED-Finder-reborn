@@ -53,7 +53,10 @@ for (const [width, height] of [
       aMemberOpensTheirYear('/year');
       heading().should('have.text', 'Your 2026');
       cy.contains('30 November to 20 December 2026 · 4 days flown');
-      cy.get('[data-testid="year-figures"]').should('contain.text', '379');
+      cy.get('[data-testid="year-figures"]').should(
+        'contain.text',
+        'And 47 light years on a carrier',
+      );
       cy.get('[data-testid="year-map"]').find('canvas').should('be.visible');
       cy.get('[data-testid="year-best"]').within(() => {
         cy.contains('Sunday 20 December');

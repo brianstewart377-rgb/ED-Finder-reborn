@@ -59,9 +59,16 @@ describe('a year', () => {
   it('says how far, what was first, the best day and the farthest place', async () => {
     await open();
     expect(text(screen.getByRole('heading', { level: 1 }))).toBe('Your 2026');
-    expect(text(screen.getByTestId('year-figures'))).toContain('379');
+    expect(text(screen.getByTestId('year-figures'))).toMatch(
+      /^Light years flown 332.* And 47 light years on a carrier/u,
+    );
+    expect(
+      screen.getByRole('img', {
+        name: /: 332 light years flown, the farthest/u,
+      }),
+    ).toBeTruthy();
     expect(text(screen.getByTestId('year-best'))).toContain(
-      'Sunday 20 December 3 samples worth',
+      'Sunday 20 December 3 samples worth at least 105 M',
     );
     expect(text(screen.getByTestId('year-far'))).toContain(
       everybody.farthest!.system_name,
