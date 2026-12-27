@@ -1272,7 +1272,7 @@
   }
   .system-name > :global(.copy-text) {
     /* The space before it is taken back: it stands as near as on Find. */
-    margin: -0.3rem 0 -0.3rem calc(-1.5rem - 0.28em);
+    margin: -0.3rem 0 -0.3rem calc(-1.5rem - 0.28em - 1px);
   }
   .system-title h1 {
     min-width: 0;

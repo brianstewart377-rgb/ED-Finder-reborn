@@ -450,7 +450,10 @@
     align-items: flex-start;
     gap: 0.25rem;
   }
+  /* All of the width beside the star: no wider than its words, it would leave
+     the button no room, and send it to a line of its own. */
   .card-name {
+    flex: 1 1 auto;
     min-width: 0;
     font-size: 1.3rem;
     line-height: 1.5rem;
@@ -502,7 +505,7 @@
   }
   .card-name > :global(.copy-text) {
     /* The space before it is taken back: it stands as near as on Find. */
-    margin: -0.3rem 0 -0.3rem calc(-1.5rem - 0.28em);
+    margin: -0.3rem 0 -0.3rem calc(-1.5rem - 0.28em - 1px);
   }
   /* Close under the name: it is about the system, not about its builds. */
   .card-people {
