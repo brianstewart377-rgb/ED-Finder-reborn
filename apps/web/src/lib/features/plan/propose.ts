@@ -179,7 +179,9 @@ export interface AskBody {
 
 /** Every body of the request with the ports that stand there: those built
  * or being built, and the planned ones too when they are kept. The system's
- * first port always stands. */
+ * first port always stands. A star has the ports in its belts too, as one of
+ * them leads the rest (cpe/economy.py), and its belts are then no places of
+ * their own to ask at. */
 export function askBodies(
   model: PlannerModel,
   facilities: readonly PlanFacilityV1[],
@@ -198,12 +200,24 @@ export function askBodies(
       (index === 0 || keepPlanned || site.status !== 'planned'),
   );
   const own = new Map(model.sites.map((site) => [site.site_id, site]));
-  return (request.bodies ?? []).map((body) => {
+  const bodies = request.bodies ?? [];
+  const refs = new Set(bodies.map((body) => body.body_ref));
+  const starOf = new Map(
+    bodies.flatMap(({ body_ref, is_belt, economy }) =>
+      is_belt && economy?.parent_ref && refs.has(economy.parent_ref)
+        ? [[body_ref, economy.parent_ref]]
+        : [],
+    ),
+  );
+  const home = (ref: string | null | undefined) =>
+    ref ? (starOf.get(ref) ?? ref) : null;
+  return bodies.flatMap(({ body_ref }) => {
     const here = standing
-      .filter((site) => site.body_ref === body.body_ref)
+      .filter((site) => home(site.body_ref) === home(body_ref))
       .flatMap((site) => own.get(site.site_id) ?? []);
+    if (here.length && starOf.has(body_ref)) return [];
     return {
-      body_ref: body.body_ref,
+      body_ref,
       orbital: here.filter((site) => site.slot_kind === 'orbital'),
       surface: here.filter((site) => site.slot_kind === 'surface'),
     };

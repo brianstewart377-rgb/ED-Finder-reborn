@@ -157,8 +157,11 @@ describe('what the page asks of the route', () => {
 describe('where a market can be asked for', () => {
   it('lists each body with the ports that stand there', () => {
     const places = askBodies(model, facilities, request, false);
+    // Its star has a port, so the star's two belts are no places to ask at.
     expect(places.map((place) => place.body_ref)).toEqual(
-      request.bodies?.map((body) => body.body_ref),
+      request.bodies
+        ?.filter((body) => !body.is_belt)
+        .map((body) => body.body_ref),
     );
     const at = (ref: string) => places.find((place) => place.body_ref === ref)!;
     // World 7: a Coriolis, and a commercial outpost being built beside it.
@@ -170,6 +173,40 @@ describe('where a market can be asked for', () => {
     // research settlements there are not ports.
     expect(at(world4).orbital.map((site) => site.site_id)).toEqual(['site-29']);
     expect(at(world4).surface).toEqual([]);
+  });
+
+  it("takes a base in a star's belt for a port of the star", () => {
+    const star = real.bodies.belts[0].parent_body_id;
+    const belts = request
+      .bodies!.filter((body) => body.is_belt)
+      .map((body) => body.body_ref);
+    expect(belts).toHaveLength(2);
+    const at = (sites: PlannerSite[]) => {
+      const plan = { ...model, sites };
+      const places = askBodies(
+        plan,
+        facilities,
+        toPlanRequest(plan, bodies),
+        false,
+      );
+      return {
+        star: places
+          .find((place) => place.body_ref === star)!
+          .orbital.map((site) => site.site_id),
+        belts: places.filter((place) => belts.includes(place.body_ref)).length,
+      };
+    };
+    const elsewhere = model.sites.filter((site) => site.body_ref !== star);
+    // Nothing there: a port could be founded at the star or in either belt.
+    expect(at(elsewhere)).toEqual({ star: [], belts: 2 });
+    const base: PlannerSite = {
+      ...model.sites[0],
+      site_id: 'base',
+      facility_id: 'asteroid_base',
+      body_ref: belts[0],
+      status: 'complete',
+    };
+    expect(at([...elsewhere, base])).toEqual({ star: ['base'], belts: 0 });
   });
 
   it('counts a planned port only when the planned sites are kept', () => {
