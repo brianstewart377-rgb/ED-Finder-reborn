@@ -494,15 +494,16 @@ export function worthTogether(
 /** From this chance on it is as good as sure. */
 const NEAR_CERTAIN = 0.9;
 
-/** The most that can be had: all the life, and the bonus with it. */
-export const AT_MOST = 'at most, with the bonus';
+/** Beside what all the life pays, the bonus with it: as EDMC says it of its next
+ * target (edfinder_target.py). */
+export const IF_ALL_THERE = 'with the bonus if all of it is there';
 /** All the life on these planets with the first-time bonus: what stands on each
  * planet's own line, and in EDMC, together. */
-export const atMost = (planets: readonly ExobiologyTarget[]): number =>
+export const allWithBonus = (planets: readonly ExobiologyTarget[]): number =>
   planets.reduce((sum, one) => sum + paysOf(one).most_with_bonus_cr, 0);
 
 /** What a stop pays, as figures with what each is: 37 M "on average", which has the
- * chance of it all in it, and 104 M "at most, with the bonus". */
+ * chance of it all in it, and 104 M "with the bonus if all of it is there". */
 export function payFigures(
   stop: ExobiologyStop,
   planets: readonly ExobiologyTarget[],
@@ -516,11 +517,11 @@ export function payFigures(
           },
         ]
       : []),
-    { text: millions(atMost(planets), 0), label: AT_MOST },
+    { text: millions(allWithBonus(planets), 0), label: IF_ALL_THERE },
   ];
 }
 
-/** The same in a line: "37 M on average, 104 M at most, with the bonus". */
+/** The same in a line: "37 M on average, 104 M with the bonus if all of it is there". */
 export function payInWords(
   stop: ExobiologyStop,
   planets: readonly ExobiologyTarget[],

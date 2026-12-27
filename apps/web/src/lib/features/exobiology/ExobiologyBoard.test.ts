@@ -771,7 +771,9 @@ describe('all the high-value species', () => {
     await searchForAll(withOneThatCanGrow);
     const row = rowsShown().at(-1)!;
     expect(row).toHaveTextContent('2 planets on one trip');
-    expect(row).toHaveTextContent(/\d+ M at most, with the bonus/u);
+    expect(row).toHaveTextContent(
+      /\d+ M with the bonus if all of it is there/u,
+    );
     expect(row).not.toHaveTextContent('an hour');
     const [planet] = planetsOf(CAN_GROW).getAllByTestId('exo-planet');
     expect(planet).toHaveTextContent('Fumerola Extremus');
@@ -1481,11 +1483,11 @@ describe('the figures', () => {
   const everything = (answer: ExobiologyTargets) =>
     answer.stops.map((stop) => ({ stop, open: stop.targets }));
 
-  it('says what a stop pays on average, and at most what its planets say together', () => {
+  it('says what a stop pays on average, and with the bonus what its planets say together', () => {
     for (const stop of [...real.stops, ...all.stops]) {
       const words = payInWords(stop, stop.targets);
-      const [, average, most] = words.match(
-        /^(\d+) M on average, (\d+) M at most, with the bonus$/u,
+      const [, average, all] = words.match(
+        /^(\d+) M on average, (\d+) M with the bonus if all of it is there$/u,
       )!;
       expect(Number(average)).toBe(Math.round(stop.pay_cr / 1e6));
       // The second figure of each planet's own line, which EDMC has too.
@@ -1493,13 +1495,13 @@ describe('the figures', () => {
         Number(planetPay(planet).match(/([\d.]+) M with the bonus$/u)![1]),
       );
       const sum = own.reduce((one, other) => one + other, 0);
-      expect(Math.abs(Number(most) - sum), words).toBeLessThanOrEqual(
+      expect(Math.abs(Number(all) - sum), words).toBeLessThanOrEqual(
         own.length,
       );
     }
     // Where no chance is known there is no average.
     expect(payInWords(CAN_GROW, CAN_GROW.targets)).toMatch(
-      /^\d+ M at most, with the bonus$/u,
+      /^\d+ M with the bonus if all of it is there$/u,
     );
   });
 
@@ -1848,7 +1850,7 @@ describe('into a planned trip', () => {
       expect(stop.words).toContain(shortBody(planet, FIRST.system.name));
     // Their own note on the system comes along behind them.
     expect(stop.words).toMatch(
-      /^Stratum Tectonicas on .+, \d+ M on average, \d+ M at most, with the bonus · Land by the ridge$/u,
+      /^Stratum Tectonicas on .+, \d+ M on average, \d+ M with the bonus if all of it is there · Land by the ridge$/u,
     );
   });
 
@@ -1965,7 +1967,7 @@ describe('the list on the map', () => {
       name: SECOND.system.name,
       way: `${SECOND.jumps === 1 ? '1 jump' : `${SECOND.jumps} jumps`} · ${SECOND.distance_ly} ly`,
       what: expect.stringMatching(
-        /^Stratum Tectonicas on .+, \d+ M on average, \d+ M at most, with the bonus$/u,
+        /^Stratum Tectonicas on .+, \d+ M on average, \d+ M with the bonus if all of it is there$/u,
       ),
     });
     cleanup();

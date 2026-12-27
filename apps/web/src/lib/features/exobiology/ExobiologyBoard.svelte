@@ -65,7 +65,7 @@
   import CodexMark from './CodexMark.svelte';
   import { pickedOne, type Whose } from './codex-mark';
   import {
-    AT_MOST,
+    IF_ALL_THERE,
     betterFurtherOut,
     canLookFurther,
     bonusBadge,
@@ -1171,9 +1171,9 @@
                 stop,
                 open.length ? open : stop.targets,
               ).filter(
-                // One planet's own line has the most of it already.
+                // One planet's own line has it already.
                 ({ label }, at) =>
-                  at === 0 || label !== AT_MOST || planets.length > 1,
+                  at === 0 || label !== IF_ALL_THERE || planets.length > 1,
               )}
               <li data-testid="exo-stop" data-stop={stop.system.id64}>
                 <SystemTile

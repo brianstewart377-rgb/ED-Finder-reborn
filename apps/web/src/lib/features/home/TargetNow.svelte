@@ -5,7 +5,7 @@
   import { resolve } from '$app/paths';
   import Key from '$lib/components/kit/Key.svelte';
   import {
-    AT_MOST,
+    IF_ALL_THERE,
     jumpsText,
     millions,
   } from '$lib/features/exobiology/exobiology';
@@ -48,9 +48,9 @@
   const worth = $derived(
     stop.planets.reduce((sum, planet) => sum + planet.worth_cr, 0),
   );
-  /** The most of it; none in a search kept from before this. */
-  const most = $derived(
-    stop.planets.reduce((sum, planet) => sum + (planet.most_cr ?? 0), 0),
+  /** All of it with the bonus; none in a search kept from before this. */
+  const withBonus = $derived(
+    stop.planets.reduce((sum, planet) => sum + (planet.with_bonus_cr ?? 0), 0),
   );
 </script>
 
@@ -62,9 +62,9 @@
       )}{/snippet}
     {#snippet dial()}{#if worth > 0}<p class="worth">
           <strong>{millions(worth, 0)}</strong>
-          <span>{stop.known ? 'on average' : AT_MOST}</span>
-          {#if stop.known && most > 0}<small
-              >{millions(most, 0)} {AT_MOST}</small
+          <span>{stop.known ? 'on average' : IF_ALL_THERE}</span>
+          {#if stop.known && withBonus > 0}<small
+              >{millions(withBonus, 0)} {IF_ALL_THERE}</small
             >{/if}
         </p>{/if}{/snippet}
     <ul>

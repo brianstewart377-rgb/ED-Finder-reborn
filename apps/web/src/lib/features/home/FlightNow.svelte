@@ -11,7 +11,7 @@
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import {
-    AT_MOST,
+    IF_ALL_THERE,
     jumpsText,
     listed,
     millions,
@@ -93,10 +93,10 @@
       : '',
   );
   const planets = $derived(target?.planets ?? []);
-  const paid = $derived(target?.known ? 'on average' : AT_MOST);
+  const paid = $derived(target?.known ? 'on average' : IF_ALL_THERE);
   const worth = $derived(planets.reduce((sum, one) => sum + one.worth_cr, 0));
-  const most = $derived(
-    planets.reduce((sum, one) => sum + (one.most_cr ?? 0), 0),
+  const withBonus = $derived(
+    planets.reduce((sum, one) => sum + (one.with_bonus_cr ?? 0), 0),
   );
   /** The best chance among them; none in a search kept from before this. */
   const chance = $derived(
@@ -116,7 +116,9 @@
       ...(planets.length > 1 && worth > 0
         ? [`${millions(worth, 0)} together`]
         : []),
-      ...(target?.known && most > 0 ? [`${millions(most, 0)} ${AT_MOST}`] : []),
+      ...(target?.known && withBonus > 0
+        ? [`${millions(withBonus, 0)} ${IF_ALL_THERE}`]
+        : []),
     ].join(', '),
   );
   /** As it is in the trip already; else to go into EDMC with these words. */

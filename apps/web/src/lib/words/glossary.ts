@@ -242,8 +242,8 @@ export const GLOSSARY = {
     'What a stop like this pays on average. Some planets turn out to have the life and the bonus, some do not.',
     'exobiology',
   ),
-  'at-most': entry(
-    'At most, with the bonus',
+  'if-there': entry(
+    'If all of it is there',
     'What it pays if you find all the life we expect, and nobody has sold it from there before you.',
     'exobiology',
   ),

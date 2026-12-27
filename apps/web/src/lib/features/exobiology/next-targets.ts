@@ -9,7 +9,7 @@ import { auth } from '$lib/auth/auth';
 import type { NextTargets, NextTargetStop } from '$lib/persistence/storage';
 import { createNextTargets } from '$lib/persistence/stores';
 import {
-  atMost,
+  allWithBonus,
   bestChance,
   farOut,
   shortBody,
@@ -65,8 +65,8 @@ export function keepNextTargets(
               worth_cr:
                 stop.evidence === 'known'
                   ? worthTogether(stop, [planet])
-                  : atMost([planet]),
-              most_cr: atMost([planet]),
+                  : allWithBonus([planet]),
+              with_bonus_cr: allWithBonus([planet]),
               ...(chance === undefined ? {} : { chance }),
             };
           }),

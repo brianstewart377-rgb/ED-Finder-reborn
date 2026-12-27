@@ -1506,9 +1506,9 @@ export interface NextTargetStop {
     name: string;
     check: string;
     worth_cr: number;
-    /** The most it pays, with the first-time bonus; none in one kept from before
+    /** What all the life there pays with the bonus; none in one kept from before
      * that was said. */
-    most_cr?: number;
+    with_bonus_cr?: number;
     /** How likely it is there, from 0 to 1, where that was measured. */
     chance?: number;
   }[];
@@ -1558,8 +1558,8 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
                       name: planet.name,
                       check: planet.check,
                       worth_cr: planet.worth_cr,
-                      ...(typeof planet.most_cr === 'number'
-                        ? { most_cr: planet.most_cr }
+                      ...(typeof planet.with_bonus_cr === 'number'
+                        ? { with_bonus_cr: planet.with_bonus_cr }
                         : {}),
                       ...(typeof planet.chance === 'number'
                         ? { chance: planet.chance }

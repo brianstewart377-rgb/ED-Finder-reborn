@@ -915,7 +915,7 @@ describe('the front page of a member', () => {
     expect(screen.queryByTestId('now-claims')).toBeNull();
   });
 
-  it('says what a long shot pays on average, and at most', async () => {
+  it('says what a long shot pays on average, and with the bonus', async () => {
     const low = TARGETS.stops.find(
       ({ targets: [one] }) => (one.finds[0].chance ?? 1) < 0.5,
     )!;
@@ -923,11 +923,11 @@ describe('the front page of a member', () => {
     render(HomeNow);
     const target = await screen.findByTestId('now-target');
     expect(target).toHaveTextContent('on average');
-    const [, most] = target.textContent!.match(
-      /(\d+) M at most, with the bonus/u,
+    const [, all] = target.textContent!.match(
+      /(\d+) M with the bonus if all of it is there/u,
     )!;
     // As the planet's own line has it, and EDMC.
-    expect(Number(most)).toBe(
+    expect(Number(all)).toBe(
       Math.round(
         Math.max(
           low.targets[0].all_life?.most_with_bonus_cr ?? 0,

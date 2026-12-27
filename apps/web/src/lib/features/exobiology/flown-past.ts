@@ -10,7 +10,13 @@ import type {
 import { lightYears } from '$lib/features/haul/haul';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 import { wordsForAStop } from '$lib/features/trips-ahead/trip-ahead';
-import { AT_MOST, atMost, lifeOn, millions, onDay } from './exobiology';
+import {
+  IF_ALL_THERE,
+  allWithBonus,
+  lifeOn,
+  millions,
+  onDay,
+} from './exobiology';
 import { counted } from './my-samples';
 
 /** The nearest first, or the best paid. */
@@ -25,7 +31,7 @@ export type PassedSystem = Readonly<{
   /** "18 December 2026" */
   passedOn: string;
   planets: readonly ExobiologyTarget[];
-  /** The pay together: on average of those that are known, else the most of it. */
+  /** The pay together: on average of those that are known, else all of it with the bonus. */
   worthCr: number;
   known: boolean;
 }>;
@@ -79,7 +85,7 @@ export function bySystem(
           ? here
               .filter((one) => one.evidence === 'known')
               .reduce((sum, one) => sum + one.pay_cr, 0)
-          : atMost(here),
+          : allWithBonus(here),
       known: best.evidence === 'known',
     };
   });
@@ -87,7 +93,7 @@ export function bySystem(
 
 /** What the figure beside a system is: its best paid with their chance in it. */
 export const payMeans = ({ known }: PassedSystem): string =>
-  known ? 'on average' : AT_MOST;
+  known ? 'on average' : IF_ALL_THERE;
 
 /** One as a stop, of a planned trip or in EDMC: the planets to land on are its
  * words. */

@@ -322,7 +322,7 @@ describe('What a member meets first', () => {
                           ),
                           check: 'land.',
                           worth_cr: planet.pay_cr,
-                          most_cr: planet.all_life?.most_with_bonus_cr,
+                          with_bonus_cr: planet.all_life?.most_with_bonus_cr,
                           chance: 0.69,
                         }),
                       ),
