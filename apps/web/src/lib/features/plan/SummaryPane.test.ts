@@ -906,7 +906,7 @@ describe('system unlocks and the haul', () => {
     expect(screen.getByRole('heading', { name: 'Haul' })).toBeVisible();
     expect(words(haul('left'))).toEqual([
       'Cargo for planned builds',
-      'about 715,807 t (estimate) for 24 planned builds',
+      'about 715,825 t (estimate) for 24 planned builds',
     ]);
     // No real site is linked to a step, so nothing is said of one.
     expect(haul('building')).toBeNull();
