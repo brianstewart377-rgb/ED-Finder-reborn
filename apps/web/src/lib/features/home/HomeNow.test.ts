@@ -1371,6 +1371,30 @@ describe('the front page of a member', () => {
     expect(screen.queryByTestId('now-failed')).toBeNull();
   });
 
+  it('leads to the year behind them from 27 December to 15 January, and on no other day', async () => {
+    const on = async (day: string) => {
+      vi.setSystemTime(new Date(day));
+      render(HomeNow);
+      await screen.findByRole('heading', { name: 'Now' });
+      const link = screen.queryByTestId('now-year');
+      const said = link && [
+        link.textContent?.replace(/\s+/gu, ' ').trim(),
+        link.getAttribute('href'),
+      ];
+      cleanup();
+      return said;
+    };
+    const said = (year: string) => [
+      `Your ${year}: how far you flew, what you found and what you built`,
+      `/year?of=${year}`,
+    ];
+    expect(await on('2026-12-26T20:00:00')).toBeNull();
+    expect(await on('2026-12-27T08:00:00')).toEqual(said('2026'));
+    expect(await on('2027-01-15T20:00:00')).toEqual(said('2026'));
+    expect(await on('2027-01-16T08:00:00')).toBeNull();
+    expect(await on('2027-12-31T20:00:00')).toEqual(said('2027'));
+  });
+
   describe('the next stop', () => {
     const stops = stopsOf(
       whereToBuy.within_150 as unknown as HaulSellersAnswer,
