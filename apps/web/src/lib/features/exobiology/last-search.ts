@@ -1,7 +1,11 @@
 // The last answer on the Exobiology page, held in memory while the member
 // looks at it on the map, so that it is still there when they come back.
 // Nothing is kept past a reload: where they are will have changed.
+//
+// And when a page looks by itself from where they are: Exobiology, and the front
+// page while they explore. Both have the one answer, so that nothing is asked twice.
 import type { AutocompleteSystem, ExobiologyTargets } from '$lib/api/client';
+import { isLately, type Seen } from '$lib/features/last-seen/last-seen';
 import type { Chosen } from '$lib/features/last-seen/whose-place';
 import type { Whose } from './codex-mark';
 import type { GoodOrder } from './good-order';
@@ -54,9 +58,25 @@ export function rememberSearch(search: Held | null): void {
 export const lastSearch = (account: string | undefined): Held | null =>
   held && held.account === account ? held : null;
 
-/** The site is asked for targets from here. */
-export function lookedFrom(account: string | undefined, from: string): void {
-  looked = { account: account ?? '', from, at: Date.now() };
+/** They are flying along it: something of it was pressed, or they have come to one
+ * of its systems. */
+export function pressedIt(): void {
+  if (held && !held.begun.pressed)
+    held = { ...held, begun: { ...held.begun, pressed: true } };
+}
+
+/** The site is asked for targets from here. What comes back takes that back, for a
+ * page that is left before the answer: the next one may ask then. */
+export function lookedFrom(
+  account: string | undefined,
+  from: string,
+): () => void {
+  const before = looked;
+  const now = { account: account ?? '', from, at: Date.now() };
+  looked = now;
+  return () => {
+    if (looked === now) looked = before;
+  };
 }
 
 /** Whether the page may look by itself from here now: once from each place,
@@ -73,6 +93,21 @@ export function mayLookFrom(
     (atOnce || Date.now() - looked.at >= BY_ITSELF_EVERY_MS)
   );
 }
+
+/** THE RULE of looking by itself from where somebody is now: they were seen there
+ * lately, their jump range is known, the list there is is not being flown, and it is
+ * another place than the last time. `over`: the list is for another one of theirs. */
+export const looksByItself = (
+  account: string | undefined,
+  seen: Seen,
+  rangeLy: number | null,
+  inUse: boolean,
+  over = false,
+): boolean =>
+  (!inUse || over) &&
+  isLately(seen, Date.now()) &&
+  rangeLy !== null &&
+  mayLookFrom(account, seen.system.id64, over);
 
 /** The member has signed out. */
 export function forgetSearch(): void {

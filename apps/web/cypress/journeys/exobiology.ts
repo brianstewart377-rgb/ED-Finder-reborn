@@ -15,6 +15,7 @@ import {
   somethingChanged,
   unanswered,
   visit,
+  whatLivesIn,
 } from './shared';
 
 // ---------------------------------------------------------------------------
@@ -71,37 +72,13 @@ function aMemberOnExobiology(
  * where they have sampled all of it by then. */
 function whatLivesAtATarget(sampled: () => string[] = () => []): void {
   cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) =>
-    cy
-      .intercept('GET', '/api/v1/exobiology/system/*', (request) => {
-        const id = new URL(request.url).pathname.split('/').pop()!;
-        const { system, targets } = found.stops.find(
+    whatLivesIn(
+      (id: string) =>
+        found.stops.find(
           (stop: { system: { id64: string } }) => stop.system.id64 === id,
-        );
-        const at = sampled().includes(id) ? '2026-12-21T21:00:00Z' : null;
-        request.reply({
-          system,
-          lived_in: false,
-          planets: targets.map((target: Record<string, unknown>) => ({
-            body_id: target.body_id,
-            body_name: target.body_name,
-            biological_signals: target.biological_signals,
-            kinds: [],
-            walked: target.walked,
-            bonus: target.bonus,
-            target: {
-              ...target,
-              sampled_at: at,
-              finds: (target.finds as object[]).map((find) => ({
-                ...find,
-                sampled_at: at,
-              })),
-            },
-            sampled: at ? 1 : 0,
-            done: false,
-          })),
-        });
-      })
-      .as('here'),
+        ),
+      (id) => (sampled().includes(id) ? '2026-12-21T21:00:00Z' : null),
+    ),
   );
 }
 

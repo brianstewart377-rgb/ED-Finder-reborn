@@ -44,6 +44,10 @@ export function createSystemLife(
     get at(): number {
       return answer.dataUpdatedAt;
     },
+    /** It is on its way for the first time. */
+    get asking(): boolean {
+      return account !== null && id64() !== null && answer.isPending;
+    },
     get failed(): boolean {
       return account !== null && answer.isError && !answer.data;
     },

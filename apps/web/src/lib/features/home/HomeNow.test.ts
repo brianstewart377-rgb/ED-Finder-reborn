@@ -1131,7 +1131,10 @@ describe('the front page of a member', () => {
       plays: boolean,
       minutesAgo = 1,
     ) => {
-      const { system } = TARGETS.stops[typeof place === 'number' ? place : 0];
+      const system =
+        typeof place === 'number'
+          ? TARGETS.stops[place].system
+          : { id64: '10477373803', name: 'Sol' };
       return {
         system,
         place: typeof place === 'number' ? TARGETS.places[system.id64] : place,
@@ -1238,8 +1241,11 @@ describe('the front page of a member', () => {
       let card = await screen.findByTestId('now-flight');
       expect(card).not.toHaveTextContent('Next target');
       expect(
-        within(card).getByRole('link', { name: 'Look for targets from here' }),
+        await within(card).findByRole('link', {
+          name: 'Look for targets from here',
+        }),
       ).toHaveAttribute('href', '/exobiology');
+      expect(card).not.toHaveTextContent('Next target');
       cleanup();
       theRoutes.has({
         kind: 'trip',
