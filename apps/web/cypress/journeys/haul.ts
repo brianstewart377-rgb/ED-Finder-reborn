@@ -283,6 +283,22 @@ describe('What a member does on the Haul page', () => {
           'its name',
         ).to.contain('Still to buy');
       });
+    // A good that no carrier holds is one line, with one figure at its end: the
+    // two would say the same. The heading of that column says what it is, once.
+    cy.get('[data-testid=haul-table] tr.haul-row-one').should(($rows) => {
+      for (const row of $rows) {
+        expect(row.getBoundingClientRect().height, 'one line').to.be.at.most(
+          64,
+        );
+        const shown = [...row.querySelectorAll('td')].filter((cell) =>
+          cell.checkVisibility(),
+        );
+        expect(shown, 'one figure').to.have.length(1);
+      }
+    });
+    cy.get('[data-testid=haul-table] thead th:last-child').should(($head) => {
+      expect($head[0].checkVisibility(), 'its heading').to.equal(true);
+    });
     // A carrier with none of a good is left off its card.
     cy.get('[data-testid=haul-table] td.haul-cell-none').each(($cell) => {
       expect($cell[0].checkVisibility(), 'an empty figure').to.equal(false);

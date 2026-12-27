@@ -3,7 +3,7 @@
   // has been delivered, what is still to deliver, what the carriers hold and
   // what is still to buy. What is to buy stands first; what the carriers hold
   // already, and what is delivered, are a line each until they are asked for.
-  // On a phone each good is a card.
+  // On a phone a good is one line, or a card where a carrier holds some of it.
   import { ChevronRight, Split } from '@lucide/svelte';
   import type { HaulCarrier, HaulTable } from '$lib/api/client';
   import Term from '$lib/features/explore/Term.svelte';
@@ -113,7 +113,10 @@
 {#snippet row(good: HaulTable['goods'][number])}
   {@const split = isSplit(good, splitCarriers)}
   {@const news = brought?.goods.find(({ symbol }) => symbol === good.symbol)}
-  <tr class:haul-row-brought={news}>
+  <tr
+    class:haul-row-brought={news}
+    class:haul-row-one={(good.carrier ?? 0) === 0}
+  >
     <th
       scope="row"
       title={`${tonnes(good.provided)} of ${tonnes(good.required)} delivered`}
@@ -503,7 +506,9 @@
      name (the cell's data-label), with "Still to buy" second instead of last.
      A carrier with none of the good is left out of its card, so most cards are
      two lines. The table's own headings are put away, except the carriers',
-     which say whose each is and its room. */
+     which say whose each is and its room, and the last one: a good that no
+     carrier holds is one line, with what is to buy of it under that heading.
+     Its two figures would be the same one twice. */
   @media (max-width: 40rem) {
     .haul-table,
     .haul-table thead,
@@ -517,15 +522,22 @@
       gap: 0.4rem;
       padding-bottom: 0.5rem;
     }
-    .haul-table thead th.haul-head-plain {
-      display: none;
-    }
     .haul-table thead th {
       flex: 1 1 8rem;
       padding: 0.4rem 0.6rem;
       border: 1px solid var(--line);
       border-radius: var(--radius-sm);
       text-align: left;
+    }
+    .haul-table thead th.haul-head-plain {
+      display: none;
+    }
+    .haul-table thead th.haul-head-plain:last-child {
+      display: block;
+      flex: 1 0 100%;
+      padding: 0;
+      border: 0;
+      text-align: right;
     }
     .haul-table tbody tr,
     .haul-table tfoot tr {
@@ -580,6 +592,30 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+    }
+    .haul-table tbody tr.haul-row-one {
+      grid-template-columns: minmax(0, 1fr) minmax(5rem, auto);
+      align-items: center;
+    }
+    .haul-table tbody .haul-row-one th[scope='row'] {
+      grid-column: 1;
+      padding-bottom: 0;
+    }
+    .haul-table tbody .haul-row-one td {
+      display: none;
+    }
+    .haul-table tbody .haul-row-one td:last-child {
+      display: block;
+      text-align: right;
+      font-size: 1rem;
+    }
+    /* Said once, at the top of the column. It is still read out. */
+    .haul-table .haul-row-one td[data-label]::before {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
     .haul-table td:empty,
     .haul-table td.haul-cell-none,

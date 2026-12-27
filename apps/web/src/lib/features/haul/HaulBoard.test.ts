@@ -2338,6 +2338,14 @@ describe('the Haul page', () => {
       expect(none(cellsOf(a.name))).toEqual([false, false, true, true]);
       // Both carriers hold some of the second.
       expect(none(cellsOf(b.name))).toEqual([false, false, false, true]);
+      // A good that no carrier holds is one line, for its two figures are one.
+      for (const good of answer.together.goods)
+        expect(
+          within(table)
+            .getByRole('row', { name: new RegExp(`^${good.name}`) })
+            .classList.contains('haul-row-one'),
+          good.name ?? good.symbol,
+        ).toBe((good.carrier ?? 0) === 0);
       // The total names its two figures too.
       expect(screen.getByTestId('haul-left-total')).toHaveAttribute(
         'data-label',
