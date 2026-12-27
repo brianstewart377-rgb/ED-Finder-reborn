@@ -1,0 +1,161 @@
+{
+  "system": {
+    "id64": "2293546095922",
+    "name": "Stock 14 Sector JX-T c3-8"
+  },
+  "lived_in": false,
+  "planets": [
+    {
+      "body_id": "36031090565059890",
+      "body_name": "Stock 14 Sector JX-T c3-8 1",
+      "biological_signals": 2,
+      "kinds": [
+        {
+          "name": "Stratum Tectonicas",
+          "known": true
+        },
+        {
+          "name": "Bacterium Alcyoneum",
+          "known": true
+        }
+      ],
+      "all_life": {
+        "least_cr": 20669300,
+        "most_cr": 20669300,
+        "least_with_bonus_cr": 103346500,
+        "most_with_bonus_cr": 103346500
+      },
+      "walked": {
+        "state": "unknown",
+        "seen_at": null,
+        "visited_since": false
+      },
+      "bonus": {
+        "chance": 0.288,
+        "basis": "genus_list",
+        "measured_walked": null,
+        "measured": null,
+        "people_ly": 2319.6,
+        "walked_share": 0.95
+      },
+      "target": {
+        "body_id": "36031090565059890",
+        "body_name": "Stock 14 Sector JX-T c3-8 1",
+        "distance_to_arrival_ls": 524.59682,
+        "evidence": "known",
+        "finds": [
+          {
+            "species_id": "stratum-tectonicas",
+            "name": "Stratum Tectonicas",
+            "genus": "Stratum",
+            "value_cr": 19010800,
+            "value_with_bonus_cr": 95054000,
+            "sample_spacing_m": 500,
+            "grows_on": null,
+            "chance": 1.0,
+            "basis": "genus_list",
+            "sightings": null,
+            "measured_on": null,
+            "seen_at": null,
+            "counted": true,
+            "sampled_at": null,
+            "new_for_codex": []
+          }
+        ],
+        "kinds": [
+          {
+            "genus": "Stratum",
+            "species": ["Stratum Tectonicas"],
+            "chance": 1.0,
+            "new_for_codex": []
+          }
+        ],
+        "biological_signals": 2,
+        "geological_signals": 0,
+        "walked": {
+          "state": "unknown",
+          "seen_at": null,
+          "visited_since": false
+        },
+        "bonus": {
+          "chance": 0.288,
+          "basis": "genus_list",
+          "measured_walked": null,
+          "measured": null,
+          "people_ly": 2319.6,
+          "walked_share": 0.95
+        },
+        "pay_cr": 40873220,
+        "pay_if_there_cr": 40873220,
+        "all_life": {
+          "least_cr": 20669300,
+          "most_cr": 20669300,
+          "least_with_bonus_cr": 103346500,
+          "most_with_bonus_cr": 103346500
+        },
+        "minutes": 37.5,
+        "far_minutes": null,
+        "gravity_g": 0.320443968593861,
+        "temperature_k": 173.748672,
+        "atmosphere": "Thin Ammonia",
+        "pressure_atm": 0.00497029411300271,
+        "star": {
+          "state": "fits",
+          "star_class": "K"
+        },
+        "landing": "yes",
+        "record_at": "2025-03-25T21:42:51Z",
+        "record_before_odyssey": false,
+        "sampled_at": null
+      },
+      "sampled": 0,
+      "done": false
+    },
+    {
+      "body_id": "108088684602987826",
+      "body_name": "Stock 14 Sector JX-T c3-8 3",
+      "biological_signals": null,
+      "kinds": [],
+      "all_life": null,
+      "walked": {
+        "state": "unknown",
+        "seen_at": null,
+        "visited_since": false
+      },
+      "bonus": {
+        "chance": 0.841,
+        "basis": "recent_upload",
+        "measured_walked": 20,
+        "measured": 58,
+        "people_ly": 2319.6,
+        "walked_share": 0.212
+      },
+      "target": null,
+      "sampled": 0,
+      "done": false
+    },
+    {
+      "body_id": "144117481621951794",
+      "body_name": "Stock 14 Sector JX-T c3-8 4",
+      "biological_signals": null,
+      "kinds": [],
+      "all_life": null,
+      "walked": {
+        "state": "unknown",
+        "seen_at": null,
+        "visited_since": false
+      },
+      "bonus": {
+        "chance": 0.841,
+        "basis": "recent_upload",
+        "measured_walked": 20,
+        "measured": 58,
+        "people_ly": 2319.6,
+        "walked_share": 0.212
+      },
+      "target": null,
+      "sampled": 0,
+      "done": false
+    }
+  ]
+}

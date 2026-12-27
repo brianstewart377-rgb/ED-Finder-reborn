@@ -90,6 +90,9 @@ export const queryKeys = {
   /** One system by the account's journals: the visits, and body by body. */
   journalFirsts: (accountId: string, id64: Id64) =>
     [...queryKeys.auth(), accountId, 'journal-firsts', id64] as const,
+  /** What lives in one system, less what the account has sampled there. */
+  systemLife: (accountId: string, id64: string) =>
+    [...queryKeys.auth(), accountId, 'system-life', id64] as const,
   /** All of the account's own notes and bookmarks on systems. */
   systemNotes: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'system-notes'] as const,

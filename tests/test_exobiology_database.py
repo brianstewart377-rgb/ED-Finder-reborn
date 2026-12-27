@@ -31,7 +31,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, codex, codex_marks, codex_places, flown_past, jump_range, own_carrier, own_visits, people, ranking, rules, sell_now, sightings, targets, to_sell, unreported)
+    along, codex, codex_marks, codex_places, flown_past, in_system, jump_range, own_carrier, own_visits, people, ranking, rules, sell_now, sightings, targets, to_sell, unreported)
 from edfinder_api.routers import map as map_stars  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
@@ -231,6 +231,50 @@ def test_what_the_member_has_sampled_is_read_with_the_planets_for_them_alone(gal
         assert read(galaxy).sampled == {first.body_pk: {"stratum_07": day}}
         assert read(galaxy, account=THEIRS).sampled == {}
     finally:
+        with galaxy.connection.transaction():
+            galaxy.connection.execute("SET LOCAL session_replication_role = replica")
+            galaxy.connection.execute("DELETE FROM v3_private.journal_event")
+
+
+def life_in(galaxy: Galaxy, id64: int, account: uuid.UUID = MINE) -> tuple[targets.Found, bool]:
+    async def work(connection):
+        start = await targets.start_system(connection, galaxy.schema, id64)
+        return await in_system.read(connection, galaxy.schema, account, start)
+    return on_the_database(galaxy, work)
+
+
+@pytest.mark.parametrize("id64, dumps", [(492855872155, SPECIES_FILE), (2568424002874, SPECIES_FILE),
+                                         (LOGGED, "spansh-system-dumps"), (645889201314, "spansh-system-dumps")])
+def test_the_life_of_one_system_is_read_with_all_its_planets(galaxy, id64, dumps):
+    stored, lived_in = life_in(galaxy, id64)
+    expected = real.system_alone(id64, dumps)
+    assert list(stored.planets) == list(expected.planets) and len(stored.planets) > 0
+    assert stored.neighbours == expected.neighbours and lived_in is False
+
+
+def test_the_life_of_a_system_is_read_where_people_live_too_and_a_sample_is_its_members_alone(galaxy):
+    planet = next(iter(life_in(galaxy, MAPPED)[0].planets))
+    day = real.RECORDED - timedelta(days=9)
+    galaxy.connection.execute(
+        """INSERT INTO v3_state.system_state (system_id64, name, x_ly, y_ly, z_ly, population, station_count,
+                                             construction_site_count, system_updated_at, content_hash, source)
+           VALUES (%s, 'x', 0, 0, 0, 1000, 1, 0, now(), 'test', 'test')""", (MAPPED,))
+    try:
+        with galaxy.connection.transaction():
+            galaxy.connection.execute("SET LOCAL session_replication_role = replica")
+            galaxy.connection.execute(
+                """INSERT INTO v3_private.journal_event
+                       (journal_event_id, owner_account_id, private_import_id, journal_file_id, source_run_id,
+                        event_type, event_key, event_payload, event_timestamp, source_record_hash)
+                   VALUES (%s, %s, %s, %s, %s, 'ScanOrganic', %s::jsonb, '{}', %s, %s)""",
+                (uuid.uuid4(), MINE, uuid.uuid4(), uuid.uuid4(), uuid.uuid4(),
+                 json.dumps({"SystemAddress": str(MAPPED), "BodyID": str(planet.frontier_body_id),
+                             "Species": "$Codex_Ent_Stratum_07_Name;", "ScanType": "Analyse"}), day, bytes(32)))
+        mine, theirs = life_in(galaxy, MAPPED), life_in(galaxy, MAPPED, THEIRS)
+        assert (mine[1], theirs[1]) == (True, True)
+        assert (mine[0].sampled, theirs[0].sampled) == ({planet.body_pk: {"stratum_07": day}}, {})
+    finally:
+        galaxy.connection.execute("DELETE FROM v3_state.system_state WHERE system_id64 = %s", (MAPPED,))
         with galaxy.connection.transaction():
             galaxy.connection.execute("SET LOCAL session_replication_role = replica")
             galaxy.connection.execute("DELETE FROM v3_private.journal_event")

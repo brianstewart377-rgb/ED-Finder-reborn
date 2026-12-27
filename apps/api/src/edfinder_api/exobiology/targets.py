@@ -236,7 +236,7 @@ class Target:
     landing_minutes: float
     # When the member had sampled all that counts there: nothing is left to do.
     sampled_at: datetime | None = None
-    # What all the life on it pays, not only that which is looked for; None where nobody can say.
+    # What all the life that is left on it pays, not only that which is looked for; None where nobody can say.
     all_life: all_life.AllLife | None = None
 
     @property
@@ -639,6 +639,18 @@ def _target(planet: rules.Planet, finds: Sequence[Find], walked: ranking.Walked,
                   sampled_at=sampled_at)
 
 
+def nobody_yet(planet: rules.Planet, found: Found, now: datetime) -> tuple[ranking.Walked, ranking.Bonus]:
+    """Whether anyone has walked on the planet, and the odds that its first-time bonus is still there."""
+    walked = found.walked.get(planet.body_pk, ranking.Walked())
+    # What the member told of it is no sign of anybody else.
+    theirs = found.others.get(planet.body_pk, planet)
+    sign = ranking.sign(theirs, [one for pk, one in found.neighbours.get(planet.system_id64, {}).items()
+                                 if pk not in found.own_reports], now)
+    return walked, ranking.bonus(
+        walked, sign, now, theirs, found.people_ly.get(planet.system_id64),
+        younger=planet.body_pk not in found.own_reports and ranking.told_lately(theirs, now))
+
+
 def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) -> list[Target]:
     """Each planet where one of the species looked for may be, with what all of
     them there are worth."""
@@ -653,16 +665,11 @@ def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) ->
         likely = [(one, seen) for one in there if (seen := rules.judge(one, planet, bodies)) is not None]
         finds, sampled_at = _still_to_sample(likely, mine)
         if finds and any(cells.looked_for(one) for one, _ in likely):
-            walked = found.walked.get(planet.body_pk, ranking.Walked())
-            # What the member told of it is no sign of anybody else.
-            theirs = found.others.get(planet.body_pk, planet)
-            sign = ranking.sign(theirs,
-                                [one for pk, one in bodies.items() if pk not in found.own_reports], now)
-            still_there = ranking.bonus(
-                walked, sign, now, theirs, found.people_ly.get(planet.system_id64),
-                younger=planet.body_pk not in found.own_reports and ranking.told_lately(theirs, now))
+            walked, still_there = nobody_yet(planet, found, now)
+            # With all that is looked for sampled the figures are of what they did, else of what is left.
             targets.append(replace(_target(planet, finds, walked, still_there, sampled_at),
-                                   all_life=all_life.of(planet, bodies, logged)))
+                                   all_life=all_life.of(planet, bodies, logged) if sampled_at
+                                   else all_life.left(planet, bodies, planet.seen, mine)))
     return targets
 
 

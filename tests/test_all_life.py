@@ -106,6 +106,26 @@ def test_a_map_and_what_was_logged_come_before_planets_like_it():
     assert stratum <= least <= most
 
 
+def test_what_the_member_has_sampled_is_no_longer_in_it():
+    one = Real("High metal content body", "SulphurDioxide", "", 230.0, 0.36, 500.0, "K", 3, 0, 0)
+    planet, bodies, mine = ours(one), around("K"), {"Stratum_07_K": COUNTED}
+    stratum, cheapest = all_life.PRICES["stratum_07"], 1_000_000
+    bacteria = all_life.can_pay("bacterial", planet)
+    mapped = replace(planet, genera=frozenset(("Stratum", "Bacterium")), signals={"Biological": 2})
+    assert all_life.left(mapped, bodies, (), mine) == bacteria
+    # Of three signals two are left: no less than two of the cheapest, whatever planets like it paid.
+    whole, rest = all_life.of(planet, bodies, mine), all_life.left(planet, bodies, (), mine)
+    least = max(whole.least_cr - stratum, 2 * cheapest)
+    assert rest == (least, max(whole.most_cr - stratum, least)) != whole
+    cold = replace(planet, temperature_k=60.0)
+    assert all_life.left(cold, bodies, (), mine).least_cr >= 2 * cheapest
+    # What others logged is still there for them, and nothing of theirs is as it was.
+    assert all_life.left(planet, bodies, mine, ()) == whole
+    # All of it: the sum of what they did.
+    assert all_life.left(replace(mapped, signals={"Biological": 1}, genera=frozenset(("Stratum",))), bodies, (), mine) == (
+        stratum, stratum)
+
+
 def test_nothing_is_said_where_nobody_can_know():
     one = EVERY[2]
     assert all_life.of(ours(one), around(one.star), ()) is not None

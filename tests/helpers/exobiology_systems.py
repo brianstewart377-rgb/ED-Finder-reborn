@@ -18,7 +18,7 @@ from typing import Any
 import uuid
 import zipfile
 
-from edfinder_api.exobiology import along, cells, regions, rules, targets
+from edfinder_api.exobiology import along, cells, in_system, regions, rules, targets
 from v3_spansh.adapter import VOCABULARY, SpanshAdapter
 from v3_spansh.contracts import COPY_COLUMNS
 
@@ -90,6 +90,15 @@ def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, r
     return _found_in(species, systems, possible, name, only, centre=tuple(centre), searched_ly=float(radius_ly))
 
 
+def system_alone(id64: int, name: str = "spansh-system-dumps") -> targets.Found:
+    """What ``exobiology.in_system.read`` gives of one system: every planet with thin air."""
+    species, atmospheres = in_system.SPECIES, _names("atmosphere_classification", 1)
+    record = records(name)[id64]
+    system = _system(record, 0.0)
+    return _found_in(species, {id64: system}, species, name, centre=system.at, searched_ly=0.0, thin=[
+        number for number, said in atmospheres.items() if cells.thin_gas(said)])
+
+
 def with_people(found: targets.Found) -> targets.Found:
     """The same where people live in the two systems with stations, as people.py
     reads it."""
@@ -129,8 +138,9 @@ def _system(record: dict[str, Any], distance: float) -> targets.System:
 
 def _found_in(species: Sequence[Mapping[str, Any]], systems: dict[int, targets.System],
               possible: Sequence[Mapping[str, Any]], name: str, only: Collection[tuple[int, int]] | None = None,
-              **where: Any) -> targets.Found:
-    """What is read of these systems."""
+              thin: Collection[int] | None = None, **where: Any) -> targets.Found:
+    """What is read of these systems. ``thin``: every planet with one of these atmospheres
+    (in_system.PLANETS_SQL)."""
     everything = records(name)
     atmospheres = _names("atmosphere_classification", 1)
     signal_names, genus_names = _names("signal_type", 1), _names("genus", 1)
@@ -145,7 +155,11 @@ def _found_in(species: Sequence[Mapping[str, Any]], systems: dict[int, targets.S
         planets += [row for row in bodies
                     if _in_a_window(row, windows, quiet)
                     and (only is None or (row["system_id64"], row["frontier_body_id"]) in only)
-                    and (row["is_landable"] or row["source_updated_at"] < rules.LANDABLE_TOLD_RIGHT)]
+                    and (row["is_landable"] or row["source_updated_at"] < rules.LANDABLE_TOLD_RIGHT)
+                    ] if thin is None else sorted(
+                        (row for row in bodies if row["body_class"] in in_system.CLASSES
+                         and row["atmosphere_classification_id"] in thin),
+                        key=lambda row: (row["distance_from_arrival_ls"] is None, row["distance_from_arrival_ls"]))
         neighbours += [{**row, "kind": kinds.get(row["body_type_id"])} for row in bodies]
         signals += [{**row, "signal": signal_names[row["signal_type_id"]]}
                     for row in table_rows(record, "body_signal_current")]
