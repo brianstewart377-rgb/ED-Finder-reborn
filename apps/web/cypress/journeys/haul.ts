@@ -58,6 +58,8 @@ function aMemberOpensHaul(keys: readonly object[] = []): void {
     fixture: 'journeys/haul/haul.json',
   }).as('haul');
   cy.intercept('GET', '/api/v1/plugin/keys', { body: keys });
+  // The map asks where the member was last seen.
+  cy.intercept('GET', '/api/v1/exobiology/last-seen', { system: null });
   cy.intercept('GET', '/api/v1/haul/carrier-link', {
     fixture: 'journeys/haul/carrier-link.json',
   });

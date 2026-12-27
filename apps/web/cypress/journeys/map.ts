@@ -21,7 +21,7 @@ import {
 
 describe('What a member does on the Map page', () => {
   const systems = solBox.response.systems.slice(0, 20);
-  const [first] = systems;
+  const [first, second] = systems;
 
   beforeEach(() => {
     unanswered.length = 0;
@@ -61,6 +61,12 @@ describe('What a member does on the Map page', () => {
           place: { x: first.x, y: first.y, z: first.z },
         },
       ],
+    });
+    cy.intercept('GET', '/api/v1/exobiology/last-seen', {
+      system: { id64: String(second.id64), name: second.name },
+      seen_at: new Date().toISOString(),
+      source: 'plugin',
+      place: { x: second.x, y: second.y, z: second.z },
     });
   }
 
