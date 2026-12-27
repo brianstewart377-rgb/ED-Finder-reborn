@@ -37,7 +37,8 @@ interface Pressed {
 }
 
 const shown = (one: HTMLElement): boolean =>
-  one.isConnected && (one.checkVisibility?.({ visibilityProperty: true }) ?? true);
+  one.isConnected &&
+  (one.checkVisibility?.({ visibilityProperty: true }) ?? true);
 const usable = (one: HTMLElement): boolean =>
   shown(one) && !one.matches(':disabled');
 /** Tab gets there: not each of a row of tabs. */
@@ -90,9 +91,7 @@ export function goesTo({
   const last = before.findLast((one) => one.isConnected);
   for (const [at, box] of within.entries()) {
     if (!shown(box)) continue;
-    const keys = [...box.querySelectorAll<HTMLElement>(KEYS)].filter(
-      onTheWay,
-    );
+    const keys = [...box.querySelectorAll<HTMLElement>(KEYS)].filter(onTheWay);
     const after = last ? keys.filter((one) => comesAfter(one, last)) : keys;
     const alike = (one: HTMLElement) =>
       one.tagName === key.tagName && wordsOf(one) === words;
