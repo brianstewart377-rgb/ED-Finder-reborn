@@ -27,6 +27,10 @@ export const HELD_WORDS = {
 } as const;
 export type HeldReason = keyof typeof HELD_WORDS;
 
+/** Of a file that came in all but some lines: those that are not whole. */
+export const linesNotRead = (lines: number): string =>
+  `${lines === 1 ? '1 line' : `${figure(lines)} lines`} of it could not be read. The rest is in.`;
+
 export const heldWords = (reason: string): string =>
   HELD_WORDS[reason as HeldReason] ??
   (reason.includes(' ') ? reason : HELD_WORDS.validation_failed);

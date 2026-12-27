@@ -231,6 +231,40 @@ describe('what the body is', () => {
     expect(features()).toMatchObject({ Volcanism: 'Not known' });
   });
 
+  it('says a planet has no volcanism where its scan named none, and gives a gas giant no line for its air', () => {
+    // As the API answers since 27 December 2026: a scanned planet with no word
+    // for volcanism has none.
+    const quiet = place('3');
+    show({
+      ...quiet,
+      body: { ...quiet.body!, volcanism: null, volcanism_present: false },
+    });
+    expect(features()).toMatchObject({ Volcanism: 'None' });
+    cleanup();
+    const sol = classedPlan('sol');
+    const air = (name: string, atmosphere?: string) => {
+      const found = resolvePlanLocations(sol).find(
+        (location) => location.name === name,
+      )!;
+      show(
+        atmosphere ? { ...found, body: { ...found.body!, atmosphere } } : found,
+        {
+          model: { system_id64: sol.system_id64, sites: [], slots: {} },
+          bodies: sol,
+          systemName: 'Sol',
+        },
+      );
+      const said = facts().Atmosphere;
+      cleanup();
+      return said;
+    };
+    expect(air('Venus')).toBe('Hot thick Carbon dioxide');
+    // The game names no atmosphere for one: it is all air. A few records say
+    // that a giant has none.
+    expect(air('Jupiter')).toBeUndefined();
+    expect(air('Jupiter', 'No atmosphere')).toBeUndefined();
+  });
+
   it('gives a star no surface lines, and counts its asteroid belts as its rings', () => {
     show(place(''));
     // The main star is "Star", as in the body list, with its own name under

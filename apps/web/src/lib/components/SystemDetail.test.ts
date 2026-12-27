@@ -10,7 +10,15 @@ import axe from 'axe-core';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tick } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import {
   ApiError,
   getSystem,
@@ -917,6 +925,22 @@ describe('shared system detail', () => {
     render(SystemDetailTestHost, { props: { id64: maia.id64 } });
     await screen.findByRole('heading', { name: 'Maia' });
     expect(detailValue('Bodies')).toBe('49 of 50 known');
+  });
+
+  it('says the day it was updated by the game’s own clock, as the pop-out beside it does', async () => {
+    // Half past midnight on the 22nd by a British clock in summer.
+    vi.stubEnv('TZ', 'Europe/London');
+    onTestFinished(() => void vi.unstubAllEnvs());
+    mockedGetSystem.mockResolvedValue(
+      referenceSystemDetail({ source_updated_at: '2026-07-21T23:30:00+00:00' }),
+    );
+    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
+    await screen.findByRole('heading', { name: 'Reference System' });
+    expect(detailValue('Updated')).toMatch(/^21 July 2026/u);
+    const canonical = sourceRow(await openSources(), 'canonical');
+    expect(canonical.querySelector('time')).toHaveTextContent(
+      /^21 July 2026,/u,
+    );
   });
 
   it('flags an incomplete body catalogue but not a lagging source total', async () => {

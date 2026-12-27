@@ -125,6 +125,27 @@ def test_a_sample_says_that_they_stood_there():
     assert body["done"]["landed"]
 
 
+def test_nobody_was_first_to_discover_what_was_known_since_the_game_began():
+    def said(*rows) -> tuple[str | None, ...]:
+        (body,) = firsts.bodies_from(rows)
+        return tuple(body[fact] and body[fact]["state"] for fact in ("discovered", "mapped"))
+
+    beacon = {"scan_type": "NavBeaconDetail"}
+    old = dict(discovered=False, mapped=True)
+    # A planet of an old system: "not discovered, yet mapped", whoever asks.
+    assert said(row("Scan", 1, "6", **old, **beacon)) == ("already", "already")
+    assert said(row("Scan", 1, "6", **old, scan_type="Detailed")) == ("already", "already")
+    # The star there, which nobody can map: by a beacon it is not known.
+    star = row("Scan", 1, "0", discovered=False, mapped=False, **beacon)
+    assert said(star)[0] is None
+    assert said(star, row("Scan", 2, "0", discovered=True, mapped=False))[0] is None
+    # What a beacon says of a system found since is right.
+    assert said(row("Scan", 1, "0", discovered=True, mapped=False, **beacon))[0] == "already"
+    # And a find is still a find, whatever was scanned after it.
+    new = row("Scan", 1, "4", discovered=False, mapped=False, scan_type="Detailed")
+    assert said(new) == ("first", "nobody_yet") == said(new, row("Scan", 2, "4", **old))
+
+
 # -- through the addresses -----------------------------------------------------------------
 
 

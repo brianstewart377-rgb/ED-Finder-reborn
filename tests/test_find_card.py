@@ -328,6 +328,9 @@ def test_reserves_that_are_not_known_are_given_as_a_range(near):
         (row,) = [found for found in ask(near, request((economy,)))["results"] if found["id64"] == ACHENAR]
         assert row["card"]["picks"][0]["numbers"][0]["if_reserve"] is None
         assert "reserve" not in row["card"]["picks"][0]["unknowns"]
+    # Every planet here has been scanned, so whether it has volcanism is known.
+    for found in ask(near, band(("Extraction",), reach_ly=500))["results"]:
+        assert "volcanism" not in found["card"]["picks"][0]["unknowns"]
     # Where reserves are recorded there is no range either.
     for found in ask(near, band(("Refinery",), reach_ly=500))["results"]:
         if found["id64"] != ACHENAR:
