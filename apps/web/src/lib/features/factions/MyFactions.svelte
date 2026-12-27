@@ -388,7 +388,7 @@
     margin: 0;
   }
   h2 {
-    font-size: 1.35rem;
+    font-size: 1.25rem;
   }
   .facts {
     display: flex;

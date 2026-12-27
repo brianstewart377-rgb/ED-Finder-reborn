@@ -1287,9 +1287,6 @@
     color: var(--accent);
     white-space: nowrap;
   }
-  .site-card-close {
-    min-height: 2rem;
-  }
   .site-card-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

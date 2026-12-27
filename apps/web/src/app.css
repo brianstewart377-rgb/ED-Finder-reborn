@@ -861,7 +861,7 @@ h2 {
 }
 .identity-panel h2 {
   margin: 0 0 0.5rem;
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   line-height: 1.2;
 }
 .identity-panel-copy,
@@ -891,23 +891,35 @@ h2 {
   display: grid;
   gap: 0.25rem;
 }
+/* The keys written as a class are as large as the kit's Key: a quiet one, and
+   the main one. */
 .secondary-button,
-.quiet-button {
-  padding: 0.65rem 0.85rem;
-  cursor: pointer;
-}
-.primary-button,
-.hero-actions .quiet-button,
-.account-controls .quiet-button {
+.quiet-button,
+.primary-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  min-height: 2.75rem;
-  padding: 0.7rem 1rem;
-  font-weight: 650;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.82rem;
   text-decoration: none;
   cursor: pointer;
+}
+.primary-button {
+  min-height: 2.65rem;
+  padding-inline: 1.25rem;
+  font-size: 1rem;
+}
+/* A second line in one (Fill a carrier) can still be read. */
+.secondary-button small {
+  font-size: 0.75rem;
+}
+/* In the header they are as tall as "Go to". */
+.account-controls :is(.quiet-button, .primary-button) {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  font-size: inherit;
 }
 .account-controls {
   display: flex;
@@ -992,6 +1004,7 @@ h2 {
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: 0 1rem;
+  font-size: 1rem;
 }
 .go-to-key kbd {
   min-width: 1.5rem;
@@ -1711,15 +1724,6 @@ footer {
   gap: 0.75rem;
   margin-top: 1rem;
 }
-.secondary-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.7rem;
-  padding: 0.65rem 1rem;
-  text-decoration: none;
-  cursor: pointer;
-}
 .overlay {
   position: fixed;
   z-index: 50;
@@ -1897,7 +1901,7 @@ footer {
 }
 /* Keys are opt-in actions. List selection, map labels and arbitrary
    data-map-interactive controls retain their feature-owned shape and paint. */
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(
     .kit-pill,
     .kit-key,
@@ -1934,7 +1938,7 @@ footer {
   font-weight: 600;
   cursor: pointer;
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(
     .kit-pill,
     .kit-key,
@@ -1970,7 +1974,7 @@ footer {
   box-shadow: var(--shadow-key-lit);
   transform: var(--key-lift);
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(
     .kit-pill,
     .kit-key,
@@ -2004,7 +2008,7 @@ footer {
   transform: var(--key-sink);
 }
 /* The page's main action. */
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(.primary, .kit-key.main, .primary-button, .apply) {
   border: 1.5px solid var(--main-line);
   border-radius: var(--radius-main);
@@ -2014,12 +2018,12 @@ footer {
   box-shadow: var(--shadow-main);
   color: var(--accent-text);
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(.kit-key.main, .primary-button) {
   font-family: var(--font-hud);
   font-weight: 700;
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(.primary, .kit-key.main, .primary-button, .apply):where(
     :not(:disabled):not([aria-disabled='true'])
   ):is(:hover, :focus-visible) {
@@ -2029,7 +2033,7 @@ footer {
   box-shadow: var(--shadow-main-lit);
   transform: var(--key-lift);
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(.primary, .kit-key.main, .primary-button, .apply):where(
     :not(:disabled):not([aria-disabled='true'])
   ):active {
@@ -2037,13 +2041,13 @@ footer {
   color: var(--accent-text);
 }
 /* One that takes something away. */
-:where(#main-content, .overlay, .workspace-header) .kit-key.danger {
+:where(#main-content, .overlay, .workspace-header, .go-to-box) .kit-key.danger {
   border-color: var(--danger-line);
   background: var(--danger-face);
   background-origin: border-box;
   color: var(--danger-text);
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   .kit-key.danger:where(:not(:disabled):not([aria-disabled='true'])):is(
     :hover,
     :focus-visible
@@ -2052,7 +2056,7 @@ footer {
   background: var(--danger-face-lit);
   background-origin: border-box;
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(button, a):is(:disabled, [aria-disabled='true']) {
   opacity: 0.55;
   box-shadow: none;
@@ -2073,7 +2077,7 @@ footer {
   color: var(--pick-on-text);
 }
 /* A choice of a few, one of them on: tabs, and the kit's Switch. */
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is([role='tablist'], .kit-switch-row, .plan-view) {
   padding: 0.25rem;
   border: 1px solid var(--field-line);
@@ -2082,7 +2086,7 @@ footer {
   background: var(--well-face);
   box-shadow: var(--shadow-well);
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is([role='tab'], .kit-switch-row > :is(a, button), .plan-view > button) {
   border: 1px solid var(--pick-line);
   border-radius: var(--radius-sm);
@@ -2093,14 +2097,14 @@ footer {
   font-weight: 700;
   cursor: pointer;
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is([role='tab'], .kit-switch-row > :is(a, button), .plan-view > button):not(
     :disabled
   ):is(:hover, :focus-visible) {
   background: var(--menu-lit-face);
   color: var(--text);
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(
     [role='tab'][aria-selected='true'],
     .kit-switch-row > :is([aria-pressed='true'], [aria-current='page']),
@@ -2125,12 +2129,12 @@ footer {
   color: inherit;
 }
 /* The first and last follow the row's own cut corners. */
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is([role='tablist'], .kit-switch-row, .plan-view)
   > :first-child {
   border-bottom-left-radius: var(--radius-end);
 }
-:where(#main-content, .overlay, .workspace-header)
+:where(#main-content, .overlay, .workspace-header, .go-to-box)
   :is(.kit-switch-row, .plan-view)
   > :last-child {
   border-top-right-radius: var(--radius-end);
@@ -2280,7 +2284,7 @@ footer {
 }
 /* Only interaction paint changes animate; no layout or automatic entrances. */
 @media (prefers-reduced-motion: no-preference) {
-  :where(#main-content, .overlay, .workspace-header)
+  :where(#main-content, .overlay, .workspace-header, .go-to-box)
     :is(button, a, input, select, textarea):not(:disabled):not(
       [aria-disabled='true']
     ) {
@@ -2293,7 +2297,7 @@ footer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :where(#main-content, .overlay, .workspace-header)
+  :where(#main-content, .overlay, .workspace-header, .go-to-box)
     :is(button, a, input, select, textarea) {
     transition: none;
   }

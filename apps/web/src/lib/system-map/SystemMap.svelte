@@ -13,6 +13,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import Key from '$lib/components/kit/Key.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import {
     RING_TILT,
@@ -599,20 +600,12 @@
 
 <div class="system-map">
   <div class="system-map-tools">
-    <button type="button" onclick={showWhole} disabled={!view}>
-      Show the whole system
-    </button>
-    <button
-      type="button"
-      aria-label="Zoom in"
-      onclick={() => zoomBy(1 / 1.4)}
-      disabled={!view}>+</button
+    <Key onclick={showWhole} disabled={!view}>Show the whole system</Key>
+    <Key aria-label="Zoom in" onclick={() => zoomBy(1 / 1.4)} disabled={!view}
+      >+</Key
     >
-    <button
-      type="button"
-      aria-label="Zoom out"
-      onclick={() => zoomBy(1.4)}
-      disabled={!view}>−</button
+    <Key aria-label="Zoom out" onclick={() => zoomBy(1.4)} disabled={!view}
+      >−</Key
     >
     {#if maker === 'cosmos'}
       <label
@@ -932,24 +925,6 @@
     padding: 0.5rem 1rem;
   }
 
-  .system-map-tools button {
-    min-width: 2rem;
-    padding: 0.3rem 0.7rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm, 8px);
-    background: var(--panel-raised);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-
-  .system-map-tools button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  .system-map-tools button:focus-visible,
   .system-map-spin input:focus-visible {
     outline: 2px solid var(--neon);
     outline-offset: 2px;

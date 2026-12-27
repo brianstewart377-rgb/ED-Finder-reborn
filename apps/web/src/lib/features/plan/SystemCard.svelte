@@ -690,8 +690,6 @@
   .card-open,
   .card-again {
     justify-self: start;
-    min-height: 2.25rem;
-    padding: 0.35rem 1rem;
   }
   .card-changed {
     display: flex;
