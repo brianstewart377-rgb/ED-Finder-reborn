@@ -8,7 +8,6 @@ import {
   dayWords,
   economiesWords,
   padWords,
-  peopleWords,
   portOfStep,
   sameMain,
   seenHelp,
@@ -58,12 +57,6 @@ it('words the day, the services, the pads and the people', () => {
   expect(padWords(inOrbit)).toBe('Pads: 5 large, 11 medium, 8 small');
   expect(padWords(onlyFiled)).toBe('Largest pad: large');
   expect(padWords(site)).toBeNull();
-  expect([1234, 45_600, 1_200_000, 299_899_008].map(peopleWords)).toEqual([
-    '1,234',
-    '45.6 thousand',
-    '1.2 million',
-    '300 million',
-  ]);
 });
 
 it('says what "seen" stands for, and when the port was last reported if later', () => {

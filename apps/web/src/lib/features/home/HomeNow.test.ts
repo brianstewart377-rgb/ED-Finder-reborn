@@ -1529,9 +1529,10 @@ describe('the front page of a member', () => {
         ],
       });
       render(HomeNow);
-      expect(await screen.findByTestId('now-unsold')).toHaveTextContent(
-        'at least 40,000',
-      );
+      const unsold = await screen.findByTestId('now-unsold');
+      expect(unsold).toHaveTextContent('at least 40,000');
+      // And the scans in it, as My samples has them.
+      expect(unsold).toHaveTextContent('117 M in samples, at least 3.0 M in');
     });
   });
 

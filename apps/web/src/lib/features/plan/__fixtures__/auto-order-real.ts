@@ -19,6 +19,7 @@ import realPlan from './plan-propose-real.json';
 import evaluated from './plan-evaluate-real.json';
 import changedPlans from './plan-attention-real.json';
 import recorded from './plan-auto-order-real.json';
+import small from './plan-auto-order-small.json';
 // A smaller real system (the one the journeys open), and the page's checks
 // of the plan the journey makes there.
 import lpBodies from '../../../../../cypress/fixtures/journeys/lp-634-1/plan-bodies.json';
@@ -133,6 +134,30 @@ export function recordedEngine(name: Recorded) {
     return recordedAnswer(expected.answer);
   });
   return { model, request, check, asked };
+}
+
+/** One of the two small plans of plan-auto-order-small.json (its `source` says
+ * how they were made), and Plan's check of it, from the recording. Of an
+ * answer it has only what the order reads. */
+export function smallEngine(name: keyof typeof small.plans) {
+  const { sites, answers } = small.plans[name];
+  const model = plan(
+    sites.map((site) => ({
+      schema: 'cpe_site_v1',
+      body_ref: 'b',
+      name: '',
+      ...site,
+    })),
+    {},
+  );
+  let asked = 0;
+  const check = vi.fn<CheckPlan>(async (next) => {
+    const found = answers[asked++];
+    if (found?.order.join() !== next.sites.map((site) => site.site_id).join())
+      throw new Error(`No answer recorded for check ${asked}`);
+    return recordedAnswer({ steps: found.steps });
+  });
+  return { model, check };
 }
 
 /** LP 634-1 with a Space Bar planned (no slot counts entered yet), as the

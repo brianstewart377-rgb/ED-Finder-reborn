@@ -504,6 +504,9 @@ describe('ravenToPlannerModel', () => {
       Array.from({ length: MAX_SITES }, (_, index) => `Dock ${index}`),
     );
     expect(codes(result)).toEqual(['too_many_sites']);
+    expect(result.warnings[0].detail).toBe(
+      'Only the first 300 sites were imported; 1 more site was skipped.',
+    );
   });
 
   it('preserves all statuses, slot kinds, facilities and the parser warnings', () => {

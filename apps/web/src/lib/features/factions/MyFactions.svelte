@@ -211,10 +211,10 @@
   const under = $derived(
     [
       missing > 0
-        ? `${figure(missing)} more of its systems do not fit here.`
+        ? `${figure(missing)} more of its systems ${missing === 1 ? 'does' : 'do'} not fit here.`
         : '',
       side === null && answer?.left_out
-        ? `${figure(answer.left_out)} more of your systems do not fit here.`
+        ? `${figure(answer.left_out)} more of your systems ${answer.left_out === 1 ? 'does' : 'do'} not fit here.`
         : '',
       side === null && answer?.without_factions
         ? `${figure(answer.without_factions)} more ${answer.without_factions === 1 ? 'has' : 'have'} no factions yet.`
