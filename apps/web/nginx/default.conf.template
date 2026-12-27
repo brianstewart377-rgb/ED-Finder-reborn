@@ -142,6 +142,14 @@ server {
         try_files $uri =404;
     }
 
+    # What makes the site an app: the name, the icon and where it opens. nginx
+    # has no name for this kind of file. Asked for afresh, as a page is.
+    location = /app.webmanifest {
+        default_type application/manifest+json;
+        expires -1;
+        try_files $uri =404;
+    }
+
     # Pages. The build writes every page out as a file (/build/plan is
     # build/plan.html), which names what that page needs, so a browser asks for
     # all of it at once. Any other address, an old one among them, gets the

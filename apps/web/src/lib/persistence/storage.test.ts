@@ -82,6 +82,7 @@ describe('persistence compatibility', () => {
       'ed-finder:plan-account:v1',
       'ed-finder:plans-of:v1',
       'ed-finder:look:v1',
+      'ed-finder:screen-on:v1',
       'ed-finder:brought-over:v1',
       'ed-finder:saved-free:v1',
       'ed-finder:commander-shown:v1',
