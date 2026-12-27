@@ -561,14 +561,6 @@
       lines.some((line) => line?.tone === 'not-yet')
     );
   });
-  // Whether that has to be said is on its way. Across the band it nearly always
-  // has: its room is kept, so that the list does not sink when the answer comes.
-  const noneNowMaybe = $derived(
-    !viewState.claimable &&
-      !anchor &&
-      currentResponse &&
-      systems.some((one) => claims.ofIt(one.id64) === null),
-  );
   // How old the list behind the switch is: the night it was written.
   const workedOut = $derived.by(() => {
     const at = economyAnswer?.economy.claimable?.worked_out_at;
@@ -1088,10 +1080,8 @@
             >
           {/if}
           <!-- Each system says so of itself, too: here is the way on. -->
-          {#if (noneNow || noneNowMaybe) && !results.isError}
-            <span
-              data-none-now={noneNow ? '' : 'waiting'}
-              style:visibility={noneNow ? undefined : 'hidden'}
+          {#if noneNow && !results.isError}
+            <span data-none-now
               >{phone.current
                 ? 'None can be claimed today.'
                 : 'Nothing on this page can be claimed today.'}
@@ -1447,10 +1437,6 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
-  /* Words, and no key: what opens a window has a key's shadow by itself. */
-  .results-bar .as-link:not(:focus-visible) {
-    box-shadow: none;
-  }
   /* Two lines at most: how many, and what to do where none can be claimed. */
   @media (max-width: 40rem) {
     .results-bar {
@@ -1458,6 +1444,10 @@
     }
     [data-none-now] {
       flex-basis: 100%;
+    }
+    /* Words, and no key: none of a key's shadow under them. */
+    .results-bar .as-link:not(:focus-visible) {
+      box-shadow: none;
     }
   }
   .ranking-status p {
