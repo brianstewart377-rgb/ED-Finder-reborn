@@ -1857,12 +1857,13 @@ describe('the Haul page', () => {
       to_buy: 0,
     });
 
-    it('marks a good the carrier already covers, and only then', async () => {
+    it('puts what is to buy first, most first, and what the carrier holds in one line that opens', async () => {
       const base = answerFor(257);
       const [first, second, ...rest] = base.together.goods;
       const goods: HaulGood[] = [
         { ...first, carrier: first.left, to_buy: 0 },
-        { ...second, carrier: 0, to_buy: second.left },
+        // Most of it is aboard: there is less of it to buy than of any other.
+        { ...second, carrier: second.left - 1, to_buy: 1 },
         ...rest.map((good) => ({ ...good, carrier: 0 })),
       ];
       vi.mocked(api.getHaul).mockResolvedValue({
@@ -1871,22 +1872,55 @@ describe('the Haul page', () => {
       });
       render(HaulBoard);
       const table = await screen.findByTestId('haul-table');
-      const covered = table.querySelectorAll('tr.haul-row-covered');
-      expect(covered).toHaveLength(1);
-      expect(covered[0]).toHaveTextContent(first.name ?? first.symbol);
-      expect(covered[0]).toHaveTextContent('Covered');
-      expect(screen.getByTestId('haul-legend')).toHaveTextContent('Covered');
+      // Without the heading and the total: the goods, then the line for the rest.
+      const names = () =>
+        within(table)
+          .getAllByRole('row')
+          .slice(1, -1)
+          .map((row) => row.querySelector('.haul-good-name')?.textContent);
+      const buying = [...rest.map((good) => good.name), second.name];
+      expect(names()).toEqual([...buying, undefined]);
+      const line = screen.getByTestId('haul-held');
+      expect(line).toHaveTextContent(
+        new RegExp(
+          `^1 good, ${first.left.toLocaleString('en-GB')} t: on your carrier$`,
+          'u',
+        ),
+      );
+      expect(line).toHaveAttribute('aria-expanded', 'false');
+      await fireEvent.click(line);
+      expect(line).toHaveAttribute('aria-expanded', 'true');
+      expect(names()).toEqual([...buying, undefined, first.name]);
     });
 
-    it('marks nothing as covered before the carrier and hold are known', async () => {
+    it('has the goods on the carrier open when nothing is left to buy', async () => {
+      const base = answerFor(257);
+      const goods = base.together.goods.map((good) => ({
+        ...good,
+        carrier: good.left,
+        to_buy: 0,
+      }));
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...base,
+        together: { ...base.together, goods, to_buy_t: 0 },
+      });
+      render(HaulBoard);
+      const line = await screen.findByTestId('haul-held');
+      expect(line).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText(goods[0].name ?? '')).toBeInTheDocument();
+      await fireEvent.click(line);
+      expect(line).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText(goods[0].name ?? '')).toBeNull();
+    });
+
+    it('says of nothing that a carrier holds it before one is known', async () => {
       vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
       render(HaulBoard);
-      const table = await screen.findByTestId('haul-table');
-      expect(table.querySelectorAll('tr.haul-row-covered')).toHaveLength(0);
-      expect(screen.queryByTestId('haul-legend')).toBeNull();
+      await screen.findByTestId('haul-table');
+      expect(screen.queryByTestId('haul-held')).toBeNull();
     });
 
-    it('keeps delivered goods in the table, struck through, and out of the totals', async () => {
+    it('keeps delivered goods in one line that opens, struck through, and out of the totals', async () => {
       const base = answerFor(257);
       vi.mocked(api.getHaul).mockResolvedValue({
         ...base,
@@ -1900,12 +1934,13 @@ describe('the Haul page', () => {
       });
       render(HaulBoard);
       const table = await screen.findByTestId('haul-table');
+      expect(within(table).queryByTestId('haul-delivered-row')).toBeNull();
+      const line = screen.getByTestId('haul-delivered');
+      expect(line).toHaveTextContent(/^2 goods delivered$/u);
+      await fireEvent.click(line);
       const rows = within(table).getAllByTestId('haul-delivered-row');
       expect(rows).toHaveLength(2);
-      for (const row of rows) {
-        expect(row).toHaveClass('haul-row-delivered');
-        expect(row).toHaveTextContent('Delivered');
-      }
+      for (const row of rows) expect(row).toHaveClass('haul-row-delivered');
       expect(rows[0]).toHaveTextContent('Steel');
       // The rows come after every good still needed.
       const all = within(table).getAllByRole('row');
@@ -1919,7 +1954,70 @@ describe('the Haul page', () => {
       vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
       render(HaulBoard);
       await screen.findByTestId('haul-table');
-      expect(screen.queryByTestId('haul-delivered-row')).toBeNull();
+      expect(screen.queryByTestId('haul-delivered')).toBeNull();
+    });
+  });
+
+  describe('a load that was brought while the page is open', () => {
+    const at = (minutes: number) =>
+      new Date(Date.now() - minutes * 60_000).toISOString();
+
+    it('says what the newer list has more of, at the top and at the good', async () => {
+      const before = answerFor(257);
+      const [build] = before.builds;
+      build.read_at = at(30);
+      vi.mocked(api.getHaul).mockResolvedValue(before);
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      // The first look has nothing to compare with.
+      expect(screen.queryByTestId('haul-brought')).toBeNull();
+
+      const [good, ...rest] = build.needs.goods;
+      const brought = {
+        ...good,
+        provided: good.provided + 257,
+        left: good.left - 257,
+      };
+      const together = before.together.goods.map((one) =>
+        one.symbol === good.symbol
+          ? {
+              ...one,
+              provided: one.provided + 257,
+              left: one.left - 257,
+              to_buy: one.to_buy - 257,
+            }
+          : one,
+      );
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...before,
+        builds: [
+          {
+            ...build,
+            read_at: at(2),
+            needs: { ...build.needs, goods: [brought, ...rest] },
+          },
+          before.builds[1],
+        ],
+        together: { ...before.together, goods: together },
+      });
+      await fireEvent.click(screen.getByTestId('haul-refresh'));
+      const said = await screen.findByTestId('haul-brought');
+      expect(said).toHaveTextContent(
+        new RegExp(`^257 t brought, \\d\\d:\\d\\d: ${good.name} 257 t$`, 'u'),
+      );
+      const row = screen.getByTestId('haul-row-brought');
+      expect(row).toHaveTextContent(/^257 t brought, \d\d:\d\d$/u);
+      expect(row.closest('tr')).toHaveTextContent(good.name ?? '');
+      // The other build has had nothing.
+      await fireEvent.click(
+        screen.getByTestId(`haul-build-${build.market_id}`),
+      );
+      expect(screen.getByTestId('haul-brought')).toBeInTheDocument();
+      await showSystemOf(before.builds[1]);
+      await fireEvent.click(
+        screen.getByTestId(`haul-build-${before.builds[1].market_id}`),
+      );
+      expect(screen.queryByTestId('haul-brought')).toBeNull();
     });
   });
 
@@ -2327,21 +2425,23 @@ describe('the Haul page', () => {
       }
     });
 
-    it('tags a good only the two carriers together cover as Split, one carrier alone as Covered', async () => {
+    it('tags a good only the two carriers together hold as Split, and says what that is', async () => {
       const answer = twoCarriers();
       vi.mocked(api.getHaul).mockResolvedValue(answer);
       render(HaulBoard);
       const table = await screen.findByTestId('haul-table');
       const [a, b] = answer.together.goods;
+      await fireEvent.click(screen.getByTestId('haul-held'));
       const rowOf = (name: string | null | undefined) =>
         within(table).getByRole('row', { name: new RegExp(`^${name}`) });
-      expect(within(rowOf(a.name)).getByText('Covered')).toBeInTheDocument();
       expect(within(rowOf(a.name)).queryByTestId('haul-split-mark')).toBeNull();
       expect(
         within(rowOf(b.name)).getByTestId('haul-split-mark'),
       ).toHaveTextContent('Split');
-      expect(within(rowOf(b.name)).queryByText('Covered')).toBeNull();
-      expect(screen.getByTestId('haul-legend')).toHaveTextContent('Split');
+      await fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+      expect(rowOf(b.name)).toHaveTextContent(
+        'No one carrier holds all of it. Your carriers together do.',
+      );
     });
 
     it('keeps the single carrier column when only one carrier is counted', async () => {

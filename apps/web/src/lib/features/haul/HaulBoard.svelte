@@ -18,6 +18,7 @@
   import BringForm from './BringForm.svelte';
   import { buildMarks } from './build-marks';
   import BuildList from './BuildList.svelte';
+  import { broughtTo } from './brought';
   import { carriersNote } from './carriers-note';
   import FinishedBuilds from './FinishedBuilds.svelte';
   import GoodsTable from './GoodsTable.svelte';
@@ -37,6 +38,7 @@
   import RouteBox from '$lib/features/route/RouteBox.svelte';
   import { canBring } from './sharing';
   import { buildNames } from './haul';
+  import { thisMinute } from '$lib/words/this-minute';
 
   let {
     system = null,
@@ -101,6 +103,14 @@
     elsewhere,
   } = $derived(at);
   const note = $derived(answer ? carriersNote(answer, now) : null);
+  // What has just been brought to what is being looked at.
+  const brought = $derived(
+    broughtTo(
+      asking.brought,
+      chosenBuild ? [chosenBuild.market_id] : asking.counted,
+      thisMinute(),
+    ),
+  );
   const goodsTitle = $derived.by(() => {
     const about = chosenBuild ?? oneBuild;
     if (about) return `Goods for ${buildNames(about).site}`;
@@ -350,7 +360,7 @@
     {/if}
     <div class="haul-layout" {@attach fitToWindow}>
       {#if table}
-        <HaulNow {asking} {at} bind:element={figures} />
+        <HaulNow {asking} {at} {brought} bind:element={figures} />
       {/if}
       <BuildList {asking} {at} {figures} bind:this={list} />
       {#if table}
@@ -378,6 +388,7 @@
               {table}
               carriers={answer.carriers ?? []}
               {coming}
+              {brought}
               underForm={chosenBuild !== null && canBring(chosenBuild)}
               ontaken={() => asking.refresh(true)}
             />

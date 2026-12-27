@@ -340,6 +340,8 @@ describe('What a member does on the Haul page', () => {
     });
     cy.get('[data-testid=haul-refresh]').click();
     cy.contains('[data-testid=haul-table]', 'Test Commander Longname');
+    cy.get('[data-testid=haul-held]').click();
+    cy.get('[data-testid=haul-delivered]').click();
     const headings: Record<number, number> = { 929: 4, 1280: 5, 1568: 5 };
     for (const width of [1568, 1280, 1100, 1024, 929, 901, 900, 768, 390]) {
       cy.viewport(width, 900);
@@ -368,15 +370,17 @@ describe('What a member does on the Haul page', () => {
               edge + 0.5,
             );
           }
-          // "Covered" and "Split" are beside the good's name, clear of the bar;
-          // a good that is delivered has none.
-          const marks = table.querySelectorAll(
-            'tbody .haul-mark:not(.haul-mark-delivered)',
-          );
-          expect(marks.length, `marks ${at}`).to.equal(2);
+          // "Split" is beside the good's name, clear of the bar; a good that is
+          // delivered has no bar.
+          const marks = table.querySelectorAll('tbody .haul-mark');
+          expect(marks.length, `marks ${at}`).to.equal(1);
           const delivered = table.querySelector('.haul-row-delivered')!;
-          expect(delivered.textContent).to.contain('Delivered');
           expect(delivered.querySelector('.haul-share')).to.equal(null);
+          // Where a bar is beside the name, they all begin at one place.
+          const begin = [...table.querySelectorAll('.haul-share')].map((bar) =>
+            Math.round(bar.getBoundingClientRect().left),
+          );
+          expect(new Set(begin).size, `where the bars begin ${at}`).to.equal(1);
           for (const mark of marks) {
             const one = mark.getBoundingClientRect();
             const bar = mark

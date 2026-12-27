@@ -16,6 +16,7 @@ import {
   putBuildsBack,
   ticksInWords,
 } from './build-marks';
+import { withBrought, type Brought } from './brought';
 import { addsUpWanted, countedIds, type CountChoices } from './haul';
 import { isEveryBuild, withPutBack } from './put-back';
 import { tickedIds } from './sharing';
@@ -46,6 +47,12 @@ export function createHaulAsking({
   onread: () => void;
 }) {
   let given = $state.raw<HaulAnswer | null>(null);
+  // What the lists that came in while the page is open have more of.
+  let brought = $state.raw<readonly Brought[]>([]);
+  function take(next: HaulAnswer): void {
+    brought = withBrought(brought, given, next);
+    given = next;
+  }
   // The finished builds the member has put back in the list.
   const back = fromStore(buildsPutBack);
   const putBack = $derived(back.current);
@@ -133,7 +140,7 @@ export function createHaulAsking({
         if (mine !== generation) return;
       }
       now = when;
-      given = next;
+      take(next);
       answered();
       // One put back is finished no longer by what the site says now, or gone.
       const still = putBack.filter((id) =>
@@ -185,7 +192,7 @@ export function createHaulAsking({
     try {
       const next = await getHaul(undefined, counted);
       if (mine !== generation) return;
-      given = next;
+      take(next);
       answered();
     } catch (cause) {
       if (mine !== generation) return;
@@ -219,6 +226,10 @@ export function createHaulAsking({
     },
     get builds() {
       return builds;
+    },
+    /** What was brought to each site at last, as far as the page saw it. */
+    get brought() {
+      return brought;
     },
     get shared() {
       return shared;
@@ -264,6 +275,7 @@ export function createHaulAsking({
       given = null;
       problem = null;
       notReady = false;
+      brought = [];
     },
   };
 }

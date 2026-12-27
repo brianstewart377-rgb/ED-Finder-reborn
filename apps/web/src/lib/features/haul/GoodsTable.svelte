@@ -1,8 +1,10 @@
 <script lang="ts">
   // The goods of a build, or of all that are being counted: how much of each
   // has been delivered, what is still to deliver, what the carriers hold and
-  // what is still to buy. On a phone each good is a card.
-  import { Check, Split } from '@lucide/svelte';
+  // what is still to buy. What is to buy stands first; what the carriers hold
+  // already, and what is delivered, are a line each until they are asked for.
+  // On a phone each good is a card.
+  import { ChevronRight, Split } from '@lucide/svelte';
   import type { HaulCarrier, HaulTable } from '$lib/api/client';
   import Term from '$lib/features/explore/Term.svelte';
   import { windowRem } from '$lib/look/window-width';
@@ -19,6 +21,7 @@
   } from './haul';
   import OnTheWay from './OnTheWay.svelte';
   import { onceAFrame } from './once-a-frame';
+  import type { BroughtNow } from './brought';
   import type { onTheWay } from './sharing';
   import { PHONE_REM, tableShape, type TableShape } from './table-shape';
 
@@ -26,6 +29,7 @@
     table,
     carriers,
     coming,
+    brought = null,
     underForm,
     ontaken,
   }: {
@@ -34,6 +38,8 @@
     carriers: HaulCarrier[];
     /** What is on its way, under each good. */
     coming: ReturnType<typeof onTheWay>;
+    /** What has just been brought. */
+    brought?: BroughtNow | null;
     /** Whether a form stands above the table, so that its headings cannot
      * stand beside the panel's own name. */
     underForm: boolean;
@@ -49,6 +55,21 @@
   const onlyCarrierRoom = $derived(
     carriers.length === 1 ? carrierRoom(carriers[0]) : null,
   );
+  // Three parts, and what is to buy is first. Until a carrier is known all of
+  // it is to buy.
+  const toBuy = $derived(
+    table.goods
+      .filter((good) => !isCovered(good))
+      .toSorted((a, b) => b.to_buy - a.to_buy),
+  );
+  const held = $derived(table.goods.filter(isCovered));
+  const delivered = $derived(table.delivered ?? []);
+  // With nothing left to buy, what is on the carriers is what is wanted here.
+  let heldPressed = $state<boolean | null>(null);
+  const heldOpen = $derived(heldPressed ?? toBuy.length === 0);
+  let deliveredOpen = $state(false);
+  const goodsText = (count: number): string =>
+    count === 1 ? '1 good' : `${count} goods`;
   // How much of the table there is room for. The width is 0 until it is on the
   // screen, and on a phone, where each good is a card with room for all of it.
   let tableRem = $state(0);
@@ -88,6 +109,84 @@
     };
   }
 </script>
+
+{#snippet row(good: HaulTable['goods'][number])}
+  {@const split = isSplit(good, splitCarriers)}
+  {@const news = brought?.goods.find(({ symbol }) => symbol === good.symbol)}
+  <tr class:haul-row-brought={news}>
+    <th
+      scope="row"
+      title={`${tonnes(good.provided)} of ${tonnes(good.required)} delivered`}
+      style:--share={good.required > 0 ? good.provided / good.required : 0}
+      ><span class="haul-good"
+        ><span class="haul-good-name"
+          >{good.name ?? good.symbol}{#if split}<span
+              class="haul-mark haul-mark-split"
+              data-testid="haul-split-mark"
+              ><Split size={14} aria-hidden="true" /><Term
+                label="Split"
+                help="No one carrier holds all of it. Your carriers together do."
+              /></span
+            >{/if}</span
+        ><span class="haul-share"></span></span
+      >{#if news && brought}<span
+          class="haul-news"
+          data-testid="haul-row-brought"
+          >{tonnes(news.tonnes)} brought, {brought.time}</span
+        >{/if}{#if coming.has(good.symbol)}<OnTheWay
+          lines={coming.get(good.symbol) ?? []}
+          good={good.name ?? good.symbol}
+          {ontaken}
+        />{/if}</th
+    >
+    <td class="haul-cell-needed" data-label="Still to deliver"
+      >{tonnes(good.left)}</td
+    >
+    {#if carrierColumn && shape === 'merged'}<td
+        class="haul-cell-carrier"
+        class:haul-cell-none={(good.carrier ?? 0) === 0}
+        data-label="On carriers"
+        data-testid="haul-carriers-cell"
+        >{#if (good.carrier ?? 0) > 0}<Term
+            label={tonnes(good.carrier ?? 0)}
+            help={eachHolds(good, splitCarriers)}
+          />{:else}{tonnes(0)}{/if}</td
+      >{:else if carrierColumn && splitCarriers.length > 0}
+      {#each splitCarriers as one, index (one.carrier_id)}
+        <td
+          class="haul-cell-carrier"
+          class:haul-cell-none={onCarrier(good, one) === 0}
+          data-label={carrierLabel(one, index)}
+          data-testid="haul-carrier-cell">{tonnes(onCarrier(good, one))}</td
+        >
+      {/each}
+    {:else if carrierColumn}<td
+        class="haul-cell-carrier"
+        class:haul-cell-none={(good.carrier ?? 0) === 0}
+        data-label="On your carrier">{tonnes(good.carrier ?? 0)}</td
+      >{/if}
+    {#if carrierColumn}<td
+        class="haul-cell-buy"
+        class:haul-cell-none={good.to_buy === 0}
+        data-label="Still to buy">{tonnes(good.to_buy)}</td
+      >{/if}
+  </tr>
+{/snippet}
+
+<!-- A part of the goods that is one line until it is asked for. -->
+{#snippet part(words: string, open: boolean, press: () => void, id: string)}
+  <tr class="haul-part">
+    <th scope="rowgroup" colspan={2 + carrierSpan + (carrierColumn ? 1 : 0)}
+      ><button
+        type="button"
+        aria-expanded={open}
+        onclick={press}
+        data-testid={id}
+        ><ChevronRight size={16} aria-hidden="true" />{words}</button
+      ></th
+    >
+  </tr>
+{/snippet}
 
 <div
   class="haul-table-scroll"
@@ -148,84 +247,45 @@
       </tr>
     </thead>
     <tbody>
-      {#each table.goods as good (good.symbol)}
-        <tr
-          class:haul-row-covered={isCovered(good) &&
-            !isSplit(good, splitCarriers)}
-          class:haul-row-split={isSplit(good, splitCarriers)}
-        >
-          <th
-            scope="row"
-            title={`${tonnes(good.provided)} of ${tonnes(good.required)} delivered`}
-            style:--share={good.required > 0
-              ? good.provided / good.required
-              : 0}
-            ><span class="haul-good"
-              ><span class="haul-good-name"
-                >{good.name ??
-                  good.symbol}{#if isSplit(good, splitCarriers)}<span
-                    class="haul-mark haul-mark-split"
-                    data-testid="haul-split-mark"
-                    ><Split size={14} aria-hidden="true" />Split</span
-                  >{:else if isCovered(good)}<span
-                    class="haul-mark haul-mark-covered"
-                    ><Check size={14} aria-hidden="true" />Covered</span
-                  >{/if}</span
-              ><span class="haul-share"></span></span
-            >{#if coming.has(good.symbol)}<OnTheWay
-                lines={coming.get(good.symbol) ?? []}
-                good={good.name ?? good.symbol}
-                {ontaken}
-              />{/if}</th
-          >
-          <td class="haul-cell-needed" data-label="Still to deliver"
-            >{tonnes(good.left)}</td
-          >
-          {#if carrierColumn && shape === 'merged'}<td
-              class="haul-cell-carrier"
-              class:haul-cell-none={(good.carrier ?? 0) === 0}
-              data-label="On carriers"
-              data-testid="haul-carriers-cell"
-              >{#if (good.carrier ?? 0) > 0}<Term
-                  label={tonnes(good.carrier ?? 0)}
-                  help={eachHolds(good, splitCarriers)}
-                />{:else}{tonnes(0)}{/if}</td
-            >{:else if carrierColumn && splitCarriers.length > 0}
-            {#each splitCarriers as one, index (one.carrier_id)}
-              <td
-                class="haul-cell-carrier"
-                class:haul-cell-none={onCarrier(good, one) === 0}
-                data-label={carrierLabel(one, index)}
-                data-testid="haul-carrier-cell"
-                >{tonnes(onCarrier(good, one))}</td
-              >
-            {/each}
-          {:else if carrierColumn}<td
-              class="haul-cell-carrier"
-              class:haul-cell-none={(good.carrier ?? 0) === 0}
-              data-label="On your carrier">{tonnes(good.carrier ?? 0)}</td
-            >{/if}
-          {#if carrierColumn}<td class="haul-cell-buy" data-label="Still to buy"
-              >{tonnes(good.to_buy)}</td
-            >{/if}
-        </tr>
-      {/each}
-      {#each table.delivered ?? [] as good (good.symbol)}
-        <tr class="haul-row-delivered" data-testid="haul-delivered-row">
-          <th scope="row"
-            >{good.name ?? good.symbol}<span
-              class="haul-mark haul-mark-delivered"
-              ><Check size={14} aria-hidden="true" />Delivered</span
-            ></th
-          >
-          <td class="haul-cell-needed" data-label="Still to deliver"
-            >{tonnes(0)}</td
-          >
-          {#each carrierSlots as slot (slot)}<td></td>{/each}
-          {#if carrierColumn}<td></td>{/if}
-        </tr>
-      {/each}
+      {#each toBuy as good (good.symbol)}{@render row(good)}{/each}
     </tbody>
+    {#if held.length > 0}
+      <tbody>
+        {@render part(
+          `${goodsText(held.length)}, ${tonnes(
+            held.reduce((sum, good) => sum + good.left, 0),
+          )}: on your ${carriers.length > 1 ? 'carriers' : 'carrier'}`,
+          heldOpen,
+          () => (heldPressed = !heldOpen),
+          'haul-held',
+        )}
+        {#if heldOpen}{#each held as good (good.symbol)}{@render row(
+              good,
+            )}{/each}{/if}
+      </tbody>
+    {/if}
+    {#if delivered.length > 0}
+      <tbody>
+        {@render part(
+          `${goodsText(delivered.length)} delivered`,
+          deliveredOpen,
+          () => (deliveredOpen = !deliveredOpen),
+          'haul-delivered',
+        )}
+        {#if deliveredOpen}
+          {#each delivered as good (good.symbol)}
+            <tr class="haul-row-delivered" data-testid="haul-delivered-row">
+              <th scope="row">{good.name ?? good.symbol}</th>
+              <td class="haul-cell-needed" data-label="Still to deliver"
+                >{tonnes(0)}</td
+              >
+              {#each carrierSlots as slot (slot)}<td></td>{/each}
+              {#if carrierColumn}<td></td>{/if}
+            </tr>
+          {/each}
+        {/if}
+      </tbody>
+    {/if}
     <tfoot>
       <tr>
         <th scope="row">Total</th>
@@ -244,18 +304,6 @@
     </tfoot>
   </table>
 </div>
-{#if table.goods.some(isCovered)}
-  <p class="state-copy haul-legend" data-testid="haul-legend">
-    {#if table.goods.some((good) => isCovered(good) && !isSplit(good, splitCarriers))}<span
-        class="haul-mark haul-mark-covered">Covered</span
-      >
-      your carrier already holds all that is left.{/if}
-    {#if table.goods.some((good) => isSplit(good, splitCarriers))}<span
-        class="haul-mark haul-mark-split">Split</span
-      >
-      no one carrier holds all of it, but your carriers together do.{/if}
-  </p>
-{/if}
 
 <style>
   /* The goods: a bar for how much of each has been delivered, and its figures
@@ -297,19 +345,18 @@
     width: 100%;
     font-weight: 500;
   }
-  /* The bars start at one place, or after a name that is longer than most: a
-     name and its mark never lie over one. */
+  /* The bars all start at one place: a name longer than its room takes a
+     second line. */
   .haul-good {
-    display: flex;
+    display: grid;
+    grid-template-columns: 13.5rem minmax(3rem, 1fr);
     align-items: center;
     gap: 0.75rem;
   }
   .haul-good-name {
-    min-width: 13.5rem;
     white-space: normal;
   }
   .haul-share {
-    flex: 1 1 3rem;
     min-width: 3rem;
     height: 0.56rem;
     border-radius: var(--bar-radius);
@@ -328,7 +375,7 @@
     white-space: normal;
   }
   .haul-table-snug .haul-good {
-    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
   }
   .haul-table-snug .haul-good-name {
@@ -367,8 +414,9 @@
   .haul-cell-carrier {
     color: var(--text-muted);
   }
-  .haul-cell-carrier.haul-cell-none {
+  .haul-cell-none:is(.haul-cell-carrier, .haul-cell-buy) {
     color: var(--text-dim);
+    font-weight: 400;
   }
   .haul-cell-buy {
     color: var(--neon);
@@ -386,25 +434,6 @@
     font-weight: 600;
     text-decoration: none;
   }
-  .haul-legend {
-    margin: 0.75rem 0 0;
-    color: var(--text-muted);
-    font-size: 0.82rem;
-    line-height: 1.7;
-  }
-  .haul-legend .haul-mark {
-    margin-inline: 0 0.25rem;
-  }
-  .haul-mark-covered {
-    border-color: var(--badge-good-line);
-    background: var(--badge-good-face);
-    color: var(--badge-good-text);
-  }
-  .haul-mark-delivered {
-    border-color: var(--badge-quiet-line);
-    background: var(--badge-quiet-face);
-    color: var(--badge-quiet-text);
-  }
   .haul-mark-split {
     border-color: var(--badge-line);
     background: var(--badge-face);
@@ -420,14 +449,43 @@
     font-weight: 600;
     color: var(--text);
   }
-  .haul-row-split th[scope='row'] {
-    box-shadow: inset 3px 0 0 var(--warn);
-  }
-  .haul-row-covered th[scope='row'] {
+  /* What has just come in: a lit edge, and how much of it. */
+  .haul-row-brought th[scope='row'] {
+    padding-left: 0.6rem;
     box-shadow: inset 3px 0 0 var(--ok);
   }
-  :is(.haul-row-split, .haul-row-covered) th[scope='row'] {
-    padding-left: 0.6rem;
+  .haul-news {
+    display: block;
+    color: var(--ok);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  .haul-part th {
+    padding-block: 0.3rem;
+  }
+  .haul-part button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    padding: 0 0.4rem 0 0;
+    border: 0;
+    background: none;
+    color: var(--heading);
+    font: inherit;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+  }
+  .haul-part button[aria-expanded='true'] :global(svg) {
+    transform: rotate(90deg);
+  }
+  .haul-part button:hover {
+    color: var(--neon-hi);
+  }
+  .haul-part button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   .haul-row-delivered th,
   .haul-row-delivered td {
@@ -497,7 +555,7 @@
       font-weight: 650;
     }
     .haul-good {
-      display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.35rem;
     }
     .haul-good-name {
@@ -541,17 +599,16 @@
       order: 4;
     }
     /* The mark down the side belongs to the whole card now. */
-    :is(.haul-row-covered, .haul-row-split) th[scope='row'] {
+    .haul-table .haul-row-brought th[scope='row'] {
+      padding-left: 0;
       box-shadow: none;
     }
-    .haul-table tr:is(.haul-row-covered, .haul-row-split) {
+    .haul-table tr.haul-row-brought {
       padding-left: 0.6rem;
-    }
-    .haul-table tr.haul-row-covered {
       box-shadow: inset 3px 0 0 var(--ok);
     }
-    .haul-table tr.haul-row-split {
-      box-shadow: inset 3px 0 0 var(--warn);
+    .haul-table tr.haul-part {
+      padding-block: 0.2rem;
     }
   }
 </style>
