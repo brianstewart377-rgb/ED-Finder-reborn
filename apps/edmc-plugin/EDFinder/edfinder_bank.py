@@ -44,7 +44,7 @@ logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
 # What the game last said of each carrier, and of how many.
 SETTING = "edfinder_carrier_banks"
-KEPT = 8
+CARRIERS_KEPT = 8
 
 
 def day(at: float) -> str:
@@ -126,7 +126,7 @@ class Banks:
                 return
             each.pop(carrier, None)
             each[carrier] = str(entry.get("Callsign") or sign), bank
-        newest = dict(list(each.items())[-KEPT:])
+        newest = dict(list(each.items())[-CARRIERS_KEPT:])
         self.each = newest
         self.config().set(SETTING, json.dumps({one: [sign, *bank] for one, (sign, bank) in newest.items()}, separators=(",", ":")) if newest else "")
 
