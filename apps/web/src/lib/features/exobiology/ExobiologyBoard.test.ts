@@ -1767,7 +1767,7 @@ describe('into a planned trip', () => {
       }),
     );
     await waitFor(() =>
-      expect(row).toHaveTextContent(/Added to Trip of \d+ \p{L}+\./u),
+      expect(row).toHaveTextContent(/Added to Exobiology, \d+ \p{L}+\./u),
     );
     const [stop] = theTrips.kept[0].stops;
     expect(stop).toMatchObject({

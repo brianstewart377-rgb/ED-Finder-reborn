@@ -226,7 +226,12 @@
             {#snippet actions()}
               {@const stop = passedStop(system)}
               <NextInEdmc {route} {stop} commander={whose?.fid} />
-              <AddToTrip stops={[stop]} about={system.name} {trips} />
+              <AddToTrip
+                stops={[stop]}
+                about={system.name}
+                {trips}
+                called="Exobiology"
+              />
               <Key
                 href={mapHref(system.id64)}
                 aria-label={`Show on map: ${system.name}`}>Show on map</Key

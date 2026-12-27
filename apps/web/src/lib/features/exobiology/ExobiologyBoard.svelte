@@ -967,6 +967,8 @@
               onundo={(planets) => markPlanets(planets, null)}
               {skipMeans}
               {forAll}
+              toSend={waiting.slice(0, 2).map(asStop)}
+              commander={begun?.fid ?? here?.fid ?? null}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
             />{/if}
         {/key}
@@ -1053,6 +1055,7 @@
                   stops={these.map(asStop)}
                   words={`Add these ${these.length} to trip`}
                   {trips}
+                  called="Exobiology"
                 />
               {/if}
               <span role="status" data-testid="exo-order-said"
@@ -1175,6 +1178,7 @@
                         stops={[asStop({ stop, open })]}
                         about={stop.system.name}
                         {trips}
+                        called="Exobiology"
                       />
                     {/if}
                   {/snippet}
