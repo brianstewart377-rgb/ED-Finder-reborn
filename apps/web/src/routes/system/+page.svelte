@@ -152,9 +152,6 @@
     {#if backHref}{@render back(backHref)}{/if}
     <Key href={nearHref!} onclick={followSearchNear}>Search near here</Key>
     <Key href={mapHref(systemId)}>Show on map</Key>
-    <Key kind="main" href={resolve(`/build/plan?system=${systemId}`)}
-      >{mine.planned ? 'Open your plan' : 'Plan here'}</Key
-    >
     {#if detail.data?.id64 === systemId}
       <NextInEdmc
         stop={{ system_id64: systemId!, system: detail.data!.name }}
@@ -163,6 +160,11 @@
         stops={[{ system_id64: systemId!, system: detail.data!.name }]}
       />
     {/if}
+    <!-- The main one last, as on every page. It keeps its place while those
+         before it come. -->
+    <Key kind="main" href={resolve(`/build/plan?system=${systemId}`)}
+      >{mine.planned ? 'Open your plan' : 'Plan here'}</Key
+    >
   </nav>
 {/snippet}
 

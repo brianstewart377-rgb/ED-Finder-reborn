@@ -173,9 +173,9 @@
     gap: 0 0.35rem;
   }
   .system strong {
-    color: var(--number);
+    color: var(--name);
     font-family: var(--font-hud);
-    font-size: 1.5rem;
+    font-size: 1.35rem;
     line-height: 1.2;
     overflow-wrap: anywhere;
   }
