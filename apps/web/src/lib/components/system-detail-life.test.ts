@@ -48,6 +48,7 @@ const system = api.systemDetailFromV3(
     v3Body({ body_id: id, name, body_type: 'planet', is_main_star: null }),
   ),
   [],
+  [],
 );
 const signIn = (inHere: boolean) =>
   session.set({

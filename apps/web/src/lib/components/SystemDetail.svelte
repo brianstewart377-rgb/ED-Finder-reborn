@@ -501,6 +501,9 @@
     detail.data?.bodies.find((body) => body.bodyKey === selectedBodyKey) ??
       null,
   );
+  const selectedLife = $derived(
+    selectedBody ? lifeAt(selectedBody.bodyKey) : null,
+  );
   const selectedNode = $derived(
     selectedBodyKey && mapTree
       ? (mapTree.nodes.get(selectedBodyKey) ?? null)
@@ -952,11 +955,10 @@
                             'None recorded'}
                         </dd>
                       </div>
-                      {@const alive = lifeAt(selectedBody.bodyKey)}
-                      {#if alive}
+                      {#if selectedLife}
                         <div class="body-ring-list" data-body-life>
                           <dt>Life</dt>
-                          <dd><p class="alive">{alive}</p></dd>
+                          <dd><p class="alive">{selectedLife}</p></dd>
                         </div>
                       {/if}
                       {#if selectedNode}
