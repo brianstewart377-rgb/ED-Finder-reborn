@@ -32,6 +32,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
     along, codex, codex_marks, codex_places, flown_past, jump_range, own_carrier, own_visits, people, ranking, rules, sell_now, sightings, targets, to_sell, unreported)
+from edfinder_api.routers import map as map_stars  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -1132,6 +1133,9 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
         (targets.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", [
             targets.grid_keys_within(centre, reach), *centre, reach ** 2, MINE, targets.SYSTEMS_MAX + 1]),
         (along.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", along.values(piece, MINE)),
+        # The map's stars: the widest box, and the site's own.
+        *((map_stars.close_up_stars_sql("{schema}"), (f"{SIZED}.systems",), "macro_grid_key", list(
+            map_stars.close_up_values((9.0, 9.0 + side) * 3, map_stars.MAX_STARS + 1))) for side in (100.0, 32.0)),
         (targets.PLANETS_SQL, looked_in, "system_id64", planets_of(STRATUM)),
         (targets.PLANETS_SQL, looked_in, "system_id64", planets_of(EVERYTHING)),
         (targets.PLANETS_BY_NUMBER_SQL, looked_in, "system_id64", [*planets_of(EVERYTHING), [1] * len(systems)]),

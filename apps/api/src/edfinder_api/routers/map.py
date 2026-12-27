@@ -5,6 +5,7 @@ timeline) were removed on 15 November 2026, and the sample of the whole galaxy
 for a very wide view on 23 December 2026: no page of the site asked for them.
 Git history keeps them.
 """
+import itertools
 import math
 from typing import Any, Optional
 
@@ -15,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from edfinder_api.config import settings, limiter
 from edfinder_api.deps import get_pool, get_redis, cache_get, cache_set
+from edfinder_api.exobiology.targets import GRID_LY, grid_key
 from edfinder_api.models import MapViewportResponse, MapViewportSystem
 from edfinder_api.v3_schema import current_generation_schema
 
@@ -52,8 +54,12 @@ _MAIN_STAR_CLASS = """
 def close_up_stars_sql(schema: str) -> str:
     """The systems inside one close-up box, lowest id64 first.
 
-    Parameters: the grid cell range on x, y and z ($1 to $6), the box itself
-    in light years ($7 to $12), and how many rows to return ($13).
+    Parameters: the cells the box touches ($1), the box itself in light years
+    ($2 to $7), and how many rows to return ($8): ``close_up_values``.
+
+    A cell is looked up by its one number, in the index that every galaxy has
+    (``systems_macro_grid_idx``), as Exobiology's search does. Until 27 December
+    2026 it was by the cell's x, y and z, and no migration makes an index on those.
     """
     return f"""
         SELECT s.id64, s.name, s.x, s.y, s.z, s.galaxy_region_id,
@@ -63,17 +69,32 @@ def close_up_stars_sql(schema: str) -> str:
             SELECT s.id64, s.name, s.x_ly AS x, s.y_ly AS y, s.z_ly AS z,
                    s.galaxy_region_id
               FROM {schema}.systems s
-             WHERE s.grid_x BETWEEN $1 AND $2
-               AND s.grid_y BETWEEN $3 AND $4
-               AND s.grid_z BETWEEN $5 AND $6
-               AND s.x_ly BETWEEN $7 AND $8
-               AND s.y_ly BETWEEN $9 AND $10
-               AND s.z_ly BETWEEN $11 AND $12
+             WHERE s.macro_grid_key = ANY($1::bigint[])
+               AND s.x_ly BETWEEN $2 AND $3
+               AND s.y_ly BETWEEN $4 AND $5
+               AND s.z_ly BETWEEN $6 AND $7
              ORDER BY s.id64
-             LIMIT $13
+             LIMIT $8
           ) s{_MAIN_STAR_CLASS.format(schema=schema)}
          ORDER BY s.id64
     """
+
+
+Box = tuple[float, float, float, float, float, float]
+
+
+def cells_touched(box: Box) -> list[int]:
+    """The number of every 10 ly cell that has a point of the box in it: at most
+    125 for the site's own box, and 1,331 for the widest one allowed."""
+    x, y, z = (range(math.floor(low / GRID_LY), math.floor(high / GRID_LY) + 1)
+               for low, high in zip(box[::2], box[1::2], strict=True))
+    return [grid_key(*cell) for cell in itertools.product(x, y, z)]
+
+
+def close_up_values(box: Box, rows: int) -> tuple[Any, ...]:
+    """What ``close_up_stars_sql`` asks for. The box: its lowest and its highest
+    x, then y, then z."""
+    return (cells_touched(box), *box, rows)
 
 
 def _edge(what: str) -> Any:
@@ -149,11 +170,7 @@ async def map_systems(
             """, lo_x, hi_x, lo_y, hi_y, lo_z, hi_z, limit + 1)
         else:
             rows = await conn.fetch(
-                close_up_stars_sql(schema),
-                math.floor(lo_x / 10), math.floor(hi_x / 10),
-                math.floor(lo_y / 10), math.floor(hi_y / 10),
-                math.floor(lo_z / 10), math.floor(hi_z / 10),
-                lo_x, hi_x, lo_y, hi_y, lo_z, hi_z, limit + 1)
+                close_up_stars_sql(schema), *close_up_values((lo_x, hi_x, lo_y, hi_y, lo_z, hi_z), limit + 1))
 
     truncated = len(rows) > limit
     if truncated:
