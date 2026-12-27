@@ -98,6 +98,8 @@ afterEach(() => {
 const card = () => screen.getByTestId('exo-next');
 const key = (name: string | RegExp) =>
   within(card()).queryByRole('button', { name });
+/** The key names the system once it is known that it can be sent. */
+const TO_EDMC = /^Next stop in EDMC: /u;
 const sent = () =>
   vi
     .mocked(api.sendMyRoute)
@@ -109,12 +111,12 @@ async function open(): Promise<void> {
 
 it('goes to EDMC in one press, and the one after it with Done', async () => {
   await open();
-  await waitFor(() => expect(key(/^Next stop in EDMC/u)).not.toBeNull());
+  await waitFor(() => expect(key(TO_EDMC)).not.toBeNull());
   // Nothing to copy: the game is not on the phone. Done is there without EDMC too.
   expect(screen.queryByTestId('exo-go')).toBeNull();
   expect(key('Done')).not.toBeNull();
   expect((await axe.run(document.body)).violations).toEqual([]);
-  await fireEvent.click(key(/^Next stop in EDMC/u)!);
+  await fireEvent.click(key(TO_EDMC)!);
   expect(sent()).toEqual([FIRST.system.name]);
   await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
   await fireEvent.click(key('Done, send the next')!);
@@ -138,8 +140,8 @@ it('goes before what is left of a trip, and so does the one after it', async () 
     sent_at: new Date().toISOString(),
   };
   await open();
-  await waitFor(() => expect(key(/^Next stop in EDMC/u)).not.toBeNull());
-  await fireEvent.click(key(/^Next stop in EDMC/u)!);
+  await waitFor(() => expect(key(TO_EDMC)).not.toBeNull());
+  await fireEvent.click(key(TO_EDMC)!);
   await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
   expect(sent()).toEqual([FIRST.system.name, 'Sol']);
   await fireEvent.click(key('Done, send the next')!);
@@ -149,8 +151,8 @@ it('goes before what is left of a trip, and so does the one after it', async () 
 
 it('goes on from one that EDMC has gone past, as they are there', async () => {
   await open();
-  await waitFor(() => expect(key(/^Next stop in EDMC/u)).not.toBeNull());
-  await fireEvent.click(key(/^Next stop in EDMC/u)!);
+  await waitFor(() => expect(key(TO_EDMC)).not.toBeNull());
+  await fireEvent.click(key(TO_EDMC)!);
   await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
   list = { ...list!, done: 1 };
   fakeChanges.say('stops');
@@ -162,8 +164,8 @@ it('goes on from one that EDMC has gone past, as they are there', async () => {
 
 it('is still to be sent where it only comes later in a trip', async () => {
   await open();
-  await waitFor(() => expect(key(/^Next stop in EDMC/u)).not.toBeNull());
-  await fireEvent.click(key(/^Next stop in EDMC/u)!);
+  await waitFor(() => expect(key(TO_EDMC)).not.toBeNull());
+  await fireEvent.click(key(TO_EDMC)!);
   await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
   const [itself] = list!.stops;
   list = {
@@ -174,14 +176,14 @@ it('is still to be sent where it only comes later in a trip', async () => {
   await waitFor(() => expect(card()).not.toHaveTextContent('Next in EDMC'));
   // Nobody has been there: it is not done, and it can come first.
   expect(key('Done, send the next')).toBeNull();
-  await fireEvent.click(key(/^Next stop in EDMC/u)!);
+  await fireEvent.click(key(TO_EDMC)!);
   expect(sent()).toEqual([FIRST.system.name, 'Sol']);
 });
 
 it('says nothing of the one after it where the site did not answer', async () => {
   await open();
-  await waitFor(() => expect(key(/^Next stop in EDMC/u)).not.toBeNull());
-  await fireEvent.click(key(/^Next stop in EDMC/u)!);
+  await waitFor(() => expect(key(TO_EDMC)).not.toBeNull());
+  await fireEvent.click(key(TO_EDMC)!);
   await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
   vi.mocked(api.sendMyRoute).mockRejectedValue(new Error('no answer'));
   await fireEvent.click(key('Done, send the next')!);
@@ -193,15 +195,15 @@ it('says nothing of the one after it where the site did not answer', async () =>
 });
 
 it('does not change its key while the stops are asked for', async () => {
-  let answer = (_: ReturnType<typeof routes> | undefined): void => {};
+  const answers: ((now: ReturnType<typeof routes>) => void)[] = [];
   vi.mocked(api.getMyRoute).mockReturnValue(
-    new Promise((done) => (answer = done)),
+    new Promise((done) => void answers.push(done)),
   );
   await open();
   expect(screen.queryByTestId('exo-go')).toBeNull();
   expect(key('Next stop in EDMC')).toBeDisabled();
-  answer(routes());
-  await waitFor(() => expect(key(/^Next stop in EDMC: /u)).toBeEnabled());
+  answers[0](routes());
+  await waitFor(() => expect(key(TO_EDMC)).toBeEnabled());
 });
 
 it('copies as before at a desk, and where stops cannot be sent', async () => {
