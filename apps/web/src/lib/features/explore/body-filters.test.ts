@@ -107,6 +107,10 @@ describe('body-count filters', () => {
       'Landable 2 to 5',
     );
     expect(bodyFilterLabel('ring_count', { max: 3 })).toBe('Rings ≤ 3');
+    // It leaves out the planets with thin air, which members walk on too.
+    expect(bodyFilterLabel('walkable_count', { min: 1 })).toBe(
+      'Landable, no air ≥ 1',
+    );
     expect(bodyFilterLabel('neutron_count', { min: 0, max: 0 })).toBe(
       'Neutron stars = 0',
     );

@@ -637,8 +637,7 @@ class _Builder:
                 continue
 
             def opens(facility_id: str, ref: str | None, at: str = item.body_ref) -> bool:
-                return facility_id in openers["system"] or (
-                    facility_id in openers["linked"] and ref is not None and self.home(ref) == at)
+                return facility_id in openers["system"] or (facility_id in openers["linked"] and ref == at)
 
             # (As closed_markets counts them: every build of the plan that is not demolished.)
             there = [site.site_id for site in self.kept.sites

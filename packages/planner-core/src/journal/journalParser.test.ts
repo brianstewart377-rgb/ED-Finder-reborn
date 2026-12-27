@@ -107,6 +107,21 @@ describe('V3 journal parser extensions', () => {
     expect(result.file_manifest[0]?.event_count).toBe(1);
   });
 
+  it('counts as skipped only what cannot be read', async () => {
+    const jump = JSON.stringify({
+      timestamp: '2026-08-28T10:00:00Z', event: 'FSDJump', StarSystem: 'Sol',
+      SystemAddress: 10477373803, StarPos: [0, 0, 0],
+    });
+    const music = '{"timestamp":"2026-08-28T10:00:01Z","event":"Music","MusicTrack":"Supercruise"}';
+    // A kind that is not kept, and one line twice: nothing is wrong with either.
+    const whole = await parseJournalFilesStreaming([streamingFile(`${jump}\n${music}\n${jump}\n`, 'Journal.whole.log')]);
+    expect(whole.preview).toMatchObject({ lines_read: 3, observations_ready: 1, skipped_lines: 0 });
+    // The game was writing the last one.
+    const cut = await parseJournalFilesStreaming([
+      streamingFile(`${jump}\n${music}\n${music.slice(0, 40)}`, 'Journal.cut.log')]);
+    expect(cut.preview).toMatchObject({ lines_read: 3, observations_ready: 1, skipped_lines: 1 });
+  });
+
   it('reports live per-file progress via the callback', async () => {
     const fileA = streamingFile('{"event":"Fileheader","timestamp":"2026-08-28T09:00:00Z"}\n', 'Journal.a.log');
     const fileB = streamingFile('{"event":"Fileheader","timestamp":"2026-08-28T09:00:01Z"}\n', 'Journal.b.log');

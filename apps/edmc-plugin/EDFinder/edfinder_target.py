@@ -11,7 +11,7 @@ import os
 import re
 import threading
 import time
-from typing import Any, Callable, Optional
+from typing import Any, Callable, NamedTuple, Optional
 
 from edfinder_choices import (
     JUMP_RANGE_MAX, JUMP_RANGE_MIN, JUMP_RANGE_USUAL, TELL_PLACE, PlaceChoice, TargetChoice)
@@ -44,10 +44,58 @@ NEAR_CERTAIN = 0.9
 MOST_NAMED = 2
 # What can be new for the member's codex on ED-Finder; the first goes before the other.
 NEW = ("species", "colour")
+# What a Guardian FSD booster of each size adds, in light years, whatever the ship weighs.
+BOOSTER = re.compile(r"int_guardianfsdbooster_size([1-5])", re.IGNORECASE)
+BOOSTS = {"1": 4.0, "2": 6.0, "3": 7.75, "4": 9.25, "5": 10.5}
+# Of a way of several jumps each takes them on by so much of the range, as the next star is hardly ever
+# just where they would want it: by routes that the game plotted, December 2026.
+MADE_GOOD = 0.92
 SPECIES_LINE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
+
+
+class Ship(NamedTuple):
+    """How far a ship jumps, by its ``Loadout`` line."""
+
+    # The game's MaxJumpRange: with an empty hold, and fuel for that one jump alone.
+    most: float
+    # What it weighs with neither, and the fuel of a full tank. None: the line does not say.
+    empty: Optional[float]
+    tank: float
+    booster: float
+
+    def reach(self, cargo: float) -> float:
+        """As it flies: with a full tank and what is in the hold. The game's own formula, taken from
+        one weight to another: the more it weighs the less far the drive takes it, and the booster
+        adds the same."""
+        if self.empty is None:
+            return self.most
+        return (self.most - self.booster) * self.empty / (self.empty + self.tank + cargo) + self.booster
+
+
+def ship_of(loadout: dict) -> Optional[Ship]:
+    most, empty, fuel = a_number(loadout.get("MaxJumpRange")), a_number(loadout.get("UnladenMass")), loadout.get("FuelCapacity")
+    tank = a_number(fuel.get("Main")) if isinstance(fuel, dict) else None
+    if most is None or most <= 0:
+        return None
+    if empty is None or tank is None or empty <= 0 or tank < 0:
+        return Ship(most, None, 0.0, 0.0)
+    booster = 0.0
+    for one in loadout["Modules"] if isinstance(loadout.get("Modules"), list) else ():
+        found = BOOSTER.match(str(one.get("Item"))) if isinstance(one, dict) and one.get("On") is not False else None
+        booster = BOOSTS[found.group(1)] if found else booster
+    return Ship(most, empty, tank, min(booster, most))
+
+
+def jumps_for(far: float, reach: float) -> str:
+    """"1 jump", "2 jumps", "3 or 4 jumps", "about 12 jumps": the fewest it can be, and what it is
+    where each jump makes good a little less than the range."""
+    fewest, likely = (max(1, math.ceil(far / one - 1e-9)) for one in (reach, reach * MADE_GOOD))
+    if fewest == 1:
+        return "1 jump"
+    return "%s jumps" % (likely if likely == fewest else "%d or %d" % (fewest, likely) if likely == fewest + 1 else "about %d" % likely)
 
 
 class Stop:
@@ -223,10 +271,11 @@ class NextTarget:
         self.clock = clock
         # Held for a moment at a time, and never while the site is asked.
         self.lock = threading.Lock()
-        # The commander EDMC follows; where each commander is and how far their ship jumps.
+        # The commander EDMC follows; where each commander is, their ship and the tonnes in its hold.
         self.fid: Optional[str] = None
         self.places: dict[str, Place] = {}
-        self.ranges: dict[str, float] = {}
+        self.ships: dict[str, Ship] = {}
+        self.cargo: dict[str, float] = {}
         # Whole samples taken: the system, the body, and the species by the game's name.
         self.sampled: set[tuple[int, int, str]] = set()
         # Those each commander has aboard, unsold, the oldest first. A dict keeps their order.
@@ -290,10 +339,15 @@ class NextTarget:
                 self.places[fid] = place
                 self._moved()
             elif kind == "Loadout":
-                reach = a_number(entry.get("MaxJumpRange"))
-                if reach is None or reach <= 0:
+                ship = ship_of(entry)
+                if ship is None:
                     return
-                self.ranges[fid] = min(max(reach, JUMP_RANGE_MIN), JUMP_RANGE_MAX)
+                self.ships[fid] = ship
+            elif kind == "Cargo":
+                tonnes = a_number(entry.get("Count"))
+                if entry.get("Vessel") != "Ship" or tonnes is None or tonnes == self.cargo.get(fid, 0.0):
+                    return
+                self.cargo[fid] = max(0.0, tonnes)
             elif kind == "ScanOrganic":
                 system, body, species = entry.get("SystemAddress"), entry.get("Body"), entry.get("Species")
                 code = SPECIES_LINE.fullmatch(species) if isinstance(species, str) else None
@@ -422,7 +476,10 @@ class NextTarget:
     # -- what is shown
 
     def _reach(self, fid: str) -> float:
-        return self.choice.jump_range() or self.ranges.get(fid) or JUMP_RANGE_USUAL
+        typed, ship = self.choice.jump_range(), self.ships.get(fid)
+        if typed or ship is None:
+            return typed or JUMP_RANGE_USUAL
+        return min(max(ship.reach(self.cargo.get(fid, 0.0)), JUMP_RANGE_MIN), JUMP_RANGE_MAX)
 
     def _far(self, stop: Stop) -> Optional[float]:
         now = self._place()
@@ -491,8 +548,7 @@ class NextTarget:
             words, planets = [], self._open(stop)
             far = self._far(stop)
             if far is not None:
-                jumps = max(1, math.ceil(far / self._reach(now[0]) - 1e-9))
-                words.append("%d jump%s" % (jumps, "" if jumps == 1 else "s"))
+                words.append(jumps_for(far, self._reach(now[0])))
             # The site gives the pay of all of them together.
             words += stop.pays() if len(planets) == len(stop.planets) else [stop.chance(planets)]
             if self._new(planets):
@@ -501,9 +557,9 @@ class NextTarget:
             return TargetView([*lines, "Next target: %s" % stop.name, life[:1].upper() + life[1:] + stop.way_in(planets),
                                " · ".join(words)], stop)
 
-    def in_short(self) -> "Optional[tuple[int, str, int, bool]]":
+    def in_short(self) -> "Optional[tuple[int, str, str, bool]]":
         """For the lines over the game and the clipboard: the system they are in, the
-        name of the next target, how many jumps it is, and whether a target here still
+        name of the next target, how many jumps it is in words, and whether a target here still
         has something to sample. None while there is no next one."""
         if not self.choice.on() or not self.tells.on() or self.on_trip():
             return None
@@ -512,8 +568,7 @@ class NextTarget:
             far = self._far(stop) if stop is not None else None
             if now is None or stop is None or far is None:
                 return None
-            jumps = max(1, math.ceil(far / self._reach(now[0]) - 1e-9))
-            return now[1].system, stop.name, jumps, self.here is not None and bool(self._left(self.here))
+            return now[1].system, stop.name, jumps_for(far, self._reach(now[0])), self.here is not None and bool(self._left(self.here))
 
     def _why_none(self, now: Optional[tuple[str, Place]]) -> str:
         if self.problem is not None:
