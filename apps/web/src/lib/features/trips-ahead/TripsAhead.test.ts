@@ -533,18 +533,21 @@ describe('one trip', () => {
     );
   });
 
-  it('is moved by hand from the keyboard, which stays on the stop', async () => {
+  it('is moved with the keys of its handle, and the keyboard stays on it', async () => {
     await theTrip();
     const [first, second, third] = STOPS.map((one) => one.system);
-    expect(button(`Move ${first} up`)).toBeDisabled();
-    button(`Move ${third} up`).focus();
-    await press(`Move ${third} up`);
-    await waitFor(() => expect(button(`Move ${third} up`)).toHaveFocus());
+    const handle = button(`Move ${third}`);
+    handle.focus();
+    await fireEvent.keyDown(handle, { key: 'ArrowUp' });
     expect(names().slice(0, 3)).toEqual([first, third, second]);
     expect(said()).toBe(`${third} is now stop 2 of 6.`);
-    // At the top there is only down.
-    await press(`Move ${third} up`);
-    await waitFor(() => expect(button(`Move ${third} down`)).toHaveFocus());
+    await fireEvent.keyDown(handle, { key: 'End' });
+    expect(names().at(-1)).toBe(third);
+    await fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    expect(said()).toBe(`${third} is the last stop already.`);
+    await waitFor(() => expect(button(`Move ${third}`)).toHaveFocus());
+    await fireEvent.keyDown(handle, { key: 'Home' });
+    expect(names()[0]).toBe(third);
     await press(`Take ${third} off`);
     expect(names().slice(0, 2)).toEqual([first, second]);
     await waitFor(() => expect(button(`Take ${first} off`)).toHaveFocus());
@@ -554,6 +557,90 @@ describe('one trip', () => {
     await waitFor(() =>
       expect(kept[0].stops.map((one) => one.system)).toEqual(names()),
     );
+  });
+
+  it('is moved with one press at a time, by whoever cannot drag', async () => {
+    await theTrip();
+    const [first, second] = STOPS.map((one) => one.system);
+    expect(screen.queryByRole('button', { name: /^Move .+ up$/u })).toBeNull();
+    await press(`Move ${second}`);
+    expect(button(`Move ${second}`)).toHaveAttribute('aria-expanded', 'true');
+    await press(`Move ${second} up`);
+    expect(names().slice(0, 2)).toEqual([second, first]);
+    // At the top there is only down, and the keyboard goes back to the handle.
+    expect(button(`Move ${second} up`)).toBeDisabled();
+    await waitFor(() => expect(button(`Move ${second}`)).toHaveFocus());
+    await press(`Move ${second} down`);
+    expect(names().slice(0, 2)).toEqual([first, second]);
+    await waitFor(() => expect(button(`Move ${second} down`)).toHaveFocus());
+  });
+
+  describe('dragged by its handle', () => {
+    // Rows of 40 pixels, one under the other: this browser lays nothing out.
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
+        40,
+      );
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          return this.dataset.row
+            ? 40 * [...this.parentElement!.children].indexOf(this)
+            : 0;
+        },
+      );
+    });
+    afterEach(() => vi.restoreAllMocks());
+    const take = (name: string, clientY: number) =>
+      fireEvent.pointerDown(button(`Move ${name}`), {
+        pointerId: 1,
+        isPrimary: true,
+        button: 0,
+        clientY,
+      });
+    const to = (clientY: number) =>
+      fireEvent.pointerMove(window, { pointerId: 1, clientY });
+
+    it('stands where it would go, with the figures of that way, and is kept once it is let go', async () => {
+      await theTrip();
+      const before = names();
+      const way = whole();
+      await take(before[0], 20);
+      await to(150);
+      const after = [...before.slice(1, 4), before[0], ...before.slice(4)];
+      expect(names()).toEqual(after);
+      expect(rows()[3]).toHaveClass('dragged');
+      expect(whole()).not.toBe(way);
+      expect(api.changeTripAhead).not.toHaveBeenCalled();
+      await fireEvent.pointerUp(window, { pointerId: 1, clientY: 150 });
+      expect(said()).toBe(`${before[0]} is now stop 4 of 6.`);
+      expect(names()).toEqual(after);
+      await waitFor(() =>
+        expect(kept[0].stops.map((one) => one.system)).toEqual(after),
+      );
+      // The click that a browser sends after it is not a press of the handle.
+      await press(`Move ${before[0]}`);
+      expect(button(`Move ${before[0]}`)).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    });
+
+    it('goes back with Escape, and nothing else hears that', async () => {
+      await theTrip();
+      const before = names();
+      await take(before[4], 180);
+      await to(10);
+      expect(names()[0]).toBe(before[4]);
+      const heard = vi.fn();
+      document.body.addEventListener('keydown', heard);
+      await fireEvent.keyDown(document.body, { key: 'Escape' });
+      document.body.removeEventListener('keydown', heard);
+      expect(names()).toEqual(before);
+      expect(heard).not.toHaveBeenCalled();
+      await fireEvent.pointerUp(window, { pointerId: 1, clientY: 10 });
+      expect(names()).toEqual(before);
+      expect(api.changeTripAhead).not.toHaveBeenCalled();
+    });
   });
 
   it('gets systems by their name, before an end that stays the end', async () => {

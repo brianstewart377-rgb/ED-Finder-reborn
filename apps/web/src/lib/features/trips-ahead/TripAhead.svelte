@@ -2,17 +2,9 @@
   // One planned trip: its systems in order, put in a good order or moved by
   // hand, and sent to EDMC, which then shows them one at a time.
   import { onMount, tick, untrack } from 'svelte';
+  import { flip } from 'svelte/animate';
   import { createQuery } from '@tanstack/svelte-query';
-  import {
-    ArrowDown,
-    ArrowUp,
-    Flag,
-    Pencil,
-    Route,
-    Trash2,
-    Undo2,
-    X,
-  } from '@lucide/svelte';
+  import { Flag, Pencil, Route, Trash2, Undo2, X } from '@lucide/svelte';
   import {
     getHaulCarriers,
     getWhereToSellFrom,
@@ -31,7 +23,10 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Field from '$lib/components/kit/Field.svelte';
+  import Grip from '$lib/components/kit/Grip.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import { createRowsByHand } from '$lib/components/kit/rows-by-hand.svelte';
+  import { rowsMove } from '$lib/components/kit/rows-move';
   import Select from '$lib/components/kit/Select.svelte';
   import SystemSearchBox from '$lib/features/explore/SystemSearchBox.svelte';
   import { jumpRange, onDay } from '$lib/features/exobiology/exobiology';
@@ -59,7 +54,7 @@
     doneOf,
     inGoodOrder,
     isTrip,
-    moved,
+    movedTo,
     orderInWords,
     sentAgain,
     toRoute,
@@ -267,8 +262,21 @@
       range === null ? 'jump range not known' : `${lightYears(range)} a jump`
     }`,
   );
+  const rows = createRowsByHand(() => ({
+    list,
+    ids: stops.map((one) => one.system_id64),
+    onmove: move,
+    onend: (id64, end) =>
+      (said = `${stops.find((one) => one.system_id64 === id64)?.system} is the ${end} stop already.`),
+  }));
+  /** While one is dragged it stands where it would go, and so do the figures. */
+  const shown = $derived(
+    rows.order.flatMap(
+      (id64) => stops.find((one) => one.system_id64 === id64) ?? [],
+    ),
+  );
   const ahead = $derived(
-    stops.slice(done).filter((one) => places[one.system_id64]),
+    shown.slice(done).filter((one) => places[one.system_id64]),
   );
   const points = $derived(ahead.map((one) => places[one.system_id64]));
   const way = $derived(wholeWay(startAt, points, range ?? Infinity));
@@ -348,22 +356,15 @@
     else said = words;
   }
 
-  async function move(at: number, by: -1 | 1): Promise<void> {
-    const { system, system_id64 } = stops[at];
-    const count = stops.length;
+  function move(id64: string, to: number): boolean {
+    const at = stops.findIndex((one) => one.system_id64 === id64);
+    // Taken off on another device while it was held here.
+    if (at < 0) return false;
     change(
-      { stops: moved(stops, at, by) },
-      `${system} is now stop ${at + by + 1} of ${count}.`,
+      { stops: movedTo(stops, at, to) },
+      `${stops[at].system} is now stop ${to + 1} of ${stops.length}.`,
     );
-    await tick();
-    // The row went somewhere else, and the keyboard with it.
-    const row = list?.querySelector(`[data-planned-stop="${system_id64}"]`);
-    const key = row?.querySelector<HTMLButtonElement>(
-      `[data-move="${by}"]:not(:disabled)`,
-    );
-    (
-      key ?? row?.querySelector<HTMLButtonElement>('[data-move]:not(:disabled)')
-    )?.focus({ preventScroll: true });
+    return true;
   }
 
   async function remove(at: number): Promise<void> {
@@ -665,13 +666,16 @@
     {/each}
 
     <ol bind:this={list} class="stops">
-      {#each stops as stop, at (stop.system_id64)}
+      {#each shown as stop, at (stop.system_id64)}
         {@const leg = legs.get(stop.system_id64)}
         {@const known = places[stop.system_id64] !== undefined}
         <li
           class:here={stop.system_id64 === picked}
           class:done={at < done}
+          class:dragged={rows.dragged === stop.system_id64}
+          data-row={stop.system_id64}
           data-planned-stop={stop.system_id64}
+          animate:flip={rowsMove()}
         >
           <span class="number" aria-hidden="true">{at + 1}</span>
           <div class="what">
@@ -716,22 +720,11 @@
             </p>
           </div>
           <div class="hands">
-            <button
-              type="button"
-              disabled={at === 0}
-              aria-label={`Move ${stop.system} up`}
-              data-move="-1"
-              onclick={() => void move(at, -1)}
-              ><ArrowUp aria-hidden="true" size={16} /></button
-            >
-            <button
-              type="button"
-              disabled={at === stops.length - 1}
-              aria-label={`Move ${stop.system} down`}
-              data-move="1"
-              onclick={() => void move(at, 1)}
-              ><ArrowDown aria-hidden="true" size={16} /></button
-            >
+            <Grip
+              label={`Move ${stop.system}`}
+              disabled={stops.length < 2}
+              {...rows.grip(stop.system_id64)}
+            />
             <button
               type="button"
               aria-label={`Take ${stop.system} off`}
@@ -740,6 +733,18 @@
               ><X aria-hidden="true" size={16} /></button
             >
           </div>
+          {#if rows.isOpen(stop.system_id64)}
+            <div class="keys moves">
+              <Key
+                aria-label={`Move ${stop.system} up`}
+                {...rows.up(stop.system_id64)}>Move up</Key
+              >
+              <Key
+                aria-label={`Move ${stop.system} down`}
+                {...rows.down(stop.system_id64)}>Move down</Key
+              >
+            </div>
+          {/if}
           {#if writing === stop.system_id64}
             <textarea
               bind:this={noteBox}
@@ -942,6 +947,14 @@
   .stops li:hover,
   .stops li.here {
     background: var(--neon-soft);
+  }
+  .stops li.dragged {
+    z-index: 1;
+    background: var(--panel-raised);
+    outline: 1px solid var(--line-strong);
+  }
+  .moves {
+    grid-column: 2 / -1;
   }
   .number {
     z-index: 1;

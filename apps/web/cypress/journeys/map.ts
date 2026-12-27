@@ -461,9 +461,35 @@ describe('What a member does on the Map page', () => {
       cy.get('@second')
         .invoke('text')
         .then((name) => {
-          cy.get(`[aria-label="Move ${name} up"]`).focus();
-          cy.get(`[aria-label="Move ${name} up"]`).click();
-          cy.focused().should('have.attr', 'aria-label', `Move ${name} down`);
+          // The rows are where they go, and not on their way there.
+          cy.get('[data-planned-stop]').should((rows) =>
+            expect(
+              rows.toArray().flatMap((row) => row.getAnimations()),
+            ).to.have.length(0),
+          );
+          // Dragged over the first one, and seen there before it is let go.
+          cy.get(`[aria-label="Move ${name}"]`).then(([handle]) => {
+            const { left, top } = handle.getBoundingClientRect();
+            const at = (y: number) => ({
+              pointerId: 1,
+              isPrimary: true,
+              button: 0,
+              clientX: left + 5,
+              clientY: y,
+              bubbles: true,
+            });
+            const page = handle.ownerDocument.defaultView!;
+            const first = handle.ownerDocument.querySelector(
+              '[data-planned-stop]',
+            )!;
+            const over = first.getBoundingClientRect().top + 2;
+            handle.dispatchEvent(
+              new page.PointerEvent('pointerdown', at(top + 5)),
+            );
+            page.dispatchEvent(new page.PointerEvent('pointermove', at(over)));
+            page.dispatchEvent(new page.PointerEvent('pointerup', at(over)));
+          });
+          cy.focused().should('have.attr', 'aria-label', `Move ${name}`);
           cy.get('[data-planned-stop]').first().should('contain.text', name);
         });
 
