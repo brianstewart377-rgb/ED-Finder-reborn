@@ -9,6 +9,7 @@
     summaryPlaces,
   } from './economy-words';
   import { alsoThere, isPure, needsCare } from './result-figures';
+  import Term from './Term.svelte';
 
   // Why a result is good, in brief: each economy in its colour and how far it
   // can be built up ("up to"), then the body to build at, and what else its
@@ -16,7 +17,13 @@
   let {
     system,
     context,
-  }: { system: EconomySystem; context: EconomyFindContext } = $props();
+    explain = false,
+  }: {
+    system: EconomySystem;
+    context: EconomyFindContext;
+    /** On the first card of a page its marks say what they mean. */
+    explain?: boolean;
+  } = $props();
 
   // The spaces are part of the words, so that the line reads the same as
   // text (to a screen reader, say) as it looks.
@@ -73,9 +80,14 @@
     {/each}
   {/if}{#if also}{COMMA}<span class="quiet">{also}</span>{/if}
   {#if isPure(system, context)}{SPACE}<Badge tone="good"
-      >{card!.picks[0].numbers.length > 1 ? 'pure pair' : 'pure'}</Badge
+      >{#if card!.picks[0].numbers.length > 1}pure pair{:else if explain}<Term
+          of="pure"
+          label="pure"
+        />{:else}pure{/if}</Badge
     >{/if}
-  {#if needsCare(system)}{SPACE}<Badge>take care</Badge>{/if}
+  {#if needsCare(system)}{SPACE}<Badge
+      >{#if explain}<Term of="take-care" label="take care" />{:else}take care{/if}</Badge
+    >{/if}
 </p>
 
 <style>

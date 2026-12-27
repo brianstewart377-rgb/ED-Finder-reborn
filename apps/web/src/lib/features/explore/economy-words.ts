@@ -805,9 +805,6 @@ export function summaryWords(places: readonly SummaryPlace[]): string {
  * the picker's words. (tests/test_find_card.py checks that none is missing.)
  */
 export const PICKER_HELP = {
-  strongest: 'Strongest: the body where it can be built up furthest.',
-  purest:
-    'Purest: the port with the fewest economies in third place or lower, whose goods are not sure.',
   pair: 'Find looks for one body that suits both, with the fewest other economies at its port.',
   nearest:
     'Find looks for the body that suits it best. With any economy, it lists the nearest systems.',

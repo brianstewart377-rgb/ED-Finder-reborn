@@ -8,6 +8,7 @@
   import FigureRow from './FigureRow.svelte';
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import {
+    ARRIVAL,
     arrivalOf,
     barsOf,
     dialsOf,
@@ -52,7 +53,13 @@
   <StarBall star={system.main_star_type} />
   <div class="figures">
     <!-- What the dial shows is not said twice. -->
-    <FigureRow figures={barsOf(system, alone, bySlots).map(own)} />
+    <FigureRow
+      figures={barsOf(system, alone, bySlots)
+        .map(own)
+        .map((one) =>
+          one.label === ARRIVAL ? { ...one, means: 'ls' as const } : one,
+        )}
+    />
     <LongFlight ls={arrivalOf(system)} />
   </div>
   {#each dials as one (one.label)}

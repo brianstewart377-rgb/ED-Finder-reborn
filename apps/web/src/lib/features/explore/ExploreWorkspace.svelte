@@ -429,6 +429,9 @@
       exploreDestination(
         serializeRankingSearchParams(viewState.rankingState, params),
       ),
+      // Not a step of its own: Back leads out of the list, not through every
+      // result that was looked at.
+      { replaceState: true },
     );
   }
 
@@ -925,10 +928,7 @@
               {/if}
             </div>
             <div class="distance">
-              <Term
-                label="Near people"
-                help="Every search keeps to systems this close to an inhabited system."
-              />
+              <Term of="near-people" label="Near people" />
               <select
                 id="search-reach"
                 data-search-reach

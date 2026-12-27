@@ -13,6 +13,7 @@ import * as api from '$lib/api/client';
 import { queryClient, queryKeys } from '$lib/api/query';
 import { parseId64 } from '$lib/domain/id64';
 import { applicationStores } from '$lib/persistence/stores';
+import { GLOSSARY } from '$lib/words/glossary';
 import { recorded, recordedNothing } from './economy-fixtures';
 import type { ExploreAnchor } from './navigation';
 import ExploreWorkspaceTestHost from './ExploreWorkspaceTestHost.svelte';
@@ -1303,7 +1304,7 @@ describe('Explore shareable body search', () => {
       screen.getByRole('button', { name: 'Near people' }),
     );
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'Every search keeps to systems this close to an inhabited system.',
+      GLOSSARY['near-people'].says,
     );
     expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0].reach_ly).toBe(250);
 

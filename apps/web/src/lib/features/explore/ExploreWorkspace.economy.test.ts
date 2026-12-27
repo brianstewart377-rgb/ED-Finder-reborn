@@ -786,6 +786,11 @@ describe('Find by economy on the Explore page', () => {
     // that can be done with it.
     const chosen = rows()[0].getAttribute('data-system-result');
     expect(address()).toContain(`selected=${chosen}`);
+    // No step in the browser's history: one press of Back leaves the list.
+    expect(mockedGoto).toHaveBeenLastCalledWith(
+      expect.stringContaining(`selected=${chosen}`),
+      expect.objectContaining({ replaceState: true }),
+    );
     const go = within(panel).getByRole('navigation', {
       name: 'Where to go from HD 52057',
     });

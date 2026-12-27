@@ -18,6 +18,7 @@
   } from '$lib/features/plan/counted-slots';
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
+  import Term from './Term.svelte';
   import { colonyProjects } from '$lib/persistence/stores';
   import {
     alternativesWords,
@@ -340,8 +341,10 @@
           </p>
           {#if reserves}
             <p data-why-reserves>
-              <strong>Reserves are not known,</strong> so they are counted as
-              neither good nor bad: {reserves}.
+              <strong
+                ><Term of="reserves" label="Reserves" /> are not known,</strong
+              >
+              so they are counted as neither good nor bad: {reserves}.
             </p>
           {/if}
         </div>
@@ -402,8 +405,9 @@
       {/if}
       {#if pick.unknowns.includes('tidal_lock')}
         <p>
-          Whether {pick.body.name} is tidally locked is not on record, so it is counted
-          as not locked. A locked body is worse for farms.
+          Whether {pick.body.name} is
+          <Term of="tidally-locked" label="tidally locked" /> is not on record, so
+          it is counted as not locked.
         </p>
       {/if}
       {#each pick.warnings as warning (warning)}

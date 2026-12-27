@@ -132,7 +132,7 @@
           ls={arrivalOf(system)}
         />
       </div>
-      <EconomySummary {system} {context} />
+      <EconomySummary {system} {context} explain />
       {#if only}<StrengthBar numbers={only} />{/if}
       <FigureRow {figures} />
     {:else}

@@ -116,10 +116,7 @@
   </div>
   {#if first && !second}
     <div class="economy-order">
-      <Term
-        label="Show first"
-        help={`${PICKER_HELP.strongest} ${PICKER_HELP.purest}`}
-      />
+      <Term of="show-first" label="Show first" />
       <Switch
         label="Which systems first"
         options={ORDERS}

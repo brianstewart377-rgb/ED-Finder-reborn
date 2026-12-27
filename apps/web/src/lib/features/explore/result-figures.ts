@@ -135,6 +135,8 @@ export interface Bar extends Dial {
   readonly cool: boolean;
 }
 
+export const ARRIVAL = 'From arrival';
+
 /** The lines to compare by, without what the gauge already says. */
 export function barsOf(
   system: EconomySystem,
@@ -147,7 +149,7 @@ export function barsOf(
   const arrival = arrivalOf(system);
   if (arrival !== null)
     bars.push({
-      label: 'From arrival',
+      label: ARRIVAL,
       text: farText(arrival) ?? '',
       value: arrival,
       max: page.arrival,
