@@ -19,7 +19,7 @@ from edfinder_wiring import (
 
 # Without a key: what to do, and nothing that does nothing yet.
 NOT_CONNECTED = "Not connected yet"
-SET_UP = "1. Open the Account page and make a key.\n2. Here in EDMC: File, Settings, ED-Finder. Paste the key there and press Save."
+SET_UP = "1. Open the Account page and make a key.\n2. Here in EDMC: File, Settings, ED-Finder. Paste the key there, tick what you want to send, and press Save."
 # EDMC's window is as wide as the widest line in it: a longer one goes on below, so that
 # the window does not grow and shrink with what is said. The second stands beside a name.
 # In pixels where letters have their usual size (``edfinder_wiring.scaled``).
@@ -183,12 +183,37 @@ def _copy_when_done() -> None:
         return
     if wiring._game_runs is not None and not wiring._game_runs():
         return
-    _ui["copied_for"], _ui["copied_by_itself"] = found, found[1]
+    _ui["copied_for"] = found
+    _copied(frame, found[1])
+
+
+def _copied(frame: Any, name: str) -> None:
+    _ui["copied_by_itself"] = name
     frame.clipboard_clear()
-    frame.clipboard_append(found[1])
-    if _ui.get("target_name") == found[1]:
-        _ui["target_copy"]["text"] = copy_words(found[1], True)
-    _tell("Copied the next system: %s" % found[1])
+    frame.clipboard_append(name)
+    if _ui.get("target_name") == name:
+        _ui["target_copy"]["text"] = copy_words(name, True)
+    _tell("Copied the next system: %s" % name)
+
+
+# The game's words for its maps, by the music that it starts with each.
+GALAXY_MAP, MAPS = "GalaxyMap", ("GalaxyMap", "SystemMap")
+
+
+def _at_the_map(entry: Any) -> None:
+    """The galaxy map opens: the next stop of what they sent goes on the clipboard, whatever they
+    have copied since. Once for each opening, so that a name they copy inside the map stays, also
+    when they look at a system from there and come back."""
+    if not isinstance(entry, dict) or entry.get("event") != "Music":
+        return
+    track, was_open = entry.get("MusicTrack"), _ui.get("map_open")
+    _ui["map_open"] = track in MAPS and (was_open or track == GALAXY_MAP)
+    frame = _ui.get("frame")
+    if was_open or track != GALAXY_MAP or frame is None or wiring._route is None or not _copy_choice().on():
+        return
+    name = wiring._route.at_the_map()
+    if name is not None:
+        _copied(frame, name)
 
 
 def whole_parts(line: str) -> str:

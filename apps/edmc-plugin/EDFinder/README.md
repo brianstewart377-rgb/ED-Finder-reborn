@@ -19,16 +19,19 @@ anyone has walked there and what is left to sample, and can show where to go nex
    drag the `EDFinder` folder there. If you unzipped it first, Windows has put a
    folder round it: only the inner one goes there, the one that is called just `EDFinder`.
    With the outer one there, EDMC's main window says so, and what to do.
-4. Restart EDMC. In **File → Settings**, open the **ED-Finder** tab, paste
-   the key, and press **Save** there, or EDMC's own **OK**: they do the same for this tab. If another
-   plugin's tab is so tall that **OK** is below your screen, use **Save**. (**Test connection** and **Send past
-   journals** save the key too.)
-5. Press **Test connection** in that tab. Below it stands the answer: "Connected to
+4. Restart EDMC. In **File → Settings**, open the **ED-Finder** tab and paste
+   the key.
+5. **Tick what you want to send, before you send past journals.** Your builds go without a box. For the
+   Exobiology page, your flight log and your codex it is **Send my exploration to ED-Finder**: with that box
+   empty nothing of your exploration goes, old or new. Each box says what it sends.
+6. Press **Save** there, or EDMC's own **OK**: they do the same for this tab. If another
+   plugin's tab is so tall that **OK** is below your screen, use **Save**.
+7. Press **Test connection** in that tab. Below it stands the answer: "Connected to
    ED-Finder", or before the game runs that ED-Finder accepts the key.
-6. Press **Send past journals** once (in EDMC's main window, or in that tab),
-   so builds you started before installing the plugin appear too. The newest
-   journals go first. When ED-Finder has them all, the window says **Done**, and
-   how many of the lines were new.
+8. Press **Send past journals** once (in EDMC's main window, or in that tab),
+   so that what you did before installing the plugin is there too: the builds, and your exploration if you
+   ticked its box. The newest journals go first. When ED-Finder has them all, the window says **Done**, and
+   how many of the lines were new. If you tick that box later, press it once more.
 
 ## Updating
 
@@ -147,7 +150,8 @@ clipboard, to paste into the game's galaxy map.
   at wait in the same way while you go to claim a system or to sell samples, and what you had
   bought is still counted when they are back. A list waits for two weeks at most.
 - **A stop at your own carrier** goes with the carrier: when it has jumped, EDMC names the
-  system where it is now, within a minute while the game runs.
+  system where it is now, within a minute while the game runs. With **Copy the next system's name**
+  ticked (below) the new name is copied then.
 - **With two commanders** each has a list of their own. ED-Finder's page asks whom
   you send the stops to, and EDMC shows those of the commander who is flying. While
   you have not started the game since EDMC, it shows the stops you sent last, and says
@@ -280,7 +284,12 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   not sure and copies nothing: use the **Copy** button. While you shop for a build: when all is
   bought at a stop the next one's system is copied, when you leave with a part of it that of
   the site, and at the site that of the shop you are going back to. What you send from ED-Finder,
-  from a phone too, is copied as soon as EDMC hears of it, within a minute: its first stop.
+  from a phone too, is copied as soon as EDMC hears of it, within a minute: its first stop. So is the
+  next stop of a trip that is back after you have shopped.
+  **When you open the galaxy map** while a list you sent has stops left, its next system is copied once
+  more, whatever you have copied since: open the map, paste, go. It is done once for each opening, so a
+  name that you copy inside the map stays. To go somewhere else than the list says, copy that name
+  with the map open.
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.

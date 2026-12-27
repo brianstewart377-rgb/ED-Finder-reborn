@@ -273,6 +273,34 @@ def test_a_stop_sent_from_a_page_is_copied_at_once_wherever_they_are(clipboard, 
     assert clipboard.copied == ["Sol"]
 
 
+def test_with_a_stop_left_its_name_is_copied_each_time_the_galaxy_map_opens(clipboard, monkeypatch):
+    trip, following = Trip(), ["Sol"]
+    trip.at_the_map = lambda: following[0]
+    monkeypatch.setattr(plugin.wiring, "_route", trip)
+
+    def music(*tracks, is_beta=False):
+        """MADE UP from the game's field names: it writes a line with each change of its music."""
+        before = len(clipboard.copied)
+        for track in tracks:
+            plugin.journal_entry("Test Commander One", is_beta, "Achenar", None, {"event": "Music", "MusicTrack": track}, {})
+        return clipboard.copied[before:]
+    assert music("Exploration", "SystemMap") == []
+    # Once for each opening: what is copied inside the map stays, also after a look at a system from there.
+    assert music("GalaxyMap", "SystemMap", "GalaxyMap") == ["Sol"]
+    assert clipboard.said == ["Copied the next system: Sol"]
+    assert music("Supercruise", "GalaxyMap") == ["Sol"] and music("NoTrack") == []
+    # Without a stop to go to, in the beta or with the box empty what they have copied is left alone.
+    following[0] = None
+    assert music("GalaxyMap", "NoTrack") == []
+    following[0] = "Sol"
+    assert music("GalaxyMap", "NoTrack", is_beta=True) == []
+    clipboard.config.set(plugin.COPY_SETTING, "")
+    assert music("GalaxyMap", "NoTrack") == []
+    clipboard.config.set(plugin.COPY_SETTING, plugin.YES)
+    monkeypatch.setattr(plugin.wiring, "_route", None)
+    assert music("GalaxyMap", None) == []
+
+
 def test_a_system_without_life_is_done_once_its_last_body_is_scanned(clipboard):
     empty = [jumped(77, name="Next System"), *({**one, "SystemAddress": 77, "SystemName": "Next System"} for one in (honk(1),))]
     clipboard.target.now = (77, "Achenar", 2, False)
