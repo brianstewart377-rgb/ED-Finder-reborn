@@ -619,7 +619,7 @@ export function leadingStops(
       'Nearest',
       stops.filter(({ stop }) => stop.jumps > 0),
       ({ stop }) => -stop.distance_ly,
-      ({ stop }) => `${stop.distance_ly} ly`,
+      ({ stop }) => `${figure(stop.distance_ly, 1)} ly`,
     ),
   ];
 }
