@@ -1,7 +1,7 @@
 """Whether a building site will be a port, by its goods: haul/becomes.py.
 
-The two real lists are EDDI's (tests/fixtures/haul). All others are the sheet's
-own figures.
+The two real lists are EDDI's (tests/fixtures/haul), and an Outpost hub's is
+written out below. All others are Plan's own figures (cpe/data/cargo.json).
 """
 from __future__ import annotations
 
@@ -52,6 +52,20 @@ def test_the_real_lists_are_ports_and_one_like_nothing_is_not_known():
     assert found and all(found)
     assert becomes.becomes_port([]) is None
     assert becomes.becomes_port(needs({"steel": 4000, "titanium": 100})) is None
+
+
+# What a real Outpost hub asks for: 9,922 t. The sheet leaves out its polymers.
+OUTPOST_HUB = {
+    "surfacestabilisers": 1061, "evacuationshelter": 49, "survivalequipment": 29, "foodcartridges": 174,
+    "fruitandvegetables": 87, "ceramiccomposites": 145, "polymers": 724, "buildingfabricators": 290,
+    "emergencypowercells": 49, "powergenerators": 25, "aluminium": 2797, "copper": 78, "steel": 4051,
+    "computercomponents": 25, "structuralregulators": 338,
+}
+
+
+def test_an_outpost_hubs_real_list_is_known_for_what_it_is():
+    assert sum(OUTPOST_HUB.values()) == 9_922
+    assert becomes.becomes_port(needs(OUTPOST_HUB)) is False
 
 
 def test_a_port_waits_for_a_member_who_is_away_and_not_for_one_who_builds_elsewhere():

@@ -347,7 +347,11 @@
           <p class="counts" data-testid="codex-counts">
             <span
               ><strong>{figure(count.found)}</strong>
-              {kind === LIFE ? 'colours' : 'found'}</span
+              {kind !== LIFE
+                ? 'found'
+                : count.found === 1
+                  ? 'colour'
+                  : 'colours'}</span
             >
             {#if kind === LIFE}
               <span><strong>{figure(count.species)}</strong> species</span>

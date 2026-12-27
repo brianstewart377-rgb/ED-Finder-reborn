@@ -4,7 +4,8 @@
 // become. Every figure is the site's (apps/api/src/edfinder_api/ports_seen.py).
 import type { SeenPort, SystemPorts } from '$lib/api/client';
 import { economyWords } from '$lib/features/plan/economy-presentation';
-import { peopleWords, shareWords } from '$lib/features/ports/ports';
+import { shareWords } from '$lib/features/ports/ports';
+import { peopleWords } from '$lib/words/figures';
 
 /** How many ports are named; the Stations tab has them all. */
 export const PORTS_NAMED = 3;

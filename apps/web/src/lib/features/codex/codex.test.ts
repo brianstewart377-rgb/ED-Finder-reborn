@@ -469,6 +469,9 @@ describe('the page', () => {
     const newest = screen.getByTestId('codex-newest');
     const image = newest.querySelector('img')!;
     expect(image.src).toContain('-small.webp');
+    expect(text(screen.getByTestId('codex-counts'))).toMatch(
+      /^1 colour 1 species/u,
+    );
     await fireEvent.error(image);
     expect(newest.querySelector('img')).toBeNull();
     cleanup();

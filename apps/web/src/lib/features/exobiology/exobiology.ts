@@ -3,7 +3,7 @@
 // again here.
 import { ApiError } from '@ed-finder/api-client/core';
 import { signInEnded } from '$lib/api/while-open';
-import { figure, LANGUAGE, millions } from '$lib/words/figures';
+import { figure, millions } from '$lib/words/figures';
 import { onDay } from '$lib/words/on-day';
 import type {
   ExobiologyFind,
@@ -11,7 +11,7 @@ import type {
   ExobiologyTarget,
   ExobiologyTargets,
 } from '$lib/api/client';
-import { ago as agoToTheMinute } from '$lib/words/ago';
+import { ago, daysAgo } from '$lib/words/ago';
 import { fromArrival, isLongFlight, lightYears } from '$lib/features/haul/haul';
 import type { Seen } from '$lib/features/last-seen/last-seen';
 import type { ExobiologyMark } from '$lib/persistence/storage';
@@ -110,7 +110,7 @@ export function bonusBadge(target: OfTheBonus, now: Date): BonusBadge {
   if (state === 'yes') return { text: 'Walked on', tone: 'poor' };
   if (state === 'no' && !visited_since)
     return {
-      text: `Not walked on${seen_at ? `, seen ${ago(seen_at, now)}` : ''}`,
+      text: `Not walked on${seen_at ? `, seen ${daysAgo(seen_at, now)}` : ''}`,
       tone: target.bonus.chance >= 0.9 ? 'good' : 'fair',
     };
   const ofTen = notWalkedOn(target);
@@ -133,21 +133,6 @@ export function sameForAll(
     first.startsWith('Not walked on:')
     ? first
     : null;
-}
-
-const month = new Intl.DateTimeFormat(LANGUAGE, {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-/** "today", "3 days ago", or "in March 2026" once it is long ago. */
-export function ago(when: string, now: Date): string {
-  const days = Math.floor(
-    (now.getTime() - new Date(when).getTime()) / 86_400_000,
-  );
-  if (days <= 0) return 'today';
-  if (days === 1) return 'yesterday';
-  return days < 60 ? `${days} days ago` : `in ${month.format(new Date(when))}`;
 }
 
 /** "Stratum Tectonicas on D 4 and D 6" */
@@ -361,7 +346,7 @@ export function lastSeenLine(
   nowMs: number,
 ): string {
   if (!seen_at) return '';
-  const when = agoToTheMinute(seen_at, nowMs);
+  const when = ago(seen_at, nowMs);
   if (source === 'plugin') return `From the plugin, ${when}.`;
   return source === 'construction_site'
     ? `The last construction site you docked at, ${when}.`

@@ -1,0 +1,763 @@
+{
+  "source": "Plan's own check of two small plans, run on 27 December 2026 (evaluate_plan in apps/api/src/edfinder_api/cpe/budget.py; tests/test_cpe_budget.py asks it again and holds these answers to it). Each has one entry for every check that autoOrder (auto-order.ts) makes, in turn: the order it asks about, and of the answer what it reads. All builds stand on one body with rings that can be landed on: with 64 slots of each kind in 'eight_builds', and with slot counts nobody has entered in 'slots_not_known', which is cut from a real plan of 65 steps.",
+  "plans": {
+    "eight_builds": {
+      "slots": 64,
+      "sites": [
+        {
+          "site_id": "site-01",
+          "facility_id": "coriolis_station",
+          "slot_kind": "orbital",
+          "status": "complete"
+        },
+        {
+          "site_id": "site-02",
+          "facility_id": "surface_settlement_extraction_t2_l",
+          "slot_kind": "surface",
+          "status": "planned"
+        },
+        {
+          "site_id": "site-03",
+          "facility_id": "orbis_t3",
+          "slot_kind": "orbital",
+          "status": "planned"
+        },
+        {
+          "site_id": "site-04",
+          "facility_id": "orbital_installation_space_farm",
+          "slot_kind": "orbital",
+          "status": "planned"
+        },
+        {
+          "site_id": "site-05",
+          "facility_id": "surface_settlement_extraction_t2_l",
+          "slot_kind": "surface",
+          "status": "planned"
+        },
+        {
+          "site_id": "site-06",
+          "facility_id": "surface_planetary_port_outpost_civilian",
+          "slot_kind": "surface",
+          "status": "planned"
+        },
+        {
+          "site_id": "site-07",
+          "facility_id": "refinery",
+          "slot_kind": "surface",
+          "status": "planned"
+        },
+        {
+          "site_id": "site-08",
+          "facility_id": "orbital_installation_mining_outpost",
+          "slot_kind": "orbital",
+          "status": "planned"
+        }
+      ],
+      "answers": [
+        {
+          "order": [
+            "site-01",
+            "site-02",
+            "site-03",
+            "site-04",
+            "site-05",
+            "site-06",
+            "site-07",
+            "site-08"
+          ],
+          "steps": [
+            {
+              "site_id": "site-01",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-02",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T2"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-03",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T3"],
+              "cost_t2": 0,
+              "cost_t3": 6,
+              "t2_before": 0,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-04",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-05",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-06",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-07",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-08",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 4
+            }
+          ]
+        },
+        {
+          "order": [
+            "site-01",
+            "site-04",
+            "site-02",
+            "site-03",
+            "site-05",
+            "site-06",
+            "site-07",
+            "site-08"
+          ],
+          "steps": [
+            {
+              "site_id": "site-01",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-04",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-02",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-03",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T3"],
+              "cost_t2": 0,
+              "cost_t3": 6,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-05",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T2"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-06",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-07",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-08",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 4
+            }
+          ]
+        },
+        {
+          "order": [
+            "site-01",
+            "site-04",
+            "site-02",
+            "site-07",
+            "site-03",
+            "site-05",
+            "site-06",
+            "site-08"
+          ],
+          "steps": [
+            {
+              "site_id": "site-01",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-04",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-02",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-07",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T2"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-03",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T3"],
+              "cost_t2": 0,
+              "cost_t3": 6,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-05",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T2"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-06",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-08",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 3
+            }
+          ]
+        },
+        {
+          "order": [
+            "site-01",
+            "site-04",
+            "site-02",
+            "site-06",
+            "site-07",
+            "site-03",
+            "site-05",
+            "site-08"
+          ],
+          "steps": [
+            {
+              "site_id": "site-01",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-04",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-02",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-06",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-07",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-03",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T3"],
+              "cost_t2": 0,
+              "cost_t3": 6,
+              "t2_before": 0,
+              "t3_before": 4
+            },
+            {
+              "site_id": "site-05",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T2"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 4
+            },
+            {
+              "site_id": "site-08",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 4
+            }
+          ]
+        },
+        {
+          "order": [
+            "site-01",
+            "site-04",
+            "site-02",
+            "site-06",
+            "site-07",
+            "site-05",
+            "site-03",
+            "site-08"
+          ],
+          "steps": [
+            {
+              "site_id": "site-01",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-04",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-02",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-06",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-07",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-05",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T2"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 4
+            },
+            {
+              "site_id": "site-03",
+              "result": "BLOCKED",
+              "reasons": ["INSUFFICIENT_T3"],
+              "cost_t2": 0,
+              "cost_t3": 6,
+              "t2_before": 0,
+              "t3_before": 4
+            },
+            {
+              "site_id": "site-08",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 4
+            }
+          ]
+        },
+        {
+          "order": [
+            "site-01",
+            "site-04",
+            "site-02",
+            "site-06",
+            "site-07",
+            "site-08",
+            "site-05",
+            "site-03"
+          ],
+          "steps": [
+            {
+              "site_id": "site-01",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-04",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-02",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 1
+            },
+            {
+              "site_id": "site-06",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-07",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 3
+            },
+            {
+              "site_id": "site-08",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 4
+            },
+            {
+              "site_id": "site-05",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 4
+            },
+            {
+              "site_id": "site-03",
+              "result": "OK",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 6,
+              "t2_before": 0,
+              "t3_before": 6
+            }
+          ]
+        }
+      ]
+    },
+    "slots_not_known": {
+      "slots": null,
+      "sites": [
+        {
+          "site_id": "site-01",
+          "facility_id": "orbital_outpost_industrial",
+          "slot_kind": "orbital",
+          "status": "complete"
+        },
+        {
+          "site_id": "site-02",
+          "facility_id": "orbital_installation_space_farm",
+          "slot_kind": "orbital",
+          "status": "complete"
+        },
+        {
+          "site_id": "site-03",
+          "facility_id": "tourism_installation",
+          "slot_kind": "orbital",
+          "status": "planned"
+        },
+        {
+          "site_id": "site-04",
+          "facility_id": "surface_settlement_tourism_t1_s",
+          "slot_kind": "surface",
+          "status": "planned"
+        },
+        {
+          "site_id": "site-05",
+          "facility_id": "orbital_installation_satellite",
+          "slot_kind": "orbital",
+          "status": "planned"
+        }
+      ],
+      "answers": [
+        {
+          "order": ["site-01", "site-02", "site-03", "site-04", "site-05"],
+          "steps": [
+            {
+              "site_id": "site-01",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-02",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-03",
+              "result": "BLOCKED",
+              "reasons": ["PREREQUISITE_MISSING", "SLOTS_UNKNOWN"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 2,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-04",
+              "result": "BLOCKED",
+              "reasons": ["PREREQUISITE_MISSING", "SLOTS_UNKNOWN"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 2,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-05",
+              "result": "NEEDS_INFO",
+              "reasons": ["SLOTS_UNKNOWN"],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 2,
+              "t3_before": 0
+            }
+          ]
+        },
+        {
+          "order": ["site-01", "site-02", "site-04", "site-03", "site-05"],
+          "steps": [
+            {
+              "site_id": "site-01",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-02",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-04",
+              "result": "BLOCKED",
+              "reasons": ["PREREQUISITE_MISSING", "SLOTS_UNKNOWN"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 2,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-03",
+              "result": "BLOCKED",
+              "reasons": ["PREREQUISITE_MISSING", "SLOTS_UNKNOWN"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 2,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-05",
+              "result": "NEEDS_INFO",
+              "reasons": ["SLOTS_UNKNOWN"],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 2,
+              "t3_before": 0
+            }
+          ]
+        },
+        {
+          "order": ["site-01", "site-02", "site-05", "site-04", "site-03"],
+          "steps": [
+            {
+              "site_id": "site-01",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 0,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-02",
+              "result": "COUNTED",
+              "reasons": [],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 1,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-05",
+              "result": "NEEDS_INFO",
+              "reasons": ["SLOTS_UNKNOWN"],
+              "cost_t2": 0,
+              "cost_t3": 0,
+              "t2_before": 2,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-04",
+              "result": "NEEDS_INFO",
+              "reasons": ["SLOTS_UNKNOWN"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 3,
+              "t3_before": 0
+            },
+            {
+              "site_id": "site-03",
+              "result": "NEEDS_INFO",
+              "reasons": ["SLOTS_UNKNOWN"],
+              "cost_t2": 1,
+              "cost_t3": 0,
+              "t2_before": 2,
+              "t3_before": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
