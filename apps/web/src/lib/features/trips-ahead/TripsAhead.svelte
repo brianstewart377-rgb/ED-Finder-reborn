@@ -9,13 +9,9 @@
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import type { Trips } from '$lib/features/map/trips.svelte';
   import { PLANNED, plannedHref } from '$lib/galaxy-map/trip-ahead';
-  import { isTrip } from './trip-ahead';
+  import { byTheDay, isTrip } from './trip-ahead';
   import TripAhead from './TripAhead.svelte';
-  import {
-    FIRST_NAME,
-    NOT_READY,
-    type TripsAheadState,
-  } from './trips-ahead.svelte';
+  import { NOT_READY, type TripsAheadState } from './trips-ahead.svelte';
 
   let {
     planned,
@@ -52,18 +48,16 @@
   const count = (many: number) =>
     `${many} ${many === 1 ? 'system' : 'systems'}`;
 
-  /** "My trip", "My trip 2". */
-  const nextName = $derived.by(() => {
-    const taken = new Set(planned.trips.map((one) => one.name));
-    let name = FIRST_NAME;
-    for (let n = 2; taken.has(name); n += 1) name = `${FIRST_NAME} ${n}`;
-    return name;
-  });
+  /** Those that are behind them come last. */
+  const trips = $derived([
+    ...planned.trips.filter((one) => !one.flown),
+    ...planned.trips.filter((one) => one.flown),
+  ]);
 
   async function start(): Promise<void> {
     if (busy) return;
     busy = true;
-    const made = await planned.add(nextName);
+    const made = await planned.add(byTheDay(planned.trips));
     busy = false;
     if (!made) return;
     naming = made.trip_id;
@@ -93,7 +87,7 @@
       </p>
     {:else}
       <ul class="list">
-        {#each planned.trips as one (one.trip_id)}
+        {#each trips as one (one.trip_id)}
           {@const stops = one.stops}
           <li>
             <button
@@ -105,7 +99,8 @@
                 <strong>{one.name}</strong>
                 <span>{count(stops.length)}</span>
               </span>
-              {#if route.routes.some( (sent) => isTrip(sent, one, planned.trips) )}<Badge
+              {#if one.flown}<Badge tone="quiet">Flown</Badge>
+              {:else if route.routes.some( (sent) => isTrip(sent, one, planned.trips) )}<Badge
                   tone="good">In EDMC</Badge
                 >{/if}
               <ChevronRight aria-hidden="true" size={18} />

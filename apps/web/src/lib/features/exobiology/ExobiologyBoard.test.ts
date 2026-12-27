@@ -1598,7 +1598,9 @@ describe('into a planned trip', () => {
         name: `Add to trip: ${FIRST.system.name}`,
       }),
     );
-    await waitFor(() => expect(row).toHaveTextContent('Added to My trip.'));
+    await waitFor(() =>
+      expect(row).toHaveTextContent(/Added to Trip of \d+ \p{L}+\./u),
+    );
     const [stop] = theTrips.kept[0].stops;
     expect(stop).toMatchObject({
       system_id64: FIRST.system.id64,

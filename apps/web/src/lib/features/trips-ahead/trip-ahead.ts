@@ -10,7 +10,7 @@ import {
 import type { Point } from '$lib/features/exobiology/good-order';
 import { sameStops } from '$lib/features/route/my-route.svelte';
 import type { Places } from '$lib/galaxy-map/numbered-stops';
-import { figure } from '$lib/words/figures';
+import { figure, LANGUAGE } from '$lib/words/figures';
 import { tripOrder, wholeWay, type Way } from './trip-order';
 
 /** Where nothing is known of the ship, the distance alone decides. */
@@ -34,6 +34,31 @@ export function wordsForAStop(text: string): string {
         .trimEnd()}…`
     : line;
 }
+
+const dayAndMonth = new Intl.DateTimeFormat(LANGUAGE, {
+  day: 'numeric',
+  month: 'long',
+});
+
+/** What a new one is called until the member says otherwise: "Trip of 27
+ *  December", or "Exobiology, 27 December" from a page that knows what it is
+ *  for; and the second of a day "Trip of 27 December (2)". */
+export function byTheDay(
+  trips: readonly Pick<TripAhead, 'name'>[],
+  called?: string,
+  now = new Date(),
+): string {
+  const taken = new Set(trips.map((one) => one.name));
+  const day = dayAndMonth.format(now);
+  const first = called ? `${called}, ${day}` : `Trip of ${day}`;
+  let name = first;
+  for (let n = 2; taken.has(name); n += 1) name = `${first} (${n})`;
+  return name;
+}
+
+/** The one that systems are added to: the one changed last that is not flown. */
+export const current = (trips: readonly TripAhead[]): TripAhead | null =>
+  trips.find((one) => !one.flown) ?? null;
 
 export type Order = Readonly<{
   stops: TripAheadStop[];

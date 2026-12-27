@@ -24,10 +24,7 @@ import {
 import { whenChanged } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
-import { wordsForAStop } from './trip-ahead';
-
-/** What the first one is called, when a system is added and there is none. */
-export const FIRST_NAME = 'My trip';
+import { byTheDay, current, wordsForAStop } from './trip-ahead';
 
 export const NOT_READY = 'Planned trips are not ready on this site yet.';
 
@@ -43,6 +40,15 @@ export type Added = Readonly<{
   made: boolean;
   /** Why not all, in words. */
   why: string | null;
+}>;
+
+export type Into = Readonly<{
+  /** The one that is open on the page. */
+  trip?: string | null;
+  /** A new one, whatever there is. */
+  fresh?: boolean;
+  /** What a new one is for: the beginning of its name. */
+  called?: string;
 }>;
 
 const missingFrom = (
@@ -242,7 +248,7 @@ export function createTripChanges() {
 
   async function addNow(
     asked: readonly TripAheadStop[],
-    into: string | null,
+    { trip: open, fresh: anew = false, called }: Into,
   ): Promise<Added> {
     const none = (why: string | null): Added => ({
       trip: null,
@@ -266,9 +272,14 @@ export function createTripChanges() {
     }
     if (!all.ready) return none(NOT_READY);
     const full = `A trip has at most ${TRIP_STOPS_MAX} systems.`;
-    const trip = all.trips.find((one) => one.trip_id === into) ?? all.trips[0];
+    const trip = anew
+      ? null
+      : (all.trips.find((one) => one.trip_id === open) ?? current(all.trips));
     if (!trip) {
-      const made = await add(FIRST_NAME, stops.slice(0, TRIP_STOPS_MAX));
+      const made = await add(
+        byTheDay(all.trips, called),
+        stops.slice(0, TRIP_STOPS_MAX),
+      );
       if (!made) return none(problem);
       return {
         trip: made,
@@ -335,12 +346,12 @@ export function createTripChanges() {
       if (accountId !== null) void save(accountId, id);
     },
     remove,
-    /** Systems for a trip: the one named, else the one changed last, else a
-     *  first one. One press after another: a second one goes into the trip that
-     *  the first has made. */
+    /** Systems for a trip: the one that is open, else the one changed last that
+     *  is not flown yet, else a new one. One press after another: a second one
+     *  goes into the trip that the first has made. */
     addSystems(
       stops: readonly TripAheadStop[],
-      into: string | null = null,
+      into: Into = {},
     ): Promise<Added> {
       const next = adding.then(() => addNow(stops, into));
       adding = next;
@@ -404,6 +415,10 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     /** The last changed first. */
     get trips(): readonly TripAhead[] {
       return data?.trips ?? [];
+    },
+    /** The one that systems are added to. */
+    get current(): TripAhead | null {
+      return current(data?.trips ?? []);
     },
     get places(): TripsAhead['places'] {
       return data?.places ?? {};

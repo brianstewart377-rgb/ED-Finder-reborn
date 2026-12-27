@@ -12,8 +12,8 @@ Until migration 059 has been applied the table is missing; ``ready`` says so.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
-from datetime import datetime
+from collections.abc import Collection, Iterable, Mapping
+from datetime import date, datetime
 import json
 from typing import Annotated, Any, NamedTuple, Optional
 import uuid
@@ -24,7 +24,8 @@ from edfinder_api.my_route import Name, SystemNumber, Words
 
 TABLE = "v3_private.trip_ahead"
 STOPS_MAX = 100
-TRIPS_MAX = 20
+# An evening's flying is a trip, and a flown one stays until the member deletes it.
+TRIPS_MAX = 100
 
 TripName = Annotated[str, StringConstraints(min_length=1, max_length=80, strip_whitespace=True,
                                             pattern=r"^[^\x00-\x1f\x7f]+$")]
@@ -62,6 +63,9 @@ class TripAhead(TripAheadPlan):
     trip_id: uuid.UUID
     version: int
     changed_at: datetime
+    # It is behind the member, and nothing was planned in it since: a system for a trip goes into
+    # another one (``with_flown``).
+    flown: bool = False
 
 
 class Saved(NamedTuple):
@@ -137,6 +141,22 @@ async def change(conn: Any, account_id: uuid.UUID, trip_id: uuid.UUID, was: int,
 async def remove(conn: Any, account_id: uuid.UUID, trip_id: uuid.UUID) -> None:
     await conn.execute("DELETE FROM v3_private.trip_ahead WHERE owner_account_id = $1 AND trip_id = $2",
                        account_id, trip_id)
+
+
+def with_flown(trips: Iterable[TripAhead], ended: Mapping[uuid.UUID, Optional[date]],
+               in_edmc: Collection[uuid.UUID]) -> list[TripAhead]:
+    """Which of them have been flown. ``ended``: those in the flight log, with the last day of the
+    last time, or None for one that is still going (journal/trips.plans_flown). ``in_edmc``: those with
+    every stop behind them in EDMC's list, which counts where the flight log has none of it. One
+    that was changed after its last day is being planned again."""
+    def flown(trip: TripAhead) -> bool:
+        if not trip.stops:
+            return False
+        if trip.trip_id not in ended:
+            return trip.trip_id in in_edmc
+        last = ended[trip.trip_id]
+        return last is not None and trip.changed_at.date() <= last
+    return [trip.model_copy(update={"flown": True}) if flown(trip) else trip for trip in trips]
 
 
 def systems_of(trips: Iterable[TripAhead]) -> set[int]:

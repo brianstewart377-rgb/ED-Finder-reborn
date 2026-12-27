@@ -22,7 +22,7 @@ export const theTrips = {
     this.asked = 0;
   },
   /** One that is there already. */
-  has(plan: Partial<TripAheadPlan> = {}): TripAhead {
+  has(plan: Partial<TripAheadPlan & Pick<TripAhead, 'flown'>> = {}): TripAhead {
     const trip: TripAhead = {
       name: 'Round Carina',
       stops: [],

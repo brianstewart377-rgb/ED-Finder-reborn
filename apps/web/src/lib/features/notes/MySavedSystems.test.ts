@@ -148,7 +148,9 @@ it('goes from the list, and from a result of Find, into a planned trip', async (
   await ready();
   await press(`Add to trip: ${LP.name}`);
   await waitFor(() =>
-    expect(list()).toHaveTextContent('Added to My trip. Open the trip Undo'),
+    expect(list()).toHaveTextContent(
+      /Added to Trip of \d+ \p{L}+\. Open the trip Undo/u,
+    ),
   );
   // With what they wrote about it, on one line.
   expect(theTrips.kept[0].stops).toEqual([

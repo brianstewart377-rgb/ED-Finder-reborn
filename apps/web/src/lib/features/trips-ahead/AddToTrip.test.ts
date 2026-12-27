@@ -14,6 +14,7 @@ import { queryClient } from '$lib/api/query';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { theTrips } from './__fixtures__/the-trips';
 import AddToTripTestHost from './AddToTripTestHost.svelte';
+import { byTheDay } from './trip-ahead';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
@@ -114,8 +115,8 @@ it('makes a first trip, once for two quick presses, and Undo takes it away again
   render(AddToTripTestHost, { systems: SYSTEMS });
   void press('Sol');
   await press('Achenar');
-  await says('Sol', 'Added to My trip.');
-  await says('Achenar', 'Added to My trip.');
+  await says('Sol', `Added to ${byTheDay([])}.`);
+  await says('Achenar', `Added to ${byTheDay([])}.`);
   expect(theTrips.kept).toHaveLength(1);
   expect(theTrips.systems).toEqual(['Sol', 'Achenar']);
   // The other one is still in it, so the trip stays.
@@ -125,10 +126,61 @@ it('makes a first trip, once for two quick presses, and Undo takes it away again
   theTrips.clear();
   queryClient.clear();
   await press('LP 634-1');
-  await says('LP 634-1', 'Added to My trip.');
+  await says('LP 634-1', `Added to ${byTheDay([])}.`);
   await press('LP 634-1', 'Undo');
   await says('LP 634-1', 'Taken off again.');
   expect(theTrips.kept).toEqual([]);
+});
+
+it('leaves a trip that was flown alone, and begins another', async () => {
+  const older = theTrips.has({ name: 'Still to fly' });
+  theTrips.has({ name: 'Flown yesterday', stops: [SOL], flown: true });
+  render(AddToTripTestHost, { systems: SYSTEMS });
+  await press('Achenar');
+  await says('Achenar', 'Added to Still to fly.');
+  theTrips.kept = theTrips.kept.filter((one) => one.trip_id !== older.trip_id);
+  queryClient.clear();
+  await press('LP 634-1');
+  await says('LP 634-1', `Added to ${byTheDay([])}.`);
+  // It was made for this: nothing to put it out of.
+  expect(
+    at('LP 634-1').queryByRole('button', { name: /new trip/u }),
+  ).toBeNull();
+  // The next goes with it.
+  await press('Achenar');
+  await says('Achenar', `Added to ${byTheDay([])}.`);
+  expect(theTrips.systems).toEqual(['LP 634-1', 'Achenar']);
+  expect(theTrips.kept[1].stops).toEqual([SOL]);
+});
+
+it('puts them into a new trip instead, by one press, and out of that with Undo', async () => {
+  theTrips.has({ stops: [SOL] });
+  render(AddToTripTestHost, { systems: SYSTEMS });
+  await press('all');
+  await says('all', '2 added to Round Carina.');
+  await press('all', 'Into a new trip');
+  await says('all', `3 added to ${byTheDay([])}.`);
+  expect(theTrips.kept.map((one) => one.stops.length)).toEqual([3, 1]);
+  expect(theTrips.kept[1].stops).toEqual([SOL]);
+  await press('all', 'Undo');
+  await says('all', 'Taken off again.');
+  expect(theTrips.kept.map((one) => one.name)).toEqual(['Round Carina']);
+  // Of one that was in it already nothing is taken off.
+  await press('Sol');
+  await says('Sol', 'Already in Round Carina.');
+  await press('Sol', 'Into a new trip');
+  await says('Sol', `Added to ${byTheDay([])}.`);
+  expect(theTrips.kept.map((one) => one.stops)).toEqual([[SOL], [SOL]]);
+});
+
+it('names a new trip by what the page is for', () => {
+  const day = new Date(2026, 11, 27);
+  expect(byTheDay([], undefined, day)).toBe('Trip of 27 December');
+  expect(byTheDay([], 'Exobiology', day)).toBe('Exobiology, 27 December');
+  const taken = ['', ' (2)'].map((more) => ({
+    name: `Trip of 27 December${more}`,
+  }));
+  expect(byTheDay(taken, undefined, day)).toBe('Trip of 27 December (3)');
 });
 
 it('says how many had room', async () => {
