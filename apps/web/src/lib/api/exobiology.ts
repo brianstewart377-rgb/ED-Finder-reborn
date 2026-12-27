@@ -92,11 +92,23 @@ export interface ExobiologySearch {
   radiusLy: number;
   jumpRangeLy: number;
   species: string;
+  /** Only planets with something that is not in their codex yet. */
+  onlyNew?: boolean;
+  /** Whose codex that goes by, by their Frontier ID; without one it is all of
+   * theirs together. */
+  codexOf?: string | null;
 }
 
 /** The targets near a system, one entry for each system, best first. */
 export const getExobiologyTargets = async (
-  { system, radiusLy, jumpRangeLy, species }: ExobiologySearch,
+  {
+    system,
+    radiusLy,
+    jumpRangeLy,
+    species,
+    onlyNew = false,
+    codexOf = null,
+  }: ExobiologySearch,
   signal?: AbortSignal,
 ): Promise<ExobiologyTargets> =>
   (
@@ -106,6 +118,8 @@ export const getExobiologyTargets = async (
         radius_ly: radiusLy,
         jump_range_ly: jumpRangeLy,
         species,
+        ...(onlyNew ? { only_new: true } : {}),
+        ...(codexOf ? { commander: codexOf } : {}),
       },
       throwOnError: true,
       signal,

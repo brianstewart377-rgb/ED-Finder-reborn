@@ -42,6 +42,7 @@
   );
 
   let view = $state<View>(asked);
+  let board = $state<ExobiologyBoard>();
   let opened = $state<readonly View[]>([asked]);
   const member = $derived(!$auth.loading && $auth.authenticated);
   const where = createLastSeen();
@@ -201,6 +202,7 @@
     />
   {/if}
   <ExobiologyBoard
+    bind:this={board}
     shown={view === 'targets'}
     sampledUpTo={upTo && atTime(upTo.at, carried.now)}
     sampledBy={upTo?.whose ?? null}
@@ -228,6 +230,10 @@
     {#if opened.includes('codex')}<MyCodex
         {where}
         shown={view === 'codex'}
+        onnearme={() => {
+          board?.newNearMe();
+          void go('targets');
+        }}
       />{/if}
   </div>
   <div

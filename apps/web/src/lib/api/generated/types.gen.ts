@@ -3009,6 +3009,14 @@ export type ExobiologyTargets = {
      */
     walks_recorded: boolean;
     /**
+     * Only New
+     */
+    only_new?: boolean;
+    /**
+     * New For Codex
+     */
+    new_for_codex?: number | null;
+    /**
      * Total
      */
     total: number;
@@ -12350,6 +12358,18 @@ export type GetExobiologyTargetsData = {
          * Species
          */
         species?: string;
+        /**
+         * Only New
+         *
+         * Only planets with something that is not in the member's codex yet in that region: chosen before the list is cut to the best.
+         */
+        only_new?: boolean;
+        /**
+         * Commander
+         *
+         * Whose codex that goes by, by the Frontier ID; all of the member's commanders together without one.
+         */
+        commander?: string | null;
     };
     url: '/api/v1/exobiology/targets';
 };

@@ -25,6 +25,8 @@ export type LastSearch = Readonly<{
   /** The commander it was found for, and whether they fly along it. */
   begun: Begun;
   species: string;
+  /** Only what would be new in their codex was asked for. */
+  onlyNew?: boolean;
   order: GoodOrder | null;
 }>;
 

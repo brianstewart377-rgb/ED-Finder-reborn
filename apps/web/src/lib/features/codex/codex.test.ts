@@ -301,6 +301,36 @@ describe('the page', () => {
     expect(problems.violations.map((one) => one.id)).toEqual([]);
   });
 
+  it('goes to the targets near them that would be new in it, where they were seen', async () => {
+    const near = { id64: '1', name: 'Eta Carinae' };
+    const targets = vi.mocked(api.getExobiologyTargets).mockReset();
+    targets.mockReturnValue(new Promise(() => {}));
+    await open();
+    // Nobody knows where they are: there is no near.
+    expect(screen.queryByTestId('codex-near-me')).toBeNull();
+    cleanup();
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      last_seen: {
+        system: near,
+        since: '2026-12-22T20:00:00Z',
+        jump_range_ly: 62.5,
+      },
+    } as unknown as Awaited<ReturnType<typeof api.getExobiologyLastSeen>>);
+    asked.mockClear();
+    await open();
+    await fireEvent.click(await screen.findByTestId('codex-near-me'));
+    await waitFor(() =>
+      expect(targets.mock.lastCall?.[0]).toMatchObject({
+        system: near.id64,
+        onlyNew: true,
+      }),
+    );
+    expect(screen.getByRole('tab', { name: 'Targets' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
   it('shows one region when it is pressed on the map, or in the list', async () => {
     await open();
     await fireEvent.click(region('Outer Orion Spur'));

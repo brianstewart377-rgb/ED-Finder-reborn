@@ -187,9 +187,9 @@ def test_where_it_takes_too_long_the_list_comes_without_marks(monkeypatch, troub
 # -- in the answers ---------------------------------------------------------------------
 
 
-def answer(marks: codex_marks.Marks) -> dict:
+def answer(marks: codex_marks.Marks, **how) -> dict:
     return route.answer(rules.CHOICES[rules.HIGH_VALUE], route.ExobiologyPlace(id64="1", name="x"), 60, 30, FOUND,
-                        real.RECORDED, marks).model_dump(mode="json")
+                        real.RECORDED, marks, **how).model_dump(mode="json")
 
 
 def test_a_mark_changes_no_order_and_no_figure():
@@ -199,7 +199,46 @@ def test_a_mark_changes_no_order_and_no_figure():
     assert len(marked) > 10 and {one["commander"] for each in marked for one in each["new_for_codex"]} == {None}
     for each in marked:
         each["new_for_codex"] = []
+    assert (with_marks.pop("new_for_codex") > 0, without.pop("new_for_codex")) == (True, None)
     assert with_marks == without
+
+
+def planets(told: dict) -> dict[str, dict]:
+    return {one["body_name"]: one for stop in told["stops"] for one in stop["targets"]}
+
+
+def new_to(one: dict, whose: str | None = None) -> bool:
+    return any(mark["commander"] == whose for kind in one["kinds"] for mark in kind["new_for_codex"])
+
+
+def test_only_what_is_new_is_chosen_before_the_list_is_cut(monkeypatch):
+    marks = have(("stratum_07", HERE, "k", ONE), ("stratum_07", HERE, "m", ONE))
+    whole, new = answer(marks), answer(marks, only_new=True)
+    expected = {name for name, one in planets(whole).items() if new_to(one)}
+    assert 0 < len(expected) < whole["total"] and set(planets(new)) == expected
+    assert whole["new_for_codex"] == new["new_for_codex"] == new["total"] == len(expected)
+    assert (whole["only_new"], new["only_new"], new["total_stops"]) == (False, True, len(new["stops"]))
+    # Each system as a trip for those planets alone, the best of them first.
+    assert [one["cr_per_hour"] for one in new["stops"]] == sorted((one["cr_per_hour"] for one in new["stops"]), reverse=True)
+    for stop in new["stops"]:
+        assert stop["pay_cr"] == pytest.approx(sum(one["pay_cr"] for one in stop["targets"]), abs=5)
+    # One that would be cut off the whole list is on this one.
+    monkeypatch.setattr(targets, "TARGETS_MAX", 1)
+    short = answer(marks)
+    assert not any(map(new_to, planets(short).values())) and short["new_for_codex"] == len(expected)
+    assert all(map(new_to, planets(answer(marks, only_new=True)).values()))
+
+
+def test_only_what_is_new_for_one_of_two_commanders():
+    every = [(code, HERE, None, ONE) for code in {one["species_code"].casefold() for one in EVERYTHING}]
+    marks = have(*every, commanders=(ONE, TWO))
+    assert answer(marks)["new_for_codex"] == answer(marks, whose=ONE)["new_for_codex"] == 0
+    second = answer(marks, only_new=True, whose=TWO)
+    assert second["total"] == second["new_for_codex"] == answer(marks)["total"] > 0
+    nothing = answer(marks, only_new=True)
+    assert (nothing["stops"], nothing["total"], nothing["new_for_codex"]) == ([], 0, 0)
+    # A member with one commander has all of theirs in that one.
+    assert answer(have(), whose=ONE)["new_for_codex"] == answer(have())["new_for_codex"] > 0
 
 
 def test_the_plugin_is_told_for_the_account_in_a_word():
