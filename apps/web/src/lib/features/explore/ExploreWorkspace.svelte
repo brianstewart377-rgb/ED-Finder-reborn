@@ -42,6 +42,9 @@
   } from './economy-words';
   import { CLAIM_REACH_LY } from '$lib/features/claims/can-claim';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
+  import { asksWhatItOpens } from '$lib/features/opens/opens';
+  import { createOpens } from '$lib/features/opens/opens.svelte';
+  import Opens from '$lib/features/opens/Opens.svelte';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import { ago } from '$lib/words/ago';
   import EconomyPicker from './EconomyPicker.svelte';
@@ -671,6 +674,12 @@
       ? undefined
       : systems.find((system) => system.id64 === detailsFor),
   );
+  // Of the one whose "Why here?" is open, and of no other.
+  const opens = createOpens(() =>
+    detailsSystem && asksWhatItOpens(claims.line(detailsSystem.id64))
+      ? [detailsSystem.id64]
+      : [],
+  );
   $effect(() => {
     // Its line has gone (another page, another search): the details go too,
     // and do not come back by themselves when the line does.
@@ -1294,6 +1303,9 @@
       >
         <div class="result-panel" data-result-details={system.id64}>
           <CanClaim line={claims.line(system.id64)} {name} whole />
+          {#if asksWhatItOpens(claims.line(system.id64))}
+            <Opens answer={opens(system.id64)} {name} />
+          {/if}
           {#if economyAnswer}
             <WhyHead {system} context={economyAnswer.economy} />
           {/if}

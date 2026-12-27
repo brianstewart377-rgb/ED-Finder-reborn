@@ -1,12 +1,14 @@
 """What a claim opens (edfinder_api/claim_opens.py,
 ``GET /api/v1/can-claim/{system_id64}/opens``).
 
-The systems are real: the sixteen of tests/test_can_claim.py and the eight of
-tests/fixtures/claim_opens/README.md, which stand round one of them. The nightly
-work's own code puts them in the galaxy, gives them their facts and writes down who
-sells claims. What the site answers must be what the same records give when they are
+The systems are real: the sixteen of tests/test_can_claim.py and the eighteen of
+tests/fixtures/claim_opens/README.md. The nightly work's own code puts them in the
+galaxy, gives them their facts and writes down who sells claims. What the site answers must be what the same records give when they are
 read here, the slow way; and how strong an economy can get in a system must be what
 the system's own page says of it.
+
+The web app's own tests and journeys read apps/web/src/lib/features/opens/
+__fixtures__/claim-opens.json, which is what the site answers here.
 
 The last part looks only at how PostgreSQL goes about it at the Pi's sizes, on
 made-up rows.
@@ -21,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import math
 import os
+from pathlib import Path
 import zipfile
 
 from psycopg.conninfo import conninfo_to_dict
@@ -46,6 +49,9 @@ from tests.test_reach import copy_of, inhabit, waiting, work_out  # noqa: E402
 JUST_OUT, ONE_BODY, SOME_BODIES, FULL, BESIDE_THE_OUTPOST = (
     634011030266, 11669023696369, 13868315321849, 16067070207473, 18266093397489)
 OUTPOST, IN_REACH_ALREADY, TOO_FAR = 16067070141937, 11669023630833, 13868046951921
+# Far from everybody: all that is known around it is out of reach.
+HD_52057 = 168288845
+WEB = Path(__file__).resolve().parents[1] / "apps/web/src/lib/features/opens/__fixtures__/claim-opens.json"
 
 
 def records() -> dict[int, dict]:
@@ -114,7 +120,7 @@ def test_the_live_feed_is_asked_only_where_it_is_kept():
 
 @pytest.fixture(scope="module")
 def around(template, tmp_path_factory):  # noqa: F811
-    """The galaxy after a night's work on all twenty-four."""
+    """The galaxy after a night's work on all of them."""
     with copy_of(template) as galaxy:
         for id64, record in records().items():
             if record.get("population"):
@@ -209,6 +215,15 @@ def test_the_site_answers_what_the_records_hold(put_back, without):
 
 
 @pytest.mark.db
+def test_the_web_apps_fixture_is_what_the_site_answers(around):
+    """To write it again, take it from what this says when it fails."""
+    answers = {str(one): answer.json() for one, answer in zip((IN_REACH, HD_52057), ask(around, IN_REACH, HD_52057), strict=True)}
+    assert answers[str(HD_52057)]["systems"] == len(opened(HD_52057, selling())) == 8
+    kept = json.loads(WEB.read_text(encoding="utf-8")) if WEB.exists() else {}
+    assert kept == answers, "THE ANSWERS " + json.dumps(answers)
+
+
+@pytest.mark.db
 def test_what_sells_claims_itself_opens_nothing(around):
     assert opens(around, OUTPOST) == {"reach_ly": 15, "systems": 0, "nothing_known": 0, "best": []}
 
@@ -291,6 +306,7 @@ def sized(production_sized):  # noqa: F811
     connection.execute("INSERT INTO v3_state.claim_seller (system_id64, position) SELECT system_id64, "
                        "cube(array[x_ly, y_ly, z_ly]) FROM v3_state.economy_facts WHERE mod(system_id64, 5) = 0")
     as_if_it_held(connection, "v3_state", "claim_seller", 150_000)
+    as_if_it_held(connection, schema, "systems", 198_500_000)
     as_if_it_held(connection, schema, "bodies", 599_000_000)
     as_if_it_held(connection, schema, "body_signal_current", 100_000_000)
     connection.execute(
@@ -322,6 +338,8 @@ def test_at_the_pis_sizes_every_rule_is_a_look_up_for_one_system(sized, mode, cr
         "station_sighting_system_idx")
     if by["economy_facts"] is None:
         assert "economy_facts_cell_idx" in {step.get("Index Name") for step in steps}
+    # The names of those that are left, by their number.
+    assert by["systems"] == "systems_pkey"
     for table in ("claim_seller", "system_state", "bodies", "body_signal_current", "station_sighting"):
         scans = [step for step in steps if step.get("Relation Name") == table]
         assert scans and all(under_a_subplan(plan, step) for step in scans), table

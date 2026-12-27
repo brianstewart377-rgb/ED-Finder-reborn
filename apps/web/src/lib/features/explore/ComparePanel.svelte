@@ -17,6 +17,9 @@
   import type { Id64 } from '$lib/domain/id64';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
+  import { asksWhatItOpens } from '$lib/features/opens/opens';
+  import { createOpens } from '$lib/features/opens/opens.svelte';
+  import Opens from '$lib/features/opens/Opens.svelte';
   import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
@@ -34,6 +37,7 @@
     compareCsv,
     COMPARE_MAX,
     NOTE_ROW,
+    OPENS_ROW,
     savedSince,
     setOut,
     type CompareEconomies,
@@ -105,6 +109,21 @@
     () => entries.map((entry) => entry.id64).toSorted(),
     { mine: true },
   );
+  // One small question for each that is still to be claimed: six at the most.
+  const toClaim = $derived(
+    entries
+      .map(({ id64 }) => id64)
+      .filter((id64) => asksWhatItOpens(claims.line(id64))),
+  );
+  const opens = createOpens(() => toClaim);
+  const opensCount = $derived(
+    Object.fromEntries(
+      toClaim.map((id64) => {
+        const answer = opens(id64);
+        return [id64, answer && answer.systems];
+      }),
+    ),
+  );
   // For the file, which can go to others: of the system, not of who may claim.
   const claimWords = $derived(
     Object.fromEntries(
@@ -137,6 +156,7 @@
   const options = $derived({
     economies,
     claims: claimWords,
+    opens: opensCount,
     counted,
     asked: looking,
     from: seen.chosen?.place
@@ -259,6 +279,12 @@
           <CanClaim
             line={claims.line(entries[index].id64)}
             name={entries[index].name}
+          />
+        {:else if row.label === OPENS_ROW && opens(entries[index].id64)}
+          <Opens
+            answer={opens(entries[index].id64)}
+            name={entries[index].name}
+            inARow
           />
         {:else}
           {cell.display}{#if cell.best}<span class="best-word">&nbsp;best</span

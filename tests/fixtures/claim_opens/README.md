@@ -1,10 +1,10 @@
 # Real systems for "What a claim opens"
 
-`spansh-system-dumps.zip`: eight systems, one file each, as Spansh's
+`spansh-system-dumps.zip`: eighteen systems, one file each, as Spansh's
 `/api/dump/{id64}` gave them on 27 December 2026. None of them had a player's
 fleet carrier, so nothing is changed.
 
-They stand round Wregoe ZN-X c28-29 (in `tests/fixtures/can_claim`), on the far
+**Two places to ask about.** Eight stand round Wregoe ZN-X c28-29 (in `tests/fixtures/can_claim`), on the far
 side of it from Wregoe ZN-X c28-28 (in `tests/fixtures/ratings_v4_sources`), whose
 ports sell claims. In the game every one of them is in reach of a seller by now:
 the test's galaxy has only the systems it is given.
@@ -19,3 +19,7 @@ the test's galaxy has only the systems it is given.
 | Wregoe YB-V b57-7 | 14.63 ly | 19.33 ly | inhabited, with an outpost that sells claims |
 | Wregoe YB-V b57-5 | 12.77 ly | 14.90 ly | in reach already |
 | Wregoe WG-V b57-6 | 15.26 ly | 17.34 ly | too far from c28-29 |
+
+The other ten are HD 52057, all eight systems within 15 ly of it (Col 132 Sector
+...), and the inhabited one nearest to it that sells claims, 132 ly away (Col 140
+Sector TH-V b2-1). Nobody can claim any of the eight, here or in the game.
