@@ -143,8 +143,11 @@ clipboard, to paste into the game's galaxy map.
   one after another, with your note for the stop if it has one, and it moves on when
   you have been in a system and jumped out.
   There is one list at a time. A trip you planned waits while you shop, and is back when
-  you have left the last of those stops, or taken them off: "Back to your trip". It waits
-  for two weeks at most.
+  you have left the last of those stops, or taken them off: "Back to your trip". Stops to buy
+  at wait in the same way while you go to claim a system or to sell samples, and what you had
+  bought is still counted when they are back. A list waits for two weeks at most.
+- **A stop at your own carrier** goes with the carrier: when it has jumped, EDMC names the
+  system where it is now, within a minute while the game runs.
 - **With two commanders** each has a list of their own. ED-Finder's page asks whom
   you send the stops to, and EDMC shows those of the commander who is flying. While
   you have not started the game since EDMC, it shows the stops you sent last, and says

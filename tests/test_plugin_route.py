@@ -1145,6 +1145,53 @@ def test_a_stop_that_has_just_been_sent_is_there_to_copy_once(pilot):
     assert pilot.lines() and pilot.route.just_came() is None
 
 
+def jumps_to(pilot, system, number):
+    """The carrier that the goods are for has jumped: ED-Finder gives the same list, with where it is now."""
+    stops = pilot.site.now["stops"]
+    pilot.site.now = {**pilot.site.now, "stops": [*stops[:-1], {**stops[-1], "system": system, "system_id64": number}]}
+    pilot.later()
+
+
+def test_a_carrier_that_has_jumped_is_named_where_it_is_now_and_what_was_bought_stays(builder):
+    left = STOPS[0]["goods"][0]["tonnes"] - 5
+    builder.dock(FIRST)
+    builder.buy(0, tonnes=5)
+    builder.line("Undocked")
+    first, seen = builder.route.copy_next(), builder.route.seen()
+    assert first[1] == "Achenar"
+    jumps_to(builder, "Sol", "10477373803")
+    assert builder.lines()[:2] == ["Bring it to Test Site", "Sol"] and builder.route.seen() != seen
+    # The name that was copied is of no use now: the new one is.
+    assert builder.route.copy_next()[1] == "Sol" and builder.route.just_came() is None
+    # What was bought is still counted, and the place in the list is the same.
+    builder.dock(SITE["market_id"])
+    assert builder.place() == 0 and " %d t" % left in builder.lines()[-1]
+    builder.line("Undocked")
+    # With all of it on board the carrier is the stop that is next.
+    for _ in SHOPS:
+        builder.route.next()
+    assert builder.route.just_came() is None
+    jumps_to(builder, "LP 634-1", "5")
+    assert builder.lines() == ["Stop 3 of 3: bring it to Test Site", "LP 634-1"]
+    assert builder.route.just_came()[1] == "LP 634-1" and builder.route.just_came() is None
+    # Aboard while it jumps there is nowhere to go; and the same answer again changes nothing.
+    builder.dock(SITE["market_id"])
+    jumps_to(builder, "Sol", "10477373803")
+    seen = builder.route.seen()
+    builder.later()
+    assert builder.route.just_came() is None and builder.route.seen() == seen and builder.route.said().system == "Sol"
+
+
+def test_moved_on_here_while_the_site_answers_it_has_the_new_system_too(builder):
+    def pressed():
+        builder.route.next()
+        stops = builder.site.now["stops"]
+        return 200, {"route": {**builder.site.now, "stops": [*stops[:-1], {**stops[-1], "system": "Sol", "system_id64": "10477373803"}]}}
+    builder.site.answers = [pressed]
+    builder.later()
+    assert builder.place() == 1 and builder.route.route.stops[-1].system == "Sol"
+
+
 def test_a_stop_in_the_system_they_are_in_is_not_copied(pilot):
     pilot.line("FSDJump", SystemAddress=int(STOPS[1]["system_id64"]))
     pilot.site.send(STOPS[1:])

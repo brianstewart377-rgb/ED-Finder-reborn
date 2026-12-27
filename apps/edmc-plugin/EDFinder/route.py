@@ -188,7 +188,8 @@ class Stops:
         self.id = str(told["route_id"])
         # Whose it is; None from an ED-Finder that has one list for all of them.
         self.commander = told.get("commander")
-        self.stops = [Stop(one, told["kind"]) for one in told["stops"]]
+        self.told = told["stops"]
+        self.stops = [Stop(one, told["kind"]) for one in self.told]
         self.done = int(told["done"])
         if not self.stops or not 0 <= self.done <= len(self.stops):
             raise ValueError("a place that is not in the list")
@@ -725,6 +726,8 @@ class Route:
                     self._changed()
                 return
             self.known = found.done
+            if before is not None and before.id == found.id:
+                self._as_it_is_now(before, found)
             if before is not None and before.id == found.id and (before.done == found.done or before.done != asked):
                 # Nothing new; or it moved on here while ED-Finder was answering, which goes with the next round.
                 return
@@ -745,6 +748,19 @@ class Route:
             self._see_where()
             self.came = self._stop() if known and (before is None or before.id != found.id) and not self.here else None
             self._changed()
+
+    def _as_it_is_now(self, route: Stops, found: Stops) -> None:
+        """The same list, answered again: a carrier that it goes to may have jumped meanwhile, and
+        ED-Finder gives the system where it is now. What was bought stays, and the place in the list."""
+        if found.told == route.told or len(found.stops) != len(route.stops):
+            return
+        before = self._stop()
+        route.told, route.stops = found.told, found.stops
+        self._see_where()
+        stop = self._stop()
+        if before is not None and stop is not None and stop.id64 != before.id64 and not self.here:
+            self.came = stop
+        self._changed()
 
     def start(self) -> None:
         self.thread = threading.Thread(target=self.run, name="ED-Finder stops", daemon=True)
@@ -812,8 +828,8 @@ class Route:
             return self.route.stops[place].system if place < len(self.route.stops) else None
 
     def just_came(self) -> "Optional[tuple[Any, str]]":
-        """The system of the stop that is next in a list that has just come from ED-Finder, for
-        the clipboard: once. Not of one that was there when EDMC was started, or a commander's
+        """The system of the stop that is next in a list that has just come from ED-Finder, or whose
+        carrier has jumped, for the clipboard: once. Not of one that was there when EDMC was started, or a commander's
         who has just come into the game."""
         with self.lock:
             stop, self.came = self.came, None
@@ -840,7 +856,7 @@ class Route:
                 to = stop
             if to is None or to.id64 == self.system:
                 return None
-            return (route.id, place, self.loads, to.market), to.system
+            return (route.id, place, self.loads, to.market, to.id64), to.system
 
     def shopping(self) -> bool:
         """Whether a stop to buy at is next, or the place that it is for, and they are on it."""
