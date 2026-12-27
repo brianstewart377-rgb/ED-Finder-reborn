@@ -30,10 +30,11 @@ export function siteType(type: string | null | undefined): string | null {
 }
 
 /** The game's share done, as a whole percentage, never rounded up: a site
- * at 99.6% is not finished. */
+ * at 99.6% is not finished. The game writes six decimals and the site keeps
+ * them as a short number, so 29% comes back as 28.999999. */
 export function percentDone(progress: number): number {
-  const share = Math.min(1, Math.max(0, progress));
-  return Math.floor(share * 100 + 1e-9);
+  if (progress >= 1) return 100;
+  return Math.min(99, Math.floor(Math.max(0, progress) * 100 + 1e-5));
 }
 
 export function tonnes(amount: number): string {
@@ -251,8 +252,9 @@ export function tripsAtHold(leftTonnes: number, hold: number): number | null {
 }
 
 /** A ship with at least this much hold is a hauler. The site keeps a
- * commander's newest hauler before any smaller ship, and a smaller ship's size
- * only while it has seen no hauler of theirs (HAULER_HOLD_T in
+ * commander's newest hauler before any smaller ship (one with less than half
+ * the hold of the one before only once that was not flown for a fortnight), and
+ * a smaller ship's size only while it has seen no hauler of theirs (HAULER_HOLD_T in
  * haul/readings.py; a test in tests/test_haul_page.py keeps the two the same). */
 export const HAULER_HOLD_T = 100;
 
@@ -261,6 +263,10 @@ export const HAULER_HOLD_T = 100;
 export function isHauler(hold: number): boolean {
   return hold >= HAULER_HOLD_T;
 }
+
+/** Which of a commander's ships it is, in the explanation of the trips. */
+const WHICH_SHIP =
+  ' A ship with less than half the hold of the one before counts after two weeks.';
 
 /** Whose the one hold is that trips are counted at, where the member has two
  * commanders and only one's ship has been seen. Null when that goes without
@@ -309,7 +315,7 @@ export function tripsLeft(
           ? `${commanderName(one)} ${figure(count)} (hold ${tonnes(one.hold_size_t)})`
           : `${commanderName(one)} not known (only a ${tonnes(one.hold_size_t)} ship seen so far)`;
       }),
-      help: `Each of you carrying all of it alone, in your newest cargo ship. ${ships}${
+      help: `Each of you carrying all of it alone, in your newest cargo ship. ${ships}${WHICH_SHIP}${
         own.every((one) => isHauler(one.hold_size_t))
           ? ''
           : ` For one that is not known, press Send past journals in the plugin, or fly a ship with a hold of ${tonnes(HAULER_HOLD_T)} or more.`
@@ -322,8 +328,8 @@ export function tripsLeft(
         `${whose ? `${whose} ` : ''}${figure(trips)} (hold ${tonnes(size)})`,
       ],
       help: whose
-        ? `In ${whose}'s newest cargo ship${seen(seenAt)}. No ship of your other commander has been seen yet: fly a cargo ship with EDMC running.`
-        : `In your newest cargo ship${seen(seenAt)}.`,
+        ? `In ${whose}'s newest cargo ship${seen(seenAt)}.${WHICH_SHIP} No ship of your other commander has been seen yet: fly a cargo ship with EDMC running.`
+        : `In your newest cargo ship${seen(seenAt)}.${WHICH_SHIP}`,
     };
   return {
     each: ['fly a cargo ship with EDMC running to see them'],
@@ -936,6 +942,22 @@ export function shorterFlightsText(answer: HaulSellersAnswer): string | null {
       ? `all of them would be in ${middle}`
       : `the furthest would be ${lightYears(other.furthest_ly)} away`;
   return `${how} would avoid ${flights}, and ${where}.`;
+}
+
+/** What stands over the stations further out that sell a good nothing in reach
+ * has: "None within 50 ly. The nearest with enough:". They are in the order the
+ * member asked for, those with enough of it first. */
+export function furtherOutText(
+  { within_ly, sellers }: NonNullable<HaulSellersAnswer['elsewhere']>[number],
+  searchedLy: number,
+  cheapestFirst: boolean,
+): string {
+  const enough = sellers[0]?.enough ? ' with enough' : '';
+  return `None within ${searchedLy} ly. The ${
+    cheapestFirst
+      ? `cheapest${enough} within ${within_ly} ly`
+      : `nearest${enough}`
+  }:`;
 }
 
 /** "within 1,000 ls of the star", or empty for no limit. */

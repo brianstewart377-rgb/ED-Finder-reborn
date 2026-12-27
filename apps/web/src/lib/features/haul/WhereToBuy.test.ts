@@ -1146,7 +1146,9 @@ describe('where to buy', () => {
 
     const beyond = screen.getByTestId(`haul-elsewhere-${far.symbol}`);
     expect(beyond).toHaveTextContent('45,539 t');
-    expect(beyond).toHaveTextContent('None within 50 ly. The nearest:');
+    expect(beyond).toHaveTextContent(
+      `None within 50 ly. The nearest${far.sellers[0].enough ? ' with enough' : ''}:`,
+    );
     expect(beyond).toHaveTextContent(far.sellers[0].station.station_name);
 
     const none = screen.getByTestId(`haul-elsewhere-${nowhere.symbol}`);

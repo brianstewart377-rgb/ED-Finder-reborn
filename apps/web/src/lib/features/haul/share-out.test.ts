@@ -155,6 +155,51 @@ describe('the shopping, shared out between two who fly', () => {
   });
 });
 
+describe('a good that a station has too little of', () => {
+  // One station with all there is of the aluminium, and enough of the rest.
+  const { station, ...rest } = stop('A', { Aluminium: 1_900, Steel: 100 });
+  const short: HaulStop = {
+    ...rest,
+    station,
+    goods: rest.goods.map((good) => ({
+      ...good,
+      short: good.symbol === 'aluminium',
+    })),
+  };
+  const saidShort = (shares: readonly Share[]) =>
+    shares.map((share) =>
+      share.stops.flatMap((one) =>
+        one.goods.flatMap((good) =>
+          good.short ? [[good.symbol, good.tonnes]] : [],
+        ),
+      ),
+    );
+
+  it('is all the station has only for the one who takes all of it', () => {
+    const both = shareOut([short], [ONE, TWO])!;
+    expect(
+      both.map((share) => share.stops[0].goods.map((good) => good.symbol)),
+    ).toEqual([['aluminium'], ['aluminium', 'steel']]);
+    expect(saidShort(both)).toEqual([[], []]);
+    // The same once their stops are in EDMC.
+    const lists = both.map((share): MyRoute => ({
+      route_id: share.who.fid,
+      kind: 'buying',
+      commander: share.who.fid,
+      stops: stopsOf({ stops: share.stops }),
+      done: 0,
+      sent_at: '2026-12-23T14:00:00Z',
+    }));
+    expect(saidShort(sharesSent([short], lists, [ONE, TWO])!)).toEqual([
+      [],
+      [],
+    ]);
+    // With a station each, the one at this one takes all there is.
+    const whole = shareOut([short, stop('B', { Water: 700 })], [ONE, TWO])!;
+    expect(saidShort(whole)).toEqual([[], [['aluminium', 1_900]]]);
+  });
+});
+
 describe('whose the stops are, once they are sent', () => {
   const both: [Flyer, Flyer] = [ONE, TWO];
   const [mine, theirs] = shareOut(real, both)!;

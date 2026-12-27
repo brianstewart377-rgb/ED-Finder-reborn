@@ -25,8 +25,12 @@ under ``HAULER_HOLD_T`` while the size kept is a hauler's: trips are never
 counted at a Viper's 6 t because its ``Loadout`` was the last one written. A
 hauler's size is kept before a smaller ship's whatever their times (so "send
 past journals" corrects a size that a small ship set first), and between two
-of the same kind the newer ``Loadout`` is kept and an older one never replaces
-it, so "send past journals" can send old ones safely. The size is kept for the
+of the same kind the newer ``Loadout`` is kept, but for one: a ship with less
+than half the hold of the one kept takes its place only once that has not been
+seen for ``HOLD_STAYS`` (a flight in a combat ship with 128 t is no reason to
+count trips at 128 t while the big freighter waits). An older ``Loadout`` takes
+the place of a newer one only where that is so (``takes_its_place``), so "send
+past journals" can send old ones safely and in any order. The size is kept for the
 whole account, and, once migration 040 has made the table for it, for each
 commander too (the plugin sends every batch as one commander, by the journal's
 FID), by the same rules, so that two commanders who fly different ships each
@@ -89,6 +93,9 @@ MAX_HOLD = 100_000
 # A ship with at least this much hold is a hauler; one with less is not what
 # trips are counted at once a hauler has been seen.
 HAULER_HOLD_T = 100
+# How long the hold of the ship flown before goes on counting while only ships
+# with less than half of it are flown.
+HOLD_STAYS = timedelta(days=14)
 MAX_TONNES = 10_000_000
 MAX_CREDITS = 1_000_000_000
 BIGINT_MAX = 2 ** 63 - 1
@@ -458,11 +465,12 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     if outcome.kept > before:
         outcome.changed.add(CARRIERS)
     if loadouts:
-        # Only the newest matters, the newest hauler's if the batch has one; the
-        # others in the batch are spent.
+        # Only the one that counts of them all matters; the others in the batch are spent.
         outcome.repeated += len(loadouts) - 1
-        haulers = [loadout for loadout in loadouts if loadout[1] >= HAULER_HOLD_T]
-        moment, size = (haulers or loadouts)[-1]
+        moment, size = loadouts[0]
+        for later, its_size in loadouts[1:]:
+            if takes_its_place(its_size, later, size, moment):
+                moment, size = later, its_size
         # The batch is one commander's, so the size is theirs as well as the account's.
         kept = await _keep_hold_size(conn, account_id, size, moment)
         if journal_fid is not None and await has_commander_ship(conn):
@@ -500,24 +508,45 @@ async def _keep_whereabouts(conn: Any, account_id: uuid.UUID, own: set[int], pla
     return bool(kept)
 
 
+def takes_its_place(size: int, at: datetime, kept: int, kept_at: datetime) -> bool:
+    """Whether trips are counted at a ship with this hold, seen then, and no
+    longer at the one that is kept. A hauler's is kept before a smaller ship's,
+    whatever their times. Of two of a kind the newer counts, unless it has less
+    than half the hold and the other was seen in the ``HOLD_STAYS`` before it.
+    The same is said to the database in ``_ITS_PLACE``, which has the last word."""
+    if (size >= HAULER_HOLD_T) != (kept >= HAULER_HOLD_T):
+        return size >= HAULER_HOLD_T
+    if at > kept_at:
+        return 2 * size >= kept or at - kept_at > HOLD_STAYS
+    return at < kept_at and 2 * kept < size and kept_at - at <= HOLD_STAYS
+
+
+# ``takes_its_place`` for the row ``ship`` and the one that is to be written,
+# with HAULER_HOLD_T as $1 and HOLD_STAYS as $2.
+_ITS_PLACE = """
+            CASE WHEN (excluded.hold_size_t >= $1::integer) <> (ship.hold_size_t >= $1::integer)
+                 THEN excluded.hold_size_t >= $1::integer
+                 WHEN excluded.hold_size_at > ship.hold_size_at
+                 THEN 2 * excluded.hold_size_t >= ship.hold_size_t
+                      OR excluded.hold_size_at - ship.hold_size_at > $2::interval
+                 ELSE excluded.hold_size_at < ship.hold_size_at
+                      AND 2 * ship.hold_size_t < excluded.hold_size_t
+                      AND ship.hold_size_at - excluded.hold_size_at <= $2::interval END"""
+
+
 async def _keep_hold_size(conn: Any, account_id: uuid.UUID, size: int, moment: datetime) -> bool:
-    """Keep the hold size when the member's ship row has none; or this is a
-    hauler's and the row's is a smaller ship's, whatever their times; or both
-    are haulers' or both are smaller ships' and this Loadout is the newer. A
-    smaller ship's never replaces a hauler's."""
+    """Keep the hold size when the member's ship row has none, or this one
+    takes its place."""
     return bool(await conn.fetchval(
-        """
+        f"""
         INSERT INTO v3_private.haul_ship AS ship (owner_account_id, hold_size_t, hold_size_at)
-        VALUES ($1, $2, $3)
+        VALUES ($3, $4, $5)
         ON CONFLICT (owner_account_id) DO UPDATE
            SET hold_size_t = excluded.hold_size_t, hold_size_at = excluded.hold_size_at
-         WHERE ship.hold_size_at IS NULL
-            OR (excluded.hold_size_t >= $4::integer AND ship.hold_size_t < $4::integer)
-            OR ((excluded.hold_size_t >= $4::integer) = (ship.hold_size_t >= $4::integer)
-                AND ship.hold_size_at < excluded.hold_size_at)
+         WHERE ship.hold_size_at IS NULL OR {_ITS_PLACE}
         RETURNING true
         """,
-        account_id, size, moment, HAULER_HOLD_T))
+        HAULER_HOLD_T, HOLD_STAYS, account_id, size, moment))
 
 
 _COMMANDER_SHIP = False
@@ -541,18 +570,16 @@ async def _keep_commander_hold_size(conn: Any, account_id: uuid.UUID, journal_fi
     starts empty, so a smaller ship can be the first one it sees: a hauler's
     Loadout then replaces it however old it is)."""
     return bool(await conn.fetchval(
-        """
+        f"""
         INSERT INTO v3_private.haul_commander_ship AS ship
                (owner_account_id, journal_fid, hold_size_t, hold_size_at)
-        VALUES ($1, $2, $3, $4)
+        VALUES ($3, $4, $5, $6)
         ON CONFLICT (owner_account_id, journal_fid) DO UPDATE
            SET hold_size_t = excluded.hold_size_t, hold_size_at = excluded.hold_size_at
-         WHERE (excluded.hold_size_t >= $5::integer AND ship.hold_size_t < $5::integer)
-            OR ((excluded.hold_size_t >= $5::integer) = (ship.hold_size_t >= $5::integer)
-                AND ship.hold_size_at < excluded.hold_size_at)
+         WHERE {_ITS_PLACE}
         RETURNING true
         """,
-        account_id, journal_fid, size, moment, HAULER_HOLD_T))
+        HAULER_HOLD_T, HOLD_STAYS, account_id, journal_fid, size, moment))
 
 
 async def _keep(conn: Any, account_id: uuid.UUID, reading: Reading, site: Optional[Site],
