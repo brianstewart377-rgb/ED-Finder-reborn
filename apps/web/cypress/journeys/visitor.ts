@@ -560,10 +560,10 @@ describe('What a visitor does', () => {
         'have.text',
         'Not yet: at least 9 claims in a row, nearest seller 132 ly away',
       );
-      // Nothing else to press but that, the name's copy, the card, and two
-      // ways on.
+      // Nothing else to press but that, the name's copy, the card, Compare,
+      // and two ways on.
       // Beside the words that say what they mean.
-      cy.get('button:not(.term-word)').should('have.length', 3);
+      cy.get('button:not(.term-word)').should('have.length', 4);
       cy.contains('a', 'System');
       cy.contains('a', 'Show on map');
     });

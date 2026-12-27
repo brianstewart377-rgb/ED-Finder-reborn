@@ -2,7 +2,7 @@
   // One of Find's results: the best one large, with its score, and the others
   // as cards to compare. The whole card opens "Why here?", which has its own
   // key too, for the keyboard and for the eye.
-  import { MapPin } from '@lucide/svelte';
+  import { Columns3, MapPin } from '@lucide/svelte';
   import type {
     EconomyFindContext,
     EconomySystem,
@@ -39,11 +39,14 @@
     been = null,
     claim,
     note,
+    compared,
+    compareFull,
     systemHref,
     mapHref,
     onopen,
     onsystem,
     onmap,
+    oncompare,
   }: {
     system: EconomySystem;
     context: EconomyFindContext;
@@ -60,12 +63,18 @@
     claim: ClaimLine | null;
     /** The member's own bookmark or note on it. */
     note?: SystemNote;
+    /** It stands in Compare. */
+    compared: boolean;
+    /** Compare has room for no more. */
+    compareFull: boolean;
     systemHref: string;
     /** None where its place is not known. */
     mapHref: string | null;
     onopen: (event: MouseEvent) => void;
     onsystem: (event: MouseEvent) => void;
     onmap: (event: MouseEvent) => void;
+    /** Into Compare, or out of it. */
+    oncompare: () => void;
   } = $props();
 
   const name = $derived(system.name ?? `System ${system.id64}`);
@@ -174,6 +183,22 @@
           {best ? 'Show on map' : 'Map'}
         </Key>
       {/if}
+      <Key
+        class={['over', 'compare', { sign: !best }]}
+        aria-label={`${compared ? 'Comparing' : 'Compare'} ${name}`}
+        aria-pressed={compared}
+        title={best
+          ? undefined
+          : compared
+            ? 'Take it out of Compare'
+            : 'Compare'}
+        disabled={compareFull && !compared}
+        data-result-compare
+        onclick={oncompare}
+      >
+        {#snippet icon()}<Columns3 aria-hidden="true" size={15} />{/snippet}
+        {#if best}{compared ? 'Comparing' : 'Compare'}{/if}
+      </Key>
     {/snippet}
   </SystemTile>
 </li>
@@ -252,6 +277,11 @@
     :global(:is(.over, .copy-text, [data-been-here], .note-mark, .can-claim)) {
     position: relative;
     z-index: 1;
+  }
+  .economy-result :global(.acts .compare.sign) {
+    flex: none;
+    width: 2.25rem;
+    padding: 0;
   }
   .economy-result :global(.kit-tile:has(.result-select:hover)) {
     border-color: var(--key-line-lit);

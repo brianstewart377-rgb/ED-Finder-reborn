@@ -1,4 +1,8 @@
-import type { SystemEconomies } from '$lib/api/client';
+import type {
+  EconomyCardPick,
+  EconomyName,
+  SystemEconomies,
+} from '$lib/api/client';
 import {
   snapshotDistanceReference,
   type CompareEntry,
@@ -8,8 +12,13 @@ import {
   allCounted,
   type CountedSlots,
 } from '$lib/features/plan/counted-slots';
+import { figure } from '$lib/words/figures';
+import { shortBodyName } from '$lib/features/plan/locations';
+import { apart, type Place } from '$lib/spatial/apart';
+import { dayOf, lightYearsAway } from '$lib/features/claims/can-claim';
 import { ECONOMY_NAMES } from './economy-state';
 import { amount, economyLabel } from './economy-words';
+import { starClassLabel } from './star-label';
 
 export const COMPARE_MAX = 6;
 const UNKNOWN = 'Unknown';
@@ -18,11 +27,22 @@ export interface CompareCell {
   display: string;
   csvValue: string | number;
   best: boolean;
+  /** How far in the body is, where that is what the row says. */
+  arrivalLs?: number;
 }
 
 export interface CompareMetricRow {
   label: string;
   cells: CompareCell[];
+  /** One of the seven economies, where another one is asked for, or none: it is
+   * there to look up and not to choose by. */
+  aside?: true;
+  /** Shown also where it is the same for all: what is asked for, and where. */
+  stays?: true;
+  /** As it was when the system was put in here, and not read afresh. */
+  asSaved?: true;
+  /** Only in the file: when a system was put in here decides nothing. */
+  fileOnly?: true;
 }
 
 /**
@@ -44,10 +64,21 @@ export interface CompareMetricOptions {
   claims?: Readonly<Record<string, string>>;
   /** The slots the member counted in each system, where they did. */
   counted?: Readonly<Record<string, CountedSlots | null>>;
+  /** The economies looked for, one or a pair: what is said of them comes
+   * first. With none, each system's own strongest stands in their place. */
+  asked?: readonly EconomyName[];
+  /** Where the member is: what a system's distance is from where the searches
+   * they came from do not agree on a place. */
+  from?: Readonly<{ from: string; place: Place }> | null;
+  /** The member's own notes, by the system's id64. */
+  notes?: Readonly<Record<string, string>>;
 }
 
 export const CLAIM_ROW = 'Can I claim it?';
 export const SAVED_ROW = 'Saved on';
+export const NOTE_ROW = 'Your note';
+export const STRONGEST_ROW = 'Strongest economy';
+const LOADING = 'Loading…';
 
 function finite(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -57,7 +88,8 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
-function comparableDistance(entries: readonly CompareEntry[]): boolean {
+/** Whether their distances were measured from one and the same place. */
+export function comparableDistance(entries: readonly CompareEntry[]): boolean {
   const references = entries.map(snapshotDistanceReference);
   const first = references[0];
   return Boolean(
@@ -94,15 +126,6 @@ export function formatCaptureTime(value: unknown): string {
     : UNKNOWN;
 }
 
-export function buildCompareNotes(entries: readonly CompareEntry[]): string[] {
-  if (entries.length === 0) return [];
-  return comparableDistance(entries)
-    ? []
-    : [
-        'Distances not compared: they were measured from different systems, or the system is not known.',
-      ];
-}
-
 function population(entry: CompareEntry): string {
   const value = finite(entry.population);
   if (value === null || value < 0) return 'Unknown';
@@ -126,7 +149,13 @@ function status(entry: CompareEntry): string {
   return 'Unknown';
 }
 
-/** Normalize legacy snapshots at the display boundary without changing stored data. */
+const stays = (row: CompareMetricRow): CompareMetricRow => ({
+  ...row,
+  stays: true,
+});
+
+/** Every row there is, what is chosen by first. The file has them all; the page
+ * sets them out with `setOut`. */
 export function buildCompareRows(
   entries: readonly CompareEntry[],
   options?: CompareMetricOptions,
@@ -145,50 +174,120 @@ export function buildCompareRows(
     label: string,
     extract: (entry: CompareEntry) => unknown,
     render: (value: number | null, entry: CompareEntry) => string = (value) =>
-      value === null ? UNKNOWN : String(value),
-    higherIsBetter = true,
+      value === null ? UNKNOWN : figure(value),
+    better: 'most' | 'least' | 'neither' = 'most',
   ): CompareMetricRow => {
     const values = entries.map((entry) => finite(extract(entry)));
     const known = values.filter((value): value is number => value !== null);
-    // One measured value cannot establish a winner against unknowns. All-equal
-    // values need no annotation; tied best values otherwise receive equal credit.
-    const hasComparison = known.length >= 2 && new Set(known).size > 1;
-    const best = hasComparison
-      ? higherIsBetter
-        ? Math.max(...known)
-        : Math.min(...known)
-      : null;
+    const top =
+      better === 'neither'
+        ? null
+        : better === 'most'
+          ? Math.max(...known)
+          : Math.min(...known);
+    // One measured value cannot establish a winner against unknowns, and where
+    // most of them come to the same there is none to point at.
+    const inFront = known.filter((value) => value === top).length;
+    const marked = known.length >= 2 && inFront * 2 <= known.length;
     return {
       label,
       cells: values.map((value, index) => ({
         display: render(value, entries[index]),
         csvValue: value ?? UNKNOWN,
-        best: value !== null && best !== null && value === best,
+        best: marked && value !== null && value === top,
       })),
     };
   };
+  const notes = options?.notes ?? {};
   return [
-    plain(CLAIM_ROW, (entry) => options?.claims?.[entry.id64] ?? UNKNOWN),
-    ...economyRows(
-      entries,
-      options?.economies ?? {},
-      options?.counted ?? {},
-      plain,
-      numeric,
+    // Where each can be bought differs, and is a press on the row itself.
+    stays(
+      plain(CLAIM_ROW, (entry) => options?.claims?.[entry.id64] ?? UNKNOWN),
     ),
+    ...economyRows(entries, options ?? {}, plain, numeric),
+    ...(entries.some((entry) => notes[entry.id64])
+      ? [stays(plain(NOTE_ROW, (entry) => notes[entry.id64] ?? ''))]
+      : []),
     ...(entries.some((entry) => 'distance_captured_at' in entry)
       ? [
-          plain('Distance measured on', (entry) =>
-            formatCaptureTime(
-              'distance_captured_at' in entry
-                ? entry.distance_captured_at
-                : snapshotCapturedAt(entry),
+          {
+            ...plain('Distance measured on', (entry) =>
+              formatCaptureTime(
+                'distance_captured_at' in entry
+                  ? entry.distance_captured_at
+                  : snapshotCapturedAt(entry),
+              ),
             ),
-          ),
+            fileOnly: true as const,
+          },
         ]
       : []),
-    plain(SAVED_ROW, (entry) => formatCaptureTime(snapshotCapturedAt(entry))),
+    {
+      ...plain(SAVED_ROW, (entry) =>
+        formatCaptureTime(snapshotCapturedAt(entry)),
+      ),
+      fileOnly: true as const,
+    },
   ];
+}
+
+export interface ComparisonSetOut {
+  /** What differs, in the order it is chosen by. */
+  readonly rows: readonly CompareMetricRow[];
+  /** The economies nobody asked for, where they differ. */
+  readonly aside: readonly CompareMetricRow[];
+  /** What every one of them has alike: said once, in a line. */
+  readonly alike: readonly { label: string; words: string }[];
+  /** Some of it is as it was when a system was put in. */
+  readonly asSaved: boolean;
+}
+
+/** The day the first of them was put in, where that is not today: what was saved
+ * with it may have changed since. */
+export function savedSince(
+  entries: readonly CompareEntry[],
+  nowMs: number,
+): string | null {
+  const [first] = entries
+    .map(snapshotCapturedAt)
+    .filter((at) => at !== null)
+    .toSorted();
+  return first && nowMs - Date.parse(first) > 86_400_000
+    ? dayOf(first, nowMs)
+    : null;
+}
+
+/** What helps to choose, and what does not: a row that says the same of every
+ * system goes out of the way. */
+export function setOut(rows: readonly CompareMetricRow[]): ComparisonSetOut {
+  const shown = rows.filter((row) => !row.fileOnly);
+  // An economy is the same by how far it goes, each at a body of its own; the
+  // rest where it reads the same: "4" and "4, you counted" do not.
+  const same = ({ stays, aside, cells }: CompareMetricRow): boolean =>
+    !stays &&
+    cells.length > 1 &&
+    cells.every(
+      ({ csvValue, display }) =>
+        display !== LOADING &&
+        (aside && typeof csvValue === 'number'
+          ? csvValue === cells[0].csvValue
+          : display === cells[0].display),
+    );
+  const differ = shown.filter((row) => !same(row));
+  return {
+    rows: differ.filter((row) => !row.aside),
+    aside: differ.filter((row) => row.aside),
+    alike: shown
+      .filter(same)
+      .filter(({ cells }) => cells[0].display !== UNKNOWN)
+      .map(({ label, cells: [first, ...others] }) => ({
+        label,
+        words: others.every(({ display }) => display === first.display)
+          ? first.display
+          : amount(Number(first.csvValue)),
+      })),
+    asSaved: shown.some((row) => row.asSaved),
+  };
 }
 
 type PlainRow = (
@@ -199,22 +298,32 @@ type NumericRow = (
   label: string,
   extract: (entry: CompareEntry) => unknown,
   render?: (value: number | null, entry: CompareEntry) => string,
-  higherIsBetter?: boolean,
+  better?: 'most' | 'least' | 'neither',
 ) => CompareMetricRow;
 
-/** What was saved with each system beside its economies. */
+/** What was saved with each system beside its economies. Signals and worlds to
+ * terraform help one economy and spoil another, so none is called the best. */
 function factRows(
   plain: PlainRow,
-  count: (label: string, key: string) => CompareMetricRow,
+  count: (
+    label: string,
+    key: string,
+    better?: 'most' | 'neither',
+  ) => CompareMetricRow,
 ): CompareMetricRow[] {
   return [
+    count('Earth-like worlds', 'elw_count'),
+    count('Water worlds', 'ww_count'),
+    count('Ammonia worlds', 'ammonia_count'),
+    count('Terraformable', 'terraformable_count', 'neither'),
+    count('Bio signals', 'bio_signal_total', 'neither'),
+    count('Geo signals', 'geo_signal_total', 'neither'),
+    plain('Main star', (entry) => {
+      const star = text(entry.main_star_subtype) ?? text(entry.main_star_type);
+      return star ? starClassLabel(star) : UNKNOWN;
+    }),
     plain('Population', population),
     plain('Status', status),
-    plain(
-      'Main star',
-      (entry) =>
-        text(entry.main_star_subtype) ?? text(entry.main_star_type) ?? UNKNOWN,
-    ),
     plain('Security', (entry) => {
       const level = text(entry.security);
       return level === null
@@ -222,30 +331,29 @@ function factRows(
         : securityInGame(level, (finite(entry.population) ?? 0) > 0);
     }),
     plain('Allegiance', (entry) => text(entry.allegiance) ?? UNKNOWN),
-    count('ELW', 'elw_count'),
-    count('Water worlds', 'ww_count'),
-    count('Ammonia', 'ammonia_count'),
-    count('Terraformable', 'terraformable_count'),
-    count('Landable', 'landable_count'),
-    count('Bio signals', 'bio_signal_total'),
-    count('Geo signals', 'geo_signal_total'),
   ];
 }
 
+/** "body 2", "the star": a body of the system, whose name stands above. */
+function bodyWords(body: EconomyCardPick['body'], entry: CompareEntry): string {
+  if (body.name === entry.name) return 'the star';
+  const own = shortBodyName(body.name, entry.name);
+  return own === body.name ? own : `body ${own}`;
+}
+
 /**
- * With Find by economy (ratings rebuild, step 7): each of the seven
- * economies, what it adds up to at the body that suits it best, as Inspect's
- * table has it; the room; then what was saved with each system. The old
- * scores and colony types are not shown, and a row with nothing known for
- * any system is left out.
+ * The economies looked for first: how far each can be built up and where, how
+ * far in that is, the room there, and what else a port there would have. Then
+ * the way there, the room in the whole system, what was saved with it, and the
+ * other economies. A row with nothing known for any system is left out.
  */
 function economyRows(
   entries: readonly CompareEntry[],
-  economies: Readonly<Record<string, CompareEconomies>>,
-  counted: Readonly<Record<string, CountedSlots | null>>,
+  options: CompareMetricOptions,
   plain: PlainRow,
   numeric: NumericRow,
 ): CompareMetricRow[] {
+  const { economies = {}, counted = {}, asked = [], from = null } = options;
   const of = (entry: CompareEntry): CompareEconomies =>
     economies[entry.id64] ?? { state: 'loading' };
   const answer = (entry: CompareEntry) => {
@@ -255,15 +363,23 @@ function economyRows(
   const missing = (entry: CompareEntry): string => {
     const known = of(entry);
     return known.state === 'loading'
-      ? 'Loading…'
+      ? LOADING
       : known.state === 'unknown'
         ? 'No facts kept'
         : UNKNOWN;
   };
-  const pickOf = (entry: CompareEntry, economy: string) =>
-    answer(entry)?.card.picks.find((pick) => pick.economies[0] === economy) ??
-    null;
+  /** Of one economy; or, with none, what the system is strongest in. */
+  const pickOf = (entry: CompareEntry, economy: string | null) => {
+    const picks = answer(entry)?.card.picks ?? [];
+    return economy === null
+      ? (picks[0] ?? null)
+      : (picks.find((pick) => pick.economies[0] === economy) ?? null);
+  };
+  const upTo = (entry: CompareEntry, economy: string | null) =>
+    pickOf(entry, economy)?.numbers[0]?.ground_part;
   const room = (entry: CompareEntry) => answer(entry)?.card.room ?? null;
+  const atLeast = (slots: number, atLimit: boolean | null | undefined) =>
+    `${figure(slots)}${atLimit ? '+' : ''}`;
   /** The member's own count, once every body is counted; else beside what is
    * predicted, with how many bodies it is of. */
   const mine = (entry: CompareEntry, kind: 'ground' | 'orbital') => {
@@ -286,26 +402,111 @@ function economyRows(
       ? `${own.slots}, you counted`
       : `${predicted}. You counted ${own.slots} at ${own.bodies} ${own.bodies === 1 ? 'body' : 'bodies'}`;
   };
-  const rows = [
-    ...ECONOMY_NAMES.map((economy) =>
+  const economyRow = (economy: EconomyName): CompareMetricRow =>
+    numeric(
+      economyLabel(economy),
+      (entry) => upTo(entry, economy),
+      (value, entry) => {
+        const pick = pickOf(entry, economy);
+        if (pick && value !== null)
+          return `${amount(value)} at ${bodyWords(pick.body, entry)}`;
+        return answer(entry) ? 'No body suits it' : missing(entry);
+      },
+    );
+  const pair = asked.length > 1;
+  /** What a port at that body is like. */
+  const there = (economy: EconomyName | null): CompareMetricRow[] => {
+    const named = (label: string) =>
+      pair && economy !== null ? `${label}, ${economyLabel(economy)}` : label;
+    const arrival = (entry: CompareEntry): number | null => {
+      const body = pickOf(entry, economy)?.body;
+      return !body
+        ? null
+        : body.is_main_star
+          ? 0
+          : finite(body.distance_from_arrival_ls);
+    };
+    const nothing = (entry: CompareEntry) =>
+      answer(entry) ? '' : missing(entry);
+    const far = numeric(
+      named('From arrival'),
+      arrival,
+      (value, entry) =>
+        value === null ? nothing(entry) : `${figure(Math.round(value))} ls`,
+      'least',
+    );
+    return [
+      {
+        ...far,
+        cells: far.cells.map((cell, at) => {
+          const ls = arrival(entries[at]);
+          return ls === null ? cell : { ...cell, arrivalLs: ls };
+        }),
+      },
       numeric(
-        economyLabel(economy),
-        (entry) => pickOf(entry, economy)?.numbers[0]?.ground_part,
+        named('Ground slots there'),
+        (entry) =>
+          counted[entry.id64]?.at(pickOf(entry, economy)?.body.id ?? '')
+            .ground ?? pickOf(entry, economy)?.body.ground_slots,
         (value, entry) => {
-          const pick = pickOf(entry, economy);
-          if (pick && value !== null)
-            return `Up to ${amount(value)} at ${pick.body.name}`;
-          return answer(entry) ? 'No body suits it' : missing(entry);
+          const body = pickOf(entry, economy)?.body;
+          if (!body || value === null) return nothing(entry);
+          return counted[entry.id64]?.at(body.id).ground != null
+            ? `${value}, you counted`
+            : atLeast(value, body.ground_slots_at_limit);
         },
       ),
+      plain(named('Also at that port'), (entry) => {
+        const pick = pickOf(entry, economy);
+        if (!pick) return nothing(entry);
+        return (
+          pick.also_at_that_port
+            .map(
+              (other) =>
+                `${economyLabel(other.economy)} ${amount(other.value)}`,
+            )
+            .join(', ') || 'Nothing: pure'
+        );
+      }),
+    ];
+  };
+  const chosen: CompareMetricRow[] = asked.length
+    ? asked.flatMap((economy) => [
+        stays(economyRow(economy)),
+        ...there(economy),
+      ])
+    : [
+        stays(
+          numeric(
+            STRONGEST_ROW,
+            (entry) => upTo(entry, null),
+            (value, entry) => {
+              const pick = pickOf(entry, null);
+              if (pick && value !== null)
+                return `${economyLabel(pick.economies[0])} ${amount(value)} at ${bodyWords(pick.body, entry)}`;
+              return answer(entry) ? 'None' : missing(entry);
+            },
+          ),
+        ),
+        ...there(null),
+      ];
+  const known = (row: CompareMetricRow) =>
+    row.stays ||
+    row.cells.some((cell) => cell.display !== UNKNOWN && cell.display !== '');
+  const facts = factRows(plain, (label, key, better) =>
+    numeric(
+      label,
+      (entry) => {
+        const value = finite(entry[key]);
+        return value !== null && value >= 0 ? value : null;
+      },
+      undefined,
+      better,
     ),
-    plain('Bodies known', (entry) => {
-      const known = room(entry);
-      if (!known) return missing(entry);
-      return known.bodies_total === null || known.bodies_total === undefined
-        ? String(known.bodies_known)
-        : `${known.bodies_known} of ${known.bodies_total}`;
-    }),
+  ).map((row) => ({ ...row, asSaved: true as const }));
+  return [
+    ...chosen,
+    ...distanceRow(entries, from, numeric),
     numeric(
       'Ground slots, whole system',
       (entry) => {
@@ -316,39 +517,71 @@ function economyRows(
         withMine(
           entry,
           'ground',
-          value === null ? missing(entry) : String(value),
+          value === null
+            ? missing(entry)
+            : atLeast(value, room(entry)?.ground_slots_at_limit),
         ),
     ),
     plain('Orbital slots, whole system', (entry) => {
-      const known = room(entry);
+      const about = room(entry);
       return withMine(
         entry,
         'orbital',
-        !known
+        !about
           ? missing(entry)
-          : known.orbital_slots
-            ? `${known.orbital_slots.low} to ${known.orbital_slots.high}`
+          : about.orbital_slots
+            ? `${about.orbital_slots.low} to ${about.orbital_slots.high}`
             : 'Very uncertain',
       );
     }),
-    ...(comparableDistance(entries)
-      ? [
-          numeric(
-            distanceReferenceLabel(entries[0])!,
-            snapshotDistance,
-            (value) => (value === null ? UNKNOWN : `${value.toFixed(2)} ly`),
-            false,
-          ),
-        ]
-      : []),
-  ];
-  const facts = factRows(plain, (label, key) =>
-    numeric(label, (entry) => {
-      const value = finite(entry[key]);
-      return value !== null && value >= 0 ? value : null;
+    numeric(
+      'Landable bodies',
+      (entry) => room(entry)?.landable_bodies ?? entry.landable_count,
+      (value, entry) => (value === null ? missing(entry) : figure(value)),
+    ),
+    plain('Bodies known', (entry) => {
+      const about = room(entry);
+      if (!about) return missing(entry);
+      return about.bodies_total === null || about.bodies_total === undefined
+        ? String(about.bodies_known)
+        : `${about.bodies_known} of ${about.bodies_total}`;
     }),
-  ).filter((row) => row.cells.some((cell) => cell.display !== UNKNOWN));
-  return [...rows, ...facts];
+    ...facts,
+    ...ECONOMY_NAMES.filter((economy) => !asked.includes(economy)).map(
+      (economy) => ({ ...economyRow(economy), aside: true as const }),
+    ),
+  ].filter(known);
+}
+
+/** From where the searches were made, when that was one place for all of them;
+ * else from where the member is. */
+function distanceRow(
+  entries: readonly CompareEntry[],
+  from: CompareMetricOptions['from'],
+  numeric: NumericRow,
+): CompareMetricRow[] {
+  const words = (value: number | null) =>
+    value === null ? UNKNOWN : lightYearsAway(value);
+  if (comparableDistance(entries))
+    return [
+      numeric(
+        distanceReferenceLabel(entries[0])!,
+        snapshotDistance,
+        words,
+        'least',
+      ),
+    ];
+  if (!from) return [];
+  const measured = (entry: CompareEntry): number | null => {
+    const place = (entry.coords ?? {}) as Partial<
+      Record<'x' | 'y' | 'z', unknown>
+    >;
+    const [x, y, z] = [finite(place.x), finite(place.y), finite(place.z)];
+    return x === null || y === null || z === null
+      ? null
+      : apart({ x, y, z }, from.place);
+  };
+  return [numeric(`Distance from ${from.from}`, measured, words, 'least')];
 }
 
 export function compareCsv(

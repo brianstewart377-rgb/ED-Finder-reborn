@@ -9,9 +9,13 @@ import {
 import { get } from 'svelte/store';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ask } from '$lib/components/kit/ask';
 import { parseId64 } from '$lib/domain/id64';
-import { ApiError, getCanClaim, getSystemEconomies } from '$lib/api/client';
+import {
+  ApiError,
+  getCanClaim,
+  getSystemEconomies,
+  type ExploreSystem,
+} from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { recordedSystemEconomies } from './economy-fixtures';
 import { claimAnswer } from '$lib/features/claims/fixtures';
@@ -27,8 +31,6 @@ const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: { url: new URL('http://localhost/find'), state: {} },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
-beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
 // A visitor, whom the site has already found not to be signed in.
@@ -106,7 +108,9 @@ function captureCsv() {
   );
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   return async () => {
-    await fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Save as a file' }),
+    );
     return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
@@ -140,10 +144,10 @@ describe('comparison panel', () => {
     expect(
       screen.getByRole('heading', { name: 'Compare systems' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('0 / 6 systems')).toBeInTheDocument();
+    expect(screen.getByText(/press Compare on each/)).toBeInTheDocument();
     expect(
-      screen.getByText(/Choose Compare on at least two systems/),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: /Compare the first/ }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
@@ -154,26 +158,59 @@ describe('comparison panel', () => {
     expect(
       screen.getByRole('table', { name: 'System comparison' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Best value')).not.toBeInTheDocument();
+    expect(screen.queryByText('best')).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'First candidate' }),
     ).toHaveAttribute('href', '/system?system=42&from=');
   });
 
-  it('shows a separate capture time for an anchored distance retained during refresh', () => {
-    compare.set([
-      savedEntry('42', {
-        captured_at: '2026-11-02T12:00:00Z',
-        distance_captured_at: '2026-11-01T11:00:00Z',
+  it('puts what stands on the page side by side with one press', async () => {
+    const offer = ['42', '43', '44', '45', '46', '47', '48'].map((id) => ({
+      id64: parseId64(id),
+      name: `Result ${id}`,
+    })) as unknown as ExploreSystem[];
+    render(CompareTestHost, { props: { offer } });
+    await fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Compare the first 6 on this page',
       }),
+    );
+    expect(get(compare).value.map((entry) => entry.id64)).toEqual([
+      '42',
+      '43',
+      '44',
+      '45',
+      '46',
+      '47',
+    ]);
+    expect(screen.getAllByRole('columnheader')).toHaveLength(6);
+    // Cleared and filled again, the old ones are not offered over the new.
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByRole('button', { name: 'Put back' })).toBeVisible();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Compare the first 6 on this page' }),
+    );
+    expect(screen.queryByRole('button', { name: 'Put back' })).toBeNull();
+  });
+
+  it('says from which day what was saved with them is', async () => {
+    const day = 86_400_000;
+    const at = (days: number) =>
+      new Date(Date.now() - days * day).toISOString();
+    compare.set([
+      savedEntry('42', { captured_at: at(30), population: 0 }),
+      savedEntry('43', { captured_at: at(2), population: 0 }),
     ]);
     render(CompareTestHost);
-    expect(metricRow(/^Saved on$/)).toHaveTextContent(
-      '2026-11-02 12:00:00 UTC',
+    await waitFor(() =>
+      expect(document.querySelector('[data-compare-since]')).toHaveTextContent(
+        `the first on ${new Date(at(30)).getUTCDate()} `,
+      ),
     );
-    expect(metricRow(/^Distance measured on$/)).toHaveTextContent(
-      '2026-11-01 11:00:00 UTC',
-    );
+    cleanup();
+    compare.set([savedEntry('42', { captured_at: at(0), population: 0 })]);
+    render(CompareTestHost);
+    expect(document.querySelector('[data-compare-since]')).toBeNull();
   });
 
   it('renders side-by-side snapshots with exact identifiers, opens and removes one', async () => {
@@ -193,7 +230,7 @@ describe('comparison panel', () => {
     expect(onOpenDetail).toHaveBeenCalledWith(id64);
     await fireEvent.click(
       screen.getByRole('button', {
-        name: 'Remove Far candidate from comparison',
+        name: 'Take Far candidate out of the comparison',
       }),
     );
     expect(get(compare).value.map((entry) => entry.name)).toEqual([
@@ -202,9 +239,17 @@ describe('comparison panel', () => {
     expect(
       JSON.parse(localStorage.getItem(PERSISTENCE_KEYS.compare)!),
     ).toHaveLength(1);
+    // Taken out by mistake: one press brings it back where it stood.
+    expect(screen.getByText(/Far candidate is taken out\./u)).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Put back' }));
+    expect(get(compare).value.map((entry) => entry.name)).toEqual([
+      'Far candidate',
+      'Near candidate',
+    ]);
+    expect(screen.queryByText(/is taken out/)).not.toBeInTheDocument();
   });
 
-  it('says first whether each can be claimed, asked for once, and last when it was saved', async () => {
+  it('says first whether each can be claimed, asked for once', async () => {
     const [sol, lp] = ['10477373803', '6131166483162'].map(parseId64);
     compare.set([
       { id64: sol, name: 'Sol' },
@@ -225,8 +270,8 @@ describe('comparison panel', () => {
       .getAllByRole('rowheader')
       .map((header) => header.textContent);
     expect(labels[0]).toBe('Can I claim it?');
-    // Only the links to other sites are under it.
-    expect(labels.slice(-2)).toEqual(['Saved on', 'Links']);
+    // Only the links to other sites are under it all.
+    expect(labels.at(-1)).toBe('Elsewhere');
     expect((await readCsv()).split('\r\n')[1]).toBe(
       '"Can I claim it?","Somebody lives here","Not yet: at least 8 claims in a row, nearest seller 114 ly away"',
     );
@@ -236,45 +281,40 @@ describe('comparison panel', () => {
     const id64 = parseId64('6131166483162');
     compare.set([{ id64, name: 'LP 634-1' }]);
     render(CompareTestHost);
-    expect(
-      screen.getByRole('link', { name: 'Plan here: LP 634-1' }),
-    ).toHaveAttribute('href', `/build/plan?system=${id64}`);
+    // With what Find advises there, once that is known.
+    const plan = screen.getByRole('link', { name: 'Plan here: LP 634-1' });
+    expect(plan).toHaveAttribute('href', `/build/plan?system=${id64}`);
+    await waitFor(() =>
+      expect(plan).toHaveAttribute(
+        'href',
+        expect.stringMatching(
+          /^\/build\/plan\?system=6131166483162&find=72063725204411098\.Industrial/u,
+        ),
+      ),
+    );
+    await fireEvent.change(
+      screen.getByRole('combobox', { name: 'Compare for' }),
+      { target: { value: 'Tourism' } },
+    );
+    expect(plan.getAttribute('href')).toMatch(
+      /find=72063725204411098\.Tourism/u,
+    );
     const map = screen.getByRole('link', { name: 'Show on map: LP 634-1' });
     expect(map).toHaveAttribute('href', `/map?system=${id64}`);
     await fireEvent.click(map);
     expect(mockedGoto).toHaveBeenCalledWith(`/map?system=${id64}`);
   });
 
-  it('confirms clearing all snapshots and exports CSV', async () => {
-    compare.set([{ id64: parseId64('42'), name: 'Candidate', population: 0 }]);
-    const confirm = vi.mocked(ask).mockResolvedValue(false);
-    const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:compare');
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal(
-      'URL',
-      class extends URL {
-        static createObjectURL = createObjectURL;
-        static revokeObjectURL = revokeObjectURL;
-      },
+  it('clears them at once, with one press to put them back', async () => {
+    compare.set(
+      ['42', '43'].map((id) => ({ id64: parseId64(id), name: `C ${id}` })),
     );
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {});
     render(CompareTestHost);
-    await fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
-    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
-    expect(click).toHaveBeenCalledOnce();
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:compare');
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Clear comparison' }),
-    );
-    expect(get(compare).value).toHaveLength(1);
-    confirm.mockResolvedValue(true);
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Clear comparison' }),
-    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(get(compare).value).toHaveLength(0);
-    expect(screen.getByText('0 / 6 systems')).toBeInTheDocument();
+    expect(screen.getByText(/2 systems are taken out/)).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Put back' }));
+    expect(get(compare).value).toHaveLength(2);
   });
 
   it('has no automated accessibility violations with a populated comparison', async () => {
@@ -297,11 +337,10 @@ describe('comparison panel', () => {
     const exportCsv = captureCsv();
     render(CompareTestHost);
     const distanceRow = metricRow(/Distance from Sol/);
-    expect(within(distanceRow).getByText('0.00 ly')).toBeInTheDocument();
     expect(within(distanceRow).getAllByRole('cell')[0]).toHaveTextContent(
-      '0.00 ly Best value',
+      /^0\.0 ly best$/u,
     );
-    expect(within(distanceRow).getAllByText('Best value')).toHaveLength(1);
+    expect(within(distanceRow).getAllByText('best')).toHaveLength(1);
     expect(await exportCsv()).toContain('"Distance from Sol ly","0","20"');
   });
 
@@ -327,55 +366,64 @@ describe('comparison panel', () => {
     expect(await exportCsv()).not.toMatch(/Distance from/);
   });
 
-  it("shows each system's economies from Find's facts, side by side, with the best marked, and no old scores", async () => {
+  const seven = () =>
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /^(Each economy|The other economies)/,
+      }),
+    );
+
+  it("shows each system's economies from Find's facts, what differs first and the rest at a press", async () => {
     compare.set([
-      savedEntry('10477373803', { name: 'Sol' }),
-      savedEntry('6131166483162', { name: 'LP 634-1' }),
-      savedEntry('13865093965225', { name: 'LHS 1047' }),
+      savedEntry('10477373803', { name: 'Sol', elw_count: 1 }),
+      savedEntry('6131166483162', { name: 'LP 634-1', elw_count: 1 }),
+      savedEntry('13865093965225', { name: 'LHS 1047', elw_count: 1 }),
     ]);
     const exportCsv = captureCsv();
-    render(CompareTestHost);
+    render(CompareTestHost, { props: { asked: ['Extraction'] } });
     const extraction = await waitFor(() => {
       const row = metricRow(/^Extraction$/);
-      expect(row).toHaveTextContent('Up to 7.4 at Persephone');
+      expect(row).toHaveTextContent('7.4 at Persephone');
       return row;
     });
     const cells = within(extraction).getAllByRole('cell');
-    expect(cells[0]).toHaveTextContent('Up to 7.4 at Persephone Best value');
-    expect(cells[1]).toHaveTextContent(/^Up to 1\.6 at LP 634-1 1 a$/u);
-    expect(cells[2]).toHaveTextContent(/^Up to 0\.0 at LHS 1047 1$/u);
+    expect(cells[0]).toHaveTextContent(/^7\.4 at Persephone best$/u);
+    expect(cells[1]).toHaveTextContent(/^1\.6 at body 1 a$/u);
+    // Said once under the table, and not a row of it.
+    expect(screen.queryByRole('rowheader', { name: /Earth-like/ })).toBeNull();
+    expect(document.querySelector('[data-compare-alike]')).toHaveTextContent(
+      /The same for all: .*Earth-like worlds 1/u,
+    );
+    expect(screen.queryByRole('rowheader', { name: 'Refinery' })).toBeNull();
+    await seven();
     expect(
       within(metricRow(/^Refinery$/)).getAllByRole('cell')[2],
     ).toHaveTextContent('No body suits it');
-    expect(metricRow(/^Ground slots, whole system$/)).toHaveTextContent(
-      '41 Best value',
-    );
     // No colony types, scores or tiers, in the table or under the names.
-    for (const gone of [
-      /Best Colony Potential/,
-      /Colony fit/,
-      /Primary colony type/,
-      /Buildability/,
-    ])
-      expect(screen.queryByRole('rowheader', { name: gone })).toBeNull();
-    expect(document.body).not.toHaveTextContent(/Tier [SABCD]/u);
-    expect(document.body).not.toHaveTextContent(/Best Colony Potential/u);
+    expect(document.body).not.toHaveTextContent(
+      /Tier [SABCD]|Best Colony Potential|Colony fit|Primary colony type|Buildability/u,
+    );
     expect(await exportCsv()).toContain('"Extraction","7.4","1.6","0"');
     expect(getSystemEconomies).toHaveBeenCalledTimes(3);
   });
 
-  it('Refresh reads the economies again, and does not ask for the old scores', async () => {
+  it('compares for another economy than Find was asked for', async () => {
     compare.set([
       savedEntry('10477373803', { name: 'Sol' }),
       savedEntry('6131166483162', { name: 'LP 634-1' }),
     ]);
-    render(CompareTestHost);
+    render(CompareTestHost, { props: { asked: ['Extraction'] } });
+    const chosen = screen.getByRole('combobox', { name: 'Compare for' });
+    expect(chosen).toHaveValue('Extraction');
+    await fireEvent.change(chosen, { target: { value: 'Refinery' } });
     await waitFor(() =>
-      expect(metricRow(/^Tourism$/)).toHaveTextContent('Up to 6.0'),
+      expect(metricRow(/^Refinery$/)).toHaveTextContent('4.0 at Persephone'),
     );
-    await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(await screen.findByText('Economies read again.')).toBeVisible();
-    expect(getSystemEconomies).toHaveBeenCalledTimes(4);
+    expect(screen.queryByRole('rowheader', { name: 'Extraction' })).toBeNull();
+    await fireEvent.change(chosen, { target: { value: '' } });
+    expect(metricRow(/^Strongest economy$/)).toHaveTextContent(
+      'Industrial 2.6 at body 1 a',
+    );
   });
 
   it('says where Find keeps no facts for a system, and retries one that could not be read', async () => {
@@ -388,18 +436,18 @@ describe('comparison panel', () => {
     render(CompareTestHost);
     expect(
       await screen.findByText(
-        'Find keeps no facts for this system: it is not within 500 ly of an inhabited system.',
+        'Find knows nothing of its economies: it is over 500 ly from where people live.',
       ),
     ).toBeVisible();
-    const agriculture = metricRow(/^Agriculture$/);
+    const economy = metricRow(/^Strongest economy$/);
     await waitFor(
       () =>
-        expect(within(agriculture).getAllByRole('cell')[1]).toHaveTextContent(
+        expect(within(economy).getAllByRole('cell')[1]).toHaveTextContent(
           'Unknown',
         ),
       { timeout: 3_000 },
     );
-    expect(within(agriculture).getAllByRole('cell')[0]).toHaveTextContent(
+    expect(within(economy).getAllByRole('cell')[0]).toHaveTextContent(
       'No facts kept',
     );
     const calls = vi.mocked(getSystemEconomies).mock.calls.length;
@@ -408,11 +456,11 @@ describe('comparison panel', () => {
       recordedSystemEconomies('sol-economies.json'),
     );
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Retry Candidate 43' }),
+      screen.getByRole('button', { name: 'Try Candidate 43 again' }),
     );
     await waitFor(() =>
-      expect(within(agriculture).getAllByRole('cell')[1]).toHaveTextContent(
-        'Up to 2.0 at Persephone',
+      expect(within(economy).getAllByRole('cell')[1]).toHaveTextContent(
+        /\d at Persephone|\d at body/u,
       ),
     );
     expect(vi.mocked(getSystemEconomies).mock.calls.length).toBe(calls + 1);

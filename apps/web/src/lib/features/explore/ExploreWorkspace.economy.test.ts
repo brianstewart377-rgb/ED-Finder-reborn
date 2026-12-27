@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { CLAIM_STATES } from '$lib/features/claims/fixtures';
-import { applicationStores } from '$lib/persistence/stores';
+import { applicationStores, compare } from '$lib/persistence/stores';
 import {
   answerTo,
   NOTHING_FOUND,
@@ -197,6 +197,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  compare.set([]);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -414,14 +415,15 @@ describe('Find by economy on the Explore page', () => {
     await waitFor(() => expect(rows()).toHaveLength(10));
     for (const row of rows()) {
       const name = said(row.querySelector('h2, h3'));
-      // What copies the name, and what opens the panel about it.
+      // What copies the name, what opens the panel about it, and what puts
+      // it beside others.
       expect(
         within(row)
           .getAllByRole('button')
           // A word that says what it means is no key.
           .filter((button) => !button.matches('.term-word'))
           .map((button) => button.getAttribute('aria-label')),
-      ).toEqual([`Copy ${name}`, `${name}: Why here?`]);
+      ).toEqual([`Copy ${name}`, `${name}: Why here?`, `Compare ${name}`]);
       expect(row.querySelector('.result-select')).toHaveAttribute(
         'aria-haspopup',
         'dialog',
@@ -437,6 +439,43 @@ describe('Find by economy on the Explore page', () => {
       ).toHaveTextContent('System page');
     }
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('puts a result into Compare and takes it out by the key on its card, six at most', async () => {
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const key = (at: number) =>
+      rows()[at].querySelector<HTMLButtonElement>('[data-result-compare]')!;
+    for (let at = 0; at < 6; at += 1) await fireEvent.click(key(at));
+    expect(
+      screen.getByRole('button', { name: 'Compare (6)' }),
+    ).toBeInTheDocument();
+    expect(key(5)).toHaveAttribute('aria-pressed', 'true');
+    // A seventh has no room, and the ones in it can still be taken out.
+    expect(key(6)).toBeDisabled();
+    expect(key(5)).toBeEnabled();
+    await fireEvent.click(key(5));
+    expect(key(6)).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Compare (5)' }),
+    ).toBeInTheDocument();
+    // None of the presses opened the panel about a result.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // For the economy that is looked for.
+    await fireEvent.click(screen.getByRole('button', { name: 'Compare (5)' }));
+    expect(
+      await screen.findByRole('combobox', { name: 'Compare for' }),
+    ).toHaveValue('Refinery');
+    // Cleared, the box offers what stands on the page.
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Compare the first 6 on this page' }),
+    );
+    expect(screen.getByRole('button', { name: 'Compare (6)' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getAllByRole('columnheader')).toHaveLength(6);
   });
 
   it('puts the best one first and large, and compares the rest by their room where all score the same', async () => {
