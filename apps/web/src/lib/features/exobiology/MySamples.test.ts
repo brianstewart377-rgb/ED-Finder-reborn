@@ -320,7 +320,7 @@ describe('what the member would lose', () => {
       screen.getByRole('button', { name: 'What you lose if you die' }),
     );
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'Lose your ship and all of it goes.',
+      'Lose your ship and you lose all of it.',
     );
   });
 
