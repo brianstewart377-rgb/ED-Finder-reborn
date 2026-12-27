@@ -29,6 +29,7 @@ import '../journeys/first-page';
 import '../journeys/notes';
 import '../journeys/words';
 import '../journeys/phone-back';
+import '../journeys/go-to';
 import '../journeys/claiming';
 import '../journeys/factions';
 import '../journeys/plan';

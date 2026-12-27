@@ -4,6 +4,7 @@
   import { findHome } from '$lib/features/explore/find-link';
   import AccountControls from './AccountControls.svelte';
   import BrandLogo from './BrandLogo.svelte';
+  import GoToKey from './go-to/GoToKey.svelte';
   import LookSwitch from './LookSwitch.svelte';
 
   // Find opens on Find by economy. Build is Plan and Haul.
@@ -33,6 +34,7 @@
       >
     {/each}
   </nav>
+  <GoToKey />
   <LookSwitch />
   <AccountControls />
 </header>

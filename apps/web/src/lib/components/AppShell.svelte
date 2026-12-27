@@ -12,6 +12,7 @@
   import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
   import { applyLegacyHash } from '$lib/routing/legacy-hash';
   import Beat from './Beat.svelte';
+  import GoTo from './go-to/GoTo.svelte';
   import LateSystemOverlay from './LateSystemOverlay.svelte';
   import WordsFoot from './WordsFoot.svelte';
 
@@ -102,3 +103,4 @@
   </div>
   {#if exploreSelection}<LateSystemOverlay id64={detailId} />{/if}
 {/key}
+<GoTo />
