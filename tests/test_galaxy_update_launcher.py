@@ -115,6 +115,14 @@ def spansh(monkeypatch):
     site.close()
 
 
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    """The afternoon of the day that the files here are made."""
+    time = {"now": tool.datetime(2026, 11, 12, 16, 30, tzinfo=tool.timezone.utc)}
+    monkeypatch.setattr(tool, "right_now", lambda: time["now"])
+    return time
+
+
 @pytest.fixture
 def docker(tmp_path, monkeypatch):
     directory = tmp_path / "docker"
@@ -1077,6 +1085,43 @@ def test_the_same_file_twice_is_nothing_new_even_if_the_database_dates_it_earlie
     assert "nothing new" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("scores", ["on", "off"])
+def test_no_new_file_for_three_and_a_half_days_is_a_failure_and_the_next_file_ends_it(
+        spansh, docker, tmp_path, clock, capsys, scores):
+    spansh.publish(WEEK, b"seven days", TONIGHT)
+    chosen = choosing(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES=scores)
+    database_says(docker, "2026-11-12 03:05:00")
+    made = tool.datetime(2026, 11, 12, 3, 5, tzinfo=tool.timezone.utc)
+
+    def run_after(**since) -> tuple[int, bool]:
+        clock["now"] = made + tool.timedelta(**since)
+        code = tool.cmd_apply(chosen, "run", None)
+        return code, "FAILED: Spansh has made no new galaxy file since 12 Nov 2026 03:05 UTC" in capsys.readouterr().out
+
+    # Two nights left out, and the third night's file an hour later than any so far.
+    assert run_after(days=3, hours=1, minutes=25) == (0, False)
+    assert run_after(days=3, hours=12) == (0, False)
+    assert run_after(days=3, hours=13) == (1, True)
+    # The waiting list was worked through on every one of them.
+    assert modules(docker) == [("spansh_delta.find_rows", "apply")] * (3 if scores == "on" else 0)
+
+    clock["now"] = made + tool.timedelta(days=5)
+    spansh.publish(WEEK, b"seven other days", "Tue, 17 Nov 2026 02:30:00 GMT")
+    assert tool.cmd_apply(chosen, "run", None) == 0
+    assert applied(docker) == ["/data/" + WEEK]
+
+
+def test_a_failed_find_row_update_is_what_is_told_first(spansh, docker, tmp_path, clock, capsys):
+    spansh.publish(WEEK, b"seven days", TONIGHT)
+    chosen = choosing(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="on")
+    database_says(docker, "2026-11-12 03:05:00")
+    docker.state["run_exit"]["local"] = 7
+    docker.save()
+    clock["now"] += tool.timedelta(days=9)
+    assert tool.cmd_apply(chosen, "run", None) == 7
+    assert "FAILED: the Find-row update ended with code 7" in capsys.readouterr().out
+
+
 def test_after_a_run_only_the_file_just_applied_is_kept(spansh, docker, tmp_path):
     directory = tmp_path / "galaxy"
     # Left by the one-day launcher: its file, and the record of applying it.
@@ -1328,6 +1373,50 @@ def test_no_time_for_the_markets_is_said_once_and_the_second_night_in_a_row_is_a
     # A record that cannot be read is the first night again.
     chosen.markets_record.write_text('{"no_time": 7}')
     assert night(9) == 0
+
+
+@pytest.mark.parametrize("answer, fails", [
+    ("0|2026-12-08", False), ("2|2026-12-06", False), ("3|2026-12-05", True), ("9|", True),
+    # Migration 034 is not applied, or the database did not answer: nobody can tell.
+    (None, False), ("", False),
+])
+def test_markets_that_are_cut_off_three_nights_in_a_row_are_a_failure(spansh, docker, tmp_path, capsys, answer, fails):
+    chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_REFRESH_DIR=str(stations_folder(tmp_path)))
+    docker.state["psql"] = {"haul_market_fill": answer}
+    docker.save()
+    night = tool.datetime(2026, 12, 8, 3, 58, tzinfo=tool.timezone.utc)
+    assert tool.cmd_markets(chosen, now=night) == int(fails)
+    said = capsys.readouterr().out
+    assert ("FAILED: Haul's markets have not reached the end of Spansh's file" in said) == fails
+    assert ("on any of the last 3 nights (the last time was the night of 2026-12-05). They stop at 04:15 UTC."
+            in said) == (answer == "3|2026-12-05")
+    # They were kept that night all the same, so the night counts as one that kept them.
+    assert json.loads(chosen.markets_record.read_text()) == {"ran": "2026-12-08"}
+
+
+def test_state_files_that_stand_still_are_told_after_the_markets_are_kept(spansh, docker, tmp_path, capsys):
+    folder = stations_folder(tmp_path)
+    chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_REFRESH_DIR=str(folder))
+    populated = "https://downloads.example/galaxy_populated.json.gz"
+
+    def night(stations: str, other: str | None, day: int, hour: int = 3) -> tuple[int, list[str]]:
+        (folder / "last-load.json").write_text(json.dumps({"loaded": [
+            {"url": "https://downloads.example/" + tool.STATIONS_FILE, "modified": stations},
+            {"url": populated, "modified": other}]}))
+        code = tool.cmd_markets(chosen, now=tool.datetime(2026, 11, day, hour, 30, tzinfo=tool.timezone.utc))
+        said = capsys.readouterr().out
+        return code, [name for name in (tool.STATIONS_FILE, "galaxy_populated.json.gz")
+                      if "FAILED: Spansh has made no new %s since 12 Nov 2026" % name in said]
+
+    fresh = "Mon, 16 Nov 2026 02:40:00 GMT"
+    assert night(TONIGHT, TONIGHT, 15) == (0, [])
+    assert night(TONIGHT, TONIGHT, 16) == (1, [tool.STATIONS_FILE, "galaxy_populated.json.gz"])
+    # One of the two alone, also on a night with no time for the markets.
+    assert night(fresh, TONIGHT, 16) == (1, ["galaxy_populated.json.gz"])
+    assert night(fresh, TONIGHT, 16, hour=6) == (1, ["galaxy_populated.json.gz"])
+    # Spansh did not say when: nobody can tell.
+    assert night(fresh, None, 16) == (0, [])
+    assert len(docker.calls("run")) == 4
 
 
 def test_a_failed_markets_run_says_so_and_the_stop_time_can_be_set(spansh, docker, tmp_path, capsys):

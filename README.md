@@ -586,10 +586,11 @@ anything: `sudo python3 /opt/edfinder/eddn_check.py --look`.
 
 It also fails, and so sends an email, when the site does not answer (on the
 machine itself, or from outside through Cloudflare), when the API does not,
-when a drive has under a tenth of its room free, and when the Pi is at 80 C or
-more. The site gets three tries over a minute, so a new build going live is no
-trouble. Each trouble is told once, and once more when it is over: what was
-wrong at the last look is kept in `/var/lib/edfinder/eddn-check.json`.
+when a drive (the system's, the database's or the backups') has under a tenth of
+its room free, and when the Pi is at 80 C or more. The site gets three tries over
+a minute, so a new build going live is no trouble. Each trouble is told once, and
+once more when it is over: what was wrong at the last look is kept in
+`/var/lib/edfinder/eddn-check.json`.
 
 The same half-hourly run asks systemd whether any of ED-Finder's timers has
 stopped. A timer that cannot start its job is marked failed and never goes
@@ -877,6 +878,12 @@ healthchecks.io emails the owner:
   that, so the reason is kept with the failure on healthchecks.io;
 - when a job has said nothing for longer than its check allows: the machine
   is off, has no internet, or the job is stuck.
+
+A job also says it failed when it ran well and still brought nothing: Spansh has
+made no new file for three and a half days, Spansh's galaxy file cannot be read
+(it is empty, or more than 2% of its systems are not understood), or Haul's
+markets were cut off three nights in a row. A single night with nothing new, or
+one that was cut off, is no failure.
 
 systemd runs it when a job ends, whichever way the job ended (the
 `ExecStopPost=` line in each job's `.service` file). It cannot make the job itself fail. It

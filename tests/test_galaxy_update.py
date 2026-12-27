@@ -719,6 +719,42 @@ def test_too_many_failures_stop_the_run_and_say_so(galaxy, tmp_path, monkeypatch
     assert set(queue(galaxy)) == {SOL}
 
 
+def ended(galaxy) -> tuple[str, str | None]:
+    return galaxy.one("SELECT run_state, failure_detail FROM v3_source.source_run WHERE acquisition_kind = 'DELTA'")
+
+
+def test_a_file_that_is_written_another_way_is_a_failed_run_and_not_a_good_night(galaxy, tmp_path, monkeypatch):
+    """Every system without its coordinates, as if Spansh had given them another name. The run was
+    written down as a good one, so the days of that file were never asked for again."""
+    monkeypatch.setattr(galaxy_update, "MAX_SET_ASIDE", 2)
+    changed = [deepcopy(one) for one in galaxy.records.values()]
+    for one in changed[1:]:
+        one["position"] = one.pop("coords")
+    with pytest.raises(galaxy_update.UpdateError, match=f"{len(changed) - 1} of the first {len(changed)} systems in "
+                       ".*could not be read.*missing name or finite coordinates"):
+        run(galaxy, tmp_path, changed)
+    state, why = ended(galaxy)
+    assert state == "FAILED" and "could not be read" in why
+    # The one that could be read was applied, and stays.
+    assert set(queue(galaxy)) == {changed[0]["id64"]}
+
+
+def test_a_big_file_nobody_can_read_is_not_read_to_its_end(galaxy, tmp_path, monkeypatch):
+    monkeypatch.setattr(galaxy_update, "MAX_SET_ASIDE", 2)
+    monkeypatch.setattr(galaxy_update, "BATCH_SYSTEMS", 2)
+    monkeypatch.setattr(galaxy_update, "UNUSABLE_JUDGED_AFTER", 6)
+    changed = [{**deepcopy(one), "coords": None} for one in galaxy.records.values()]
+    assert len(changed) > 6
+    with pytest.raises(galaxy_update.UpdateError, match="6 of the first 6 systems"):
+        run(galaxy, tmp_path, changed)
+
+
+def test_a_file_with_nothing_in_it_is_a_failed_run(galaxy, tmp_path):
+    with pytest.raises(galaxy_update.UpdateError, match="holds no system at all"):
+        run(galaxy, tmp_path, [])
+    assert ended(galaxy)[0] == "FAILED"
+
+
 def test_any_other_database_error_stops_the_run_at_once(galaxy, tmp_path):
     # Not a refused row but a broken database: nothing should be "set aside".
     galaxy.connection.execute("ALTER TABLE v3_state.rescore_queue RENAME COLUMN changed_tables TO renamed")

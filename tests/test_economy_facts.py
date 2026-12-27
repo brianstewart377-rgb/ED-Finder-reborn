@@ -545,6 +545,58 @@ def test_a_changed_system_gets_its_new_row_the_same_night(pi, tmp_path):
     assert pi.one("SELECT worked_out_at FROM v3_state.economy_facts WHERE system_id64 = %s", SOL)[0] > stamp
 
 
+def test_a_stop_between_the_find_row_and_the_facts_leaves_the_system_waiting(pi, tmp_path, monkeypatch):
+    """A power cut there took the system off the waiting list, and its facts stayed old for good."""
+    filled(pi, tmp_path)
+    before = rows(pi)[SOL]
+    find_row = "SELECT * FROM v3_app.system_search WHERE system_id64 = %s"
+    stored = pi.one(find_row, SOL)
+    without = deepcopy(pi.records[SOL])
+    without["bodies"].remove(next(body for body in without["bodies"]
+                                  if body.get("rings") and body.get("type") == "Planet"))
+    run(pi, tmp_path, [without], made_at=SEPTEMBER + timedelta(days=1))
+
+    class PowerCut(BaseException):
+        pass
+
+    def stops(*_args, **_options):
+        raise PowerCut
+
+    with monkeypatch.context() as during:
+        during.setattr(facts, "changed", stops)
+        with pytest.raises(PowerCut):
+            waiting(pi)
+    # As if the run had never got there: both rows old, and the system still waiting.
+    assert (pi.one(find_row, SOL), rows(pi)[SOL]) == (stored, before)
+    assert pi.all("SELECT system_id64 FROM v3_state.rescore_queue") == [(SOL,)]
+
+    report = waiting(pi)
+    assert (report.systems_read, report.facts.changed, report.still_waiting) == (1, 1, 0)
+    assert rows(pi)[SOL][0] == before[0] - 1
+
+
+def test_a_row_of_facts_the_database_refuses_holds_up_nobody_else(pi, tmp_path):
+    filled(pi, tmp_path)
+    before = rows(pi)[SOL]
+    others = [system_id64 for system_id64 in WITHIN_500_OF_SOL if system_id64 != SOL][:2]
+    changed = []
+    for system_id64 in (SOL, *others):
+        without = deepcopy(pi.records[system_id64])
+        without["bodies"].pop()
+        changed.append(without)
+    run(pi, tmp_path, changed, made_at=SEPTEMBER + timedelta(days=1))
+    asked = pi.one("SELECT count(*) FROM v3_state.rescore_queue")[0]
+    pi.connection.execute(
+        f"ALTER TABLE v3_state.economy_facts ADD CONSTRAINT not_sol CHECK (system_id64 <> {SOL}) NOT VALID")
+
+    report = waiting(pi)
+
+    assert list(report.facts.failed) == [SOL] and report.facts.failed[SOL].startswith("not_sol: ")
+    assert asked == 3 and (report.facts.changed, report.written, report.still_waiting) == (2, 3, 0)
+    assert rows(pi)[SOL] == before
+    pi.connection.execute("ALTER TABLE v3_state.economy_facts DROP CONSTRAINT not_sol")
+
+
 def test_a_system_that_comes_within_reach_gets_its_row(pi, tmp_path):
     filled(pi, tmp_path)
     pi.connection.execute("DELETE FROM v3_state.economy_facts WHERE system_id64 = %s", (SOL,))

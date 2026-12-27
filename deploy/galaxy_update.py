@@ -58,7 +58,11 @@ first update was given the one-day file by hand. catch-up brings it back.)
                                       the stations whose market changed are
                                       written; a run cut short carries on the
                                       next night. A night with no time for it
-                                      says so; the second in a row is a failure.
+                                      says so; the second in a row is a failure,
+                                      and so is the third in a row cut short.
+                                      It also says, as a failure, when Spansh
+                                      has made no new state files for three and
+                                      a half days.
     python3 galaxy_update.py score    the Find-row update: write the Find row
                                       of each system on the waiting list again,
                                       from the galaxy tables (python -m
@@ -143,7 +147,9 @@ rebuild retired them.)
 What `run` does:
 
   1. Asks Spansh how big and how new the file is.
-  2. Stops, successfully, if that file has already been applied.
+  2. Stops, successfully, if that file has already been applied. Three and a
+     half days after Spansh's last new file that is a failure, so that an email
+     says so: until then nobody was told, however long it went on.
   3. Downloads it next to the old copy, checks its size, and only then replaces
      the old copy. A failed download leaves the old copy alone.
   4. Starts a short-lived container from the image the live API is running, and
@@ -318,6 +324,14 @@ MARKETS_SQL = (
     "(SELECT count(*) FROM v3_state.haul_market_fill WHERE finished_at IS NOT NULL) "
     "FROM v3_state.haul_market_fill f ORDER BY f.fill_id DESC LIMIT 1"
 )
+# On how many nights Haul's markets were cut off since a run last read the
+# whole stations file, and when that run was.
+MARKETS_CUT_SQL = (
+    "SELECT count(DISTINCT (f.started_at AT TIME ZONE 'UTC')::date), "
+    "coalesce(to_char(max(w.started_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD'), '') "
+    "FROM (SELECT max(started_at) AS started_at FROM v3_state.haul_market_fill WHERE finished_at IS NOT NULL) w "
+    "LEFT JOIN v3_state.haul_market_fill f ON f.started_at > coalesce(w.started_at, '-infinity')"
+)
 # What the database accepts from a local client. Names and methods only.
 RULES_SQL = (
     "SELECT type, array_to_string(database, ','), array_to_string(user_name, ','), "
@@ -325,11 +339,22 @@ RULES_SQL = (
 )
 
 
+# Spansh makes its files once a night, each night at another time, and may leave
+# out a night. Two nights left out and the third one late is still under this.
+STANDS_STILL_AFTER = timedelta(days=3, hours=12)
+# One night that is cut off is made good by the next. This many in a row are not.
+MARKETS_CUT_NIGHTS = 3
+
+
 class UpdateError(Exception):
     """Something went wrong; the message says what, in plain words."""
 
 
 say = fetch.say
+
+
+def right_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class Settings:
@@ -813,7 +838,54 @@ def no_time_for_markets(settings: Settings, today: date) -> int:
     return 1
 
 
+def markets_cut_off(settings: Settings) -> int:
+    """Whether the runs are cut off night after night. Each starts at the top of
+    the file, so what stands near its end is then never read."""
+    try:
+        rows = query(settings, MARKETS_CUT_SQL)
+    except UpdateError as error:
+        say("Whether the markets reach the end of the file could not be asked: %s" % error)
+        return 0
+    if not rows or len(rows[0]) != 2 or not rows[0][0].isdigit() or int(rows[0][0]) < MARKETS_CUT_NIGHTS:
+        return 0
+    nights, whole = rows[0]
+    say("FAILED: Haul's markets have not reached the end of Spansh's file on any of the last %s nights%s. They "
+        "stop at %s UTC. Stations near the end keep old prices, and ones that are gone are still listed. To give "
+        "the markets more time, put a later time in %s, for example EDFINDER_MARKETS_STOP_AT=05:00. The galaxy "
+        "update waits for them." % (
+            nights, " (the last time was the night of %s)" % whole if whole else "", settings.markets_stop_at,
+            HERE / "deploy.conf"))
+    return 1
+
+
+def stands_still(what: str, made: Optional[datetime], now: datetime) -> int:
+    """Say so when Spansh has made no new file for days: 1, and an email follows.
+    Until then a night with nothing new is a good one."""
+    if made is None or now - made <= STANDS_STILL_AFTER:
+        return 0
+    say("FAILED: Spansh has made no new %s since %s, %d days ago. ED-Finder goes by what it said then. "
+        "There is nothing to do on this machine: the first run after Spansh's next file puts it right."
+        % (what, when_text(made), (now - made).days))
+    return 1
+
+
+def state_files_stand_still(settings: Settings, now: datetime) -> int:
+    """The same for the files that the state refresh loaded last. Said here and not
+    by the refresh itself: the markets are not kept after a refresh that failed."""
+    loaded = fetch.read_record(settings.state_directory / "last-load.json").get("loaded")
+    files = [one for one in loaded if isinstance(one, dict) and one.get("url")] if isinstance(loaded, list) else []
+    return max([stands_still(fetch.file_name(one["url"]), published(one), now) for one in files], default=0)
+
+
 def cmd_markets(settings: Settings, now: Optional[datetime] = None) -> int:
+    """Keep Haul's markets, and say what has stood still for days."""
+    now = (now or right_now()).astimezone(timezone.utc)
+    code = keep_markets(settings, now)
+    still = state_files_stand_still(settings, now)
+    return code or still
+
+
+def keep_markets(settings: Settings, now: datetime) -> int:
     """Keep Haul's markets from the state refresh's stations file, until the
     stop time."""
     folder = settings.state_directory
@@ -822,7 +894,6 @@ def cmd_markets(settings: Settings, now: Optional[datetime] = None) -> int:
         say("Haul's markets: there is no %s in %s yet; the state refresh downloads it. "
             "Nothing done." % (STATIONS_FILE, folder))
         return 0
-    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     minutes = minutes_until(settings.markets_stop_at, now)
     if minutes < 1:
         return no_time_for_markets(settings, now.date())
@@ -841,6 +912,7 @@ def cmd_markets(settings: Settings, now: Optional[datetime] = None) -> int:
         code = run_job(settings, "markets", version, None, STATIONS_FILE, extra)
         if code == 0:
             fetch.write_record(settings.markets_record, {"ran": now.date().isoformat()})
+            return markets_cut_off(settings)
         return finished(code, "markets")
 
 
@@ -983,12 +1055,10 @@ def cmd_apply(settings: Settings, mode: str, limit: Optional[int],
         if mode == "run" and settings.url and not applied:
             check_reach(settings, url, version)
         if mode == "run" and limit is None and applied:
-            if not settings.scores:
-                say("Spansh has published nothing new since the last update. Nothing to do.")
-                return 0
             say("Spansh has published nothing new since the last update. "
-                "Looking at the waiting list ...")
-            return finished(run_job(settings, "score", version, None), "Find-row update")
+                + ("Looking at the waiting list ..." if settings.scores else "Nothing to do."))
+            code = finished(run_job(settings, "score", version, None), "Find-row update") if settings.scores else 0
+            return code or stands_still("galaxy file", covered_until(settings), right_now())
 
         name = fetch.file_name(url)
         target = settings.path(name)

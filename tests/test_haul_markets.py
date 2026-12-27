@@ -274,6 +274,26 @@ def test_a_run_cut_short_keeps_what_it_wrote_removes_nothing_and_the_next_carrie
     assert rest.stations_removed == 1 and held(pi) == expected(records)
 
 
+def test_the_launcher_counts_the_nights_since_a_run_read_the_whole_file(pi):
+    """deploy/galaxy_update.py asks it after each run: the third night in a row is a failure."""
+    from tests.test_galaxy_update_launcher import tool
+
+    def night(day: int, hour: int, whole: bool) -> tuple:
+        pi.connection.execute(
+            "INSERT INTO v3_state.haul_market_fill (file_modified_at, started_at, finished_at) "
+            "VALUES (%(at)s, %(at)s, CASE WHEN %(whole)s THEN %(at)s::timestamptz + interval '20 minutes' END)",
+            {"at": datetime(2026, 12, day, hour, tzinfo=timezone.utc), "whole": whole})
+        return pi.one(tool.MARKETS_CUT_SQL)
+
+    pi.connection.execute("DELETE FROM v3_state.haul_market_fill")
+    assert pi.one(tool.MARKETS_CUT_SQL) == (0, "")
+    assert [night(1, 4, False), night(2, 4, False)] == [(1, ""), (2, "")]
+    assert night(3, 4, True) == (0, "2026-12-03")
+    # Twice on one day is one night.
+    assert [night(4, 4, False), night(4, 9, False), night(5, 4, False)] == [
+        (1, "2026-12-03"), (1, "2026-12-03"), (2, "2026-12-03")]
+
+
 def test_a_change_to_the_construction_list_writes_every_station_again(pi, monkeypatch):
     records = list(pi.records.values())
     first = run(pi, records)

@@ -450,6 +450,31 @@ def test_a_drive_that_is_not_there_is_left_out():
     assert list(tool.drives(set(), room)) == ["drive /"]
 
 
+def test_the_drives_are_the_ones_the_backups_really_go_to(tmp_path, monkeypatch):
+    """On the Pi the backups are not in the usual folder. That one is on the system's
+    drive there, so the backups' own was never looked at."""
+    def room(folder):
+        return 12000 * 10**9, 0, (100 if folder == "/mnt/backup" else 6000) * 10**9
+
+    monkeypatch.delenv("EDFINDER_BACKUP_DIR", raising=False)
+    monkeypatch.delenv("EDFINDER_BACKUP_DATA_DIR", raising=False)
+    monkeypatch.setattr(tool, "HERE", tmp_path)
+    assert [folder for _, folder in tool.folders()] == ["/", "/srv/data", "/var/backups/edfinder"]
+    assert tool.drives(set(), room) == {}
+    (tmp_path / "deploy.conf").write_text('# where\nEDFINDER_BACKUP_DIR="/mnt/backup"\n', encoding="utf-8")
+    assert tool.drives(set(), room) == {
+        "drive /mnt/backup": "The backups' drive is nearly full: 100 GB free of 12000 GB (/mnt/backup)."}
+    monkeypatch.setenv("EDFINDER_BACKUP_DIR", "/elsewhere")
+    assert tool.folders()[-1] == ("the backups' drive", "/elsewhere")
+
+
+def test_the_drives_go_by_the_names_the_other_tools_know_them_by():
+    from tests.test_pi_report import tool as report
+
+    assert {key: usual for _, key, usual in tool.FOLDERS} == {
+        key: report.DEFAULTS[key] for key in ("EDFINDER_BACKUP_DATA_DIR", "EDFINDER_BACKUP_DIR")}
+
+
 @pytest.mark.parametrize("known, read, hot", [
     (set(), ["80000", "82500", "81000"], "80 C."),
     (set(), ["85000", "79900"], None),
