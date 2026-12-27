@@ -1191,16 +1191,16 @@ describe('economies on the system layout', () => {
       'data-economy-chart',
       'links',
     );
-    cleanup();
+  });
 
-    // Anything else kept under the name is set aside for the default.
+  it('sets anything else kept under that name aside for the default', async () => {
     localStorage.setItem(STORED, 'pie');
-    const again = render(SystemPane, realProps());
+    const { container } = render(SystemPane, realProps());
     await openView();
     expect(
       screen.getByRole('combobox', { name: /^Charts:/ }),
     ).toHaveDisplayValue('Main ports');
-    expect(barFor(again.container, 'site-31')).toHaveAttribute(
+    expect(barFor(container, 'site-31')).toHaveAttribute(
       'data-economy-chart',
       'main',
     );
