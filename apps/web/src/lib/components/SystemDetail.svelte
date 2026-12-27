@@ -41,6 +41,9 @@
   import { systemOverviews } from '$lib/features/plan/overview';
   import { SNAPSHOT_SOL_ID64 } from '$lib/persistence/storage';
   import { colonyProjects } from '$lib/persistence/stores';
+  import { lifeOfBody } from '$lib/features/exobiology/system-life';
+  import { createSystemLife } from '$lib/features/exobiology/system-life.svelte';
+  import SystemLife from '$lib/features/exobiology/SystemLife.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { windowRem } from '$lib/look/window-width';
   import SystemMap from '$lib/system-map/SystemMap.svelte';
@@ -274,6 +277,11 @@
     return `${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)} ly`;
   });
   const places = createMyPlaces();
+  /** What lives here, for one who is signed in: the site knows of no planet's
+   * life for anybody else. */
+  const life = createSystemLife(() => String(id64));
+  const lifeAt = (bodyKey: string): string | null =>
+    life.life ? lifeOfBody(life.life, bodyKey) : null;
   /** From them and their carriers, and always from Sol: with nothing known of
    * them, it is all there is to say. */
   const away = $derived.by(() => {
@@ -498,6 +506,9 @@
   const selectedBody = $derived(
     detail.data?.bodies.find((body) => body.bodyKey === selectedBodyKey) ??
       null,
+  );
+  const selectedLife = $derived(
+    selectedBody ? lifeAt(selectedBody.bodyKey) : null,
   );
   const selectedNode = $derived(
     selectedBodyKey && mapTree
@@ -840,6 +851,8 @@
         {headingId}
         onSourceChange={updateFactsSource}
       />
+      <!-- It comes late, and pushes nothing down but the member's history. -->
+      <SystemLife of={life} onbody={showBody} />
       {#if history}
         <YourHistory {history} bodies={detail.data.bodies} />
       {/if}
@@ -946,6 +959,12 @@
                             'None recorded'}
                         </dd>
                       </div>
+                      {#if selectedLife}
+                        <div class="body-ring-list" data-body-life>
+                          <dt>Life</dt>
+                          <dd><p class="alive">{selectedLife}</p></dd>
+                        </div>
+                      {/if}
                       {#if selectedNode}
                         {@const slots = groundSlotsInWords(selectedNode)}
                         {#if slots}
@@ -1030,6 +1049,7 @@
                           (mark) => mark !== null,
                         )
                       : []}
+                    {@const alive = lifeAt(body.bodyKey)}
                     <li>
                       <button
                         type="button"
@@ -1045,6 +1065,7 @@
                           /></strong
                         >
                         <span>{bodyClass(body)}</span>
+                        {#if alive}<span class="alive">{alive}</span>{/if}
                         {#each marks as mark (mark)}<span class="journal-mark"
                             >{mark}</span
                           >{/each}
@@ -1462,5 +1483,12 @@
   .journal-mark {
     color: var(--text-muted);
     white-space: normal;
+  }
+  .alive {
+    color: var(--ok);
+    white-space: normal;
+  }
+  .alive::first-letter {
+    text-transform: uppercase;
   }
 </style>
