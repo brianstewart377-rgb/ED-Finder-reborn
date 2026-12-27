@@ -174,17 +174,22 @@ Once you have scanned it, EDMC's main window has a table of its planets with lif
 go to first on top and in bold. There is nothing to switch on, and it does not matter whether you
 start the game or EDMC first:
 
-| | | | | |
-|---|---|---|---|---|
-| **C 2** | **Stratum Tectonicas and 1 more** | **likely 104 M** | **812 ls** | **0.36 g** |
-| D 4 | 1 in 10 for Concha Aureolas | about 48 M | 37,885 ls | 0.21 g |
-| A 2 | Stratum Tectonicas | 1 in 7: 95 M | 642 ls | 0.43 g |
-| B 7 | Little here · walked on already | little: 2 M | 640 ls | 0.18 g |
+| | | | |
+|---|---|---|---|
+| **C 2** | **21 M, or 104 M with the bonus**<br>**Likely Stratum Tectonicas and 1 more · not walked on** | **812 ls** | **0.36 g** |
+| A 2 | 1 in 7: Stratum Tectonicas 19 M, or 95 M with the bonus, else Bacterium<br>Not walked on | 642 ls | 0.43 g |
+| D 4 | 8.9 to 10 M, or 45 to 52 M with the bonus<br>1 in 10 for Concha Aureolas · walked on already | 37,885 ls | 0.21 g |
 
-The money has the first-time bonus in it where nobody has walked, by the game's own word: that is
-five times as much, and the line above says **the ×5 counted in**. A planet that says **walked on
-already** is counted without it. `ls` is how far it is from the star you arrive at, and `g` its
-gravity. From 1 g on it says **heavy**. These are the figures of the panel over the game.
+**What it pays** is all the life on the planet together, each kind once, by Vista Genomics' list. It is one
+pair of figures, and ED-Finder's Exobiology page says it in the same words: without the first-time bonus,
+and with it, which is five times as much. Where it can be several sums it says from what to what.
+
+The bonus goes to the first who **sells** a species there, not to the first who walks there. So the second
+figure is there for a planet that says **walked on already** too: somebody may have walked there and sold
+nothing. Nobody knows before you sell. Where people live or build in the system there is no bonus, and
+no word of one: the game says how many live there, and a station you dock at says it too.
+
+`ls` is how far it is from the star you arrive at, and `g` its gravity. From 1 g on it says **heavy**.
 
 **First** goes by a plain rule: nobody has walked there; then what the life on it pays; of
 planets within 1 million of each other a light one before a heavy one; then the nearer.
@@ -223,15 +228,16 @@ The game's map names only the kind, "Bacterium", and not which one. The plugin s
 where that is nearly sure, by the planet's own kind, air, volcanism, warmth and weight: on planets like
 it players found that species at least 95 times in 100. **likely** is there until the game has said it
 itself, at your first sample or when you look at it with the composition scanner. Tried on 48,000 finds it
-could name two of three, and 99.7 of 100 of those were right. Where it can be one of several, it says **up to**, for the
-best paid of those.
+could name two of three, and 99.7 of 100 of those were right. Where it can be one of several, it says from what
+to what those pay. The figures of the kinds stand below the words **with the bonus**. A species that somebody
+had logged there before you has none, and says **no bonus**.
 
 After your first scan of a plant the game has said which species it is, and there is one
 figure. When you have all three samples it says **done**, and the planet how many kinds are left. It
 stands on top until you leave it, and below it only the one to go to next.
 
 When there is nothing more to do it says `No life signals reported in this system` or
-`Nothing left to sample in this system`. At most four planets are shown. They are cleared by your next
+`Nothing left to sample in this system`. At most three planets are shown. They are cleared by your next
 jump. If you die before you sell, what you had sampled there is to be done again.
 
 All of it comes from the lines the game writes on this PC, but for one word: at one of
@@ -285,13 +291,11 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   not there while you are docked. The older EDMCOverlay has
   the first of these in plain lines, low on the right.
   - **The planet you are at**, or have just mapped: whether anyone has walked there, each kind of
-    life with a box for each of its three samples, and what it pays. Where nobody has walked the
-    first-time bonus is counted in, and it says **×5**: the game's word that nobody has is no
-    promise that the bonus is paid, but it nearly always was. **Up to** is for the best paid
-    species of a kind, until your first sample says which one it is.
-  - **The other planets with life**, the best first, each with what its life pays (`likely 104 M`,
-    `1 in 7: 95 M`, `about 48 M`, `little: 8 M`) or, where that is not known, its signals; and **the
-    next system**. Here the bonus is counted in where nobody has walked: the panel says **×5 counted in**.
+    life with a box for each of its three samples, and what it pays: the same figures, in the same
+    words, as in EDMC's window.
+  - **The other planets with life**, the best first, each with what its life pays (`104 M with the
+    bonus`, `1 in 7: 95 M with the bonus`) or, where that is not known, its signals, and whether
+    anyone has walked there; and **the next system**. There is no room for both figures here.
   - **Your carrier's clock**, to the second.
   - **Unsold samples on board**, once they are worth more than 100 million: what you would lose if
     you died, and the nearest system to sell them in. As above it needs **Send my exploration to

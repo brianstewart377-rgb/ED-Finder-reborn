@@ -112,8 +112,8 @@ def a_build(view, **more):
 def test_nothing_runs_out_of_its_panel():
     long = "An Extraordinarily Long Name For One Orbital Outpost WWWWWW"
     kinds = tuple(panels.Sampled(long, n % 4, "up to 95.5 M", n == 3) for n in range(9))
-    spot = panels.Spot(long, False, 9, "387,885 ls", "12.31 g", True, "codex: new species", kinds, "up to 1000 M", 0,
-                       "likely %s and 8 more" % long, "likely 2000 M")
+    spot = panels.Spot(long, False, 9, "387,885 ls", "12.31 g", True, "codex: new species", kinds, "123 to 1000 M, or 617 to 5000 M with the bonus", 0,
+                       "likely %s and 8 more" % long, "617 to 5000 M with the bonus")
     stop = types.SimpleNamespace(title=long * 3, whose=long, where=long, buy=long * 5, gone=long * 2)
     clocks = (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", -1.0))
     view = plugin.tracker.View()
@@ -134,7 +134,7 @@ def test_nothing_runs_out_of_its_panel():
 
 def test_the_example_shows_every_part_and_fits_under_its_lowest_place():
     drawn = panels.system_panel(panels.EXAMPLE).drawn("x-", 0, 0)
-    assert {"C 2", "Not walked on: ×5", "Codex: new species", "Stratum Tectonicas", "95 M", "Then D 4", "Next: Achenar",
+    assert {"C 2", "Not walked on", "21 to 29 M, or 103 to 147 M with the bonus", "with the bonus", "Codex: new species", "Stratum Tectonicas", "95 M", "Then D 4", "Next: Achenar",
             "3 jumps, copied", "6:12", "312 M"} <= {one.text for one in drawn.values() if isinstance(one, panels.Words)}
     lowest = over.PanelPlace(over.RIGHT, 0, 99).corner()[1]
     assert lowest * 1080 / over.HIGH + drawn["x-b00"].high <= 1080
@@ -190,19 +190,19 @@ def test_an_overlay_without_groups_still_gets_the_panel(flying, monkeypatch):
 def test_the_planets_and_then_the_one_they_are_at(flying):
     flying.look()
     said = words(flying.screen)
-    # What it pays comes with the bonus where nobody has walked, and the panel says so.
-    assert said[:4] == ["Planets with life", "×5 counted in", "A 2", "likely 104 M"] and "×5" in said
+    # There is no room for both sums in a list: the one with the bonus says that it is that.
+    assert said[:4] == ["Planets with life", "A 2", "104 M with the bonus", "Not walked on"]
     assert "Likely Stratum Tectonicas and 4 more" in said and "5 signals" not in said
     flying.say(near(2))
     flying.look()
     said = words(flying.screen)
-    assert said[0] == "A 2" and {"likely 104 M", "Likely Stratum Tectonicas and 4 more", "5 signals of life", "map it to see which"} <= set(said)
+    assert said[0] == "A 2" and {"21 M, or 104 M with the bonus", "Likely Stratum Tectonicas and 4 more", "5 signals of life", "map it to see which"} <= set(said)
     # Its map takes the place of all that.
     flying.say(mapped(2, "Stratum", "Bacterium"))
     flying.look()
     said = words(flying.screen)
-    assert said[0] == "A 2" and not any("4 more" in one or "map it" in one for one in said) and "Not walked on: ×5" in said and "Then A 1" in said
-    assert said.index("Stratum Tectonicas") < said.index("Bacterium") and "likely 95 M" in said
+    assert said[0] == "A 2" and not any("4 more" in one or "map it" in one for one in said) and "Not walked on" in said and "Then A 1" in said
+    assert said.index("with the bonus") < said.index("Stratum Tectonicas") < said.index("Bacterium") and "likely 95 M" in said
 
 
 def test_the_samples_are_counted_as_the_games_tool_counts_them(flying):
@@ -227,7 +227,7 @@ def test_after_their_own_walk_nobody_else_had_walked_there(flying):
     """The game's next scan says that somebody has: it is them (seen eight times in one PC's journals)."""
     flying.say(mapped(2, "Stratum"), near(2), {"event": "Disembark", "OnPlanet": True, "SystemAddress": HOME_ADDRESS, "BodyID": 2})
     flying.say(*planet("A 2", 2, life=1, walked=True))
-    assert flying.life.spots_now(4)[0].walked is False and flying.life.spots_now(4)[0].worth == "likely 95 M"
+    assert flying.life.spots_now(4)[0].walked is False and flying.life.spots_now(4)[0].pays == "19 M, or 95 M with the bonus"
     # Also after they have been away.
     flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 2", 2, life=1, walked=True), mapped(2, "Stratum"), near(2))
     assert flying.life.spots_now(4)[0].walked is False
@@ -237,7 +237,7 @@ def test_after_their_own_walk_nobody_else_had_walked_there(flying):
     assert flying.life.spots_now(4)[0].walked is True
     # And a species that was logged there before pays its price once.
     flying.say(near(2), {**sampled(2, "Stratum", "Log"), "WasLogged": True})
-    assert [kind.pays for kind in flying.life.spots_now(4)[0].kinds] == ["19 M"]
+    assert [kind.pays for kind in flying.life.spots_now(4)[0].kinds] == ["19 M, no bonus"]
 
 
 def test_a_planet_that_is_not_mapped_says_that_more_is_there(flying):
@@ -246,7 +246,7 @@ def test_a_planet_that_is_not_mapped_says_that_more_is_there(flying):
     said = words(flying.screen)
     assert "and 4 more" in said and "map it to see which" in said
     # No sum where a part of it is not known.
-    assert flying.life.spots_now(4)[0].worth == ""
+    assert flying.life.spots_now(4)[0].pays == ""
 
 
 def test_counting_bodies_hides_no_build_and_a_side_chosen_before_is_kept(flying):
@@ -279,7 +279,7 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
     said = words(flying.screen, "edfinder-tracker-")
     assert "Next stop 1 of 3: Dawes Hub" in said and not words(flying.screen)
     # The best planet waits in a line; what to load would be another thing to do than the stop.
-    assert said[-2:] == ["Life here too: A 2", "likely 104 M"] and "Buy here" not in said
+    assert said[-1] == "Life here too: A 2, 104 M with the bonus" and "Buy here" not in said
     # Not for one who has switched the planets off.
     flying.choices[over.HERE_SETTINGS[0]] = over.NO
     flying.look()
@@ -289,7 +289,7 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
     # At the planet that the site is on it is the same; mapped, the planet is what they are there for.
     flying.say(near(2))
     flying.look()
-    assert "Life here too: A 2" in words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
+    assert "Life here too: A 2, 104 M with the bonus" in words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
     flying.say(mapped(2, "Stratum"))
     flying.look()
     assert words(flying.screen)[0] == "A 2" and not words(flying.screen, "edfinder-tracker-")
@@ -348,7 +348,7 @@ def test_a_note_when_the_third_sample_is_taken_and_then_it_goes(flying):
     flying.look()
     title, said = notes(flying.screen)
     assert title.startswith("Stratum") and title.endswith(": all three samples") and said.endswith("1 kind left here")
-    assert "with the ×5 bonus" in said
+    assert said.startswith("19 M, or 95 M with the bonus · ")
     flying.look(over.NOTE_SECONDS)
     assert notes(flying.screen) == [] and words(flying.screen)
 
@@ -405,7 +405,7 @@ def test_as_they_jump_away_from_something_good_that_is_said_once(flying):
     flying.say(away())
     flying.look()
     # The figure is the one the panel has for that planet.
-    assert notes(flying.screen) == ["You are leaving A 2 behind", "Likely 104 M with the ×5 bonus · 812 ls · 0.24 g"]
+    assert notes(flying.screen) == ["You are leaving A 2 behind", "21 M, or 104 M with the bonus · 812 ls · 0.24 g"]
     flying.look(9)
     # The jump was called off and is made after all.
     flying.say(away())

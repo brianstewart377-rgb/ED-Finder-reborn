@@ -43,46 +43,48 @@ SYSTEM = [jumped(HOME_ADDRESS, name=HOME), honk(3), *planet("A 1", 1), *planet("
 
 def test_the_table_says_where_to_go_first_and_what_it_pays(flying):
     head, rows = flying(*SYSTEM)
-    assert head == "Best so far, the ×5 counted in"
+    assert head == "Best so far"
     head, rows = flying(found(3))
-    assert head == "Planets with life, best first, the ×5 counted in" and [row.name for row in rows] == ["A 2", "A 1", "A 3"]
+    assert head == "Planets with life, best first" and [row.name for row in rows] == ["A 2", "A 1", "A 3"]
     # The same figure as the panel over the game has.
     _, spots, _, _ = flying.life.spots_now(4)
-    assert [row.pays for row in rows] == [spot.in_short for spot in spots] and rows[0].pays.startswith("likely ")
-    assert rows[0].what == "Stratum Tectonicas and 4 more" and (rows[0].far, rows[0].weight) == ("812 ls", "0.24 g")
-    assert rows[2].what.endswith(" · walked on already") and "walked" not in rows[0].what + rows[1].what
+    assert [row.what.split("\n")[0] for row in rows] == [spot.pays for spot in spots]
+    assert rows[0].what == "21 M, or 104 M with the bonus\nLikely Stratum Tectonicas and 4 more · not walked on" and (rows[0].far, rows[0].weight) == ("812 ls", "0.24 g")
+    assert rows[2].what.endswith(" · walked on already") and "walked on already" not in rows[0].what + rows[1].what
 
 
 def test_at_a_planet_its_kinds_with_the_samples_and_then_the_next(flying):
     flying(*SYSTEM, found(3), mapped("Stratum", "Bacterium", name="A 2", number=2), near("ApproachBody", 2))
     head, rows = flying({**sampled(scan="Log", number=2), "Species_Localised": "Stratum Tectonicas"})
-    assert head == "" and rows[0].name == "A 2" and rows[0].what.startswith("2 kinds left · not walked on, the ×5 counted in")
-    assert (rows[1].name, rows[1].what, rows[1].pays, rows[1].far) == ("", "Stratum Tectonicas", "95 M", "1 of 3")
-    assert rows[2].what.startswith("Bacterium") and rows[2].far == ""
-    assert rows[3].name == "then A 1" and rows[4].what == "and 1 more"
+    assert head == "" and rows[0].name == "A 2" and rows[0].what.startswith("21 M, or 104 M with the bonus\n2 kinds left · not walked on")
+    assert rows[1] == ("", "", "with the bonus", "", "")
+    assert (rows[2].name, rows[2].what, rows[2].pays, rows[2].far) == ("", "Stratum Tectonicas", "95 M", "1 of 3")
+    assert rows[3].what.startswith("Bacterium") and rows[3].far == ""
+    assert rows[4].name == "then A 1" and rows[5].what == "and 1 more"
     _, rows = flying(sampled(number=2), sampled("Bacterium", "Bacterial_01", number=2))
-    assert rows[0].what == "nothing left here" and {rows[1].far, rows[2].far} == {"done"}
+    assert rows[0].what == "Nothing left here · not walked on" and {rows[2].far, rows[3].far} == {"done"}
 
 
 @pytest.mark.parametrize("spot, what", [
-    (Spot("A", False, 3), "3 signals"), (Spot("A", None, None), "Life not counted"), (Spot("A", True, 1), "1 signal · walked on already"),
-    (Spot("A", False, 1, likely="1 in 7: Stratum Tectonicas", in_short="1 in 7: 95 M"), "Stratum Tectonicas"),
-    (Spot("A", False, 5, likely="1 in 10 for Concha Aureolas", in_short="about 48 M"), "1 in 10 for Concha Aureolas"),
-    (Spot("A", False, 1, likely="likely good"), "Likely good"), (Spot("A", False, 1, likely="little here"), "Little here"),
-    (Spot("A", False, 2, likely="likely Stratum Tectonicas and 1 more", new="codex: new species"),
-     "Stratum Tectonicas and 1 more · codex: new species")], ids=str)
+    (Spot("A", False, 3), "3 signals · not walked on"), (Spot("A", None, None), "Life not counted"), (Spot("A", True, 1), "1 signal · walked on already"),
+    (Spot("A", False, 1, likely="1 in 7: Stratum Tectonicas", named=True, pays="1 in 7: Stratum Tectonicas 19 M, or 95 M with the bonus, else Bacterium"),
+     "1 in 7: Stratum Tectonicas 19 M, or 95 M with the bonus, else Bacterium\nNot walked on"),
+    (Spot("A", True, 5, likely="1 in 10 for Concha Aureolas", pays="10 M, or 48 M with the bonus"),
+     "10 M, or 48 M with the bonus\n1 in 10 for Concha Aureolas · walked on already"),
+    (Spot("A", None, 1, likely="likely good"), "Likely good"), (Spot("A", None, 1, likely="little here"), "Little here"),
+    (Spot("A", None, 2, likely="likely Stratum Tectonicas and 1 more", new="codex: new species"),
+     "Likely Stratum Tectonicas and 1 more · codex: new species")], ids=str)
 def test_what_lives_there_in_the_words_of_the_panel(spot, what):
     _, [row] = planets.table(None, [spot], 0, "")
-    assert row.what == what and row.pays == spot.in_short
+    assert row.what == what and row.pays == ""
 
 
 def test_the_line_above_is_true_of_every_planet_below_it():
     def head(*spots):
         return planets.table(None, list(spots), 0, "")[0]
-    paid = {"likely": "likely Stratum Tectonicas", "in_short": "likely 19 M"}
+    paid = {"likely": "likely Stratum Tectonicas", "pays": "19 M, or 95 M with the bonus"}
     walked, unknown = Spot("A 1", True, 1, **paid), Spot("A 2", False, None)
     assert head(walked) == "A planet with life" and head(walked, walked) == "Planets with life, best first"
-    assert head(walked, Spot("A 3", False, 1, **paid)) == "Planets with life, best first, the ×5 counted in"
     assert head(walked, unknown) == "Planets here, best first" and head(unknown) == "Life not counted yet"
 
 
