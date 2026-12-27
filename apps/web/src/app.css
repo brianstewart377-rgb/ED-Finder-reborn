@@ -897,7 +897,8 @@ h2 {
 .account-status {
   color: var(--muted);
 }
-.commander-link {
+.commander-link,
+.account-checking {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -954,7 +955,7 @@ h2 {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .workspace-header .commander-link {
+  .workspace-header :is(.commander-link, .account-checking) {
     justify-content: center;
     min-width: 2.5rem;
   }

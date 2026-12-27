@@ -2,7 +2,8 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
-  import PlanChooser from '$lib/features/plan/PlanChooser.svelte';
+  import LateNotice from '$lib/components/LateNotice.svelte';
+  import { late, LatePart } from '$lib/components/late-part.svelte';
   import PlanWorkspace from '$lib/features/plan/PlanWorkspace.svelte';
   import {
     readFindAdvice,
@@ -52,6 +53,20 @@
       return null;
     }
   });
+  // Which systems there are to choose from is a page of its own, with a good
+  // deal of other pages' code. Who opens a plan does not wait for it.
+  const chooser = new LatePart(() =>
+    import('$lib/features/plan/PlanChooser.svelte').then(
+      (part) => part.default,
+    ),
+  );
+  $effect(() => {
+    if (
+      !systemId &&
+      (choosing || rawSystem !== null || $selectedSystem.hydrated)
+    )
+      void chooser.wanted();
+  });
   $effect(() => {
     if (
       systemId &&
@@ -75,10 +90,15 @@
       {advice}
       onadviceaway={takeAdviceAway}
     />{/key}
-{:else}
-  <PlanChooser
+{:else if chooser.here}
+  <chooser.here
     problem={!choosing && rawSystem !== null
       ? 'That is not a system number. Choose a system below.'
       : null}
   />
+{:else}
+  <main class="product-page"><p role="status">Reading your systems…</p></main>
+  {#if late.missing}
+    <LateNotice words="The list of your systems could not be fetched." />
+  {/if}
 {/if}

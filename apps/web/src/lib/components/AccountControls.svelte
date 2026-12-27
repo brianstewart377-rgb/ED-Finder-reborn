@@ -15,7 +15,14 @@
 
 <section class="account-controls" aria-label="Commander account">
   {#if $auth.loading}
-    <span class="account-status" role="status">Checking your sign-in…</span>
+    <!-- As high and, in a narrow window, as wide as what comes in its place, so
+         that the page under the header does not jump. -->
+    <span class="account-status account-checking" role="status">
+      <span class="commander-person" aria-hidden="true"
+        ><UserRound size={17} /></span
+      >
+      <span class="commander-names">Checking your sign-in…</span>
+    </span>
   {:else if $auth.error}
     <span class="account-status" role="status">Sign-in not checked</span>
     <button

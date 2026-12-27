@@ -137,6 +137,9 @@
       margin-left: 0.3em;
       border: 1px solid currentColor;
       border-radius: 50%;
+      /* Never a heading's own font: its lighter weight would be fetched for
+         this one sign. */
+      font-family: var(--font-sans);
       font-size: 0.7em;
       font-weight: 600;
       line-height: 1.15em;

@@ -114,4 +114,26 @@ describe('The menu on a phone', () => {
       cy.location('pathname').should('eq', '/account');
       theMenuIsAtHand('on Account');
     });
+
+  it('leaves the page where it is once it is known who is here', () => {
+    cy.viewport(390, 844);
+    aSignedOutVisitor();
+    cy.intercept('GET', '/api/v1/auth/session', {
+      fixture: 'journeys/haul/session-member.json',
+      delay: 1500,
+    });
+    plansStayInTheBrowser();
+    cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+    cy.intercept('GET', '/api/v1/auth/identities', { body: [] });
+    cy.intercept('GET', '/api/v1/auth/commanders', { body: [] });
+    cy.intercept('GET', '/api/v1/journal/send-again', { files: 0 });
+    visit('/account');
+    const place = () =>
+      cy.get('main').then(([page]) => page.getBoundingClientRect().top);
+    cy.get('.account-checking').should('exist');
+    place().then((before) => {
+      cy.get('.commander-link').should('be.visible');
+      place().should('equal', before);
+    });
+  });
 });
