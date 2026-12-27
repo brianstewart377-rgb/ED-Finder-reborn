@@ -17,11 +17,12 @@ services:
       # copy of a new build runs against the same database and must not.
       CARRIER_READER_ENABLED: ${EDFINDER_CARRIER_READER:?set by edfinder_deploy.py}
     volumes:
-      # The folder holding the key that locks members' Frontier keys, shown
-      # read-only. A folder, not one file, so a key file made later is there
-      # without a restart. The deploy tool checks it exists and is closed to
-      # other users before this is started; the backup never copies it. The
-      # live site is shown the real folder; the test copy is shown an empty one.
+      # The folder holding the key that locks members' Frontier keys, and the one
+      # that messages to members' phones are signed with, shown read-only. A
+      # folder, not one file, so a key file made later is there without a
+      # restart. The deploy tool checks it exists and is closed to other users
+      # before this is started; the backup never copies it. The live site is
+      # shown the real folder; the test copy is shown an empty one.
       - ${EDFINDER_KEYS_DIR:?set by edfinder_deploy.py}:/run/edfinder-keys:ro
     expose:
       - "8000"

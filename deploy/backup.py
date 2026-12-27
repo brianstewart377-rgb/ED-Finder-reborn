@@ -139,7 +139,8 @@ DEFAULTS: Dict[str, str] = {
     # The folder where this machine keeps its passwords and keys. Never
     # copied (the backup drive is not locked): only the names of what is in it
     # are noted. Empty: there is no such folder. /etc/edfinder-keys, where the
-    # carrier link's lock key goes, is always kept out as well.
+    # carrier link's lock key and the key for messages on phones are, is always
+    # kept out as well.
     "EDFINDER_BACKUP_SECRETS_DIR": "/etc/edfinder",
     # Room that must still be free on the backup drive after a full backup.
     "EDFINDER_BACKUP_SPARE_GB": "20",
