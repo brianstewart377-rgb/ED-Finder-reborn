@@ -14,6 +14,7 @@
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import FoundList from '$lib/features/explore/FoundList.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { whereNow } from '$lib/features/last-seen/last-seen';
@@ -130,19 +131,25 @@
 </script>
 
 {#if trouble && !answer}
-  <p role="alert" data-testid="exo-unreported-problem">
+  {#snippet again()}<Key kind="main" onclick={() => void look()}>Try again</Key
+    >{/snippet}
+  <Nothing
+    trouble
+    title="These systems could not be looked up"
+    keys={signInEnded(trouble) ? undefined : again}
+    data-testid="exo-unreported-problem"
+  >
     {signInEnded(trouble)
       ? 'Sign in again to see these.'
       : whyNoAnswer(trouble)}
-    {#if !signInEnded(trouble)}<Key onclick={() => void look()}>Try again</Key
-      >{/if}
-  </p>
+  </Nothing>
+{:else if !answer && where.settled && !looking}
+  <Nothing title="Where are you?">
+    ED-Finder does not know where you are. Choose a system to start from on
+    Targets, and look there first.
+  </Nothing>
 {:else if !answer}
-  <p role="status">
-    {where.settled && !looking
-      ? 'ED-Finder does not know where you are. Choose a system to start from on Targets, and look there first.'
-      : 'Looking for systems nobody has reported…'}
-  </p>
+  <p role="status">Looking for systems nobody has reported…</p>
 {:else}
   <div class="summary" data-testid="exo-unreported-total">
     <h2>Systems near {answer.start.name} that nobody has reported</h2>

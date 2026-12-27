@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import { figure, LANGUAGE } from '$lib/words/figures';
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, untrack, type Snippet } from 'svelte';
@@ -667,25 +669,21 @@
       </div>
       {@render actions?.()}
     </header>
-    <p
-      class="state-copy"
-      role="alert"
+    <Nothing
+      trouble
+      title={notFound ? 'No such system' : AVAILABILITY_LABELS.unavailable}
       data-unavailable-fields
       data-availability={notFound ? 'unknown' : 'unavailable'}
     >
       {#if notFound}
-        <strong>{AVAILABILITY_LABELS.unknown}</strong>: we have no system with
-        the ID64 <code>{id64}</code>.
+        We have no system with the ID64 <code>{id64}</code>.
       {:else}
-        <strong>{AVAILABILITY_LABELS.unavailable}</strong>: ED-Finder could not
-        load this system.
+        ED-Finder could not load this system.
       {/if}
-    </p>
-    <button
-      class="secondary-button"
-      type="button"
-      onclick={() => detail.refetch()}>Try again</button
-    >
+      {#snippet keys()}
+        <Key kind="main" onclick={() => detail.refetch()}>Try again</Key>
+      {/snippet}
+    </Nothing>
   {:else if detail.data}
     <header class="system-top">
       <div class="system-title">
@@ -1209,9 +1207,9 @@
           {/if}
         </section>
       {:else}
-        <p class="kit-panel none-here">
+        <Nothing title="No stations">
           No stations are recorded for this system.
-        </p>
+        </Nothing>
       {/if}
     </div>
     <div
@@ -1449,9 +1447,6 @@
   }
   .station-carriers {
     margin-top: 1.25rem;
-  }
-  .none-here {
-    padding: 1.4rem 1.5rem;
   }
 
   .system-map-legend {

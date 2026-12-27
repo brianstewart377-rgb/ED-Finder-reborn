@@ -10,6 +10,7 @@
   import { auth } from '$lib/auth/auth';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import type { Id64 } from '$lib/domain/id64';
   import Term from '$lib/features/explore/Term.svelte';
@@ -123,18 +124,16 @@
     <p class="state-copy" role="status">Reading its factions…</p>
   </Panel>
 {:else if asked.isError && !asked.data}
-  <Panel title="Factions">
-    <div class="failed" role="alert">
-      <p class="state-copy">Its factions could not be read just now.</p>
-      <Key onclick={() => void asked.refetch()}>Try again</Key>
-    </div>
-  </Panel>
+  <Nothing trouble title="Its factions could not be read">
+    ED-Finder did not answer just now.
+    {#snippet keys()}<Key kind="main" onclick={() => void asked.refetch()}
+        >Try again</Key
+      >{/snippet}
+  </Nothing>
 {:else if factions.length === 0}
-  <Panel title="Factions">
-    <p class="state-copy" data-factions-none>
-      Nobody lives here yet, so there are no factions.
-    </p>
-  </Panel>
+  <Nothing title="No factions" data-factions-none>
+    Nobody lives here yet, so there are no factions.
+  </Nothing>
 {:else}
   <div class="factions-tab" data-factions>
     <Panel title="Factions">

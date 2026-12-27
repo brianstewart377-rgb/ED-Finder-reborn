@@ -515,6 +515,11 @@
   .galaxy-map-note p {
     margin: 0.25rem 0;
   }
+  /* That it could not start is red; what to do about it is to be read. */
+  .galaxy-map-note p + p:not(.galaxy-map-problem) {
+    margin-bottom: 0.75rem;
+    color: var(--text);
+  }
   .galaxy-map-problem {
     color: var(--text-muted, inherit);
     font-size: 0.8rem;

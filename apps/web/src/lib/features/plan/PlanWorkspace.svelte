@@ -67,6 +67,8 @@
     type PlannerModel,
     type PlannerSite,
   } from './model';
+  import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
   import PlanAccountNotice from './account/PlanAccountNotice.svelte';
@@ -2310,17 +2312,19 @@
   {#if bodies.isPending || catalogue.isPending}<p role="status">
       Loading planner catalogue and system bodies…
     </p>
-  {:else if bodies.isError || catalogue.isError}<section class="plan-pane">
-      <h2>Planner data unavailable</h2>
-      <p role="alert">The catalogue or system bodies could not be loaded.</p>
-      <button
-        type="button"
-        onclick={() => {
-          void bodies.refetch();
-          void catalogue.refetch();
-        }}>Try again</button
-      >
-    </section>
+  {:else if bodies.isError || catalogue.isError}<Nothing
+      trouble
+      title="The system's bodies could not be read"
+    >
+      Plan needs them to show what can be built here.
+      {#snippet keys()}<Key
+          kind="main"
+          onclick={() => {
+            void bodies.refetch();
+            void catalogue.refetch();
+          }}>Try again</Key
+        >{/snippet}
+    </Nothing>
   {:else if bodies.data}
     {#if advice}
       <FromFind

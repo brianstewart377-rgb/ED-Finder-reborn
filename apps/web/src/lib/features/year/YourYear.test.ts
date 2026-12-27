@@ -194,7 +194,7 @@ describe('without a year to show', () => {
   it('offers no other try where there is too much to add up', async () => {
     asked.mockRejectedValue(new ApiError(422, '/journal/year/2026', {}));
     render(Host, { asked: '2026' });
-    expect(text(await screen.findByRole('alert'))).toBe(
+    expect(text(await screen.findByRole('alert'))).toContain(
       'One of its months has more lines than ED-Finder adds up at once.',
     );
     expect(screen.queryByText('Try again')).toBeNull();

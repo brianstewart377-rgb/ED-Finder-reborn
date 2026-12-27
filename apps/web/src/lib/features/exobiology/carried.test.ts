@@ -297,7 +297,7 @@ describe('what is on board, on a page left open', () => {
     await fireEvent.click(screen.getByRole('tab', { name: 'Flown past' }));
     const problem = await screen.findByTestId('exo-flown-problem');
     expect(problem).toHaveTextContent(
-      /^Sign in again to read your journals\.$/u,
+      /Sign in again to read your journals\.$/u,
     );
     expect(line()).toBeVisible();
     // They have signed in again, in another tab.

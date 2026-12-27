@@ -118,6 +118,10 @@
   gap: 0.6rem;
   margin-bottom: 1rem;
 }
+/* The words at the foot of the page come after it (WordsFoot). */
+.plan-workspace > .kit-nothing {
+  margin-bottom: 2rem;
+}
 .plan-start h2,
 .plan-start p {
   margin: 0;

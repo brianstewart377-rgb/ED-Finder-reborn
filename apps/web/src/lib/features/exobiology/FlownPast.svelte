@@ -12,6 +12,7 @@
   } from '$lib/api/client';
   import { signInEnded } from '$lib/api/while-open';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Switch from '$lib/components/kit/Switch.svelte';
   import FoundList from '$lib/features/explore/FoundList.svelte';
@@ -122,12 +123,19 @@
 </script>
 
 {#if trouble && !answer}
-  <p role="alert" data-testid="exo-flown-problem">
-    {whyNotRead(trouble)}
-    {#if !signInEnded(trouble)}<Key onclick={() => void ask(where.chosen)}
-        >Try again</Key
-      >{/if}
-  </p>
+  {#snippet again()}<Key kind="main" onclick={() => void ask(where.chosen)}
+      >Try again</Key
+    >{/snippet}
+  <Nothing
+    trouble
+    title="Your journals could not be read"
+    keys={signInEnded(trouble) ? undefined : again}
+    data-testid="exo-flown-problem"
+  >
+    {signInEnded(trouble)
+      ? whyNotRead(trouble)
+      : 'ED-Finder did not answer just now.'}
+  </Nothing>
 {:else if answer === null}
   <p role="status">Reading your journals…</p>
 {:else if !answer.read_to}
