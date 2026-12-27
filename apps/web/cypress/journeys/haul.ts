@@ -791,8 +791,13 @@ describe('What a member does on the Haul page', () => {
         nothingScrollsSideways();
         cy.checkA11y('[data-testid=route-box]');
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();
-        cy.get('[data-testid=route-place]').should('have.text', 'All 5 done');
-        cy.get('[data-testid=route-box] [data-testid=route-back]').click();
+        cy.get('[data-testid=route-box]').should('not.exist');
+        cy.get('[data-testid=route-done]')
+          .should('be.visible')
+          .and('contain.text', 'All 5 stops done');
+        nothingScrollsSideways();
+        cy.checkA11y('[data-testid=route-done]');
+        cy.get('[data-testid=route-done] [data-testid=route-back]').click();
         cy.get('[data-testid=route-place]').should('have.text', 'Stop 5 of 5');
         cy.get('[data-testid=route-box] [data-testid=route-off]').click();
         cy.get('[data-testid=route-box]').should('not.exist');

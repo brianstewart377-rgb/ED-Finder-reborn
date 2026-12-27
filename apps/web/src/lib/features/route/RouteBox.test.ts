@@ -335,16 +335,115 @@ describe('the stops sent to EDMC', () => {
     expect([said(0), said(4, 8)]).toEqual([null, null]);
   });
 
-  it('says when it is done, and is gone when it is taken off', async () => {
-    vi.mocked(api.getMyRoute).mockResolvedValue(only(at(4)));
+  it('says in one line that it is done, and goes back or is taken off', async () => {
+    vi.mocked(api.getMyRoute).mockResolvedValue(only(at(3)));
     render(RouteTestHost);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    const line = await screen.findByTestId('route-done');
+    expect(line).toHaveTextContent(/^All 4 stops done/u);
+    expect(screen.queryByTestId('route-box')).toBeNull();
+    await fireEvent.click(within(line).getByRole('button', { name: 'Back' }));
     expect(await screen.findByTestId('route-place')).toHaveTextContent(
-      'All 4 done',
+      'Stop 4 of 4',
     );
-    expect(screen.queryByTestId('route-next')).toBeNull();
-    await fireEvent.click(screen.getByTestId('route-off'));
-    await waitFor(() => expect(screen.queryByTestId('route-box')).toBeNull());
+    expect(screen.queryByTestId('route-done')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    const again = within(await screen.findByTestId('route-done'));
+    await fireEvent.click(again.getByRole('button', { name: 'Take it off' }));
+    await waitFor(() => expect(screen.queryByTestId('route-done')).toBeNull());
     expect(api.takeOffMyRoute).toHaveBeenCalledWith('account-a', at(4));
+  });
+
+  describe('of two commanders', () => {
+    const id = (last: number) => `00000000-0000-4000-8000-0000000000${last}`;
+    const of = (who: typeof ONE, done: number, route_id: string) =>
+      at(done, { commander: who.journal_fid, route_id });
+    /** What the site has, as EDMC or another page changes it. */
+    let there: MyRoute[];
+    const now = async (...routes: MyRoute[]) => {
+      there = routes;
+      fakeChanges.say('stops');
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      fakeChanges.begin();
+      const said = () => ({ routes: there, commanders: [ONE, TWO] });
+      vi.mocked(api.getMyRoute).mockImplementation(async () => said());
+      vi.mocked(api.takeOffMyRoute).mockImplementation(async (_, route) => {
+        there = there.filter((one) => one.route_id !== route.route_id);
+        return said();
+      });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('those that are done share one line and one key, and nothing goes that is not done', async () => {
+      const [first, second] = [of(ONE, 3, id(61)), of(TWO, 3, id(62))];
+      const ended = [first, second].map((one) => ({ ...one, done: 4 }));
+      there = [first, second];
+      render(RouteTestHost);
+      await waitFor(() =>
+        expect(screen.getAllByTestId('route-box')).toHaveLength(2),
+      );
+      // EDMC has moved one on.
+      await now(first, ended[1]);
+      expect(screen.getByTestId('route-done')).toHaveTextContent(
+        /^Test Commander Two: all 4 stops done/u,
+      );
+      expect(screen.getByTestId('route-box')).toHaveTextContent('Stop 4 of 4');
+      await now(...ended);
+      const line = screen.getByTestId('route-done');
+      expect(line).toHaveTextContent(
+        /^Test Commander Two, Test Commander One: all stops done/u,
+      );
+      expect(screen.queryByTestId('route-box')).toBeNull();
+      // Back is for the one that ended last.
+      await fireEvent.click(
+        within(line).getByRole('button', { name: 'Back: Test Commander One' }),
+      );
+      expect(api.moveMyRoute).toHaveBeenLastCalledWith(
+        'account-a',
+        ended[0],
+        3,
+      );
+      await now(first, ended[1]);
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Take it off' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('route-done')).toBeNull(),
+      );
+      expect(there).toEqual([first]);
+      expect(screen.getByTestId('route-box')).toHaveTextContent('Stop 4 of 4');
+    });
+
+    it('go together with one press', async () => {
+      const both = [of(ONE, 3, id(61)), of(TWO, 3, id(62))];
+      there = both;
+      render(RouteTestHost);
+      await waitFor(() =>
+        expect(screen.getAllByTestId('route-box')).toHaveLength(2),
+      );
+      await now(...both.map((one) => ({ ...one, done: 4 })));
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Take them off' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('route-done')).toBeNull(),
+      );
+      expect(there).toEqual([]);
+    });
+
+    it('are not there when the page is opened after they are done', async () => {
+      there = [of(ONE, 4, id(61)), of(TWO, 1, id(62))];
+      render(RouteTestHost);
+      expect(await screen.findByTestId('route-box')).toHaveTextContent(
+        'Your stops: Test Commander Two',
+      );
+      expect(screen.queryByTestId('route-done')).toBeNull();
+    });
   });
 
   it('stays where it is, and says so, when the site does not answer', async () => {
