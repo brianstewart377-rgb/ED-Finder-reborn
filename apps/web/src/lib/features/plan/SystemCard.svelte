@@ -501,7 +501,8 @@
     background: var(--neon-soft);
   }
   .card-name > :global(.copy-text) {
-    margin: -0.3rem 0 -0.3rem -1.5rem;
+    /* The space before it is taken back: it stands as near as on Find. */
+    margin: -0.3rem 0 -0.3rem calc(-1.5rem - 0.28em);
   }
   /* Close under the name: it is about the system, not about its builds. */
   .card-people {
