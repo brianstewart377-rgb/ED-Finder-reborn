@@ -401,9 +401,13 @@ switch it on:
    with, or **Stratum Tectonicas**. They are the two choices of ED-Finder's Exobiology
    page, and the page keeps its own.
 4. If you like, type your jump range and how far away to look. Left empty, the
-   range is your ship's, as the game gives it (50 ly until the game has said),
-   and it looks within 50 ly. The most is 100 ly.
+   range is your ship's, with a full tank and what is in its hold (50 ly until the game has
+   said what you fly), and it looks within 50 ly. The most is 100 ly.
 5. Press **Save**.
+
+The range is less than the one the game calls the most: that is for an empty hold and next to no fuel.
+On a way of several jumps the next star is hardly ever just where you would want it, so the window can say
+`3 or 4 jumps`.
 
 The window names the best two kinds of life on a planet and counts the others: `a Recepta,
 Tussock Stigmasis and 3 more kinds on D 4`. **a Recepta** is one of several species of Recepta:
