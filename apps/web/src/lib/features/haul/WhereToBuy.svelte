@@ -559,14 +559,17 @@
     {:else if stale}
       <p role="status" data-testid="haul-where-stale">
         {together
-          ? 'The builds you are counting, or what they need, have changed since;'
-          : "This build's needs have changed since;"} press Find stations again.
+          ? 'The builds you are counting, or what they need, have changed since.'
+          : "This build's needs have changed since."}
+        {#if underWay}The stops in EDMC are as you sent them. Look again before
+          the next round, and only what is left is in the new ones.{/if}
       </p>
+      {@render lookAgain()}
     {:else if beforeStations}
       <p role="status" data-testid="haul-where-before-stations">
-        This search was made before stations were listed; press Find stations
-        again.
+        This search was made before stations were listed.
       </p>
+      {@render lookAgain()}
     {/if}
     {#if forMap}
       <Key onclick={showOnMap} data-testid="haul-show-on-map">
@@ -893,6 +896,16 @@
     {/if}
   {/if}
 </section>
+
+{#snippet lookAgain()}
+  <Key
+    onclick={() => {
+      nearAsFound();
+      void find(false);
+    }}
+    data-testid="haul-look-again">Look again</Key
+  >
+{/snippet}
 
 <style>
   .where-to-buy h3 {

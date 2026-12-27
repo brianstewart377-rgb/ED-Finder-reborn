@@ -68,7 +68,19 @@
   const tripsText = (count: number): string =>
     count === 1 ? '1 trip' : `${count} trips`;
 
-  /** One after the other: each is a list of its own. */
+  /** The first has theirs, and it did not go through for the second: what each
+   * has now, so that nobody shops from a list that is not meant any more. */
+  const halfSent = $derived.by((): string | null => {
+    if (!route.problem || missing.length !== 1 || route.busy) return null;
+    const [late] = missing;
+    const has = shares.find((share) => share !== late)!;
+    const before = route.before(late.who.fid);
+    const old = before && before.done < before.stops.length;
+    return `${has.who.name} has their part in EDMC. ${late.who.name} does not${old ? ', and still has the stops from before' : ''}.`;
+  });
+
+  /** One after the other: each is a list of its own. Only to who does not have
+   * theirs, so it can be pressed again. */
   async function send(): Promise<void> {
     for (const share of missing) {
       await route.send(stopsOf(own(share), bringTo(own(share))), {
@@ -109,7 +121,7 @@
     {#each instead as words (words)}<p class="quiet">{words}</p>{/each}
   {/if}
   {#if route.problem && missing.length > 0}<p role="alert">
-      {route.problem}
+      {halfSent ? `${halfSent} ` : ''}{route.problem}
     </p>{/if}
   <div class="cards">
     {#each shares as share (share.who.fid)}

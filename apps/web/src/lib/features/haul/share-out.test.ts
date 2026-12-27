@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { HaulSellersAnswer, HaulStop } from '$lib/api/client';
+import type { HaulSellersAnswer, HaulStop, MyRoute } from '$lib/api/client';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
-import { shareOut, type Flyer } from './share-out';
+import { stopsOf } from '$lib/features/route/my-route.svelte';
+import {
+  flyersOf,
+  shareOut,
+  sharesSent,
+  type Flyer,
+  type Share,
+} from './share-out';
 
 const ONE: Flyer = { fid: 'F1', name: 'Test Commander One', hold_t: 784 };
 const TWO: Flyer = { fid: 'F2', name: 'Test Commander Two', hold_t: 1_232 };
@@ -139,5 +146,76 @@ describe('the shopping, shared out between two who fly', () => {
     );
     const both = shareOut(many, [ONE, TWO])!;
     expect(bought(both.flatMap((share) => share.stops))).toEqual(bought(many));
+  });
+});
+
+describe('whose the stops are, once they are sent', () => {
+  const both: [Flyer, Flyer] = [ONE, TWO];
+  const [mine, theirs] = shareOut(real, both)!;
+  const site = {
+    system_id64: '3932277478106',
+    system: 'Shinrarta Dezhra',
+    market_id: 9,
+    station: 'Test Site',
+    goods: [],
+  };
+  const list = (share: Share, more: Partial<MyRoute> = {}): MyRoute => ({
+    route_id: share.who.fid,
+    kind: 'buying',
+    commander: share.who.fid,
+    stops: stopsOf({ stops: share.stops }, [site]),
+    done: 0,
+    sent_at: '2026-12-23T14:00:00Z',
+    ...more,
+  });
+
+  it('is as they were shared out, though a ship is another since, until both are through', () => {
+    expect(
+      sharesSent(
+        real,
+        [list(theirs), list(mine)],
+        [{ ...ONE, hold_t: 400 }, TWO],
+      )?.map((share) => [share.who.fid, share.tonnes]),
+    ).toEqual([
+      ['F1', mine.tonnes],
+      ['F2', theirs.tonnes],
+    ]);
+    const through = (share: Share) =>
+      list(share, { done: share.stops.length + 1 });
+    expect(
+      sharesSent(real, [list(theirs), through(mine)], both),
+    ).not.toBeNull();
+    expect(sharesSent(real, [through(theirs), through(mine)], both)).toBeNull();
+  });
+
+  it('is no share where both have it all, one has none, or it is for something else', () => {
+    const all = (share: Share) => list({ ...share, stops: [...real] });
+    expect(sharesSent(real, [all(mine), all(theirs)], both)).toBeNull();
+    expect(sharesSent(real, [list(mine)], both)).toBeNull();
+    expect(
+      sharesSent(real, [list(mine), list(theirs, { kind: 'trip' })], both),
+    ).toBeNull();
+    expect(
+      sharesSent(real.slice(1), [list(mine), list(theirs)], both),
+    ).toBeNull();
+  });
+
+  it('is for two whose hold is known and hauls, by their names whoever flew last', () => {
+    const commanders = [TWO, ONE].map((one) => ({
+      journal_fid: one.fid,
+      commander_name: one.name,
+    }));
+    const hold = ({ name, hold_t }: Flyer) => ({
+      commander_name: name,
+      hold_size_t: hold_t,
+      hold_size_at: '2026-12-26T20:00:00Z',
+    });
+    expect(flyersOf(commanders, [hold(TWO), hold(ONE)])).toEqual([ONE, TWO]);
+    expect(flyersOf(commanders, [hold(ONE)])).toBeNull();
+    expect(
+      flyersOf(commanders, [hold(ONE), hold({ ...TWO, hold_t: 4 })]),
+    ).toBeNull();
+    expect(flyersOf(commanders.slice(1), [hold(ONE)])).toBeNull();
+    expect(flyersOf(commanders, null)).toBeNull();
   });
 });

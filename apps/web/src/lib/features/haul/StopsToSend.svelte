@@ -45,7 +45,7 @@
     bringTo?: readonly RouteStop[];
     /** No key of its own while they have not been sent: another one sends them. */
     quiet?: boolean;
-    /** Under the key, while they have not been sent. */
+    /** Under the keys, until the first stop is behind them. */
     beside?: Snippet;
   } = $props();
 
@@ -82,7 +82,8 @@
       only={stale ? (sent?.commander ?? whom) : whom}
       note="One stop at a time, in EDMC and at the top of this page."
     />
-    {#if !sent}{@render beside?.()}{/if}
+    <!-- Also beside "Send to ... too", as long as nobody has set off. -->
+    {#if !sent?.done}{@render beside?.()}{/if}
   </div>
 {/if}
 {#if tell && sent && !stale}

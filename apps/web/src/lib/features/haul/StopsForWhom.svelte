@@ -65,7 +65,7 @@
     {stale}
     {tell}
     bringTo={bringTo(answer)}
-    beside={shares ? shareIt : undefined}
+    beside={shares && !stale ? shareIt : undefined}
   />
 {/if}
 

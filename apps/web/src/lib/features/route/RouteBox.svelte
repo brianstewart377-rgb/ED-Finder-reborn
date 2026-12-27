@@ -18,7 +18,7 @@
   import { fromArrival, isStale } from '$lib/features/haul/haul';
   import { thisMinute } from '$lib/words/this-minute';
   import RouteKeys from './RouteKeys.svelte';
-  import { createMyRoute, isBringTo } from './my-route.svelte';
+  import { byName, createMyRoute, isBringTo } from './my-route.svelte';
   import SoldOut from './SoldOut.svelte';
   import TripWaits from './TripWaits.svelte';
 
@@ -26,8 +26,16 @@
   const route = createMyRoute();
   // A trip has its own place, on the Map page; but not the shopping that waits
   // for the end of one.
+  const names = $derived(
+    byName(route.commanders).map((one) => one.journal_fid),
+  );
   const shopping = $derived(
-    route.routes.filter((one) => one.kind === 'buying'),
+    route.routes
+      .filter((one) => one.kind === 'buying')
+      .toSorted(
+        (a, b) =>
+          names.indexOf(a.commander ?? '') - names.indexOf(b.commander ?? ''),
+      ),
   );
   const lists = $derived(shopping.filter((one) => one.done < one.stops.length));
   const shown = new SvelteSet<string>();

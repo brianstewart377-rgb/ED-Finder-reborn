@@ -13,7 +13,7 @@ import type {
   HaulStop,
   MyRoute,
 } from '$lib/api/client';
-import { isBringTo } from '$lib/features/route/my-route.svelte';
+import { byName, isBringTo } from '$lib/features/route/my-route.svelte';
 import { isHauler } from './haul';
 
 /** A commander whose hold is known. */
@@ -208,12 +208,13 @@ export function shareOut(
 }
 
 /** The two who can share it: those with a hold that is known, by the names the
- * site has them under; whoever plays now or played last first. */
+ * site has them under. In the order of their names, as everywhere: whose turn
+ * it is to play turns nothing round. */
 export function flyersOf(
   commanders: readonly HaulCommander[],
   holds: readonly HaulCommanderHold[] | null | undefined,
 ): [Flyer, Flyer] | null {
-  const [one, other] = commanders.flatMap(
+  const [one, other] = byName(commanders).flatMap(
     ({ journal_fid: fid, commander_name: name }): Flyer[] => {
       const own = holds?.find((each) => each.commander_name === name);
       return own && isHauler(own.hold_size_t)
@@ -226,7 +227,8 @@ export function flyersOf(
 
 /** How these stops were shared out when they were sent, by what each has in
  * EDMC: together they buy all of it, and nothing twice. That stays as it was
- * though a hold is another since. Null where they were not. */
+ * though a hold is another since, and until the second of them is through. Null
+ * where they were not. */
 export function sharesSent(
   stops: readonly HaulStop[],
   lists: readonly MyRoute[],
@@ -239,13 +241,13 @@ export function sharesSent(
       goods.map((good) => [key(station.market_id, good.symbol), good.tonnes]),
     ),
   );
+  const theirs = lists.filter(
+    ({ kind, commander }) =>
+      kind === 'buying' && flyers.some(({ fid }) => fid === commander),
+  );
+  if (!theirs.some((one) => one.done < one.stops.length)) return null;
   const shares = flyers.map((who): Share | null => {
-    const list = lists.find(
-      (one) =>
-        one.commander === who.fid &&
-        one.kind === 'buying' &&
-        one.done < one.stops.length,
-    );
+    const list = theirs.find((one) => one.commander === who.fid);
     const shops = list?.stops.filter((stop) => !isBringTo(stop)) ?? [];
     const own: HaulStop[] = [];
     for (const { market_id, goods } of shops) {
