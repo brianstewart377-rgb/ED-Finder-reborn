@@ -3,9 +3,12 @@
   // how far it goes towards the next thing under it. A new value counts up or
   // down to itself; a screen reader hears only where it ends.
   import { untrack } from 'svelte';
+  import Term from '$lib/features/explore/Term.svelte';
+  import type { WordId } from '$lib/words/glossary';
 
   let {
     label,
+    means,
     value,
     format = (figure: number) => String(figure),
     towards,
@@ -13,6 +16,8 @@
     quiet = false,
   }: {
     label: string;
+    /** The glossary's entry that says what the label means. */
+    means?: WordId;
     value: number;
     format?: (figure: number) => string;
     /** The figure that fills the bar. Without it there is no bar. */
@@ -47,7 +52,9 @@
 </script>
 
 <div class="kit-big-number cut-key" class:quiet style:--v={share}>
-  <span class="name">{label}</span>
+  <span class="name"
+    >{#if means}<Term of={means} {label} />{:else}{label}{/if}</span
+  >
   <strong aria-hidden="true">{format(Math.round(shown))}</strong>
   <span class="said">{format(value)}</span>
   {#if towards}<i aria-hidden="true"><b></b></i>{/if}

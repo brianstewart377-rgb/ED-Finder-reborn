@@ -4,9 +4,24 @@
   // tap or a click shows it, and a second one hides it; so does a tap anywhere
   // else, or Escape. It is drawn over everything else on the page, inside the
   // window's edges, so no box it sits in can cut it off.
+  //
+  // `of` names a word of the glossary (lib/words/glossary.ts), which has the
+  // meaning of every word that means the same on every page. `help` is for what
+  // only this place knows, such as a date or a hold; with both, it comes after.
+  import { GLOSSARY, type WordId } from '$lib/words/glossary';
   import { floatBy } from './term-place';
 
-  let { label, help }: { label: string; help: string } = $props();
+  let {
+    of,
+    label,
+    help,
+  }:
+    | { of: WordId; label?: string; help?: string }
+    | { of?: undefined; label: string; help: string } = $props();
+
+  const meaning = $derived(
+    [of && GLOSSARY[of].says, help].filter(Boolean).join(' '),
+  );
 
   const id = $props.id();
   let wrapper = $state<HTMLElement>();
@@ -71,14 +86,15 @@
     onmouseenter={() => (hovered = true)}
     onmouseleave={leave}
     onfocus={() => (focused = true)}
-    onblur={() => (focused = pressed = false)}>{label}</button
+    onblur={() => (focused = pressed = false)}
+    >{label ?? (of && GLOSSARY[of].word)}</button
   >{#if open}<!-- Its own padding reaches the word, so the pointer never leaves
          both on its way from one to the other. --><span
       class="term-help"
       id={`${id}-help`}
       role="tooltip"
       onmouseleave={leave}
-      {@attach float}><span class="term-box cut-main">{help}</span></span
+      {@attach float}><span class="term-box cut-main">{meaning}</span></span
     >{/if}
 </span>
 

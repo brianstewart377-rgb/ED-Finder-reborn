@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GLOSSARY } from '$lib/words/glossary';
 import Term from './Term.svelte';
 
 const HELP = 'How much your ship carries.';
@@ -117,5 +118,20 @@ describe('a word with its meaning', () => {
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
     }
+  });
+
+  it('takes its meaning from the glossary, by the word’s name there', async () => {
+    render(Term, { of: 't2' });
+    const word = screen.getByRole('button', { name: GLOSSARY.t2.word });
+    await tap(word);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(GLOSSARY.t2.says);
+  });
+
+  it('says what only this place knows after the glossary’s words', async () => {
+    render(Term, { of: 'still-to-buy', label: '312 t', help: 'As of 21:40.' });
+    await tap(screen.getByRole('button', { name: '312 t' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      `${GLOSSARY['still-to-buy'].says} As of 21:40.`,
+    );
   });
 });
