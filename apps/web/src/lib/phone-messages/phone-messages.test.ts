@@ -385,6 +385,36 @@ describe('on a phone', () => {
     expect(panel()).not.toHaveTextContent('Site controls');
   });
 
+  it.each([
+    [
+      'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36',
+      'Android, Samsung Internet',
+      'Samsung Internet',
+    ],
+    [`${ANDROID} EdgA/143.0.0.0`, 'Android, Edge', 'Edge'],
+    [`${ANDROID} OPR/90.0.0.0`, 'Android, Opera', 'Opera'],
+    [
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+      'Tablet, Chrome',
+      'Chrome',
+    ],
+    ['Something else', 'Tablet', 'your browser'],
+  ])('names the browser that it is: %s', async (agent, name, app) => {
+    browserIs(agent, TOUCH);
+    await openAndOn();
+    expect(there[0].name).toBe(name);
+    cleanup();
+    phone.permission = 'denied';
+    there = [];
+    phone.has = null;
+    await open();
+    expect(panel()).toHaveTextContent(`App notifications, ${app}, on.`);
+    if (app !== 'Chrome')
+      expect(panel()).toHaveTextContent(
+        `In ${app}: its settings for this site, Notifications, Allow.`,
+      );
+  });
+
   it('stays off where the question was left open, or the site did not take it', async () => {
     phone.says = 'default';
     await open();

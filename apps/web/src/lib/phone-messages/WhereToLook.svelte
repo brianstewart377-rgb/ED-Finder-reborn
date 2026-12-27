@@ -4,15 +4,15 @@
   // the phone does not show it; `none`, where nothing has come. The names are the
   // ones in Google's, Mozilla's and Apple's own help; some makers have others.
   import { isApp, isApple } from '$lib/as-an-app/install.svelte';
-  import { isFirefox } from './this-phone';
+  import { browserHere } from './this-phone';
 
   let { why }: { why: 'blocked' | 'came' | 'none' } = $props();
 
   const apple = isApple();
-  const firefox = isFirefox();
+  const browser = browserHere();
   // Put on the home screen from Chrome, it is an app of its own to the phone.
   const app =
-    isApp() && !firefox ? 'ED-Finder' : firefox ? 'Firefox' : 'Chrome';
+    isApp() && browser === 'Chrome' ? 'ED-Finder' : (browser ?? 'your browser');
 </script>
 
 <ul data-testid="phone-where-to-look">
@@ -25,7 +25,7 @@
     <li>In the phone’s Settings: Notifications, ED-Finder, allowed.</li>
     {#if why !== 'blocked'}<li>No Focus is on.</li>{/if}
   {:else}
-    {#if why === 'blocked' && firefox}
+    {#if why === 'blocked' && app === 'Firefox'}
       <li>
         In Firefox: the three dots, Settings, Site permissions, Exceptions,
         ed-finder.app, Notification, Allowed.
@@ -35,6 +35,8 @@
         In Chrome, on this page: the three dots, Site controls, Permissions,
         Notifications, Allow.
       </li>
+    {:else if why === 'blocked' && app !== 'ED-Finder'}
+      <li>In {app}: its settings for this site, Notifications, Allow.</li>
     {/if}
     <li>
       In the phone’s Settings: Notifications, App notifications, {app}, on.

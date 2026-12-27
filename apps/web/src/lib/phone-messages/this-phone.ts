@@ -26,8 +26,19 @@ export const canHave = (): boolean =>
 export const isBlocked = (): boolean =>
   canHave() && Notification.permission === 'denied';
 
-export const isFirefox = (): boolean =>
-  typeof navigator !== 'undefined' && /Firefox\//u.test(navigator.userAgent);
+/** By what each says of itself. Chrome comes last: the others say that name too. */
+const BROWSERS = [
+  ['Samsung Internet', /SamsungBrowser\//u],
+  ['Edge', /EdgA?\//u],
+  ['Opera', /OPR\//u],
+  ['Firefox', /Firefox\//u],
+  ['Chrome', /Chrome\//u],
+] as const;
+export type Browser = (typeof BROWSERS)[number][0];
+
+/** The browser this is, as the phone's own settings name it; null for another. */
+export const browserHere = (): Browser | null =>
+  BROWSERS.find(([, says]) => says.test(navigator.userAgent))?.[0] ?? null;
 
 /** What the member sees it by, among their phones. */
 export function nameHere(): string {
@@ -35,10 +46,10 @@ export function nameHere(): string {
     return /iPad/u.test(navigator.userAgent) || navigator.maxTouchPoints > 5
       ? 'iPad'
       : 'iPhone';
-  const browser = isFirefox() ? 'Firefox' : 'Chrome';
-  return /Android/u.test(navigator.userAgent)
-    ? `Android, ${browser}`
-    : `This one, ${browser}`;
+  // A tablet's browser likes to say that it is on a PC.
+  const kind = /Android/u.test(navigator.userAgent) ? 'Android' : 'Tablet';
+  const browser = browserHere();
+  return browser ? `${kind}, ${browser}` : kind;
 }
 
 async function subscription(): Promise<PushSubscription | null> {

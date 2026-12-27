@@ -272,7 +272,8 @@
           >
         </fieldset>
         <p class="small">
-          They stop when you have not opened ED-Finder here for 30 days.
+          They stop when you are signed out here: after 30 days without a visit,
+          or 90 days after you signed in.
         </p>
       {:else}
         <p>
