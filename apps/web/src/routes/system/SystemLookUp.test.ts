@@ -57,6 +57,9 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemEconomies: vi.fn(() => new Promise(() => {})),
   autocompleteSystems: vi.fn(),
   getSystemNotes: vi.fn(),
+  getHaulCarriers: vi.fn(),
+  getHaulColonies: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', () => ({
   auth: {
@@ -94,7 +97,10 @@ const searchBox = () => screen.getByRole('combobox', { name: 'System name' });
 const listed = (title: string) =>
   within(screen.getByRole('region', { name: title }))
     .getAllByRole('link')
-    .map((link) => [link.textContent, link.getAttribute('href')]);
+    .map((link) => [
+      link.querySelector('span')!.textContent,
+      link.getAttribute('href'),
+    ]);
 const link = (system: { id64: string; name: string }) => [
   system.name,
   `/system?system=${system.id64}`,
@@ -113,6 +119,17 @@ beforeEach(() => {
   for (const store of [colonyProjects, selectedSystem, recentSystems])
     store.hydrate();
   vi.mocked(api.getSystem).mockResolvedValue(lpDetail);
+  vi.mocked(api.getHaulCarriers).mockResolvedValue({
+    ready: true,
+    carriers: [],
+  });
+  vi.mocked(api.getHaulColonies).mockResolvedValue({
+    claims_known: true,
+    colonies: [],
+    planned: [],
+    my_commanders: [],
+  });
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({ system: null });
   vi.mocked(api.getSystemSummary).mockResolvedValue({
     name: recordedSol.name,
     loadedBodyCount: recordedSol.loaded_body_count,
@@ -220,7 +237,7 @@ describe('Inspect with no system chosen', () => {
     await waitFor(() =>
       expect(listed('Looked at recently')).toEqual([link(HD), link(SOL)]),
     );
-    expect(listed('Your plans')).toEqual([link(LP)]);
+    expect(listed('Your colonies and plans')).toEqual([link(LP)]);
     expect(screen.queryByText('Saved systems')).toBeNull();
     await noViolations(container);
   }, 20_000);
@@ -262,6 +279,71 @@ describe('Inspect with no system chosen', () => {
     });
     await waitFor(() => expect(screen.queryByText('Saved systems')).toBeNull());
   });
+
+  it('opens on where they are, then their carriers and colonies, each one press away', async () => {
+    vi.mocked(api.getSystemNotes).mockResolvedValue([]);
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      system: SOL,
+      seen_at: new Date(Date.now() - 9 * 60_000).toISOString(),
+      source: 'plugin',
+    });
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [
+        {
+          carrier_id: '1',
+          callsign: 'AAA-000',
+          system_id64: HD.id64,
+          system_name: HD.name,
+        },
+      ],
+    });
+    vi.mocked(api.getHaulColonies).mockResolvedValue({
+      claims_known: true,
+      colonies: [
+        {
+          system_id64: LP.id64,
+          system_name: LP.name,
+          place: null,
+          claimed_at: null,
+          building: 2,
+          complete: 0,
+          left_t: 0,
+          journal_fids: [],
+        },
+      ],
+      planned: [],
+      my_commanders: [],
+    });
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+      ownerClaimAvailable: false,
+      error: null,
+    });
+    const { container } = open();
+    await waitFor(() => expect(listed('Where you are')).toEqual([link(SOL)]));
+    expect(
+      screen.getByRole('region', { name: 'Where you are' }),
+    ).toHaveTextContent('seen 9 minutes ago');
+    expect(listed('Your carriers')).toEqual([link(HD)]);
+    expect(listed('Your colonies and plans')).toEqual([link(LP)]);
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((one) => one.textContent),
+    ).toEqual(['Where you are', 'Your carriers', 'Your colonies and plans']);
+    await noViolations(container);
+    session.set({
+      loading: false,
+      authenticated: false,
+      user: null,
+      ownerClaimAvailable: false,
+      error: null,
+    });
+    await waitFor(() => expect(screen.queryByText('Where you are')).toBeNull());
+  }, 20_000);
 
   it('puts the selected system first, by name, and leaves it out with no name', async () => {
     rememberSystem(HD);

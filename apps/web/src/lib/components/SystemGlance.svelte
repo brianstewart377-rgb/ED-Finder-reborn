@@ -24,10 +24,11 @@
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
   import { colonyProjects } from '$lib/persistence/stores';
-  import { stellarClassification } from '$lib/spatial/system-scene';
+  import { stellarPresentationSubtype } from '$lib/spatial/system-scene';
   import { aboutOf, lookOf, rgb1, spokenOf } from '$lib/system-map/draw';
   import { drawnRadius } from '$lib/system-map/layout';
   import type { MapNode, MapTree } from '$lib/system-map/tree';
+  import BodyName from './BodyName.svelte';
   import Badge from './kit/Badge.svelte';
   import Gauge from './kit/Gauge.svelte';
   import type { Lived } from './system-lived';
@@ -156,7 +157,7 @@
     <div class="words">
       <p class="star-words">
         {star
-          ? (stellarClassification(star) ?? 'Star (class not recorded)')
+          ? (stellarPresentationSubtype(star) ?? 'Star (class not recorded)')
           : 'Main star not known'}
       </p>
       {#if lived}
@@ -183,7 +184,7 @@
             style:--economy-colour={economyColour(best.economies[0])}
             >{economyLabel(best.economies[0])}</span
           >
-          at {best.body.name}
+          at <BodyName name={best.body.name} system={detail.name} />
           {#if best.also_at_that_port.length === 0}<Badge tone="good"
               >pure</Badge
             >{/if}
@@ -270,9 +271,10 @@
             <strong
               >{room.orbital_slots.low} to {room.orbital_slots.high}</strong
             >
-            <span title="Probably: check each body in the game"
-              >orbital slots</span
-            >
+            <Term
+              label="orbital slots"
+              help="Probably so many: check each body in the game."
+            />
           </li>
         {/if}
         {#if countedWords}

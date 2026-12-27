@@ -2,7 +2,6 @@
   // The one list of a member's bookmarks and notes, kept on their account: in
   // Find's "Saved systems". What this browser had pinned, before there were
   // bookmarks, is offered once.
-  import { figure } from '$lib/words/figures';
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -10,6 +9,7 @@
   import Field from '$lib/components/kit/Field.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import SystemName from '$lib/components/kit/SystemName.svelte';
+  import { apart, createMyPlaces } from '$lib/components/system-from-me.svelte';
   import type { Id64 } from '$lib/domain/id64';
   import type { ClaimLine } from '$lib/features/claims/can-claim';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
@@ -17,6 +17,7 @@
     inspectHref,
     navigateWithAnchor,
   } from '$lib/features/explore/navigation';
+  import { lightYears } from '$lib/features/haul/haul';
   import { COMPARE_MAX } from '$lib/features/explore/compare-metrics';
   import { toggleComparison } from '$lib/features/explore/shortlist';
   import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
@@ -43,6 +44,11 @@
   /** Rows drawn at first; the search looks through all of them. */
   const FIRST = 50;
   type Order = 'recent' | 'name' | 'distance';
+  const places = createMyPlaces();
+  /** From where they are; from Sol while that is not known. */
+  const start = $derived(
+    places.mine ?? { from: 'Sol', place: { x: 0, y: 0, z: 0 } },
+  );
 
   const { compare } = usePersistenceContext();
   // For a key on each row; nothing is asked before one is pressed.
@@ -56,8 +62,16 @@
 
   const nameOf = (one: SystemNote): string =>
     one.system_name ?? `System ${one.system_id64}`;
-  const fromSol = (one: SystemNote): number | null =>
-    one.place ? Math.hypot(one.place.x, one.place.y, one.place.z) : null;
+  const howFar = (one: SystemNote): number | null =>
+    one.place ? apart(one.place, start.place) : null;
+
+  /** "38.4 ly from you"; "you are here". */
+  const awayWords = (ly: number): string =>
+    ly >= 0.05
+      ? `${lightYears(ly)} from ${start.from}`
+      : start.from === 'you'
+        ? 'you are here'
+        : `where ${start.from} is`;
 
   const words = $derived(
     asked.toLowerCase().split(/\s+/u).filter(Boolean) as readonly string[],
@@ -76,7 +90,7 @@
       );
     if (order === 'distance')
       return found.toSorted(
-        (a, b) => (fromSol(a) ?? Infinity) - (fromSol(b) ?? Infinity),
+        (a, b) => (howFar(a) ?? Infinity) - (howFar(b) ?? Infinity),
       );
     return found.toSorted((a, b) => b.changed_at.localeCompare(a.changed_at));
   });
@@ -166,7 +180,7 @@
 
   {#if notes.state === 'error'}
     <p role="alert">Your saved systems could not be read just now.</p>
-    <Key onclick={() => void notes.retry()}>Retry</Key>
+    <Key onclick={() => void notes.retry()}>Try again</Key>
   {:else if notes.state !== 'ready'}
     <p role="status">Reading your saved systems…</p>
   {:else if notes.notes.length === 0}
@@ -183,7 +197,7 @@
         <select bind:value={order}>
           <option value="recent">Last changed</option>
           <option value="name">Name</option>
-          <option value="distance">Nearest to Sol</option>
+          <option value="distance">Nearest to {start.from}</option>
         </select>
       </Field>
     </div>
@@ -196,13 +210,13 @@
     <ul>
       {#each everyRow ? rows : rows.slice(0, FIRST) as one (one.system_id64)}
         {@const name = nameOf(one)}
-        {@const far = fromSol(one)}
+        {@const far = howFar(one)}
         <li class="kit-tile" data-saved-system={one.system_id64}>
           <div class="top">
             <SystemName {name} level={3} />
             <span class="facts"
               >{[
-                far === null ? null : `${figure(far, 1)} ly from Sol`,
+                far === null ? null : awayWords(far),
                 whenInWords(one.changed_at),
               ]
                 .filter(Boolean)

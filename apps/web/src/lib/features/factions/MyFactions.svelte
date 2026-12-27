@@ -268,7 +268,7 @@
   {:else if asked.isError && !answer}
     <div class="failed" role="alert">
       <p class="state-copy">Your systems could not be read just now.</p>
-      <Key onclick={() => void asked.refetch()}>Retry</Key>
+      <Key onclick={() => void asked.refetch()}>Try again</Key>
     </div>
   {:else if every.length === 0}
     <p class="state-copy" data-testid="my-factions-none">

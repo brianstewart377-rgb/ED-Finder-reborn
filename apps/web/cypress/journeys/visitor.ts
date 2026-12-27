@@ -367,7 +367,7 @@ describe('What a visitor does', () => {
         'High Tech level with Extraction',
         'Military level with High Tech',
         'Refinery level with Military',
-        'Agriculture',
+        'Agriculture take care',
       ]);
       expect(rows[0]).to.deep.equal([
         'Industrial',
@@ -383,9 +383,10 @@ describe('What a visitor does', () => {
         '0.0',
       ]);
     });
-    cy.contains(
-      '[data-economies-warning]',
-      "Take care: on a planet's surface, an Agriculture port",
+    // What to take care of with the last of them is in its row.
+    cy.contains('[data-economy-row=Agriculture] button', 'take care').click();
+    cy.contains("Take care: on a planet's surface, an Agriculture port").should(
+      'be.visible',
     );
     cy.contains('[data-economies-room]', 'Room:');
     // The old scores are off the page.

@@ -126,7 +126,7 @@
   <Panel title="Factions">
     <div class="failed" role="alert">
       <p class="state-copy">Its factions could not be read just now.</p>
-      <Key onclick={() => void asked.refetch()}>Retry</Key>
+      <Key onclick={() => void asked.refetch()}>Try again</Key>
     </div>
   </Panel>
 {:else if factions.length === 0}
@@ -201,7 +201,7 @@
       {:else if kept.isError}
         <div class="failed" role="alert">
           <p class="state-copy">Its history could not be read just now.</p>
-          <Key onclick={() => void kept.refetch()}>Retry</Key>
+          <Key onclick={() => void kept.refetch()}>Try again</Key>
         </div>
       {:else}
         <InfluenceChart

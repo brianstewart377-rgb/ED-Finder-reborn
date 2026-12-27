@@ -1,0 +1,76 @@
+// How far a system is from the member: from each of their commanders where they
+// were last seen, and from each of their carriers. The places are what the site
+// has said already; with none of them, or signed out, it is from Sol.
+import { createQuery } from '@tanstack/svelte-query';
+import { fromStore } from 'svelte/store';
+import { getHaulCarriers } from '$lib/api/client';
+import { queryKeys } from '$lib/api/query';
+import { signInEnded, whileOpen } from '$lib/api/while-open';
+import { auth } from '$lib/auth/auth';
+import { lightYears } from '$lib/features/haul/haul';
+import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
+
+export type Place = Readonly<{ x: number; y: number; z: number }>;
+export interface Away {
+  /** "you", "Test Commander One", "carrier AAA-000", "Sol". */
+  from: string;
+  ly: number;
+}
+
+export const apart = (one: Place, other: Place): number =>
+  Math.hypot(one.x - other.x, one.y - other.y, one.z - other.z);
+
+/** "38.4 ly", or that they are there. */
+export const awayText = (ly: number): string =>
+  ly < 0.05 ? 'here' : lightYears(ly);
+
+/** From where each is measured: whose, and the place. */
+export function createMyPlaces(wanted: () => boolean = () => true) {
+  const session = fromStore(auth);
+  const account = $derived(
+    session.current.loading ? null : (session.current.user?.account_id ?? null),
+  );
+  const seen = createLastSeen(wanted);
+  const answer = createQuery(() => ({
+    queryKey: queryKeys.carriers(account ?? ''),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getHaulCarriers(null, signal),
+    enabled: account !== null && wanted(),
+    ...whileOpen({ carriers: 30 }),
+    retry: 0,
+  }));
+  const carriers = $derived(
+    account === null || signInEnded(answer.error)
+      ? []
+      : (answer.data?.carriers ?? []),
+  );
+  return {
+    /** Of the commander who is gone by, on a page with room for one. */
+    get mine(): { from: string; place: Place } | null {
+      const one = seen.chosen;
+      return one?.place
+        ? { from: one.commander ?? 'you', place: one.place }
+        : null;
+    },
+    awayFrom(place: Place | null): Away[] {
+      if (!place) return [];
+      return [
+        ...seen.each.flatMap((one) =>
+          one.place
+            ? [{ from: one.commander ?? 'you', ly: apart(one.place, place) }]
+            : [],
+        ),
+        ...carriers.flatMap((one) =>
+          one.place
+            ? [
+                {
+                  from: `carrier ${one.callsign}`,
+                  ly: apart(one.place, place),
+                },
+              ]
+            : [],
+        ),
+      ];
+    },
+  };
+}
