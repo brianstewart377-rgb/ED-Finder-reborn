@@ -42,6 +42,19 @@ export function asNextStop(route: Before | null, one: RouteStop): NextStop {
     : { stops: [stop, ...rest].slice(0, STOPS_MAX), done: 0, replaces: false };
 }
 
+/** A list without some of what is still ahead in it: what takes the place of
+ *  those is put in now. `goes` is asked of a stop and the one after it. */
+export const without = (
+  route: Before | null,
+  goes: (stop: RouteStop, then: RouteStop | undefined) => boolean,
+): Before | null =>
+  route && {
+    ...route,
+    stops: route.stops.filter(
+      (one, at) => at < route.done || !goes(one, route.stops[at + 1]),
+    ),
+  };
+
 /** Several as the next ones, in their order. */
 export function asNextStops(
   route: Before | null,
