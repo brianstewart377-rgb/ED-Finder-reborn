@@ -13,6 +13,7 @@
   import { auth } from '$lib/auth/auth';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
+  import SiteAway from '$lib/components/SiteAway.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import {
     isShown,
@@ -257,6 +258,8 @@
 
   {#if $auth.loading || (accountId && asked.isPending)}
     <p class="state-copy" role="status">Reading your systems…</p>
+  {:else if !accountId && $auth.error}
+    <SiteAway />
   {:else if !accountId}
     <p class="state-copy" data-testid="my-factions-sign-in">
       Sign in, with the button above, to see who runs your colonies, your plans

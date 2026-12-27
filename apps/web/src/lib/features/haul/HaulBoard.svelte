@@ -9,9 +9,11 @@
   import { auth } from '$lib/auth/auth';
   import { inAdvance, late } from '$lib/components/late-part.svelte';
   import LateNotice from '$lib/components/LateNotice.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
+  import SiteAway from '$lib/components/SiteAway.svelte';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import BringForm from './BringForm.svelte';
   import { buildMarks } from './build-marks';
@@ -230,6 +232,8 @@
 />
 {#if $auth.loading}
   <p role="status">Loading your account…</p>
+{:else if !$auth.authenticated && $auth.error}
+  <SiteAway />
 {:else if !$auth.authenticated}
   <section class="identity-panel">
     <h2>Sign in to see your builds</h2>
@@ -244,7 +248,10 @@
   </p>
 {:else if answer === null}
   {#if asking.problem}
-    <p role="alert" data-testid="haul-problem">{asking.problem}</p>
+    <p role="alert" data-testid="haul-problem">
+      {asking.problem}
+      <Key onclick={() => void asking.refresh().then(openAsked)}>Try again</Key>
+    </p>
   {:else}
     <p aria-live="polite">Loading your builds…</p>
   {/if}
