@@ -126,6 +126,9 @@ class PluginUnsold(BaseModel):
     # Their newest line on the site, or an older time after which it has nothing that changes
     # this. The plugin adds what its own game wrote after it.
     as_of: Optional[datetime] = None
+    # The member's PCs, by the names of their keys, on which this commander has played since the
+    # oldest of these was taken, and which did not send what they did there: some may be sold.
+    not_sent_from: list[str] = Field(default_factory=list)
     # Only where it was asked for and they are worth saying (``sell_now.WORTH_SAYING``): the nearest
     # station that buys them, and the nearest known to have a large pad where that one is not. The
     # member's own carrier, where it buys them, is one of these like the others: alone when it is
@@ -360,7 +363,8 @@ async def ask_plugin_route(
         unsold = None
         flying = next((one for one in linked if one["journal_fid"] == body.fid), None) if body.unsold else None
         if flying is not None and (found := await unsold_now.of(conn, account, flying["commander_id"])) is not None:
-            unsold = PluginUnsold(worth_cr=found.worth_cr, samples=found.samples, as_of=found.read_to)
+            unsold = PluginUnsold(worth_cr=found.worth_cr, samples=found.samples, as_of=found.read_to,
+                                  not_sent_from=await unsold_now.not_sent_from(conn, account, flying["journal_fid"], found))
             if body.sell and found.worth_cr >= sell_now.WORTH_SAYING:
                 buys = await sell_now.of(conn, account, targets.Whose(flying["commander_id"], flying["journal_fid"]))
                 if buys is not None:

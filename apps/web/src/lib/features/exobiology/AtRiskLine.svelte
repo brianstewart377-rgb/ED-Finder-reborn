@@ -5,6 +5,7 @@
   import type { ExobiologyWhereToSell } from '$lib/api/client';
   import { onBoard, type AsOf } from './as-of';
   import { onDay } from './exobiology';
+  import PlayedElsewhere from './PlayedElsewhere.svelte';
   import { atRiskLine } from './selling';
   import SoldSince from './SoldSince.svelte';
 
@@ -43,6 +44,9 @@
       </div>{:else if holding?.read_to && !asOf?.now}<span class="more"
         >by your journals up to {onDay(holding.read_to)}.</span
       >{/if}
+    {#if asOf && asOf.elsewhere.length > 0}<div class="more">
+        <PlayedElsewhere {asOf} {now} {onbring} />
+      </div>{/if}
     {#if line.nearest}<span>{line.nearest}</span>{/if}
     <button type="button" onclick={onshow}>See My samples</button>
   </div>

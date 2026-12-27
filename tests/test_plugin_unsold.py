@@ -28,11 +28,11 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import my_samples, sell_now, to_sell, unsold_now  # noqa: E402
-from edfinder_api.haul import keys  # noqa: E402
+from edfinder_api.haul import heard, keys  # noqa: E402
 from edfinder_api.journal import holes  # noqa: E402
 from edfinder_api.journal.commanders import verified_commanders  # noqa: E402
 from edfinder_api.journal.event_contract import EXPLORATION_READER  # noqa: E402
-from edfinder_api.routers import exobiology, exobiology_samples, my_route, plugin_journal, v3_journal  # noqa: E402
+from edfinder_api.routers import exobiology, exobiology_samples, my_route, plugin_events, plugin_journal, v3_journal  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 from tests.test_my_samples import WALKED_BEFORE  # noqa: E402
@@ -187,15 +187,16 @@ def test_a_hole_that_cannot_be_looked_for_in_time_is_no_answer(site, monkeypatch
 class Plugin:
     """The plugin of the member, and the pages they have open."""
 
-    def __init__(self, client, key):
-        self.client, self.bearer, self.files = client, {"Authorization": "Bearer %s" % key}, 0
+    def __init__(self, client, key, pool):
+        self.client, self.bearer, self.files, self.pool = client, {"Authorization": "Bearer %s" % key}, 0, pool
 
     async def asks(self, fid=upload.MY_FID, **more) -> dict:
         answer = await self.client.post("/api/v1/plugin/route", headers=self.bearer, json={"fid": fid, **more})
         assert answer.status_code == 200, answer.text
         assert "unsold" in answer.json() and answer.json()["route"] is None and answer.json()["moved"] is False
         found = answer.json()["unsold"]
-        return found and {name: value for name, value in found.items() if value is not None or not name.startswith("sell_")}
+        return found and {name: value for name, value in found.items()
+                          if value not in (None, []) or not name.startswith(("sell_", "not_sent_"))}
 
     async def sends(self, *lines, fid=upload.MY_FID) -> None:
         self.files += 1
@@ -234,13 +235,13 @@ def through_the_plugin(site, monkeypatch):  # noqa: F811
         async def work(pool):
             app = FastAPI()
             app.state.limiter = limiter
-            for one in (my_route, plugin_journal, exobiology, exobiology_samples, v3_journal):
+            for one in (my_route, plugin_events, plugin_journal, exobiology, exobiology_samples, v3_journal):
                 app.include_router(one.router)
             app.dependency_overrides[get_pool] = lambda: pool
             async with pool.acquire() as conn, conn.transaction():
                 _, key = await keys.make_key(conn, upload.MINE, "gaming PC")
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://unsold.test") as client:
-                return await scenario(Plugin(client, key), times)
+                return await scenario(Plugin(client, key, pool), times)
         return on_a_pool(site, work)
     yield run
     for table in ("v3_private.member_mark", "v3_private.plugin_heard", "v3_identity.plugin_key"):
@@ -324,6 +325,75 @@ def test_where_to_sell_comes_with_it_only_where_it_is_asked_for_and_worth_a_word
                                            "distance_to_arrival_ls": None, "largest_pad": "L"},
                      "sell_from": "3932277478106"}
     assert asked == [(upload.MINE, upload.MY_FID)] * 2
+
+
+@pytest.mark.db
+def test_a_pc_that_did_not_send_what_they_did_there_is_named_as_the_pages_name_it(through_the_plugin, monkeypatch, site):  # noqa: F811
+    monkeypatch.setattr(heard, "_boxes", {})
+    monkeypatch.setattr(heard, "_berths", {})
+    docking = {"timestamp": DAY(3), "event": "Docked", "StationName": "Abraham Lincoln", "StationType": "Orbis", "MarketID": 128016640,
+               "SystemAddress": 10477373803}
+
+    async def scenario(plugin, _):
+        async with plugin.pool.acquire() as conn, conn.transaction():
+            row, key = await keys.make_key(conn, upload.MINE, "laptop")
+        laptop = Plugin(plugin.client, key, plugin.pool)
+
+        async def said(fid=upload.MY_FID) -> list[str]:
+            """In the plugin's answer. The page has the two times that it goes by, and they say the same."""
+            told = (await plugin.asks(fid, unsold=True, sends_exploration=True)).get("not_sent_from", [])
+            holding = of({upload.MY_FID: "Test Pilot", SECOND_FID: "Second Pilot"}[fid], (await plugin.client.get(
+                "/api/v1/exobiology/my-samples", headers=upload.me())).json()["holdings"])
+            async with plugin.pool.acquire() as conn:
+                pcs = await heard.of_member(conn, upload.MINE)
+            since = holding["samples_since"] and datetime.fromisoformat(holding["samples_since"])
+            assert told == [pc.label for pc in pcs.values() for one in pc.commanders if one.name == holding["commander"]
+                            and since and one.silent_until and one.silent_until > since]
+            return told
+
+        async def plays(at, fid=upload.MY_FID) -> None:
+            answer = await plugin.client.post("/api/v1/plugin/events", headers=laptop.bearer, json={
+                "fid": fid, "plugin_version": "0.24.0", "events": [{**docking, "timestamp": at}]})
+            assert answer.status_code == 200, answer.text
+        await laptop.asks(sends_exploration=False)
+        await plugin.sends(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(2), logged=False))
+        found = [await said()]
+        # They were there before it was taken, and then after it. That stays while they go on here.
+        await plays(DAY(1))
+        found.append(await said())
+        await plays(DAY(3))
+        found.append(await said())
+        await plugin.sends(f.jump(f.YU_P, f.ETA, DAY(4)), j.sampled("Concha Labiata", j.WU_F_A3, DAY(5)))
+        found.append(await said())
+        assert (await plugin.asks(unsold=True))["worth_cr"] == 5 * FRUTEXA + CONCHA
+        # The other commander has something on board too, and was not there.
+        await plugin.sends(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(2)), fid=SECOND_FID)
+        found.append(await said(SECOND_FID))
+        # What is left was all taken since.
+        await plugin.sends(j.sale(["Frutexa Acus"], DAY(6)))
+        found.append(await said())
+        # Its box is ticked, and the evening comes.
+        await plays(DAY(7))
+        found.append(await said())
+        await laptop.asks(sends_exploration=True)
+        found.append(await said())
+        await laptop.sends(f.jump(f.ETA, f.YU_P, DAY(6)))
+        found.append(await said())
+        return found
+
+    assert through_the_plugin(scenario) == [[], [], ["laptop"], ["laptop"], [], [], ["laptop"], ["laptop"], []]
+
+
+@pytest.mark.db
+def test_which_pc_it_was_cannot_be_read_and_the_sum_is_told_all_the_same(through_the_plugin, monkeypatch):
+    async def refused(*_):
+        raise asyncpg.exceptions.QueryCanceledError("canceled")
+    monkeypatch.setattr(heard, "of_member", refused)
+
+    async def scenario(plugin, _):
+        await plugin.sends(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1), logged=False))
+        return await plugin.asks(unsold=True)
+    assert through_the_plugin(scenario) == {"worth_cr": 5 * FRUTEXA, "samples": 1, "as_of": DAY(1)}
 
 
 @pytest.mark.db

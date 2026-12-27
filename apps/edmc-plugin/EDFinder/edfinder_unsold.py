@@ -6,6 +6,9 @@ to the newest line it knows (``as_of``). What this PC's game has written after t
 top here: a sample adds to it, and after a sale or a death nothing is said until ED-Finder
 has heard of that too.
 
+Where the commander has played on a PC since the oldest of them was taken, and what they did
+there was not sent, ED-Finder names that PC: they may have sold some. The sum stays as it is.
+
 ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
@@ -20,6 +23,8 @@ from edfinder_life import millions
 WORTH_SAYING = 100_000_000
 # A list that nobody asks for does not grow for ever.
 KEPT = 200
+# The names of PCs in one line, and the letters of each.
+PCS_NAMED, NAME_LETTERS = 3, 30
 
 
 # A flight from the star that takes some minutes is worth a word.
@@ -77,6 +82,12 @@ def buyer(told: Any, looked_from: Any = None) -> Optional[Buyer]:
     return Buyer(station, system.strip(), far, flight, PADS.get(told.get("largest_pad") or "", ""), number)
 
 
+def not_sent(told: Any) -> str:
+    """Why the sum may be too much, with the names the member gave their PCs; "" where nothing says so."""
+    names = ['"%s"' % name.strip()[:NAME_LETTERS] for name in told if isinstance(name, str) and name.strip()] if isinstance(told, list) else []
+    return "Some may be sold: what you did on %s was not sent" % ", ".join(names[:PCS_NAMED]) if names else ""
+
+
 class OnBoard:
     """Of one commander."""
 
@@ -85,6 +96,7 @@ class OnBoard:
         self.as_of = 0.0
         self.since: "list[tuple[float, int]]" = []
         self.gone_at = 0.0
+        self.perhaps_sold = ""
         # The nearest, and the nearest with a large pad where that one is not known to have one.
         self.buyers: "tuple[Buyer, ...]" = ()
 
@@ -117,7 +129,7 @@ class Unsold:
             if not isinstance(worth, int) or isinstance(worth, bool) or as_of is None:
                 one.worth = None
                 return
-            one.worth, one.as_of = worth, as_of
+            one.worth, one.as_of, one.perhaps_sold = worth, as_of, not_sent(told.get("not_sent_from"))
             one.buyers = tuple(found for found in (buyer(told.get(name), told.get("sell_from"))
                                                    for name in ("sell_at", "sell_at_large_pad")) if found)
             one.since = [(when, much) for when, much in one.since if when > as_of]
@@ -130,6 +142,13 @@ class Unsold:
                 return ""
             total = one.worth + sum(much for when, much in one.since if when > one.as_of)
         return "%s M" % millions(total) if total >= WORTH_SAYING else ""
+
+    def perhaps_sold(self, fid: Optional[str]) -> str:
+        """That some of it may be sold already. Nothing while ``words`` says nothing."""
+        if not self.words(fid):
+            return ""
+        with self.lock:
+            return self.each[fid or ""].perhaps_sold
 
     def where(self, fid: Optional[str]) -> "tuple[Buyer, ...]":
         """Where to sell them, the nearest first. Nothing while ``words`` says nothing."""

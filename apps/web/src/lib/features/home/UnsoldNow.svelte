@@ -11,6 +11,7 @@
     moreThanTheSum,
   } from '$lib/features/exobiology/my-samples';
   import NothingKey from '$lib/features/exobiology/NothingKey.svelte';
+  import PlayedElsewhere from '$lib/features/exobiology/PlayedElsewhere.svelte';
   import SaidEmpty from '$lib/features/exobiology/SaidEmpty.svelte';
   import type { Saying } from '$lib/features/exobiology/saying.svelte';
   import SoldSince from '$lib/features/exobiology/SoldSince.svelte';
@@ -86,6 +87,7 @@
   {/if}
   {#if saying.said}<SaidEmpty {answer} {holding} {saying} {now} />{/if}
   {#if old !== null}<SoldSince {asOf} {now} {nothing} short {onbring} />{/if}
+  <PlayedElsewhere {asOf} {now} {onbring} />
   {#if !nothing}
     <SellNow {holding} {commander} {now}>
       {#snippet more()}<NothingKey {answer} {holding} {saying} />{/snippet}

@@ -39,9 +39,12 @@ were still there would have been sold then too.
 of a species than was ever finished in the journals here and not sold since
 proves that lines are missing (``Unseen``), whatever the reason: EDMC was not
 running, a PC does not send, or the journals were never uploaded. Nothing else
-is taken as proof. A sample counts here whether or not a death, a hole or the
-member themselves took it off the board, so the number is the least it can be,
-and in doubt nothing is said.
+is taken as proof. What a death took can be in no sale after it, so it is no
+longer counted as finished here; but only from ``TWICE_KEPT_SINCE`` on, as a
+species taken again after an older death may not be in the table (above). A
+hole, or the member themselves, may take a sample off the board that was sold
+all the same, so that one counts. The number is the least it can be, and in
+doubt nothing is said.
 
 **Nothing on board any more.** The journals can end while the member plays on,
 and then only they know what was sold or lost since. So they can say, for one
@@ -115,6 +118,8 @@ ONE_VISIT: Final = timedelta(hours=1)
 # A sale of samples never seen here is told of for so long, by the commander's
 # newest line: past that the files are gone or nobody will look for them.
 TOLD_FOR: Final = timedelta(days=14)
+# Two samples of one species from one planet are both in the table since then.
+TWICE_KEPT_SINCE: Final = datetime(2026, 12, 25, tzinfo=timezone.utc)
 # How far back the missing time is looked for, with no sale or death before it.
 LOOKED_FOR: Final = timedelta(days=30)
 
@@ -286,11 +291,15 @@ SALES: Final = ("SellOrganicData", "SellExplorationData", "MultiSellExplorationD
 
 
 def sale_income(kind: str, line: Mapping[str, Any]) -> int:
-    """What the member was paid by one line of a sale. The flight log
-    (journal/flight_log.py) adds sales up by it too."""
+    """What one line of a sale was sold for, before a hired pilot's share is
+    taken off it. The flight log (journal/flight_log.py) adds sales up by it too.
+
+    A line of samples has each price whole. ``TotalEarnings`` of a line of scans
+    has that share taken off, and a power's extra put on; its two parts have
+    neither. So the larger of the two is taken, as the game's own total does."""
     if kind == "SellOrganicData":
         return sum(_credits(entry.get("Value")) + _credits(entry.get("Bonus")) for entry in _records(line.get("BioData")))
-    return _credits(line.get("TotalEarnings")) or _credits(line.get("BaseValue")) + _credits(line.get("Bonus"))
+    return max(_credits(line.get("TotalEarnings")), _credits(line.get("BaseValue")) + _credits(line.get("Bonus")))
 
 
 # -- one commander's lines, in the order they were written -------------------------------
@@ -307,8 +316,11 @@ class Sample:
     at: datetime
     # Whether the game said the species had been logged on the planet before.
     was_logged: bool | None
-    # 3 is whole. An unfinished one cannot be sold.
+    # Of three.
     scans: int = 3
+    # Its ``Analyse`` line is there: only then can it be sold. The game writes that
+    # some seconds after the third scan, or never, where the tool was put away.
+    finished: bool = True
 
 
 @dataclass(frozen=True)
@@ -376,6 +388,8 @@ def unseen_sales(rows: Rows) -> list[Unseen]:
             finished[species_code(line.get("Species"))] += 1
         elif kind == "Died":
             settled, sold_at = at, None
+            if at >= TWICE_KEPT_SINCE:
+                finished.clear()
         elif kind == "SellOrganicData":
             if began is None or sold_at is None or at - sold_at >= ONE_VISIT:
                 began, since = at, settled
@@ -394,14 +408,14 @@ def unseen_sales(rows: Rows) -> list[Unseen]:
     return found
 
 
-def _sample(row: Mapping[str, Any], scans: int, before: Sample | None) -> Sample:
+def _sample(row: Mapping[str, Any], scans: int, before: Sample | None, finished: bool = True) -> Sample:
     line = row["payload"]
     logged = line.get("WasLogged")
     if before is not None and before.was_logged is not None:
         logged = before.was_logged
     return Sample(row["system_id64"] or "", row["body_id"] or "", species_code(line.get("Species")),
                   species_code(line.get("Variant")), line.get("Species_Localised"), row["event_timestamp"],
-                  logged if isinstance(logged, bool) else None, scans)
+                  logged if isinstance(logged, bool) else None, scans, finished)
 
 
 def _planet(sample: Sample) -> tuple[str, str]:
@@ -501,7 +515,9 @@ def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = N
                 older.pop(_place(one), None)
                 found.unfinished, found.since = None, found.since or at
             else:
-                found.unfinished = _sample(row, 1 if line.get("ScanType") == "Log" else 2, going)
+                # "Log", "Sample" and "Sample" are the three scans of one.
+                taken = 1 if line.get("ScanType") == "Log" else min(3, going.scans + 1) if going else 2
+                found.unfinished = _sample(row, taken, going, finished=False)
         elif kind == "SellOrganicData":
             month[0] += sale_income(kind, line)
             for entry in _records(line.get("BioData")):
@@ -603,7 +619,7 @@ class Unsold:
     def worth_cr(self) -> int:
         """What it adds to the sum: with the bonus only where it is probably there
         (``bonus``)."""
-        if self.value_cr is None or self.sample.scans < 3:
+        if self.value_cr is None or not self.sample.finished:
             return 0
         return self.value_cr * (MULTIPLIER if self.bonus == BONUS_YES else 1)
 
@@ -670,6 +686,11 @@ class View:
     @property
     def samples_cr(self) -> int:
         return sum(one.worth_cr for one in self.samples)
+
+    @property
+    def samples_since(self) -> datetime | None:
+        """When the oldest of the samples was finished."""
+        return min((one.sample.at for one in self.samples), default=None)
 
     @property
     def total_cr(self) -> int:
@@ -983,6 +1004,8 @@ class OnBoard:
     samples: int
     # Their newest line here.
     read_to: datetime | None
+    # When the oldest of those samples was finished.
+    since: datetime | None = None
 
 
 async def on_board(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
@@ -1005,7 +1028,8 @@ async def on_board(connection: asyncpg.Connection, account_id: uuid.UUID, comman
             mine = carried(rows, hole=hole, said=said)
         read = Read({}, {}, {}, (), lived_in=await _lived_in(connection, mine.samples),
                     walked=await walked_on(connection, account_id, _planets(mine.samples)))
-    return OnBoard(worth_of(mine.samples, read), len(mine.samples), newest["read_to"] if newest else None)
+    return OnBoard(worth_of(mine.samples, read), len(mine.samples), newest["read_to"] if newest else None,
+                   min((one.at for one in mine.samples), default=None))
 
 
 # -- what a death took, for the flight log --------------------------------------------

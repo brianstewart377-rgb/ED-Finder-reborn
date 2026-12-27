@@ -21,6 +21,7 @@
   import { asItWas, asOf as asOfWhen, onBoard } from './as-of';
   import type { Carried } from './carried.svelte';
   import { onDay, whyNotRead } from './exobiology';
+  import PlayedElsewhere from './PlayedElsewhere.svelte';
   import IncomeChart from './IncomeChart.svelte';
   import {
     bonusWords,
@@ -127,7 +128,7 @@
   );
   const scans = $derived(holding?.scans ?? null);
   const more = $derived(Boolean(holding && moreThanTheSum(holding)));
-  const fidOf = (one: MissingPart): string | null =>
+  const fidOf = (one: Pick<MissingPart, 'commander'>): string | null =>
     answer?.holdings.find((each) => each.commander === one.commander)
       ?.journal_fid ??
     holding?.journal_fid ??
@@ -225,6 +226,11 @@
             onbring={() => onbring(holding.journal_fid ?? null)}
           />
         {/if}
+        <PlayedElsewhere
+          {asOf}
+          {now}
+          onbring={(whose) => onbring(fidOf({ commander: whose }))}
+        />
         {#each older as one (one.commander)}
           <p class="older" data-testid="exo-older">
             {olderLine(one, now)}
@@ -401,7 +407,7 @@
           >{/each}</span
       >
       <small>{place.planet}</small>
-      {#if sample.scans < 3 && sample.system_name}
+      {#if !sample.finished && sample.system_name}
         <!-- It is worth nothing before the rest of it is taken. -->
         <NextInEdmc
           small
@@ -421,7 +427,9 @@
         >{#each [1, 2, 3] as pip (pip)}<i class:on={sample.scans >= pip}
           ></i>{/each}</span
       >
-      {sample.scans === 3 ? 'All 3' : `${sample.scans} of 3`}
+      {sample.finished
+        ? 'All 3'
+        : `${sample.scans} of 3${sample.scans === 3 ? ', not analysed yet' : ''}`}
     </td>
     <td class="worth">
       <strong>{worth.amount}</strong>

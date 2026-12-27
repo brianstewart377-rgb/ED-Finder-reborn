@@ -6,12 +6,24 @@
 //
 // They can also say themselves that nothing is on board any more. The figure is
 // then of that moment, and their journals still end where they end.
+//
+// And a figure can be of today and still be too much. They sampled on one PC,
+// sold on another that sends nothing, and played on at the first: its journals go
+// to this minute, and nothing in them says that the samples are gone. The site
+// knows up to when they played on a PC that did not send it. While that is after
+// the oldest sample on board the figure stays as it is, and says so
+// (``Elsewhere``, PlayedElsewhere.svelte; in EDMC exobiology/unsold_now.py).
 import type {
   ExobiologyHolding,
   ExobiologyMySamples,
   PluginKey,
 } from '$lib/api/client';
-import { sendingSince } from '$lib/features/pcs/who-sends';
+import {
+  calledAll,
+  sendingSince,
+  silentAfter,
+  type Silent,
+} from '$lib/features/pcs/who-sends';
 import { LANGUAGE } from '$lib/words/figures';
 import { inARow } from '$lib/words/in-a-row';
 
@@ -33,6 +45,13 @@ export type HowTo = 'tick' | 'plugin' | 'upload';
 export interface End {
   whose: string;
   at: string;
+}
+
+/** What a commander did on these PCs, after the oldest of their samples was
+ * taken, never came: they may have sold some. */
+export interface Elsewhere extends Silent {
+  /** Whose they are, for a member with more than one commander. */
+  whose: string | null;
 }
 
 export interface AsOf {
@@ -60,6 +79,9 @@ export interface AsOf {
   /** The PCs that this commander has played on since, and that send none. Where
    * the site knows it (migration 063) it goes before the guess. */
   silent: readonly PluginKey[];
+  /** Why the samples in the figure may be sold though the journals go on. Not
+   * the PCs that `silent` names. */
+  elsewhere: readonly Elsewhere[];
   /** What this was worked out from, for `knowing`. */
   from: { answer: ExobiologyMySamples; holding: ExobiologyHolding };
 }
@@ -84,6 +106,25 @@ function lastSeen(answer: ExobiologyMySamples, one: ExobiologyHolding): number {
       time(other.seen_at) >= heard - TOGETHER_MS,
   );
   return Math.max(time(one.seen_at), another ? -Infinity : heard);
+}
+
+/** The same of one commander, but for the PCs that are named already. */
+function elsewhere(
+  one: ExobiologyHolding,
+  pcs: readonly PluginKey[],
+  named: readonly PluginKey[],
+  several: boolean,
+): Elsewhere[] {
+  const found = one.samples_since
+    ? silentAfter(
+        pcs.filter((key) => !named.includes(key)),
+        one.commander,
+        one.samples_since,
+      )
+    : null;
+  return found
+    ? [{ ...found, whose: several ? (one.commander ?? null) : null }]
+    : [];
 }
 
 function ofOne(
@@ -120,6 +161,7 @@ function ofOne(
     notSent:
       silent.length > 0 || (without && !one.by_plugin && !answer.plugin_sends),
     silent,
+    elsewhere: elsewhere(one, pcs, silent, false),
     from: { answer, holding: one },
   };
 }
@@ -149,6 +191,7 @@ export function asOf(
       ...ofOne(answer, one, now, pcs),
       whose: one.commander ?? null,
       cargo: cargo(one),
+      one,
     }));
   const all = each.reduce((sum, one) => sum + one.cargo, 0);
   const loaded = each.filter((one) => one.cargo > 0);
@@ -176,6 +219,7 @@ export function asOf(
       how: 'upload',
       notSent: false,
       silent: [],
+      elsewhere: [],
       from,
     };
   const { now: todays, upToDate, at, said, how, notSent, silent } = first;
@@ -187,6 +231,10 @@ export function asOf(
     how,
     notSent,
     silent,
+    // The line about journals that end names the PCs of the first alone.
+    elsewhere: counting.flatMap(({ one }) =>
+      elsewhere(one, pcs, one === first.one ? silent : [], true),
+    ),
     from,
     whose: each.length > 1 ? first.whose : null,
     apart,
@@ -202,6 +250,17 @@ export const knowing = (
   pcs: readonly PluginKey[],
   now: Date,
 ): AsOf => asOf(answer, holding, now, pcs);
+
+/** "You played on the laptop until 24 December, 20:19, and it sent none of your
+ * exploration. What you sampled before that may be sold." `commanders`: all of
+ * the member's, by name. */
+export function elsewhereLine(
+  { whose, pcs, until }: Elsewhere,
+  now: Date,
+  commanders?: readonly string[],
+): string {
+  return `${whose ?? 'You'} played on ${calledAll(pcs, commanders)} until ${atTime(until, now)}, and ${pcs.length === 1 ? 'it' : 'they'} sent no exploration. What ${whose ? 'they' : 'you'} sampled before that may be sold.`;
+}
 
 /** Until when it is known what the member sampled, for the lists that leave
  * that out: null while it is known to this day. Of all their commanders it is
