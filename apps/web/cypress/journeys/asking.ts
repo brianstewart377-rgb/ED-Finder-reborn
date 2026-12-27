@@ -42,7 +42,9 @@ describe('A question in Plan', () => {
       cy.get('#plan-tool-order').click();
       cy.get('[data-step-open]').should('have.length', 2);
       for (const answer of ['Keep it', 'Remove it']) {
-        cy.get('[data-step-open]').eq(1).click();
+        // At a desk its card stays open beside the order.
+        if (width === 390 || answer === 'Keep it')
+          cy.get('[data-step-open]').eq(1).click();
         cy.contains('button', 'Remove build').click();
         cy.get('[data-testid=ask]')
           .should('be.visible')
