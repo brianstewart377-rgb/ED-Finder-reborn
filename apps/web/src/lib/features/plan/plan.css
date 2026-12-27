@@ -45,7 +45,7 @@
     .body-card-close,
     .picker-heading > button,
     .plan-start-actions > button,
-    .plan-try-again
+    .kit-key:not(.main)
   ) {
   font-weight: 600;
 }
@@ -54,8 +54,7 @@
     .site-card-close,
     .body-card-close,
     .picker-heading > button,
-    .plan-start-actions > button:not(.plan-start-main),
-    .plan-try-again
+    .plan-start-actions > button:not(.plan-start-main)
   ) {
   min-height: 2.25rem;
   padding: 0.3rem 0.9rem;
