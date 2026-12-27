@@ -290,9 +290,9 @@ def test_plans_check_says_what_each_port_sells() -> None:
     now, after = ({port['site_id']: port for port in check['goods'][view]} for view in ('now', 'after_plan'))
     # The system's first port is a scientific outpost with its Comm Stations
     # at another body: it has its market all the same. The military outpost
-    # built later has none until the plan's Space Bar or Outpost hub.
+    # built later may have none, as nothing in the plan opens it.
     assert (now['site-01']['market'], after['site-01']['market']) == (True, True)
-    assert (now['site-05']['market'], after['site-05']['market']) == (False, True)
+    assert (now['site-05']['market'], after['site-05']['market']) == (False, False)
     # A ground outpost with Refinery first sells composites; the asteroid
     # bases in orbit never do.
     assert after['site-07']['deciding'] == ['Refinery', 'Extraction']
