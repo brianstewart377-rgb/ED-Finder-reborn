@@ -258,11 +258,17 @@
 {/if}
 
 <style>
-  /* What it is stands before the box: the box is in line with the keys. */
-  .when :global(.kit-field) {
-    grid-template-columns: auto minmax(9rem, 1fr);
-    align-items: center;
-    gap: 0.6rem;
+  .when {
+    min-width: 11rem;
+  }
+  /* What it is stands before the box, where there is room: the box is in line
+     with the keys. */
+  @media (width > 62.5rem) {
+    .when :global(.kit-field) {
+      grid-template-columns: auto minmax(9rem, 1fr);
+      align-items: center;
+      gap: 0.6rem;
+    }
   }
   .top {
     display: grid;
