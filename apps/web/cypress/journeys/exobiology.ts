@@ -302,6 +302,53 @@ describe('What a member does on the Exobiology page', () => {
       cy.checkA11y('#map-tools');
     });
 
+  it('flies the targets as the evening’s trip, with the same next one here, on Home and in EDMC', () => {
+    cy.viewport(390, 844);
+    let sent: ReturnType<typeof aMembersStops> = [];
+    aMemberOnExobiology(
+      {
+        seen_at: new Date(Date.now() - 3_600_000).toISOString(),
+        source: 'plugin',
+        longest_jump: { ly: 30, at: new Date().toISOString() },
+      },
+      undefined,
+      () => {
+        sent = aMembersStops();
+        cy.intercept('GET', /\/api\/v1\/journal\/trips/u, {
+          ready: true,
+          trips: [],
+        });
+        cy.intercept('GET', '/api/v1/exobiology/where-to-sell?near=*', {
+          fixture: 'journeys/exobiology-where-to-sell.json',
+        });
+      },
+    );
+    cy.contains('button', 'Fly these tonight').click();
+    cy.wait('@send');
+    cy.get('[data-flown-tonight]').should('contain.text', '15 stops, ');
+    cy.contains('h2', 'Your trip first').should('be.visible');
+    const isNext = (at: number) =>
+      cy.then(() => {
+        const [{ done, stops }] = sent as {
+          done: number;
+          stops: { system: string }[];
+        }[];
+        expect(done, 'the stop that is next').to.equal(at);
+        cy.get('[data-testid=exo-next]')
+          .should('contain.text', stops[at].system)
+          .and('contain.text', 'Next in EDMC');
+      });
+    isNext(0);
+    // One press goes on along the trip, and leaves its order alone.
+    cy.contains('[data-testid=exo-next] button', 'Done, send the next').click();
+    cy.wait('@move');
+    isNext(1);
+    cy.get('@send.all').should('have.length', 1);
+    nothingScrollsSideways();
+    cy.injectAxe();
+    cy.checkA11y();
+  });
+
   it('sees what they would lose, where to sell it and what they earned, at a desk and on a phone', () => {
     cy.viewport(1568, 900);
     aMemberFindsTargets();
