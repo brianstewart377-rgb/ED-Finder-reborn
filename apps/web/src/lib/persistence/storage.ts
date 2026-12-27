@@ -1487,6 +1487,8 @@ export interface NextTargets {
   start: string;
   /** The jump range it was searched with. */
   range_ly?: number;
+  /** The one species it was for; none for all the well paid ones. */
+  species?: string;
   /** The commander it was for, by their Frontier ID. */
   whose?: string | null;
   stops: NextTargetStop[];
@@ -1576,6 +1578,7 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
     found_at: value.found_at,
     start: value.start,
     ...(typeof value.range_ly === 'number' ? { range_ly: value.range_ly } : {}),
+    ...(typeof value.species === 'string' ? { species: value.species } : {}),
     ...(typeof value.whose === 'string' ? { whose: value.whose } : {}),
     stops,
   };

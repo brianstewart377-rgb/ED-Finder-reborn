@@ -4,7 +4,7 @@
 // first, with only what that page says of a system. What has been marked Done
 // or Skip since is left out when it is shown.
 import { get } from 'svelte/store';
-import type { ExobiologyTargets } from '$lib/api/client';
+import type { ExobiologySystemLife, ExobiologyTargets } from '$lib/api/client';
 import { auth } from '$lib/auth/auth';
 import type { NextTargets, NextTargetStop } from '$lib/persistence/storage';
 import { createNextTargets } from '$lib/persistence/stores';
@@ -18,6 +18,7 @@ import {
   worthTogether,
   type Marks,
 } from './exobiology';
+import { ofOneSpecies } from './renewed';
 
 /** Enough for an evening. */
 const KEPT_STOPS = 20;
@@ -40,6 +41,9 @@ export function keepNextTargets(
     found_at: now.toISOString(),
     start: found.start.name,
     range_ly: found.jump_range_ly,
+    ...(found.looking_for.species.length === 1
+      ? { species: found.looking_for.species[0].id }
+      : {}),
     stops: found.stops
       .filter((stop) => unsampled(stop).length > 0)
       .slice(0, KEPT_STOPS)
@@ -75,7 +79,32 @@ export function keepNextTargets(
   });
 }
 
-/** Whether nothing is left in a system of the list. */
+/** Takes out what they have sampled by now in the system they are in, and what
+ * turned out not to be there, as the list itself does (renewed.ts). The system
+ * stays, with nothing left in it. */
+export function takeOutSampled({
+  system,
+  planets,
+}: ExobiologySystemLife): void {
+  const kept = nextTargets.read().value;
+  const stop = kept?.stops.find(({ id64 }) => id64 === system.id64);
+  if (!kept || !stop) return;
+  const left = stop.planets.filter(({ id }) => {
+    if (kept.species) return ofOneSpecies(kept.species, id, planets) === null;
+    const now = planets.find(({ body_id }) => body_id === id);
+    return now?.target && !now.target.sampled_at;
+  });
+  if (left.length === stop.planets.length) return;
+  nextTargets.set({
+    ...kept,
+    stops: kept.stops.map((one) =>
+      one === stop ? { ...one, planets: left } : one,
+    ),
+  });
+}
+
+/** Whether nothing is left in a system of the list: all of it is marked or
+ * sampled. */
 export const isOver = (
   kept: NextTargets | null,
   marks: Marks,

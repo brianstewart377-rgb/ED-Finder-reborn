@@ -17,6 +17,7 @@
   import {
     getExobiologyTargets,
     type AutocompleteSystem,
+    type ExobiologySample,
     type ExobiologyStop,
     type ExobiologyTarget,
     type ExobiologyTargets,
@@ -123,7 +124,9 @@
   } from './last-search';
   import { keepNextTargets } from './next-targets';
   import NextStop from './NextStop.svelte';
+  import { lessSampled, renewed } from './renewed';
   import { markedPlanets, markPlanets, planetMarks } from './planet-marks';
+  import { createSystemLife } from './system-life.svelte';
   import TargetPanel from './TargetPanel.svelte';
   import { bestFirst, withOnly } from './what-is-left';
 
@@ -131,6 +134,7 @@
     shown = true,
     sampledUpTo = null,
     sampledBy = null,
+    samples = [],
   }: {
     /** The view is open: nothing is asked for a member who looks elsewhere. */
     shown?: boolean;
@@ -138,6 +142,8 @@
     sampledUpTo?: string | null;
     /** Of whom, where it is known longer of their other commanders. */
     sampledBy?: string | null;
+    /** What they have on board, read since the list came too. */
+    samples?: readonly ExobiologySample[];
   } = $props();
 
   const myNotes = createMyNotes();
@@ -215,6 +221,40 @@
       ? own
       : null,
   );
+  /** At one of the targets, what is known there by now: what they have sampled is
+   * off the list with nothing pressed. */
+  const lifeHere = createSystemLife(
+    () =>
+      shown &&
+      follows &&
+      own &&
+      isLately(own, where.now) &&
+      answer?.stops.some(({ system }) => system.id64 === own.system.id64)
+        ? own.system.id64
+        : null,
+    60,
+  );
+  $effect(() => {
+    const { life, at } = lifeHere;
+    const aboard = samples;
+    untrack(() => {
+      if (!answer) return;
+      const before = answer;
+      let known = lessSampled(before, aboard);
+      // One that is older than the list says nothing new of it.
+      if (life && at > now.valueOf()) known = renewed(known, life);
+      if (known === before) return;
+      answer = known;
+      remember();
+      const done = own && own.system.id64;
+      const leftIn = (list: ExobiologyTargets) =>
+        list.stops
+          .filter(({ system }) => system.id64 === done)
+          .flatMap((stop) => openPlanets(stop, marks)).length;
+      if (own && leftIn(before) > 0 && leftIn(known) === 0)
+        nextStop?.nothingLeft(own.system.name);
+    });
+  });
   /** Another one of theirs who has been seen since it was found, and lately. */
   const other = $derived(
     answer && follows
@@ -276,6 +316,7 @@
   const stops = $derived.by(() => {
     const at = new Map(ranking.map((id64, place) => [id64, place]));
     return (measured?.stops ?? [])
+      .filter(({ targets }) => targets.length > 0)
       .toSorted(
         (one, other) => at.get(one.system.id64)! - at.get(other.system.id64)!,
       )
@@ -307,7 +348,14 @@
   });
   /** The list and its order, as the front page has them. */
   let forFrontPage = '';
-  const thisList = (): string => [answer?.start.id64, ...ranking].join(' ');
+  const thisList = (): string =>
+    [
+      answer?.start.id64,
+      ...ranking,
+      ...(answer?.stops ?? []).flatMap((stop) =>
+        unsampled(stop).map(({ body_id }) => body_id),
+      ),
+    ].join(' ');
   // The front page names the same next target, also once planets are marked.
   $effect(() => {
     void ranking;
@@ -1005,7 +1053,8 @@
       {/if}
 
       <div class="list" {@attach noticeUse}>
-        {#key answer}
+        <!-- Another search, and not what is known since of this one. -->
+        {#key now}
           {#if answer.total > 0}<NextStop
               bind:this={nextStop}
               stop={waiting[0]?.stop ?? null}

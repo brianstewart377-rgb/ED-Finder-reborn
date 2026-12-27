@@ -2,9 +2,10 @@
 // it, so the list and its order stay as they were found, and the ways to its
 // systems are worked out again, as the site does it
 // (apps/api/src/edfinder_api/exobiology/ranking.py).
-import type { ExobiologyTargets } from '$lib/api/client';
+import type { ExobiologyStop, ExobiologyTargets } from '$lib/api/client';
 import type { Seen } from '$lib/features/last-seen/last-seen';
 import { leg } from './good-order';
+import { wasOf } from './what-is-left';
 
 /** "minutes_per_jump" in the site's rules.json. */
 export const MINUTES_PER_JUMP = 1.2;
@@ -24,13 +25,20 @@ export function fromHere(
       const there = answer.places[stop.system.id64];
       if (!there) return stop;
       const { jumps, ly } = leg(place, there, answer.jump_range_ly);
-      const minutes = stop.minutes + (jumps - stop.jumps) * MINUTES_PER_JUMP;
+      const fromThere = (one: ExobiologyStop) => {
+        const minutes = one.minutes + (jumps - one.jumps) * MINUTES_PER_JUMP;
+        return {
+          ...one,
+          jumps,
+          distance_ly: Math.round(ly * 10) / 10,
+          minutes,
+          cr_per_hour: (one.pay_cr / minutes) * 60,
+        };
+      };
+      const was = wasOf(stop);
       return {
-        ...stop,
-        jumps,
-        distance_ly: Math.round(ly * 10) / 10,
-        minutes,
-        cr_per_hour: (stop.pay_cr / minutes) * 60,
+        ...fromThere(stop),
+        ...(was === stop ? {} : { was: fromThere(was) }),
       };
     }),
   };

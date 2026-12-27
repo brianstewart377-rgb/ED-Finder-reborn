@@ -153,6 +153,12 @@
     last = which;
   }
 
+  /** Says why the next one stands here now, with nothing pressed. */
+  export function nothingLeft(name: string): void {
+    said = `Nothing is left for you in ${name}.`;
+    last = [];
+  }
+
   function skip(): void {
     if (stop === null) return;
     skipped(stop.system.name, planets);

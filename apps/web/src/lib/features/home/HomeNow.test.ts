@@ -24,6 +24,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { claimAnswer, CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { claimMarks, markClaim } from '$lib/features/build/claim-marks';
 import {
+  isOver,
   keepNextTargets,
   nextTargets,
 } from '$lib/features/exobiology/next-targets';
@@ -74,6 +75,7 @@ vi.mock('$lib/api/client', async (original) => ({
   getExobiologyMySamples: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   getExobiologyTargets: vi.fn(),
+  getExobiologySystem: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
   getFlightDays: vi.fn(),
   getFlightDay: vi.fn(),
@@ -1281,6 +1283,62 @@ describe('the front page of a member', () => {
           'Next target',
         ),
       );
+    });
+
+    it('goes on to the stop after the one where all is sampled, with nothing pressed', async () => {
+      keepNextTargets(TARGETS, NOW, first.journal_fid!);
+      buildOf(second.journal_fid!, 48);
+      const [here, , next] = TARGETS.stops;
+      theyAre(seen(first, 0, true));
+      const stops = [here, next].map(({ system }) => ({
+        system_id64: system.id64,
+        system: system.name,
+        words: 'To sample',
+      }));
+      theRoutes.has({ kind: 'trip', stops, commander: first.journal_fid });
+      vi.mocked(api.getExobiologySystem).mockResolvedValue({
+        system: here.system,
+        lived_in: false,
+        planets: here.targets.map((target) => ({
+          body_id: target.body_id,
+          body_name: target.body_name,
+          biological_signals: target.biological_signals,
+          kinds: [],
+          walked: target.walked,
+          bonus: target.bonus,
+          target: {
+            ...target,
+            sampled_at: NOW.toISOString(),
+            finds: target.finds.map((find) => ({
+              ...find,
+              sampled_at: NOW.toISOString(),
+            })),
+          },
+          sampled: 1,
+          done: false,
+        })),
+      });
+      render(HomeNow);
+      const card = await screen.findByTestId('now-flight');
+      await waitFor(() =>
+        expect(
+          within(card).getByRole('heading', { level: 2 }),
+        ).toHaveTextContent(next.system.name),
+      );
+      expect(api.getExobiologySystem).toHaveBeenCalledExactlyOnceWith(
+        here.system.id64,
+        expect.any(AbortSignal),
+      );
+      // Of a planet that turned out to have none of it the same is so.
+      expect(isOver(nextTargets.read().value, {}, here.system.id64)).toBe(true);
+      // EDMC goes on as they jump, or now with one press, and the trip is as it was.
+      await fireEvent.click(
+        within(card).getByRole('button', {
+          name: new RegExp(`^Next stop in EDMC.*: ${next.system.name}$`, 'u'),
+        }),
+      );
+      await waitFor(() => expect(card).toHaveTextContent('Next in EDMC'));
+      expect(theRoutes.routes[0]).toMatchObject({ done: 1, stops });
     });
 
     it('says what they sold and flew on the day, and with nobody in the game that it was the last flight', async () => {

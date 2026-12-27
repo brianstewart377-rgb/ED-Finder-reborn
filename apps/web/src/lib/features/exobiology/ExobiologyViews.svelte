@@ -228,6 +228,7 @@
     shown={view === 'targets'}
     sampledUpTo={upTo && atTime(upTo.at, carried.now)}
     sampledBy={upTo?.whose ?? null}
+    samples={everybody?.samples}
   />
 </div>
 {#if member}

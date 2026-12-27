@@ -8,7 +8,7 @@
   // slow one, or one that fails, holds up nothing else. A part with nothing to
   // say is not there.
   import { createQuery } from '@tanstack/svelte-query';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
   import {
@@ -31,7 +31,9 @@
     isOver,
     nextTarget,
     nextTargets,
+    takeOutSampled,
   } from '$lib/features/exobiology/next-targets';
+  import { createSystemLife } from '$lib/features/exobiology/system-life.svelte';
   import {
     planetMarks,
     markedPlanets,
@@ -253,8 +255,18 @@
   const toBring = $derived(
     ((bringing === 'card' ? onCard : unsold) || unsold || onCard)?.asOf,
   );
-  /** The trip of the one who plays, and how many of its next stops have nothing left
-   * to do: EDMC goes past them only as they jump. */
+  /** At one of the targets: what they have sampled there is no target any more,
+   * with nothing pressed. */
+  const lifeHere = createSystemLife(() => {
+    const at = flying?.plays?.now ? flying.system.id64 : null;
+    return kept?.stops.some(({ id64 }) => id64 === at) ? at : null;
+  }, 60);
+  $effect(() => {
+    const { life } = lifeHere;
+    if (life) untrack(() => takeOutSampled(life));
+  });
+  /** The trip of the one who plays, and how many of its next stops are done with:
+   * EDMC moves on only as they jump. */
   const trip = $derived.by(() => {
     const list = flying && route.before(route.theirs(flying.fid));
     return list?.kind === 'trip' && list.done < list.stops.length ? list : null;
