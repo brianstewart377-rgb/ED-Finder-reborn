@@ -7,7 +7,7 @@
   import { auth } from '$lib/auth/auth';
   import Key from '$lib/components/kit/Key.svelte';
   import { mapHref } from '$lib/features/map/map-href';
-  import { plannedHref } from '$lib/galaxy-map/trip-ahead';
+  import { PLANNED, plannedHref } from '$lib/galaxy-map/trip-ahead';
   import { createFlyTonight, type Evening } from './fly-tonight.svelte';
   import UnderKeys from './UnderKeys.svelte';
 
@@ -37,11 +37,22 @@
         made.trip.stops.some((one) => one.system_id64 === system_id64),
       ),
   );
+  /** The same when they come back to the page: nobody makes it twice. */
+  const under = $derived(
+    made || tonight.busy ? null : tonight.under(stops, commander),
+  );
   const instead = $derived(
-    flying || tonight.busy ? null : tonight.instead(commander),
+    flying || under || tonight.busy ? null : tonight.instead(commander),
   );
   const answer = $derived(
-    [made?.words, tonight.said ?? instead].filter(Boolean).join(' '),
+    [
+      made?.words ??
+        (under &&
+          `These are in EDMC already: stop ${under.at} of ${under.of} is next.`),
+      tonight.said ?? instead,
+    ]
+      .filter(Boolean)
+      .join(' '),
   );
   let key = $state<HTMLElement>();
   let line = $state<HTMLElement>();
@@ -60,7 +71,7 @@
 </script>
 
 {#if $auth.authenticated && tonight.ready}
-  {#if !flying}
+  {#if !flying && !under}
     <span bind:this={key} class="key" data-fly-tonight>
       <Key
         kind={main ? 'main' : undefined}
@@ -80,6 +91,9 @@
       <button type="button" disabled={tonight.busy} onclick={() => void undo()}
         >Undo</button
       >
+    {:else if under}
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route -->
+      <a href={mapHref(null, PLANNED)}>Your trips</a>
     {/if}
   </UnderKeys>
 {/if}

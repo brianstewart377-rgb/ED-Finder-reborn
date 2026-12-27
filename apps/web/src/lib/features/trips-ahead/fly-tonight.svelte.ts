@@ -139,17 +139,31 @@ export function createFlyTonight() {
     });
   }
 
-  /** What was in EDMC before it, if this is still what is there now. */
+  /** What EDMC had, and does not have again yet: an Undo that is pressed once
+   *  more goes on from there. */
+  let owed: MyRoute | null = null;
+
+  /** Out of EDMC, if this is still what is there, and then what was there before
+   *  back into it. Not over it: a trip waits while shopping takes its place, and
+   *  this one would come back once the last of the goods is bought. */
   async function outOfEdmc({ sent, before }: Tonight): Promise<boolean> {
     const now = route.routes.find((one) => one.route_id === sent?.route_id);
-    if (!now) return true;
-    const back = before
-      ? await route.send(before.stops, {
-          kind: before.kind,
-          done: before.done,
-          commander: before.commander ?? undefined,
-        })
-      : await route.takeOff(now);
+    if (now) {
+      if (!(await route.takeOff(now))) return false;
+      owed = before;
+    } else if (owed) {
+      // Something else was sent in between: that stays.
+      const other = route.before(owed.commander ?? null);
+      if (other && other.done < other.stops.length) owed = null;
+    }
+    if (!owed) return true;
+    const { stops, kind, done, commander } = owed;
+    const back = await route.send(stops, {
+      kind,
+      done,
+      commander: commander ?? undefined,
+    });
+    if (back) owed = null;
     return back !== null;
   }
 
@@ -181,6 +195,19 @@ export function createFlyTonight() {
       const { before, waited } = instead(commander);
       return placeOf(before, false, waited);
     },
+    /** Where they are in it, when EDMC has a trip with all of these: they are
+     *  flying them already. */
+    under(
+      stops: readonly TripAheadStop[],
+      commander?: string | null,
+    ): { at: number; of: number } | null {
+      const { before } = instead(commander);
+      const isIn = ({ system_id64 }: TripAheadStop) =>
+        !!before?.stops.some((one) => one.system_id64 === system_id64);
+      return before?.kind === 'trip' && stops.length > 0 && stops.every(isIn)
+        ? { at: before.done + 1, of: before.stops.length }
+        : null;
+    },
     async fly(
       stops: readonly TripAheadStop[],
       evening: Evening,
@@ -189,6 +216,7 @@ export function createFlyTonight() {
       if (busy || !stops.length) return;
       busy = true;
       made = said = null;
+      owed = null;
       try {
         const planned = await plan(stops, evening, { called });
         if (!planned) return;

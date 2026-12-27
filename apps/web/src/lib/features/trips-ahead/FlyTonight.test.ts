@@ -186,12 +186,55 @@ it.each([
       commander: ONE.journal_fid,
     });
     expect(theTrips.kept).toEqual([]);
+    // Nothing of tonight's comes back once the shopping is done.
+    expect(theRoutes.waiting).toEqual([]);
     // Of the flight log only what this has started.
     expect(vi.mocked(api.removeTrip).mock.calls).toEqual([['tonight']]);
     const again = await key();
     await waitFor(() => expect(again).toHaveFocus());
   },
 );
+
+it('still brings the shopping back when the first Undo came only half the way', async () => {
+  theRoutes.has({ commander: ONE.journal_fid, stops: SHOPPING });
+  open();
+  await fireEvent.click(await key());
+  const undo = await screen.findByRole('button', { name: 'Undo' });
+  const send = vi.spyOn(theRoutes, 'has').mockImplementationOnce(() => {
+    throw new Error('no answer');
+  });
+  await fireEvent.click(undo);
+  await waitFor(() =>
+    expect(line()).toContain('The site did not answer. Try again.'),
+  );
+  send.mockRestore();
+  expect(theRoutes.routes).toEqual([]);
+  expect(theTrips.kept).toHaveLength(1);
+  await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(line()).toBe('As it was before.'));
+  expect(theRoutes.routes.map((one) => one.stops)).toEqual([SHOPPING]);
+  expect(theTrips.kept).toEqual([]);
+});
+
+it('is not made a second time by who comes back to the page', async () => {
+  open();
+  await fireEvent.click(await key());
+  await screen.findByRole('button', { name: 'Undo' });
+  cleanup();
+  const { rerender } = open({ stops: STOPS.slice(2) });
+  await waitFor(() =>
+    expect(line()).toBe('These are in EDMC already: stop 1 of 7 is next.'),
+  );
+  expect(screen.getByRole('link', { name: 'Your trips' })).toHaveAttribute(
+    'href',
+    '/map?log=planned',
+  );
+  expect(screen.queryByRole('button')).toBeNull();
+  // Others than those in it are another evening.
+  const other = { system_id64: '10477373803', system: 'Sol' };
+  await rerender({ stops: [...STOPS.slice(2), other] });
+  expect(await key()).toBeEnabled();
+});
 
 it('leaves EDMC alone on Undo once something else was sent', async () => {
   open();
