@@ -1065,6 +1065,13 @@ h2 {
     display: none;
   }
 }
+/* Signed out, "Sign in" needs the room of the letters on every phone: without
+   it the key falls onto a line of its own. */
+@media (max-width: 27rem) {
+  .workspace-header:has(.sign-in-button) .brand-word {
+    display: none;
+  }
+}
 /* A phone: the menu stands at the foot of the screen, under the thumb, however
    far down the page is. What is at the foot of a page keeps clear of it
    (--phone-foot), and so does the phone's own bar. Side panels and pop-outs

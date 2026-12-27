@@ -246,6 +246,14 @@ describe('What a visitor does', () => {
       .then(($key) => {
         expect($key[0].getBoundingClientRect().right).to.be.at.most(390);
         expect($key[0].getBoundingClientRect().height).to.be.at.least(24);
+        // And so is Sign in, beside it at the right.
+        const at = $key[0].getBoundingClientRect();
+        cy.get('.sign-in-button').should(([signIn]) => {
+          const { left, top, bottom } = signIn.getBoundingClientRect();
+          expect(left, 'Sign in, right of the switch').to.be.above(at.right);
+          expect(top).to.be.below(at.bottom);
+          expect(bottom).to.be.above(at.top);
+        });
       });
     cy.injectAxe();
     cy.checkA11y();
