@@ -332,6 +332,7 @@ describe('the page', () => {
     // With the codex of one of theirs on the page it is what is new in that one,
     // whoever's place it is.
     cleanup();
+    asked.mockClear();
     commanderShown.set('F1000003');
     await open();
     await fireEvent.click(await screen.findByTestId('codex-near-me'));

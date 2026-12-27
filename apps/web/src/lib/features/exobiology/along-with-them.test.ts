@@ -790,6 +790,7 @@ it('stays with the codex they came from, whoever flies, until they pick one', as
   page.unmount();
   await open();
   expect(keys()).toHaveTextContent('New for Test Commander Two’s codex: 5');
+  await screen.findByTestId('whose-place');
   await press(/Commander One/u);
   await waitFor(() =>
     expect(asked.mock.lastCall![0]).toMatchObject({ codexOf: 'F1' }),
