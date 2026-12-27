@@ -285,6 +285,12 @@
         dock there with the ED-Finder plugin running in EDMC.
       </p>
     {/if}
+    {#if settled && $auth.authenticated && systems.every(({ plan }) => !plan)}
+      <p class="state-copy" data-testid="plan-choose-raven">
+        Planned on Raven Colonial already? Open the system and press Import from
+        Raven.
+      </p>
+    {/if}
 
     {#if systems.length > 0}
       {#if shown.length > 0}

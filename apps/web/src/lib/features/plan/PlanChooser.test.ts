@@ -876,6 +876,19 @@ describe('choosing the system to plan', () => {
     expect(key).toHaveFocus();
   });
 
+  it('tells somebody with no plan yet how to bring one from Raven Colonial, and nobody else', async () => {
+    const { unmount } = render(PlanChooser);
+    await cardOf(TWO_SITE_SYSTEM);
+    expect(await screen.findByTestId('plan-choose-raven')).toHaveTextContent(
+      'Planned on Raven Colonial already? Open the system and press Import from Raven.',
+    );
+    unmount();
+    keep(realRecord());
+    render(PlanChooser);
+    await cardOf(REAL_SYSTEM);
+    expect(screen.queryByTestId('plan-choose-raven')).toBeNull();
+  });
+
   it('has no axe violations, with and without a plan', async () => {
     keep(realRecord());
     const { container } = render(PlanChooser);
