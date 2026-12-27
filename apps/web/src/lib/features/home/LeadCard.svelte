@@ -209,6 +209,10 @@
     align-content: start;
     gap: 0.7rem;
   }
+  /* The lower of two beside each other keeps its lines together. */
+  .numbers > :global(*) {
+    align-content: start;
+  }
   .when {
     display: flex;
     flex-wrap: wrap;
