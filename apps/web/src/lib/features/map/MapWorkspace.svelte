@@ -1199,11 +1199,12 @@
 </main>
 
 <style>
-  /* The map takes all the window has below the site's header. */
+  /* The map takes all the window has below the site's header, and on a phone
+     above the menu at its foot. */
   :global(#main-content:has(> .map-page)) {
     display: flex;
     flex-direction: column;
-    height: 100dvh;
+    height: calc(100dvh - var(--phone-foot));
     min-height: 34rem;
   }
   .map-page {

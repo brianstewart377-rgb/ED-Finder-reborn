@@ -7,8 +7,10 @@
   import GoToKey from './go-to/GoToKey.svelte';
   import LookSwitch from './LookSwitch.svelte';
 
-  // Find opens on Find by economy. Build is Plan and Haul.
+  // Now is the front page. Find opens on Find by economy. Build is Plan and
+  // Haul. On a phone the menu stands at the foot of the screen (app.css).
   const links = [
+    { path: '/', href: '/', label: 'Now' },
     { path: '/find', href: findHome(), label: 'Find' },
     { path: '/map', href: '/map', label: 'Map' },
     { path: '/system', href: '/system', label: 'System' },
@@ -18,7 +20,9 @@
 
   /** A page belongs to its menu item, and so do the pages under it. */
   function current(path: string): boolean {
-    return `${page.url.pathname}/`.startsWith(`${path}/`);
+    return path === '/'
+      ? page.url.pathname === '/'
+      : `${page.url.pathname}/`.startsWith(`${path}/`);
   }
 </script>
 

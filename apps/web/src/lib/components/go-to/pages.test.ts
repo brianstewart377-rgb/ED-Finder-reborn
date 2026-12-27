@@ -30,7 +30,13 @@ describe('the pages that "Go to" lists', () => {
       PAGES.filter(({ href }) => href.includes('?view=')).map(
         ({ name, href }) => [name, href],
       ),
-    ).toEqual(views.filter(([label]) => label !== 'Targets'));
+    ).toEqual(
+      // Its first one goes by the page's own name.
+      views.map(([label, href]) => [
+        label === 'Targets' ? 'Exobiology' : label,
+        href,
+      ]),
+    );
   });
 
   it('are only those that whoever is here can open', () => {

@@ -128,6 +128,7 @@ describe('What a visitor does', () => {
           .toArray()
           .map((link) => [link.textContent?.trim(), link.getAttribute('href')]),
       ).to.deep.equal([
+        ['Now', '/'],
         ['Find', '/find?by=economy'],
         ['Map', '/map'],
         ['System', '/system'],
@@ -277,7 +278,7 @@ describe('What a visitor does', () => {
     cy.location('hash').should('eq', '');
   });
 
-  it('opens Build on a phone: five menu items in one row, and Plan first', () => {
+  it('opens Build on a phone: six menu items in one row at the foot of the screen, and Plan first', () => {
     cy.viewport(390, 844);
     visit('/');
     cy.contains('.workspace-header nav a', 'Build').click();
@@ -289,13 +290,15 @@ describe('What a visitor does', () => {
     );
     cy.get('.workspace-header nav a').should(($links) => {
       const boxes = [...$links].map((link) => link.getBoundingClientRect());
-      expect(boxes.length, 'menu items').to.equal(5);
+      expect(boxes.length, 'menu items').to.equal(6);
       expect(
         new Set(boxes.map((box) => Math.round(box.top))).size,
         'rows',
       ).to.equal(1);
       expect(boxes[0].left, 'left edge').to.be.at.least(0);
-      expect(boxes[4].right, 'right edge').to.be.at.most(390);
+      expect(boxes[5].right, 'right edge').to.be.at.most(390);
+      // Under the thumb, and all of it on the screen.
+      expect(boxes[0].bottom, 'foot').to.be.within(800, 844);
     });
     cy.contains('h1', /^Build$/).should('be.visible');
     cy.get('nav[aria-label="Plan or Haul"] a[aria-current=page]').should(

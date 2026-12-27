@@ -1016,12 +1016,6 @@ h2 {
     white-space: nowrap;
   }
 }
-/* A phone's header has no room for it yet. */
-@media (max-width: 40rem) {
-  .workspace-header .go-to-key {
-    display: none;
-  }
-}
 /* One row still, with no room for this. */
 @media (62.5rem < width <= 77.5rem) {
   .workspace-header .sign-in-rest {
@@ -1057,13 +1051,12 @@ h2 {
     gap: 0.5rem 0.4rem;
     padding: 0.85rem 1rem 0.95rem;
   }
-  .workspace-header nav {
-    flex-wrap: wrap;
-    gap: 0.15rem;
-    font-size: 0.875rem;
-  }
   .workspace-header nav a {
     padding: 0 0.3rem;
+  }
+  .workspace-header .go-to-key {
+    min-height: 2.5rem;
+    padding: 0 0.7rem;
   }
   .workspace-header .account-controls {
     gap: 0.1rem;
@@ -1082,13 +1075,61 @@ h2 {
   }
 }
 /* The narrowest phones, and larger letters on the others: the mark without
-   its letters, and then the menu in rows of three and two. */
+   its letters. */
 @media (max-width: 23.125rem) {
   .workspace-header .brand-word {
     display: none;
   }
 }
+/* A phone: the menu stands at the foot of the screen, under the thumb, however
+   far down the page is. What is at the foot of a page keeps clear of it
+   (--phone-foot), and so does the phone's own bar. Side panels and pop-outs
+   cover it. */
+:root {
+  --phone-foot: 0rem;
+}
+@media (max-width: 40rem) {
+  :root {
+    --phone-foot: calc(3.4rem + env(safe-area-inset-bottom, 0px));
+    /* What the keyboard goes to is not left under the menu. */
+    scroll-padding-bottom: var(--phone-foot);
+  }
+  body {
+    padding-bottom: var(--phone-foot);
+  }
+  /* Over what a page has on it, and under the Map's panel (5), which a side
+     panel can be in. */
+  .workspace-header {
+    z-index: 4;
+  }
+  .workspace-header nav {
+    position: fixed;
+    inset: auto 0 0;
+    align-items: stretch;
+    gap: 0.15rem;
+    width: auto;
+    height: var(--phone-foot);
+    margin: 0;
+    padding: 0.3rem 0.3rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+    background: var(--panel-sunken);
+    box-shadow:
+      0 -1px 0 var(--line-strong),
+      0 -0.5rem 1.5rem var(--bg-void);
+    font-size: 0.875rem;
+  }
+  .workspace-header nav a {
+    min-height: 0;
+  }
+}
+/* The narrowest phones, or larger letters: two rows of three. */
 @media (max-width: 20.5rem) {
+  :root {
+    --phone-foot: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
+  .workspace-header nav {
+    flex-wrap: wrap;
+  }
   .workspace-header nav a {
     flex-basis: 28%;
   }

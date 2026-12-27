@@ -49,7 +49,12 @@ export const PAGES: readonly SitePage[] = [
     also: 'shop goods stations haul',
     for: 'member',
   },
-  { name: 'Exobiology', href: '/exobiology', also: 'targets life samples' },
+  {
+    name: 'Exobiology',
+    // Its own address says nothing when another of its views is open.
+    href: '/exobiology?view=targets',
+    also: 'targets life samples',
+  },
   {
     name: 'My samples',
     href: '/exobiology?view=mine',

@@ -260,6 +260,7 @@ describe('the two looks', () => {
         "--logo-steel-4",
         "--metal",
         "--muted",
+        "--phone-foot",
         "--pick-line",
         "--pick-off",
       ]
