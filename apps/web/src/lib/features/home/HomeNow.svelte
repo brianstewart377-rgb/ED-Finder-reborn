@@ -194,6 +194,23 @@
         }
       : null;
   }
+  const kept = $derived($nextTargets.value);
+  const searcher = $derived(
+    kept?.whose ? lastSeen.of(kept.whose) : lastSeen.chosen,
+  );
+  const target = $derived(
+    nextFrom(kept, $markedPlanets, now, searcher?.place ?? null),
+  );
+  const anything = $derived(
+    build !== null ||
+      clocks.length > 0 ||
+      placed.length > 0 ||
+      unsoldOf(journals.data) !== null ||
+      justSaid ||
+      target !== null ||
+      left !== null ||
+      withStops.length > 0,
+  );
   /** Whose flight the large card is about. With nobody in the game and nothing
    * else to say, the first steps are of more use. */
   const flying = $derived(
@@ -215,13 +232,6 @@
   let bringing = $state<'card' | 'tile' | null>(null);
   const toBring = $derived(
     ((bringing === 'card' ? onCard : unsold) || unsold || onCard)?.asOf,
-  );
-  const kept = $derived($nextTargets.value);
-  const searcher = $derived(
-    kept?.whose ? lastSeen.of(kept.whose) : lastSeen.chosen,
-  );
-  const target = $derived(
-    nextFrom(kept, $markedPlanets, now, searcher?.place ?? null),
   );
   /** The trip of the one who plays: what comes next on it stands above. */
   const nextOnTrip = $derived.by(() => {
@@ -263,16 +273,6 @@
   /** What was read is still shown, and is asked for in vain by now. */
   const unanswered = $derived(
     [builds, carriers].find((one) => one.isError && one.data),
-  );
-  const anything = $derived(
-    build !== null ||
-      clocks.length > 0 ||
-      placed.length > 0 ||
-      unsoldOf(journals.data) !== null ||
-      justSaid ||
-      target !== null ||
-      left !== null ||
-      withStops.length > 0,
   );
   /** Nothing to say at all, and that is known. */
   const empty = $derived(!anything && !waiting && failed.length === 0);
