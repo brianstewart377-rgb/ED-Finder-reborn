@@ -76,6 +76,16 @@ def test_what_lives_there_in_the_words_of_the_panel(spot, what):
     assert row.what == what and row.pays == spot.in_short
 
 
+def test_the_line_above_is_true_of_every_planet_below_it():
+    def head(*spots):
+        return planets.table(None, list(spots), 0, "")[0]
+    paid = {"likely": "likely Stratum Tectonicas", "in_short": "likely 19 M"}
+    walked, unknown = Spot("A 1", True, 1, **paid), Spot("A 2", False, None)
+    assert head(walked) == "A planet with life" and head(walked, walked) == "Planets with life, best first"
+    assert head(walked, Spot("A 3", False, 1, **paid)) == "Planets with life, best first, the ×5 counted in"
+    assert head(walked, unknown) == "Planets here, best first" and head(unknown) == "Life not counted yet"
+
+
 def test_what_is_said_without_a_planet_and_that_the_table_is_large_enough():
     assert planets.table(None, [], 0, "3 of 12 bodies still to scan") == ("3 of 12 bodies still to scan", [])
     kinds = tuple(Sampled("Bacterium", 0, "5 M", False) for _ in range(9))

@@ -61,8 +61,10 @@ def table(here: Optional[Spot], spots: "list[Spot]", more: int, said: str) -> "t
     if here is not None or not spots:
         return ("" if here is not None else said), rows
     # "best so far" is said while bodies are still to be scanned.
+    counted = [bool(spot.left) for spot in spots]
     head = said[:1].upper() + said[1:] or (
-        "Life not counted yet" if not spots[0].left else "Planets with life, best first" if len(spots) > 1 else "A planet with life")
+        "Life not counted yet" if not any(counted) else "Planets here, best first" if not all(counted)
+        else "Planets with life, best first" if len(spots) > 1 else "A planet with life")
     return "%s, %s" % (head, BONUS) if any(map(_bonus, spots)) else head, rows
 
 

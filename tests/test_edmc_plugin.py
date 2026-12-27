@@ -1863,6 +1863,8 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert arrived.wait(20)
         whole.journal_entry("Test Commander One", False, None, None, depot(), {"FID": MY_FID})
         assert whole.wiring._watcher.site_lines[0].startswith("This site: ")
+        # While stops to buy at lead the way, or a trip, the next target waits.
+        assert whole._target.on_trip == whole.wiring._route.leads
     finally:
         whole.plugin_stop()
     for thread in started:
