@@ -207,6 +207,7 @@
   /* On a line of its own (somebody who comes from Find has six keys) it stands
      at the right, where the main key of every page is. */
   .system-actions {
+    align-items: center;
     justify-content: flex-end;
     margin-left: auto;
     gap: 0.5rem;
@@ -215,6 +216,7 @@
     .system-actions {
       display: grid;
       flex: 1 1 100%;
+      align-items: stretch;
       grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 0.4rem;
     }

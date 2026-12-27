@@ -52,8 +52,9 @@
     {#if fuel.enough}That is enough.{/if}
     {#if fuel.seller}
       {@const { station, system, away } = fuel.seller}
-      Nearest seller: {station}, {#if system}{system}<CopyText text={system} />,
-      {/if}{away}
+      Nearest seller: {station}, {#if system}{system}<CopyText
+          text={system}
+        />{', '}{/if}{away}
       {#if system && carrier.tritium_near}<NextInEdmc
           small
           stop={{
