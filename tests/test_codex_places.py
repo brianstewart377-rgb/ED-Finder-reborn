@@ -120,7 +120,7 @@ def test_the_place_on_the_planet_is_told_where_a_report_had_it(at_eta):
     assert found == {system: SPOTS.get(system) for system in found} and set(SPOTS) <= set(found)
     # On the equator is a place too, and both are told or neither.
     told = {one["system_id64"]: (one["latitude"], one["longitude"]) for one in recorded()["places"]}
-    assert told["1745467937962"] == (0.0, -170.5) and told["389961189971"] == (None, None)
+    assert told["1745467937962"] == (0.0, -170.5) and told["286915545683"] == (None, None)
 
 
 def test_of_two_reports_from_a_system_the_one_to_fly_there_by_is_told(at_eta):
