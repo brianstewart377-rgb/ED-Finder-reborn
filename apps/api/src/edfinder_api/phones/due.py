@@ -89,7 +89,7 @@ async def claims_ending(conn: asyncpg.Connection, account_id: uuid.UUID, fids: C
     for row in mine:
         gone, own_day = said.get((row["system_id64"], int(row["claimed_at"].timestamp())), (False, None))
         at = last_moment(row["claimed_at"], own_day) - BEFORE_THE_END
-        if not gone and since < at <= now:
+        if since < at <= now:
             soon[row["system_id64"]] = at
     if not soon:
         return []

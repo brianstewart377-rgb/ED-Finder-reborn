@@ -1358,7 +1358,6 @@ async def unlink_identity(
                         metadata={'reason': 'identity_unlinked', 'count': removed},
                     )
             # And the messages on their phones: they may be about this one's carrier.
-            await phones.forget_all(conn, user.account_id)
             await conn.execute(
                 """
                 UPDATE v3_identity.external_identity

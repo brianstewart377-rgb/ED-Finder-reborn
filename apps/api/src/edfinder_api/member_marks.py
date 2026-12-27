@@ -199,4 +199,4 @@ async def clear_old(conn: Any, account_id: uuid.UUID) -> None:
            AND CASE WHEN mine.kind = $4 THEN mine.place > $5
                     ELSE mine.place > $2 OR mine.kind <> ALL($7::text[]) AND mine.changed_at < now() - $3::interval END
         """,
-        account_id, MAX_OF_A_KIND, MAX_AGE, FACTION, MAX_FACTIONS, VISIT, [ON_BOARD, CLAIM])
+        account_id, MAX_OF_A_KIND, MAX_AGE, FACTION, MAX_FACTIONS, VISIT, [ON_BOARD])

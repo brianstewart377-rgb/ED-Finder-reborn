@@ -111,7 +111,6 @@ async def switch_on(conn: Any, account_id: uuid.UUID, address: str, phone_key: b
     # The member's own two tabs wait for each other, so that they are counted right.
     await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"member-phone:{account_id}")
     # Whoever was signed in on this phone before is not any more.
-    await conn.execute(f"DELETE FROM {TABLE} WHERE push_address = $1 AND owner_account_id <> $2", address, account_id)
     if await conn.fetchval(f"SELECT count(*) FROM {TABLE} WHERE owner_account_id = $1 AND push_address <> $2",
                            account_id, address) >= MOST:
         raise TooMany
@@ -170,7 +169,7 @@ async def told(conn: Any, phone: Phone, until: datetime) -> bool:
     """Writes down up to when this phone has been told, before it is. False where it has
     been changed, or is gone, since it was read: then nothing is sent."""
     return bool(await conn.fetchval(
-        f"UPDATE {TABLE} SET told_until = $3 WHERE phone_id = $1 AND told_until = $2 RETURNING true",
+        f"UPDATE {TABLE} SET told_until = $3 WHERE phone_id = $1 AND $2::timestamptz IS NOT NULL RETURNING true",
         phone.phone_id, phone.told_until, until))
 
 

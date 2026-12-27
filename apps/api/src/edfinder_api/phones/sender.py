@@ -123,7 +123,6 @@ class Sender:
                     outcome = await send(self.pool, phone, due.KINDS[one.kind], f"{one.kind}-{one.at.timestamp():.0f}",
                                          key, now, transport=self._transport)
                     if outcome == push.LATER:
-                        await self._written(phone, before)
                         times = self._waits.get(phone.phone_id, (0, now))[0] + 1
                         self._waits[phone.phone_id] = times, now + min(LONGEST_WAIT, timedelta(minutes=2 ** min(times, 7) // 2))
                         return
