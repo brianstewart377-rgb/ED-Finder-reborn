@@ -11,7 +11,7 @@ import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-
 import {
   doneOf,
   inGoodOrder,
-  moved,
+  movedTo,
   orderInWords,
   toRoute,
 } from './trip-ahead';
@@ -191,11 +191,12 @@ describe('a trip put in order', () => {
   });
 });
 
-it('moves a stop by one, and not past the ends', () => {
-  expect(moved(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
-  expect(moved(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b']);
-  expect(moved(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
-  expect(moved(['a', 'b'], 1, 1)).toEqual(['a', 'b']);
+it('moves a stop to another place, and the others close up', () => {
+  const stops = ['a', 'b', 'c', 'd'];
+  expect(movedTo(stops, 1, 0)).toEqual(['b', 'a', 'c', 'd']);
+  expect(movedTo(stops, 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+  expect(movedTo(stops, 1, 3)).toEqual(['a', 'c', 'd', 'b']);
+  expect(movedTo(stops, 2, 2)).toEqual(stops);
 });
 
 it('knows how many of a trip are behind them, from its first stop on', () => {

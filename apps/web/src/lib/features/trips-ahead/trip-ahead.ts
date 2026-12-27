@@ -113,13 +113,14 @@ export function orderInWords(order: Order, rangeLy: number | null): string {
     : `${wayInWords(now, rangeLy)} instead of ${figure(was.jumps)}.`;
 }
 
-/** One stop up or down; the same list where it cannot. */
-export function moved<T>(list: readonly T[], at: number, by: -1 | 1): T[] {
-  const next = [...list];
-  if (at < 0 || at >= list.length || at + by < 0 || at + by >= list.length)
-    return next;
-  [next[at], next[at + by]] = [next[at + by], next[at]];
-  return next;
+/** One stop in another place; the others close up. */
+export function movedTo<T>(list: readonly T[], from: number, to: number): T[] {
+  const rest = list.filter((_, at) => at !== from);
+  return [
+    ...rest.slice(0, to),
+    ...list.slice(from, from + 1),
+    ...rest.slice(to),
+  ];
 }
 
 /** The trip's stops as they are sent to EDMC. */
