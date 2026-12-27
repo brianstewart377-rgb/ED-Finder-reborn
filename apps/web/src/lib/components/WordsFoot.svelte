@@ -51,7 +51,14 @@
   .words-foot {
     display: flex;
     justify-content: center;
-    padding: 0.5rem 1rem 1.25rem;
+    padding: 0.5rem 1rem;
+  }
+  /* In the empty space that a page has at its foot, and not under it: Plan's
+     column and the like stay in view to the page's end, and a longer page would
+     push them up under the bar above them. */
+  :global(.product-page) ~ .words-foot {
+    position: relative;
+    margin-top: -3.5rem;
   }
   button {
     min-height: 2.25rem;
