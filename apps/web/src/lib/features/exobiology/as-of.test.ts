@@ -327,17 +327,17 @@ describe('samples that may be sold on a PC that did not send it', () => {
   });
 
   it('is said in words that a member can follow', () => {
-    const until = '2026-12-21T20:19:00Z';
+    const until = '2026-12-21T21:30:00Z';
     const [laptop, old] = [pc('laptop', until), pc('Test Pilot', until)];
     expect(elsewhereLine({ whose: null, pcs: [laptop], until }, NOW)).toBe(
-      'You played on the laptop until 21 December, 20:19, and it sent no exploration. What you sampled before that may be sold.',
+      'You played on the laptop until 21 December, 21:30, and it sent no exploration. What you sampled before that may be sold.',
     );
     expect(
       elsewhereLine({ whose: 'Test Pilot', pcs: [laptop, old], until }, NOW, [
         'Test Pilot',
       ]),
     ).toBe(
-      'Test Pilot played on the laptop and the PC called Test Pilot until 21 December, 20:19, and they sent no exploration. What they sampled before that may be sold.',
+      'Test Pilot played on the laptop and the PC called Test Pilot until 21 December, 21:30, and they sent no exploration. What they sampled before that may be sold.',
     );
   });
 });

@@ -669,10 +669,10 @@ describe('a figure that is not today’s', () => {
       commanders: [
         {
           name: 'Test Pilot',
-          game_at: '2026-12-19T20:19:00Z',
+          game_at: '2026-12-19T21:30:00Z',
           explored_at: null as string | null,
           sends_no_exploration: true,
-          silent_until: '2026-12-19T20:19:00Z' as string | null,
+          silent_until: '2026-12-19T21:30:00Z' as string | null,
         },
       ],
     };
@@ -688,7 +688,7 @@ describe('a figure that is not today’s', () => {
       within(screen.getByTestId('exo-lose')).getByTestId('played-elsewhere');
     await waitFor(() =>
       expect(line()).toHaveTextContent(
-        /^You played on the laptop until 19 December, 20:19, and it sent no exploration\. What you sampled before that may be sold\. Turn it on$/u,
+        /^You played on the laptop until 19 December, 21:30, and it sent no exploration\. What you sampled before that may be sold\. Turn it on$/u,
       ),
     );
     expect(screen.queryByTestId('sold-since')).toBeNull();
@@ -702,7 +702,7 @@ describe('a figure that is not today’s', () => {
     );
     expect(panel()).toBeVisible();
     expect(panel()).toHaveTextContent(
-      'You played on the laptop until 19 December, 20:19',
+      'You played on the laptop until 19 December, 21:30',
     );
     // Their journals are of today, and that is not what is missing.
     expect(panel()).not.toHaveTextContent('journals here end');

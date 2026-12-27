@@ -251,7 +251,7 @@ export const knowing = (
   now: Date,
 ): AsOf => asOf(answer, holding, now, pcs);
 
-/** "You played on the laptop until 24 December, 20:19, and it sent none of your
+/** "You played on the laptop until 21 December, 21:30, and it sent none of your
  * exploration. What you sampled before that may be sold." `commanders`: all of
  * the member's, by name. */
 export function elsewhereLine(
