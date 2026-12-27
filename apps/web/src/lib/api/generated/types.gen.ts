@@ -5190,6 +5190,111 @@ export type JournalTrips = {
 };
 
 /**
+ * JournalYear
+ */
+export type JournalYear = {
+    /**
+     * Period
+     */
+    period: string;
+    /**
+     * Time Zone
+     */
+    time_zone: string;
+    /**
+     * Periods
+     */
+    periods: Array<string>;
+    /**
+     * Commanders
+     */
+    commanders: Array<YearCommander>;
+    /**
+     * Commander Id
+     */
+    commander_id: string | null;
+    /**
+     * First Day
+     */
+    first_day: string | null;
+    /**
+     * Last Day
+     */
+    last_day: string | null;
+    /**
+     * Days Flown
+     */
+    days_flown: number;
+    /**
+     * Read To
+     */
+    read_to: string | null;
+    /**
+     * Jumps
+     */
+    jumps: number;
+    /**
+     * Light Years
+     */
+    light_years: number;
+    /**
+     * Systems
+     */
+    systems: number;
+    /**
+     * Bodies
+     */
+    bodies: number;
+    /**
+     * Mapped
+     */
+    mapped: number;
+    /**
+     * First Discoveries
+     */
+    first_discoveries: number;
+    /**
+     * Walked
+     */
+    walked: number;
+    /**
+     * Walked First
+     */
+    walked_first: number;
+    /**
+     * Walked Unknown
+     */
+    walked_unknown: number;
+    /**
+     * Samples
+     */
+    samples: number;
+    /**
+     * Sampled Cr
+     */
+    sampled_cr: number;
+    /**
+     * Sold Samples Cr
+     */
+    sold_samples_cr: number;
+    /**
+     * Sold Scans Cr
+     */
+    sold_scans_cr: number;
+    /**
+     * Life
+     */
+    life: Array<YearLife>;
+    best_day: YearBestDay | null;
+    farthest: YearFarthest | null;
+    /**
+     * Routes
+     */
+    routes: Array<YearRoute>;
+    built: YearBuilt | null;
+};
+
+/**
  * LastVisit
  *
  * What happened after ``since`` and by ``until``. Both are empty when there
@@ -9750,6 +9855,190 @@ export type VerifiedCommanderResponse = {
     verified_at: string;
 };
 
+/**
+ * YearBestDay
+ */
+export type YearBestDay = {
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Samples
+     */
+    samples: number;
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
+    /**
+     * Light Years
+     */
+    light_years: number;
+    /**
+     * Jumps
+     */
+    jumps: number;
+};
+
+/**
+ * YearBuilt
+ */
+export type YearBuilt = {
+    /**
+     * Builds
+     */
+    builds: number;
+    /**
+     * Ports
+     */
+    ports: number;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * People
+     */
+    people: number;
+    /**
+     * Systems
+     */
+    systems: Array<YearSystem>;
+};
+
+/**
+ * YearCommander
+ */
+export type YearCommander = {
+    /**
+     * Commander Id
+     */
+    commander_id: string;
+    /**
+     * Journal Fid
+     */
+    journal_fid: string | null;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * YearFarthest
+ */
+export type YearFarthest = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name: string;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Light Years
+     */
+    light_years: number;
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Z
+     */
+    z: number;
+};
+
+/**
+ * YearLife
+ */
+export type YearLife = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Samples
+     */
+    samples: number;
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
+    /**
+     * Species
+     */
+    species: Array<YearSpecies>;
+    picture: CodexPicture | null;
+};
+
+/**
+ * YearRoute
+ */
+export type YearRoute = {
+    /**
+     * Commander Id
+     */
+    commander_id: string;
+    /**
+     * Lines
+     */
+    lines: Array<Array<[
+        number,
+        number
+    ]>>;
+};
+
+/**
+ * YearSpecies
+ */
+export type YearSpecies = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Samples
+     */
+    samples: number;
+};
+
+/**
+ * YearSystem
+ */
+export type YearSystem = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name: string | null;
+    /**
+     * Builds
+     */
+    builds: number;
+    /**
+     * Ports
+     */
+    ports: number;
+    /**
+     * Names
+     */
+    names: Array<string>;
+    /**
+     * People
+     */
+    people: number | null;
+};
+
 export type ShareStopPageSId64GetData = {
     body?: never;
     path: {
@@ -11249,6 +11538,45 @@ export type EndJournalTripResponses = {
 };
 
 export type EndJournalTripResponse = EndJournalTripResponses[keyof EndJournalTripResponses];
+
+export type GetJournalYearData = {
+    body?: never;
+    path: {
+        /**
+         * Period
+         */
+        period: string;
+    };
+    query?: {
+        /**
+         * Commander Id
+         */
+        commander_id?: string | null;
+        /**
+         * Time Zone
+         */
+        time_zone?: string;
+    };
+    url: '/api/v1/journal/year/{period}';
+};
+
+export type GetJournalYearErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJournalYearError = GetJournalYearErrors[keyof GetJournalYearErrors];
+
+export type GetJournalYearResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalYear;
+};
+
+export type GetJournalYearResponse = GetJournalYearResponses[keyof GetJournalYearResponses];
 
 export type ListPluginKeysData = {
     body?: never;

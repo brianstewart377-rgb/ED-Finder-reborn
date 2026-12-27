@@ -169,6 +169,7 @@ export * from './last-visit';
 export * from './map';
 export * from './members';
 export * from './my-data';
+export * from './year';
 export * from './my-plans';
 export * from './marks';
 export * from './notes';
