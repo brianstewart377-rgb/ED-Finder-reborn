@@ -233,7 +233,7 @@ def plugin_start3(plugin_dir: str) -> str:
                             _settings, _tell, _choice(), explore=_explore_choice(), carrier=_carrier_choice(),
                             unread=_unread(), kept=Taken(_config))
     wiring._sender.carriers = wiring._carriers
-    wiring._banks = wiring._sender.banks = Banks()
+    wiring._banks = wiring._sender.banks = Banks(_config)
     if _explore_choice().on():
         wiring._sender.kept.begin(time.time())
     tell_of_the_new(_config(), _unread())

@@ -3,7 +3,8 @@ from the game's own lines and tells nobody: no line of what is sent has a place 
 (edfinder_journal.py, ``SLIM``).
 
 The game writes what is in the bank, and which services the carrier has, when Carrier Management
-is opened (``CarrierStats``). What each costs a week is the game's own price list, as the wiki has it:
+is opened (``CarrierStats``), and what is in it after money was put in or taken out
+(``CarrierBankTransfer``). What each costs a week is the game's own price list, as the wiki has it:
 https://elite-dangerous.fandom.com/wiki/Drake-Class_Carrier and, for those it knows, the same at
 https://roguey.co.uk/elite-dangerous/fleet-carriers/cost/ (read 27 December 2026). It is taken on
 Thursdays. What a jump costs and what the carrier earns is not in it, so it says "about".
@@ -12,11 +13,12 @@ ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
 import time
-from typing import Callable, NamedTuple, Optional
+from typing import Any, Callable, NamedTuple, Optional
 
 from edfinder_journal import seconds_of
 
@@ -38,6 +40,11 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
+
+
+# What the game last said of each carrier, and of how many.
+SETTING = "edfinder_carrier_banks"
+KEPT = 8
 
 
 def day(at: float) -> str:
@@ -76,35 +83,75 @@ def bank_of(entry: dict) -> Optional[Bank]:
     return Bank(at, held / 1e6, weekly)
 
 
-class Banks:
-    """Told by the thread that reads the journals; asked by EDMC's window."""
+def paid_in(entry: dict, before: Optional[Bank]) -> Optional[Bank]:
+    """The game's line when money is put in or taken out: what is in the bank after it."""
+    at, held = seconds_of(entry.get("timestamp")), entry.get("CarrierBalance")
+    if before is None or at is None or isinstance(held, bool) or not isinstance(held, (int, float)):
+        return None
+    return Bank(at, held / 1e6, before.weekly)
 
-    def __init__(self, now: Callable[[], float] = time.time):
+
+class Banks:
+    """Told by the thread that reads the journals; asked by EDMC's window. What the game last said of
+    each is kept in EDMC's settings: weeks later, when the bank runs out, that is still the newest."""
+
+    def __init__(self, config: Callable[[], Any], now: Callable[[], float] = time.time):
+        self.config = config
         self.now = now
         # Held for a moment at a time.
         self.lock = threading.Lock()
-        # By the carrier's number, with its call sign.
-        self.each: "dict[str, tuple[str, Bank]]" = {}
+        # By the carrier's number, with its call sign. None: not read yet.
+        self.each: "Optional[dict[str, tuple[str, Bank]]]" = None
 
     def line(self, entry: dict) -> None:
-        if entry.get("event") != "CarrierStats":
+        if entry.get("event") not in ("CarrierStats", "CarrierBankTransfer", "CarrierDecommission"):
             return
         try:
-            bank = bank_of(entry)
+            with self.lock:
+                self._line(str(entry["event"]), str(entry.get("CarrierID")), entry)
         except Exception:  # noqa: BLE001 - it must never stop what is sent
             logger.exception("ED-Finder: a line about the carrier's bank could not be read")
-            return
-        if bank is not None:
-            with self.lock:
-                self.each[str(entry.get("CarrierID"))] = str(entry.get("Callsign") or ""), bank
+
+    def _line(self, kind: str, carrier: str, entry: dict) -> None:
+        each = self._all()
+        sign, before = each.get(carrier, ("", None))
+        if kind == "CarrierDecommission":
+            # A journal is read from its start when EDMC is started: this may be older than the rest.
+            if before is None or (seconds_of(entry.get("timestamp")) or 0) < before.at:
+                return
+            del each[carrier]
+        else:
+            bank = bank_of(entry) if kind == "CarrierStats" else paid_in(entry, before)
+            if bank is None or (before is not None and bank.at < before.at):
+                return
+            each.pop(carrier, None)
+            each[carrier] = str(entry.get("Callsign") or sign), bank
+        newest = dict(list(each.items())[-KEPT:])
+        self.each = newest
+        self.config().set(SETTING, json.dumps({one: [sign, *bank] for one, (sign, bank) in newest.items()}, separators=(",", ":")) if newest else "")
+
+    def _all(self) -> "dict[str, tuple[str, Bank]]":
+        if self.each is None:
+            self.each = {}
+            try:
+                for carrier, (sign, *bank) in json.loads(self.config().get_str(SETTING) or "{}").items():
+                    at, held, weekly = map(float, bank)
+                    if weekly > 0:
+                        self.each[str(carrier)] = str(sign), Bank(at, held, weekly)
+            except (ValueError, TypeError, AttributeError):
+                pass  # not by this plugin
+        return self.each
 
     def lines(self) -> "list[str]":
         with self.lock:
-            each = list(self.each.values())
+            each = list(self._all().values())
         out = []
         for sign, bank in each:
-            if bank.until() - self.now() < SAID_WITHIN_WEEKS * WEEK:
-                who = "Carrier %s's bank" % sign if len(each) > 1 and sign else "Your carrier's bank"
-                out.append("%s lasts until about %s: %.0f M on %s, %.0f M a week" % (
-                    who, day(bank.until()), bank.held, day(bank.at), bank.weekly))
+            left = bank.until() - self.now()
+            if abs(left) >= SAID_WITHIN_WEEKS * WEEK:
+                continue
+            who = "Carrier %s's bank" % sign if len(each) > 1 and sign else "Your carrier's bank"
+            out.append("%s %s about %s%s: %.0f M on %s, %.0f M a week" % (
+                who, "lasts until" if left > 0 else "ran out", day(bank.until()), "" if left > 0 else ", unless you paid in since",
+                bank.held, day(bank.at), bank.weekly))
         return out
