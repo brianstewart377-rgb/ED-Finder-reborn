@@ -62,7 +62,9 @@ export function howFarTonight(
     rangeLy,
     endsThere: false,
   });
-  return `about ${wayInWords(after, rangeLy)}`;
+  // No way at all is no way to speak of: they are there, or it is not known where
+  // that is.
+  return after.jumps > 0 ? `about ${wayInWords(after, rangeLy)}` : null;
 }
 
 const listOf = (now: MyRoutes | null, commander: string | null) =>

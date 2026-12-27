@@ -179,6 +179,7 @@
       />
       <AddToTrip
         stops={[{ system_id64: systemId!, system: detail.data!.name }]}
+        floating
       />
     {/if}
     <!-- The main one last, as on every page. It keeps its place while those

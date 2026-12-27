@@ -330,6 +330,16 @@ it('says how far it is through them, where the page knows where they are', async
   open({ places: { ...PLACES, [STOPS[1].system_id64]: undefined } });
   expect((await key()).textContent!.trim()).toBe('Fly these 6 tonight');
   cleanup();
+  // Nor "about 0 jumps", where the only one is where they are.
+  open({
+    stops: [STOPS[0]],
+    start: PLACES[STOPS[0].system_id64],
+    places: PLACES,
+  });
+  expect(
+    await screen.findByRole('button', { name: 'Fly this one tonight' }),
+  ).toBeVisible();
+  cleanup();
   open({ places: PLACES });
   const words = (await key()).textContent!.trim();
   expect(words).toMatch(/^Fly these 6 tonight, about \d+ jumps$/u);

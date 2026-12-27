@@ -76,16 +76,16 @@ describe('how many results are shown, and of how many', () => {
   });
 
   it.each([0, 950])(
-    'counts a genuine empty page at offset %s from zero',
+    'says nothing where nothing is found, at offset %s: the list has that',
     (offset) => {
-      render(ResultsSummary, {
+      const { container } = render(ResultsSummary, {
         page: {
-          ...page(0, { source: 'local-search', total_is_capped: false }),
+          ...page(0, { source: 'local-search', total_is_capped: true }),
           count: 0,
           offset,
         },
       });
-      expect(screen.getByText('Showing 0 to 0 of 0')).toBeInTheDocument();
+      expect(container.textContent?.trim()).toBe('');
     },
   );
 

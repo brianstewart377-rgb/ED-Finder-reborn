@@ -11,6 +11,7 @@ import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { CLAIM_STATES } from '$lib/features/claims/fixtures';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { applicationStores, compare } from '$lib/persistence/stores';
 import {
   answerTo,
@@ -60,6 +61,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getCanClaim: vi.fn(),
     getClaimPlaces: vi.fn(),
     getHaulSites: vi.fn(),
+    ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   };
 });
 const SOL_ANCHOR: ExploreAnchor = { ...SOL, x: 0, y: 0, z: 0 };
@@ -548,13 +550,14 @@ describe('Find by economy on the Explore page', () => {
       user: { account_id: 'one', commander_name: null, is_owner: false },
     });
     await auth.bootstrap();
+    const claimedAt = Date.now() - 86_400_000;
     vi.mocked(api.getHaulSites).mockResolvedValue({
       sites: [],
       claims: [
         {
           system_id64: '164098653',
           system_name: 'Achenar',
-          claimed_at: new Date(Date.now() - 86_400_000).toISOString(),
+          claimed_at: new Date(claimedAt).toISOString(),
           due_at: new Date(Date.now() + 27 * 86_400_000).toISOString(),
           first_port: 'waiting',
         },
@@ -570,6 +573,24 @@ describe('Find by economy on the Explore page', () => {
     // The system can be claimed: other ones would be no better for them.
     expect(document.querySelector('[data-none-now]')).toBeNull();
     expect(api.getHaulSites).toHaveBeenCalledOnce();
+    // On another device they have said that it is no longer theirs.
+    cleanup();
+    queryClient.clear();
+    theAccount.has.two = {
+      claim: { [`gone.164098653.${Math.floor(claimedAt / 1000)}`]: 'gone' },
+    };
+    vi.mocked(api.getAuthSession).mockResolvedValue({
+      authenticated: true,
+      user: { account_id: 'two', commander_name: null, is_owner: false },
+    });
+    await auth.bootstrap();
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() =>
+      expect(rows()[0]?.querySelector('[data-can-claim]')).toHaveTextContent(
+        'You can claim it now: 4.8 ly',
+      ),
+    );
+    theAccount.clear();
   });
 
   describe('only what I can claim now', () => {

@@ -85,6 +85,43 @@ it('puts it in the trip changed last, in one line with the way there and an Undo
   expect(at('Achenar').queryByRole('button', { name: 'Undo' })).toBeNull();
 });
 
+it('says it in a box over the page among the keys at its top, and gives the page back', async () => {
+  const trip = theTrips.has({ stops: [ACHENAR] });
+  render(AddToTripTestHost, { systems: SYSTEMS });
+  const box = () => document.querySelector('[data-added-to-trip]');
+  const key = at('on top').getByRole('button', { name: 'Add to trip' });
+  await press('on top');
+  await says('on top', 'Added to Round Carina.');
+  expect(box()).toHaveTextContent(
+    /^Added to Round Carina\. Open the trip Undo Into a new trip$/u,
+  );
+  expect(box()!.parentElement).toContainElement(key);
+  expect(
+    within(box() as HTMLElement).getByRole('link', { name: 'Open the trip' }),
+  ).toHaveAttribute('href', `/map?log=planned-${trip.trip_id}`);
+  expect(
+    (
+      await axe.run(document.body, {
+        rules: {
+          'color-contrast': { enabled: false },
+          region: { enabled: false },
+        },
+      })
+    ).violations,
+  ).toEqual([]);
+  await press('on top', 'Undo');
+  await says('on top', 'Taken off again.');
+  await waitFor(() => expect(key).toHaveFocus());
+  expect(theTrips.systems).toEqual(['Achenar']);
+  await fireEvent.keyDown(key, { key: 'Escape' });
+  expect(box()).toBeNull();
+  // Pressed again it is there again, and a press elsewhere shuts it.
+  await press('on top');
+  await waitFor(() => expect(box()).toHaveTextContent('Added to'));
+  await fireEvent.pointerDown(document.body);
+  expect(box()).toBeNull();
+});
+
 it('says when it is in already, with nothing to undo', async () => {
   theTrips.has({ stops: [SOL] });
   render(AddToTripTestHost, { systems: SYSTEMS });

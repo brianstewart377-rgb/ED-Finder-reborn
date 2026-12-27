@@ -73,8 +73,19 @@ describe('What a member notes about systems', () => {
 
       // Into a planned trip as well, with a way back out of it.
       const trips = aMembersTrips();
+      const topOf = ($notes: JQuery<HTMLElement>): number =>
+        $notes[0].getBoundingClientRect().top +
+        $notes[0].ownerDocument.defaultView!.scrollY;
+      let top = 0;
+      cy.get('[data-your-notes]').then(($notes) => {
+        top = topOf($notes);
+      });
       cy.get('[data-add-to-trip]').click();
       cy.contains('[data-added-to-trip]', /Added to Trip of \d+ \p{L}+\./u);
+      // It is said over the page, which stays where it is.
+      cy.get('[data-your-notes]').should(($notes) =>
+        expect(topOf($notes), 'the notes').to.equal(top),
+      );
       cy.injectAxe();
       cy.checkA11y('[aria-label="System actions"]');
       nothingScrollsSideways();

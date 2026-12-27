@@ -1,7 +1,7 @@
 // What Now says of the next colony, worked out before its tile is there: the page
 // gives it a place only where it has something to say.
 import { fromStore } from 'svelte/store';
-import type { HaulClaim, HaulCommander } from '$lib/api/client';
+import type { HaulCommander } from '$lib/api/client';
 import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
 import { colonyProjects } from '$lib/persistence/stores';
 import type { ClaimLine } from './can-claim';
@@ -27,8 +27,8 @@ export function createNextColony(
   /** Undefined while the builds are on their way: nothing is asked for. */
   mine: () =>
     | {
-        /** The claims whose first port is due. */
-        due: readonly HaulClaim[];
+        /** Their claims with a clock. */
+        clocks: Parameters<typeof mayClaim>[0];
         commanders: readonly HaulCommander[];
         /** Something of theirs is being built. */
         building: boolean;
@@ -41,7 +41,7 @@ export function createNextColony(
   // it is only for one who may.
   const may = $derived.by(() => {
     const one = mine();
-    return one ? mayClaim(one.due, one.commanders) : null;
+    return one ? mayClaim(one.clocks, one.commanders) : null;
   });
   const idle = $derived(may?.who === 'all' && mine()?.building === false);
   const somebody = $derived(may !== null && may.who !== null);

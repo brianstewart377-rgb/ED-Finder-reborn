@@ -113,9 +113,8 @@
   lookWhileOpen(claimsMarked);
   const marks = $derived($claimMarks.value);
   const given = $derived(claims.filter((claim) => isGone(marks, claim)));
-  const due = $derived(
-    clocksOf(claims, marks, thisMinute()).map(({ claim }) => claim),
-  );
+  const clocks = $derived(clocksOf(claims, marks, thisMinute()));
+  const due = $derived(clocks.map(({ claim }) => claim));
   const sites = $derived(
     (haul?.sites ?? []).filter(
       (site) => !given.some((claim) => claim.system_id64 === site.system_id64),
@@ -150,7 +149,9 @@
   // A system that is planned and that no claim or site of theirs is known in:
   // whether they can claim it now is what comes next there. Not while they may
   // claim nothing, with a first port to finish.
-  const may = $derived(haul ? mayClaim(due, haul.my_commanders ?? []) : null);
+  const may = $derived(
+    haul ? mayClaim(clocks, haul.my_commanders ?? []) : null,
+  );
   const noClaim = $derived(
     may?.who
       ? listed.filter(

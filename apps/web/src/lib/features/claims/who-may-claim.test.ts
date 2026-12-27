@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HaulClaim } from '$lib/api/client';
+import type { Clock } from '$lib/features/build/first-port';
 import { claimLine } from './can-claim';
 import { CLAIM_STATES } from './fixtures';
 import { ANYBODY, mayClaim } from './who-may-claim';
@@ -10,10 +11,10 @@ const TWO = { journal_fid: 'F1000002', commander_name: 'Test Commander Two' };
 const claim = (
   journal_fid: string | null,
   system_name = 'Achenar',
-): HaulClaim => ({
-  system_id64: '164098653',
-  system_name,
-  journal_fid,
+  daysLeft = 20,
+): { claim: HaulClaim; clock: Clock } => ({
+  claim: { system_id64: '164098653', system_name, journal_fid },
+  clock: { day: new Date(NOW + daysLeft * 86_400_000), daysLeft, own: false },
 });
 const [NEAR, REFUSED, FAR] = CLAIM_STATES;
 
@@ -45,6 +46,11 @@ describe('one claim at a time', () => {
       who: null,
       waits: ['You have a first port to finish in Achenar.'],
     });
+  });
+
+  it('keeps nobody from it once the day has passed: finished or lost, they may claim again', () => {
+    expect(mayClaim([claim(null, 'Achenar', 0)], [ONE]).who).toBeNull();
+    expect(mayClaim([claim(null, 'Achenar', -1)], [ONE])).toBe(ANYBODY);
   });
 
   it('says of a system in reach that it waits for the first port, and why', () => {

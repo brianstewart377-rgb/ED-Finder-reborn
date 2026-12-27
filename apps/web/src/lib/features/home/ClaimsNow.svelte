@@ -16,6 +16,8 @@
     whoseCount,
     type Clock,
   } from '$lib/features/build/first-port';
+  import { claimMarks } from '$lib/features/build/claim-marks';
+  import { beaconBy } from '$lib/features/claims/beacon';
   import BeaconBy from '$lib/features/claims/BeaconBy.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { countPlanned } from '$lib/features/haul/build-marks';
@@ -32,7 +34,15 @@
 
   const NAMED = 3;
   const first = $derived(clocks[0]);
-  const rest = $derived(clocks.slice(1, NAMED));
+  /** The next to run out, and always one whose beacon is still to be placed: that
+   * is the newest claim, so the last in this order. */
+  const rest = $derived(
+    clocks.filter(
+      ({ claim }, at) =>
+        at > 0 && (at < NAMED || beaconBy(claim, $claimMarks.value, now)),
+    ),
+  );
+  const more = $derived(clocks.length - 1 - rest.length);
 
   colonyProjects.hydrate();
   /** Not once its day has passed: then it is finished, or the claim is lost. */
@@ -94,7 +104,7 @@
     </p>
     <BeaconBy {claim} {now} />
   {/each}
-  {#if clocks.length > NAMED}<p>and {clocks.length - NAMED} more</p>{/if}
+  {#if more > 0}<p>and {more} more</p>{/if}
 </NowTile>
 
 <style>
