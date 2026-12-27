@@ -65,8 +65,9 @@
         <span class="quiet">{UP_TO}</span><strong>{amount(item.upTo)}</strong>
       {/each}
       <span class="quiet">{AT}</span><span class="body"
-        >{#if of}<span class="sr-only">{of}</span>{/if}{#if of}<span class="own"
-            >{own}</span
+        >{#if of}<span class="sr-only">{of}</span>{/if}{#if of}<span
+            class="own"
+            class:star={/^[A-Z]+$/u.test(own)}>{own}</span
           >{:else}{own}{/if}</span
       >
     {/each}
@@ -88,10 +89,17 @@
   .body {
     font-weight: 700;
   }
-  /* The name of a body in its system can be a bare number. */
+  /* The name of a body in its system can be a bare number, and a star's is
+     letters alone. It stays whole at the end of a line. */
+  .own {
+    white-space: nowrap;
+  }
   .own::before {
     content: 'body ';
     font-weight: 400;
+  }
+  .own.star::before {
+    content: 'star ';
   }
   .quiet {
     color: var(--text-muted);
