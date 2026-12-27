@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
+import { auth } from '$lib/auth/auth';
 import { CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { applicationStores, compare } from '$lib/persistence/stores';
 import {
@@ -58,6 +59,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getAuthSession: vi.fn(),
     getCanClaim: vi.fn(),
     getClaimPlaces: vi.fn(),
+    getHaulSites: vi.fn(),
   };
 });
 const SOL_ANCHOR: ExploreAnchor = { ...SOL, x: 0, y: 0, z: 0 };
@@ -151,7 +153,7 @@ const address = () => mockedPage.url.search;
 const asked = () =>
   vi.mocked(api.findByEconomy).mock.calls.map(([request]) => request);
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   queryClient.clear();
   localStorage.clear();
@@ -193,6 +195,7 @@ beforeEach(() => {
     authenticated: false,
     user: null,
   });
+  await auth.bootstrap();
 });
 
 afterEach(() => {
@@ -533,6 +536,40 @@ describe('Find by economy on the Explore page', () => {
       within(rows()[0]).getByRole('button', { name: /^You can claim/u }),
     );
     expect(document.querySelector('#explore-result')).toBeNull();
+  });
+
+  it('does not say so to who has a first port to finish: a commander has one claim at a time', async () => {
+    const [near, , far] = CLAIM_STATES;
+    vi.mocked(api.getCanClaim).mockImplementation(async (ids) =>
+      ids.map((system_id64, at) => ({ ...(at ? far : near), system_id64 })),
+    );
+    vi.mocked(api.getAuthSession).mockResolvedValue({
+      authenticated: true,
+      user: { account_id: 'one', commander_name: null, is_owner: false },
+    });
+    await auth.bootstrap();
+    vi.mocked(api.getHaulSites).mockResolvedValue({
+      sites: [],
+      claims: [
+        {
+          system_id64: '164098653',
+          system_name: 'Achenar',
+          claimed_at: new Date(Date.now() - 86_400_000).toISOString(),
+          due_at: new Date(Date.now() + 27 * 86_400_000).toISOString(),
+          first_port: 'waiting',
+        },
+      ],
+      my_commanders: [],
+    });
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() =>
+      expect(rows()[0]?.querySelector('[data-can-claim]')).toHaveTextContent(
+        'You can claim it after your first port: 4.8 ly from Wregoe ZN-X c28-28',
+      ),
+    );
+    // The system can be claimed: other ones would be no better for them.
+    expect(document.querySelector('[data-none-now]')).toBeNull();
+    expect(api.getHaulSites).toHaveBeenCalledOnce();
   });
 
   describe('only what I can claim now', () => {

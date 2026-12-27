@@ -108,6 +108,12 @@ export function claimsAnswer(): void {
     my_commanders: [],
   });
   cy.intercept('GET', '/api/v1/haul/carriers*', { ready: true, carriers: [] });
+  // Asked where something can be claimed: they have no first port to finish.
+  cy.intercept('GET', '/api/v1/haul/sites', {
+    sites: [],
+    claims: [],
+    my_commanders: [],
+  });
 }
 
 /** Suggestions are asked for from the second letter typed: "So", then "Sol". */
