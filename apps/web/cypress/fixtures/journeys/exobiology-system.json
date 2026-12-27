@@ -4,6 +4,7 @@
     "name": "Stock 14 Sector GW-W d1-14"
   },
   "lived_in": false,
+  "nobody_lives_yet": false,
   "planets": [
     {
       "body_id": "396317260064475803",
@@ -136,31 +137,41 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": ["Stratum Tectonicas"],
+            "species": [
+              "Stratum Tectonicas"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           },
           {
             "genus": "Cactoida",
-            "species": ["Cactoida Vermis"],
+            "species": [
+              "Cactoida Vermis"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           },
           {
             "genus": "Tussock",
-            "species": ["Tussock Virgam"],
+            "species": [
+              "Tussock Virgam"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           },
           {
             "genus": "Clypeus",
-            "species": ["Clypeus Margaritus"],
+            "species": [
+              "Clypeus Margaritus"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           }
         ],
         "biological_signals": 7,
         "geological_signals": 0,
+        "land_from_signals": 7,
+        "chance_with_one_fewer": 0.18,
         "walked": {
           "state": "unknown",
           "seen_at": null,

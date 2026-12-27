@@ -4,6 +4,7 @@
     "name": "Stock 14 Sector JX-T c3-8"
   },
   "lived_in": false,
+  "nobody_lives_yet": false,
   "planets": [
     {
       "body_id": "36031090565059890",
@@ -65,13 +66,17 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": ["Stratum Tectonicas"],
+            "species": [
+              "Stratum Tectonicas"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           }
         ],
         "biological_signals": 2,
         "geological_signals": 0,
+        "land_from_signals": 2,
+        "chance_with_one_fewer": 0.49,
         "walked": {
           "state": "unknown",
           "seen_at": null,

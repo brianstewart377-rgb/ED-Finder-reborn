@@ -113,7 +113,7 @@ def test_planets_that_only_a_species_of_other_regions_lives_on_are_not_read(gala
     def names() -> set[str]:
         return {one.name for one in read(galaxy, 100, species=EVERYTHING, start_at=real.OUTORST).planets}
 
-    # Clypeus Speculumi can grow on the first as well.
+    # The first is of a kind that is read for Clypeus Speculumi as well.
     both, first = names(), "Outorst KW-E d11-18 1 d"
     assert len(both) == 2 and first in both
     monkeypatch.setattr(targets.regions, "within", lambda *_: frozenset({"Outer Orion Spur"}))
@@ -239,7 +239,7 @@ def test_what_the_member_has_sampled_is_read_with_the_planets_for_them_alone(gal
             galaxy.connection.execute("DELETE FROM v3_private.journal_event")
 
 
-def life_in(galaxy: Galaxy, id64: int, account: uuid.UUID = MINE) -> tuple[targets.Found, bool]:
+def life_in(galaxy: Galaxy, id64: int, account: uuid.UUID = MINE) -> tuple[targets.Found, int | None]:
     async def work(connection):
         start = await targets.start_system(connection, galaxy.schema, id64)
         return await in_system.read(connection, galaxy.schema, account, start)
@@ -249,10 +249,10 @@ def life_in(galaxy: Galaxy, id64: int, account: uuid.UUID = MINE) -> tuple[targe
 @pytest.mark.parametrize("id64, dumps", [(492855872155, SPECIES_FILE), (2568424002874, SPECIES_FILE),
                                          (LOGGED, "spansh-system-dumps"), (645889201314, "spansh-system-dumps")])
 def test_the_life_of_one_system_is_read_with_all_its_planets(galaxy, id64, dumps):
-    stored, lived_in = life_in(galaxy, id64)
+    stored, population = life_in(galaxy, id64)
     expected = real.system_alone(id64, dumps)
     assert list(stored.planets) == list(expected.planets) and len(stored.planets) > 0
-    assert stored.neighbours == expected.neighbours and lived_in is False
+    assert stored.neighbours == expected.neighbours and population is None
 
 
 def test_the_life_of_a_system_is_read_where_people_live_too_and_a_sample_is_its_members_alone(galaxy):
@@ -274,7 +274,7 @@ def test_the_life_of_a_system_is_read_where_people_live_too_and_a_sample_is_its_
                  json.dumps({"SystemAddress": str(MAPPED), "BodyID": str(planet.frontier_body_id),
                              "Species": "$Codex_Ent_Stratum_07_Name;", "ScanType": "Analyse"}), day, bytes(32)))
         mine, theirs = life_in(galaxy, MAPPED), life_in(galaxy, MAPPED, THEIRS)
-        assert (mine[1], theirs[1]) == (True, True)
+        assert (mine[1], theirs[1]) == (1000, 1000)
         assert (mine[0].sampled, theirs[0].sampled) == ({planet.body_pk: {"stratum_07": day}}, {})
     finally:
         galaxy.connection.execute("DELETE FROM v3_state.system_state WHERE system_id64 = %s", (MAPPED,))

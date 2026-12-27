@@ -101,11 +101,11 @@
       "jumps": 0,
       "planets_known": 6,
       "evidence": "known",
-      "pay_cr": 183584354,
-      "pay_if_there_cr": 211544667,
-      "minutes": 95.3,
+      "pay_cr": 154498578,
+      "pay_if_there_cr": 183000400,
+      "minutes": 95.0,
       "minutes_if_nothing": 3.47,
-      "cr_per_hour": 115585556,
+      "cr_per_hour": 97560383,
       "targets": [
         {
           "body_id": "684547772010989795",
@@ -113,23 +113,6 @@
           "distance_to_arrival_ls": 3327.955075,
           "evidence": "known",
           "finds": [
-            {
-              "species_id": "clypeus-speculumi",
-              "name": "Clypeus Speculumi",
-              "genus": "Clypeus",
-              "value_cr": 16202800,
-              "value_with_bonus_cr": 81014000,
-              "sample_spacing_m": 150,
-              "grows_on": null,
-              "chance": 1.0,
-              "basis": "genus_list",
-              "sightings": null,
-              "measured_on": 34,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null,
-              "new_for_codex": []
-            },
             {
               "species_id": "osseus-pellebantus",
               "name": "Osseus Pellebantus",
@@ -159,6 +142,23 @@
               "basis": "genus_list",
               "sightings": null,
               "measured_on": 119,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null,
+              "new_for_codex": []
+            },
+            {
+              "species_id": "clypeus-lacrimam",
+              "name": "Clypeus Lacrimam",
+              "genus": "Clypeus",
+              "value_cr": 8418000,
+              "value_with_bonus_cr": 42090000,
+              "sample_spacing_m": 150,
+              "grows_on": null,
+              "chance": 0.9824561403508771,
+              "basis": "genus_list",
+              "sightings": null,
+              "measured_on": 90,
               "seen_at": null,
               "counted": true,
               "sampled_at": null,
@@ -201,38 +201,50 @@
           ],
           "kinds": [
             {
-              "genus": "Clypeus",
-              "species": ["Clypeus Speculumi"],
-              "chance": 1.0,
-              "new_for_codex": []
-            },
-            {
               "genus": "Osseus",
-              "species": ["Osseus Pellebantus"],
+              "species": [
+                "Osseus Pellebantus"
+              ],
               "chance": 1.0,
               "new_for_codex": []
             },
             {
               "genus": "Stratum",
-              "species": ["Stratum Cucumisis"],
+              "species": [
+                "Stratum Cucumisis"
+              ],
               "chance": 0.5294,
               "new_for_codex": []
             },
             {
+              "genus": "Clypeus",
+              "species": [
+                "Clypeus Lacrimam"
+              ],
+              "chance": 0.9825,
+              "new_for_codex": []
+            },
+            {
               "genus": "Frutexa",
-              "species": ["Frutexa Acus"],
+              "species": [
+                "Frutexa Acus"
+              ],
               "chance": 1.0,
               "new_for_codex": []
             },
             {
               "genus": "Tussock",
-              "species": ["Tussock Triticum"],
+              "species": [
+                "Tussock Triticum"
+              ],
               "chance": 1.0,
               "new_for_codex": []
             }
           ],
           "biological_signals": 8,
           "geological_signals": 0,
+          "land_from_signals": null,
+          "chance_with_one_fewer": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -246,15 +258,15 @@
             "people_ly": 10343.1,
             "walked_share": 0.444
           },
-          "pay_cr": 183584354,
-          "pay_if_there_cr": 211544667,
+          "pay_cr": 154498578,
+          "pay_if_there_cr": 183000400,
           "all_life": {
             "least_cr": 21243400,
             "most_cr": 65691900,
             "least_with_bonus_cr": 106217000,
             "most_with_bonus_cr": 328459500
           },
-          "minutes": 93.97,
+          "minutes": 93.69,
           "far_minutes": null,
           "gravity_g": 0.202514530437443,
           "temperature_k": 193.912018,

@@ -48,13 +48,17 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": ["Stratum Tectonicas"],
+            "species": [
+              "Stratum Tectonicas"
+            ],
             "chance": 0.98,
             "new_for_codex": []
           }
         ],
         "biological_signals": 3,
         "geological_signals": null,
+        "land_from_signals": 2,
+        "chance_with_one_fewer": 0.15,
         "walked": {
           "state": "unknown",
           "seen_at": null,
@@ -126,13 +130,17 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": ["Stratum Tectonicas"],
+            "species": [
+              "Stratum Tectonicas"
+            ],
             "chance": 0.98,
             "new_for_codex": []
           }
         ],
         "biological_signals": 3,
         "geological_signals": null,
+        "land_from_signals": 2,
+        "chance_with_one_fewer": 0.07,
         "walked": {
           "state": "unknown",
           "seen_at": null,
@@ -199,13 +207,17 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": ["Stratum Tectonicas"],
+            "species": [
+              "Stratum Tectonicas"
+            ],
             "chance": 0.98,
             "new_for_codex": []
           }
         ],
         "biological_signals": 3,
         "geological_signals": null,
+        "land_from_signals": 2,
+        "chance_with_one_fewer": 0.07,
         "walked": {
           "state": "unknown",
           "seen_at": null,
@@ -277,13 +289,17 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": ["Stratum Tectonicas"],
+            "species": [
+              "Stratum Tectonicas"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           }
         ],
         "biological_signals": 2,
         "geological_signals": 0,
+        "land_from_signals": 4,
+        "chance_with_one_fewer": 0.25,
         "walked": {
           "state": "unknown",
           "seen_at": null,

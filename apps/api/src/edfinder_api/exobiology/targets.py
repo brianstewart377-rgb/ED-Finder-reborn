@@ -671,7 +671,8 @@ def _target(planet: rules.Planet, finds: Sequence[Find], walked: ranking.Walked,
                              for one in counting),
                   pay_if_there_cr=sum(max(ranking.pay(one["value_cr"], still_there) for one in kind.species)
                                       for kind in kinds(finds)),
-                  landing_minutes=ranking.landing_minutes(kind.chance for kind in kinds(finds)),
+                  landing_minutes=ranking.landing_minutes(
+                      (kind.chance for kind in kinds(finds)), to_map=first.basis == rules.BASIS_SIGNALS),
                   sampled_at=sampled_at)
 
 

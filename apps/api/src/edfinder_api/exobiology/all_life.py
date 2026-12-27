@@ -82,16 +82,11 @@ def _eruption(planet: rules.Planet) -> str:
 def star_of(body_pk: int, bodies: Mapping[int, rules.Neighbour]) -> str | None:
     """The class of the nearest star the planet goes round, "D" for every white dwarf; "pair"
     where it goes round two together and no star of its own; None where that is not known."""
-    here, seen, above = bodies[body_pk].parent_pk if body_pk in bodies else None, {body_pk}, None
-    while here is not None and here in bodies and here not in seen:
-        seen.add(here)
-        body = bodies[here]
-        if body.kind == "star":
-            return _letter(body)
-        if above is None and body.kind != "planet":
-            above = body.kind
-        here = body.parent_pk
-    if above == "barycentre" and here is None:
+    way = list(rules.way_up(body_pk, bodies))
+    if own := next((body for body in way if body.kind == "star"), None):
+        return _letter(own)
+    above = next((body.kind for body in way if body.kind != "planet"), None)
+    if above == "barycentre" and way[-1].parent_pk is None:
         return PAIR
     # The way up is not known: it is the one star of its system.
     stars = [one for one in bodies.values() if one.kind == "star"]
