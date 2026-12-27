@@ -150,11 +150,16 @@ class Probes:
         return self._found[key]
 
     def weak(self) -> int:
-        """What one weak link is worth. 0 where the system has one body: no
-        link can cross between bodies there."""
+        """What one weak link is worth. 0 where the system has one body, or a
+        star and its belts alone: no link can cross between bodies there."""
         key = ("weak",)
         if key not in self._found:
-            refs = [body.body_ref for body in self._bodies[:2]]
+            # Two bodies that do not count at one place, whatever their order.
+            at = place_of(self._bodies)
+            apart: dict[str, str] = {}
+            for body in self._bodies:
+                apart.setdefault(at.get(body.body_ref, body.body_ref), body.body_ref)
+            refs = list(apart.values())[:2]
             catalogue = planner_facilities()
             sender = min(facility_id for facility_id, template in catalogue.items()
                          if template.economy and not template.is_port)

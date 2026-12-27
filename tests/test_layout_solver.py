@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from edfinder_api.cpe import Plan, Site, evaluate_economies, evaluate_plan
+from edfinder_api.cpe import EconomyBody, EconomySystem, Plan, Site, evaluate_economies, evaluate_plan
 from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.cpe.goods import all_goods, closed_markets, goods_of
@@ -39,7 +39,7 @@ from edfinder_api.layout_solver import (
 from edfinder_api.layout_solver import __main__ as command
 from edfinder_api.layout_solver import highs, solving
 from edfinder_api.layout_solver import stops as stops_module
-from edfinder_api.layout_solver.engine import is_big_port
+from edfinder_api.layout_solver.engine import Probes, is_big_port
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "layout_solver"
 HR_W, PRAEA = "cats-paw-sector-hr-w-d1-4", "praea-euq-wv-w-b2-2"
@@ -222,6 +222,37 @@ def test_a_belts_base_has_the_strong_links_of_what_is_built_at_its_star():
     linked = {source for economy in ports[solution.targets[0].site_id].economies for item in economy.items
               if item.kind == "strong_link" for source in item.source_site_ids}
     assert at_the_star and linked == at_the_star
+
+
+def test_the_order_of_the_bodies_does_not_matter_to_a_star_and_its_belts():
+    problem, ref = without_ports_at_the_star()
+    star, belts = ref["star"], (ref["A Belt"], ref["B Belt"])
+    options = Options(targets=(Target("Extraction", body_ref=ref["A Belt"]),))
+
+    def answer(first: tuple[str, ...]):
+        """The same task with these bodies at the front of the list."""
+        def order(body):
+            return first.index(body.body_ref) if body.body_ref in first else len(first)
+
+        turned = replace(problem, bodies=tuple(sorted(problem.bodies, key=order)),
+                         economy_bodies=tuple(sorted(problem.economy_bodies, key=order)))
+        assert tuple(body.body_ref for body in turned.economy_bodies[:len(first)]) == first
+        solution = solve(turned, options)
+        confirm(turned, solution)
+        return solution.tonnes, solution.points_after, dict(solution.targets[0].economies), dict(solution.targets[0].weak)
+
+    as_sent = answer(())
+    assert as_sent[3]
+    assert answer((star, *belts)) == answer((*belts, star)) == answer(belts) == as_sent
+
+
+def test_a_weak_link_is_worth_the_same_wherever_the_belts_stand_in_the_list():
+    star, world = EconomyBody("star", kind="other_star"), EconomyBody("world", "star", kind="rocky_body")
+    belts = [EconomyBody(name, "star", has_rings=True, counts_at="star") for name in ("a", "b")]
+    for bodies in itertools.permutations((star, world, *belts)):
+        assert Probes(bodies, EconomySystem("pristine")).weak() == 5
+    # A star and its belts are one place: no weak link can be there.
+    assert Probes((star, *belts), EconomySystem("pristine")).weak() == 0
 
 
 def test_a_star_and_its_belts_have_one_leading_port():
