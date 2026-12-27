@@ -11,7 +11,9 @@ The sightings of planets (body_recorder) are counted apart and never change
 the station sightings down with them. /healthz says how they are on a second
 line instead, which deploy/eddn_check.py reads and reports. A third line says
 how many dockings were kept and how many were refused: for five weeks two in
-five were refused and only a counter nobody read said so.
+five were refused and only a counter nobody read said so. It begins with FAILING
+where something that is saved beside the dockings has not been for a quarter of an
+hour, which the same script reads: that was such a counter too.
 """
 from __future__ import annotations
 
@@ -51,6 +53,11 @@ BODY_TABLES = ('body_flag_sighting', 'body_signal_sighting', 'codex_sighting')
 # Planet sightings that have waited this long with no write even tried: the
 # thread that saves them is no longer running.
 BODY_STUCK_SECONDS = 900.0
+# What is saved beside the dockings (station_seen, market_seen, system_seen), as the third
+# line names it. Each may fail with the dockings saved and well, and is tried again with the
+# next ones, some seconds later. Tried in vain for this long it does not mend by itself.
+WHEN_SEEN, IN_STOCK, WHO_RUNS = 'when each was last seen', 'what each has in stock', "who runs members' systems"
+NOT_SAVED_SECONDS = 900.0
 
 
 class Metrics:
@@ -94,6 +101,9 @@ class Metrics:
         self.system_rows_written_total = 0
         self.system_failures_total = 0
         self.systems_no_table = False
+        # What of those three has failed since it was last saved: its first and its last
+        # failure, and how many in a row.
+        self.in_vain: dict[str, tuple[float, float, int]] = {}
         self.reconnects_total = 0
         self.last_message_received_at = 0.0
         self.last_flush_attempt_at = 0.0
@@ -177,8 +187,14 @@ class Metrics:
             self.consecutive_flush_failures += 1
             return self.consecutive_flush_failures
 
+    def _not_saved(self, what: str) -> None:
+        now = self._clock()
+        first, _, tries = self.in_vain.get(what, (now, now, 0))
+        self.in_vain[what] = first, now, tries + 1
+
     def seen_saved(self, rows: int | None) -> None:
         with self._lock:
+            self.in_vain.pop(WHEN_SEEN, None)
             self.seen_no_table = rows is None
             self.seen_rows_written_total += rows or 0
 
@@ -189,6 +205,7 @@ class Metrics:
     def seen_failed(self) -> None:
         with self._lock:
             self.seen_failures_total += 1
+            self._not_saved(WHEN_SEEN)
 
     def market(self, result: str) -> None:
         with self._lock:
@@ -196,6 +213,7 @@ class Metrics:
 
     def markets_saved(self, rows: int | None, unknown: int) -> None:
         with self._lock:
+            self.in_vain.pop(IN_STOCK, None)
             self.markets_no_table = rows is None
             self.market_rows_written_total += rows or 0
             self.markets_unknown_total += unknown
@@ -203,6 +221,7 @@ class Metrics:
     def markets_failed(self) -> None:
         with self._lock:
             self.market_failures_total += 1
+            self._not_saved(IN_STOCK)
 
     def arrival(self, result: str) -> None:
         with self._lock:
@@ -210,12 +229,14 @@ class Metrics:
 
     def arrivals_saved(self, rows: int | None) -> None:
         with self._lock:
+            self.in_vain.pop(WHO_RUNS, None)
             self.systems_no_table = rows is None
             self.system_rows_written_total += rows or 0
 
     def arrivals_failed(self) -> None:
         with self._lock:
             self.system_failures_total += 1
+            self._not_saved(WHO_RUNS)
 
     # -- recording what is said about planets ------------------------------
 
@@ -297,9 +318,13 @@ class Metrics:
                     f'nothing {walked["missing"]}.')
 
     def stations(self) -> str:
-        """How the station sightings are, in one line of counts since the start."""
+        """How the station sightings are, in one line of counts since the start. What is saved
+        beside them and has failed for long comes first: deploy/eddn_check.py goes by it."""
         with self._lock:
-            line = (f'stations: {self.sightings_accepted_total} dockings read and '
+            failing = [f'{what} has not been saved for {(last - first) / 60:.0f} minutes ({tries} tries in a row)'
+                       for what, (first, last, tries) in self.in_vain.items() if last - first >= NOT_SAVED_SECONDS]
+            line = 'stations: ' + (f'FAILING: {"; ".join(failing)}. ' if failing else '')
+            line += (f'{self.sightings_accepted_total} dockings read and '
                     f'{sum(self.rejected_total.values())} refused since the start.')
             if self.economies_not_taken:
                 line += ' Shares over 100% are left out: waiting for migration 052.'

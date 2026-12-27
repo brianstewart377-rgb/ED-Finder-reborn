@@ -7,6 +7,7 @@ loop against a fake subscriber and a fake writer.
 from __future__ import annotations
 
 import ast
+import contextlib
 import json
 import logging
 import math
@@ -35,6 +36,7 @@ from edfinder_observe.eddn_docked import (  # noqa: E402
     decode_frame,
     normalise_docked,
 )
+from edfinder_observe.market_seen import MarketSeen  # noqa: E402
 from edfinder_observe.metrics import Metrics, serve_metrics  # noqa: E402
 from edfinder_observe.sightings import (  # noqa: E402
     SeenWatermarks,
@@ -43,6 +45,8 @@ from edfinder_observe.sightings import (  # noqa: E402
     build_sighting,
     state_sha256,
 )
+from edfinder_observe.station_seen import StationSeen  # noqa: E402
+from edfinder_observe.system_seen import SystemSeen  # noqa: E402
 from edfinder_observe.worker import (  # noqa: E402
     FinalFlushFailed,
     FlushFailureThresholdExceeded,
@@ -180,6 +184,61 @@ def test_blank_station_type_is_rejected_and_counted_not_recorded_as_a_removal(bl
     assert worker.metrics.rejected_total['incomplete_state'] == 1
     assert 'edfinder_eddn_v3_messages_rejected_total{reason="incomplete_state"} 1' in worker.metrics.render()
     assert worker.metrics.stations() == 'stations: 0 dockings read and 1 refused since the start.'
+
+
+class NoSuchTable(Exception):
+    sqlstate = '42P01'
+
+
+@pytest.mark.parametrize('saver, what', [
+    (StationSeen, 'when each was last seen'), (MarketSeen, 'what each has in stock'),
+    (SystemSeen, "who runs members' systems")])
+def test_a_saver_that_goes_wrong_every_time_is_said_after_a_quarter_of_an_hour(saver, what):
+    """Each of them only put a counter up that nobody reads. The savers themselves, on a
+    database that refuses them; the dockings are saved before they are asked."""
+    clock = [1000.0]
+    metrics = Metrics(clock=lambda: clock[0])
+    works = [False]
+
+    class Connection:
+        def transaction(self):
+            return contextlib.nullcontext()
+
+        def execute(self, *_):
+            if works[0]:
+                # The table is not there yet, which is no failure.
+                return type('Answer', (), {'fetchone': staticmethod(lambda: (False,))})
+            raise NoSuchTable
+
+    one = saver(metrics)
+
+    def said_after(seconds: float) -> str:
+        clock[0] += seconds
+        one.record(Connection(), [])
+        return metrics.stations()
+
+    assert 'FAILING' not in said_after(0) + said_after(30) + said_after(840)
+    assert said_after(30).startswith(f'stations: FAILING: {what} has not been saved for 15 minutes (4 tries in a row). ')
+    # The listener is not unwell by it: a restart would interrupt the dockings.
+    metrics.message_received()
+    assert metrics.health(300) == (True, 'ok')
+    works[0] = True
+    assert 'FAILING' not in said_after(30)
+    # One failure in every hour, and good in between, is never it.
+    for _ in range(3):
+        works[0] = False
+        assert 'FAILING' not in said_after(1800)
+        works[0] = True
+        assert 'FAILING' not in said_after(1800)
+
+
+def test_a_failure_alone_is_no_news_however_long_the_feed_is_silent_after_it():
+    clock = [1000.0]
+    metrics = Metrics(clock=lambda: clock[0])
+    metrics.seen_failed()
+    metrics.arrivals_failed()
+    clock[0] += 90_000
+    assert 'FAILING' not in metrics.stations()
 
 
 def test_what_was_lost_is_counted_and_the_health_page_says_how_the_stations_are():

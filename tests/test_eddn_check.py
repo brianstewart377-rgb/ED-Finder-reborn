@@ -122,6 +122,34 @@ def test_planet_sightings_that_cannot_be_saved_fail_the_run_without_a_restart(ca
     assert docker.restarts == []
 
 
+def test_what_is_saved_beside_the_dockings_fails_the_run_once_it_has_gone_wrong_for_long(capsys):
+    clock = [1000.0]
+    metrics = Metrics(clock=lambda: clock[0])
+
+    def look() -> tuple[int, str]:
+        docker = PlayedBack((0, "running healthy 0"),
+                            health_log="ok\n%s\n%s\n" % (metrics.planets(), metrics.stations()))
+        code, said = run(docker, capsys=capsys)
+        assert docker.restarts == []
+        return code, said
+
+    code, said = look()
+    assert code == 0 and "About stations, it says: 0 dockings read and 0 refused since the start." in said
+    metrics.markets_failed()
+    clock[0] += 870
+    metrics.markets_failed()
+    assert look()[0] == 0
+    clock[0] += 60
+    metrics.markets_failed()
+    code, said = look()
+    assert code == 1 and "The dockings themselves are still saved, and it was not started afresh." in said
+    assert ("About stations, it says: FAILING: what each has in stock has not been saved for 16 minutes "
+            "(3 tries in a row). 0 dockings read") in said
+    # Saved once: that is over.
+    metrics.markets_saved(1, 0)
+    assert look()[0] == 0
+
+
 def test_a_listener_that_has_just_started_is_given_time(capsys):
     docker = PlayedBack((0, "running starting 0"))
     code, said = run(docker, capsys=capsys)
