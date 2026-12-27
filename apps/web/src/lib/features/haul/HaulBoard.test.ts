@@ -843,9 +843,9 @@ describe('the Haul page', () => {
     expect(within(table).queryByText('In your hold')).toBeNull();
     expect(within(table).getByText('Still to buy')).toBeTruthy();
     const changed = answer.builds[1].needs.goods[0];
-    const cells = within(within(table).getAllByRole('row')[1]).getAllByRole(
-      'cell',
-    );
+    const cells = within(
+      within(table).getByRole('row', { name: new RegExp(`^${changed.name}`) }),
+    ).getAllByRole('cell');
     expect(cells.map((cell) => cell.textContent)).toEqual([
       `${changed.left.toLocaleString()} t`,
       `${(changed.carrier ?? 0).toLocaleString()} t`,
@@ -2316,6 +2316,7 @@ describe('the Haul page', () => {
       vi.mocked(api.getHaul).mockResolvedValue(answer);
       render(HaulBoard);
       const table = await screen.findByTestId('haul-table');
+      await fireEvent.click(screen.getByTestId('haul-held'));
       const [a, b] = answer.together.goods;
       const cellsOf = (name: string | null | undefined) =>
         within(table)
@@ -2333,9 +2334,10 @@ describe('the Haul page', () => {
         'ABC-012',
         'Still to buy',
       ]);
-      expect(none(cellsOf(a.name))).toEqual([false, false, true, false]);
+      // Nor is any of it to buy.
+      expect(none(cellsOf(a.name))).toEqual([false, false, true, true]);
       // Both carriers hold some of the second.
-      expect(none(cellsOf(b.name))).toEqual([false, false, false, false]);
+      expect(none(cellsOf(b.name))).toEqual([false, false, false, true]);
       // The total names its two figures too.
       expect(screen.getByTestId('haul-left-total')).toHaveAttribute(
         'data-label',
@@ -2355,6 +2357,7 @@ describe('the Haul page', () => {
       });
       render(HaulBoard);
       const table = await screen.findByTestId('haul-table');
+      await fireEvent.click(screen.getByTestId('haul-held'));
       const [a, , c] = answer.together.goods;
       const rowOf = (name: string | null | undefined) =>
         within(table).getByRole('row', { name: new RegExp(`^${name}`) });
@@ -2380,6 +2383,7 @@ describe('the Haul page', () => {
         vi.mocked(api.getHaul).mockResolvedValue(answer);
         render(HaulBoard);
         const table = await screen.findByTestId('haul-table');
+        await fireEvent.click(screen.getByTestId('haul-held'));
         await waitFor(() =>
           expect(
             within(table)
