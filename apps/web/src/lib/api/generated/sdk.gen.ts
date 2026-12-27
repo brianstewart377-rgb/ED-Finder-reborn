@@ -151,6 +151,9 @@ export const unlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDelete = <ThrowO
  * List Sign Ins
  *
  * This browser's first, then the one that was here last.
+ *
+ * This browser's is told by the moment it began, as the one to end is: its key may have been
+ * changed, by another question of the same page, since it was looked at who asks.
  */
 export const listSignIns = <ThrowOnError extends boolean = false>(options?: Options<ListSignInsData, ThrowOnError>): RequestResult<ListSignInsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListSignInsResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/sign-ins', ...options });
 

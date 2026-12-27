@@ -17,7 +17,8 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://sign-ins-test.invalid")
 
-from edfinder_api import auth  # noqa: E402
+from edfinder_api import auth, state  # noqa: E402
+from edfinder_api.routers import sign_ins  # noqa: E402
 from tests.test_carrier_link import frontier  # noqa: E402,F401
 from tests.test_invites import (  # noqa: E402,F401
     AUTH, ONE, OWNER, KEY, TWO, a_member, account_of, audited, database, invites_database, let_time_pass, minute, the_owner,
@@ -92,6 +93,20 @@ def test_nobody_sees_or_ends_anothers(database, frontier):  # noqa: F811
 
     assert through(database, frontier, scenario) == dict(
         seen=[1, 1, 1], ended=[404, 404, 401], made_up=404, visitor=401, another_site=[403, 403], in_=True)
+
+
+def test_this_browser_is_known_though_its_key_was_changed_since_it_was_looked_at_who_asks(database, frontier, minute):  # noqa: F811
+    async def scenario(open_browser):
+        here = await a_member(await the_owner(open_browser), open_browser)
+        await signed_in_again(open_browser)
+        let_time_pass(database, ONE, "61 minutes", "created_at", "token_issued_at", "last_authenticated_at", "recent_auth_expires_at")
+        looked_at = await auth.load_session(state.get_pool_singleton(), here.cookies[KEY])
+        assert looked_at is not None and await here.who() is not None
+        return looked_at.user, await sign_ins.list_sign_ins(looked_at.user, state.get_pool_singleton())
+
+    user, said = through(database, frontier, scenario)
+    assert [one.this_browser for one in said] == [True, False]
+    assert said[0].sign_in_id != user.session_id, "the key was not changed, so this tried nothing"
 
 
 def test_one_that_ran_out_is_not_listed(database, frontier):  # noqa: F811

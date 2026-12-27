@@ -14,7 +14,11 @@
   import { ask } from '$lib/components/kit/ask';
   import { LANGUAGE } from '$lib/words/figures';
 
+  /** A browser that forgets everything when it is shut signs in anew each day,
+   * and has a line for each. */
+  const FEW = 6;
   let signIns = $state<readonly SignIn[] | null>(null);
+  let all = $state(false);
   let failed = $state(false);
   let busy = $state<string | null>(null);
   let said = $state('');
@@ -114,7 +118,7 @@
   </p>
   {#if signIns}
     <ul class="identity-list">
-      {#each signIns as one (one.sign_in_id)}
+      {#each all ? signIns : signIns.slice(0, FEW) as one (one.sign_in_id)}
         <li data-testid="sign-in">
           <div>
             <strong
@@ -137,6 +141,11 @@
         </li>
       {/each}
     </ul>
+    {#if !all && signIns.length > FEW}
+      <button type="button" class="quiet-button" onclick={() => (all = true)}
+        >Show all {signIns.length}</button
+      >
+    {/if}
   {:else if !failed}
     <p role="status">Loading…</p>
   {/if}
