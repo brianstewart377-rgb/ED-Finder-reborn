@@ -16,6 +16,7 @@ import { queryClient } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { followedFactions } from '$lib/features/factions/followed';
 import { areNext, asNextStops } from '$lib/features/route/next-stop';
+import { GLOSSARY } from '$lib/words/glossary';
 import { claimLine, runBy, WHOSE_HELP } from './can-claim';
 import CanClaim from './CanClaimTestHost.svelte';
 import { CLAIM_PLACES, CLAIM_STATES } from './fixtures';
@@ -290,6 +291,14 @@ describe('whose colony it will be', () => {
     vi.mocked(api.getClaimPlaces).mockClear();
     await open(CLAIM_PLACES, FAR);
     expect(box()).toHaveTextContent('The nearest place that sells claims');
+    // What a row of claims is, with the glossary's words on it.
+    expect(box()).toHaveTextContent(
+      'It takes at least 8 claims in a row. It takes more if there is no free system in the right place.',
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'at least 8 claims in a row' }),
+    );
+    expect(box()).toHaveTextContent(GLOSSARY['claims-in-a-row'].says);
     expect(whose()).toBeNull();
     expect(api.getClaimPlaces).not.toHaveBeenCalled();
   });

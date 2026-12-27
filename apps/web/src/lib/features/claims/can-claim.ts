@@ -26,6 +26,9 @@ export interface ClaimLine {
   words: string;
   /** The same with the place in it, where there is room for a sentence. */
   whole: string;
+  /** "at least 9 claims in a row", where one does not reach: said with what
+   *  that means before the rest that is behind it. */
+  inARow?: string;
   /** Behind it, one press away; nothing for a line that says it all. */
   behind: readonly string[];
   /** Where the claim is sold, shown with the rest that is behind it. */
@@ -104,9 +107,10 @@ function open(state: SystemClaimState): ClaimLine {
     return {
       tone: 'not-yet',
       words: `Not yet: ${several(claims)}`,
+      inARow: several(claims),
       whole: `Not yet: ${several(claims)}, ${seller ? 'nearest seller' : 'nearest people'} ${lightYearsAway(seller?.distance_ly ?? inhabited ?? 0)} away`,
       behind: [
-        `A claim reaches ${reach} ly, so it takes ${several(claims)}, each with its first port finished. More, if there is no free system in the right place.`,
+        'It takes more if there is no free system in the right place.',
         ...(seller
           ? []
           : [
