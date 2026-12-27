@@ -504,6 +504,7 @@ describe('where the bar is short of room', () => {
         'Download for Raven Colonial',
         'Save a copy…',
         'Open a copy…',
+        'Slot counts…',
         'Import from Raven',
         'Import a Raven file',
         'Import plan',

@@ -446,6 +446,7 @@
     | 'propose'
     | 'summary'
     | 'copies'
+    | 'slots'
     | 'key';
   /** The side panels' buttons, each with a small picture and, where the
    * command bar is short of room, a shorter word (the full name is still
@@ -492,6 +493,7 @@
     'cargo',
     'propose',
     'copies',
+    'slots',
     'key',
   ];
   let panel = $state<PanelName | null>(null);
@@ -1782,6 +1784,7 @@
     {stale}
     onsite={goToSite}
     onbody={goToBody}
+    onslots={() => void openPanel('slots')}
     {systemName}
     {inPanel}
     {realSites}
@@ -2113,6 +2116,18 @@
               aria-controls="plan-panel-copies"
               onkeydown={moreKeydown}
               onclick={() => togglePanel('copies')}>Open a copy…</button
+            >
+          </div>
+          <div class="plan-more-group">
+            <button
+              type="button"
+              id="plan-tool-slots"
+              aria-expanded={panel === 'slots'}
+              aria-controls="plan-panel-slots"
+              onkeydown={moreKeydown}
+              disabled={!bodies.data}
+              title="Every body's slot counts in one list, to type them in"
+              onclick={() => togglePanel('slots')}>Slot counts…</button
             >
           </div>
           <div class="plan-more-group">
@@ -2487,6 +2502,23 @@
       />
     </SidePanel>
     <SidePanel
+      id="plan-panel-slots"
+      heading="Slot counts"
+      open={panel === 'slots'}
+      trigger={() => toolButton('slots')}
+      onclose={() => closePanel('slots')}
+    >
+      {#if parts}
+        <parts.SlotList
+          {model}
+          bodies={bodies.data}
+          {systemName}
+          onslot={(ref, kind, value) =>
+            change((current) => setSlotCount(current, ref, kind, value))}
+        />
+      {/if}
+    </SidePanel>
+    <SidePanel
       id="plan-panel-key"
       heading="What the marks mean"
       reading
@@ -2547,6 +2579,7 @@
               `${stop.new_sites.length} worked-out build${stop.new_sites.length === 1 ? '' : 's'} added${stop.taken_down?.length ? `, ${stop.taken_down.length} demolished` : ''}`,
             )}
           onfirst={add}
+          onslots={() => void openPanel('slots')}
         />
       {/if}
     </SidePanel>

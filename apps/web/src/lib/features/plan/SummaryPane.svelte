@@ -57,6 +57,7 @@
     stale,
     onsite,
     onbody,
+    onslots,
     systemName = '',
     inPanel = false,
     realSites = null,
@@ -84,6 +85,8 @@
     onsite: (id: string) => void;
     /** Opens a body's card: from a body in Needs attention. */
     onbody: (id: string) => void;
+    /** Opens the list of all slot counts, to type in the ones that are missing. */
+    onslots?: () => void;
     /** Lets a body's name be shortened ("A 5" for "<system> A 5"). */
     systemName?: string;
     /** Shown in a side panel, which is already a landmark of its own: then
@@ -471,6 +474,12 @@
                   >
                 </li>{/if}
             </ul>{/if}
+          {#if item.key === 'unknown-slots' && onslots}<button
+              type="button"
+              class="attention-pill"
+              onclick={onslots}
+              data-testid="plan-slots-open">Type them in a list</button
+            >{/if}
         </div>
       </li>
     {:else}
