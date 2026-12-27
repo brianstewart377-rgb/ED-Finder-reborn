@@ -94,6 +94,13 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   | `phone_messages.key` | signs messages to members' phones | `edfinder_deploy.py`, before it starts the live site, where there is none | the next update makes another, and each member switches messages on again on their phone |
 
   Neither is ever printed, logged or sent. Nobody needs to look at them.
+- **What the site calls by itself.** Frontier, for a member who agreed to the
+  carrier link, and the three companies behind phones' browsers, for a member who
+  switched messages on: Google, Mozilla and Apple (`edfinder_api/phones/push.py`
+  has the list, and refuses every other address). Each of them sees the network
+  address the call comes from, and none sees what a message says or of which kind
+  it is. Both only from the live site,
+  from a loop inside the API that looks once a minute.
 
 ## Tests
 

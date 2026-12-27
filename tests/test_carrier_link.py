@@ -933,12 +933,18 @@ def test_unlinking_the_sign_in_a_key_came_through_deletes_the_key(database, fron
             "INSERT INTO v3_identity.external_identity (external_identity_id, account_id, provider, issuer, subject, verified_at) "
             "VALUES (%s, %s, 'frontier', %s, %s, now())",
             (uuid.uuid4(), account, auth_route.FRONTIER_ISSUER, other_subject))
+        # And messages on a phone: they may be about this one's carrier.
+        database.execute(
+            "INSERT INTO v3_private.member_phone (owner_account_id, name, carrier, claim, push_address, phone_key, phone_secret) "
+            "VALUES (%s, 'My phone', true, true, %s, %s, %s)",
+            (account, f"https://fcm.googleapis.com/fcm/send/{account}", bytes(65), bytes(16)))
         identity_id = kept(database, account)[0][1]
         return await client.delete(f"/api/v1/auth/identities/{identity_id}", headers=signed_in(account))
 
     unlinked = through_the_routes(database, scenario)
     assert unlinked.status_code == 200, unlinked.text
     assert kept(database, account) == []
+    assert not database.execute("SELECT 1 FROM v3_private.member_phone WHERE owner_account_id = %s", (account,)).fetchall()
     codes = [code for (code,) in database.execute(
         "SELECT event_code FROM v3_identity.security_audit_event WHERE account_id = %s "
         "AND event_code IN ('carrier_link.removed', 'external_identity.unlinked') ORDER BY security_audit_event_id",

@@ -26,6 +26,7 @@ from starlette.requests import Request
 
 from edfinder_api.request_logging import (
     configure_uvicorn_access_log_redaction,
+    leave_out_calls_the_site_makes,
     redact_frontier_oauth_sentry_event,
 )
 
@@ -57,10 +58,15 @@ class Settings(BaseSettings):
     # the API, outside the database and every backup. With no file, the
     # carrier link is switched off (edfinder_api/haul/frontier_link.py).
     frontier_token_key_path: str = '/run/edfinder-keys/frontier_token.key'
+    # The file holding the key that this site signs messages to members' phones
+    # with, in the same folder and of the same form. The deploy tool makes it on
+    # the Pi. With no file there are no messages (edfinder_api/phones/push.py).
+    phone_messages_key_path: str = '/run/edfinder-keys/phone_messages.key'
     # Whether this API asks Frontier for members' carriers, in a loop that runs
     # as long as the process (edfinder_api/haul/carrier_runner.py). Off unless
     # the deploy tool says this is the live site: the test copy of a new build
-    # runs against the same database and must not.
+    # runs against the same database and must not. The loop that sends messages
+    # to members' phones goes by the same word (edfinder_api/phones/sender.py).
     carrier_reader_enabled: bool = False
     # Optional break-glass provisioning by verified Frontier subject. The
     # normal bootstrap is the one-time ADMIN_TOKEN owner claim.
@@ -171,6 +177,9 @@ logging.basicConfig(
     format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
     handlers=[logging.StreamHandler(sys.stdout)],
 )
+# httpx writes a line with the whole address of each call it makes. The address of a
+# member's phone is one of them (edfinder_api/phones/push.py), and belongs in no log.
+logging.getLogger('httpx').setLevel(logging.WARNING)
 log = logging.getLogger('ed_finder')
 configure_uvicorn_access_log_redaction()
 
@@ -194,6 +203,7 @@ if settings.sentry_dsn:
         max_request_body_size='never',
         traces_sample_rate=0,
         before_send=redact_frontier_oauth_sentry_event,
+        before_breadcrumb=leave_out_calls_the_site_makes,
     )
 
 

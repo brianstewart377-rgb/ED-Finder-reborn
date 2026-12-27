@@ -95,6 +95,16 @@ def configure_uvicorn_access_log_redaction() -> None:
         logger.addFilter(FrontierOAuthAccessLogFilter())
 
 
+def leave_out_calls_the_site_makes(
+    crumb: dict[str, Any],
+    _hint: dict[str, Any],
+) -> dict[str, Any] | None:
+    """An error report lists what went before the error, and among it each call the site made
+    to somebody else, with its whole address. Those are left out: an address can be that of a
+    member's phone (edfinder_api/phones/push.py)."""
+    return None if crumb.get('category') == 'httplib' else crumb
+
+
 def redact_frontier_oauth_sentry_event(
     event: dict[str, Any],
     _hint: dict[str, Any],

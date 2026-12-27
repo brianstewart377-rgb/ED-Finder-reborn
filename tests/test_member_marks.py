@@ -342,6 +342,15 @@ def test_old_marks_go_and_so_do_the_oldest_of_too_many(database, monkeypatch):
 
 
 @pg
+def test_a_claim_that_is_no_longer_theirs_does_not_come_back_after_a_year(database):
+    async def scenario(me, them):
+        await me.mark(said("claim", f"gone.{CLAIM}", "gone", 800 * DAY), said("planet", TWO, "done", 800 * DAY))
+        await me.mark(said("planet", ONE, "done"))
+        return await me.marks("claim", "planet")
+    assert through(database, scenario) == {"claim": {f"gone.{CLAIM}": "gone"}, "planet": {ONE: "done"}}
+
+
+@pg
 def test_a_faction_followed_stays_for_good_and_two_at_most(database):
     names = ("The Fatherhood", "Sol Workers' Party", "78 o Virginis Ltd.")
 

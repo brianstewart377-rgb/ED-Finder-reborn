@@ -49,6 +49,7 @@ from edfinder_api.journal.commanders import (
     fid_from_customer_id,
     verified_commanders,
 )
+from edfinder_api.phones import phones
 from edfinder_api.sign_in_page import (
     COMMANDER_ELSEWHERE,
     FRONTIER_AWAY,
@@ -1345,6 +1346,8 @@ async def unlink_identity(
                         account_id=user.account_id,
                         metadata={'reason': 'identity_unlinked', 'count': removed},
                     )
+            # And the messages on their phones: they may be about this one's carrier.
+            await phones.forget_all(conn, user.account_id)
             await conn.execute(
                 """
                 UPDATE v3_identity.external_identity

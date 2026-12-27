@@ -494,7 +494,7 @@
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id.",
       "export_behavior": "Include what was marked, what it was marked as, and when.",
-      "delete_withdraw_behavior": "Deleted at once when the member takes the mark off; with each new mark the member's own older than a year go, and the oldest beyond 5,000 of a kind; a faction followed stays until they stop following it or follow two others; that nothing was on board stays until they take it back; a trip that is set aside goes when it is back in EDMC or another takes its place, and counts for 14 days at most; when they were last on the front page is written over by the next time; the night a system came on their list goes after two nights, or once nothing seen there before it is kept; the rows go with the account (ON DELETE CASCADE).",
+      "delete_withdraw_behavior": "Deleted at once when the member takes the mark off; with each new mark the member's own older than a year go, and the oldest beyond 5,000 of a kind; a faction followed stays until they stop following it or follow two others; that nothing was on board, and what they said of a claim, stay until they take it back; a trip that is set aside goes when it is back in EDMC or another takes its place, and counts for 14 days at most; when they were last on the front page is written over by the next time; the night a system came on their list goes after two nights, or once nothing seen there before it is kept; the rows go with the account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Only the latest mark on a thing is kept; backups expire under the nightly retention."
     },

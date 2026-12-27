@@ -42,6 +42,7 @@ from edfinder_api.request_logging import redact_request_target
 from edfinder_api.sign_in_page import WENT_WRONG, is_sign_in_address, sign_in_page, why_of
 from edfinder_api.deps import connect_cache_when_it_is_back, connect_redis
 from edfinder_api.haul import carrier_runner
+from edfinder_api.phones import sender as phone_sender
 from edfinder_api.state import (
     get_redis_singleton,
     metrics as _metrics,
@@ -82,6 +83,7 @@ from edfinder_api.routers.haul_standing import router as haul_standing_router
 from edfinder_api.routers.ports_seen import router as ports_seen_router
 from edfinder_api.routers.haul_sharing import router as haul_sharing_router
 from edfinder_api.routers.carrier_link import router as carrier_link_router
+from edfinder_api.routers.phones import router as phones_router
 from edfinder_api.routers.exobiology import router as exobiology_router
 from edfinder_api.routers.exobiology_samples import router as exobiology_samples_router
 from edfinder_api.routers.exobiology_codex import router as exobiology_codex_router
@@ -104,6 +106,7 @@ from edfinder_api.share_router import router as share_router
 # ---------------------------------------------------------------------------
 _cache_reconnect_task: Optional[asyncio.Task] = None
 _carrier_reader_task: Optional[asyncio.Task] = None
+_phone_sender_task: Optional[asyncio.Task] = None
 
 
 async def init_connection(conn: asyncpg.Connection) -> None:
@@ -147,7 +150,7 @@ def connection_settings(application_name: str) -> dict[str, str]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _cache_reconnect_task, _carrier_reader_task
+    global _cache_reconnect_task, _carrier_reader_task, _phone_sender_task
     log.info(f"ED Finder API backend v{settings.app_version} starting ...")
 
     async def _create_pool(
@@ -223,6 +226,10 @@ async def lifespan(app: FastAPI):
     if settings.carrier_reader_enabled:
         _carrier_reader_task = asyncio.create_task(carrier_runner.run_forever(pool))
         log.info("Carrier reader started")
+        # The loop that tells members' phones what has fallen due, for the same reason
+        # only here: from two copies each message would come twice.
+        _phone_sender_task = asyncio.create_task(phone_sender.run_forever(pool))
+        log.info("Phone messages started")
 
     log.info("PostgreSQL pool ready ✓")
     app.state.pool  = pool
@@ -237,6 +244,13 @@ async def lifespan(app: FastAPI):
         except (asyncio.CancelledError, Exception):  # noqa: S110 - it was just cancelled; shutting down
             pass
         _carrier_reader_task = None
+    if _phone_sender_task:
+        _phone_sender_task.cancel()
+        try:
+            await _phone_sender_task
+        except (asyncio.CancelledError, Exception):  # noqa: S110 - it was just cancelled; shutting down
+            pass
+        _phone_sender_task = None
     if _cache_reconnect_task:
         _cache_reconnect_task.cancel()
         try:
@@ -388,6 +402,7 @@ app.include_router(haul_standing_router)
 app.include_router(ports_seen_router)
 app.include_router(haul_sharing_router)
 app.include_router(carrier_link_router)
+app.include_router(phones_router)
 app.include_router(exobiology_router)
 app.include_router(exobiology_samples_router)
 app.include_router(exobiology_codex_router)
