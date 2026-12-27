@@ -19,7 +19,7 @@ type Whereabouts = Pick<
 
 const MINUTE_MS = 60_000;
 /** From when it leaves until the next jump can be asked for. The game writes no
- * line for that wait: this was measured over 273 jumps in December 2026
+ * line for that wait: this was measured in December 2026
  * (apps/edmc-plugin/EDFinder/edfinder_carriers.py). */
 const AGAIN_MS = 5 * MINUTE_MS;
 /** How long it is worth saying that it can. */

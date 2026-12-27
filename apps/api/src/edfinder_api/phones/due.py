@@ -31,7 +31,7 @@ from edfinder_api.haul import builds, carrier_place, claims, first_port
 CARRIER: Final = "carrier"
 CLAIM: Final = "claim"
 # From when a carrier leaves until its next jump can be asked for. The game writes no line for
-# it: measured over 273 jumps in December 2026 (also AGAIN_MS in the page's carrier-where.ts).
+# it: measured in December 2026 (also AGAIN_MS in the page's carrier-where.ts).
 CARRIER_RESTS: Final = timedelta(minutes=5)
 BEFORE_THE_END: Final = timedelta(days=2)
 # Later than this it is not told any more: the site was away, or the company behind the phone was.
