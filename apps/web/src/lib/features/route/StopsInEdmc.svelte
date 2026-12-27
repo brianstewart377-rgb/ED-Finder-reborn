@@ -21,6 +21,7 @@
     what,
     commander,
     goes = () => false,
+    many = false,
     brief = false,
   }: {
     stops: readonly RouteStop[];
@@ -36,8 +37,10 @@
     /** Which stops still ahead these take the place of: asked of each, with the
      *  one after it. */
     goes?: Parameters<typeof without>[1];
-    /** One of many: a few small words, and nothing once the first of these is
-     *  behind them. */
+    /** One of many ways to the last of them: nothing once the first of these is
+     *  behind them, for the others end there too. */
+    many?: boolean;
+    /** A few small words, and no key. */
     brief?: boolean;
   } = $props();
 
@@ -49,8 +52,24 @@
     ),
   );
   const before = $derived(route.before(whom));
-  const next = $derived(asNextStops(without(before, goes), stops));
-  const rest = $derived(whatOfTheRest(before));
+  const left = $derived(without(before, goes));
+  const next = $derived(asNextStops(left, stops));
+  /** A trip that is nothing but these goes nowhere after them. */
+  const goesOn = $derived(
+    left?.kind !== 'trip' ||
+      left.stops
+        .slice(left.done)
+        .some(
+          (one) => !stops.some((stop) => stop.system_id64 === one.system_id64),
+        ),
+  );
+  const rest = $derived(goesOn ? whatOfTheRest(left) : null);
+  const sent = $derived(
+    many
+      ? stops.length > 0 && isNextStop(before, stops[0])
+      : areNext(before, stops),
+  );
+  const over = $derived(many && !sent && areNext(before, stops));
   const count = $derived(['One stop', 'Two stops'][stops.length - 1]);
   /** Said where there are two of them. */
   const who = $derived(
@@ -71,12 +90,12 @@
   }
 </script>
 
-{#if route.ready && brief}
-  {#if isNextStop(before, stops[0])}
+{#if route.ready && stops.length && !over}
+  {#if sent && brief}
     <span class="sent small" role="status"
       ><Check aria-hidden="true" size={14} />Next in EDMC{forWhom}</span
     >
-  {:else if !areNext(before, stops)}
+  {:else if brief}
     <button
       type="button"
       class="small"
@@ -85,30 +104,29 @@
       title={[`In EDMC${forWhom}: ${what}.`, rest].filter(Boolean).join(' ')}
       onclick={send}>{words}</button
     >
+  {:else}
+    <span class="go" data-stops-in-edmc={sent ? 'sent' : 'open'}>
+      {#if sent}
+        <span class="sent" role="status"
+          ><Check aria-hidden="true" size={15} />Next in EDMC{forWhom}</span
+        >
+      {:else}
+        <Key
+          disabled={route.busy}
+          aria-label={`${words}${forWhom}: ${about}`}
+          onclick={send}
+          >{#snippet icon()}<Route
+              aria-hidden="true"
+              size={15}
+            />{/snippet}{words}</Key
+        >
+        <span class="quiet"
+          >{count ?? `${stops.length} stops`} in EDMC{forWhom}: {what}. {rest}</span
+        >
+      {/if}
+      {#if route.problem}<span role="alert">{route.problem}</span>{/if}
+    </span>
   {/if}
-{:else if route.ready && stops.length}
-  {@const sent = areNext(before, stops)}
-  <span class="go" data-stops-in-edmc={sent ? 'sent' : 'open'}>
-    {#if sent}
-      <span class="sent" role="status"
-        ><Check aria-hidden="true" size={15} />Next in EDMC{forWhom}</span
-      >
-    {:else}
-      <Key
-        disabled={route.busy}
-        aria-label={`${words}${forWhom}: ${about}`}
-        onclick={send}
-        >{#snippet icon()}<Route
-            aria-hidden="true"
-            size={15}
-          />{/snippet}{words}</Key
-      >
-      <span class="quiet"
-        >{count ?? `${stops.length} stops`} in EDMC{forWhom}: {what}. {rest}</span
-      >
-    {/if}
-    {#if route.problem}<span role="alert">{route.problem}</span>{/if}
-  </span>
 {/if}
 
 <style>

@@ -34,5 +34,6 @@
     ? `${seller.station_name}, then this system`
     : 'the station, then this system'}
   goes={buysClaimOn(system)}
+  many={there || brief}
   {brief}
 />

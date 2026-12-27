@@ -182,6 +182,7 @@
     background: none;
     color: var(--neon-hi);
     font: inherit;
+    text-align: left;
     text-decoration: underline;
     text-underline-offset: 0.2rem;
     cursor: pointer;
