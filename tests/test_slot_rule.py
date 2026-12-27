@@ -33,7 +33,7 @@ def ground_slots(*, radius_km: float, temperature_k: float, gravity_g: float, at
                  volcanism: str | None = None, geological: int = 0) -> int | None:
     """The rule's answer for a body that can be landed on."""
     return predict_body_slots({
-        "body_id": 1, "is_landable": True, "radius": radius_km * 1000,
+        "is_landable": True, "radius": radius_km * 1000,
         "surface_temp": temperature_k, "gravity": gravity_g, "atmosphere": atmosphere,
         "planet_class": planet_class, "terraform_state": terraform_state,
         "volcanism": volcanism, "geo_signal_count": geological,
@@ -152,21 +152,16 @@ def sheet_rows() -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def prediction_on_sheet(row: dict[str, str]):
-    """The prediction for a row of the sheet, given as the Plan page gives it."""
+def rule_on_sheet(row: dict[str, str]) -> int | None:
+    """The rule's answer for a row of the sheet, given as the Plan page gives it."""
     return predict_body_slots({
-        "body_id": row["body_id64"], "is_landable": row["landable"] == "true",
+        "is_landable": row["landable"] == "true",
         "radius": float(row["radius_km"]) * 1000, "surface_temp": float(row["temperature_k"]),
         "gravity": float(row["gravity_g"]), "atmosphere": row["atmosphere"],
         "planet_class": row["subtype"],
         "terraform_state": "Terraformable" if row["terraformable"] == "true" else "Not terraformable",
         "volcanism": row["volcanism"], "geo_signal_count": 1 if row["geological"] == "true" else 0,
-    })
-
-
-def rule_on_sheet(row: dict[str, str]) -> int | None:
-    """The rule's answer for a row of the sheet."""
-    return prediction_on_sheet(row).predicted_ground_slots
+    }).predicted_ground_slots
 
 
 def test_the_rule_against_every_count_in_the_sheet():
@@ -183,13 +178,15 @@ def test_the_rule_against_every_count_in_the_sheet():
     assert wrong == MISSES
 
 
-def test_orbital_slots_are_never_predicted():
-    # Nobody has found a rule for orbital slots (a search of 23 November 2026
-    # found none), and the radius guess this code used to make was wrong for
-    # 25 of 42 bodies checked in the game on 31 October 2026.
-    predictions = [prediction_on_sheet(row) for row in sheet_rows()]
-    assert {prediction.predicted_orbital_slots for prediction in predictions} == {None}
-    assert {prediction.prediction_status for prediction in predictions} == {"predicted"}
+def test_what_is_missing_is_named_and_no_number_given():
+    known = {"is_landable": True, "radius": 2e6, "surface_temp": 200.0, "gravity": 0.3, "atmosphere": "No atmosphere",
+             "planet_class": None, "terraform_state": None, "volcanism": None, "geo_signal_count": None}
+    assert predict_body_slots(known) == (2, [])
+    assert predict_body_slots({**known, "gravity": None, "atmosphere": ""}) == (None, ["atmosphere", "gravity"])
+    # Of a body that cannot be landed on, or may not, only what is asked of every body.
+    nothing = {**dict.fromkeys(known), "radius": 2e6}
+    assert predict_body_slots({**nothing, "is_landable": False}) == (0, [])
+    assert predict_body_slots(nothing) == (None, ["is_landable"])
 
 
 def test_the_sheet_has_each_body_once():

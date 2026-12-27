@@ -67,8 +67,6 @@ def slot_prediction_inputs(
     radius_km = body['radius_km']
     no_signals = 0 if body['signals_complete'] is True else None
     return {
-        'body_id': body['body_pk'],
-        'body_name': body['name'],
         'is_landable': body['is_landable'],
         'radius': radius_km * 1000 if radius_km is not None else None,
         'surface_temp': body['surface_temperature_k'],
@@ -113,7 +111,7 @@ def predict_surface_slots(
         )
     return SurfaceSlotPrediction(
         predicted_surface_slots=prediction.predicted_ground_slots,
-        prediction_version=prediction.prediction_version,
+        prediction_version=PREDICTION_VERSION,
         prediction_status='predicted',
         missing_inputs=[],
     )
