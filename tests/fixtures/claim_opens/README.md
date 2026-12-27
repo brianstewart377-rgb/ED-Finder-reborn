@@ -4,12 +4,12 @@
 `/api/dump/{id64}` gave them on 27 December 2026. None of them had a player's
 fleet carrier, so nothing is changed.
 
-**Two places to ask about.** Eight stand round Wregoe ZN-X c28-29 (in `tests/fixtures/can_claim`), on the far
-side of it from Wregoe ZN-X c28-28 (in `tests/fixtures/ratings_v4_sources`), whose
-ports sell claims. In the game every one of them is in reach of a seller by now:
+**Two places to ask about.** Eight stand round Wregoe ZN-X c28-29 (in
+`tests/fixtures/can_claim`), on the far side of it from the seller, the nearest
+system whose ports sell claims. In the game every one of them is in reach of a seller by now:
 the test's galaxy has only the systems it is given.
 
-| System | From c28-29 | From c28-28 | |
+| System | From c28-29 | From the seller | |
 |---|---|---|---|
 | Wregoe ZN-X c28-2 | 12.52 ly | 15.0008 ly | only just out of reach |
 | Wregoe WG-V b57-5 | 14.49 ly | 15.50 ly | one body known |

@@ -39,7 +39,7 @@ const NOTHING: ClaimOpens = {
   nothing_known: 0,
   best: [],
 };
-const [NEAR, , , SOL] = CLAIM_STATES;
+const [NEAR, RUINS, , SOL] = CLAIM_STATES;
 const box = () => document.querySelector('[data-opens-more]');
 const place = () => document.querySelector('[data-opens]');
 
@@ -56,9 +56,9 @@ describe('the words', () => {
     expect(opensWords({ systems: 1 })).toBe(
       'Opens 1 system nobody can claim today',
     );
-    expect(opensWords(NOTHING)).toBe('Opens nothing new');
+    expect(opensWords(NOTHING)).toBe('Opens nothing new that is known');
     expect(opensWords(EIGHT, true)).toBe('8 systems');
-    expect(opensWords(NOTHING, true)).toBe('Nothing new');
+    expect(opensWords(NOTHING, true)).toBe('Nothing new known');
   });
 
   it('says of how many no body is known, and always what it cannot tell', () => {
@@ -88,6 +88,11 @@ describe('the words', () => {
       asksWhatItOpens(claimLine(state, 0, more));
     expect(tone(NEAR)).toBe(true);
     expect(tone(SOL)).toBe(false);
+    // Guardian ruins: the game may refuse the claim, also where one had ended.
+    expect(claimLine(RUINS, 0).words).toBe('The game may refuse it');
+    expect(tone(RUINS)).toBe(false);
+    expect(tone({ ...RUINS, status: 'claim_ended_unknown' })).toBe(false);
+    expect(tone({ ...NEAR, status: 'claim_ended_unknown' })).toBe(true);
     expect(tone(NEAR, { mine: true })).toBe(false);
     expect(tone(null)).toBe(false);
     expect(asksWhatItOpens(null)).toBe(false);
@@ -128,10 +133,16 @@ describe('the box behind them', () => {
     expect(word).toHaveFocus();
   });
 
-  it('has nothing to press where it opens nothing', () => {
+  it('says where it opens none that only what is reported is counted', async () => {
     render(Opens, { answer: NOTHING, name: 'LP 634-1' });
-    expect(screen.getByText('Opens nothing new')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    const word = screen.getByRole('button', {
+      name: 'Opens nothing new that is known',
+    });
+    expect(word).toHaveClass('quiet');
+    await fireEvent.click(word);
+    expect(box()).toHaveTextContent('There may be others that nobody has');
+    expect(box()).not.toHaveTextContent('The best for each economy');
+    expect(box()).not.toHaveTextContent('The game can refuse');
   });
 
   it('keeps its place on its way, and is gone where nothing can be said', () => {
