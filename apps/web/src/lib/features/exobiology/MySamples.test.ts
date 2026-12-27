@@ -26,12 +26,14 @@ import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-sample
 import places from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 import {
   axis,
+  carries,
   chartTop,
   credits,
   everyMonth,
   lastMonths,
   placeOf,
   worthOf,
+  worthSelling,
 } from './my-samples';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import { forgetSearch } from './last-search';
@@ -257,6 +259,29 @@ describe('what the member would lose', () => {
     await waitFor(() => expect(sell).toHaveBeenCalled());
   });
 
+  it('does not call it next to nothing where not all of it is in the sum', async () => {
+    // The scans of the member with the most of them are not added up.
+    const some = { ...FIRST, scans: null, total_cr: 200_000 };
+    asked.mockResolvedValue({ holdings: [some] });
+    const sell = vi.mocked(api.getExobiologyWhereToSell);
+    sell.mockClear();
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', { name: /you lose at least/u }),
+    ).toBeVisible();
+    expect(screen.queryByTestId('exo-little')).toBeNull();
+    expect(said('exo-lose')).toContain('Not added up');
+    await waitFor(() => expect(sell).toHaveBeenCalled());
+    // The same of a sample that has no price.
+    const all = { ...some, scans: { ...FIRST.scans!, complete: true } };
+    expect(worthSelling(all)).toBe(false);
+    expect(worthSelling({ ...all, samples_without_price: 1 })).toBe(true);
+    // And in the list of commanders.
+    expect(carries(some)).toBe('at least 0.2 M');
+    expect(carries({ ...some, total_cr: 0 })).toBe('not known');
+    expect(carries(all)).toBe('nothing worth selling');
+  });
+
   it('says of each commander what they carry, the one who plays first', async () => {
     const seen = (journal_fid: string, commander: string, now: boolean) => ({
       journal_fid,
@@ -415,6 +440,15 @@ describe('what the member would lose', () => {
       screen.getByRole('heading', { name: 'You are carrying nothing to lose' }),
     ).toBeVisible();
     expect(screen.getByText('None, by these journals.')).toBeVisible();
+    // Which it cannot say of scans that are not added up.
+    cleanup();
+    asked.mockResolvedValue(
+      only({ samples: [], unfinished: [], total_cr: 0, scans: null }),
+    );
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', { name: 'What you would lose is not known' }),
+    ).toBeVisible();
   });
 
   it.each([

@@ -18,8 +18,34 @@ export const FIRST_SAMPLES = 12;
 export const CHART_MONTHS = 12;
 
 /** Less than this on board is not worth a large figure, nor a flight to sell it:
- * a planet's worth is many millions. Home goes by it too. */
+ * a planet's worth is many millions. */
 export const WORTH_SELLING = 1_000_000;
+
+/** Something on board is not in the sum, so that is the least they lose: scans
+ * that are not all added up, a sample without a price, what may be sold. */
+export function moreThanTheSum(holding: ExobiologyHolding): boolean {
+  return (
+    (holding.older ?? []).length > 0 ||
+    !holding.scans?.complete ||
+    holding.samples_without_price > 0
+  );
+}
+
+/** Enough for a large figure and the way to a place to sell. A small sum that
+ * is not all of it is no small one: the member with the most scans has it. */
+export function worthSelling(holding: ExobiologyHolding): boolean {
+  return (
+    holding.total_cr >= WORTH_SELLING ||
+    (holding.total_cr > 0 && moreThanTheSum(holding))
+  );
+}
+
+/** What one of several commanders carries, in a few words. */
+export function carries(holding: ExobiologyHolding): string {
+  if (worthSelling(holding))
+    return `${moreThanTheSum(holding) ? 'at least ' : ''}${credits(holding.total_cr)}`;
+  return moreThanTheSum(holding) ? 'not known' : 'nothing worth selling';
+}
 
 /** 120186433 is "120 M", 2981833 "3.0 M", 65018 "65,018". */
 export function credits(amount: number): string {

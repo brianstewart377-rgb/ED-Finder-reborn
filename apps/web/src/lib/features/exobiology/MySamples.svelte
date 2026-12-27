@@ -23,15 +23,17 @@
   import IncomeChart from './IncomeChart.svelte';
   import {
     bonusWords,
+    carries,
     counted,
     credits,
     FIRST_SAMPLES,
     freshLine,
+    moreThanTheSum,
     olderLine,
     placeOf,
     unseenLine,
-    WORTH_SELLING,
     worthOf,
+    worthSelling,
     type MissingPart,
   } from './my-samples';
   import { carriedBy } from './selling';
@@ -78,7 +80,7 @@
   const seller = $derived(answer && holding && carriedBy(answer, holding));
   const places = $derived(carried.places(seller));
   /** Enough for a large figure and the way to a place to sell. */
-  const much = $derived(Boolean(holding && holding.total_cr >= WORTH_SELLING));
+  const much = $derived(Boolean(holding && worthSelling(holding)));
   $effect(() => {
     if (answer && holding && much) void carried.look(seller);
   });
@@ -122,12 +124,7 @@
     everySample ? samples : samples.slice(0, FIRST_SAMPLES),
   );
   const scans = $derived(holding?.scans ?? null);
-  /** Something on board is not in the sum: that is the least they lose. */
-  const more = $derived(
-    older.length > 0 ||
-      !scans?.complete ||
-      (holding?.samples_without_price ?? 0) > 0,
-  );
+  const more = $derived(Boolean(holding && moreThanTheSum(holding)));
   const fidOf = (one: MissingPart): string | null =>
     answer?.holdings.find((each) => each.commander === one.commander)
       ?.journal_fid ??
@@ -192,9 +189,11 @@
           <h3 class="nothing">
             {older.length > 0
               ? `Nothing on board for certain${asOf?.apart ? '' : (old ?? '')}`
-              : old === null
-                ? 'You are carrying nothing to lose'
-                : `Nothing on board${said ? '' : old}`}
+              : more
+                ? 'What you would lose is not known'
+                : old === null
+                  ? 'You are carrying nothing to lose'
+                  : `Nothing on board${said ? '' : old}`}
           </h3>
         {/if}
         {#if each.length > 1 && much}
@@ -207,11 +206,7 @@
                   >{one.commander}</button
                 >
                 {#if one.plays}<Badge tone="good">Playing</Badge>{/if}
-                <span
-                  >{one.total_cr >= WORTH_SELLING
-                    ? credits(one.total_cr)
-                    : 'nothing worth selling'}</span
-                >
+                <span>{carries(one)}</span>
               </li>
             {/each}
           </ul>

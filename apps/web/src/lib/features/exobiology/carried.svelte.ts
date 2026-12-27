@@ -10,7 +10,7 @@ import {
 import { whenChanged } from '$lib/api/pulse';
 import { onComingBack, signInEnded } from '$lib/api/while-open';
 import { ABOARD } from './aboard';
-import { WORTH_SELLING } from './my-samples';
+import { worthSelling } from './my-samples';
 import { carriedBy } from './selling';
 
 const MINUTE = 60_000;
@@ -149,7 +149,7 @@ export function createCarried(
     trouble = null;
     // All of them together come first.
     const [everybody] = found.holdings;
-    if (everybody && everybody.total_cr >= WORTH_SELLING)
+    if (everybody && worthSelling(everybody))
       await look(carriedBy(found, everybody));
   }
 
