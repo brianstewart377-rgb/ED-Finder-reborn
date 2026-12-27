@@ -31,7 +31,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, codex, codex_marks, codex_places, flown_past, jump_range, own_visits, people, ranking, rules, sell_now, sightings, targets, to_sell, unreported)
+    along, codex, codex_marks, codex_places, flown_past, jump_range, own_carrier, own_visits, people, ranking, rules, sell_now, sightings, targets, to_sell, unreported)
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
@@ -852,6 +852,118 @@ def test_the_plugin_is_told_the_same_and_the_galaxy_is_asked_once_for_each_syste
         lived_in.connection.execute("DELETE FROM v3_private.commander_position WHERE owner_account_id = %s", (MINE,))
 
 
+# Made up, as whose they are is.
+CARRIER, SECOND_CARRIER = 3700000007, 3700000008
+STANDS_IN = int(j.WU_F_A2[0])
+SOLD_AT = datetime(2026, 12, 20, 21, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def carriers(no_lines):
+    """Puts a carrier of a member's in a system; what it was asked to do goes with it."""
+    def put(number=CARRIER, system=STANDS_IN, account=MINE, **more):
+        row = {"owner_account_id": account, "carrier_id": number, "callsign": f"AAA-00{number % 10}",
+               "system_id64": system, "system_name": "By Its Own Line", "system_seen_at": SOLD_AT, **more}
+        no_lines.connection.execute(sql.SQL("INSERT INTO v3_private.haul_carrier ({}) VALUES ({})").format(
+            sql.SQL(", ").join(map(sql.Identifier, row)), sql.SQL(", ").join([sql.Placeholder()] * len(row))),
+            list(row.values()))
+    yield put
+    no_lines.connection.execute("DELETE FROM v3_private.haul_carrier WHERE owner_account_id = ANY(%s)", ([MINE, THEIRS],))
+
+
+def sold_there(galaxy, number=CARRIER, at=SOLD_AT, account=MINE, commander=j.FIRST) -> None:
+    line = j.changed(j.sale(["Frutexa Acus"], at.strftime("%Y-%m-%dT%H:%M:%SZ")),
+                     at.strftime("%Y-%m-%dT%H:%M:%SZ"), MarketID=number)
+    uploaded(galaxy, line, account, commander)
+
+
+def own_carriers(galaxy, account=MINE, start=real.ETA_CARINAE,
+                 now=SOLD_AT + timedelta(days=5)) -> own_carrier.OwnCarriers:
+    async def work(connection):
+        await as_the_sites_own(connection)
+        here = (await targets.places(connection, galaxy.schema, [start]))[start]
+        return await own_carrier.nearest(connection, galaxy.schema, account, here, now)
+    return on_the_database(galaxy, work)
+
+
+def test_a_carrier_is_a_place_to_sell_once_samples_were_sold_there(no_lines, carriers):
+    nowhere = own_carrier.OwnCarriers()
+    sold_there(no_lines)
+    assert own_carriers(no_lines) == nowhere
+    carriers()
+    carriers(SECOND_CARRIER, real.ETA_CARINAE)
+    found = own_carriers(no_lines)
+    # The one beside them has bought nothing of theirs yet.
+    assert found.scans is None and (found.samples.carrier_id, found.samples.callsign) == (CARRIER, "AAA-007")
+    assert (found.samples.system_id64, found.samples.system_name) == (STANDS_IN, j.WU_F_A2[2])
+    assert found.samples.distance_ly == pytest.approx(45.8, abs=0.1)
+    assert (found.samples.seen_at, found.samples.sold_at, found.samples.jump) == (SOLD_AT, SOLD_AT, None)
+    # Their scans went with the samples; and the nearer one buys now too.
+    uploaded(no_lines, j.changed(j.SCANS_SOLD, "2026-12-20T21:04:00Z"), MINE, j.FIRST)
+    assert own_carriers(no_lines).scans == replace(found.samples, sold_at=SOLD_AT + timedelta(minutes=4))
+    sold_there(no_lines, SECOND_CARRIER, SOLD_AT + timedelta(days=1), commander=j.SECOND)
+    both = own_carriers(no_lines)
+    assert (both.samples.carrier_id, both.samples.distance_ly) == (SECOND_CARRIER, 0)
+    assert both.scans.carrier_id == CARRIER
+    # A sale proves it for a year.
+    assert own_carriers(no_lines, now=SOLD_AT + timedelta(days=365, hours=1)).samples.carrier_id == SECOND_CARRIER
+    assert own_carriers(no_lines, now=SOLD_AT + timedelta(days=367)) == nowhere
+
+
+def test_only_the_members_own_carrier_and_their_own_sales_count(no_lines, carriers):
+    carriers()
+    sold_there(no_lines, account=THEIRS, commander=j.SECOND)
+    assert own_carriers(no_lines) == own_carriers(no_lines, THEIRS) == own_carrier.OwnCarriers()
+    # A carrier of a commander who is not on the account.
+    carriers(SECOND_CARRIER, journal_fid="F1000009")
+    sold_there(no_lines, SECOND_CARRIER)
+    assert own_carriers(no_lines) == own_carrier.OwnCarriers()
+
+
+def test_a_carrier_is_looked_for_where_it_was_to_jump_and_where_the_galaxy_knows_nothing(no_lines, carriers):
+    now, far = SOLD_AT + timedelta(days=5), 42
+    asked = {"jump_system_name": "Somewhere New", "jump_told_at": now - timedelta(minutes=20)}
+    carriers(jump_system_id64=far, jump_leaves_at=now + timedelta(minutes=10), **asked)
+    sold_there(no_lines)
+    waits = own_carriers(no_lines, now=now).samples
+    assert (waits.system_id64, waits.jump) == (STANDS_IN, own_carrier.Jump(far, "Somewhere New", now + timedelta(minutes=10)))
+    # It should have left, for a system that nobody has reported: nobody can say how far that is.
+    later = now + timedelta(minutes=11)
+    assert own_carriers(no_lines, now=later).samples is None
+    # The member has been there themselves.
+    jumped = {**flights.jump(flights.HOME, flights.ETA, "2026-12-21T10:00:00Z"), "SystemAddress": far,
+              "StarSystem": "Somewhere New"}
+    uploaded(no_lines, jumped, MINE, j.FIRST)
+    there = own_carriers(no_lines, now=later).samples
+    assert (there.system_id64, there.system_name, there.distance_ly, there.seen_at) == (
+        far, "Somewhere New", pytest.approx(0, abs=0.1), None)
+
+
+def test_the_plugin_is_told_of_the_members_own_carrier_and_it_is_kept_for_nobody_else(lived_in, carriers, monkeypatch):
+    monkeypatch.setattr(sell_now, "_found", {})
+    monkeypatch.setattr(sell_now, "_not_before", {})
+
+    async def schema_of(_):
+        return lived_in.schema
+    monkeypatch.setattr(sell_now, "current_generation_schema", schema_of)
+    for account in (MINE, THEIRS):
+        lived_in.connection.execute(
+            "INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) "
+            "VALUES (%s, 'F1', %s, now())", (account, real.ETA_CARINAE))
+    carriers()
+    sold_there(lived_in, at=datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=1))
+    whose = targets.Whose(j.FIRST, "F1")
+    try:
+        for _ in range(2):
+            mine, theirs = (on_the_database(lived_in, lambda connection, who=who: sell_now.of(connection, who, whose))
+                            for who in (MINE, THEIRS))
+            assert mine.carrier.carrier_id == CARRIER and theirs.carrier is None
+            assert mine.nearest == theirs.nearest and mine.nearest.name == "The Pipework"
+    finally:
+        lived_in.connection.execute("DELETE FROM v3_private.commander_position WHERE owner_account_id = ANY(%s)",
+                                    ([MINE, THEIRS],))
+
+
 def test_far_from_everything_no_station_is_made_up(lived_in, monkeypatch):
     # No list of inhabited systems yet, and one with no such station near.
     monkeypatch.setattr(to_sell, "SAMPLES", "Material Trader")
@@ -1094,7 +1206,7 @@ def test_what_is_new_for_the_members_codex_is_read_for_them_alone_or_not_at_all(
 
 def test_my_codex_takes_a_systems_name_and_place_from_the_galaxy(galaxy):
     async def work(connection):
-        return await codex._systems(connection, galaxy.schema, MINE, {str(real.ETA_CARINAE), "not a number", "7"})
+        return await codex.systems_known(connection, galaxy.schema, MINE, {str(real.ETA_CARINAE), "not a number", "7"})
     found = on_the_database(galaxy, work)
     assert set(found) == {str(real.ETA_CARINAE)}
     at = real.records()[real.ETA_CARINAE]["coords"]

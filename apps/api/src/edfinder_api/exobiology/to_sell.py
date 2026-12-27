@@ -19,10 +19,12 @@ There is no limit in light years: a member can be 3,000 ly from the nearest
 one, and that is what they need to know. Where none of the systems looked in
 has the service, the answer says how far out that was, and names no station.
 
+And the nearest of the member's own fleet carriers that buys it (own_carrier.py).
+
 What it does not know:
 
-  * Fleet carriers and megaships move, and their rows say where they were. They
-    are left out, as Haul leaves them out (spansh_delta/haul_markets.py).
+  * Other people's fleet carriers and megaships move, and their rows say where they
+    were. They are left out, as Haul leaves them out (spansh_delta/haul_markets.py).
   * A service is as somebody last reported it: the day is given.
   * The largest pad is known for stations with a market that sells building
     goods or tritium (``v3_state.haul_market_station``), and for the kinds of station that
@@ -37,6 +39,7 @@ from typing import Any, Final
 
 import asyncpg
 
+from edfinder_api.exobiology.own_carrier import OwnCarrier, OwnCarriers
 from edfinder_api.haul.sellers import LONG_FLIGHT_LS
 from edfinder_api.whose_colony import seen_running
 
@@ -150,6 +153,8 @@ class Places:
     large_pad: Station | None = None
     # The nearest in a system the member has claimed; it may be ``nearest``.
     own: Station | None = None
+    # The nearest of their own fleet carriers where they have sold it before.
+    carrier: OwnCarrier | None = None
 
 
 @dataclass(frozen=True)
@@ -206,7 +211,13 @@ def with_who_runs_them(places: Places, rows: Sequence[Mapping[str, Any]]) -> Pla
     def told(one: Station | None) -> Station | None:
         row = one and seen.get((one.market_id, one.system_id64))
         return replace(one, run_by=row["faction"], run_by_seen_at=row["last_seen_at"]) if one and row else one
-    return Places(told(places.nearest), told(places.large_pad), told(places.own))
+    return replace(places, nearest=told(places.nearest), large_pad=told(places.large_pad), own=told(places.own))
+
+
+def with_carriers(found: Nearest, theirs: OwnCarriers) -> Nearest:
+    """The same, with the member's own carriers beside the stations."""
+    return replace(found, samples=replace(found.samples, carrier=theirs.samples),
+                   scans=replace(found.scans, carrier=theirs.scans))
 
 
 async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[float],

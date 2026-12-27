@@ -26,7 +26,12 @@ import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import {
   atRiskLine,
   carriedBy,
+  carrierFirst,
+  carrierJump,
+  carrierStop,
   MUCH_AT_RISK,
+  MINUTES_A_JUMP,
+  nearestInWords,
   nearestIsOwn,
   nothingKnown,
   OWN_HELP,
@@ -34,6 +39,8 @@ import {
   runByYours,
   stationFacts,
   toSell,
+  wayInWords,
+  type SellingCarrier,
 } from './selling';
 import {
   ONE,
@@ -252,6 +259,146 @@ describe('above the target list', () => {
     expect(
       atRiskLine(TOGETHER, { ...where, last_seen: {} })!.nearest,
     ).toBeNull();
+  });
+});
+
+describe('the member’s own carrier', () => {
+  /** Made up, as whose it is is: it stands in a real system. */
+  const CARRIER: SellingCarrier = {
+    carrier_id: '3700000007',
+    callsign: 'AAA-000',
+    system: { id64: '371145512098', name: 'NGC 3324 Sector WU-F c11-1' },
+    distance_ly: 45.8,
+    seen_at: '2026-12-21T18:00:00Z',
+    sold_at: '2026-12-20T21:00:00Z',
+  };
+  const both = (carrier: SellingCarrier): ExobiologyWhereToSell => ({
+    ...where,
+    samples: { ...where.samples, carrier },
+    scans: { ...where.scans, carrier },
+  });
+  async function open(answer: ExobiologyWhereToSell): Promise<HTMLElement> {
+    places.mockResolvedValue(answer);
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      system: { id64: '11304103', name: 'Eta Carinae' },
+      seen_at: '2026-12-21T20:55:00Z',
+      source: 'plugin',
+      longest_jump: { ly: 65, at: '2026-12-21T20:00:00Z' },
+    });
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'one', commander_name: null, is_owner: false },
+    } as Partial<AuthState>);
+    render(ExobiologyViews, { first: 'mine' });
+    return screen.findByTestId('exo-sell-carrier');
+  }
+
+  it('comes first where it is the nearest, and the stations are one line that opens', async () => {
+    const block = await open(both(CARRIER));
+    await waitFor(() => expect(block).toHaveTextContent('45.8 ly, 1 jump'));
+    expect(block).toHaveTextContent('Your carrier AAA-000');
+    expect(block).toHaveTextContent('You last sold there on 20 December 2026');
+    const line = screen.getByText(/^Or at a station/u);
+    expect(line).toHaveTextContent(
+      'Or at a station: The Pipework, 3,118.5 ly, 48 jumps, about an hour',
+    );
+    expect(line.closest('details')).not.toHaveAttribute('open');
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    await fireEvent.click(
+      screen.getByRole('button', {
+        name: `Next stop in EDMC: ${CARRIER.system.name}`,
+      }),
+    );
+    expect(await screen.findByText('Next in EDMC')).toBeVisible();
+    expect(theRoutes.routes[0].stops).toMatchObject([
+      {
+        system_id64: CARRIER.system.id64,
+        system: CARRIER.system.name,
+        words: 'Sell samples and scans at your carrier AAA-000',
+      },
+    ]);
+  });
+
+  it('comes after a station that is nearer', async () => {
+    const block = await open(both({ ...CARRIER, distance_ly: 4000 }));
+    expect(screen.queryByTestId('exo-sell-stations')).toBeNull();
+    const own = screen.getByTestId('exo-sell-own');
+    expect(
+      own.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('buys the samples alone where nothing says that it buys scans', async () => {
+    await open({ ...where, samples: { ...where.samples, carrier: CARRIER } });
+    const [first, second] = screen.getAllByTestId('exo-sell-part');
+    expect(first).toHaveTextContent(/^Samples Your carrier/u);
+    expect(second).toHaveTextContent(/^Scans The Pipework/u);
+    expect(screen.getAllByTestId('exo-sell-carrier')).toHaveLength(1);
+  });
+
+  it('says that it is about to leave, and that it should have', async () => {
+    const jump = (at: string) => ({
+      ...CARRIER,
+      jump: {
+        system: { id64: '10477373803', name: 'Sol' },
+        leaves_at: `2026-12-21T${at}:00Z`,
+      },
+    });
+    const block = await open(both(jump('21:40')));
+    expect(block).toHaveTextContent(/Leaves for Sol in [\dhmin ]+, at 21:40/u);
+    const now = Date.parse('2026-12-21T21:00:00Z');
+    expect(carrierJump(jump('20:40'), now)).toBe(
+      'Was to jump to Sol at 20:40. Not seen since.',
+    );
+    expect(carrierJump(CARRIER, now)).toBeNull();
+  });
+
+  it('is what the line above the targets names, with the jumps', async () => {
+    places.mockResolvedValue(both(CARRIER));
+    samples.mockResolvedValue({ holdings: [FIRST] });
+    render(ExobiologyViews);
+    await waitFor(() =>
+      expect(text('exo-at-risk')).toContain(
+        'Nearest place to sell: your carrier AAA-000, 45.8 ly.',
+      ),
+    );
+    const { nearest } = where.samples;
+    const say = (carrier: SellingCarrier | null, station = nearest) =>
+      nearestInWords({ nearest: station, carrier }, 65);
+    expect(say(CARRIER)).toBe(
+      'Nearest place to sell: your carrier AAA-000, 45.8 ly, 1 jump.',
+    );
+    expect(say({ ...CARRIER, distance_ly: 0 })).toBe(
+      'You can sell it at your carrier AAA-000, where you are.',
+    );
+    expect(say({ ...CARRIER, distance_ly: 4000 })).toBe(
+      'Nearest place to sell: 3,118.5 ly, 48 jumps, about an hour.',
+    );
+    expect(say(CARRIER, undefined)).toContain('your carrier AAA-000');
+    expect(carrierFirst({})).toBe(false);
+    expect(carrierStop(CARRIER, 'Samples').words).toBe(
+      'Sell samples at your carrier AAA-000',
+    );
+  });
+});
+
+describe('the way there', () => {
+  it('is said in jumps where the range is known, and in time where it is long', () => {
+    expect(wayInWords(0, 65)).toBe('where you are');
+    expect(wayInWords(14.44, null)).toBe('14.4 ly');
+    expect(wayInWords(65, 65)).toBe('65 ly, 1 jump');
+    expect(wayInWords(500, 65)).toBe('500 ly, 8 jumps');
+    expect(wayInWords(1000, 65)).toBe('1,000 ly, 16 jumps, about 20 minutes');
+    expect(wayInWords(9000, 65)).toBe('9,000 ly, 139 jumps, about 3 hours');
+  });
+
+  it('takes as long as the site reckons for the targets', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const rules = JSON.parse(
+      await readFile('../api/src/edfinder_api/exobiology/rules.json', 'utf-8'),
+    );
+    expect(rules.time.minutes_per_jump).toBe(MINUTES_A_JUMP);
   });
 });
 

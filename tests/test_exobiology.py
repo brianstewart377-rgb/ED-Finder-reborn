@@ -32,7 +32,7 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import (  # noqa: E402
-    cells, codex_marks, flown_past, jump_range, ranking, regions, rules, sightings, targets, to_sell)
+    cells, codex_marks, flown_past, jump_range, own_carrier, ranking, regions, rules, sightings, targets, to_sell)
 from edfinder_api.haul import claims, heard, keys  # noqa: E402
 from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
@@ -1360,6 +1360,8 @@ def places(site, monkeypatch):
         own: list
         # Whose place was asked for.
         whose: targets.Whose | None = None
+        # Their own that buys samples.
+        carrier: own_carrier.OwnCarrier | None = None
 
     placed = Placed()
     placed.looked_from = []
@@ -1379,6 +1381,10 @@ def places(site, monkeypatch):
         placed.own = own
         return to_sell.Nearest(looked_to_ly=9.0)
 
+    async def carriers(_, schema, account_id, here):
+        assert account_id == MEMBER and here == placed.looked_from[-1]
+        return own_carrier.OwnCarriers(placed.carrier)
+
     async def no_jump(*_):
         return None
 
@@ -1392,6 +1398,7 @@ def places(site, monkeypatch):
     monkeypatch.setattr(targets, "last_seen", last_seen)
     monkeypatch.setattr(targets, "places", where)
     monkeypatch.setattr(to_sell, "nearest", nearest)
+    monkeypatch.setattr(own_carrier, "nearest", carriers)
     monkeypatch.setattr(claims, "claimed", claimed)
     monkeypatch.setattr(route, "_longest_jump", no_jump)
     monkeypatch.setattr(heard, "newest", nothing_heard)
@@ -1510,6 +1517,16 @@ def test_a_members_own_ports_are_looked_for_in_the_systems_they_claimed(site, pl
     for known, told in ((None, []), ({}, []), ({77: "F1", 5: None}, [5, 77])):
         places.claimed = known
         assert site(address).status_code == 200 and places.own == told
+
+
+def test_a_members_own_carrier_is_named_beside_the_stations(site, places):
+    address = "/api/v1/exobiology/where-to-sell"
+    assert site(address).json()["samples"]["carrier"] is None
+    places.carrier = own_carrier.OwnCarrier(3700000007, "AAA-000", None, 5, "Far Out", 14.36, SEEN_AT, SEEN_AT)
+    # From where they are, and from the last stop of a trip.
+    for asks in ({}, {"near": "5"}):
+        answer = site(address, **asks).json()
+        assert answer["samples"]["carrier"]["callsign"] == "AAA-000" and answer["scans"]["carrier"] is None
 
 
 def test_where_to_sell_is_looked_for_from_where_the_one_who_carries_it_is(site, places, monkeypatch):

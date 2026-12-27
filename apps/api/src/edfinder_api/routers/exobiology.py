@@ -25,7 +25,8 @@ commanders has nothing on board any more, or takes that back.
 
 ``GET /api/v1/exobiology/where-to-sell``: the nearest stations that buy samples
 and scans, from where the member was last seen
-(``edfinder_api.exobiology.to_sell``).
+(``edfinder_api.exobiology.to_sell``), and their own fleet carrier where that does
+(``edfinder_api.exobiology.own_carrier``).
 
 ``GET /api/v1/exobiology/flown-past``: planets in the member's own journals
 with life they never sampled (``edfinder_api.exobiology.flown_past``).
@@ -50,7 +51,7 @@ from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import along, cells, codex, codex_marks, flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
+from edfinder_api.exobiology import along, cells, codex, codex_marks, flown_past, jump_range, my_samples, own_carrier, ranking, rules, targets, to_sell
 from edfinder_api.haul import claims, heard, keys
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
@@ -388,6 +389,30 @@ class ExobiologySellingStation(_Model):
     run_by_seen_at: Optional[datetime] = None
 
 
+class ExobiologyCarrierJump(_Model):
+    system: ExobiologyPlace
+    # Once that has passed, nothing has said since that it was made or called off.
+    leaves_at: datetime
+
+
+class ExobiologySellingCarrier(_Model):
+    """The member's own fleet carrier, where they have sold what they carry before."""
+
+    # A carrier's number, as text like every number of the game's here.
+    carrier_id: str
+    callsign: str
+    # Whose it is, by the Frontier ID, for a member with more than one commander.
+    journal_fid: Optional[str] = None
+    # Where to fly to: where it is, or where it was to jump once that time has passed.
+    system: ExobiologyPlace
+    distance_ly: float
+    # When it was last known to be there. None where it is only taken to be there by now.
+    seen_at: Optional[datetime] = None
+    # When the member last sold there: that is how ED-Finder knows that it buys.
+    sold_at: datetime
+    jump: Optional[ExobiologyCarrierJump] = None
+
+
 class ExobiologySellingPlaces(_Model):
     # None: ED-Finder knows of none as far out as it looked.
     nearest: Optional[ExobiologySellingStation] = None
@@ -396,6 +421,9 @@ class ExobiologySellingPlaces(_Model):
     # The nearest in a system the member has claimed; it may be the nearest of
     # all. None: none of theirs is known to have the service.
     own: Optional[ExobiologySellingStation] = None
+    # The nearest of their own fleet carriers where they have sold it in the last year. It
+    # pays as every station does, and has large pads.
+    carrier: Optional[ExobiologySellingCarrier] = None
 
 
 class ExobiologyWhereToSell(_Model):
@@ -907,8 +935,17 @@ def _selling(places: to_sell.Places) -> ExobiologySellingPlaces:
             system=ExobiologyPlace(id64=str(one.system_id64), name=one.system_name),
             distance_ly=round(one.distance_ly, 1), distance_to_arrival_ls=one.distance_to_arrival_ls,
             largest_pad=one.largest_pad, seen_at=one.seen_at, run_by=one.run_by, run_by_seen_at=one.run_by_seen_at)
-    return ExobiologySellingPlaces(nearest=station(places.nearest), large_pad=station(places.large_pad),
-                                   own=station(places.own))
+    def system(id64: int, name: str) -> ExobiologyPlace:
+        return ExobiologyPlace(id64=str(id64), name=name)
+    mine = places.carrier
+    return ExobiologySellingPlaces(
+        nearest=station(places.nearest), large_pad=station(places.large_pad), own=station(places.own),
+        carrier=mine and ExobiologySellingCarrier(
+            carrier_id=str(mine.carrier_id), callsign=mine.callsign, journal_fid=mine.journal_fid,
+            system=system(mine.system_id64, mine.system_name), distance_ly=round(mine.distance_ly, 1),
+            seen_at=mine.seen_at, sold_at=mine.sold_at,
+            jump=mine.jump and ExobiologyCarrierJump(
+                system=system(mine.jump.system_id64, mine.jump.system_name), leaves_at=mine.jump.leaves_at)))
 
 
 def where_to_sell_answer(seen: targets.LastSeen | None, found: to_sell.Nearest) -> ExobiologyWhereToSell:
@@ -945,7 +982,9 @@ async def exobiology_where_to_sell(request: Request, response: Response,
             here = await _place(connection, schema, start) if start and start < 1 << 63 else None
             if here:
                 own = await claims.claimed(connection, user.account_id)
-                found = await to_sell.nearest(connection, schema, here, sorted(own or ()))
+                found = to_sell.with_carriers(
+                    await to_sell.nearest(connection, schema, here, sorted(own or ())),
+                    await own_carrier.nearest(connection, schema, user.account_id, here))
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: the search for a place to sell was ended")
         raise HTTPException(503, TOO_SLOW, headers={**private, "Retry-After": "30"}) from error

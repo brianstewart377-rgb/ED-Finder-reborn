@@ -66,7 +66,12 @@ export function createCarried(
   $effect(() => {
     const tick = () => (now = atThisMoment());
     const timer = setInterval(tick, MINUTE);
-    const stops = [onComingBack(tick), whenChanged(ABOARD, again)];
+    const stops = [
+      onComingBack(tick),
+      whenChanged(ABOARD, again),
+      // Their own carrier can be the place to sell, and it has moved.
+      whenChanged({ carriers: 60 }, () => lookAgain()),
+    ];
     return () => {
       clearInterval(timer);
       for (const stop of stops) stop();

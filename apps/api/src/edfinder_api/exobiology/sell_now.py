@@ -3,9 +3,10 @@ what their unsold samples are worth (routers/my_route.py, unsold_now.py).
 
 It is asked for once a minute by a plugin whose commander carries samples worth ``WORTH_SAYING``
 or more, and answered as the Exobiology page answers it (``to_sell.nearest``), for samples alone.
-What was found from a system is kept in memory for ``LASTS``, as the stations' services come
+Which stations were found from a system is kept in memory for ``LASTS``, as their services come
 once a night: a commander who stays asks the galaxy once, and one who flies once for each system
-in which they are asked for.
+in which they are asked for. The member's own carrier (own_carrier.py) is looked for each time
+and never kept with those, which are for every member; it moves, too.
 
 It may take ``LONGEST_SECONDS``. Where that is not enough, or the database refuses, nothing is
 said, and nothing is tried again for ``AFTER_TROUBLE``: the stops wait for nothing.
@@ -13,6 +14,7 @@ said, and nothing is tried again for ``AFTER_TROUBLE``: the stops wait for nothi
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 import logging
 import time
 from typing import Any, Final, Optional
@@ -20,7 +22,7 @@ import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import targets, to_sell
+from edfinder_api.exobiology import own_carrier, targets, to_sell
 from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.v3_schema import current_generation_schema
 
@@ -44,20 +46,19 @@ async def _look(connection: Any, account_id: uuid.UUID, whose: targets.Whose) ->
     seen = await targets.last_seen(connection, schema, account_id, whose) if schema is not None else None
     if schema is None or seen is None:
         return None
-    now = time.monotonic()
-    known = _found.get(seen.id64)
-    if known is not None and now < known[0]:
-        return known[1]
     # A place that is not known is kept as Sol's.
     here = (await targets.places(connection, schema, [seen.id64])).get(seen.id64)
     if here is None or not (any(here) or seen.id64 == SOL_ID64):
         return None
-    places = (await to_sell.nearest(connection, schema, here, services=(to_sell.SAMPLES,))).samples
-    _found.pop(seen.id64, None)
-    _found[seen.id64] = (now + LASTS, places)
-    while len(_found) > KEPT_MAX:
-        del _found[next(iter(_found))]
-    return places
+    now = time.monotonic()
+    until, places = _found.get(seen.id64, (0.0, to_sell.Places()))
+    if now >= until:
+        places = (await to_sell.nearest(connection, schema, here, services=(to_sell.SAMPLES,))).samples
+        _found.pop(seen.id64, None)
+        _found[seen.id64] = (now + LASTS, places)
+        while len(_found) > KEPT_MAX:
+            del _found[next(iter(_found))]
+    return replace(places, carrier=(await own_carrier.nearest(connection, schema, account_id, here)).samples)
 
 
 async def of(connection: Any, account_id: uuid.UUID, whose: targets.Whose) -> Optional[to_sell.Places]:

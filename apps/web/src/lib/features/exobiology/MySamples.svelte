@@ -252,7 +252,7 @@
             The nearest place to sell could not be read right now.
           </p>
         {:else if places}
-          <SellingPlaces {holding} commander={seller} where={places} />
+          <SellingPlaces {holding} commander={seller} where={places} {now} />
         {/if}
         <p class="words">
           <Term

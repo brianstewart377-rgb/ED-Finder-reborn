@@ -13,6 +13,7 @@
     where,
     asOf,
     now,
+    rangeLy = null,
     onshow,
     onbring,
   }: {
@@ -20,6 +21,8 @@
     where: ExobiologyWhereToSell | null;
     asOf: AsOf | null;
     now: Date;
+    /** How far the one who carries it jumps, where that is known. */
+    rangeLy?: number | null;
     /** Opens My samples, which has the rest. */
     onshow: () => void;
     /** Opens what brings it up to date. */
@@ -27,7 +30,7 @@
   } = $props();
 
   const old = $derived(onBoard(asOf, now));
-  const line = $derived(atRiskLine(holding, where, old));
+  const line = $derived(atRiskLine(holding, where, old, rangeLy));
 </script>
 
 {#if line}
