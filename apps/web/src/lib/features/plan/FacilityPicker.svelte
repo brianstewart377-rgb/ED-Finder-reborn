@@ -898,7 +898,6 @@
   }
   .picker-heading button {
     flex-shrink: 0;
-    font-size: 0.75rem;
   }
   /* Beside "Close picker", at the right of the heading. */
   .picker-heading .picker-compare {

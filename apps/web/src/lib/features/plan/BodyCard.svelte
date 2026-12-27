@@ -473,7 +473,6 @@
   }
   .body-card-close {
     flex: 0 0 auto;
-    min-height: 2rem;
   }
   .body-card-facts {
     display: grid;

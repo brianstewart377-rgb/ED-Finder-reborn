@@ -30,6 +30,37 @@
   background-origin: border-box;
   color: var(--pick-on-text);
 }
+/* Its keys are in the site's lettering, and those that stand in a card's head
+   or on the page as large as the kit's Key. (A tile, a row and a slot count are
+   buttons too, and no keys.) */
+.plan-workspace
+  :is(
+    .plan-history-button,
+    .filter-toggle,
+    .order-auto,
+    .snapshot-bar > button,
+    .site-card-why,
+    .site-card-remove,
+    .site-card-close,
+    .body-card-close,
+    .picker-heading > button,
+    .plan-start-actions > button,
+    .plan-try-again
+  ) {
+  font-weight: 600;
+}
+.plan-workspace
+  :is(
+    .site-card-close,
+    .body-card-close,
+    .picker-heading > button,
+    .plan-start-actions > button:not(.plan-start-main),
+    .plan-try-again
+  ) {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.82rem;
+}
 /* A choice of a few, one of them on, is not a row of keys (kit, Switch). */
 .plan-workspace .kit-switch-row > button {
   border-color: var(--pick-line);
@@ -810,7 +841,9 @@
   border-radius: var(--radius-sm);
   background: var(--pick-off);
   color: var(--pick-text);
-  font-size: 0.85rem;
+  font-family: var(--font-hud);
+  font-size: 0.9rem;
+  font-weight: 700;
   white-space: nowrap;
 }
 .plan-workspace .plan-view > button[aria-pressed='true'] {

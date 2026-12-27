@@ -254,6 +254,13 @@
     flex-shrink: 0;
     gap: 0.35rem;
   }
+  /* The same Close in every panel, Plan's too, whose keys are its own. */
+  .side-panel-actions > :global(button) {
+    min-height: 2.25rem;
+    padding: 0 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
   .side-panel-body:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: -2px;
@@ -274,6 +281,11 @@
   @media (max-width: 40rem) {
     header {
       padding-inline: 0.85rem;
+    }
+    /* For a thumb. */
+    .side-panel-actions > :global(button) {
+      min-height: 2.65rem;
+      padding-inline: 1.1rem;
     }
     .side-panel-body {
       margin: 0;

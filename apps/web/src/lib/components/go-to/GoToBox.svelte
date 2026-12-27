@@ -20,6 +20,7 @@
   import { auth } from '$lib/auth/auth';
   import { backCloses } from '$lib/components/back-closes';
   import CopyText from '$lib/components/CopyText.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
   import { registerPopout } from '$lib/components/popout-stack';
   import {
     findNearHref,
@@ -267,9 +268,7 @@
         spellcheck="false"
         enterkeyhint="go"
       />
-      <button type="button" class="shut" onclick={() => box?.close()}
-        >Close</button
-      >
+      <Key onclick={() => box?.close()}>Close</Key>
     </div>
     <div id={`${uid}-lines`} class="lines" role="grid" aria-label="Where to go">
       {#each groups as group (group.title)}
@@ -296,11 +295,11 @@
               {#if line.system}
                 <div class="ways" role="gridcell">
                   {#each ways(line.system) as way (way.name)}
-                    <a
+                    <Key
                       href={resolve(way.href as '/')}
                       tabindex={on ? 0 : -1}
                       aria-label={`${way.name}: ${line.name}`}
-                      onclick={pressed}>{way.name}</a
+                      onclick={pressed}>{way.name}</Key
                     >
                   {/each}
                   <CopyText text={line.name} />
@@ -366,18 +365,6 @@
      round it would be the box's own. */
   .asked:has(input:focus-visible) {
     box-shadow: inset 0 -2px 0 var(--focus);
-  }
-  .shut {
-    flex: none;
-    min-height: 2.25rem;
-    padding: 0 0.7rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    background: none;
-    color: var(--text-muted);
-    font: inherit;
-    font-size: 0.85rem;
-    cursor: pointer;
   }
   .lines {
     max-height: min(60dvh, 32rem);
@@ -446,26 +433,7 @@
   .line:is(.on, :hover, :focus-within) .ways {
     display: flex;
   }
-  .ways a {
-    display: grid;
-    place-items: center;
-    min-height: 2.1rem;
-    padding: 0 0.65rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    background: var(--panel-raised);
-    color: var(--text);
-    font-size: 0.8rem;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .ways a:hover,
-  .shut:hover {
-    border-color: var(--accent);
-    color: var(--text);
-  }
-  a:focus-visible,
-  .shut:focus-visible {
+  .name a:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: -1px;
   }
