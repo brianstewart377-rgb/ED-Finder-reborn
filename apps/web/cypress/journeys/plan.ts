@@ -837,6 +837,9 @@ describe('What a member does on the Plan page', () => {
     cy.get('[data-plan-view-key]')
       .should('contain.text', '1 filter')
       .and('contain.text', 'Charts: All ports');
+    cy.get('.system-heading').should(([lines]) =>
+      expect(lines.offsetHeight, 'two lines').to.be.lessThan(100),
+    );
     nothingScrollsSideways();
     // The controls stay just under the command bar while the bodies scroll
     // (this small plan is too short to scroll far), never under it.

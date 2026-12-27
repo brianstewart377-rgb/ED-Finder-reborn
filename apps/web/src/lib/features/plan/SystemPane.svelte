@@ -1405,8 +1405,15 @@
   .key-short {
     display: none;
   }
-  /* On a phone the controls keep to one line. */
+  /* On a phone the controls keep to one line. With something said on View it
+     takes a second one, and the key to the marks stays on the first. */
   @media (max-width: 37.5rem) {
+    .system-heading:has(:global(.view-key.marked)) .system-view-switch {
+      order: -2;
+    }
+    .system-heading:has(:global(.view-key.marked)) .key-button {
+      order: -1;
+    }
     .system-controls {
       padding: 0.35rem 0.4rem;
     }
