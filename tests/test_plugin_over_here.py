@@ -48,6 +48,9 @@ class Trip:
     def just_came(self):
         return None
 
+    def done_here(self):
+        return None
+
     def said(self):
         return types.SimpleNamespace(lines=lambda: ["At stop 1 of 2: Achenar", "Here: Stratum Tectonicas on A 2"])
 
@@ -270,6 +273,16 @@ def test_a_stop_sent_from_a_page_is_copied_at_once_wherever_they_are(clipboard, 
     plugin._copy_when_done()
     clipboard.config.set(plugin.COPY_SETTING, plugin.YES)
     plugin._copy_when_done()
+    assert clipboard.copied == ["Sol"]
+
+
+def test_at_a_trips_stop_where_all_is_sampled_the_next_name_is_copied_once(clipboard, monkeypatch):
+    trip, done = Trip(), [(("r1", "done", 0), "Sol")]
+    trip.done_here = lambda: done[0]
+    monkeypatch.setattr(plugin.wiring, "_route", trip)
+    # Other bodies of the system are still to be scanned: the stop is done all the same.
+    for _ in range(3):
+        plugin._copy_when_done()
     assert clipboard.copied == ["Sol"]
 
 

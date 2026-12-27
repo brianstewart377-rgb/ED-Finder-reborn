@@ -99,7 +99,7 @@ def row(name, left, ship=0, carrier=0, here=False):
 
 
 def a_build(view, **more):
-    view.title, view.progress, view.summary, view.has_carrier = "Womack Landing", 0.24, "10,201 t left · 14 trips", True
+    view.title, view.progress, view.summary, view.has_carrier = "Womack Landing", 0.24, "10,201 t still to deliver · 14 trips", True
     view.rows = [row("Steel", 4302, 340, 1200, True), row("Titanium", 4150), row("CMM Composite", 4368)]
     view.load, view.load_head, view.loads, view.mark = "Buy here: Steel 784 t", "Buy here", [("Steel", 784)], "sold here"
     for name, value in more.items():
@@ -113,12 +113,12 @@ def test_nothing_runs_out_of_its_panel():
     long = "An Extraordinarily Long Name For One Orbital Outpost WWWWWW"
     kinds = tuple(panels.Sampled(long, n % 4, "up to 95.5 M", n == 3) for n in range(9))
     spot = panels.Spot(long, False, 9, "387,885 ls", "12.31 g", True, "codex: new species", kinds, "123 to 1000 M, or 617 to 5000 M with the bonus", 0,
-                       "likely %s and 8 more" % long, "617 to 5000 M with the bonus")
+                       "likely %s and 8 more kinds" % long, "617 to 5000 M with the bonus")
     stop = types.SimpleNamespace(title=long * 3, whose=long, where=long, buy=long * 5, gone=long * 2)
     clocks = (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", -1.0))
     view = plugin.tracker.View()
     a_build(view, title=long, planned=long * 2, loads=[(long, 100000)] * 6, rows=[row(long, 123456, 1234, 25000)] * 9)
-    told = panels.Told(spot, (spot,) * 6, 12, long, stop, (long, "123 jumps"), True, clocks, "12345 M")
+    told = panels.Told(spot, (spot,) * 6, "12 more planets with life", long, stop, (long, "123 jumps"), True, clocks, "12345 M")
     unmapped = spot._replace(kinds=())
     for panel in (panels.system_panel(told), panels.system_panel(told._replace(here=unmapped, spots=(unmapped,) * 6)), panels.build_panel(view, clocks, "312 M"), panels.note_panel(panels.Note(long, long)),
                   panels.system_panel(told._replace(here=None, stop=None))):
@@ -134,7 +134,7 @@ def test_nothing_runs_out_of_its_panel():
 
 def test_the_example_shows_every_part_and_fits_under_its_lowest_place():
     drawn = panels.system_panel(panels.EXAMPLE).drawn("x-", 0, 0)
-    assert {"C 2", "Not walked on", "21 to 29 M, or 103 to 147 M with the bonus", "with the bonus", "Codex: new species", "Stratum Tectonicas", "95 M", "Then D 4", "Next: Achenar",
+    assert {"C 2", "Not walked on", "21 to 29 M, or 103 to 147 M with the bonus", "each with the bonus", "Codex: new species", "Stratum Tectonicas", "95 M", "Then D 4", "Next: Achenar",
             "3 jumps, copied", "6:12", "312 M"} <= {one.text for one in drawn.values() if isinstance(one, panels.Words)}
     lowest = over.PanelPlace(over.RIGHT, 0, 99).corner()[1]
     assert lowest * 1080 / over.HIGH + drawn["x-b00"].high <= 1080
@@ -192,17 +192,17 @@ def test_the_planets_and_then_the_one_they_are_at(flying):
     said = words(flying.screen)
     # There is no room for both sums in a list: the one with the bonus says that it is that.
     assert said[:4] == ["Planets with life", "A 2", "104 M with the bonus", "Not walked on"]
-    assert "Likely Stratum Tectonicas and 4 more" in said and "5 signals" not in said
+    assert "Likely Stratum Tectonicas and 4 more kinds" in said and "5 life signals" not in said
     flying.say(near(2))
     flying.look()
     said = words(flying.screen)
-    assert said[0] == "A 2" and {"21 M, or 104 M with the bonus", "Likely Stratum Tectonicas and 4 more", "5 signals of life", "map it to see which"} <= set(said)
+    assert said[0] == "A 2" and {"21 M, or 104 M with the bonus", "Likely Stratum Tectonicas and 4 more kinds"} <= set(said)
     # Its map takes the place of all that.
     flying.say(mapped(2, "Stratum", "Bacterium"))
     flying.look()
     said = words(flying.screen)
     assert said[0] == "A 2" and not any("4 more" in one or "map it" in one for one in said) and "Not walked on" in said and "Then A 1" in said
-    assert said.index("with the bonus") < said.index("Stratum Tectonicas") < said.index("Bacterium") and "likely 95 M" in said
+    assert said.index("each with the bonus") < said.index("Stratum Tectonicas") < said.index("Bacterium") and "likely 95 M" in said
 
 
 def test_the_samples_are_counted_as_the_games_tool_counts_them(flying):
@@ -244,7 +244,7 @@ def test_a_planet_that_is_not_mapped_says_that_more_is_there(flying):
     flying.say(near(2), sampled(2, "Stratum", "Analyse"))
     flying.look()
     said = words(flying.screen)
-    assert "and 4 more" in said and "map it to see which" in said
+    assert "4 more kinds of life: map it to see them" in said
     # No sum where a part of it is not known.
     assert flying.life.spots_now(4)[0].pays == ""
 
@@ -267,7 +267,7 @@ def test_only_one_of_the_two_panels_is_there(flying):
     flying.say(jumped())
     flying.look()
     said = words(flying.screen, "edfinder-tracker-")
-    assert not words(flying.screen) and said[:3] == ["Womack Landing", "24%", "10,201 t left · 14 trips"]
+    assert not words(flying.screen) and said[:3] == ["Womack Landing", "24%", "10,201 t still to deliver · 14 trips"]
     assert "Buy here" in said and "784 t" in said and "Still needed" in said and said.count("Steel") == 1
 
 
@@ -279,7 +279,7 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
     said = words(flying.screen, "edfinder-tracker-")
     assert "Next stop 1 of 3: Dawes Hub" in said and not words(flying.screen)
     # The best planet waits in a line; what to load would be another thing to do than the stop.
-    assert said[-1] == "Life here too: A 2, 104 M with the bonus" and "Buy here" not in said
+    assert said[-1] == "Planet with life: A 2, 104 M with the bonus" and "Buy here" not in said
     # Not for one who has switched the planets off.
     flying.choices[over.HERE_SETTINGS[0]] = over.NO
     flying.look()
@@ -289,7 +289,7 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
     # At the planet that the site is on it is the same; mapped, the planet is what they are there for.
     flying.say(near(2))
     flying.look()
-    assert "Life here too: A 2, 104 M with the bonus" in words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
+    assert "Planet with life: A 2, 104 M with the bonus" in words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
     flying.say(mapped(2, "Stratum"))
     flying.look()
     assert words(flying.screen)[0] == "A 2" and not words(flying.screen, "edfinder-tracker-")
@@ -308,13 +308,13 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
 def test_a_planet_nobody_has_counted_is_not_said_to_have_life(flying):
     flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=None))
     flying.look()
-    assert words(flying.screen)[:3] == ["Life not counted yet", "A 1", "not counted"]
+    assert words(flying.screen)[:3] == ["Life not counted yet", "A 1", "life not counted"]
     # Nor beside one that has some: it was passed, and never looked at.
     passed = {**planet("A 1", 1, life=None)[0], "ScanType": "AutoScan"}
     flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), honk(2), passed, *planet("A 2", 2, life=2), found(2))
     flying.look()
     said = words(flying.screen)
-    assert said[0] == "Planets here, best first" and "A 1" in said and "A 2" in said and "not counted" in said
+    assert said[0] == "Planets here, best first" and "A 1" in said and "A 2" in said and "life not counted" in said
 
 
 def test_the_clock_is_there_with_a_build_and_alone(flying):
@@ -340,14 +340,27 @@ def notes(screen):
     return words(screen, over.NOTE_PREFIX)
 
 
+def test_no_note_is_cut_and_no_word_stands_alone():
+    """The longest names there are, on the planets with the longest names."""
+    def rows(title, said):
+        return [item.text for item in panels.note_panel(panels.Note(title, said)).items]
+    for title, said in (("Prasinum Bioluminescent Anemone: 3 of 3 samples", "19 M, or 95 M with the bonus · 2 kinds left to sample here"),
+                        ("Stratum Tectonicas: 3 of 3 samples", "1.5 to 19 M, or 7.5 to 95 M with the bonus · nothing left to sample here"),
+                        ("ABC 12 a b: nobody has walked here", "12 to 119 M, or 60 to 595 M with the bonus · 0.24 g · 5 life signals: map it to see what they are"),
+                        ("You are leaving ABC 12 a b unsampled", "1 in 7 chance of Stratum Tectonicas: 19 M, or 95 M with the bonus. Otherwise it is Bacterium · 137,885 ls · heavy 1.12 g")):
+        told = rows(title, said)
+        assert " ".join(told) == "%s %s" % (title, said) and all(" " in one for one in told), told
+
+
 def test_a_note_when_the_third_sample_is_taken_and_then_it_goes(flying):
     flying.say(mapped(2, "Stratum", "Bacterium"), sampled(2, "Stratum", "Log"), sampled(2, "Stratum", "Sample"))
     flying.look()
     assert notes(flying.screen) == []
     flying.say(sampled(2, "Stratum", "Analyse"))
     flying.look()
-    title, said = notes(flying.screen)
-    assert title.startswith("Stratum") and title.endswith(": all three samples") and said.endswith("1 kind left here")
+    title, *said = notes(flying.screen)
+    said = " ".join(said)
+    assert title == "Stratum Tectonicas: 3 of 3 samples" and said.endswith("1 kind left to sample here")
     assert said.startswith("19 M, or 95 M with the bonus · ")
     flying.look(over.NOTE_SECONDS)
     assert notes(flying.screen) == [] and words(flying.screen)
@@ -356,7 +369,7 @@ def test_a_note_when_the_third_sample_is_taken_and_then_it_goes(flying):
 def test_a_note_near_a_planet_nobody_has_walked_on_once(flying):
     flying.say(near(2))
     flying.look()
-    assert notes(flying.screen) == ["A 2: nobody has walked here", "5 kinds of life · map it to see which"]
+    assert notes(flying.screen) == ["A 2: nobody has walked here", "5 kinds of life · map it to see what they are"]
     flying.look(over.NOTE_SECONDS)
     flying.say(lines.near("LeaveBody", 2), near(2))
     flying.look()
@@ -405,7 +418,7 @@ def test_as_they_jump_away_from_something_good_that_is_said_once(flying):
     flying.say(away())
     flying.look()
     # The figure is the one the panel has for that planet.
-    assert notes(flying.screen) == ["You are leaving A 2 behind", "21 M, or 104 M with the bonus · 812 ls · 0.24 g"]
+    assert notes(flying.screen) == ["You are leaving A 2 unsampled", "21 M, or 104 M with the bonus · 812 ls · 0.24 g"]
     flying.look(9)
     # The jump was called off and is made after all.
     flying.say(away())
@@ -481,12 +494,12 @@ def told(worth, as_of="2026-12-26T12:00:00+00:00"):
 def test_unsold_is_said_from_a_hundred_million_with_what_this_game_wrote_since(flying):
     flying.unsold.told(MY_FID, told(99_000_000))
     flying.look()
-    assert "Unsold samples on board" not in words(flying.screen)
+    assert "Samples on board" not in words(flying.screen)
     flying.say(mapped(2, "Stratum"), sampled(2, "Stratum", "Analyse"))
     flying.look()
     said = words(flying.screen)
     more = plugin.PRICES["stratum_07"] * 5
-    assert said[said.index("Unsold samples on board") + 1] == "%s M" % plugin.millions(99_000_000 + more)
+    assert said[said.index("Samples on board") + 1] == "%s M" % plugin.millions(99_000_000 + more)
     # ED-Finder has heard of it by now: it does not count twice.
     flying.unsold.told(MY_FID, told(99_000_000 + more, "2026-12-26T12:20:00+00:00"))
     assert flying.unsold.words(MY_FID) == "%s M" % plugin.millions(99_000_000 + more)
@@ -524,12 +537,22 @@ def test_it_is_asked_for_only_where_the_exploration_is_sent_and_the_panel_says_w
         "station": "Abraham Lincoln", "system": "Sol", "distance_ly": 14.4, "distance_to_arrival_ls": 26_000.0, "largest_pad": "L"}})
     flying.look()
     said = words(flying.screen)
-    assert said[said.index("Sell at Sol") + 1] == "14 ly"
+    assert said[said.index("Sell them in Sol") + 1] == "14 ly"
+    # On a trip whose next stop is to sell at one of the two places, no other is named beside it.
+    trip = types.SimpleNamespace(on_trip=lambda: True, said=lambda: plugin.route.Said("Next stop 3 of 3: Sol", buy="Sell samples at Abraham Lincoln", system="Sol"),
+                                 copy_next=lambda: None, just_came=lambda: None, done_here=lambda: None, trips_next=lambda: None)
+    sol = {"station": "Abraham Lincoln", "system": "Sol", "distance_ly": 14.4, "distance_to_arrival_ls": 496.0, "largest_pad": "L"}
+    for more in ({"sell_at": sol}, {"sell_at": {**sol, "station": "Test Outpost", "system": "Achenar", "largest_pad": "M"}, "sell_at_large_pad": sol}):
+        with monkeypatch.context() as on_a_trip:
+            on_a_trip.setattr(plugin.wiring, "_route", trip)
+            flying.unsold.told(MY_FID, {**told(312_000_000), **more})
+            flying.look()
+            assert "Samples on board" in words(flying.screen) and not any("Sell them in" in one for one in words(flying.screen))
     monkeypatch.setattr(plugin.wiring, "_explore_choice", lambda: types.SimpleNamespace(on=lambda: True, deaths=lambda: False))
     assert not wants()
     flying.unsold.told(MY_FID, told(312_000_000))
     flying.look()
-    assert "Unsold samples on board" not in words(flying.screen)
+    assert "Samples on board" not in words(flying.screen)
 
 
 # -- the example, and the menu ------------------------------------------------------------------
@@ -548,7 +571,7 @@ def test_the_example_has_the_screen_for_half_a_minute(flying):
 
 def test_the_guide_tells_of_it():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
-    for said in ("Show an example for 30 seconds", "Short notes at the top", "Unsold samples on board", "more than 100 million",
+    for said in ("Show an example for 30 seconds", "Short notes at the top", "Samples on board", "more than 100 million",
                  "what your unsold samples are worth", "called just `EDFinder`"):
         assert said in guide, said
     assert "asks what your unsold samples are worth" in plugin.ALWAYS_SENT
@@ -614,3 +637,15 @@ def test_the_newer_overlay_is_known_by_its_name_wherever_that_stands(monkeypatch
     import sys
     sys.modules["edmcoverlay"].MODERN_OVERLAY_IDENTITY = Overlay.MODERN
     assert over.is_modern()
+
+
+def test_no_line_leaves_open_what_it_counts():
+    """Each line is read alone, for two seconds, by somebody who is flying: "and 4 more" says nothing then."""
+    import ast
+    import re
+    folder = plugin.Path(plugin.__file__).parent
+    said = [(path.name, node.value) for path in sorted(folder.glob("*.py")) for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and len(node.value) < 200]
+    # Settings have room for more, and a docstring is not said.
+    open_ends = [one for one in said if re.search(r"%d more\s*$|%d in %d(?! chance)|\b(which|good|little here)$|else %s", one[1])]
+    assert open_ends == []

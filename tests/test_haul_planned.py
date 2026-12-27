@@ -214,8 +214,8 @@ def ticked(site, hauler):  # noqa: F811
 def test_before_a_claim_the_window_has_the_planned_one_and_says_so(ticked, hauler):  # noqa: F811
     refinery = cargo.facility_cargo("refinery").cargo
     view = ticked(["step-2"], listed=0)
-    assert (view.title, view.planned, view.progress, view.note) == ("Step 2: Refinery hub", "Planned, an estimate", 0.0, "")
-    assert view.summary == "{:,} t left · {} trips".format(refinery.tonnes, -(-refinery.tonnes // HOLD))
+    assert (view.title, view.planned, view.progress, view.note) == ("Step 2: Refinery hub", "Planned: the figures are an estimate", 0.0, "")
+    assert view.summary == "{:,} t still to deliver · {} trips".format(refinery.tonnes, -(-refinery.tonnes // HOLD))
     assert {row.name: row.left for row in view.rows}["Steel"] == refinery.goods["steel"]
     # At a market what it sells is marked, as for any other build.
     hauler.dock()
@@ -228,9 +228,9 @@ def test_before_a_claim_the_window_has_the_planned_one_and_says_so(ticked, haule
 def test_beside_real_ones_it_says_which_are_planned(ticked):
     view = ticked(["step-2", "step-5"], real=[WOMACK])
     assert (view.title, view.planned) == (
-        "3 builds", "Planned, an estimate: Step 2: Refinery hub, Step 5: Civilian outpost, on the ground")
-    assert ticked(ALL).planned == ("Planned, an estimate: Step 1: Coriolis, Step 2: Refinery hub, Step 4: Ore Camp "
-                                   "and 2 more")
+        "3 builds", "Planned, so an estimate: Step 2: Refinery hub, Step 5: Civilian outpost, on the ground")
+    assert ticked(ALL).planned == ("Planned, so an estimate: Step 1: Coriolis, Step 2: Refinery hub, Step 4: Ore Camp "
+                                   "and 2 more builds")
     assert ticked([], real=[WOMACK]).planned == ""
 
 
@@ -238,7 +238,7 @@ def test_the_window_draws_it_and_offers_no_tick_for_it(ticked, screen):  # noqa:
     window, menu = screen.window, screen.window.menus[0][1]
     ticked(["step-2"], real=[WOMACK])
     window.draw()
-    assert window.planned.shown and window.planned["text"] == "Planned, an estimate: Step 2: Refinery hub"
+    assert window.planned.shown and window.planned["text"] == "Planned, so an estimate: Step 2: Refinery hub"
     menu["postcommand"]()
     assert [one["label"] for one in menu.entries if "label" in one and "LP 634-1" in one["label"]] == [
         "Womack Landing, LP 634-1 · 24%", "Alcock Reach, LP 634-1 · 90%"]
@@ -251,7 +251,7 @@ def test_it_is_there_over_the_game_too(ticked, hauler):  # noqa: F811
     def words(view):
         return [one[0] for one in over_game.lines_of(view, over_game.Place()).values()]
     lines = words(ticked(["step-2"], listed=0))
-    assert lines[:2] == ["Step 2: Refinery hub 0%", "Planned, an estimate"] and lines[2].startswith("Next load: ")
+    assert lines[:2] == ["Step 2: Refinery hub 0%", "Planned: the figures are an estimate"] and lines[2].startswith("Next load: ")
     both = over_game.lines_of(ticked(["step-2", "step-5"], real=[WOMACK]), over_game.Place())
     assert all(len(text) <= over_game.LETTERS for text, *_ in both.values())
     # Each line on a line of its own.

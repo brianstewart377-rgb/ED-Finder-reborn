@@ -6,9 +6,8 @@ asked for says when the carrier leaves; one called off ends that); and for a jum
 answer about the stops. Nothing is asked or sent for it. ED-Finder knows of that jump only
 if "Tell ED-Finder where my fleet carrier is" is ticked on the other PC.
 
-The game writes no line for the wait after a jump. Measured in December 2026, over 273
-jumps and the request after each: the next was asked for 4 minutes 58 seconds after the
-time to leave at the earliest. So it is five minutes from then, whatever line comes, and
+The game writes no line for the wait after a jump. Measured in December 2026: the next was
+asked for 4 minutes 58 seconds after the time to leave at the earliest. So it is five minutes from then, whatever line comes, and
 said with "about". The carrier lands about a minute after it left: a commander aboard has
 the game's CarrierJump line then. CarrierLocation is mostly written at the second that it
 leaves, and says nothing of the landing.

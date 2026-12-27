@@ -24,7 +24,7 @@ from edfinder_follow import Follower
 from edfinder_journal import ARRIVED
 from edfinder_life import Life
 from edfinder_missed import Taken
-from edfinder_panels import GREEN, Note, Told
+from edfinder_panels import GREEN, SPOTS_BESIDE, SPOTS_SHOWN, Note, Told
 from edfinder_sending import RETRY_AFTER_MAX_SECONDS, Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
 from edfinder_this_pc import ThisPC
@@ -32,8 +32,6 @@ from edfinder_unsold import Buyer, Unsold
 from edfinder_watcher import Watcher
 
 DEFAULT_SITE = "https://ed-finder.app"
-# The planets asked for the panel over the game: the one they are at, and four more.
-SPOTS_ASKED = 4
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
@@ -167,16 +165,26 @@ def _over_panel() -> Told:
     clocks = tuple(_carriers.clocks()) if _carriers is not None else ()
     if _watcher is None or _life is None or _watcher.in_dock:
         return Told(clocks=clocks)
-    here, spots, more, nothing = _life.spots_now(SPOTS_ASKED)
+    here, spots, more, nothing = _life.spots_now(SPOTS_SHOWN, SPOTS_BESIDE)
     stop = _route.said() if _route is not None and _route.on_trip() else None
     short = _target.in_short() if _target is not None else None
     after = (short[1], "%d jump%s" % (short[2], "" if short[2] == 1 else "s")) if short is not None else None
     unsold, buyers = _on_board()
+    buyers = _not_the_stop(buyers)
     copied = _ui.get("copied_by_itself")
     if after is None and stop is not None and copied:
         after = (copied, "") if copied != stop.system else None
     return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
                 buyers[0] if buyers else None)
+
+
+def _not_the_stop(buyers: "tuple[Buyer, ...]") -> "tuple[Buyer, ...]":
+    """Where to sell; nowhere while the trip's next stop is to sell at one of them: its line
+    says all of it already, and another place beside it would only confuse."""
+    said = _route.said() if _route is not None and _route.on_trip() else None
+    if said is not None and any(said.system == one.system and one.station.split(" (")[0].casefold() in said.buy.casefold() for one in buyers):
+        return ()
+    return buyers
 
 
 def _new_notes() -> "list[Note]":
@@ -214,7 +222,7 @@ def _next_when_done() -> "Optional[tuple[Any, str]]":
     came = _route.just_came() if _route is not None else None
     if came is not None:
         return came
-    shopping = _route.copy_next() if _route is not None else None
+    shopping = (_route.copy_next() or _route.done_here()) if _route is not None else None
     if shopping is not None:
         return shopping
     system = _life.done_in() if _life is not None else None

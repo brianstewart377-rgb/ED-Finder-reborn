@@ -466,14 +466,14 @@ class Pilot:
 
 def test_the_first_target_from_where_they_are(site):
     pilot = Pilot(site)
-    assert pilot.shows() == ["Next target: after your next jump"] and pilot.target.one_round() is None
+    assert pilot.shows() == ["Next target: known after your next jump"] and pilot.target.one_round() is None
     pilot.jump(HOME)
     assert pilot.shows() == ["Next target: looking…"]
     pilot.target.one_round()
     assert pilot.asked == [{**ASKED, "leave_out": []}]
     assert pilot.shows() == [
         "Next target: NGC 3324 Sector YU-P d5-18",
-        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 153 M on average · chance 97%"]
+        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the main star", "2 jumps · 153 M on average · 97% chance that it is there"]
     seen = pilot.target.view()
     assert (seen.system, seen.name) == (FIRST, "NGC 3324 Sector YU-P d5-18")
     # The jumps are counted as the page counts them.
@@ -674,10 +674,10 @@ def test_a_target_marked_on_the_page_goes_and_nothing_is_asked_or_told_for_it(si
 
 def test_of_a_system_with_a_planet_left_only_that_one_is_named(site):
     pilot = at_the_first(site)
-    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 153 M on average · chance 97%"]
+    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6, 37,885 ls from the main star", "2 jumps · 153 M on average · 97% chance that it is there"]
     pilot.target.hear_marked(marked(FIRST, 35))
     # What the one alone is worth the site has not said.
-    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 6, 36,434 ls from the star", "2 jumps · chance 97%"]
+    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 6, 36,434 ls from the main star", "2 jumps · 97% chance that it is there"]
     pilot.target.skip(FIRST)
     pilot.target.one_round()
     assert pilot.told == [{"system": FIRST, "planets": [39], "minutes_ago": 0}]
@@ -726,7 +726,7 @@ def test_what_the_site_offers_again_was_put_back_and_another_key_starts_again(si
     pilot.jump(HOME)
     pilot.later()
     assert len(pilot.asked) == 2 and pilot.target.view().system == FIRST
-    assert pilot.shows()[1] == "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star"
+    assert pilot.shows()[1] == "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the main star"
     pilot.target.hear_marked(marked(FIRST, 35))
     pilot.target.settings_changed()
     assert pilot.target.marked == set()
@@ -860,7 +860,7 @@ def test_however_fast_they_jump_it_asks_at_most_once_a_minute(site):
     ((503, 90), 90, "no answer from ED-Finder"), (429, 60, "no answer from ED-Finder"),
     (200, 60, "no answer from ED-Finder"), ((200, {"stops": "?"}), 60, "no answer from ED-Finder"),
     ((200, {"known": True, "here": None, "stops": [{"id64": "5"}]}), 60, "no answer from ED-Finder"),
-    (404, 3600, "this ED-Finder cannot say")], ids=str)
+    (404, 3600, "this ED-Finder is too old to say")], ids=str)
 def test_a_site_that_is_slow_old_or_away_is_left_alone_for_a_while(site, answer, wait, said):
     pilot = Pilot(site)
     pilot.answers = [answer]
@@ -888,12 +888,12 @@ def test_a_planet_of_many_kinds_takes_one_line_and_loses_each_as_it_is_sampled(s
     pilot.later()
     assert pilot.asked == [{**ASKED, "leave_out": [], "look_for": "high-value"}]
     assert pilot.shows() == [
-        "Next target: Bleia Eork VJ-P b39-1", "Tussock Virgam, Clypeus Margaritus and 3 more on B 3",
-        "2 jumps · 210 M on average, 308 M if all of it is there · chance of Tussock Virgam 98%"]
+        "Next target: Bleia Eork VJ-P b39-1", "Tussock Virgam, Clypeus Margaritus and 3 more kinds on B 3",
+        "2 jumps · 210 M on average, 308 M if all of it is there · 98% chance of Tussock Virgam"]
     pilot.jump(MANY)
     pilot.later()
     number = next(iter(planets_of(MANY, rules.HIGH_VALUE)))
-    for code, left in (("Tussocks_14", "Clypeus Margaritus, Cactoida Vermis and 2 more on B 3"),
+    for code, left in (("Tussocks_14", "Clypeus Margaritus, Cactoida Vermis and 2 more kinds on B 3"),
                        # One of a kind is all of that kind, whichever species it was.
                        ("Clypeus_03", "Cactoida Vermis, Stratum Tectonicas and Osseus Discus on B 3"),
                        ("Osseus_02", "Cactoida Vermis and Stratum Tectonicas on B 3"),
@@ -926,7 +926,7 @@ def test_the_next_target_says_what_would_be_new_in_their_codex_until_they_scan_i
     site.codex = in_their_codex()
     pilot.jump(HOME)
     pilot.later()
-    assert pilot.shows()[-1].endswith("chance 97% · codex: new species")
+    assert pilot.shows()[-1].endswith("97% chance that it is there · codex: new species")
     pilot.jump(FIRST)
     pilot.later()
     system, new = pilot.target.new_here()
@@ -949,7 +949,7 @@ def test_a_new_colour_and_nothing_new(site):
         pilot = Pilot(site)
         pilot.jump(HOME)
         pilot.later()
-        assert pilot.shows()[-1].endswith("chance 97%" + words)
+        assert pilot.shows()[-1].endswith("97% chance that it is there" + words)
 
 
 @pytest.mark.parametrize("said", [{}, {"new": None}, {"new": "nonsense"}, {"new": 5, "colour": 7}])
@@ -972,17 +972,17 @@ def test_the_one_pair_of_figures_never_stands_without_its_chance():
     """What the site gives is the list's price of all the life there, with no chance in it."""
     paid = {"all_life_least_cr": 57_032_400, "all_life_most_cr": 57_032_400}
     stratum = ("A 1", 0.69, False, "Stratum Tectonicas")
-    assert a_stop(stratum, **paid).pays() == ["chance 69%: 57 M, or 285 M with the bonus, if it is there"]
+    assert a_stop(stratum, **paid).pays() == ["69% chance of 57 M, or 285 M with the bonus"]
     assert a_stop(stratum, ("A 2", 0.2, False, "a Recepta"), **{**paid, "all_life_least_cr": 30_000_000}).pays() == [
-        "chance of Stratum Tectonicas 69%: 30 to 57 M, or 150 to 285 M with the bonus, if all of it is there"]
+        "69% chance of Stratum Tectonicas. If all of it is there: 30 to 57 M, or 150 to 285 M with the bonus"]
     seen = ("A 3", 1, True, "Recepta Umbrux")
-    assert a_stop(seen, **paid).pays() == ["57 M, or 285 M with the bonus", "seen there"]
+    assert a_stop(seen, **paid).pays() == ["57 M, or 285 M with the bonus", "it was seen there"]
     assert a_stop(seen, stratum, **paid).pays() == [
-        "Recepta Umbrux seen there", "57 M, or 285 M with the bonus, if all of it is there"]
+        "Recepta Umbrux was seen there. If all of it is there: 57 M, or 285 M with the bonus"]
     # An ED-Finder from before this, or one that says what cannot be: the line as it was.
     for odd in ({}, {"all_life_least_cr": 5}, {**paid, "all_life_least_cr": 60_000_000}, {**paid, "all_life_most_cr": "x"},
                 {**paid, "all_life_least_cr": 0}, {**paid, "all_life_least_cr": None}):
-        assert a_stop(stratum, **odd).pays() == ["40 M on average, 90 M if it is there", "chance 69%"], odd
+        assert a_stop(stratum, **odd).pays() == ["40 M on average, 90 M if it is there", "69% chance that it is there"], odd
 
 
 def test_the_window_says_the_pair_with_its_chance_and_after_a_find_the_chance_alone(site):
@@ -990,22 +990,22 @@ def test_the_window_says_the_pair_with_its_chance_and_after_a_find_the_chance_al
     pilot.all_life = {"all_life_least_cr": 41_000_000, "all_life_most_cr": 42_500_000}
     pilot.jump(HOME)
     pilot.later()
-    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star",
-                                 "2 jumps · chance 97%: 43 M, or 213 M with the bonus, if all of it is there"]
+    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6, 37,885 ls from the main star",
+                                 "2 jumps · 97% chance that it is there. If all of it is there: 43 M, or 213 M with the bonus"]
 
 
 def test_planets_with_other_life_are_told_apart_and_the_chance_says_of_what():
     stop = a_stop(("A 1", 0.6, False, "a Recepta", "Cactoida Vermis"), ("A 2", 0.7, False, "Stratum Tectonicas"),
                   ("A 3", 0.2, False, "a Recepta", "Cactoida Vermis"))
     assert stop.life(stop.planets) == "a Recepta and Cactoida Vermis on A 1 and A 3; Stratum Tectonicas on A 2"
-    assert stop.chance(stop.planets) == "chance of Stratum Tectonicas 70%"
+    assert stop.chance(stop.planets) == "70% chance of Stratum Tectonicas"
     assert stop.worth() == "40 M on average, 90 M if all of it is there"
     # Three are named: "1 more" is no shorter than its name.
-    assert plugin.few_words(["a", "b", "c"]) == "a, b and c" and plugin.few_words(list("abcd")) == "a, b and 2 more"
+    assert plugin.few_words(["a", "b", "c"]) == "a, b and c" and plugin.few_words(list("abcd")) == "a, b and 2 more kinds"
     seen = a_stop(("A 1", 1, True, "Recepta Umbrux", "Cactoida Vermis"), ("A 2", 1, False, "Stratum Tectonicas"))
-    assert seen.chance(seen.planets) == "Recepta Umbrux seen there"
+    assert seen.chance(seen.planets) == "Recepta Umbrux was seen there"
     one = a_stop(("A 1", 1, True, "Recepta Umbrux"))
-    assert one.chance(one.planets) == "seen there"
+    assert one.chance(one.planets) == "it was seen there"
     # Without anything to look for it is no target, and that is no answer.
     with pytest.raises(ValueError, match="nothing"):
         a_stop(("A 1", 0.6, False))
@@ -1038,7 +1038,7 @@ def test_an_older_site_is_asked_again_at_once_without_the_word_and_an_hour_later
     # What it knows is shown as ever.
     assert pilot.shows() == [
         "Next target: NGC 3324 Sector YU-P d5-18",
-        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star", "2 jumps · 153 M on average · chance 97%"]
+        "Stratum Tectonicas on D 4 and D 6, 37,885 ls from the main star", "2 jumps · 153 M on average · 97% chance that it is there"]
     pilot.jump(FIRST)
     pilot.later()
     assert ["look_for" in one for one in pilot.asked] == [True, False, False]
@@ -1055,7 +1055,7 @@ def test_a_site_that_refuses_the_question_without_the_word_too_cannot_say(site):
     pilot.answers = [422, 422]
     pilot.jump(HOME)
     assert pilot.target.one_round() == 3600 and len(pilot.asked) == 2
-    assert pilot.shows() == ["Next target: this ED-Finder cannot say"]
+    assert pilot.shows() == ["Next target: this ED-Finder is too old to say"]
     pilot.later(3599)
     assert len(pilot.asked) == 2
     pilot.later(2)
@@ -1100,8 +1100,8 @@ def test_where_the_next_answer_does_not_come_the_rest_of_the_list_is_shown(site)
 
 
 def test_a_refused_key_or_none_is_not_tried_again_until_the_settings_change(site):
-    for key, said in (("edfp_wrong", "once ED-Finder accepts the key"),
-                      ("", "once your key is in")):
+    for key, said in (("edfp_wrong", "ED-Finder did not accept your key"),
+                      ("", "put your key in Settings first")):
         pilot = Pilot(site)
         pilot.key = key
         pilot.jump(HOME)

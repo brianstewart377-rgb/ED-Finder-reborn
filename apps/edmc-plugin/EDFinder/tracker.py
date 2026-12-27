@@ -312,7 +312,7 @@ class View:
         # What the mark beside a row says, and whether the carrier's goods are known.
         self.mark = ""
         self.has_carrier = False
-        # "and 4 more goods, 91 t"
+        # "and 4 more kinds of goods, 91 t"
         self.more = ""
         # What is wrong, or what to do; and how old the figures are.
         self.note = note
@@ -338,9 +338,9 @@ def planned_line(counted: "list[Build]") -> str:
         return ""
     if len(counted) == 1:
         # Its name is the title.
-        return "Planned, an estimate"
+        return "Planned: the figures are an estimate"
     more = len(names) - NAMES_MAX
-    return "Planned, an estimate: %s%s" % (", ".join(names[:NAMES_MAX]), " and %d more" % more if more > 0 else "")
+    return "Planned, so an estimate: %s%s" % (", ".join(names[:NAMES_MAX]), " and %d more build%s" % (more, "" if more == 1 else "s") if more > 0 else "")
 
 
 def fill(wanted: "list[tuple[str, int]]", room: Optional[int]) -> "list[tuple[str, int]]":
@@ -360,7 +360,7 @@ def fill(wanted: "list[tuple[str, int]]", room: Optional[int]) -> "list[tuple[st
 def in_words(loads: "list[tuple[str, int]]") -> str:
     text = ", ".join("%s %s" % (name, tonnes(amount)) for name, amount in loads[:NAMES_MAX])
     more = len(loads) - NAMES_MAX
-    return text + (" and %d more" % more if more > 0 else "")
+    return text + (" and %d more kind%s of goods" % (more, "" if more == 1 else "s") if more > 0 else "")
 
 
 def load_of(answer: Answer, aboard: "dict[str, int]", capacity: Optional[int], here: Optional[Here],
@@ -378,14 +378,14 @@ def load_of(answer: Answer, aboard: "dict[str, int]", capacity: Optional[int], h
         wanted = [(good.name, can) for good in answer.goods
                   for can in [here.wanted(good, aboard.get(good.symbol, 0))] if can]
         if room == 0:
-            return "Ship full: %s to deliver" % tonnes(for_builds) if for_builds else "Ship full, with nothing needed", []
+            return "Ship full: %s to deliver" % tonnes(for_builds) if for_builds else "Ship full, and none of it is needed", []
         if wanted:
             return "Load here" if here.kind == CARRIER else "Buy here", fill(wanted, room)
         return "Nothing more to %s here" % ("load" if here.kind == CARRIER else "buy"), []
     wanted = [(good.name, still) for good in answer.goods
               for still in [good.left - aboard.get(good.symbol, 0)] if still > 0]
     if not wanted:
-        return "All of it is in the ship: deliver it", []
+        return "All that is needed is in the ship: deliver it", []
     if room is not None and (at_site or room == 0):
         room += for_builds
     if room == 0:
@@ -779,7 +779,7 @@ class Tracker:
             site = self.choices.site() if self.choices.builds() == LAST else None
             view.other = site is not None and all(one.market != site for one in counted)
             view.time = "Updating…" if self.behind and not self.problem else self.answered_at
-            view.summary = "%s left" % tonnes(told.left) if told.left else "Everything is delivered"
+            view.summary = "%s still to deliver" % tonnes(told.left) if told.left else "Everything is delivered"
             if told.trips:
                 view.summary += " · {:,} trip{}".format(told.trips, "" if told.trips == 1 else "s")
             view.planned = planned_line(counted)
@@ -799,7 +799,7 @@ class Tracker:
                 rows.append(Row(good, ship, here is not None and here.wanted(good, ship) > 0))
             view.rows, rest = rows[:ROWS_MAX], rows[ROWS_MAX:]
             if rest:
-                view.more = "and %d more good%s, %s" % (
+                view.more = "and %d more kind%s of goods, %s" % (
                     len(rest), "" if len(rest) == 1 else "s", tonnes(sum(row.left for row in rest)))
             return view
 

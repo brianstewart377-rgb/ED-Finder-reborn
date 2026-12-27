@@ -777,7 +777,7 @@ def test_a_refused_key_or_batch_is_said(tmp_path):
         out.one_round()
         assert told[-1].startswith(said) and len(out.explored) == waiting
         assert out.key_refused is (answer == 401)
-    assert "3 refused" in told[-1]
+    assert told[-1].endswith(" · 3 lines refused, see EDMC's log")
 
 
 def test_a_full_queue_drops_the_oldest(tmp_path, monkeypatch):

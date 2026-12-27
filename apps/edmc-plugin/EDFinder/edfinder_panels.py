@@ -78,17 +78,22 @@ def fitted(text: str, most: int, size: str = NORMAL) -> str:
     return text.rstrip() + "…"
 
 
-def wrapped(text: str, most: int, rows: int) -> "list[str]":
-    """In rows of so many pixels, between words; what does not fit in the last is cut."""
+def wrapped(text: str, most: int, rows: int, size: str = NORMAL) -> "list[str]":
+    """In rows of so many pixels, between words; what does not fit in the last is cut. No word
+    stands alone in the last row: it takes the two before it along."""
     out: "list[str]" = []
     for word in text.split():
-        if out and wide("%s %s" % (out[-1], word)) <= most:
+        if out and wide("%s %s" % (out[-1], word), size) <= most:
             out[-1] += " " + word
         else:
             out.append(word)
     if len(out) > rows:
-        out = [*out[:rows - 1], fitted(" ".join(out[rows - 1:]), most)]
-    return [fitted(row, most) for row in out]
+        out = [*out[:rows - 1], fitted(" ".join(out[rows - 1:]), most, size)]
+    if len(out) > 1 and " " not in out[-1] and len(before := out[-2].split()) > 3:
+        together = " ".join([*before[-2:], out[-1]])
+        if wide(together, size) <= most:
+            out[-2:] = [" ".join(before[:-2]), together]
+    return [fitted(row, most, size) for row in out]
 
 
 class Panel:
@@ -137,7 +142,12 @@ class Panel:
         self.y += ROW
 
     def lines(self, text: str, colour: str, rows: int = 1) -> None:
-        for row in wrapped(text, self.inner, rows):
+        found = wrapped(text, self.inner, rows)
+        if len(found) > 1:
+            # Up to the edge itself in the wider of the two fonts, where that saves a row.
+            to_the_edge = wrapped(text, self.width - PAD - 2, rows)
+            found = to_the_edge if len(to_the_edge) < len(found) else found
+        for row in found:
             self.words(row, colour)
             self.y += ROW
 
@@ -202,7 +212,8 @@ class Told(NamedTuple):
     and how far; ``copied``: whether that name is on the clipboard."""
     here: Optional[Spot] = None
     spots: "tuple[Spot, ...]" = ()
-    more: int = 0
+    # How many planets more, in words.
+    more: str = ""
     nothing: str = ""
     stop: Any = None
     after: "Optional[tuple[str, str]]" = None
@@ -215,11 +226,24 @@ class Told(NamedTuple):
 
 KINDS_SHOWN = 7
 SPOTS_SHOWN, SPOTS_BESIDE = 3, 2
-WITH_THE_BONUS = "with the bonus"
+WITH_THE_BONUS = "each with the bonus"
+# Of a planet with hardly any chance of life that pays well.
+PAYS_LITTLE = "likely pays little"
 
 
 def signals(left: Optional[int]) -> str:
-    return "not counted" if left is None else "%d signal%s" % (left, "" if left == 1 else "s")
+    return "life not counted" if left is None else "%d life signal%s" % (left, "" if left == 1 else "s")
+
+
+def to_map(left: Optional[int]) -> str:
+    """What to do at a planet to learn what lives there."""
+    if not left:
+        return "Life not counted: map it to see if there is any"
+    return "%s: map it to see what %s" % (signals(left), "it is" if left == 1 else "they are")
+
+
+def more_to_map(unknown: int) -> str:
+    return "%d more kind%s of life: map it to see %s" % (unknown, "" if unknown == 1 else "s", "it" if unknown == 1 else "them")
 
 
 def _pips(panel: Panel, taken: int, done: bool) -> None:
@@ -241,7 +265,7 @@ def _planet(panel: Panel, spot: Spot) -> None:
     if spot.walked is False:
         chips.append(("Not walked on", GREEN, GREEN_GROUND))
     elif spot.walked:
-        chips.append(("Already walked on", QUIET, NOTHING))
+        chips.append(("Walked on", QUIET, NOTHING))
     if spot.new:
         chips.append((spot.new[:1].upper() + spot.new[1:], BLUE, BLUE_GROUND))
     x = PAD
@@ -263,31 +287,28 @@ def _planet(panel: Panel, spot: Spot) -> None:
         panel.at_right(kind.pays, colour)
         panel.y += ROW
     if spot.kinds and spot.unknown:
-        panel.pair("and %d more" % spot.unknown, "map it to see which", QUIET)
+        panel.lines(more_to_map(spot.unknown), QUIET, 2)
     if not spot.kinds and spot.likely and not spot.named:
-        panel.lines(spot.likely[:1].upper() + spot.likely[1:], WHITE)
+        panel.lines(spot.likely[:1].upper() + spot.likely[1:], WHITE, 2)
     if not spot.kinds:
-        panel.pair("%s of life" % signals(spot.left) if spot.left else "Life not counted", "map it to see which")
+        panel.lines(to_map(spot.left), ORANGE, 2)
 
 
-def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: int, beside: bool) -> None:
-    shown = spots[:SPOTS_BESIDE if beside else SPOTS_SHOWN]
-    for number, spot in enumerate(shown):
+def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: str, beside: bool) -> None:
+    for number, spot in enumerate(spots[:SPOTS_BESIDE if beside else SPOTS_SHOWN]):
         first = number == 0
         name, pays = "Then %s" % spot.name if beside and first else spot.name, spot.short or signals(spot.left)
         panel.words(fitted(name, panel.inner - wide(pays) - 8), ORANGE if beside or not first else WHITE)
         panel.at_right(pays, WHITE if spot.short and first else QUIET)
         panel.y += ROW - 3
         if spot.walked is not None:
-            panel.words("Walked on already" if spot.walked else "Not walked on", QUIET if spot.walked else GREEN)
+            panel.words("Walked on" if spot.walked else "Not walked on", QUIET if spot.walked else GREEN)
         panel.at_right(spot.gravity, RED if spot.heavy else QUIET, PAD + 250)
         panel.at_right(spot.distance, QUIET)
         panel.y += ROW + 3
-        if first and spot.likely and not spot.likely.startswith("little"):
-            panel.lines(spot.likely[:1].upper() + spot.likely[1:], QUIET)
-    rest = more + len(spots) - len(shown)
-    if rest > 0:
-        panel.lines("and %d more" % rest, QUIET)
+        if first and spot.likely and spot.likely != PAYS_LITTLE:
+            panel.lines(spot.likely[:1].upper() + spot.likely[1:], QUIET, 2)
+    panel.lines(more, QUIET)
 
 
 def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = None) -> None:
@@ -299,9 +320,9 @@ def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = N
             panel.y += 12
     if unsold:
         panel.rule()
-        panel.pair("Unsold samples on board", unsold, QUIET, RED)
+        panel.pair("Samples on board", unsold, QUIET, RED)
         if buyer is not None:
-            panel.pair("Sell at %s" % buyer.system, buyer.far.split(", ")[0], QUIET)
+            panel.pair("Sell them in %s" % buyer.system, buyer.far.split(", ")[0], QUIET)
 
 
 def _stop(panel: Panel, stop: Any) -> None:
@@ -365,7 +386,7 @@ def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", s
         _needed(panel, view)
     if spots and spots[0].left:
         panel.rule()
-        panel.lines("Life here too: %s, %s" % (spots[0].name, spots[0].short or signals(spots[0].left)), QUIET, 2)
+        panel.lines("Planet with life: %s, %s" % (spots[0].name, spots[0].short or signals(spots[0].left)), QUIET, 2)
     _foot(panel, clocks, unsold)
     return panel
 
@@ -389,7 +410,8 @@ def _loads(panel: Panel, view: Any) -> None:
             panel.bar(((row.ship or 0) + (row.carrier or 0)) / row.left, PAD + 220, colour=BLUE, down=7)
         panel.y += ROW
     if len(view.loads) > LOADS_SHOWN:
-        panel.lines("and %d more" % (len(view.loads) - LOADS_SHOWN), QUIET)
+        more = len(view.loads) - LOADS_SHOWN
+        panel.lines("%d more kind%s of goods to load" % (more, "" if more == 1 else "s"), QUIET)
 
 
 def _needed(panel: Panel, view: Any) -> None:
@@ -425,9 +447,10 @@ class Note(NamedTuple):
 
 def note_panel(note: Note) -> Panel:
     panel = Panel(NOTE_WIDTH)
-    panel.words(fitted(note.title, panel.inner, LARGE), WHITE, size=LARGE)
-    panel.y += 29
-    panel.lines(note.words, note.colour)
+    for row in wrapped(note.title, panel.inner, 2, LARGE):
+        panel.words(row, WHITE, size=LARGE)
+        panel.y += 29
+    panel.lines(note.words, note.colour, 3)
     return panel
 
 
