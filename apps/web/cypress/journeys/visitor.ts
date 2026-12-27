@@ -8,6 +8,7 @@ import realStats from '../../src/lib/features/plan/__fixtures__/plan-stats-weigh
 import {
   aSignedOutVisitor,
   claimsAnswer,
+  HD_52057,
   findByEconomyAnswers,
   LP_634_1,
   nothingScrollsSideways,
@@ -609,7 +610,6 @@ describe('What a visitor does', () => {
 
   it('finds the best systems for an economy, and is told why one is there', () => {
     findByEconomyAnswers();
-    const HD_52057 = '168288845';
     visit('/find?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
 

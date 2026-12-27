@@ -116,12 +116,15 @@
       .filter((id64) => asksWhatItOpens(claims.line(id64))),
   );
   const opens = createOpens(() => toClaim);
+  // Its row is there from the first: a claim not known yet may still open some.
   const opensCount = $derived(
     Object.fromEntries(
-      toClaim.map((id64) => {
-        const answer = opens(id64);
-        return [id64, answer && answer.systems];
-      }),
+      entries
+        .filter(({ id64 }) => !claims.line(id64) || toClaim.includes(id64))
+        .map(({ id64 }) => {
+          const answer = opens(id64);
+          return [id64, answer && answer.systems];
+        }),
     ),
   );
   // For the file, which can go to others: of the system, not of who may claim.

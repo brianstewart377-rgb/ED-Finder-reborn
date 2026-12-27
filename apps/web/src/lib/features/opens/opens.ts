@@ -20,6 +20,27 @@ export function opensWords(
     : `Opens ${systems(answer.systems)} nobody can claim today`;
 }
 
+type Best = ClaimOpens['best'][number];
+
+/** The best of them, each once, with every economy it is the best for: one system
+ * often is for most of them. The strongest first, as the answer has them. */
+export function bestSystems(answer: ClaimOpens): {
+  id64: string;
+  name: string | null;
+  distance_ly: number;
+  economies: Pick<Best, 'economy' | 'up_to'>[];
+}[] {
+  return [...new Set(answer.best.map((one) => one.system_id64))].map((id64) => {
+    const its = answer.best.filter((one) => one.system_id64 === id64);
+    return {
+      id64,
+      name: its[0].system_name ?? null,
+      distance_ly: its[0].distance_ly,
+      economies: its,
+    };
+  });
+}
+
 /** What has to be known of it, a sentence each. */
 export function opensBehind(answer: ClaimOpens): string[] {
   const { nothing_known: unknown, systems: all, reach_ly: reach } = answer;

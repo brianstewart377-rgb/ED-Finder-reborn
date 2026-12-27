@@ -10,7 +10,7 @@
   import { amount, economyLabel } from '$lib/features/explore/economy-words';
   import { floatBy } from '$lib/features/explore/term-place';
   import { economyColour } from '$lib/features/plan/economy-presentation';
-  import { opensBehind, opensWords } from './opens';
+  import { bestSystems, opensBehind, opensWords } from './opens';
 
   let {
     answer,
@@ -66,28 +66,32 @@
         >
           <span class="box cut-main">
             {#if answer.best.length > 0}
-              <span class="head">The best of them, by economy</span>
-              <span class="best" role="list">
-                {#each answer.best as one (one.economy)}
+              <span class="head"
+                >The best of them for each economy, and how far it can go</span
+              >
+              <span class="places" role="list">
+                {#each bestSystems(answer) as one (one.id64)}
                   <span class="one" role="listitem">
-                    <span class="what"
-                      ><i
-                        style:background={economyColour(one.economy)}
-                        aria-hidden="true"
-                      ></i>{economyLabel(one.economy)}
-                      <b>{amount(one.up_to)}</b></span
-                    >
                     <span class="where"
                       ><a
                         href={resolve(
-                          `/system?system=${one.system_id64}` as '/system',
-                        )}>{one.system_name ?? `System ${one.system_id64}`}</a
-                      >{#if one.system_name}<CopyText
-                          text={one.system_name}
-                        />{/if}<span class="far"
-                        >{lightYearsAway(one.distance_ly)}</span
+                          `/system?system=${one.id64}` as '/system',
+                        )}>{one.name ?? `System ${one.id64}`}</a
+                      >{#if one.name}<CopyText text={one.name} />{/if}<span
+                        class="far">{lightYearsAway(one.distance_ly)}</span
                       ></span
                     >
+                    <span class="goes">
+                      {#each one.economies as { economy, up_to } (economy)}
+                        <span class="what"
+                          ><i
+                            style:background={economyColour(economy)}
+                            aria-hidden="true"
+                          ></i>{economyLabel(economy)}
+                          <b>{amount(up_to)}</b></span
+                        >
+                      {/each}
+                    </span>
                   </span>
                 {/each}
               </span>
@@ -180,17 +184,19 @@
     color: var(--text-muted);
     font-size: 0.8rem;
   }
-  .best {
+  .places {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.3rem 0.9rem;
+    gap: 0.55rem;
     margin-bottom: 0.25rem;
   }
   .one {
     display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    align-items: baseline;
+    gap: 0.1rem;
+  }
+  .goes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.9rem;
   }
   .what {
     white-space: nowrap;
@@ -199,7 +205,7 @@
     display: inline-block;
     width: 0.55rem;
     height: 0.55rem;
-    margin-right: 0.45rem;
+    margin-right: 0.35rem;
     border-radius: 50%;
   }
   .what b {

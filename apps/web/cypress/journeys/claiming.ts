@@ -4,6 +4,7 @@ import {
   aMembersStops,
   aSignedOutVisitor,
   findByEconomyAnswers,
+  HD_52057,
   LP_634_1,
   nothingScrollsSideways,
   plansStayInTheBrowser,
@@ -156,6 +157,10 @@ describe('What a member is told about claiming a system', () => {
         'have.text',
         'You can claim it now: 5.3 ly from Furbaide',
       );
+      cy.get('#explore-result [data-opens]').should(
+        'have.text',
+        'Opens nothing new',
+      );
       cy.get('#explore-result')
         .contains('button', /^Compare$/u)
         .click();
@@ -165,6 +170,10 @@ describe('What a member is told about claiming a system', () => {
         .first()
         .should('contain.text', 'Can I claim it?')
         .and('contain.text', 'You can claim it now');
+      cy.contains('.compare-panel tbody tr', 'A claim opens').should(
+        'contain.text',
+        'Nothing new',
+      );
       cy.get('.compare-panel').within(() => {
         // With what Find advises there.
         cy.contains('a', 'Plan here')
@@ -277,6 +286,69 @@ describe('What a member is told about claiming a system', () => {
       });
       cy.injectAxe();
       cy.checkA11y('.system-top');
+      nothingScrollsSideways();
+    });
+  }
+
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`sees which systems a claim opens, and the best of them, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      plansStayInTheBrowser();
+      findByEconomyAnswers();
+      cy.visit('/find?page_size=10&by=economy&economy=Refinery', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      cy.get(
+        `li[data-system-result="${HD_52057}"] [data-result-select]`,
+      ).click();
+      // Beside the claim's own line, and said once.
+      cy.get('#explore-result [data-opens]').should('have.length', 1);
+      cy.contains(
+        '#explore-result button',
+        'Opens 8 systems nobody can claim today',
+      ).click();
+      cy.get('[data-opens-more]')
+        .should('contain.text', 'The best of them for each economy')
+        .and('contain.text', 'Extraction 8.6')
+        .and('contain.text', 'others may build near here first')
+        .and(($box) => {
+          const { top, bottom, left, right } = $box[0].getBoundingClientRect();
+          expect(Math.min(top, left)).to.be.at.least(0);
+          expect(bottom).to.be.at.most(height);
+          expect(right).to.be.at.most(width);
+        });
+      cy.get('[data-opens-more] [role=listitem]')
+        .should('have.length', 2)
+        .first()
+        .find('a')
+        .should('have.attr', 'href')
+        .and('match', /^\/system\?system=\d+$/u);
+      cy.injectAxe();
+      cy.checkA11y();
+      nothingScrollsSideways();
+      // Only the box is shut: the panel stays.
+      cy.get('body').type('{esc}');
+      cy.get('[data-opens-more]').should('not.exist');
+      cy.get('#explore-result')
+        .contains('button', /^Compare$/u)
+        .click();
+      cy.get('[data-testid=explore-result-close]').click();
+      cy.contains('button', 'Compare (1)').click();
+      cy.contains('.compare-panel tbody tr', 'A claim opens')
+        .contains('button', '8 systems')
+        .click();
+      cy.get('[data-opens-more]').should(
+        'contain.text',
+        'The best of them for each economy',
+      );
+      cy.checkA11y('.compare-panel');
       nothingScrollsSideways();
     });
   }

@@ -80,7 +80,7 @@ export interface CompareMetricOptions {
 }
 
 export const CLAIM_ROW = 'Can I claim it?';
-export const OPENS_ROW = 'Systems a claim opens';
+export const OPENS_ROW = 'A claim opens';
 export const SAVED_ROW = 'Saved on';
 export const NOTE_ROW = 'Your note';
 export const STRONGEST_ROW = 'Strongest economy';
@@ -210,7 +210,7 @@ export function buildCompareRows(
     stays(
       plain(CLAIM_ROW, (entry) => options?.claims?.[entry.id64] ?? UNKNOWN),
     ),
-    ...opensRow(entries, options?.opens ?? {}, numeric),
+    ...opensRow(entries, options?.opens ?? {}, plain),
     ...economyRows(entries, options ?? {}, plain, numeric),
     ...(entries.some((entry) => notes[entry.id64])
       ? [stays(plain(NOTE_ROW, (entry) => notes[entry.id64] ?? ''))]
@@ -243,25 +243,17 @@ export function buildCompareRows(
 function opensRow(
   entries: readonly CompareEntry[],
   opens: NonNullable<CompareMetricOptions['opens']>,
-  numeric: NumericRow,
+  plain: PlainRow,
 ): CompareMetricRow[] {
-  return entries.some(({ id64 }) => id64 in opens)
-    ? [
-        numeric(
-          OPENS_ROW,
-          ({ id64 }) => opens[id64],
-          (value, { id64 }) =>
-            value !== null
-              ? opensWords({ systems: value }, true)
-              : !(id64 in opens)
-                ? ''
-                : opens[id64] === null
-                  ? UNKNOWN
-                  : LOADING,
-          'neither',
-        ),
-      ]
-    : [];
+  if (!entries.some(({ id64 }) => id64 in opens)) return [];
+  const row = plain(OPENS_ROW, ({ id64 }) => {
+    if (!(id64 in opens)) return '';
+    const systems = opens[id64];
+    if (systems === undefined) return LOADING;
+    return systems === null ? UNKNOWN : opensWords({ systems }, true);
+  });
+  // As many each, but not the same ones: each has its own behind it.
+  return [Object.values(opens).some(Boolean) ? stays(row) : row];
 }
 
 export interface ComparisonSetOut {

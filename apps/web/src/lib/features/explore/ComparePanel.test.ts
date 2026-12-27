@@ -13,12 +13,14 @@ import { parseId64 } from '$lib/domain/id64';
 import {
   ApiError,
   getCanClaim,
+  getClaimOpens,
   getSystemEconomies,
   type ExploreSystem,
 } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { recordedSystemEconomies } from './economy-fixtures';
 import { claimAnswer } from '$lib/features/claims/fixtures';
+import recordedOpens from '$lib/features/opens/__fixtures__/claim-opens.json';
 import { compare } from '$lib/persistence/stores';
 import {
   PERSISTENCE_KEYS,
@@ -42,6 +44,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getSystemEconomies: vi.fn(),
   getCanClaim: vi.fn(),
+  getClaimOpens: vi.fn(),
 }));
 
 // One system's economies, as the live site answered on 5 December 2026.
@@ -129,6 +132,10 @@ describe('comparison panel', () => {
     answerRecorded();
     vi.mocked(getCanClaim).mockReset();
     vi.mocked(getCanClaim).mockImplementation(claimAnswer);
+    vi.mocked(getClaimOpens).mockReset();
+    vi.mocked(getClaimOpens).mockRejectedValue(
+      new ApiError(404, '/api/v1/can-claim/0/opens', {}),
+    );
     queryClient.clear();
     localStorage.clear();
     compare.set([]);
@@ -275,6 +282,48 @@ describe('comparison panel', () => {
     expect(labels.at(-1)).toBe('Elsewhere');
     expect((await readCsv()).split('\r\n')[1]).toBe(
       '"Can I claim it?","Somebody lives here","Not yet: at least 8 claims in a row, nearest seller 114 ly away"',
+    );
+  });
+
+  it('says what a claim on each opens, asked only where one is still to be made', async () => {
+    const [sol, near, lp] = [
+      '10477373803',
+      '8055714517754',
+      '6131166483162',
+    ].map(parseId64);
+    compare.set([
+      { id64: sol, name: 'Sol' },
+      { id64: near, name: 'Wregoe ZN-X c28-29' },
+      { id64: lp, name: 'LP 634-1' },
+    ]);
+    vi.mocked(getClaimOpens).mockImplementation(async (id64) =>
+      id64 === near
+        ? (recordedOpens['8055714517754'] as Awaited<
+            ReturnType<typeof getClaimOpens>
+          >)
+        : { reach_ly: 15, systems: 0, nothing_known: 0, best: [] },
+    );
+    const readCsv = captureCsv();
+    render(CompareTestHost);
+    // Its row is there while nothing is known, so that none moves down for it.
+    const row = metricRow(/^A claim opens$/);
+    expect(row.previousElementSibling).toBe(metricRow(/^Can I claim it\?$/));
+    expect(row).toHaveTextContent(/Loading/u);
+    await fireEvent.click(
+      await within(row).findByRole('button', { name: '4 systems' }),
+    );
+    expect(document.querySelector('[data-opens-more]')).toHaveTextContent(
+      'Extraction 9.8',
+    );
+    await waitFor(() => expect(row).toHaveTextContent('Nothing new'));
+    // More is not called better.
+    expect(row.querySelector('.best')).toBeNull();
+    expect(vi.mocked(getClaimOpens).mock.calls.map(([id64]) => id64)).toEqual([
+      near,
+      lp,
+    ]);
+    expect((await readCsv()).split('\r\n')[2]).toBe(
+      '"A claim opens","","4 systems","Nothing new"',
     );
   });
 

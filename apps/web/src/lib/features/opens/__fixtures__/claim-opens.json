@@ -1,0 +1,114 @@
+{
+  "8055714517754": {
+    "reach_ly": 15,
+    "systems": 4,
+    "nothing_known": 0,
+    "best": [
+      {
+        "economy": "Extraction",
+        "up_to": 9.8,
+        "system_id64": "13868315321849",
+        "system_name": "Wregoe DI-T b58-6",
+        "distance_ly": 14.55169932086971
+      },
+      {
+        "economy": "Industrial",
+        "up_to": 7.4,
+        "system_id64": "634011030266",
+        "system_name": "Wregoe ZN-X c28-2",
+        "distance_ly": 12.515069041958977
+      },
+      {
+        "economy": "HighTech",
+        "up_to": 6.0,
+        "system_id64": "634011030266",
+        "system_name": "Wregoe ZN-X c28-2",
+        "distance_ly": 12.515069041958977
+      },
+      {
+        "economy": "Refinery",
+        "up_to": 6.0,
+        "system_id64": "13868315321849",
+        "system_name": "Wregoe DI-T b58-6",
+        "distance_ly": 14.55169932086971
+      },
+      {
+        "economy": "Tourism",
+        "up_to": 6.0,
+        "system_id64": "634011030266",
+        "system_name": "Wregoe ZN-X c28-2",
+        "distance_ly": 12.515069041958977
+      },
+      {
+        "economy": "Agriculture",
+        "up_to": 5.0,
+        "system_id64": "634011030266",
+        "system_name": "Wregoe ZN-X c28-2",
+        "distance_ly": 12.515069041958977
+      },
+      {
+        "economy": "Military",
+        "up_to": 4.0,
+        "system_id64": "13868315321849",
+        "system_name": "Wregoe DI-T b58-6",
+        "distance_ly": 14.55169932086971
+      }
+    ]
+  },
+  "168288845": {
+    "reach_ly": 15,
+    "systems": 8,
+    "nothing_known": 0,
+    "best": [
+      {
+        "economy": "Extraction",
+        "up_to": 8.6,
+        "system_id64": "2887693313217",
+        "system_name": "Col 132 Sector UG-H b25-1",
+        "distance_ly": 10.241755449506691
+      },
+      {
+        "economy": "Industrial",
+        "up_to": 7.2,
+        "system_id64": "2887693313217",
+        "system_name": "Col 132 Sector UG-H b25-1",
+        "distance_ly": 10.241755449506691
+      },
+      {
+        "economy": "Refinery",
+        "up_to": 7.2,
+        "system_id64": "2887693313217",
+        "system_name": "Col 132 Sector UG-H b25-1",
+        "distance_ly": 10.241755449506691
+      },
+      {
+        "economy": "Agriculture",
+        "up_to": 4.8,
+        "system_id64": "2887693313217",
+        "system_name": "Col 132 Sector UG-H b25-1",
+        "distance_ly": 10.241755449506691
+      },
+      {
+        "economy": "HighTech",
+        "up_to": 4.8,
+        "system_id64": "688938427593",
+        "system_name": "Col 132 Sector BI-F b26-0",
+        "distance_ly": 14.342184010376522
+      },
+      {
+        "economy": "Military",
+        "up_to": 4.8,
+        "system_id64": "2887693313217",
+        "system_name": "Col 132 Sector UG-H b25-1",
+        "distance_ly": 10.241755449506691
+      },
+      {
+        "economy": "Tourism",
+        "up_to": 4.8,
+        "system_id64": "688938427593",
+        "system_name": "Col 132 Sector BI-F b26-0",
+        "distance_ly": 14.342184010376522
+      }
+    ]
+  }
+}

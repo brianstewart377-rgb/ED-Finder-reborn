@@ -6,7 +6,9 @@ import { queryKeys } from '$lib/api/query';
 import type { Id64 } from '$lib/domain/id64';
 
 export function createOpens(systems: () => readonly Id64[]) {
-  const every = $derived([...new Set(systems())]);
+  const every = $derived(
+    systems().filter((id, at, all) => all.indexOf(id) === at),
+  );
   const answers = createQueries(() => ({
     queries: every.map((id64) => ({
       queryKey: queryKeys.claimOpens(id64),
