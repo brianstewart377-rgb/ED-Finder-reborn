@@ -107,6 +107,7 @@ it uses:
 - edfinder_panels.py: what the panels over the game look like;
 - edfinder_planets.py: the planets of the system as a table, in the main window;
 - edfinder_carriers.py: when a carrier of yours leaves, and when it can jump again;
+- edfinder_bank.py: how long your carrier's bank lasts: never sent;
 - edfinder_unsold.py: what the samples on board would pay, and where to sell them;
 - edfinder_choices.py: the settings kept, the boxes and their words;
 - edfinder_sending.py: the queue and the sending of it, and the plugin's version;
@@ -165,7 +166,7 @@ def _own_file(name: str) -> Any:
 
 
 # The files nothing works without, each after those it uses: it finds them loaded.
-NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_unsold",
+NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank", "edfinder_unsold",
           "edfinder_choices", "edfinder_sending",
           "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
@@ -175,6 +176,7 @@ if WHOLE:
     import edfinder_settings_page as settings_page
     import edfinder_window as window
     import edfinder_wiring as wiring
+    from edfinder_bank import Banks
     from edfinder_carriers import Carriers
     from edfinder_choices import tell_of_the_new
     from edfinder_follow import FOLLOW_RECENT_SECONDS, Follower
@@ -231,6 +233,7 @@ def plugin_start3(plugin_dir: str) -> str:
                             _settings, _tell, _choice(), explore=_explore_choice(), carrier=_carrier_choice(),
                             unread=_unread(), kept=Taken(_config))
     wiring._sender.carriers = wiring._carriers
+    wiring._banks = wiring._sender.banks = Banks()
     if _explore_choice().on():
         wiring._sender.kept.begin(time.time())
     tell_of_the_new(_config(), _unread())

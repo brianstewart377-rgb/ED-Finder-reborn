@@ -25,6 +25,7 @@ from edfinder_choices import (
 from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, CODEX, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, Exploration, Place
 
 if TYPE_CHECKING:
+    from edfinder_bank import Banks
     from edfinder_carriers import Carriers
     from edfinder_life import Life
     from edfinder_missed import Taken
@@ -264,6 +265,8 @@ class Sender:
         self.life: "Optional[Life]" = None
         # And the clock of their carriers.
         self.carriers: "Optional[Carriers]" = None
+        # And how long the bank of each lasts, for this PC alone.
+        self.banks: "Optional[Banks]" = None
         self.explored: "deque[Exploration]" = deque()
         # A batch on its way: sent again as it was until the site has answered.
         self.explore_batch: Optional[ExplorationBatch] = None
