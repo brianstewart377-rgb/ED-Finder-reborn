@@ -191,7 +191,7 @@ describe('choosing a system', () => {
       screen.getByRole('heading', { name: 'Your systems' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('combobox', { name: 'System name' }),
+      screen.getByRole('combobox', { name: 'Plan any system' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });

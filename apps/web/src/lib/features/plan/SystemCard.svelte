@@ -86,10 +86,6 @@
   });
 
   const label = $derived(systemLabel(system));
-  const haulOf = (market: number) =>
-    resolve(
-      `/build/haul?system=${system.id64}&build=${market}` as '/build/haul',
-    );
   const plan = $derived(system.plan);
   const figures = createQuery(() => ({
     queryKey: [
@@ -226,7 +222,9 @@
         {@const share = percent(site.progress)}
         <li>
           <a
-            href={haulOf(site.market_id)}
+            href={resolve(
+              `/build/haul?system=${system.id64}&build=${site.market_id}` as '/build/haul',
+            )}
             aria-label={`${site.name}, ${share}%: its goods in Haul`}
             title="Its goods in Haul"
             >{#if gauges}<Gauge
