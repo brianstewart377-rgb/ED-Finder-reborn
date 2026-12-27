@@ -35,7 +35,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from edfinder_api.cpe import Body, Site
+from edfinder_api.cpe import Body, Site, place_of
 from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.cpe.goods import CLOSED_AT_FIRST, market_openers
@@ -136,12 +136,15 @@ class Build:
 class Asked:
     """A target, with the port it means worked out: the body, which of its
     ports (``main`` only where the body has no port yet), and the kept port's
-    site id where there is one."""
+    site id where there is one. ``body_ref`` is the star for its belt, whose
+    builds count there; ``built_at``: where a port that is not there yet is to
+    stand, the star or the belt that was asked for."""
 
     target: Target
     body_ref: str
     port: str
     site_id: str | None
+    built_at: str | None = None
 
 
 @dataclass
@@ -272,6 +275,7 @@ def resolve_targets(problem: Problem, options: Options, kept: Kept) -> list[Aske
     """Work out which port each target means, and refuse what cannot be
     asked."""
     bodies = {body.body_ref for body in problem.bodies}
+    at = place_of(problem.economy_bodies)
     sites = {site.site_id: site for site in kept.sites}
     set_aside = {site.site_id for site in problem.sites} - set(sites)
     asked: list[Asked] = []
@@ -284,15 +288,17 @@ def resolve_targets(problem: Problem, options: Options, kept: Kept) -> list[Aske
                 raise BadRequest(f"Target port {target.site_id!r} {reason}.")
             if not planner_facilities()[site.facility_id].is_port:
                 raise BadRequest(f"Target {target.site_id!r} is not a port.")
-            if kept.top.get((site.body_ref, site.slot_kind)) != site.site_id:
+            home = at.get(site.body_ref, site.body_ref)
+            if kept.top.get((home, site.slot_kind)) != site.site_id:
                 raise BadRequest(
                     f"Target port {target.site_id!r} does not lead at its body, so nothing built "
                     "can change its market. Name the port that leads there.")
-            asked.append(Asked(target, site.body_ref, site.slot_kind, site.site_id))
+            asked.append(Asked(target, home, site.slot_kind, site.site_id))
             continue
         ref = target.body_ref
         if ref not in bodies:
             raise BadRequest(f"Target body {ref!r} is not in the plan.")
+        built_at, ref = ref, at.get(ref, ref)
         orbital, surface = kept.top.get((ref, ORBITAL)), kept.top.get((ref, SURFACE))
         if target.port == "main":
             if orbital is not None:
@@ -300,15 +306,15 @@ def resolve_targets(problem: Problem, options: Options, kept: Kept) -> list[Aske
             elif surface is not None:
                 asked.append(Asked(target, ref, SURFACE, surface))
             else:
-                asked.append(Asked(target, ref, "main", None))
+                asked.append(Asked(target, ref, "main", None, built_at))
         elif target.port == ORBITAL:
             if orbital is None and surface is not None:
                 raise BadRequest(
                     f"Body {ref!r} has a ground port and no orbital one. A new orbital port would "
                     "take over as its main port, which the solver does not plan. Name the ground port.")
-            asked.append(Asked(target, ref, ORBITAL, orbital))
+            asked.append(Asked(target, ref, ORBITAL, orbital, built_at))
         else:
-            asked.append(Asked(target, ref, SURFACE, surface))
+            asked.append(Asked(target, ref, SURFACE, surface, built_at))
     seen: dict[str, set[str]] = defaultdict(set)
     for item in asked:
         if item.port in seen[item.body_ref]:
@@ -329,6 +335,10 @@ class _Builder:
                  asked: Sequence[Asked]) -> None:
         self.problem, self.options, self.kept, self.probes, self.asked = problem, options, kept, probes, asked
         self.catalogue = planner_facilities()
+        self.at_star = place_of(problem.economy_bodies)
+        self.belts: dict[str, list[str]] = defaultdict(list)
+        for belt, star in self.at_star.items():
+            self.belts[star].append(belt)
         self.lp = Lp()
         self.columns: dict[Build, int] = {}
         self.gain: Terms = defaultdict(float)
@@ -351,6 +361,11 @@ class _Builder:
         self.gone: dict[tuple[str, str], list[int]] = defaultdict(list)
         for column, site in self.removals.items():
             self.gone[(site.body_ref, site.slot_kind)].append(column)
+
+    def home(self, ref: str) -> str:
+        """The body whose port and links a build at this place belongs to: the
+        star, for its belt. Slots alone go by the place itself."""
+        return self.at_star.get(ref, ref)
 
     # -- what may be built where ------------------------------------------------
 
@@ -392,6 +407,7 @@ class _Builder:
         return not body.is_belt
 
     def has_port(self, ref: str, kind: str | None = None) -> bool:
+        ref = self.home(ref)
         if kind is not None:
             return (ref, kind) in self.kept.top
         return (ref, ORBITAL) in self.kept.top or (ref, SURFACE) in self.kept.top
@@ -404,7 +420,7 @@ class _Builder:
         watched = {item.body_ref for item in self.asked}
         if self.options.protect_other_ports:
             watched.update(ref for ref, _ in self.kept.top)
-        watched.update(ref for ref, _ in self.gone)
+        watched.update(self.home(ref) for ref, _ in self.gone)
         self.shared: dict[tuple[str, bool], list[tuple[str, int]]] = defaultdict(list)
         for (ref, kind), room in self.free.items():
             if ref not in watched and not self.bodies[ref].is_belt:
@@ -419,8 +435,8 @@ class _Builder:
         together = {(ref, kind) for (kind, _), bodies in self.shared.items() for ref, _ in bodies}
         self.leads: dict[tuple[str, str], list[int]] = defaultdict(list)
         for (ref, kind), room in self.free.items():
-            body, guess = self.bodies[ref], self.guessed(ref, kind)
-            may_lead = (not self.has_port(ref) and ref not in self.orbit_stays_empty
+            body, guess, home = self.bodies[ref], self.guessed(ref, kind), self.home(ref)
+            may_lead = (not self.has_port(ref) and home not in self.orbit_stays_empty
                         if kind == ORBITAL else not self.has_port(ref, SURFACE))
             for facility_id in candidates:
                 template = self.catalogue[facility_id]
@@ -432,10 +448,10 @@ class _Builder:
                 elif may_lead:
                     column = self.lp.column(1)
                     self.columns[Build(facility_id, ref, kind, "port", guess)] = column
-                    self.leads[(ref, kind)].append(column)
+                    self.leads[(home, kind)].append(column)
         if self.options.nested_ports:
             for (ref, kind), room in self.free.items():
-                if not (self.has_port(ref, kind) or self.leads.get((ref, kind))):
+                if not (self.has_port(ref, kind) or self.leads.get((self.home(ref), kind))):
                     continue
                 for facility_id in candidates:
                     if (self.catalogue[facility_id].is_port and not is_big_port(facility_id)
@@ -470,14 +486,15 @@ class _Builder:
             gone = self.gone.get(place, ())
             self.lp.row({**{column: 1 for column in self.at[place]}, **{column: -1 for column in gone}},
                         most=room - len(gone))
-            leads = self.leads.get(place, [])
-            if leads:
-                self.lp.row({column: 1 for column in leads}, most=1)
+            leads = self.leads.get((self.home(place[0]), place[1]), [])
             nested = [column for build, column in self.columns.items()
                       if build.role == "nested_port" and (build.body_ref, build.kind) == place]
             if nested and not self.has_port(*place):
                 # A nested port needs the port that leads it.
                 self.lp.row({**{column: 1 for column in nested}, **{column: -room for column in leads}}, most=0)
+        for leads in self.leads.values():
+            # One port leads at a body: a star and its belts have one together.
+            self.lp.row({column: 1 for column in leads}, most=1)
         for (kind, guess), bodies in self.shared.items():
             # What is counted ANYWHERE, with whatever else goes on those
             # bodies, fits their free slots taken together.
@@ -620,7 +637,8 @@ class _Builder:
                 continue
 
             def opens(facility_id: str, ref: str | None, at: str = item.body_ref) -> bool:
-                return facility_id in openers["system"] or (facility_id in openers["linked"] and ref == at)
+                return facility_id in openers["system"] or (
+                    facility_id in openers["linked"] and ref is not None and self.home(ref) == at)
 
             # (As closed_markets counts them: every build of the plan that is not demolished.)
             there = [site.site_id for site in self.kept.sites
@@ -634,12 +652,13 @@ class _Builder:
     # -- the markets ------------------------------------------------------------
 
     def local(self, ref: str, kinds: Sequence[str], economy: str) -> dict[int, int]:
-        """What the new senders at this body send its port."""
+        """What the new senders at this body, or in its belts, send its port."""
+        places = (ref, *self.belts.get(ref, ()))
         return {**{column: self.sends[column][economy]
-                   for kind in kinds for column in self.at.get((ref, kind), ())
+                   for place in places for kind in kinds for column in self.at.get((place, kind), ())
                    if column in self.sends and economy in self.sends[column]},
                 **{column: -self.lost_links[column][economy]
-                   for kind in kinds for column in self.gone.get((ref, kind), ())
+                   for place in places for kind in kinds for column in self.gone.get((place, kind), ())
                    if economy in self.lost_links[column]}}
 
     def weak_links(self, ref: str, economy: str) -> Linear:
@@ -648,9 +667,9 @@ class _Builder:
         already = sum(count for (body, name), count in self.kept.weak_senders.items()
                       if name == economy and body != ref)
         return Linear({**{column: self.weak for build, column in self.columns.items()
-                          if build.body_ref != ref and economy in self.sends.get(column, ())},
+                          if self.home(build.body_ref) != ref and economy in self.sends.get(column, ())},
                        **{column: -self.weak for column, site in self.removals.items()
-                          if site.body_ref != ref and economy in self.lost_links[column]}},
+                          if self.home(site.body_ref) != ref and economy in self.lost_links[column]}},
                       self.weak * already)
 
     def kept_links(self, ref: str, kinds: Sequence[str], economy: str) -> int:
@@ -666,7 +685,7 @@ class _Builder:
         engine's number for this economy (``numbers`` gives them by port type)."""
         return {column: numbers(build.facility_id).get(economy, 0)
                 for build, column in self.columns.items()
-                if build.role == "port" and (build.body_ref, build.kind) == (ref, kind)}
+                if build.role == "port" and (self.home(build.body_ref), build.kind) == (ref, kind)}
 
     def market(self, ref: str, port: str, site_id: str | None) -> dict[str, Linear]:
         """One port's economies after the plan, each as a sum of the
@@ -702,7 +721,7 @@ class _Builder:
                 total.add(self.founded(ref, ORBITAL, lambda p: self.probes.own(p, ref, ORBITAL), economy))
                 total.add(self.local(ref, KINDS, economy))
                 for build, column in self.columns.items():
-                    if build.role == "port" and (build.body_ref, build.kind) == (ref, SURFACE):
+                    if build.role == "port" and (self.home(build.body_ref), build.kind) == (ref, SURFACE):
                         own = self.probes.own(build.facility_id, ref, SURFACE).get(economy, 0)
                         below = self.below_orbit(ref, column)
                         total.add({column: own})
@@ -732,10 +751,11 @@ class _Builder:
             ref = item.body_ref
             if item.site_id is None:
                 kinds = KINDS if item.port == "main" else (item.port,)
-                wanted = [column for kind in kinds for column in self.leads.get((ref, kind), ())]
+                wanted = [column for build, column in self.columns.items() if build.role == "port"
+                          and build.kind in kinds and build.body_ref == item.built_at]
                 if not wanted:
                     raise BadRequest(
-                        f"No port can be built at body {ref!r} for a target: it has no free slot "
+                        f"No port can be built at body {item.built_at!r} for a target: it has no free slot "
                         "of a known count that a port may take.")
                 self.lp.row({column: 1 for column in wanted}, least=1)
             port = Watched(ref, item.port, item.site_id, self.market(ref, item.port, item.site_id), item)
