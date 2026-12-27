@@ -53,7 +53,7 @@ const subscription = () =>
     options: { applicationServerKey: phone.has.key },
     toJSON: () => ({
       endpoint: phone.has!.endpoint,
-      keys: { p256dh: 'the-key', auth: 'the-secret' },
+      keys: { p256dh: 'the-key=', auth: 'the-secret==' },
     }),
     unsubscribe: async () => {
       phone.has = null;
