@@ -19,7 +19,7 @@
     percent,
   } from '$lib/features/exobiology/exobiology';
   import { leg } from '$lib/features/exobiology/good-order';
-  import { credits } from '$lib/features/exobiology/my-samples';
+  import { counted, credits } from '$lib/features/exobiology/my-samples';
   import { ago } from '$lib/words/ago';
   import { lightYears } from '$lib/features/haul/haul';
   import { seenWords } from '$lib/features/ports/ports';
@@ -142,7 +142,7 @@
   const together = $derived(
     [
       ...(planets.length > LINES
-        ? [`and ${planets.length - LINES} more planets`]
+        ? [`and ${counted(planets.length - LINES, 'more planet')}`]
         : []),
       ...(planets.length > 1 && worth > 0
         ? [`${millions(worth, 0)} together`]

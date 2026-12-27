@@ -348,6 +348,7 @@ describe('What a member meets first', () => {
           cy.contains('4 planets here are worth a landing').should(
             'be.visible',
           );
+          cy.contains('and 1 more planet, 186 M together').should('exist');
           // They are there: only where to sell has a key for EDMC.
           cy.get(`button[aria-label$=": ${here.system.name}"]`).should(
             'not.exist',
