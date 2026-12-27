@@ -236,6 +236,13 @@
   {/if}
 {/snippet}
 
+{#snippet what()}
+  <p>
+    “Your carrier can jump again” and “Your claim runs out in 2 days”. Each
+    comes once, also when your browser is shut.
+  </p>
+{/snippet}
+
 <section
   class="identity-panel"
   aria-labelledby="phone-messages-heading"
@@ -250,6 +257,7 @@
   {:else}
     <div class:waiting={!answer} aria-hidden={answer ? undefined : 'true'}>
       {#if !drawn.ready}
+        {@render what()}
         <p>This is not there yet.</p>
       {:else}
         {#if mine}
@@ -300,10 +308,7 @@
             visit, or 90 days after you signed in.
           </p>
         {:else}
-          <p>
-            “Your carrier can jump again” and “Your claim runs out in 2 days”.
-            Each comes once, also when your browser is shut.
-          </p>
+          {@render what()}
           {#if !phone}
             {#if others.length === 0}
               <p>Open this page on your phone and switch them on there.</p>
