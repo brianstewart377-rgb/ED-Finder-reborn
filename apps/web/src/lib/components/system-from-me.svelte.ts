@@ -17,7 +17,7 @@ export interface Away {
   /** "you", "Test Commander One", "carrier AAA-000", "Sol". */
   from: string;
   ly: number;
-  /** Where that is, and how long ago they were seen there: "Achenar, 3 weeks
+  /** Where that is, and how long ago they were seen there: "Achenar, 21 days
    * ago". */
   where: string;
 }

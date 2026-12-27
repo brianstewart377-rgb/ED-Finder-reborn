@@ -135,7 +135,7 @@ describe('how far a system is from the member', () => {
       return screen.getByRole('tooltip').textContent;
     };
     expect(await behind('From Test Commander One')).toBe(
-      'Achenar, 3 weeks ago.',
+      'Achenar, 21 days ago.',
     );
     expect(await behind('From carrier ABC-011')).toBe(
       'Achenar, seen 2 hours ago.',
