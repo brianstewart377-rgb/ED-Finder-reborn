@@ -85,8 +85,7 @@ describe('how many results are shown, and of how many', () => {
           offset,
         },
       });
-      expect(container).toHaveTextContent('');
-      expect(container).not.toHaveTextContent('Showing');
+      expect(container.textContent?.trim()).toBe('');
     },
   );
 
