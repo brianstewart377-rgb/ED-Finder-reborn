@@ -58,7 +58,9 @@
      push them up under the bar above them. */
   :global(.product-page) ~ .words-foot {
     position: relative;
-    margin-top: -3.5rem;
+    /* No wider than its link: beside it Plan's columns go on, and are pressed. */
+    width: fit-content;
+    margin: -3.5rem auto 0;
   }
   button {
     min-height: 2.25rem;

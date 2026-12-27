@@ -28,6 +28,7 @@ import '../journeys/map';
 import '../journeys/first-page';
 import '../journeys/notes';
 import '../journeys/words';
+import '../journeys/phone-back';
 import '../journeys/claiming';
 import '../journeys/factions';
 import '../journeys/plan';
