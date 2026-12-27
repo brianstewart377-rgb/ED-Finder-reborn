@@ -285,7 +285,7 @@ export const GLOSSARY = {
   ),
   'on-board': entry(
     'On board',
-    'Not sold yet. Lose your ship and you lose all of it.',
+    'Not sold yet, as far as ED-Finder was sent your sales. Lose your ship and you lose all of it.',
     'exobiology',
   ),
 

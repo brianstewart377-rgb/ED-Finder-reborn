@@ -67,7 +67,15 @@ and exobiology, so that the site is a one-stop shop. In this order:
   Exobiology page has a second view: what a commander would lose by dying now,
   the samples on board, and income by month, from the uploaded journals. A
   planet already sampled is left off the target list. What a scan pays is an
-  estimate, and what a death takes is what players report.
+  estimate, and what a death takes is what players report. **After the maths
+  check of 27 December:** samples sold on a PC that sends no exploration stay on
+  board here. As long as such a PC was played on after the oldest of them was
+  taken, the page, Home and EDMC (plugin 0.25.0) name it and say that they may be
+  sold; the sum stays. Since when a PC does not send is kept in `plugin_heard`, and
+  so outlives a start of the API. A sample that a death took is no longer counted
+  as one that could be in a later sale, so more sales of samples "not in your
+  journals" are found. Scans are counted before a hired pilot's share, as samples
+  are. One whose three scans are taken and which the game has not analysed yet says so.
 - **5. The flight log (22 December, built).** The sending (plugin 0.6.0):
   a tick-box, "Send my exploration to ED-Finder", off until the member ticks
   it. It sends jumps, scans, mapping, samples, and sales of both, about every
