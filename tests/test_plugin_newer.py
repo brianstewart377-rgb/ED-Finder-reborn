@@ -165,6 +165,13 @@ def test_what_was_said_before_that_is_there_too_and_no_line_makes_the_window_wid
         assert 0 < int(edmc.ui[line]["wraplength"]) <= 420, line
 
 
+@pytest.mark.parametrize("scaling, wide", [(4 / 3, 420), (2.0, 630), (8 / 3, 840), (1.0, 420), ("", 420)])
+def test_with_larger_letters_a_line_is_wider_and_no_word_is_cut(scaling, wide):
+    """At "UI scale" 150 a line of 420 pixels ended in the middle of "more"."""
+    widget = types.SimpleNamespace(tk=types.SimpleNamespace(call=lambda *asked: {("tk", "scaling"): scaling}[asked]))
+    assert plugin.wiring.scaled(widget, 420) == wide
+
+
 def test_what_must_be_read_stays_under_the_buttons_until_ok_and_goes_when_the_box_is_ticked(edmc, monkeypatch):
     ui = edmc.ui
     assert not ui["unread"].shown

@@ -30,7 +30,7 @@ ROUTERS = Path(auth.__file__).resolve().parent / "routers"
 @pytest.fixture
 def ask(monkeypatch):
     """Ask who is signed in, as a page shown for somebody would."""
-    async def load_session(_pool, token, *, rotate=False, asked_from=''):
+    async def load_session(_pool, token, *, rotate=False):
         account = {"mine": MINE, "theirs": THEIRS}.get(token)
         now = datetime.now(timezone.utc)
         return account and auth.SessionAuthentication(

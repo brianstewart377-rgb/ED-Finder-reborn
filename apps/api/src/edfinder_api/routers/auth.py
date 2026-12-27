@@ -37,7 +37,7 @@ from edfinder_api.auth import (
 )
 from edfinder_api.config import limiter, settings, trusted_client_address
 from edfinder_api.deps import get_pool, secrets_equal
-from edfinder_api import changes, invites, just_replaced, members
+from edfinder_api import changes, invites, members
 from edfinder_api.changes import Changes
 from edfinder_api.haul import carrier_runner, frontier_link as carrier_keys
 from edfinder_api.journal.commanders import (
@@ -1125,9 +1125,6 @@ async def auth_logout(
     require_same_origin(request)
     raw_session = request.cookies.get(settings.auth_session_cookie_name, '')
     if raw_session:
-        digest = token_digest(raw_session)
-        # The key that has just taken its place, where the browser never got it.
-        follower = just_replaced.follower(digest)
         async with pool.acquire() as conn:
             async with conn.transaction():
                 account_id = await conn.fetchval(
@@ -1137,11 +1134,11 @@ async def auth_logout(
                         session_state = 'REVOKED',
                         revoked_at = NOW(),
                         revocation_reason = 'logout'
-                    WHERE session_token_sha256 = ANY($1::bytea[])
+                    WHERE session_token_sha256 = $1
                       AND session_state = 'ACTIVE'
                     RETURNING account_id
                     """,
-                    [digest] if follower is None else [digest, follower],
+                    token_digest(raw_session),
                 )
                 if account_id is not None:
                     await write_security_audit_event(

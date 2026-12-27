@@ -12,8 +12,7 @@ from typing import Any, Optional
 import asyncpg
 from fastapi import HTTPException, Request, Response
 
-from edfinder_api import just_replaced
-from edfinder_api.config import settings, trusted_client_address
+from edfinder_api.config import settings
 from edfinder_api.state import get_pool_singleton
 
 
@@ -48,11 +47,8 @@ class AuthenticatedUser:
 @dataclass(frozen=True)
 class SessionAuthentication:
     user: AuthenticatedUser
-    # A key the browser is to keep from now on; None: the one it has.
     rotated_token: Optional[str]
     absolute_expires_at: datetime
-    # They came with the key that was changed within the last minute.
-    by_old_key: bool = False
 
 
 # "Last seen" is written at most this often. Every request of a signed-in member
@@ -112,98 +108,85 @@ async def write_security_audit_event(
     )
 
 
-# $1: what the key is known by, $2: now.
-_SESSION_SQL = """
-SELECT
-    sessions.session_id,
-    sessions.account_id,
-    sessions.last_authenticated_at AS recent_auth_at,
-    sessions.created_at AS lineage_created_at,
-    sessions.token_issued_at AS rotation_anchor,
-    sessions.last_seen_at,
-    sessions.recent_auth_expires_at,
-    sessions.absolute_expires_at,
-    commander.commander_name,
-    (
-        -- Every commander the account holds, in a steady order
-        -- (not by sign-in time, which changes at each sign-in).
-        SELECT array_agg(
-            listed.commander_name
-            ORDER BY listed.commander_name, listed.commander_id
-        )
-        FROM v3_identity.account_commander_access AS listed_access
-        JOIN v3_identity.commander AS listed
-          ON listed.commander_id = listed_access.commander_id
-        WHERE listed_access.account_id = sessions.account_id
-          AND listed_access.access_role = 'OWNER'
-          AND listed_access.revoked_at IS NULL
-          AND listed.commander_state = 'ACTIVE'
-    ) AS commander_names,
-    EXISTS (
-        SELECT 1
-        FROM v3_identity.account_role AS account_role
-        JOIN v3_identity.role AS role
-          ON role.role_id = account_role.role_id
-        WHERE account_role.account_id = sessions.account_id
-          AND account_role.revoked_at IS NULL
-          AND role.public_code = 'OWNER'
-    ) AS is_owner
-FROM v3_identity.session AS sessions
-JOIN v3_identity.account AS account
-  ON account.account_id = sessions.account_id
- AND account.account_state = 'ACTIVE'
-LEFT JOIN LATERAL (
-    SELECT commander.commander_name
-    FROM v3_identity.account_commander_access AS access
-    JOIN v3_identity.commander AS commander
-      ON commander.commander_id = access.commander_id
-    WHERE access.account_id = sessions.account_id
-      AND access.revoked_at IS NULL
-      AND commander.commander_state = 'ACTIVE'
-    ORDER BY
-        CASE access.access_role WHEN 'OWNER' THEN 0 ELSE 1 END,
-        access.granted_at DESC,
-        commander.commander_id
-    LIMIT 1
-) AS commander ON TRUE
-WHERE sessions.session_token_sha256 = $1
-  AND sessions.session_state = 'ACTIVE'
-  AND sessions.idle_expires_at > $2
-  AND sessions.absolute_expires_at > $2
-"""
-
-
 async def load_session(
     pool: asyncpg.Pool,
     raw_token: str,
     *,
     rotate: bool = False,
-    asked_from: str = '',
 ) -> Optional[SessionAuthentication]:
     """Load one valid opaque session, note now and then that it was seen, and
     optionally rotate it. The row is locked only where it may be rotated:
-    locking it is a write as well. A key that was changed within the last minute
-    stands for the one that took its place (just_replaced.py); ``asked_from`` is
-    the address the question comes from."""
+    locking it is a write as well."""
     if not raw_token:
         return None
 
-    digest = token_digest(raw_token)
     now = datetime.now(timezone.utc)
     rotation_cutoff = now - timedelta(seconds=settings.auth_session_rotation_seconds)
     async with pool.acquire() as conn:
         async with conn.transaction():
             record = await conn.fetchrow(
-                _SESSION_SQL + ('FOR UPDATE OF sessions' if rotate else ''),
-                digest,
+                f"""
+                SELECT
+                    sessions.session_id,
+                    sessions.account_id,
+                    sessions.last_authenticated_at AS recent_auth_at,
+                    sessions.created_at AS lineage_created_at,
+                    sessions.token_issued_at AS rotation_anchor,
+                    sessions.last_seen_at,
+                    sessions.recent_auth_expires_at,
+                    sessions.absolute_expires_at,
+                    commander.commander_name,
+                    (
+                        -- Every commander the account holds, in a steady order
+                        -- (not by sign-in time, which changes at each sign-in).
+                        SELECT array_agg(
+                            listed.commander_name
+                            ORDER BY listed.commander_name, listed.commander_id
+                        )
+                        FROM v3_identity.account_commander_access AS listed_access
+                        JOIN v3_identity.commander AS listed
+                          ON listed.commander_id = listed_access.commander_id
+                        WHERE listed_access.account_id = sessions.account_id
+                          AND listed_access.access_role = 'OWNER'
+                          AND listed_access.revoked_at IS NULL
+                          AND listed.commander_state = 'ACTIVE'
+                    ) AS commander_names,
+                    EXISTS (
+                        SELECT 1
+                        FROM v3_identity.account_role AS account_role
+                        JOIN v3_identity.role AS role
+                          ON role.role_id = account_role.role_id
+                        WHERE account_role.account_id = sessions.account_id
+                          AND account_role.revoked_at IS NULL
+                          AND role.public_code = 'OWNER'
+                    ) AS is_owner
+                FROM v3_identity.session AS sessions
+                JOIN v3_identity.account AS account
+                  ON account.account_id = sessions.account_id
+                 AND account.account_state = 'ACTIVE'
+                LEFT JOIN LATERAL (
+                    SELECT commander.commander_name
+                    FROM v3_identity.account_commander_access AS access
+                    JOIN v3_identity.commander AS commander
+                      ON commander.commander_id = access.commander_id
+                    WHERE access.account_id = sessions.account_id
+                      AND access.revoked_at IS NULL
+                      AND commander.commander_state = 'ACTIVE'
+                    ORDER BY
+                        CASE access.access_role WHEN 'OWNER' THEN 0 ELSE 1 END,
+                        access.granted_at DESC,
+                        commander.commander_id
+                    LIMIT 1
+                ) AS commander ON TRUE
+                WHERE sessions.session_token_sha256 = $1
+                  AND sessions.session_state = 'ACTIVE'
+                  AND sessions.idle_expires_at > $2
+                  AND sessions.absolute_expires_at > $2
+                {'FOR UPDATE OF sessions' if rotate else ''}
+                """,
+                token_digest(raw_token),
                 now,
             )
-            by_old_key = False
-            if record is not None:
-                just_replaced.arrived(digest)
-            elif (follower := just_replaced.follower(digest)) is not None:
-                by_old_key = True
-                record = await conn.fetchrow(_SESSION_SQL, follower, now)
             if record is None:
                 return None
 
@@ -214,9 +197,7 @@ async def load_session(
             )
             rotated_token: Optional[str] = None
 
-            if by_old_key:
-                rotated_token = just_replaced.key_again(digest, asked_from) if rotate else None
-            elif rotate and record['rotation_anchor'] <= rotation_cutoff:
+            if rotate and record['rotation_anchor'] <= rotation_cutoff:
                 rotated_token = new_session_token()
                 new_session_id = uuid.uuid4()
                 await conn.execute(
@@ -263,7 +244,6 @@ async def load_session(
                     now,
                     new_session_id,
                 )
-                just_replaced.replaced(digest, token_digest(rotated_token), rotated_token, asked_from)
                 await write_security_audit_event(
                     conn,
                     event_type='session.rotated',
@@ -289,7 +269,6 @@ async def load_session(
         user=user_from_record(record),
         rotated_token=rotated_token,
         absolute_expires_at=absolute_expires_at,
-        by_old_key=by_old_key,
     )
 
 
@@ -303,7 +282,7 @@ async def get_request_authentication(
     if session_pool is None:
         return None
     raw_token = request.cookies.get(settings.auth_session_cookie_name, '')
-    return await load_session(session_pool, raw_token, rotate=rotate, asked_from=trusted_client_address(request))
+    return await load_session(session_pool, raw_token, rotate=rotate)
 
 
 # The site's own pages say, with every request, which member they are showing.
@@ -337,9 +316,7 @@ async def get_request_user(request: Request, *, lately: bool = False) -> Optiona
         if authentication is None:
             return None
         user = authentication.user
-        # An old key has its one minute, and not another one here.
-        if not authentication.by_old_key:
-            _lately[cookie] = (now + LATELY_SECONDS, user)
+        _lately[cookie] = (now + LATELY_SECONDS, user)
     shown_for = request.headers.get(SHOWN_FOR)
     if shown_for and shown_for.strip().lower() != str(user.account_id):
         raise HTTPException(403, SOMEBODY_ELSE, headers={SHOWN_FOR: 'somebody-else'})

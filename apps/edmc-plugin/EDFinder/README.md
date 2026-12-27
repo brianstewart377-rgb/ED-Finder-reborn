@@ -273,7 +273,9 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
   While there is something to do in the system this has the screen, and the tracker's waits: there
-  is only ever one of the two. It is not there while you are docked. The older EDMCOverlay has
+  is only ever one of the two. With stops to buy at it is the other way round: the next stop stays,
+  with the best planet of the system in one line below it, until you map or sample a planet. It is
+  not there while you are docked. The older EDMCOverlay has
   the first of these in plain lines, low on the right.
   - **The planet you are at**, or have just mapped: whether anyone has walked there, each kind of
     life with a box for each of its three samples, and what it pays. Where nobody has walked the

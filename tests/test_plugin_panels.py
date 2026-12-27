@@ -271,6 +271,40 @@ def test_only_one_of_the_two_panels_is_there(flying):
     assert "Buy here" in said and "784 t" in said and "Still needed" in said and said.count("Steel") == 1
 
 
+def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying, modern):
+    shopping = [True]
+    flying.build.tracker.route = types.SimpleNamespace(shopping=lambda: shopping[0])
+    a_build(flying.view, mark="", stop=plugin.route.Said("Next stop 1 of 3: Dawes Hub", "Achenar", "Buy Steel 480 t", "Achenar"))
+    flying.look()
+    said = words(flying.screen, "edfinder-tracker-")
+    assert "Next stop 1 of 3: Dawes Hub" in said and not words(flying.screen)
+    # The best planet waits in a line; what to load would be another thing to do than the stop.
+    assert said[-2:] == ["Life here too: A 2", "likely 104 M"] and "Buy here" not in said
+    # At the planet that the site is on it is the same; mapped, the planet is what they are there for.
+    flying.say(near(2))
+    flying.look()
+    assert "Life here too: A 2" in words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
+    flying.say(mapped(2, "Stratum"))
+    flying.look()
+    assert words(flying.screen)[0] == "A 2" and not words(flying.screen, "edfinder-tracker-")
+    # And with the tracker's panel switched off nothing else would say the stop, so the planets are there.
+    flying.say(jumped(), *THE_SYSTEM)
+    flying.look()
+    assert not words(flying.screen)
+    flying.build.choices[over.ON_SETTING] = ""
+    flying.look()
+    assert "A 2" in words(flying.screen)
+    flying.build.choices[over.ON_SETTING], shopping[0] = over.YES, False
+    flying.look()
+    assert "A 2" in words(flying.screen) and not words(flying.screen, "edfinder-tracker-")
+
+
+def test_a_planet_nobody_has_counted_is_not_said_to_have_life(flying):
+    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=None))
+    flying.look()
+    assert words(flying.screen)[:3] == ["Life not counted yet", "A 1", "not counted"]
+
+
 def test_the_clock_is_there_with_a_build_and_alone(flying):
     flying.say(jumped())
     flying.carriers.line({"event": "CarrierJumpRequest", "timestamp": AT, "CarrierID": 1, "SystemName": "Sol",

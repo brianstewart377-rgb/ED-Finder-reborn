@@ -312,7 +312,8 @@ def system_panel(told: Told) -> Panel:
         if told.here is None:
             # Else "104 M ×5" could be taken for five times that.
             counted_in = any(spot.walked is False and spot.in_short for spot in told.spots[:SPOTS_SHOWN])
-            panel.pair(told.nothing[:1].upper() + told.nothing[1:] or "Planets with life", "×5 counted in" if counted_in else "", QUIET, GREEN)
+            panel.pair(told.nothing[:1].upper() + told.nothing[1:] or (
+                "Planets with life" if told.spots[0].left else "Life not counted yet"), "×5 counted in" if counted_in else "", QUIET, GREEN)
         _spots(panel, told.spots, told.more, told.here is not None)
     elif told.nothing:
         panel.rule()
@@ -330,8 +331,8 @@ def system_panel(told: Told) -> Panel:
 GOODS_SHOWN, LOADS_SHOWN = 5, 4
 
 
-def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "") -> Panel:
-    """``view`` is tracker.py's ``View``."""
+def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", spots: "tuple[Spot, ...]" = ()) -> Panel:
+    """``view`` is tracker.py's ``View``; ``spots``: planets with life that wait for this, in a line."""
     panel, stop = Panel(), view.stop
     done = view.other or view.progress is None or not view.rows
     if not done:
@@ -349,10 +350,13 @@ def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "") -
     if stop is not None:
         panel.rule()
         _stop(panel, stop)
-    if not done and (stop is None or view.mark):
+    if not done and view.says_load():
         _loads(panel, view)
     if not done and stop is None:
         _needed(panel, view)
+    if spots and spots[0].left:
+        panel.rule()
+        panel.pair("Life here too: %s" % spots[0].name, spots[0].in_short or _signals(spots[0].left), QUIET)
     _foot(panel, clocks, unsold)
     return panel
 

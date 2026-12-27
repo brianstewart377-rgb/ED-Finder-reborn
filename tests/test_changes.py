@@ -196,7 +196,7 @@ def site(monkeypatch):
     was asked of the database; ``site.sessions``: who is signed in, by cookie."""
     looked_up, sessions, clock = [], {"mine": ONE, "theirs": TWO}, SimpleNamespace(now=1000.0)
 
-    async def load_session(_pool, token, *, rotate=False, asked_from=''):
+    async def load_session(_pool, token, *, rotate=False):
         looked_up.append(token)
         account, now = sessions.get(token), datetime.now(timezone.utc)
         return account and auth.SessionAuthentication(

@@ -1009,6 +1009,26 @@ def test_the_window_names_the_site_from_the_docking_and_clears_on_leaving():
     assert watcher.entry(real, is_beta=True) is False
 
 
+def test_a_ship_that_was_docked_already_is_known_to_be():
+    """The game writes no Docked line for it: a session that starts at the site, EDMC started later
+    than the game, and a carrier that jumped with the ship on it."""
+    real = depot()
+    site = docked_at(real["MarketID"])
+    for kind in ("Location", "StartUp", "CarrierJump"):
+        watcher = plugin.Watcher()
+        watcher.entry({**site, "event": kind, "Docked": True})
+        watcher.entry(real)
+        assert watcher.in_dock and watcher.site_lines[0].startswith("Construction site: "), kind
+        # Back somewhere else after the game was shut.
+        watcher.entry({"event": kind, "Docked": False})
+        assert not watcher.in_dock and watcher.site_lines == ("", ""), kind
+    # In a station's halls: the ship has not moved.
+    watcher.entry(site)
+    watcher.entry(real)
+    watcher.entry({**site, "event": "Location", "OnFoot": True, "Docked": False})
+    assert watcher.site_lines[0].startswith("Construction site: ")
+
+
 def test_the_window_says_how_many_trips_the_site_needs_in_the_ship_flown():
     # Two real Loadout lines: a Viper with 6 t of hold and a Lakon miner with 257 t.
     viper, lakon = loadouts()

@@ -83,6 +83,8 @@ def changes_what_is_on_board(entry: Any) -> bool:
 
 # -- whether they are docking -------------------------------------------------------------
 
+# These say so with ``Docked``. EDMC makes the last, when it is started with the game running.
+ALSO_DOCKED = ("Location", "CarrierJump", "StartUp")
 DOCKING = ("DockingRequested", "DockingGranted")
 DOCKING_IS_OVER = ("Docked", "DockingCancelled", "DockingDenied", "DockingTimeout", "Undocked", "SupercruiseEntry",
                    "StartJump", "FSDJump", "Died", "Resurrect", "LoadGame", "Location", "Shutdown", "ShutDown")
@@ -115,20 +117,22 @@ class Watcher:
         if not isinstance(entry, dict):
             return False
         kind = entry.get("event")
-        if kind in ("Docked", "Undocked", "Location", *ARRIVED):
-            self.in_dock = kind == "Docked" or (kind == "Location" and entry.get("Docked") is True)
+        # A ship that starts docked, or whose carrier has jumped with it, gets no Docked line.
+        docked = kind == "Docked" or (kind in ALSO_DOCKED and entry.get("Docked") is True)
+        if docked or kind in ("Undocked", *ALSO_DOCKED, *ARRIVED):
+            self.in_dock = docked
         if kind in DOCKING or kind in DOCKING_IS_OVER:
             self.docking = kind in DOCKING
         if is_beta:
             return False
         changed = False
-        if kind == "Docked":
+        if docked:
             self.docked = dict(entry)
             if "ConstructionDepot" not in str(entry.get("StationType") or ""):
                 self.depot = None
                 changed = self.site_lines != ("", "")
                 self.site_lines = ("", "")
-        elif kind == "Undocked":
+        elif kind == "Undocked" or (kind in ALSO_DOCKED and entry.get("OnFoot") is not True):
             self.depot = None
             changed = self.site_lines != ("", "")
             self.site_lines = ("", "")

@@ -61,6 +61,16 @@ _newer: Optional[str] = None
 _last_fid: dict = {}
 
 
+def scaled(widget: Any, pixels: int) -> int:
+    """So many pixels where letters have their usual size, and more where they are larger: with
+    EDMC's "UI scale", or on a screen that Windows enlarges. Tk says how many pixels a point of
+    a letter takes: 4 for 3 to start with."""
+    try:
+        return round(pixels * max(1.0, float(widget.tk.call("tk", "scaling")) * 0.75))
+    except Exception:  # noqa: BLE001 - lines that go on below too soon are still lines
+        return pixels
+
+
 def _config():
     from config import config  # EDMC's own; only for this plugin's settings
     return config
