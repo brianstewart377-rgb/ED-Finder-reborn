@@ -142,6 +142,13 @@ server {
         try_files $uri =404;
     }
 
+    # Shows a message on a member's phone. The browser looks by itself whether it
+    # has changed; a page in its place would be no program.
+    location = /phone-messages.js {
+        expires -1;
+        try_files $uri =404;
+    }
+
     # What makes the site an app: the name, the icon and where it opens. nginx
     # has no name for this kind of file. Asked for afresh, as a page is.
     location = /app.webmanifest {

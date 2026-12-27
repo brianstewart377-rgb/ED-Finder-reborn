@@ -79,7 +79,8 @@
       : 'this Frontier account';
     const agreed = await ask({
       title: `Unlink ${label}?`,
-      words: 'You can link it again with Frontier.',
+      words:
+        'You can link it again with Frontier. Messages on your phones are switched off.',
       yes: 'Unlink it',
     });
     if (!agreed) return;

@@ -48,6 +48,12 @@ export function aSignedOutVisitor(): void {
   claimsAnswer();
   marksStayInTheBrowser();
   nothingNew();
+  // Messages on a phone are for the journey about them.
+  cy.intercept('GET', '/api/v1/phones', {
+    ready: false,
+    site_key: null,
+    phones: [],
+  });
   // Who runs a system, which Plan asks too: 32 Lyncis's, wherever a journey is
   // not about it. A corporation runs it, so Plan has nothing to add.
   cy.intercept('GET', '/api/v1/systems/*/factions', {
