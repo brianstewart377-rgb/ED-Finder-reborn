@@ -1,7 +1,11 @@
 // "Your 2026" in words: which year or month is open, and what its figures say.
 import type { JournalYear } from '$lib/api/client';
-import { counted } from '$lib/features/exobiology/my-samples';
-import { dayInWords } from '$lib/galaxy-map/flight-log';
+import { counted, credits } from '$lib/features/exobiology/my-samples';
+import {
+  andOnACarrier,
+  dayInWords,
+  madeByACarrier,
+} from '$lib/galaxy-map/flight-log';
 import { figure, LANGUAGE } from '$lib/words/figures';
 
 const monthName = new Intl.DateTimeFormat(LANGUAGE, {
@@ -71,6 +75,33 @@ export function howFar(lightYears: number): string | null {
 
 export type Figure = Readonly<{ label: string; value: number; note?: string }>;
 
+/** The large figure: how far they flew, with what a carrier carried them under it.
+ * Where they flew nowhere and a carrier did, that is the figure. */
+export function leadOf(told: JournalYear): Figure {
+  if (!told.light_years && told.carried_ly)
+    return {
+      label: 'Light years on a carrier',
+      value: told.carried_ly,
+      note: `In ${counted(told.carrier_jumps, 'jump')}`,
+    };
+  const notes = [
+    howFar(told.light_years),
+    andOnACarrier(told.carried_ly),
+  ].filter((one) => one);
+  return {
+    label: 'Light years flown',
+    value: told.light_years,
+    note: notes.length > 1 ? `${notes.join('. ')}.` : (notes[0] ?? undefined),
+  };
+}
+
+/** The best day in a line: its samples, or how far they flew. */
+export function bestLine(best: NonNullable<JournalYear['best_day']>): string {
+  return best.samples
+    ? `${counted(best.samples, 'sample')} worth ${best.worth_is_least ? 'at least ' : ''}${credits(best.worth_cr)}`
+    : `${figure(best.light_years)} light years in ${counted(best.jumps, 'jump')}`;
+}
+
 /** The figures beside the light years, those that are something. */
 export function figuresOf(told: JournalYear): Figure[] {
   const all: Figure[] = [
@@ -90,12 +121,14 @@ export function figuresOf(told: JournalYear): Figure[] {
     {
       label: 'Systems',
       value: told.systems,
-      note: `In ${counted(told.jumps, 'jump')}`,
+      note: [`In ${counted(told.jumps, 'jump')}`, madeByACarrier(told)]
+        .filter((one) => one)
+        .join(', '),
     },
     {
       label: 'Samples of life',
       value: told.samples,
-      note: `On ${counted(told.walked, 'planet')}`,
+      note: `On ${counted(told.sampled_on, 'planet')}`,
     },
   ];
   return all.filter(({ value }) => value > 0);

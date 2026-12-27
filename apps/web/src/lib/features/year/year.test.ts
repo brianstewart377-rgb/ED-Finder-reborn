@@ -6,9 +6,11 @@ import recorded from '../../../../cypress/fixtures/journeys/year.json';
 import { lookBack, yearToLookBackOn } from './look-back';
 import {
   askedFor,
+  bestLine,
   factsLine,
   figuresOf,
   howFar,
+  leadOf,
   periodChoices,
   spanWords,
 } from './year';
@@ -66,6 +68,54 @@ describe('what the figures say', () => {
     expect(howFar(25_900)).toBe(`All ${way}`);
     expect(howFar(10_360)).toBe(`40% of ${way}`);
     expect(howFar(2_000)).toBeNull();
+  });
+  it('keeps what a carrier carried them apart from what they flew', () => {
+    const [flown, carried] = [told.light_years, told.carried_ly];
+    expect([flown, carried]).toEqual([332, 47]);
+    expect(leadOf(told)).toEqual({
+      label: 'Light years flown',
+      value: 332,
+      note: 'And 47 light years on a carrier',
+    });
+    // How far it is goes by what they flew: with the carrier it would be six times.
+    expect(
+      leadOf({ ...told, light_years: 25_900, carried_ly: 129_500 }).note,
+    ).toBe(
+      'All the way from Sol to the middle of the galaxy. And 129,500 light years on a carrier.',
+    );
+    expect(leadOf({ ...told, carried_ly: 0 }).note).toBeUndefined();
+    // A month in which only a carrier jumped.
+    const aboard = { ...told, light_years: 0, jumps: 4, carrier_jumps: 4 };
+    expect(leadOf({ ...aboard, carried_ly: 1_600 })).toEqual({
+      label: 'Light years on a carrier',
+      value: 1_600,
+      note: 'In 4 jumps',
+    });
+    const noteOf = (year: JournalYear) =>
+      figuresOf(year).find(({ label }) => label === 'Systems')?.note;
+    expect(noteOf(told)).toBe('In 11 jumps, 1 of them on a carrier');
+    expect(noteOf({ ...told, carrier_jumps: 0 })).toBe('In 11 jumps');
+    expect(noteOf(aboard)).toBe('In 4 jumps, on a carrier');
+  });
+  it('counts the planets the samples are from, not all they walked on', () => {
+    const year = { ...told, samples: 9, sampled_on: 1, walked: 6 };
+    expect(figuresOf(year).at(-1)).toEqual({
+      label: 'Samples of life',
+      value: 9,
+      note: 'On 1 planet',
+    });
+  });
+  it('says "at least" of a best day whose samples may pay more', () => {
+    const best = { ...told.best_day!, samples: 3, worth_cr: 105_181_100 };
+    expect(bestLine({ ...best, worth_is_least: true })).toBe(
+      '3 samples worth at least 105 M',
+    );
+    expect(bestLine({ ...best, worth_is_least: false })).toBe(
+      '3 samples worth 105 M',
+    );
+    expect(bestLine({ ...best, samples: 0 })).toBe(
+      '206 light years in 5 jumps',
+    );
   });
   it('leaves out what is nothing, and says what the game did not say', () => {
     expect(figuresOf(told).map(({ label, value }) => [label, value])).toEqual([
@@ -131,9 +181,10 @@ describe('the map', () => {
 describe('the picture to keep', () => {
   it('has the light years first and what was built last, and no money', () => {
     const lines = pictureLines({ ...told, walked_first: 1 });
-    expect(lines[0]).toEqual({ figure: '379', words: 'light years' });
+    expect(lines[0]).toEqual({ figure: '332', words: 'light years flown' });
     expect(lines.map(({ words }) => words)).toEqual([
-      'light years',
+      'light years flown',
+      'light years on a carrier',
       'worlds I was the first to walk on',
       'stars and worlds I was the first to find',
       'systems',
@@ -149,5 +200,12 @@ describe('the picture to keep', () => {
       );
     }
     expect(fileName(told)).toBe('my-2026-in-elite-dangerous.png');
+    // In large figures is what there is: they flew nowhere, and a carrier did.
+    expect(pictureLines({ ...told, light_years: 0 })[0].words).toBe(
+      'light years on a carrier',
+    );
+    expect(pictureLines({ ...told, light_years: 0, carried_ly: 0 })[0]).toEqual(
+      { figure: '0', words: 'light years flown' },
+    );
   });
 });

@@ -203,7 +203,8 @@ describe('opening the flight log', () => {
     expect(button('Start a trip here').closest('.route-head')).not.toBeNull();
     for (const [name, value] of [
       ['Jumps', '6'],
-      ['Light years', '252'],
+      ['Light years flown', '206'],
+      ['on a carrier', 'And 47 light years'],
       ['Bodies scanned', '13'],
       ['Sold', '72.9 M'],
     ])
@@ -484,7 +485,9 @@ describe('named trips', () => {
     await waitFor(() => expect(sums()).not.toBeNull());
     for (const [name, value] of [
       ['Jumps', '9'],
-      ['Light years', '329'],
+      ['Jumps', '1 of them on a carrier'],
+      ['Light years flown', '282'],
+      ['Light years flown', 'And 47 light years on a carrier'],
       ['Bodies scanned', '14'],
       ['First discoveries', '9'],
       ['Samples', '3'],
@@ -734,7 +737,7 @@ describe('whose log it is', () => {
       ),
     );
     expect(new Set(whose).size).toBe(2);
-    expect(log().querySelector('[data-flight-sums]')).toHaveTextContent('297');
+    expect(log().querySelector('[data-flight-sums]')).toHaveTextContent('251');
     // A route each, and nothing missing: nobody flew from one to the other.
     await waitFor(() => expect(map.lines).toHaveLength(2));
     expect(log()).not.toHaveTextContent('not in your journals');
