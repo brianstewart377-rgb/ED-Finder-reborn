@@ -111,6 +111,17 @@ def test_a_line_goes_on_between_its_parts_and_never_inside_a_figure():
     assert pieces("Bacterium Aurasus") == ["Bacterium", "Aurasus"]
 
 
+def test_the_table_is_narrower_while_the_kinds_of_life_stand_beside_it(flying):
+    """What each kind pays has a column of its own then, and the window is not to grow by it."""
+    def widths():
+        return {line[1]["wraplength"] for line in flying.ui["planets"].cells}
+    flying(*SYSTEM, found(3))
+    [widest] = widths()
+    flying(near("ApproachBody", 2), mapped("Stratum", "Bacterium", name="A 2", number=2))
+    [narrower] = widths()
+    assert 0 < narrower < widest
+
+
 def test_no_key_moves_while_a_system_is_scanned(flying, monkeypatch):
     """Everything that has keys and is there while they fly stands above what grows with the scan."""
     # The widget is kept too: Python gives the number of one that is gone to another.

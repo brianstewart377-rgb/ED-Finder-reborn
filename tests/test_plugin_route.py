@@ -1306,7 +1306,7 @@ def test_a_planet_that_is_sampled_goes_from_the_stops_words(words, sampled, left
     assert route.still_to_do(words, sampled, {"stratum", "recepta", "tussock", "bacterium"}) == left
 
 
-def test_at_a_stop_where_all_is_sampled_the_next_one_is_said_and_copied(tripper):
+def test_at_a_stop_where_all_is_sampled_the_next_one_is_said_and_copied(tripper, monkeypatch):
     first, second = (stop["system"] for stop in TRIP)
     tripper.site.now["stops"] = [{**TRIP[0], "words": "Stratum Tectonicas on A 2 and A 1, 172 M on average"}, {**TRIP[1], "words": "Stratum Tectonicas on B 4"}]
     tripper.later()
@@ -1322,6 +1322,10 @@ def test_at_a_stop_where_all_is_sampled_the_next_one_is_said_and_copied(tripper)
     assert tripper.route.seen() != seen
     assert tripper.lines() == ["Done here. Next: " + second] and tripper.route.said().system == second
     assert tripper.route.done_here() == tripper.route.done_here() and tripper.route.done_here()[1] == second
+    # They are in the next one's system already: its name is of no use on the clipboard.
+    monkeypatch.setattr(tripper.route.route.stops[1], "id64", int(TRIP[0]["system_id64"]))
+    assert tripper.route.done_here() is None
+    monkeypatch.undo()
     # The last one.
     tripper.route.next()
     tripper.line("FSDJump", SystemAddress=int(TRIP[1]["system_id64"]))
