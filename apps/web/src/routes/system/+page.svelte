@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { replaceState } from '$app/navigation';
+  import { afterNavigate, replaceState } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import SystemDetail from '$lib/components/SystemDetail.svelte';
@@ -36,9 +36,15 @@
   // A tab is chosen with SvelteKit's shallow replaceState, which changes the
   // address bar and page.state but not page.url. So the choice is kept here,
   // for the address it was made on; a real navigation (Back, a link) gives a
-  // new page.url, and the tab comes from that again.
+  // new page.url, and the tab comes from that again. Back comes with the address
+  // the page was opened on, though: only the address bar has the tab then.
   let chosen = $state<{ href: string; tab: InspectTab } | null>(null);
   const tab = $derived(chosen?.href === page.url.href ? chosen.tab : urlTab);
+
+  afterNavigate(() => {
+    const kept = new URLSearchParams(location.search).get('tab');
+    if (kept) chosen = { href: page.url.href, tab: parseInspectTab(kept) };
+  });
 
   function changeTab(next: InspectTab): void {
     chosen = { href: page.url.href, tab: next };

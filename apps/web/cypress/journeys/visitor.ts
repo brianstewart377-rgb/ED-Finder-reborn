@@ -414,6 +414,15 @@ describe('What a visitor does', () => {
     cy.contains('No stations are recorded for this system.').should(
       'be.visible',
     );
+    // To another page and back: the same tab.
+    cy.contains('nav a', 'Find').click();
+    cy.contains('h1', 'Find a system');
+    cy.go('back');
+    cy.contains('[role=tab]', 'Stations').should(
+      'have.attr',
+      'aria-selected',
+      'true',
+    );
 
     // The page scrolls, and no box in it does: at a desk and on a phone, where
     // the number people come for is on the screen with its economy and body.

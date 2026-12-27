@@ -498,6 +498,25 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=codex-entry]').should('contain.text', 'LP 634-1 3');
     nothingScrollsSideways();
     cy.checkA11y();
+
+    // To another page and back: the codex, and not Targets. The same by F5.
+    cy.viewport(1440, 900);
+    cy.contains('nav a', 'Find').click();
+    cy.contains('h1', 'Find a system');
+    cy.go('back');
+    cy.get('[data-testid=codex-groups]').should('be.visible');
+    cy.location('search').should('eq', '?view=codex');
+    cy.contains('[role=tab]', 'Targets').click();
+    cy.location('search').should('eq', '');
+    // The bar at the top names no view, and that is Targets.
+    cy.contains('[role=tab]', 'My codex').click();
+    cy.location('search').should('eq', '?view=codex');
+    cy.contains('nav a', 'Exobiology').click();
+    cy.contains('[role=tab]', 'Targets').should(
+      'have.attr',
+      'aria-selected',
+      'true',
+    );
   });
 
   // The site's own answer for the real systems near a place far out
