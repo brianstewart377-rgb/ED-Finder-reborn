@@ -275,7 +275,7 @@ def test_a_stop_sent_from_a_page_is_copied_at_once_wherever_they_are(clipboard, 
 
 def test_with_a_stop_left_its_name_is_copied_each_time_the_galaxy_map_opens(clipboard, monkeypatch):
     trip, following = Trip(), ["Sol"]
-    trip.at_the_map = lambda: following[0]
+    trip.at_the_map, trip.entry = lambda: following[0], lambda *line: None
     monkeypatch.setattr(plugin.wiring, "_route", trip)
 
     def music(*tracks, is_beta=False):
