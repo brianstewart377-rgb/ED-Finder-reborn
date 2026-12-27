@@ -5,7 +5,7 @@
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import { onDestroy, tick, untrack } from 'svelte';
-  import { MapPin } from '@lucide/svelte';
+  import { MapPin, Search } from '@lucide/svelte';
   import {
     ApiError,
     getSystemPlace,
@@ -14,6 +14,7 @@
     type EconomySystem,
     type ExploreSystem,
   } from '$lib/api/client';
+  import { auth } from '$lib/auth/auth';
   import { queryClient, queryKeys } from '$lib/api/query';
   import type { Id64 } from '$lib/domain/id64';
   import {
@@ -86,6 +87,8 @@
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import AmongThese from './AmongThese.svelte';
   import FoundList from './FoundList.svelte';
+  import { findHome } from './find-link';
+  import { keepLastSearch, lastSearch } from './last-search';
   import { searchedFor } from './searched-for';
   import SearchStage from './SearchStage.svelte';
   import WhyHead from './WhyHead.svelte';
@@ -419,13 +422,16 @@
     );
   }
 
-  function commitSelection(id64: Id64): void {
+  function commitSelection(id64: Id64): Promise<void> {
     const params = new URLSearchParams(page.url.searchParams);
     params.set('selected', id64);
-    void navigateWithAnchor(
+    return navigateWithAnchor(
       exploreDestination(
         serializeRankingSearchParams(viewState.rankingState, params),
       ),
+      // Not a step of its own: Back leads out of the list, not through every
+      // result that was looked at.
+      { replaceState: true },
     );
   }
 
@@ -584,6 +590,41 @@
         })
       : null,
   );
+  // The last search that found something is offered on the empty page, and "Only
+  // what I can claim now" is as it was in it.
+  const account = $derived($auth.user?.account_id ?? '');
+  const last = $derived(
+    viewState.hasResultsIntent ? null : lastSearch(account),
+  );
+  $effect(() => {
+    if (
+      searched &&
+      currentResponse &&
+      systems.length > 0 &&
+      (viewState.nearId !== null || !viewState.nearOnly)
+    )
+      keepLastSearch(account, {
+        search: page.url.search,
+        words: searched,
+        claimable: viewState.claimable,
+      });
+  });
+  let tickKept = false;
+  $effect(() => {
+    if (tickKept || !last) return;
+    tickKept = true;
+    if (!last.claimable || page.url.search !== findHome().slice('/find'.length))
+      return;
+    void navigateWithAnchor(
+      exploreDestination(
+        serializeExploreSearchParams(
+          { ...viewState.searchInputs, claimable: true },
+          page.url.searchParams,
+        ),
+      ),
+      { replaceState: true },
+    );
+  });
   let searchedBefore = untrack(() => viewState.hasResultsIntent);
   let searchFolded = $state(
     untrack(() => searchedBefore && !viewState.comingBack?.searchOpen),
@@ -692,10 +733,6 @@
     );
   }
 
-  function selectResult(system: ExploreSystem): void {
-    commitSelection(system.id64);
-  }
-
   /** "M (Red dwarf) Star · 42.94 ly from Sol": what a result is and where. */
   function resultWhere(system: ExploreSystem): string {
     const reference = system.distance_reference;
@@ -719,8 +756,13 @@
     );
   }
   /** A result was chosen: select it and open the panel about it. */
-  function openResult(system: ExploreSystem, trigger: HTMLButtonElement): void {
-    selectResult(system);
+  async function openResult(
+    system: ExploreSystem,
+    trigger: HTMLButtonElement,
+  ): Promise<void> {
+    // The address first: on a phone the panel then has a step of its own in the
+    // history, above the page's (back-closes.ts).
+    await commitSelection(system.id64);
     detailsTrigger = trigger;
     detailsFor = system.id64;
     keepInView(system.id64);
@@ -887,10 +929,7 @@
               {/if}
             </div>
             <div class="distance">
-              <Term
-                label="From inhabited space"
-                help="Every search keeps to systems this close to an inhabited system."
-              />
+              <Term of="near-people" label="Near people" />
               <select
                 id="search-reach"
                 data-search-reach
@@ -937,7 +976,7 @@
         picks={lead}
         onpick={(id, event) => {
           const system = systems.find((one) => one.id64 === id);
-          if (system) openResult(system, pressed(event));
+          if (system) void openResult(system, pressed(event));
         }}
       />
     {/snippet}
@@ -950,6 +989,19 @@
     >
       {#if !viewState.hasResultsIntent}
         <Panel title="What will you build?">
+          {#if last}
+            <Key
+              class="last-search"
+              href={`${resolve('/find')}?${last.search}`}
+              data-last-search
+              >{#snippet icon()}<Search
+                  size={17}
+                  aria-hidden="true"
+                />{/snippet}<span
+                ><strong>Your last search:</strong> {last.words}</span
+              ></Key
+            >
+          {/if}
           <div class="first-choice">
             {#each ECONOMY_NAMES as name (name)}
               <Key
@@ -1040,7 +1092,7 @@
             </p>
             <Key
               kind={claimableNotReady ? 'quiet' : 'main'}
-              onclick={() => results.refetch()}>Retry</Key
+              onclick={() => results.refetch()}>Try again</Key
             >
             {#if economyNotReady && viewState.claimable}
               <Key
@@ -1091,7 +1143,7 @@
                 note={myNotes.of(system.id64)}
                 systemHref={inspectHref(system.id64, page.url)}
                 mapHref={chosenFromFind(system) ? mapHref(system.id64) : null}
-                onopen={(event) => openResult(system, pressed(event))}
+                onopen={(event) => void openResult(system, pressed(event))}
                 onsystem={(event) => followInspect(event, system.id64)}
                 onmap={(event) => void showOnMap(event, system)}
               />
@@ -1354,6 +1406,15 @@
   }
   .first-choice > :global(.room) {
     font-size: 1rem;
+    text-align: left;
+    white-space: normal;
+  }
+  .results :global(.last-search) {
+    justify-content: start;
+    width: 100%;
+    margin-bottom: 0.7rem;
+    padding-block: 0.5rem;
+    line-height: 1.35;
     text-align: left;
     white-space: normal;
   }

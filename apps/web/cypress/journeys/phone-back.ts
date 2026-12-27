@@ -72,6 +72,13 @@ describe('What Back does on a phone', () => {
     cy.get(why).should('not.exist');
     cy.contains('h1', 'Best for Refinery').should('be.visible');
 
+    // Shut by its key, it leaves no step behind.
+    cy.contains('button', 'Why here?').first().click();
+    step().should('have.property', 'ed-finder:over', 1);
+    cy.get('[data-testid=explore-result-close]').click();
+    cy.get(why).should('not.exist');
+    step().should('not.have.property', 'ed-finder:over');
+
     cy.contains('button', 'Why here?').first().click();
     cy.get(why).contains('Show on map').click();
     cy.location('pathname').should('eq', '/map');

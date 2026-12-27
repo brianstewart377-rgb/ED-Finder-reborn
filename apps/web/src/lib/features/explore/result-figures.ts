@@ -82,7 +82,7 @@ export function pageFigures(
 }
 
 /** How far the body to build at is from where a ship arrives. */
-function arrivalOf(system: EconomySystem): number | null {
+export function arrivalOf(system: EconomySystem): number | null {
   const body = first(system)?.body;
   if (!body) return null;
   if (body.is_main_star) return 0;
@@ -135,6 +135,8 @@ export interface Bar extends Dial {
   readonly cool: boolean;
 }
 
+export const ARRIVAL = 'From arrival';
+
 /** The lines to compare by, without what the gauge already says. */
 export function barsOf(
   system: EconomySystem,
@@ -147,7 +149,7 @@ export function barsOf(
   const arrival = arrivalOf(system);
   if (arrival !== null)
     bars.push({
-      label: 'From arrival',
+      label: ARRIVAL,
       text: farText(arrival) ?? '',
       value: arrival,
       max: page.arrival,
@@ -220,11 +222,10 @@ export interface Leader {
 
 /** Fewer results than this need no help to choose between. */
 const ENOUGH = 3;
-const MAX_PURE = 2;
 
 /**
  * The ones to look at first among those on the page: the system that leads
- * the rest in each thing, and the first pure ones where they are not all.
+ * the rest in each thing, and the nearest pure one where they are not all.
  */
 export function leaders(
   systems: readonly EconomySystem[],
@@ -282,14 +283,17 @@ export function leaders(
     (landable) => figure(landable),
     'most',
   );
+  // Of the pure ones the one nearest to arrival, where they are not all pure.
   const pure = systems.filter((system) => isPure(system, context));
-  if (pure.length < systems.length)
-    for (const system of pure.slice(0, MAX_PURE))
-      found.push({
-        what: context.economies.length > 1 ? 'Pure pair' : 'Pure market',
-        name: nameOf(system),
-        figure: farText(arrivalOf(system)) ?? amount(upToOf(system) ?? 0),
-        id: system.id64,
-      });
+  if (pure.length > 0 && pure.length < systems.length) {
+    const far = (system: EconomySystem) => arrivalOf(system) ?? Infinity;
+    const top = pure.reduce((a, b) => (far(b) < far(a) ? b : a));
+    found.push({
+      what: `${context.economies.length > 1 ? 'Pure pair' : 'Pure'}, nearest to arrival`,
+      name: nameOf(top),
+      figure: farText(arrivalOf(top)) ?? amount(upToOf(top) ?? 0),
+      id: top.id64,
+    });
+  }
   return found;
 }

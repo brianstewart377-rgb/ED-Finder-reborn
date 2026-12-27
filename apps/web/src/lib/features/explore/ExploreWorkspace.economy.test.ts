@@ -418,6 +418,8 @@ describe('Find by economy on the Explore page', () => {
       expect(
         within(row)
           .getAllByRole('button')
+          // A word that says what it means is no key.
+          .filter((button) => !button.matches('.term-word'))
           .map((button) => button.getAttribute('aria-label')),
       ).toEqual([`Copy ${name}`, `${name}: Why here?`]);
       expect(row.querySelector('.result-select')).toHaveAttribute(
@@ -516,6 +518,42 @@ describe('Find by economy on the Explore page', () => {
           }
         : answer;
     };
+
+    it('offers the last search on the empty page, for who made it, and the claims switch as it was', async () => {
+      vi.mocked(api.findByEconomy).mockImplementation(eitherKind);
+      open('page_size=10&by=economy&economy=Refinery&claimable=now&selected=1');
+      await waitFor(() => expect(rows()).toHaveLength(10));
+      await waitFor(() =>
+        expect(localStorage.getItem('ed-finder:find-last:v1')).not.toBeNull(),
+      );
+      cleanup();
+      open('by=economy');
+      const again = await screen.findByRole('link', {
+        name: /^Your last search:/u,
+      });
+      expect(again).toHaveTextContent(
+        'Your last search: Up to 250 ly from inhabited space, Refinery, only what I can claim now',
+      );
+      expect(again.getAttribute('href')).toBe(
+        '/find?page_size=10&by=economy&economy=Refinery&claimable=now',
+      );
+      await waitFor(() =>
+        expect(mockedGoto).toHaveBeenLastCalledWith(
+          expect.stringContaining('claimable=now'),
+          expect.objectContaining({ replaceState: true }),
+        ),
+      );
+      // Not another member's on this browser.
+      cleanup();
+      const kept = JSON.parse(localStorage.getItem('ed-finder:find-last:v1')!);
+      localStorage.setItem(
+        'ed-finder:find-last:v1',
+        JSON.stringify({ ...kept, account: 'somebody else' }),
+      );
+      open('by=economy');
+      await screen.findByText('What will you build?');
+      expect(screen.queryByText(/^Your last search/u)).toBeNull();
+    });
 
     it('is off until it is pressed, then searches again and says so everywhere', async () => {
       vi.mocked(api.findByEconomy).mockImplementation(eitherKind);
@@ -729,7 +767,7 @@ describe('Find by economy on the Explore page', () => {
     expect(panel).toHaveAccessibleName('Why here? HD 52057');
     expect(said(panel.querySelector('header p'))).toBe('B (Blue-White) Star');
     expect(
-      within(panel).getByRole('heading', { name: 'Refinery at HD 52057 16 i' }),
+      within(panel).getByRole('heading', { name: 'Refinery at body 16 i' }),
     ).toBeInTheDocument();
     expect(said(panel)).toContain(
       'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
@@ -750,6 +788,11 @@ describe('Find by economy on the Explore page', () => {
     // that can be done with it.
     const chosen = rows()[0].getAttribute('data-system-result');
     expect(address()).toContain(`selected=${chosen}`);
+    // No step in the browser's history: one press of Back leaves the list.
+    expect(mockedGoto).toHaveBeenLastCalledWith(
+      expect.stringContaining(`selected=${chosen}`),
+      expect.objectContaining({ replaceState: true }),
+    );
     const go = within(panel).getByRole('navigation', {
       name: 'Where to go from HD 52057',
     });
@@ -1037,11 +1080,13 @@ describe('Find by economy on the Explore page', () => {
       }),
     ).toBeInTheDocument();
     expect(within(alert).getByText(words)).toBeInTheDocument();
-    // "Retry" asks again, and the answer then shows.
+    // "Try again" asks again, and the answer then shows.
     vi.mocked(api.findByEconomy).mockImplementation(async (request) =>
       answerTo(request),
     );
-    await fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    await fireEvent.click(
+      within(alert).getByRole('button', { name: 'Try again' }),
+    );
     await waitFor(() => expect(rows()).toHaveLength(10));
   });
 

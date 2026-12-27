@@ -18,6 +18,7 @@
   } from '$lib/features/plan/counted-slots';
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
+  import Term from './Term.svelte';
   import { colonyProjects } from '$lib/persistence/stores';
   import {
     alternativesWords,
@@ -27,6 +28,7 @@
     bodiesKnownWords,
     bodyKindWords,
     buildWords,
+    capital,
     conditionBrief,
     economiesLabel,
     economyLabel,
@@ -55,6 +57,7 @@
     WAY_WORDS,
     warningWords,
     watchOut,
+    withShortNames,
     type WhyPoint,
   } from './economy-words';
 
@@ -68,14 +71,16 @@
     context,
     inList = true,
   }: {
-    system: Pick<EconomySystem, 'id64' | 'level_with_previous' | 'card'>;
+    system: Pick<EconomySystem, 'id64' | 'level_with_previous' | 'card'> &
+      Partial<Pick<EconomySystem, 'name'>>;
     context: Pick<EconomyFindContext, 'facts' | 'rules'>;
     /** False on a system's own page, where there is no list to have a
      *  place in: what is said of its place is left out. */
     inList?: boolean;
   } = $props();
 
-  const card = $derived(system.card);
+  // The page or the panel is about this one system: its bodies are "body 16 i".
+  const card = $derived(withShortNames(system.card, system.name));
   // The slots the member counted in the game stand before the site's guess.
   const counted = $derived(
     countedSlots($colonyProjects.value.state.projects, system.id64),
@@ -266,6 +271,12 @@
     {buildWords(pick)}
     {reasonWords(pick)}
   </p>
+  {#if position === 0}
+    <p class="why-first" data-why-first-port>
+      Your first port goes where the game's flag stands: see the system map. If
+      that is not {pick.body.name}, build this one second.
+    </p>
+  {/if}
   {#if countedHereWords(counted?.at(pick.body.id), pick.body.name)}
     <YouCounted
       words={sentence(bodyRoomWords(pick.body, counted)).slice(0, -1)}
@@ -330,8 +341,10 @@
           </p>
           {#if reserves}
             <p data-why-reserves>
-              <strong>Reserves are not known,</strong> so they are counted as
-              neither good nor bad: {reserves}.
+              <strong
+                ><Term of="reserves" label="Reserves" /> are not known,</strong
+              >
+              so they are counted as neither good nor bad: {reserves}.
             </p>
           {/if}
         </div>
@@ -342,7 +355,7 @@
     <summary>More about this body and port</summary>
     <div class="fold">
       <p data-why-kind>
-        {pick.body.name}: {bodyKindWords(pick.body)}{arrival
+        {capital(pick.body.name)}: {bodyKindWords(pick.body)}{arrival
           ? ` · ${arrival}`
           : ''}
       </p>
@@ -392,8 +405,9 @@
       {/if}
       {#if pick.unknowns.includes('tidal_lock')}
         <p>
-          Whether {pick.body.name} is tidally locked is not on record, so it is counted
-          as not locked. A locked body is worse for farms.
+          Whether {pick.body.name} is
+          <Term of="tidally-locked" label="tidally locked" /> is not on record, so
+          it is counted as not locked.
         </p>
       {/if}
       {#each pick.warnings as warning (warning)}
@@ -434,10 +448,6 @@
         </section>
       {/if}
     {/each}
-    <p data-why-first-port>
-      Your first port's place is fixed by the game: look for the flag in the
-      system map.
-    </p>
     {#if inList && !card.in_step}
       <p class="take-care">Its place in this list is out of date.</p>
     {/if}

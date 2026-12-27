@@ -14,10 +14,17 @@
   import StatBar from '$lib/components/kit/StatBar.svelte';
   import type { ClaimLine } from '$lib/features/claims/can-claim';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
+  import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import EconomySummary from './EconomySummary.svelte';
   import FigureRow from './FigureRow.svelte';
-  import { barsOf, dialsOf, SLOTS, type PageFigures } from './result-figures';
+  import {
+    arrivalOf,
+    barsOf,
+    dialsOf,
+    SLOTS,
+    type PageFigures,
+  } from './result-figures';
   import { starClassLabel } from './star-label';
   import StrengthBar from './StrengthBar.svelte';
   import SystemTile from './SystemTile.svelte';
@@ -76,9 +83,7 @@
       : null,
   );
   // The best one has the same figures large, but for the gauge's own.
-  const figures = $derived(
-    barsOf(system, page, dials[0]?.label === SLOTS).filter((bar) => !bar.cool),
-  );
+  const figures = $derived(barsOf(system, page, dials[0]?.label === SLOTS));
 </script>
 
 <li
@@ -122,13 +127,19 @@
       {/each}
     {/snippet}
     {#if best}
-      <div><CanClaim line={claim} {name} whole /></div>
-      <EconomySummary {system} {context} />
+      <div class="marks">
+        <CanClaim line={claim} {name} whole /><LongFlight
+          ls={arrivalOf(system)}
+        />
+      </div>
+      <EconomySummary {system} {context} explain />
       {#if only}<StrengthBar numbers={only} />{/if}
       <FigureRow {figures} />
     {:else}
       <div class="stack">
-        <div><CanClaim line={claim} {name} /></div>
+        <div class="marks">
+          <CanClaim line={claim} {name} /><LongFlight ls={arrivalOf(system)} />
+        </div>
         <div class="screen">
           <EconomySummary {system} {context} />
           {#each bars as bar (bar.label)}<StatBar {...bar} />{/each}
@@ -178,6 +189,12 @@
     font-weight: 650;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
   }
   .stack {
     display: grid;

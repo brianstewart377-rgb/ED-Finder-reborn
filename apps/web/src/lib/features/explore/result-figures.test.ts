@@ -114,7 +114,7 @@ describe('what else a port there would have', () => {
 });
 
 describe('the ones to look at first', () => {
-  it('lead the rest in one thing each, and the pure ones are named', () => {
+  it('lead the rest in one thing each, and the nearest pure one is named', () => {
     expect(leaders(band.results, band.economy, null)).toEqual([
       {
         what: 'Nearest to arrival',
@@ -134,10 +134,10 @@ describe('the ones to look at first', () => {
         figure: '33',
         id: '168288845',
       },
-      expect.objectContaining({ what: 'Pure market', name: 'HD 52057' }),
       expect.objectContaining({
-        what: 'Pure market',
+        what: 'Pure, nearest to arrival',
         name: 'Col 359 Sector LS-T e3-10',
+        figure: '4,936 ls',
       }),
     ]);
   });

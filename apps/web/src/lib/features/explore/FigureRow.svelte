@@ -1,14 +1,30 @@
 <script lang="ts">
   // A few figures side by side, each large with its name under it.
-  let { figures }: { figures: ReadonlyArray<{ label: string; text: string }> } =
-    $props();
+  import type { WordId } from '$lib/words/glossary';
+  import Term from './Term.svelte';
+
+  let {
+    figures,
+  }: {
+    figures: ReadonlyArray<{
+      label: string;
+      text: string;
+      /** The glossary's entry that says what the name means. */
+      means?: WordId;
+    }>;
+  } = $props();
 </script>
 
 {#if figures.length}
   <dl class="figures">
     {#each figures as figure (figure.label)}
       <div>
-        <dt>{figure.label}</dt>
+        <dt>
+          {#if figure.means}<Term
+              of={figure.means}
+              label={figure.label}
+            />{:else}{figure.label}{/if}
+        </dt>
         <dd>{figure.text}</dd>
       </div>
     {/each}

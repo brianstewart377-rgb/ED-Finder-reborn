@@ -6,7 +6,15 @@
   import { allCounted, countedSlots } from '$lib/features/plan/counted-slots';
   import { colonyProjects } from '$lib/persistence/stores';
   import FigureRow from './FigureRow.svelte';
-  import { barsOf, dialsOf, pageFigures } from './result-figures';
+  import LongFlight from '$lib/features/haul/LongFlight.svelte';
+  import {
+    ARRIVAL,
+    arrivalOf,
+    barsOf,
+    dialsOf,
+    pageFigures,
+    SLOTS,
+  } from './result-figures';
   import StarBall from './StarBall.svelte';
 
   let {
@@ -36,16 +44,24 @@
         }
       : one;
   }
-  const dials = $derived(dialsOf(system, context, alone, true).map(own));
+  const shown = $derived(dialsOf(system, context, alone, true));
+  const bySlots = $derived(shown[0]?.label === SLOTS);
+  const dials = $derived(shown.map(own));
 </script>
 
 <div class="why-head">
   <StarBall star={system.main_star_type} />
-  <FigureRow
-    figures={barsOf(system, alone, false)
-      .filter((bar) => !bar.cool)
-      .map(own)}
-  />
+  <div class="figures">
+    <!-- What the dial shows is not said twice. -->
+    <FigureRow
+      figures={barsOf(system, alone, bySlots)
+        .map(own)
+        .map((one) =>
+          one.label === ARRIVAL ? { ...one, means: 'ls' as const } : one,
+        )}
+    />
+    <LongFlight ls={arrivalOf(system)} />
+  </div>
   {#each dials as one (one.label)}
     <Gauge
       value={one.value}
@@ -65,6 +81,11 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 0.5rem 1.1rem;
+  }
+  .figures {
+    display: grid;
+    justify-items: start;
+    gap: 0.4rem;
   }
   @media (max-width: 30rem) {
     .why-head {

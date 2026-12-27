@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EconomyName } from '$lib/api/client';
 import EconomyPicker from './EconomyPicker.svelte';
 import { ECONOMY_NAMES, type EconomyOrder } from './economy-state';
+import { GLOSSARY } from '$lib/words/glossary';
 import { PICKER_HELP } from './economy-words';
 
 afterEach(cleanup);
@@ -119,9 +120,7 @@ describe('the economy picker', () => {
     const purest = within(group).getByRole('button', { name: 'Purest' });
     expect(strongest).toHaveAttribute('aria-pressed', 'true');
     expect(purest).toHaveAttribute('aria-pressed', 'false');
-    expect(await help('Show first')).toBe(
-      `${PICKER_HELP.strongest} ${PICKER_HELP.purest}`,
-    );
+    expect(await help('Show first')).toBe(GLOSSARY['show-first'].says);
     // The order already chosen asks for nothing again.
     await fireEvent.click(strongest);
     expect(onchange).not.toHaveBeenCalled();

@@ -9,6 +9,7 @@
     summaryPlaces,
   } from './economy-words';
   import { alsoThere, isPure, needsCare } from './result-figures';
+  import Term from './Term.svelte';
 
   // Why a result is good, in brief: each economy in its colour and how far it
   // can be built up ("up to"), then the body to build at, and what else its
@@ -16,7 +17,13 @@
   let {
     system,
     context,
-  }: { system: EconomySystem; context: EconomyFindContext } = $props();
+    explain = false,
+  }: {
+    system: EconomySystem;
+    context: EconomyFindContext;
+    /** On the first card of a page its marks say what they mean. */
+    explain?: boolean;
+  } = $props();
 
   // The spaces are part of the words, so that the line reads the same as
   // text (to a screen reader, say) as it looks.
@@ -65,16 +72,22 @@
         <span class="quiet">{UP_TO}</span><strong>{amount(item.upTo)}</strong>
       {/each}
       <span class="quiet">{AT}</span><span class="body"
-        >{#if of}<span class="sr-only">{of}</span>{/if}{#if of}<span class="own"
-            >{own}</span
+        >{#if of}<span class="sr-only">{of}</span>{/if}{#if of}<span
+            class="own"
+            class:star={/^[A-Z]+$/u.test(own)}>{own}</span
           >{:else}{own}{/if}</span
       >
     {/each}
   {/if}{#if also}{COMMA}<span class="quiet">{also}</span>{/if}
   {#if isPure(system, context)}{SPACE}<Badge tone="good"
-      >{card!.picks[0].numbers.length > 1 ? 'pure pair' : 'pure'}</Badge
+      >{#if card!.picks[0].numbers.length > 1}pure pair{:else if explain}<Term
+          of="pure"
+          label="pure"
+        />{:else}pure{/if}</Badge
     >{/if}
-  {#if needsCare(system)}{SPACE}<Badge>take care</Badge>{/if}
+  {#if needsCare(system)}{SPACE}<Badge
+      >{#if explain}<Term of="take-care" label="take care" />{:else}take care{/if}</Badge
+    >{/if}
 </p>
 
 <style>
@@ -88,10 +101,17 @@
   .body {
     font-weight: 700;
   }
-  /* The name of a body in its system can be a bare number. */
+  /* The name of a body in its system can be a bare number, and a star's is
+     letters alone. It stays whole at the end of a line. */
+  .own {
+    white-space: nowrap;
+  }
   .own::before {
     content: 'body ';
     font-weight: 400;
+  }
+  .own.star::before {
+    content: 'star ';
   }
   .quiet {
     color: var(--text-muted);

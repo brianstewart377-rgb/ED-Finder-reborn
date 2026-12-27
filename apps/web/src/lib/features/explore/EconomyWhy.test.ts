@@ -15,6 +15,7 @@ import {
   BASE_WORDS,
   bodiesKnownWords,
   bodyKindWords,
+  bodyOfThis,
   buildWords,
   economiesLabel,
   economyLabel,
@@ -62,6 +63,15 @@ const onOpening = (element: Element): string => {
   return said(copy);
 };
 
+/** A pick as the page names its body: without the system's name. */
+const short = <Pick extends { body: { name: string } }>(
+  pick: Pick,
+  system: EconomySystem,
+): Pick => ({
+  ...pick,
+  body: { ...pick.body, name: bodyOfThis(pick.body.name, system.name) },
+});
+
 const answers = RECORDED_NAMES.map((name) => ({ name, ...recorded(name) }));
 
 describe('"Why here?"', () => {
@@ -76,7 +86,7 @@ describe('"Why here?"', () => {
         system.card!.picks.forEach((pick, position) => {
           const section = sections[position] as HTMLElement;
           expect(said(section.querySelector('h3'))).toBe(
-            `${economiesLabel(pick.economies)} at ${pick.body.name}`,
+            `${economiesLabel(pick.economies)} at ${bodyOfThis(pick.body.name, system.name)}`,
           );
           expect(said(section.querySelector('[data-why-kind]'))).toContain(
             bodyKindWords(pick.body),
@@ -153,7 +163,8 @@ describe('"Why here?"', () => {
           // No signals on record: said here, and never as "not scanned".
           const signals = section.querySelector('[data-why-signals]');
           expect(signals !== null).toBe(pick.unknowns.includes('signals'));
-          if (signals) expect(said(signals)).toBe(signalsWords(pick));
+          if (signals)
+            expect(said(signals)).toBe(signalsWords(short(pick, system)));
         });
         // The room, for the whole system.
         const room = said(why.querySelector('[data-why-room]'));
@@ -165,9 +176,10 @@ describe('"Why here?"', () => {
           );
           expect(room).toContain(orbitalWords(system.card!.room));
         }
-        expect(said(why)).toContain(
-          "Your first port's place is fixed by the game: look for the flag in the system map.",
-        );
+        if (system.card!.picks.length > 0)
+          expect(said(why)).toMatch(
+            /Your first port goes where the game's flag stands: see the system map\. If that is not .+, build this one second\./u,
+          );
         if (system.level_with_previous)
           expect(said(why)).toContain(LEVEL_WORDS[system.level_with_previous]);
         cleanup();
@@ -187,7 +199,7 @@ describe('"Why here?"', () => {
         picks.forEach((pick, position) => {
           const section = sections[position];
           expect(said(section.querySelector('[data-why-verdict]'))).toBe(
-            `${buildWords(pick)} ${reasonWords(pick)}`,
+            `${buildWords(short(pick, system))} ${reasonWords(short(pick, system))}`,
           );
           for (const numbers of pick.numbers) {
             const sum = section.querySelector(
@@ -226,7 +238,10 @@ describe('"Why here?"', () => {
           }
           // Its lines are there; one about the body may be with the pick
           // above, where that is at the same body.
-          for (const point of [...goodToKnow(pick), ...watchOut(pick)]) {
+          for (const point of [
+            ...goodToKnow(short(pick, system)),
+            ...watchOut(short(pick, system)),
+          ]) {
             const same =
               point.ofBody && picks[0].body.id === pick.body.id ? why : section;
             expect(
@@ -397,7 +412,7 @@ describe('"Why here?" checked by hand', () => {
     [
       'refinery-band',
       'HD 52057',
-      ['HD 52057 16 i: Rocky body · 5,921 ls from the arrival star'],
+      ['Body 16 i: Rocky body · 5,921 ls from the arrival star'],
       [['Refinery', '1.2', '1.4', '9.8']],
     ],
     // Biological signals give the port Agriculture 1.0 and add 0.4 to it and
@@ -405,17 +420,13 @@ describe('"Why here?" checked by hand', () => {
     [
       'agriculture-near-sol',
       'HIP 40136',
-      [
-        'HIP 40136 A 4: High metal content world · 1,115 ls from the arrival star',
-      ],
+      ['Body A 4: High metal content world · 1,115 ls from the arrival star'],
       [['Agriculture', '1.2', '1.4', '8.6']],
     ],
     [
       'agriculture-near-colonia',
       'Eol Prou WY-P c6-0',
-      [
-        'Eol Prou WY-P c6-0 B 5: High metal content world · 268,261 ls from the arrival star',
-      ],
+      ['Body B 5: High metal content world · 268,261 ls from the arrival star'],
       [['Agriculture', '1.2', '1.4', '8.6']],
     ],
     // Orbiting an ammonia world adds 0.4 to both; the system's black hole
@@ -424,9 +435,7 @@ describe('"Why here?" checked by hand', () => {
     [
       'hightech-tourism-band',
       'Eol Prou GG-Y f32',
-      [
-        'Eol Prou GG-Y f32 B 5: Ammonia world · 19,280 ls from the arrival star',
-      ],
+      ['Body B 5: Ammonia world · 19,280 ls from the arrival star'],
       [
         ['HighTech', '1.2', '1.4', '1.4'],
         ['Tourism', '2.0', '2.2', '2.2'],
@@ -436,9 +445,7 @@ describe('"Why here?" checked by hand', () => {
     [
       'tourism-purest-band',
       'Eol Prou PX-U e2-1579',
-      [
-        'Eol Prou PX-U e2-1579 B 1: Water world · 5,453 ls from the arrival star',
-      ],
+      ['Body B 1: Water world · 5,453 ls from the arrival star'],
       [['Tourism', '2.4', '2.6', '2.6']],
     ],
     // Its biological signals add 0.4 to each High Tech and Tourism facility:
@@ -447,8 +454,8 @@ describe('"Why here?" checked by hand', () => {
       'none-near-sol',
       "Teegarden's star",
       [
-        "Teegarden's star 2: Icy body · 500 ls from the arrival star",
-        "Teegarden's star 2: Icy body · 500 ls from the arrival star",
+        'Body 2: Icy body · 500 ls from the arrival star',
+        'Body 2: Icy body · 500 ls from the arrival star',
       ],
       [
         ['HighTech', '1.2', '0.0', '6.0'],
@@ -461,8 +468,8 @@ describe('"Why here?" checked by hand', () => {
       'none-near-sol',
       'Charick Drift',
       [
-        "Charick Drift A: White Dwarf (DC) Star · the system's main star",
-        "Charick Drift A: White Dwarf (DC) Star · the system's main star",
+        "Star A: White Dwarf (DC) Star · the system's main star",
+        "Star A: White Dwarf (DC) Star · the system's main star",
       ],
       [
         ['Tourism', '1.2', '1.4', '1.4'],
@@ -475,8 +482,8 @@ describe('"Why here?" checked by hand', () => {
       'none-near-sol',
       'Hermitage',
       [
-        'Hermitage 4 a: Icy body · 1,166 ls from the arrival star',
-        'Hermitage 1 a: Icy body · 158 ls from the arrival star',
+        'Body 4 a: Icy body · 1,166 ls from the arrival star',
+        'Body 1 a: Icy body · 158 ls from the arrival star',
       ],
       [
         ['Extraction', '1.6', '1.8', '5.0'],
@@ -488,8 +495,8 @@ describe('"Why here?" checked by hand', () => {
       'none-band',
       'Hypoae Ain RM-Z c27-18',
       [
-        'Hypoae Ain RM-Z c27-18 A 3: High metal content world · 76 ls from the arrival star',
-        'Hypoae Ain RM-Z c27-18 A 3: High metal content world · 76 ls from the arrival star',
+        'Body A 3: High metal content world · 76 ls from the arrival star',
+        'Body A 3: High metal content world · 76 ls from the arrival star',
       ],
       [
         ['Extraction', '1.6', '1.8', '11.4'],
@@ -511,7 +518,7 @@ describe('"Why here?" checked by hand', () => {
 
   it('two bodies that circle each other, with the warning', () => {
     expect(said(whyOf('hightech-tourism-band', 'Eol Prou GG-Y f32'))).toContain(
-      'Take care in orbit: Eol Prou GG-Y f32 B 5 is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game.',
+      'Take care in orbit: body B 5 is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game.',
     );
   });
 
@@ -537,7 +544,7 @@ describe('"Why here?" checked by hand', () => {
 
   it('Refinery at a rocky body with good reserves', () => {
     const why = whyOf('refinery-band', 'HD 52057');
-    expect(said(why.querySelector('h3'))).toBe('Refinery at HD 52057 16 i');
+    expect(said(why.querySelector('h3'))).toBe('Refinery at body 16 i');
     expect(lines(why, '[data-way]')).toEqual([
       'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
       'A small port nested in orbit beside the main one: 0.8. That is 0.4 for the link, +0.4 for major or pristine reserves in the system. A small port passes its economy on to the main one.',
@@ -547,7 +554,7 @@ describe('"Why here?" checked by hand', () => {
       'A port here starts with 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system.',
     );
     expect(text).toContain(
-      "Up to 9.8: the port's 1.4, plus 7 × 1.2 for a facility on each of the 7 ground slots at HD 52057 16 i.",
+      "Up to 9.8: the port's 1.4, plus 7 × 1.2 for a facility on each of the 7 ground slots at body 16 i.",
     );
     // Seven is where the slot rule stops; the guide says a few have more.
     expect(said(why)).toContain(
@@ -557,10 +564,10 @@ describe('"Why here?" checked by hand', () => {
       'Nothing else at that port. A port here starts with no other economy.',
     );
     expect(said(why.querySelector('[data-why-signals]'))).toBe(
-      'No signals are on record for HD 52057 16 i: either it has none, or nobody has scanned it. The galaxy data cannot tell which. Biological and geological signals add economies to a port there and change what some facilities add, so scan it before you build.',
+      'No signals are on record for body 16 i: either it has none, or nobody has scanned it. The galaxy data cannot tell which. Biological and geological signals add economies to a port there and change what some facilities add, so scan it before you build.',
     );
     expect(said(why.querySelector('[data-why-room]'))).toBe(
-      "Room in the whole system: 81 or more ground builds, all bodies together HD 52057 16 i has room for 7 or more ground builds (predicted). All 51 bodies known. The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range.",
+      "Room in the whole system: 81 or more ground builds, all bodies together Body 16 i has room for 7 or more ground builds (predicted). All 51 bodies known. The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range.",
     );
     // What "port starts with" is true of, with the guide's page.
     expect(said(why.querySelector('[data-why-colony-port]'))).toBe(
@@ -583,7 +590,7 @@ describe('"Why here?" checked by hand', () => {
   it('Refinery at a glance: all that is said on opening', () => {
     const why = whyOf('refinery-band', 'HD 52057');
     expect(onOpening(why)).toBe(
-      `Refinery at HD 52057 16 i Build your port at HD 52057 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves. HD 52057 16 i has room for 7 or more ground builds (predicted). Refinery Port's start: 1.4 1.0 from the body +0.4 rich reserves + 7 ground builds on this body × 1.2 0.8 before bonuses +0.4 rich reserves = up to 9.8 ${NUMBER_WORDS} Good to know No other economy gets into that port. Facilities in orbit add more. The game shows how many fit. Watch out No signals are on record. Scan it before you build. Other ways to build, and the full sums More about this body and port Your first port's place is fixed by the game: look for the flag in the system map. Room in the whole system: 81 or more ground builds, all bodies together The rules behind these numbers (9)`,
+      `Refinery at body 16 i Build your port at body 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves. Your first port goes where the game's flag stands: see the system map. If that is not body 16 i, build this one second. Body 16 i has room for 7 or more ground builds (predicted). Refinery Port's start: 1.4 1.0 from the body +0.4 rich reserves + 7 ground builds on this body × 1.2 0.8 before bonuses +0.4 rich reserves = up to 9.8 ${NUMBER_WORDS} Good to know No other economy gets into that port. Facilities in orbit add more. The game shows how many fit. Watch out No signals are on record. Scan it before you build. Other ways to build, and the full sums More about this body and port Room in the whole system: 81 or more ground builds, all bodies together The rules behind these numbers (9)`,
     );
   });
 
@@ -623,10 +630,10 @@ describe('"Why here?" checked by hand', () => {
     expect(
       said(why.querySelector('[data-why-economy="Industrial"]')),
     ).toContain(
-      "Up to 5.0: the port's 1.4, plus 3 × 1.2 for a facility on its share of the ground slots at Col 285 Sector GD-F b26-1 2 (3).",
+      "Up to 5.0: the port's 1.4, plus 3 × 1.2 for a facility on its share of the ground slots at body 2 (3).",
     );
     expect(said(why.querySelector('[data-why-economy="Refinery"]'))).toContain(
-      "Up to 6.2: the port's 1.4, plus 4 × 1.2 for a facility on its share of the ground slots at Col 285 Sector GD-F b26-1 2 (4).",
+      "Up to 6.2: the port's 1.4, plus 4 × 1.2 for a facility on its share of the ground slots at body 2 (4).",
     );
     expect(lines(why, '[data-why-economy="Industrial"] [data-way]')[0]).toBe(
       'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Industrial hub or large industrial settlement.',
@@ -636,8 +643,8 @@ describe('"Why here?" checked by hand', () => {
   it('a white dwarf: nothing on the ground, and the orbit warning', () => {
     const why = whyOf('none-near-sol', 'Charick Drift');
     expect(lines(why, 'h3')).toEqual([
-      'Tourism at Charick Drift A',
-      'High Tech at Charick Drift A',
+      'Tourism at star A',
+      'High Tech at star A',
     ]);
     const tourism = said(why.querySelector('[data-why-economy="Tourism"]'));
     expect(tourism).toContain(
@@ -740,10 +747,10 @@ describe('the slots the member counted in the game', () => {
     const mine = why.querySelector('[data-you-counted]');
     // 1.4 from the port and 1.2 for each: the site's own numbers.
     expect(said(mine)).toBe(
-      `You counted 4 ground slots and 3 orbital slots at ${body.name}. With your 4 ground slots, not the 7 Find reckoned with, Refinery goes up to 6.2, not 9.8.`,
+      `You counted 4 ground slots and 3 orbital slots at body 2. With your 4 ground slots, not the 7 Find reckoned with, Refinery goes up to 6.2, not 9.8.`,
     );
     expect(why.querySelectorAll('[data-count-changes]')).toHaveLength(1);
-    expect(said(why)).not.toContain(`${body.name} has room for`);
+    expect(said(why)).not.toContain('ody 2 has room for');
     expect(said(why.querySelector('[data-why-fold="room"]'))).toContain(
       'You counted 4 ground slots at 1 body and 3 orbital slots at 1.',
     );

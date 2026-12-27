@@ -25,8 +25,10 @@ import type {
   EconomyFindContext,
   EconomyLevel,
   EconomyRule,
+  EconomySystem,
 } from '$lib/api/client';
 import { ratingEconomyLabel } from '$lib/components/system-detail-format';
+import { shortBodyName } from '$lib/features/plan/locations';
 import {
   BIG_PORTS_IN_ORBIT,
   BODY_TIMES,
@@ -803,9 +805,6 @@ export function summaryWords(places: readonly SummaryPlace[]): string {
  * the picker's words. (tests/test_find_card.py checks that none is missing.)
  */
 export const PICKER_HELP = {
-  strongest: 'Strongest: the body where it can be built up furthest.',
-  purest:
-    'Purest: the port with the fewest economies in third place or lower, whose goods are not sure.',
   pair: 'Find looks for one body that suits both, with the fewest other economies at its port.',
   nearest:
     'Find looks for the body that suits it best. With any economy, it lists the nearest systems.',
@@ -1102,3 +1101,34 @@ export function ruleWords(rule: EconomyRule): string {
   const pages = pagesWords(rule.pages?.length ? rule.pages : null);
   return `${rule.statement}${pages ? ` (guide ${pages})` : ''}`;
 }
+
+/** "body 16 i" for "HD 52057 16 i" of HD 52057, and "star A" for its stars, which
+ * the game names by letters alone. A body with a name of its own, Earth say, and
+ * the star that has the system's name, keep it. */
+export function bodyOfThis(
+  body: string,
+  system: string | null | undefined,
+): string {
+  const rest = system ? shortBodyName(body, system) : body;
+  if (rest === body) return body;
+  return `${/^[A-Z]+$/u.test(rest) ? 'star' : 'body'} ${rest}`;
+}
+
+/** A card with the short name of each of its bodies. */
+export function withShortNames<Card extends EconomySystem['card']>(
+  card: Card,
+  system: string | null | undefined,
+): Card {
+  return card && system
+    ? {
+        ...card,
+        picks: card.picks.map((pick) => ({
+          ...pick,
+          body: { ...pick.body, name: bodyOfThis(pick.body.name, system) },
+        })),
+      }
+    : card;
+}
+
+export const capital = (words: string): string =>
+  words.charAt(0).toUpperCase() + words.slice(1);
