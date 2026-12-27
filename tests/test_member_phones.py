@@ -69,6 +69,12 @@ def test_there_are_two_kinds_and_neither_says_whose_or_where():
     assert set(due.TOO_LATE) == set(due.KINDS) <= set(phones.Phone.__dataclass_fields__)
 
 
+def test_the_page_names_the_days_after_which_a_sign_in_runs_out():
+    page = Path(__file__).resolve().parents[1] / "apps/web/src/lib/phone-messages/PhoneMessages.svelte"
+    days = type(settings).model_fields["sign_in_unused_days"].default
+    assert f"They stop when you have not opened ED-Finder here for {days} days." in " ".join(page.read_text(encoding="utf-8").split())
+
+
 @pytest.mark.parametrize("name", ["", "   ", "x" * 61, "a\x00b", "a\u202eb"])
 def test_a_name_that_cannot_be_read_is_refused(name):
     with pytest.raises(ValueError):

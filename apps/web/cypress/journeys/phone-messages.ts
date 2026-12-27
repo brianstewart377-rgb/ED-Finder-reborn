@@ -95,6 +95,7 @@ describe('Messages on a phone', () => {
         phone_id: '00000000-0000-4000-8000-000000000001',
         ...{ name, carrier, claim, says_little },
         added_at: '2026-12-27T10:00:00Z',
+        signed_in: true,
         reached_at: null,
         through: 'Google',
         known_by: KNOWN_BY,

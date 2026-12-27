@@ -271,6 +271,9 @@
             /> Only “ED-Finder has news”</label
           >
         </fieldset>
+        <p class="small">
+          They stop when you have not opened ED-Finder here for 30 days.
+        </p>
       {:else}
         <p>
           “Your carrier can jump again” and “Your claim runs out in 2 days”.
@@ -318,13 +321,14 @@
               <span
                 ><strong>{one.name}</strong>, since {day.format(
                   new Date(one.added_at),
-                )}</span
+                )}{#if !one.signed_in}. Nobody is signed in there, so nothing
+                  comes. Sign in on it once and it goes on.{/if}</span
               >
-              <Key
-                disabled={busy}
-                aria-label={`Send a test to ${one.name}`}
-                onclick={() => void tryIt(one)}>Test</Key
-              >
+              {#if one.signed_in}<Key
+                  disabled={busy}
+                  aria-label={`Send a test to ${one.name}`}
+                  onclick={() => void tryIt(one)}>Test</Key
+                >{/if}
               <Key
                 disabled={busy}
                 aria-label={`No more messages on ${one.name}`}
