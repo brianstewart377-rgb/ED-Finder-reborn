@@ -25,6 +25,7 @@
   // its system to copy and when it was last seen, is one press away, in a box
   // over the page that Escape, a press elsewhere or a second press shuts.
   import CopyText from '$lib/components/CopyText.svelte';
+  import { shutsElsewhere } from '$lib/components/kit/shuts-elsewhere';
   import Term from '$lib/features/explore/Term.svelte';
   import { floatBy } from '$lib/features/explore/term-place';
   import { sellerWords, type ClaimLine } from './can-claim';
@@ -62,25 +63,11 @@
   }
   $effect(() => {
     if (!open) return;
-    const elsewhere = (event: Event): void => {
-      if (!(event.target instanceof Node) || !wrapper?.contains(event.target))
-        open = false;
-    };
-    const escape = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
-      // Only this goes, not the panel it may be in.
-      event.stopPropagation();
-      open = false;
-      word?.focus();
-    };
-    window.addEventListener('pointerdown', elsewhere, true);
-    window.addEventListener('focusin', elsewhere, true);
-    window.addEventListener('keydown', escape, true);
-    return () => {
-      window.removeEventListener('pointerdown', elsewhere, true);
-      window.removeEventListener('focusin', elsewhere, true);
-      window.removeEventListener('keydown', escape, true);
-    };
+    return shutsElsewhere({
+      inside: () => wrapper,
+      by: () => word,
+      onclose: () => (open = false),
+    });
   });
 </script>
 
@@ -108,14 +95,11 @@
       onclick={press}>{@render says(whole ? line.whole : line.words)}</button
     >
     {#if open}
-      <!-- It can have the focus itself: a press on its words would give it to the
-           page around it, which means elsewhere. -->
       <span
         class="float"
         id={`${id}-more`}
         role="group"
         aria-label={`Claiming ${name}`}
-        tabindex="-1"
         data-can-claim-more
         {@attach floatBy(() => word)}
       >
