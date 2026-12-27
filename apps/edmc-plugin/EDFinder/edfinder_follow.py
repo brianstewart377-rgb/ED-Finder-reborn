@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
-from edfinder_journal import FID, KINDS, ExplorationFile, about_my_carrier, place_of, slim
+from edfinder_journal import EXPLORED, FID, KINDS, ExplorationFile, about_my_carrier, begun, place_of, slim
 from edfinder_sending import Sender
 
 # How often the journal folder is looked at for new lines.
@@ -27,6 +27,10 @@ FOLLOW_EVERY_SECONDS = 2.0
 # writes to the same file when it wakes, and that must still be read.
 FOLLOW_RECENT_SECONDS = 2 * 60 * 60
 FOLLOW_IDLE_EVERY_SECONDS = 60.0
+# So many of the newest, that is: the game goes on with none of the thousands before them.
+NEWEST_FILES = 20
+# The journal must say whose it is: every line is sent as somebody's.
+NOBODY = "The game's journal does not say which commander is playing, so nothing is sent. Log out to the game's main menu and in again."
 JOURNAL_FILE = re.compile(r"Journal\.[0-9T.\-]+\.log\Z")
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
@@ -34,10 +38,10 @@ logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
 
 def journal_files(folder: Path) -> list[Path]:
-    """The game's journal files in a folder, oldest first (their names sort by time)."""
+    """The game's journal files in a folder, oldest first."""
     if not folder.is_dir():
         return []
-    return sorted(path for path in folder.iterdir() if JOURNAL_FILE.fullmatch(path.name))
+    return sorted((path for path in folder.iterdir() if JOURNAL_FILE.fullmatch(path.name)), key=lambda path: begun(path.name))
 
 
 class Reader:
@@ -53,6 +57,8 @@ class Reader:
         self.live = live
         self.fid: Optional[str] = None
         self.docked: Optional[dict] = None
+        # A line that is to be sent, of a file that has named nobody.
+        self.nobodys = False
 
     def line(self, text: str) -> bool:
         """One line of the file. True when an event was queued."""
@@ -65,6 +71,7 @@ class Reader:
         kind = entry.get("event")
         if kind in ("Commander", "LoadGame") and isinstance(entry.get("FID"), str):
             self.fid = entry["FID"]
+        self.nobodys = self.fid is None and (self.nobodys or kind in KINDS or kind in EXPLORED)
         queued = False
         wanted = kind in KINDS or (about_my_carrier(entry) and self.sender.telling_carrier())
         if wanted and self.wants(str(kind)) and self.fid and FID.fullmatch(self.fid):
@@ -105,6 +112,7 @@ class Followed:
         # Whether the reader has read the file from its start, and so knows whose
         # it is and where he is docked.
         self.from_start = offset == 0
+        self.said_nobody = False
 
 
 def measure(path: Path) -> tuple[int, float]:
@@ -152,9 +160,12 @@ class Follower:
         folder = self.folder()
         if folder is None:
             return 0
-        for path in journal_files(folder):
+        found = journal_files(folder)
+        newest = len(found) - NEWEST_FILES
+        for number, path in enumerate(found):
             followed = self.files.get(path.name)
-            if followed is not None and followed.done and now - followed.looked_at < FOLLOW_IDLE_EVERY_SECONDS:
+            if followed is not None and followed.done and (
+                    number < newest or now - followed.looked_at < FOLLOW_IDLE_EVERY_SECONDS):
                 continue
             try:
                 size, changed_at = measure(path)
@@ -170,7 +181,7 @@ class Follower:
                     continue
             if followed.done:
                 followed.looked_at = now
-                if size <= followed.offset:
+                if size == followed.offset:
                     continue
                 # The game has come back to a file it had left alone for hours (a game
                 # left open overnight, a PC that slept). It is read again from here on.
@@ -183,12 +194,8 @@ class Follower:
                     followed.reader = Reader(self.sender, live=True)
                     followed.exploration = ExplorationFile(path.name)
                     followed.from_start = True
-            if size < followed.offset:
-                # The file is shorter than what was read: read it again.
-                followed.offset = 0
-                followed.reader = Reader(self.sender, live=True)
-                followed.exploration = ExplorationFile(path.name)
-                followed.from_start = True
+            if size < followed.offset and not self._begins_anew(path, followed):
+                continue
             if size > followed.offset:
                 # A file already read up to here has grown since the last look,
                 # whatever time the file itself gives: Windows can be as late with
@@ -200,9 +207,44 @@ class Follower:
             elif now - followed.changed_at > FOLLOW_RECENT_SECONDS:
                 followed.done = True
                 followed.looked_at = now
+            self._see_whose(followed)
         if queued:
             self.sender.wake.set()
         return queued
+
+    def _begins_anew(self, path: Path, followed: Followed) -> bool:
+        """The file is shorter than what was read of it. In the middle of a session the game can
+        write its journal anew under the same name, with a first line that names no commander:
+        it is still whoever it was, docked where they were. False when it cannot be seen."""
+        try:
+            with path.open("rb") as handle:
+                if os.fstat(handle.fileno()).st_size >= followed.offset:
+                    return False
+        except OSError:
+            return False
+        before, exploration = followed.reader, ExplorationFile(path.name)
+        exploration.carry_on(followed.exploration)
+        followed.reader, followed.exploration = Reader(self.sender, live=True), exploration
+        followed.reader.fid, followed.reader.docked = before.fid, before.docked
+        followed.offset, followed.from_start = 0, True
+        if self.sender.kept is not None:
+            self.sender.kept.begun_anew(path.name)
+        logger.warning("ED-Finder: %s was begun anew by the game, and is read from its start", path.name)
+        self.sender.tell("The game began its journal anew at %s. Nothing sent before is lost" % time.strftime("%H:%M"))
+        return True
+
+    def _see_whose(self, followed: Followed) -> None:
+        """Said once for a file, until it names somebody."""
+        if followed.reader.nobodys and not followed.said_nobody:
+            followed.said_nobody = True
+            if self.sender.unread is not None:
+                self.sender.unread.say("nobody", NOBODY)
+            self.sender.tell("Not sending: the journal names no commander")
+        elif followed.said_nobody and followed.reader.fid is not None:
+            followed.said_nobody = False
+            if self.sender.unread is not None:
+                self.sender.unread.take_back("nobody")
+            self.sender.tell("Sending again: the journal names the commander")
 
     @staticmethod
     def _read_new(path: Path, followed: Followed) -> int:

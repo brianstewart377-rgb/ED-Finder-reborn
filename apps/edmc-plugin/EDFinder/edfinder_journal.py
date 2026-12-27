@@ -89,6 +89,16 @@ WITH_GAME_VERSION = frozenset({"FSSDiscoveryScan", "FSSAllBodiesFound", "FSSBody
 FID = re.compile(r"F[1-9][0-9]{0,19}\Z")
 JOURNAL_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 
+
+
+def begun(name: str) -> str:
+    """For putting journal files in the order in which they were begun. The game calls them
+    "Journal.2026-12-26T113627.01.log"; until March 2022 it was "Journal.220301120000.01.log",
+    and by their letters those come after all the newer ones."""
+    digits = re.sub(r"\D", "", name)
+    return digits if len(digits) > 14 else "20" + digits
+
+
 # The lines that say which system the commander is in.
 ARRIVED = ("FSDJump", "CarrierJump", "Location")
 
@@ -237,6 +247,10 @@ class ExplorationFile:
     def __init__(self, name: str):
         self.name = name
         self.fid: Optional[str] = None
+        # That it is theirs is taken from the file before it (``carry_on``).
+        self.assumed = False
+        # The game has written another file over it: nothing is remembered of this one.
+        self.replaced = False
         # A file that names two commanders, or one that cannot be read: the
         # upload leaves such a file out, and so does the plugin from there on.
         self.unclear = False
@@ -250,6 +264,11 @@ class ExplorationFile:
         self.over = False
         # The file's fingerprint when the site last took some of it.
         self.told: Optional[str] = None
+
+    def carry_on(self, before: "ExplorationFile") -> None:
+        """The game writes this file in the place of that one, in the middle of a session, and
+        need not say again whose it is."""
+        self.fid, self.assumed, before.replaced = before.fid, before.fid is not None, True
 
     def read(self, data: bytes) -> "list[Exploration]":
         """Read the next whole lines of the file; what they hold to send."""
@@ -302,10 +321,11 @@ class ExplorationFile:
         kind = entry.get("event")
         if kind in ("Commander", "LoadGame"):
             fid = entry.get("FID")
-            if not isinstance(fid, str) or not FID.fullmatch(fid) or self.fid not in (None, fid):
+            other = self.fid not in (None, fid) and not (self.assumed and self.count == 0)
+            if not isinstance(fid, str) or not FID.fullmatch(fid) or other:
                 self.unclear = True
             else:
-                self.fid = fid
+                self.fid, self.assumed = fid, False
             return None
         self.over = kind == "Shutdown"
         fields = EXPLORED.get(kind) if isinstance(kind, str) else None

@@ -23,7 +23,7 @@ from edfinder_follow import Follower
 from edfinder_life import Life
 from edfinder_missed import Taken
 from edfinder_panels import Note, Told
-from edfinder_sending import Sender, asked_to_wait, newer
+from edfinder_sending import RETRY_AFTER_MAX_SECONDS, Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
 from edfinder_this_pc import ThisPC
 from edfinder_unsold import Buyer, Unsold
@@ -63,6 +63,8 @@ _last_fid: dict = {}
 # ED-Finder's addresses that gave no answer since it last did, and when it was last told that it is back.
 _silent: "set[str]" = set()
 _back_at = float("-inf")
+# Until when it asked one of them to wait: before that no wait is cut short.
+_asked_until = float("-inf")
 # Not oftener than this: two addresses that fail while the others answer are not a site that was away.
 BACK_EVERY_SECONDS = 120.0
 
@@ -263,6 +265,8 @@ def _heard(url: str, answered: bool) -> None:
     if not answered:
         _silent.add(url)
         return
+    if time.monotonic() < _asked_until:
+        return
     silent, _silent = _silent, set()
     if len(silent) < 2 or time.monotonic() - _back_at < BACK_EVERY_SECONDS:
         return
@@ -270,6 +274,11 @@ def _heard(url: str, answered: bool) -> None:
     for part in (_sender, _target, _tracker, _route):
         if part is not None:
             part.site_is_back()
+
+
+def _wants_time(seconds: int) -> None:
+    global _asked_until
+    _asked_until = max(_asked_until, time.monotonic() + min(seconds, RETRY_AFTER_MAX_SECONDS))
 
 
 def _answer(session: Any, url: str, body: dict, key: str, **more: Any) -> Any:
@@ -282,8 +291,9 @@ def _answer(session: Any, url: str, body: dict, key: str, **more: Any) -> Any:
     if status != 200:
         asked = asked_to_wait(getattr(answer, "headers", {}).get("Retry-After"))
         if asked is None:
-            # With a time to wait it is there, and wants that time for this.
             _heard(url, status < 500)
+        else:
+            _wants_time(asked)
         return status if asked is None else (status, asked)
     _heard(url, True)
     try:

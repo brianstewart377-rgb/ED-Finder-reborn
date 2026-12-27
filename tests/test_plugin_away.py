@@ -31,7 +31,7 @@ def connection(monkeypatch):
     clock, told = Clock(1000.0), []
     parts = {name: types.SimpleNamespace(site_is_back=lambda name=name: told.append(name))
              for name in ("_sender", "_target", "_tracker", "_route")}
-    for name, value in {**parts, "_silent": set(), "_back_at": float("-inf")}.items():
+    for name, value in {**parts, "_silent": set(), "_back_at": float("-inf"), "_asked_until": float("-inf")}.items():
         monkeypatch.setattr(wiring, name, value)
     monkeypatch.setattr(wiring, "time", types.SimpleNamespace(monotonic=clock))
 
@@ -66,6 +66,7 @@ def test_one_address_that_fails_or_asks_for_time_is_not_a_site_that_was_away(con
         connection("route", 429)
         connection("route", 200)
     assert connection.told == []
+    connection.clock.now += 300
     # Two that fail while others answer: not at every answer.
     for _ in range(10):
         connection("tracker", 504)
@@ -78,6 +79,19 @@ def test_one_address_that_fails_or_asks_for_time_is_not_a_site_that_was_away(con
     connection.clock.now += wiring.BACK_EVERY_SECONDS
     connection("route", 401)
     assert len(connection.told) == 8
+
+
+def test_a_time_that_the_site_asked_for_is_not_cut_short(connection):
+    connection("route", OSError("no way"))
+    connection("tracker", 530)
+    connection("events", 503, **{"Retry-After": "90"})
+    connection.clock.now += 89
+    connection("route", 200)
+    assert connection.told == []
+    # After it the first good answer wakes them all the same.
+    connection.clock.now += 1
+    connection("route", 200)
+    assert len(connection.told) == 4
 
 
 @pytest.mark.parametrize("word", ["site_is_back", "settings_changed"])
