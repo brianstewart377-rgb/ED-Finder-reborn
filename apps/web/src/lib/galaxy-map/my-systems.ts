@@ -135,8 +135,8 @@ export const BOOKMARKS_GROUP = 'Bookmarks';
 export const BOOKMARKS_COLOUR: Rgb = [255, 120, 184];
 /** How many of them have a ribbon over them as well as a marker, the last
  *  changed first: the map draws the pictures over 32 systems at a time, and
- *  five are left for the numbers of "Where to buy". */
-export const RIBBONS = 27;
+ *  five are left for the numbers of "Where to buy", two for "Where I am". */
+export const RIBBONS = 25;
 export const BEEN_GROUPS = {
   notInJournals: 'Not in your journals',
   visited: 'Visited',

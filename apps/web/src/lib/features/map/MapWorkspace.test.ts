@@ -87,6 +87,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getCommanderJournalSummary: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulColonies: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
   getSystemsHistory: vi.fn(),
   getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
@@ -273,6 +274,7 @@ beforeEach(() => {
     ready: true,
     carriers: [],
   });
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({});
   vi.mocked(api.getSystemsHistory).mockResolvedValue({
     systems: [],
     bodies_on_record: {},
@@ -1400,6 +1402,166 @@ const listed = (layerId: string) => [
   ),
 ];
 
+describe('Where I am, on the map', () => {
+  const NOW = () => new Date().toISOString();
+  const SIRIUS = SOL_BOX.systems.find((one) => one.name === 'Sirius')!;
+  const seen = (
+    system: { id64: string; name: string; x: number; y: number; z: number },
+    more: Partial<api.ExobiologyWhereSeen> = {},
+  ): api.ExobiologyWhereSeen => ({
+    system: { id64: system.id64, name: system.name },
+    seen_at: NOW(),
+    source: 'plugin',
+    place: { x: system.x, y: system.y, z: system.z },
+    ...more,
+  });
+  const says = (answer: api.ExobiologyWhereSeen) =>
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(answer);
+  const aCarrierAt = (system: typeof ALPHA) =>
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [
+        {
+          carrier_id: '3700000007',
+          callsign: 'AAA-000',
+          commander_name: 'Test Pilot',
+          system_id64: system.id64,
+          system_name: system.name,
+          seen_at: NOW(),
+          place: at4(system),
+        },
+      ],
+    });
+  const mine = 'Where I am';
+  const goThere = () => screen.queryByRole('button', { name: mine });
+
+  it('is what a visit opens on, with the carrier that is near', async () => {
+    aMember();
+    says(seen(SIRIUS));
+    aCarrierAt(ALPHA);
+    open('/map');
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn(mine)).toEqual(['Sirius']));
+    await waitFor(() => expect(map.flights).toHaveLength(1));
+    const { cursor, distance } = map.flights[0].target;
+    expect(cursor).toEqual([
+      (SIRIUS.x + ALPHA.x) / 2,
+      (SIRIUS.y + ALPHA.y) / 2,
+      (SIRIUS.z + ALPHA.z) / 2,
+    ]);
+    expect(distance).toBe(150);
+    // Nothing is picked, and the address stays the map's own.
+    expect(map.getSelection()).toBeNull();
+    expect(address()).toBe('/map');
+    const [line] = listed('me');
+    expect(line).toHaveTextContent('Sirius');
+    await fireEvent.click(line);
+    expect(await card('Sirius')).toHaveTextContent(
+      /You were seen there (less than a minute ago|just now)/u,
+    );
+    expect((await axe.run(tools())).violations).toEqual([]);
+  });
+
+  it('does not fly after them when they jump, and does when it is asked', async () => {
+    aMember();
+    says(seen(SIRIUS));
+    open('/map');
+    const map = await theMap();
+    await waitFor(() => expect(map.flights).toHaveLength(1));
+    says(seen(ALPHA));
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.lastSeen('account-a'),
+    });
+    await waitFor(() => expect(map.namesIn(mine)).toEqual(['Alpha Centauri']));
+    expect(map.flights).toHaveLength(1);
+    await fireEvent.click(goThere()!);
+    await waitFor(() => expect(address()).toBe(`/map?system=${ALPHA.id64}`));
+    await waitFor(() => expect(map.getSelection()?.id64).toBe(ALPHA.id64));
+    expect(goThere()).toBeNull();
+  });
+
+  it('is left alone where something else was asked for, or the map is in their hand', async () => {
+    aMember();
+    says(seen(SIRIUS));
+    open(`/map?system=${ALPHA.id64}`);
+    vi.mocked(api.getSystemPlace).mockResolvedValue(detail(ALPHA));
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn(mine)).toEqual(['Sirius']));
+    expect(map.flights).toHaveLength(1);
+    expect(map.flights[0].target.cursor).toEqual([ALPHA.x, ALPHA.y, ALPHA.z]);
+    cleanup();
+    forgetMapLeftAt();
+    queryClient.clear();
+    let answer!: (seen: api.ExobiologyWhereSeen) => void;
+    vi.mocked(api.getExobiologyLastSeen).mockReturnValue(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    open('/map');
+    const other = await theMap(1);
+    await fireEvent.wheel(document.querySelector('canvas')!);
+    answer(seen(SIRIUS));
+    await waitFor(() => expect(other.namesIn(mine)).toEqual(['Sirius']));
+    expect(other.flights).toHaveLength(0);
+  });
+
+  it('comes back to the view that was left, and looks at them once a visit', async () => {
+    aMember();
+    says(seen(SIRIUS));
+    open('/map');
+    const map = await theMap();
+    await waitFor(() => expect(map.flights).toHaveLength(1));
+    const left = map.getView();
+    cleanup();
+    open('/map');
+    const again = await theMap(1);
+    await waitFor(() => expect(again.namesIn(mine)).toEqual(['Sirius']));
+    expect(again.flights).toHaveLength(0);
+    expect(again.getView()).toEqual(left);
+  });
+
+  it('tells two commanders apart, and says who is who', async () => {
+    aMember();
+    const two = (who: string, fid: string, now: boolean) => ({
+      commander: `Test Commander ${who}`,
+      journal_fid: fid,
+      plays: { now, since: NOW(), pc: null },
+    });
+    says({
+      ...seen(SIRIUS),
+      commanders: [
+        { ...seen(ALPHA), ...two('One', 'F1000001', false) },
+        { ...seen(SIRIUS), ...two('Two', 'F1000002', true) },
+      ],
+    });
+    open('/map');
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn(mine)).toEqual(['Sirius']));
+    expect(map.namesIn('My other commander')).toEqual(['Alpha Centauri']);
+    expect(listed('me').map((one) => one.textContent)).toEqual([
+      expect.stringContaining('Test Commander One'),
+      expect.stringContaining('Test Commander Two · playing now'),
+    ]);
+  });
+
+  it('says so where nobody knows, or our data does not have the system', async () => {
+    aMember();
+    open('/map');
+    await theMap();
+    const status = () => document.querySelector('[data-map-status="me"]');
+    await waitFor(() => expect(status()).toHaveTextContent('Not known yet.'));
+    expect(goThere()).toBeNull();
+    cleanup();
+    queryClient.clear();
+    says(seen({ ...SIRIUS, id64: '42', name: 'Nowhere' }, { place: null }));
+    open('/map');
+    await waitFor(() =>
+      expect(status()).toHaveTextContent(
+        'You are in Nowhere now. Our galaxy data does not have it, so it is not on the map.',
+      ),
+    );
+  });
+});
+
 describe('My carriers on the map', () => {
   const HOUR = 3_600_000;
   const carrier = (
@@ -1545,6 +1707,7 @@ describe('My colonies on the map', () => {
     expect(screen.queryByRole('switch', { name: 'My colonies' })).toBeNull();
     expect(api.getHaulColonies).not.toHaveBeenCalled();
     expect(api.getHaulCarriers).not.toHaveBeenCalled();
+    expect(api.getExobiologyLastSeen).not.toHaveBeenCalled();
     expect(api.getSystemsHistory).not.toHaveBeenCalled();
   });
 
@@ -2155,7 +2318,7 @@ describe('Bookmarks on the map', () => {
       await screen.findByRole('switch', { name: 'Bookmarks' }),
     );
     await waitFor(() => expect(map.namesIn('Bookmarks')).toHaveLength(40));
-    expect(ribbons(map)).toHaveLength(27);
+    expect(ribbons(map)).toHaveLength(25);
   });
 });
 

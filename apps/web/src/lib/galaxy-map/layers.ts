@@ -57,6 +57,14 @@ import {
 } from './my-systems';
 import { noteInShort } from '$lib/features/notes/note-words';
 import {
+  ME_GROUP,
+  myPlaceDrawing,
+  myPlaceNote,
+  myPlaceOnCard,
+  myPlaces,
+  type MyPlace,
+} from './my-place';
+import {
   targetNote,
   targetOnCard,
   targetsDrawing,
@@ -84,6 +92,8 @@ export type MapData = Readonly<{
   results: ResultsOnMap | null;
   /** The chosen system and the real stars in range of it. */
   showing: Showing | null;
+  /** Where the member's commanders are. */
+  me: readonly MyPlace[] | null;
   journeys: readonly Journey[] | null;
   colonies: readonly Colony[] | null;
   carriers: readonly Carrier[] | null;
@@ -145,6 +155,24 @@ const number = (count: number | undefined): string | null =>
   count ? figure(count) : null;
 
 export const MAP_LAYERS = [
+  {
+    id: 'me',
+    name: ME_GROUP,
+    group: 'mine',
+    about: 'Where you were last seen. Only you see it.',
+    startsOn: true,
+    signedInOnly: true,
+    draw: ({ me }) => (me ? myPlaceDrawing(me) : null),
+    count: ({ me }) => (me && me.length > 1 ? number(me.length) : null),
+    // The list under it has all there is to say.
+    says: () => '',
+    list: ({ me }) => (me ? myPlaces(me) : []),
+    notes: {
+      title: 'Last seen',
+      of: ({ me }, id64) => (me ? myPlaceNote(me, id64) : null),
+    },
+    tells: ({ me }, id64) => (me ? myPlaceOnCard(me, id64) : null),
+  },
   {
     id: 'colonies',
     name: COLONIES_GROUP,
