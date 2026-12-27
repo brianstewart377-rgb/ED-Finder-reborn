@@ -168,6 +168,29 @@ describe('Who gets in', () => {
           null,
         ),
       );
+
+      // A week later, signed out by then, they come back by the same link.
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/session-guest.json',
+      });
+      cy.intercept('POST', '/api/v1/auth/frontier/invite', {
+        statusCode: 410,
+        body: { detail: 'This invite has been used.' },
+      });
+      cy.intercept('GET', '/api/v1/auth/frontier/login*', (request) =>
+        request.redirect('/account'),
+      ).as('plainly');
+      visit('/');
+      visit(`/invite#${THE_SECRET}`);
+      cy.contains('main button', 'Sign in with Frontier').click();
+      cy.contains('h1', 'This invite no longer works');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y();
+      cy.then(() => signedInAs('Test Commander Two', false));
+      cy.contains('main button', 'Sign in with Frontier').click();
+      cy.wait('@plainly');
+      cy.contains('.commander-names', 'Test Commander Two');
     });
 
     it(`a stranger signs in, is told whom the site is for, and goes back to where they were, ${width} wide`, () => {

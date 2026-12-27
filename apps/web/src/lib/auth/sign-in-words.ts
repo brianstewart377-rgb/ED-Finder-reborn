@@ -35,8 +35,10 @@ export const SIGN_IN_WORDS = {
     again: 'Sign in as another commander',
   },
   'invite-gone': {
+    // Most who see this are members who come back by the link in their chat.
     title: 'This invite no longer works',
-    said: 'It was used, has run out or was taken back. Ask for a new one.',
+    said: 'It lets one person in, once. If that was you, you need it no more: just sign in. If not, ask for a new one.',
+    again: 'Sign in with Frontier',
   },
   stopped: {
     title: 'Your access to ED-Finder was stopped',

@@ -5,7 +5,7 @@
   import { page } from '$app/state';
   import { startBringingCommander } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
-  import { keptInvite } from '$lib/auth/invite';
+  import { forgetInvite, keptInvite } from '$lib/auth/invite';
   import {
     SIGN_IN_WORDS,
     wayBack,
@@ -21,6 +21,12 @@
   const signedIn = $derived($auth.authenticated);
   // Read again when the sign-in page is met for another reason.
   const invited = $derived(why !== 'invite-gone' && keptInvite() !== null);
+
+  function signIn(): void {
+    // Without the invite that no longer works, which would only end here again.
+    if (why === 'invite-gone') forgetInvite();
+    auth.signIn(to);
+  }
 
   let bringing = $state(false);
   let problem = $state<string | null>(null);
@@ -58,7 +64,7 @@
       {:else if !signedIn && invited}
         <Key kind="main" onclick={() => auth.signIn(to)}>Use your invite</Key>
       {:else if !signedIn && words.again}
-        <Key kind="main" onclick={() => auth.signIn(to)}>{words.again}</Key>
+        <Key kind="main" onclick={signIn}>{words.again}</Key>
       {/if}
       <Key
         kind={signedIn && why !== 'own-account-empty' ? 'main' : 'quiet'}
