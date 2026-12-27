@@ -658,6 +658,9 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100dvh;
+  /* A phone on its side: clear of its camera (viewport-fit in app.html). */
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
 }
 /* The picture behind the top of every page. It is painted once and stays
    still: nothing in it moves, blurs or repaints as the page scrolls. */
@@ -1110,7 +1113,9 @@ h2 {
     width: auto;
     height: var(--phone-foot);
     margin: 0;
-    padding: 0.3rem 0.3rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.3rem calc(0.3rem + env(safe-area-inset-right, 0px))
+      calc(0.3rem + env(safe-area-inset-bottom, 0px))
+      calc(0.3rem + env(safe-area-inset-left, 0px));
     border-radius: 0;
     background: var(--panel-sunken);
     box-shadow:

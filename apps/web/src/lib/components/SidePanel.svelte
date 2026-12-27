@@ -195,6 +195,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     /* A page whose own columns stand beside the panel sets the width. */
     width: min(var(--side-panel-width, 34rem), 100%);
     background: var(--side-face);
@@ -211,9 +212,15 @@
       animation: side-panel-in 200ms ease-out;
     }
   }
+  /* It is uncovered from the right, and does not slide: its keys are in their
+     place from the first moment, and a quick press on Close is not lost. */
   @keyframes side-panel-in {
     from {
-      transform: translateX(100%);
+      clip-path: inset(0 0 0 60%);
+    }
+    /* As far as its shadow goes. */
+    to {
+      clip-path: inset(0 0 0 -6rem);
     }
   }
   header {

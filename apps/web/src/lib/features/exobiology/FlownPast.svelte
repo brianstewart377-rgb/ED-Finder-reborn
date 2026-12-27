@@ -308,10 +308,11 @@
     display: flex;
     margin-bottom: 0.9rem;
   }
-  /* In sight wherever in the list the key was pressed. */
+  /* In sight wherever in the list the key was pressed, and above a phone's
+     menu. */
   .problem {
     position: sticky;
-    bottom: 0.75rem;
+    bottom: calc(var(--phone-foot) + 0.75rem);
     width: fit-content;
     margin: 0.9rem 0.35rem 0;
     padding: 0.5rem 0.8rem;
