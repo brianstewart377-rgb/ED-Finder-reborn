@@ -76,6 +76,11 @@ LEAST_MISSING: Final = 0.25
 # A system is somewhere in its box, so distances closer to each other than this
 # are no reason to put one box before another.
 GIVE_OR_TAKE_LY: Final = EDGE_LY // 2
+# What the page says of it: "give or take 25". A corner of the box is 35 ly
+# from its middle, so half the edge is too little: of places and boxes within
+# 100 ly of each other, taken at random, a system was within 20 ly of the
+# distance to the middle 93 times in 100, and within 25 ly 99 times.
+SAID_GIVE_OR_TAKE_LY: Final = 25
 
 # "... IL-N c7-131": the end of a name that the game made up.
 _NUMBERED = re.compile(r" [A-Z]{2}-[A-Z] [a-h][0-9]+(-[0-9]+)?$")

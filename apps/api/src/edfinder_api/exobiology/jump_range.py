@@ -9,9 +9,18 @@ With two commanders each has a ship of their own, one in a hauler and one in an
 explorer, so it is worked out for one of them (``commander_id``).
 
 A jump from a neutron star or a white dwarf can go up to four times as far, so
-one that began where the member scanned such a star is left out. One made longer
-with materials cannot be told apart. Bounded: the newest ``JUMPS_MAX`` jumps of
-the last ``LATELY``.
+one that began where the member scanned such a star is left out.
+
+**Only jumps of the ship they fly now, and none made longer with materials.**
+The game writes how much fuel each jump burnt (``FuelUsed``). A ship burns
+fuel by the length of the jump to the power of about 2.45, so fuel divided by
+that is about the same for every jump of one ship, whatever its length. A jump
+made longer with materials burns a third to a seventh of it, and another ship
+burns another amount. So only the jumps count whose figure is within
+``ALIKE`` times of the middle one of the newest three. A jump whose fuel
+the journal does not give counts as before.
+
+Bounded: the newest ``JUMPS_MAX`` jumps of the last ``LATELY``.
 """
 from __future__ import annotations
 
@@ -28,11 +37,17 @@ import asyncpg
 JUMPS_MAX: Final = 200
 LATELY: Final = timedelta(days=30)
 LEAST_LY, MOST_LY = 5.0, 500.0
+# Fuel burnt goes by the length to this power (the game's drives: 2 to 2.9, the big ones 2.45).
+FUEL_POWER: Final = 2.45
+# The newest so many say what the ship of today burns; a jump within so many times of it is the same ship's.
+NEWEST: Final = 3
+ALIKE: Final = 1.6
 
 # By journal_event_owner_time_idx, from the newest line back.
 JUMPS_SQL = """
 SELECT e.owner_commander_id AS commander_id, e.event_timestamp AS jumped_at,
-       e.event_key->>'SystemAddress' AS system_id64, e.event_payload->>'JumpDist' AS jump_ly
+       e.event_key->>'SystemAddress' AS system_id64, e.event_payload->>'JumpDist' AS jump_ly,
+       e.event_payload->>'FuelUsed' AS fuel_t
   FROM v3_private.journal_event e
  WHERE e.owner_account_id = $1 AND e.event_type = 'FSDJump'
  ORDER BY e.event_timestamp DESC
@@ -75,12 +90,28 @@ def lately(rows: Sequence[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], s
             if rows[0]["jumped_at"] - row["jumped_at"] <= LATELY and before["system_id64"]]
 
 
+def _burn(row: Mapping[str, Any]) -> float | None:
+    """The fuel the jump burnt for its length: about the same for every jump of
+    one ship. None where the line gives no fuel."""
+    try:
+        fuel, length = float(row.get("fuel_t") or ""), float(row["jump_ly"] or "")
+    except ValueError:
+        return None
+    return fuel / length ** FUEL_POWER if math.isfinite(fuel) and fuel > 0 and length > 0 else None
+
+
 def longest(jumps: Sequence[tuple[Mapping[str, Any], str]], boosting: Collection[str]) -> LongestJump | None:
-    """The longest of them that no star helped along; the newest of several."""
+    """The longest of them that no star helped along and that burnt fuel as the
+    newest ones did; the newest of several. ``jumps`` are newest first."""
+    counted = [(row, length, _burn(row)) for row, began in jumps
+               if began not in boosting and (length := _length(row["jump_ly"])) is not None]
+    newest = sorted(burn for _, _, burn in counted[:NEWEST] if burn is not None)
+    today = newest[len(newest) // 2] if newest else None
     best = None
-    for row, began in jumps:
-        length = None if began in boosting else _length(row["jump_ly"])
-        if length is not None and (best is None or length > best.ly):
+    for row, length, burn in counted:
+        if today is not None and burn is not None and not 1 / ALIKE < burn / today < ALIKE:
+            continue
+        if best is None or length > best.ly:
             best = LongestJump(length, row["jumped_at"])
     return best
 

@@ -147,6 +147,20 @@ describe('what was found', () => {
     expect(found[0].place).toEqual(FIRST.places[TOP.system.id64]);
   });
 
+  it('says how far from the nearer pass, of a trip that comes back past a system', () => {
+    const far = (ly: number) => ({
+      ...FIRST,
+      stops: [{ ...TOP, distance_ly: ly }],
+    });
+    for (const [out, back] of [
+      [3.2, 12.4],
+      [12.4, 3.2],
+    ])
+      expect(
+        allOf([far(out), far(back)], {}).map(({ stop }) => stop.distance_ly),
+      ).toEqual([3.2]);
+  });
+
   it('is without what they marked, and what they sampled', () => {
     const [a, b, ...rest] = BEST.targets;
     const sampled = {

@@ -407,8 +407,23 @@ describe('one trip', () => {
       `${STOPS[5].system} (carrier AAA-000)`,
       'The first stop',
     ]);
+    // The figure is no setting of the ship's, and the page says what it is.
+    const said = () =>
+      log()
+        .querySelector('[data-planned-range-is]')!
+        .textContent!.replaceAll(/\s+/gu, ' ')
+        .trim();
+    const box = screen.getByLabelText('Jump range, ly');
+    expect(box).toHaveAccessibleDescription(said());
+    expect(said()).toBe(
+      "30 ly is your longest jump lately. Type your ship's own if you fly another.",
+    );
     await fireEvent.change(from, { target: { value: 'hereF2' } });
     expect(line()).toContain('(Test Commander Two, 17 minutes ago), 14.2 ly');
+    expect(said()).toContain('14.2 ly is your longest jump lately.');
+    await fireEvent.input(box, { target: { value: '16' } });
+    expect(said()).toBe('Your longest jump lately was 14.2 ly.');
+    await fireEvent.input(box, { target: { value: '' } });
     // Unless it is said, it is the one whose place is gone by, and not the one
     // whose builds are looked at.
     cleanup();

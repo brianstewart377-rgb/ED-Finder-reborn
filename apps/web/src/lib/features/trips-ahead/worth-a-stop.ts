@@ -106,15 +106,20 @@ export function allOf(
   marks: Marks,
 ): OnTheWay[] {
   // A piece that was cut short ends in the middle of a system, which the next
-  // one has whole.
-  const systems = new Map(
-    parts.flatMap(({ stops, places }) =>
-      stops.map((stop) => {
-        const { id64 } = stop.system;
-        return [id64, { stop, place: places[id64] }] as const;
-      }),
-    ),
-  );
+  // one has whole: the later one counts. But a trip that comes back past a
+  // place has the system in two pieces, each with how far it is from that
+  // part of the way: then the nearer one counts.
+  const systems = new Map<
+    string,
+    { stop: ExobiologyStop; place: ExobiologyOnTheWay['places'][string] }
+  >();
+  for (const { stops, places } of parts)
+    for (const stop of stops) {
+      const { id64 } = stop.system;
+      const before = systems.get(id64);
+      if (before === undefined || before.stop.distance_ly >= stop.distance_ly)
+        systems.set(id64, { stop, place: places[id64] });
+    }
   return [...systems.values()]
     .map(({ stop, place }) => {
       const open = openPlanets(stop, marks);
