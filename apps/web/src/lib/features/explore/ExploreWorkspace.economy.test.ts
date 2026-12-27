@@ -226,41 +226,6 @@ describe('Find by economy on the Explore page', () => {
     expect(address()).toBe('?by=economy');
   });
 
-  it('offers the last search on the empty page, for who made it, and the claims switch as it was', async () => {
-    open('by=economy&economy=Refinery&claimable=now&selected=1');
-    await screen.findAllByRole('listitem');
-    await waitFor(() =>
-      expect(localStorage.getItem('ed-finder:find-last:v1')).not.toBeNull(),
-    );
-    cleanup();
-    open('by=economy');
-    const again = await screen.findByRole('link', {
-      name: /^Your last search:/u,
-    });
-    expect(again).toHaveTextContent(
-      'Your last search: Up to 250 ly from inhabited space, Refinery, only what I can claim now',
-    );
-    expect(again.getAttribute('href')).toBe(
-      '/find?by=economy&economy=Refinery&claimable=now',
-    );
-    await waitFor(() =>
-      expect(mockedGoto).toHaveBeenLastCalledWith(
-        expect.stringContaining('claimable=now'),
-        expect.objectContaining({ replaceState: true }),
-      ),
-    );
-    // Not another member's on this browser.
-    cleanup();
-    const kept = JSON.parse(localStorage.getItem('ed-finder:find-last:v1')!);
-    localStorage.setItem(
-      'ed-finder:find-last:v1',
-      JSON.stringify({ ...kept, account: 'somebody else' }),
-    );
-    open('by=economy');
-    await screen.findByText('What will you build?');
-    expect(screen.queryByText(/^Your last search/u)).toBeNull();
-  });
-
   it('opens on an older address, one saved before the colony types went', async () => {
     open('');
     expect(
@@ -551,6 +516,42 @@ describe('Find by economy on the Explore page', () => {
           }
         : answer;
     };
+
+    it('offers the last search on the empty page, for who made it, and the claims switch as it was', async () => {
+      vi.mocked(api.findByEconomy).mockImplementation(eitherKind);
+      open('by=economy&economy=Refinery&claimable=now&selected=1');
+      await screen.findAllByRole('listitem');
+      await waitFor(() =>
+        expect(localStorage.getItem('ed-finder:find-last:v1')).not.toBeNull(),
+      );
+      cleanup();
+      open('by=economy');
+      const again = await screen.findByRole('link', {
+        name: /^Your last search:/u,
+      });
+      expect(again).toHaveTextContent(
+        'Your last search: Up to 250 ly from inhabited space, Refinery, only what I can claim now',
+      );
+      expect(again.getAttribute('href')).toBe(
+        '/find?by=economy&economy=Refinery&claimable=now',
+      );
+      await waitFor(() =>
+        expect(mockedGoto).toHaveBeenLastCalledWith(
+          expect.stringContaining('claimable=now'),
+          expect.objectContaining({ replaceState: true }),
+        ),
+      );
+      // Not another member's on this browser.
+      cleanup();
+      const kept = JSON.parse(localStorage.getItem('ed-finder:find-last:v1')!);
+      localStorage.setItem(
+        'ed-finder:find-last:v1',
+        JSON.stringify({ ...kept, account: 'somebody else' }),
+      );
+      open('by=economy');
+      await screen.findByText('What will you build?');
+      expect(screen.queryByText(/^Your last search/u)).toBeNull();
+    });
 
     it('is off until it is pressed, then searches again and says so everywhere', async () => {
       vi.mocked(api.findByEconomy).mockImplementation(eitherKind);
