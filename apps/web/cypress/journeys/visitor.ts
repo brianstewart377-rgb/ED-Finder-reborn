@@ -373,7 +373,8 @@ describe('What a visitor does', () => {
       expect(rows[0]).to.deep.equal([
         'Industrial',
         '2.6',
-        'LP 634-1 1 a Icy body',
+        // The whole name for a screen reader, the short one for the eye.
+        'LP 634-1 1 a body 1 a Icy body',
         '0.8',
         '1.0',
         'Nothing else at that port: a pure market.',
