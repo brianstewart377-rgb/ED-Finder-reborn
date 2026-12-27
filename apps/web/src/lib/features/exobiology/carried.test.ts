@@ -54,7 +54,7 @@ const sold: ExobiologyMySamples = {
     samples_with_bonus: 0,
     unfinished: [],
     older: [],
-    scans: null,
+    scans: { systems: 0, bodies: 0, mapped: 0, worth_cr: 0, complete: true },
     total_cr: 0,
   })),
 };

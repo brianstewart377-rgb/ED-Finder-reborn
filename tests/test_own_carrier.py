@@ -116,9 +116,10 @@ def test_edmc_is_told_of_the_carrier_where_it_is_the_nearer_one():
     assert told(SMALL, LARGE) == [small, large] and told() == [None, None]
 
 
-@pytest.mark.parametrize(("leaves", "words"), [(11.5, " (leaves in 12 min)"), (0, ""), (-30, "")])
-def test_edmc_is_told_when_the_carrier_is_about_to_leave(leaves, words):
-    mine = replace(MINE, jump=own_carrier.Jump(8, "There", NOON + minutes(leaves)))
+@pytest.mark.parametrize(("leaves", "seen_at", "words"), [
+    (11.5, NOON, " (leaves in 12 min)"), (0, None, " (not seen there yet)"), (-30, None, " (not seen there yet)")])
+def test_edmc_is_told_when_the_carrier_is_about_to_leave(leaves, seen_at, words):
+    mine = replace(MINE, seen_at=seen_at, jump=own_carrier.Jump(8, "There", NOON + minutes(leaves)))
     assert told(mine=mine)[0][0] == f"your carrier AAA-000{words}"
 
 

@@ -26,12 +26,14 @@ import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-sample
 import places from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 import {
   axis,
+  carries,
   chartTop,
   credits,
   everyMonth,
   lastMonths,
   placeOf,
   worthOf,
+  worthSelling,
 } from './my-samples';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import { forgetSearch } from './last-search';
@@ -224,6 +226,105 @@ describe('the two views', () => {
 });
 
 describe('what the member would lose', () => {
+  it('has no large figure and no place to sell for next to nothing', async () => {
+    const little = {
+      samples: [],
+      unfinished: [],
+      samples_total: 0,
+      samples_with_bonus: 0,
+      samples_bonus_unsure: 0,
+      samples_cr: 0,
+      scans: { ...FIRST.scans!, worth_cr: 51_654 },
+      total_cr: 51_654,
+    };
+    asked.mockResolvedValue(only(little));
+    const sell = vi.mocked(api.getExobiologyWhereToSell);
+    sell.mockClear();
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', { name: 'Nothing worth selling on board' }),
+    ).toBeVisible();
+    expect(said('exo-little')).toBe('51,654 credits.');
+    for (const id of ['exo-sell', 'nothing-on-board'])
+      expect(screen.queryByTestId(id)).toBeNull();
+    expect(said('exo-lose')).not.toContain('Scans, a rough guess');
+    expect(sell).not.toHaveBeenCalled();
+    // A million is worth the way.
+    cleanup();
+    asked.mockResolvedValue(only({ ...little, total_cr: 1_000_000 }));
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', { name: /If you die now you lose/u }),
+    ).toBeVisible();
+    await waitFor(() => expect(sell).toHaveBeenCalled());
+  });
+
+  it('does not call it next to nothing where not all of it is in the sum', async () => {
+    // The scans of the member with the most of them are not added up.
+    const some = { ...FIRST, scans: null, total_cr: 200_000 };
+    asked.mockResolvedValue({ holdings: [some] });
+    const sell = vi.mocked(api.getExobiologyWhereToSell);
+    sell.mockClear();
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', { name: /you lose at least/u }),
+    ).toBeVisible();
+    expect(screen.queryByTestId('exo-little')).toBeNull();
+    expect(said('exo-lose')).toContain('Not added up');
+    await waitFor(() => expect(sell).toHaveBeenCalled());
+    // The same of a sample that has no price.
+    const all = { ...some, scans: { ...FIRST.scans!, complete: true } };
+    expect(worthSelling(all)).toBe(false);
+    expect(worthSelling({ ...all, samples_without_price: 1 })).toBe(true);
+    // And in the list of commanders.
+    expect(carries(some)).toBe('at least 0.2 M');
+    expect(carries({ ...some, total_cr: 0 })).toBe('not known');
+    expect(carries(all)).toBe('nothing worth selling');
+  });
+
+  it('says of each commander what they carry, the one who plays first', async () => {
+    const seen = (journal_fid: string, commander: string, now: boolean) => ({
+      journal_fid,
+      commander,
+      system: { id64: '1', name: 'Somewhere' },
+      seen_at: new Date().toISOString(),
+      source: 'plugin' as const,
+      plays: { now, since: new Date().toISOString(), pc: null },
+    });
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      ...seen(SECOND.journal_fid!, SECOND.commander!, true),
+      commander: undefined,
+      commanders: [
+        seen(FIRST.journal_fid!, FIRST.commander!, false),
+        seen(SECOND.journal_fid!, SECOND.commander!, true),
+      ],
+    } as never);
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'one', commander_name: null, is_owner: false },
+    });
+    asked.mockResolvedValue({
+      holdings: [TOGETHER, FIRST, { ...SECOND, total_cr: 900_000 }],
+    });
+    await openAndRead();
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('exo-each'))
+          .getAllByRole('listitem')
+          .map((one) => one.textContent!.replace(/\s+/gu, ' ').trim()),
+      ).toEqual([
+        'Second Pilot Playing nothing worth selling',
+        'Test Pilot 108 M',
+      ]),
+    );
+    await fireEvent.click(
+      within(screen.getByTestId('exo-each')).getByText('Test Pilot'),
+    );
+    expect(get(commanderShown).value).toBe(FIRST.journal_fid);
+    expect(screen.queryByTestId('exo-each')).toBeNull();
+  });
+
   it('says one sum, what it is made of, and how fresh it is', async () => {
     asked.mockResolvedValue(only({}));
     await openAndRead();
@@ -244,7 +345,7 @@ describe('what the member would lose', () => {
       screen.getByRole('button', { name: 'What you lose if you die' }),
     );
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'Lose your ship and all of it goes.',
+      'Lose your ship and you lose all of it.',
     );
   });
 
@@ -339,6 +440,15 @@ describe('what the member would lose', () => {
       screen.getByRole('heading', { name: 'You are carrying nothing to lose' }),
     ).toBeVisible();
     expect(screen.getByText('None, by these journals.')).toBeVisible();
+    // Which it cannot say of scans that are not added up.
+    cleanup();
+    asked.mockResolvedValue(
+      only({ samples: [], unfinished: [], total_cr: 0, scans: null }),
+    );
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', { name: 'What you would lose is not known' }),
+    ).toBeVisible();
   });
 
   it.each([

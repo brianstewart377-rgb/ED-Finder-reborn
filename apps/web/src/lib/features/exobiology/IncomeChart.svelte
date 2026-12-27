@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a member was paid each month for samples and for scans: a column for
+  // What a member sold samples and scans for each month: a column for
   // each of the last twelve months, and every month's figures in a table.
   import { figure } from '$lib/words/figures';
   import type { ExobiologyHolding } from '$lib/api/client';
@@ -49,7 +49,7 @@
   const share = (amount: number) => `${(amount / top) * 100}%`;
 </script>
 
-<Panel title="Income by month" data-testid="exo-income">
+<Panel title="Sold each month" data-testid="exo-income">
   {#if every.length === 0}
     <p class="state-copy">Your journals have no sale of samples or scans.</p>
   {:else}
@@ -112,7 +112,7 @@
         tabindex="0"
       >
         <table data-testid="exo-income-table">
-          <caption>Credits paid, by the month of the sale</caption>
+          <caption>What it was sold for, by the month of the sale</caption>
           <thead>
             <tr>
               <th scope="col">Month</th>

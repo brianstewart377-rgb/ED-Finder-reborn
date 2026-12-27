@@ -5,6 +5,7 @@
   import { resolve } from '$app/paths';
   import type { ExobiologySample, PluginKey } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
+  import Badge from '$lib/components/kit/Badge.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import { signInEnded } from '$lib/api/while-open';
   import Key from '$lib/components/kit/Key.svelte';
@@ -13,6 +14,7 @@
   import BringButton from './BringButton.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import { commanderShown } from '$lib/persistence/stores';
   import { auth } from '$lib/auth/auth';
   import { asOf as asOfWhen, onBoard } from './as-of';
@@ -21,14 +23,17 @@
   import IncomeChart from './IncomeChart.svelte';
   import {
     bonusWords,
+    carries,
     counted,
     credits,
     FIRST_SAMPLES,
     freshLine,
+    moreThanTheSum,
     olderLine,
     placeOf,
     unseenLine,
     worthOf,
+    worthSelling,
     type MissingPart,
   } from './my-samples';
   import { carriedBy } from './selling';
@@ -52,6 +57,7 @@
   } = $props();
 
   const answer = $derived(carried.answer);
+  const where = createLastSeen();
   let everySample = $state(false);
 
   // All of them together come first; then each, for the switch.
@@ -73,11 +79,29 @@
   // Where to sell it is from where the one who carries it is.
   const seller = $derived(answer && holding && carriedBy(answer, holding));
   const places = $derived(carried.places(seller));
+  /** Enough for a large figure and the way to a place to sell. */
+  const much = $derived(Boolean(holding && worthSelling(holding)));
   $effect(() => {
-    if (answer && holding && holding.total_cr > 0) void carried.look(seller);
+    if (answer && holding && much) void carried.look(seller);
   });
   /** Whose each sample is goes without saying for one commander's. */
   const everybodys = $derived(commanders.length > 1 && picked === null);
+  /** With all of them together: what each has, the one who plays first. */
+  const each = $derived(
+    everybodys
+      ? (answer?.holdings ?? [])
+          .filter((one) => one.commander && one.journal_fid)
+          .map((one) => ({
+            ...one,
+            plays: where.of(one.journal_fid ?? null)?.plays?.now === true,
+          }))
+          .toSorted(
+            (one, other) =>
+              Number(other.plays) - Number(one.plays) ||
+              other.total_cr - one.total_cr,
+          )
+      : [],
+  );
   const now = $derived(carried.now);
   const asOf = $derived(
     answer && holding && asOfWhen(answer, holding, now, pcs),
@@ -100,12 +124,7 @@
     everySample ? samples : samples.slice(0, FIRST_SAMPLES),
   );
   const scans = $derived(holding?.scans ?? null);
-  /** Something on board is not in the sum: that is the least they lose. */
-  const more = $derived(
-    older.length > 0 ||
-      !scans?.complete ||
-      (holding?.samples_without_price ?? 0) > 0,
-  );
+  const more = $derived(Boolean(holding && moreThanTheSum(holding)));
   const fidOf = (one: MissingPart): string | null =>
     answer?.holdings.find((each) => each.commander === one.commander)
       ?.journal_fid ??
@@ -150,7 +169,7 @@
   <div class="two">
     <Panel title="At risk" data-testid="exo-lose">
       <div class="risk">
-        {#if holding.total_cr > 0}
+        {#if much}
           <div role="heading" aria-level="3">
             <BigNumber
               label={old === null
@@ -161,21 +180,43 @@
               quiet={old !== null}
             />
           </div>
+        {:else if holding.total_cr > 0}
+          <h3 class="nothing">Nothing worth selling on board</h3>
+          <p class="words" data-testid="exo-little">
+            {credits(holding.total_cr)} credits{old ?? ''}.
+          </p>
         {:else}
           <h3 class="nothing">
             {older.length > 0
               ? `Nothing on board for certain${asOf?.apart ? '' : (old ?? '')}`
-              : old === null
-                ? 'You are carrying nothing to lose'
-                : `Nothing on board${said ? '' : old}`}
+              : more
+                ? 'What you would lose is not known'
+                : old === null
+                  ? 'You are carrying nothing to lose'
+                  : `Nothing on board${said ? '' : old}`}
           </h3>
+        {/if}
+        {#if each.length > 1 && much}
+          <ul class="each" data-testid="exo-each">
+            {#each each as one (one.journal_fid)}
+              <li>
+                <button
+                  type="button"
+                  onclick={() => commanderShown.set(one.journal_fid!)}
+                  >{one.commander}</button
+                >
+                {#if one.plays}<Badge tone="good">Playing</Badge>{/if}
+                <span>{carries(one)}</span>
+              </li>
+            {/each}
+          </ul>
         {/if}
         <SaidEmpty {answer} {holding} {saying} {now} />
         {#if old !== null && asOf}
           <SoldSince
             {asOf}
             {now}
-            nothing={holding.total_cr === 0 && older.length === 0}
+            nothing={!much && older.length === 0}
             onbring={() => onbring(holding.journal_fid ?? null)}
           />
         {/if}
@@ -197,57 +238,59 @@
             />
           </p>
         {/each}
-        <NothingKey {answer} {holding} {saying} />
-        {#if scans && holding.total_cr > 0}
+        {#if much || holding.total_cr === 0}<NothingKey
+            {answer}
+            {holding}
+            {saying}
+          />{/if}
+        {#if scans && much}
           <div class="shares" aria-hidden="true">
             <i style:flex-grow={holding.samples_cr}></i>
             <i class="scans" style:flex-grow={scans.worth_cr}></i>
           </div>
         {/if}
-        <dl>
-          <div>
-            <dt>
-              <span class="key" aria-hidden="true"></span>
-              <Term
-                label="Samples"
-                help="Finished samples you have not sold. The first-time bonus is in the sum only where the game said that nobody had logged the species there, and not that somebody had walked there before you. It goes to the first to sell, so it can be gone before you do."
-              />
-            </dt>
-            <dd>
-              {credits(holding.samples_cr)}
-              <small
-                >{counted(holding.samples_total, 'sample')}{bonusWords(
-                  holding,
-                )}{#if older.length === 1 && !everybodys && holding.samples_total > 0},
-                  since {onDay(older[0].hole_to)}{/if}</small
-              >
-            </dd>
-          </div>
-          <div>
-            <dt>
-              <span class="key scans" aria-hidden="true"></span>
-              <Term
-                label="Scans, a rough guess"
-                help="Stars and planets you scanned or mapped and have not sold. Players worked out how the game pays for them; Frontier has not said. Bonuses for finding or mapping a whole system are not in it, and a planet that can be terraformed is counted at its best."
-              />
-            </dt>
-            <dd>
-              {#if scans}
-                {scans.complete ? '' : 'at least '}{credits(scans.worth_cr)}
+        {#if much || holding.total_cr === 0}
+          <dl>
+            <div>
+              <dt>
+                <span class="key" aria-hidden="true"></span>
+                <Term of="samples" />
+              </dt>
+              <dd>
+                {credits(holding.samples_cr)}
                 <small
-                  >{counted(scans.bodies, 'body', 'bodies')} in {counted(
-                    scans.systems,
-                    'system',
-                  )}{#if scans.mapped > 0}, {scans.mapped} mapped{/if}</small
+                  >{counted(holding.samples_total, 'sample')}{bonusWords(
+                    holding,
+                  )}{#if older.length === 1 && !everybodys && holding.samples_total > 0},
+                    since {onDay(older[0].hole_to)}{/if}</small
                 >
-              {:else}
-                Not added up
-                <small>There are too many to read just now.</small>
-              {/if}
-            </dd>
-          </div>
-        </dl>
-        {#if places === 'not read'}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <span class="key scans" aria-hidden="true"></span>
+                <Term of="scans" />
+              </dt>
+              <dd>
+                {#if scans}
+                  {scans.complete ? '' : 'at least '}{credits(scans.worth_cr)}
+                  <small
+                    >{counted(scans.bodies, 'body', 'bodies')} in {counted(
+                      scans.systems,
+                      'system',
+                    )}{#if scans.mapped > 0}, {scans.mapped} mapped{/if}</small
+                  >
+                {:else}
+                  Not added up
+                  <small>There are too many to read just now.</small>
+                {/if}
+              </dd>
+            </div>
+          </dl>
+        {/if}
+        {#if !much}
+          <!-- Nobody flies anywhere for that. -->
+        {:else if places === 'not read'}
           <p class="words" data-testid="exo-sell-problem">
             The nearest place to sell could not be read right now.
           </p>
@@ -256,8 +299,9 @@
         {/if}
         <p class="words">
           <Term
+            of="on-board"
             label="What you lose if you die"
-            help="Lose your ship and all of it goes. Die on foot, players report, and only the samples do."
+            help="Killed on foot, players report, you lose only the samples."
           />
           {#if holding.last_death}
             You last died on {onDay(holding.last_death.at)}{holding.last_death
@@ -268,65 +312,66 @@
         </p>
       </div>
     </Panel>
-    <IncomeChart
-      {holding}
-      upTo={asOf && !asOf.upToDate && holding.read_to
-        ? onDay(holding.read_to)
-        : null}
-    />
+    <div class="beside">
+      <Panel title={`Samples on board${old ?? ''}`}>
+        {#if every === 0}
+          <p class="words">
+            {said ? 'None, as you said.' : 'None, by these journals.'}
+          </p>
+        {:else}
+          <table class="samples" data-testid="exo-samples">
+            <thead>
+              <tr>
+                <th scope="col">Species</th>
+                <th scope="col">Where</th>
+                <th scope="col">Scanned</th>
+                <th scope="col">Worth</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each rows as sample, place (place)}
+                {@render line(sample)}
+              {/each}
+            </tbody>
+            {#if olderSamples.length > 0 && (everySample || every <= FIRST_SAMPLES)}
+              <tbody class="may-be-gone" data-testid="exo-older-samples">
+                <tr>
+                  <th colspan="4" scope="rowgroup"
+                    >From before the part that is missing: sold or lost, perhaps</th
+                  >
+                </tr>
+                {#each olderSamples as sample, place (place)}
+                  {@render line(sample)}
+                {/each}
+              </tbody>
+            {/if}
+          </table>
+          <div class="more">
+            {#if !everySample && every > FIRST_SAMPLES}
+              <Key onclick={() => (everySample = true)}>Show all {every}</Key>
+            {:else if holding.samples_total > holding.samples.length}
+              <p class="words">
+                The best paid {holding.samples.length} of {holding.samples_total}.
+                The sum counts them all.
+              </p>
+            {/if}
+            {#if holding.samples_without_price > 0}
+              <p class="words">
+                ED-Finder has no price for {holding.samples_without_price} of them,
+                so they are not in the sum.
+              </p>
+            {/if}
+          </div>
+        {/if}
+      </Panel>
+      <IncomeChart
+        {holding}
+        upTo={asOf && !asOf.upToDate && holding.read_to
+          ? onDay(holding.read_to)
+          : null}
+      />
+    </div>
   </div>
-
-  <Panel title={`Samples on board${old ?? ''}`}>
-    {#if every === 0}
-      <p class="words">
-        {said ? 'None, as you said.' : 'None, by these journals.'}
-      </p>
-    {:else}
-      <table class="samples" data-testid="exo-samples">
-        <thead>
-          <tr>
-            <th scope="col">Species</th>
-            <th scope="col">Where</th>
-            <th scope="col">Scanned</th>
-            <th scope="col">Worth</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each rows as sample, place (place)}
-            {@render line(sample)}
-          {/each}
-        </tbody>
-        {#if olderSamples.length > 0 && (everySample || every <= FIRST_SAMPLES)}
-          <tbody class="may-be-gone" data-testid="exo-older-samples">
-            <tr>
-              <th colspan="4" scope="rowgroup"
-                >From before the part that is missing: sold or lost, perhaps</th
-              >
-            </tr>
-            {#each olderSamples as sample, place (place)}
-              {@render line(sample)}
-            {/each}
-          </tbody>
-        {/if}
-      </table>
-      <div class="more">
-        {#if !everySample && every > FIRST_SAMPLES}
-          <Key onclick={() => (everySample = true)}>Show all {every}</Key>
-        {:else if holding.samples_total > holding.samples.length}
-          <p class="words">
-            The best paid {holding.samples.length} of {holding.samples_total}.
-            The sum counts them all.
-          </p>
-        {/if}
-        {#if holding.samples_without_price > 0}
-          <p class="words">
-            ED-Finder has no price for {holding.samples_without_price} of them, so
-            they are not in the sum.
-          </p>
-        {/if}
-      </div>
-    {/if}
-  </Panel>
 {/if}
 
 {#snippet line(sample: ExobiologySample)}
@@ -388,8 +433,46 @@
   .two {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
     gap: 0.9rem;
     margin-bottom: 0.9rem;
+  }
+  .beside {
+    display: grid;
+    align-content: start;
+    gap: 0.9rem;
+    min-width: 0;
+  }
+  .each {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.95rem;
+  }
+  .each li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.6rem;
+  }
+  .each span {
+    font-variant-numeric: tabular-nums;
+  }
+  .each button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+    cursor: pointer;
+  }
+  .each button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   .risk {
     display: grid;
