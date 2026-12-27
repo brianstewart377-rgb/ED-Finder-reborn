@@ -461,11 +461,14 @@ export const isForgotten = (
  * counts unless it is forgotten. */
 export type CountChoices = Record<string, boolean>;
 
+/** What says whether a build counts: a site has it as well. */
+type MayCount = Pick<HaulBuild, 'market_id' | 'read_at' | 'still_on'>;
+
 /** The market ids of the builds that count: the member's own tick where there
  * is one, otherwise every build that is not forgotten. (The site lists only the
  * builds in systems the member has claimed, once it knows any claim.) */
 export function countedIds(
-  builds: readonly HaulBuild[],
+  builds: readonly MayCount[],
   choices: CountChoices,
   now: Date = new Date(),
 ): number[] {
@@ -474,6 +477,24 @@ export function countedIds(
       (build) => choices[String(build.market_id)] ?? !isForgotten(build, now),
     )
     .map((build) => build.market_id);
+}
+
+/** Sites still being built, as Haul counts them: those that count, and how many
+ * do not because they may be finished by now, or because the member has
+ * unticked them. The site says the same of a colony (haul/colonies.py). */
+export function asCounted<Site extends MayCount>(
+  sites: readonly Site[],
+  choices: CountChoices,
+  now: Date = new Date(),
+): { counted: Site[]; mayBeFinished: number; unticked: number } {
+  const on = new Set(countedIds(sites, choices, now));
+  const off = sites.filter((site) => !on.has(site.market_id));
+  const mayBeFinished = off.filter((site) => isForgotten(site, now)).length;
+  return {
+    counted: sites.filter((site) => on.has(site.market_id)),
+    mayBeFinished,
+    unticked: off.length - mayBeFinished,
+  };
 }
 
 /** Whether a total that was asked for with these builds (all of them, where none
