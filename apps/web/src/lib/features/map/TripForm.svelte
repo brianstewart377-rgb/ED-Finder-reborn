@@ -2,15 +2,12 @@
   // A trip's name and its days: to name a new one, or to change one. With no
   // last day it is still going.
   import { onMount, untrack } from 'svelte';
-  import {
-    ApiError,
-    type JournalTrip,
-    type JournalTripDays,
-  } from '$lib/api/client';
+  import { type JournalTrip, type JournalTripDays } from '$lib/api/client';
   import Field from '$lib/components/kit/Field.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Select from '$lib/components/kit/Select.svelte';
   import { TRIP_NAME_LENGTH } from '$lib/galaxy-map/trip';
+  import { inItsWords } from '$lib/api/in-its-words';
 
   let {
     trip,
@@ -49,18 +46,9 @@
     whole.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
   });
 
-  function explain(cause: unknown): string {
-    const detail =
-      cause instanceof ApiError &&
-      cause.body &&
-      typeof cause.body === 'object' &&
-      'detail' in cause.body
-        ? (cause.body as { detail: unknown }).detail
-        : null;
-    return typeof detail === 'string'
-      ? detail
-      : 'It could not be kept just now. Try again in a minute.';
-  }
+  const explain = (cause: unknown): string =>
+    inItsWords(cause) ??
+    'It could not be kept just now. Try again in a minute.';
 
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();

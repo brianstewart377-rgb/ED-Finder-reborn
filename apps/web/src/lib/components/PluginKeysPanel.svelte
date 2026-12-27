@@ -18,6 +18,7 @@
   import { BOXES, SEND_EXPLORATION } from './plugin-sent';
   import PluginSent from './PluginSent.svelte';
   import SidePanel from './SidePanel.svelte';
+  import { inItsWords } from '$lib/api/in-its-words';
 
   let keys = $state<readonly PluginKey[]>([]);
   let loading = $state(false);
@@ -43,16 +44,10 @@
   const live = $derived(keys.filter((key) => !key.revoked_at));
 
   function explain(cause: unknown): string {
-    if (cause instanceof ApiError) {
-      const detail =
-        cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-          ? (cause.body as { detail: unknown }).detail
-          : null;
-      if (cause.status === 403 && detail === 'Sign in again to make a key')
-        return 'For safety, making a key needs a fresh sign-in. Sign out, sign in again, and then make the key.';
-      if (typeof detail === 'string') return detail;
-    }
-    return cause instanceof Error ? cause.message : String(cause);
+    const said = inItsWords(cause);
+    if (said === 'Sign in again to make a key')
+      return 'For safety, making a key needs a fresh sign-in. Sign out, sign in again, and then make the key.';
+    return said ?? (cause instanceof Error ? cause.message : String(cause));
   }
 
   async function refresh(): Promise<void> {

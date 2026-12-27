@@ -68,7 +68,6 @@ const several = (claims: number): string =>
 
 const CHECK = 'Check it in the game before you fly.';
 
-/** "Guardian and Human". */
 /** The line for a system that is not taken, as far as anybody has reported. */
 function open(state: SystemClaimState): ClaimLine {
   const { claims, reach_ly: reach } = state;
