@@ -9344,6 +9344,10 @@ export type TripWaiting = {
      */
     commander?: string | null;
     /**
+     * Kind
+     */
+    kind?: 'buying' | 'trip';
+    /**
      * Trip Id
      */
     trip_id?: string | null;

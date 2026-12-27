@@ -477,7 +477,7 @@
       "schema": "v3_private",
       "relation": "route_aside",
       "relation_fq": "v3_private.route_aside",
-      "logical_domain": "At most two lists of stops a commander, by the Frontier ID: a trip that waits while they shop, and the list that has just ended, so that the last move can be taken back",
+      "logical_domain": "At most two lists of stops a commander, by the Frontier ID: a trip that waits while they shop, or the shopping while they buy a claim or sell, and the list that has just ended, so that the last move can be taken back",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id; journal_fid names the commander.",
       "export_behavior": "Include whose they are, why each is kept, the stops, how many were done and when it was put there.",

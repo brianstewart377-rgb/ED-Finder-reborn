@@ -171,6 +171,56 @@ describe('the stops sent to EDMC', () => {
     },
   );
 
+  it('keeps the shopping in view while it waits for a stop put before it, for whom it is', async () => {
+    const errand = at(0, {
+      kind: 'trip',
+      commander: TWO.journal_fid,
+      stops: [
+        {
+          system_id64: '10477373803',
+          system: 'Sol',
+          words: 'Sell samples at Test Port',
+          put_in: true,
+        },
+      ],
+    });
+    vi.mocked(api.getMyRoute).mockResolvedValue({
+      routes: [errand],
+      commanders: [ONE, TWO],
+      waiting: [
+        {
+          commander: TWO.journal_fid,
+          kind: 'buying',
+          done: 1,
+          stops: 4,
+          behind: [],
+        },
+      ],
+    });
+    vi.mocked(api.takeOffMyRoute).mockResolvedValue({
+      routes: [at(1, { commander: TWO.journal_fid })],
+      commanders: [ONE, TWO],
+    });
+    render(RouteTestHost);
+    const box = await screen.findByRole('region', {
+      name: 'Your stops: Test Commander Two',
+    });
+    expect(box).toHaveTextContent('Sell samples at Test Port');
+    expect(box).toHaveTextContent(
+      'Your shopping waits at stop 2 of 4. It is back once this is done.',
+    );
+    await fireEvent.click(
+      within(box).getByRole('button', { name: 'Back to your shopping now' }),
+    );
+    expect(await screen.findByTestId('trip-came-back')).toHaveTextContent(
+      'Your shopping is back in EDMC, at stop 2 of 4.',
+    );
+    expect(await screen.findByTestId('route-box')).toHaveTextContent(
+      'Stop 2 of 4',
+    );
+    expect(screen.queryByTestId('route-waits')).toBeNull();
+  });
+
   it('says nothing of a trip where none waited', async () => {
     vi.mocked(api.getMyRoute).mockResolvedValue(only(at(1)));
     render(RouteTestHost);

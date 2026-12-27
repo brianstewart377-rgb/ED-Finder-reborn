@@ -1,9 +1,9 @@
 <script lang="ts">
   // Fill a carrier: which whole construction sites one load of a carrier could
   // finish. A site is finished when every good it still needs is aboard, so
-  // the page takes the room the carrier has left and what it already holds,
-  // and picks the sites it could finish together: the most sites, then the
-  // least to load. Every figure for that is already on the page. Where no
+  // the page takes the room the carrier has left and what the member's carriers
+  // already hold, as Haul does, and picks the sites it could finish together: the
+  // most sites, then the least to load. Every figure for that is already on the page. Where no
   // whole site fits, or two carriers share the work, it goes load by load
   // (LoadByLoad.svelte).
   import type {
@@ -30,7 +30,8 @@
   // counting; a carrier is in one system, so the sites of other systems are
   // not offered. `carrierAt` is the oldest reading of all the carriers, for one
   // whose own is not known.
-  // `onwhere` opens Where to buy for the sites of the load, by market number.
+  // `onwhere` opens Where to buy for the sites of the load, by market number, and
+  // says for which carrier it is.
   // `places` says where the carriers are from this system, with their fuel.
   let {
     builds,
@@ -49,7 +50,7 @@
     places?: readonly HaulCarrierPlace[];
     /** Whether the panel is open. */
     shown?: boolean;
-    onwhere?: (markets: number[]) => void;
+    onwhere?: (markets: number[], carrierId: string) => void;
     /** Opens Where to buy for one load of many. */
     onload?: (load: LoadToBuy) => void;
   } = $props();
@@ -78,9 +79,18 @@
   const room = $derived(carrier ? carrierRoom(carrier) : null);
   const readAt = $derived(carrier?.read_at ?? carrierAt);
   const open = $derived(builds.filter(isUnfinished));
+  /** What of each good is on these carriers, together. */
+  const held = (these: readonly HaulCarrier[]): Record<string, number> => {
+    const sum: Record<string, number> = {};
+    for (const one of these)
+      for (const [symbol, count] of Object.entries(carrierStock(open, one)))
+        sum[symbol] = (sum[symbol] ?? 0) + count;
+    return sum;
+  };
+  const stock = $derived(held(carriers));
   const fit = $derived(
     carrier && room !== null && open.length > 0
-      ? fitCarrier(fitSites(open), carrierStock(open, carrier), room)
+      ? fitCarrier(fitSites(open), stock, room)
       : null,
   );
   const rows = $derived(
@@ -88,6 +98,34 @@
   );
   const inLoad = $derived(rows.filter((row) => row.site.state === 'in'));
   const leftOut = $derived(rows.filter((row) => row.site.state !== 'in'));
+  const others = $derived(carriers.filter((one) => one !== carrier));
+  /** What the sites in the load need and another carrier has. */
+  const onOthersT = $derived.by(() => {
+    if (!carrier || others.length === 0) return 0;
+    const own = held([carrier]);
+    const needed: Record<string, number> = {};
+    for (const { build } of inLoad)
+      for (const { symbol, left } of build.needs.goods)
+        needed[symbol] = (needed[symbol] ?? 0) + left;
+    return Object.entries(needed).reduce(
+      (sum, [symbol, left]) =>
+        sum +
+        Math.max(
+          0,
+          Math.min(left, stock[symbol] ?? 0) - Math.min(left, own[symbol] ?? 0),
+        ),
+      0,
+    );
+  });
+  const onOthers = $derived(
+    onOthersT === 0
+      ? null
+      : `${tonnes(onOthersT)} ${inLoad.length === 1 ? 'it needs' : 'they need'} is on ${
+          others.length === 1
+            ? carrierLabel(others[0], carriers.indexOf(others[0]))
+            : 'your other carriers'
+        } already.`,
+  );
   // Where no whole site fits, the carriers share the goods out, or the one
   // there is goes load by load. A single site can be looked at so too.
   const shares = $derived(
@@ -242,7 +280,9 @@
       {:else if fit}
         <p class="fit-result" role="status" data-testid="haul-fit-result">
           {#if fit.loadT === 0}
-            Nothing to load: what is already aboard covers {sitesText(
+            Nothing to load: {onOthers
+              ? 'what is on your carriers'
+              : 'what is already aboard'} covers {sitesText(
               inLoad.length,
               open.length,
             )}.
@@ -252,6 +292,7 @@
               fit.spareT,
             )} of room.
           {/if}
+          {onOthers ?? ''}
         </p>
         {#if place && jumps}
           <CarrierFuelLine
@@ -297,7 +338,11 @@
                 <tr>
                   <th scope="col">Good</th>
                   <th scope="col">The sites need</th>
-                  <th scope="col">Already aboard</th>
+                  <th scope="col"
+                    >{carriers.length > 1
+                      ? 'On your carriers'
+                      : 'Already aboard'}</th
+                  >
                   <th scope="col">To load</th>
                 </tr>
               </thead>
@@ -327,7 +372,10 @@
                 type="button"
                 class="secondary-button"
                 onclick={() =>
-                  onwhere(inLoad.map((row) => row.build.market_id))}
+                  onwhere(
+                    inLoad.map((row) => row.build.market_id),
+                    carrier.carrier_id,
+                  )}
                 data-testid="haul-fit-where"
               >
                 Where to buy this load
@@ -369,10 +417,10 @@
           <summary>How this is worked out</summary>
           <p class="state-copy">
             A site fits when the carrier can hold everything it still needs.
-            What is already aboard is counted once, so sites that need the same
-            goods share it. Haul picks the sites that finish together: the most
-            of them, then the least to load. Only the sites in {systemName} that you
-            are counting are looked at.
+            What your carriers already hold is counted once, so sites that need
+            the same goods share it. Haul picks the sites that finish together:
+            the most of them, then the least to load. Only the sites in {systemName}
+            that you are counting are looked at.
           </p>
         </details>
       {/if}

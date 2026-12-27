@@ -79,6 +79,26 @@ describe('with one commander', () => {
     );
   });
 
+  it('says before a trip is sent that the shopping goes, and what waits behind a stop too', async () => {
+    theRoutes.commanders = [ONE];
+    const { journal_fid: commander } = ONE;
+    const shop = theRoutes.has({ kind: 'buying', stops: OTHERS, commander });
+    theRoutes.canWait = [shop.route_id];
+    render(ToEdmcTestHost, { stops: STOPS });
+    await button('Send to EDMC');
+    expect(whole()).toContain('In the place of the stops you sent before.');
+    cleanup();
+    theRoutes.has({ kind: 'trip', stops: OTHERS, commander });
+    theRoutes.waiting = [
+      { commander, kind: 'buying', done: 1, stops: 4, behind: [] },
+    ];
+    render(ToEdmcTestHost, { stops: STOPS });
+    await button('Send to EDMC');
+    expect(whole()).toContain(
+      'In the place of the trip you sent before, and of your shopping that waits.',
+    );
+  });
+
   it('does the same on a site with one list for all of them', async () => {
     theRoutes.has({ stops: OTHERS });
     render(ToEdmcTestHost, { stops: STOPS });

@@ -30,7 +30,7 @@
   const whom = $derived(route.theirs());
   const before = $derived(route.before(whom));
   const next = $derived(asNextStops(before, stops));
-  const rest = $derived(whatOfTheRest(before, next.replaces));
+  const rest = $derived(whatOfTheRest(before));
   /** Said where there are two of them. */
   const who = $derived(
     route.commanders.length > 1

@@ -107,7 +107,11 @@
 
   const place = (commander: string | null) => {
     const before = route.before(commander);
-    return placeOf(before, kind === 'buying' && route.canWait(before));
+    return placeOf(
+      before,
+      kind === 'buying' && before?.kind === 'trip' && before.waits,
+      kind === 'trip' && before ? route.waitsBehind(before) : null,
+    );
   };
 
   async function ask(): Promise<void> {

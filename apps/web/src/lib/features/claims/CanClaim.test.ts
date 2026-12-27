@@ -318,11 +318,16 @@ describe('going to claim it', () => {
   });
   const ONE = { journal_fid: 'F1', commander_name: 'Test Commander One' };
   const TWO = { journal_fid: 'F2', commander_name: 'Test Commander Two' };
-  const there = (routes: MyRoute[] = [], commanders = [ONE]) => ({
+  const there = (
+    routes: MyRoute[] = [],
+    commanders = [ONE],
+    canWait: string[] = [],
+  ) => ({
     ready: true,
     routes,
     commanders,
     soldOut: [],
+    canWait,
   });
   const open = async (
     now: object | undefined,
@@ -387,6 +392,13 @@ describe('going to claim it', () => {
     await key();
     expect(box()).toHaveTextContent(
       'They take the place of the stops you sent before.',
+    );
+    cleanup();
+    queryClient.clear();
+    await open(there([trip([stop('1')], { kind: 'buying' })], [ONE], ['1']));
+    await key();
+    expect(box()).toHaveTextContent(
+      'Your shopping waits, and is back after them.',
     );
     cleanup();
     queryClient.clear();

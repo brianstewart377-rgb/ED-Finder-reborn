@@ -57,6 +57,8 @@
   // opened from Fill a carrier for them; null when it is about what is being
   // looked at.
   let loadMarkets = $state<number[] | null>(null);
+  // And the carrier it is for, by its number.
+  let loadCarrier = $state<string | null>(null);
   // One load of many, when Where to buy was opened for that.
   let oneLoad = $state.raw<LoadToBuy | null>(null);
   // The load's sites that are still listed, and what they need together.
@@ -123,12 +125,11 @@
           ),
       found,
     );
-  /** A load for a carrier goes there first. With more than one it is not known
-   *  here which it is. */
-  const toTheCarrier = () => {
-    const mine = carriers.places?.carriers ?? [];
-    return mine.length === 1 ? carrierToBringTo(mine[0]) : [];
-  };
+  /** A load for a carrier goes there first. */
+  const toTheCarrier = () =>
+    carrierToBringTo(
+      carriers.places?.carriers.find((one) => one.carrier_id === loadCarrier),
+    );
 
   function shut(which: HaulPanel): void {
     if (panel === which) panel = null;
@@ -266,9 +267,10 @@
         systemName={fitGroup?.name ?? 'this system'}
         places={fitGroup?.key === haulingKey ? carriers.places?.carriers : []}
         shown={panel === 'fit'}
-        onwhere={(markets) => {
+        onwhere={(markets, carrierId) => {
           oneLoad = null;
           loadMarkets = markets;
+          loadCarrier = carrierId;
           panel = 'where';
         }}
         onload={(load) => {
