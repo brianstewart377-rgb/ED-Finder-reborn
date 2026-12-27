@@ -655,6 +655,8 @@
   }
   .card-foot .card-changed {
     display: grid;
+    /* A commander's name can be 22 letters with no space. */
+    overflow-wrap: anywhere;
   }
   .card-building.gauges {
     display: flex;
