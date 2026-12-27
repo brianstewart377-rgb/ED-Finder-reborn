@@ -22,11 +22,13 @@ import type {
   ExobiologyNew,
   ExobiologyOlder,
   ExobiologyOnTheWay,
+  ExobiologyPlanetLife,
   ExobiologyPassed,
   ExobiologySample,
   ExobiologySellingPlaces,
   ExobiologySellingStation,
   ExobiologyStop,
+  ExobiologySystemLife,
   ExobiologyTarget,
   ExobiologyTargets,
   ExobiologyUnreported,
@@ -44,6 +46,7 @@ import {
   getExobiologyLastSeen as getExobiologyLastSeenCall,
   getExobiologyMySamples as getExobiologyMySamplesCall,
   getExobiologyOnTheWay as getExobiologyOnTheWayCall,
+  getExobiologySystem as getExobiologySystemCall,
   getExobiologyTargets as getExobiologyTargetsCall,
   getExobiologyUnreported as getExobiologyUnreportedCall,
   getExobiologyWhereToSell as getExobiologyWhereToSellCall,
@@ -70,11 +73,13 @@ export type {
   ExobiologyNew,
   ExobiologyOlder,
   ExobiologyOnTheWay,
+  ExobiologyPlanetLife,
   ExobiologyPassed,
   ExobiologySample,
   ExobiologySellingPlaces,
   ExobiologySellingStation,
   ExobiologyStop,
+  ExobiologySystemLife,
   ExobiologyTarget,
   ExobiologyTargets,
   ExobiologyUnreported,
@@ -98,6 +103,19 @@ export interface ExobiologySearch {
    * theirs together. */
   codexOf?: string | null;
 }
+
+/** What lives in one system, planet by planet. */
+export const getExobiologySystem = async (
+  system: string,
+  signal?: AbortSignal,
+): Promise<ExobiologySystemLife> =>
+  (
+    await getExobiologySystemCall({
+      path: { system },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
 
 /** The targets near a system, one entry for each system, best first. */
 export const getExobiologyTargets = async (

@@ -52,7 +52,10 @@ export function jumpsText(jumps: number): string {
 }
 
 /** The planet's own part of its name: "A 5" of "Some System A 5". */
-export function shortBody(target: ExobiologyTarget, system: string): string {
+export function shortBody(
+  target: Pick<ExobiologyTarget, 'body_name'>,
+  system: string,
+): string {
   return target.body_name.startsWith(`${system} `)
     ? target.body_name.slice(system.length + 1)
     : target.body_name;
@@ -67,9 +70,12 @@ export type BonusBadge = Readonly<{
  * (if_walked in rules.json). */
 const IF_WALKED = 0.25;
 
+/** All that is asked of a planet for the bonus. */
+type OfTheBonus = Pick<ExobiologyTarget, 'bonus' | 'walked'>;
+
 /** Of ten planets like this one, how many nobody has walked on yet: 1 to 9, for
  * nobody knows. The other way round from what `bonusReason` says. */
-export function untouched({ bonus }: ExobiologyTarget): number {
+export function untouched({ bonus }: Pick<OfTheBonus, 'bonus'>): number {
   const walked =
     typeof bonus.walked_share === 'number'
       ? bonus.walked_share
@@ -79,7 +85,7 @@ export function untouched({ bonus }: ExobiologyTarget): number {
 
 /** Whether nobody has walked there yet, which is what the first-time bonus hangs
  * on: what a player saw, or else how often it is so on planets like it. */
-export function bonusBadge(target: ExobiologyTarget, now: Date): BonusBadge {
+export function bonusBadge(target: OfTheBonus, now: Date): BonusBadge {
   const { state, seen_at, visited_since } = target.walked;
   if (state === 'yes') return { text: 'Walked on', tone: 'poor' };
   if (state === 'no' && !visited_since)
@@ -264,7 +270,7 @@ export function chanceReasons(target: ExobiologyTarget): string[] {
 }
 
 /** What is known of the first-time bonus, in one or two sentences. */
-export function bonusReason(target: ExobiologyTarget): string {
+export function bonusReason(target: OfTheBonus): string {
   const { basis, chance } = target.bonus;
   if (basis === 'not_walked_on')
     return `Nobody had walked here${target.walked.seen_at ? ` on ${onDay(target.walked.seen_at)}` : ''}. ${
@@ -531,16 +537,27 @@ function inMillions(credits: number): string {
 /** Two sums no further apart than this are one figure. */
 const ALIKE = 1.15;
 
-/** What a planet pays, to stand beside its chance: all the life on it, without the
- * first-time bonus and with it. "21 M, or 104 M with the bonus", and "26 to 30 M, or
- * 130 to 150 M with the bonus" where it can be several sums. EDMC says it in the same
- * words (edfinder_life.py). Where nobody has counted its life it is what is looked
- * for: from the surest kind of it alone, to all of it. */
-export function planetPay({
+/** What a planet pays, from and to: without the first-time bonus, and with it. */
+export type Pays = NonNullable<ExobiologyTarget['all_life']>;
+
+/** "21 M, or 104 M with the bonus", and "26 to 30 M, or 130 to 150 M with the bonus"
+ * where it can be several sums. EDMC says it in the same words (edfinder_life.py). */
+export function paysInWords(pays: Pays, bonusGone = false): string {
+  const from = (least: number, most: number) =>
+    `${most > least * ALIKE ? `${inMillions(least)} to ` : ''}${inMillions(most)} M`;
+  const alone = from(pays.least_cr, pays.most_cr);
+  return bonusGone
+    ? alone
+    : `${alone}, or ${from(pays.least_with_bonus_cr, pays.most_with_bonus_cr)} with the bonus`;
+}
+
+/** What all the life on a planet pays. Where nobody has counted it, it is what is
+ * looked for: from the surest kind of it alone, to all of it. */
+export function paysOf({
   all_life: all,
   finds,
   kinds,
-}: ExobiologyTarget): string {
+}: ExobiologyTarget): Pays {
   const lookedFor = kinds
     .toSorted((one, other) => other.chance - one.chance)
     .map(({ genus }) =>
@@ -548,21 +565,24 @@ export function planetPay({
         .filter((find) => find.counted && find.genus === genus)
         .reduce((one, other) => (other.value_cr > one.value_cr ? other : one)),
     );
-  const pay = (what: 'value_cr' | 'value_with_bonus_cr', all?: number[]) => {
-    const each = lookedFor.map((find) => find[what]);
-    const [least, most] = all ?? [each[0], 0];
+  const sum = (what: 'value_cr' | 'value_with_bonus_cr') =>
+    lookedFor.reduce((sum, find) => sum + find[what], 0);
+  return {
+    least_cr: all?.least_cr ?? lookedFor[0].value_cr,
+    least_with_bonus_cr:
+      all?.least_with_bonus_cr ?? lookedFor[0].value_with_bonus_cr,
     // What is looked for may be there, however few planets like it had it.
-    const top = Math.max(
-      most,
-      each.reduce((sum, one) => sum + one, 0),
-    );
-    return `${top > least * ALIKE ? `${inMillions(least)} to ` : ''}${inMillions(top)} M`;
+    most_cr: Math.max(all?.most_cr ?? 0, sum('value_cr')),
+    most_with_bonus_cr: Math.max(
+      all?.most_with_bonus_cr ?? 0,
+      sum('value_with_bonus_cr'),
+    ),
   };
-  return `${pay('value_cr', all ? [all.least_cr, all.most_cr] : undefined)}, or ${pay(
-    'value_with_bonus_cr',
-    all ? [all.least_with_bonus_cr, all.most_with_bonus_cr] : undefined,
-  )} with the bonus`;
 }
+
+/** The same in words, to stand beside its chance. */
+export const planetPay = (planet: ExobiologyTarget): string =>
+  paysInWords(paysOf(planet));
 
 /** "37,885 ls from the star", for a planet that is far out; else null. */
 export function farOut({

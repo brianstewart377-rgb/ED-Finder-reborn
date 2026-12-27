@@ -126,31 +126,81 @@ def _prices_of(family: str) -> tuple[int, ...]:
     return tuple(sorted(price for code, price in PRICES.items() if code.startswith(f"{family}_")))
 
 
-def can_pay(family: str, planet: rules.Planet) -> tuple[int, int]:
-    """What a kind of life on the planet pays, from and to: by its species where that is nearly
-    sure, by those that were found on such planets, or by all of its kind."""
+def _could_be(family: str, planet: rules.Planet) -> dict[str, int]:
+    """The species of a kind that were found on such planets, with how many finds; none where
+    there are too few to go by."""
     found = _GROWS.get(family, {}).get(f"{kind_of(planet)}|{_eruption(planet)}", {})
     kelvin, weight = planet.temperature_k or 0.0, planet.gravity_g or 0.0
     fits = {code: times for code, (times, coldest, warmest, heaviest) in found.items()
             if coldest - _WARMTH_ROOM <= kelvin <= warmest + _WARMTH_ROOM and weight <= heaviest + _WEIGHT_ROOM}
     fits = fits or {code: one[0] for code, one in found.items()}
-    finds = sum(fits.values())
-    if finds >= _SURE_FINDS:
-        best = max(fits, key=lambda code: fits[code])
-        if fits[best] >= _SURE_SHARE * finds and best in PRICES:
-            return PRICES[best], PRICES[best]
-        among = [PRICES[code] for code in fits if code in PRICES]
-        if among:
-            return min(among), max(among)
-    prices = _prices_of(family)
-    return (prices[0], prices[-1]) if prices else (0, 0)
+    return fits if sum(fits.values()) >= _SURE_FINDS else {}
+
+
+def surely(family: str, planet: rules.Planet) -> str | None:
+    """The one species of a kind that it nearly certainly is on such a planet: "stratum_07"."""
+    fits = _could_be(family, planet)
+    best = max(fits, key=lambda code: fits[code], default=None)
+    return best if best in PRICES and fits[best] >= _SURE_SHARE * sum(fits.values()) else None  # type: ignore[index]
+
+
+def can_pay(family: str, planet: rules.Planet) -> tuple[int, int]:
+    """What a kind of life on the planet pays, from and to: by its species where that is nearly
+    sure, by those that were found on such planets, or by all of its kind."""
+    one = surely(family, planet)
+    prices = [PRICES[one]] if one else (
+        [PRICES[code] for code in _could_be(family, planet) if code in PRICES] or _prices_of(family))
+    return min(prices, default=0), max(prices, default=0)
+
+
+def _codes(seen: Collection[str]) -> set[str]:
+    """The species among what was logged, "stratum_07" for "Stratum_07_K"."""
+    return {code for name in seen if (code := "_".join(name.casefold().split("_")[:2])) in PRICES
+            and code.split("_")[0] in rules.ODYSSEY_GENERA}
 
 
 def _logged(seen: Collection[str]) -> dict[str, int]:
     """What players logged there, by its kind: the price of the species."""
-    codes = {"_".join(name.casefold().split("_")[:2]) for name in seen}
-    return {code.split("_")[0]: PRICES[code] for code in codes
-            if code in PRICES and code.split("_")[0] in rules.ODYSSEY_GENERA}
+    return {code.split("_")[0]: PRICES[code] for code in _codes(seen)}
+
+
+class Kind(NamedTuple):
+    """One kind of life on a planet."""
+
+    genus: str
+    # The species, where that is known or nearly certain.
+    species: str | None
+    # Known to be there: a map or a sample told it. Otherwise nearly every such planet had it.
+    known: bool
+
+    @property
+    def name(self) -> str:
+        return self.species or self.genus
+
+
+# The names players know: FAMILY_OF has them after the game's own.
+_GENUS_OF: Final = {family: genus for genus, family in FAMILY_OF.items()}
+
+
+def kinds(planet: rules.Planet, bodies: Mapping[int, rules.Neighbour], seen: Collection[str]) -> list[Kind]:
+    """The kinds of life on the planet: what was logged, what a map lists, and without one what
+    nearly every planet like it had. The best paid first."""
+    logged = {code.split("_")[0]: code for code in _codes(seen)}
+    found = {family: Kind(_GENUS_OF[family], _SPECIES[code]["name"], True) for family, code in logged.items()}
+
+    def add(families: Collection[str], known: bool) -> None:
+        for family in families:
+            if family in _GENUS_OF and family not in found:
+                one = surely(family, planet)
+                found[family] = Kind(_GENUS_OF[family], one and _SPECIES[one]["name"], known)
+    signals = rules.life_signals(planet)
+    if planet.genera:
+        add({FAMILY_OF[genus] for genus in planet.genera if genus in FAMILY_OF}, True)
+    elif signals and len(logged) < signals:
+        told = _on_planets_like_it(planet, signals, star_of(planet.body_pk, bodies))
+        add(told[5].split() if told else (), False)
+    return [found[family] for family in sorted(found, key=lambda one: (
+        -(PRICES[logged[one]] if one in logged else can_pay(one, planet)[1]), one))]
 
 
 def of(planet: rules.Planet, bodies: Mapping[int, rules.Neighbour], seen: Collection[str]) -> AllLife | None:

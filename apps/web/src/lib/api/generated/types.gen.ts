@@ -2438,6 +2438,22 @@ export type ExobiologyKind = {
 };
 
 /**
+ * ExobiologyKindHere
+ *
+ * One kind of life on a planet.
+ */
+export type ExobiologyKindHere = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Known
+     */
+    known: boolean;
+};
+
+/**
  * ExobiologyLastSeen
  */
 export type ExobiologyLastSeen = {
@@ -2676,6 +2692,42 @@ export type ExobiologyPlace = {
      * Name
      */
     name: string;
+};
+
+/**
+ * ExobiologyPlanetLife
+ *
+ * What lives on one planet of a system.
+ */
+export type ExobiologyPlanetLife = {
+    /**
+     * Body Id
+     */
+    body_id: string;
+    /**
+     * Body Name
+     */
+    body_name: string;
+    /**
+     * Biological Signals
+     */
+    biological_signals?: number | null;
+    /**
+     * Kinds
+     */
+    kinds: Array<ExobiologyKindHere>;
+    all_life?: ExobiologyAllLife | null;
+    walked: ExobiologyWalked;
+    bonus: ExobiologyBonus;
+    target?: ExobiologyTarget | null;
+    /**
+     * Sampled
+     */
+    sampled: number;
+    /**
+     * Done
+     */
+    done: boolean;
 };
 
 /**
@@ -2922,6 +2974,21 @@ export type ExobiologyStop = {
      * Targets
      */
     targets: Array<ExobiologyTarget>;
+};
+
+/**
+ * ExobiologySystemLife
+ */
+export type ExobiologySystemLife = {
+    system: ExobiologyPlace;
+    /**
+     * Lived In
+     */
+    lived_in: boolean;
+    /**
+     * Planets
+     */
+    planets: Array<ExobiologyPlanetLife>;
 };
 
 /**
@@ -12761,6 +12828,38 @@ export type GetExobiologyTargetsResponses = {
 };
 
 export type GetExobiologyTargetsResponse = GetExobiologyTargetsResponses[keyof GetExobiologyTargetsResponses];
+
+export type GetExobiologySystemData = {
+    body?: never;
+    path: {
+        /**
+         * System
+         *
+         * The system, by its id64.
+         */
+        system: string;
+    };
+    query?: never;
+    url: '/api/v1/exobiology/system/{system}';
+};
+
+export type GetExobiologySystemErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExobiologySystemError = GetExobiologySystemErrors[keyof GetExobiologySystemErrors];
+
+export type GetExobiologySystemResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologySystemLife;
+};
+
+export type GetExobiologySystemResponse = GetExobiologySystemResponses[keyof GetExobiologySystemResponses];
 
 export type GetExobiologyOnTheWayData = {
     body?: never;
