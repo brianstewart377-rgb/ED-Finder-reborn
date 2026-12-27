@@ -22,7 +22,7 @@ from edfinder_choices import (
 from edfinder_follow import Follower
 from edfinder_life import Life
 from edfinder_missed import Taken
-from edfinder_panels import Note, Told
+from edfinder_panels import GREEN, Note, Told
 from edfinder_sending import RETRY_AFTER_MAX_SECONDS, Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
 from edfinder_this_pc import ThisPC
@@ -176,6 +176,16 @@ def _over_panel() -> Told:
 
 def _new_notes() -> "list[Note]":
     return _carriers.notes() if _carriers is not None else []
+
+
+def _sell_here(entry: Any) -> None:
+    """A note over the game as they dock where what they carry unsold is bought."""
+    if _over is None or _watcher is None or not _watcher.buys_samples or not isinstance(entry, dict) or entry.get("event") != "Docked":
+        return
+    worth, _ = _on_board()
+    if worth:
+        _over.note(Note("Sell your samples here: %s" % worth, "Vista Genomics is on board" if entry.get("StationType") == "FleetCarrier"
+                        else "Vista Genomics is at this station", GREEN))
 
 
 def _wants_unsold() -> bool:

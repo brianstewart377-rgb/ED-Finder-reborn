@@ -247,7 +247,7 @@ nearest station that has a Vista Genomics:
 
 **Copy Sol** puts that system's name on the clipboard, for the game's galaxy map. When that
 station has no large pad, or it is not known, the nearest that has one stands below it, with a button of
-its own if that is in another system. A flight of more than 1,000 ls from the star is said, and `in this system` when you are there
+its own if that is in another system. Docked at a station or a carrier that buys them it says `They are bought here`. A flight of more than 1,000 ls from the star is said, and `in this system` when you are there
 already. The distance is from the system ED-Finder last heard you were in: a minute or two behind you.
 
 ED-Finder works it out as its Exobiology page does, from the journals of all your PCs and last
@@ -290,7 +290,10 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
     ED-Finder** ticked. After a sale or a death it is gone at once.
   - **Short notes at the top**, for a few seconds: when your third sample is taken, when you come
     near a planet with life that nobody has walked on, a minute before your carrier leaves, and
-    when it can jump again. Untick them under **Where on the screen**.
+    when it can jump again; as you jump away from a planet that nobody has walked on and that is likely
+    worth 50 million or more with the bonus (**You are leaving A 2 behind**, once in a system, and not
+    while you have stops to buy at); and as you dock with samples worth 100 million or more where they
+    are bought, your own carrier among them. Untick them under **Where on the screen**.
 
 ### When your carrier jumps
 

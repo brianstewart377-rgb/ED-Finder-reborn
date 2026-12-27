@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple, Optional
 
 from edfinder_journal import ARRIVED, a_number, seconds_of
-from edfinder_panels import Note, Sampled, Spot
+from edfinder_panels import RED, Note, Sampled, Spot
 from edfinder_watcher import BIOLOGICAL, COUNTED
 
 PLANETS_SHOWN = 4
@@ -64,6 +64,8 @@ CLEARLY_MORE = 2
 OLDER = 1.6
 # The three samples of one species, and the game's word for each line of them.
 SAMPLES = 3
+# In millions, with the first-time bonus: what is left behind is said from here on.
+LEFT_BEHIND = 50.0
 # A line of the game's is news for so long: for a note at the top of the screen.
 NEWS_SECONDS = 60.0
 
@@ -536,8 +538,9 @@ class Planets:
         self.mapped: Optional[int] = None
         # The one that stands first.
         self.top: Optional[Planet] = None
-        # The bodies they were told of when they came near.
+        # The bodies they were told of when they came near, and whether of the one they leave behind.
         self.neared: "set[int]" = set()
+        self.said_left = False
 
     def entry(self, entry: dict) -> bool:
         """Take one journal line. True when it was about planets."""
@@ -777,6 +780,8 @@ class Planets:
             left = planet.left()
             words.append("nothing left here" if not left else "%d kind%s left here" % (left, "" if left == 1 else "s"))
             return Note("%s: all three samples" % (kind.title or kind.name), " · ".join(word for word in words if word))
+        if entry.get("event") == "StartJump":
+            return self._left_behind() if entry.get("JumpType") == "Hyperspace" else None
         if entry.get("event") != "ApproachBody" or self.at is None or self.at == before or self.at in self.neared:
             return None
         planet = self.bodies.get(self.at)
@@ -787,6 +792,19 @@ class Planets:
         return Note("%s: nobody has walked here" % planet.name, " · ".join(word for word in (
             "%d kind%s of life" % (left, "" if left == 1 else "s"),
             "%s with the ×%d bonus" % (worth, FIRST_TIMES) if worth else "map it to see which") if word))
+
+    def _left_behind(self) -> Optional[Note]:
+        """As they jump away, once: the best planet here that nobody has walked on, where that likely
+        pays well."""
+        best = next((planet for planet in self._worth_it() if planet.group() == 0 and planet.judged()), None)
+        if self.said_left or best is None or best.pays() * FIRST_TIMES < LEFT_BEHIND:
+            return None
+        self.said_left = True
+        spot = best.spot()
+        said = spot.worth or spot.in_short
+        return Note("You are leaving %s behind" % best.name, " · ".join(one for one in (
+            "%s with the ×%d bonus" % (said[:1].upper() + said[1:], FIRST_TIMES) if said else "", spot.distance,
+            "heavy %s" % spot.gravity if spot.heavy else spot.gravity) if one), RED)
 
     def _final(self) -> bool:
         """Every body was found and its scan was seen here. In a system scanned before EDMC
@@ -888,6 +906,8 @@ class Life:
                  now: Callable[[], float] = time.time):
         self.changed = changed
         self.now = now
+        # Whether they are hauling, by the stops: then what they leave behind on each trip is no loss.
+        self.hauls: Callable[[], bool] = lambda: False
         # Told a note for the top of the screen, and a sample, sale or death of a commander.
         self.on_note: Callable[[Note], None] = lambda note: None
         self.on_board: "Callable[[str, float, Optional[int]], None]" = lambda fid, at, worth: None
@@ -912,6 +932,8 @@ class Life:
 
     def line(self, fid: str, entry: dict) -> None:
         try:
+            # Asked before the lock is taken: the stops have one of their own.
+            hauls = entry.get("event") == "StartJump" and self.hauls()
             with self.lock:
                 self.newest = fid
                 planets = self.each.setdefault(fid, Planets())
@@ -919,7 +941,7 @@ class Life:
                 changed = planets.entry(entry)
                 note, worth = planets.note(entry, before), planets.sampled_now(entry)
                 shown = self.fid in (None, fid)
-            self._pass_on(fid, entry, note if shown else None, worth)
+            self._pass_on(fid, entry, note if shown and not hauls else None, worth)
         except Exception:  # noqa: BLE001 - it must never stop what is sent
             logger.exception("ED-Finder: a line about planets could not be read")
             return

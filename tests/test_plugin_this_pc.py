@@ -243,6 +243,11 @@ def test_the_window_says_where_and_copies_the_system(window, monkeypatch):
     show()
     assert "Large pad: Abraham Lincoln, Achenar" in window.said("unsold")
     assert window.ui["unsold_copy"]["text"] == "Copy Achenar" and not window.ui["unsold_copy_large"].shown
+    # Docked where they are bought: no other place is named.
+    wiring._watcher.buys_samples = True
+    show()
+    assert window.said("unsold") == "Unsold samples on board: 190 M\nThey are bought here" and not window.ui["unsold_copy"].shown
+    wiring._watcher.buys_samples = False
     wiring._unsold.told(MY_FID, None)
     show()
     assert window.said("unsold") is None

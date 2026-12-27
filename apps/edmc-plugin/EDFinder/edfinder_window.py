@@ -125,6 +125,8 @@ def _show_unsold() -> None:
     if not worth:
         return
     said = "Unsold samples on board: %s" % worth
+    if wiring._watcher is not None and wiring._watcher.buys_samples:
+        said, buyers = said + "\nThey are bought here", ()
     if buyers:
         said += "\nSell at %s" % whole_parts(buyers[0].words())
         said += "\nLarge pad: %s" % whole_parts(buyers[1].words()) if len(buyers) > 1 else ""
