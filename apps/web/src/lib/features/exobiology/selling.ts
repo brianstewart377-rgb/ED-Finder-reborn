@@ -68,7 +68,7 @@ export const carrierFirst = ({
 }: ExobiologySellingPlaces): boolean =>
   Boolean(carrier) && (!nearest || carrier!.distance_ly <= nearest.distance_ly);
 
-/** The jump it was asked to make: "Jumping to Sol at 21:40". */
+/** The jump it was asked to make: "Leaves for Sol in 9 min, at 21:40". */
 export const carrierJump = (
   { jump }: SellingCarrier,
   nowMs: number,

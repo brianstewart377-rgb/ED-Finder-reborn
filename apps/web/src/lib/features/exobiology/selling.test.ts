@@ -346,7 +346,7 @@ describe('the member’s own carrier', () => {
       },
     });
     const block = await open(both(jump('21:40')));
-    expect(block).toHaveTextContent('Jumping to Sol at 21:40');
+    expect(block).toHaveTextContent(/Leaves for Sol in [\dhmin ]+, at 21:40/u);
     const now = Date.parse('2026-12-21T21:00:00Z');
     expect(carrierJump(jump('20:40'), now)).toBe(
       'Was to jump to Sol at 20:40. Not seen since.',
