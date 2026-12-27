@@ -79,6 +79,11 @@ round corners instead.
 Ask only where Undo cannot bring it back: otherwise do it, and say so with the
 way back beside it.
 
+A `title="..."` is shown by `kit/Hints.svelte`, once for the whole site: when the
+mouse rests on it, when the keyboard gets there, and when a finger stays on it.
+Write the title and nothing else. A word that wants explaining is a `Term`,
+which has a mark that says so.
+
 The side panel (`components/SidePanel.svelte`) and the explained word
 (`explore/Term.svelte`) are part of the kit too. The shared classes
 (`primary-button`, `secondary-button`, `quiet-button`, `kit-pill`, `panel`,

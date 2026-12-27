@@ -1493,9 +1493,7 @@ describe('What a member does on the Haul page', () => {
         .click();
       cy.get('@copied').should('have.been.calledOnceWith', build.system_name);
       // It shows that it worked, and the box is as it was.
-      cy.get(`[data-testid=haul-system-${build.system_id64}] label`)
-        .find('[data-testid=copy-text]')
-        .should('have.attr', 'title', 'Copied');
+      cy.get('.kit-hint').should('have.text', 'Copied');
       cy.get(box).should('be.checked');
     });
   });
