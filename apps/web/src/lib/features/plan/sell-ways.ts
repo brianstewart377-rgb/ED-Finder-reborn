@@ -32,6 +32,13 @@ export const WHERE_WORDS: Readonly<Record<PlanSellWayV1['where'], string>> = {
   elsewhere: 'On other bodies',
 };
 
+/** How many builds one way may take: cpe/sell.py tries no more (MOST_HERE and
+ * MOST_ELSEWHERE). */
+export const MOST_TRIED: Readonly<Record<PlanSellWayV1['where'], number>> = {
+  here: 6,
+  elsewhere: 8,
+};
+
 const REASONS: Readonly<
   Record<NonNullable<PlanSellV1['cannot_here']>, string>
 > = {
@@ -42,15 +49,29 @@ const REASONS: Readonly<
   not_placed: 'Give this port a body first.',
   no_room: 'On this body: no free slot for a build that would help.',
   not_enough_room: 'On this body: not enough free slots.',
+  too_many_builds: `On this body: it would take more than ${MOST_TRIED.here} builds.`,
 };
 
 /** Why there is no way, here and on other bodies: a line each. */
 export function cannotWords(answer: PlanSellV1): string[] {
   const lines: string[] = [];
   if (answer.cannot_here) lines.push(REASONS[answer.cannot_here]);
-  if (answer.cannot_elsewhere)
+  if (answer.cannot_elsewhere === 'too_many_builds')
+    lines.push(
+      `On other bodies: it would take more than ${MOST_TRIED.elsewhere} builds.`,
+    );
+  else if (answer.cannot_elsewhere)
     lines.push('On other bodies: not enough free slots.');
   return lines;
+}
+
+/** Over those lines, where there is no way at all. */
+export function noWayWords(answer: PlanSellV1): string {
+  return [answer.cannot_here, answer.cannot_elsewhere].includes(
+    'too_many_builds',
+  )
+    ? 'No way with a few builds.'
+    : 'No way with the slots there are.';
 }
 
 /** "2 × Refinery hub at 4 a, 1 × Refinery hub at 5". */

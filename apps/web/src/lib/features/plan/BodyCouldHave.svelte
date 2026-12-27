@@ -115,7 +115,7 @@
           help="Nobody has counted the ground slots here. Plan guessed how many there are: check in the game first."
         />{/if}
     </p>
-    {#if !choice.market}<p class="care">Its port has no market yet.</p>
+    {#if !choice.market}<p class="care">Its port may have no market yet.</p>
     {:else if choice.founds || choice.more.length}<details>
         <summary>{sellsLine(choice)}</summary>
         <p class="goods">

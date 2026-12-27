@@ -115,16 +115,16 @@ describe('what it sells, on the card', () => {
     );
   });
 
-  it('says a port has no market, and what opens it', () => {
+  it('says a port may have no market, and what opens it for certain', () => {
     // A scientific outpost whose Comm station is not built yet.
     show('site-02', { view: 'now' });
     expect(card()).toHaveTextContent(
-      'No market yet. A Comm station or Relay station at this body opens it, or a Space bar, Outpost hub or Tourist installation anywhere in the system.',
+      'Perhaps no market yet. A Comm station or Relay station at this body opens it for certain, or a Space bar, Outpost hub or Tourist installation anywhere in the system.',
     );
     expect(within(card()).getByText('What it would sell')).toBeVisible();
     cleanup();
     show('site-02');
-    expect(card()).not.toHaveTextContent('No market yet');
+    expect(card()).not.toHaveTextContent('no market yet');
   });
 
   it('says which economies are level for second place', () => {
@@ -230,13 +230,13 @@ describe('the whole system as one shop, in Port economies', () => {
     );
   });
 
-  it('counts a port with no market as selling nothing, and says so', async () => {
+  it('counts a port that may have no market as selling nothing, and says so', async () => {
     bars({ view: 'now' });
     await fireEvent.click(
       screen.getByRole('button', { name: 'What the system sells' }),
     );
     expect(document.querySelector('[data-system-sells]')).toHaveTextContent(
-      '3 ports have no market yet.',
+      '3 ports may have no market yet.',
     );
   });
 

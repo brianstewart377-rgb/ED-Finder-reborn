@@ -107,7 +107,7 @@
 <div class="port-sells" data-port-sells={port.site_id}>
   {#if !port.market}
     <p class="closed" data-port-closed>
-      <strong>No market yet.</strong>
+      <strong>Perhaps no market yet.</strong>
       {table.openers ? opensWords(table.openers, facilities) : ''}
     </p>
     <details>

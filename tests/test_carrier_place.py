@@ -103,18 +103,38 @@ def test_a_jump_is_told_until_a_line_places_the_carrier_after_it():
     assert jump(row()).jump_system_name == "There"
     # Docked at while the jump is being got ready: it is still to come.
     assert jump(row(seen_at=NOON + timedelta(minutes=14))).jump_system_id64 == 8
-    # Seen since: there, or still here (so it was not made).
-    for seen_at, system in ((15, 8), (20, 7), (14, 8)):
-        after = jump(row(seen_at=NOON + timedelta(minutes=seen_at), system_id64=system))
+    # Seen since: there, or still here (so it was not made). The game can write that it is there
+    # some seconds before the time to leave.
+    for seen_at, system in ((15 * 60, 8), (20 * 60, 7), (15 * 60 - 10, 8)):
+        after = jump(row(seen_at=NOON + timedelta(seconds=seen_at), system_id64=system))
         assert (after.jump_system_id64, after.jump_leaves_at, after.system_id64) == (None, None, system)
-        # When it left is known only of a jump that was made: seen where it was to go, since.
-        assert after.left_at == (NOON + timedelta(minutes=15) if (seen_at, system) == (15, 8) else None)
+        # When it left is known only of a jump that was made: seen where it was to go.
+        assert after.left_at == (NOON + timedelta(minutes=15) if system == 8 else None)
+    # Seconds before it leaves it is still here: that says nothing of the jump.
+    assert jump(row(seen_at=NOON + timedelta(minutes=15, seconds=-10))).jump_system_id64 == 8
     # A jump back to where it was last seen, from somewhere no line told of:
     # being seen there before the jump was asked for does not make it made.
     back = jump(row(system_id64=8, system_name="There"))
     assert (back.jump_system_id64, back.seen_at) == (8, NOON)
     # Never seen anywhere yet: only the jump is known.
     assert jump(row(system_id64=None, seen_at=None)).jump_system_id64 == 8
+
+
+def test_a_jump_to_another_planet_is_told_until_it_leaves_though_they_dock_at_the_carrier():
+    """A carrier goes to another planet of the system it is in by a jump as well: it is seen in the
+    system it goes to all the time until then."""
+    asked, leaves = (readings.when({"timestamp": "2026-07-04T%sZ" % at}) for at in ("18:02:00", "18:17:20"))
+    jump = {"system_id64": 10477373803, "system_name": "Sol", "jump_system_id64": 10477373803, "jump_system_name": "Sol",
+            "jump_told_at": asked, "jump_leaves_at": leaves}
+
+    def docked(at: str) -> carrier_place.CarrierRow:
+        seen = carrier_place.docked_at({"timestamp": "2026-07-04T%sZ" % at, "event": "Docked", "MarketID": CARRIER,
+                                        "StarSystem": "Sol", "SystemAddress": 10477373803}, CARRIER)
+        return carrier_place.with_jump_still_to_come(row(**jump, seen_at=seen.at))
+    for at in ("18:03:30", "18:16:00", "18:16:49"):
+        assert (docked(at).jump_leaves_at, docked(at).left_at) == (leaves, None), at
+    for at in ("18:17:00", "18:17:20", "18:18:15"):
+        assert (docked(at).jump_leaves_at, docked(at).left_at) == (None, leaves), at
 
 
 def test_a_commander_has_one_carrier_the_newest():
