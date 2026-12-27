@@ -142,8 +142,7 @@ SEND_EXPLORATION_SHORT = (
     "Sends your jumps, scans, mapping, samples, codex entries, sales of scans and samples, and deaths. ED-Finder keeps them.")
 SHOW_TARGET_SHORT = "In EDMC's main window. Needs the first box ticked. Sends your system, jump range and what you look for."
 COPY_NEXT_SHORT = (
-    "It goes on the clipboard once nothing is left to sample or to buy where you are, and when you send a stop from ED-Finder. "
-    "While stops are left, also each time you open the galaxy map.")
+    "Once nothing is left to do where you are, when you send a stop from ED-Finder, and with stops left when you open the galaxy map.")
 DRAW_HERE_SHORT = "Planets, samples, your carrier's clock, the next system, and short notes at the top."
 WHAT_IS_SENT = "What is sent, in full"
 ONLY_YOU = "Only you can see what is sent, signed in to ED-Finder."
