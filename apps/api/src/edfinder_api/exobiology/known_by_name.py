@@ -90,7 +90,7 @@ def best_first(systems: Iterable[targets.System]) -> list[targets.System]:
 
 # The systems that Targets looks at, less those with a star or a planet. $1 to $7 are the same.
 SYSTEMS_SQL: Final = targets.SYSTEMS_SQL.replace(
-    " WHERE s.macro_grid_key", " WHERE s.loaded_body_count = 0 AND coalesce(s.source_body_count, 0) = 0\n   AND s.macro_grid_key")
+    " WHERE s.macro_grid_key", " WHERE s.loaded_body_count = 0\n   AND s.macro_grid_key")
 
 
 async def read(connection: asyncpg.Connection, schema: str, start_id64: int, place: Sequence[float], radius_ly: float,
