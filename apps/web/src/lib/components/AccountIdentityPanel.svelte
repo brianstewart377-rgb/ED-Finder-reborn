@@ -11,6 +11,7 @@
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import { leaveThisBrowser } from '$lib/auth/sign-out';
+  import { ask } from '$lib/components/kit/ask';
 
   let identities = $state<readonly AuthIdentity[]>([]);
   let loading = $state(false);
@@ -76,10 +77,12 @@
     const label = identity.commander_names?.length
       ? `the Frontier account of ${whose(identity)}`
       : 'this Frontier account';
-    if (
-      !window.confirm(`Unlink ${label}? You can link it again with Frontier.`)
-    )
-      return;
+    const agreed = await ask({
+      title: `Unlink ${label}?`,
+      words: 'You can link it again with Frontier.',
+      yes: 'Unlink it',
+    });
+    if (!agreed) return;
     actionId = identity.external_identity_id;
     error = null;
     needsSignIn = false;
@@ -95,12 +98,13 @@
   }
 
   async function everywhere(): Promise<void> {
-    if (
-      !window.confirm(
-        'Sign out in every browser, this one too? Your plugin goes on working.',
-      )
-    )
-      return;
+    const agreed = await ask({
+      title: 'Sign out in every browser, this one too?',
+      words: 'Your plugin goes on working.',
+      yes: 'Sign out everywhere',
+      no: 'Stay signed in',
+    });
+    if (!agreed) return;
     actionId = 'everywhere';
     error = null;
     needsSignIn = false;

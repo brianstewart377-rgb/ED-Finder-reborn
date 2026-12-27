@@ -73,6 +73,10 @@ round corners instead.
 | `Gauge`                | One figure on an instrument: a `level`, or a `balance` either side of nothing  |
 | `StatBar`, `BigNumber` | One line to compare by; the figure a panel is about                            |
 | `SystemName`           | A system's name with its copy button                                           |
+| `ask()`                | A question that has to be answered first, in place of the browser's grey box   |
+
+Ask only where Undo cannot bring it back: otherwise do it, and say so with the
+way back beside it.
 
 The side panel (`components/SidePanel.svelte`) and the explained word
 (`explore/Term.svelte`) are part of the kit too. The shared classes
