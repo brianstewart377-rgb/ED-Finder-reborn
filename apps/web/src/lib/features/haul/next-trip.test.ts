@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import type { HaulAnswer, HaulGood } from '$lib/api/client';
+import { nextTrip, tripWords } from './next-trip';
+
+const ONE = 'Test Commander One';
+const TWO = 'Test Commander Two';
+const OF_ONE = '3700000011';
+const OF_TWO = '3700000012';
+
+/** A good: what is left of it, and what each carrier holds. */
+const good = (name: string, left: number, one = 0, two = 0): HaulGood => ({
+  symbol: name.toLowerCase(),
+  name,
+  required: left + 100,
+  provided: 100,
+  left,
+  carrier: one + two,
+  to_buy: Math.max(0, left - one - two),
+  by_carrier: { [OF_ONE]: one, [OF_TWO]: two },
+});
+
+const carrier = (carrier_id: string, commander_name: string | null) => ({
+  carrier_id,
+  callsign: carrier_id === OF_ONE ? 'ABC-011' : 'ABC-012',
+  commander_name,
+  counted_t: 0,
+});
+const hold = (commander_name: string, hold_size_t: number) => ({
+  commander_name,
+  hold_size_t,
+  hold_size_at: '2026-12-26T20:00:00Z',
+});
+
+type Known = Partial<HaulAnswer>;
+const two = (ofOne: number, ofTwo: number): Known => ({
+  my_commanders: [
+    { journal_fid: 'F1', commander_name: ONE },
+    { journal_fid: 'F2', commander_name: TWO },
+  ],
+  commanders: [hold(ONE, ofOne), hold(TWO, ofTwo)],
+  carriers: [carrier(OF_ONE, ONE), carrier(OF_TWO, TWO)],
+});
+const alone = (hold_size_t: number | null): Known => ({
+  my_commanders: [{ journal_fid: 'F1', commander_name: ONE }],
+  commanders: hold_size_t === null ? [] : [hold(ONE, hold_size_t)],
+  hold_size_t,
+  carriers: [carrier(OF_ONE, ONE)],
+});
+
+const trip = (goods: HaulGood[], known: Known, owner: string | null = null) =>
+  nextTrip({ goods }, known, owner);
+const words = (
+  goods: HaulGood[],
+  known: Known,
+  owner: string | null = null,
+) => {
+  const said = tripWords(trip(goods, known, owner));
+  return said && [said.what, said.where].filter(Boolean).join(' ');
+};
+
+describe('one commander, one carrier', () => {
+  it('finishes it in one trip when all of it is on the carrier and fits the hold', () => {
+    const goods = [good('Steel', 500, 600), good('Water', 279, 279)];
+    expect(trip(goods, alone(784))).toMatchObject({
+      last: true,
+      aboard: true,
+      buy: [],
+      trips: [
+        {
+          whose: null,
+          hold_t: 784,
+          tonnes: 779,
+          from: [
+            {
+              carrier_id: OF_ONE,
+              goods: [
+                { name: 'Steel', tonnes: 500 },
+                { name: 'Water', tonnes: 279 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(words(goods, alone(784))).toBe(
+      'One trip finishes it. All of it is on your carrier.',
+    );
+  });
+
+  it('is one trip up to the last tonne of the hold, and not one more', () => {
+    expect(trip([good('Steel', 784, 784)], alone(784))?.last).toBe(true);
+    expect(trip([good('Steel', 785, 785)], alone(784))?.last).toBe(false);
+  });
+
+  it('says where it all is when it takes more trips, and what the next one takes', () => {
+    const goods = [good('Water', 300, 300), good('Steel', 900, 900)];
+    const next = trip(goods, alone(784));
+    expect(next?.last).toBe(false);
+    expect(next?.trips[0]).toMatchObject({
+      tonnes: 784,
+      from: [{ goods: [{ name: 'Steel', tonnes: 784 }] }],
+    });
+    expect(words(goods, alone(784))).toBe('All of it is on your carrier.');
+  });
+
+  it('says what is still to buy for the one trip, and where the rest is', () => {
+    expect(words([good('Steel', 500, 600), good('Tea', 7)], alone(784))).toBe(
+      'One trip finishes it. 7 t of Tea is still to buy. The rest is on your carrier.',
+    );
+    expect(
+      words(
+        [good('Steel', 500, 600), good('Tea', 7), good('Beer', 9)],
+        alone(784),
+      ),
+    ).toBe(
+      'One trip finishes it. 2 goods, 16 t, are still to buy. The rest is on your carrier.',
+    );
+  });
+
+  it('counts what is still to buy into the hold', () => {
+    const goods = [good('Steel', 780, 780), good('Tea', 7)];
+    expect(trip(goods, alone(784))?.last).toBe(false);
+    expect(words(goods, alone(784))).toBeNull();
+  });
+
+  it('says the trip alone when nothing is on a carrier', () => {
+    expect(words([good('Tea', 7)], { hold_size_t: 784 })).toBe(
+      'One trip finishes it.',
+    );
+    expect(words([good('Steel', 9_000)], alone(784))).toBeNull();
+  });
+
+  it('promises no trip without a cargo ship: a small one’s hold is not counted', () => {
+    const goods = [good('Tea', 5, 5)];
+    for (const known of [alone(null), alone(6)])
+      expect(words(goods, known)).toBe('All of it is on your carrier.');
+    expect(words([good('Tea', 5)], alone(null))).toBeNull();
+  });
+
+  it('has nothing to say once nothing is left', () => {
+    expect(trip([], alone(784))).toBeNull();
+    expect(tripWords(null)).toBeNull();
+  });
+});
+
+describe('two commanders, each with a carrier', () => {
+  it('names the one whose carrier has it all and whose ship takes it', () => {
+    expect(words([good('Steel', 700, 0, 700)], two(784, 1_232))).toBe(
+      `One trip by ${TWO} finishes it. All of it is on their carrier.`,
+    );
+  });
+
+  it('does not send the larger ship to the other’s carrier', () => {
+    // 1,000 t on One's carrier: Two's ship would hold it, and cannot load it.
+    const goods = [good('Steel', 1_000, 1_000)];
+    const next = trip(goods, two(784, 1_232), TWO);
+    expect(next?.last).toBe(false);
+    expect(next?.trips).toMatchObject([{ whose: ONE, tonnes: 784 }]);
+    expect(words(goods, two(784, 1_232), TWO)).toBe(
+      `All of it is on ${ONE}'s carrier.`,
+    );
+  });
+
+  it('is a trip each when it is on both carriers', () => {
+    const goods = [good('Steel', 300, 318), good('Aluminium', 216, 0, 236)];
+    const next = trip(goods, two(784, 1_232), TWO);
+    expect(next?.trips.map(({ whose, tonnes }) => [whose, tonnes])).toEqual([
+      [TWO, 216],
+      [ONE, 300],
+    ]);
+    expect(words(goods, two(784, 1_232), TWO)).toBe(
+      'One trip each finishes it. All of it is on your carriers.',
+    );
+  });
+
+  it('sends one where one carrier has enough of all of it, whatever the other has', () => {
+    const goods = [good('Steel', 300, 100, 300), good('Water', 10, 0, 10)];
+    expect(trip(goods, two(784, 1_232))?.trips).toMatchObject([
+      { whose: TWO, tonnes: 310, from: [{ carrier_id: OF_TWO }] },
+    ]);
+  });
+
+  it('lets the one whose build it is go first, where both could', () => {
+    const goods = [good('Steel', 300, 300, 300)];
+    for (const owner of [ONE, TWO])
+      expect(trip(goods, two(784, 1_232), owner)?.trips).toMatchObject([
+        { whose: owner, tonnes: 300 },
+      ]);
+    expect(words([good('Tea', 7)], two(784, 1_232), TWO)).toBe(
+      `One trip by ${TWO} finishes it.`,
+    );
+  });
+
+  it('shares a good out that only both together have enough of', () => {
+    const goods = [good('Steel', 900, 500, 600)];
+    const next = trip(goods, two(784, 1_232));
+    expect(next?.last).toBe(true);
+    expect(
+      next?.trips.reduce((all, one) => all + one.tonnes, 0),
+      'nothing is loaded twice',
+    ).toBe(900);
+    for (const one of next!.trips)
+      expect(one.tonnes).toBeLessThanOrEqual(one.hold_t!);
+  });
+
+  it('promises nothing of a commander whose cargo ship was not seen', () => {
+    const goods = [good('Steel', 300, 300)];
+    const known = { ...two(784, 1_232), commanders: [hold(TWO, 1_232)] };
+    expect(words(goods, known)).toBe(`All of it is on ${ONE}'s carrier.`);
+  });
+
+  it('promises nothing from a carrier of which it is not known whose it is', () => {
+    const goods = [good('Steel', 300, 300)];
+    const known = { ...two(784, 1_232), carriers: [carrier(OF_ONE, null)] };
+    expect(trip(goods, known)).toMatchObject({
+      last: false,
+      trips: [{ whose: null, hold_t: null, tonnes: 300 }],
+    });
+    expect(words(goods, known)).toBe('All of it is on your carrier.');
+  });
+
+  it('counts what is to buy into what room the ships have left', () => {
+    const goods = [
+      good('Steel', 784, 784),
+      good('Water', 1_200, 0, 1_200),
+      good('Tea', 32),
+    ];
+    expect(trip(goods, two(784, 1_232))?.last).toBe(true);
+    expect(trip([...goods, good('Beer', 1)], two(784, 1_232))?.last).toBe(
+      false,
+    );
+  });
+});
