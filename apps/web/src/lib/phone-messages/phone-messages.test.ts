@@ -19,7 +19,12 @@ import type { MemberPhone, MemberPhones, NewPhone } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import PhoneMessages from './PhoneMessages.svelte';
 import { sayStillHere } from './still-here';
-import { knownBy, leaveThisPhone, switchOffHere } from './this-phone';
+import {
+  knownBy,
+  leaveThisPhone,
+  switchOffHere,
+  switchOffSignedOut,
+} from './this-phone';
 
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -624,6 +629,21 @@ describe('signing out', () => {
     expect(api.leaveMemberPhone).not.toHaveBeenCalled();
     Reflect.deleteProperty(navigator, 'serviceWorker');
     await expect(switchOffHere()).resolves.toBeUndefined();
+  });
+
+  it('waits three seconds at most for a browser that does not give the address back', async () => {
+    await openAndOn();
+    vi.spyOn(pushManager, 'getSubscription').mockResolvedValue({
+      ...subscription()!,
+      unsubscribe: () => new Promise(() => {}),
+    });
+    vi.useFakeTimers();
+    let isDone = false;
+    void switchOffSignedOut().then(() => (isDone = true));
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(isDone).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(isDone).toBe(true);
   });
 });
 
