@@ -231,6 +231,10 @@
     flex: 1 1 14rem;
     min-width: 0;
   }
+  /* The next place begins after the keys of the one before it. */
+  .keys + .station {
+    margin-top: 0.7rem;
+  }
   .station strong {
     color: var(--text);
     font-family: var(--font-hud);

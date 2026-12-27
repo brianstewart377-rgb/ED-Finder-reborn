@@ -699,11 +699,14 @@
     font-size: 0.75rem;
   }
   /* The five stats on small instruments, all on one scale. */
+  /* The two long names have a little more room than the rest. */
   .card-stats {
-    --gauge-size: 100%;
+    --gauge-size: 3.5rem;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.35rem;
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr)) minmax(0, 1.12fr)
+      minmax(0, 1.3fr);
+    gap: 0.2rem;
     margin: 0;
   }
   .card-stats > div {
@@ -718,7 +721,28 @@
     text-align: center;
   }
   .card-stats dd {
+    display: grid;
+    justify-items: center;
     margin: 0;
+  }
+  /* The "?" of T2 and T3 stays beside them. */
+  .card-tier > span {
+    white-space: nowrap;
+  }
+  @media (max-width: 26rem) {
+    .card-top {
+      gap: 0.6rem;
+    }
+    .card-points {
+      gap: 0.35rem;
+    }
+    .card-tier {
+      gap: 0 0.3rem;
+      padding-inline: 0.5rem;
+    }
+    .card-tier strong {
+      font-size: 1.75rem;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .system-card,

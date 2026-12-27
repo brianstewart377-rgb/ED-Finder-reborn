@@ -287,6 +287,10 @@
   .figures :global(.kit-big-number) {
     align-content: center;
   }
+  /* An odd one out has the whole row, and leaves no hole. */
+  .figures > :global(.kit-big-number:last-child:nth-child(even)) {
+    grid-column: 1 / -1;
+  }
   .lead {
     display: grid;
     grid-column: 1 / -1;

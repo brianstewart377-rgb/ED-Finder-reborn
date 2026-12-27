@@ -372,7 +372,9 @@
       scrollbar-gutter: stable;
       scrollbar-width: thin;
       scrollbar-color: var(--line-strong) transparent;
-      margin: -0.3rem 0 0 -0.3rem;
+      /* The scroll bar stands in the space between the two columns, which is
+         as wide as Find's. */
+      margin: -0.3rem -0.85rem 0 -0.3rem;
       padding: 0.3rem 0.45rem 0.6rem 0.3rem;
     }
   }

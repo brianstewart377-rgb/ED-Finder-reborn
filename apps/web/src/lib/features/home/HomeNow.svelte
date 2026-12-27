@@ -294,13 +294,15 @@
       journals.isPending,
   );
   const heard = $derived(
-    haul?.plugin_seen_at
-      ? `Plugin: ${pluginLine(haul.plugin_seen_at, now).text}`
-      : undefined,
+    haul?.plugin_seen_at ? pluginLine(haul.plugin_seen_at, now) : null,
   );
 </script>
 
-<PageHeader title="Now" facts={heard} />
+{#snippet plugin()}
+  <!-- Amber once it has been quiet a while, as on Haul. -->
+  <p class="heard" class:quiet={heard?.quiet}>Plugin: {heard?.text}</p>
+{/snippet}
+<PageHeader title="Now" facts={heard ? plugin : undefined} />
 <NotAnswered
   trouble={unanswered?.error ?? null}
   at={unanswered?.errorUpdatedAt ?? 0}
@@ -479,12 +481,18 @@
   .first > .wait {
     min-height: 24rem;
   }
+  .heard {
+    margin: 0;
+  }
+  .heard.quiet {
+    color: var(--warn);
+  }
   .failed {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 0.9rem;
-    margin: 0 0 0.8rem;
+    margin: 0 0.35rem 0.8rem;
     font-size: 0.9rem;
   }
   /* With room, the build has most of the page and the rest stands beside it. */
